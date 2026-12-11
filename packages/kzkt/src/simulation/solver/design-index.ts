@@ -324,7 +324,7 @@ const getThroughputShare = (
  * The fleet is sized on OFFERED load and uncharged, matching `solve.ts` — an
  * autoscaler answers the rate it is asked for, and it cannot see that a write
  * costs more than a read any more than it can see a hot partition
- * (`scaledReplicas`).
+ * (`getScaledReplicas`).
  */
 export const getChargedRpsAt = (
   entry: DesignIndexEntry,
@@ -345,7 +345,7 @@ export const getChargedRpsAt = (
 
 /**
  * How much longer than a read the average request queued at one of this node's
- * machines takes — `getQueuedServiceRatio`, read from the same entry `chargedLoad`
+ * machines takes — `getQueuedServiceRatio`, read from the same entry `getChargedRpsAt`
  * reads, so the drain and the charge cannot disagree about which requests are
  * writes or how many copies hold them.
  */

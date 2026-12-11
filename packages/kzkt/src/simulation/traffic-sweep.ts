@@ -22,7 +22,7 @@ import type { SolveStart } from "kzkt/simulation/solver/graph";
  *
  * Not powers of two: doubling makes every answer a factor-of-two interval, and
  * "somewhere between 2× and 4×" is not the ordering the question asks for. The
- * rungs find the INTERVAL where a node gives way, and `breakingPointsAlongLadder`
+ * rungs find the INTERVAL where a node gives way, and `solveBreakingPoints`
  * then solves each slider step inside it, so an answer is a position the user can
  * put the slider on — never an interpolation between two solves.
  *
@@ -110,7 +110,7 @@ const listTrafficFactorsBetween = (below: number, rung: number): number[] => {
 };
 
 /**
- * `breakingPoints` to the slider's step: every rung of `TRAFFIC_LADDER`, then every step
+ * `findBreakingPoints` to the slider's step: every rung of `TRAFFIC_LADDER`, then every step
  * between a rung where a node first gives way and the rung below it. The one function both
  * the main thread and the solve worker run for a ladder, so the two cannot answer
  * differently.

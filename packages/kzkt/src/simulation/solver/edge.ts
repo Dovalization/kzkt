@@ -19,7 +19,7 @@ import type { EdgeState } from "kzkt/simulation/output";
  * Everything about crossing one edge, for one segment, once.
  *
  * Four questions, answered in this order: how much of a source's load
- * actually goes down this edge (`edgeReach`/`edgeContribution`, absorbing a
+ * actually goes down this edge (`getEdgeReach`/`getEdgeBaseRps`, absorbing a
  * cache's hit rate); what happens to ONE call that takes it — does it time
  * out, does it fail, how long does the caller wait, what a fallback
  * attenuates; how that shapes into the public `EdgeState`; and what none of
@@ -34,7 +34,7 @@ import type { EdgeState } from "kzkt/simulation/output";
  * Whether this edge is eligible to set the caller's wait — `sync`, or
  * `async` with `awaited` set. The single predicate
  * `DesignIndex.waitEligibleEdges` builds from, and the one
- * `criticalEdges`/`toEdgeState` below reconstruct against, so all three
+ * `findCriticalEdgeIds`/`toEdgeState` below reconstruct against, so all three
  * can never drift out of agreement about which edges are on a caller's
  * budget.
  */
@@ -180,7 +180,7 @@ export function getResidualErrorRate(
   // rates: a request that was allowed its retries fails at `p^N`, one that was
   // refused them fails at `p`. Reading the fraction from the SAME function is
   // what stops load and failure disagreeing about how many calls were made —
-  // the property `edgeWaitMs` already argues for on the latency side.
+  // the property `getEdgeWaitMs` already argues for on the latency side.
   return permitted * spent + (1 - permitted) * probability;
 }
 
@@ -202,7 +202,7 @@ export const getFanoutErrorRate = (residual: number, fanout: number): number =>
  * is not modelled is not whether it fires but whether it is any good —
  * staleness for one, correctness for the other (`toModelLimits`, below, is
  * where that distinction actually gets said). `shed` and no fallback at all
- * leave this untouched — `shed`'s effect is on the WAIT (`edgeWaitMs`,
+ * leave this untouched — `shed`'s effect is on the WAIT (`getEdgeWaitMs`,
  * below), because "the error becomes a fast rejection" is still an error.
  */
 export function attenuateResidual(residual: number, fallback: Edge["fallback"]): number {
@@ -249,11 +249,11 @@ export const getForwardedShare = (
  * Extracted verbatim from the walk, where it was inline — which is the only
  * reason the arithmetic is written in this order. Two readers now — the latency walk,
  * which uses it to decide whether a child can hold a quantile, and
- * `edgeStates`, which uses it to decide which sibling sets the caller's wait.
+ * `buildEdgeStates`, which uses it to decide which sibling sets the caller's wait.
  * They have to agree or the number an edge reports and the number its caller
  * reports would come from different sets of children.
  *
- * `edgeContribution` below does the same multiplication inline rather than
+ * `getEdgeBaseRps` below does the same multiplication inline rather than
  * calling this. That is on purpose: floating-point multiplication is not
  * associative, so factoring it out would regroup `served × forwarded × fanout ×
  * share` and could move a settled number in its last bits. This function is
@@ -278,9 +278,9 @@ export function getEdgeReach(
  * One edge's contribution to its target's offered load, for one segment —
  * forwarded fraction × fan-out × share, `0` when `carries` excludes the
  * segment. The single site the propagation round and the readings
- * (`findContributorsTo`, `edgeStates`) all go through, so a cache's hit rate is
+ * (`findContributorsTo`, `buildEdgeStates`) all go through, so a cache's hit rate is
  * applied exactly once rather than risking three copies of the formula
- * drifting apart. Before this extraction, `findContributorsTo` and `edgeStates`
+ * drifting apart. Before this extraction, `findContributorsTo` and `buildEdgeStates`
  * omitted the forwarded fraction entirely — an edge leaving a cache with
  * `hitRate: 0.9` reported ten times the load that actually flowed.
  *
@@ -491,7 +491,7 @@ export const getEdgeWaitMsByQuantile = (
      * Fan-out used to be applied by widening the target PAIR before this function
      * saw it, which retried the BATCH: one attempt was a max of N, and that whole
      * thing was retried. Load and failure have always retried each of the N calls
-     * independently (`advanceRound`, `fanoutAmplifiedFailure`), so the wait was
+     * independently (`advanceRound`, `getFanoutErrorRate`), so the wait was
      * the one axis modelling something else. Measured against a simulation of the
      * per-call process, the batch reading ran p50 −14% and p99 +12%.
      * scope-simulation-audit E3.

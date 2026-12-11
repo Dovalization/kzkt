@@ -46,7 +46,7 @@ import type { Edge } from "kzkt/design/design";
  * What one round serves: each node at the lower of its rate and its thread
  * pool over its hold.
  *
- * The rate half is `servedRates`, a function of the node alone. The pool half
+ * The rate half is `getThroughputByNode`, a function of the node alone. The pool half
  * is not: a node's hold includes its wait on what it calls, and that wait
  * depends on how much the node itself sends there. A ceiling read from last
  * round's hold therefore lags its own effect and bounces between rounds. So

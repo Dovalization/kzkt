@@ -180,7 +180,7 @@ const writeShareOf = (context: FixContext, nodeId: string): number => {
 
 /**
  * A candidate fleet's offered load, charged for its writes — the walk's
- * `chargedLoad`, for a caller that has a rate and a share rather than a map.
+ * `getChargedRpsAt`, for a caller that has a rate and a share rather than a map.
  *
  * Recomputed per candidate rather than once, because the multiplier moves with
  * `replicas` and `shardCount`: those are the two things the search is varying,
@@ -226,7 +226,7 @@ const getDrainPlateauMs = (
 /**
  * The mean time a request holds a thread at a node with no calls of its own,
  * when its queue is full: its own work, not inflated, over the reads and the
- * writes it serves. `meanHoldMs` in the walk, for that one case.
+ * writes it serves. `getHoldingTimeMeanMs` in the walk, for that one case.
  */
 const getOwnHoldMeanMs = (resolved: ResolvedCapacity, writeShare: number): number => {
   const readMs = toMean(resolved.serviceTimeMs.p50, resolved.serviceTimeMs.p99);
@@ -285,7 +285,7 @@ interface CapacityFix {
  *
  * A `setParam` names a PARAM key, and `affects` is the only thing saying which
  * key feeds which solver field. A hardcoded `"shardCount"` is wrong for
- * `stream.log`, whose dial is `partitions`, and since `overriddenCapacity`
+ * `stream.log`, whose dial is `partitions`, and since `buildDeclaredCapacity`
  * walks only declared keys it would write a param nobody reads — a fix that
  * reports success and changes nothing.
  */

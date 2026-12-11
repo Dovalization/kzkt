@@ -46,7 +46,7 @@ export const getNodeIterationTerms = (round: RoundWalk, nodeId: string): NodeRou
 
   // The SERVED rate sets the operating point, not the offered one. A shedder
   // refuses work before saturation precisely so the requests it accepts see a
-  // bounded queue — `servedFraction`'s own rationale — and dividing offered by
+  // bounded queue — `getThroughputShare`'s own rationale — and dividing offered by
   // capacity here meant the survivors were charged the full clamp anyway, as
   // if the admission control they paid for did nothing. Served can never
   // exceed `effectiveRps × shedAbove`, so the congestion a shedding node shows
@@ -59,7 +59,7 @@ export const getNodeIterationTerms = (round: RoundWalk, nodeId: string): NodeRou
   // by what gets in.
   const running = entry ? getCapacityAt(entry, offeredTotal) : undefined;
   // Charged, because `effectiveRps` counts read-equivalents and a write costs
-  // several of them — the same conversion `servedFraction` and the face apply,
+  // several of them — the same conversion `getThroughputShare` and the face apply,
   // read from the one place that computes it. Uncharged, a store the board
   // showed at 300% queued as if it were at 75%.
   // scope-simulation-audit N1.
@@ -114,7 +114,7 @@ export const getNodeIterationTerms = (round: RoundWalk, nodeId: string): NodeRou
   // than the arbitrary end of the 1/(1−ρ) clamp — and identical latency at
   // 133% and 533% is what a bounded queue actually does: past full, latency
   // saturates and what grows is loss. An undeclared queue resolves to
-  // `Infinity` and keeps the clamp as its only ceiling. `scaledReplicas`
+  // `Infinity` and keeps the clamp as its only ceiling. `getScaledReplicas`
   // rather than `node.replicas`, or a grown fleet would drain a fleet-sized
   // backlog through a queue sized for the floor.
   //

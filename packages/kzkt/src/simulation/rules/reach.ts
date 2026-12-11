@@ -25,7 +25,7 @@ export interface SegmentReach {
  * Which request types reach each edge and each node: some of their requests get there, at any
  * traffic.
  *
- * A walk from the source of each type, over the edges whose `edgeReach` is above zero. That is the
+ * A walk from the source of each type, over the edges whose `getEdgeReach` is above zero. That is the
  * solver's own fraction — `carries`, `share` and the misses of a cache — so a rule and the solve
  * cannot disagree about which path a type takes. No rate enters it, so a rule says the same thing
  * at 0× as at 16×: a position of the slider is not a fact about the design.

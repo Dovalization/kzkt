@@ -16,7 +16,7 @@ interface Moments {
 /**
  * What a retried call costs its caller, as a quantile of the TOTAL wait.
  *
- * **The thing `edgeWaitMs` could not say, and said so.** Its docstring read:
+ * **The thing `getEdgeWaitMs` could not say, and said so.** Its docstring read:
  * _"still first-order, and still not a p99: the p99 of a retried call is a
  * convolution of quantiles, and this has one quantile and no distribution."_
  * The second half expired when the walk gained a fitted log-normal — every
@@ -448,7 +448,7 @@ export const fitRetriedWait = (call: {
  *
  * Both arms are exact rather than cheap: one attempt IS the target's own
  * truncated quantile, and a failure rate of zero means the second attempt never
- * happens, so the total is the first one. `edgeWaitMs` returns that directly,
+ * happens, so the total is the first one. `getEdgeWaitMs` returns that directly,
  * which is what keeps every design without a live retry bit-identical.
  *
  * Both tracks qualify. The p50 is not spared because it is "only the median" —

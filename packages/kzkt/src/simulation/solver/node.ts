@@ -18,7 +18,7 @@ import type {
  * across a fleet into what it can actually reach (`toCapacity`), shard skew
  * included.
  *
- * **Nothing here knows what load arrived.** That is what `scaledReplicas` is
+ * **Nothing here knows what load arrived.** That is what `getScaledReplicas` is
  * the exception to and the reason it is the last thing in the file: a fleet
  * with an autoscaling policy is sized by the traffic, so it is the one quantity
  * on this side of the seam that a caller has to hand a rate to. Everything else
@@ -48,7 +48,7 @@ import type {
 export interface ResolvedCapacity {
   /**
    * `0` means no throughput ceiling AT ALL — a traffic source rather than a
-   * server. Both `servedFraction` and `toStatus` discriminate on exactly this,
+   * server. Both `getThroughputShare` and `toStatus` discriminate on exactly this,
    * and it is why a client with zero replicas is not "down": it was never
    * serving.
    */
@@ -214,7 +214,7 @@ const getServers = (capacity: Baseline, derivedRps: number | undefined): number 
  * The clamps live here too, and they are the last line rather than the only
  * one: this is the single point both sources of a number pass through — the
  * registry's own `baseline`, and a user's `params` override merged over it by
- * `overriddenCapacity` — so one clamp here defends against both.
+ * `buildDeclaredCapacity` — so one clamp here defends against both.
  *
  * The bounds come from `SOLVER_FIELD_DOMAIN` rather than being spelled here.
  * They used to be spelled here, for `shardCount` and `keySkew` only, and that
@@ -568,7 +568,7 @@ export function getNextScaleRps(
  * Returns 1 for every single-replica node and every design with no write
  * segment, which together are why this moved nothing in the parity corpus.
  *
- * **It reaches `utilisation` and `status` and nothing else.** `servedFraction`
+ * **It reaches `utilisation` and `status` and nothing else.** `getThroughputShare`
  * and the walk divide uncharged rates by capacity, so a primary the face
  * reports at 300% sheds nothing and queues nothing —
  * scope-simulation-audit N1, waiting on sign-off.
@@ -632,7 +632,7 @@ export const writeServiceRatio = (capacity: ResolvedCapacity): number => {
  * What a write costs in read-equivalents, all in: replication AND duration.
  *
  * **One function because there were three call sites and now they agree.**
- * `chargedLoad`'s own docstring already said three readers needed this number
+ * `getChargedRpsAt`'s own docstring already said three readers needed this number
  * and had once had three answers — and adding the duration axis found that two
  * of the three still reached past it to `writeCostMultiplier` directly, so the
  * shed rate moved and the utilisation the face reports did not. A node can be
