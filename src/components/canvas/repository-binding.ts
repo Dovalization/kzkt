@@ -5,6 +5,7 @@ import { diffDesigns } from "kzkt/design/diff";
 import { conflictAnswers, readMergeBase } from "@/components/canvas/conflict-resolution";
 import { pendingHistory } from "@/design/store";
 import { buildDraftCommitMessage } from "@/git-provider/commit-message";
+import { markWritePending } from "@/shared/infra/unload-warning";
 import { type PushStatus, toLocalRepositoryState } from "@/workspace/local-repository-state";
 import { createBundle } from "@/workspace/storage/bundle";
 import { commit, commits, head } from "@/workspace/storage/history";
@@ -462,10 +463,15 @@ export const bindRepository = (
 
   const unsubscribe = store.subscribe((state, previous) => {
     if (state.design === previous.design && state.workload === previous.workload) return;
+    const markWriteLanded = markWritePending();
     void enqueue(async () => {
-      await writeFile(workspaceId, repositoryId, designPath, designText());
+      try {
+        await writeFile(workspaceId, repositoryId, designPath, designText());
+      } finally {
+        markWriteLanded();
+      }
       await refresh();
-    });
+    }).finally(markWriteLanded);
   });
 
   /**

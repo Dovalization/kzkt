@@ -759,3 +759,27 @@ describe("draining a binding", () => {
     expect(await designOnDisk()).not.toContain("replicas: 8");
   });
 });
+
+describe("the browser's prompt on leaving the page", () => {
+  const isLeavingStopped = (): boolean => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it("is set while an edit's write to the working copy is pending, and gone once it lands", async () => {
+    const { store, nodeId, binding, home } = await bound();
+    expect(isLeavingStopped()).toBe(false);
+
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 9 }, "scale");
+    expect(isLeavingStopped()).toBe(true);
+
+    await vi.waitFor(() => {
+      expect(isLeavingStopped()).toBe(false);
+    });
+    expect(await readFile(home.workspaceId, home.repositoryId, home.designPath)).toContain(
+      "replicas: 9",
+    );
+    binding.stop();
+  });
+});

@@ -1,3 +1,5 @@
+import { markWritePending } from "@/shared/infra/unload-warning";
+
 import type { DesignStore, DesignStoreState } from "@/design/store";
 import type { Design } from "kzkt/design/design";
 import type { WorkloadInput } from "kzkt/simulation/workload";
@@ -63,22 +65,30 @@ export function startAutosave(
   const pending: {
     timer: ReturnType<typeof setTimeout> | null;
     document: AutosaveDocument | null;
-  } = { timer: null, document: null };
+    /** From the first edit of a burst until its write lands. */
+    markWriteLanded: (() => void) | null;
+  } = { timer: null, document: null, markWriteLanded: null };
 
   const flush = () => {
     if (pending.timer !== null) clearTimeout(pending.timer);
     pending.timer = null;
 
     const document = pending.document;
+    const markWriteLanded = pending.markWriteLanded;
     pending.document = null;
-    if (!document) return;
+    pending.markWriteLanded = null;
+    if (!document) {
+      markWriteLanded?.();
+      return;
+    }
 
-    void save(document);
+    void save(document).finally(() => markWriteLanded?.());
   };
 
   /** Hold this state for the next flush, restarting the debounce. */
   const schedule = (state: DesignStoreState) => {
     pending.document = { design: state.design, workload: state.workload };
+    pending.markWriteLanded ??= markWritePending();
     if (pending.timer !== null) clearTimeout(pending.timer);
     pending.timer = setTimeout(flush, debounceMs);
   };
