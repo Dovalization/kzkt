@@ -259,6 +259,14 @@ rather lead with staleness and cold storage with restore time. And whether a WOR
 figure's value, which is what would make a breaker or an autoscaler readable at all. Both
 are lookup changes rather than engine changes.
 
+### A value with parts gets one field for each part
+
+When a value has parts, the frame gives each part its own control. A user never types a separator that a format needs. The product owner made this binding on 2026-12-11.
+
+A commit message is a subject and a body, and git joins them with a blank line. `commit-form.tsx` shows an `Input` for the subject and a `Textarea` for the body. `buildCommitMessage` in `src/git-provider/commit-message.ts` adds the blank line, and nothing else knows about it. The first version had one box for the whole message. There, the blank line was invisible, and one keystroke deleted it.
+
+The rule applies to each value with an internal format, not only to commit messages. Keep the parts separate while the user edits them. Join them in the one function that needs a single string.
+
 ---
 
 ## 3. Colour and type
