@@ -35,7 +35,9 @@ import { getRetryAfterMs, isRateLimited } from "@/git-provider/rate-limit";
 export type GitHubResult<T> =
   | { outcome: "ok"; data: T }
   | { outcome: "rate-limited"; retryAfterMs: number }
-  | { outcome: "failed"; httpStatusCode: number; message: string };
+  | { outcome: "failed"; httpStatusCode: number; message: string }
+  /** A page answered, and its body did not match the schema of `itemsOf`. */
+  | { outcome: "unreadable" };
 
 export interface GitHubClient {
   /**
@@ -44,7 +46,7 @@ export interface GitHubClient {
    * `itemsOf` is required rather than optional, and that is the parse: a
    * default of `body as T[]` would be one page of unvalidated data per call.
    */
-  getAll<T>(path: string, itemsOf: (body: unknown) => T[]): Promise<GitHubResult<T[]>>;
+  getAll<T>(path: string, itemsOf: (body: unknown) => T[] | undefined): Promise<GitHubResult<T[]>>;
 }
 
 /**
@@ -89,7 +91,10 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
   const base = options.apiBaseUrl.replace(/\/$/, "");
 
   return {
-    async getAll<T>(path: string, itemsOf: (body: unknown) => T[]): Promise<GitHubResult<T[]>> {
+    async getAll<T>(
+      path: string,
+      itemsOf: (body: unknown) => T[] | undefined,
+    ): Promise<GitHubResult<T[]>> {
       const collected: T[] = [];
       // A page is a URL, not a number: GitHub's `Link` header is authoritative
       // about what comes next and a `?page=` counter guesses at it.
@@ -127,7 +132,9 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
           return { outcome: "failed", httpStatusCode: answer.status, message: answer.statusText };
         }
 
-        collected.push(...itemsOf(await answer.json()));
+        const items = itemsOf(await answer.json());
+        if (items === undefined) return { outcome: "unreadable" };
+        collected.push(...items);
 
         const next = toNextPage(answer.headers.get("link"));
         return next ? walk(next) : { outcome: "ok", data: collected };

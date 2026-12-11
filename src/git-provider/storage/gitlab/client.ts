@@ -23,11 +23,13 @@ import { getRetryAfterMs, isRateLimited } from "@/git-provider/rate-limit";
 export type GitLabResult<T> =
   | { outcome: "ok"; data: T }
   | { outcome: "rate-limited"; retryAfterMs: number }
-  | { outcome: "failed"; httpStatusCode: number; message: string };
+  | { outcome: "failed"; httpStatusCode: number; message: string }
+  /** A page answered, and its body did not match the schema of `itemsOf`. */
+  | { outcome: "unreadable" };
 
 export interface GitLabClient {
   /** Follows `Link: rel="next"` to the end. Every page is a fresh request. */
-  getAll<T>(path: string, itemsOf: (body: unknown) => T[]): Promise<GitLabResult<T[]>>;
+  getAll<T>(path: string, itemsOf: (body: unknown) => T[] | undefined): Promise<GitLabResult<T[]>>;
 }
 
 export interface GitLabClientOptions {
@@ -52,7 +54,10 @@ export function createGitLabClient(options: GitLabClientOptions): GitLabClient {
   const base = options.apiBaseUrl.replace(/\/$/, "");
 
   return {
-    async getAll<T>(path: string, itemsOf: (body: unknown) => T[]): Promise<GitLabResult<T[]>> {
+    async getAll<T>(
+      path: string,
+      itemsOf: (body: unknown) => T[] | undefined,
+    ): Promise<GitLabResult<T[]>> {
       const collected: T[] = [];
       const pages = new Set<string>();
 
@@ -89,7 +94,9 @@ export function createGitLabClient(options: GitLabClientOptions): GitLabClient {
           return { outcome: "failed", httpStatusCode: answer.status, message: answer.statusText };
         }
 
-        collected.push(...itemsOf(await answer.json()));
+        const items = itemsOf(await answer.json());
+        if (items === undefined) return { outcome: "unreadable" };
+        collected.push(...items);
 
         const next = toNextPage(answer.headers.get("link"));
         return next ? walk(next) : { outcome: "ok", data: collected };

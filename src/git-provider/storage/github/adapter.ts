@@ -81,7 +81,7 @@ export function createGithubPort(connection: GitProviderConnection): GitProvider
       // repositories are hardest to debug remotely.
       const installations = await client.getAll(
         "/user/installations?per_page=100",
-        (body) => InstallationsResponse.safeParse(body).data?.installations ?? [],
+        (body) => InstallationsResponse.safeParse(body).data?.installations,
       );
 
       // **A rejected credential is not an empty account.** This returned `[]`
@@ -100,7 +100,7 @@ export function createGithubPort(connection: GitProviderConnection): GitProvider
         installations.data.map(async (installation) => {
           const answer = await client.getAll(
             `/user/installations/${installation.id}/repositories?per_page=100`,
-            (body) => InstallationRepositories.safeParse(body).data?.repositories ?? [],
+            (body) => InstallationRepositories.safeParse(body).data?.repositories,
           );
           return answer.outcome === "ok" ? answer.data : [];
         }),

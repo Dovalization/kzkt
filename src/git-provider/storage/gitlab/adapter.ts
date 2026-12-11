@@ -95,7 +95,7 @@ export function createGitlabPort(connection: GitProviderConnection): GitProvider
     async listRepositories() {
       const projects = await client.getAll(
         PROJECTS_PATH,
-        (body) => z.array(ProjectResponse).safeParse(body).data ?? [],
+        (body) => z.array(ProjectResponse).safeParse(body).data,
       );
 
       // **A rejected credential is not an empty account**, which is the lesson
