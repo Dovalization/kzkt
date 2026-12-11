@@ -4,7 +4,7 @@ import { assertFiniteNumbers, assertNoSecretKeys } from "./checks";
 import { DesignDocument } from "./document";
 import { FormatError } from "./errors";
 import { DESIGN_SCHEMA, migrateToLatest } from "./migrate";
-import { positionsIn } from "./positions";
+import { buildPositionsIn } from "./positions";
 
 import type { VersionedSchema } from "./migrate";
 import type { PositionMap } from "./positions";
@@ -172,7 +172,8 @@ export const parseVersionedText = <T>(
 
   return {
     document: result.data,
-    positions: migrated.migratedFrom === undefined ? positionsIn(parsed, lineCounter) : undefined,
+    positions:
+      migrated.migratedFrom === undefined ? buildPositionsIn(parsed, lineCounter) : undefined,
     migratedFrom: migrated.migratedFrom,
   };
 };

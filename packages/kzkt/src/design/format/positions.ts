@@ -37,17 +37,17 @@ export type PositionMap = ReadonlyMap<string, SourcePosition>;
  * sequence, which has no key. Pointing at the key rather than the value is what
  * makes an annotation land on `replicas: 3` rather than on the `3`.
  */
-export function positionsIn(document: Document, lineCounter: LineCounter): PositionMap {
+export function buildPositionsIn(document: Document, lineCounter: LineCounter): PositionMap {
   const positions = new Map<string, SourcePosition>();
 
-  const at = (offset: number | undefined): SourcePosition | undefined => {
+  const toPosition = (offset: number | undefined): SourcePosition | undefined => {
     if (offset === undefined) return undefined;
     const { line, col } = lineCounter.linePos(offset);
     return { line, column: col };
   };
 
   const record = (path: string, node: unknown): void => {
-    const position = at(isNode(node) ? node.range?.[0] : undefined);
+    const position = toPosition(isNode(node) ? node.range?.[0] : undefined);
     if (position !== undefined) positions.set(path, position);
   };
 
