@@ -1,10 +1,10 @@
 import {
   attenuateResidual,
   combineFailures,
-  edgeWaitMs,
   getAmplification,
   getEdgeBaseRps,
   getEdgeTimeoutRate,
+  getEdgeWaitMs,
   getFanoutErrorRate,
   getResidualErrorRate,
   isWaitEligible,
@@ -560,7 +560,7 @@ const P99 = 0.99;
 describe("edgeWaitMs", () => {
   it("collapses to the target's full latency with no timeout and no retry", () => {
     expect(
-      edgeWaitMs(edge(), "default", {
+      getEdgeWaitMs(edge(), "default", {
         target: flat(200),
         failureRate: 0,
         quantile: P99,
@@ -576,7 +576,7 @@ describe("edgeWaitMs", () => {
     // the tool report a bounded retry policy — the fix for a storm — as a
     // threefold latency regression.
     expect(
-      edgeWaitMs(edge({ retry: { attempts: 3 } }), "default", {
+      getEdgeWaitMs(edge({ retry: { attempts: 3 } }), "default", {
         target: flat(200),
         failureRate: 0,
         quantile: P99,
@@ -592,7 +592,7 @@ describe("edgeWaitMs", () => {
     // is read at. Demanding more than the estimator claims would be fixing
     // the search rather than the answer.
     expect(
-      edgeWaitMs(edge({ retry: { attempts: 3 } }), "default", {
+      getEdgeWaitMs(edge({ retry: { attempts: 3 } }), "default", {
         target: flat(200),
         failureRate: 1,
         quantile: P99,
@@ -617,7 +617,7 @@ describe("edgeWaitMs", () => {
     const retried = edge({ retry: { attempts: 3 } });
 
     expect(
-      edgeWaitMs(retried, "default", {
+      getEdgeWaitMs(retried, "default", {
         target: flat(200),
         failureRate: 0.5,
         quantile: P99,
@@ -625,7 +625,7 @@ describe("edgeWaitMs", () => {
       }),
     ).toBeCloseTo(600, 2);
     expect(
-      edgeWaitMs(retried, "default", {
+      getEdgeWaitMs(retried, "default", {
         target: flat(200),
         failureRate: 0.5,
         quantile: 0.5,
@@ -638,7 +638,7 @@ describe("edgeWaitMs", () => {
     // A timed-out attempt has spent the timeout, not the downstream service's
     // full latency, so three certain failures cost 3 × 50 rather than 3 × 200.
     expect(
-      edgeWaitMs(edge({ retry: { attempts: 3 }, timeoutMs: 50 }), "default", {
+      getEdgeWaitMs(edge({ retry: { attempts: 3 }, timeoutMs: 50 }), "default", {
         target: flat(200),
         failureRate: 1,
         quantile: P99,
@@ -646,7 +646,7 @@ describe("edgeWaitMs", () => {
       }),
     ).toBeCloseTo(150, 2);
     expect(
-      edgeWaitMs(edge({ retry: { attempts: 3 }, timeoutMs: 50 }), "default", {
+      getEdgeWaitMs(edge({ retry: { attempts: 3 }, timeoutMs: 50 }), "default", {
         target: flat(200),
         failureRate: 0,
         quantile: P99,
@@ -657,7 +657,7 @@ describe("edgeWaitMs", () => {
 
   it("leaves the wait alone when the timeout is looser than the target's own latency", () => {
     expect(
-      edgeWaitMs(edge({ timeoutMs: 500 }), "default", {
+      getEdgeWaitMs(edge({ timeoutMs: 500 }), "default", {
         target: flat(200),
         failureRate: 0,
         quantile: P99,
@@ -673,7 +673,7 @@ describe("edgeWaitMs", () => {
     });
 
     expect(
-      edgeWaitMs(withBySegment, "reads", {
+      getEdgeWaitMs(withBySegment, "reads", {
         target: flat(200),
         failureRate: 1,
         quantile: P99,
@@ -681,7 +681,7 @@ describe("edgeWaitMs", () => {
       }),
     ).toBeCloseTo(20, 4);
     expect(
-      edgeWaitMs(withBySegment, "reads", {
+      getEdgeWaitMs(withBySegment, "reads", {
         target: flat(200),
         failureRate: 0,
         quantile: P99,
@@ -689,7 +689,7 @@ describe("edgeWaitMs", () => {
       }),
     ).toBe(10);
     expect(
-      edgeWaitMs(withBySegment, "writes", {
+      getEdgeWaitMs(withBySegment, "writes", {
         target: flat(200),
         failureRate: 1,
         quantile: P99,
@@ -714,7 +714,7 @@ describe("edgeWaitMs", () => {
       circuitBreaker: { errorThreshold: 0.5, openMs: 5000, openFraction: 0.25 },
     });
     const waitAt = (quantile: number) =>
-      edgeWaitMs(withBreaker, "default", {
+      getEdgeWaitMs(withBreaker, "default", {
         target: flat(200),
         failureRate: 0,
         quantile,
@@ -735,7 +735,7 @@ describe("edgeWaitMs", () => {
     });
 
     expect(
-      edgeWaitMs(alwaysOpen, "default", {
+      getEdgeWaitMs(alwaysOpen, "default", {
         target: flat(200),
         failureRate: 1,
         quantile: P99,
@@ -748,14 +748,14 @@ describe("edgeWaitMs", () => {
     const declaredNoFraction = edge({ circuitBreaker: { errorThreshold: 0.5, openMs: 5000 } });
 
     expect(
-      edgeWaitMs(declaredNoFraction, "default", {
+      getEdgeWaitMs(declaredNoFraction, "default", {
         target: flat(200),
         failureRate: 0.5,
         quantile: P99,
         parallelCalls: 1,
       }),
     ).toBe(
-      edgeWaitMs(edge(), "default", {
+      getEdgeWaitMs(edge(), "default", {
         target: flat(200),
         failureRate: 0.5,
         quantile: P99,
@@ -781,7 +781,7 @@ describe("edgeWaitMs", () => {
      */
     const shedding = edge({ fallback: "shed" });
     const waitAt = (quantile: number) =>
-      edgeWaitMs(shedding, "default", {
+      getEdgeWaitMs(shedding, "default", {
         target: flat(200),
         failureRate: 0.5,
         quantile,
@@ -809,7 +809,7 @@ describe("edgeWaitMs", () => {
      */
     const target = { p50Ms: 60, p99Ms: 200 };
     const waitFor = (budget?: number) =>
-      edgeWaitMs(
+      getEdgeWaitMs(
         edge({ retry: { attempts: 3, ...(budget === undefined ? {} : { budget }) } }),
         "default",
         {
@@ -847,9 +847,9 @@ describe("edgeWaitMs", () => {
     const target = { p50Ms: 20, p99Ms: 100 };
     const retried = edge({ retry: { attempts: 3 } });
     const perCall = (failureRate: number) =>
-      edgeWaitMs(retried, "default", { target, failureRate, quantile: P99, parallelCalls: 3 });
+      getEdgeWaitMs(retried, "default", { target, failureRate, quantile: P99, parallelCalls: 3 });
     const asBatch = (failureRate: number) =>
-      edgeWaitMs(retried, "default", {
+      getEdgeWaitMs(retried, "default", {
         target: {
           p50Ms: maxOfN(target.p50Ms, target.p99Ms, { quantile: 0.5, parallelCalls: 3 }),
           p99Ms: maxOfN(target.p50Ms, target.p99Ms, { quantile: P99, parallelCalls: 3 }),
@@ -880,7 +880,7 @@ describe("edgeWaitMs", () => {
     cases.forEach(({ failure, attempts, timeoutMs }) => {
       const target = { p50Ms: 60, p99Ms: 200 };
       const retried = edge({ retry: { attempts }, ...(timeoutMs ? { timeoutMs } : {}) });
-      const wait = edgeWaitMs(retried, "default", {
+      const wait = getEdgeWaitMs(retried, "default", {
         target: target,
         failureRate: failure,
         quantile: P99,
@@ -939,15 +939,15 @@ describe("the network cost of an edge", () => {
     const call = { target, failureRate: 0, quantile: 0.99, parallelCalls: 1 };
 
     it("is absent by default, so a design written before it is untouched", () => {
-      expect(edgeWaitMs(edge(), "default", call)).toBe(200);
+      expect(getEdgeWaitMs(edge(), "default", call)).toBe(200);
     });
 
     it("adds to the wait, exactly and on both tracks", () => {
       // A constant is a constant: it moves the median and the tail by the same
       // amount, because it has no spread of its own to convolve.
-      expect(edgeWaitMs(edge({ networkMs: 70 }), "default", call)).toBeCloseTo(270, 9);
+      expect(getEdgeWaitMs(edge({ networkMs: 70 }), "default", call)).toBeCloseTo(270, 9);
       expect(
-        edgeWaitMs(edge({ networkMs: 70 }), "default", {
+        getEdgeWaitMs(edge({ networkMs: 70 }), "default", {
           ...call,
           quantile: 0.5,
           parallelCalls: 1,
@@ -959,7 +959,7 @@ describe("the network cost of an edge", () => {
       // A call that spent its whole budget crossing the Atlantic and timed out
       // waited T, not `rtt + T`. Adding the network cost afterwards would
       // report a wait longer than the timeout that bounds it.
-      expect(edgeWaitMs(edge({ networkMs: 70, timeoutMs: 100 }), "default", call)).toBe(100);
+      expect(getEdgeWaitMs(edge({ networkMs: 70, timeoutMs: 100 }), "default", call)).toBe(100);
     });
   });
 
@@ -1015,13 +1015,13 @@ describe("the network cost of an edge", () => {
       // Each attempt is its own round trip. Two attempts across a 40ms wire
       // spend 80ms on the network alone, which is what separates a retry over
       // a LAN from the same policy over a WAN.
-      const near = edgeWaitMs(edge({ retry: { attempts: 2 } }), "default", {
+      const near = getEdgeWaitMs(edge({ retry: { attempts: 2 } }), "default", {
         target,
         failureRate: 0.5,
         quantile: 0.99,
         parallelCalls: 1,
       });
-      const far = edgeWaitMs(edge({ networkMs: 40, retry: { attempts: 2 } }), "default", {
+      const far = getEdgeWaitMs(edge({ networkMs: 40, retry: { attempts: 2 } }), "default", {
         target,
         failureRate: 0.5,
         quantile: 0.99,
@@ -1046,7 +1046,7 @@ describe("the network cost of an edge", () => {
        * spends the entire timeout and gets no answer. Three attempts at a 90%
        * failure rate almost always uses all three, so the p99 is three budgets.
        */
-      const wait = edgeWaitMs(
+      const wait = getEdgeWaitMs(
         edge({ networkMs: 120, timeoutMs: 100, retry: { attempts: 3 } }),
         "default",
         { target, failureRate: 0.9, quantile: 0.99, parallelCalls: 1 },
@@ -1059,7 +1059,7 @@ describe("the network cost of an edge", () => {
     it("never reports a total past what the timeouts allow", () => {
       // The hard bound the bisection bracket rests on: every attempt is capped
       // at T whatever the wire costs, so three of them cannot pass 3T.
-      const wait = edgeWaitMs(
+      const wait = getEdgeWaitMs(
         edge({ networkMs: 70, timeoutMs: 100, retry: { attempts: 3 } }),
         "default",
         { target, failureRate: 0.9, quantile: 0.99, parallelCalls: 1 },

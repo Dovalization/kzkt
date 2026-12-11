@@ -547,7 +547,7 @@ const getCachedFit = (
 };
 
 /** `edgeWaitByQuantile` read at one level, for a caller that needs one. */
-export const edgeWaitMs = (
+export const getEdgeWaitMs = (
   edge: Edge,
   segmentId: string,
   call: {
