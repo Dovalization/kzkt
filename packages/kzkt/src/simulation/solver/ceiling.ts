@@ -373,6 +373,14 @@ interface RateState {
   previous: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>> | undefined;
 }
 
+interface PoolCeilingSolution {
+  ceilings: Map<string, number>;
+  served: Map<string, SegmentRates>;
+  ceilingSearchRoots: Map<string, CeilingSearchRoot>;
+  stepWaits: Map<string, number>;
+  hasCallerHeldAtFullNode: boolean;
+}
+
 /**
  * Every ceiling of one round, callees first.
  *
@@ -391,13 +399,7 @@ function solveCeilings(
   rateState: RateState,
   rateFacts: RoundFacts,
   startAt: ReadonlyMap<string, CeilingSearchRoot>,
-): {
-  ceilings: Map<string, number>;
-  served: Map<string, SegmentRates>;
-  ceilingSearchRoots: Map<string, CeilingSearchRoot>;
-  stepWaits: Map<string, number>;
-  hasCallerHeldAtFullNode: boolean;
-} {
+): PoolCeilingSolution {
   const ceilings = new Map<string, number>();
   const stepWaits = new Map<string, number>();
   const callerIdsHeldAtFullNode = new Set<string>();
