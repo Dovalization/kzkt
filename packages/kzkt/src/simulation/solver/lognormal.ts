@@ -54,9 +54,9 @@ export function normalCdf(z: number): number {
  * costs no second `exp`. The bits are `normalCdf`'s: `(−z·z)` is the same number for `z` and `−z`.
  */
 export const normalCdfFromGaussian = (z: number, gaussian: number): number =>
-  z < 0 ? 1 - upperCdf(-z, gaussian) : upperCdf(z, gaussian);
+  z < 0 ? 1 - getUpperCdf(-z, gaussian) : getUpperCdf(z, gaussian);
 
-const upperCdf = (z: number, gaussian: number): number => {
+const getUpperCdf = (z: number, gaussian: number): number => {
   const t = 1 / (1 + 0.2316419 * z);
   const density = gaussian / Math.sqrt(2 * Math.PI);
   const polynomial =

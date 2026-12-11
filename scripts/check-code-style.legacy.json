@@ -386,9 +386,6 @@
       "computeShallowBuffer": 1,
       "computeShallowBufferWaitRatio": 1
     },
-    "packages/kzkt/src/simulation/solver/lognormal.ts": {
-      "upperCdf": 1
-    },
     "packages/kzkt/src/simulation/solver/node.ts": {
       "computeContendedShareOfMean": 1,
       "knownStretchRatio": 1,
