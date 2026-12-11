@@ -1,10 +1,10 @@
 import {
   attenuateResidual,
   combineFailures,
-  edgeTimeoutRate,
   edgeWaitMs,
   getAmplification,
   getEdgeBaseRps,
+  getEdgeTimeoutRate,
   getFanoutErrorRate,
   getResidualErrorRate,
   isWaitEligible,
@@ -897,23 +897,26 @@ describe("edgeWaitMs", () => {
 describe("edgeTimeoutRate", () => {
   it("is zero when the caller declares no timeout, rather than an error", () => {
     // Waiting forever is a real configuration, not a missing value.
-    expect(edgeTimeoutRate(edge(), "default", { p50Ms: 20, p99Ms: 200 })).toBe(0);
+    expect(getEdgeTimeoutRate(edge(), "default", { p50Ms: 20, p99Ms: 200 })).toBe(0);
   });
 
   it("fires one percent of the time at the target's own p99, whatever the pair's width", () => {
     // The calibration both tail models share — it is what a p99 MEANS — so
     // moving from one assumed shape to the fitted pair holds this point still.
     expect(
-      edgeTimeoutRate(edge({ timeoutMs: 200 }), "default", { p50Ms: 20, p99Ms: 200 }),
+      getEdgeTimeoutRate(edge({ timeoutMs: 200 }), "default", { p50Ms: 20, p99Ms: 200 }),
     ).toBeCloseTo(0.01, 4);
     expect(
-      edgeTimeoutRate(edge({ timeoutMs: 200 }), "default", { p50Ms: 90, p99Ms: 200 }),
+      getEdgeTimeoutRate(edge({ timeoutMs: 200 }), "default", { p50Ms: 90, p99Ms: 200 }),
     ).toBeCloseTo(0.01, 4);
   });
 
   it("respects the declared tail: the wider pair keeps failing past the p99", () => {
-    const wide = edgeTimeoutRate(edge({ timeoutMs: 400 }), "default", { p50Ms: 20, p99Ms: 200 });
-    const tight = edgeTimeoutRate(edge({ timeoutMs: 400 }), "default", { p50Ms: 90, p99Ms: 200 });
+    const wide = getEdgeTimeoutRate(edge({ timeoutMs: 400 }), "default", { p50Ms: 20, p99Ms: 200 });
+    const tight = getEdgeTimeoutRate(edge({ timeoutMs: 400 }), "default", {
+      p50Ms: 90,
+      p99Ms: 200,
+    });
 
     expect(wide).toBeGreaterThan(tight);
   });
@@ -972,14 +975,14 @@ describe("the network cost of an edge", () => {
        * no wire at all — one percent, the target's own p99.
        */
       expect(
-        edgeTimeoutRate(edge({ networkMs: 30, timeoutMs: 230 }), "default", target),
+        getEdgeTimeoutRate(edge({ networkMs: 30, timeoutMs: 230 }), "default", target),
       ).toBeCloseTo(0.01, 4);
-      expect(edgeTimeoutRate(edge({ timeoutMs: 200 }), "default", target)).toBeCloseTo(0.01, 4);
+      expect(getEdgeTimeoutRate(edge({ timeoutMs: 200 }), "default", target)).toBeCloseTo(0.01, 4);
     });
 
     it("fires more often as the wire eats the budget", () => {
-      const near = edgeTimeoutRate(edge({ networkMs: 5, timeoutMs: 200 }), "default", target);
-      const far = edgeTimeoutRate(edge({ networkMs: 90, timeoutMs: 200 }), "default", target);
+      const near = getEdgeTimeoutRate(edge({ networkMs: 5, timeoutMs: 200 }), "default", target);
+      const far = getEdgeTimeoutRate(edge({ networkMs: 90, timeoutMs: 200 }), "default", target);
 
       expect(far).toBeGreaterThan(near);
       expect(near).toBeGreaterThan(0.01);
@@ -992,12 +995,16 @@ describe("the network cost of an edge", () => {
        * service never gets a chance to answer, so the rate is 1 rather than
        * whatever a negative threshold would have produced.
        */
-      expect(edgeTimeoutRate(edge({ networkMs: 120, timeoutMs: 100 }), "default", target)).toBe(1);
-      expect(edgeTimeoutRate(edge({ networkMs: 100, timeoutMs: 100 }), "default", target)).toBe(1);
+      expect(getEdgeTimeoutRate(edge({ networkMs: 120, timeoutMs: 100 }), "default", target)).toBe(
+        1,
+      );
+      expect(getEdgeTimeoutRate(edge({ networkMs: 100, timeoutMs: 100 }), "default", target)).toBe(
+        1,
+      );
     });
 
     it("still waits forever when no timeout is declared", () => {
-      expect(edgeTimeoutRate(edge({ networkMs: 70 }), "default", target)).toBe(0);
+      expect(getEdgeTimeoutRate(edge({ networkMs: 70 }), "default", target)).toBe(0);
     });
   });
 

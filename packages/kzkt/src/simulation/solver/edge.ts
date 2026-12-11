@@ -344,7 +344,7 @@ export interface LatencyPair {
  * p50 keeps the exponential the old model assumed, and both agree at the one
  * calibration point that matters: a timeout at the p99 fires 1% of the time.
  */
-export const edgeTimeoutRate = (edge: Edge, segmentId: string, target: LatencyPair): number => {
+export const getEdgeTimeoutRate = (edge: Edge, segmentId: string, target: LatencyPair): number => {
   const timeoutMs = forSegment<number>(edge.timeoutMs, segmentId);
   // No timeout means the caller waits forever — a real and common
   // configuration, not a missing value (invariant 6).
@@ -375,7 +375,7 @@ export const edgeFailureRate = (
   segmentId: string,
   target: LatencyPair,
   targetFailureRate: number,
-): number => combineFailures(edgeTimeoutRate(edge, segmentId, target), targetFailureRate);
+): number => combineFailures(getEdgeTimeoutRate(edge, segmentId, target), targetFailureRate);
 
 /**
  * What a retried call actually costs its caller, in wait time.
@@ -633,7 +633,7 @@ const edgeSegmentLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): Edg
             getEdgeAttempts(edge, segmentId),
             getEdgeRetryBudgetShare(edge, segmentId),
           ),
-        timeoutRate: edgeTimeoutRate(edge, segmentId, target),
+        timeoutRate: getEdgeTimeoutRate(edge, segmentId, target),
         waitMs: { p50: waitAt(TRACKS.p50), p99: waitAt(TRACKS.p99) },
         reach: getEdgeReach(
           edge,
