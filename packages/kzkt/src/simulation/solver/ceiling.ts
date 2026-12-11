@@ -110,7 +110,7 @@ export function serveRound(
   const next = designIndex.callersFirst
     ? nextLoads(designIndex, entries, NO_CEILINGS, rateFacts)
     : undefined;
-  const withRoom = poolsWithRoom(designIndex, rateState, pooled, holds);
+  const withRoom = findPoolsWithRoom(designIndex, rateState, pooled, holds);
   if (
     next &&
     isSameLoad(offered, next) &&
@@ -183,7 +183,7 @@ const isSameLoad = (
  * The pools that are faster than their node's rate by `CERTAINTY_MARGIN`, read
  * from the round's own walk.
  */
-const poolsWithRoom = (
+const findPoolsWithRoom = (
   designIndex: DesignIndex,
   rateState: RateState,
   pooled: readonly string[],

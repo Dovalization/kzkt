@@ -419,7 +419,6 @@
       "nodeExcess": 1,
       "nodeSearch": 1,
       "poolExcess": 1,
-      "poolsWithRoom": 1,
       "servedUnderCallerCeilings": 1,
       "sweptLoads": 1,
       "trialState": 1,
