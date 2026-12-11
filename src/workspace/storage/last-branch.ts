@@ -84,3 +84,22 @@ export const recallBranch = (branchKey: BranchKey): string | undefined => {
     return undefined;
   }
 };
+
+/**
+ * Carry the branch a design was last on to its new path, for a rename.
+ *
+ * The key holds the design path, so a rename leaves the old key behind. The
+ * new key takes exactly what the old one held: a branch when one was stored,
+ * and nothing when none was, so a branch remembered for an earlier design of
+ * that name does not open this one.
+ */
+export const moveRememberedBranch = (from: BranchKey, to: BranchKey): void => {
+  const branch = recallBranch(from);
+  if (branch === undefined) {
+    forgetBranch(to);
+    return;
+  }
+
+  rememberBranch(to, branch);
+  forgetBranch(from);
+};

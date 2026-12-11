@@ -130,3 +130,33 @@ export const forgetRecent = (workspaceId: string, repositoryId: string): void =>
     return;
   }
 };
+
+/** A design's old name and its new one. §3 */
+export interface DesignRename {
+  from: string;
+  to: string;
+}
+
+/**
+ * Carry a design's opens to its new name, for a rename.
+ *
+ * An open recorded under the new name before is dropped: it was a different
+ * design, and two rows under one name would be one design twice.
+ */
+export const renameRecent = (
+  workspaceId: string,
+  repositoryId: string,
+  { from, to }: DesignRename,
+): void => {
+  const isOpenOf = (entry: Opened, design: string): boolean =>
+    entry.repositoryId === repositoryId && entry.design === design;
+  const renamed = read(workspaceId)
+    .filter((entry) => !isOpenOf(entry, to))
+    .map((entry) => (isOpenOf(entry, from) ? { ...entry, design: to } : entry));
+
+  try {
+    localStorage.setItem(key(workspaceId), JSON.stringify(renamed));
+  } catch {
+    return;
+  }
+};

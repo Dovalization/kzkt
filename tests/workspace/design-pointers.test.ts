@@ -1,0 +1,94 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  type BranchKey,
+  moveRememberedBranch,
+  recallBranch,
+  rememberBranch,
+} from "@/workspace/storage/last-branch";
+import { recallRecent, rememberOpen, renameRecent } from "@/workspace/storage/recent";
+
+/**
+ * The two pointers that name a design, after a rename. Plan 4, step 1.
+ *
+ * A `Map` stands in for `localStorage`, because the `node` project has none.
+ */
+
+const storeIn = (entries: Map<string, string>) => ({
+  getItem: (name: string) => entries.get(name) ?? null,
+  setItem: (name: string, value: string) => {
+    entries.set(name, value);
+  },
+  removeItem: (name: string) => {
+    entries.delete(name);
+  },
+});
+
+const WORKSPACE = "test-user";
+const REPOSITORY = "github.com/acme/platform";
+
+const keyFor = (designPath: string): BranchKey => ({
+  workspaceId: WORKSPACE,
+  repositoryId: REPOSITORY,
+  designPath,
+});
+
+beforeEach(() => {
+  vi.stubGlobal("localStorage", storeIn(new Map()));
+});
+
+describe("the recent designs, after a rename", () => {
+  it("lists the design under its new name, in its old place", () => {
+    rememberOpen(WORKSPACE, REPOSITORY, "checkout", 1);
+    rememberOpen(WORKSPACE, REPOSITORY, "payments", 2);
+
+    renameRecent(WORKSPACE, REPOSITORY, { from: "checkout", to: "checkout-v2" });
+
+    expect(recallRecent(WORKSPACE, 5)).toEqual([
+      { repositoryId: REPOSITORY, design: "payments" },
+      { repositoryId: REPOSITORY, design: "checkout-v2" },
+    ]);
+  });
+
+  it("drops an older open of a design that had the new name", () => {
+    rememberOpen(WORKSPACE, REPOSITORY, "checkout-v2", 1);
+    rememberOpen(WORKSPACE, REPOSITORY, "checkout", 2);
+
+    renameRecent(WORKSPACE, REPOSITORY, { from: "checkout", to: "checkout-v2" });
+
+    expect(recallRecent(WORKSPACE, 5)).toEqual([
+      { repositoryId: REPOSITORY, design: "checkout-v2" },
+    ]);
+  });
+
+  it("leaves the same name in another repository alone", () => {
+    rememberOpen(WORKSPACE, "github.com/acme/other", "checkout", 1);
+    rememberOpen(WORKSPACE, REPOSITORY, "checkout", 2);
+
+    renameRecent(WORKSPACE, REPOSITORY, { from: "checkout", to: "checkout-v2" });
+
+    expect(recallRecent(WORKSPACE, 5)).toEqual([
+      { repositoryId: REPOSITORY, design: "checkout-v2" },
+      { repositoryId: "github.com/acme/other", design: "checkout" },
+    ]);
+  });
+});
+
+describe("the remembered branch, after a rename", () => {
+  it("moves to the new path and leaves the old key empty", () => {
+    rememberBranch(keyFor("checkout.design.yaml"), "experiment");
+
+    moveRememberedBranch(keyFor("checkout.design.yaml"), keyFor("checkout-v2.design.yaml"));
+
+    expect(recallBranch(keyFor("checkout-v2.design.yaml"))).toBe("experiment");
+    expect(recallBranch(keyFor("checkout.design.yaml"))).toBeUndefined();
+  });
+
+  it("stores nothing when nothing was stored, and clears what the new path held", () => {
+    rememberBranch(keyFor("checkout-v2.design.yaml"), "stale");
+
+    moveRememberedBranch(keyFor("checkout.design.yaml"), keyFor("checkout-v2.design.yaml"));
+
+    expect(recallBranch(keyFor("checkout-v2.design.yaml"))).toBeUndefined();
+  });
+});
