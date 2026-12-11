@@ -285,7 +285,7 @@ interface CapacityFix {
  *
  * A `setParam` names a PARAM key, and `affects` is the only thing saying which
  * key feeds which solver field. A hardcoded `"shardCount"` is wrong for
- * `stream.log`, whose dial is `partitions`, and since `buildDeclaredCapacity`
+ * `stream.log`, whose dial is `partitions`, and since `buildBaseline`
  * walks only declared keys it would write a param nobody reads — a fix that
  * reports success and changes nothing.
  */

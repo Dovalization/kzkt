@@ -121,7 +121,7 @@ const PARAM_VALUE_TYPE: Record<Param["kind"], string> = {
  * `sharding` block to hold it would hide a registry bug; the half that was
  * missing is the part where somebody is told.
  *
- * The kind is checked as well as the key, because `buildDeclaredCapacity` guards
+ * The kind is checked as well as the key, because `buildBaseline` guards
  * on `spec.kind !== "number" || typeof value !== "number"` and drops anything
  * that fails it — so `hitRate: "high"` is exactly as inert as a key that does
  * not exist, and exactly as quiet.

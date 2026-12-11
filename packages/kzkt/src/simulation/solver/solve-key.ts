@@ -18,7 +18,7 @@ import type { SolveInput } from "kzkt/simulation/output";
 /**
  * The same node with its text params dropped.
  *
- * Invariant 10: text never reaches the solver, and `buildDeclaredCapacity` enforces
+ * Invariant 10: text never reaches the solver, and `buildBaseline` enforces
  * it. So two designs differing only in an "implementation notes" field have the
  * same answer, and a key that separates them is a guaranteed miss for no reason.
  * It was a real one — every keystroke in that textarea re-solved the design AND
@@ -34,7 +34,7 @@ import type { SolveInput } from "kzkt/simulation/output";
  * now lands on the same entry.
  *
  * Enum and boolean params are NOT dropped. The solver ignores them today only
- * because `buildDeclaredCapacity` guards on `kind !== "number"`, which is a fact
+ * because `buildBaseline` guards on `kind !== "number"`, which is a fact
  * about the implementation rather than a decision like invariant 10 — dropping
  * them would turn making an enum matter into a stale-cache bug.
  */

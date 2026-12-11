@@ -124,7 +124,7 @@ export function resolveCapacity(
   node: NodeInstance,
   component: ComponentDefinition | undefined,
 ): ResolvedCapacity {
-  return withSolverDefaults(component ? buildDeclaredCapacity(node, component) : {});
+  return withSolverDefaults(component ? buildBaseline(node, component) : {});
 }
 
 /**
@@ -158,7 +158,7 @@ const buildDeclaredOverrides = (
   return overrides;
 };
 
-const buildDeclaredCapacity = (node: NodeInstance, component: ComponentDefinition): Baseline => {
+const buildBaseline = (node: NodeInstance, component: ComponentDefinition): Baseline => {
   const overrides = buildDeclaredOverrides(node, component);
 
   return [...overrides].reduce(
@@ -214,7 +214,7 @@ const getServers = (capacity: Baseline, derivedRps: number | undefined): number 
  * The clamps live here too, and they are the last line rather than the only
  * one: this is the single point both sources of a number pass through — the
  * registry's own `baseline`, and a user's `params` override merged over it by
- * `buildDeclaredCapacity` — so one clamp here defends against both.
+ * `buildBaseline` — so one clamp here defends against both.
  *
  * The bounds come from `SOLVER_FIELD_DOMAIN` rather than being spelled here.
  * They used to be spelled here, for `shardCount` and `keySkew` only, and that
