@@ -78,7 +78,7 @@ const finiteRoomLoss = (servers: number, places: number, load: number): number =
         }),
       );
       console.log(
-        `  ${String(places).padStart(24)} |  ${percent(finiteRoomLoss(servers, places, load))} |           ${percent(refused)} | ${percent(1 - board.servedRps / board.offeredRps)}`,
+        `  ${String(places).padStart(24)} |  ${percent(finiteRoomLoss(servers, places, load))} |           ${percent(refused)} | ${percent(1 - board.throughputRps / board.offeredRps)}`,
       );
     });
   });

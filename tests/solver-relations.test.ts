@@ -123,7 +123,7 @@ describe("a change that names nothing new changes no figure", () => {
       design.nodes.forEach((node) => {
         const before = base.nodes[node.id];
         const after = other.nodes[isRenamed(node.id)];
-        expectClose([after?.servedRps ?? Number.NaN], [before?.servedRps ?? Number.NaN]);
+        expectClose([after?.throughputRps ?? Number.NaN], [before?.throughputRps ?? Number.NaN]);
       });
     });
 
@@ -342,7 +342,7 @@ describe("a caller in front of a full target, with one attempt (item 26 of MODEL
     "at %s rps, refuses nothing at its own door while its threads hold what the target admits",
     (rps) => {
       const caller = solveFullTarget(rps).nodes.caller;
-      expect(caller?.servedRps).toBeCloseTo(rps, 6);
+      expect(caller?.throughputRps).toBeCloseTo(rps, 6);
     },
   );
 });
@@ -378,7 +378,7 @@ describe("with no target that refuses, a refused call changes no figure", () => 
   it.each(starters)("$id at 1×", ({ id, design, workload }) => {
     const result = solveAt(design, 1, workload);
     const nodes = Object.values(result.nodes);
-    expect(nodes.filter((node) => node.servedRps < node.offeredRps)).toEqual([]);
+    expect(nodes.filter((node) => node.throughputRps < node.offeredRps)).toEqual([]);
     expect(headline(result)).toEqual(STARTER_HEADLINES_AT_1X[id]);
   });
 });

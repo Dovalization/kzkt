@@ -173,13 +173,13 @@ export interface ErrorBreakdown {
 export interface NodeState {
   /** Totals across all segments. */
   offeredRps: number;
-  servedRps: number;
+  throughputRps: number;
   /**
    * The breakdown. This is what the vector buys beyond extensibility:
    * "at 320%, of which 78% is analytics reads" is a finding that points at a
    * fix. A scalar can never produce it.
    */
-  bySegment?: Record<string, { offeredRps: number; servedRps: number; errorRate: number }>;
+  bySegment?: Record<string, { offeredRps: number; throughputRps: number; errorRate: number }>;
   utilisation: number; // >1 means saturated
   queueDepth: number;
   /**

@@ -202,7 +202,7 @@ drain and the pool wait.
 | "segment", in the workload panel                                                                                     | "request class"                                                               | 6    |
 | "traffic multiplier", in the documents                                                                               | "traffic factor"                                                              | 6    |
 | `acceptedRps`                                                                                                        | `admittedRps`                                                                 | 4    |
-| `servedRps`, `served`, and "served rate" in prose                                                                    | `throughputRps`, and "throughput" in prose                                    | 4, 6 |
+| `served`, and "served rate" in prose                                                                                 | "throughput" in prose                                                         | 6    |
 | `latencyMs` and `latencyBreakdownMs`, the fields of a node's output                                                  | `latencyP99Ms`, `latencyP99BreakdownMs`                                       | 6    |
 | `downstreamMs`, `downstreamP50Ms`, in the solver                                                                     | `callWaitP99Ms`, `callWaitP50Ms`                                              | 4    |
 | `downstreamMs`, in the latency breakdown                                                                             | `callWaitMs`                                                                  | 6    |

@@ -84,7 +84,7 @@ const solveEachLevel = (): Solve[] => {
               node.status,
               node.replicas,
               node.offeredRps,
-              node.servedRps,
+              node.throughputRps,
               node.latencyP50Ms,
               node.latencyMs,
             ],

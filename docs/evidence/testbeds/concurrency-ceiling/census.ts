@@ -234,7 +234,7 @@ REGIMES.forEach((regime) => {
   const threads =
     (entryService.params?.["concurrency"] ?? capacity.concurrency) * entryService.replicas;
   const holdMs = toMean(state.latencyP50Ms, state.latencyMs);
-  const held = (state.servedRps * holdMs) / 1000;
+  const held = (state.throughputRps * holdMs) / 1000;
   if (held <= threads) return;
 
   const measured = simulate(regime, EVENT_SIMULATION_SEED).get(entryService.id);

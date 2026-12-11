@@ -106,7 +106,7 @@ export function solve(
           servedBySegment,
           offeredRps,
           writeRps,
-          servedRps: sumRps(servedBySegment),
+          throughputRps: sumRps(servedBySegment),
           utilisation: capacity.effectiveRps > 0 ? chargedRps / capacity.effectiveRps : 0,
           concurrencyLimit: entry.resolved.concurrency * replicas,
         },

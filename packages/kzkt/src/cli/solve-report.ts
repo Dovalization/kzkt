@@ -156,7 +156,7 @@ const buildNodeRow = (
     };
   }
 
-  const served = formatRate(state.servedRps);
+  const served = formatRate(state.throughputRps);
   const offered = formatRate(state.offeredRps);
   return {
     id: node.id,

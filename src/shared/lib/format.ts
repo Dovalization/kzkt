@@ -52,7 +52,7 @@ export const isFailing = (state: { errorRate: number }): boolean => state.errorR
 /**
  * What fraction of what arrived never got served.
  *
- * `offeredRps - servedRps` over offered. Admission control opens that gap —
+ * `offeredRps - throughputRps` over offered. Admission control opens that gap —
  * `shedAbove` rejects past a threshold rather than queueing forever — and this
  * was computed on every solve and displayed on no surface at all until the hover
  * reveal, so a node dropping 40% of its traffic said so nowhere.
@@ -61,8 +61,8 @@ export const isFailing = (state: { errorRate: number }): boolean => state.errorR
  * reveal and the inspector both print it, and two derivations of one quantity is
  * how they end up disagreeing.
  */
-export const shedFraction = (state: { offeredRps: number; servedRps: number }): number =>
-  state.offeredRps > 0 ? Math.max(0, state.offeredRps - state.servedRps) / state.offeredRps : 0;
+export const shedFraction = (state: { offeredRps: number; throughputRps: number }): number =>
+  state.offeredRps > 0 ? Math.max(0, state.offeredRps - state.throughputRps) / state.offeredRps : 0;
 
 const MILLISECONDS = { scale: 1, suffix: "ms" } as const;
 

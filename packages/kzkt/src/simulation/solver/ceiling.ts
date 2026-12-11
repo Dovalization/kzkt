@@ -381,7 +381,7 @@ interface PoolCeilingSolution {
   hasCallerHeldAtFullNode: boolean;
 }
 
-type PoolTrial = (servedRps: number) => Point;
+type PoolTrial = (throughputRps: number) => Point;
 
 /**
  * Every ceiling of one round, callees first.
@@ -478,12 +478,12 @@ function solveCeilings(
     const isNearSwitch = (switches: readonly Switch[]): boolean =>
       switches.some(({ load, at }) => at > load && at * (1 - 2 * STEP_MARGIN) < load);
 
-    return (servedRps) => {
+    return (throughputRps) => {
       waits.on ??= listWaitedOnNodeIds(designIndex, nodeId);
       const request = {
         served: servedInTrial,
         nodeId,
-        nodeRates: scaleRates(offeredRates, servedRps / offeredTotal),
+        nodeRates: scaleRates(offeredRates, throughputRps / offeredTotal),
         waitedOn: waits.on,
       };
       const open = buildTrialState(designIndex, entries, rateState, getCachedAmplification, {
@@ -494,7 +494,7 @@ function solveCeilings(
         nodeId,
         ...open.pending.map((callee) => callee.nodeId),
       ]);
-      const excess = getPoolExcessRps(threads, holdMs, servedRps);
+      const excess = getPoolExcessRps(threads, holdMs, throughputRps);
       const hasTightCallee = open.pending.some(
         (callee, index) =>
           getPoolExcessRps(callee.threads, openHolds[index] ?? 0, callee.ask) <
@@ -508,7 +508,7 @@ function solveCeilings(
       const calleesKeepUpAbove = (): boolean => {
         const above = buildTrialState(designIndex, entries, rateState, getCachedAmplification, {
           ...request,
-          nodeRates: scaleRates(offeredRates, servedRps / (1 - STEP_MARGIN) / offeredTotal),
+          nodeRates: scaleRates(offeredRates, throughputRps / (1 - STEP_MARGIN) / offeredTotal),
           ceilingBelow: getKnownPoolCeilingBelow,
         });
         if (isNearSwitch(above.switches)) return false;
@@ -544,7 +544,7 @@ function solveCeilings(
         });
       }
       if (isOpenTrialEnough || excess < 0)
-        return { trialRps: servedRps, excess, switches: open.switches };
+        return { trialRps: throughputRps, excess, switches: open.switches };
 
       const exact = buildTrialState(designIndex, entries, rateState, getCachedAmplification, {
         ...request,
@@ -553,8 +553,8 @@ function solveCeilings(
 
       const [exactHoldMs = 0] = listEffectiveHoldingTimeMeanMs(designIndex, exact, [nodeId]);
       return {
-        trialRps: servedRps,
-        excess: getPoolExcessRps(threads, exactHoldMs, servedRps),
+        trialRps: throughputRps,
+        excess: getPoolExcessRps(threads, exactHoldMs, throughputRps),
         switches: exact.switches,
       };
     };

@@ -180,8 +180,8 @@ describe("designs at three times the corpus's size", () => {
     const checkout = result.nodes.checkout;
 
     expect(isSettled(result)).toBe(true);
-    expect(checkout?.servedRps).toBeLessThan(1000);
-    expect(checkout?.servedRps).toBeLessThan(checkout?.offeredRps ?? 0);
+    expect(checkout?.throughputRps).toBeLessThan(1000);
+    expect(checkout?.throughputRps).toBeLessThan(checkout?.offeredRps ?? 0);
     expect(result.nodes.payments?.status).toBe("healthy");
     expect(result.edges["checkout-payments"]?.amplification ?? 0).toBeLessThan(1.01);
   });

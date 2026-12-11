@@ -112,7 +112,7 @@ describe("importTraces", () => {
       { components: COMPONENTS },
     );
 
-    const checkoutServed = solution.nodes[checkout?.id ?? ""]?.servedRps ?? 0;
+    const checkoutServed = solution.nodes[checkout?.id ?? ""]?.throughputRps ?? 0;
     const inventoryOffered = solution.nodes[inventory?.id ?? ""]?.offeredRps ?? 0;
     expect(checkoutServed).toBeGreaterThan(0);
     expect(inventoryOffered).toBeCloseTo(3 * checkoutServed, 6);

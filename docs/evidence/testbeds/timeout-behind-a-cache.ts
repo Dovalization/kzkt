@@ -130,13 +130,13 @@ const [measuredFront, measuredOrigin] = [measured.get("front"), measured.get("or
 if (!measuredFront || !measuredOrigin) throw new Error("no measure for the front or the origin");
 
 // Each miss that the origin serves is too late, and each one that it refuses fails at once.
-const originServedShare = origin.servedRps / front.offeredRps;
-const originRefusedShare = (origin.offeredRps - origin.servedRps) / front.offeredRps;
+const originServedShare = origin.throughputRps / front.offeredRps;
+const originRefusedShare = (origin.offeredRps - origin.throughputRps) / front.offeredRps;
 
 console.log(`At ${String(RPS)} rps, the origin is offered ${origin.offeredRps.toFixed(0)} rps.\n`);
 console.log("Board:");
 console.log(
-  `  origin: serves ${origin.servedRps.toFixed(0)} rps, p50 ${origin.latencyP50Ms.toFixed(0)} ms, p99 ${origin.latencyMs.toFixed(0)} ms`,
+  `  origin: serves ${origin.throughputRps.toFixed(0)} rps, p50 ${origin.latencyP50Ms.toFixed(0)} ms, p99 ${origin.latencyMs.toFixed(0)} ms`,
 );
 console.log(
   `  cdn: p50 ${cdn.latencyP50Ms.toFixed(1)} ms, p99 ${cdn.latencyMs.toFixed(0)} ms. One log-normal through the two puts ${percent(fittedExceedance)} above ${String(TIMEOUT_MS)} ms`,

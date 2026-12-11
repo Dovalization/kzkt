@@ -99,13 +99,13 @@ interface Headline {
   p99Ms: number;
   errorRate: number;
   /** Requests per second that actually succeed — `totalRps` net of failures. */
-  servedRps: number;
+  throughputRps: number;
 }
 
 export const headline = (system: SolveResult["system"]): Headline => ({
   p99Ms: system.p99,
   errorRate: system.errorRate,
-  servedRps: system.totalRps * (1 - system.errorRate),
+  throughputRps: system.totalRps * (1 - system.errorRate),
 });
 
 /**
@@ -120,7 +120,7 @@ export const headline = (system: SolveResult["system"]): Headline => ({
  * the end of it.
  */
 export const servesLess = (before: SolveResult["system"], after: SolveResult["system"]): boolean =>
-  headline(after).servedRps < headline(before).servedRps;
+  headline(after).throughputRps < headline(before).throughputRps;
 
 /** What clicking "Preview fix" found — a resolved preview, or the message a
  *  caught `FixUnreachable` carries. */
@@ -386,7 +386,7 @@ function PreviewReadings({ preview }: { preview: Preview }) {
       />
       <Reading
         label="served"
-        value={`${formatRps(before.servedRps)} → ${formatRps(after.servedRps)}`}
+        value={`${formatRps(before.throughputRps)} → ${formatRps(after.throughputRps)}`}
         isWorse={servesLess(preview.currentSystem, preview.resultingSystem)}
       />
     </div>

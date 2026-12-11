@@ -82,7 +82,7 @@ const callerEdges = (regime: Regime) => {
     const state = nodes[id];
     if (!state) throw new Error(`the board has no ${id}`);
     return {
-      servedRps: state.servedRps,
+      throughputRps: state.throughputRps,
       answeredRps: state.offeredRps * (1 - state.errorRate),
       latencyP50Ms: state.latencyP50Ms,
       latencyMs: state.latencyMs,
@@ -158,7 +158,7 @@ describe("the shared wait, against relations that hold with no right answer to c
   OFFERS.forEach((offers) =>
     it(`never serves less at a caller with more threads, at ${offers.join("/")} rps`, () => {
       const servedByThreads = [16, 32, 64, 128, 256, 512, 1024].map(
-        (threads) => callerEdges(regimeAt(offers, [threads, 128]))[0]?.servedRps ?? 0,
+        (threads) => callerEdges(regimeAt(offers, [threads, 128]))[0]?.throughputRps ?? 0,
       );
 
       servedByThreads
@@ -180,8 +180,8 @@ describe("the shared wait, against relations that hold with no right answer to c
           callers.forEach((caller, callerIndex) => {
             const before = byRate[index]?.[callerIndex];
             expectNotLower(
-              caller.servedRps,
-              before?.servedRps ?? 0,
+              caller.throughputRps,
+              before?.throughputRps ?? 0,
               `served, step ${String(index + 1)}`,
             );
             expectNotLower(

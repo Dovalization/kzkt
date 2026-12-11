@@ -18,7 +18,7 @@ import type { Finding, NodeState } from "kzkt/simulation/output";
  */
 const state = (over: Partial<NodeState> = {}): NodeState => ({
   offeredRps: 2000,
-  servedRps: 2000,
+  throughputRps: 2000,
   utilisation: 0.11,
   queueDepth: 0,
   latencyMs: 79.7,
@@ -272,7 +272,7 @@ describe("what a card says when something is wrong", () => {
       status: "shedding",
       utilisation: 0.92,
       offeredRps: 2000,
-      servedRps: 1700,
+      throughputRps: 1700,
     });
     const [badge] = buildStatusBadges(shedding);
 
@@ -288,7 +288,7 @@ describe("what a card says when something is wrong", () => {
       utilisation: 0.64,
       queueDepth: 12,
       offeredRps: 2000,
-      servedRps: 1500,
+      throughputRps: 1500,
     });
     const groups = buildStatusBadgeGroups(full);
     const [badge] = buildStatusBadges(full);
@@ -315,7 +315,7 @@ describe("what a card says when something is wrong", () => {
       status: "saturated",
       utilisation: 3.2,
       errorRate: 0.59,
-      servedRps: 500,
+      throughputRps: 500,
       queueDepth: 1000,
       skewPenalty: 4,
     });

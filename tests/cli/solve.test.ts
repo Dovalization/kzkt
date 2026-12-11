@@ -115,8 +115,8 @@ const expectTheSolvesFigures = (output: string, text: string) => {
 
     expect(row.status).toBe(state.status);
     // Printed whole at 100 rps and above, to a tenth below.
-    const precision = state.servedRps >= 100 ? 0.5 : 0.05;
-    expect(Math.abs(asNumber(served) - state.servedRps)).toBeLessThanOrEqual(precision);
+    const precision = state.throughputRps >= 100 ? 0.5 : 0.05;
+    expect(Math.abs(asNumber(served) - state.throughputRps)).toBeLessThanOrEqual(precision);
     expect(Math.abs(asNumber(offered) - state.offeredRps)).toBeLessThanOrEqual(precision);
     expect(Math.abs(Number.parseFloat(row.errors) - state.errorRate * 100)).toBeLessThanOrEqual(
       0.005,

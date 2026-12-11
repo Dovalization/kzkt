@@ -367,7 +367,7 @@ describe("the checkout scenario's starter", () => {
     const ledger = result.nodes.ledger;
 
     expect(statuses(slos)).toEqual({ p99: "fail", errorRate: "fail" });
-    expect(ledger?.servedRps).toBeLessThan(ledger?.offeredRps ?? 0);
+    expect(ledger?.throughputRps).toBeLessThan(ledger?.offeredRps ?? 0);
     expect(result.system.errorRate).toBeGreaterThan(0.15);
   });
 
@@ -428,7 +428,7 @@ describe("the timeline scenario's starter", () => {
     const { result, slos } = solveStarter("timeline.fan-out", 2);
     const delivery = result.nodes.delivery;
 
-    expect(delivery?.servedRps).toBeLessThan(delivery?.offeredRps ?? 0);
+    expect(delivery?.throughputRps).toBeLessThan(delivery?.offeredRps ?? 0);
     expect(statuses(slos)).toEqual({ p99: "pass", errorRate: "pass" });
     // Eight milliseconds and four hundredths of a percent from rest, which is
     // the whole of what the header has to say about a fleet that is gone.
@@ -504,9 +504,9 @@ describe("the region scenario's starter", () => {
     const localApi = local.nodes.api;
 
     expect(splitApi?.status).toBe("queueing");
-    expect(splitApi?.servedRps).toBeLessThan(splitApi?.offeredRps ?? 0);
+    expect(splitApi?.throughputRps).toBeLessThan(splitApi?.offeredRps ?? 0);
     expect(localApi?.status).toBe("healthy");
-    expect(localApi?.servedRps).toBeCloseTo(localApi?.offeredRps ?? 0, 6);
+    expect(localApi?.throughputRps).toBeCloseTo(localApi?.offeredRps ?? 0, 6);
   });
 
   it("is met once the crossing stops being on the caller's clock", () => {

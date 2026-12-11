@@ -134,7 +134,7 @@ export interface SettledNode {
    * the same split the number was made from — see `writeCostMultiplier`.
    */
   writeRps: number;
-  servedRps: number;
+  throughputRps: number;
   utilisation: number;
   /**
    * Multiplied out across replicas here. `Baseline` states it per replica
@@ -328,7 +328,7 @@ const buildRequestClassStates = (
       segmentId,
       {
         offeredRps,
-        servedRps: settled.servedBySegment.get(segmentId) ?? 0,
+        throughputRps: settled.servedBySegment.get(segmentId) ?? 0,
         errorRate: errorShareByRequestClass.get(segmentId) ?? 0,
       },
     ]),
@@ -464,9 +464,9 @@ const getInFlight = (
   latencyBySegment: SegmentRates,
 ): number =>
   [...servedBySegment].reduce(
-    (sum, [segmentId, servedRps]) =>
+    (sum, [segmentId, throughputRps]) =>
       sum +
-      (servedRps *
+      (throughputRps *
         toMean(latencyP50BySegment.get(segmentId) ?? 0, latencyBySegment.get(segmentId) ?? 0)) /
         1000,
     0,
@@ -507,12 +507,12 @@ export const toNodeState = (
   // one doing work.
   const inFlight = getInFlight(settled.servedBySegment, latencyP50BySegment, latencyBySegment);
   const isPoolBound = canCeilingBind
-    ? isPoolAtLimit || (ceiling !== undefined && settled.servedRps >= ceiling.rps * (1 - 1e-6))
+    ? isPoolAtLimit || (ceiling !== undefined && settled.throughputRps >= ceiling.rps * (1 - 1e-6))
     : settled.concurrencyLimit > 0 && inFlight >= settled.concurrencyLimit;
 
   return {
     offeredRps: settled.offeredRps,
-    servedRps: settled.servedRps,
+    throughputRps: settled.throughputRps,
     bySegment: buildRequestClassStates(settled, errorShareByRequestClass),
     utilisation: settled.utilisation,
     queueDepth: toQueueDepth(inFlight, settled),

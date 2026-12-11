@@ -198,15 +198,15 @@ export const findSharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
         .reduce((sum, edge) => sum + pass.getLoadOn(edge, servedRates), 0);
     });
     const callers = callerIds.flatMap((nodeId, index): StepCaller[] => {
-      const servedRps = sumRps(settled.get(nodeId) ?? new Map<string, number>());
+      const throughputRps = sumRps(settled.get(nodeId) ?? new Map<string, number>());
       const demandRps = pass.getDemandRpsAt(nodeId);
-      if (demandRps === undefined || servedRps <= 0) return [];
+      if (demandRps === undefined || throughputRps <= 0) return [];
       return [
         {
           nodeId,
           threads: pass.threadsAt(nodeId),
           holdMs: holds[index] ?? 0,
-          callsPerRequest: (loads[index] ?? 0) / servedRps,
+          callsPerRequest: (loads[index] ?? 0) / throughputRps,
           demandRps,
           ...(networks[index] ? { network: networks[index] } : {}),
         },

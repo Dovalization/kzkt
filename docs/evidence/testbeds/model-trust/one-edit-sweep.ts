@@ -147,7 +147,7 @@ const dump = (): Solve[] => {
           nodes: Object.fromEntries(
             Object.entries(result.nodes).map(([nodeId, node]): [string, Figures] => [
               nodeId,
-              [node.status, node.offeredRps, node.servedRps, node.latencyMs, node.replicas],
+              [node.status, node.offeredRps, node.throughputRps, node.latencyMs, node.replicas],
             ]),
           ),
         };

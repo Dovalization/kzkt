@@ -97,7 +97,7 @@ const runTree = (spec: string): void => {
     healthy.eventSimulation.p50Ms,
     healthy.eventSimulation.p99Ms,
   );
-  const boardCeilingRps = solveOnBoard(regimeAt(OVERLOAD_RPS), "fanout").n0?.servedRps ?? 0;
+  const boardCeilingRps = solveOnBoard(regimeAt(OVERLOAD_RPS), "fanout").n0?.throughputRps ?? 0;
   const offeredRps = Math.round(boardCeilingRps * 1.4);
   const eventSimulationAnsweredRps = simulate(regimeAt(offeredRps), EVENT_SIMULATION_SEED).get(
     "n0",

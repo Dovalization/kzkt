@@ -41,7 +41,7 @@ for (const name of ROWS) {
   const board = solveOnBoard(regime, "fanout")[entryId];
   if (board) {
     console.log(
-      `${"board".padEnd(22)} offered ${board.offeredRps.toFixed(0).padStart(5)}  answered ${board.servedRps.toFixed(0).padStart(5)}  errors ${(board.errorRate * 100).toFixed(1).padStart(5)}%`,
+      `${"board".padEnd(22)} offered ${board.offeredRps.toFixed(0).padStart(5)}  answered ${board.throughputRps.toFixed(0).padStart(5)}  errors ${(board.errorRate * 100).toFixed(1).padStart(5)}%`,
     );
   }
   console.log(describe("open arrivals", entryOf(simulate(regime, EVENT_SIMULATION_SEED), entryId)));

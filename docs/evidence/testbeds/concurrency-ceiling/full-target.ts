@@ -107,7 +107,7 @@ console.log(
   ];
   if (!boardA || !boardB || !measuredA || !measuredB) throw new Error("no answer for a or b");
 
-  const boardTurnedAway = 1 - boardA.servedRps / boardA.offeredRps;
+  const boardTurnedAway = 1 - boardA.throughputRps / boardA.offeredRps;
   // Each request that a admits calls b once, so what a admits is what b is offered.
   const measuredTurnedAway = 1 - measuredB.offeredRps / measuredA.offeredRps;
   console.log(

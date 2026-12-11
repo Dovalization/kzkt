@@ -185,7 +185,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * That `latencyMs`, `utilisation` and every `status` were untouched by those two
  * is the useful part: they reach occupancy and nothing else.
  *
- * `servedRps`, at the same audit. `shedAbove` is described by `Baseline` as
+ * `throughputRps`, at the same audit. `shedAbove` is described by `Baseline` as
  * the utilisation where a component "begins shedding rather than queueing", and
  * nothing behaved: a store declaring `0.9` reported `shedding` from 90% while
  * serving every request. A shedder refuses work BEFORE saturation on purpose,
@@ -669,7 +669,7 @@ const at = (trafficFactor: number, design: Design = chain()): SolveInput => ({
 
 interface NodePin {
   offeredRps: number;
-  servedRps: number;
+  throughputRps: number;
   utilisation: number;
   latencyMs: number;
   queueDepth: number;
@@ -679,7 +679,7 @@ interface NodePin {
 const assertNode = (actual: NodeState | undefined, expected: NodePin): void => {
   if (!actual) throw new Error("expected node to be in the result");
   expect(actual.offeredRps).toBeCloseTo(expected.offeredRps, 6);
-  expect(actual.servedRps).toBeCloseTo(expected.servedRps, 6);
+  expect(actual.throughputRps).toBeCloseTo(expected.throughputRps, 6);
   expect(actual.utilisation).toBeCloseTo(expected.utilisation, 6);
   expect(actual.latencyMs).toBeCloseTo(expected.latencyMs, 6);
   expect(actual.queueDepth).toBeCloseTo(expected.queueDepth, 6);
@@ -701,7 +701,7 @@ describe("solver parity — the chain", () => {
     expect(isSettled(result)).toBe(true);
     assertNode(result.nodes.client, {
       offeredRps: 1000,
-      servedRps: 1000,
+      throughputRps: 1000,
       utilisation: 0,
       latencyMs: 69.22434288309799,
       queueDepth: 20.964042096192916,
@@ -709,7 +709,7 @@ describe("solver parity — the chain", () => {
     });
     assertNode(result.nodes.api, {
       offeredRps: 1000,
-      servedRps: 1000,
+      throughputRps: 1000,
       utilisation: 0.05555555555555555,
       latencyMs: 69.22434288309799,
       queueDepth: 0,
@@ -717,7 +717,7 @@ describe("solver parity — the chain", () => {
     });
     assertNode(result.nodes.db, {
       offeredRps: 3000,
-      servedRps: 3000,
+      throughputRps: 3000,
       utilisation: 0.25,
       latencyMs: 18.000000000006644,
       queueDepth: 0,
@@ -733,7 +733,7 @@ describe("solver parity — the chain", () => {
     expect(isSettled(result)).toBe(true);
     assertNode(result.nodes.client, {
       offeredRps: 2000,
-      servedRps: 2000,
+      throughputRps: 2000,
       utilisation: 0,
       latencyMs: 69.22435380337065,
       queueDepth: 41.92809037916811,
@@ -741,7 +741,7 @@ describe("solver parity — the chain", () => {
     });
     assertNode(result.nodes.api, {
       offeredRps: 2000,
-      servedRps: 2000,
+      throughputRps: 2000,
       utilisation: 0.1111111111111111,
       latencyMs: 69.22435380337065,
       queueDepth: 0,
@@ -749,7 +749,7 @@ describe("solver parity — the chain", () => {
     });
     assertNode(result.nodes.db, {
       offeredRps: 6000,
-      servedRps: 6000,
+      throughputRps: 6000,
       utilisation: 0.5,
       latencyMs: 18.000008114361236,
       queueDepth: 0,
@@ -765,7 +765,7 @@ describe("solver parity — the chain", () => {
     expect(isSettled(result)).toBe(true);
     assertNode(result.nodes.client, {
       offeredRps: 3000,
-      servedRps: 3000,
+      throughputRps: 3000,
       utilisation: 0,
       latencyMs: 69.29996780243825,
       queueDepth: 62.956393214427436,
@@ -773,7 +773,7 @@ describe("solver parity — the chain", () => {
     });
     assertNode(result.nodes.api, {
       offeredRps: 3000,
-      servedRps: 3000,
+      throughputRps: 3000,
       utilisation: 0.16666666666666666,
       latencyMs: 69.29996780243825,
       queueDepth: 0,
@@ -781,7 +781,7 @@ describe("solver parity — the chain", () => {
     });
     assertNode(result.nodes.db, {
       offeredRps: 9000,
-      servedRps: 9000,
+      throughputRps: 9000,
       utilisation: 0.75,
       latencyMs: 18.056193414816466,
       queueDepth: 0,
@@ -797,7 +797,7 @@ describe("solver parity — the chain", () => {
     expect(isSettled(result)).toBe(true);
     assertNode(result.nodes.client, {
       offeredRps: 8000,
-      servedRps: 8000,
+      throughputRps: 8000,
       utilisation: 0,
       latencyMs: 168.315247538253,
       queueDepth: 990.6128183488471,
@@ -805,7 +805,7 @@ describe("solver parity — the chain", () => {
     });
     assertNode(result.nodes.api, {
       offeredRps: 8000,
-      servedRps: 8000,
+      throughputRps: 8000,
       utilisation: 0.4444444444444444,
       latencyMs: 168.315247538253,
       queueDepth: 222.6128183488471,
@@ -813,7 +813,7 @@ describe("solver parity — the chain", () => {
     });
     assertNode(result.nodes.db, {
       offeredRps: 24000,
-      servedRps: 10800,
+      throughputRps: 10800,
       utilisation: 2,
       latencyMs: 120.63081073312094,
       queueDepth: 886.6726339762733,
@@ -829,7 +829,7 @@ describe("solver parity — the chain", () => {
     expect(isSettled(result)).toBe(true);
     assertNode(result.nodes.client, {
       offeredRps: 16000,
-      servedRps: 16000,
+      throughputRps: 16000,
       utilisation: 0,
       latencyMs: 171.76224205782557,
       queueDepth: 1997.7081128945606,
@@ -837,7 +837,7 @@ describe("solver parity — the chain", () => {
     });
     assertNode(result.nodes.api, {
       offeredRps: 16000,
-      servedRps: 16000,
+      throughputRps: 16000,
       utilisation: 0.8888888888888888,
       latencyMs: 171.76224205782557,
       queueDepth: 1229.7081128945606,
@@ -845,7 +845,7 @@ describe("solver parity — the chain", () => {
     });
     assertNode(result.nodes.db, {
       offeredRps: 48000,
-      servedRps: 10800,
+      throughputRps: 10800,
       utilisation: 4,
       latencyMs: 120.63081073312094,
       queueDepth: 886.6726339762733,
@@ -895,7 +895,7 @@ describe("solver parity — a cache in front of the store", () => {
     expect(isSettled(result)).toBe(true);
     assertNode(result.nodes.client, {
       offeredRps: 2000,
-      servedRps: 2000,
+      throughputRps: 2000,
       utilisation: 0,
       latencyMs: 67.28101149884273,
       queueDepth: 31.583705997583408,
@@ -903,7 +903,7 @@ describe("solver parity — a cache in front of the store", () => {
     });
     assertNode(result.nodes.api, {
       offeredRps: 2000,
-      servedRps: 2000,
+      throughputRps: 2000,
       utilisation: 0.1111111111111111,
       latencyMs: 67.28101149884273,
       queueDepth: 0,
@@ -911,7 +911,7 @@ describe("solver parity — a cache in front of the store", () => {
     });
     assertNode(result.nodes.db, {
       offeredRps: 599.9999999999999,
-      servedRps: 599.9999999999999,
+      throughputRps: 599.9999999999999,
       utilisation: 0.04999999999999999,
       latencyMs: 18,
       queueDepth: 0,
@@ -919,7 +919,7 @@ describe("solver parity — a cache in front of the store", () => {
     });
     assertNode(result.nodes.cache, {
       offeredRps: 6000,
-      servedRps: 6000,
+      throughputRps: 6000,
       utilisation: 0.06,
       latencyMs: 18,
       queueDepth: 23.4519020227756,
@@ -982,7 +982,7 @@ describe("solver parity — the capped cycle", () => {
     );
     assertNode(result.nodes.client, {
       offeredRps: 2000,
-      servedRps: 2000,
+      throughputRps: 2000,
       utilisation: 0,
       latencyMs: 543.7007623650696,
       queueDepth: 943.3601284426626,
@@ -990,7 +990,7 @@ describe("solver parity — the capped cycle", () => {
     });
     assertNode(result.nodes.api, {
       offeredRps: 23600,
-      servedRps: 17100,
+      throughputRps: 17100,
       utilisation: 1.3111111111111111,
       latencyMs: 543.7007623650696,
       queueDepth: 3072,
@@ -998,7 +998,7 @@ describe("solver parity — the capped cycle", () => {
     });
     assertNode(result.nodes.db, {
       offeredRps: 34200,
-      servedRps: 10800,
+      throughputRps: 10800,
       utilisation: 2.85,
       latencyMs: 429.48632793980556,
       queueDepth: 1024,
@@ -1051,7 +1051,7 @@ describe("solver parity — an event stream at its declared throughput", () => {
     expect(isSettled(result)).toBe(true);
     assertNode(result.nodes.log, {
       offeredRps: 2000,
-      servedRps: 2000,
+      throughputRps: 2000,
       utilisation: 0.05,
       latencyMs: 18,
       queueDepth: 0,
@@ -1065,7 +1065,7 @@ describe("solver parity — an event stream at its declared throughput", () => {
     expect(isSettled(result)).toBe(true);
     assertNode(result.nodes.log, {
       offeredRps: 16000,
-      servedRps: 16000,
+      throughputRps: 16000,
       utilisation: 0.4,
       latencyMs: 18,
       queueDepth: 0,
@@ -1093,8 +1093,8 @@ describe("solver parity — a retried tree past the ceiling of its root", () => 
         );
 
         expect(isSettled(result)).toBe(true);
-        expect(result.nodes.n0?.servedRps).toBeCloseTo(rootRps, 1);
-        expect(result.nodes.n1?.servedRps).toBeCloseTo(firstChildRps, 1);
+        expect(result.nodes.n0?.throughputRps).toBeCloseTo(rootRps, 1);
+        expect(result.nodes.n1?.throughputRps).toBeCloseTo(firstChildRps, 1);
         expect(result.nodes.n1?.errorRate).toBeCloseTo(0.0005, 5);
         expect(result.nodes.n1?.status).toBe("healthy");
       });

@@ -105,7 +105,7 @@ const dump = (file: string): void => {
               node.id,
               {
                 label: node.label ?? node.id,
-                servedRps: state.servedRps,
+                servedRps: state.throughputRps,
                 errorPercent: state.errorRate * 100,
                 p50Ms: state.latencyP50Ms,
                 p99Ms: state.latencyMs,

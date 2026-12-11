@@ -85,7 +85,7 @@ const reading = (harness: Harness, targetId: string): string => {
   );
   const targetBreak = ladder.find((point) => point.nodeId === targetId);
   const firstBreak = ladder[0];
-  const shed = target.offeredRps > 0 ? 1 - target.servedRps / target.offeredRps : 0;
+  const shed = target.offeredRps > 0 ? 1 - target.throughputRps / target.offeredRps : 0;
 
   return [
     `util ${percent(target.utilisation)}`,
@@ -105,7 +105,7 @@ const reading = (harness: Harness, targetId: string): string => {
 const nodeReading = (harness: Harness, nodeId: string, trafficFactor = 1): string => {
   const state = solveAt(harness, trafficFactor).nodes[nodeId];
   if (!state) return `no node ${nodeId}`;
-  const shed = state.offeredRps > 0 ? 1 - state.servedRps / state.offeredRps : 0;
+  const shed = state.offeredRps > 0 ? 1 - state.throughputRps / state.offeredRps : 0;
   return `${nodeId}: offered ${state.offeredRps.toFixed(0)} rps, util ${percent(state.utilisation)}, ${state.status}, p99 ${milliseconds(state.latencyMs)}, shed ${percent(shed)}, backlog ${state.queueDepth.toFixed(0)}, replicas ${state.replicas.toString()}`;
 };
 

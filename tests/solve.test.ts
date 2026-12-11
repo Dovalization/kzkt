@@ -84,7 +84,7 @@ describe("the milestone chain", () => {
     expect(result.nodes.db?.status).toBe("saturated");
     expect(result.nodes.db?.utilisation).toBeGreaterThan(1);
     expect(result.nodes.api?.status).toBe("healthy");
-    expect(result.nodes.api?.servedRps).toBeCloseTo(16000, 6);
+    expect(result.nodes.api?.throughputRps).toBeCloseTo(16000, 6);
   });
 
   it("carries the fan-out through, so the datastore sees three times the requests", () => {
@@ -118,11 +118,11 @@ describe("saturation", () => {
     const db = result.nodes.db;
     if (!db) throw new Error("db should be in the result");
 
-    expect(db.offeredRps).toBeGreaterThan(db.servedRps);
+    expect(db.offeredRps).toBeGreaterThan(db.throughputRps);
     // 90% of 12,000, not 12,000. `shedAbove: 0.9` is a behavioural claim —
     // this store refuses work before saturation to keep its latency bounded —
     // and the ceiling it actually operates at is the shed threshold.
-    expect(db.servedRps).toBeCloseTo(10800, 6);
+    expect(db.throughputRps).toBeCloseTo(10800, 6);
     expect(db.errorRate).toBeGreaterThan(0);
   });
 
@@ -137,11 +137,11 @@ describe("saturation", () => {
     const insideBand = solve(at(1.9), components).nodes.db;
 
     expect(belowThreshold?.utilisation).toBeLessThan(0.9);
-    expect(belowThreshold?.servedRps).toBeCloseTo(belowThreshold?.offeredRps ?? -1, 6);
+    expect(belowThreshold?.throughputRps).toBeCloseTo(belowThreshold?.offeredRps ?? -1, 6);
 
     expect(insideBand?.status).toBe("shedding");
     expect(insideBand?.utilisation).toBeLessThan(1);
-    expect(insideBand?.servedRps).toBeLessThan(insideBand?.offeredRps ?? 0);
+    expect(insideBand?.throughputRps).toBeLessThan(insideBand?.offeredRps ?? 0);
   });
 
   it("does not call a node shedding while it serves every request", () => {
@@ -180,7 +180,7 @@ describe("saturation", () => {
       if (!second) throw new Error("second should be in the result");
 
       expect(second.utilisation).toBe(shedAbove);
-      expect(second.servedRps).toBe(second.offeredRps);
+      expect(second.throughputRps).toBe(second.offeredRps);
       // Not a shedder. `healthy` is what a node ON its threshold reads now that
       // the status has no throughput branch — the tail is 62ms against a
       // declared 45, which the gauge and the p99 carry rather than the word.
@@ -206,7 +206,7 @@ describe("saturation", () => {
     // Shedding 600 of 11,400 and still on the congestion curve: 48 servers at
     // 95% inflate 18ms to 19.4, which is what a wide queue does.
     expect(shedding?.status).toBe("shedding");
-    expect(shedding?.servedRps).toBeLessThan(shedding?.offeredRps ?? 0);
+    expect(shedding?.throughputRps).toBeLessThan(shedding?.offeredRps ?? 0);
     expect(shedding?.latencyMs).toBeCloseTo(19.3974, 3);
 
     // At capacity the queue genuinely fills, and the plateau is the number the
@@ -259,8 +259,8 @@ describe("saturation", () => {
     const reading = ledgerAt(8000);
     const writing = ledgerAt(8000, "write");
 
-    expect(reading?.servedRps).toBeCloseTo(7200, 6);
-    expect(writing?.servedRps).toBeCloseTo(1800, 6);
+    expect(reading?.throughputRps).toBeCloseTo(7200, 6);
+    expect(writing?.throughputRps).toBeCloseTo(1800, 6);
     // The rate that arrived is untouched — what a write costs is charged
     // against capacity, never against the number the face reports.
     expect(writing?.offeredRps).toBeCloseTo(reading?.offeredRps ?? -1, 6);
@@ -283,7 +283,7 @@ describe("saturation", () => {
     // because neither is blocked and the status no longer speaks for
     // throughput. 85% of a primary against 21.25% of a fleet, and only the
     // first queues — on top of the 64ms a write's own tail declares.
-    expect(reading?.servedRps).toBe(writing?.servedRps);
+    expect(reading?.throughputRps).toBe(writing?.throughputRps);
     expect(reading?.utilisation).toBeCloseTo((writing?.utilisation ?? 0) / 4, 6);
     expect(reading?.latencyMs).toBeCloseTo(32.0, 3);
     expect(writing?.latencyMs).toBeCloseTo(67.9815, 3);
@@ -308,9 +308,9 @@ describe("saturation", () => {
     const db = solve(skewed, components).nodes.db;
     if (!db) throw new Error("db should be in the result");
 
-    expect(db.servedRps).toBeLessThan(db.offeredRps);
-    expect(db.bySegment?.bulk?.servedRps ?? 0).toBeCloseTo(
-      (db.bySegment?.thin?.servedRps ?? 0) * 3,
+    expect(db.throughputRps).toBeLessThan(db.offeredRps);
+    expect(db.bySegment?.bulk?.throughputRps ?? 0).toBeCloseTo(
+      (db.bySegment?.thin?.throughputRps ?? 0) * 3,
       6,
     );
   });
@@ -324,7 +324,7 @@ describe("saturation", () => {
     const api = solve(at(8, chain({ api: 6, db: 8 })), components).nodes.api;
 
     expect(api?.utilisation).toBeLessThan(0.95);
-    expect(api?.servedRps).toBeCloseTo(api?.offeredRps ?? -1, 6);
+    expect(api?.throughputRps).toBeCloseTo(api?.offeredRps ?? -1, 6);
   });
 
   it("inflates latency toward saturation rather than linearly", () => {
@@ -411,7 +411,7 @@ describe("saturation", () => {
       { components: new Map([...REGISTRY, [shedder.id, shedder]]) },
     );
 
-    expect(result.nodes.svc?.servedRps).toBeCloseTo(800, 6);
+    expect(result.nodes.svc?.throughputRps).toBeCloseTo(800, 6);
     expect(result.nodes.svc?.latencyMs).toBeCloseTo(112.68884279555071, 6);
   });
 
@@ -461,7 +461,7 @@ describe("saturation", () => {
     // Offered 8,000 against a 1,000 ceiling and a 100,000-deep queue. Served is
     // the ceiling exactly: the excess is already refused.
     expect(svc.offeredRps).toBeCloseTo(8000, 6);
-    expect(svc.servedRps).toBeCloseTo(1000, 6);
+    expect(svc.throughputRps).toBeCloseTo(1000, 6);
     expect(svc.errorRate).toBeGreaterThan(0.87);
   });
 });
@@ -737,10 +737,10 @@ describe("backpressure", () => {
     const allSlowApi = allSlow.nodes.api;
     const heldOnTheTotalRate = ((mostlyFastApi?.latencyP50Ms ?? 0) * 16000) / 1000;
 
-    expect(mostlyFastApi?.servedRps).toBeCloseTo(16000, 6);
+    expect(mostlyFastApi?.throughputRps).toBeCloseTo(16000, 6);
     expect(heldOnTheTotalRate).toBeGreaterThan(640);
     expect(mostlyFastApi?.status).toBe("healthy");
-    expect(allSlowApi?.servedRps).toBeLessThan(allSlowApi?.offeredRps ?? 0);
+    expect(allSlowApi?.throughputRps).toBeLessThan(allSlowApi?.offeredRps ?? 0);
   });
 });
 
@@ -1234,7 +1234,7 @@ describe("a fleet that answers the traffic", () => {
     expect(result.outcome).toBe("settled");
     expect(result.iterations).toBeGreaterThan(2 * 64);
     expect(result.iterations).toBeLessThanOrEqual(3 * 64);
-    expect(result.nodes.orders?.servedRps).toBeCloseTo(7050, -1);
+    expect(result.nodes.orders?.throughputRps).toBeCloseTo(7050, -1);
   });
 
   it("takes a last pass where no fleet moved and a full shared node leaves no steady state", () => {
@@ -1273,8 +1273,8 @@ describe("a fleet that answers the traffic", () => {
     expect(scaled.outcome).toBe("settled");
     expect(fixed.outcome).toBe("settled");
     expect(scaled.nodes.orders?.replicas).toBe(16);
-    expect(scaled.nodes.orders?.servedRps).toBe(fixed.nodes.orders?.servedRps);
-    expect(scaled.nodes.orders?.servedRps).toBeLessThan(scaled.nodes.orders?.offeredRps ?? 0);
+    expect(scaled.nodes.orders?.throughputRps).toBe(fixed.nodes.orders?.throughputRps);
+    expect(scaled.nodes.orders?.throughputRps).toBeLessThan(scaled.nodes.orders?.offeredRps ?? 0);
   });
 });
 
@@ -2376,7 +2376,7 @@ describe("the error breakdown", () => {
     const strained = solve(at(8, chain({ api: 6, db: 6 }, slowStore)), components).nodes.api;
 
     expect(comfortable?.errorBreakdown?.nodeRate).toBeCloseTo(0.0005, 6);
-    expect(strained?.servedRps).toBeLessThan(strained?.offeredRps ?? 0);
+    expect(strained?.throughputRps).toBeLessThan(strained?.offeredRps ?? 0);
     expect(strained?.errorBreakdown?.nodeRate ?? 0).toBeGreaterThan(0.25);
   });
 });
@@ -2618,7 +2618,7 @@ describe("occupancy, where the ceiling is slots", () => {
 
     // The relation itself, so a change to either side has to move both.
     expect(occupancy?.inFlight).toBeCloseTo(
-      ((node?.servedRps ?? 0) * (node?.latencyMs ?? 0)) / 1000,
+      ((node?.throughputRps ?? 0) * (node?.latencyMs ?? 0)) / 1000,
       6,
     );
   });
@@ -2784,7 +2784,7 @@ describe("a graph deeper than the iteration budget", () => {
 
     expect(isSettled(result)).toBe(true);
     expect(result.nodes.s69?.offeredRps).toBeGreaterThan(0);
-    expect(result.nodes.s69?.offeredRps).toBeCloseTo(result.nodes.s0?.servedRps ?? 0, 6);
+    expect(result.nodes.s69?.offeredRps).toBeCloseTo(result.nodes.s0?.throughputRps ?? 0, 6);
   });
 
   it("does not report a node under half load as over capacity", () => {

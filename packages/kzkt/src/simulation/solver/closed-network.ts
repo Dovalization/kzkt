@@ -121,7 +121,7 @@ export const getPoolWait = (
     }
     sums.isTailNegligible = offeredRps < poolRps && sums.weight < sums.total * NEGLIGIBLE;
   }
-  const answered = { servedRps: offeredRps, poolWaitShare: 0 };
+  const answered = { throughputRps: offeredRps, poolWaitShare: 0 };
   if (!sums.isTailNegligible) {
     const ratio = offeredRps / getClosedNetworkRps(network);
     if (ratio >= 1) return ZERO_POOL_WAIT;
@@ -134,7 +134,7 @@ export const getPoolWait = (
         sums.total += places.weight;
         sums.present += (threadCount + places.place) * places.weight;
       }
-      answered.servedRps = offeredRps * (1 - places.weight / sums.total);
+      answered.throughputRps = offeredRps * (1 - places.weight / sums.total);
       answered.poolWaitShare = places.waiting / (sums.total - places.weight);
     } else {
       const tail = (sums.weight * ratio) / (1 - ratio);
@@ -144,7 +144,7 @@ export const getPoolWait = (
     }
   }
   const responseMs =
-    answered.servedRps > 0 ? (sums.present / sums.total / answered.servedRps) * 1000 : 0;
+    answered.throughputRps > 0 ? (sums.present / sums.total / answered.throughputRps) * 1000 : 0;
   return {
     poolWaitMeanMs: Math.max(0, responseMs - serviceDemandMeanMs - callWaitMeanMs),
     poolWaitShare: answered.poolWaitShare,

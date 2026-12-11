@@ -134,10 +134,10 @@ describe("a caller of a store that declares its servers", () => {
     };
 
     const servedRates = LEVELS_ACROSS_THE_RATE_OF_THE_STORE.map(
-      (trafficFactor) => solvedNode(design, scenario.workload, "api", trafficFactor).servedRps,
+      (trafficFactor) => solvedNode(design, scenario.workload, "api", trafficFactor).throughputRps,
     );
 
-    expect(servedRates.every((servedRps) => servedRps > 0)).toBe(true);
+    expect(servedRates.every((throughputRps) => throughputRps > 0)).toBe(true);
     expect(figuresThatFall(servedRates, 0.01)).toEqual([]);
   });
 });
@@ -279,7 +279,7 @@ describe("a node with threads to spare, whose rate gives it a part of a server",
     const gateway = solvedNode(design, oneSegmentOfReads(arrivalRps), "gateway", 1);
 
     expect(gateway.status).toBe("healthy");
-    expect(gateway.servedRps).toBeGreaterThan(arrivalRps * 0.99);
+    expect(gateway.throughputRps).toBeGreaterThan(arrivalRps * 0.99);
   });
 });
 

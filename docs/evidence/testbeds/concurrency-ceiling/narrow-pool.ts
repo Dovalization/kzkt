@@ -58,7 +58,7 @@ console.log("   load   board refused   p50     p99   | event simulation refused 
   const board = solveOnBoard(regime, "fanout").a;
   const measured = simulate(regime, EVENT_SIMULATION_SEED).get("a");
   if (!board || !measured) throw new Error("no answer for a");
-  const boardRefused = 1 - board.servedRps / board.offeredRps;
+  const boardRefused = 1 - board.throughputRps / board.offeredRps;
   const measuredRefused = 1 - measured.answeredRps / measured.offeredRps;
   console.log(
     `   ${load.toFixed(2)}   ${percent(boardRefused).padStart(13)} ${board.latencyP50Ms.toFixed(0).padStart(6)} ${board.latencyMs.toFixed(0).padStart(7)}   | ${percent(measuredRefused).padStart(24)} ${measured.p50Ms.toFixed(0).padStart(6)} ${measured.p99Ms.toFixed(0).padStart(7)}`,

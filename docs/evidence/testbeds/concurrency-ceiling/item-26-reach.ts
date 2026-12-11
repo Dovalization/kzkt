@@ -59,7 +59,7 @@ const rows = shipped.flatMap(({ name, design, workload }) =>
     return design.nodes.flatMap((node) => {
       const state = result.nodes[node.id];
       if (!state?.ceilingTrace) return [];
-      const callerRefused = 1 - state.servedRps / state.offeredRps;
+      const callerRefused = 1 - state.throughputRps / state.offeredRps;
       const threads = term(state.ceilingTrace, "threads");
       const meanHoldMs = term(state.ceilingTrace, "meanHold");
       const fullTargets = design.edges.flatMap((edge) => {
@@ -67,9 +67,10 @@ const rows = shipped.flatMap(({ name, design, workload }) =>
         const target = result.nodes[edge.to.node];
         const edgeState = result.edges[edge.id];
         if (!target || !edgeState || target.offeredRps <= 0) return [];
-        const targetRefused = 1 - target.servedRps / target.offeredRps;
+        const targetRefused = 1 - target.throughputRps / target.offeredRps;
         if (targetRefused < 0.005) return [];
-        const callsPerRequest = state.servedRps > 0 ? edgeState.baseRps / state.servedRps : 0;
+        const callsPerRequest =
+          state.throughputRps > 0 ? edgeState.baseRps / state.throughputRps : 0;
         const waits = Object.values(edgeState.bySegment ?? {}).map((segment) => segment.waitMs);
         const waitP50 = waits[0]?.p50 ?? 0;
         const waitP99 = waits[0]?.p99 ?? 0;
@@ -194,7 +195,7 @@ console.table(
       : 1 - measured.answeredRps / measured.offeredRps;
     return {
       node: id,
-      boardRefuses: asPercent(1 - boardState.servedRps / boardState.offeredRps),
+      boardRefuses: asPercent(1 - boardState.throughputRps / boardState.offeredRps),
       measuredRefuses: asPercent(measuredRefused),
       boardP50Ms: Math.round(boardState.latencyP50Ms),
       measuredP50Ms: Math.round(measured.p50Ms),

@@ -36,7 +36,7 @@ export interface CeilingSearchRoot {
  * caller or the node itself needed it.
  */
 export interface PoolSearch {
-  getTrial: ((servedRps: number) => Point) | undefined;
+  getTrial: ((throughputRps: number) => Point) | undefined;
   /** No ceiling lies below any rate up to this one. */
   clearTo: number;
   keepsUp?: Point;

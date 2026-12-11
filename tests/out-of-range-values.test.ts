@@ -28,7 +28,7 @@ interface Case {
 
 const NODE_FIGURES = [
   "offeredRps",
-  "servedRps",
+  "throughputRps",
   "utilisation",
   "queueDepth",
   "latencyMs",
