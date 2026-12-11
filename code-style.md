@@ -1309,16 +1309,17 @@ Avoid interpolating raw ids into `querySelector`. Prefer refs keyed by id. If se
 
 ### Keep Import Groups Predictable
 
-Use this import order:
+Use this import order. `simple-import-sort` in `eslint.config.ts` sorts the groups, so a fix puts them back:
 
-1. `"use client"` directive
-2. React and Next.js
-3. Third-party packages
-4. Internal `@/` imports
-5. Type-only imports
+1. The `"use client"` directive, when the file has one
+2. Side-effect imports, alone, such as `import "server-only"`
+3. React and Next.js
+4. Third-party packages
+5. Internal `@/` imports
 6. Relative sibling imports
+7. Imports of types only
 
-Use `import type` for type-only imports.
+Mark a type with `type`. An import that holds only types is `import type { … }`. An import that also holds a value marks each type inline: `import { type DesignStore, createDesignStore }`.
 
 Use `@/` for imports across directories. Use relative imports for sibling files inside the same feature folder.
 
@@ -1340,7 +1341,7 @@ src/<context>/storage/ -> that context's persistence  (impure seam)
 src/<context>/store.ts -> that context's client state (impure seam)
 src/shared/lib/*       -> this app's shared vocabulary
 src/shared/utils/*     -> liftable into any project unchanged
-src/shared/infra/*     -> env, database, auth            (impure)
+src/shared/infra/*     -> env, auth, sign-in             (impure)
 src/components/*       -> ALL React, by feature
 src/components/ui/*    -> generic primitives
 ```
@@ -1350,29 +1351,32 @@ context owns the decision it encodes, not when it happens to be imported from th
 
 ### Enforce Import Boundaries
 
-Boundary rules should be enforced by import-linter or ESLint import rules, not left to review memory.
+ESLint enforces the boundaries, not review memory: `no-restricted-imports` for layers and packages, and `import/no-restricted-paths` for the seams inside a context.
 
 Expected ownership direction:
 
 ```txt
-app route -> game boundary -> screen -> module component -> shared/ui
-context -> store -> engine
-views -> store/context/shared data
+app/        -> components/ -> a context (src/<context>/) -> the engine (kzkt/…)
+components/ -> render/     (a resolved BoardViewState, one way)
+a seam (storage/, store.ts, interaction/, cache.ts) -> its context's pure side
 ```
 
 Forbidden directions should be explicit:
 
 ```txt
-context -> app
-context -> components
-context -> render
-context -> another context's storage/ store.ts / interaction/
-context -> shared/infra
-context -> React, Pixi, zustand, Prisma, node:*
-render  -> app
-render  -> components
-render  -> any store
+context  -> app
+context  -> components
+context  -> render
+context  -> another context's storage/
+context  -> shared/infra
+context  -> React, Pixi, zustand, node:*
+render   -> app
+render   -> components
+render   -> any store
+store.ts -> render
 ```
+
+ESLint's own list, `eslint-suppressions.json`, counts what breaks one of these today. Like the legacy list, it only gets shorter.
 
 Two things make this stronger than the usual folder fence.
 
@@ -1395,7 +1399,7 @@ Route `page.tsx` files load server data, parse inputs, and pass normalized props
 
 `components/canvas/workspace.tsx` is the client boundary: it holds the chrome that is safe to prerender and pulls the board in beneath it with `next/dynamic` and `ssr: false`.
 
-`components/canvas/board.tsx` owns the Pixi `Application` and its lifecycle. Nothing above it touches the renderer.
+`components/canvas/board.tsx` creates the board view with `createBoardView` and disposes of it. The view, in `render/board-view.ts`, owns the Pixi `Application`. Nothing above `board.tsx` touches the renderer.
 
 Canvas components should not know about routing, persistence, or app route structure.
 
