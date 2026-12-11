@@ -588,12 +588,6 @@
       "appearance": 1,
       "toward": 1
     },
-    "src/render/board-layer.ts": {
-      "linesAt": 1,
-      "ramp": 1,
-      "stepsBetween": 1,
-      "visibleRect": 1
-    },
     "src/render/board-view.ts": {
       "away": 1,
       "heldCard": 1,

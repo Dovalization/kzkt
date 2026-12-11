@@ -22,7 +22,7 @@ const GRID_MAJOR_STEP = GRID_MINOR_STEP * GRID_MAJOR_EVERY;
 
 const lerp = (from: number, to: number, t: number): number => from + (to - from) * t;
 
-const ramp = (value: number, low: number, high: number): number =>
+const getRamp = (value: number, low: number, high: number): number =>
   Math.min(Math.max((value - low) / Math.max(high - low, 1e-6), 0), 1);
 
 /**
@@ -49,7 +49,7 @@ const ramp = (value: number, low: number, high: number): number =>
  * Gentle on purpose. Panning moves the focus, so anything steeper would make
  * the grid pulse as you drag rather than sit still under the nodes.
  */
-const FALLOFF = { centre: 1, edge: 0.45 };
+const FALLOFF = { centre: 1, boundary: 0.45 };
 
 /**
  * Minor lines fade out once they are too close together to read as a grid.
@@ -65,7 +65,7 @@ const FALLOFF = { centre: 1, edge: 0.45 };
  * not drawn at all rather than drawn at an alpha nobody can see — same picture,
  * a hundred and eighty fewer strokes at the zoom that needs them least.
  */
-const MINOR_SPACING = { hidden: 10, full: 22 };
+const MINOR_SPACING_PX = { hidden: 10, full: 22 };
 
 /** Alpha at the focus, before the falloff scales it down toward the edges. */
 const GRID_ALPHA = { major: 0.4, minor: 0.24 };
@@ -96,7 +96,7 @@ interface GridLine {
  * visible region IS an axis-aligned rectangle in world space, which is the
  * other thing the reduction bought.
  */
-export const visibleRect = (projector: Projector, screen: ScreenSize): WorldRect | null => {
+export const getVisibleRect = (projector: Projector, screen: ScreenSize): WorldRect | null => {
   const topLeft = projector.unproject({ x: 0, y: 0 });
   const bottomRight = projector.unproject({ x: screen.width, y: screen.height });
   if (!topLeft || !bottomRight) return null;
@@ -111,7 +111,7 @@ export const visibleRect = (projector: Projector, screen: ScreenSize): WorldRect
   };
 };
 
-const stepsBetween = (from: number, to: number, step: number): number[] => {
+const getStepsBetween = (from: number, to: number, step: number): number[] => {
   const first = Math.ceil(from / step);
   const last = Math.floor(to / step);
   return Array.from({ length: Math.max(last - first + 1, 0) }, (_, index) => first + index);
@@ -125,24 +125,24 @@ const stepsBetween = (from: number, to: number, step: number): number[] => {
  * modulo over a step nobody is drawing would iterate five times as many indices
  * to keep one in five.
  */
-const linesAt = (rect: WorldRect, camera: Camera, step: number, major: boolean): GridLine[] => {
+const getLinesAt = (rect: WorldRect, camera: Camera, step: number, major: boolean): GridLine[] => {
   const halfWidth = (rect.maxX - rect.minX) / 2;
   const halfHeight = (rect.maxY - rect.minY) / 2;
-  const fade = (offset: number, halfExtent: number) =>
-    lerp(FALLOFF.centre, FALLOFF.edge, ramp(Math.abs(offset), 0, halfExtent));
+  const getFade = (offset: number, halfExtent: number) =>
+    lerp(FALLOFF.centre, FALLOFF.boundary, getRamp(Math.abs(offset), 0, halfExtent));
 
   return [
-    ...stepsBetween(rect.minX, rect.maxX, step).map((index) => ({
+    ...getStepsBetween(rect.minX, rect.maxX, step).map((index) => ({
       from: { x: index * step, y: rect.minY },
       to: { x: index * step, y: rect.maxY },
       major,
-      falloff: fade(index * step - camera.focusX, halfWidth),
+      falloff: getFade(index * step - camera.focusX, halfWidth),
     })),
-    ...stepsBetween(rect.minY, rect.maxY, step).map((index) => ({
+    ...getStepsBetween(rect.minY, rect.maxY, step).map((index) => ({
       from: { x: rect.minX, y: index * step },
       to: { x: rect.maxX, y: index * step },
       major,
-      falloff: fade(index * step - camera.focusY, halfHeight),
+      falloff: getFade(index * step - camera.focusY, halfHeight),
     })),
   ];
 };
@@ -155,7 +155,7 @@ export const renderBoard = (
 ): void => {
   board.clear();
 
-  const rect = visibleRect(projector, screen);
+  const rect = getVisibleRect(projector, screen);
   if (!rect) return;
 
   const corners = [
@@ -174,18 +174,22 @@ export const renderBoard = (
 
   // Uniform across the plane, so it is asked once rather than per line.
   const scale = projector.getScaleAt({ x: camera.focusX, y: camera.focusY });
-  const minorStrength = ramp(GRID_MINOR_STEP * scale, MINOR_SPACING.hidden, MINOR_SPACING.full);
+  const minorShare = getRamp(
+    GRID_MINOR_STEP * scale,
+    MINOR_SPACING_PX.hidden,
+    MINOR_SPACING_PX.full,
+  );
 
   const lines = [
     // Minors first, so the majors overdraw them at every crossing.
-    ...(minorStrength > 0 ? linesAt(rect, camera, GRID_MINOR_STEP, false) : []),
-    ...linesAt(rect, camera, GRID_MAJOR_STEP, true),
+    ...(minorShare > 0 ? getLinesAt(rect, camera, GRID_MINOR_STEP, false) : []),
+    ...getLinesAt(rect, camera, GRID_MAJOR_STEP, true),
   ];
 
   lines.forEach((line) => {
     const fromScreen = projector.project(line.from);
     const toScreen = projector.project(line.to);
-    const alpha = line.falloff * (line.major ? GRID_ALPHA.major : GRID_ALPHA.minor * minorStrength);
+    const alpha = line.falloff * (line.major ? GRID_ALPHA.major : GRID_ALPHA.minor * minorShare);
 
     board
       .moveTo(fromScreen.x, fromScreen.y)
