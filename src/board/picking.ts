@@ -828,8 +828,8 @@ const findEdgeBadgeAt = (
     const span = toLine(attachments.get(edge.id));
     if (!span) return undefined;
 
-    const index = kinds.findIndex((_, slot) =>
-      containsPoint(getEdgeBadgeBounds(...span, slot), world),
+    const index = kinds.findIndex((_, badgeIndex) =>
+      containsPoint(getEdgeBadgeBounds(...span, badgeIndex), world),
     );
     const mark = kinds[index];
 

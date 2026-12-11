@@ -402,17 +402,17 @@ export function resolveEdgeAttachments(
       return getLatticeIndex(span, claim.side, end.slot);
     };
 
-    const slots = buildAlignedOffsets(span, ordered.map(midpoint), ordered.map(getFixedPort));
+    const offsets = buildAlignedOffsets(span, ordered.map(midpoint), ordered.map(getFixedPort));
 
     ordered.forEach((entry, index) => {
       const at = lookup(entry.nodeId)?.position;
-      const slot = slots[index];
-      if (!at || slot === undefined) return;
+      const offset = offsets[index];
+      if (!at || offset === undefined) return;
 
-      placed.set(`${entry.edgeId}:${entry.end}`, getPointAtOffset(at, side, slot));
+      placed.set(`${entry.edgeId}:${entry.end}`, getPointAtOffset(at, side, offset));
       /*
-       * Nested outward in the order the slots already run, so the approaches do
-       * not cross each other on their way in — the same ordering the slots use,
+       * Nested outward in the order the offsets already run, so the approaches do
+       * not cross each other on their way in — the same ordering the offsets use,
        * for the same reason.
        *
        * **Except for an edge somebody bent, which keeps the plain stub.** A
