@@ -21,6 +21,7 @@ import { forgetRecent } from "@/workspace/storage/recent";
 import { readFile } from "@/workspace/storage/working-tree";
 import { forgetRepository, readRepositories } from "@/workspace/storage/workspace";
 
+import type { LocalStore } from "@/workspace/local-store";
 import type { WorkspaceRepository } from "@/workspace/workspace";
 
 /**
@@ -48,12 +49,12 @@ type Listing = { kind: "reading" } | { kind: "read"; repositories: WorkspaceRepo
 
 interface WorkspaceListProps {
   /** One per signed-in person, so two accounts never share a disk. */
-  workspaceId: string;
+  store: LocalStore;
 }
 
 interface RepositoryRowProps {
-  /** Passed down for the remembered branch on each design's link. */
-  workspaceId: string;
+  /** Passed down for the address and the remembered branch on each design's link. */
+  store: LocalStore;
   repository: WorkspaceRepository;
   /** Where the row's name goes, for a list that has somewhere to send it. */
   href?: string;
@@ -76,11 +77,12 @@ interface ForgetRepositoryProps {
 interface DesignLinkProps {
   repository: WorkspaceRepository;
   design: string;
-  /** Needed to read the remembered branch, which both stores key by account. */
-  workspaceId: string;
+  /** Needed for the address and to read the remembered branch, which both stores key by account. */
+  store: LocalStore;
 }
 
-export function WorkspaceList({ workspaceId }: WorkspaceListProps) {
+export function WorkspaceList({ store }: WorkspaceListProps) {
+  const { workspaceId } = store;
   const [listing, setListing] = useState<Listing>({ kind: "reading" });
 
   useEffect(() => {
@@ -165,7 +167,7 @@ export function WorkspaceList({ workspaceId }: WorkspaceListProps) {
             key={each.repository.id}
             repository={each}
             onForget={forget}
-            workspaceId={workspaceId}
+            store={store}
           />
         ))}
       </List>
@@ -180,7 +182,7 @@ export function WorkspaceList({ workspaceId }: WorkspaceListProps) {
  * things in both places, and a user who has learned them once should not have
  * to learn a second vocabulary for the same facts.
  */
-export function RepositoryRow({ repository, onForget, workspaceId, href }: RepositoryRowProps) {
+export function RepositoryRow({ repository, onForget, store, href }: RepositoryRowProps) {
   const { designs, branch, uncommitted, unpushed, origin } = repository;
   const { name, remote } = repository.repository;
 
@@ -248,8 +250,8 @@ export function RepositoryRow({ repository, onForget, workspaceId, href }: Repos
           <span className="flex flex-wrap gap-x-4 gap-y-1">
             {designs.map((design) => (
               <span key={design} className="flex items-center gap-0.5">
-                <DesignLink repository={repository} design={design} workspaceId={workspaceId} />
-                <DesignExport repository={repository} design={design} workspaceId={workspaceId} />
+                <DesignLink repository={repository} design={design} store={store} />
+                <DesignExport repository={repository} design={design} store={store} />
               </span>
             ))}
           </span>
@@ -285,8 +287,8 @@ export function RepositoryRow({ repository, onForget, workspaceId, href }: Repos
  * lost it for good. A dead end no test could see, because the component was
  * doing exactly what it said.
  */
-export function DesignLink({ repository, design, workspaceId }: DesignLinkProps) {
-  const href = useDesignHref(repository, design, workspaceId);
+export function DesignLink({ repository, design, store }: DesignLinkProps) {
+  const href = useDesignHref(repository, design, store);
 
   return (
     // The mark rather than a bare slug: these sit under a repository's name in a
@@ -309,10 +311,10 @@ export function DesignLink({ repository, design, workspaceId }: DesignLinkProps)
  * Read from this browser's working copy when the dialog opens, so it hands over the file as it
  * sits here, with any work not yet committed.
  */
-function DesignExport({ repository, design, workspaceId }: DesignLinkProps) {
+function DesignExport({ repository, design, store }: DesignLinkProps) {
   const designPath = toDesignPath(design);
   const fileName = designPath.split("/").pop() ?? designPath;
-  const readText = () => readFile(workspaceId, repository.repository.id, designPath);
+  const readText = () => readFile(store.workspaceId, repository.repository.id, designPath);
   const trigger = (
     <Button variant="ghost" size="icon-xs" aria-label={`Export ${design}`}>
       <FileDown aria-hidden />

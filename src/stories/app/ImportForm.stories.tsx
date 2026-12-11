@@ -25,7 +25,7 @@ const meta = {
   args: {
     home: {
       kind: "workspace",
-      workspaceId: "story-import",
+      store: { workspaceId: "story-import", addressSegment: "ada" },
       author: { name: "Ada Lovelace", email: "ada@example.com" },
     },
   },
@@ -201,7 +201,7 @@ export const Opens: Story = {
   args: {
     home: {
       kind: "workspace",
-      workspaceId: "story-import-opens",
+      store: { workspaceId: "story-import-opens", addressSegment: "ada" },
       author: { name: "Ada Lovelace", email: "ada@example.com" },
     },
   },

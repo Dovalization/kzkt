@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 
+import { requireAccountHome } from "@/app/designs/session-home";
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { HostRepositories } from "@/components/git-provider/host-repositories";
@@ -14,9 +14,6 @@ import { RecentDesigns } from "@/components/workspace/recent-designs";
 import { WorkspaceList } from "@/components/workspace/workspace-list";
 import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
 import { readCurrentConnections } from "@/git-provider/storage/connections";
-import { auth } from "@/shared/infra/auth";
-import { toCommitAuthor } from "@/workspace/commit-author";
-import { toAccountWorkspaceId } from "@/workspace/workspace";
 
 import type { Metadata } from "next";
 
@@ -43,12 +40,7 @@ export const metadata: Metadata = {
  * IndexedDB, so the only thing the server contributes to it is who you are.
  */
 export default async function DesignsPage() {
-  const session = await auth();
-  if (!session?.user?.id) redirect("/sign-in");
-
-  // Captured, because the narrowing above does not survive into a callback.
-  const workspaceId = toAccountWorkspaceId(session.user.id);
-  const author = toCommitAuthor(session.user);
+  const { store, author } = await requireAccountHome();
 
   // The redacted summary would do here, but the full set is already what
   // `readCurrentConnections` returns and nothing below it leaves the server.
@@ -65,12 +57,12 @@ export default async function DesignsPage() {
           where. It also outlives its old section, which does not exist until
           this browser holds a design of its own.
         */
-        actions={<NewDesign workspaceId={workspaceId} author={author} />}
+        actions={<NewDesign store={store} author={author} />}
       />
 
       {/*
         The workspace is per signed-in person, so two accounts on one browser
-        never share a disk. `workspaceId` is the same value the canvas
+        never share a disk. `store.workspaceId` is the same value the canvas
         threads through as `RepositoryHome.workspaceId`.
       */}
       {/*
@@ -78,7 +70,7 @@ export default async function DesignsPage() {
         somebody has opened something, so a first visit is not a heading over a
         rule.
       */}
-      <RecentDesigns workspaceId={workspaceId} />
+      <RecentDesigns store={store} />
 
       {/*
         The control sits beside the heading rather than above the list, which is
@@ -92,7 +84,7 @@ export default async function DesignsPage() {
         A location, listed beside the other locations — it renders itself, and
         renders nothing when this browser holds no design of its own.
       */}
-      <WorkspaceList workspaceId={workspaceId} />
+      <WorkspaceList store={store} />
 
       {connections.length === 0 ? (
         <PageSection title="Servers">
@@ -131,7 +123,7 @@ export default async function DesignsPage() {
             href={sceneHref.host(connection.host)}
           >
             <Suspense fallback={<RepositoryListSkeleton host={connection.host} />}>
-              <HostRepositories workspaceId={workspaceId} connection={connection} />
+              <HostRepositories store={store} connection={connection} />
             </Suspense>
           </PageSection>
         ))

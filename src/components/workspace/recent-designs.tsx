@@ -10,6 +10,7 @@ import { useDesignHref } from "@/components/workspace/design-href";
 import { recallRecent } from "@/workspace/storage/recent";
 import { readRepositories } from "@/workspace/storage/workspace";
 
+import type { LocalStore } from "@/workspace/local-store";
 import type { WorkspaceRepository } from "@/workspace/workspace";
 
 /**
@@ -32,14 +33,14 @@ import type { WorkspaceRepository } from "@/workspace/workspace";
  */
 
 interface RecentDesignsProps {
-  workspaceId: string;
+  store: LocalStore;
   /** How many to show. The repositories below hold the rest. */
   count?: number;
 }
 
 interface RecentRowProps {
   opened: Opened;
-  workspaceId: string;
+  store: LocalStore;
 }
 
 /** A design, resolved against the workspace that holds it. */
@@ -50,7 +51,8 @@ interface Opened {
 
 type Listing = { kind: "reading" } | { kind: "read"; designs: Opened[] };
 
-export function RecentDesigns({ workspaceId, count = 5 }: RecentDesignsProps) {
+export function RecentDesigns({ store, count = 5 }: RecentDesignsProps) {
+  const { workspaceId } = store;
   const [listing, setListing] = useState<Listing>({ kind: "reading" });
 
   useEffect(() => {
@@ -100,7 +102,7 @@ export function RecentDesigns({ workspaceId, count = 5 }: RecentDesignsProps) {
           <RecentRow
             key={`${opened.repository.repository.id}:${opened.design}`}
             opened={opened}
-            workspaceId={workspaceId}
+            store={store}
           />
         ))}
       </List>
@@ -112,8 +114,8 @@ export function RecentDesigns({ workspaceId, count = 5 }: RecentDesignsProps) {
  * Its own component because the href is a hook, and a hook cannot be called in
  * a `map` callback inside another component.
  */
-function RecentRow({ opened, workspaceId }: RecentRowProps) {
-  const href = useDesignHref(opened.repository, opened.design, workspaceId);
+function RecentRow({ opened, store }: RecentRowProps) {
+  const href = useDesignHref(opened.repository, opened.design, store);
 
   return (
     <ListRow

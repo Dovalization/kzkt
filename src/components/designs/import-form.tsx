@@ -21,6 +21,7 @@ import { createScratchDesignFrom } from "@/workspace/storage/scratch";
 import { buildImportedDesign } from "./starting-design";
 import { readTakenNames } from "./taken-names";
 
+import type { LocalStore } from "@/workspace/local-store";
 import type { Design } from "kzkt/design/design";
 import type { AssumedSummary, ImportResult, Skipped } from "kzkt/design/import-result";
 import type { WorkloadInput } from "kzkt/simulation/workload";
@@ -221,7 +222,7 @@ interface ImportFormProps {
  * `NewDesign`), or a visitor's tab (ADR-046).
  */
 export type ImportHome =
-  | { kind: "workspace"; workspaceId: string; author: { name: string; email: string } }
+  | { kind: "workspace"; store: LocalStore; author: { name: string; email: string } }
   | { kind: "unsaved" };
 
 /**
@@ -358,7 +359,7 @@ export function ImportForm({ home }: ImportFormProps) {
       const workload = preview.workload ?? buildDefaultWorkload(entryNodeId);
 
       try {
-        const workspaceId = home.kind === "workspace" ? home.workspaceId : undefined;
+        const workspaceId = home.kind === "workspace" ? home.store.workspaceId : undefined;
         const taken = await readTakenNames(workspaceId);
         const { name, design } = buildImportedDesign({
           design: preview.design,
@@ -377,13 +378,13 @@ export function ImportForm({ home }: ImportFormProps) {
           return;
         }
 
-        const created = await createScratchDesignFrom(home.workspaceId, {
+        const created = await createScratchDesignFrom(home.store.workspaceId, {
           design,
           workload,
           author: home.author,
           id: () => crypto.randomUUID(),
         });
-        router.push(sceneHref.localDesign(created.repositoryId, created.design));
+        router.push(sceneHref.localDesign(home.store.addressSegment, created.design));
       } catch (cause) {
         setError(
           `That design could not be created: ${cause instanceof Error ? cause.message : String(cause)}`,

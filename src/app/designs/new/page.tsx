@@ -3,10 +3,8 @@ import { notFound } from "next/navigation";
 import { loadScenarioRegistry } from "kzkt/registry/loader";
 import { z } from "zod";
 
+import { requireSessionHome } from "@/app/designs/session-home";
 import { StartDesign } from "@/components/designs/start-design";
-import { auth } from "@/shared/infra/auth";
-import { toCommitAuthor } from "@/workspace/commit-author";
-import { toAccountWorkspaceId } from "@/workspace/workspace";
 
 import type { Metadata } from "next";
 
@@ -30,12 +28,9 @@ export default async function NewDesignPage({ searchParams }: NewDesignPageProps
   const { starter } = parsed.data;
   if (starter !== undefined && !loadScenarioRegistry().has(starter)) notFound();
 
-  const session = await auth();
-  const user = session?.user;
+  const home = await requireSessionHome();
   const workspace =
-    user?.id === undefined
-      ? undefined
-      : { workspaceId: toAccountWorkspaceId(user.id), author: toCommitAuthor(user) };
+    home.kind === "account" ? { store: home.store, author: home.author } : undefined;
 
   return <StartDesign starterId={starter} workspace={workspace} />;
 }

@@ -235,17 +235,14 @@ export const sceneHref = {
    */
   host: (host: string) =>
     `${sceneHref.designs()}/${encode(buildDesignAddressSegments({ kind: "host", host }))}`,
-  /** A repository with no remote, and the designs in it. */
-  localRepository: (repositoryId: string) => `/designs/local/${encode(repositoryId)}`,
+  /** The designs in one home in this browser: `public` for the shared one, or an account's login. ADR-047 */
+  localStore: (addressSegment: string) => `/designs/local/${encode(addressSegment)}`,
   /**
-   * A design in a repository with no remote.
-   *
-   * No separator, and the asymmetry with `repositoryDesign` is the reason: a
-   * repository id is exactly ONE segment, so nothing is ambiguous about where
-   * it stops and the design begins.
+   * A design in this browser, by its name. The store is ONE segment, so nothing is ambiguous about
+   * where it stops and the design begins, and no separator is needed.
    */
-  localDesign: (repositoryId: string, name: string) =>
-    `/designs/local/${encode(repositoryId)}/${encode(name)}`,
+  localDesign: (addressSegment: string, name: string) =>
+    `/designs/local/${encode(addressSegment)}/${encode(name)}`,
   repository: (host: string, projectPath: string) =>
     `${sceneHref.designs()}/${encode(buildDesignAddressSegments({ kind: "repository", host, projectPath }))}`,
   /**

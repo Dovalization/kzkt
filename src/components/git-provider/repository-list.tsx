@@ -4,6 +4,7 @@ import { cn } from "@/shared/utils/cn";
 
 import type { GitProviderCapability } from "@/git-provider/identity";
 import type { RepositoryListing, RepositorySnapshot } from "@/git-provider/port";
+import type { LocalStore } from "@/workspace/local-store";
 
 /**
  * What one connection can read, and what to do when the answer is nothing.
@@ -29,7 +30,7 @@ import type { RepositoryListing, RepositorySnapshot } from "@/git-provider/port"
 
 interface RepositoryListProps {
   /** Whose browser to check for a working copy of each of these. */
-  workspaceId: string;
+  store: LocalStore;
   repositories: RepositorySnapshot[];
   capability: GitProviderCapability;
   /**
@@ -47,7 +48,7 @@ interface RepositoryListProps {
 }
 
 export function RepositoryList({
-  workspaceId,
+  store,
   repositories,
   capability,
   listing,
@@ -112,5 +113,5 @@ export function RepositoryList({
     IndexedDB. Everything above this line is still server-rendered: the three
     empty states need no browser and each sends somebody somewhere different.
   */
-  return <RemoteRepositoryRows workspaceId={workspaceId} repositories={repositories} />;
+  return <RemoteRepositoryRows store={store} repositories={repositories} />;
 }

@@ -13,13 +13,14 @@ import { createScratchDesignFrom } from "@/workspace/storage/scratch";
 import { startingDesign } from "./starting-design";
 import { readTakenNames } from "./taken-names";
 
+import type { LocalStore } from "@/workspace/local-store";
 import type { CommitAuthor } from "@/workspace/storage/history";
 
 interface StartDesignProps {
   /** Checked against the registry by the page. */
   starterId: string | undefined;
   /** Absent for a visitor, whose design the tab keeps. */
-  workspace: { workspaceId: string; author: CommitAuthor } | undefined;
+  workspace: { store: LocalStore; author: CommitAuthor } | undefined;
 }
 
 /** Makes a design, then replaces this address with the design's, so Back skips this page. */
@@ -34,7 +35,7 @@ export function StartDesign({ starterId, workspace }: StartDesignProps) {
     hasStarted.current = true;
 
     const start = async (): Promise<string> => {
-      const taken = await readTakenNames(workspace?.workspaceId);
+      const taken = await readTakenNames(workspace?.store.workspaceId);
       const starting = startingDesign({
         starter: starterId === undefined ? undefined : scenarios.get(starterId),
         isTaken: (name) => taken.has(name),
@@ -48,13 +49,13 @@ export function StartDesign({ starterId, workspace }: StartDesignProps) {
         return sceneHref.unsavedDesign(starting.name);
       }
 
-      const created = await createScratchDesignFrom(workspace.workspaceId, {
+      const created = await createScratchDesignFrom(workspace.store.workspaceId, {
         design: starting.design,
         workload: starting.workload,
         author: workspace.author,
         id: () => crypto.randomUUID(),
       });
-      return sceneHref.localDesign(created.repositoryId, created.design);
+      return sceneHref.localDesign(workspace.store.addressSegment, created.design);
     };
 
     void start()

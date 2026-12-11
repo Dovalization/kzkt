@@ -44,7 +44,7 @@ const INSTALL_URL = "https://github.com/apps/kzkt/installations/new";
 
 export const Default: Story = {
   args: {
-    workspaceId: "story",
+    store: { workspaceId: "story", addressSegment: "ada" },
     listing: "listed",
     repositories: [
       repository("acme/platform"),
@@ -92,7 +92,7 @@ export const NestedProjectPath: Story = {
  */
 export const NeedsInstall: Story = {
   args: {
-    workspaceId: "story",
+    store: { workspaceId: "story", addressSegment: "ada" },
     listing: "listed",
     repositories: [],
     capability: "identity",
@@ -114,7 +114,7 @@ export const NeedsInstall: Story = {
  */
 export const InstalledOnNothing: Story = {
   args: {
-    workspaceId: "story",
+    store: { workspaceId: "story", addressSegment: "ada" },
     listing: "listed",
     repositories: [],
     capability: "repositories",
@@ -128,7 +128,7 @@ export const InstalledOnNothing: Story = {
 
 export const CredentialRejected: Story = {
   args: {
-    workspaceId: "story",
+    store: { workspaceId: "story", addressSegment: "ada" },
     listing: "unauthorized",
     repositories: [],
     capability: "repositories",
@@ -152,7 +152,7 @@ export const CredentialRejected: Story = {
  */
 export const ProviderUnavailable: Story = {
   args: {
-    workspaceId: "story",
+    store: { workspaceId: "story", addressSegment: "ada" },
     listing: "unavailable",
     repositories: [],
     capability: "repositories",

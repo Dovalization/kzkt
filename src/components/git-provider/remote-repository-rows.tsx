@@ -12,6 +12,7 @@ import { forgetRecent } from "@/workspace/storage/recent";
 import { forgetRepository, readRepositories } from "@/workspace/storage/workspace";
 
 import type { RepositorySnapshot } from "@/git-provider/port";
+import type { LocalStore } from "@/workspace/local-store";
 import type { WorkspaceRepository } from "@/workspace/workspace";
 
 /**
@@ -31,11 +32,12 @@ import type { WorkspaceRepository } from "@/workspace/workspace";
  */
 
 interface RemoteRepositoryRowsProps {
-  workspaceId: string;
+  store: LocalStore;
   repositories: RepositorySnapshot[];
 }
 
-export function RemoteRepositoryRows({ workspaceId, repositories }: RemoteRepositoryRowsProps) {
+export function RemoteRepositoryRows({ store, repositories }: RemoteRepositoryRowsProps) {
+  const { workspaceId } = store;
   const [held, setHeld] = useState<Map<string, WorkspaceRepository>>(new Map());
 
   useEffect(() => {
@@ -77,7 +79,7 @@ export function RemoteRepositoryRows({ workspaceId, repositories }: RemoteReposi
             <RepositoryRow
               key={summary.repository.projectPath}
               repository={local}
-              workspaceId={workspaceId}
+              store={store}
               onForget={forget}
               href={href}
             />

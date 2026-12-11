@@ -5,6 +5,7 @@ import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { readConnectionRepositories } from "@/git-provider/storage/connection-repositories";
 
 import type { GitProviderConnection } from "@/git-provider/identity";
+import type { LocalStore } from "@/workspace/local-store";
 
 /**
  * What one connection can reach, asked and rendered.
@@ -23,16 +24,16 @@ import type { GitProviderConnection } from "@/git-provider/identity";
 
 interface HostRepositoriesProps {
   /** Passed through so each row can say whether this browser holds it. */
-  workspaceId: string;
+  store: LocalStore;
   connection: GitProviderConnection;
 }
 
-export async function HostRepositories({ workspaceId, connection }: HostRepositoriesProps) {
+export async function HostRepositories({ store, connection }: HostRepositoriesProps) {
   const entry = await readConnectionRepositories(connection);
 
   return (
     <RepositoryList
-      workspaceId={workspaceId}
+      store={store}
       repositories={entry.repositories}
       capability={entry.capability}
       listing={entry.listing}

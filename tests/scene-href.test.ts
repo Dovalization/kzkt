@@ -16,4 +16,12 @@ describe("the addresses of a design with no account", () => {
     expect(sceneHref.unsavedDesigns()).toBe("/designs/unsaved");
     expect(sceneHref.unsavedDesign("brave-otter")).toBe("/designs/unsaved/brave-otter");
   });
+
+  it("addresses a design in this browser by its store and its name, which can nest", () => {
+    expect(sceneHref.localStore("public")).toBe("/designs/local/public");
+    expect(sceneHref.localDesign("ada", "systems/checkout")).toBe(
+      "/designs/local/ada/systems/checkout",
+    );
+    expect(sceneHref.localDesign("~public", "a b")).toBe("/designs/local/~public/a%20b");
+  });
 });

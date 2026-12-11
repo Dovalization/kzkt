@@ -1,10 +1,8 @@
+import { requireSessionHome } from "@/app/designs/session-home";
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { ImportForm, type ImportHome } from "@/components/designs/import-form";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
-import { currentUser } from "@/shared/infra/auth";
-import { toCommitAuthor } from "@/workspace/commit-author";
-import { toAccountWorkspaceId } from "@/workspace/workspace";
 
 import type { Metadata } from "next";
 
@@ -24,15 +22,12 @@ export const metadata: Metadata = {
  * workspace, with its author for the first commit, or a visitor's tab.
  */
 export default async function ImportPage() {
-  const user = await currentUser();
-  const home: ImportHome = user?.id
-    ? {
-        kind: "workspace",
-        workspaceId: toAccountWorkspaceId(user.id),
-        author: toCommitAuthor(user),
-      }
+  const sessionHome = await requireSessionHome();
+  const isAccount = sessionHome.kind === "account";
+  const home: ImportHome = isAccount
+    ? { kind: "workspace", store: sessionHome.store, author: sessionHome.author }
     : { kind: "unsaved" };
-  const back = user?.id
+  const back = isAccount
     ? { href: sceneHref.designs(), label: "All designs" }
     : { href: sceneHref.menu(), label: "Home" };
 

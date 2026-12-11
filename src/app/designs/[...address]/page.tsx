@@ -4,11 +4,12 @@
 import "kzkt/registry/loader";
 
 import { Suspense } from "react";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 
 import { toDesignPath } from "kzkt/design/format/discover";
 import { z } from "zod";
 
+import { requireAccountHome } from "@/app/designs/session-home";
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { HostRepositories } from "@/components/git-provider/host-repositories";
@@ -24,13 +25,11 @@ import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { buildRepositoryUrl, parseDesignAddress } from "@/git-provider/repository";
 import { getConnectionByHost } from "@/git-provider/storage/connections";
 import { createGitProviderPort } from "@/git-provider/storage/git-provider-port";
-import { auth } from "@/shared/infra/auth";
-import { toCommitAuthor } from "@/workspace/commit-author";
 import { toRepositoryId } from "@/workspace/repository";
-import { toAccountWorkspaceId } from "@/workspace/workspace";
 
 import type { GitProviderPort } from "@/git-provider/port";
 import type { Repository } from "@/git-provider/repository";
+import type { LocalStore } from "@/workspace/local-store";
 import type { Metadata } from "next";
 
 /**
@@ -152,9 +151,8 @@ export async function generateMetadata({ params }: DesignAddressPageProps): Prom
 }
 
 export default async function DesignAddressPage({ params }: DesignAddressPageProps) {
-  const session = await auth();
-  if (!session?.user?.id) redirect("/sign-in");
-  const workspaceId = toAccountWorkspaceId(session.user.id);
+  const { store, author } = await requireAccountHome();
+  const { workspaceId } = store;
 
   const parsed = Params.safeParse(await params);
   if (!parsed.success) notFound();
@@ -166,13 +164,11 @@ export default async function DesignAddressPage({ params }: DesignAddressPagePro
     return (
       <PageShell account={<AccountPanel />}>
         <Suspense fallback={<HostPageSkeleton host={address.host} />}>
-          <HostView host={address.host} workspaceId={workspaceId} />
+          <HostView host={address.host} store={store} />
         </Suspense>
       </PageShell>
     );
   }
-
-  const author = toCommitAuthor(session.user);
 
   /*
    * **A boundary per depth, rather than one route-level loading file.**
@@ -270,10 +266,10 @@ async function DesignView({ host, projectPath, design, workspaceId, author }: De
 interface HostViewProps {
   host: string;
   /** Passed through so each row can say whether this browser holds it. */
-  workspaceId: string;
+  store: LocalStore;
 }
 
-async function HostView({ host, workspaceId }: HostViewProps) {
+async function HostView({ host, store }: HostViewProps) {
   const connection = await getConnectionByHost(host);
   if (!connection) notFound();
 
@@ -298,7 +294,7 @@ async function HostView({ host, workspaceId }: HostViewProps) {
 
       {/* The same component `/designs` renders per connection, so a repository
           reads the same on both pages — including whether this browser has it. */}
-      <HostRepositories workspaceId={workspaceId} connection={connection} />
+      <HostRepositories store={store} connection={connection} />
 
       {/*
         **Fixed to the bottom so the list above can resize under it.** The main

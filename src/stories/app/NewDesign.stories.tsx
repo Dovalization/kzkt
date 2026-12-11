@@ -30,7 +30,7 @@ const meta = {
   component: NewDesign,
   tags: ["autodocs"],
   args: {
-    workspaceId: "story-new-design",
+    store: { workspaceId: "story-new-design", addressSegment: "ada" },
     author: { name: "Ada Lovelace", email: "ada@example.com" },
     /*
       A granted browser by default, so a story shows the warning only when it
@@ -68,7 +68,7 @@ export const Idle: Story = {
  * the answer is yes, or it is a line everybody learns to skip.
  */
 export const Granted: Story = {
-  args: { workspaceId: "story-new-design-granted" },
+  args: { store: { workspaceId: "story-new-design-granted", addressSegment: "ada" } },
   play: async ({ canvas, canvasElement }) => {
     await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
 
@@ -90,7 +90,7 @@ export const Granted: Story = {
  */
 export const Denied: Story = {
   args: {
-    workspaceId: "story-new-design-denied",
+    store: { workspaceId: "story-new-design-denied", addressSegment: "ada" },
     storage: { persisted: async () => false, persist: async () => false },
   },
   play: async ({ canvas, canvasElement }) => {
@@ -113,7 +113,7 @@ export const Denied: Story = {
  * with the design in it, before the route it pushes to could show anything.
  */
 export const Creates: Story = {
-  args: { workspaceId: "story-new-design-creates" },
+  args: { store: { workspaceId: "story-new-design-creates", addressSegment: "ada" } },
   play: async ({ canvas, canvasElement }) => {
     await userEvent.click(canvas.getByRole("button", { name: /new design/i }));
 

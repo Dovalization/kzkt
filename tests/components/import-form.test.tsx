@@ -25,7 +25,7 @@ vi.mock("@/workspace/storage/scratch", () => ({ createScratchDesignFrom }));
 const AUTHOR = { name: "Ada", email: "ada@example.test" };
 const WORKSPACE_HOME: ImportHome = {
   kind: "workspace",
-  workspaceId: "test-workspace",
+  store: { workspaceId: "test-workspace", addressSegment: "ada" },
   author: AUTHOR,
 };
 

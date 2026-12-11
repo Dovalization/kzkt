@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-const address = { pathname: "/designs/local/local-home/checkout" };
+const address = { pathname: "/designs/local/ada/checkout" };
 const router = { replace: vi.fn(), refresh: () => {}, push: () => {} };
 
 // Next keeps the hooks in step with `history.replaceState`; here a test moves the address itself.
@@ -47,22 +47,54 @@ describe("a local design", () => {
 
     // A new element each time, so the second render is a real one, as a change of route makes it.
     const page = () => (
-      <LocalDesign
-        workspaceId={workspaceId}
-        repositoryId="local-home"
-        design="checkout"
-        author={AUTHOR}
-        account={null}
-      />
+      <LocalDesign workspaceId={workspaceId} design="checkout" author={AUTHOR} account={null} />
     );
     const { rerender } = render(page());
     expect(await screen.findByText("board for checkout.design.yaml")).toBeInTheDocument();
 
-    address.pathname = "/designs/local/local-home/renamed";
+    address.pathname = "/designs/local/ada/renamed";
     rerender(page());
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(rememberOpen).toHaveBeenCalledTimes(1);
     expect(screen.getByText("board for checkout.design.yaml")).toBeInTheDocument();
+  });
+  it("finds the repository that holds the design by its name", async () => {
+    const workspaceId = "local-design-by-name";
+    const design = buildSeedDesign(() => crypto.randomUUID());
+    const text = writeDesignFile(design, buildDefaultWorkload(design.nodes[0]?.id ?? ""));
+    for (const [repositoryId, path] of [
+      ["local-first", "orders.design.yaml"],
+      ["local-second", "checkout.design.yaml"],
+    ] as const) {
+      await initRepository(workspaceId, repositoryId);
+      await writeFile(workspaceId, repositoryId, path, text);
+      await commit(workspaceId, repositoryId, `Add ${path}`, AUTHOR);
+    }
+
+    render(
+      <LocalDesign workspaceId={workspaceId} design="checkout" author={AUTHOR} account={null} />,
+    );
+
+    expect(await screen.findByText("board for checkout.design.yaml")).toBeInTheDocument();
+    expect(rememberOpen).toHaveBeenLastCalledWith(
+      workspaceId,
+      "local-second",
+      "checkout",
+      expect.any(Number),
+    );
+  });
+
+  it("says so when no repository in the store holds the name", async () => {
+    render(
+      <LocalDesign
+        workspaceId="local-design-none"
+        design="checkout"
+        author={AUTHOR}
+        account={null}
+      />,
+    );
+
+    expect(await screen.findByText("This browser has no design called checkout.")).toBeVisible();
   });
 });

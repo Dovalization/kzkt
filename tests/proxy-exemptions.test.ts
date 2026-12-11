@@ -38,8 +38,21 @@ describe("isExemptRoute", () => {
     expect(isExemptRoute(path)).toBe(true);
   });
 
+  it.each(["/designs/local/public", "/designs/local/public/brave-otter"])(
+    "exempts %s, the store this browser shares with anybody who uses it (ADR-047)",
+    (path) => {
+      expect(isExemptRoute(path)).toBe(true);
+    },
+  );
+
   it.each([
     "/designs",
+    "/designs/local/ada",
+    "/designs/local/ada/checkout",
+    "/designs/local/public/",
+    "/designs/local/public/a/b",
+    "/designs/local/publicx",
+    "/designs/local/~public/checkout",
     "/designs/local/x/y",
     "/designs/import/x",
     "/designs/new/x",

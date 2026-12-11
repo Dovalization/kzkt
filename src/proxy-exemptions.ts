@@ -33,6 +33,7 @@ const PUBLIC_PATHS = new Set([
   "/designs/new",
   "/designs/import",
   "/designs/unsaved",
+  "/designs/local/public",
   "/scenarios",
 ]);
 
@@ -40,6 +41,8 @@ const PUBLIC_PATHS = new Set([
 export const UNSAVED_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const UNSAVED_DESIGN_PREFIX = "/designs/unsaved/";
+
+const SHARED_DESIGN_PREFIX = "/designs/local/public/";
 
 /** What a scenario id may look like: words of lower-case letters and digits, joined by single dots or hyphens. */
 export const SCENARIO_ID = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/;
@@ -59,13 +62,17 @@ const EXEMPT_PREFIXES = ["/sign-in"];
  *
  * The menu at `/`, the picture a link preview shows, `/sign-in` so the gate's own
  * redirect has somewhere to land, a visitor's design (`/designs/new`, `/designs/import`,
- * `/designs/unsaved` and one name below it) and the scenarios, `/scenarios` and one id below it (ADR-046). The tab keeps a visitor's
+ * `/designs/unsaved` and one name below it), the shared store in this browser (`/designs/local/public`
+ * and one name below it, ADR-047) and the scenarios, `/scenarios` and one id below it (ADR-046). The tab keeps a visitor's
  * design or attempt until it closes, so no work outlives the tab without an account.
  */
 export function isExemptRoute(pathname: string): boolean {
   const isUnsavedDesign =
     pathname.startsWith(UNSAVED_DESIGN_PREFIX) &&
     UNSAVED_NAME.test(pathname.slice(UNSAVED_DESIGN_PREFIX.length));
+  const isSharedDesign =
+    pathname.startsWith(SHARED_DESIGN_PREFIX) &&
+    UNSAVED_NAME.test(pathname.slice(SHARED_DESIGN_PREFIX.length));
   const isScenario =
     pathname.startsWith(SCENARIO_PREFIX) &&
     SCENARIO_ID.test(pathname.slice(SCENARIO_PREFIX.length));
@@ -73,6 +80,7 @@ export function isExemptRoute(pathname: string): boolean {
   return (
     PUBLIC_PATHS.has(pathname) ||
     isUnsavedDesign ||
+    isSharedDesign ||
     isScenario ||
     EXEMPT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
   );

@@ -27,6 +27,7 @@ import { createDesignInRepository } from "@/workspace/storage/new-design";
 import { createScratchDesign } from "@/workspace/storage/scratch";
 
 import type { PublishTarget, PublishTargets } from "@/app/designs/actions";
+import type { LocalStore } from "@/workspace/local-store";
 import type { ReactNode } from "react";
 
 /**
@@ -45,7 +46,7 @@ import type { ReactNode } from "react";
  */
 
 interface NewDesignProps {
-  workspaceId: string;
+  store: LocalStore;
   /**
    * Who the first commit says wrote it.
    *
@@ -88,7 +89,8 @@ const THIS_BROWSER = "";
  */
 const toValue = (target: PublishTarget): string => `${target.host} ${target.projectPath}`;
 
-export function NewDesign({ workspaceId, author, storage }: NewDesignProps) {
+export function NewDesign({ store, author, storage }: NewDesignProps) {
+  const { workspaceId } = store;
   const router = useRouter();
   const persistentStorage = usePersistentStorage(storage);
 
@@ -129,7 +131,7 @@ export function NewDesign({ workspaceId, author, storage }: NewDesignProps) {
           author,
         }).then(({ design }) => sceneHref.repositoryDesign(chosen.host, chosen.projectPath, design))
       : createScratchDesign(workspaceId, { title, author, id: () => crypto.randomUUID() }).then(
-          ({ repositoryId, design }) => sceneHref.localDesign(repositoryId, design),
+          ({ design }) => sceneHref.localDesign(store.addressSegment, design),
         );
 
     void started

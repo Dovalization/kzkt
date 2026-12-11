@@ -132,4 +132,15 @@ describe("a design with no remote", () => {
       ["two"],
     ]);
   });
+
+  it("refuses a name the store already has, because the name is the design's address", async () => {
+    const workspace = freshWorkspace();
+    const id = counted();
+    await createScratchDesign(workspace, { title: "Checkout", author: AUTHOR, id });
+
+    await expect(
+      createScratchDesign(workspace, { title: "checkout", author: AUTHOR, id }),
+    ).rejects.toThrow("This browser already has a design called checkout.");
+    expect(await readRepositories(workspace)).toHaveLength(1);
+  });
 });

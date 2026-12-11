@@ -1,0 +1,52 @@
+// Imported for its side effect: evaluating the module validates every registry
+// document, so a malformed one fails during prerender rather than lazily at the
+// first solve.
+import "kzkt/registry/loader";
+
+import { notFound } from "next/navigation";
+
+import { z } from "zod";
+
+import { requireStoreRoute } from "@/app/designs/session-home";
+import { AccountPanel } from "@/components/auth/account-panel";
+import { LocalDesign } from "@/components/workspace/local-design";
+
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Design",
+};
+
+/** The design is path segments, because a name can nest. */
+const Params = z.object({
+  store: z.string().min(1),
+  design: z.array(z.string().min(1)).min(1),
+});
+
+interface LocalDesignPageProps {
+  params: Promise<z.input<typeof Params>>;
+}
+
+/**
+ * A design in this browser, by its name in one of the two stores. ADR-047
+ *
+ * **The server knows nothing about it, and cannot.** The design is a file in this browser's
+ * IndexedDB, so all this page contributes is which store the address names and who you are — the
+ * author local commits are written as. Everything else arrives after mount.
+ */
+export default async function LocalDesignPage({ params }: LocalDesignPageProps) {
+  const parsed = Params.safeParse(await params);
+  if (!parsed.success) notFound();
+
+  const design = parsed.data.design.join("/");
+  const { store, author } = await requireStoreRoute(parsed.data.store, design);
+
+  return (
+    <LocalDesign
+      workspaceId={store.workspaceId}
+      design={design}
+      author={author}
+      account={<AccountPanel />}
+    />
+  );
+}

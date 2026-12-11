@@ -1,4 +1,4 @@
-import { isDesignPath, toDesignName } from "kzkt/design/format/discover";
+import { isDesignPath, toDesignName, toDesignPath } from "kzkt/design/format/discover";
 
 import {
   originUrl,
@@ -133,6 +133,27 @@ export const readRepositories = async (workspaceId: string): Promise<WorkspaceRe
       };
     }),
   );
+};
+
+/**
+ * The repository with no remote that holds a design, by the design's name. A name is unique in a
+ * store, so the first one is the one. Repositories with a remote are not looked at: their designs
+ * have the repository's own address.
+ */
+export const findLocalDesign = async (
+  workspaceId: string,
+  name: string,
+): Promise<RepositoryId | undefined> => {
+  const designPath = toDesignPath(name);
+
+  for (const repository of repositoriesIn(await readWorkspace(workspaceId))) {
+    const [origin, paths] = await Promise.all([
+      readOrigin(workspaceId, repository.id),
+      workingPaths(workspaceId, repository.id),
+    ]);
+    if (origin === undefined && paths.includes(designPath)) return repository.id;
+  }
+  return undefined;
 };
 
 /**

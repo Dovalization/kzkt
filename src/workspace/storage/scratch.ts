@@ -7,6 +7,7 @@ import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { type RepositoryId } from "@/workspace/repository";
 import { commit, type CommitAuthor } from "@/workspace/storage/history";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
+import { findLocalDesign } from "@/workspace/storage/workspace";
 
 import type { Design } from "kzkt/design/design";
 import type { WorkloadInput } from "kzkt/simulation/workload";
@@ -101,6 +102,12 @@ export const createScratchDesignFrom = async (
 
   const name = toDesignName(title);
   const designPath = toDesignPath(name);
+  // A design in this browser is addressed by its name, so two with one name would be one address.
+  if ((await findLocalDesign(workspaceId, name)) !== undefined) {
+    throw new Error(
+      `This browser already has a design called ${name}. Give this one another name.`,
+    );
+  }
   const repositoryId = `local-${scratch.id()}`;
 
   await initRepository(workspaceId, repositoryId);

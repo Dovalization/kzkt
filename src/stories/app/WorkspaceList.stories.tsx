@@ -55,7 +55,7 @@ const seedLocal = async (workspaceId: string, id: string) => {
  * is on the page's own heading, which is why nothing here depends on it.
  */
 export const Empty: Story = {
-  args: { workspaceId: "story-workspace-empty" },
+  args: { store: { workspaceId: "story-workspace-empty", addressSegment: "ada" } },
   play: async ({ canvas }) => {
     // Waited for rather than sampled: the section renders its own heading over
     // a skeleton while the disk is being read, and only disappears once the
@@ -80,7 +80,7 @@ export const Empty: Story = {
  * carries two marks and this carries the same two.
  */
 export const SeveralRepositories: Story = {
-  args: { workspaceId: "story-workspace-several" },
+  args: { store: { workspaceId: "story-workspace-several", addressSegment: "ada" } },
   loaders: [
     async () => {
       const workspaceId = "story-workspace-several";
@@ -121,7 +121,7 @@ export const SeveralRepositories: Story = {
  * the reason for the absence is gone.
  */
 export const NoRemote: Story = {
-  args: { workspaceId: "story-workspace-scratch" },
+  args: { store: { workspaceId: "story-workspace-scratch", addressSegment: "ada" } },
   loaders: [
     async () => {
       const workspaceId = "story-workspace-scratch";
@@ -134,15 +134,10 @@ export const NoRemote: Story = {
   play: async ({ canvas }) => {
     await expect(await canvas.findByText("No remote")).toBeVisible();
 
-    // Addressed by REPOSITORY id rather than by host and project path, which a
-    // repository with no remote does not have. The workspace id is the
-    // session's and never appears in a URL.
-    //
-    // No `/-/` on this side, and the asymmetry is the point: a repository id is
-    // exactly one segment, so nothing is ambiguous about where it stops and a
-    // nested design name begins. Phase 38
+    // Addressed by the store and the design's name, because a repository with no remote has no
+    // host and project path. The workspace id never appears in a URL. ADR-047
     const design = await canvas.findByRole("link", { name: "systems/checkout" });
-    await expect(design).toHaveAttribute("href", "/designs/local/scratch/systems/checkout");
+    await expect(design).toHaveAttribute("href", "/designs/local/ada/systems/checkout");
   },
 };
 
@@ -156,7 +151,7 @@ export const NoRemote: Story = {
  * "requiring it is a judgement about what is recoverable."
  */
 export const RemovingTheOnlyCopy: Story = {
-  args: { workspaceId: "story-workspace-forget" },
+  args: { store: { workspaceId: "story-workspace-forget", addressSegment: "ada" } },
   loaders: [
     async () => {
       const workspaceId = "story-workspace-forget";

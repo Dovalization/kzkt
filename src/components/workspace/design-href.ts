@@ -7,6 +7,7 @@ import { toDesignPath } from "kzkt/design/format/discover";
 import { sceneHref } from "@/app/scenes";
 import { recallBranch } from "@/workspace/storage/last-branch";
 
+import type { LocalStore } from "@/workspace/local-store";
 import type { WorkspaceRepository } from "@/workspace/workspace";
 
 /**
@@ -38,7 +39,7 @@ const subscribeToNothing = () => () => {};
 export const useDesignHref = (
   repository: WorkspaceRepository,
   design: string,
-  workspaceId: string,
+  store: LocalStore,
 ): string => {
   /*
    * `useSyncExternalStore` rather than an effect, because `localStorage` does
@@ -52,7 +53,7 @@ export const useDesignHref = (
     subscribeToNothing,
     () =>
       recallBranch({
-        workspaceId,
+        workspaceId: store.workspaceId,
         repositoryId: repository.repository.id,
         designPath: toDesignPath(design),
       }),
@@ -62,7 +63,7 @@ export const useDesignHref = (
   const { origin } = repository;
   const path = origin
     ? sceneHref.repositoryDesign(origin.host, origin.projectPath, design)
-    : sceneHref.localDesign(repository.repository.id, design);
+    : sceneHref.localDesign(store.addressSegment, design);
 
   return remembered === undefined ? path : `${path}?branch=${encodeURIComponent(remembered)}`;
 };

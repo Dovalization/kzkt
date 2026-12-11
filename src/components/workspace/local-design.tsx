@@ -13,6 +13,7 @@ import { toast } from "@/components/ui/toast";
 import { rememberOpen } from "@/workspace/storage/recent";
 import { ensureOnBranch } from "@/workspace/storage/refs";
 import { readFile } from "@/workspace/storage/working-tree";
+import { findLocalDesign } from "@/workspace/storage/workspace";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { ReactNode } from "react";
@@ -41,8 +42,7 @@ import type { ReactNode } from "react";
 
 interface LocalDesignProps {
   workspaceId: string;
-  repositoryId: string;
-  /** The design's identity — its path without the extension. §3 */
+  /** The design's identity — its path without the extension. §3 It is unique in a store. */
   design: string;
   author: { name: string; email: string };
   /** `AccountPanel`, server-rendered and handed through — see `Workspace`. */
@@ -56,13 +56,7 @@ type Opened =
   | { kind: "missing" }
   | { kind: "failed"; reason: string };
 
-export function LocalDesign({
-  workspaceId,
-  repositoryId,
-  design,
-  author,
-  account,
-}: LocalDesignProps) {
+export function LocalDesign({ workspaceId, design, author, account }: LocalDesignProps) {
   const [opened, setOpened] = useState<Opened>({ kind: "reading" });
   /*
    * The branch is part of the address, so it is read here rather than pushed
@@ -96,6 +90,13 @@ export function LocalDesign({
     const branch = wanted ?? "main";
 
     const open = async (): Promise<void> => {
+      const repositoryId = await findLocalDesign(workspaceId, design);
+      if (!mounted.isCurrent) return;
+      if (repositoryId === undefined) {
+        setOpened({ kind: "missing" });
+        return;
+      }
+
       const arrival = await ensureOnBranch(workspaceId, repositoryId, branch).catch(
         (error: unknown) => (error instanceof Error ? error : new Error(String(error))),
       );
@@ -179,7 +180,7 @@ export function LocalDesign({
     return () => {
       mounted.isCurrent = false;
     };
-  }, [workspaceId, repositoryId, design, author, wanted, router]);
+  }, [workspaceId, design, author, wanted, router]);
 
   if (opened.kind === "reading") return <BoardSkeleton label={design} />;
 
