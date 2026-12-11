@@ -391,7 +391,8 @@ export const simulate = (
 
       const hasAttemptsLeft = attemptNumber < (call.attempts ?? 1);
       const hasBudgetLeft =
-        call.retryBudget === undefined || counts.retries < call.retryBudget * counts.first;
+        call.retryBudgetShare === undefined ||
+        counts.retries < call.retryBudgetShare * counts.first;
       if (hasAttemptsLeft && hasBudgetLeft) attempt(caller, call, shared, attemptNumber + 1, done);
       else done(false);
     };

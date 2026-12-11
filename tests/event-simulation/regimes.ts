@@ -33,7 +33,7 @@ export interface CallSpec {
   timeoutMs?: number;
   attempts?: number;
   /** The most retries, as a share of the first attempts. */
-  retryBudget?: number;
+  retryBudgetShare?: number;
   /** A cache states the share with its hit rate, so the edge states nothing. */
   isCacheMiss?: boolean;
 }
@@ -189,13 +189,13 @@ export const sharedStoreRegime = (
   warmUpSeconds: 30,
 });
 
-const stall = (retryBudget?: number): Regime => ({
-  name: retryBudget === undefined ? "stall" : "stall-with-budget",
+const stall = (retryBudgetShare?: number): Regime => ({
+  name: retryBudgetShare === undefined ? "stall" : "stall-with-budget",
   subject: "limits",
   about:
-    retryBudget === undefined
+    retryBudgetShare === undefined
       ? "api -> db, 3 attempts, 40 ms timeout. The db starts no work from second 20 to second 22."
-      : `The same, with a retry budget of ${String(retryBudget)}.`,
+      : `The same, with a retry budget of ${String(retryBudgetShare)}.`,
   services: [
     service(
       "api",
@@ -203,7 +203,7 @@ const stall = (retryBudget?: number): Regime => ({
         call("db", {
           timeoutMs: 40,
           attempts: 3,
-          ...(retryBudget === undefined ? {} : { retryBudget }),
+          ...(retryBudgetShare === undefined ? {} : { retryBudgetShare }),
         }),
       ],
       { replicas: 4 },

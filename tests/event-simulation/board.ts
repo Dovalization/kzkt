@@ -30,7 +30,7 @@ const toEdge = (service: ServiceSpec, call: CallSpec, rareCallForm: RareCallForm
       : {
           retry: forDefaultSegment({
             attempts: call.attempts,
-            ...(call.retryBudget === undefined ? {} : { budget: call.retryBudget }),
+            ...(call.retryBudgetShare === undefined ? {} : { budget: call.retryBudgetShare }),
           }),
         }),
   };

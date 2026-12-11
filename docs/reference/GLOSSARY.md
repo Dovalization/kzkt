@@ -235,7 +235,6 @@ drain and the pool wait.
 | `failureBySegment`                                                                                                   | `errorRateByRequestClass`                                                     | 4    |
 | `nodeRate`, `inheritedRate`, in `ErrorBreakdown`                                                                     | `nodeErrorRate`, `inheritedErrorRate`                                         | 6    |
 | `attemptBudget`                                                                                                      | `attempts`                                                                    | 5    |
-| `retryBudget`                                                                                                        | `retryBudgetShare`                                                            | 4    |
 | "skew", on the node face                                                                                             | "skew penalty"                                                                | 6    |
 | `trace`, `ceilingTrace`                                                                                              | `derivation`, `ceilingDerivation`                                             | 6    |
 | "partition", for a store                                                                                             | "shard"                                                                       | 6    |
