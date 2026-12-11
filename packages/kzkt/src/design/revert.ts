@@ -15,7 +15,7 @@ import type { Command } from "./history";
  * The result being an ordinary `Command` is the point: it dispatches, lands in
  * the log as its own authored entry, relays, and is itself revertible.
  */
-export function revertCommand(
+export function planRevert(
   designAtTarget: Design,
   since: Command[],
   label: string,
