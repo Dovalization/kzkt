@@ -59,7 +59,7 @@ export interface PendingEnd {
    * an end being re-pointed had its far end's port re-derived for the whole drag. The
    * route comes from `getRouteAfterRelease` now, the same call the release makes.
    */
-  anchor: { node: string; port: string | undefined };
+  fixedEnd: { node: string; port: string | undefined };
   /**
    * Where the loose end is being offered, or nothing while it is over open
    * board — see `PENDING_TARGET`. A dot names a side and a port. A card's face
@@ -86,7 +86,7 @@ export const withPendingEnd = (
   components: ReadonlyMap<string, ComponentDefinition>,
   pending: PendingEnd,
 ): Design => {
-  const { edgeId, end, anchor } = pending;
+  const { edgeId, end, fixedEnd } = pending;
   /*
    * Over open board the loose end lands on `PENDING_TARGET`, which is a place
    * rather than a card — so the side it arrives by is the router's to choose,
@@ -102,7 +102,7 @@ export const withPendingEnd = (
     ? { ...moved, [end]: { node: onto.node } }
     : {
         id: PENDING_EDGE,
-        from: { node: anchor.node, ...(anchor.port ? { port: anchor.port } : {}) },
+        from: { node: fixedEnd.node, ...(fixedEnd.port ? { port: fixedEnd.port } : {}) },
         to: { node: onto.node },
         mode: "sync",
         fanout: 1,
@@ -155,7 +155,7 @@ export const getPreviewRoute = (
   // A self-loop is not a shape the router draws, and offering one as a preview
   // would show a line the release refuses to make. Over open board there is no
   // target to compare, and no route to draw either — the elbow takes over.
-  if (!pending.onto || pending.onto.node === pending.anchor.node) return undefined;
+  if (!pending.onto || pending.onto.node === pending.fixedEnd.node) return undefined;
 
   const provisional = withPendingEnd(design, components, pending);
   const id = pending.edgeId ?? PENDING_EDGE;

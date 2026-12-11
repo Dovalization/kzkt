@@ -58,7 +58,7 @@ const ontoOccupiedSide = (document: Design) =>
   getPreviewRoute(document, REGISTRY, {
     edgeId: undefined,
     end: "to",
-    anchor: { node: "b", port: undefined },
+    fixedEnd: { node: "b", port: undefined },
     onto: { node: "sink", side: "left" },
   });
 
@@ -97,7 +97,7 @@ describe("previewing where a pending edge would land", () => {
       getPreviewRoute(document, REGISTRY, {
         edgeId: "a-sink",
         end: "to",
-        anchor: { node: "a", port: undefined },
+        fixedEnd: { node: "a", port: undefined },
         onto: { node: "a", side: "left" },
       }),
     ).toBeUndefined();
@@ -142,7 +142,7 @@ describe("what the preview shows is what the release writes", () => {
     const provisional = withPendingEnd(document, REGISTRY, {
       edgeId: undefined,
       end: "to",
-      anchor: { node: "a", port: undefined },
+      fixedEnd: { node: "a", port: undefined },
       onto: { node: "b", side: "left" },
     });
 
@@ -155,7 +155,7 @@ describe("what the preview shows is what the release writes", () => {
     const provisional = withPendingEnd(document, REGISTRY, {
       edgeId: undefined,
       end: "to",
-      anchor: { node: "a", port: undefined },
+      fixedEnd: { node: "a", port: undefined },
       onto: { node: "b" },
     });
     const released = getRouteForNewEdge(
@@ -186,7 +186,7 @@ describe("what the preview shows is what the release writes", () => {
     const provisional = withPendingEnd(document, REGISTRY, {
       edgeId: "e",
       end: "to",
-      anchor: { node: "a", port: undefined },
+      fixedEnd: { node: "a", port: undefined },
       onto: { node: "c" },
     });
     const released = getRouteAfterRelease(document, REGISTRY, {
@@ -208,7 +208,7 @@ describe("what the preview shows is what the release writes", () => {
     const provisional = withPendingEnd(document, REGISTRY, {
       edgeId: "e",
       end: "to",
-      anchor: { node: "a", port: undefined },
+      fixedEnd: { node: "a", port: undefined },
       onto: { node: "c", side: "left" },
     });
     const before = resolveEdgeAttachments(document, lookupIn(document)).get("e");

@@ -82,7 +82,7 @@ console.log("\n== P2. preview vs release: new edge pulled from a NON-facing side
   const pending = withPendingEnd(d, components, {
     edgeId: undefined,
     end: "to",
-    anchor: { node: "a", port: "http" },
+    fixedEnd: { node: "a", port: "http" },
     onto: { node: "b", side: "left" },
   });
   const previewed = attachments(pending).get(PENDING_EDGE)!;
@@ -266,7 +266,7 @@ console.log("\n== P10. re-pointing an end: does the PREVIEW move the far end's p
   const pending = withPendingEnd(d, components, {
     edgeId: "e",
     end: "to",
-    anchor: { node: "a", port: undefined },
+    fixedEnd: { node: "a", port: undefined },
     onto: { node: "c", side: "left" },
   });
   const pre = attachments(pending).get("e")!;

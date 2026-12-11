@@ -303,7 +303,7 @@ const aimingState = (
             {
               edgeId: undefined,
               end: "to",
-              anchor: {
+              fixedEnd: {
                 node: gesture.fromNode,
                 port: gesture.fromPortName,
               },
@@ -324,7 +324,7 @@ const aimingState = (
               {
                 edgeId: gesture.edgeId,
                 end: gesture.end,
-                anchor: {
+                fixedEnd: {
                   node: gesture.fixedEndNodeId,
                   port: undefined,
                 },
