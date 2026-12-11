@@ -4,9 +4,9 @@ import { isWaitEligible } from "kzkt/simulation/solver/edge";
 import { exceedance, toMean } from "kzkt/simulation/solver/lognormal";
 import {
   getChargedRps,
+  getNodeLatencyMs,
   getQueuedServiceRatio,
   hasMeasuredServiceTime,
-  nodeLatencyMs,
   nodeStretchRatio,
   resolveCapacity,
   toCapacity,
@@ -516,14 +516,14 @@ const capacityForTimeoutRate = (context: FixContext): CapacityFix => {
           ownHoldMs,
         )
       : 0;
-    const nodeP99 = nodeLatencyMs(
+    const nodeP99 = getNodeLatencyMs(
       resolved.serviceTimeMs.p99,
       stretchFactor,
       drainMs,
       isQueueFull,
       poolWait,
     );
-    const nodeP50 = nodeLatencyMs(
+    const nodeP50 = getNodeLatencyMs(
       resolved.serviceTimeMs.p50,
       stretchFactor,
       drainMs,

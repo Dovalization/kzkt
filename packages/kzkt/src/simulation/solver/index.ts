@@ -11,7 +11,7 @@ export {
   type Capacity,
   DEFAULT_AUTOSCALE_TARGET,
   hasMeasuredServiceTime,
-  nodeLatencyMs,
+  getNodeLatencyMs as nodeLatencyMs,
   nodeStretchRatio,
   getStretchFactor as parallelQueueingFactor,
   resolveCapacity,

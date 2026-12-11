@@ -20,7 +20,7 @@ import {
   getResidualErrorRate,
 } from "./edge";
 import { toMean, TRACKS } from "./lognormal";
-import { computeContendedShareOfMean, nodeLatencyMs } from "./node";
+import { computeContendedShareOfMean, getNodeLatencyMs } from "./node";
 import { type NodeRoundTerms, nodeRoundTerms } from "./round-terms";
 
 import type { DesignIndex, DesignIndexEntry } from "./design-index";
@@ -368,7 +368,7 @@ export const computeHoldingTime = (
     const own = (serviceMs: number): number =>
       terms.isFull
         ? serviceMs
-        : nodeLatencyMs(serviceMs, terms.stretchFactor, terms.bufferDrainMs, false);
+        : getNodeLatencyMs(serviceMs, terms.stretchFactor, terms.bufferDrainMs, false);
     const { callWaitP99Ms, callWaitP50Ms, slowest } = walkDownstream(
       round,
       nodeId,
@@ -605,8 +605,8 @@ export function walkNode(
     ? NO_POOL_WAIT
     : { meanMs: poolWait, p99Ms: round.poolWaitP99ByNode.get(nodeId) ?? poolWait };
   const latencyDrainMs = isFull ? drainMs : bufferDrainMs;
-  const nodeP99 = nodeLatencyMs(serviceP99, stretchFactor, latencyDrainMs, isFull, poolWait);
-  const nodeP50 = nodeLatencyMs(serviceP50, stretchFactor, latencyDrainMs, isFull, poolWait);
+  const nodeP99 = getNodeLatencyMs(serviceP99, stretchFactor, latencyDrainMs, isFull, poolWait);
+  const nodeP50 = getNodeLatencyMs(serviceP50, stretchFactor, latencyDrainMs, isFull, poolWait);
 
   if (visiting.has(nodeId)) {
     // The guard still stops the recursion — walking on would not terminate —

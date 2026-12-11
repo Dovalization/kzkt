@@ -749,7 +749,7 @@ const erlangBlockingProbability = (servers: number, offeredLoad: number): number
  * A full thread pool is the same state reached by the other limit, so it takes
  * the same branch, and `poolWait` is the rest of the time a thread is held.
  */
-export const nodeLatencyMs = (
+export const getNodeLatencyMs = (
   serviceMs: number,
   stretchFactor: number,
   drainMs: number,
