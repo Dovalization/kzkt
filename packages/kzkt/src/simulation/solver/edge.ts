@@ -678,10 +678,7 @@ const findWorstLoad = (
  * than one contributing equal base traffic but succeeding cleanly. With no
  * `timeoutMs` anywhere every per-segment rate is `0`, so this collapses to zero.
  */
-const attemptWeightedTimeoutRate = (
-  loads: readonly EdgeSegmentLoad[],
-  attemptedRps: number,
-): number =>
+const getWeightedTimeoutRate = (loads: readonly EdgeSegmentLoad[], attemptedRps: number): number =>
   attemptedRps > 0
     ? loads.reduce((sum, load) => sum + load.timeoutRate * load.attemptedRps, 0) / attemptedRps
     : 0;
@@ -803,7 +800,7 @@ const toEdgeState = (
       ]),
     ),
     amplification: baseRps > 0 ? attemptedRps / baseRps : 1,
-    timeoutRate: attemptWeightedTimeoutRate(loads, attemptedRps),
+    timeoutRate: getWeightedTimeoutRate(loads, attemptedRps),
     ...wait,
     holdsCallerPool:
       isCallerPoolBound && (wait.setsCallerWait?.p50 === true || wait.setsCallerWait?.p99 === true),
