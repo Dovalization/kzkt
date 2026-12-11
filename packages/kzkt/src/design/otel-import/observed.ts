@@ -19,7 +19,7 @@ import type { ObservedFigures } from "kzkt/design/design";
 const MS_PER_SECOND = 1000;
 
 /** The time that the spans cover, from the first start to the last end. */
-export const coveredSeconds = (spans: readonly OtelSpan[]): number | undefined => {
+export const getCoveredSeconds = (spans: readonly OtelSpan[]): number | undefined => {
   const timed = spans.flatMap((span) =>
     span.startUnixMs === undefined
       ? []
@@ -34,7 +34,7 @@ export const coveredSeconds = (spans: readonly OtelSpan[]): number | undefined =
 };
 
 /** The spans where a request enters each service, by service. */
-const entrySpansByService = (spans: readonly OtelSpan[]): ReadonlyMap<string, OtelSpan[]> => {
+const buildEntrySpansByService = (spans: readonly OtelSpan[]): ReadonlyMap<string, OtelSpan[]> => {
   const byService = new Map<string, OtelSpan[]>();
   requestEntrySpans(spans).forEach((span) => {
     byService.set(span.serviceName, [...(byService.get(span.serviceName) ?? []), span]);
@@ -48,7 +48,9 @@ const entrySpansByService = (spans: readonly OtelSpan[]): ReadonlyMap<string, Ot
  * dependency. A consumer span is not a call: its duration is a wait or the
  * work of the consumer, and neither is the time of the broker.
  */
-const callSpansByDependency = (spans: readonly OtelSpan[]): ReadonlyMap<string, OtelSpan[]> => {
+const buildCallSpansByDependency = (
+  spans: readonly OtelSpan[],
+): ReadonlyMap<string, OtelSpan[]> => {
   const byDependency = new Map<string, OtelSpan[]>();
 
   spans.forEach((span) => {
@@ -70,7 +72,7 @@ const callSpansByDependency = (spans: readonly OtelSpan[]): ReadonlyMap<string, 
 const MEDIAN_INTERVAL_COVERAGE = 0.9;
 
 /** `log(eˣ + eʸ)`, with no overflow and no underflow. */
-const addLogs = (left: number, right: number): number => {
+const logAddExp = (left: number, right: number): number => {
   const larger = Math.max(left, right);
   return larger + Math.log1p(Math.exp(Math.min(left, right) - larger));
 };
@@ -92,7 +94,7 @@ export const medianIntervalRank = (count: number): number | undefined => {
   while (state.logCumulative <= logTail) {
     state.logProbability += Math.log((count - state.rank) / (state.rank + 1));
     state.rank += 1;
-    state.logCumulative = addLogs(state.logCumulative, state.logProbability);
+    state.logCumulative = logAddExp(state.logCumulative, state.logProbability);
   }
   return state.rank === 0 ? undefined : state.rank;
 };
@@ -137,16 +139,15 @@ const toObservedFigures = (
  * What the spans show at each service and at each dependency, by service name
  * and by dependency key. A service that no request enters is absent.
  */
-export const observedFigures = (
+export const getObservedFigures = (
   spans: readonly OtelSpan[],
 ): ReadonlyMap<string, ObservedFigures> => {
-  const seconds = coveredSeconds(spans);
+  const seconds = getCoveredSeconds(spans);
 
   return new Map(
-    [...entrySpansByService(spans), ...callSpansByDependency(spans)].map(([name, entered]) => [
-      name,
-      toObservedFigures(entered, seconds),
-    ]),
+    [...buildEntrySpansByService(spans), ...buildCallSpansByDependency(spans)].map(
+      ([name, entered]) => [name, toObservedFigures(entered, seconds)],
+    ),
   );
 };
 
@@ -165,12 +166,12 @@ export interface MeasuredRate {
  *
  * The form attached 2,000 rps to a trace of a system that took 1.72 (A59).
  */
-export const measuredRate = (spans: readonly OtelSpan[]): MeasuredRate | undefined => {
+export const getMeasuredRate = (spans: readonly OtelSpan[]): MeasuredRate | undefined => {
   const entryService = findEntryServiceName(spans);
-  const seconds = coveredSeconds(spans);
+  const seconds = getCoveredSeconds(spans);
   if (entryService === undefined || seconds === undefined || seconds <= 0) return undefined;
 
-  const requests = entrySpansByService(spans).get(entryService)?.length ?? 0;
+  const requests = buildEntrySpansByService(spans).get(entryService)?.length ?? 0;
   if (requests === 0) return undefined;
 
   return {

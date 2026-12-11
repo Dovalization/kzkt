@@ -441,13 +441,6 @@
       "reachableWorkloads": 1,
       "skippedUnread": 1
     },
-    "packages/kzkt/src/design/otel-import/observed.ts": {
-      "callSpansByDependency": 1,
-      "coveredSeconds": 1,
-      "entrySpansByService": 1,
-      "measuredRate": 1,
-      "observedFigures": 1
-    },
     "packages/kzkt/src/design/otel-import/timing.ts": {
       "callsBelow": 1,
       "countedByOperation": 1,
@@ -1467,7 +1460,7 @@
       "inferEdges": 1
     },
     "packages/kzkt/src/design/otel-import/observed.ts": {
-      "measuredRate": 1
+      "getMeasuredRate": 1
     },
     "packages/kzkt/src/design/otel-import/timing.ts": {
       "placeInRequest": 1

@@ -4,7 +4,7 @@ import { DEFAULT_SERVICE_COMPONENT_ID } from "./component-mapping";
 import { inferDependencies } from "./dependencies";
 import { findEntryServiceName, inferEdges } from "./edges";
 import { toTraceFigure } from "./figure";
-import { measuredRate, observedFigures } from "./observed";
+import { getMeasuredRate, getObservedFigures } from "./observed";
 import { observedServiceTimes, TAIL_SAMPLE_FLOOR, untimedSpans } from "./timing";
 import { readTraces } from "./trace";
 
@@ -130,7 +130,7 @@ export function importTraces(
   const { spans, unnamedSpanCount } = readTraces(traceJsonText);
   const serviceNames = [...new Set(spans.map((span) => span.serviceName))];
 
-  const figuresByName = observedFigures(spans);
+  const figuresByName = getObservedFigures(spans);
 
   const nodeIdByName = new Map<string, string>();
   const nodes: NodeInstance[] = serviceNames.map((serviceName) => {
@@ -175,7 +175,7 @@ export function importTraces(
   // No `layout`, deliberately — see `kubernetes-import/import-manifests.ts`.
   const design: Design = placed;
   const observed = getObservedTimings(spans, design, components);
-  const rate = measuredRate(spans);
+  const rate = getMeasuredRate(spans);
 
   return {
     design: withMeasuredServiceTimes(design, observed),

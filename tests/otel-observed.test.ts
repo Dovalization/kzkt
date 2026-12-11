@@ -1,8 +1,8 @@
 import {
-  coveredSeconds,
-  measuredRate,
+  getCoveredSeconds,
+  getMeasuredRate,
+  getObservedFigures,
   medianIntervalRank,
-  observedFigures,
 } from "kzkt/design/otel-import/observed";
 import { FEWEST_REQUESTS_FOR_INTERVAL } from "kzkt/simulation/observed";
 import { describe, expect, it } from "vitest";
@@ -54,14 +54,14 @@ describe("coveredSeconds", () => {
       span("b", "api", { atMs: 9_000, durationMs: 1_000 }),
     ];
 
-    expect(coveredSeconds(spans)).toBe(10);
+    expect(getCoveredSeconds(spans)).toBe(10);
   });
 
   it("is undefined when no span states a time", () => {
     expect(
-      coveredSeconds([span("a", "api", { startUnixMs: undefined, durationMs: undefined })]),
+      getCoveredSeconds([span("a", "api", { startUnixMs: undefined, durationMs: undefined })]),
     ).toBe(undefined);
-    expect(coveredSeconds([])).toBe(undefined);
+    expect(getCoveredSeconds([])).toBe(undefined);
   });
 });
 
@@ -70,7 +70,7 @@ describe("measuredRate", () => {
     // 21 requests, the last one starts at 20 s and takes 10 ms.
     const spans = requests("gateway", 21);
 
-    expect(measuredRate(spans)).toEqual({
+    expect(getMeasuredRate(spans)).toEqual({
       rps: 1.05,
       requests: 21,
       seconds: 20,
@@ -85,7 +85,7 @@ describe("measuredRate", () => {
       span("from-load", "gateway", { atMs: 500, parentSpanId: "load" }),
     ];
 
-    expect(measuredRate(spans)).toMatchObject({ requests: 5, entryService: "gateway" });
+    expect(getMeasuredRate(spans)).toMatchObject({ requests: 5, entryService: "gateway" });
   });
 
   it("does not count the work below a request", () => {
@@ -95,7 +95,7 @@ describe("measuredRate", () => {
       span("call", "gateway", { parentSpanId: "gateway-0", kind: "client" }),
     ];
 
-    expect(measuredRate(spans)?.requests).toBe(4);
+    expect(getMeasuredRate(spans)?.requests).toBe(4);
   });
 
   it("gives a rate of three significant digits", () => {
@@ -105,16 +105,16 @@ describe("measuredRate", () => {
     ];
 
     // 8 requests in 31.955 s is 0.25035…
-    expect(measuredRate(spans)?.rps).toBe(0.25);
-    expect(measuredRate(spans)?.seconds).toBe(32);
+    expect(getMeasuredRate(spans)?.rps).toBe(0.25);
+    expect(getMeasuredRate(spans)?.seconds).toBe(32);
   });
 
   it("is undefined when the spans state no time, or cover none", () => {
     expect(
-      measuredRate([span("a", "api", { startUnixMs: undefined, durationMs: undefined })]),
+      getMeasuredRate([span("a", "api", { startUnixMs: undefined, durationMs: undefined })]),
     ).toBeUndefined();
-    expect(measuredRate([span("a", "api", { durationMs: 0 })])).toBeUndefined();
-    expect(measuredRate([])).toBeUndefined();
+    expect(getMeasuredRate([span("a", "api", { durationMs: 0 })])).toBeUndefined();
+    expect(getMeasuredRate([])).toBeUndefined();
   });
 });
 
@@ -125,7 +125,7 @@ describe("observedFigures", () => {
       span("inner", "gateway", { parentSpanId: "gateway-0", kind: "internal", durationMs: 5 }),
     ];
 
-    expect(observedFigures(spans).get("gateway")).toEqual({
+    expect(getObservedFigures(spans).get("gateway")).toEqual({
       rps: 1.05,
       p50Ms: 40,
       p50LowMs: 40,
@@ -138,8 +138,8 @@ describe("observedFigures", () => {
     const fast = requests("gateway", 99, 10);
     const slow = span("slow", "gateway", { atMs: 99_000, durationMs: 900 });
 
-    expect(observedFigures(fast).get("gateway")).not.toHaveProperty("p99Ms");
-    expect(observedFigures([...fast, slow]).get("gateway")?.p99Ms).toBe(900);
+    expect(getObservedFigures(fast).get("gateway")).not.toHaveProperty("p99Ms");
+    expect(getObservedFigures([...fast, slow]).get("gateway")?.p99Ms).toBe(900);
   });
 
   it("takes the time of the request with its calls, not the work of the service alone", () => {
@@ -148,7 +148,7 @@ describe("observedFigures", () => {
       span("call", "gateway", { parentSpanId: "gateway-0", kind: "client", durationMs: 80 }),
     ];
 
-    expect(observedFigures(spans).get("gateway")?.p50Ms).toBe(100);
+    expect(getObservedFigures(spans).get("gateway")?.p50Ms).toBe(100);
   });
 
   it("does not take a stream or a wait for a message as a request", () => {
@@ -162,7 +162,7 @@ describe("observedFigures", () => {
       }),
     ];
 
-    expect(observedFigures(spans).get("flagd")?.p50Ms).toBe(4);
+    expect(getObservedFigures(spans).get("flagd")?.p50Ms).toBe(4);
   });
 
   it("gives nothing to a service that no request enters", () => {
@@ -172,8 +172,8 @@ describe("observedFigures", () => {
       span("fetch", "frontend-web", { kind: "client" }),
     ];
 
-    expect(observedFigures(spans).has("accounting")).toBe(false);
-    expect(observedFigures(spans).has("frontend-web")).toBe(false);
+    expect(getObservedFigures(spans).has("accounting")).toBe(false);
+    expect(getObservedFigures(spans).has("frontend-web")).toBe(false);
   });
 
   it("gives a store the figures of the client spans that call it", () => {
@@ -192,7 +192,7 @@ describe("observedFigures", () => {
       query("q3", 2000, 6),
     ];
 
-    expect(observedFigures(spans).get("redis:valkey-cart")).toEqual({
+    expect(getObservedFigures(spans).get("redis:valkey-cart")).toEqual({
       rps: 0.3,
       p50Ms: 4,
       requests: 3,
@@ -217,7 +217,7 @@ describe("observedFigures", () => {
     ];
 
     // One message in 10.01 s.
-    expect(observedFigures(spans).get("kafka:orders")).toEqual({
+    expect(getObservedFigures(spans).get("kafka:orders")).toEqual({
       rps: 0.0999,
       p50Ms: 3,
       requests: 1,
@@ -231,7 +231,7 @@ describe("observedFigures", () => {
       span("c", "api", { atMs: 100, durationMs: 12.3456 }),
     ];
 
-    expect(observedFigures(spans).get("api")).toEqual({ rps: 0.0939, p50Ms: 12.3, requests: 3 });
+    expect(getObservedFigures(spans).get("api")).toEqual({ rps: 0.0939, p50Ms: 12.3, requests: 3 });
   });
 
   it("gives no latency of zero, because the spans carried no usable time", () => {
@@ -240,13 +240,13 @@ describe("observedFigures", () => {
       span("b", "api", { atMs: 10_000, durationMs: 0 }),
     ];
 
-    expect(observedFigures(spans).get("api")).toEqual({ rps: 0.2 });
+    expect(getObservedFigures(spans).get("api")).toEqual({ rps: 0.2 });
   });
 
   it("gives the median alone when the spans cover no time", () => {
     const spans = [span("a", "api", { startUnixMs: undefined, durationMs: 12 })];
 
-    expect(observedFigures(spans).get("api")).toEqual({ p50Ms: 12, requests: 1 });
+    expect(getObservedFigures(spans).get("api")).toEqual({ p50Ms: 12, requests: 1 });
   });
 });
 
@@ -311,7 +311,7 @@ describe("the count and the interval of an observed median (T3)", () => {
     );
 
     // 18 values, rank 6: from the 6th to the 13th, and the median is the 10th.
-    expect(observedFigures(spans).get("catalog")).toMatchObject({
+    expect(getObservedFigures(spans).get("catalog")).toMatchObject({
       p50Ms: 10,
       p50LowMs: 6,
       p50HighMs: 13,
@@ -320,7 +320,7 @@ describe("the count and the interval of an observed median (T3)", () => {
   });
 
   it("writes the count and no interval for 4 requests", () => {
-    const figures = observedFigures(requests("cart", 4, 5)).get("cart");
+    const figures = getObservedFigures(requests("cart", 4, 5)).get("cart");
 
     expect(figures).toMatchObject({ p50Ms: 5, requests: 4 });
     expect(figures).not.toHaveProperty("p50LowMs");
