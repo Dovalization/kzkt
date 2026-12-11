@@ -33,10 +33,12 @@ jobs:
       # None of these authenticate anything here — they exist because
       # `auth.config.ts` throws without them, which is what makes a missing
       # secret a failed build rather than a broken sign-in later. AUTH_SECRET
-      # only has to clear the 32-character floor in `env.ts`.
+      # and WORKSPACE_KEY_SECRET only have to clear the 32-character floor in
+      # `env.ts`.
       AUTH_SECRET: this-is-not-a-secret-it-only-has-to-be-long-enough
       AUTH_GITHUB_ID: ci
       AUTH_GITHUB_SECRET: ci
+      WORKSPACE_KEY_SECRET: this-is-not-a-key-secret-it-only-has-to-be-long-enough
 
     steps:
       - uses: actions/checkout@v5
