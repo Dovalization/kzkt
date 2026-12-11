@@ -352,7 +352,7 @@ export type Hit =
  * union being spelled out rather than a `kind` plus an optional id — and the
  * argument for asking the question here once.
  *
- * `hoveredNodeId` is the same question about a `Hovered` and stays separate:
+ * `getHoveredNodeId` is the same question about a `Hovered` and stays separate:
  * that one deliberately answers YES for a badge, because hovering a mark
  * addresses its node, and a hit on a mark is a click on the mark.
  */

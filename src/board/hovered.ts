@@ -86,7 +86,7 @@ export type Hovered =
  * comparing it would rarely fire. Excluded anyway, because it would fire on a camera move,
  * and this predicate is the only thing standing between `setHovered` and pointer rate.
  */
-export const sameHovered = (left: Hovered | undefined, right: Hovered | undefined): boolean =>
+export const isSameHovered = (left: Hovered | undefined, right: Hovered | undefined): boolean =>
   left?.kind === right?.kind &&
   left?.id === right?.id &&
   (left?.kind === "badge" ? left.index : undefined) ===
@@ -118,7 +118,7 @@ export const sameHovered = (left: Hovered | undefined, right: Hovered | undefine
  * `hitNodeId` uses for the same question about a `Hit`: a fifth kind does not
  * compile until somebody says which side it falls on.
  */
-export const hoveredNodeId = (hovered: Hovered | undefined): string | undefined => {
+export const getHoveredNodeId = (hovered: Hovered | undefined): string | undefined => {
   if (!hovered) return undefined;
 
   switch (hovered.kind) {

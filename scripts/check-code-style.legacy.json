@@ -469,10 +469,6 @@
       "landingSpot": 1,
       "reachAt": 1
     },
-    "src/board/hovered.ts": {
-      "hoveredNodeId": 1,
-      "sameHovered": 1
-    },
     "src/board/interaction/arrange-commands.ts": {
       "arrangeCommands": 1,
       "inside": 1

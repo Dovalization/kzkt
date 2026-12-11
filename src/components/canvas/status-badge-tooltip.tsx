@@ -53,7 +53,7 @@ interface StatusBadgeTooltipProps {
  * anchored to a SCREEN rect captured when the pointer entered the badge, so it holds no
  * camera dependency — `disableAnchorTracking` says so to the positioner. It exists only
  * while hovering, and `viewport-controls` clears hover the moment a gesture begins, so it
- * is never on screen while the camera moves. And `sameHovered` ignores the pointer
+ * is never on screen while the camera moves. And `isSameHovered` ignores the pointer
  * position, so the state driving it changes once per badge entered rather than at pointer
  * rate.
  *

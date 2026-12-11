@@ -7,7 +7,7 @@ import { documentEdgeAnchors } from "@/board/edge-anchors";
 import { candidateNodeAt } from "@/board/edge-slots";
 import { snapPoint } from "@/board/grid";
 import { landingSpot } from "@/board/grow-node";
-import { hoveredNodeId, sameHovered } from "@/board/hovered";
+import { getHoveredNodeId, isSameHovered } from "@/board/hovered";
 import { connectCommands } from "@/board/interaction/connect-edge";
 import { resolvePositions } from "@/board/layout";
 import {
@@ -193,7 +193,7 @@ export function attachViewportControls({
         offersPortDots: controls,
         ...(held === undefined ? {} : { heldEdge: held }),
       },
-      hoveredNodeId(hovered),
+      getHoveredNodeId(hovered),
       solution()?.nodes ?? {},
       nodeFindings(),
       edgeMarks(),
@@ -631,7 +631,7 @@ export function attachViewportControls({
       // Compared rather than written every move: this fires at pointer rate, and
       // an unconditional `set` would re-render the React tree a hundred times a
       // second to store the value it already held.
-      if (!sameHovered(hovered, next)) setHovered(next);
+      if (!isSameHovered(hovered, next)) setHovered(next);
       return;
     }
 

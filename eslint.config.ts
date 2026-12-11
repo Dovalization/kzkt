@@ -337,7 +337,7 @@ export default defineConfig([
      *
      * It was very nearly false. `board-view.ts` imported `@/store/interaction-store`,
      * which reads exactly like the renderer reaching into a store; it wanted
-     * `Hovered` and `hoveredNodeId`, a type and a pure predicate that had simply
+     * `Hovered` and `getHoveredNodeId`, a type and a pure predicate that had simply
      * been written in the store's file. They live in `engine/hovered.ts` now, and
      * this rule is what keeps the next one from being written there.
      */

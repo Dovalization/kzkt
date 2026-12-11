@@ -4,7 +4,7 @@ import { drawsFigures, toDetailTier } from "@/board/detail-tier";
 import { EDGE_BADGE_RADIUS } from "@/board/edge-geometry";
 import { PENDING_TARGET } from "@/board/edge-preview";
 import { candidateAnchors, candidateSlots, pinnedPorts } from "@/board/edge-slots";
-import { type Hovered, hoveredNodeId } from "@/board/hovered";
+import { getHoveredNodeId, type Hovered } from "@/board/hovered";
 import { selectionBounds } from "@/board/layout";
 import { statusBadgeGroups } from "@/board/node-badges";
 import { bodyRows } from "@/board/node-figures";
@@ -659,7 +659,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     const highlighted = loop.design
       ? highlightedNodeIds(loop.design, loop.selection, loop.selectedGroups)
       : loop.selection;
-    const hoveredCard = hoveredNodeId(loop.hovered);
+    const hoveredCard = getHoveredNodeId(loop.hovered);
     /*
      * Layout only. A dot in Edit is a control that does nothing — the board is
      * read-only as geometry there, so it cannot be dragged and cannot be
@@ -715,7 +715,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       loop.design
         ? highlightedNodeIds(loop.design, loop.selection, loop.selectedGroups)
         : loop.selection,
-      hoveredNodeId(loop.hovered),
+      getHoveredNodeId(loop.hovered),
       loop.nodeFindings,
       tier,
     );
