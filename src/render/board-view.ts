@@ -152,10 +152,6 @@ export interface BoardViewState {
    * a set of ids is made once, in the layer that owns the document.
    */
   writeSegmentIds: ReadonlySet<string>;
-  /**
-   * Nodes somebody ELSE is editing, keyed by node id. Resolved upstream, and
-   * never containing this client's own holds — you are not shown to yourself.
-   */
   /** What the pointer is over. Brings this node's ports up to full brightness. */
   hovered: Hovered | undefined;
   /** Screen-space, and absent when no marquee is being dragged. */
@@ -248,7 +244,6 @@ export interface BoardView {
   destroy: () => void;
 }
 
-/** Longest interval a single frame may advance the animation clock by. */
 /**
  * How much of the grown dot the plus fills.
  *
