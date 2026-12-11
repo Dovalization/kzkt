@@ -74,6 +74,11 @@ export interface Switch {
   queueOf?: string;
 }
 
+export interface PoolCeilingBracket {
+  low: Point;
+  high?: Point;
+}
+
 /**
  * A bracket that holds the node's ceiling where its pool falls short of `demandRps`,
  * or the root alone where one trial lands on it, or nothing where the pool
@@ -88,7 +93,7 @@ export const findPoolCeilingBracket = (
   search: PoolSearch,
   start: CeilingSearchRoot | undefined,
   demandRps: number,
-): { low: Point; high?: Point } | undefined => {
+): PoolCeilingBracket | undefined => {
   const known =
     search.fallsShort && search.fallsShort.trialRps <= demandRps ? search.fallsShort : undefined;
   if (
@@ -129,7 +134,7 @@ const findBracketAbove = (
   demandRps: number,
   wasOnStep: boolean,
   trials: number,
-): { low: Point; high?: Point } | undefined => {
+): PoolCeilingBracket | undefined => {
   const trialRps = wasOnStep ? low.trialRps * (1 + STEP_TOLERANCE) : low.trialRps + low.excess;
   if (trialRps >= demandRps || trials >= MAX_TRIALS_ABOVE) {
     const atAsk = getTrial(demandRps);
@@ -162,7 +167,7 @@ const findBracketBelow = (
   getTrial: (trialRps: number) => Point,
   search: PoolSearch,
   wasOnStep: boolean,
-): { low: Point; high?: Point } => {
+): PoolCeilingBracket => {
   if (wasOnStep) {
     const beside = getTrial(high.trialRps * (1 - STEP_TOLERANCE));
     if (beside.excess >= 0) {
