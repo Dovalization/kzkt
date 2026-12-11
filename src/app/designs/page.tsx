@@ -10,6 +10,7 @@ import { StarterOffer } from "@/components/git-provider/starter-offer";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { PageHeading, PageSection, PageShell } from "@/components/ui/page-shell";
 import { RepositoryListSkeleton } from "@/components/ui/skeletons";
+import { EncryptLocalDesigns } from "@/components/workspace/encrypt-local-designs";
 import { NewDesign } from "@/components/workspace/new-design";
 import { RecentDesigns } from "@/components/workspace/recent-designs";
 import { WorkspaceList } from "@/components/workspace/workspace-list";
@@ -74,6 +75,7 @@ export default async function DesignsPage() {
         somebody has opened something, so a first visit is not a heading over a
         rule.
       */}
+      {isAddressed && <EncryptLocalDesigns store={store} />}
       {isAddressed ? <RecentDesigns store={store} /> : <NoAddressNotice />}
 
       {/*

@@ -1,10 +1,14 @@
 import { expect, test } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { parse } from "yaml";
 
 import {
   DESIGN_FILES,
   emptyWorkspace,
+  newDesign,
   openSharedPage,
   seedDesign,
   suiteState,
@@ -187,5 +191,93 @@ test.describe("a page that leaves at once after a commit", () => {
       await emptyWorkspace(page);
       await page.context().close();
     }
+  });
+});
+
+/**
+ * Turns this account's store back into one kept before ADR-047: each file's content plain, and no
+ * seal. The page decrypts with its own key, so the test knows the file format and nothing else.
+ */
+const makeStorePlain = (page: Page): Promise<number> =>
+  page.evaluate(async () => {
+    const answer = (await (await fetch("/api/workspace-key")).json()) as {
+      workspaceId: string;
+      key: string;
+    };
+    const keyBytes = Uint8Array.from(
+      atob(answer.key.replaceAll("-", "+").replaceAll("_", "/")),
+      (character) => character.charCodeAt(0),
+    );
+    const key = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["decrypt"]);
+    const name = `kzkt-workspace-${answer.workspaceId}`;
+    const database = await new Promise<IDBDatabase>((resolve) => {
+      const opening = indexedDB.open(name);
+      opening.onsuccess = () => {
+        resolve(opening.result);
+      };
+    });
+    const entries = await new Promise<{ keys: IDBValidKey[]; values: unknown[] }>((resolve) => {
+      const files = database.transaction(`${name}_files`).objectStore(`${name}_files`);
+      const keys = files.getAllKeys();
+      const values = files.getAll();
+      values.onsuccess = () => {
+        resolve({ keys: keys.result, values: values.result });
+      };
+    });
+
+    const plainFiles = await Promise.all(
+      entries.values.map(async (value, index) => {
+        if (!(value instanceof Uint8Array) || value[0] !== 0 || value[1] !== 0x4b) return undefined;
+        const stored = new Uint8Array(value);
+        const content = await crypto.subtle.decrypt(
+          { name: "AES-GCM", iv: stored.slice(8, 20), additionalData: stored.slice(0, 8) },
+          key,
+          stored.slice(20),
+        );
+        return { key: entries.keys[index], content: new Uint8Array(content) };
+      }),
+    );
+    const writing = database.transaction(`${name}_files`, "readwrite");
+    const files = writing.objectStore(`${name}_files`);
+    const written = plainFiles.filter((file) => file !== undefined);
+    for (const file of written) files.put(file.content, file.key);
+    files.delete("!kzkt-sealed");
+    await new Promise((resolve) => {
+      writing.oncomplete = resolve;
+    });
+    database.close();
+    return written.length;
+  });
+
+test.describe("local designs kept before they were encrypted", () => {
+  test("are copied as a tar archive, then encrypted, and still open", async ({ page }) => {
+    await emptyWorkspace(page);
+    const opened = await newDesign(page, "Kept before");
+    expect(await makeStorePlain(page)).toBeGreaterThan(0);
+
+    // A new page, so that no page holds the seal in memory.
+    const designs = await page.context().newPage();
+    await designs.goto("/designs");
+    const offer = designs.getByRole("button", { name: "Download a copy and encrypt" });
+    const downloading = designs.waitForEvent("download");
+    await offer.click();
+    const download = await downloading;
+
+    const folder = mkdtempSync(join(tmpdir(), "kzkt-journey-backup-"));
+    await download.saveAs(join(folder, "backup.tar"));
+    execFileSync("tar", ["-xf", "backup.tar"], { cwd: folder });
+    const designFile = readdirSync(folder, { recursive: true, encoding: "utf8" }).find((path) =>
+      path.endsWith(`/${opened.name}.design.yaml`),
+    );
+    expect(designFile).toBeDefined();
+    expect(readFileSync(join(folder, designFile ?? ""), "utf8")).toContain("Kept before");
+
+    await expect(offer).toBeHidden();
+    await designs.reload();
+    await expect(designs.getByRole("heading", { name: "Recent" })).toBeVisible();
+    await expect(offer).toBeHidden();
+    await designs.goto(opened.address);
+    await waitForBoard(designs);
+    await emptyWorkspace(designs);
   });
 });

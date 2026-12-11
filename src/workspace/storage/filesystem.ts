@@ -2,7 +2,7 @@ import "client-only";
 
 import FS from "@isomorphic-git/lightning-fs";
 
-import { createEncryptedStore } from "@/workspace/storage/encrypted-store";
+import { createEncryptedStore, type EncryptedStore } from "@/workspace/storage/encrypted-store";
 import { readWorkspaceKey } from "@/workspace/storage/workspace-key";
 import { SHARED_WORKSPACE_ID } from "@/workspace/workspace";
 
@@ -36,6 +36,7 @@ import { SHARED_WORKSPACE_ID } from "@/workspace/workspace";
  * a week. Memoising is not an optimisation here.
  */
 const filesystems = new Map<string, FS>();
+const encryptedStores = new Map<string, EncryptedStore>();
 
 /**
  * Every workspace gets its own IndexedDB store, so deleting one deletes cleanly. An account's
@@ -49,14 +50,23 @@ export const workspaceFilesystem = (workspaceId: string): FS => {
   if (existing !== undefined) return existing;
 
   const storeName = workspaceStoreName(workspaceId);
-  const isShared = workspaceId === SHARED_WORKSPACE_ID;
-  const filesystem = isShared
-    ? new FS(storeName)
-    : new FS(storeName, {
-        db: createEncryptedStore(storeName, () => readWorkspaceKey(workspaceId)),
-      });
+  if (workspaceId === SHARED_WORKSPACE_ID) {
+    const filesystem = new FS(storeName);
+    filesystems.set(workspaceId, filesystem);
+    return filesystem;
+  }
+
+  const store = createEncryptedStore(storeName, () => readWorkspaceKey(workspaceId));
+  const filesystem = new FS(storeName, { db: store });
   filesystems.set(workspaceId, filesystem);
+  encryptedStores.set(workspaceId, store);
   return filesystem;
+};
+
+/** The encrypted store under an account's workspace, or `undefined` for the shared one. */
+export const findEncryptedStore = (workspaceId: string): EncryptedStore | undefined => {
+  workspaceFilesystem(workspaceId);
+  return encryptedStores.get(workspaceId);
 };
 
 /**

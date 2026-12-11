@@ -6,6 +6,7 @@ import { requireStoreRoute } from "@/app/designs/session-home";
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
+import { EncryptLocalDesigns } from "@/components/workspace/encrypt-local-designs";
 import { LocalStoreDesigns } from "@/components/workspace/local-store-designs";
 import { SHARED_STORE } from "@/workspace/local-store";
 
@@ -46,6 +47,7 @@ export default async function LocalStorePage({ params }: LocalStorePageProps) {
         lede={lede}
       />
 
+      {!isShared && <EncryptLocalDesigns store={store} />}
       <LocalStoreDesigns store={store} />
     </PageShell>
   );
