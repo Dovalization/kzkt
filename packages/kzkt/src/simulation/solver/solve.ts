@@ -114,9 +114,9 @@ export function solve(
     }),
   );
 
-  const latencyByNodeSegment = whereTrafficArrives(flow.latencyByNodeSegment, flow.offered);
-  const latencyP50ByNodeSegment = whereTrafficArrives(flow.latencyP50ByNodeSegment, flow.offered);
-  const latencySplitByNodeSegment = whereTrafficArrives(
+  const latencyByNodeSegment = keepArrivingClasses(flow.latencyByNodeSegment, flow.offered);
+  const latencyP50ByNodeSegment = keepArrivingClasses(flow.latencyP50ByNodeSegment, flow.offered);
+  const latencySplitByNodeSegment = keepArrivingClasses(
     flow.latencySplitByNodeSegment,
     flow.offered,
   );
@@ -129,7 +129,7 @@ export function solve(
    * downstream need not be the one queueing hardest — so the card would show
    * three bars adding up to more than the number beside them.
    */
-  const slowestSegmentId = (nodeId: string): string | undefined =>
+  const findSlowestRequestClassId = (nodeId: string): string | undefined =>
     [...(latencyByNodeSegment.get(nodeId)?.entries() ?? [])].reduce<
       { segmentId: string; latencyMs: number } | undefined
     >(
@@ -138,21 +138,21 @@ export function solve(
       undefined,
     )?.segmentId;
 
-  const nodeLatencySplit = (nodeId: string): LatencySplit | undefined => {
-    const segmentId = slowestSegmentId(nodeId);
+  const getLatencySplit = (nodeId: string): LatencySplit | undefined => {
+    const segmentId = findSlowestRequestClassId(nodeId);
     return segmentId === undefined
       ? undefined
       : latencySplitByNodeSegment.get(nodeId)?.get(segmentId);
   };
 
   /** The median of the same segment, so that the pair of a node is the pair of one request type. */
-  const nodeLatencyP50 = (nodeId: string): number => {
-    const segmentId = slowestSegmentId(nodeId);
+  const getLatencyP50Ms = (nodeId: string): number => {
+    const segmentId = findSlowestRequestClassId(nodeId);
     return segmentId === undefined ? 0 : (latencyP50ByNodeSegment.get(nodeId)?.get(segmentId) ?? 0);
   };
 
   const edges = buildEdgeStates(input.design.edges, designIndex, flow);
-  const nodeCeiling = (nodeId: string) => {
+  const getPoolCeiling = (nodeId: string) => {
     const rps = flow.ceilings.get(nodeId);
     const terms = flow.ceilingTerms.get(nodeId);
     if (rps === undefined || terms === undefined) return {};
@@ -176,9 +176,9 @@ export function solve(
     [...settledNodes].map(([nodeId, settled]) => [
       nodeId,
       toNodeState(settled, {
-        latencyMs: worstSegmentValue(latencyByNodeSegment, nodeId),
-        latencyP50Ms: nodeLatencyP50(nodeId),
-        latencySplit: nodeLatencySplit(nodeId),
+        latencyMs: getWorstValue(latencyByNodeSegment, nodeId),
+        latencyP50Ms: getLatencyP50Ms(nodeId),
+        latencySplit: getLatencySplit(nodeId),
         errorShareByRequestClass: ratesAt(flow.failureByNodeSegment, nodeId),
         failureBreakdownBySegment: flow.failureBreakdownByNodeSegment.get(nodeId) ?? new Map(),
         latencyBySegment: ratesAt(latencyByNodeSegment, nodeId),
@@ -186,7 +186,7 @@ export function solve(
         contributors: findContributorsTo(nodeId, designIndex, flow),
         canCeilingBind: canCeilingBind(designIndex, nodeId),
         isPoolAtLimit: flow.fullPoolNodeIds.includes(nodeId),
-        ...nodeCeiling(nodeId),
+        ...getPoolCeiling(nodeId),
       }),
     ]),
   );
@@ -197,7 +197,7 @@ export function solve(
     ...(flow.divergence ? { divergence: flow.divergence } : {}),
     nodes,
     edges,
-    system: systemMetrics(
+    system: buildSystemMetrics(
       nodes,
       entries,
       latencyByNodeSegment,
@@ -221,7 +221,7 @@ export function solve(
  * the one edge into it. A node nothing reaches keeps every segment, so an idle
  * card still shows a service time rather than a zero.
  */
-const whereTrafficArrives = <T>(
+const keepArrivingClasses = <T>(
   byNodeSegment: ReadonlyMap<string, ReadonlyMap<string, T>>,
   offered: ReadonlyMap<string, SegmentRates>,
 ): Map<string, Map<string, T>> =>
@@ -245,10 +245,8 @@ const whereTrafficArrives = <T>(
  * single answer: a face that showed the first-declared segment's latency would
  * go green the moment the slow traffic was declared second.
  */
-const worstSegmentValue = (
-  byNodeSegment: ReadonlyMap<string, SegmentRates>,
-  nodeId: string,
-): number => Math.max(0, ...ratesAt(byNodeSegment, nodeId).values());
+const getWorstValue = (byNodeSegment: ReadonlyMap<string, SegmentRates>, nodeId: string): number =>
+  Math.max(0, ...ratesAt(byNodeSegment, nodeId).values());
 
 /**
  * The worst segment's p95, fitted where it was walked.
@@ -264,7 +262,7 @@ const worstSegmentValue = (
  * from one of them is a pair with a zero half, not a pair to skip — which is
  * the reading `ratesAt`'s own `?? 0` already takes everywhere else.
  */
-const worstSegmentP95 = (
+const getWorstLatencyP95Ms = (
   latencyByNodeSegment: ReadonlyMap<string, SegmentRates>,
   latencyP50ByNodeSegment: ReadonlyMap<string, SegmentRates>,
   nodeId: string,
@@ -285,7 +283,7 @@ const worstSegmentP95 = (
  * collapses the whole graph's `NodeState`s and entry rates to the four
  * numbers the header shows. Nothing reads it back.
  */
-const systemMetrics = (
+const buildSystemMetrics = (
   nodes: Record<string, NodeState>,
   entries: Map<string, Map<string, number>>,
   latencyByNodeSegment: ReadonlyMap<string, SegmentRates>,
@@ -312,18 +310,15 @@ const systemMetrics = (
   // a tail is the safe direction for a tool whose whole claim is that it does
   // not overclaim. A real decision, not an oversight.
   const entryIds = [...entries.keys()];
-  const p99 = Math.max(
-    0,
-    ...entryIds.map((nodeId) => worstSegmentValue(latencyByNodeSegment, nodeId)),
-  );
+  const p99 = Math.max(0, ...entryIds.map((nodeId) => getWorstValue(latencyByNodeSegment, nodeId)));
   const p50 = Math.max(
     0,
-    ...entryIds.map((nodeId) => worstSegmentValue(latencyP50ByNodeSegment, nodeId)),
+    ...entryIds.map((nodeId) => getWorstValue(latencyP50ByNodeSegment, nodeId)),
   );
   const p95 = Math.max(
     0,
     ...entryIds.map((nodeId) =>
-      worstSegmentP95(latencyByNodeSegment, latencyP50ByNodeSegment, nodeId),
+      getWorstLatencyP95Ms(latencyByNodeSegment, latencyP50ByNodeSegment, nodeId),
     ),
   );
 
@@ -332,7 +327,7 @@ const systemMetrics = (
   const bySegment = Object.fromEntries(
     [...new Set([...entries.values()].flatMap((rates) => [...rates.keys()]))].map((segmentId) => {
       const entersAt = entryIds.filter((nodeId) => entries.get(nodeId)?.has(segmentId) ?? false);
-      const worstAt = (byNodeSegment: ReadonlyMap<string, SegmentRates>): number =>
+      const getHighestEntryRps = (byNodeSegment: ReadonlyMap<string, SegmentRates>): number =>
         Math.max(
           0,
           ...entersAt.map((nodeId) => ratesAt(byNodeSegment, nodeId).get(segmentId) ?? 0),
@@ -340,7 +335,10 @@ const systemMetrics = (
 
       return [
         segmentId,
-        { p50: worstAt(latencyP50ByNodeSegment), p99: worstAt(latencyByNodeSegment) },
+        {
+          p50: getHighestEntryRps(latencyP50ByNodeSegment),
+          p99: getHighestEntryRps(latencyByNodeSegment),
+        },
       ];
     }),
   );
@@ -440,7 +438,7 @@ interface SolveFinding {
   subjects: (facts: SolveFacts) => FindingSubject[];
 }
 
-const nodeSubjects = (ids: readonly string[]): FindingSubject[] =>
+const toNodeSubjects = (ids: readonly string[]): FindingSubject[] =>
   ids.map((id) => ({ kind: "node", id }));
 
 /**
@@ -450,8 +448,8 @@ const nodeSubjects = (ids: readonly string[]): FindingSubject[] =>
  * declares a ceiling has no capacity ratio to rank by, and `divergenceAt`'s
  * fallback still comes up empty on a design carrying no load at all.
  */
-const divergentNode = ({ flow }: SolveFacts): FindingSubject[] =>
-  nodeSubjects(flow.divergence ? [flow.divergence.nodeId] : []);
+const listDivergentSubjects = ({ flow }: SolveFacts): FindingSubject[] =>
+  toNodeSubjects(flow.divergence ? [flow.divergence.nodeId] : []);
 
 /**
  * Past this, a capacity ratio is quoted as a bound rather than a figure.
@@ -469,12 +467,12 @@ const MAX_QUOTED_MULTIPLE = 1000;
  * Non-finite lands in the bounded branch too — an overflowed ratio is still
  * "enormous", and `NaN×` would read as a crash.
  */
-const asMultiple = (ratio: number): string =>
+const formatMultiple = (ratio: number): string =>
   Number.isFinite(ratio) && ratio < MAX_QUOTED_MULTIPLE
     ? `at ${ratio.toFixed(1)}×`
     : `past ${String(MAX_QUOTED_MULTIPLE)}×`;
 
-const asPercent = (fraction: number): string =>
+const formatPct = (fraction: number): string =>
   Number.isFinite(fraction) ? `${Math.round(fraction * 100).toString()}%` : "an unbounded amount";
 
 /**
@@ -491,12 +489,12 @@ const asPercent = (fraction: number): string =>
  * all — it is flipping direction, which is the case that arm most often
  * reports.
  */
-const worstClause = ({ flow }: SolveFacts): string => {
+const formatWorstClause = ({ flow }: SolveFacts): string => {
   if (!flow.divergence) return "";
 
   return flow.divergence.kind === "over-capacity"
-    ? ` The worst is ${asMultiple(flow.divergence.utilisation)} its own capacity.`
-    : ` The busiest is still moving ${asPercent(flow.divergence.growthPerRound)} per pass.`;
+    ? ` The worst is ${formatMultiple(flow.divergence.utilisation)} its own capacity.`
+    : ` The busiest is still moving ${formatPct(flow.divergence.growthPerRound)} per pass.`;
 };
 
 const SOLVE_FINDINGS: readonly SolveFinding[] = [
@@ -509,7 +507,7 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
         facts.flow.cycleNodeIds.length > 0
           ? "nothing in this loop has a capacity limit"
           : "the design is deeper than the solve's pass limit"
-      }.${worstClause(facts)}`,
+      }.${formatWorstClause(facts)}`,
     explain: [
       "Load grows on every pass and never settles. A loop feeds load back into itself and nothing on it has a capacity limit, or the design is deeper than the solve's pass limit.",
       "The figures on the board are the last pass, not an answer.",
@@ -517,7 +515,7 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
       "Where a design has a loop, load moves one hop per pass, so a chain longer than the pass limit runs out of passes before the load reaches its end.",
     ].join("\n"),
     when: ({ flow }) => flow.outcome === "growing",
-    subjects: divergentNode,
+    subjects: listDivergentSubjects,
   },
   {
     ruleId: "solve.segment-source-missing",
@@ -538,21 +536,21 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     severity: "error",
     title: "Load oscillates",
     message: (facts) =>
-      `Load keeps swinging between passes instead of settling, so these figures are the last pass.${worstClause(facts)}`,
+      `Load keeps swinging between passes instead of settling, so these figures are the last pass.${formatWorstClause(facts)}`,
     explain: [
       "Load swings between passes instead of settling, even after the solve damps it.",
       "The figures on the board are the last pass, not an answer.",
       "Look for a Fan-out, Share or Carries that differs by request type on a node that sheds, where one type's growth pushes another's share down. An autoscaling fleet that steps up and down is the other usual cause. Change one of them, and the solve usually settles.",
     ].join("\n"),
     when: ({ flow }) => flow.outcome === "oscillating",
-    subjects: divergentNode,
+    subjects: listDivergentSubjects,
   },
   {
     ruleId: "solve.still-settling",
     severity: "warn",
     title: "Solve still settling",
     message: (facts) =>
-      `The solve reached its pass limit while still closing in, so these figures are close, not exact.${worstClause(facts)}`,
+      `The solve reached its pass limit while still closing in, so these figures are close, not exact.${formatWorstClause(facts)}`,
     explain: [
       "The solve reached its pass limit while the load was still closing in on an answer. The movement between passes was small and shrinking.",
       "The figures are close to settled, not exact. This is about the solve, not a problem in the design.",
@@ -565,7 +563,7 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     // user acts on. `supersededBy` is the registry's spelling of this; the
     // solver's own findings are a hardcoded list, so it is spelled in `when`.
     when: ({ flow }) => flow.outcome === "unfinished" && flow.unsettledCycleNodeIds.length === 0,
-    subjects: divergentNode,
+    subjects: listDivergentSubjects,
   },
   {
     ruleId: "solve.sync-cycle-latency-unbounded",
@@ -581,7 +579,7 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
       "Set a timeout on one edge in the loop, which caps the wait at that timeout. Or break the loop, so the call goes one way.",
     ].join("\n"),
     when: ({ flow }) => flow.unsettledCycleNodeIds.length > 0,
-    subjects: ({ flow }) => nodeSubjects(flow.unsettledCycleNodeIds),
+    subjects: ({ flow }) => toNodeSubjects(flow.unsettledCycleNodeIds),
   },
   {
     ruleId: "solve.value-out-of-range",
@@ -595,14 +593,14 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
       "Change the setting to a value inside its range.",
     ].join("\n"),
     when: ({ boundedValues }) => boundedValues.length > 0,
-    subjects: ({ boundedValues }) => uniqueSubjects(boundedValues),
+    subjects: ({ boundedValues }) => listUniqueSubjects(boundedValues),
   },
 ];
 
 const describeBoundedValue = ({ subject, field, given, used }: BoundedValue): string =>
   `${field}${subject === undefined ? "" : ` on ${subject.id}`} is ${String(given)}, and the solve used ${used === undefined ? "the default" : String(used)}`;
 
-const uniqueSubjects = (boundedValues: readonly BoundedValue[]): FindingSubject[] => [
+const listUniqueSubjects = (boundedValues: readonly BoundedValue[]): FindingSubject[] => [
   ...new Map(
     boundedValues.flatMap(({ subject }) =>
       subject ? [[`${subject.kind}:${subject.id}`, subject] as const] : [],

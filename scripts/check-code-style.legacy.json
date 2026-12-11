@@ -203,10 +203,7 @@
       "segmentIds": 1,
       "servedBySegment": 1,
       "settledNodes": 1,
-      "slowestSegmentId": 1,
-      "unreachedSegmentIds": 1,
-      "worstSegmentP95": 1,
-      "worstSegmentValue": 1
+      "unreachedSegmentIds": 1
     },
     "packages/kzkt/src/simulation/solver/walk.ts": {
       "downstream": 2,
@@ -465,24 +462,9 @@
       "solverVisibleWorkload": 1
     },
     "packages/kzkt/src/simulation/solver/solve.ts": {
-      "asMultiple": 1,
-      "asPercent": 1,
-      "divergentNode": 1,
       "message": 1,
-      "nodeCeiling": 1,
-      "nodeLatencyP50": 1,
-      "nodeLatencySplit": 1,
-      "nodeSubjects": 1,
-      "slowestSegmentId": 1,
       "subjects": 1,
-      "systemMetrics": 1,
-      "uniqueSubjects": 1,
-      "when": 1,
-      "whereTrafficArrives": 1,
-      "worstAt": 1,
-      "worstClause": 1,
-      "worstSegmentP95": 1,
-      "worstSegmentValue": 1
+      "when": 1
     },
     "packages/kzkt/src/simulation/solver/walk.ts": {
       "computeEffectiveHoldingTimeMeanMs": 1,
