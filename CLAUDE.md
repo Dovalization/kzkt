@@ -13,7 +13,7 @@ runs something, not a study aid.
 **It sizes to the accuracy of the numbers it is given.** On registry defaults it reasons —
 ratios, orderings, what gives way first — and none of those need an accurate absolute. Supply
 measured figures and the same arithmetic sizes: the maths runs at single-digit percent error,
-and the `rule_of_thumb` defaults were always the limit. `provenance` on a node's params is how
+and the `rule-of-thumb` defaults were always the limit. `provenance` on a node's params is how
 a figure says which it rests on, so the claim is per-figure rather than a mode. `docs/reference/MODEL.md`
 §10 says which figures the single-digit error holds for today, and which it does not.
 
@@ -161,7 +161,7 @@ disagreement, it's rework.
    beside `x` and `y`: drop `layout` and every node falls to layer zero, which is a
    valid design that paints in document order. What the invariant forbids is z-order
    in the SEMANTIC model — and the tempting version of that, reordering `design.nodes`,
-   is also the broken one: `canonicalDesignForm` sorts arrays of id-bearing elements,
+   is also the broken one: `toCanonicalDesignForm` sorts arrays of id-bearing elements,
    so a pure reorder produces an identical form and the diff would report no change to
    a document that had changed. `placedNodes` is the one place a layer becomes an
    order, which is what stops the painter and the picker disagreeing.
@@ -180,7 +180,7 @@ disagreement, it's rework.
     boundary sharp is what stops LLM plausibility leaking into the numbers.
 11. ~~The content hash covers the canonical semantic form, `layout` excluded.~~
     **The hash is dropped; the canonical form stays.** _(DECIDED 2026-08-11.)_
-    `canonicalDesignForm` survives and is what the diff's `differs` and the solve
+    `toCanonicalDesignForm` survives and is what the diff's `differs` and the solve
     cache key always actually used. The SHA-256 over it, the `content_hash`
     column and the six-character badge in the design list are gone: auditing
     them during Phase 15 found the badge was the only live consumer, the hash
@@ -779,7 +779,7 @@ settled them. What is left below is what is genuinely still open.
   that module, so there is no user-supplied registry and **the package version IS the
   boundary**. Their `z.literal("sdc/component@1")` is the right shape for a file that ships
   inside the build reading it, and it stays that way until a user can author one. The design
-  format was finished separately — `design/format/migrate.ts` has the chain, `oldestReadable`
+  format was finished separately — `design/format/migrate.ts` has the chain, `getOldestReadableVersion`
   and `UnsupportedVersionError`, with FORMAT §8 stating the four rules.
   The file is a `z.strictObject` as of `c520cec`, so an unknown key refuses, names itself,
   and lists the keys this build reads — which closes the half that bit, a typo'd suppression
