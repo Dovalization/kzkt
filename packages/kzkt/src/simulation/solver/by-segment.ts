@@ -5,7 +5,7 @@
  * `BySegment<T>` is the DESIGN-time shape — a schema field that is either a
  * plain `T` or a per-segment wrapper, so a uniform value stays a plain number
  * and only a genuinely per-segment one pays for the wrapper. Every read goes
- * through `forSegment`, because the fallback order — named segment, then
+ * through `getRequestClassValue`, because the fallback order — named segment, then
  * `default`, then nothing — is the sort of thing three call sites would each
  * get slightly wrong.
  *
@@ -49,7 +49,7 @@ export const getRequestClassValueOr = <T>(
  *
  * For the questions that are about the field rather than about a segment: does
  * this edge declare a retry at all, does any segment fan out past one, is
- * there a timeout anywhere. Answering those through `forSegment` means
+ * there a timeout anywhere. Answering those through `getRequestClassValue` means
  * inventing a segment id to ask about, which is how "declared for some
  * segment" quietly becomes "declared for the segment I happened to name".
  *
@@ -67,7 +67,7 @@ export const listDeclaredValues = <T>(value: BySegment<T> | undefined): T[] => {
 };
 
 /**
- * Every segment's EFFECTIVE value, materialised — whatever `forSegment` would
+ * Every segment's EFFECTIVE value, materialised — whatever `getRequestClassValue` would
  * answer for each, with the segments it answers nothing for left out.
  *
  * The inverse of the read, and the thing writing one segment correctly needs:
@@ -96,7 +96,7 @@ const spreadAcross = <T>(
  *
  * The scalar is materialised across the declared segments rather than kept as
  * `default`, and that is the whole design. `default` looks like the tidier
- * answer and makes clearing a single segment impossible: `forSegment` reads
+ * answer and makes clearing a single segment impossible: `getRequestClassValue` reads
  * an absent key AS the default, so removing one would restore the value the
  * removal was meant to take away — which is the difference between "no
  * timeout on reads" and "the old timeout on reads".
@@ -138,7 +138,7 @@ export const sumRps = (rates: SegmentRates): number => {
 
 /**
  * The write half of the same vector. Reads are the remainder, so a caller
- * wanting both takes this and `totalRate` rather than a second walk.
+ * wanting both takes this and `sumRps` rather than a second walk.
  */
 export const writeRate = (rates: SegmentRates, writeSegmentIds: ReadonlySet<string>): number => {
   const total = { rps: 0 };

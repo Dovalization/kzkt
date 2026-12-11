@@ -45,7 +45,7 @@ export interface RuleContext {
    *
    * Built once per evaluation, for the reason `nodesWithDownstream` is: it is a walk
    * over the whole design, and the matcher asks per edge per predicate.
-   * `segmentReach` has the walk, and why no rate enters it.
+   * `buildRequestClassReach` has the walk, and why no rate enters it.
    */
   segmentsReaching: ReadonlyMap<string, ReadonlySet<string>>;
   /** The same walk, read at the nodes: which types arrive at each one. */

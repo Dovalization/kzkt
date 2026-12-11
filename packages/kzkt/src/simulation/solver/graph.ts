@@ -31,7 +31,7 @@ export interface IterationResult {
  * the outer question and always was. A synchronous cycle makes the WAIT
  * self-referential too — a caller waits for a callee waiting for the caller —
  * so `walk.ts` reads last round's downstream terms on re-entry and this file
- * asks, separately, whether those stopped moving. `latencyHasSettled` is that
+ * asks, separately, whether those stopped moving. `hasLatencyConverged` is that
  * question, and it is asked only where a cycle exists, because everywhere else
  * latency is a pure function of load and the load test already answers it.
  */
@@ -43,7 +43,7 @@ export interface IterationResult {
  * the fixed point stays well-defined over `offered` alone.
  *
  * The seam retries actually circulate through: each edge's contribution is
- * multiplied by `attemptMultiplier`, sourced from the TARGET's derived
+ * multiplied by `getAmplification`, sourced from the TARGET's derived
  * failure rate this round. `attempts: 1` (the default when no `retry` is
  * set — invariant 3/6, never resolved from a registry default) makes the
  * multiplier exactly `1` for any failure rate, so a design with no retries
@@ -60,7 +60,7 @@ export interface IterationResult {
  * failure and retry storms emergent rather than scripted.
  *
  * No branch on `edge.mode` here. Async edges get exactly the same
- * `attemptMultiplier` treatment as sync ones — a producer retrying a failed
+ * `getAmplification` treatment as sync ones — a producer retrying a failed
  * publish is real load — sourced from `resolveRoundFacts`, which computes a
  * result for every node regardless of how (or whether) it's walk-reachable.
  * What keeps an UNAWAITED async edge out of the caller's latency and failure
@@ -213,7 +213,7 @@ const hasLatencyConverged = (
  * shedding, where one segment's growth can push another's served share down
  * enough that a downstream total falls while an upstream one rises.
  *
- * It is no longer the only one. Autoscaling (`capacityAt`) makes
+ * It is no longer the only one. Autoscaling (`getCapacityAt`) makes
  * `effectiveRps` a `ceil` step in offered load, so shedding and the walk's ρ
  * are sawtooth in it — negative feedback with a discontinuity, which does not
  * guarantee a fixed point exists. `MODEL.md` §8 item 30 is a design with none,
@@ -236,7 +236,7 @@ interface SettleState {
    *
    * Read only at the cap, and it is what tells the two ways of running out
    * apart. Load still moving is `growing`/`oscillating`/`unfinished` and
-   * `divergenceAt` names the node; load settled while latency kept climbing is
+   * `getDivergence` names the node; load settled while latency kept climbing is
    * a different fact with a different repair, and reporting it as "still
    * settling" would understate a cycle that never ends.
    */
@@ -442,7 +442,7 @@ const CALM_ROUNDS_TO_EASE = 1;
 /**
  * `after − before` per segment, over the union of both maps' keys — every
  * segment `before` names first, in its order, then any `after` introduced.
- * Key order is load-bearing: `classifyStalledOutcome` and `divergenceAt` sum
+ * Key order is load-bearing: `classifyStalledOutcome` and `getDivergence` sum
  * these, and a floating-point sum depends on the order of its terms.
  */
 const getRequestClassDeltas = (before: SegmentRates, after: SegmentRates): SegmentRates => {
@@ -598,7 +598,7 @@ export const getDivergence = (
     const capacity = getCapacityAt(entry, offeredHere);
     if (capacity.effectiveRps <= 0) return 0;
 
-    // AT or past its ceiling, not merely on the way there. `highestScoring`
+    // AT or past its ceiling, not merely on the way there. `findHighestScoring`
     // accepts any positive score, so a 70-node acyclic chain reported its first
     // node as over-capacity at 17% — the arm claimed the word on the strength
     // of the node being busiest rather than being full.
@@ -719,7 +719,7 @@ const settle = (
         iterations: iteration,
         outcome,
         // Only when the LOAD half was already settled. Otherwise `outcome` and
-        // `divergenceAt` are already reporting why this ran out, and naming the
+        // `getDivergence` are already reporting why this ran out, and naming the
         // cycle again would put two findings on one fact.
         unsettledCycleNodeIds: state.loadSettledLastRound
           ? (state.previousFacts?.cycleNodeIds ?? [])

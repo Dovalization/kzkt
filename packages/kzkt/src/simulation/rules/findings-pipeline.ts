@@ -104,9 +104,9 @@ const compareByRank = (left: Finding, right: Finding): number =>
 /**
  * Everything the surface shows, in the order it shows it.
  *
- * `byRank` is total, so the merge order below cannot leak into the result — the
+ * `compareByRank` is total, so the merge order below cannot leak into the result — the
  * two lists could be concatenated either way round and this would return the
- * same sequence. Sorting in place is safe because `notSuppressed` already
+ * same sequence. Sorting in place is safe because `findReportedFindings` already
  * returned a fresh array; `toSorted` would say so more plainly but is ES2023,
  * and this project's lib is ES2022 on purpose.
  */
@@ -121,7 +121,7 @@ export const collectFindings = (rules: readonly Rule[], context: RuleContext): F
  *
  * Takes what `collectFindings` returned, in the order it returned it — "worst"
  * is defined as "first", not recomputed. That is the whole reason this lives
- * beside `byRank` rather than in a renderer: a mark on the board and the panel's
+ * beside `compareByRank` rather than in a renderer: a mark on the board and the panel's
  * top row disagreeing about which finding matters most would be two rankings,
  * and the second one would be the one nobody knew existed.
  *

@@ -69,7 +69,7 @@ interface Moments {
  * In practice a timing-out attempt takes exactly the timeout while a successful
  * one takes less, so the two are correlated with the outcome. Naming it rather
  * than fixing it: correcting that needs the failure to be decomposed into
- * timeout and downstream-error halves, and `edgeFailureRate` combines them
+ * timeout and downstream-error halves, and `getEdgeErrorRate` combines them
  * before this ever sees them.
  */
 
@@ -155,7 +155,7 @@ const getPopulationAttemptLaw = (
   if (!hasShedFallback) return counts;
 
   // The doomed final attempt, moved down a slot rather than scaled out of the
-  // total. `p^B` is exactly `residualFailure` at this budget, which is what
+  // total. `p^B` is exactly `getResidualErrorRate` at this budget, which is what
   // keeps the wait agreeing with the outcome it is derived from.
   const doomed = pow(failureRate, attempts);
   counts[attempts] = (counts[attempts] ?? 0) - doomed;
@@ -169,7 +169,7 @@ const getPopulationAttemptLaw = (
  *
  * A budget does not shorten every request's retries — it stops retrying once
  * the ratio is spent, so some requests follow the whole policy and the rest
- * get one attempt (`retriedFraction`). Those are two different laws over
+ * get one attempt (`getRetriedShare`). Those are two different laws over
  * attempt counts, and averaging their MEANS was the approximation this
  * replaces: a mixture is not its own average, and a quantile of a mixture is
  * nowhere near a quantile scaled by one.
@@ -306,7 +306,7 @@ interface Search {
  * increasing, so a converged step is the unique root.
  *
  * Deterministic: fixed bracket, a start that is a function of the mixture and
- * the level (`seedWait`), and the same inputs walk the same path (invariant 1).
+ * the level (`getSeedWaitMs`), and the same inputs walk the same path (invariant 1).
  */
 const solveLevel = (
   components: readonly FittedComponent[],
@@ -386,7 +386,7 @@ export const fitRetriedWait = (call: {
   attempts: number;
   /**
    * The share of requests a budget lets follow the whole policy —
-   * `retriedFraction`. `1` is no budget, and reproduces the old law exactly.
+   * `getRetriedShare`. `1` is no budget, and reproduces the old law exactly.
    */
   permitted: number;
   /** `fallback: "shed"`: the doomed final attempt fails fast instead of waiting. */

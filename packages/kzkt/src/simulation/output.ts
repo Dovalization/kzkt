@@ -366,7 +366,7 @@ export interface EdgeState {
    *
    * The collapse is attempt-weighted and stays — an edge has one headline. What
    * it costs is the ASYMMETRY, and that asymmetry is central to this model
-   * rather than incidental to it: `forwardedFraction` exists precisely because a
+   * rather than incidental to it: `getForwardedShare` exists precisely because a
    * cache absorbs reads and not writes, and `cache.on-write-path` is a rule
    * about that. So an edge where writes are timing out and reads are sailing
    * through has one blended number and no way to say which half is which.

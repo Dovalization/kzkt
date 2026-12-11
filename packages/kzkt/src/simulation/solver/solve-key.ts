@@ -64,7 +64,7 @@ const toSolverDesign = (
 };
 
 /**
- * The workload as the SOLVER sees it — the same argument `solverVisibleDesign`
+ * The workload as the SOLVER sees it — the same argument `toSolverDesign`
  * makes about text params, one field over.
  *
  * `label`, `color` and `payloadBytes` are the language layer's: nothing below

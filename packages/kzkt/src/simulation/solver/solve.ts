@@ -29,7 +29,7 @@ import type {
 /**
  * The assembly point: builds the `DesignIndex` once, calls `propagate` to get
  * a settled `Flow`, and shapes that into `SolveResult` — the per-node figures
- * via `node.ts`'s `toNodeState`, the headline via `systemMetrics` below, and
+ * via `node.ts`'s `toNodeState`, the headline via `buildSystemMetrics` below, and
  * `solveFindings` for what only the solve itself (not a rule against the
  * design) can say.
  *
@@ -260,7 +260,7 @@ const getWorstValue = (byNodeSegment: ReadonlyMap<string, SegmentRates>, nodeId:
  *
  * The union of both maps rather than either one, because a segment missing
  * from one of them is a pair with a zero half, not a pair to skip — which is
- * the reading `ratesAt`'s own `?? 0` already takes everywhere else.
+ * the reading `getRatesAt`'s own `?? 0` already takes everywhere else.
  */
 const getWorstLatencyP95Ms = (
   latencyByNodeSegment: ReadonlyMap<string, SegmentRates>,
@@ -402,14 +402,14 @@ const buildSystemMetrics = (
  *     now, in the inspector: see `toModelLimits`.
  *
  * What is left is what only the solver can say. Every entry names a node when
- * `divergenceAt` found one and fires regardless — `when` is the firing test,
+ * `getDivergence` found one and fires regardless — `when` is the firing test,
  * `subjects` is what gets named, and for these two the distinction is real.
  */
 
 /** Everything an iteration fact may look at. Read-only: nothing here changes a number. */
 interface SolveFacts {
   flow: Flow;
-  /** Segments whose `source` names no node in this design — see `entryRates`. */
+  /** Segments whose `source` names no node in this design — see `getEntryRates`. */
   unreachedSegmentIds: readonly string[];
   /** Values the solve read differently from the design — see `boundSolveInput`. */
   boundedValues: readonly BoundedValue[];
@@ -432,7 +432,7 @@ interface SolveFinding {
   when: (facts: SolveFacts) => boolean;
   /**
    * What it names. Legitimately empty — a solve that never settles is worth
-   * reporting whether or not `divergenceAt` could pick a node to blame, so
+   * reporting whether or not `getDivergence` could pick a node to blame, so
    * `when` has already decided it fires.
    */
   subjects: (facts: SolveFacts) => FindingSubject[];
@@ -445,7 +445,7 @@ const toNodeSubjects = (ids: readonly string[]): FindingSubject[] =>
  * The worst node the iteration could name, or nothing.
  *
  * Empty is a real answer rather than a failure: a cycle in which nothing
- * declares a ceiling has no capacity ratio to rank by, and `divergenceAt`'s
+ * declares a ceiling has no capacity ratio to rank by, and `getDivergence`'s
  * fallback still comes up empty on a design carrying no load at all.
  */
 const listDivergentSubjects = ({ flow }: SolveFacts): FindingSubject[] =>

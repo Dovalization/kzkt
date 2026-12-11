@@ -120,7 +120,7 @@ export const getRetriedShare = (
  * where each pass multiplies again.
  *
  * `retryBudgetShare` caps it lower still, and is the whole of what honouring
- * `RetryPolicy.budget` costs on the load side — see `retriedFraction`.
+ * `RetryPolicy.budget` costs on the load side — see `getRetriedShare`.
  */
 export function getAmplification(
   failureRate: number,
@@ -176,7 +176,7 @@ export function getResidualErrorRate(
     retryBudgetShare,
   );
 
-  // The same two populations `attemptMultiplier` weighs, failing at their own
+  // The same two populations `getAmplification` weighs, failing at their own
   // rates: a request that was allowed its retries fails at `p^N`, one that was
   // refused them fails at `p`. Reading the fraction from the SAME function is
   // what stops load and failure disagreeing about how many calls were made —
@@ -195,7 +195,7 @@ export const getFanoutErrorRate = (residual: number, fanout: number): number =>
   1 - pow(1 - residual, fanout);
 
 /**
- * What of `residualFailure` a fallback keeps back from the caller.
+ * What of `getResidualErrorRate` a fallback keeps back from the caller.
  *
  * `stale_cache` and `default_value` both remove it entirely, and the same
  * amount: from the caller's side a fallback response IS a response, so what
@@ -278,9 +278,9 @@ export function getEdgeReach(
  * One edge's contribution to its target's offered load, for one segment —
  * forwarded fraction × fan-out × share, `0` when `carries` excludes the
  * segment. The single site the propagation round and the readings
- * (`contributorsTo`, `edgeStates`) all go through, so a cache's hit rate is
+ * (`findContributorsTo`, `edgeStates`) all go through, so a cache's hit rate is
  * applied exactly once rather than risking three copies of the formula
- * drifting apart. Before this extraction, `contributorsTo` and `edgeStates`
+ * drifting apart. Before this extraction, `findContributorsTo` and `edgeStates`
  * omitted the forwarded fraction entirely — an edge leaving a cache with
  * `hitRate: 0.9` reported ten times the load that actually flowed.
  *
@@ -313,9 +313,9 @@ export const getEdgeAttempts = (edge: Edge, segmentId: string): number =>
 /**
  * The retry budget declared for this segment, or nothing.
  *
- * A sibling of `edgeAttempts` rather than folded into it, because the two
+ * A sibling of `getEdgeAttempts` rather than folded into it, because the two
  * answer different questions and one of them has a meaningful `0` — see
- * `retriedFraction`. Both read through `forSegment`, so a budget can be
+ * `getRetriedShare`. Both read through `getRequestClassValue`, so a budget can be
  * per-segment exactly as the attempt count already is: a design may cap
  * retries on analytics traffic and leave checkout alone.
  */
@@ -326,7 +326,7 @@ export const getEdgeRetryBudgetShare = (edge: Edge, segmentId: string): number |
  * What the wire costs before the target has done anything, in milliseconds.
  *
  * Absent is zero, which is the same-rack default and what keeps every design
- * written before this field identical to the digit. Not `forSegment`: it is a
+ * written before this field identical to the digit. Not `getRequestClassValue`: it is a
  * property of the link rather than of the traffic, argued on `Edge.networkMs`.
  */
 export const getEdgeNetworkMs = (edge: Edge): number => Math.max(0, edge.networkMs ?? 0);
@@ -394,7 +394,7 @@ export const getEdgeErrorRate = (
  *
  * The number of attempts is EXPECTED, not the budget. A retry only happens if
  * the previous attempt failed, so the expected count is the same geometric
- * series `attemptMultiplier` already computes for load — and it has to be the
+ * series `getAmplification` already computes for load — and it has to be the
  * same one, or a design's latency and its throughput would disagree about how
  * many times a call was made.
  *
@@ -418,7 +418,7 @@ export const getEdgeErrorRate = (
  * a mixture of 400k draws says 34.
  * scope-simulation-audit E1.
  *
- * Two of them are populations inside the mixture now — `retriedFraction` splits
+ * Two of them are populations inside the mixture now — `getRetriedShare` splits
  * the attempt law and `shed` moves the doomed final attempt down a slot. The
  * breaker is the third and stays here, because it is exact and needs no fit: a
  * rejected call costs nothing, so the total is a point mass at zero with weight

@@ -440,14 +440,14 @@ const FIRST_PRECISION = 192;
  * Attempts before the exact path gives up: 3,072 bits for `exp` and `log`, whose hardest cases in
  * binary64 are known and need well under 200. Nobody knows the hardest case of `pow`, so it goes
  * to 24,576 bits, which takes under half a second. A failure there most likely means a midpoint that
- * `exactOrMidpointPower` missed.
+ * `getExactOrMidpointPower` missed.
  */
 const ATTEMPTS = 5;
 const POW_ATTEMPTS = 8;
 
 /**
- * A bound on the error of the exact path, in units of its last bit. The working in `exactExp`
- * and `exactLog` keeps it near 2^19.
+ * A bound on the error of the exact path, in units of its last bit. The working in `getExactExp`
+ * and `getExactLog` keeps it near 2^19.
  */
 const ERROR_UNITS = 1n << 26n;
 

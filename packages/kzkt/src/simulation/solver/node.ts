@@ -655,7 +655,7 @@ export const getChargedRps = (offeredRps: number, writeRps: number, multiplier: 
  * takes, which is what stretches a bounded queue's drain.
  *
  * The duration axis of the write charge and deliberately not the replication
- * axis. `chargedForUtilisation` counts a write once per copy because a fleet's
+ * axis. `getChargedRps` counts a write once per copy because a fleet's
  * capacity is the sum of its machines and every copy does the work — a
  * statement about how full the fleet is. A drain is a wall clock on one
  * machine: its queue holds `queueDepth` requests whatever the fleet's size,
@@ -777,7 +777,7 @@ const getContendedShare = (capacity: ResolvedCapacity): number => {
 };
 
 /**
- * The share of the mean service time that a request spends on a server, where `contendedShare`
+ * The share of the mean service time that a request spends on a server, where `getContendedShare`
  * takes the share of the median. At this share the servers of a replica serve `rpsPerReplica`.
  */
 export const getContendedShareOfMean = (capacity: ResolvedCapacity): number => {
@@ -805,7 +805,7 @@ export const getContendedShareOfMean = (capacity: ResolvedCapacity): number => {
  * treating it as 50-way parallel says it never queues.
  *
  * Absent `parallelServers` the share is 1 and this reduces to
- * `parallelQueueingFactor` alone, which at one server is `1 / (1 − ρ)`. So the
+ * `getStretchFactor` alone, which at one server is `1 / (1 − ρ)`. So the
  * chain from here back to the model this replaces is three reductions, each
  * pinned by a test.
  */
@@ -826,7 +826,7 @@ export const getNodeStretchFactor = (
 };
 
 /**
- * `nodeStretchRatio`, worked out once for each utilisation a solve asks about.
+ * `getNodeStretchFactor`, worked out once for each utilisation a solve asks about.
  *
  * One solve asks for a node's congestion in each walk and in each trial of a
  * ceiling search, and the Erlang recursion behind it runs once for each server.

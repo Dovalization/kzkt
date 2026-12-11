@@ -76,7 +76,7 @@ export interface DesignIndex {
   waitEligibleEdges: ReadonlyMap<string, readonly Edge[]>;
   /**
    * Every edge, grouped by the node it lands on, in declaration order — for the
-   * readings that ask what fed a node. `contributorsTo` filtered `design.edges`
+   * readings that ask what fed a node. `findContributorsTo` filtered `design.edges`
    * per node, which is every edge for every node.
    */
   incomingEdges: ReadonlyMap<string, readonly Edge[]>;
@@ -345,7 +345,7 @@ export const getChargedRpsAt = (
 
 /**
  * How much longer than a read the average request queued at one of this node's
- * machines takes — `queuedServiceRatio`, read from the same entry `chargedLoad`
+ * machines takes — `getQueuedServiceRatio`, read from the same entry `chargedLoad`
  * reads, so the drain and the charge cannot disagree about which requests are
  * writes or how many copies hold them.
  */
@@ -433,7 +433,7 @@ export const getEntryRates = (
   toSegmentEntryRates(input.workload, input.trafficFactor ?? 1)
     // A segment whose `source` names no node injects nothing — `advanceRound`
     // has always dropped it, because the target is not in the map it builds.
-    // Keeping it HERE was the defect: `systemMetrics` divides by the entry
+    // Keeping it HERE was the defect: `buildSystemMetrics` divides by the entry
     // rates, so a phantom half of the traffic diluted availability to 0.95 on
     // a design where every real request succeeded. Reachable by ordinary use,
     // since removing a node repoints no workload and `assertDesignIntegrity`
@@ -453,7 +453,7 @@ export const getEntryRates = (
  * Segments the design cannot carry, because nothing in it answers to the node
  * they name.
  *
- * Dropping them silently is what `entryRates` used to do by accident and now
+ * Dropping them silently is what `getEntryRates` used to do by accident and now
  * does on purpose, so this is the half that keeps it from being silent — the
  * traffic a user declared and the board never showed.
  */

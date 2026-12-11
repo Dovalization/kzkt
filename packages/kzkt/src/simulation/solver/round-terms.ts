@@ -80,7 +80,7 @@ export const getNodeIterationTerms = (round: RoundWalk, nodeId: string): NodeRou
   // **At one server the distribution widens under load** — the p99 inflates
   // more than the mean — so for a service tighter than exponential this
   // UNDERSTATES the p99 (−22% at ρ = 0.9 on a 3.75 ratio). The `Cs²` floor in
-  // `serviceTimeVariability` is what keeps the corpus safe there: an unmeasured
+  // `getServiceVariability` is what keeps the corpus safe there: an unmeasured
   // tail runs at exponential, where the quantiles inflate alike.
   //
   // **At the width the registry declares the wait is a near-constant additive
@@ -128,7 +128,7 @@ export const getNodeIterationTerms = (round: RoundWalk, nodeId: string): NodeRou
   // scope-simulation-audit N5
   //
   // The slots drain at a rate stated in reads, and a queue of commits is not a
-  // queue of reads: `queuedServiceRatioAt` is how much longer the average
+  // queue of reads: `getQueuedServiceRatioAt` is how much longer the average
   // request in one machine's queue takes. Only the DURATION of a write reaches
   // the drain — the replication charge that `chargedServed` carries is about
   // how full the fleet is, and a wall clock on one machine does not run faster

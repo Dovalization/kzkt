@@ -39,9 +39,9 @@ import type { ErrorBreakdown, LatencySplit } from "kzkt/simulation/output";
  *
  * The walk is post-order — children before parents — because at each node both
  * latency and failure are pure functions of children already final. They are
- * computed together rather than in two passes: `edgeTimeoutRate` needs only the
- * target's latency, `edgeFailureRate` needs that plus the target's own failure
- * rate, and `residualFailure` feeds the CALLER's failure one level up, so
+ * computed together rather than in two passes: `getEdgeTimeoutRate` needs only the
+ * target's latency, `getEdgeErrorRate` needs that plus the target's own failure
+ * rate, and `getResidualErrorRate` feeds the CALLER's failure one level up, so
  * sequencing them as two walks would need a second pass with a circular
  * dependency between them.
  */
@@ -51,8 +51,8 @@ import type { ErrorBreakdown, LatencySplit } from "kzkt/simulation/output";
  * folded together with the downstream services it waits on.
  *
  * A node's failure rate is the LAST thing computed at it, not the first —
- * `edgeTimeoutRate` needs only the target's latency, `edgeFailureRate` needs
- * that plus the target's own failure rate, and `residualFailure` feeds the
+ * `getEdgeTimeoutRate` needs only the target's latency, `getEdgeErrorRate` needs
+ * that plus the target's own failure rate, and `getResidualErrorRate` feeds the
  * CALLER's failure rate one level up. Latency and failure are computed
  * together in one post-order walk (children before parent) because at each
  * node both are pure functions of children already final — sequencing them
