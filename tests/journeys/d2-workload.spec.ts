@@ -84,3 +84,40 @@ test("D2.2: a new request type takes a share of the same traffic", async ({ page
   const carries = page.getByRole("group", { name: "Carries" });
   await expect(carries.getByRole("checkbox", { name: "New segment" })).toBeChecked();
 });
+
+test("D2.3: a fixed rate does not grow with the traffic, and the header shows it apart", async ({
+  page,
+}) => {
+  await openTrafficPanel(page);
+  await page.getByRole("button", { name: "Customize traffic segments" }).click();
+  await page.getByRole("button", { name: "Add a segment" }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Traffic" });
+  await dialog.getByRole("combobox").filter({ hasText: "Share of rps" }).last().click();
+  await page.getByRole("option", { name: "Fixed rate" }).click();
+  await dialog.getByRole("spinbutton").last().fill("500");
+
+  await expect
+    .poll(async () => {
+      const segment = await page.evaluate(() =>
+        window.designStore
+          ?.getState()
+          .workload.segments.find(({ label }) => label === "New segment"),
+      );
+      return segment && "rps" in segment.rate ? segment.rate.rps : undefined;
+    })
+    .toBe(500);
+
+  const header = page.locator("header.traffic-bar");
+  const fixedEntry = header.getByTitle("New segment");
+  const growingEntry = header.getByTitle("Order status");
+  await expect(fixedEntry).toContainText("fixed");
+  await expect(growingEntry).not.toContainText("fixed");
+  const fixedBefore = await fixedEntry.innerText();
+  const growingBefore = await growingEntry.innerText();
+
+  await dialog.getByRole("slider", { name: /^Traffic/ }).fill("4");
+
+  await expect.poll(() => growingEntry.innerText()).not.toBe(growingBefore);
+  expect(await fixedEntry.innerText()).toBe(fixedBefore);
+});
