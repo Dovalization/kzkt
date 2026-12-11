@@ -1,7 +1,7 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { buildEdgeAttachments, findKeptDeclaredBends } from "@/board/edge-anchors";
+import { buildEdgeAttachments, findKeptWaypoints } from "@/board/edge-anchors";
 import { buildEdgePath, buildOffsetPoint, ORTHOGONAL_STUB } from "@/board/edge-geometry";
 
 import type { Point } from "@/board/projection";
@@ -31,7 +31,7 @@ const around = (anchor: Point, side: EdgeSide) => {
   };
 };
 
-describe("findKeptDeclaredBends, on every side", () => {
+describe("findKeptWaypoints, on every side", () => {
   // Far enough away, and facing the other way, that no waypoint here is behind it.
   const farRight = { at: { x: 10_000, y: 0 }, side: "left" as const };
   const farLeft = { at: { x: -10_000, y: 0 }, side: "right" as const };
@@ -40,15 +40,15 @@ describe("findKeptDeclaredBends, on every side", () => {
     it(`keeps a waypoint ahead of a ${side} stub it leaves by, and drops one behind it`, () => {
       const { end, ahead, behind } = around({ x: 0, y: 0 }, side);
 
-      expect(findKeptDeclaredBends([ahead], end, side, farRight.at, farRight.side)).toEqual([0]);
-      expect(findKeptDeclaredBends([behind], end, side, farRight.at, farRight.side)).toEqual([]);
+      expect(findKeptWaypoints([ahead], end, side, farRight.at, farRight.side)).toEqual([0]);
+      expect(findKeptWaypoints([behind], end, side, farRight.at, farRight.side)).toEqual([]);
     });
 
     it(`keeps a waypoint ahead of a ${side} stub it arrives by, and drops one behind it`, () => {
       const { end, ahead, behind } = around({ x: 0, y: 0 }, side);
 
-      expect(findKeptDeclaredBends([ahead], farLeft.at, farLeft.side, end, side)).toEqual([0]);
-      expect(findKeptDeclaredBends([behind], farLeft.at, farLeft.side, end, side)).toEqual([]);
+      expect(findKeptWaypoints([ahead], farLeft.at, farLeft.side, end, side)).toEqual([0]);
+      expect(findKeptWaypoints([behind], farLeft.at, farLeft.side, end, side)).toEqual([]);
     });
   });
 
@@ -56,7 +56,7 @@ describe("findKeptDeclaredBends, on every side", () => {
     const { end, ahead, behind } = around({ x: 0, y: 0 }, "bottom");
 
     expect(
-      findKeptDeclaredBends([behind, ahead, behind], end, "bottom", farRight.at, farRight.side),
+      findKeptWaypoints([behind, ahead, behind], end, "bottom", farRight.at, farRight.side),
     ).toEqual([1]);
   });
 });

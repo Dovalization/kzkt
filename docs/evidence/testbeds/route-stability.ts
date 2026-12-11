@@ -21,11 +21,7 @@ import { SCENARIOS } from "kzkt/registry/loader";
 import { tree } from "../../../tests/bench/designs";
 
 import { buildLayeredLayout } from "@/board/auto-layout";
-import {
-  buildSideClaims,
-  findKeptDeclaredBends,
-  resolveEdgeAttachments,
-} from "@/board/edge-anchors";
+import { buildSideClaims, findKeptWaypoints, resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgePath, buildOffsetPoint } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { getCardBounds } from "@/board/node-geometry";
@@ -494,7 +490,7 @@ const withNeighbour: Design = {
       `stub ${String(attachment?.fromStub ?? 0)}`.padEnd(10),
       `declared ${String(declared.length)}`.padEnd(13),
       `walked ${String(
-        findKeptDeclaredBends(
+        findKeptWaypoints(
           declared,
           buildOffsetPoint(
             attachment?.from ?? { x: 0, y: 0 },

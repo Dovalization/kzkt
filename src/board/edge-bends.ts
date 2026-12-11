@@ -1,4 +1,4 @@
-import { findKeptDeclaredBends } from "@/board/edge-anchors";
+import { findKeptWaypoints } from "@/board/edge-anchors";
 import { buildOffsetPoint, ORTHOGONAL_STUB } from "@/board/edge-geometry";
 
 import type { EdgeAttachment } from "@/board/edge-anchors";
@@ -104,7 +104,7 @@ export const getSegmentHandles = (
    */
   const drawn = [attachment.from, leaving, ...(attachment.via ?? []), arriving, attachment.to];
 
-  const surviving = findKeptDeclaredBends(
+  const surviving = findKeptWaypoints(
     declared,
     leaving,
     attachment.fromSide,
@@ -239,7 +239,7 @@ export const getSegmentHandles = (
  * between a bend the user placed and one the router chose, which is the
  * distinction the fixed-side mark exists to draw.
  *
- * A waypoint behind a stub is left out: `findKeptDeclaredBends` declines to draw it, so
+ * A waypoint behind a stub is left out: `findKeptWaypoints` declines to draw it, so
  * a mark there would sit where the path has no corner. It is still an
  * instruction, and moving the node it hides behind brings both back.
  */
@@ -248,13 +248,9 @@ export const getDrawnBends = (attachment: EdgeAttachment, declared: readonly Poi
 
   const { leaving, arriving } = buildStubEnds(attachment);
 
-  return findKeptDeclaredBends(
-    declared,
-    leaving,
-    attachment.fromSide,
-    arriving,
-    attachment.toSide,
-  ).map((index) => declared[index] as Point);
+  return findKeptWaypoints(declared, leaving, attachment.fromSide, arriving, attachment.toSide).map(
+    (index) => declared[index] as Point,
+  );
 };
 
 export const withMovedSegment = (
@@ -325,7 +321,7 @@ const isBendBetween = (before: Point, at: Point, after: Point): boolean => {
  * collapse to none rather than to the middle one.
  *
  * It only ever drops a point the path already ignores. A waypoint behind a stub
- * is left alone deliberately — `findKeptDeclaredBends` declines to draw it, but it is
+ * is left alone deliberately — `findKeptWaypoints` declines to draw it, but it is
  * still an instruction, and moving the node it hides behind brings it back.
  */
 export const findBendingViaPoints = (

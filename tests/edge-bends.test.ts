@@ -204,7 +204,7 @@ describe("which entry of `via` a corner names", () => {
 
   it("still names it when a declared waypoint was trimmed off the route", () => {
     /*
-     * A waypoint behind the departing stub is dropped by `findKeptDeclaredBends`, so
+     * A waypoint behind the departing stub is dropped by `findKeptWaypoints`, so
      * the survivors and the declared array stop lining up. Counting positions in
      * the wrong one of those two is the same class of mistake as the off-by-one
      * above, and it only shows on a route somebody has bent past an endpoint.

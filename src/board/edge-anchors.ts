@@ -278,7 +278,7 @@ export const buildSideClaims = (design: Design, lookup: EndpointLookup): Claim[]
  * port lost its whole bend and drew as though nobody had bent it. Nothing
  * caught it because every route the layout writes runs between left and right.
  */
-export const findKeptDeclaredBends = (
+export const findKeptWaypoints = (
   declared: readonly Point[],
   leaving: Point,
   fromSide: EdgeSide,
@@ -417,7 +417,7 @@ export function resolveEdgeAttachments(
        *
        * **Except for an edge somebody bent, which keeps the plain stub.** A
        * nested stub grows when a neighbour sorts ahead on the side, and
-       * `findKeptDeclaredBends` then drops every waypoint the longer stub has overtaken:
+       * `findKeptWaypoints` then drops every waypoint the longer stub has overtaken:
        * a bend 36 units out survived alone and vanished the moment a second edge
        * joined the side, with the document unchanged. The nesting exists for
        * edges the router shapes; a bent edge's shape is already decided, it is
@@ -526,7 +526,7 @@ export function resolveEdgeAttachments(
     arriving: Point,
     toSide: EdgeSide,
   ): Point[] => {
-    const declaredBends = findKeptDeclaredBends(declared, leaving, fromSide, arriving, toSide).map(
+    const declaredBends = findKeptWaypoints(declared, leaving, fromSide, arriving, toSide).map(
       (index) => declared[index] as Point,
     );
 
