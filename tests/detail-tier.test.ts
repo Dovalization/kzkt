@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { ZOOM_RANGE } from "@/board/camera";
-import { DETAIL_TIER_ZOOM, drawsFigures, SHAPE_TIER_BAND, toDetailTier } from "@/board/detail-tier";
+import {
+  DETAIL_TIER_ZOOM,
+  drawsFigures,
+  SHAPE_TIER_ZOOM_RANGE,
+  toDetailTier,
+} from "@/board/detail-tier";
 
 /** Every zoom the camera can actually be at, sampled finely enough to catch a gap. */
 const EVERY_ZOOM = Array.from(
@@ -58,8 +63,8 @@ describe("toDetailTier", () => {
    * describe zooms the camera cannot reach.
    */
   it("starts the shape band where the camera actually stops", () => {
-    expect(SHAPE_TIER_BAND.from).toBe(ZOOM_RANGE.min);
-    expect(SHAPE_TIER_BAND.to).toBe(DETAIL_TIER_ZOOM.reading);
-    expect(SHAPE_TIER_BAND.from).toBeLessThan(SHAPE_TIER_BAND.to);
+    expect(SHAPE_TIER_ZOOM_RANGE.from).toBe(ZOOM_RANGE.min);
+    expect(SHAPE_TIER_ZOOM_RANGE.to).toBe(DETAIL_TIER_ZOOM.reading);
+    expect(SHAPE_TIER_ZOOM_RANGE.from).toBeLessThan(SHAPE_TIER_ZOOM_RANGE.to);
   });
 });

@@ -68,4 +68,7 @@ export const drawsFigures = (tier: DetailTier): boolean => tier !== "shape";
  * framed — about 4200 world units on a 1400px canvas. Lowering the floor to
  * widen this band would buy an unreadable tier at the cost of nothing else.
  */
-export const SHAPE_TIER_BAND = { from: ZOOM_RANGE.min, to: DETAIL_TIER_ZOOM.reading } as const;
+export const SHAPE_TIER_ZOOM_RANGE = {
+  from: ZOOM_RANGE.min,
+  to: DETAIL_TIER_ZOOM.reading,
+} as const;
