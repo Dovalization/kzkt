@@ -199,3 +199,17 @@ export const parseDesignText = (text: string): ParsedDocument<DesignDocument> =>
   assertNoSecretKeys(parsed.document.nodes);
   return parsed;
 };
+
+/** A design file read for a person, who needs the reason when it does not parse. */
+export type DesignTextRead =
+  ({ kind: "parsed" } & ParsedDocument<DesignDocument>) | { kind: "unreadable"; reason: string };
+
+/** `parseDesignText`, with a refusal as a value: the format's own message, or a plain sentence. */
+export const tryParseDesignText = (text: string): DesignTextRead => {
+  try {
+    return { kind: "parsed", ...parseDesignText(text) };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "The file is not a design file.";
+    return { kind: "unreadable", reason };
+  }
+};

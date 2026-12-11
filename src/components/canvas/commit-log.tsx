@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { diffDesigns } from "kzkt/design/diff";
 import { fromDesignDocument } from "kzkt/design/format/document";
-import { parseDesignText } from "kzkt/design/format/text";
+import { parseDesignText, tryParseDesignText } from "kzkt/design/format/text";
 
 import { formatErrorRate, formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
@@ -72,7 +72,7 @@ type Reading =
   /** This design is not in that commit — it was added later, or removed. */
   | { kind: "absent" }
   /** It is there and this version cannot read it. */
-  | { kind: "unreadable" };
+  | { kind: "unreadable"; reason: string };
 
 /**
  * A user wants "3 minutes ago", not a time.
@@ -199,11 +199,15 @@ export function CommitLog() {
         return;
       }
 
-      const parsed = toDesign(text);
+      const parsed = tryParseDesignText(text);
       setReading(
-        parsed === undefined
-          ? { kind: "unreadable" }
-          : { kind: "read", design: parsed, before: toDesign(parentText) },
+        parsed.kind === "unreadable"
+          ? { kind: "unreadable", reason: parsed.reason }
+          : {
+              kind: "read",
+              design: fromDesignDocument(parsed.document),
+              before: toDesign(parentText),
+            },
       );
     });
   };
@@ -332,7 +336,7 @@ function CommitReading({ reading, solved }: CommitReadingProps) {
   if (reading?.kind === "unreadable") {
     return (
       <p className="py-2 text-sm leading-relaxed text-muted-foreground">
-        This version cannot read the file that commit holds.
+        This version cannot read the file that commit holds: {reading.reason}
       </p>
     );
   }

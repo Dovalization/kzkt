@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 const address = { pathname: "/designs/local/ada/checkout" };
@@ -17,6 +18,8 @@ vi.mock("@/components/canvas/workspace", () => ({
   ),
 }));
 
+vi.mock("@/components/designs/save-as-file", () => ({ saveAsFile: vi.fn() }));
+
 const writeRecentDesign = vi.fn();
 vi.mock("@/workspace/storage/recent", () => ({
   writeRecentDesign: (...args: unknown[]) => writeRecentDesign(...args),
@@ -26,6 +29,7 @@ import { buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
 import { writeDesignFile } from "@/components/canvas/design-file";
+import { saveAsFile } from "@/components/designs/save-as-file";
 import { LocalDesign } from "@/components/workspace/local-design";
 import { commit } from "@/workspace/storage/history";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
@@ -109,5 +113,30 @@ describe("a local design", () => {
     );
 
     expect(await screen.findByText("This browser has no design called checkout.")).toBeVisible();
+  });
+
+  it("says why a file does not parse, and offers its bytes, rather than calling it missing", async () => {
+    const workspaceId = "local-design-unreadable";
+    const unreadableText = "schema: sdc/design@1\n";
+    await initRepository(workspaceId, "local-home");
+    await writeFile(workspaceId, "local-home", "checkout.design.yaml", unreadableText);
+    await commit(workspaceId, "local-home", "Add checkout", AUTHOR);
+
+    render(
+      <LocalDesign
+        workspaceId={workspaceId}
+        design="checkout"
+        author={AUTHOR}
+        account={null}
+        accountStore={undefined}
+      />,
+    );
+
+    expect(await screen.findByText("checkout could not be read.")).toBeVisible();
+    expect(screen.getByText(/sdc\/design@1/)).toBeVisible();
+    expect(screen.queryByText("This browser has no design called checkout.")).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "Download the file" }));
+    expect(saveAsFile).toHaveBeenCalledWith(unreadableText, "checkout.design.yaml");
   });
 });

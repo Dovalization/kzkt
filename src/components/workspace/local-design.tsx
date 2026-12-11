@@ -5,10 +5,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 import { toDesignPath } from "kzkt/design/format/discover";
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
-import { parseDesignText } from "kzkt/design/format/text";
+import { tryParseDesignText } from "kzkt/design/format/text";
 
 import { DesignLocationProvider } from "@/components/canvas/design-location";
 import { Workspace } from "@/components/canvas/workspace";
+import { UnreadableFile } from "@/components/designs/unreadable-file";
 import { BoardSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
 import { writeRecentDesign } from "@/workspace/storage/recent";
@@ -58,7 +59,8 @@ type Opened =
   | { kind: "reading" }
   | { kind: "opened"; scene: CanvasScene }
   | { kind: "missing" }
-  | { kind: "failed"; reason: string };
+  | { kind: "failed"; reason: string }
+  | { kind: "unreadable"; text: string; reason: string };
 
 export function LocalDesign({
   workspaceId,
@@ -162,7 +164,11 @@ export function LocalDesign({
         return;
       }
 
-      const parsed = parseDesignText(text);
+      const parsed = tryParseDesignText(text);
+      if (parsed.kind === "unreadable") {
+        setOpened({ kind: "unreadable", text, reason: parsed.reason });
+        return;
+      }
       const scene: CanvasScene = {
         name: "design",
         design: {
@@ -181,9 +187,8 @@ export function LocalDesign({
     };
 
     void open().catch(() => {
-      // A file this browser does not have, or one that does not parse. Either
-      // way there is nothing to draw, and inventing an empty design would put
-      // a canvas in front of somebody that saves over nothing.
+      // A repository this browser does not have. There is nothing to draw, and inventing an empty
+      // design would put a canvas in front of somebody that saves over nothing.
       if (mounted.isCurrent) setOpened({ kind: "missing" });
     });
 
@@ -202,6 +207,20 @@ export function LocalDesign({
           A design with no remote lives in one browser. If you cleared this browser&rsquo;s storage,
           or opened this link somewhere else, there is nothing here to show.
         </p>
+      </div>
+    );
+  }
+
+  if (opened.kind === "unreadable") {
+    const fileName = toDesignPath(design);
+    return (
+      <div className="flex h-full items-center justify-center p-8">
+        <UnreadableFile
+          title={`${design} could not be read.`}
+          reason={opened.reason}
+          fileName={fileName}
+          text={opened.text}
+        />
       </div>
     );
   }

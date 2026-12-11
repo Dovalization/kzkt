@@ -3,7 +3,7 @@ import "client-only";
 import FS from "@isomorphic-git/lightning-fs";
 import { toDesignPath } from "kzkt/design/format/discover";
 import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
-import { parseDesignText, toDesignText } from "kzkt/design/format/text";
+import { toDesignText, tryParseDesignText } from "kzkt/design/format/text";
 
 import type { Design } from "kzkt/design/design";
 import type { WorkloadInput } from "kzkt/simulation/workload";
@@ -65,22 +65,28 @@ const attemptFilesystem = (storeName: string): FS => {
  */
 const attemptPath = (scenarioId: string): string => `/${toDesignPath(scenarioId)}`;
 
-/** Where this browser left this scenario, or nothing if nobody saved one. */
-export const readAttempt = async (scenarioId: string): Promise<Attempt | undefined> => {
+/**
+ * What reading an attempt found. An attempt that does not parse keeps its bytes and the reason,
+ * so the scenario can say so and offer the file before anything writes over it.
+ */
+export type AttemptRead =
+  | { kind: "none" }
+  | { kind: "read"; attempt: Attempt }
+  | { kind: "unreadable"; text: string; reason: string };
+
+/** Where this browser left this scenario. */
+export const readAttempt = async (scenarioId: string): Promise<AttemptRead> => {
   const text = await attemptFilesystem(SHARED_ATTEMPTS)
     .promises.readFile(attemptPath(scenarioId), "utf8")
     .catch(() => undefined);
-  if (typeof text !== "string") return undefined;
+  if (typeof text !== "string") return { kind: "none" };
 
-  try {
-    const { document } = parseDesignText(text);
-    return { design: fromDesignDocument(document), workload: toWorkload(document) };
-  } catch {
-    // A file this version cannot read is not a file to act on. Returning
-    // nothing reseeds the scenario's own starter, which is what somebody
-    // opening a problem expects when there is no work to resume.
-    return undefined;
-  }
+  const parsed = tryParseDesignText(text);
+  if (parsed.kind === "unreadable") return { kind: "unreadable", text, reason: parsed.reason };
+
+  const { document } = parsed;
+  const attempt = { design: fromDesignDocument(document), workload: toWorkload(document) };
+  return { kind: "read", attempt };
 };
 
 /** Record where this browser has got to. Overwrites; there is no history here. */

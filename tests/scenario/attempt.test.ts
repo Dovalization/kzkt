@@ -13,6 +13,7 @@ import {
   writeAttempt,
 } from "@/scenario/storage/attempt";
 
+import type { Attempt } from "@/scenario/storage/attempt";
 import type { Design } from "kzkt/design/design";
 
 /**
@@ -39,6 +40,22 @@ const scaledTo = (design: Design, replicas: number): Design => ({
   nodes: design.nodes.map((node) => ({ ...node, replicas })),
 });
 
+/** The attempt that a read found, or nothing. */
+const readSaved = async (scenarioId: string): Promise<Attempt | undefined> => {
+  const found = await readAttempt(scenarioId);
+  return found.kind === "read" ? found.attempt : undefined;
+};
+
+/** A file in the shared store that this build refuses: the one version the chain cannot carry. */
+const UNREADABLE_TEXT = "schema: sdc/design@1\n";
+
+const writeSharedText = async (scenarioId: string, text: string) => {
+  const { default: FS } = await import("@isomorphic-git/lightning-fs");
+  const fs = new FS("kzkt-shared-attempts").promises;
+  await fs.writeFile(`/${scenarioId}.design.yaml`, text, "utf8");
+  await fs.flush();
+};
+
 const writeAccountAttempt = async (accountId: string, scenarioId: string, design: Design) => {
   const { default: FS } = await import("@isomorphic-git/lightning-fs");
   const fs = new FS(`kzkt-attempts-${accountId}`).promises;
@@ -52,7 +69,7 @@ const writeAccountAttempt = async (accountId: string, scenarioId: string, design
 
 describe("an attempt nobody has made", () => {
   it("is absent rather than empty, so the scenario seeds its own starter", async () => {
-    expect(await readAttempt(freshScenario())).toBeUndefined();
+    expect(await readSaved(freshScenario())).toBeUndefined();
   });
 });
 
@@ -65,7 +82,7 @@ describe("an attempt that has been written", () => {
 
     // The whole reason this storage exists: reopening a problem gives back
     // what was being drawn rather than the starter again.
-    expect(await readAttempt(scenarioId)).toEqual({ design, workload: undefined });
+    expect(await readSaved(scenarioId)).toEqual({ design, workload: undefined });
   });
 
   it("carries the traffic it was being run under", async () => {
@@ -75,7 +92,7 @@ describe("an attempt that has been written", () => {
 
     await writeAttempt(scenarioId, { design, workload });
 
-    expect((await readAttempt(scenarioId))?.workload).toEqual(workload);
+    expect((await readSaved(scenarioId))?.workload).toEqual(workload);
   });
 
   it("is overwritten rather than appended to, because there is no history here", async () => {
@@ -85,14 +102,14 @@ describe("an attempt that has been written", () => {
     await writeAttempt(scenarioId, { design: scaledTo(design, 3), workload: undefined });
     await writeAttempt(scenarioId, { design: scaledTo(design, 9), workload: undefined });
 
-    expect((await readAttempt(scenarioId))?.design.nodes[0]?.replicas).toBe(9);
+    expect((await readSaved(scenarioId))?.design.nodes[0]?.replicas).toBe(9);
   });
 
   it("belongs to one scenario", async () => {
     const scenarioId = freshScenario();
     await writeAttempt(scenarioId, { design: seed("Mine"), workload: undefined });
 
-    expect(await readAttempt(`${scenarioId}-other`)).toBeUndefined();
+    expect(await readSaved(`${scenarioId}-other`)).toBeUndefined();
   });
 
   it("is gone once cleared, so starting again starts from the starter", async () => {
@@ -101,7 +118,7 @@ describe("an attempt that has been written", () => {
 
     await clearAttempt(scenarioId);
 
-    expect(await readAttempt(scenarioId)).toBeUndefined();
+    expect(await readSaved(scenarioId)).toBeUndefined();
   });
 
   it("clears an attempt that was never made, rather than throwing", async () => {
@@ -117,7 +134,7 @@ describe("an account's attempt from before ADR-047", () => {
 
     await ensureAccountAttemptCopied("copy-first", scenarioId);
 
-    expect((await readAttempt(scenarioId))?.design.title).toBe("Kept by the account");
+    expect((await readSaved(scenarioId))?.design.title).toBe("Kept by the account");
   });
 
   it("does not write over an attempt the shared store already has", async () => {
@@ -127,7 +144,7 @@ describe("an account's attempt from before ADR-047", () => {
 
     await ensureAccountAttemptCopied("copy-over", scenarioId);
 
-    expect((await readAttempt(scenarioId))?.design.title).toBe("Already shared");
+    expect((await readSaved(scenarioId))?.design.title).toBe("Already shared");
   });
 
   it("is copied once, so a cleared attempt does not come back", async () => {
@@ -138,7 +155,7 @@ describe("an account's attempt from before ADR-047", () => {
 
     await ensureAccountAttemptCopied("copy-once", scenarioId);
 
-    expect(await readAttempt(scenarioId)).toBeUndefined();
+    expect(await readSaved(scenarioId)).toBeUndefined();
   });
 
   it("makes no store for an account that never had one", async () => {
@@ -150,21 +167,31 @@ describe("an account's attempt from before ADR-047", () => {
   });
 });
 
-describe("an attempt this version cannot read", () => {
-  it("is treated as absent, so a scenario still opens", async () => {
+describe("an attempt this build cannot read", () => {
+  it("keeps the stored bytes and the reason, so the scenario can offer the file", async () => {
+    const scenarioId = freshScenario();
+    await writeSharedText(scenarioId, UNREADABLE_TEXT);
+
+    const found = await readAttempt(scenarioId);
+
+    expect(found.kind).toBe("unreadable");
+    if (found.kind !== "unreadable") return;
+    expect(found.text).toBe(UNREADABLE_TEXT);
+    expect(found.reason).toContain("schema");
+  });
+
+  it("says why when the file is not YAML at all, and is not taken for absent", async () => {
     const scenarioId = freshScenario();
     await writeAttempt(scenarioId, { design: seed("Mine"), workload: undefined });
+    await writeSharedText(scenarioId, "this is not yaml: [");
 
-    // Written over with something that is not a design file at all. The
-    // conservative end: reseed the starter rather than refuse to open a
-    // problem because of a file nobody can see.
-    const { default: FS } = await import("@isomorphic-git/lightning-fs");
-    await new FS("kzkt-shared-attempts").promises.writeFile(
-      `/${scenarioId}.design.yaml`,
-      "this is not yaml: [",
-      "utf8",
-    );
+    const found = await readAttempt(scenarioId);
 
-    expect(await readAttempt(scenarioId)).toBeUndefined();
+    expect(found.kind).toBe("unreadable");
+    expect(found.kind === "unreadable" && found.text).toBe("this is not yaml: [");
+  });
+
+  it("is none, not unreadable, when nobody saved one", async () => {
+    expect(await readAttempt(freshScenario())).toEqual({ kind: "none" });
   });
 });

@@ -9,12 +9,18 @@ import { useStore } from "zustand";
 
 import { toast } from "@/components/ui/toast";
 import { createDesignStore, type DesignStore, type DesignStoreState } from "@/design/store";
-import { ensureAccountAttemptCopied, readAttempt, writeAttempt } from "@/scenario/storage/attempt";
-import { startAutosave } from "@/scenario/storage/autosave";
+import {
+  clearAttempt,
+  ensureAccountAttemptCopied,
+  readAttempt,
+  writeAttempt,
+} from "@/scenario/storage/attempt";
+import { type AutosaveDocument, startAutosave } from "@/scenario/storage/autosave";
 import { env } from "@/shared/infra/env";
 
 import { components, scenarios } from "./registry";
 import { bindRepository, initialSnapshot } from "./repository-binding";
+import { UnreadableAttemptDialog } from "./unreadable-attempt-dialog";
 
 import type { RepositoryActions } from "./repository-actions";
 import type { LocalRepositorySnapshot, RepositoryBinding } from "./repository-binding";
@@ -89,6 +95,13 @@ const toBoundHome = (scene: CanvasScene): BoundHome => ({
 });
 
 const BoundRepositoryContext = createContext<BoundRepository | null>(null);
+
+/** An attempt that does not parse, for the scene that it was read for. */
+interface UnreadableAttempt {
+  scene: CanvasScene;
+  text: string;
+  reason: string;
+}
 
 declare global {
   interface Window {
@@ -187,6 +200,16 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
   const seenBoundHome = useRef<BoundHome | null>(null);
   /** Whether the last report said the branch had moved. See the bind below. */
   const wasBehind = useRef(false);
+  /**
+   * Whether a save may write the attempt. It waits for the read, so that nothing writes over an
+   * attempt before it is read, and it is false for a file that does not parse until the person
+   * starts again.
+   */
+  const mayWriteAttempt = useRef<Promise<boolean>>(Promise.resolve(true));
+  /** The attempt as the read loaded it, which is on disk already and is not an edit to save. */
+  const loadedAttempt = useRef<AutosaveDocument | undefined>(undefined);
+  const [unreadable, setUnreadable] = useState<UnreadableAttempt | undefined>(undefined);
+  const unreadableAttempt = unreadable?.scene === scene ? unreadable : undefined;
 
   const [store] = useState(() => {
     const { design, workload } = initialDocument(scene, scenarios);
@@ -302,13 +325,30 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
         ? ensureAccountAttemptCopied(home.accountId, scenarioId).catch(() => undefined)
         : Promise.resolve();
     const read = copied.then(() => readAttempt(scenarioId));
+    // A store this browser could not open has no attempt to protect, so saves go ahead.
+    mayWriteAttempt.current = read.then(
+      (found) => found.kind !== "unreadable",
+      () => true,
+    );
 
-    void read.then((attempt) => {
-      if (!active.current || attempt === undefined) return;
+    void read.then(
+      (found) => {
+        if (!active.current) return;
 
-      const { design, workload } = attempt;
-      store.getState().load(design, workload ?? buildDefaultWorkload(design.nodes[0]?.id ?? ""));
-    });
+        if (found.kind === "unreadable") {
+          setUnreadable({ scene, text: found.text, reason: found.reason });
+          return;
+        }
+        if (found.kind === "read") {
+          const { design, workload } = found.attempt;
+          const loadedWorkload = workload ?? buildDefaultWorkload(design.nodes[0]?.id ?? "");
+          store.getState().load(design, loadedWorkload);
+          const loaded = store.getState();
+          loadedAttempt.current = { design: loaded.design, workload: loaded.workload };
+        }
+      },
+      () => undefined,
+    );
 
     return () => {
       active.current = false;
@@ -387,13 +427,20 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
        * even though a local write costs nothing — `startAutosave` is also what
        * coalesces a drag into one write, and a write per pointer frame would be
        * a write per pointer frame wherever it lands.
+       *
+       * A save waits for the read, and writes only an edit: not one that the load replaced, and
+       * not the attempt that the load put on the board.
        */
-      return startAutosave(store, (document) =>
-        writeAttempt(scenarioId, {
-          design: document.design,
-          workload: document.workload,
-        }),
-      );
+      const writeEdit = async ({ design, workload }: AutosaveDocument) => {
+        const mayWrite = await mayWriteAttempt.current;
+        const current = store.getState();
+        const isCurrent = current.design === design && current.workload === workload;
+        const loaded = loadedAttempt.current;
+        const isLoaded = loaded?.design === design && loaded.workload === workload;
+        const isEdit = isCurrent && !isLoaded;
+        if (mayWrite && isEdit) await writeAttempt(scenarioId, { design, workload });
+      };
+      return startAutosave(store, writeEdit);
     }
 
     return undefined;
@@ -494,9 +541,26 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
       }
     : null;
 
+  const startAgain = () => {
+    if (scene.name !== "scenario") return;
+    const cleared = clearAttempt(scene.scenarioId);
+    mayWriteAttempt.current = cleared.then(() => true);
+    void cleared.then(() => {
+      setUnreadable(undefined);
+    });
+  };
+
   return (
     <DesignStoreContext value={store}>
       <BoundRepositoryContext value={boundRepository}>{children}</BoundRepositoryContext>
+      {unreadableAttempt && scene.name === "scenario" && (
+        <UnreadableAttemptDialog
+          scenarioId={scene.scenarioId}
+          text={unreadableAttempt.text}
+          reason={unreadableAttempt.reason}
+          onStartAgain={startAgain}
+        />
+      )}
     </DesignStoreContext>
   );
 }

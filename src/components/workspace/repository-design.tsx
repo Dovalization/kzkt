@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
-import { parseDesignText } from "kzkt/design/format/text";
+import { tryParseDesignText } from "kzkt/design/format/text";
 
 import { Workspace } from "@/components/canvas/workspace";
+import { UnreadableFile } from "@/components/designs/unreadable-file";
 import { ProvenanceNote } from "@/components/git-provider/provenance-note";
 import { BoardSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
@@ -58,7 +59,8 @@ type Opened =
   | { kind: "reading" }
   | { kind: "opened"; scene: CanvasScene; provenance: ReactNode; readOnly: boolean }
   | { kind: "missing" }
-  | { kind: "unreachable" };
+  | { kind: "unreachable" }
+  | { kind: "unreadable"; text: string; reason: string };
 
 export function RepositoryDesign({
   workspaceId,
@@ -142,7 +144,11 @@ export function RepositoryDesign({
         return;
       }
 
-      const parsed = parseDesignText(text);
+      const parsed = tryParseDesignText(text);
+      if (parsed.kind === "unreadable") {
+        setOpened({ kind: "unreadable", text, reason: parsed.reason });
+        return;
+      }
       const scene: CanvasScene = {
         name: "design",
         design: {
@@ -194,9 +200,8 @@ export function RepositoryDesign({
 
     void open().catch(() => {
       if (!mounted.isCurrent) return;
-      // A clone that could not be made, or a file that will not parse. Either
-      // way there is nothing to draw, and inventing an empty design would put a
-      // canvas in front of somebody that saves over nothing.
+      // A clone that could not be made. There is nothing to draw, and inventing an empty design
+      // would put a canvas in front of somebody that saves over nothing.
       setOpened({ kind: "unreachable" });
     });
 
@@ -236,12 +241,26 @@ export function RepositoryDesign({
     );
   }
 
+  if (opened.kind === "unreadable") {
+    const fileName = designPath.split("/").at(-1) ?? designPath;
+    return (
+      <div className="flex h-full items-center justify-center p-8">
+        <UnreadableFile
+          title={`${designPath} in ${origin.projectPath} could not be read.`}
+          reason={opened.reason}
+          fileName={fileName}
+          text={opened.text}
+        />
+      </div>
+    );
+  }
+
   if (opened.kind === "unreachable") {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
         <p className="text-base">{origin.projectPath} could not be read.</p>
         <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-          The repository could not be fetched, or the design file could not be parsed.
+          The repository could not be fetched.
         </p>
       </div>
     );
