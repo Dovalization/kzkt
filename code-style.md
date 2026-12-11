@@ -63,6 +63,15 @@ Do not restate the next line. Do not describe what a function does when its name
 
 A decision written in two places drifts, and the copy next to the code is the one that rots, because the docs get revisited when the decision is revisited and the comment does not. Audited 2026-08-14 across `src/design/`, every stale comment found was of exactly this kind: `Edge.fallback` documented as read by nothing while the solver read it in three places; `Provenance` documented as unimplemented while both importers wrote it; four comments citing a content hash deleted by the invariant one of them cited as its authority. Each was long, well argued, and false — which is worse than absent, because length reads as authority.
 
+### Add No Layer Between The Reader And The Thing
+
+Each layer is a thing that the next reader unwraps before they see what happens. The product owner made this binding on 2026-12-11. Do not write these four shapes:
+
+- **A name for a literal that one place uses.** Write the value where it is used. A name that says nothing more than the value is a layer.
+- **A function that only wraps a lookup.** Export the map and index it: `TEXT_TONE[tone]`, not `getToneClass(tone)`.
+- **Library machinery where a plain object works.** `cva` is for a variant component with a base class, defaults and more than one axis, as in `ui/button.tsx` and `ui/badge.tsx`. A map from one key to one class is a `Record<Tone, string>`, as `TEXT_TONE` in `src/shared/lib/colours.ts` is. The record is also stricter: a missing key does not compile.
+- **A primitive that stands in for a different thing.** A button that looks like a badge is a `Button` with the classes of a chip, not `Badge render={<button>}`. The component says what the thing is, and the classes say how it looks.
+
 ## Naming
 
 ### Use Product Vocabulary
