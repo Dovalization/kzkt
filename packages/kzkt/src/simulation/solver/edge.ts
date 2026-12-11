@@ -684,7 +684,7 @@ const getWeightedTimeoutRate = (loads: readonly EdgeSegmentLoad[], attemptedRps:
     : 0;
 
 /** `(edge, segment, track)`, the grain the argmax is decided at. */
-const criticalKey = (edgeId: string, segmentId: string, track: Track): string =>
+const buildCriticalKey = (edgeId: string, segmentId: string, track: Track): string =>
   `${edgeId} ${segmentId} ${track}`;
 
 /**
@@ -735,7 +735,7 @@ const findCriticalEdgeIds = (
 
         candidates
           .filter(({ load }) => load.waitMs[track] === worst)
-          .forEach(({ edge }) => marked.add(criticalKey(edge.id, segmentId, track)));
+          .forEach(({ edge }) => marked.add(buildCriticalKey(edge.id, segmentId, track)));
       });
     });
   });
@@ -763,8 +763,8 @@ const toEdgeState = (
       ? {
           callerWaitMs: { p50: worstP50.waitMs.p50, p99: worstP99.waitMs.p99 },
           setsCallerWait: {
-            p50: critical.has(criticalKey(edge.id, worstP50.segmentId, "p50")),
-            p99: critical.has(criticalKey(edge.id, worstP99.segmentId, "p99")),
+            p50: critical.has(buildCriticalKey(edge.id, worstP50.segmentId, "p50")),
+            p99: critical.has(buildCriticalKey(edge.id, worstP99.segmentId, "p99")),
           },
         }
       : {};
@@ -791,8 +791,8 @@ const toEdgeState = (
             ? {
                 waitMs: load.waitMs,
                 setsCallerWait: {
-                  p50: critical.has(criticalKey(edge.id, load.segmentId, "p50")),
-                  p99: critical.has(criticalKey(edge.id, load.segmentId, "p99")),
+                  p50: critical.has(buildCriticalKey(edge.id, load.segmentId, "p50")),
+                  p99: critical.has(buildCriticalKey(edge.id, load.segmentId, "p99")),
                 },
               }
             : {}),
