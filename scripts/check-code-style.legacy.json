@@ -406,9 +406,6 @@
       "ansi": 1,
       "plain": 1
     },
-    "packages/kzkt/src/design/edge-bounds.ts": {
-      "withinBounds": 1
-    },
     "packages/kzkt/src/design/edge-commands.ts": {
       "clearedBy": 1,
       "eraseRoutes": 1,

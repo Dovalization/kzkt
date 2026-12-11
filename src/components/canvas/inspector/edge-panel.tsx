@@ -1,6 +1,6 @@
 "use client";
 
-import { EDGE_BOUNDS, withinBounds } from "kzkt/design/edge-bounds";
+import { clampToBounds, EDGE_BOUNDS } from "kzkt/design/edge-bounds";
 import { withoutEntries } from "kzkt/design/provenance";
 import { forSegment, forSegmentOr, mergeBySegment, toModelLimits } from "kzkt/simulation/solver";
 import { ArrowLeftRight } from "lucide-react";
@@ -272,7 +272,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       hint: "Downstream calls per inbound request. 1 is pass-through.",
       read: (segmentId) => forSegmentOr<number>(edge.fanout, segmentId, 1),
       onValueChange: (segmentId, raw) => {
-        const fanout = withinBounds(Number(raw), EDGE_BOUNDS.fanout);
+        const fanout = clampToBounds(Number(raw), EDGE_BOUNDS.fanout);
         if (fanout !== undefined) setFanout(segmentId, fanout);
       },
     },
@@ -308,7 +308,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       read: (segmentId) =>
         forSegmentOr<RetryPolicy>(edge.retry, segmentId, { attempts: 1 }).attempts,
       onValueChange: (segmentId, raw) => {
-        const attempts = withinBounds(Number(raw), EDGE_BOUNDS.attempts);
+        const attempts = clampToBounds(Number(raw), EDGE_BOUNDS.attempts);
         if (attempts !== undefined) setAttempts(segmentId, attempts);
       },
     },

@@ -11,7 +11,7 @@ export const EDGE_BOUNDS = {
 } as const satisfies Record<string, NumericBounds>;
 
 /** The value inside its bounds, rounded when the setting is whole, or `undefined` when it is not a number. */
-export const withinBounds = (value: number, bounds: NumericBounds): number | undefined => {
+export const clampToBounds = (value: number, bounds: NumericBounds): number | undefined => {
   if (!Number.isFinite(value)) return undefined;
   const rounded = bounds.isWhole ? Math.round(value) : value;
   return Math.min(Math.max(rounded, bounds.min), bounds.max);
