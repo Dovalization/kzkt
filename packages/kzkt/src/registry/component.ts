@@ -317,7 +317,6 @@ export const Baseline = z.object({
   sharding: z
     .object({
       shardCount: NumericValue,
-      strategy: z.enum(["hash", "range", "round_robin", "geo"]),
       /**
        * Fraction of traffic landing on the hottest shard beyond an even
        * split (0–1). This is the parameter that makes "just add replicas"

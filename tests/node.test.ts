@@ -51,7 +51,7 @@ const allFields: ComponentDefinition = {
     hitRate: 0.5,
     baseErrorRate: 0.001,
     costUnits: 2,
-    sharding: { shardCount: 4, strategy: "hash", keySkew: 0 },
+    sharding: { shardCount: 4, keySkew: 0 },
   },
 };
 
@@ -270,8 +270,6 @@ describe("resolveCapacity", () => {
   });
 
   it("overrides shardCount, leaving keySkew at its registry default", () => {
-    // `strategy` is gone from the resolved view: it is an enum for the language
-    // layer and the solver has never read it.
     const resolved = resolveCapacity(nodeWith("test.all-fields", { shardCount: 16 }), allFields);
     expect(resolved.sharding).toEqual({ shardCount: 16, keySkew: 0 });
   });

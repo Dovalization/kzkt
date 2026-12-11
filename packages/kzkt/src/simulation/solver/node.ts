@@ -41,9 +41,6 @@ import type {
  * each call site: "no `rpsPerReplica`" meaning "no ceiling" was restated in four
  * places, and each one could have drifted. They are decided once, here, where
  * they can be argued with together.
- *
- * `strategy` is deliberately absent. It is an enum for the language layer and
- * the solver has never read it; carrying it would suggest otherwise.
  */
 export interface ResolvedCapacity {
   /**
@@ -282,8 +279,8 @@ const withSolverDefaults = (capacity: Baseline): ResolvedCapacity => {
  *
  * `shardCount`/`keySkew` only apply when the component already declares a
  * `sharding` block. A component with the param but no `sharding` in its
- * capacity is a registry bug; fabricating a `strategy` to hold the override
- * would hide it instead of leaving it visibly inert.
+ * capacity is a registry bug; fabricating a `sharding` block to hold the
+ * override would hide it instead of leaving it visibly inert.
  */
 function applyField(
   capacity: Baseline,

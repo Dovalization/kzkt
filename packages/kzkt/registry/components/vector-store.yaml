@@ -134,7 +134,6 @@ baseline:
   baseErrorRate: 0.0002
   sharding:
     shardCount: 4
-    strategy: hash
     keySkew: 0
   costUnits: 4
   confidence:

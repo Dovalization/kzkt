@@ -2083,11 +2083,7 @@ describe("param overrides", () => {
       ...dbDefault,
       baseline: {
         ...dbDefault.baseline,
-        sharding: {
-          shardCount: 8,
-          keySkew: 0.4,
-          strategy: dbDefault.baseline.sharding?.strategy ?? "hash",
-        },
+        sharding: { shardCount: 8, keySkew: 0.4 },
       },
     };
 
