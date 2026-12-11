@@ -2,6 +2,8 @@ import "client-only";
 
 import FS from "@isomorphic-git/lightning-fs";
 
+import { createEncryptedStore } from "@/workspace/storage/encrypted-store";
+import { readWorkspaceKey } from "@/workspace/storage/workspace-key";
 import { SHARED_WORKSPACE_ID } from "@/workspace/workspace";
 
 /**
@@ -35,7 +37,10 @@ import { SHARED_WORKSPACE_ID } from "@/workspace/workspace";
  */
 const filesystems = new Map<string, FS>();
 
-/** Every workspace gets its own IndexedDB store, so deleting one deletes cleanly. */
+/**
+ * Every workspace gets its own IndexedDB store, so deleting one deletes cleanly. An account's
+ * store is encrypted, and the store this browser shares is not (ADR-047).
+ */
 export const workspaceStoreName = (workspaceId: string): string =>
   workspaceId === SHARED_WORKSPACE_ID ? "kzkt-shared" : `kzkt-workspace-${workspaceId}`;
 
@@ -43,7 +48,13 @@ export const workspaceFilesystem = (workspaceId: string): FS => {
   const existing = filesystems.get(workspaceId);
   if (existing !== undefined) return existing;
 
-  const filesystem = new FS(workspaceStoreName(workspaceId));
+  const storeName = workspaceStoreName(workspaceId);
+  const isShared = workspaceId === SHARED_WORKSPACE_ID;
+  const filesystem = isShared
+    ? new FS(storeName)
+    : new FS(storeName, {
+        db: createEncryptedStore(storeName, () => readWorkspaceKey(workspaceId)),
+      });
   filesystems.set(workspaceId, filesystem);
   return filesystem;
 };

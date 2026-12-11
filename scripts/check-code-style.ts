@@ -2708,7 +2708,10 @@ const MATHS_NAMES = new Set(
  * A Verb", lists. Each word passes only under its folder, and each name only
  * as the framework spells it.
  */
-const VERB_BOUNDARY_FILES = new Set(["src/workspace/storage/filesystem.ts"]);
+const VERB_BOUNDARY_FILES = new Set([
+  "src/workspace/storage/filesystem.ts",
+  "src/workspace/storage/lightning-fs-idb-backend.d.ts",
+]);
 
 const LIBRARY_VERBS: readonly { words: readonly string[]; folder: string }[] = [
   { words: ["delete", "clone"], folder: "src/workspace/storage/" },

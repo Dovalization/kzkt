@@ -92,6 +92,44 @@ test.describe("a design file", () => {
     expect(Object.keys(exported.nodes)).toEqual(Object.keys(source.nodes));
     expect(exported.workload).toEqual(source.workload);
   });
+
+  test("keeps the design encrypted in this browser's storage", async () => {
+    const { page, seeded } = suite.get();
+    await page.goto(seeded.address);
+    await waitForBoard(page);
+    const nodeNames = Object.keys(source.nodes);
+
+    const stored = await page.evaluate(async () => {
+      const readValues = (name: string) =>
+        new Promise<string[]>((resolve, reject) => {
+          const opening = indexedDB.open(name);
+          opening.onerror = () => {
+            reject(new Error(`Could not open ${name}`));
+          };
+          opening.onsuccess = () => {
+            const database = opening.result;
+            const reading = database
+              .transaction(`${name}_files`)
+              .objectStore(`${name}_files`)
+              .getAll();
+            reading.onsuccess = () => {
+              const files = reading.result.filter((value) => value instanceof Uint8Array);
+              resolve(files.map((file) => new TextDecoder().decode(file)));
+              database.close();
+            };
+          };
+        });
+      const names = (await indexedDB.databases()).map((database) => database.name ?? "");
+      const accountStores = names.filter((name) => name.startsWith("kzkt-workspace-"));
+      return (await Promise.all(accountStores.map(readValues))).flat();
+    });
+
+    expect(stored.length).toBeGreaterThan(0);
+    for (const file of stored) {
+      expect(file.startsWith("\0KZKTE")).toBe(true);
+      for (const nodeName of nodeNames) expect(file).not.toContain(nodeName);
+    }
+  });
 });
 
 /** The replica count of the Payments node, as the board holds it. */

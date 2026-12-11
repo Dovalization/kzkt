@@ -74,6 +74,9 @@ const config: StorybookConfig = {
    *
    * Stubbing the leaves rather than the Server Action modules above them is
    * deliberate — seventeen actions across three files, against one session.
+   *
+   * The key of an account's local designs comes from a route behind the session, which
+   * Storybook does not have, so that module is a stub too.
    */
   viteFinal: (viteConfig) => ({
     ...viteConfig,
@@ -83,6 +86,7 @@ const config: StorybookConfig = {
         ...viteConfig.resolve?.alias,
         "server-only": stub("server-only"),
         "@/shared/infra/auth": stub("auth"),
+        "@/workspace/storage/workspace-key": stub("workspace-key"),
       },
     },
   }),
