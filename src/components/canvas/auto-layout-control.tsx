@@ -14,14 +14,14 @@ import { components } from "./registry";
 /**
  * The whole design, laid out by the calls between its nodes.
  *
- * The same `arrangeByFlow` the inspector offers on a multi-selection, run over
+ * The same `buildFlowArrangement` the inspector offers on a multi-selection, run over
  * every node — which the panel's own closing line already told people to do by
  * hand ("select everything to lay out the whole design"). A board grows one
  * node at a time and each one lands where a click put it, so the arrangement
  * nobody chose is the common case rather than the exception; making it a
  * selection-gated panel action put the fix behind knowing it was there.
  *
- * It does NOT reframe. `arrangeByFlow` translates its result back onto the
+ * It does NOT reframe. `buildFlowArrangement` translates its result back onto the
  * centre the nodes started from precisely so the camera survives, and a frame
  * on top would spend that. The frame button is the next one along.
  *

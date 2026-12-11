@@ -13,7 +13,7 @@
 //   6. GROW            how often a port click has nowhere to put a node
 import { SCENARIOS } from "kzkt/registry/loader";
 
-import { arrangeByFlow } from "@/board/arrange";
+import { buildFlowArrangement } from "@/board/arrange";
 import { layeredLayout } from "@/board/auto-layout";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { edgePath } from "@/board/edge-geometry";
@@ -211,7 +211,7 @@ boards.forEach(({ id, authored }) => {
   const ids = authored.nodes.map((node) => node.id);
 
   [GRID_STEP, 96].forEach((step) => {
-    const { moved, routes } = arrangeByFlow(
+    const { moved, routes } = buildFlowArrangement(
       authored,
       positions,
       ids,
@@ -355,7 +355,7 @@ boards.forEach(({ id, authored }) => {
   const positions = resolvePositions(authored);
   const ids = authored.nodes.map((node) => node.id);
   const laidAt = (step: (typeof SNAP_STEPS)[number]) =>
-    arrangeByFlow(authored, positions, ids, step).moved;
+    buildFlowArrangement(authored, positions, ids, step).moved;
   const moved = laidAt(GRID_STEP);
 
   const at = (layout: Map<string, { x: number; y: number }>): Design => ({

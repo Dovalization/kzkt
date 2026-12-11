@@ -55,8 +55,8 @@ export function alignNodes(
   if (placed.length < 2) return new Map();
 
   const extent = toExtent(edge);
-  const along = (at: Point): number => (isHorizontal(edge) ? at.x : at.y);
-  const values = placed.map(({ at }) => along(at));
+  const getAlongCoordinate = (at: Point): number => (isHorizontal(edge) ? at.x : at.y);
+  const values = placed.map(({ at }) => getAlongCoordinate(at));
 
   const target =
     edge === "left" || edge === "top"
@@ -148,7 +148,7 @@ export interface FlowArrangement {
    */
   routes: Map<string, EdgeRoute>;
   /**
-   * True when every place within reach would put a card on a card outside the
+   * True when every place within the shift limit would put a card on a card outside the
    * selection (N4). Nothing moves then, and the user is told why.
    */
   refused: boolean;
@@ -159,20 +159,23 @@ export interface FlowArrangement {
  * steps. `testbeds/arrange-overlap.ts` found a clear place within sixteen on every
  * board it tried.
  */
-const SHIFT_REACH = 30 * GRID_STEP;
+const MAX_SHIFT_DISTANCE = 30 * GRID_STEP;
 
 /**
  * The nearest offset on the step's ladder at which the laid-out block crowds no card
- * outside the selection, or nothing when no place within reach is clear. F5 in the
+ * outside the selection, or nothing when no place within the shift limit is clear. F5 in the
  * Phase 52 record: the block used to land on its old centre whatever sat there.
  */
-const nearestClearOffset = (
+const findNearestClearOffset = (
   positions: ReadonlyMap<string, Point>,
   landedAt: (offset: Point) => Map<string, Point>,
   step: SnapStep,
 ): Point | undefined => {
-  const reach = Math.floor(SHIFT_REACH / step);
-  const ladder = Array.from({ length: reach * 2 + 1 }, (_, index) => (index - reach) * step);
+  const maxShiftSteps = Math.floor(MAX_SHIFT_DISTANCE / step);
+  const ladder = Array.from(
+    { length: maxShiftSteps * 2 + 1 },
+    (_, index) => (index - maxShiftSteps) * step,
+  );
   const offsets = ladder
     .flatMap((x) => ladder.map((y) => ({ x, y })))
     .sort((one, other) => Math.hypot(one.x, one.y) - Math.hypot(other.x, other.y));
@@ -180,7 +183,7 @@ const nearestClearOffset = (
   return offsets.find((offset) => findCrowdings(positions, landedAt(offset)).length === 0);
 };
 
-export function arrangeByFlow(
+export function buildFlowArrangement(
   design: Design,
   positions: ReadonlyMap<string, Point>,
   nodeIds: readonly string[],
@@ -215,7 +218,7 @@ export function arrangeByFlow(
         { x: hint.x + delta.x + offset.x, y: hint.y + delta.y + offset.y },
       ]),
     );
-  const clear = nearestClearOffset(positions, landedAt, step);
+  const clear = findNearestClearOffset(positions, landedAt, step);
   if (!clear) return { moved: new Map(), routes: new Map(), refused: true };
 
   const shift = (point: Point): Point => ({

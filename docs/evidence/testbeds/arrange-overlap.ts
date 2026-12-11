@@ -10,7 +10,7 @@
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
 import { SCENARIOS } from "kzkt/registry/loader";
-import { arrangeByFlow } from "@/board/arrange";
+import { buildFlowArrangement } from "@/board/arrange";
 import { layeredLayout } from "@/board/auto-layout";
 import { getClearanceBetween, MARGIN } from "@/board/clearance";
 import { GRID_STEP, snapUp } from "@/board/grid";
@@ -223,7 +223,7 @@ for (const { id, design } of boards) {
     let tried = 0;
     let hits = 0;
     for (const subset of subsets(board)) {
-      const { moved } = arrangeByFlow(board, positions, subset, GRID_STEP);
+      const { moved } = buildFlowArrangement(board, positions, subset, GRID_STEP);
       if (moved.size === 0) continue;
       tried++;
       const crowded = newlyCrowded(positions, moved, subset);

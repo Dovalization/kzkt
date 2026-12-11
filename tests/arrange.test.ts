@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { alignNodes, arrangeByFlow, distributeNodes } from "@/board/arrange";
+import { alignNodes, buildFlowArrangement, distributeNodes } from "@/board/arrange";
 import { findCrowdings } from "@/board/clearance";
 import { GRID_STEP, isSnapped, SNAP_STEPS, snapTo } from "@/board/grid";
 import { NODE_FOOTPRINT } from "@/board/node-geometry";
@@ -84,9 +84,9 @@ const design: Design = {
   ],
 };
 
-describe("arrangeByFlow", () => {
+describe("buildFlowArrangement", () => {
   it("puts a chain in call order, left to right", () => {
-    const { moved } = arrangeByFlow(design, positions, ids, GRID_STEP);
+    const { moved } = buildFlowArrangement(design, positions, ids, GRID_STEP);
     const [a, b, c] = ids.map((id) => moved.get(id)?.x ?? 0);
     expect(a).toBeLessThan(b ?? 0);
     expect(b ?? 0).toBeLessThan(c ?? 0);
@@ -97,7 +97,7 @@ describe("arrangeByFlow", () => {
    * cluster to the origin is what makes an arrange unusable on a subset.
    */
   it("keeps the selection where it already was", () => {
-    const { moved } = arrangeByFlow(design, positions, ids, GRID_STEP);
+    const { moved } = buildFlowArrangement(design, positions, ids, GRID_STEP);
     const before = [...positions.values()];
     const after = [...moved.values()];
     const centre = (points: Point[], axis: "x" | "y") =>
@@ -114,7 +114,7 @@ describe("arrangeByFlow", () => {
     // handed; if this were off the ladder, each node would round on its own and two
     // rows a pitch apart would land on different lines whenever their phase differed.
     SNAP_STEPS.forEach((step) => {
-      const { moved } = arrangeByFlow(design, positions, ids, step);
+      const { moved } = buildFlowArrangement(design, positions, ids, step);
 
       expect(moved.size).toBe(ids.length);
       moved.forEach((at) => {
@@ -133,7 +133,7 @@ describe("arrangeByFlow", () => {
     };
 
     SNAP_STEPS.forEach((step) => {
-      const { routes } = arrangeByFlow(spanning, positions, ids, step);
+      const { routes } = buildFlowArrangement(spanning, positions, ids, step);
       const corridor = routes.get("ac")?.via ?? [];
 
       // A row on the ladder, translated by a delta on the ladder, is still on it.
@@ -151,7 +151,7 @@ describe("arrangeByFlow", () => {
  * F5 in the Phase 52 record: the block used to land on its old centre whatever was in the
  * way. It moves to the nearest clear place now, and refuses when none is within reach.
  */
-describe("arrangeByFlow beside cards it does not arrange", () => {
+describe("buildFlowArrangement beside cards it does not arrange", () => {
   const pair: Design = {
     schema: "sdc/design@1",
     title: "Pair",
@@ -171,13 +171,13 @@ describe("arrangeByFlow beside cards it does not arrange", () => {
       ["a", { x: 0, y: 0 }],
       ["b", { x: 0, y: 240 }],
     ]);
-    const free = arrangeByFlow(pair, pairAt, ["a", "b"], GRID_STEP).moved;
+    const free = buildFlowArrangement(pair, pairAt, ["a", "b"], GRID_STEP).moved;
     const landing = free.get("b");
     const aFree = free.get("a");
     if (!landing || !aFree) throw new Error("the pair did not lay out");
 
     const blockedAt = new Map<string, Point>([...pairAt, ["o", landing]]);
-    const { moved, refused } = arrangeByFlow(
+    const { moved, refused } = buildFlowArrangement(
       withOutsiders([["o", landing]]),
       blockedAt,
       ["a", "b"],
@@ -209,7 +209,12 @@ describe("arrangeByFlow beside cards it does not arrange", () => {
       ...field,
     ]);
 
-    const { moved, refused } = arrangeByFlow(withOutsiders(field), at, ["a", "b"], GRID_STEP);
+    const { moved, refused } = buildFlowArrangement(
+      withOutsiders(field),
+      at,
+      ["a", "b"],
+      GRID_STEP,
+    );
 
     expect(refused).toBe(true);
     expect(moved.size).toBe(0);

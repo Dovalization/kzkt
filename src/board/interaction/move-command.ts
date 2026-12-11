@@ -41,7 +41,7 @@ export const moveTo = (
  * nothing and leaves no history entry. The comparison is against the SNAPPED
  * target rather than the raw one: `layeredLayout` centres a column on
  * `(row - (n - 1) / 2) × 168`, which is a half-step for an even column, and
- * `arrangeByFlow` then translates the whole thing by an arbitrary offset to
+ * `buildFlowArrangement` then translates the whole thing by an arbitrary offset to
  * keep the cluster where it sat — so the positions arriving here are routinely
  * off the ladder a drag snaps to.
  *

@@ -2,7 +2,7 @@ import { applyCommands } from "kzkt/design/commands";
 import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { arrangeByFlow } from "@/board/arrange";
+import { buildFlowArrangement } from "@/board/arrange";
 import { GRID_STEP, SNAP_STEPS } from "@/board/grid";
 import { arrangeCommands } from "@/board/interaction/arrange-commands";
 import { resolvePositions } from "@/board/layout";
@@ -149,7 +149,7 @@ describe("what an arrange applies", () => {
 
   it("moves each node exactly where the layout put it, at every step", () => {
     SNAP_STEPS.forEach((step) => {
-      const { moved } = arrangeByFlow(design({}), positions, all, step);
+      const { moved } = buildFlowArrangement(design({}), positions, all, step);
       const moves = arrangeCommands(
         design({}),
         positions,

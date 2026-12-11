@@ -357,11 +357,8 @@
       "whatAReloadDoes": 1
     },
     "src/board/arrange.ts": {
-      "along": 1,
-      "arrangeByFlow": 1,
       "at": 1,
-      "landedAt": 1,
-      "nearestClearOffset": 1
+      "landedAt": 1
     },
     "src/board/auto-layout.ts": {
       "at": 1,

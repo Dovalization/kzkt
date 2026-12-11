@@ -1,4 +1,4 @@
-import { arrangeByFlow } from "@/board/arrange";
+import { buildFlowArrangement } from "@/board/arrange";
 import { documentEdgeAnchors } from "@/board/edge-anchors";
 import { movesTo } from "@/board/interaction/move-command";
 import { isSameRoute } from "@/board/release-route";
@@ -42,7 +42,11 @@ export const arrangeCommands = (
   step: SnapStep,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): { commands: Command[]; refused: boolean } => {
-  const { moved, routes: corridors, refused } = arrangeByFlow(design, positions, nodeIds, step);
+  const {
+    moved,
+    routes: corridors,
+    refused,
+  } = buildFlowArrangement(design, positions, nodeIds, step);
   if (moved.size === 0) return { commands: [], refused };
 
   const within = new Set(nodeIds);
