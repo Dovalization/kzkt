@@ -621,11 +621,10 @@ const getDownstreamServiceTimeMs = (
   return Math.round(resolved.serviceTimeMs[valueFrom.percentile] * valueFrom.margin);
 };
 
+type MutationTarget = { kind: "node"; nodeId: string } | { kind: "edge"; edgeId: string };
+
 /** The node or edge a fix mutates, resolved from one subject of the fired finding. */
-const resolveMutationTarget = (
-  context: FixContext,
-  field: string,
-): { kind: "node"; nodeId: string } | { kind: "edge"; edgeId: string } => {
+const resolveMutationTarget = (context: FixContext, field: string): MutationTarget => {
   const { rule, subject, design } = context;
   const { endpoint } = parseFieldPath(field);
 
