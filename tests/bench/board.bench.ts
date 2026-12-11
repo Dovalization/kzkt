@@ -1,5 +1,5 @@
 import { loadComponentRegistry, loadRuleRegistry } from "kzkt/registry/loader";
-import { criticalPathEdges } from "kzkt/simulation/critical-path";
+import { findCriticalPathEdgeIds } from "kzkt/simulation/critical-path";
 import { ruleContext } from "kzkt/simulation/rules/context";
 import { collectFindings, worstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
@@ -39,7 +39,7 @@ for (const size of [50, 250]) {
     bench(
       "criticalPathEdges",
       () => {
-        criticalPathEdges(design, solution.edges, sources);
+        findCriticalPathEdgeIds(design, solution.edges, sources);
       },
       MIN_SAMPLES,
     );

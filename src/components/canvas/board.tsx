@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 
 import { getEdge, getNode } from "kzkt/design/lookup";
-import { criticalPathEdges } from "kzkt/simulation/critical-path";
+import { findCriticalPathEdgeIds } from "kzkt/simulation/critical-path";
 import { worstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 import { toSourceNodeIds, toWriteSegmentIds } from "kzkt/simulation/workload";
 
@@ -475,7 +475,7 @@ export function Board() {
    */
   const { workload } = useSolveInput();
   const criticalEdges = useMemo(
-    () => criticalPathEdges(solvedDesign, solution.edges, toSourceNodeIds(workload)),
+    () => findCriticalPathEdgeIds(solvedDesign, solution.edges, toSourceNodeIds(workload)),
     [solvedDesign, solution, workload],
   );
 

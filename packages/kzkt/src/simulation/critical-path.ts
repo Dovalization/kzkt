@@ -34,7 +34,7 @@ import type { EdgeState } from "kzkt/simulation/output";
  * why it is not a "longest path" search: nothing here is optimising, it is
  * following a decision the solver already made at each node.
  */
-export const criticalPathEdges = (
+export const findCriticalPathEdgeIds = (
   design: Design,
   edges: Readonly<Record<string, EdgeState>>,
   sourceNodeIds: ReadonlySet<string>,

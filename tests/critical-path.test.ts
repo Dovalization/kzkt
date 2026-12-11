@@ -1,4 +1,4 @@
-import { criticalPathEdges } from "kzkt/simulation/critical-path";
+import { findCriticalPathEdgeIds } from "kzkt/simulation/critical-path";
 import { describe, expect, it } from "vitest";
 
 import type { Design } from "kzkt/design/design";
@@ -45,7 +45,9 @@ describe("criticalPathEdges", () => {
       ["b", "api", "db"],
     ]);
 
-    expect([...criticalPathEdges(graph, { a: state(true), b: state(true) }, new Set(["client"]))]) //
+    expect([
+      ...findCriticalPathEdgeIds(graph, { a: state(true), b: state(true) }, new Set(["client"])),
+    ]) //
       .toEqual(["a", "b"]);
   });
 
@@ -74,7 +76,7 @@ describe("criticalPathEdges", () => {
       deep: state(true),
     };
 
-    expect([...criticalPathEdges(graph, flagged, new Set(["client"]))].sort()).toEqual([
+    expect([...findCriticalPathEdgeIds(graph, flagged, new Set(["client"]))].sort()).toEqual([
       "deep",
       "fan-1",
       "fan-2",
@@ -98,7 +100,7 @@ describe("criticalPathEdges", () => {
       ["side", "orphan", "elsewhere"],
     ]);
 
-    const path = criticalPathEdges(
+    const path = findCriticalPathEdgeIds(
       graph,
       { a: state(true), side: state(true) },
       new Set(["client"]),
@@ -115,7 +117,7 @@ describe("criticalPathEdges", () => {
       ["slow", "api", "db"],
     ]);
 
-    const path = criticalPathEdges(
+    const path = findCriticalPathEdgeIds(
       graph,
       { a: state(true), fast: state(true), slow: state(false) },
       new Set(["client"]),
@@ -132,7 +134,7 @@ describe("criticalPathEdges", () => {
       ["back", "worker", "api"],
     ]);
 
-    const path = criticalPathEdges(
+    const path = findCriticalPathEdgeIds(
       graph,
       { a: state(true), loop: state(true), back: state(true) },
       new Set(["client"]),
@@ -147,7 +149,7 @@ describe("criticalPathEdges", () => {
       ["b", "batch", "db"],
     ]);
 
-    const path = criticalPathEdges(
+    const path = findCriticalPathEdgeIds(
       graph,
       { a: state(true), b: state(true) },
       new Set(["web", "batch"]),
@@ -159,6 +161,6 @@ describe("criticalPathEdges", () => {
   it("is empty before a solve has flagged anything", () => {
     const graph = design([["a", "client", "api"]]);
 
-    expect(criticalPathEdges(graph, {}, new Set(["client"])).size).toBe(0);
+    expect(findCriticalPathEdgeIds(graph, {}, new Set(["client"])).size).toBe(0);
   });
 });

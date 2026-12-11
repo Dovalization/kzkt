@@ -341,9 +341,6 @@
       "validateRule": 1,
       "validateScenario": 1
     },
-    "packages/kzkt/src/simulation/critical-path.ts": {
-      "criticalPathEdges": 1
-    },
     "packages/kzkt/src/simulation/observed.ts": {
       "latency": 1,
       "relativeDifference": 1
