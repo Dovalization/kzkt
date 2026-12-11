@@ -363,10 +363,6 @@
     "src/board/brandes-koepf.ts": {
       "separation": 1
     },
-    "src/board/interaction/context-target.ts": {
-      "insideSelectionBracket": 1,
-      "selectionAfterRightClick": 1
-    },
     "src/board/interaction/drag-nodes.ts": {
       "movedAsOne": 1,
       "movedRoutes": 1,
@@ -804,7 +800,7 @@
       "buildSelectionAfterClick(shiftKey)": 1
     },
     "src/board/interaction/context-target.ts": {
-      "selectionAfterRightClick(insideSelectionBounds)": 1
+      "getRightClickSelection(insideSelectionBounds)": 1
     },
     "src/board/interaction/layer-commands.ts": {
       "planRestack(toFront)": 1

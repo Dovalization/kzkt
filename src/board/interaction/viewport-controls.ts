@@ -29,7 +29,7 @@ import {
 import { type DesignStore } from "@/design/store";
 
 import { buildClickOutcome } from "./click-target";
-import { insideSelectionBracket, selectionAfterRightClick } from "./context-target";
+import { getRightClickSelection, isInsideSelectionBounds } from "./context-target";
 import { boardCursor, hoveredAt } from "./hover-target";
 import { nodeCarrying } from "./node-carrying";
 import { segmentDragging } from "./segment-drag";
@@ -560,10 +560,10 @@ export function attachViewportControls({
 
     // The bracket counts as a target, so a right-click in the GAP between two
     // selected nodes is still about the selection rather than about the board.
-    const next = selectionAfterRightClick(
+    const next = getRightClickSelection(
       hit,
       selection,
-      insideSelectionBracket(currentDesign, selection.nodes, projector().unproject(point)),
+      isInsideSelectionBounds(currentDesign, selection.nodes, projector().unproject(point)),
     );
     if (next) setSelection(next);
   };

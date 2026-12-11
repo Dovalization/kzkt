@@ -43,7 +43,7 @@ import type { Design } from "kzkt/design/design";
  * hit cannot come apart. Nothing to be inside of below two nodes, which is the
  * threshold `getSelectionBounds` itself enforces.
  */
-export const insideSelectionBracket = (
+export const isInsideSelectionBounds = (
   design: Pick<Design, "nodes" | "layout">,
   nodeIds: ReadonlySet<string>,
   world: Point | null,
@@ -63,7 +63,7 @@ export const insideSelectionBracket = (
  * alone" for a future kind would be silently clearing the selection, and that
  * releases a lock.
  */
-export const selectionAfterRightClick = (
+export const getRightClickSelection = (
   hit: Hit | undefined,
   selection: Selection,
   /**

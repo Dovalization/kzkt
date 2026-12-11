@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  insideSelectionBracket,
-  selectionAfterRightClick,
+  getRightClickSelection,
+  isInsideSelectionBounds,
 } from "@/board/interaction/context-target";
 import {
   buildEdgeSelection,
@@ -26,9 +26,9 @@ import type { Design, NodeInstance } from "kzkt/design/design";
 
 /** Outside the bracket unless a case says otherwise, which is most of them. */
 const rightClick = (hit: Hit | undefined, selection: Selection, inside = false) =>
-  selectionAfterRightClick(hit, selection, inside);
+  getRightClickSelection(hit, selection, inside);
 
-describe("selectionAfterRightClick", () => {
+describe("getRightClickSelection", () => {
   it("clears the selection over bare board", () => {
     // Which is also a RELEASE — the selection is the lock — so this is the same
     // thing a left-click on empty board has always done.
@@ -124,7 +124,7 @@ describe("selectionAfterRightClick", () => {
   });
 });
 
-describe("insideSelectionBracket", () => {
+describe("isInsideSelectionBounds", () => {
   const node = (id: string): NodeInstance => ({
     id,
     component: "compute.app_server",
@@ -140,23 +140,25 @@ describe("insideSelectionBracket", () => {
   };
 
   it("is false for a point with no ground position", () => {
-    expect(insideSelectionBracket(design, new Set(["left", "right"]), null)).toBe(false);
+    expect(isInsideSelectionBounds(design, new Set(["left", "right"]), null)).toBe(false);
   });
 
   it("is false below two nodes, because there is no bracket to be inside", () => {
     // A box around one node is a second outline on a card that already has one,
     // so `getSelectionBounds` draws none — and a region nobody can see must not be
     // a region the pointer can hit.
-    expect(insideSelectionBracket(design, new Set(["left"]), { x: 0, y: 0 })).toBe(false);
+    expect(isInsideSelectionBounds(design, new Set(["left"]), { x: 0, y: 0 })).toBe(false);
   });
 
   it("is true in the gap between two selected nodes", () => {
     // Midway between them, which is on no card at all.
-    expect(insideSelectionBracket(design, new Set(["left", "right"]), { x: 300, y: 0 })).toBe(true);
+    expect(isInsideSelectionBounds(design, new Set(["left", "right"]), { x: 300, y: 0 })).toBe(
+      true,
+    );
   });
 
   it("is false well outside them", () => {
-    expect(insideSelectionBracket(design, new Set(["left", "right"]), { x: 3000, y: 0 })).toBe(
+    expect(isInsideSelectionBounds(design, new Set(["left", "right"]), { x: 3000, y: 0 })).toBe(
       false,
     );
   });
