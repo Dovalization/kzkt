@@ -509,7 +509,6 @@
       "draftLines": 1,
       "name": 1,
       "origin": 1,
-      "pull": 1,
       "rememberHead": 1
     },
     "src/components/canvas/repository-snapshot.ts": {

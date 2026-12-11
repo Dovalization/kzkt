@@ -255,6 +255,8 @@ const poolWaitMeanMs = getPoolWaitMeanMs(threads, serviceRps, holdingTimeMeanMs)
 | `grade`     | Gives a pass or a fail against a target                                         | `gradeSlo(…)`           |
 | `normalise` | Changes a value to its canonical form                                           | `normaliseHost(…)`      |
 | `plan`      | Returns the steps of an action, and changes nothing                             | `planLadder(…)`         |
+| `drain`     | Stops taking work, then waits for the work that is already queued               | `drain()`               |
+| `pull`      | Takes the newer state of the remote branch into this copy, as `git pull` does   | `pull(headSha)`         |
 | `derive`    | Builds the `Derivation` record of a figure, and nothing else                    | —                       |
 | `memoise`   | Returns a function that keeps the answer for each input                         | —                       |
 | `scale`     | Multiplies every value of its first argument by a factor, and returns a new one | —                       |
