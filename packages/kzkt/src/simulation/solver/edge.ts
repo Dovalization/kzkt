@@ -663,7 +663,7 @@ const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeSegme
  * now, so the headline is a collapse rather than the only figure. One number
  * is still what a BOARD has room for; a panel has room for the rest.
  */
-const worstWaitAt = (
+const findWorstLoad = (
   loads: readonly EdgeSegmentLoad[],
   track: Track,
 ): EdgeSegmentLoad | undefined =>
@@ -758,8 +758,8 @@ const toEdgeState = (
   // An unawaited async edge is outside the caller's budget, and an edge
   // nothing reaches has no wait to report. Both are ABSENT rather than zero —
   // see `EdgeState`.
-  const worstP50 = isWaitEligible(edge) ? worstWaitAt(loads, "p50") : undefined;
-  const worstP99 = isWaitEligible(edge) ? worstWaitAt(loads, "p99") : undefined;
+  const worstP50 = isWaitEligible(edge) ? findWorstLoad(loads, "p50") : undefined;
+  const worstP99 = isWaitEligible(edge) ? findWorstLoad(loads, "p99") : undefined;
 
   const wait =
     worstP50 && worstP99
