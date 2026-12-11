@@ -1,6 +1,15 @@
 import { expect, test } from "@playwright/test";
 
-import { emptyWorkspace, expectEmptyWorkspace, newDesign } from "./workspace";
+import { selectEdge } from "./board";
+import {
+  DESIGN_FILES,
+  emptyWorkspace,
+  expectEmptyWorkspace,
+  newDesign,
+  seedDesign,
+} from "./workspace";
+
+import type { Page } from "@playwright/test";
 
 /**
  * D1 of `docs/reference/JOURNEYS.md`: the first option, from nothing to a design that runs.
@@ -38,4 +47,69 @@ test("D1.3: the palette finds a component by the name of a product", async ({ pa
 
   await expect(page.getByRole("option").first()).toBeVisible({ timeout: 3_000 });
   await expect(page.getByRole("option", { name: "SQL Store" })).toContainText("PostgreSQL");
+});
+
+interface EdgeKind {
+  mode: string | undefined;
+  awaited: boolean | undefined;
+}
+
+const readEdgeKind = (page: Page, edgeId: string): Promise<EdgeKind | undefined> =>
+  page.evaluate((id) => {
+    const edge = window.designStore
+      ?.getState()
+      .design.edges.find((candidate) => candidate.id === id);
+    return edge && { mode: edge.mode, awaited: edge.awaited };
+  }, edgeId);
+
+test("D1.4: an edge says which of three kinds it is, and the kind changes in one step", async ({
+  page,
+}) => {
+  await seedDesign(page, DESIGN_FILES.checkoutSync);
+  await selectEdge(page, "checkout-payments");
+
+  const kindControl = page.getByRole("combobox").filter({ hasText: "Synchronous" });
+  await expect(kindControl).toBeVisible();
+  await kindControl.click();
+  await expect(page.getByRole("option")).toHaveText([
+    "Synchronous — the caller waits",
+    "Asynchronous — outside the caller’s budget",
+    "Asynchronous — the caller waits for a reply",
+  ]);
+
+  await page.getByRole("option", { name: /outside the caller/ }).click();
+  await expect.poll(() => readEdgeKind(page, "checkout-payments")).toMatchObject({ mode: "async" });
+  const outsideBudget = await readEdgeKind(page, "checkout-payments");
+  expect(outsideBudget?.awaited).not.toBe(true);
+
+  await page.getByRole("combobox").filter({ hasText: "outside the caller" }).click();
+  await page.getByRole("option", { name: /waits for a reply/ }).click();
+  await expect
+    .poll(() => readEdgeKind(page, "checkout-payments"))
+    .toMatchObject({ mode: "async", awaited: true });
+});
+
+test("D1.4: the timeout and the retries of an edge are in the inspector as soon as it opens", async ({
+  page,
+}) => {
+  await seedDesign(page, DESIGN_FILES.checkoutSync);
+  await selectEdge(page, "checkout-payments");
+
+  const timeout = page.getByRole("spinbutton", { name: /^Timeout \(ms\)/ }).first();
+  const attempts = page.getByRole("spinbutton", { name: /^Attempts/ }).first();
+  await expect(timeout).toBeVisible();
+  await expect(attempts).toBeVisible();
+
+  await attempts.fill("3");
+  await attempts.press("Tab");
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const edge = window.designStore
+          ?.getState()
+          .design.edges.find((candidate) => candidate.id === "checkout-payments");
+        return JSON.stringify(edge?.retry);
+      }),
+    )
+    .toContain('"attempts":3');
 });
