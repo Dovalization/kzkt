@@ -1,6 +1,6 @@
 import { buttonVariants } from "@/components/ui/button";
 import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
-import { newRepositoryUrl } from "@/git-provider/starter";
+import { buildNewRepositoryUrl } from "@/git-provider/starter";
 import { cn } from "@/shared/utils/cn";
 
 /**
@@ -17,7 +17,7 @@ import { cn } from "@/shared/utils/cn";
  * than no link, because it looks like it worked. Nothing renders for any other
  * host, which is why the condition lives here rather than at each call site.
  *
- * No `server-only` marker and no `env`: `newRepositoryUrl` builds a query string
+ * No `server-only` marker and no `env`: `buildNewRepositoryUrl` builds a query string
  * from constants, so this renders anywhere. It was worth checking rather than
  * assuming — the host page computed the URL beside code that does read `env`.
  */
@@ -30,7 +30,7 @@ interface StarterOfferProps {
 export function StarterOffer({ gitProvider, host }: StarterOfferProps) {
   const starter =
     gitProvider === "github" && host === DEFAULT_GIT_PROVIDER_HOST.github
-      ? newRepositoryUrl(host, true)
+      ? buildNewRepositoryUrl(host, true)
       : undefined;
 
   if (!starter) return null;

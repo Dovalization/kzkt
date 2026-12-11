@@ -1452,9 +1452,6 @@
       "repositoryOwner": 1,
       "repositoryUrl": 1
     },
-    "src/git-provider/starter.ts": {
-      "newRepositoryUrl": 1
-    },
     "src/git-provider/storage/connections.ts": {
       "connectionByHost": 1,
       "connectionByKey": 1,
@@ -1681,7 +1678,7 @@
       "useLadderReading(enabled)": 1
     },
     "src/git-provider/starter.ts": {
-      "newRepositoryUrl(isHosted)": 1
+      "buildNewRepositoryUrl(isHosted)": 1
     },
     "src/git-provider/storage/connections.ts": {
       "cookieName(isSecure)": 1

@@ -60,7 +60,7 @@ export const SUGGESTED_REPOSITORY_NAME = "kzkt-designs";
  * deployment gets the plain form and no template, rather than a link that
  * fails.
  */
-export const newRepositoryUrl = (host: string, isHosted: boolean): string => {
+export const buildNewRepositoryUrl = (host: string, isHosted: boolean): string => {
   const parameters = new URLSearchParams({
     name: SUGGESTED_REPOSITORY_NAME,
     description: "System designs, as files. Checked by kzkt in CI.",
