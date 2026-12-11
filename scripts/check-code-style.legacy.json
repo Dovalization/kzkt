@@ -432,13 +432,6 @@
       "smallestClearingCapacity": 1,
       "upperBound": 1
     },
-    "packages/kzkt/src/design/format/text.ts": {
-      "emit": 1,
-      "scalarStyle": 1,
-      "schemaFailure": 1,
-      "segmentPath": 1,
-      "style": 1
-    },
     "packages/kzkt/src/design/integrity.ts": {
       "duplicates": 1,
       "edgeProblems": 1,

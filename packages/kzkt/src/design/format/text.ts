@@ -77,7 +77,7 @@ const isPlainSafe = (value: string): boolean =>
 const isBlockSafe = (value: string): boolean =>
   value.includes("\n") && !/[ \t]$/m.test(value) && !/^[ \t]/m.test(value);
 
-const scalarStyle = (value: string): Scalar.Type => {
+const getScalarStyle = (value: string): Scalar.Type => {
   if (isBlockSafe(value)) return Scalar.BLOCK_LITERAL;
   return isPlainSafe(value) ? Scalar.PLAIN : Scalar.QUOTE_DOUBLE;
 };
@@ -88,28 +88,28 @@ const scalarStyle = (value: string): Scalar.Type => {
  * text writer is the only layer where the distinction is observable at all —
  * and `yaml` does emit `-0` given one.
  */
-const style = (document: Document): void => {
+const applyOutputStyle = (document: Document): void => {
   visit(document, {
     Scalar(_key, node) {
       if (Object.is(node.value, -0)) {
         node.value = 0;
         return;
       }
-      if (typeof node.value === "string") node.type = scalarStyle(node.value);
+      if (typeof node.value === "string") node.type = getScalarStyle(node.value);
     },
   });
 };
 
-const emit = (value: unknown): string => {
+const toYamlText = (value: unknown): string => {
   const document = new Document(value, { aliasDuplicateObjects: false });
-  style(document);
+  applyOutputStyle(document);
   return document.toString(STRINGIFY);
 };
 
-export const toDesignText = (document: DesignDocument): string => emit(document);
+export const toDesignText = (document: DesignDocument): string => toYamlText(document);
 
 /** `nodes.zeta.replicas`, `workload.profiles.peak.segments[0]` — a `FormatError`'s spelling. */
-const segmentPath = (segments: readonly PropertyKey[]): string =>
+const formatPath = (segments: readonly PropertyKey[]): string =>
   segments
     .map((segment) => (typeof segment === "number" ? `[${segment}]` : `.${String(segment)}`))
     .join("")
@@ -123,11 +123,11 @@ const segmentPath = (segments: readonly PropertyKey[]): string =>
  * can have a type that carries them when there is a consumer for it — inventing
  * one here would be a shape designed against no caller.
  */
-const schemaFailure = (error: z.ZodError): FormatError => {
+const toFormatError = (error: z.ZodError): FormatError => {
   const [first, ...rest] = error.issues;
   const trailer = rest.length === 0 ? "" : ` (and ${rest.length} more)`;
   return new FormatError(
-    segmentPath(first?.path ?? []),
+    formatPath(first?.path ?? []),
     `${first?.message ?? "did not match the schema"}${trailer}`,
   );
 };
@@ -168,7 +168,7 @@ export const parseVersionedText = <T>(
   const migrated = migrateToLatest(versioned, value);
 
   const result = zodSchema.safeParse(migrated.value);
-  if (!result.success) throw schemaFailure(result.error);
+  if (!result.success) throw toFormatError(result.error);
 
   return {
     document: result.data,
