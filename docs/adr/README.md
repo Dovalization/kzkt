@@ -131,3 +131,4 @@ of a default.
 | 045 | The headroom ladder is a plan of solves, and a pool of workers runs them     | `accepted`                                |
 | 046 | A design starts with no account, and the tab keeps it until sign-in          | `superseded` by ADR-047                   |
 | 047 | A design in this browser has two homes, and neither needs an account         | `accepted`                                |
+| 048 | One field says who owns a thing, on nodes and on groups                      | `accepted`                                |
