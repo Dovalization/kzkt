@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit, commits, head } from "@/workspace/storage/history";
@@ -213,6 +213,34 @@ describe("honouring the branch an address names", () => {
 
     expect(await readCurrentBranch(workspace, repo)).toBe("main");
     expect(await readFile(workspace, repo, DESIGN)).toBe("replicas: 99\n");
+  });
+
+  /*
+   * git's stat check compares the modification time in whole seconds, so an edit in the same
+   * second that keeps the length of the file looks clean to it. The clock is held still, so the
+   * checkout and the edit are in one second on every run.
+   */
+  it("refuses for an edit in the same second that keeps the length of the file", async () => {
+    const { workspace, repo } = await freshRepository();
+    await createBranch(workspace, repo, "scale-up");
+    await writeFile(workspace, repo, DESIGN, "replicas: 7\n");
+    await commit(workspace, repo, "on the branch", AUTHOR);
+
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const arrival = await (async () => {
+      try {
+        vi.setSystemTime(new Date("2026-12-11T12:00:00.000Z"));
+        await checkoutBranch(workspace, repo, "main");
+        await writeFile(workspace, repo, DESIGN, "replicas: 3\n");
+        return await ensureOnBranch(workspace, repo, "scale-up");
+      } finally {
+        vi.useRealTimers();
+      }
+    })();
+
+    expect(await readFile(workspace, repo, DESIGN)).toBe("replicas: 3\n");
+    expect(await readCurrentBranch(workspace, repo)).toBe("main");
+    expect(arrival).toBe("dirty");
   });
 });
 

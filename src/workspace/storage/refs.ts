@@ -1,7 +1,7 @@
 import { type RepositoryId, repositoryRoot } from "@/workspace/repository";
 import { flushWorkspace, workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit as makeCommit } from "@/workspace/storage/history";
-import { git, writeFile } from "@/workspace/storage/working-tree";
+import { changes, git, writeFile } from "@/workspace/storage/working-tree";
 
 /**
  * Refs: where a repository is pointing, and how far it has drifted.
@@ -300,12 +300,9 @@ export const ensureOnBranch = async (
   ]);
   if (!held.includes(name) && !theirs.includes(name)) return "missing";
 
-  const { statusMatrix } = await git();
-  const rows = await statusMatrix({
-    fs: workspaceFilesystem(workspaceId),
-    dir: repositoryRoot(id),
-  });
-  if (rows.some(([, head, workdir, stage]) => head !== workdir || head !== stage)) return "dirty";
+  // `changes`, and not `statusMatrix`: the checkout below is forced, and `working-tree.ts` says
+  // why `statusMatrix` can call an edit clean.
+  if ((await changes(workspaceId, id)).length > 0) return "dirty";
 
   await checkoutBranch(workspaceId, id, name);
   return "moved";
