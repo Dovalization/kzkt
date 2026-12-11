@@ -10,6 +10,7 @@ import {
   withConnection,
 } from "@/git-provider/identity";
 import { refreshConnections } from "@/git-provider/storage/session";
+import { toAccountLogin } from "@/shared/infra/account-login";
 import authConfig from "@/shared/infra/auth.config";
 import { DeveloperEmail, devSignInEnabled, toDeveloperName } from "@/shared/infra/dev-sign-in";
 import { env } from "@/shared/infra/env";
@@ -43,6 +44,11 @@ declare module "next-auth" {
     connect?: GitProviderConnection;
     /** Input to `unstable_update` only. The key of a connection to remove. */
     disconnect?: string;
+    /**
+     * The address of the account's "My local designs". Absent on a session from before ADR-047,
+     * which signs in again to get one.
+     */
+    login?: string;
   }
 }
 
@@ -160,7 +166,7 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
      * stubbed wholesale in tests — `tests/stubs/auth.ts` — so anything with a
      * decision in it would be untestable by construction.
      */
-    async jwt({ token, user, account, trigger, session }) {
+    async jwt({ token, user, account, profile, trigger, session }) {
       /*
        * **The provider's own id for this account, not the adapter's.**
        *
@@ -189,6 +195,12 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
       }
 
       if (account) {
+        token["login"] = toAccountLogin({
+          authProviderId: account.provider,
+          profile,
+          email: user?.email,
+          accountId: token.sub ?? "",
+        });
         const parsed = SignedInAccount.safeParse(account);
         const connection = parsed.success
           ? buildSignInConnection(account.provider, parsed.data)
@@ -221,6 +233,8 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
      */
     session({ session, token }) {
       if (token.sub) session.user.id = token.sub;
+      const login = token["login"];
+      if (typeof login === "string") session.login = login;
 
       session.connections = summariseConnections(readConnections(token["connections"]));
       return session;
