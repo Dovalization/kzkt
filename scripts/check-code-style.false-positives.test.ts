@@ -1160,3 +1160,39 @@ export function getLevelColour(level: Level) {
     expect(findingsAt(repoRoot, "CS020").map((finding) => finding.line)).toEqual([1, 2]);
   });
 });
+
+describe("BD004 — process.env outside the env module", () => {
+  it("leaves the env module, a destructured env, a comment, and the engine's CLI", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(repoRoot, "src/shared/infra/env.ts", "export const env = parse(process.env);");
+    writeRepoFile(
+      repoRoot,
+      "src/git-provider/config.ts",
+      `
+// A rule that reads process.env at the point of use is the thing this avoids.
+const { AUTH_SECRET } = env;
+`.trim(),
+    );
+    writeRepoFile(
+      repoRoot,
+      "packages/kzkt/src/cli/entry.ts",
+      "const noColour = process.env.NO_COLOR;",
+    );
+
+    expect(findingsAt(repoRoot, "BD004")).toEqual([]);
+  });
+
+  it("finds a read of process.env in another app module", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(repoRoot, "src/shared/infra/env.ts", "export const env = parse(process.env);");
+    writeRepoFile(
+      repoRoot,
+      "src/components/canvas/flag.ts",
+      "export const isDev = process.env.NODE_ENV;",
+    );
+
+    expect(findingsAt(repoRoot, "BD004").map((finding) => finding.path)).toEqual([
+      "src/components/canvas/flag.ts",
+    ]);
+  });
+});

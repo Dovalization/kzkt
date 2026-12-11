@@ -174,6 +174,33 @@ const JSON_BOUNDARY_MODULES = new Set<string>([
  * `CLAUDE.md` records about a glob that matches nothing, inside the checker
  * that exists to catch it. `BD003` below is the guard that stops it recurring.
  */
+/** The one module that reads `process.env`. Each other module destructures its `env`. */
+const ENV_MODULE = "src/shared/infra/env.ts";
+
+function environmentReadFindings(file: SourceFile): Finding[] {
+  if (!file.path.startsWith("src/") || file.path === ENV_MODULE || isTestOrStoryFile(file))
+    return [];
+
+  return Array.from(walkAst(file)).flatMap((node) => {
+    const isProcessEnv =
+      ts.isPropertyAccessExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === "process" &&
+      node.name.text === "env";
+    if (!isProcessEnv) return [];
+
+    return [
+      finding({
+        ruleId: "BD004",
+        severity: "error",
+        path: file.path,
+        line: lineForNode(file, node),
+        message: `Read the environment through \`env\` from \`${ENV_MODULE}\`, which parses it once at import.`,
+      }),
+    ];
+  });
+}
+
 const SERVER_ONLY_MODULES = new Set<string>([
   "src/git-provider/storage/github/client.ts",
   "src/git-provider/storage/github/adapter.ts",
@@ -3340,6 +3367,12 @@ const boundaryRules: Rule[] = [
         ),
   },
   {
+    id: "BD004",
+    family: "BD",
+    description: "Only the env module reads process.env.",
+    run: ({ sourceFiles }) => sourceFiles.flatMap(environmentReadFindings),
+  },
+  {
     id: "BD003",
     family: "BD",
     description: "The path allow-lists above name files that exist.",
@@ -3354,7 +3387,7 @@ const boundaryRules: Rule[] = [
      * Both sets, because they fail the same way for the same reason.
      */
     run: ({ repoRoot }) =>
-      [...SERVER_ONLY_MODULES, ...JSON_BOUNDARY_MODULES]
+      [...SERVER_ONLY_MODULES, ...JSON_BOUNDARY_MODULES, ENV_MODULE]
         .filter((listed) => {
           /*
            * The filesystem rather than `sourceFiles`, which walks `src` and

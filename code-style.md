@@ -861,7 +861,7 @@ The environment has one shape, and the product owner made it binding on 2026-12-
 - **No accessor and no derived boolean.** Callers destructure the variable that they need: `const { NODE_ENV } = env;`. Do not export `isAuthConfigured` or a `getEnv()`: each site checks the one variable that it needs.
 - **Absent means `undefined`.** `null` means that a lookup ran and found nothing.
 
-In `src/`, no file but `env.ts` reads `process.env`. The CLI reads its own environment in `packages/kzkt/src/cli/`.
+In `src/`, no file but `env.ts` reads `process.env`. The CLI reads its own environment in `packages/kzkt/src/cli/`. BD004 finds a read anywhere else in `src/`.
 
 ### Normalize Data Before Render
 
@@ -1530,6 +1530,7 @@ Do not imply a rule is automated when it is only a review preference.
 | Server components do not reach the renderer | Test/script-enforced | `BD001`                            |
 | Server-only modules marked as such          | Test/script-enforced | `BD002`                            |
 | The allow-lists name files that exist       | Test/script-enforced | `BD003`                            |
+| Only the env module reads `process.env`     | Test/script-enforced | `BD004`                            |
 | The engine has no clock, RNG or I/O         | Test/script-enforced | `PU001`                            |
 | Project rule catalog                        | Test/script-enforced | `pnpm check:style-rules`           |
 | Full gate                                   | Test/script-enforced | `pnpm check`                       |
@@ -1579,7 +1580,7 @@ Do not imply a rule is automated when it is only a review preference.
 | `NX`   | App Router search/params boundaries, Server Action naming, client mutation fetches                                                     |
 | `ZD`   | raw JSON and static JSON boundary parsing                                                                                              |
 | `AX`   | clickable semantics, image alt text, icon-button names                                                                                 |
-| `BD`   | the server/client boundary ESLint cannot see                                                                                           |
+| `BD`   | the server/client boundary ESLint cannot see, and the one reader of `process.env`                                                      |
 | `PU`   | the engine's purity — no clock, RNG, I/O or storage, at the call level ESLint's import fence cannot see                                |
 
 Use `pnpm check:style-rules --family RC` to run one family while iterating, and
