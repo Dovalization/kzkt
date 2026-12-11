@@ -875,6 +875,7 @@ describe("CS017 — an exported number with no unit or kind", () => {
         "const LOCAL_TOLERANCE = 0.01;",
         "export interface NodeFigures {",
         "  utilisation: number;",
+        "  loadPercent: number;",
         "  label: string;",
         "  latency?: { p50: number };",
         "}",
@@ -891,8 +892,10 @@ describe("CS017 — an exported number with no unit or kind", () => {
 
     const flagged = csFindings(repoRoot, "CS017").map((item) => item.legacyKey);
 
-    expect(new Set(flagged)).toEqual(new Set(["RATE_AGREEMENT", "utilisation", "p50", "total"]));
-    expect(flagged).toHaveLength(4);
+    expect(new Set(flagged)).toEqual(
+      new Set(["RATE_AGREEMENT", "utilisation", "loadPercent", "p50", "total"]),
+    );
+    expect(flagged).toHaveLength(5);
   });
 
   it("passes each unit and kind ending, a field inside a field with a unit, and a name the glossary writes", () => {
@@ -908,7 +911,7 @@ describe("CS017 — an exported number with no unit or kind", () => {
         "  costUnits: number;",
         "  errorShare: number;",
         "  stretchRatio: number;",
-        "  sharePercent: number;",
+        "  sharePct: number;",
         "  threadCount: number;",
         "  layerIndex: number;",
         "  slotPosition: number;",

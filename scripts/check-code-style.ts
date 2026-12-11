@@ -2366,7 +2366,7 @@ const UNIT_OR_KIND_WORDS = new Set([
   "units",
   "share",
   "ratio",
-  "percent",
+  "pct",
   "count",
   "index",
   "position",
@@ -2473,7 +2473,7 @@ function unitOrKindFindings(file: SourceFile, contexts: GlossaryContext[]): Find
         severity: "error",
         path: file.path,
         line: lineForNode(file, node),
-        message: `\`${name}\` is a number with no unit or kind. A time ends in Ms, a rate in Rps and a size in Bytes or Units. Each other number ends in Share, Ratio, Percent, Count, Index or Position.`,
+        message: `\`${name}\` is a number with no unit, term or kind. A time ends in Ms, a rate in Rps and a size in Bytes or Units. A term of the glossary passes as the field writes it, such as \`errorRate\`. Each other number ends in Share, Ratio, Pct, Count, Index or Position.`,
         legacyKey: name,
       }),
     ];
@@ -2925,7 +2925,7 @@ const codeShapeRules: Rule[] = [
     id: "CS017",
     family: "CS",
     description:
-      "An exported number in a context with a glossary section ends in its unit or its kind.",
+      "An exported number in a context with a glossary section ends in its unit or its kind, or is a glossary term.",
     run: ({ repoRoot, sourceFiles }) => {
       const { contexts } = readGlossary(repoRoot);
       return sourceFiles.flatMap((file) => unitOrKindFindings(file, contexts));

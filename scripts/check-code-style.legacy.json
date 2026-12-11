@@ -330,7 +330,6 @@
       "p99": 2,
       "queueDepth": 1,
       "replicas": 1,
-      "sharePct": 1,
       "skewPenalty": 1,
       "timeoutRate": 2,
       "trafficFactor": 1,
