@@ -272,7 +272,6 @@
       "anchors": 1
     },
     "src/board/interaction/click-target.ts": {
-      "MOVE_THRESHOLD": 1,
       "shiftKey": 2
     },
     "src/board/interaction/context-target.ts": {
@@ -487,9 +486,6 @@
     },
     "src/board/grid.ts": {
       "GRID_MAJOR_EVERY": 1
-    },
-    "src/board/interaction/click-target.ts": {
-      "MOVE_THRESHOLD": 1
     },
     "src/board/node-figures.ts": {
       "ROWS": 1

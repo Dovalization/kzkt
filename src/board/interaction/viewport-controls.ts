@@ -25,7 +25,7 @@ import {
 } from "@/board/store";
 import { type DesignStore } from "@/design/store";
 
-import { buildClickOutcome, MOVE_THRESHOLD } from "./click-target";
+import { buildClickOutcome, MOVE_THRESHOLD_PX } from "./click-target";
 import { getRightClickSelection, isInsideSelectionBounds } from "./context-target";
 import { createEdgeRelease } from "./edge-release";
 import { buildHoverTarget, getBoardCursorName } from "./hover-target";
@@ -715,7 +715,7 @@ export function attachViewportControls({
     // A marquee that never moved is a click on empty canvas — which clears the
     // selection, or preserves it under shift, both of which fall out of `base`.
     const inside =
-      travelled > MOVE_THRESHOLD
+      travelled > MOVE_THRESHOLD_PX
         ? findNodesInScreenRect(
             design.getState().design,
             buildCurrentProjector(),

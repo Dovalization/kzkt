@@ -5,7 +5,7 @@ import { planConnect } from "@/board/interaction/connect-edge";
 import { type BoardShowing, getHitNodeId, pickAt } from "@/board/picking";
 import { getRouteAfterRelease } from "@/board/release-route";
 
-import { MOVE_THRESHOLD } from "./click-target";
+import { MOVE_THRESHOLD_PX } from "./click-target";
 
 import type { Point, Projector } from "@/board/projection";
 import type { InteractionStore } from "@/board/store";
@@ -110,7 +110,7 @@ export const createEdgeRelease = ({
       point.x - gesture.startScreenPoint.x,
       point.y - gesture.startScreenPoint.y,
     );
-    if (travelled <= MOVE_THRESHOLD) {
+    if (travelled <= MOVE_THRESHOLD_PX) {
       const lands = getLandingSpot(
         document,
         components,

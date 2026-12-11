@@ -728,7 +728,6 @@ The column "Plan" has the meaning that it has in the Registry section.
 | `getPreviewRoute`                                                                           | `getPreviewPath`                                                         | 8    |
 | `corridors`                                                                                 | `routes`                                                                 | 8    |
 | "corridor", in comments                                                                     | "lane"                                                                   | 8    |
-| `SEGMENT_HANDLE_RADIUS`, `HANDLE_CLEARANCE`, `MOVE_THRESHOLD`                               | `SEGMENT_HANDLE_RADIUS_PX`, `HANDLE_CLEARANCE_PX`, `MOVE_THRESHOLD_PX`   | 8    |
 | `grabbedWorld`, `lastScreen`                                                                | `grabbedPoint`, `lastScreenPoint`                                        | 8    |
 | `groundUnderPointer`, `snappedGround`                                                       | `getWorldPointUnder`, `getSnappedWorldPoint`                             | 8    |
 | `finishNewEdge`, `finishEdgeEnd`                                                            | `releaseNewEdge`, `releaseEdgeEnd`                                       | 8    |
