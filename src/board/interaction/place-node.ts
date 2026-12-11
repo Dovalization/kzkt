@@ -2,7 +2,7 @@ import { applyCommands } from "kzkt/design/commands";
 
 import { withSpliceRoom } from "@/board/clearance";
 import { getNewEdgeMode, handsOver } from "@/board/interaction/connect-edge";
-import { dragTarget, nodeDragCommands } from "@/board/interaction/drag-nodes";
+import { buildDragTarget, planNodeDrag } from "@/board/interaction/drag-nodes";
 import { resolvePositions } from "@/board/layout";
 import { getRouteAfterRelease } from "@/board/release-route";
 
@@ -214,7 +214,7 @@ export function spliceNodeCommands({
   const room = design
     ? withSpliceRoom(resolvePositions(design), at, [edge.from.node, edge.to.node], step)
     : new Map<string, Point>();
-  const madeRoom = design ? nodeDragCommands(dragTarget(design), room, step, components) : [];
+  const madeRoom = design ? planNodeDrag(buildDragTarget(design), room, step, components) : [];
 
   const added: Command = {
     op: "addNode",

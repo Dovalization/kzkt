@@ -1,7 +1,7 @@
 import { ZOOM_STEP_RATIO } from "@/board/camera";
 import { snapPoint } from "@/board/grid";
 import { buildNudgedPositions } from "@/board/interaction/carry-nodes";
-import { dragTarget, nodeDragCommands } from "@/board/interaction/drag-nodes";
+import { buildDragTarget, planNodeDrag } from "@/board/interaction/drag-nodes";
 import { collectGroupMemberNodeIds } from "@/board/layout";
 import {
   buildGroupSelection,
@@ -304,7 +304,7 @@ export function attachKeyboardControls({
   /**
    * The selection, moved one grid step. The same command a drag emits.
    *
-   * `nodeDragCommands` snaps and drops the nodes that did not move, so a nudge
+   * `planNodeDrag` snaps and drops the nodes that did not move, so a nudge
    * is a drag with a delta of exactly one cell — which is what keeps a node
    * pushed by the arrows on the same coordinates as one dragged there.
    *
@@ -317,11 +317,11 @@ export function attachKeyboardControls({
     const nodeIds = [...selection.nodes];
     if (nodeIds.length === 0) return;
 
-    const target = dragTarget(design.getState().design);
+    const target = buildDragTarget(design.getState().design);
     const settled = new Map(
       [...target.positions].map(([nodeId, at]) => [nodeId, snapPoint(at, snapStep)] as const),
     );
-    const moves = nodeDragCommands(
+    const moves = planNodeDrag(
       target,
       buildNudgedPositions(settled, nodeIds, { x: step.x * snapStep, y: step.y * snapStep }),
       snapStep,

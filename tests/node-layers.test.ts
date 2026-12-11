@@ -4,7 +4,7 @@ import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { FINEST_STEP, GRID_STEP, isSnapped, SNAP_STEPS } from "@/board/grid";
-import { dragTarget, nodeDragCommands } from "@/board/interaction/drag-nodes";
+import { buildDragTarget, planNodeDrag } from "@/board/interaction/drag-nodes";
 import { planBringToFront, planSendToBack } from "@/board/interaction/layer-commands";
 import { planMove } from "@/board/interaction/move-command";
 import { buildPlacedNodes } from "@/board/layout";
@@ -371,7 +371,7 @@ describe("what a move does to a coordinate", () => {
  * of those landings is worth a command.
  */
 describe("what one frame of a drag produces", () => {
-  const dragging = dragTarget(design({ ...FLAT, second: { x: 0, y: 0 } }));
+  const dragging = buildDragTarget(design({ ...FLAT, second: { x: 0, y: 0 } }));
   const landing = (entries: Record<string, { x: number; y: number }>) =>
     new Map(Object.entries(entries));
 
@@ -379,17 +379,12 @@ describe("what one frame of a drag produces", () => {
     // The common case mid-cell: `buildLandingPositions` returns the same position it read,
     // and a command that moves a node nowhere is an undo entry for nothing.
     expect(
-      nodeDragCommands(
-        dragging,
-        landing({ second: { x: 0, y: 0 } }),
-        GRID_STEP,
-        COMPONENT_REGISTRY,
-      ),
+      planNodeDrag(dragging, landing({ second: { x: 0, y: 0 } }), GRID_STEP, COMPONENT_REGISTRY),
     ).toEqual([]);
   });
 
   it("a move for a card whose landing is somewhere else", () => {
-    const [move] = nodeDragCommands(
+    const [move] = planNodeDrag(
       dragging,
       landing({ second: { x: GRID_STEP, y: 0 } }),
       GRID_STEP,
@@ -402,7 +397,7 @@ describe("what one frame of a drag produces", () => {
   it("moves the whole selection together, or none of it", () => {
     // `buildLandingPositions` lands every card or none, so the rigidity is upstream — what
     // this pins is that nothing here splits a landing back up.
-    const both = dragTarget(
+    const both = buildDragTarget(
       design({ ...FLAT, second: { x: 0, y: 0 }, third: { x: GRID_STEP * 4, y: GRID_STEP * 2 } }),
     );
     const still = { second: { x: 0, y: 0 }, third: { x: GRID_STEP * 4, y: GRID_STEP * 2 } };
@@ -411,13 +406,13 @@ describe("what one frame of a drag produces", () => {
       third: { x: GRID_STEP * 5, y: GRID_STEP * 2 },
     };
 
-    expect(nodeDragCommands(both, landing(still), GRID_STEP, COMPONENT_REGISTRY)).toHaveLength(0);
-    expect(nodeDragCommands(both, landing(over), GRID_STEP, COMPONENT_REGISTRY)).toHaveLength(2);
+    expect(planNodeDrag(both, landing(still), GRID_STEP, COMPONENT_REGISTRY)).toHaveLength(0);
+    expect(planNodeDrag(both, landing(over), GRID_STEP, COMPONENT_REGISTRY)).toHaveLength(2);
   });
 
   it("skips a node it has no position for rather than inventing one", () => {
     expect(
-      nodeDragCommands(
+      planNodeDrag(
         dragging,
         landing({ nobody: { x: GRID_STEP * 2, y: 0 } }),
         GRID_STEP,

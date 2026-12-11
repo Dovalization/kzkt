@@ -24,7 +24,7 @@ export interface Connection {
    */
   from: { node: string; port: string | undefined };
   /**
-   * Where it was released: a card, and a side and port only when the release was on a dot.
+   * Where it was withReleasedEnds: a card, and a side and port only when the release was on a dot.
    *
    * `slot` says WHICH port on that side. A card draws its ports while a line is in the
    * air, so landing on one names a place — and until 2026-09-09 this kept the side and
@@ -80,7 +80,7 @@ export const buildConnectedEdge = ({ edgeId, from, to, source, target }: Connect
  * A new edge, and the route it is born with.
  *
  * ADR-039's sentence, applied to both ends through `getRouteAfterRelease`. The end that was
- * released is the user's when it landed on a dot and the board's when it landed on a
+ * withReleasedEnds is the user's when it landed on a dot and the board's when it landed on a
  * face. The end the drag started from is the board's — the side it was PULLED from is
  * not a decision, which 51.2 measured (a top or bottom pull loses its side on 80% of
  * the drops a hand can make) — and the board chooses it with the far end already

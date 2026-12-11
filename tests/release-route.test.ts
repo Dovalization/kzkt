@@ -38,7 +38,7 @@ const edge = (to = "b"): Edge => ({
   fanout: 1,
 });
 
-describe("the end that was released", () => {
+describe("the end that was withReleasedEnds", () => {
   it("is the user's when it landed on a dot", () => {
     const route = getRouteAfterRelease(board(), REGISTRY, {
       edge: edge(),

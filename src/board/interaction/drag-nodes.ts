@@ -47,7 +47,7 @@ export interface DragTarget {
  * leaves its anchor where it is — which is what lets a slow drag accumulate
  * until it crosses a boundary, and then move the whole selection together.
  */
-export function nodeDragCommands(
+export function planNodeDrag(
   target: DragTarget,
   landing: ReadonlyMap<string, Point>,
   step: Parameters<typeof snapPoint>[1],
@@ -77,7 +77,10 @@ export function nodeDragCommands(
     },
   };
 
-  return [...moves, ...movedRoutes(target.design, target.positions, moving, landed, components)];
+  return [
+    ...moves,
+    ...planMovedRoutes(target.design, target.positions, moving, landed, components),
+  ];
 }
 
 /**
@@ -117,29 +120,32 @@ export function nodeDragCommands(
  * with the side, undoing the one thing the user did on purpose. P5 in
  * `scope-edge-model.md`.
  */
-const movedRoutes = (
+const planMovedRoutes = (
   design: Design,
   positions: ReadonlyMap<string, Point>,
   moving: ReadonlyMap<string, Point>,
   landed: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): Command[] => {
-  const travel = (nodeId: string): Point | undefined => {
+  const getDisplacement = (nodeId: string): Point | undefined => {
     const was = positions.get(nodeId);
     const is = moving.get(nodeId);
     return was && is ? { x: is.x - was.x, y: is.y - was.y } : undefined;
   };
-  const movedAsOne = (edge: Edge): Point | undefined => {
-    const fromTravel = travel(edge.from.node);
-    const toTravel = travel(edge.to.node);
-    return fromTravel && toTravel && fromTravel.x === toTravel.x && fromTravel.y === toTravel.y
-      ? fromTravel
+  const getSharedDisplacement = (edge: Edge): Point | undefined => {
+    const fromDisplacement = getDisplacement(edge.from.node);
+    const toDisplacement = getDisplacement(edge.to.node);
+    return fromDisplacement &&
+      toDisplacement &&
+      fromDisplacement.x === toDisplacement.x &&
+      fromDisplacement.y === toDisplacement.y
+      ? fromDisplacement
       : undefined;
   };
 
   const chosenAgain = new Map(
     design.edges.flatMap((edge) => {
-      const isAsOne = movedAsOne(edge) !== undefined;
+      const isAsOne = getSharedDisplacement(edge) !== undefined;
       const route = design.routes?.[edge.id];
       const ends = (["from", "to"] as const).filter((end) => {
         if (!moving.has(edge[end].node)) return false;
@@ -152,7 +158,7 @@ const movedRoutes = (
   const anchors =
     chosenAgain.size === 0
       ? undefined
-      : buildEdgeAttachments(released(landed, chosenAgain), components);
+      : buildEdgeAttachments(withReleasedEnds(landed, chosenAgain), components);
 
   return design.edges.flatMap<Command>((edge) => {
     if (!moving.has(edge.from.node) && !moving.has(edge.to.node)) return [];
@@ -160,7 +166,7 @@ const movedRoutes = (
     const route: EdgeRoute = design.routes?.[edge.id] ?? {};
 
     const next: EdgeRoute = { ...route };
-    const shared = movedAsOne(edge);
+    const shared = getSharedDisplacement(edge);
     if (route.via && shared) {
       next.via = route.via.map((point) => ({ x: point.x + shared.x, y: point.y + shared.y }));
     }
@@ -176,7 +182,7 @@ const movedRoutes = (
 };
 
 /** The landed design with those ends left to the router, so it can choose them again. */
-const released = (
+const withReleasedEnds = (
   landed: Design,
   ends: ReadonlyMap<string, readonly ("from" | "to")[]>,
 ): Design => ({
@@ -193,7 +199,7 @@ const released = (
 });
 
 /** Every node's position for a design, in the shape a drag needs. */
-export const dragTarget = (design: Design): DragTarget => ({
+export const buildDragTarget = (design: Design): DragTarget => ({
   design,
   positions: resolvePositions(design),
 });

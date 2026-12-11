@@ -289,7 +289,7 @@ export function attachViewportControls({
    * carrying, and the node lands on it when the click arrives — so a ghost that
    * looks right and a node that lands elsewhere is not expressible. Two
    * implementations of "unproject, then snap" is how they stop agreeing, the
-   * same argument `nodeDragCommands` is shared for.
+   * same argument `planNodeDrag` is shared for.
    */
   const snappedGround = (point: Point): Point | undefined => {
     const world = projector().unproject(point);
@@ -859,8 +859,8 @@ export function attachViewportControls({
 
     if (host.hasPointerCapture(event.pointerId)) host.releasePointerCapture(event.pointerId);
 
-    // `connect` decides for itself whether the gesture is over: released on a
-    // node it is, and released on empty board it lives on while the palette
+    // `connect` decides for itself whether the gesture is over: withReleasedEnds on a
+    // node it is, and withReleasedEnds on empty board it lives on while the palette
     // answers what the edge should reach.
     if (gesture.kind === "newEdge") {
       finishNewEdge(gesture, localPoint(event));

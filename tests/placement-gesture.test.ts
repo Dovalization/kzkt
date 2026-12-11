@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { snapPoint } from "@/board/grid";
 import { buildLandingPositions, buildNudgedPositions } from "@/board/interaction/carry-nodes";
-import { dragTarget, nodeDragCommands } from "@/board/interaction/drag-nodes";
+import { buildDragTarget, planNodeDrag } from "@/board/interaction/drag-nodes";
 import { NUDGE } from "@/board/interaction/keyboard-controls";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { createInteractionStore } from "@/board/store";
@@ -20,7 +20,7 @@ import type { Command } from "kzkt/design/history";
  * split `keyboard-deletion.test.ts` makes, and for the same reason: what can go
  * wrong is the arithmetic and the snapping, not the listener.
  *
- * The nudge and the drag share `nodeDragCommands` deliberately. A node pushed
+ * The nudge and the drag share `planNodeDrag` deliberately. A node pushed
  * with the arrows and one dragged to the same place must land on coordinates
  * that agree, and two implementations of "move by a delta, snapped" is how they
  * stop agreeing.
@@ -41,12 +41,12 @@ const design = (): Design => ({
 
 /** A nudge, assembled exactly as `keyboard-controls` assembles one. */
 const nudge = (nodeIds: string[], step: { x: number; y: number }, from = design()) => {
-  const target = dragTarget(from);
+  const target = buildDragTarget(from);
   const settled = new Map(
     [...target.positions].map(([nodeId, at]) => [nodeId, snapPoint(at, GRID)] as const),
   );
 
-  return nodeDragCommands(
+  return planNodeDrag(
     target,
     buildNudgedPositions(settled, nodeIds, { x: step.x * GRID, y: step.y * GRID }),
     GRID,
@@ -56,7 +56,7 @@ const nudge = (nodeIds: string[], step: { x: number; y: number }, from = design(
 
 /** A carry, assembled exactly as `viewport-controls` assembles one. */
 const carry = (nodeIds: string[], travel: { x: number; y: number }, from = design()) => {
-  const target = dragTarget(from);
+  const target = buildDragTarget(from);
   const origins = new Map(
     nodeIds.flatMap((nodeId) => {
       const at = target.positions.get(nodeId);
@@ -65,7 +65,7 @@ const carry = (nodeIds: string[], travel: { x: number; y: number }, from = desig
   );
   const grabbed = nodeIds[0] ?? "";
 
-  return nodeDragCommands(
+  return planNodeDrag(
     target,
     buildLandingPositions({ origins, grabbed }, travel, GRID),
     GRID,
@@ -231,7 +231,7 @@ describe("what a move does to a route", () => {
   });
 
   const moveEach = (landing: Record<string, { x: number; y: number }>, from: Design) =>
-    nodeDragCommands(dragTarget(from), new Map(Object.entries(landing)), GRID, COMPONENT_REGISTRY);
+    planNodeDrag(buildDragTarget(from), new Map(Object.entries(landing)), GRID, COMPONENT_REGISTRY);
 
   it("chooses the board's ends on both cards again when they move by different amounts", () => {
     // An align, a distribute or the room a splice makes. `api` lands directly below `db`.

@@ -18,7 +18,7 @@ import { withPendingEnd, PENDING_EDGE } from "@/board/edge-preview";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { buildAlignedOffsets } from "@/board/side-geometry";
 import { resolvePositions } from "@/board/layout";
-import { nodeDragCommands, dragTarget } from "@/board/interaction/drag-nodes";
+import { planNodeDrag, buildDragTarget } from "@/board/interaction/drag-nodes";
 import { planConnect } from "@/board/interaction/connect-edge";
 import { getRouteAfterRelease } from "@/board/release-route";
 import { spliceNodeCommands } from "@/board/interaction/place-node";
@@ -153,7 +153,7 @@ console.log("\n== P5. carrying BOTH cards of an edge drops its bend and sides ==
     ["a", { x: 0, y: 480 }],
     ["b", { x: 400, y: 480 }],
   ]);
-  const cmds = nodeDragCommands(dragTarget(d), landing, 24, components);
+  const cmds = planNodeDrag(buildDragTarget(d), landing, 24, components);
   const moved = applyCommands(d, cmds, "move").design;
   console.log(
     `commands: ${cmds.map((c) => c.op).join(", ")}\nroute after: ${JSON.stringify(moved.routes?.e)}\nbefore ${sides(d, "e")}\nafter  ${sides(moved, "e")}`,

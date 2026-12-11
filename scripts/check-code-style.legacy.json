@@ -363,13 +363,6 @@
     "src/board/brandes-koepf.ts": {
       "separation": 1
     },
-    "src/board/interaction/drag-nodes.ts": {
-      "movedAsOne": 1,
-      "movedRoutes": 1,
-      "nodeDragCommands": 1,
-      "released": 1,
-      "travel": 1
-    },
     "src/board/interaction/hover-target.ts": {
       "boardCursor": 1,
       "edgeSpan": 1,
@@ -897,7 +890,7 @@
       "withPendingEnd": 1
     },
     "src/board/interaction/drag-nodes.ts": {
-      "movedAsOne": 1
+      "getSharedDisplacement": 1
     },
     "src/board/interaction/hover-target.ts": {
       "hoveredAt": 1
