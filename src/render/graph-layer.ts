@@ -252,7 +252,7 @@ export const renderNodes = (
  * several slots and a side would name none of them in particular, which is one
  * of the reasons the treatment does not run then. `board-view`.
  */
-export interface AimedPort {
+export interface HoveredPort {
   nodeId: string;
   side: EdgeSide;
 }

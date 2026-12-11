@@ -1,5 +1,5 @@
 import type { Point } from "@/board/projection";
-import type { AimedPort } from "@/render/graph-layer";
+import type { HoveredPort } from "@/render/graph-layer";
 import type { EdgeSide } from "kzkt/design/design";
 
 /**
@@ -69,7 +69,7 @@ export interface DotFocusInput {
   /** Milliseconds since the previous frame of any kind, already clamped. */
   deltaMs: number;
   /** The dot the pointer addresses, however it came to be addressed. */
-  aimedPort: AimedPort | undefined;
+  hoveredPort: HoveredPort | undefined;
   /** The candidates a card offers, in the order they are drawn. */
   toCandidates: (nodeId: string) => readonly { side: EdgeSide; point: Point }[];
   /** Which cards are offering dots at all. */
@@ -87,9 +87,9 @@ export interface DotFocusInput {
  * the treatment does not run then. `board-view`.
  */
 const findAddressedIndex = (
-  aimedPort: AimedPort,
+  hoveredPort: HoveredPort,
   candidates: readonly { side: EdgeSide; point: Point }[],
-): number => candidates.findIndex(({ side }) => side === aimedPort.side);
+): number => candidates.findIndex(({ side }) => side === hoveredPort.side);
 
 /** One value stepped toward its target, and whether it has further to go. */
 const getSteppedValue = (current: number, target: number, step: number): number =>
@@ -109,15 +109,17 @@ export const createDotFocus = () => {
   return {
     step: ({
       deltaMs,
-      aimedPort,
+      hoveredPort,
       toCandidates,
       offering,
       present,
     }: DotFocusInput): DotFocusFrame => {
-      const wanted = aimedPort ? findAddressedIndex(aimedPort, toCandidates(aimedPort.nodeId)) : -1;
+      const wanted = hoveredPort
+        ? findAddressedIndex(hoveredPort, toCandidates(hoveredPort.nodeId))
+        : -1;
 
       const isStillEasing = [...focus.values()].some((at) => at > 0);
-      if (aimedPort) held.node = aimedPort.nodeId;
+      if (hoveredPort) held.node = hoveredPort.nodeId;
       else if (!isStillEasing) held.node = undefined;
 
       const focusStep = deltaMs / FOCUS_MS;

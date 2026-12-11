@@ -15,9 +15,9 @@ import { renderCardIcons } from "./card-icons";
 import { type EdgeLabel, renderEdgeLabels } from "./edge-labels";
 import { buildEdgeBadges, renderEdges } from "./edge-layer";
 import {
-  type AimedPort,
   buildRenderableNodes,
   DOT_HOVER_GROWTH,
+  type HoveredPort,
   type NodeStage,
   renderNodes,
   renderOverlay,
@@ -311,7 +311,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * Nothing is lost by dropping it. The line already snaps to the anchor it
      * would take, which says the same thing with a mark that is already there.
      */
-    const addressedPort: AimedPort | undefined =
+    const hoveredPort: HoveredPort | undefined =
       !loop.isHoldingEdgeEnd && loop.hovered?.kind === "port" && loop.mode === "layout"
         ? { nodeId: loop.hovered.id, side: loop.hovered.side }
         : undefined;
@@ -385,7 +385,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
 
     const eased = portFocus.step({
       deltaMs: hoverDeltaMs,
-      aimedPort: addressedPort,
+      hoveredPort,
       toCandidates: toCandidates,
       offering,
       present: renderables.map(({ id }) => id),
