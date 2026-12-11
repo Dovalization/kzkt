@@ -53,7 +53,7 @@ export const assertFiniteNumbers = (value: unknown, path = ""): void => {
  * claim is *there is nowhere here that a secret belongs*, and this enforces
  * exactly that claim and no more.
  */
-const NEVER_INNOCENT = [
+const SECRET_KEY_NAMES = [
   "password",
   "passwd",
   "passphrase",
@@ -88,7 +88,7 @@ const normalise = (key: string): string => key.toLowerCase().replace(/[-_.]/g, "
 export const isSecretShaped = (key: string): boolean => {
   const normalised = normalise(key);
   return (
-    SUSPICIOUS_ALONE.has(normalised) || NEVER_INNOCENT.some((word) => normalised.includes(word))
+    SUSPICIOUS_ALONE.has(normalised) || SECRET_KEY_NAMES.some((word) => normalised.includes(word))
   );
 };
 
