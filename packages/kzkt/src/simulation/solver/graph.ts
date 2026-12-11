@@ -544,6 +544,11 @@ export const classifyStalledOutcome = (
     : "unfinished";
 };
 
+interface ScoredNode {
+  nodeId: string;
+  score: number;
+}
+
 /**
  * The highest-scoring node, or nothing when none scores above zero.
  *
@@ -554,7 +559,7 @@ export const classifyStalledOutcome = (
 const findHighestScoring = (
   nodeIds: readonly string[],
   score: (nodeId: string) => number,
-): { nodeId: string; score: number } | undefined =>
+): ScoredNode | undefined =>
   nodeIds.reduce<{ nodeId: string; score: number } | undefined>((best, nodeId) => {
     const value = score(nodeId);
     if (value <= 0) return best;
