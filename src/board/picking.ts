@@ -399,7 +399,7 @@ const pickInNode = (
   /** The sides this node offers a drag from, which is what it draws. */
   candidates: readonly { side: EdgeSide; point: Point; slot?: number }[],
   /** How far from an anchor's centre still counts, in world units. */
-  reach: number,
+  hitRadius: number,
 ): Hit | undefined => {
   /*
    * The CANDIDATE sides, which is what the card draws, and the port NAME from
@@ -408,7 +408,7 @@ const pickInNode = (
    * is the component's own vocabulary.
    */
   const port = getOutPortName(component);
-  const candidate = findNearestCandidatePort(candidates, world, reach);
+  const candidate = findNearestCandidatePort(candidates, world, hitRadius);
   if (candidate) {
     return {
       kind: "port",
@@ -502,7 +502,7 @@ export function pickAt(
 
   /*
    * Off every face, a dot that starts an edge takes the larger start target. On a face, the dot
-   * keeps the reach it had, so a press by a card's rim still moves the card.
+   * keeps the hit radius it had, so a press by a card's rim still moves the card.
    */
   const isOnCard = buildPlacedNodes(design).some(({ position }) =>
     containsPoint(getExtentBounds(position), world),
@@ -586,7 +586,7 @@ const findApproachedPort = (
   components: ReadonlyMap<string, ComponentDefinition>,
   getEndpoint: (nodeId: string) => EdgeEndpoint | undefined,
   world: Point,
-  reach: number,
+  hitRadius: number,
   showing: BoardShowing,
 ): Hit | undefined => {
   const { addressed } = showing;
@@ -602,7 +602,7 @@ const findApproachedPort = (
         node,
       })),
     );
-  const dot = findNearestCandidatePort(dots, world, reach);
+  const dot = findNearestCandidatePort(dots, world, hitRadius);
   if (!dot) return undefined;
 
   const port = getOutPortName(components.get(dot.node.component));
@@ -648,11 +648,11 @@ export type PanelSide = "top" | "bottom" | "left" | "right";
 export const findNearestCandidatePort = <T extends { side: EdgeSide; point: Point }>(
   candidates: readonly T[],
   world: Point,
-  reach: number,
+  hitRadius: number,
 ): T | undefined =>
   candidates
     .filter((candidatePort) =>
-      containsPoint(buildCandidateBounds(candidatePort.point, reach), world),
+      containsPoint(buildCandidateBounds(candidatePort.point, hitRadius), world),
     )
     .reduce<T | undefined>((nearest, candidatePort) => {
       if (!nearest) return candidatePort;
@@ -684,11 +684,11 @@ const PORT_HIT_RADIUS_PX = 16;
 export const getPortHitRadius = (projector: Projector, world: Point): number =>
   Math.max(DOT_RADIUS, PORT_HIT_RADIUS_PX / projector.getScaleAt(world)) * getTargetScale();
 
-const buildCandidateBounds = (point: Point, reach: number): WorldRect => ({
-  minX: point.x - reach,
-  maxX: point.x + reach,
-  minY: point.y - reach,
-  maxY: point.y + reach,
+const buildCandidateBounds = (point: Point, hitRadius: number): WorldRect => ({
+  minX: point.x - hitRadius,
+  maxX: point.x + hitRadius,
+  minY: point.y - hitRadius,
+  maxY: point.y + hitRadius,
 });
 
 /**
@@ -748,7 +748,7 @@ const findEdgeEndAt = (
 /**
  * A segment of an edge in placement, if the pointer is on its handle.
  *
- * The same screen-space reach an end handle takes, for the same reason, and more
+ * The same screen-space hit radius an end handle takes, for the same reason, and more
  * of it than the smaller mark is drawn at — this is the finer of the two
  * controls and gains the most from being forgiving.
  */
@@ -858,7 +858,7 @@ const findNearestEdge = (
   world: Point,
   attachments: Map<string, EdgeAttachment>,
 ): Hit | undefined => {
-  const reach = getEdgeHitRadius(projector, world);
+  const hitRadius = getEdgeHitRadius(projector, world);
   const closest = design.edges.reduce<{ edgeId: string; distance: number } | undefined>(
     (nearest, edge) => {
       const span = toLine(attachments.get(edge.id));
@@ -868,7 +868,7 @@ const findNearestEdge = (
       // shape, so a hit test given only the sides walks a path the router
       // already moved off the cards.
       const distance = getDistanceToEdge(...span, world, attachments.get(edge.id));
-      if (distance > reach) return nearest;
+      if (distance > hitRadius) return nearest;
 
       return nearest && nearest.distance <= distance ? nearest : { edgeId: edge.id, distance };
     },

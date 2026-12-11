@@ -281,7 +281,7 @@ describe("the targets a test can turn up", () => {
     expect(getTargetScale()).toBe(1);
   });
 
-  it("grows the reach a drop is judged by", () => {
+  it("grows the hit radius a drop is judged by", () => {
     const shipped = getCandidateHitRadius(PROJECTOR, at);
     setTargetScale(3);
 

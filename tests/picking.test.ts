@@ -576,9 +576,9 @@ describe("picking up an edge's end", () => {
     expect(hit).not.toMatchObject({ kind: "edgeEnd" });
   });
 
-  it("keeps a constant screen reach as the board zooms out", () => {
+  it("keeps a constant screen hit radius as the board zooms out", () => {
     // The bug this replaced: a world tolerance is divided by the scale on the
-    // way to screen pixels, so at 0.3 zoom a 10-unit reach was three pixels
+    // way to screen pixels, so at 0.3 zoom a 10-unit hit radius was three pixels
     // under a disc drawn at six. A point a fixed number of PIXELS off the mark
     // has to hit from every camera or it is the same bug again.
     const nudged = { x: END_HANDLE_TEST_REACH, y: 0 };
@@ -679,7 +679,7 @@ describe("findNearestCandidatePort", () => {
 
   it("takes the NEAREST of two whose reaches overlap, not the first declared", () => {
     /*
-     * Widen the reach until every anchor qualifies, then stand next to one.
+     * Widen the hit radius until every anchor qualifies, then stand next to one.
      *
      * It used to answer with whichever came first in the list, which is document
      * order — so where two reaches overlap the winner was decided by which edge
@@ -821,7 +821,7 @@ describe("a dot reached from outside its card", () => {
     });
   });
 
-  it("starts an edge 14 px outside the dot, past the reach a drop has", () => {
+  it("starts an edge 14 px outside the dot, past the hit radius a drop has", () => {
     const design = board();
     const point = rightAnchor(design, "middle");
     const at = projector.project(point);
@@ -892,7 +892,7 @@ describe("a dot reached from outside its card", () => {
  * forty dots says nothing about where the edge is going, and the marks compete
  * with the line that does. What matters for correctness is that the renderer and
  * the hit test agree — a card drawn without ports must not quietly keep them as
- * targets — so the reach is one exported function and this fixes its edges.
+ * targets — so the hit radius is one exported function and this fixes its edges.
  */
 describe("offering ports near the pointer", () => {
   const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
@@ -913,7 +913,7 @@ describe("offering ports near the pointer", () => {
   });
 
   it("reaches further in world units as the board zooms out", () => {
-    // The reach is a SCREEN distance, so the same pixel gap has to keep working
+    // The hit radius is a SCREEN distance, so the same pixel gap has to keep working
     // however small the cards are drawn — which is when a board has most of them
     // on screen at once and the noise mattered.
     const far = { x: box.maxX + 200, y: 0 };
@@ -927,7 +927,7 @@ describe("offering ports near the pointer", () => {
   it("still offers the anchor the pointer is actually on", () => {
     /*
      * The gate cannot change a HIT — `pickAt`'s pointer is the hit location, so
-     * a card under it is near by definition, and what the reach saves there is
+     * a card under it is near by definition, and what the hit radius saves there is
      * work rather than outcomes. It can very much break one, which is what this
      * guards: the drop still lands after the drawing stopped offering eleven
      * other cards.

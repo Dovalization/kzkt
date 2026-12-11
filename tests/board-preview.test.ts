@@ -97,12 +97,16 @@ const byAnchorsOnly = (world: { x: number; y: number }): string | undefined => {
     const position = positions.get(id);
     return position ? { position, component: REGISTRY.get("compute.app_server") } : undefined;
   };
-  const reach = getCandidateHitRadius(projector, world);
+  const hitRadius = getCandidateHitRadius(projector, world);
 
   return design.nodes.reduce<string | undefined>((found, node) => {
     if (found) return found;
 
-    const side = findNearestCandidatePort(buildCandidatePorts(lookup, node.id), world, reach)?.side;
+    const side = findNearestCandidatePort(
+      buildCandidatePorts(lookup, node.id),
+      world,
+      hitRadius,
+    )?.side;
     return side ? `${node.id}:${side}` : undefined;
   }, undefined);
 };
@@ -304,7 +308,7 @@ describe("the dots on the card being aimed at", () => {
      * The contract the release reads. `finishEdgeEnd` resolved the dropped side
      * with a second walk over the four side MIDPOINTS, and on a side already
      * carrying an edge the dots sit a grid step either side of the midpoint,
-     * outside its reach — the witness is the next test. It reads the hit now,
+     * outside its hit radius — the witness is the next test. It reads the hit now,
      * so the hit on a drawn dot has to BE that dot.
      */
     const dots = buildCandidatePortPoints(lookupIn(receiving), "queue");
@@ -377,7 +381,7 @@ describe("the dots on the card being aimed at", () => {
 
     /*
      * **Both dots were out of reach until 2026-09-09**, when a side carrying one edge
-     * drew two at ±12 against a reach of 11. A side draws its whole row now, so four of
+     * drew two at ±12 against a hit radius of 11. A side draws its whole row now, so four of
      * the five are out of reach and the one ON the midpoint is not — which is the point
      * rather than a weakening: the anchors-only walk knows one place per side, and every
      * other port is a drop it would resolve to the card's face instead.
