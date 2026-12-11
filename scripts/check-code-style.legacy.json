@@ -469,7 +469,6 @@
       "unreachedSegmentIds": 1
     },
     "packages/kzkt/src/simulation/solver/edge.ts": {
-      "edgeStates": 1,
       "unbudgetedMultiplier": 1
     },
     "packages/kzkt/src/simulation/solver/finite-queue.ts": {

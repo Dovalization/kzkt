@@ -8,7 +8,7 @@ import {
   toSegmentIds,
   unreachedSegmentIds,
 } from "./design-index";
-import { edgeStates } from "./edge";
+import { buildEdgeStates } from "./edge";
 import { type Flow, propagate, type SolveStart, withScaleFloors } from "./graph";
 import { type BoundedValue, clampSolveInput } from "./input-bounds";
 import { interpolateP95, toMean } from "./lognormal";
@@ -151,7 +151,7 @@ export function solve(
     return segmentId === undefined ? 0 : (latencyP50ByNodeSegment.get(nodeId)?.get(segmentId) ?? 0);
   };
 
-  const edges = edgeStates(input.design.edges, designIndex, flow);
+  const edges = buildEdgeStates(input.design.edges, designIndex, flow);
   const nodeCeiling = (nodeId: string) => {
     const rps = flow.ceilings.get(nodeId);
     const terms = flow.ceilingTerms.get(nodeId);

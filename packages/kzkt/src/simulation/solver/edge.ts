@@ -807,7 +807,7 @@ const toEdgeState = (
   };
 };
 
-export const edgeStates = (
+export const buildEdgeStates = (
   edges: Edge[],
   designIndex: DesignIndex,
   flow: Flow,
