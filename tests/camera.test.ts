@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   clampZoom,
   fitCamera,
+  getWheelZoomFactor,
   panCamera,
-  wheelZoomFactor,
   ZOOM_RANGE,
   zoomCamera,
 } from "@/board/camera";
@@ -105,24 +105,27 @@ describe("zoomCamera", () => {
   });
 });
 
-describe("wheelZoomFactor", () => {
+describe("getWheelZoomFactor", () => {
   it("is exactly reversible, so a scroll round trip returns to the same zoom", () => {
     // The reason for the exponential. With `1 ± k·delta` the two factors
     // multiply to `1 − k²delta²`, so every scroll down and back up loses a
     // little zoom, and a minute of fidgeting drifts visibly.
-    const inward = wheelZoomFactor(-120);
-    const outward = wheelZoomFactor(120);
+    const inward = getWheelZoomFactor(-120);
+    const outward = getWheelZoomFactor(120);
 
     expect(inward * outward).toBeCloseTo(1, 12);
   });
 
   it("is linear in scroll distance, not in zoom", () => {
-    expect(wheelZoomFactor(-100) * wheelZoomFactor(-100)).toBeCloseTo(wheelZoomFactor(-200), 12);
+    expect(getWheelZoomFactor(-100) * getWheelZoomFactor(-100)).toBeCloseTo(
+      getWheelZoomFactor(-200),
+      12,
+    );
   });
 
   it("zooms in when scrolling up", () => {
-    expect(wheelZoomFactor(-120)).toBeGreaterThan(1);
-    expect(wheelZoomFactor(120)).toBeLessThan(1);
+    expect(getWheelZoomFactor(-120)).toBeGreaterThan(1);
+    expect(getWheelZoomFactor(120)).toBeLessThan(1);
   });
 });
 

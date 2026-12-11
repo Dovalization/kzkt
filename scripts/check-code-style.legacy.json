@@ -391,9 +391,6 @@
       "segmentKey": 1,
       "separation": 1
     },
-    "src/board/camera.ts": {
-      "wheelZoomFactor": 1
-    },
     "src/board/clearance.ts": {
       "clearanceBetween": 1,
       "crowdedBy": 1

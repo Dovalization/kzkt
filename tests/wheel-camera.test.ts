@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { wheelZoomFactor } from "@/board/camera";
+import { getWheelZoomFactor } from "@/board/camera";
 import { cameraAfterWheel } from "@/board/interaction/wheel-camera";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
 
@@ -102,7 +102,7 @@ describe("a zoom wheel", () => {
   });
 
   /**
-   * `wheelZoomFactor` is exponential precisely so a round trip lands where it
+   * `getWheelZoomFactor` is exponential precisely so a round trip lands where it
    * started rather than drifting a few percent each time — the property its own
    * comment claims, asserted through the branch that uses it.
    */
@@ -129,6 +129,6 @@ describe("a zoom wheel", () => {
   it("uses the same factor the camera module states", () => {
     const zoomed = afterWheel({ deltaY: -100, isZoom: true });
 
-    expect(zoomed.zoom).toBeCloseTo(DEFAULT_CAMERA.zoom * wheelZoomFactor(-100), 10);
+    expect(zoomed.zoom).toBeCloseTo(DEFAULT_CAMERA.zoom * getWheelZoomFactor(-100), 10);
   });
 });

@@ -11,8 +11,8 @@ import {
  * Camera moves, as pure functions of the camera you have and the gesture.
  *
  * All of them are expressed as *constraints on a world point* rather than as
- * deltas applied to the camera: pan holds the grabbed ground point under the
- * cursor, zoom holds the ground point under the cursor still. Under a pitched
+ * deltas applied to the camera: pan holds the grabbed world point under the
+ * cursor, zoom holds the world point under the cursor still. Under a pitched
  * camera that distinction is the whole difference between a viewport that
  * feels attached to the board and one that slides — a pixel near the horizon
  * is worth many more world units than one in the foreground, so any move
@@ -54,11 +54,11 @@ export const clampZoom = (zoom: number): number => clamp(zoom, ZOOM_RANGE.min, Z
  * reversible, so scrolling down then up by the same amount lands back on the
  * zoom you left rather than drifting a few percent each round trip.
  */
-export const wheelZoomFactor = (deltaY: number, sensitivity = 0.0015): number =>
+export const getWheelZoomFactor = (deltaY: number, sensitivity = 0.0015): number =>
   Math.exp(-deltaY * sensitivity);
 
 /**
- * Pan so the ground point under `fromScreen` ends up under `toScreen`.
+ * Pan so the world point under `fromScreen` ends up under `toScreen`.
  *
  * Exact with one projector, which is worth stating because it looks like it
  * should need iteration. `unprojectGround` is `focus + f(screen)` — the focus
@@ -72,20 +72,20 @@ export function panCamera(
   fromScreen: Point,
   toScreen: Point,
 ): Camera {
-  const fromGround = projector.unprojectGround(fromScreen);
-  const toGround = projector.unprojectGround(toScreen);
-  // Above the vanishing line there is no ground point to hold on to.
-  if (!fromGround || !toGround) return camera;
+  const fromWorldPoint = projector.unprojectGround(fromScreen);
+  const toWorldPoint = projector.unprojectGround(toScreen);
+  // Above the vanishing line there is no world point to hold on to.
+  if (!fromWorldPoint || !toWorldPoint) return camera;
 
   return {
     ...camera,
-    focusX: camera.focusX + fromGround.x - toGround.x,
-    focusY: camera.focusY + fromGround.y - toGround.y,
+    focusX: camera.focusX + fromWorldPoint.x - toWorldPoint.x,
+    focusY: camera.focusY + fromWorldPoint.y - toWorldPoint.y,
   };
 }
 
 /**
- * Zoom about a screen point, leaving the ground under it where it was.
+ * Zoom about a screen point, leaving the world point under it where it was.
  *
  * Needs two projectors because `f` depends on zoom, but the algebra is the
  * same as `panCamera`: the focus shifts by `f_before(cursor) − f_after(cursor)`.

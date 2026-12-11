@@ -1,4 +1,4 @@
-import { panCamera, wheelZoomFactor, zoomCamera } from "@/board/camera";
+import { getWheelZoomFactor, panCamera, zoomCamera } from "@/board/camera";
 
 import type { Camera, Point, Projector } from "@/board/projection";
 
@@ -30,7 +30,7 @@ export const cameraAfterWheel = (
   wheel: WheelInput,
 ): Camera => {
   if (wheel.isZoom) {
-    return zoomCamera(camera, size, wheel.at, wheelZoomFactor(wheel.deltaY));
+    return zoomCamera(camera, size, wheel.at, getWheelZoomFactor(wheel.deltaY));
   }
 
   /*
