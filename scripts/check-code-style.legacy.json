@@ -432,12 +432,6 @@
       "smallestClearingCapacity": 1,
       "upperBound": 1
     },
-    "packages/kzkt/src/design/format/migrate.ts": {
-      "declaredVersion": 1,
-      "oldestReadable": 1,
-      "renamedSection": 1,
-      "schemaLine": 1
-    },
     "packages/kzkt/src/design/format/positions.ts": {
       "at": 1,
       "positionsIn": 1
@@ -1531,9 +1525,9 @@
       "clearingThreshold": 1
     },
     "packages/kzkt/src/design/format/migrate.ts": {
-      "declaredVersion": 1,
-      "renamedSection": 1,
-      "renameServiceTimeKey": 1
+      "renameServiceTimeKey": 1,
+      "requireDeclaredVersion": 1,
+      "withRenamedField": 1
     },
     "packages/kzkt/src/design/otel-import/edges.ts": {
       "inferEdges": 1

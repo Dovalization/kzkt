@@ -1,10 +1,10 @@
 import { DesignDocument, toDesignDocument } from "kzkt/design/format/document";
 import { FormatError } from "kzkt/design/format/errors";
 import {
+  buildSchemaLine,
   DESIGN_SCHEMA,
+  getOldestReadableVersion,
   migrateToLatest,
-  oldestReadable,
-  schemaLine,
 } from "kzkt/design/format/migrate";
 import { parseDesignText, parseVersionedText, toDesignText } from "kzkt/design/format/text";
 import { describe, expect, it } from "vitest";
@@ -57,7 +57,7 @@ describe("the shipped schema", () => {
     // the design document they have no version of their own to state.
     expect(DESIGN_SCHEMA.kind).toBe("design");
     expect(DESIGN_SCHEMA.latest).toBe(7);
-    expect(oldestReadable(DESIGN_SCHEMA)).toBe(2);
+    expect(getOldestReadableVersion(DESIGN_SCHEMA)).toBe(2);
   });
 
   it("ships a chain contiguous from the oldest version it can read", () => {
@@ -65,7 +65,7 @@ describe("the shipped schema", () => {
     // from `oldestReadable` up to `latest`. A gap would be a version that
     // parses, claims to be supported, and then cannot be carried forward.
     [DESIGN_SCHEMA, grewATitle, twoSteps].forEach((schema) => {
-      const oldest = oldestReadable(schema);
+      const oldest = getOldestReadableVersion(schema);
       const expected = Array.from({ length: schema.latest - oldest }, (_, step) =>
         String(oldest + step),
       );
@@ -88,13 +88,13 @@ describe("the shipped schema", () => {
     // A note about a version the chain DOES carry is advice nobody will ever
     // see, and the way it rots is that the migration lands and the note stays.
     Object.keys(DESIGN_SCHEMA.unreadable ?? {}).forEach((version) => {
-      expect(Number(version)).toBeLessThan(oldestReadable(DESIGN_SCHEMA));
+      expect(Number(version)).toBeLessThan(getOldestReadableVersion(DESIGN_SCHEMA));
     });
   });
 
   it("catches a gap that the contiguity check would not, at the moment it bites", () => {
     // `gapped` reads `@1` by its own arithmetic and has no step from it.
-    expect(oldestReadable(gapped)).toBe(2);
+    expect(getOldestReadableVersion(gapped)).toBe(2);
     expect(() => migrateToLatest(gapped, { schema: "sdc/design@1" })).toThrow(
       /this file is `sdc\/design@1`; this build reads `sdc\/design@2` and newer/,
     );
@@ -224,8 +224,8 @@ describe("what a migrated document loses", () => {
 
 describe("the schema line", () => {
   it("is spelled the one way", () => {
-    expect(schemaLine("design", 1)).toBe("sdc/design@1");
-    expect(schemaLine("design", 12)).toBe("sdc/design@12");
+    expect(buildSchemaLine("design", 1)).toBe("sdc/design@1");
+    expect(buildSchemaLine("design", 12)).toBe("sdc/design@12");
   });
 });
 

@@ -144,7 +144,7 @@ export const DESIGN_SCHEMA: VersionedSchema = {
 const renameServiceTimeKey = (node: unknown): unknown => {
   if (typeof node !== "object" || node === null || Array.isArray(node)) return node;
 
-  const renamedSection = (section: unknown): unknown => {
+  const withRenamedField = (section: unknown): unknown => {
     if (typeof section !== "object" || section === null || Array.isArray(section)) return section;
     const entries = Object.entries(section as Record<string, unknown>);
     if (!entries.some(([key]) => key === "serviceTimeMs")) return section;
@@ -155,8 +155,8 @@ const renameServiceTimeKey = (node: unknown): unknown => {
   };
 
   const before = node as Record<string, unknown>;
-  const params = renamedSection(before["params"]);
-  const provenance = renamedSection(before["provenance"]);
+  const params = withRenamedField(before["params"]);
+  const provenance = withRenamedField(before["provenance"]);
   if (params === before["params"] && provenance === before["provenance"]) return node;
 
   return {
@@ -166,10 +166,11 @@ const renameServiceTimeKey = (node: unknown): unknown => {
   };
 };
 
-export const schemaLine = (kind: SchemaKind, version: number): string => `sdc/${kind}@${version}`;
+export const buildSchemaLine = (kind: SchemaKind, version: number): string =>
+  `sdc/${kind}@${version}`;
 
 /** The oldest version the shipped chain can carry forward to `latest`. */
-export const oldestReadable = (schema: VersionedSchema): number =>
+export const getOldestReadableVersion = (schema: VersionedSchema): number =>
   schema.latest - Object.keys(schema.migrations).length;
 
 export interface MigrationResult {
@@ -180,7 +181,7 @@ export interface MigrationResult {
 
 const SCHEMA_LINE = /^sdc\/([a-z]+)@(0|[1-9][0-9]*)$/;
 
-const declaredVersion = (schema: VersionedSchema, value: unknown): number => {
+const requireDeclaredVersion = (schema: VersionedSchema, value: unknown): number => {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new FormatError("", "this file is not a mapping, so it is not a KZKT document");
   }
@@ -214,23 +215,23 @@ const declaredVersion = (schema: VersionedSchema, value: unknown): number => {
  * test asserts statically, stated again where it would otherwise be assumed.
  */
 export function migrateToLatest(schema: VersionedSchema, input: unknown): MigrationResult {
-  const from = declaredVersion(schema, input);
-  const here = schemaLine(schema.kind, schema.latest);
+  const from = requireDeclaredVersion(schema, input);
+  const here = buildSchemaLine(schema.kind, schema.latest);
 
   if (from > schema.latest) {
     throw new UnsupportedVersionError(
-      schemaLine(schema.kind, from),
+      buildSchemaLine(schema.kind, from),
       here,
-      `this file is \`${schemaLine(schema.kind, from)}\`; this build understands up to \`${here}\`. Upgrade \`kzkt\`.`,
+      `this file is \`${buildSchemaLine(schema.kind, from)}\`; this build understands up to \`${here}\`. Upgrade \`kzkt\`.`,
     );
   }
 
-  const oldest = oldestReadable(schema);
+  const oldest = getOldestReadableVersion(schema);
   if (from < oldest) {
     const remedy = schema.unreadable?.[from];
     throw new FormatError(
       "schema",
-      `this file is \`${schemaLine(schema.kind, from)}\`; this build reads \`${schemaLine(schema.kind, oldest)}\` and newer.${remedy === undefined ? "" : ` ${remedy}`}`,
+      `this file is \`${buildSchemaLine(schema.kind, from)}\`; this build reads \`${buildSchemaLine(schema.kind, oldest)}\` and newer.${remedy === undefined ? "" : ` ${remedy}`}`,
     );
   }
 
@@ -241,7 +242,7 @@ export function migrateToLatest(schema: VersionedSchema, input: unknown): Migrat
       if (step === undefined) {
         throw new FormatError(
           "schema",
-          `no migration from \`${schemaLine(schema.kind, version)}\` — the chain in this build has a gap`,
+          `no migration from \`${buildSchemaLine(schema.kind, version)}\` — the chain in this build has a gap`,
         );
       }
       return step(carried);
