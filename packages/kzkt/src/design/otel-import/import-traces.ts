@@ -33,7 +33,7 @@ const buildSkippedSpans = (unnamedSpanCount: number): Skipped[] =>
         },
       ];
 
-const PASS_THROUGH_FANOUT = { bySegment: { default: 1 } };
+const PASS_THROUGH_FANOUT = 1;
 const ASSUMED = { source: "assumed" } as const;
 
 const buildPassThroughEdge = (
@@ -97,10 +97,7 @@ const buildResolvedEdges = (
       from: { node: fromNodeId },
       to: { node: toNodeId },
       mode: inferred.mode,
-      fanout:
-        inferred.fanout === undefined
-          ? PASS_THROUGH_FANOUT
-          : { bySegment: { default: toTraceFigure(inferred.fanout) } },
+      fanout: inferred.fanout === undefined ? PASS_THROUGH_FANOUT : toTraceFigure(inferred.fanout),
       ...(Object.keys(provenance).length > 0 ? { provenance } : {}),
     },
   ];

@@ -617,6 +617,25 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * `feed.read-path` with `posts` at a tenth of its rate, at 13.5×.
  * `pnpm check:engines` finds no difference. Thirteen tests that pinned the
  * defect are rewritten, in this file and five others.
+ *
+ * **The importers write a uniform fan-out as the bare value (2026-12-11), and
+ * nothing in this file moved.** The old form, `{ bySegment: { default: x } }`,
+ * names a segment with the id `default`, and only the default workload has
+ * one. Under a workload with other segment ids, such as the scenario
+ * workloads, that fan-out read as 1. The bare value reaches each segment, as
+ * FORMAT §5.8 says a writer should write it.
+ *
+ * What moves: an OpenTelemetry import with a measured fan-out other than 1,
+ * once its workload has a segment that is not named `default`, for example
+ * after a user changes the traffic segments.
+ * `tests/otel-import-traces.test.ts` pins it, and the test fails on the old
+ * importer.
+ *
+ * What does not move: an import under the default workload, a Kubernetes
+ * import, which always writes 1, and the registry corpus, which has no import.
+ * For the six scenario workloads at five traffic factors, 30 solves, a fan-out
+ * of 2.5 in the old form solves as a fan-out of 1. The product owner signed
+ * this off on 2026-12-11, item 84.
  */
 
 const REGISTRY = loadComponentRegistry();

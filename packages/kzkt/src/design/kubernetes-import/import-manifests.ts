@@ -20,7 +20,7 @@ import type { Provenance } from "kzkt/primitives";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
 const CLIENT_COMPONENT_ID = "traffic.client";
-const PASS_THROUGH_FANOUT = { bySegment: { default: 1 } };
+const PASS_THROUGH_FANOUT = 1;
 const ASSUMED = { source: "assumed" } as const;
 
 /** Why an object is not on the board. One sentence for one cause, because the preview groups by it. */

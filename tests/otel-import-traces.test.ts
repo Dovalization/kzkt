@@ -63,6 +63,23 @@ const CLEAN_BUNDLE = traceExport(
   }).flat(),
 );
 
+/** checkout (root) calls inventory three times for each request, so the measured fan-out is 3. */
+const FAN_OUT_BUNDLE = traceExport(
+  Array.from({ length: 10 }, (_, index) => {
+    const n = String(index);
+    return [
+      resource("checkout", [{ spanId: `root-${n}` }]),
+      resource(
+        "inventory",
+        [1, 2, 3].map((call) => ({
+          spanId: `call-${n}-${String(call)}`,
+          parentSpanId: `root-${n}`,
+        })),
+      ),
+    ];
+  }).flat(),
+);
+
 describe("importTraces", () => {
   it("builds a design that passes integrity and solves without edits", () => {
     const { design } = importTraces(createIdFactory(), CLEAN_BUNDLE);
@@ -78,6 +95,27 @@ describe("importTraces", () => {
         { components: COMPONENTS },
       );
     }).not.toThrow();
+  });
+
+  it("carries a measured fan-out past one to the solver, under a workload whose segment is not named default", () => {
+    const { design } = importTraces(createIdFactory(), FAN_OUT_BUNDLE);
+    const checkout = nodeByLabel(design, "checkout");
+    const inventory = nodeByLabel(design, "inventory");
+    const defaultWorkload = buildDefaultWorkload(design.nodes[0]?.id ?? "");
+    const workload = {
+      ...defaultWorkload,
+      segments: defaultWorkload.segments.map((segment) => ({ ...segment, id: "orders" })),
+    };
+
+    const solution = solve(
+      { design, workload, registryVersion: "test", trafficFactor: 1 },
+      { components: COMPONENTS },
+    );
+
+    const checkoutServed = solution.nodes[checkout?.id ?? ""]?.servedRps ?? 0;
+    const inventoryOffered = solution.nodes[inventory?.id ?? ""]?.offeredRps ?? 0;
+    expect(checkoutServed).toBeGreaterThan(0);
+    expect(inventoryOffered).toBeCloseTo(3 * checkoutServed, 6);
   });
 
   it("places a client, both services and the store, connected in the right order", () => {
@@ -118,7 +156,7 @@ describe("importTraces", () => {
       (candidate) => candidate.from.node === checkout?.id && candidate.to.node === inventory?.id,
     );
 
-    expect(edge?.fanout).toEqual({ bySegment: { default: 1 } });
+    expect(edge?.fanout).toBe(1);
     expect(edge?.provenance).toEqual({ fanout: { source: "measured" } });
   });
 
@@ -441,7 +479,7 @@ describe("importTraces gives a message through a broker its direction (A57)", ()
     expect(nodeByLabel(design, "orders")?.component).toBe("stream.log");
     expect(edgeBetween(design, "checkout", "orders")).toMatchObject({
       mode: "async",
-      fanout: { bySegment: { default: 1 } },
+      fanout: 1,
       provenance: { fanout: { source: "measured" } },
     });
     expect(edgeBetween(design, "orders", "accounting")).toMatchObject({ mode: "async" });
@@ -544,7 +582,7 @@ describe("importTraces on the traces of the OpenTelemetry demo (A56, A58)", () =
       ...design.edges.flatMap((edge) =>
         typeof edge.fanout === "object" && "bySegment" in edge.fanout
           ? Object.values(edge.fanout.bySegment)
-          : [],
+          : [edge.fanout],
       ),
     ].filter((figure): figure is number => typeof figure === "number");
 
