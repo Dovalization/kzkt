@@ -341,6 +341,13 @@ before it lands. `docs/evidence/scope-literature-assessment.md`.
 replaced; `Cs² = 0` at one server is M/D/1; share 1 is plain Kingman; share 0 is no
 congestion.
 
+**Against the factor that it replaced** _(measured again 2026-12-11)_. The reference is a
+virtual-clock M/G/c with the log-normal service of each component. At 20 to 587 servers and ρ from
+0.5 to 0.95, the old factor `1/(1−ρ)` gives a p99 100% to 1,900% high. This factor gives a
+p99 −0.2% to +41% off, and a p50 −3.8% to +9% off. The figure is for the factor alone, with no
+thread pool, no queue limit and no shed (§2.4). `docs/evidence/testbeds/erlang-c/old-and-new-factor.ts`
+measures it.
+
 **A shallow buffer is an M/M/c/K queue** _(2026-12-09)_. A replica has a shallow buffer where its
 threads and its queue leave 64 places or fewer above its servers. There, `waitRatio` is the mean
 wait of an M/M/c/K queue over the mean service time, at the served load. Such a node drops a share
