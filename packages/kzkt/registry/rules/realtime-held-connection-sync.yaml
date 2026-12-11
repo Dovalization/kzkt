@@ -1,4 +1,4 @@
-schema: sdc/rule@1
+schema: kzkt/rule@1
 id: realtime.held-connection-sync
 severity: warn
 title: Held connection on the latency budget

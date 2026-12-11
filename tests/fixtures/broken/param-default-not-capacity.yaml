@@ -1,6 +1,6 @@
 # A param whose default is not the capacity it overrides. An empty field shows
 # the default, so the inspector would show 2000 while the solver used 3000.
-schema: sdc/component@1
+schema: kzkt/component@1
 id: broken.param_default_not_capacity
 name: Broken
 archetype: service

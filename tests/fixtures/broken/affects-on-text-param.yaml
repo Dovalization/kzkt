@@ -1,7 +1,7 @@
 # `affects` sits on the shared param base, so the schema accepts it on all four
 # kinds while only a number param ever reaches the solver. Declared anywhere
 # else it is silently inert, which is the failure nobody notices.
-schema: sdc/component@1
+schema: kzkt/component@1
 id: broken.affects_on_text_param
 name: Broken
 archetype: service

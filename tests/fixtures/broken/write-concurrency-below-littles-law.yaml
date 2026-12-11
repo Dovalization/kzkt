@@ -3,7 +3,7 @@
 # writes per second. At a write mean of 16.3ms that holds 8.2 requests at once,
 # against 7 slots declared. The read side clears its own check (6.0 in flight
 # against 7), so only the write side is wrong, and nothing else would show it.
-schema: sdc/component@1
+schema: kzkt/component@1
 id: broken.write_concurrency_below_littles_law
 name: Broken
 archetype: datastore

@@ -91,7 +91,7 @@ export const ScenarioDesignStarter = z.object({
 export type ScenarioDesignStarter = z.infer<typeof ScenarioDesignStarter>;
 
 export const Scenario = SchemaFileBase.extend({
-  schema: z.literal("sdc/scenario@1"),
+  schema: z.literal("kzkt/scenario@1"),
   title: z.string(),
   difficulty: z.enum(["easy", "medium", "hard"]),
   brief: z.string(),

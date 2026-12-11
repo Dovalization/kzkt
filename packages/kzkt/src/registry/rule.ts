@@ -402,7 +402,7 @@ export const Fix = z.object({
 export type Fix = z.infer<typeof Fix>;
 
 export const Rule = SchemaFileBase.extend({
-  schema: z.literal("sdc/rule@1"),
+  schema: z.literal("kzkt/rule@1"),
   /** `solve.` marks a finding of the solver, so a rule that wore it would be listed as one. */
   id: z.string().refine((id) => !id.startsWith("solve."), {
     message: "a rule id may not start with `solve.`, which marks the solver's own findings",

@@ -431,7 +431,7 @@ export const CONFIDENCE_KEY: Record<SolverField, string | undefined> = {
 };
 
 export const componentDefBase = SchemaFileBase.extend({
-  schema: z.literal("sdc/component@1"),
+  schema: z.literal("kzkt/component@1"),
   /** Stable id used by designs: "storage.nosql", "cache.redis". */
   id: z.string(),
   name: z.string(),

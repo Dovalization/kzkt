@@ -1,6 +1,6 @@
 # Ports are load-bearing UI. Without them the insertion menu has nothing to
 # filter on and degrades to the full catalogue.
-schema: sdc/component@1
+schema: kzkt/component@1
 id: broken.no_ports
 name: Broken
 archetype: service

@@ -1,4 +1,4 @@
-schema: sdc/rule@1
+schema: kzkt/rule@1
 id: fanout.into-loaded-dependency
 severity: warn
 title: Fan-out into a loaded dependency

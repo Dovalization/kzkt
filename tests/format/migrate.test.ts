@@ -163,8 +163,14 @@ describe("a file that is not one of ours", () => {
   it("says which kind it got when the file is one of ours but the wrong one", () => {
     // The case discovery cannot prevent: a registry file parses as YAML and is
     // a KZKT document, just not this one.
-    expect(() => parseDesignText("schema: sdc/component@1\n")).toThrow(
+    expect(() => parseDesignText("schema: kzkt/component@1\n")).toThrow(
       "schema — this is a `component` document, and a `design` was expected here",
+    );
+  });
+
+  it("refuses a design line that carries the registry prefix", () => {
+    expect(() => parseDesignText("schema: kzkt/design@7\n")).toThrow(
+      "`kzkt/design@7` is not a schema identifier",
     );
   });
 

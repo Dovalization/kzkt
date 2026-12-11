@@ -1,4 +1,4 @@
-schema: sdc/rule@1
+schema: kzkt/rule@1
 id: sync.no-timeout-into-saturated
 severity: error
 title: Waiting forever on a saturated node

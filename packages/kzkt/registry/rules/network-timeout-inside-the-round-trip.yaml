@@ -1,4 +1,4 @@
-schema: sdc/rule@1
+schema: kzkt/rule@1
 id: network.timeout-inside-the-round-trip
 severity: error
 title: Timeout shorter than the network hop

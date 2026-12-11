@@ -4,8 +4,9 @@ Assemble a system from typed blocks — app servers, caches, databases, queues,
 proxies — connect them, and then **run it**. Turn traffic up and watch what
 saturates, what queues, what cascades.
 
-Read "Kaskat". Files carry the `sdc/` prefix — `sdc/design@2`,
-`sdc/component@1` — which predates the name and is the committed identifier.
+Read "Kaskat". Design files carry the `sdc/` prefix — `sdc/design@2` — which
+predates the name and is the committed identifier. Registry files carry `kzkt/`, as in
+`kzkt/component@1`.
 
 A tool for **real systems, not interview practice**. It **sizes to the accuracy
 of the numbers you give it**: on the bundled component defaults it reasons —

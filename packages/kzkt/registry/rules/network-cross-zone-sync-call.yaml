@@ -1,4 +1,4 @@
-schema: sdc/rule@1
+schema: kzkt/rule@1
 id: network.cross-zone-sync-call
 severity: warn
 title: Sync call across a trust zone

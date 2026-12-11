@@ -1,4 +1,4 @@
-schema: sdc/rule@1
+schema: kzkt/rule@1
 id: spof.single-instance-store
 severity: warn
 title: One instance holding state

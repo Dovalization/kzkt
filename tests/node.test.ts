@@ -22,7 +22,7 @@ const numberParam = (key: string, affects: SolverField[]): Param => ({
 
 /** One number param per `SolverField`, so every mapping in the table is exercised. */
 const allFields: ComponentDefinition = {
-  schema: "sdc/component@1",
+  schema: "kzkt/component@1",
   id: "test.all-fields",
   name: "All Fields",
   archetype: "service",

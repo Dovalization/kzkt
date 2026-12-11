@@ -1,4 +1,4 @@
-schema: sdc/component@1
+schema: kzkt/component@1
 id: stream.log
 name: Event Stream
 archetype: stream

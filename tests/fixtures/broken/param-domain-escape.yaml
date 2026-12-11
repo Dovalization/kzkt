@@ -3,7 +3,7 @@
 # and a matching `capacity.sharding.keySkew` would agree with each other and be
 # wrong together, so no param-vs-capacity check finds it — only one that knows
 # what the field is defined on.
-schema: sdc/component@1
+schema: kzkt/component@1
 id: broken.param_domain_escape
 name: Broken
 archetype: stream

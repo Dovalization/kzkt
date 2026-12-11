@@ -858,7 +858,7 @@ describe("solver parity — the chain", () => {
 
 describe("solver parity — a cache in front of the store", () => {
   const cache: ComponentDefinition = {
-    schema: "sdc/component@1",
+    schema: "kzkt/component@1",
     id: "cache.test",
     name: "Cache",
     archetype: "cache",

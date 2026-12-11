@@ -1,4 +1,4 @@
-schema: sdc/rule@1
+schema: kzkt/rule@1
 id: cache.single-instance
 severity: warn
 title: Most reads rest on one cache

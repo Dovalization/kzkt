@@ -1,4 +1,4 @@
-schema: sdc/rule@1
+schema: kzkt/rule@1
 id: spof.replicas-share-deployment
 severity: warn
 title: All replicas in one deployment

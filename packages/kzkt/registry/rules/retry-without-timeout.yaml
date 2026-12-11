@@ -1,4 +1,4 @@
-schema: sdc/rule@1
+schema: kzkt/rule@1
 id: retry.without-timeout
 severity: error
 title: Retries with no timeout

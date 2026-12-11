@@ -1,6 +1,6 @@
 # Cites a tier for `hitRate`, which this component never sets. Looks like
 # diligence, means nothing — the failure the old test could not see.
-schema: sdc/component@1
+schema: kzkt/component@1
 id: broken.orphan_confidence
 name: Broken
 archetype: service

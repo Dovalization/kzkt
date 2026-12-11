@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import type { Scenario } from "kzkt/scenario/scenario";
 
 const SCENARIO: Scenario = {
-  schema: "sdc/scenario@1",
+  schema: "kzkt/scenario@1",
   id: "feed.read-path",
   title: "The feed, under load",
   difficulty: "easy",

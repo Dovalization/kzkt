@@ -1,4 +1,4 @@
-schema: sdc/scenario@1
+schema: kzkt/scenario@1
 id: region.split
 title: The database that stayed behind
 difficulty: medium

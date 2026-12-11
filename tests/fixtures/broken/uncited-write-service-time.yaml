@@ -1,7 +1,7 @@
 # States a write time with no confidence tier. A figure with no tier cannot be
 # reviewed in a pull request, and the write time moves the capacity of every
 # store that declares it.
-schema: sdc/component@1
+schema: kzkt/component@1
 id: broken.uncited_write_service_time
 name: Broken
 archetype: datastore

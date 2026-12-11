@@ -85,7 +85,7 @@ const CYCLIC: Design = {
 
 const rule = (id: string, severity: Rule["severity"], match: Matcher, rest: Partial<Rule> = {}) =>
   ({
-    schema: "sdc/rule@1",
+    schema: "kzkt/rule@1",
     id,
     severity,
     title: id,

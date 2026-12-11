@@ -1,4 +1,4 @@
-schema: sdc/rule@1
+schema: kzkt/rule@1
 id: traffic.shares-over-100
 severity: warn
 introducedIn: "0.2.0"

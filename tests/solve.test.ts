@@ -381,7 +381,7 @@ describe("saturation", () => {
     // from the mean rather than the median took it from ten to sixteen
     // (2026-12-08): 127.2472105654592 → 112.68884279555071.
     const shedder: ComponentDefinition = {
-      schema: "sdc/component@1",
+      schema: "kzkt/component@1",
       id: "service.shedder",
       name: "Shedder",
       archetype: "service",
@@ -427,7 +427,7 @@ describe("saturation", () => {
     // at λ − μ, which is exactly what this computes. There are no bursts here
     // by construction — `solve()` is a fixed point, not a trace.
     const buffered: ComponentDefinition = {
-      schema: "sdc/component@1",
+      schema: "kzkt/component@1",
       id: "service.buffered",
       name: "Buffered",
       archetype: "service",
@@ -1300,7 +1300,7 @@ describe("derivations", () => {
 
 describe("a cache in front of the store", () => {
   const cache: ComponentDefinition = {
-    schema: "sdc/component@1",
+    schema: "kzkt/component@1",
     id: "cache.test",
     name: "Cache",
     archetype: "cache",

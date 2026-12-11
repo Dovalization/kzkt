@@ -3,7 +3,7 @@
 # in the same units and wrong the same way — `hitRate` as a percentage. Left
 # unchecked it does not fail, it is silently clamped to 1, and the cache absorbs
 # every read while the store behind it sees nothing.
-schema: sdc/component@1
+schema: kzkt/component@1
 id: broken.capacity_outside_domain
 name: Broken
 archetype: cache

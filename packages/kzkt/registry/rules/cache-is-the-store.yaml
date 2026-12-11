@@ -1,4 +1,4 @@
-schema: sdc/rule@1
+schema: kzkt/rule@1
 id: cache.is-the-store
 severity: warn
 title: Cache used as the only store

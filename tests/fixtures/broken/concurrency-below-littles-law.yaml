@@ -8,7 +8,7 @@
 # believes it. This is the number an earlier draft nearly shipped, on the
 # reasonable-sounding grounds that Elasticsearch sizes its search thread pool
 # at about 25.
-schema: sdc/component@1
+schema: kzkt/component@1
 id: broken.concurrency_below_littles_law
 name: Broken
 archetype: datastore

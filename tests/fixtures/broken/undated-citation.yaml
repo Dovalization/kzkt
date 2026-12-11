@@ -2,7 +2,7 @@
 # price is revised, an instance class is retired — so the link alone is a claim
 # nobody can audit, and a stale citation presented authoritatively is worse than
 # the honest `rule-of-thumb` it replaced.
-schema: sdc/component@1
+schema: kzkt/component@1
 id: broken.undated_citation
 name: Broken
 archetype: service

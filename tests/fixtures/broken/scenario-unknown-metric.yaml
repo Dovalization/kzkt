@@ -1,7 +1,7 @@
 # `Slo.metric` is a closed five-value set — p95, p99, availability, errorRate,
 # costMonthly. "latency" is the natural word to reach for and not one of them;
 # a percentile names which one, and the general concept is not a value here.
-schema: sdc/scenario@1
+schema: kzkt/scenario@1
 id: broken.unknown-metric
 title: Broken scenario
 difficulty: easy

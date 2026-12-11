@@ -1,4 +1,4 @@
-schema: sdc/component@1
+schema: kzkt/component@1
 id: stream.topic
 name: Pub/Sub Topic
 archetype: stream

@@ -1,4 +1,4 @@
-schema: sdc/rule@1
+schema: kzkt/rule@1
 id: ownership.crosses-into-datastore
 severity: warn
 title: Another team's datastore, called directly

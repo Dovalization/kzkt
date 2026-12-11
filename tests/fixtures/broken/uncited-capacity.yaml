@@ -1,6 +1,6 @@
 # States a throughput ceiling with no confidence tier. Unreviewable in a PR,
 # which is the whole reason the tier exists.
-schema: sdc/component@1
+schema: kzkt/component@1
 id: broken.uncited_capacity
 name: Broken
 archetype: service

@@ -18,7 +18,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * still cannot differ, which is the larger half and a different feature.
  */
 const store = (writeServiceTimeMs?: { p50: number; p99: number }): ComponentDefinition => ({
-  schema: "sdc/component@1",
+  schema: "kzkt/component@1",
   id: "test.store",
   name: "Store",
   archetype: "datastore",
@@ -37,7 +37,7 @@ const store = (writeServiceTimeMs?: { p50: number; p99: number }): ComponentDefi
 });
 
 const client: ComponentDefinition = {
-  schema: "sdc/component@1",
+  schema: "kzkt/component@1",
   id: "test.client",
   name: "Client",
   archetype: "client",

@@ -1,4 +1,4 @@
-schema: sdc/scenario@1
+schema: kzkt/scenario@1
 id: checkout.fan-out
 title: The checkout that retries itself down
 difficulty: hard

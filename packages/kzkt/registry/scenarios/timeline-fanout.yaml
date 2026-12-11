@@ -1,4 +1,4 @@
-schema: sdc/scenario@1
+schema: kzkt/scenario@1
 id: timeline.fan-out
 title: The timeline that quietly stops being true
 difficulty: hard

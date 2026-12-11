@@ -1,4 +1,4 @@
-schema: sdc/component@1
+schema: kzkt/component@1
 id: net.api_gateway
 name: API Gateway
 archetype: proxy

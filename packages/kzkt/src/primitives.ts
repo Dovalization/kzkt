@@ -76,7 +76,7 @@ export const Provenance = z.record(z.string(), z.object({ source: ProvenanceSour
 export type Provenance = z.infer<typeof Provenance>;
 
 export const SchemaFileBase = z.object({
-  /** e.g. "sdc/component@1" — every file self-identifies for migration. */
+  /** e.g. "kzkt/component@1" — every file self-identifies for migration. */
   schema: z.string(),
   id: z.string(),
 });

@@ -1,4 +1,4 @@
-schema: sdc/scenario@1
+schema: kzkt/scenario@1
 id: feed.read-path
 title: The feed, under load
 difficulty: easy

@@ -92,7 +92,7 @@ describe("EdgePredicate", () => {
 describe("Rule", () => {
   it("parses a complete document", () => {
     const parsed = Rule.parse({
-      schema: "sdc/rule@1",
+      schema: "kzkt/rule@1",
       id: "retry.without-timeout",
       severity: "error",
       title: "Retry with no timeout",
@@ -111,7 +111,7 @@ describe("Rule", () => {
 
   it("refuses an id with the prefix of the solver's own findings", () => {
     const parsed = Rule.safeParse({
-      schema: "sdc/rule@1",
+      schema: "kzkt/rule@1",
       id: "solve.retry-storm",
       severity: "error",
       title: "Retry storm",
@@ -131,6 +131,6 @@ describe("Rule", () => {
   });
 
   it("refuses a document that is not a rule", () => {
-    expect(Rule.safeParse({ schema: "sdc/component@1", id: "cache.redis" }).success).toBe(false);
+    expect(Rule.safeParse({ schema: "kzkt/component@1", id: "cache.redis" }).success).toBe(false);
   });
 });

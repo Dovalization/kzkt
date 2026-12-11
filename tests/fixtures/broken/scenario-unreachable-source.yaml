@@ -1,4 +1,4 @@
-schema: sdc/scenario@1
+schema: kzkt/scenario@1
 id: broken.unreachable-source
 title: Traffic that enters nowhere
 difficulty: easy

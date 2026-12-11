@@ -179,7 +179,7 @@ export interface MigrationResult {
   migratedFromSchemaVersion: number | undefined;
 }
 
-const SCHEMA_LINE = /^sdc\/([a-z]+)@(0|[1-9][0-9]*)$/;
+const SCHEMA_LINE = /^(?:sdc\/([a-z]+)|kzkt\/(component|rule|scenario))@(0|[1-9][0-9]*)$/;
 
 const requireDeclaredVersion = (schema: VersionedSchema, value: unknown): number => {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -192,8 +192,8 @@ const requireDeclaredVersion = (schema: VersionedSchema, value: unknown): number
   }
 
   const match = SCHEMA_LINE.exec(declared);
-  const kind = match?.[1];
-  const version = match?.[2];
+  const kind = match?.[1] ?? match?.[2];
+  const version = match?.[3];
   if (kind === undefined || version === undefined) {
     throw new FormatError("schema", `\`${declared}\` is not a schema identifier`);
   }

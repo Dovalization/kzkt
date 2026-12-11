@@ -1,6 +1,6 @@
 # A write tail below its own median is not a distribution, for the same reason
 # a read tail is not. The read pair is sound here, so only the write pair fails.
-schema: sdc/component@1
+schema: kzkt/component@1
 id: broken.write_tail_below_median
 name: Broken
 archetype: datastore

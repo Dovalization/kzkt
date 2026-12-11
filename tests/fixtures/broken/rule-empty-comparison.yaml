@@ -1,6 +1,6 @@
 # `replicas: {}` is a conjunction over nothing, so it matches every number —
 # a rule that fires on every node in every scene while looking deliberate.
-schema: sdc/rule@1
+schema: kzkt/rule@1
 id: spof.broken-empty-comparison
 severity: warn
 title: Single instance
