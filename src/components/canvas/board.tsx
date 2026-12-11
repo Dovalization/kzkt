@@ -804,7 +804,7 @@ export function Board() {
       solution: () => solutionRef.current,
       // Likewise: the discs the pointer can hit are exactly the ones being drawn,
       // in exactly the order they were drawn in.
-      edgeMarks: () => edgeBadgesRef.current,
+      edgeBadges: () => edgeBadgesRef.current,
       // The badge row's length depends on it, and the pointer counts those marks.
       nodeFindings: () => nodeFindingsRef.current,
       onEdgeReleased: (at) => {

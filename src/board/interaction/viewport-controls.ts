@@ -74,7 +74,7 @@ export interface ViewportControlsOptions {
    * was handed: the row is packed, so the pointer needs the painter's ORDER, not
    * just its contents, or slot 2 means two different marks on the two sides.
    */
-  edgeMarks: () => ReadonlyMap<string, readonly EdgeBadgeKind[]>;
+  edgeBadges: () => ReadonlyMap<string, readonly EdgeBadgeKind[]>;
   /**
    * The worst finding naming each node, read lazily for the same reason.
    *
@@ -129,18 +129,19 @@ export function attachViewportControls({
   components,
   onRefused,
   solution,
-  edgeMarks,
+  edgeBadges,
   nodeFindings,
   onEdgeReleased,
   onBareBoardDoubleClicked,
   onPlaced,
 }: ViewportControlsOptions): () => void {
-  const screenSize = () => ({ width: host.clientWidth, height: host.clientHeight });
+  const getScreenSize = () => ({ width: host.clientWidth, height: host.clientHeight });
 
-  const projector = () => buildProjector(interaction.getState().camera, screenSize());
+  const buildCurrentProjector = () =>
+    buildProjector(interaction.getState().camera, getScreenSize());
 
   /** What the board is drawing, which is what the pointer has to agree with. */
-  const showing = () => {
+  const buildCurrentBoardShowing = () => {
     const { selection, hovered } = interaction.getState();
     // What `graph-layer` draws candidates on. A held END counts: the board paints
     // every card's four sides the moment a line is in the air, and a gesture
@@ -189,18 +190,18 @@ export function attachViewportControls({
       getHoveredNodeId(hovered),
       solution()?.nodes ?? {},
       nodeFindings(),
-      edgeMarks(),
+      edgeBadges(),
       toDetailTier(interaction.getState().camera.zoom),
     );
   };
 
-  const localPoint = (event: MouseEvent): Point => {
+  const getLocalPoint = (event: MouseEvent): Point => {
     const bounds = host.getBoundingClientRect();
     return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
   };
 
   /** The replica count, stepped by the plates an open card draws. */
-  const stepReplicas = (nodeId: string, delta: -1 | 1) => {
+  const dispatchReplicaStep = (nodeId: string, delta: -1 | 1) => {
     const node = getNode(design.getState().design, nodeId);
     if (!node) return;
 
@@ -240,13 +241,13 @@ export function attachViewportControls({
    * implementations of "unproject, then snap" is how they stop agreeing, the
    * same argument `planNodeDrag` is shared for.
    */
-  const snappedGround = (point: Point): Point | undefined => {
-    const world = projector().unproject(point);
+  const getSnappedWorldPoint = (point: Point): Point | undefined => {
+    const world = buildCurrentProjector().unproject(point);
     return world ? snapPoint(world, interaction.getState().snapStep) : undefined;
   };
 
-  const groundUnderPointer = (event: PointerEvent): Point | undefined =>
-    snappedGround(localPoint(event));
+  const getWorldPointUnder = (event: PointerEvent): Point | undefined =>
+    getSnappedWorldPoint(getLocalPoint(event));
 
   const onPointerDown = (event: PointerEvent) => {
     if (!onBoardSurface(event)) return;
@@ -284,13 +285,13 @@ export function attachViewportControls({
     if (held.kind === "node") {
       event.preventDefault();
 
-      const at = groundUnderPointer(event) ?? held.at;
+      const at = getWorldPointUnder(event) ?? held.at;
       const landed = pickAt(
         design.getState().design,
         components,
-        projector(),
-        localPoint(event),
-        showing(),
+        buildCurrentProjector(),
+        getLocalPoint(event),
+        buildCurrentBoardShowing(),
       );
 
       /*
@@ -340,7 +341,7 @@ export function attachViewportControls({
     const focused = document.activeElement;
     if (focused instanceof HTMLElement && focused !== document.body) focused.blur();
 
-    const point = localPoint(event);
+    const point = getLocalPoint(event);
 
     /*
      * Captured only for the buttons that start something — which is why this
@@ -365,7 +366,13 @@ export function attachViewportControls({
       return;
     }
 
-    const hit = pickAt(design.getState().design, components, projector(), point, showing());
+    const hit = pickAt(
+      design.getState().design,
+      components,
+      buildCurrentProjector(),
+      point,
+      buildCurrentBoardShowing(),
+    );
 
     if (!hit) {
       interaction.getState().setGesture({
@@ -429,7 +436,7 @@ export function attachViewportControls({
     }
 
     if (hit.kind === "replicas") {
-      stepReplicas(hit.nodeId, hit.delta);
+      dispatchReplicaStep(hit.nodeId, hit.delta);
       return;
     }
 
@@ -469,7 +476,7 @@ export function attachViewportControls({
       design.getState().design,
       selection,
       event.shiftKey,
-      projector().unproject(point),
+      buildCurrentProjector().unproject(point),
     );
     setSelection(outcome.selection);
     /*
@@ -501,18 +508,28 @@ export function attachViewportControls({
       return;
     }
 
-    const point = localPoint(event);
+    const point = getLocalPoint(event);
     const currentDesign = design.getState().design;
-    const hit = pickAt(currentDesign, components, projector(), point, showing());
+    const hit = pickAt(
+      currentDesign,
+      components,
+      buildCurrentProjector(),
+      point,
+      buildCurrentBoardShowing(),
+    );
     const { selection, setSelection, setContextMenuAt } = interaction.getState();
-    setContextMenuAt(snappedGround(point));
+    setContextMenuAt(getSnappedWorldPoint(point));
 
     // The bracket counts as a target, so a right-click in the GAP between two
     // selected nodes is still about the selection rather than about the board.
     const next = getRightClickSelection(
       hit,
       selection,
-      isInsideSelectionBounds(currentDesign, selection.nodes, projector().unproject(point)),
+      isInsideSelectionBounds(
+        currentDesign,
+        selection.nodes,
+        buildCurrentProjector().unproject(point),
+      ),
     );
     if (next) setSelection(next);
   };
@@ -524,12 +541,12 @@ export function attachViewportControls({
     /** The card at the gesture's OTHER end, which the release cannot land on. */
     unreachable: string,
   ): string | undefined => {
-    const world = projector().unproject(point);
+    const world = buildCurrentProjector().unproject(point);
     return world
       ? findCandidateNodeAt(
           resolvePositions(design.getState().design),
           world,
-          projector(),
+          buildCurrentProjector(),
           held,
           unreachable,
         )
@@ -548,7 +565,7 @@ export function attachViewportControls({
     if (gesture.kind === "node") {
       if (!onBoardSurface(event)) return;
 
-      const at = groundUnderPointer(event);
+      const at = getWorldPointUnder(event);
       if (!at) return;
       if (at.x !== gesture.at.x || at.y !== gesture.at.y) setGesture({ ...gesture, at });
       return;
@@ -558,14 +575,20 @@ export function attachViewportControls({
       // Hover only means anything at rest. Mid-gesture the pointer is already
       // committed to something, and a face swapping its controls in under a drag
       // would move the target out from under the hand holding it.
-      const point = onBoardSurface(event) ? localPoint(event) : undefined;
+      const point = onBoardSurface(event) ? getLocalPoint(event) : undefined;
       /*
        * One pick, two readings. The panel and the cursor are the same question
        * asked twice — what is under the pointer — and picking again to ask the
        * second half would double the walk at pointer rate.
        */
       const hit = point
-        ? pickAt(design.getState().design, components, projector(), point, showing())
+        ? pickAt(
+            design.getState().design,
+            components,
+            buildCurrentProjector(),
+            point,
+            buildCurrentBoardShowing(),
+          )
         : undefined;
 
       // Straight onto the element rather than through the store: it is not board
@@ -579,9 +602,9 @@ export function attachViewportControls({
               hit,
               design.getState().design,
               components,
-              projector(),
+              buildCurrentProjector(),
               point,
-              showing(),
+              buildCurrentBoardShowing(),
             )
           : undefined;
       // Compared rather than written every move: this fires at pointer rate, and
@@ -597,10 +620,10 @@ export function attachViewportControls({
     // the mark that used to be there.
     if (hovered) setHovered(undefined);
 
-    const point = localPoint(event);
+    const point = getLocalPoint(event);
 
     if (gesture.kind === "pan") {
-      setCamera(panCamera(camera, projector(), gesture.lastScreen, point));
+      setCamera(panCamera(camera, buildCurrentProjector(), gesture.lastScreen, point));
       setGesture({ kind: "pan", lastScreen: point });
       return;
     }
@@ -642,12 +665,12 @@ export function attachViewportControls({
     // node it is, and released on empty board it lives on while the palette
     // answers what the edge should reach.
     if (gesture.kind === "newEdge") {
-      finishNewEdge(gesture, localPoint(event));
+      releaseNewEdge(gesture, getLocalPoint(event));
       return;
     }
 
     if (gesture.kind === "edgeEnd") {
-      finishEdgeEnd(gesture, localPoint(event));
+      releaseEdgeEnd(gesture, getLocalPoint(event));
       return;
     }
 
@@ -695,7 +718,7 @@ export function attachViewportControls({
       travelled > MOVE_THRESHOLD
         ? findNodesInScreenRect(
             design.getState().design,
-            projector(),
+            buildCurrentProjector(),
             toScreenRect(gesture.startScreenPoint, gesture.currentScreenPoint),
           )
         : [];
@@ -710,7 +733,7 @@ export function attachViewportControls({
   const { dragNodes, releaseCarry } = createNodeCarrying({
     design,
     interaction,
-    projector,
+    buildCurrentProjector,
     onRefused,
     components,
   });
@@ -719,17 +742,17 @@ export function attachViewportControls({
     design,
     interaction,
     components,
-    projector,
-    snappedGround,
+    buildCurrentProjector,
+    getSnappedWorldPoint,
   });
 
-  const { finishNewEdge, finishEdgeEnd } = createEdgeRelease({
+  const { releaseNewEdge, releaseEdgeEnd } = createEdgeRelease({
     design,
     interaction,
     components,
-    projector,
-    showing,
-    snappedGround,
+    buildCurrentProjector,
+    buildCurrentBoardShowing,
+    getSnappedWorldPoint,
     onEdgeReleased,
   });
 
@@ -742,20 +765,29 @@ export function attachViewportControls({
 
     const { camera, setCamera } = interaction.getState();
     setCamera(
-      buildCameraAfterWheel(camera, projector(), screenSize(), {
+      buildCameraAfterWheel(camera, buildCurrentProjector(), getScreenSize(), {
         deltaX: event.deltaX,
         deltaY: event.deltaY,
         isZoom: event.ctrlKey || event.metaKey,
-        at: localPoint(event),
+        at: getLocalPoint(event),
       }),
     );
   };
 
   const onDoubleClick = (event: MouseEvent) => {
-    const point = localPoint(event);
-    if (pickAt(design.getState().design, components, projector(), point, showing())) return;
+    const point = getLocalPoint(event);
+    if (
+      pickAt(
+        design.getState().design,
+        components,
+        buildCurrentProjector(),
+        point,
+        buildCurrentBoardShowing(),
+      )
+    )
+      return;
 
-    const at = snappedGround(point);
+    const at = getSnappedWorldPoint(point);
     if (at) onBareBoardDoubleClicked(at);
   };
 

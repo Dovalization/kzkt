@@ -47,7 +47,7 @@ const attach = () => {
     design,
     components: COMPONENT_REGISTRY,
     solution: () => undefined,
-    edgeMarks: () => new Map(),
+    edgeBadges: () => new Map(),
     nodeFindings: () => new Map(),
     onEdgeReleased: () => undefined,
     onBareBoardDoubleClicked: () => undefined,

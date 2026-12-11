@@ -348,30 +348,11 @@
     "src/board/brandes-koepf.ts": {
       "separation": 1
     },
-    "src/board/interaction/edge-release.ts": {
-      "projector": 1,
-      "showing": 1,
-      "snappedGround": 1
-    },
-    "src/board/interaction/node-carrying.ts": {
-      "projector": 1
-    },
-    "src/board/interaction/segment-drag.ts": {
-      "projector": 1,
-      "snappedGround": 1
-    },
     "src/board/interaction/viewport-controls.ts": {
-      "edgeMarks": 1,
-      "groundUnderPointer": 1,
+      "edgeBadges": 1,
       "holdCandidateNode": 1,
-      "localPoint": 1,
       "nodeFindings": 1,
-      "projector": 1,
-      "screenSize": 1,
-      "showing": 1,
-      "snappedGround": 1,
-      "solution": 1,
-      "stepReplicas": 1
+      "solution": 1
     },
     "src/board/node-figures.ts": {
       "description": 1

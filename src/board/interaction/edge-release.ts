@@ -25,19 +25,19 @@ export const createEdgeRelease = ({
   design,
   interaction,
   components,
-  projector,
-  showing,
-  snappedGround,
+  buildCurrentProjector,
+  buildCurrentBoardShowing,
+  getSnappedWorldPoint,
   onEdgeReleased,
 }: {
   design: DesignStore;
   interaction: InteractionStore;
   components: ReadonlyMap<string, ComponentDefinition>;
-  projector: () => Projector;
+  buildCurrentProjector: () => Projector;
   /** What the board is drawing — `viewport-controls` owns it. */
-  showing: () => BoardShowing;
+  buildCurrentBoardShowing: () => BoardShowing;
   /** The pointer on the grid, in world units — `viewport-controls` owns it. */
-  snappedGround: (point: Point) => Point | undefined;
+  getSnappedWorldPoint: (point: Point) => Point | undefined;
   onEdgeReleased: (at: Point | undefined) => void;
 }) => {
   /*
@@ -79,12 +79,18 @@ export const createEdgeRelease = ({
     );
   };
 
-  const finishNewEdge = (
+  const releaseNewEdge = (
     gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "newEdge" }>,
     point: Point,
   ) => {
     const document = design.getState().design;
-    const target = pickAt(document, components, projector(), point, showing());
+    const target = pickAt(
+      document,
+      components,
+      buildCurrentProjector(),
+      point,
+      buildCurrentBoardShowing(),
+    );
 
     /*
      * Let go without ever moving: the dot was CLICKED, not dragged.
@@ -149,7 +155,7 @@ export const createEdgeRelease = ({
       return;
     }
 
-    onEdgeReleased(snappedGround(point));
+    onEdgeReleased(getSnappedWorldPoint(point));
   };
 
   /**
@@ -160,12 +166,18 @@ export const createEdgeRelease = ({
    * and the loose line stays drawn under the dialog. Anywhere else is an
    * abandonment, and abandoning is doing nothing, because nothing was written.
    */
-  const finishEdgeEnd = (
+  const releaseEdgeEnd = (
     gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "edgeEnd" }>,
     point: Point,
   ) => {
     const document = design.getState().design;
-    const target = pickAt(document, components, projector(), point, showing());
+    const target = pickAt(
+      document,
+      components,
+      buildCurrentProjector(),
+      point,
+      buildCurrentBoardShowing(),
+    );
     const targetNode = getHitNodeId(target);
 
     /*
@@ -174,7 +186,7 @@ export const createEdgeRelease = ({
      * drawn under the dialog.
      */
     if (!target) {
-      onEdgeReleased(snappedGround(point));
+      onEdgeReleased(getSnappedWorldPoint(point));
       return;
     }
 
@@ -256,5 +268,5 @@ export const createEdgeRelease = ({
     );
   };
 
-  return { finishNewEdge, finishEdgeEnd };
+  return { releaseNewEdge, releaseEdgeEnd };
 };

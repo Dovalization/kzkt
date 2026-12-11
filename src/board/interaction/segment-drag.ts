@@ -23,15 +23,15 @@ export const createSegmentDragging = ({
   design,
   interaction,
   components,
-  projector,
-  snappedGround,
+  buildCurrentProjector,
+  getSnappedWorldPoint,
 }: {
   design: DesignStore;
   interaction: InteractionStore;
   components: ReadonlyMap<string, ComponentDefinition>;
-  projector: () => Projector;
+  buildCurrentProjector: () => Projector;
   /** The pointer on the grid, in world units — `viewport-controls` owns it. */
-  snappedGround: (point: Point) => Point | undefined;
+  getSnappedWorldPoint: (point: Point) => Point | undefined;
 }) => {
   /** One of the segments an edge offers, as the handles stand right now. */
   const getSegmentHandle = (edgeId: string, segment: number) => {
@@ -41,7 +41,7 @@ export const createSegmentDragging = ({
     return getSegmentHandles(
       attachment,
       design.getState().design.routes?.[edgeId]?.via ?? [],
-      projector(),
+      buildCurrentProjector(),
     )[segment];
   };
 
@@ -57,7 +57,7 @@ export const createSegmentDragging = ({
     gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "edgeSegment" }>,
     point: Point,
   ) => {
-    const at = snappedGround(point);
+    const at = getSnappedWorldPoint(point);
     if (!at) return;
 
     const across = gesture.isHorizontal ? at.y : at.x;

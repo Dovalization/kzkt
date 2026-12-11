@@ -46,7 +46,7 @@ const carrying = () => {
     ...createNodeCarrying({
       design,
       interaction,
-      projector: () => buildProjector(DEFAULT_CAMERA, { width: 800, height: 600 }),
+      buildCurrentProjector: () => buildProjector(DEFAULT_CAMERA, { width: 800, height: 600 }),
       onRefused: (reason) => refusals.push(reason),
       components: COMPONENT_REGISTRY,
     }),

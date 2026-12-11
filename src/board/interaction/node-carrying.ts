@@ -24,13 +24,13 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 export const createNodeCarrying = ({
   design,
   interaction,
-  projector,
+  buildCurrentProjector,
   onRefused,
   components,
 }: {
   design: DesignStore;
   interaction: InteractionStore;
-  projector: () => Projector;
+  buildCurrentProjector: () => Projector;
   /** Said where the board can say things — a toast, not a console line. */
   onRefused: (reason: string) => void;
   components: ReadonlyMap<string, ComponentDefinition>;
@@ -44,7 +44,7 @@ export const createNodeCarrying = ({
    * formula, its price and the zero-delta trap; `releaseCarry` is where it lands.
    */
   const dragNodes = (gesture: CarryGesture, point: Point) => {
-    const world = projector().unproject(point);
+    const world = buildCurrentProjector().unproject(point);
     if (!world) return;
 
     const travel = { x: world.x - gesture.grabbedWorld.x, y: world.y - gesture.grabbedWorld.y };
