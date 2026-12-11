@@ -1,6 +1,6 @@
 import { toSegmentEntryRates } from "../workload";
 import { addSegmentRate, type SegmentRates, sumRps, writeRate } from "./by-segment";
-import { computeBurstDropShare } from "./finite-queue";
+import { getBurstDropShare } from "./finite-queue";
 import {
   type Capacity,
   getChargedRps,
@@ -307,7 +307,7 @@ const getThroughputShare = (
   // choosing between them. Picking which segment to sacrifice is a real
   // feature (priority shedding) and a different one.
   const admittedShare = chargedOffered > admittedRps ? admittedRps / chargedOffered : 1;
-  const burstDropShare = computeBurstDropShare(entry.resolved, chargedOffered / effectiveRps);
+  const burstDropShare = getBurstDropShare(entry.resolved, chargedOffered / effectiveRps);
   return Math.min(admittedShare, 1 - burstDropShare);
 };
 

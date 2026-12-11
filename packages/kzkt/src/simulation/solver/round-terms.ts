@@ -1,7 +1,7 @@
 import { getRatesAt, sumRpsAt } from "./by-segment";
 import { getCapacityAt, getChargedRpsAt, getQueuedServiceRatioAt } from "./design-index";
 import { combineFailures } from "./edge";
-import { computeShallowBuffer } from "./finite-queue";
+import { getShallowBuffer } from "./finite-queue";
 import { getScaledReplicas, knownStretchRatio } from "./node";
 
 import type { DesignIndexEntry } from "./design-index";
@@ -134,7 +134,7 @@ export const getNodeIterationTerms = (round: RoundWalk, nodeId: string): NodeRou
   // how full the fleet is, and a wall clock on one machine does not run faster
   // or slower for the copies the other machines apply.
   const replicasRunning = entry ? getScaledReplicas(entry.node, entry.resolved, offeredTotal) : 0;
-  const shallowBuffer = entry ? computeShallowBuffer(entry.resolved) : undefined;
+  const shallowBuffer = entry ? getShallowBuffer(entry.resolved) : undefined;
   const queueSlots = replicasRunning > 0 ? (entry?.resolved.queueDepth ?? 0) * replicasRunning : 0;
   const bufferSlots =
     shallowBuffer && replicasRunning > 0 ? shallowBuffer.bufferCount * replicasRunning : queueSlots;

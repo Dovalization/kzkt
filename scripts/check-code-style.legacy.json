@@ -376,12 +376,6 @@
     "packages/kzkt/src/simulation/solver/edge.ts": {
       "unbudgetedMultiplier": 1
     },
-    "packages/kzkt/src/simulation/solver/finite-queue.ts": {
-      "computeBurstDropShare": 1,
-      "computeFiniteQueueState": 1,
-      "computeShallowBuffer": 1,
-      "computeShallowBufferWaitRatio": 1
-    },
     "packages/kzkt/src/simulation/solver/node.ts": {
       "computeContendedShareOfMean": 1,
       "knownStretchRatio": 1,

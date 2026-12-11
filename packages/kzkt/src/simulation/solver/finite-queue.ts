@@ -19,7 +19,7 @@ export interface ShallowBuffer {
  * The shallow buffer of a node whose threads and queue leave little room above
  * its servers, or `undefined` where the buffer is deep.
  */
-export const computeShallowBuffer = (capacity: ResolvedCapacity): ShallowBuffer | undefined => {
+export const getShallowBuffer = (capacity: ResolvedCapacity): ShallowBuffer | undefined => {
   if (capacity.concurrency <= 0 || capacity.parallelServers <= 0) return undefined;
   const serverCount = Math.max(
     1,
@@ -32,7 +32,7 @@ export const computeShallowBuffer = (capacity: ResolvedCapacity): ShallowBuffer 
 };
 
 /** An M/M/c/K queue at `offeredErlangs`: the share it drops and the mean count that waits. */
-const computeFiniteQueueState = (
+const getQueueState = (
   { serverCount, bufferCount }: ShallowBuffer,
   offeredErlangs: number,
 ): { dropShare: number; backlogMeanCount: number } => {
@@ -58,13 +58,10 @@ const computeFiniteQueueState = (
  * queue, with its servers at work and its threads and queue as the places.
  * `0` where the buffer is deep, which drops nothing below the rate.
  */
-export const computeBurstDropShare = (
-  capacity: ResolvedCapacity,
-  utilisationRatio: number,
-): number => {
-  const buffer = computeShallowBuffer(capacity);
+export const getBurstDropShare = (capacity: ResolvedCapacity, utilisationRatio: number): number => {
+  const buffer = getShallowBuffer(capacity);
   if (!buffer) return 0;
-  return computeFiniteQueueState(buffer, utilisationRatio * buffer.serverCount).dropShare;
+  return getQueueState(buffer, utilisationRatio * buffer.serverCount).dropShare;
 };
 
 /**
@@ -72,7 +69,7 @@ export const computeBurstDropShare = (
  * shallow buffer, at the utilisation of the traffic it serves. The offered load
  * that serves it is found by halving, because the share dropped grows with it.
  */
-export const computeShallowBufferWaitRatio = (
+export const findShallowBufferWaitRatio = (
   buffer: ShallowBuffer,
   servedUtilisationRatio: number,
 ): number => {
@@ -85,12 +82,12 @@ export const computeShallowBufferWaitRatio = (
   while (bracket.halvings < 40) {
     bracket.halvings += 1;
     const middle = (bracket.low + bracket.high) / 2;
-    const { dropShare } = computeFiniteQueueState(buffer, middle);
+    const { dropShare } = getQueueState(buffer, middle);
     if (middle * (1 - dropShare) < servedErlangs) bracket.low = middle;
     else bracket.high = middle;
   }
   const offeredErlangs = (bracket.low + bracket.high) / 2;
-  const { dropShare, backlogMeanCount } = computeFiniteQueueState(buffer, offeredErlangs);
+  const { dropShare, backlogMeanCount } = getQueueState(buffer, offeredErlangs);
   const servedErlangsAtOffered = offeredErlangs * (1 - dropShare);
   return servedErlangsAtOffered > 0 ? backlogMeanCount / servedErlangsAtOffered : 0;
 };

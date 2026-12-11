@@ -1,11 +1,7 @@
 import { SOLVER_FIELD_DOMAIN } from "kzkt/registry/component";
 
 import { exp, pow } from "./correctly-rounded";
-import {
-  computeShallowBuffer,
-  computeShallowBufferWaitRatio,
-  MAX_QUEUEING_SERVERS,
-} from "./finite-queue";
+import { findShallowBufferWaitRatio, getShallowBuffer, MAX_QUEUEING_SERVERS } from "./finite-queue";
 import { toMean, toSigma } from "./lognormal";
 
 import type { NodeInstance } from "kzkt/design/design";
@@ -822,10 +818,10 @@ export const nodeStretchRatio = (
   isMeasured: boolean,
 ): number => {
   const variability = getServiceVariability(capacity.serviceTimeMs, isMeasured);
-  const shallowBuffer = computeShallowBuffer(capacity);
+  const shallowBuffer = getShallowBuffer(capacity);
   const inflation = shallowBuffer
     ? 1 +
-      computeShallowBufferWaitRatio(shallowBuffer, utilisation) *
+      findShallowBufferWaitRatio(shallowBuffer, utilisation) *
         ((POISSON_ARRIVAL_VARIABILITY + variability) / 2)
     : getStretchFactor(capacity.parallelServers, utilisation, variability);
 
