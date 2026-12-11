@@ -404,7 +404,11 @@ function SegmentRow({ trafficSegment, index, sourceOptions, onChange, onRemove }
           every swatch would be identical and say nothing. The R and the W are
           the same tags the edge panel uses.
         */}
-        <SegmentKindTag kind={trafficSegment.kind ?? "read"} className="text-muted-foreground" />
+        <SegmentKindTag
+          isNamed
+          kind={trafficSegment.kind ?? "read"}
+          className="text-muted-foreground"
+        />
         <Input
           type="text"
           aria-label="Segment name"

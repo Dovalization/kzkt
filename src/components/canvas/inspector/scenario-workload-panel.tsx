@@ -38,6 +38,7 @@ export function ScenarioWorkloadPanel({ scenario, sourceOptions }: ScenarioWorkl
             className="flex items-center gap-2 rounded-sm border border-border/60 p-2"
           >
             <SegmentKindTag
+              isNamed
               kind={trafficSegment.kind ?? "read"}
               className="text-muted-foreground"
             />
