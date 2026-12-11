@@ -3,7 +3,27 @@
 What each version changes, for a team that gates on `kzkt check`. A version that changes what a
 rule fires on says so here, because a build can go red with no change to the design.
 
-## Not released yet
+## 0.3.0 (not released yet)
+
+### The format: `sdc/design@6` and `@7`
+
+- **A build at 0.2.0 cannot read a file at `@6` or `@7`.** It stops and names the version. Move
+  the version of kzkt in CI before a design at `@6` or `@7` reaches the repository.
+- **A design takes `@6` only when it uses an addition of `@6`.** A file with none of the three
+  keys keeps its version, and a build at 0.2.0 still reads it.
+- **A design takes `@7` only when it uses the addition of `@7`.** A file with no circuit breaker,
+  or with a circuit breaker that states `errorThreshold` and `openMs`, keeps its version.
+- **A circuit breaker may leave out `errorThreshold` and `openMs`.** Before `@7`, a file with a
+  breaker that left out one of the two was not valid. The solver reads `openFraction` only, so a
+  solve is the same with or without the two.
+- **`observed` on a node.** It holds `rps`, `p50Ms` and `p99Ms`: what production shows at the
+  node. The solver does not read it, so a solve is the same with it and with no `observed`.
+- **The count and the interval of an observed median.** `requests` is how many requests gave
+  `p50Ms`. `p50LowMs` and `p50HighMs` are the 90% interval of that median. A writer that changes
+  `p50Ms` removes the three.
+- **`assumed` as a source in `provenance`.** An import chose the value, because its input does
+  not state one. The two other sources are `measured` and `derived`.
+- **`provenance` in `workload`.** It says what the rate rests on.
 
 ### Rules
 
@@ -49,29 +69,16 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ### `kzkt diff`
 
+- **`kzkt diff` is a new command.** It says what a change did to each design, for example how p99, the error
+  rate and the rps served moved, and which node changed status. It takes a directory that holds the
+  base version of the tree, not a git ref, so it needs no git. It never fails a build: `kzkt check`
+  is the command with a verdict.
 - **A change that moves a node and no system figure now names the node.** The line said the path and stopped when no
   system figure moved, for example when a worker that reads a queue saturates. It now names
   each node whose status moved, as `mailer healthy → saturated`, or whose error rate moved.
   It also gives availability when the error rate did not move.
 - **A file that does not hold together gives the count of its other problems**, as
   `kzkt check` does: `(and 1 more)`.
-
-## 0.3.0
-
-### The format: `sdc/design@6`
-
-- **A build at 0.2.0 cannot read a file at `@6`.** It stops and names the version. Move the
-  version of kzkt in CI before a design at `@6` reaches the repository.
-- **A design takes `@6` only when it uses an addition of `@6`.** A file with none of the three
-  keeps its version, and a build at 0.2.0 still reads it.
-- **`observed` on a node.** It holds `rps`, `p50Ms` and `p99Ms`: what production shows at the
-  node. The solver does not read it, so a solve is the same with it and with no `observed`.
-- **The count and the interval of an observed median.** `requests` is how many requests gave
-  `p50Ms`. `p50LowMs` and `p50HighMs` are the 90% interval of that median. A writer that changes
-  `p50Ms` removes the three.
-- **`assumed` as a source in `provenance`.** An import chose the value, because its input does
-  not state one. The two other sources are `measured` and `derived`.
-- **`provenance` in `workload`.** It says what the rate rests on.
 
 ### Rules that count now
 
