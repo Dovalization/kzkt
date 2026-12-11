@@ -35,7 +35,7 @@ export interface BoardViewState {
   /** Kept apart from `selectedNodeIds` because the inspector treats edges differently. */
   selectedEdgeIds: ReadonlySet<string>;
   /** Kept apart from `selectedNodeIds` for the same reason `selectedEdgeIds` is. */
-  selectedGroups: ReadonlySet<string>;
+  selectedGroupIds: ReadonlySet<string>;
   /**
    * The worst finding naming each edge, keyed by edge id. Empty until the first
    * solve, and empty for a design nothing fired on.

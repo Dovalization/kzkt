@@ -715,7 +715,7 @@ export function Board() {
         camera: opening,
         selectedNodeIds: selection.nodes,
         selectedEdgeIds: selection.edges,
-        selectedGroups: selection.groups,
+        selectedGroupIds: selection.groups,
         edgeFindings: edgeFindingsRef.current,
         edgeBadges: edgeMarksRef.current,
         nodeFindings: nodeFindingsRef.current,
@@ -771,7 +771,7 @@ export function Board() {
         update({
           selectedNodeIds: state.selection.nodes,
           selectedEdgeIds: state.selection.edges,
-          selectedGroups: state.selection.groups,
+          selectedGroupIds: state.selection.groups,
         });
       }
       if (state.hovered !== previous.hovered) update({ hovered: state.hovered });

@@ -29,7 +29,7 @@ export const renderGroups = (
   graphics: Graphics,
   projector: Projector,
   design: Pick<Design, "nodes" | "layout" | "groups">,
-  selectedGroups: ReadonlySet<string>,
+  selectedGroupIds: ReadonlySet<string>,
 ): void => {
   graphics.clear();
 
@@ -55,7 +55,7 @@ export const renderGroups = (
       x: (bounds.minX + bounds.maxX) / 2,
       y: (bounds.minY + bounds.maxY) / 2,
     });
-    const selected = selectedGroups.has(group.id);
+    const selected = selectedGroupIds.has(group.id);
 
     graphics
       .roundRect(
@@ -84,16 +84,16 @@ export const renderGroups = (
  */
 export const collectHighlightedNodeIds = (
   design: Pick<Design, "nodes" | "groups">,
-  selection: ReadonlySet<string>,
-  selectedGroups: ReadonlySet<string>,
+  selectedNodeIds: ReadonlySet<string>,
+  selectedGroupIds: ReadonlySet<string>,
 ): ReadonlySet<string> => {
-  if (selectedGroups.size === 0) return selection;
+  if (selectedGroupIds.size === 0) return selectedNodeIds;
 
   const groupsById = new Map((design.groups ?? []).map((group) => [group.id, group]));
-  const memberIds = [...selectedGroups].flatMap((groupId) => {
+  const memberIds = [...selectedGroupIds].flatMap((groupId) => {
     const group = groupsById.get(groupId);
     return group ? collectGroupMemberNodeIds(design, group) : [];
   });
 
-  return memberIds.length > 0 ? new Set([...selection, ...memberIds]) : selection;
+  return memberIds.length > 0 ? new Set([...selectedNodeIds, ...memberIds]) : selectedNodeIds;
 };

@@ -232,7 +232,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     carry: undefined,
     selectedNodeIds: new Set(),
     selectedEdgeIds: new Set(),
-    selectedGroups: new Set(),
+    selectedGroupIds: new Set(),
     edgeFindings: new Map(),
     edgeBadges: new Map(),
     nodeFindings: new Map(),
@@ -296,7 +296,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     const tier = toDetailTier(loop.camera.zoom);
     renderBoard(board, projector, loop.camera, screen);
 
-    if (loop.design) renderGroups(groups, projector, loop.design, loop.selectedGroups);
+    if (loop.design) renderGroups(groups, projector, loop.design, loop.selectedGroupIds);
     else groups.clear();
 
     /*
@@ -366,7 +366,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * fading in on a card that is not drawing one.
      */
     const highlighted = loop.design
-      ? collectHighlightedNodeIds(loop.design, loop.selectedNodeIds, loop.selectedGroups)
+      ? collectHighlightedNodeIds(loop.design, loop.selectedNodeIds, loop.selectedGroupIds)
       : loop.selectedNodeIds;
     const hoveredCard = getHoveredNodeId(loop.hovered);
     /*
@@ -422,7 +422,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       projector,
       renderables,
       loop.design
-        ? collectHighlightedNodeIds(loop.design, loop.selectedNodeIds, loop.selectedGroups)
+        ? collectHighlightedNodeIds(loop.design, loop.selectedNodeIds, loop.selectedGroupIds)
         : loop.selectedNodeIds,
       getHoveredNodeId(loop.hovered),
       loop.nodeFindings,
