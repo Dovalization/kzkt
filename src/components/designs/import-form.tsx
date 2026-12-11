@@ -13,7 +13,6 @@ import { buildLayeredLayout } from "@/board/auto-layout";
 import { components } from "@/components/canvas/registry";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { writeUnsavedDesign } from "@/design/storage/unsaved";
 import { plural } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 import { createScratchDesignFrom } from "@/workspace/storage/scratch";
@@ -218,12 +217,13 @@ interface ImportFormProps {
 }
 
 /**
- * Where a confirmed import goes: a workspace, with who its first commit says wrote it (see
- * `NewDesign`), or a visitor's tab (ADR-046).
+ * Where a confirmed import goes, with who its first commit says wrote it (see `NewDesign`): the
+ * shared store for a visitor, or the account's own (ADR-047).
  */
-export type ImportHome =
-  | { kind: "workspace"; store: LocalStore; author: { name: string; email: string } }
-  | { kind: "unsaved" };
+export interface ImportHome {
+  store: LocalStore;
+  author: { name: string; email: string };
+}
 
 /**
  * How long the input has to settle before it is read.
@@ -359,24 +359,13 @@ export function ImportForm({ home }: ImportFormProps) {
       const workload = preview.workload ?? buildDefaultWorkload(entryNodeId);
 
       try {
-        const workspaceId = home.kind === "workspace" ? home.store.workspaceId : undefined;
-        const taken = await readTakenNames(workspaceId);
-        const { name, design } = buildImportedDesign({
+        const taken = await readTakenNames(home.store.workspaceId);
+        const { design } = buildImportedDesign({
           design: preview.design,
           hasOwnTitle: source === "design",
           isTaken: (candidate) => taken.has(candidate),
           drawRandom: Math.random,
         });
-
-        if (home.kind === "unsaved") {
-          const saved = writeUnsavedDesign(window.sessionStorage, name, { design, workload });
-          if (!saved.success) {
-            setError(saved.message);
-            return;
-          }
-          router.push(sceneHref.unsavedDesign(name));
-          return;
-        }
 
         const created = await createScratchDesignFrom(home.store.workspaceId, {
           design,

@@ -19,8 +19,8 @@ interface NewDesignPageProps {
 }
 
 /**
- * Public (ADR-046). The session says where the design is kept: the workspace for a signed-in user,
- * the tab for a visitor.
+ * Public. The session says where the design is kept: the account's own store, or the shared store
+ * for a visitor (ADR-047).
  */
 export default async function NewDesignPage({ searchParams }: NewDesignPageProps) {
   const parsed = SearchParams.safeParse(await searchParams);
@@ -28,9 +28,7 @@ export default async function NewDesignPage({ searchParams }: NewDesignPageProps
   const { starter } = parsed.data;
   if (starter !== undefined && !loadScenarioRegistry().has(starter)) notFound();
 
-  const home = await requireSessionHome();
-  const workspace =
-    home.kind === "account" ? { store: home.store, author: home.author } : undefined;
+  const { store, author } = await requireSessionHome();
 
-  return <StartDesign starterId={starter} workspace={workspace} />;
+  return <StartDesign starterId={starter} store={store} author={author} />;
 }

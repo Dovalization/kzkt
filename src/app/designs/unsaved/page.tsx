@@ -1,24 +1,9 @@
+import { redirect } from "next/navigation";
+
 import { sceneHref } from "@/app/scenes";
-import { AccountPanel } from "@/components/auth/account-panel";
-import { UnsavedDesignList } from "@/components/designs/unsaved-design-list";
-import { PageHeading, PageShell } from "@/components/ui/page-shell";
+import { SHARED_STORE } from "@/workspace/local-store";
 
-import type { Metadata } from "next";
-
-export const metadata: Metadata = {
-  title: "Designs in this tab",
-};
-
-/** Public (ADR-046). With nothing in the tab it is still this page, and never a redirect. */
+/** A visitor's designs were in the tab until ADR-047. They are in the shared store now. */
 export default function UnsavedDesignsPage() {
-  return (
-    <PageShell account={<AccountPanel />}>
-      <PageHeading
-        back={{ href: sceneHref.menu(), label: "Home" }}
-        title="Designs in this tab"
-        lede="This tab keeps these designs until it closes. Sign in to keep a design, or download it."
-      />
-      <UnsavedDesignList />
-    </PageShell>
-  );
+  redirect(sceneHref.localStore(SHARED_STORE.addressSegment));
 }

@@ -2,11 +2,11 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toDesignDocument } from "kzkt/design/format/document";
 import { toDesignText } from "kzkt/design/format/text";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ImportForm, type ImportHome } from "@/components/designs/import-form";
-import { titleFromName } from "@/design/design-name";
-import { listUnsavedDesigns, writeUnsavedDesign } from "@/design/storage/unsaved";
+import { SHARED_STORE } from "@/workspace/local-store";
+import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 
 import type { Design } from "kzkt/design/design";
 import type { WorkloadInput } from "kzkt/simulation/workload";
@@ -24,9 +24,12 @@ vi.mock("@/workspace/storage/scratch", () => ({ createScratchDesignFrom }));
 /** Whose commit the created repository carries — this form makes one now. */
 const AUTHOR = { name: "Ada", email: "ada@example.test" };
 const WORKSPACE_HOME: ImportHome = {
-  kind: "workspace",
   store: { workspaceId: "test-workspace", addressSegment: "ada" },
   author: AUTHOR,
+};
+const VISITOR_HOME: ImportHome = {
+  store: SHARED_STORE,
+  author: { name: "KZKT user", email: "noreply@kzkt.invalid" },
 };
 
 /**
@@ -101,6 +104,10 @@ const TRACE_WITH_A_WAIT = JSON.stringify({
       },
     ]),
   ],
+});
+
+beforeEach(() => {
+  createScratchDesignFrom.mockClear();
 });
 
 describe("ImportForm", () => {
@@ -238,21 +245,20 @@ describe("ImportForm", () => {
     expect(daemonSets).toHaveTextContent("DaemonSet/otel-collector");
   });
 
-  it("draws a name for a manifest set in a visitor's tab, and titles it by the name", async () => {
-    window.sessionStorage.clear();
+  it("draws a name for a visitor's manifest set in the shared store, and titles it by the name", async () => {
     const user = userEvent.setup();
-    render(<ImportForm home={{ kind: "unsaved" }} />);
+    render(<ImportForm home={VISITOR_HOME} />);
 
     await user.click(screen.getByRole("textbox"));
     await user.paste(GUESSED_MANIFESTS);
     await user.click(await screen.findByRole("button", { name: /save and open/i }));
 
     await waitFor(() => {
-      expect(listUnsavedDesigns(window.sessionStorage)).toHaveLength(1);
+      expect(createScratchDesignFrom).toHaveBeenCalledTimes(1);
     });
-    const [kept] = listUnsavedDesigns(window.sessionStorage);
-    expect(kept?.name).toMatch(/^[a-z]+-[a-z]+$/);
-    expect(kept?.title).toBe(titleFromName(kept?.name ?? ""));
+    const [workspaceId, scratch] = createScratchDesignFrom.mock.calls[0] ?? [];
+    expect(workspaceId).toBe(SHARED_STORE.workspaceId);
+    expect((scratch as { design: Design }).design.title).toMatch(/^[A-Z][a-z]+ [a-z]+$/);
   });
 
   it("says nothing about objects left out when the import placed each one", async () => {
@@ -403,52 +409,32 @@ describe("ImportForm", () => {
     };
 
     describe("for a visitor", () => {
-      beforeEach(() => {
-        window.sessionStorage.clear();
-        createScratchDesignFrom.mockClear();
-      });
-      afterEach(() => {
-        vi.restoreAllMocks();
-      });
-
-      it("is kept in the tab under its own title, and no workspace is written", async () => {
-        const user = await pasteDesignFile(checkoutText, { kind: "unsaved" });
+      it("is kept in the shared store under its own title", async () => {
+        const user = await pasteDesignFile(checkoutText, VISITOR_HOME);
         await user.click(await screen.findByRole("button", { name: /save and open/i }));
 
         await waitFor(() => {
-          expect(listUnsavedDesigns(window.sessionStorage)).toEqual([
-            { name: "checkout", title: "Checkout" },
-          ]);
+          expect(createScratchDesignFrom).toHaveBeenCalledWith(
+            SHARED_STORE.workspaceId,
+            expect.objectContaining({ design: expect.objectContaining({ title: "Checkout" }) }),
+          );
         });
-        expect(createScratchDesignFrom).not.toHaveBeenCalled();
       });
 
-      it("takes a number when the tab already has a design of that name", async () => {
-        writeUnsavedDesign(window.sessionStorage, "checkout", { design: checkout, workload: peak });
-        const user = await pasteDesignFile(checkoutText, { kind: "unsaved" });
+      it("takes a number when the store already has a design of that name", async () => {
+        const store = { workspaceId: "import-visitor-taken", addressSegment: "public" };
+        await initRepository(store.workspaceId, "local-held");
+        await writeFile(store.workspaceId, "local-held", "checkout.design.yaml", checkoutText);
+
+        const user = await pasteDesignFile(checkoutText, { store, author: VISITOR_HOME.author });
         await user.click(await screen.findByRole("button", { name: /save and open/i }));
 
         await waitFor(() => {
-          expect(listUnsavedDesigns(window.sessionStorage)).toContainEqual({
-            name: "checkout-2",
-            title: "Checkout 2",
-          });
+          expect(createScratchDesignFrom).toHaveBeenCalledWith(
+            store.workspaceId,
+            expect.objectContaining({ design: expect.objectContaining({ title: "Checkout 2" }) }),
+          );
         });
-      });
-
-      it("says in the form that a full tab refused it, and stays on the form", async () => {
-        const user = await pasteDesignFile(checkoutText, { kind: "unsaved" });
-        vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-          throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
-        });
-        await user.click(await screen.findByRole("button", { name: /save and open/i }));
-
-        expect(
-          await screen.findByText(
-            "This tab has no room left to keep the design. Download it to keep a copy.",
-          ),
-        ).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: /save and open/i })).toBeInTheDocument();
       });
     });
 

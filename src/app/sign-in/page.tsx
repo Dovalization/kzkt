@@ -46,8 +46,8 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
       <div className="flex flex-col gap-2">
         <h1 className="text-xl font-medium">Sign in</h1>
         <p className="text-base leading-relaxed text-muted-foreground">
-          Sign in to keep your designs. Without an account, a design lives in its tab until the tab
-          closes.
+          Sign in to keep designs that only your account opens. Without an account, a design is kept
+          in this browser, and anybody who uses this browser can open it.
         </p>
       </div>
 

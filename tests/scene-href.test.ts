@@ -12,11 +12,6 @@ describe("the addresses of a design with no account", () => {
     expect(sceneHref.newDesign("a b&c")).toBe("/designs/new?starter=a%20b%26c");
   });
 
-  it("keeps a visitor's designs under /designs/unsaved", () => {
-    expect(sceneHref.unsavedDesigns()).toBe("/designs/unsaved");
-    expect(sceneHref.unsavedDesign("brave-otter")).toBe("/designs/unsaved/brave-otter");
-  });
-
   it("addresses a design in this browser by its store and its name, which can nest", () => {
     expect(sceneHref.localStore("public")).toBe("/designs/local/public");
     expect(sceneHref.localDesign("ada", "systems/checkout")).toBe(

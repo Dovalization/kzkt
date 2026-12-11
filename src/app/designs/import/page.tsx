@@ -18,18 +18,16 @@ export const metadata: Metadata = {
  * questions and this page doesn't pick a favorite: Kubernetes says what's
  * deployed, a trace says what's actually calling what right now.
  *
- * Open with no account (ADR-046). The session decides only where the import goes: an account's
- * workspace, with its author for the first commit, or a visitor's tab.
+ * Open with no account. The session decides only where the import goes: the account's own store,
+ * or the shared store for a visitor (ADR-047).
  */
 export default async function ImportPage() {
   const sessionHome = await requireSessionHome();
-  const isAccount = sessionHome.kind === "account";
-  const home: ImportHome = isAccount
-    ? { kind: "workspace", store: sessionHome.store, author: sessionHome.author }
-    : { kind: "unsaved" };
-  const back = isAccount
-    ? { href: sceneHref.designs(), label: "All designs" }
-    : { href: sceneHref.menu(), label: "Home" };
+  const home: ImportHome = { store: sessionHome.store, author: sessionHome.author };
+  const back =
+    sessionHome.kind === "account"
+      ? { href: sceneHref.designs(), label: "All designs" }
+      : { href: sceneHref.menu(), label: "Home" };
 
   /*
    * `PageShell` like every other route, which it was not until 2026-09-04.

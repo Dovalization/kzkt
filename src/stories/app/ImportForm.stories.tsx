@@ -24,7 +24,6 @@ const meta = {
   tags: ["autodocs"],
   args: {
     home: {
-      kind: "workspace",
       store: { workspaceId: "story-import", addressSegment: "ada" },
       author: { name: "Ada Lovelace", email: "ada@example.com" },
     },
@@ -200,7 +199,6 @@ export const PartiallyMapped: Story = {
 export const Opens: Story = {
   args: {
     home: {
-      kind: "workspace",
       store: { workspaceId: "story-import-opens", addressSegment: "ada" },
       author: { name: "Ada Lovelace", email: "ada@example.com" },
     },

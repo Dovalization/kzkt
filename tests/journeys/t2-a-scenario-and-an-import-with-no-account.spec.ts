@@ -5,13 +5,12 @@ import { DESIGN_FILES, emptyWorkspace, expectEmptyWorkspace, waitForBoard } from
 import type { Page } from "@playwright/test";
 
 /**
- * A scenario and an import with no account (ADR-046, Phase 71). A visitor's attempt and a
- * visitor's import are kept in the tab, as a visitor's design is.
+ * A scenario and an import with no account. A visitor's attempt is kept in the tab (ADR-046), and
+ * a visitor's import goes to the store this browser shares, as a visitor's design does (ADR-047).
  */
 
 const SCENARIO = "/scenarios/checkout.fan-out";
 const SCENARIO_TITLE = "The checkout that retries itself down";
-const FULL_TAB = "This tab has no room left to keep the design. Download it to keep a copy.";
 
 const firstNodeReplicas = (page: Page): Promise<number | undefined> =>
   page.evaluate(() => window.designStore?.getState().design.nodes[0]?.replicas);
@@ -92,42 +91,17 @@ test.describe("a visitor", () => {
     await waitForBoard(page);
     await page.getByRole("link", { name: "New design from this example" }).click();
 
-    await expect(page).toHaveURL("/designs/unsaved/the-checkout-that-retries-itself-down");
+    await expect(page).toHaveURL("/designs/local/public/the-checkout-that-retries-itself-down");
     await waitForBoard(page);
     await expect(page.getByText("Retries with no timeout").first()).toBeVisible();
     await expect(page.getByText("Objectives")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Submit", exact: true })).toHaveCount(0);
   });
 
-  test("imports a design file into the tab, named by its title", async ({ page }) => {
+  test("imports a design file into the shared store, named by its title", async ({ page }) => {
     await importDesignFile(page);
 
-    await expect(page).toHaveURL("/designs/unsaved/checkout-synchronous-payment");
+    await expect(page).toHaveURL("/designs/local/public/checkout-synchronous-payment");
     await waitForBoard(page);
-    await expect(page.getByText("This tab only")).toBeVisible();
-  });
-
-  test("reads why a full tab refused an import, and stays on the form", async ({ page }) => {
-    await page.goto("/designs/import");
-    await page.evaluate(() => {
-      // Halves the block on each refusal, so the tab ends with no room for even one character.
-      const fill = (index: number, size: number): void => {
-        if (size < 1) return;
-        try {
-          sessionStorage.setItem(`filler-${index.toString()}`, "x".repeat(size));
-          fill(index + 1, size);
-        } catch {
-          fill(index, Math.floor(size / 2));
-        }
-      };
-      fill(0, 512 * 1024);
-    });
-
-    await page.getByRole("radio", { name: /Design file/ }).click();
-    await page.locator('input[type="file"]').setInputFiles(DESIGN_FILES.checkoutSync);
-    await page.getByRole("button", { name: /save and open/i }).click();
-
-    await expect(page.getByText(FULL_TAB)).toBeVisible();
-    await expect(page).toHaveURL("/designs/import");
   });
 });

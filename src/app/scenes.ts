@@ -221,9 +221,6 @@ export const sceneHref = {
     starterId === undefined
       ? "/designs/new"
       : `/designs/new?starter=${encodeURIComponent(starterId)}`,
-  /** The designs this tab keeps for a visitor (ADR-046). */
-  unsavedDesigns: () => "/designs/unsaved",
-  unsavedDesign: (name: string) => `/designs/unsaved/${encodeURIComponent(name)}`,
   /**
    * Repositories on one server.
    *

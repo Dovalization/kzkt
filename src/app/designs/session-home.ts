@@ -10,10 +10,15 @@ import { parseStoreSegment, SHARED_STORE, toAccountStore } from "@/workspace/loc
 import type { LocalStore } from "@/workspace/local-store";
 import type { CommitAuthor } from "@/workspace/storage/history";
 
-/** Who reads a page that makes or lists designs: a visitor, or an account with its store. */
-export type SessionHome =
-  | { kind: "visitor"; author: CommitAuthor }
-  | { kind: "account"; store: LocalStore; author: CommitAuthor };
+/**
+ * Who reads a page that makes or lists designs, and where their new designs go: the shared store
+ * for a visitor, and "My local designs" for an account. ADR-047
+ */
+export interface SessionHome {
+  kind: "visitor" | "account";
+  store: LocalStore;
+  author: CommitAuthor;
+}
 
 /**
  * The home of the session that reads a page. A session from before ADR-047 has no login, so it has
@@ -21,7 +26,9 @@ export type SessionHome =
  */
 export const requireSessionHome = async (): Promise<SessionHome> => {
   const session = await auth();
-  if (!session?.user?.id) return { kind: "visitor", author: toCommitAuthor({}) };
+  if (!session?.user?.id) {
+    return { kind: "visitor", store: SHARED_STORE, author: toCommitAuthor({}) };
+  }
   if (session.login === undefined) redirect("/sign-in");
 
   return {
@@ -32,7 +39,7 @@ export const requireSessionHome = async (): Promise<SessionHome> => {
 };
 
 /** The account's home, for a page that has nothing for a visitor. */
-export const requireAccountHome = async (): Promise<Extract<SessionHome, { kind: "account" }>> => {
+export const requireAccountHome = async (): Promise<SessionHome> => {
   const home = await requireSessionHome();
   if (home.kind === "visitor") redirect("/sign-in");
   return home;

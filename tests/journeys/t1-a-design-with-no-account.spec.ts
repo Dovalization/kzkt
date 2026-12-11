@@ -7,12 +7,12 @@ import { emptyWorkspace, expectEmptyWorkspace, waitForBoard } from "./workspace"
 import type { Page } from "@playwright/test";
 
 /**
- * A design with no account (ADR-046, Phase 70). A visitor starts a design, and the tab keeps it
- * across a reload until the tab closes. A signed-in user starts one in the workspace.
+ * A design with no account (ADR-047). A visitor starts a design in the store this browser shares,
+ * and every tab of the browser opens it. A signed-in user starts one in "My local designs".
  */
 
-const UNSAVED_ADDRESS = /\/designs\/unsaved\/[a-z]+-[a-z]+$/;
-const STARTER_ADDRESS = "/designs/unsaved/the-checkout-that-retries-itself-down";
+const SHARED_ADDRESS = /\/designs\/local\/public\/[a-z]+-[a-z]+$/;
+const STARTER_ADDRESS = "/designs/local/public/the-checkout-that-retries-itself-down";
 
 const firstNodeReplicas = (page: Page): Promise<number | undefined> =>
   page.evaluate(() => window.designStore?.getState().design.nodes[0]?.replicas);
@@ -41,51 +41,55 @@ test.describe("a visitor", () => {
   test("starts a design from the menu, and Back returns to the menu", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("link", { name: /^New design/ }).click();
-    await expect(page).toHaveURL(UNSAVED_ADDRESS);
+    await expect(page).toHaveURL(SHARED_ADDRESS);
     await waitForBoard(page);
-    await expect(page.getByText("This tab only")).toBeVisible();
 
     await page.goBack();
     await expect(page).toHaveURL(/\/$/);
   });
 
-  test("keeps an edit across a reload made at once", async ({ page }) => {
+  test("keeps an edit across a reload once the bar says it is in the working tree", async ({
+    page,
+  }) => {
     await page.goto("/designs/new");
-    await expect(page).toHaveURL(UNSAVED_ADDRESS);
+    await expect(page).toHaveURL(SHARED_ADDRESS);
     await waitForBoard(page);
 
     const before = (await firstNodeReplicas(page)) ?? 0;
     await addReplicas(page, 2);
+    await expect(page.getByRole("button", { name: "Uncommitted — main" })).toBeVisible();
     await page.reload();
     await waitForBoard(page);
 
     expect(await firstNodeReplicas(page)).toBe(before + 2);
   });
 
-  test("finds the design in another tab is not there", async ({ page, context }) => {
+  test("opens the design in another tab of this browser", async ({ page, context }) => {
     await page.goto("/designs/new");
-    await expect(page).toHaveURL(UNSAVED_ADDRESS);
+    await expect(page).toHaveURL(SHARED_ADDRESS);
+    await waitForBoard(page);
     const address = new URL(page.url()).pathname;
 
     const other = await context.newPage();
     await other.goto(address);
-    await expect(
-      other.getByText("This design is kept in another tab, and it is not saved."),
-    ).toBeVisible();
-    await expect(
-      other.getByText("A new tab starts with nothing. Go back to the tab where you made it."),
-    ).toBeVisible();
+    await waitForBoard(other);
     await other.close();
   });
 
-  test("sees the design in the list of this tab", async ({ page }) => {
+  test("sees the design in the list of the shared store", async ({ page }) => {
     await page.goto("/designs/new");
-    await expect(page).toHaveURL(UNSAVED_ADDRESS);
+    await expect(page).toHaveURL(SHARED_ADDRESS);
     await waitForBoard(page);
-    const title = await page.evaluate(() => window.designStore?.getState().design.title);
+    const name = new URL(page.url()).pathname.split("/").at(-1) ?? "no name";
 
-    await page.goto("/designs/unsaved");
-    await expect(page.getByRole("link", { name: new RegExp(title ?? "no title") })).toBeVisible();
+    await page.goto("/designs/local/public");
+    await expect(page.getByRole("link", { name })).toBeVisible();
+  });
+
+  test("follows an address from before ADR-047 to the shared store", async ({ page }) => {
+    await page.goto("/designs/unsaved/brave-otter");
+    await expect(page).toHaveURL(/\/designs\/local\/public\/brave-otter$/);
+    await expect(page.getByText("This browser has no design called brave-otter.")).toBeVisible();
   });
 
   test("starts from an example, named by its title", async ({ page }) => {
@@ -100,6 +104,8 @@ test.describe("a visitor", () => {
     await expect(page).toHaveURL(new RegExp(`${STARTER_ADDRESS}$`));
     await waitForBoard(page);
 
+    await page.getByRole("button", { name: /— main$/ }).click();
+    await page.getByRole("button", { name: "Export design file" }).click();
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download" }).click();
     const file = await download;
@@ -151,14 +157,14 @@ test.describe("a visitor", () => {
 
     await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible();
     await expect(page.getByText(/TypeError/)).toBeVisible();
-    await expect(page.getByText(/This tab keeps your edits as you make them/)).toBeVisible();
+    await expect(page.getByText(/Your edits are saved as you make them/)).toBeVisible();
     await expect(page.getByRole("link", { name: "Home" })).toBeVisible();
   });
 
   test("reads a long title cut short at 1,024 px, clear of every control", async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 800 });
     await page.goto("/designs/new");
-    await expect(page).toHaveURL(UNSAVED_ADDRESS);
+    await expect(page).toHaveURL(SHARED_ADDRESS);
     await waitForBoard(page);
     await page.evaluate(() => {
       window.designStore
@@ -184,7 +190,7 @@ test.describe("a visitor", () => {
   });
 
   test("is still sent to sign in from every other route", async ({ page }) => {
-    for (const path of ["/designs", "/connections"]) {
+    for (const path of ["/designs", "/connections", "/designs/local/ada"]) {
       await page.goto(path);
       await expect(page).toHaveURL(/\/sign-in\?callbackUrl=/);
     }

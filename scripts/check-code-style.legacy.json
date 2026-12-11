@@ -518,9 +518,6 @@
       "newId": 1,
       "startingDesign": 1
     },
-    "src/components/designs/unsaved-design-list.tsx": {
-      "keysOfTab": 1
-    },
     "src/components/ui/dialog.tsx": {
       "confirm": 1,
       "confirmOnEnter": 1
