@@ -281,7 +281,6 @@
       "findBendingViaPoints": 1,
       "HANDLE_CLEARANCE": 1,
       "isHorizontal": 2,
-      "SEGMENT_HANDLE_RADIUS": 1,
       "via": 2
     },
     "src/board/edge-geometry.ts": {

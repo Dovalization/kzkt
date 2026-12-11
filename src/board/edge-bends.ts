@@ -22,7 +22,7 @@ import type { Point, Projector } from "@/board/projection";
  */
 
 /** How big a segment handle is drawn, in screen pixels. Smaller than an end's. */
-export const SEGMENT_HANDLE_RADIUS = 4.5;
+export const SEGMENT_HANDLE_RADIUS_PX = 4.5;
 
 /**
  * How much room a segment needs before it offers a handle, in screen pixels.
@@ -32,7 +32,7 @@ export const SEGMENT_HANDLE_RADIUS = 4.5;
  * nothing, and the marks then pile into each other as the board zooms out.
  * Eight radii is enough that two adjacent handles never touch.
  */
-const HANDLE_CLEARANCE = SEGMENT_HANDLE_RADIUS * 8;
+const HANDLE_CLEARANCE = SEGMENT_HANDLE_RADIUS_PX * 8;
 
 /** What one corner of a slid segment becomes, in the edge's declared `via`. */
 export interface BendEnd {
