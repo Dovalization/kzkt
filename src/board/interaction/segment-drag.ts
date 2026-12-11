@@ -19,7 +19,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * A factory over the stores rather than free functions taking them, because all
  * three need the same four and the caller holds them once.
  */
-export const segmentDragging = ({
+export const createSegmentDragging = ({
   design,
   interaction,
   components,
@@ -34,7 +34,7 @@ export const segmentDragging = ({
   snappedGround: (point: Point) => Point | undefined;
 }) => {
   /** One of the segments an edge offers, as the handles stand right now. */
-  const segmentHandleAt = (edgeId: string, segment: number) => {
+  const getSegmentHandle = (edgeId: string, segment: number) => {
     const attachment = buildEdgeAttachments(design.getState().design, components).get(edgeId);
     if (!attachment) return undefined;
 
@@ -83,7 +83,7 @@ export const segmentDragging = ({
           ends: held,
         }
       : (() => {
-          const handle = segmentHandleAt(gesture.edgeId, gesture.segment);
+          const handle = getSegmentHandle(gesture.edgeId, gesture.segment);
           return handle ? withMovedSegment(declared, handle, across) : undefined;
         })();
     if (!written) return;
@@ -108,7 +108,7 @@ export const segmentDragging = ({
    * the drag found it, in one step, and a history full of "moved edge" followed
    * by "moved edge" never appears.
    */
-  const settleSegment = (
+  const releaseSegment = (
     gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "edgeSegment" }>,
   ) => {
     const document = design.getState().design;
@@ -131,5 +131,5 @@ export const segmentDragging = ({
     });
   };
 
-  return { dragSegment, settleSegment };
+  return { dragSegment, releaseSegment: releaseSegment };
 };

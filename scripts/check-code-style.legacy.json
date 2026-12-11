@@ -375,8 +375,6 @@
     },
     "src/board/interaction/segment-drag.ts": {
       "projector": 1,
-      "segmentDragging": 1,
-      "segmentHandleAt": 1,
       "snappedGround": 1
     },
     "src/board/interaction/viewport-controls.ts": {

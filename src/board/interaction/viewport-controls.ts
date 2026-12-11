@@ -32,7 +32,7 @@ import { buildClickOutcome } from "./click-target";
 import { getRightClickSelection, isInsideSelectionBounds } from "./context-target";
 import { boardCursor, hoveredAt } from "./hover-target";
 import { nodeCarrying } from "./node-carrying";
-import { segmentDragging } from "./segment-drag";
+import { createSegmentDragging } from "./segment-drag";
 import { buildCameraAfterWheel } from "./wheel-camera";
 
 import type { ClickTarget } from "./click-target";
@@ -899,7 +899,7 @@ export function attachViewportControls({
       return;
     }
 
-    if (gesture.kind === "edgeSegment") settleSegment(gesture);
+    if (gesture.kind === "edgeSegment") releaseSegment(gesture);
 
     setGesture({ kind: "idle" });
 
@@ -936,7 +936,7 @@ export function attachViewportControls({
     components,
   });
 
-  const { dragSegment, settleSegment } = segmentDragging({
+  const { dragSegment, releaseSegment } = createSegmentDragging({
     design,
     interaction,
     components,
