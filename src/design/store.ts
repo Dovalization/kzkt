@@ -1,5 +1,10 @@
 import { applyCommand, applyCommands } from "kzkt/design/commands";
-import { type DirtySet, emptyDirty, mergeDirty, wholeDesignDirty } from "kzkt/design/dirty-set";
+import {
+  buildEmptyDirtySet,
+  buildWholeDesignDirtySet,
+  type DirtySet,
+  mergeDirty,
+} from "kzkt/design/dirty-set";
 import { nodeById } from "kzkt/design/lookup";
 import { normaliseParamCommand } from "kzkt/design/param-command";
 import { createStore, type StoreApi } from "zustand/vanilla";
@@ -343,7 +348,7 @@ export function createDesignStore(
       undoable: [],
       redoable: [],
       coalesceKey: undefined,
-      dirty: emptyDirty(),
+      dirty: buildEmptyDirtySet(),
       readOnly,
       locks: new Map(),
       selfConnectionId: null,
@@ -480,13 +485,16 @@ export function createDesignStore(
           coalesceKey: undefined,
           // Everything on screen is stale, including whatever the outgoing
           // design had drawn.
-          dirty: mergeDirty(wholeDesignDirty(get().design), wholeDesignDirty(design)),
+          dirty: mergeDirty(
+            buildWholeDesignDirtySet(get().design),
+            buildWholeDesignDirtySet(design),
+          ),
         });
       },
 
       takeDirty: () => {
         const { dirty } = get();
-        set({ dirty: emptyDirty() });
+        set({ dirty: buildEmptyDirtySet() });
         return dirty;
       },
     };

@@ -6,7 +6,7 @@ import {
   requireNode,
   withInserted,
 } from "./command-result";
-import { type DirtySet, dirtySet, emptyDirty, mergeDirty } from "./dirty-set";
+import { buildDirtySet, buildEmptyDirtySet, type DirtySet, mergeDirty } from "./dirty-set";
 import {
   addEdge,
   eraseRoutes,
@@ -73,7 +73,7 @@ const addNode = (design: Design, command: CommandWithOp<"addNode">): CommandResu
 
   return {
     design: command.layout ? writeLayout(withNode, command.node.id, command.layout) : withNode,
-    dirty: dirtySet({ nodes: new Set([command.node.id]) }),
+    dirty: buildDirtySet({ nodes: new Set([command.node.id]) }),
     inverse: { op: "removeNode", nodeId: command.node.id },
   };
 };
@@ -132,7 +132,7 @@ const removeNode = (design: Design, command: CommandWithOp<"removeNode">): Comma
   return {
     design: withoutLayoutHint(eraseRoutes(withoutNode, orphanedIds), command.nodeId),
     inverse: { op: "batch", label: `restored ${command.nodeId}`, commands: restore },
-    dirty: dirtySet({
+    dirty: buildDirtySet({
       // The nodes at the far end of each cascaded edge repaint too — their
       // ports are free now. `removeEdge` has always marked both ends; the
       // cascade quietly did not, which would have left a connected-looking
@@ -161,7 +161,7 @@ const setComponent = (design: Design, command: CommandWithOp<"setComponent">): C
       component: command.component,
     })),
     // The ports of a component are its own, so each edge of the node repaints.
-    dirty: dirtySet({
+    dirty: buildDirtySet({
       nodes: new Set([command.nodeId]),
       edges: new Set(
         design.edges
@@ -193,7 +193,7 @@ const setParam = (design: Design, command: CommandWithOp<"setParam">): CommandRe
       ...withoutFieldProvenance(each, command.key),
       params: { ...each.params, [command.key]: command.value },
     })),
-    dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
+    dirty: buildDirtySet({ nodes: new Set([command.nodeId]) }),
   };
 };
 
@@ -229,7 +229,7 @@ const unsetParam = (design: Design, command: CommandWithOp<"unsetParam">): Comma
       const { params, ...withoutParams } = unmarked;
       return kept.length === 0 ? withoutParams : { ...unmarked, params: Object.fromEntries(kept) };
     }),
-    dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
+    dirty: buildDirtySet({ nodes: new Set([command.nodeId]) }),
   };
 };
 
@@ -246,7 +246,7 @@ const setProvenance = (design: Design, command: CommandWithOp<"setProvenance">):
       ...each,
       provenance: { ...each.provenance, [command.field]: { source: command.source } },
     })),
-    dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
+    dirty: buildDirtySet({ nodes: new Set([command.nodeId]) }),
   };
 };
 
@@ -264,7 +264,7 @@ const unsetProvenance = (
       field: command.field,
     }),
     design: mapNode(design, command.nodeId, (each) => withoutFieldProvenance(each, command.field)),
-    dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
+    dirty: buildDirtySet({ nodes: new Set([command.nodeId]) }),
   };
 };
 
@@ -285,7 +285,7 @@ const setReplicas = (design: Design, command: CommandWithOp<"setReplicas">): Com
       ...withoutFieldProvenance(each, "replicas"),
       replicas: command.replicas,
     })),
-    dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
+    dirty: buildDirtySet({ nodes: new Set([command.nodeId]) }),
     inverse: restoringProvenance(node, "replicas", {
       op: "setReplicas",
       nodeId: command.nodeId,
@@ -312,7 +312,7 @@ const setAutoscale = (design: Design, command: CommandWithOp<"setAutoscale">): C
       ...node,
       autoscale: command.autoscale,
     })),
-    dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
+    dirty: buildDirtySet({ nodes: new Set([command.nodeId]) }),
     inverse:
       previous === undefined
         ? { op: "unsetAutoscale", nodeId: command.nodeId }
@@ -335,7 +335,7 @@ const setObserved = (design: Design, command: CommandWithOp<"setObserved">): Com
     design: mapNode(design, command.nodeId, ({ observed: _replaced, ...node }) =>
       Object.keys(stated).length === 0 ? node : { ...node, observed: stated },
     ),
-    dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
+    dirty: buildDirtySet({ nodes: new Set([command.nodeId]) }),
     inverse: { op: "setObserved", nodeId: command.nodeId, observed: previous ?? {} },
   };
 };
@@ -360,7 +360,7 @@ const unsetAutoscale = (
       const { autoscale, ...withoutAutoscale } = node;
       return withoutAutoscale;
     }),
-    dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
+    dirty: buildDirtySet({ nodes: new Set([command.nodeId]) }),
     inverse:
       previous === undefined
         ? { op: "unsetAutoscale", nodeId: command.nodeId }
@@ -392,7 +392,7 @@ const setNodeLabel = (design: Design, command: CommandWithOp<"setNodeLabel">): C
         ? { op: "unsetNodeLabel", nodeId: command.nodeId }
         : { op: "setNodeLabel", nodeId: command.nodeId, label: previous },
     design: mapNode(design, command.nodeId, (node) => ({ ...node, label })),
-    dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
+    dirty: buildDirtySet({ nodes: new Set([command.nodeId]) }),
   };
 };
 
@@ -422,7 +422,7 @@ const unsetNodeLabel = (
       const { label, ...withoutLabel } = node;
       return withoutLabel;
     }),
-    dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
+    dirty: buildDirtySet({ nodes: new Set([command.nodeId]) }),
   };
 };
 
@@ -462,7 +462,7 @@ const setGroup = (design: Design, command: CommandWithOp<"setGroup">): CommandRe
         ? groups.map((candidate) => (candidate.id === group.id ? group : candidate))
         : withInserted(groups, group, command.index),
     },
-    dirty: dirtySet({
+    dirty: buildDirtySet({
       nodes: new Set(moved.filter(isNode)),
       groups: new Set([group.id, ...moved.filter((child) => !isNode(child))]),
     }),
@@ -499,7 +499,7 @@ const setTitle = (design: Design, command: CommandWithOp<"setTitle">): CommandRe
 
   return {
     design: { ...design, title },
-    dirty: emptyDirty(),
+    dirty: buildEmptyDirtySet(),
     inverse: { op: "setTitle", title: design.title },
   };
 };
@@ -539,7 +539,7 @@ const removeGroup = (design: Design, command: CommandWithOp<"removeGroup">): Com
       design,
       groups.filter((group) => group.id !== command.groupId).map(withoutDeletedGroup),
     ),
-    dirty: dirtySet({
+    dirty: buildDirtySet({
       groups: new Set([
         command.groupId,
         ...evicted.map((group) => group.id),
@@ -562,7 +562,7 @@ const move = (design: Design, command: CommandWithOp<"move">): CommandResult => 
 
   return {
     design: writeLayout(design, command.nodeId, command.to),
-    dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
+    dirty: buildDirtySet({ nodes: new Set([command.nodeId]) }),
     // No previous hint means this node was auto-laid-out, and putting it back
     // means removing the key rather than pinning it where it happened to be.
     inverse: previous
@@ -578,7 +578,7 @@ const unsetLayout = (design: Design, command: CommandWithOp<"unsetLayout">): Com
 
   return {
     design: withoutLayoutHint(design, command.nodeId),
-    dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
+    dirty: buildDirtySet({ nodes: new Set([command.nodeId]) }),
     inverse: previous
       ? { op: "move", nodeId: command.nodeId, to: previous }
       : { op: "unsetLayout", nodeId: command.nodeId },
@@ -671,7 +671,7 @@ export function applyCommands(
         inverses: [result.inverse, ...accumulated.inverses],
       };
     },
-    { design, dirty: dirtySet({}), inverses: [] },
+    { design, dirty: buildDirtySet({}), inverses: [] },
   );
 
   return {

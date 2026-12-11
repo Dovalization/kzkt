@@ -7,7 +7,7 @@ import {
   withInserted,
 } from "./command-result";
 import { type Design, Edge, type EdgePatch, type EdgeRoute } from "./design";
-import { dirtySet, edgeDirty } from "./dirty-set";
+import { buildDirtySet, buildEdgeDirtySet } from "./dirty-set";
 import { clearingProvenance, withoutEntries } from "./provenance";
 
 import type { Command } from "./history";
@@ -38,7 +38,7 @@ export const addEdge = (design: Design, command: CommandWithOp<"addEdge">): Comm
 
   return {
     design: { ...design, edges: withInserted(design.edges, command.edge, command.index) },
-    dirty: edgeDirty(command.edge),
+    dirty: buildEdgeDirtySet(command.edge),
     inverse: { op: "removeEdge", edgeId: command.edge.id },
   };
 };
@@ -61,7 +61,7 @@ export const removeEdge = (design: Design, command: CommandWithOp<"removeEdge">)
       { ...design, edges: design.edges.filter((candidate) => candidate.id !== command.edgeId) },
       new Set([command.edgeId]),
     ),
-    dirty: edgeDirty(edge),
+    dirty: buildEdgeDirtySet(edge),
     inverse: route
       ? {
           op: "batch",
@@ -139,7 +139,7 @@ export const patchEdge = (design: Design, command: CommandWithOp<"patchEdge">): 
     },
     // Rewiring dirties four nodes, not two: the ends it left as well as the
     // ends it arrived at.
-    dirty: edgeDirty(edge, next),
+    dirty: buildEdgeDirtySet(edge, next),
     inverse: { op: "patchEdge", edgeId: command.edgeId, patch: restore },
   };
 };
@@ -159,7 +159,7 @@ export const setEdgeRoute = (
 
   return {
     design: { ...design, routes: { ...design.routes, [command.edgeId]: command.route } },
-    dirty: dirtySet({ edges: new Set([command.edgeId]) }),
+    dirty: buildDirtySet({ edges: new Set([command.edgeId]) }),
     // No previous route means the generator owned this edge, and putting it
     // back means removing the key rather than pinning the shape it happened to
     // have — the same reasoning `move` gives for `unsetLayout`.
@@ -179,7 +179,7 @@ export const unsetEdgeRoute = (
 
   return {
     design: eraseRoutes(design, new Set([command.edgeId])),
-    dirty: dirtySet({ edges: new Set([command.edgeId]) }),
+    dirty: buildDirtySet({ edges: new Set([command.edgeId]) }),
     inverse: previous
       ? { op: "setEdgeRoute", edgeId: command.edgeId, route: previous }
       : { op: "unsetEdgeRoute", edgeId: command.edgeId },
@@ -233,7 +233,7 @@ export const reverseEdge = (
       edges: design.edges.map((each) => (each.id === command.edgeId ? reversed : each)),
       ...(reversedRoute ? { routes: { ...design.routes, [command.edgeId]: reversedRoute } } : {}),
     },
-    dirty: dirtySet({
+    dirty: buildDirtySet({
       edges: new Set([command.edgeId]),
       nodes: new Set([edge.from.node, edge.to.node]),
     }),

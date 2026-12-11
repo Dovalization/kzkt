@@ -1,5 +1,10 @@
 import { applyCommand } from "kzkt/design/commands";
-import { type DirtySet, emptyDirty, mergeDirty, wholeDesignDirty } from "kzkt/design/dirty-set";
+import {
+  buildEmptyDirtySet,
+  buildWholeDesignDirtySet,
+  type DirtySet,
+  mergeDirty,
+} from "kzkt/design/dirty-set";
 
 import { pendingHistory } from "./store";
 
@@ -64,7 +69,7 @@ export const reseededPatch = (
     undoable: [],
     redoable: [],
     coalesceKey: undefined,
-    dirty: mergeDirty(wholeDesignDirty(state.design), wholeDesignDirty(design)),
+    dirty: mergeDirty(buildWholeDesignDirtySet(state.design), buildWholeDesignDirtySet(design)),
   };
 };
 
@@ -136,7 +141,7 @@ export const replayedPatch = (
   if (edits.length === 0) return { patch: reseeded, replayed: [], dropped: [] };
 
   const {
-    dirty: seededDirty = emptyDirty(),
+    dirty: seededDirty = buildEmptyDirtySet(),
     history: seededHistory = [],
     persistedThrough: seededThrough = 0,
   } = reseeded;

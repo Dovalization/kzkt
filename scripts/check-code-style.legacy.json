@@ -406,12 +406,6 @@
       "ansi": 1,
       "plain": 1
     },
-    "packages/kzkt/src/design/dirty-set.ts": {
-      "dirtySet": 1,
-      "edgeDirty": 1,
-      "emptyDirty": 1,
-      "wholeDesignDirty": 1
-    },
     "packages/kzkt/src/design/edge-bounds.ts": {
       "withinBounds": 1
     },
