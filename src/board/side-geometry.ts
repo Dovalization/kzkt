@@ -373,7 +373,7 @@ export const SLOT_INSET = GRID_STEP;
  * How far apart two slots on one side sit, before the side runs out of room.
  *
  * The same step as `LANE_PITCH` and `STUB_PITCH`, and the same argument: two
- * marks a grid step apart read as two. It has to clear `PORT_RADIUS * 2` with
+ * marks a grid step apart read as two. It has to clear `DOT_RADIUS * 2` with
  * air to spare, and it does — a dot is sixteen units across, and the one under
  * the pointer doubles.
  */

@@ -16,7 +16,7 @@ import {
 import { CREST, crestCentre } from "@/board/node-geometry";
 import { BODY_GLYPH_RADIUS, cardBodyLayout } from "@/board/node-geometry";
 import { type ScreenRect } from "@/board/picking";
-import { PORT_RADIUS } from "@/board/port-geometry";
+import { DOT_RADIUS } from "@/board/port-geometry";
 import { type Camera, createProjector, DEFAULT_CAMERA } from "@/board/projection";
 
 import { easeOutBack } from "./animation/easing";
@@ -898,11 +898,11 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
            *
            * Lucide pads its 24-unit box, so a plus drawn at radius r spans
            * closer to 1.2r than 2r. Sizing against the dot rather than against
-           * `PORT_RADIUS` is what keeps that from reading as a speck.
+           * `DOT_RADIUS` is what keeps that from reading as a speck.
            */
           radius: Math.max(
             1,
-            PORT_RADIUS *
+            DOT_RADIUS *
               PORT_HOVER_GROWTH *
               GROW_GLYPH_FILL *
               projector.getScaleAt(at) *

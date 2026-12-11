@@ -12,7 +12,7 @@ import {
 import { type EdgeMarkKind, type FlowTrack, flowTracks } from "@/board/edge-marks";
 import { PENDING_EDGE } from "@/board/edge-preview";
 import { getTargetScale } from "@/board/pointer-targets";
-import { PORT_RADIUS } from "@/board/port-geometry";
+import { DOT_RADIUS } from "@/board/port-geometry";
 import { type Point, type Projector } from "@/board/projection";
 import { MODE_COLOUR, SEVERITY_COLOUR, TRACK_COLOUR } from "@/shared/lib/colours";
 
@@ -620,7 +620,7 @@ export const renderEdges = (
       .circle(
         startScreen.x,
         startScreen.y,
-        Math.max(2, PORT_RADIUS * projector.getScaleAt(bowPoint)),
+        Math.max(2, DOT_RADIUS * projector.getScaleAt(bowPoint)),
       )
       .fill({
         color: isIdle(state) ? PALETTE.labelDim : PALETTE.portOut,

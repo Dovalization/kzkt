@@ -11,7 +11,7 @@ import { statusBadgeGroups } from "./node-badges";
 import { drawnNodeBounds, statusBadgeGroupBounds } from "./node-frame";
 import { containsPoint, stepperLayout } from "./node-geometry";
 import { getTargetScale } from "./pointer-targets";
-import { outPortKey, PORT_RADIUS } from "./port-geometry";
+import { DOT_RADIUS, getOutPortName } from "./port-geometry";
 
 import type { EdgeEndpoint } from "./edge-geometry";
 import type { Point, Projector, WorldRect } from "./projection";
@@ -258,11 +258,11 @@ export type Hit =
        *
        * Optional, because the four datastores declare no `out` at all and a drop on one
        * still has to land on the dot it was aimed at. It gated the whole hit until
-       * 2026-09-09: `outPortKey` returning nothing meant no port hit, so a card with no
+       * 2026-09-09: `getOutPortName` returning nothing meant no port hit, so a card with no
        * out port drew five dots per side that could not be hit, and every drop on one
        * resolved to the card's face — the side and the port both discarded.
        *
-       * That is `ports` gating the geometry, which `outPortKey` itself says it must not
+       * That is `ports` gating the geometry, which `getOutPortName` itself says it must not
        * do. What genuinely needs a name is starting a drag FROM a port, and that reads
        * this and checks it.
        */
@@ -411,7 +411,7 @@ const hitWithin = (
    * Where the drag starts is geometry; what the new edge records having left by
    * is the component's own vocabulary.
    */
-  const port = outPortKey(component);
+  const port = getOutPortName(component);
   const candidate = nearestCandidate(candidates, world, reach);
   if (candidate) {
     return {
@@ -611,7 +611,7 @@ const findApproachedDot = (
   const dot = nearestCandidate(dots, world, reach);
   if (!dot) return undefined;
 
-  const port = outPortKey(components.get(dot.node.component));
+  const port = getOutPortName(components.get(dot.node.component));
   return {
     kind: "port",
     nodeId: dot.node.id,
@@ -668,7 +668,7 @@ export const nearestCandidate = <T extends { side: EdgeSide; point: Point }>(
 /**
  * How far from an anchor a drop still counts, in world units at that point.
  *
- * `PORT_RADIUS` is a WORLD size and the dot is drawn at `PORT_RADIUS * scale`
+ * `DOT_RADIUS` is a WORLD size and the dot is drawn at `DOT_RADIUS * scale`
  * floored at two pixels — so on a board framed at 0.3 the mark is about five
  * pixels across and its target was the same, which is a thing you aim at rather
  * than a thing you hit. Floored at the drawn radius so nothing shrinks: this
@@ -677,14 +677,14 @@ export const nearestCandidate = <T extends { side: EdgeSide; point: Point }>(
 const CANDIDATE_REACH = 11;
 
 export const candidateReach = (projector: Projector, world: Point): number =>
-  Math.max(PORT_RADIUS, CANDIDATE_REACH / projector.getScaleAt(world)) * getTargetScale();
+  Math.max(DOT_RADIUS, CANDIDATE_REACH / projector.getScaleAt(world)) * getTargetScale();
 
 /** Half the target of a dot that starts an edge, in screen pixels: a 32 px square. */
 const START_REACH = 16;
 
 /** How far from a dot a press still starts an edge, in world units at that point. */
 export const startReach = (projector: Projector, world: Point): number =>
-  Math.max(PORT_RADIUS, START_REACH / projector.getScaleAt(world)) * getTargetScale();
+  Math.max(DOT_RADIUS, START_REACH / projector.getScaleAt(world)) * getTargetScale();
 
 const candidateBounds = (point: Point, reach: number): WorldRect => ({
   minX: point.x - reach,

@@ -8,7 +8,7 @@ import { placedNodes } from "@/board/layout";
 import { stackDepth, stackedCardBounds } from "@/board/node-geometry";
 import { type ScreenRect } from "@/board/picking";
 import { getTargetScale } from "@/board/pointer-targets";
-import { PORT_RADIUS } from "@/board/port-geometry";
+import { DOT_RADIUS } from "@/board/port-geometry";
 import { type Point, type Projector, type WorldRect } from "@/board/projection";
 
 import { easeOutBack, easeOutCubic } from "./animation/easing";
@@ -376,7 +376,7 @@ export const renderPortDots = (
           // Scaled by `arriving` as well, so a dot grows in rather than blinking.
           Math.max(
             1,
-            PORT_RADIUS *
+            DOT_RADIUS *
               getTargetScale() *
               scale *
               lerp(1, PORT_HOVER_GROWTH, easeOutBack(focus)) *
@@ -409,7 +409,7 @@ export const renderPortDots = (
 /**
  * How much the dot under the pointer grows, so a plus fits inside it.
  *
- * `PORT_RADIUS` is 8, which is a fine target and little room for a glyph. Enough
+ * `DOT_RADIUS` is 8, which is a fine target and little room for a glyph. Enough
  * of a step that the plus reads, and no more: the dimming on the other three is
  * what actually picks this one out, so the growth only has to make room rather
  * than carry the whole signal.

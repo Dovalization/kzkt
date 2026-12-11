@@ -221,11 +221,11 @@ describe("the dots and the file agree about which port is which", () => {
 
 describe("a card that declares no out port", () => {
   /**
-   * The four datastores declare no `out`, and `outPortKey` gated the whole port HIT on
+   * The four datastores declare no `out`, and `getOutPortName` gated the whole port HIT on
    * having one — so a store drew five dots per side that could not be hit, and every drop
    * on one resolved to the card's face with the side and the port both discarded.
    *
-   * That is `ports` gating the geometry, which `outPortKey`'s own note says it must not
+   * That is `ports` gating the geometry, which `getOutPortName`'s own note says it must not
    * do. Invariant 7: `accepts` ranks, it never forbids, and the same holds for `ports`.
    */
   const sql = REGISTRY.get("storage.sql");

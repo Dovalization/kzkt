@@ -593,9 +593,6 @@
       "nearestEdge": 1,
       "nodesInScreenRect": 1
     },
-    "src/board/port-geometry.ts": {
-      "outPortKey": 1
-    },
     "src/board/projection.ts": {
       "depthAt": 1
     },

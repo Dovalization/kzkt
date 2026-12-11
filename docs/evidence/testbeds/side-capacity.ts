@@ -24,7 +24,7 @@ import { layeredLayout } from "@/board/auto-layout";
 import { claimSides } from "@/board/edge-anchors";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
-import { PORT_RADIUS } from "@/board/port-geometry";
+import { DOT_RADIUS } from "@/board/port-geometry";
 import { SLOT_INSET, slotsAlong } from "@/board/side-geometry";
 import { components } from "@/components/canvas/registry";
 
@@ -45,7 +45,7 @@ const pitchFor = (count: number): number => {
 const stateOf = (count: number): string => {
   const pitch = pitchFor(count);
   if (pitch >= 24) return "full pitch";
-  return pitch >= PORT_RADIUS * 2 ? "compressed" : "DOTS TOUCH";
+  return pitch >= DOT_RADIUS * 2 ? "compressed" : "DOTS TOUCH";
 };
 
 /** Every side, with how many ends claim it. */

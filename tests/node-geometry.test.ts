@@ -25,7 +25,7 @@ import {
   utilisationBarBounds,
   utilisationFillBounds,
 } from "@/board/node-geometry";
-import { PORT_RADIUS } from "@/board/port-geometry";
+import { DOT_RADIUS } from "@/board/port-geometry";
 
 const AT = { x: 0, y: 0 };
 
@@ -415,7 +415,7 @@ describe("the ports", () => {
    * using at Phase 45, when `resolveEdgeAnchors` began choosing sides from where
    * the other node sits. They went with the function.
    *
-   * `PORT_RADIUS` is what survives, and it is still 8 for the reason those tests
+   * `DOT_RADIUS` is what survives, and it is still 8 for the reason those tests
    * were written to hold: two discs on one side of a card have to clear each
    * other, and at the old radius of 11 they overlapped. `edge-routing.test.ts`
    * is where a side's slots are fixed now.
@@ -425,7 +425,7 @@ describe("the ports", () => {
     const side = node.maxY - node.minY;
 
     // Two edges on one side sit at 1/3 and 2/3 of it — `resolveEdgeAnchors`.
-    expect(side / 3).toBeGreaterThanOrEqual(PORT_RADIUS * 2);
+    expect(side / 3).toBeGreaterThanOrEqual(DOT_RADIUS * 2);
   });
 });
 

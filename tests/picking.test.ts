@@ -15,7 +15,7 @@ import {
   pickAt,
   toScreenRect,
 } from "@/board/picking";
-import { PORT_RADIUS } from "@/board/port-geometry";
+import { DOT_RADIUS } from "@/board/port-geometry";
 import { type Camera, createProjector, DEFAULT_CAMERA, type Projector } from "@/board/projection";
 
 import type { Design } from "kzkt/design/design";
@@ -121,10 +121,10 @@ describe("pickNodeAt", () => {
     const projector = createProjector(camera, SCREEN);
     const halfWidth = NODE_FOOTPRINT.width / 2;
 
-    // Past the PORTS, whose hit areas reach `PORT_RADIUS * 1.8` beyond the edge on
+    // Past the PORTS, whose hit areas reach `DOT_RADIUS * 1.8` beyond the edge on
     // purpose — a port is a small target and deliberately easier to hit than it
     // looks. 12 units out was landing on one.
-    const justOutside = projector.project({ x: halfWidth + PORT_RADIUS * 2, y: 0 });
+    const justOutside = projector.project({ x: halfWidth + DOT_RADIUS * 2, y: 0 });
     const justInside = projector.project({ x: halfWidth - 4, y: 0 });
 
     expect(pickNodeAt(design, projector, justOutside)).toBeUndefined();
@@ -609,7 +609,7 @@ describe("nearestCandidate", () => {
     const anchors = anchorsOn(design, "middle");
 
     anchors.forEach(({ side, point }) => {
-      expect(nearestCandidate(anchors, point, PORT_RADIUS)?.side, side).toBe(side);
+      expect(nearestCandidate(anchors, point, DOT_RADIUS)?.side, side).toBe(side);
     });
   });
 
@@ -620,7 +620,7 @@ describe("nearestCandidate", () => {
     const at = resolvePositions(design).get("middle");
     if (!at) throw new Error("the fixture lost a node");
 
-    expect(nearestCandidate(anchorsOn(design, "middle"), at, PORT_RADIUS)).toBeUndefined();
+    expect(nearestCandidate(anchorsOn(design, "middle"), at, DOT_RADIUS)).toBeUndefined();
   });
 
   it("offers a store's anchors, which have no out port behind them", () => {
@@ -632,7 +632,7 @@ describe("nearestCandidate", () => {
     const anchors = anchorsOn(store, "db");
 
     expect(anchors).toHaveLength(4);
-    expect(nearestCandidate(anchors, anchors[0]?.point ?? { x: 0, y: 0 }, PORT_RADIUS)?.side).toBe(
+    expect(nearestCandidate(anchors, anchors[0]?.point ?? { x: 0, y: 0 }, DOT_RADIUS)?.side).toBe(
       anchors[0]?.side,
     );
   });
