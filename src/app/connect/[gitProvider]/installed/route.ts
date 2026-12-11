@@ -5,7 +5,7 @@ import { sceneHref } from "@/app/scenes";
 import { connectionKey, GitProvider } from "@/git-provider/identity";
 import { toCapability } from "@/git-provider/install";
 import { getConnectionByKey } from "@/git-provider/storage/connections";
-import { gitProviderPort } from "@/git-provider/storage/provider-port";
+import { createGitProviderPort } from "@/git-provider/storage/git-provider-port";
 import { auth, unstable_update } from "@/shared/infra/auth";
 
 import type { NextRequest } from "next/server";
@@ -47,7 +47,7 @@ export async function GET(
   const connection = await getConnectionByKey(key);
   if (!connection) return connectionsWith(request, "unknown-provider");
 
-  const port = gitProviderPort(connection);
+  const port = createGitProviderPort(connection);
   if (!port) return connectionsWith(request, "unknown-provider");
 
   const listing = await port.listRepositories();

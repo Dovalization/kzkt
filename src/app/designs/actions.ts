@@ -1,7 +1,7 @@
 "use server";
 
 import { readCurrentConnections } from "@/git-provider/storage/connections";
-import { gitProviderPort } from "@/git-provider/storage/provider-port";
+import { createGitProviderPort } from "@/git-provider/storage/git-provider-port";
 import { auth } from "@/shared/infra/auth";
 import { fail, succeed, unauthorized } from "@/shared/utils/result";
 
@@ -64,7 +64,7 @@ export async function listPublishTargets(): Promise<Result<PublishTargets>> {
 
   const listings = await Promise.all(
     connections.map(async (connection) => {
-      const port = gitProviderPort(connection);
+      const port = createGitProviderPort(connection);
       return port ? await port.listRepositories() : ({ kind: "unavailable" } as const);
     }),
   );

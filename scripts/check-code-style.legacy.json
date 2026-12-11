@@ -1431,9 +1431,6 @@
     "src/git-provider/propose.ts": {
       "proposalUrl": 1
     },
-    "src/git-provider/storage/provider-port.ts": {
-      "gitProviderPort": 1
-    },
     "src/render/animation/port-focus.ts": {
       "addressedIndex": 1,
       "appearance": 1,

@@ -23,7 +23,7 @@ import { RepositoryDesigns } from "@/components/workspace/repository-designs";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { buildRepositoryUrl, parseDesignAddress } from "@/git-provider/repository";
 import { getConnectionByHost } from "@/git-provider/storage/connections";
-import { gitProviderPort } from "@/git-provider/storage/provider-port";
+import { createGitProviderPort } from "@/git-provider/storage/git-provider-port";
 import { auth } from "@/shared/infra/auth";
 import { toCommitAuthor } from "@/workspace/commit-author";
 import { toRepositoryId } from "@/workspace/repository";
@@ -116,7 +116,7 @@ const reach = async (
   const connection = await getConnectionByHost(host);
   if (!connection) return undefined;
 
-  const port = gitProviderPort(connection);
+  const port = createGitProviderPort(connection);
   if (!port) return undefined;
 
   const listing = await port.listRepositories();

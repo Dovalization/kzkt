@@ -28,7 +28,9 @@ const ADAPTERS: Record<GitProvider, (connection: GitProviderConnection) => GitPr
   gitlab: createGitlabPort,
 };
 
-export const gitProviderPort = (connection: GitProviderConnection): GitProviderPort | undefined => {
+export const createGitProviderPort = (
+  connection: GitProviderConnection,
+): GitProviderPort | undefined => {
   if (connection.credential.status !== "active") return undefined;
 
   return ADAPTERS[connection.gitProvider](connection);

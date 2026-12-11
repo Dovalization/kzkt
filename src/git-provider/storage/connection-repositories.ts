@@ -1,7 +1,7 @@
 import "server-only";
 
 import { buildInstallUrl, toCapability } from "@/git-provider/install";
-import { gitProviderPort } from "@/git-provider/storage/provider-port";
+import { createGitProviderPort } from "@/git-provider/storage/git-provider-port";
 import { env } from "@/shared/infra/env";
 
 import type { GitProviderCapability, GitProviderConnection } from "@/git-provider/identity";
@@ -42,7 +42,7 @@ export async function readConnectionRepositories(
    * used to mean two things, and the second is what `isReadable` carried: a
    * provider this app could not speak to yet.
    */
-  const port = gitProviderPort(connection);
+  const port = createGitProviderPort(connection);
   const listing: RepositoryListing = port
     ? await port.listRepositories()
     : { kind: "unauthorized" };

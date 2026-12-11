@@ -15,7 +15,7 @@ import { findConnectableGitProviders, GIT_PROVIDER_NAME } from "@/git-provider/c
 import { connectionKey, DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
 import { buildInstallUrl, toCapability } from "@/git-provider/install";
 import { readCurrentConnections } from "@/git-provider/storage/connections";
-import { gitProviderPort } from "@/git-provider/storage/provider-port";
+import { createGitProviderPort } from "@/git-provider/storage/git-provider-port";
 import { auth } from "@/shared/infra/auth";
 import { env } from "@/shared/infra/env";
 import { cn } from "@/shared/utils/cn";
@@ -191,7 +191,7 @@ async function derivedCapabilities(
 
   return Promise.all(
     summaries.map(async (summary) => {
-      const port = gitProviderPort(connections[summary.key] ?? EMPTY_CONNECTION);
+      const port = createGitProviderPort(connections[summary.key] ?? EMPTY_CONNECTION);
       if (!port) return summary;
 
       const listing = await port.listRepositories();
