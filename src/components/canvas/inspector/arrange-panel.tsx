@@ -12,7 +12,7 @@ import {
   Workflow,
 } from "lucide-react";
 
-import { type AlignEdge, alignNodes, type DistributeAxis, distributeNodes } from "@/board/arrange";
+import { type Alignment, alignNodes, type DistributeAxis, distributeNodes } from "@/board/arrange";
 import { planArrange } from "@/board/interaction/arrange-commands";
 import { planNodeDrag } from "@/board/interaction/drag-nodes";
 import { resolvePositions } from "@/board/layout";
@@ -50,7 +50,7 @@ interface ArrangeActionProps {
   disabled?: boolean;
 }
 
-const ALIGNMENTS: { edge: AlignEdge; label: string; icon: ReactNode }[] = [
+const ALIGNMENTS: { edge: Alignment; label: string; icon: ReactNode }[] = [
   { edge: "left", label: "Align left edges", icon: <AlignStartVertical aria-hidden /> },
   {
     edge: "centreX",

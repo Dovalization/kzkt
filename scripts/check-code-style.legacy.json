@@ -248,7 +248,6 @@
       "withSegmentAdded": 1
     },
     "src/board/arrange.ts": {
-      "AlignEdge": 1,
       "isHorizontal": 1,
       "toExtent": 1
     },

@@ -24,7 +24,7 @@ import type { Design, EdgeRoute } from "kzkt/design/design";
  */
 
 /** Which edge of the selection to line up on, or which centreline. */
-export type AlignEdge = "left" | "centreX" | "right" | "top" | "middleY" | "bottom";
+export type Alignment = "left" | "centreX" | "right" | "top" | "middleY" | "bottom";
 
 export type DistributeAxis = "horizontal" | "vertical";
 
@@ -35,16 +35,16 @@ export type DistributeAxis = "horizontal" | "vertical";
  * every card here is, so it would have gone unnoticed until the first time one
  * was not.
  */
-const toExtent = (edge: AlignEdge): number =>
+const toExtent = (edge: Alignment): number =>
   edge === "right" || edge === "left" || edge === "centreX" ? CARD_SIZE.width : CARD_SIZE.height;
 
-const isHorizontal = (edge: AlignEdge): boolean =>
+const isHorizontal = (edge: Alignment): boolean =>
   edge === "left" || edge === "centreX" || edge === "right";
 
 export function alignNodes(
   positions: ReadonlyMap<string, Point>,
   nodeIds: readonly string[],
-  edge: AlignEdge,
+  edge: Alignment,
 ): Map<string, Point> {
   const placed = nodeIds.flatMap((id) => {
     const at = positions.get(id);
