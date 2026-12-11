@@ -440,16 +440,6 @@
     "src/board/interaction/wheel-camera.ts": {
       "cameraAfterWheel": 1
     },
-    "src/board/layout.ts": {
-      "boundsUnion": 1,
-      "designBounds": 1,
-      "fallbackPosition": 1,
-      "groupBounds": 1,
-      "groupMemberNodeIds": 1,
-      "nodeLayer": 1,
-      "placedNodes": 1,
-      "selectionBounds": 1
-    },
     "src/board/node-badges.ts": {
       "badgeLevel": 1,
       "statusBadgeGroups": 1,

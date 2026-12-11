@@ -157,7 +157,7 @@ describe("pickNodeAt", () => {
   });
 
   it("resolves an overlap to the higher LAYER, not to the later node", () => {
-    // Painting and picking both walk `placedNodes`, which is where a layer
+    // Painting and picking both walk `buildPlacedNodes`, which is where a layer
     // becomes an order — so one cannot be restacked without the other. Two
     // implementations of that would let Bring to Front put a node on top and
     // leave the pointer hitting whatever used to be there.

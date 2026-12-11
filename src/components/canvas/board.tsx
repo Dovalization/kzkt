@@ -26,7 +26,7 @@ import { carriedDesign, carriedTo } from "@/board/interaction/carry-nodes";
 import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
 import { placeNodeCommands, spliceNodeCommands } from "@/board/interaction/place-node";
 import { attachViewportControls } from "@/board/interaction/viewport-controls";
-import { designBounds, resolvePositions } from "@/board/layout";
+import { getDesignBounds, resolvePositions } from "@/board/layout";
 import { type EdgeSide, type ScreenRect, toScreenRect } from "@/board/picking";
 import { setTargetScale } from "@/board/pointer-targets";
 import { createProjector } from "@/board/projection";
@@ -422,7 +422,7 @@ const FIT_PADDING = 24;
 const fitToDesign = (camera: Camera, design: Design, host: HTMLElement): Camera | null => {
   if (design.nodes.length < 2) return null;
 
-  const bounds = designBounds(design);
+  const bounds = getDesignBounds(design);
   const width = host.clientWidth - FIT_PADDING * 2;
   const height = host.clientHeight - FIT_PADDING * 2;
   if (!bounds || width <= 0 || height <= 0) return null;

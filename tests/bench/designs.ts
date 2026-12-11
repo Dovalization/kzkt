@@ -41,7 +41,7 @@ export const tree = (nodeCount: number): Design => {
   /*
    * A layout, because without one this fixture is not a design anybody has.
    *
-   * `resolvePositions` falls back to `fallbackPosition(index)` for an
+   * `resolvePositions` falls back to `getFallbackPosition(index)` for an
    * unpositioned node, which lays them out in declaration order — so a tree edge
    * from node i to node 3i+1 spans most of the board, and every measurement
    * taken on it describes a graph whose connected nodes are as far apart as

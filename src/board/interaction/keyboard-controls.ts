@@ -2,7 +2,7 @@ import { ZOOM_STEP_RATIO } from "@/board/camera";
 import { snapPoint } from "@/board/grid";
 import { nudgedTo } from "@/board/interaction/carry-nodes";
 import { dragTarget, nodeDragCommands } from "@/board/interaction/drag-nodes";
-import { groupMemberNodeIds } from "@/board/layout";
+import { collectGroupMemberNodeIds } from "@/board/layout";
 import { EMPTY_SELECTION, type InteractionStore, selectGroup, selectNodes } from "@/board/store";
 import { type DesignStore } from "@/design/store";
 
@@ -156,7 +156,7 @@ export const groupNodes = (
  *
  * DIRECT membership only. `children` may name another group — nesting is
  * schema-legal — but no UI creates that shape, so recursing here would resolve
- * a relationship nobody can author yet. `groupMemberNodeIds` recurses because
+ * a relationship nobody can author yet. `collectGroupMemberNodeIds` recurses because
  * dragging a group has to move everything under it; this does not, for the same
  * reason the matcher does not.
  */
@@ -175,7 +175,7 @@ export const ungroupSelection = (
     // The members, so what you dissolved stays in your hands. Clearing instead
     // would answer "ungroup these" by handing back nothing, and the nodes are
     // the only thing left that the group used to be.
-    nodeIds: dissolving.flatMap((group) => groupMemberNodeIds(design, group)),
+    nodeIds: dissolving.flatMap((group) => collectGroupMemberNodeIds(design, group)),
     label: `dissolved ${String(dissolving.length)} group${dissolving.length === 1 ? "" : "s"}`,
   };
 };

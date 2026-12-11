@@ -1,6 +1,6 @@
 import { type Graphics } from "pixi.js";
 
-import { groupBounds, groupMemberNodeIds } from "@/board/layout";
+import { collectGroupMemberNodeIds, getGroupBounds } from "@/board/layout";
 import { type Projector } from "@/board/projection";
 
 import { PALETTE } from "./theme";
@@ -34,7 +34,7 @@ export const renderGroups = (
   graphics.clear();
 
   const panels = (design.groups ?? []).flatMap((group) => {
-    const bounds = groupBounds(design, group);
+    const bounds = getGroupBounds(design, group);
     return bounds ? [{ group, bounds }] : [];
   });
 
@@ -92,7 +92,7 @@ export const highlightedNodeIds = (
   const groupsById = new Map((design.groups ?? []).map((group) => [group.id, group]));
   const memberIds = [...selectedGroups].flatMap((groupId) => {
     const group = groupsById.get(groupId);
-    return group ? groupMemberNodeIds(design, group) : [];
+    return group ? collectGroupMemberNodeIds(design, group) : [];
   });
 
   return memberIds.length > 0 ? new Set([...selection, ...memberIds]) : selection;

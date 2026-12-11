@@ -6,7 +6,7 @@ import { type EdgeBadgeKind } from "./edge-badges";
 import { getSegmentHandles } from "./edge-bends";
 import { EDGE_HIT_DISTANCE, getDistanceToEdge, getEdgeBadgeBounds } from "./edge-geometry";
 import { buildCandidatePortPoints, buildCandidatePorts, collectPinnedPorts } from "./edge-slots";
-import { groupBounds, placedNodes, resolvePositions } from "./layout";
+import { buildPlacedNodes, getGroupBounds, resolvePositions } from "./layout";
 import { statusBadgeGroups } from "./node-badges";
 import { drawnNodeBounds, statusBadgeGroupBounds } from "./node-frame";
 import { containsPoint, stepperLayout } from "./node-geometry";
@@ -460,7 +460,7 @@ const hitWithin = (
  *
  * Under the pitched camera that was "nearest the camera", and depth decided it.
  * Square-on, every ground point shares one depth, so depth decides nothing and
- * the tie-break IS the rule. `placedNodes` orders by layer and then by document
+ * the tie-break IS the rule. `buildPlacedNodes` orders by layer and then by document
  * position, the painter walks that same list, and the last one lands on top.
  * This takes the last on a tie to match.
  *
@@ -510,12 +510,12 @@ export function pickAt(
    * Off every face, a dot that starts an edge takes the larger start target. On a face, the dot
    * keeps the reach it had, so a press by a card's rim still moves the card.
    */
-  const isOnAFace = placedNodes(design).some(({ position }) =>
+  const isOnAFace = buildPlacedNodes(design).some(({ position }) =>
     containsPoint(drawnNodeBounds(position), world),
   );
   const startDotReach = isOnAFace ? candidateReach(projector, world) : startReach(projector, world);
 
-  const nearestNode = placedNodes(design).reduce<{ hit: Hit; depth: number } | undefined>(
+  const nearestNode = buildPlacedNodes(design).reduce<{ hit: Hit; depth: number } | undefined>(
     (nearest, { node, position }) => {
       const hit = hitWithin(
         node.id,
@@ -603,7 +603,7 @@ const findApproachedDot = (
     addressed !== undefined && showing.offersPortDots !== false && showing.isHolding !== true;
   if (!isOfferingHoverDots) return undefined;
 
-  const dots = placedNodes(design)
+  const dots = buildPlacedNodes(design)
     .filter(({ node }) => !addressed.has(node.id))
     .flatMap(({ node }) =>
       buildCandidatePorts(endpointLookup, node.id).map((anchor) => ({ ...anchor, node })),
@@ -781,7 +781,7 @@ const edgeBendAt = (
 
 const groupAt = (design: Design, world: Point): Hit | undefined => {
   const hit = (design.groups ?? []).find((group) => {
-    const bounds = groupBounds(design, group);
+    const bounds = getGroupBounds(design, group);
     return bounds ? containsPoint(bounds, world) : false;
   });
 
@@ -922,7 +922,7 @@ export function nodesInScreenRect(
   const quad = groundQuad(projector, rect);
   if (quad.length !== 4) return [];
 
-  return placedNodes(design)
+  return buildPlacedNodes(design)
     .filter(({ position }) => insideConvex(quad, position))
     .map(({ node }) => node.id);
 }

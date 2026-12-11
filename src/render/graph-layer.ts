@@ -4,7 +4,7 @@ import { Container, Graphics } from "pixi.js";
 
 import { type DetailTier } from "@/board/detail-tier";
 import { buildEdgePath } from "@/board/edge-geometry";
-import { placedNodes } from "@/board/layout";
+import { buildPlacedNodes } from "@/board/layout";
 import { stackDepth, stackedCardBounds } from "@/board/node-geometry";
 import { type ScreenRect } from "@/board/picking";
 import { getTargetScale } from "@/board/pointer-targets";
@@ -103,7 +103,7 @@ export interface RenderableNode {
  * `pickAt` resolves overlaps in. If the two disagreed, clicking the node you
  * can see would hit the one hidden behind it.
  *
- * `placedNodes` decides that order, by layer and then by document position, and
+ * `buildPlacedNodes` decides that order, by layer and then by document position, and
  * this passes it straight through. There WAS a far-to-near re-sort here, left
  * over from the pitched camera: square-on it sorted a constant, so it survived
  * as a stable no-op — and a no-op that silently outranks the layer the moment
@@ -116,7 +116,7 @@ export const renderableNodes = (
   solution?: SolveResult,
 ): RenderableNode[] => {
   return (
-    placedNodes(design)
+    buildPlacedNodes(design)
       .map(({ node, position }) => {
         const state = solution?.nodes[node.id];
         const waitedOnEdge =
@@ -188,7 +188,7 @@ const buildStage = (): NodeStage => {
 /**
  * A stage per node, pooled by id and ordered back to front.
  *
- * The order is `renderables`' own, which `placedNodes` fixed and `pickAt`
+ * The order is `renderables`' own, which `buildPlacedNodes` fixed and `pickAt`
  * resolves overlaps in — painting and picking read the same list, so they cannot
  * disagree about which of two stacked nodes is in front.
  */

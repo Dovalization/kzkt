@@ -1,5 +1,5 @@
 import { FINEST_STEP } from "@/board/grid";
-import { placedNodes } from "@/board/layout";
+import { buildPlacedNodes } from "@/board/layout";
 
 import { moveTo } from "./move-command";
 
@@ -59,7 +59,7 @@ const restack = (
   selection: { nodes: ReadonlySet<string> },
   toFront: boolean,
 ): Restack | undefined => {
-  const placed = placedNodes(design);
+  const placed = buildPlacedNodes(design);
   const moving = placed.filter(({ node }) => selection.nodes.has(node.id));
 
   // Nothing to be in front OF — a selection of everything is already at both ends.

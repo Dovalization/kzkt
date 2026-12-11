@@ -7,7 +7,7 @@ import { FINEST_STEP, GRID_STEP, isSnapped, SNAP_STEPS } from "@/board/grid";
 import { dragTarget, nodeDragCommands } from "@/board/interaction/drag-nodes";
 import { bringNodesToFront, sendNodesToBack } from "@/board/interaction/layer-commands";
 import { moveTo } from "@/board/interaction/move-command";
-import { placedNodes } from "@/board/layout";
+import { buildPlacedNodes } from "@/board/layout";
 import { selectNodes } from "@/board/store";
 
 import type { Design, LayoutHint, NodeInstance } from "kzkt/design/design";
@@ -16,7 +16,7 @@ import type { Command } from "kzkt/design/history";
 /**
  * Which node paints in front of which — the document half of it.
  *
- * `placedNodes` is the only place that order is decided, so this is also where
+ * `buildPlacedNodes` is the only place that order is decided, so this is also where
  * the painter and the picker are fixed to one answer: `renderableNodes` passes
  * this list straight through and `pickAt` reduces over it taking the last on a
  * tie. A test that a card is drawn over another card would need Pixi; a test
@@ -41,14 +41,14 @@ const FLAT: Record<string, LayoutHint> = {
 
 /** Back to front, which is the order everything downstream consumes. */
 const painted = (document: Design): string[] =>
-  placedNodes(document).map(({ node: each }) => each.id);
+  buildPlacedNodes(document).map(({ node: each }) => each.id);
 
 const dispatched = (document: Design, plan: { commands: Command[] } | undefined): Design => {
   if (!plan) throw new Error("expected a restack");
   return applyCommands(document, plan.commands).design;
 };
 
-describe("placedNodes — paint order", () => {
+describe("buildPlacedNodes — paint order", () => {
   it("is document order on a board nobody has restacked", () => {
     expect(painted(design(FLAT))).toEqual(["first", "second", "third"]);
   });
@@ -191,7 +191,7 @@ describe("a restack as a document edit", () => {
     // the node to the origin — `move` needs a whole hint and there is only one
     // right answer for where.
     const document: Design = { ...design(FLAT), layout: { third: { x: 80, y: 0 } } };
-    const placedFirst = placedNodes(document).find(({ node: each }) => each.id === "first");
+    const placedFirst = buildPlacedNodes(document).find(({ node: each }) => each.id === "first");
     const after = dispatched(document, bringNodesToFront(document, selectNodes(["first"])));
 
     expect(after.layout?.first).toMatchObject({ ...placedFirst?.position });

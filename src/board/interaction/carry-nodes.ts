@@ -1,5 +1,5 @@
 import { snapPoint } from "@/board/grid";
-import { placedNodes } from "@/board/layout";
+import { buildPlacedNodes } from "@/board/layout";
 
 import type { SnapStep } from "@/board/grid";
 import type { Point } from "@/board/projection";
@@ -114,7 +114,7 @@ export const nudgedTo = (
  * be while the card itself floated away.
  *
  * **The carried cards paint in front, which is free rather than a second
- * mechanism.** `LayoutHint.layer` already decides paint order and `placedNodes`
+ * mechanism.** `LayoutHint.layer` already decides paint order and `buildPlacedNodes`
  * already sorts by it for the painter and the picker at once, so lifting the
  * carry above the highest layer in the design is a sidecar edit like the
  * position beside it. They keep their own relative order rather than collapsing
@@ -130,7 +130,7 @@ export const carriedDesign = (
 ): Design => {
   // In paint order, so a carry of several cards keeps the order it already had
   // rather than being re-sorted by whatever the map iterates in.
-  const placed = placedNodes(design);
+  const placed = buildPlacedNodes(design);
   const carried = placed.flatMap(({ node }) => {
     const at = landing.get(node.id);
     return at ? [{ nodeId: node.id, at }] : [];

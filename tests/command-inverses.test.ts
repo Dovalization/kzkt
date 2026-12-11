@@ -64,8 +64,8 @@ const roundTripped = new Set<Command["op"]>();
  *
  * It survives array ORDER, which an earlier draft of these tests had to give up
  * on: the inverses carry an `index` so a restored node, edge or group goes back
- * where it was. That is not pedantry about object shape — `placedNodes` falls
- * back to `fallbackPosition(index)` for a node with no layout hint, and every
+ * where it was. That is not pedantry about object shape — `buildPlacedNodes` falls
+ * back to `getFallbackPosition(index)` for a node with no layout hint, and every
  * node in an imported design is unpositioned, so appending on restore visibly
  * reshuffles the board.
  *

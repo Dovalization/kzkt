@@ -91,7 +91,7 @@ interface CardContext {
 /**
  * A stage per node, pooled by id and ordered back to front.
  *
- * The order is `renderables`' own, which `placedNodes` fixed and `pickAt`
+ * The order is `renderables`' own, which `buildPlacedNodes` fixed and `pickAt`
  * resolves overlaps in — painting and picking read the same list, so they cannot
  * disagree about which of two stacked nodes is in front.
  */

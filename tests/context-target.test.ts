@@ -134,7 +134,7 @@ describe("insideSelectionBracket", () => {
 
   it("is false below two nodes, because there is no bracket to be inside", () => {
     // A box around one node is a second outline on a card that already has one,
-    // so `selectionBounds` draws none — and a region nobody can see must not be
+    // so `getSelectionBounds` draws none — and a region nobody can see must not be
     // a region the pointer can hit.
     expect(insideSelectionBracket(design, new Set(["left"]), { x: 0, y: 0 })).toBe(false);
   });

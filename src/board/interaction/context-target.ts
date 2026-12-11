@@ -1,4 +1,4 @@
-import { selectionBounds } from "@/board/layout";
+import { getSelectionBounds } from "@/board/layout";
 import { containsPoint } from "@/board/node-geometry";
 import { hitNodeId } from "@/board/picking";
 import { EMPTY_SELECTION, selectEdge } from "@/board/store";
@@ -38,10 +38,10 @@ import type { Design } from "kzkt/design/design";
 /**
  * Whether a world point falls inside the bracket drawn round a multi-selection.
  *
- * The same `selectionBounds` the board paints, tested in the same world space it
+ * The same `getSelectionBounds` the board paints, tested in the same world space it
  * is painted in — one function, so the region you can see and the region you can
  * hit cannot come apart. Nothing to be inside of below two nodes, which is the
- * threshold `selectionBounds` itself enforces.
+ * threshold `getSelectionBounds` itself enforces.
  */
 export const insideSelectionBracket = (
   design: Pick<Design, "nodes" | "layout">,
@@ -49,7 +49,7 @@ export const insideSelectionBracket = (
   world: Point | null,
 ): boolean => {
   if (!world) return false;
-  const bracket = selectionBounds(design, nodeIds);
+  const bracket = getSelectionBounds(design, nodeIds);
 
   return bracket !== null && containsPoint(bracket, world);
 };

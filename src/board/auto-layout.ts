@@ -10,7 +10,7 @@ import type { Design, Edge, EdgeRoute, LayoutHint } from "kzkt/design/design";
  *
  * **Why the importers need this at all.** `layout` is a sidecar (invariant 5),
  * so a design with none is valid and simulable — and `board/layout.ts` covers
- * the gap with `fallbackPosition`, which puts every node in one row at
+ * the gap with `getFallbackPosition`, which puts every node in one row at
  * `index × 240`. That function calls itself "a safety net rather than a layout
  * engine", acceptable "for a case that should stay rare, and visible enough to
  * notice if it stops being rare."

@@ -9,7 +9,7 @@ import {
   collectPinnedPorts,
 } from "@/board/edge-slots";
 import { getHoveredNodeId, type Hovered } from "@/board/hovered";
-import { selectionBounds } from "@/board/layout";
+import { getSelectionBounds } from "@/board/layout";
 import { statusBadgeGroups } from "@/board/node-badges";
 import { bodyRows } from "@/board/node-figures";
 import {
@@ -953,7 +953,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       // Derived here rather than pushed in, like `renderGroups`' own bounds: it is
       // a function of the design AND the selection, and pushing it would mean
       // recomputing it in both subscriptions plus on every frame of a drag.
-      loop.design ? selectionBounds(loop.design, loop.selection) : null,
+      loop.design ? getSelectionBounds(loop.design, loop.selection) : null,
     );
     app.render();
 

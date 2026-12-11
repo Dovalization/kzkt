@@ -1,13 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { designBounds, groupBounds, groupMemberNodeIds, selectionBounds } from "@/board/layout";
+import {
+  collectGroupMemberNodeIds,
+  getDesignBounds,
+  getGroupBounds,
+  getSelectionBounds,
+} from "@/board/layout";
 import { drawnNodeBounds } from "@/board/node-frame";
 import { NODE_FOOTPRINT, nodeBounds } from "@/board/node-geometry";
 
 import type { Design, Group, NodeInstance } from "kzkt/design/design";
 
 /**
- * `groupBounds` and `groupMemberNodeIds` share the same recursion — a group's
+ * `getGroupBounds` and `collectGroupMemberNodeIds` share the same recursion — a group's
  * `children` can name another group, not only a node — and the same cycle
  * guard, since `setGroup` validates a named `parent` exists but never that
  * `children` is acyclic. Both are exercised here together for that reason.
@@ -24,10 +29,10 @@ const design = (nodes: NodeInstance[], groups: Group[]): Design => ({
   groups,
 });
 
-describe("groupBounds", () => {
+describe("getGroupBounds", () => {
   it("is null for a group with no resolvable children", () => {
     const empty: Group = { id: "empty", label: "Empty", tags: [], children: [] };
-    expect(groupBounds(design([], []), empty)).toBeNull();
+    expect(getGroupBounds(design([], []), empty)).toBeNull();
   });
 
   it("is the union of its member nodes' footprints, padded", () => {
@@ -38,7 +43,7 @@ describe("groupBounds", () => {
     const zone = twoNodes.groups?.[0];
     if (!zone) throw new Error("the fixture lost its group");
 
-    const bounds = groupBounds(twoNodes, zone);
+    const bounds = getGroupBounds(twoNodes, zone);
     if (!bounds) throw new Error("expected bounds");
 
     // left at x=0, right at x=400, each NODE_FOOTPRINT.width (192) wide.
@@ -62,8 +67,8 @@ describe("groupBounds", () => {
     const outer = nested.groups?.find((each) => each.id === "outer");
     if (!inner || !outer) throw new Error("the fixture lost a group");
 
-    const innerBounds = groupBounds(nested, inner);
-    const outerBounds = groupBounds(nested, outer);
+    const innerBounds = getGroupBounds(nested, inner);
+    const outerBounds = getGroupBounds(nested, outer);
     if (!innerBounds || !outerBounds) throw new Error("expected bounds");
 
     // A nested group is drawn as its own panel, padding and all — the parent
@@ -85,11 +90,11 @@ describe("groupBounds", () => {
     const groupA = cyclic.groups?.[0];
     if (!groupA) throw new Error("the fixture lost group `a`");
 
-    expect(groupBounds(cyclic, groupA)).toBeNull();
+    expect(getGroupBounds(cyclic, groupA)).toBeNull();
   });
 });
 
-describe("groupMemberNodeIds", () => {
+describe("collectGroupMemberNodeIds", () => {
   it("is a group's direct node children", () => {
     const flat = design(
       [node("a"), node("b"), node("c")],
@@ -98,7 +103,7 @@ describe("groupMemberNodeIds", () => {
     const zone = flat.groups?.[0];
     if (!zone) throw new Error("the fixture lost its group");
 
-    expect(groupMemberNodeIds(flat, zone).sort()).toEqual(["a", "b"]);
+    expect(collectGroupMemberNodeIds(flat, zone).sort()).toEqual(["a", "b"]);
   });
 
   it("flattens a nested group into its own node ids", () => {
@@ -112,7 +117,7 @@ describe("groupMemberNodeIds", () => {
     const outer = nested.groups?.find((each) => each.id === "outer");
     if (!outer) throw new Error("the fixture lost `outer`");
 
-    expect(groupMemberNodeIds(nested, outer).sort()).toEqual(["a", "b"]);
+    expect(collectGroupMemberNodeIds(nested, outer).sort()).toEqual(["a", "b"]);
   });
 
   it("does not loop forever on a children-based cycle", () => {
@@ -126,7 +131,7 @@ describe("groupMemberNodeIds", () => {
     const groupA = cyclic.groups?.[0];
     if (!groupA) throw new Error("the fixture lost group `a`");
 
-    expect(groupMemberNodeIds(cyclic, groupA)).toEqual([]);
+    expect(collectGroupMemberNodeIds(cyclic, groupA)).toEqual([]);
   });
 });
 
@@ -135,24 +140,24 @@ describe("groupMemberNodeIds", () => {
  * right-click tests against so the gap between two selected nodes is still
  * about the selection. One function, so those two cannot come apart.
  */
-describe("selectionBounds", () => {
+describe("getSelectionBounds", () => {
   const twoNodes = design([node("left"), node("right")], []);
 
   it("is null for nothing selected", () => {
-    expect(selectionBounds(twoNodes, new Set())).toBeNull();
+    expect(getSelectionBounds(twoNodes, new Set())).toBeNull();
   });
 
   it("is null for ONE node, which already has an outline of its own", () => {
-    expect(selectionBounds(twoNodes, new Set(["left"]))).toBeNull();
+    expect(getSelectionBounds(twoNodes, new Set(["left"]))).toBeNull();
   });
 
   it("is null when the selection names ids the design does not have", () => {
     // A selection outlives what it names, the same way `deleteSelection` filters.
-    expect(selectionBounds(twoNodes, new Set(["ghost", "phantom"]))).toBeNull();
+    expect(getSelectionBounds(twoNodes, new Set(["ghost", "phantom"]))).toBeNull();
   });
 
   it("spans both nodes with room around them", () => {
-    const bounds = selectionBounds(twoNodes, new Set(["left", "right"]));
+    const bounds = getSelectionBounds(twoNodes, new Set(["left", "right"]));
     if (!bounds) throw new Error("expected bounds");
 
     const left = nodeBounds({ x: 0, y: 0 });
@@ -175,8 +180,8 @@ describe("selectionBounds", () => {
     const zone = grouped.groups?.[0];
     if (!zone) throw new Error("the fixture lost its group");
 
-    const panel = groupBounds(grouped, zone);
-    const bracket = selectionBounds(grouped, new Set(["left", "right"]));
+    const panel = getGroupBounds(grouped, zone);
+    const bracket = getSelectionBounds(grouped, new Set(["left", "right"]));
     if (!panel || !bracket) throw new Error("expected both");
 
     expect(bracket.minX).toBeGreaterThan(panel.minX);
@@ -193,32 +198,32 @@ describe("selectionBounds", () => {
  * tested it, and the only thing it fed was the one camera the user never
  * chose, so it was invisible in both directions.
  */
-describe("designBounds", () => {
+describe("getDesignBounds", () => {
   const one = design([node("solo")], []);
   const at = { x: 0, y: 0 };
 
   it("is null for a design with no nodes", () => {
-    expect(designBounds(design([], []))).toBeNull();
+    expect(getDesignBounds(design([], []))).toBeNull();
   });
 
   it("reserves room ABOVE the card, where the name is", () => {
     // The witness for the bug: this was equal, because nothing was reserved there.
-    expect(designBounds(one)?.maxY).toBeGreaterThan(nodeBounds(at).maxY);
+    expect(getDesignBounds(one)?.maxY).toBeGreaterThan(nodeBounds(at).maxY);
   });
 
   it("reserves room BELOW the card, where the marks are", () => {
-    expect(designBounds(one)?.minY).toBeLessThan(nodeBounds(at).minY);
+    expect(getDesignBounds(one)?.minY).toBeLessThan(nodeBounds(at).minY);
   });
 
   it("reserves exactly what a node draws, on both sides", () => {
     // Not a number of its own: the frame and the pointer read one extent, so a
     // change to what a node occupies moves both or neither.
-    expect(designBounds(one)).toEqual(drawnNodeBounds(at));
+    expect(getDesignBounds(one)).toEqual(drawnNodeBounds(at));
   });
 
   it("unions every node, so an off-centre one is still framed", () => {
     const two = design([node("left"), node("right")], []);
-    const bounds = designBounds(two);
+    const bounds = getDesignBounds(two);
 
     expect(bounds?.minX).toBe(drawnNodeBounds(at).minX);
     expect(bounds?.maxX).toBe(drawnNodeBounds({ x: 400, y: 0 }).maxX);

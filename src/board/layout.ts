@@ -26,7 +26,7 @@ const FALLBACK_SPACING = 240;
  * unpositioned one shifts it; acceptable for a case that should stay rare, and
  * visible enough to notice if it stops being rare.
  */
-const fallbackPosition = (index: number): Point => ({ x: index * FALLBACK_SPACING, y: 0 });
+const getFallbackPosition = (index: number): Point => ({ x: index * FALLBACK_SPACING, y: 0 });
 
 /** A node paired with where it sits. Every node has one; that is the point. */
 export interface PlacedNode {
@@ -43,14 +43,14 @@ export interface PlacedNode {
  * carried a guard against an absence this function's own construction rules
  * out. Pairing them up front deletes the lookup and the guard together.
  */
-export function placedNodes(design: Pick<Design, "nodes" | "layout">): PlacedNode[] {
-  const nodeLayer = (nodeId: string): number => design.layout?.[nodeId]?.layer ?? 0;
+export function buildPlacedNodes(design: Pick<Design, "nodes" | "layout">): PlacedNode[] {
+  const getLayer = (nodeId: string): number => design.layout?.[nodeId]?.layer ?? 0;
 
   return (
     design.nodes
       .map((node, index) => ({
         node,
-        position: design.layout?.[node.id] ?? fallbackPosition(index),
+        position: design.layout?.[node.id] ?? getFallbackPosition(index),
       }))
       /*
        * Back to front, and the ONE place that order is decided.
@@ -64,7 +64,7 @@ export function placedNodes(design: Pick<Design, "nodes" | "layout">): PlacedNod
        * so `layer: 0` everywhere means exactly what the board did before layers
        * existed.
        */
-      .sort((left, right) => nodeLayer(left.node.id) - nodeLayer(right.node.id))
+      .sort((left, right) => getLayer(left.node.id) - getLayer(right.node.id))
   );
 }
 
@@ -73,7 +73,7 @@ export function placedNodes(design: Pick<Design, "nodes" | "layout">): PlacedNod
  * edge endpoint, a node named by a gesture that has since been deleted.
  */
 export function resolvePositions(design: Design): Map<string, Point> {
-  return new Map(placedNodes(design).map(({ node, position }) => [node.id, position]));
+  return new Map(buildPlacedNodes(design).map(({ node, position }) => [node.id, position]));
 }
 
 /**
@@ -93,8 +93,8 @@ export function resolvePositions(design: Design): Map<string, Point> {
  * that plus its gap. Nothing tested it and it fed the one camera the user
  * never chose.
  */
-export function designBounds(design: Pick<Design, "nodes" | "layout">): WorldRect | null {
-  const [first, ...rest] = placedNodes(design);
+export function getDesignBounds(design: Pick<Design, "nodes" | "layout">): WorldRect | null {
+  const [first, ...rest] = buildPlacedNodes(design);
   if (!first) return null;
 
   return rest.reduce<WorldRect>((bounds, { position }) => {
@@ -109,7 +109,7 @@ export function designBounds(design: Pick<Design, "nodes" | "layout">): WorldRec
   }, drawnNodeBounds(first.position));
 }
 
-const boundsUnion = (bounds: readonly WorldRect[]): WorldRect | null => {
+const getBoundsUnion = (bounds: readonly WorldRect[]): WorldRect | null => {
   const [first, ...rest] = bounds;
   if (!first) return null;
 
@@ -136,7 +136,7 @@ const boundsUnion = (bounds: readonly WorldRect[]): WorldRect | null => {
  * got wrong by making it exactly `GRID_STEP`. That held only while the grid was
  * 48 and this was 48: two values that happened to agree. Halving the grid to 24
  * would have halved a group's padding as a side effect of a snapping decision,
- * and collapsed the deliberate gap between this and `SELECTION_PADDING` below.
+ * and collapsed the deliberate gap between this and `SELECTION_BOUNDS_PADDING` below.
  */
 const GROUP_PADDING = GRID_STEP * 2;
 
@@ -153,7 +153,7 @@ const GROUP_PADDING = GRID_STEP * 2;
  * `null` for the group that would re-enter itself rather than recursing
  * forever.
  */
-export function groupBounds(
+export function getGroupBounds(
   design: Pick<Design, "nodes" | "layout" | "groups">,
   group: Group,
   visited: ReadonlySet<string> = new Set(),
@@ -161,7 +161,9 @@ export function groupBounds(
   if (visited.has(group.id)) return null;
   const seen = new Set(visited).add(group.id);
 
-  const positions = new Map(placedNodes(design).map(({ node, position }) => [node.id, position]));
+  const positions = new Map(
+    buildPlacedNodes(design).map(({ node, position }) => [node.id, position]),
+  );
   const groupsById = new Map((design.groups ?? []).map((each) => [each.id, each]));
 
   const childBounds = group.children.flatMap((childId) => {
@@ -169,11 +171,11 @@ export function groupBounds(
     if (position) return [nodeBounds(position)];
 
     const childGroup = groupsById.get(childId);
-    const nested = childGroup ? groupBounds(design, childGroup, seen) : null;
+    const nested = childGroup ? getGroupBounds(design, childGroup, seen) : null;
     return nested ? [nested] : [];
   });
 
-  const bounds = boundsUnion(childBounds);
+  const bounds = getBoundsUnion(childBounds);
   if (!bounds) return null;
 
   return {
@@ -194,7 +196,7 @@ export function groupBounds(
  * relationship survives a change to the grid instead of being re-derived by
  * whoever notices.
  */
-const SELECTION_PADDING = GRID_STEP;
+const SELECTION_BOUNDS_PADDING = GRID_STEP;
 
 /**
  * The region a multi-node selection occupies, or nothing when it names fewer
@@ -202,38 +204,38 @@ const SELECTION_PADDING = GRID_STEP;
  *
  * **Two or more**, because a box around one node is a second outline on a card
  * that already has one. That threshold is the whole reason this is not just
- * `boundsUnion` at the call site.
+ * `getBoundsUnion` at the call site.
  *
- * Labels are excluded, unlike `designBounds` — that one frames a design nobody
+ * Labels are excluded, unlike `getDesignBounds` — that one frames a design nobody
  * has seen and clipping a name reads as a bug, where this is drawn live around
  * cards whose names are already on screen above it.
  *
  * Also what the pointer tests against, so a right-click in the GAP between two
  * selected nodes is still about the selection rather than about the board
  * behind it. Painter and pointer read the one function, the same way they read
- * one `placedNodes`.
+ * one `buildPlacedNodes`.
  */
-export function selectionBounds(
+export function getSelectionBounds(
   design: Pick<Design, "nodes" | "layout">,
   nodeIds: ReadonlySet<string>,
 ): WorldRect | null {
-  const selected = placedNodes(design).filter(({ node }) => nodeIds.has(node.id));
+  const selected = buildPlacedNodes(design).filter(({ node }) => nodeIds.has(node.id));
   if (selected.length < 2) return null;
 
-  const bounds = boundsUnion(selected.map(({ position }) => nodeBounds(position)));
+  const bounds = getBoundsUnion(selected.map(({ position }) => nodeBounds(position)));
   if (!bounds) return null;
 
   return {
-    minX: bounds.minX - SELECTION_PADDING,
-    maxX: bounds.maxX + SELECTION_PADDING,
-    minY: bounds.minY - SELECTION_PADDING,
-    maxY: bounds.maxY + SELECTION_PADDING,
+    minX: bounds.minX - SELECTION_BOUNDS_PADDING,
+    maxX: bounds.maxX + SELECTION_BOUNDS_PADDING,
+    minY: bounds.minY - SELECTION_BOUNDS_PADDING,
+    maxY: bounds.maxY + SELECTION_BOUNDS_PADDING,
   };
 }
 
 /**
  * Every node id under a group, recursing into any child that is itself a
- * group — the same reasoning `groupBounds` recurses for, and the same cycle
+ * group — the same reasoning `getGroupBounds` recurses for, and the same cycle
  * guard for the same reason: `setGroup` validates a named `parent` exists,
  * never that `children` is acyclic.
  *
@@ -242,7 +244,7 @@ export function selectionBounds(
  * multi-node `move` gesture a marquee selection already drives, so a group
  * needs no dragging logic of its own.
  */
-export function groupMemberNodeIds(
+export function collectGroupMemberNodeIds(
   design: Pick<Design, "nodes" | "groups">,
   group: Group,
   visited: ReadonlySet<string> = new Set(),
@@ -256,6 +258,6 @@ export function groupMemberNodeIds(
   return group.children.flatMap((childId) => {
     if (nodeIds.has(childId)) return [childId];
     const childGroup = groupsById.get(childId);
-    return childGroup ? groupMemberNodeIds(design, childGroup, seen) : [];
+    return childGroup ? collectGroupMemberNodeIds(design, childGroup, seen) : [];
   });
 }
