@@ -22,7 +22,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  */
 
 /** Whatever is left of a route, as the command that stores it — or removes it. */
-export const stored = (edgeId: string, route: EdgeRoute): Command =>
+export const planRoute = (edgeId: string, route: EdgeRoute): Command =>
   route.from === undefined && route.to === undefined && route.via === undefined
     ? { op: "unsetEdgeRoute", edgeId }
     : { op: "setEdgeRoute", edgeId, route };
@@ -40,7 +40,7 @@ export const stored = (edgeId: string, route: EdgeRoute): Command =>
  * a later move of either card chose its sides again, which E2 rules out. F8 in the
  * Phase 52 record.
  */
-export const resetEdgeRoute = (
+export const planResetEdgeRoute = (
   design: Design,
   edgeId: string,
   components: ReadonlyMap<string, ComponentDefinition>,

@@ -1,6 +1,6 @@
 import { buildEdgeAttachments } from "@/board/edge-anchors";
 import { findBendingViaPoints, getSegmentHandles, withMovedSegment } from "@/board/edge-bends";
-import { stored } from "@/board/interaction/route-commands";
+import { planRoute } from "@/board/interaction/route-commands";
 
 import type { Point, Projector } from "@/board/projection";
 import type { InteractionStore } from "@/board/store";
@@ -126,7 +126,7 @@ export const segmentDragging = ({
     if (via.length === 0) delete settled.via;
     else settled.via = via;
 
-    design.getState().dispatch(stored(gesture.edgeId, settled), "moved edge", {
+    design.getState().dispatch(planRoute(gesture.edgeId, settled), "moved edge", {
       coalesceKey: gesture.coalesceKey,
     });
   };

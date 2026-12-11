@@ -1,7 +1,7 @@
 import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { resetEdgeRoute, stored } from "@/board/interaction/route-commands";
+import { planResetEdgeRoute, planRoute } from "@/board/interaction/route-commands";
 
 import type { Design, EdgeRoute } from "kzkt/design/design";
 
@@ -35,7 +35,7 @@ describe("resetting an edge's route", () => {
       via: [{ x: 240, y: 240 }],
     };
 
-    expect(resetEdgeRoute(design(before), "api-db", COMPONENT_REGISTRY)?.command).toEqual({
+    expect(planResetEdgeRoute(design(before), "api-db", COMPONENT_REGISTRY)?.command).toEqual({
       op: "setEdgeRoute",
       edgeId: "api-db",
       route: boardsSides,
@@ -43,7 +43,7 @@ describe("resetting an edge's route", () => {
   });
 
   it("writes the sides for an edge that had no entry, as a new edge gets them", () => {
-    expect(resetEdgeRoute(design(), "api-db", COMPONENT_REGISTRY)?.command).toEqual({
+    expect(planResetEdgeRoute(design(), "api-db", COMPONENT_REGISTRY)?.command).toEqual({
       op: "setEdgeRoute",
       edgeId: "api-db",
       route: boardsSides,
@@ -51,7 +51,7 @@ describe("resetting an edge's route", () => {
   });
 
   it("has nothing to do on an edge that already carries the board's sides", () => {
-    expect(resetEdgeRoute(design(boardsSides), "api-db", COMPONENT_REGISTRY)).toBeUndefined();
+    expect(planResetEdgeRoute(design(boardsSides), "api-db", COMPONENT_REGISTRY)).toBeUndefined();
   });
 });
 
@@ -59,11 +59,11 @@ describe("what is left of a route", () => {
   it("comes out of the document once nothing is left", () => {
     // A key holding `{}` is a difference the diff reports against a document nobody
     // meaningfully changed.
-    expect(stored("api-db", {})).toEqual({ op: "unsetEdgeRoute", edgeId: "api-db" });
+    expect(planRoute("api-db", {})).toEqual({ op: "unsetEdgeRoute", edgeId: "api-db" });
   });
 
   it("stays in the document while it says anything", () => {
-    expect(stored("api-db", { to: { side: "left" } })).toEqual({
+    expect(planRoute("api-db", { to: { side: "left" } })).toEqual({
       op: "setEdgeRoute",
       edgeId: "api-db",
       route: { to: { side: "left" } },

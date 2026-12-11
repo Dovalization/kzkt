@@ -411,9 +411,6 @@
       "nodeCarrying": 1,
       "projector": 1
     },
-    "src/board/interaction/route-commands.ts": {
-      "stored": 1
-    },
     "src/board/interaction/segment-drag.ts": {
       "projector": 1,
       "segmentDragging": 1,
@@ -939,7 +936,7 @@
       "movesTo": 1
     },
     "src/board/interaction/route-commands.ts": {
-      "stored": 1
+      "planRoute": 1
     },
     "src/board/node-badges.ts": {
       "formatStatusWord": 1

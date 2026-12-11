@@ -1,7 +1,7 @@
 import { buildEdgeAttachments } from "@/board/edge-anchors";
 import { snapPoint } from "@/board/grid";
 import { moveTo } from "@/board/interaction/move-command";
-import { stored } from "@/board/interaction/route-commands";
+import { planRoute } from "@/board/interaction/route-commands";
 import { resolvePositions } from "@/board/layout";
 import { isSameRoute } from "@/board/release-route";
 
@@ -171,7 +171,7 @@ const movedRoutes = (
         next[end] = { side: end === "from" ? attachment.fromSide : attachment.toSide };
     });
 
-    return isSameRoute(route, next) ? [] : [stored(edge.id, next)];
+    return isSameRoute(route, next) ? [] : [planRoute(edge.id, next)];
   });
 };
 

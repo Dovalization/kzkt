@@ -20,7 +20,7 @@ import {
   ungroupSelection,
 } from "@/board/interaction/keyboard-controls";
 import { bringNodesToFront, sendNodesToBack } from "@/board/interaction/layer-commands";
-import { resetEdgeRoute } from "@/board/interaction/route-commands";
+import { planResetEdgeRoute } from "@/board/interaction/route-commands";
 import { resolvePositions } from "@/board/layout";
 import { buildGroupSelection, buildNodeSelection } from "@/board/store";
 import {
@@ -104,7 +104,7 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
   const resetRoute = () => {
     if (!routedEdge) return;
 
-    const reset = resetEdgeRoute(design.getState().design, routedEdge, components);
+    const reset = planResetEdgeRoute(design.getState().design, routedEdge, components);
     if (!reset) return;
 
     design.getState().dispatch(reset.command, reset.label);
