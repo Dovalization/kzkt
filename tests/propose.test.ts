@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canPropose, proposalUrl, toProposal } from "@/git-provider/propose";
+import { buildProposalUrl, canPropose, toProposal } from "@/git-provider/propose";
 
 import type { RepositoryOrigin } from "@/workspace/repository";
 
@@ -21,9 +21,9 @@ const github: RepositoryOrigin = {
 
 const change = { base: "main", head: "sale-prep-2026" };
 
-describe("proposalUrl", () => {
+describe("buildProposalUrl", () => {
   it("opens GitHub's own form rather than the comparison view", () => {
-    const url = new URL(proposalUrl("github", github, change));
+    const url = new URL(buildProposalUrl("github", github, change));
 
     expect(url.pathname).toBe("/acme/designs/compare/main...sale-prep-2026");
     // Without `expand`, this lands on a page with a button rather than on the
@@ -45,7 +45,7 @@ describe("proposalUrl", () => {
    * correct prefill with a worse one, so the fix was to pass neither.
    */
   it("leaves the title and body to the provider, which reads the commits", () => {
-    const url = new URL(proposalUrl("github", github, change));
+    const url = new URL(buildProposalUrl("github", github, change));
 
     expect(url.searchParams.get("title")).toBeNull();
     expect(url.searchParams.get("body")).toBeNull();
@@ -53,7 +53,7 @@ describe("proposalUrl", () => {
 
   it("speaks GitLab's merge request form", () => {
     const url = new URL(
-      proposalUrl("gitlab", { ...github, gitProvider: "gitlab", host: "gitlab.com" }, change),
+      buildProposalUrl("gitlab", { ...github, gitProvider: "gitlab", host: "gitlab.com" }, change),
     );
 
     expect(url.pathname).toBe("/acme/designs/-/merge_requests/new");
@@ -69,14 +69,14 @@ describe("proposalUrl", () => {
    * own domain, and a link to github.com is not reachable from it.
    */
   it("stays on a self-hosted instance's own domain", () => {
-    const url = proposalUrl("github", { ...github, host: "git.acme.internal" }, change);
+    const url = buildProposalUrl("github", { ...github, host: "git.acme.internal" }, change);
 
     expect(url.startsWith("https://git.acme.internal/acme/designs/compare/")).toBe(true);
   });
 
   // Branch names take slashes, and a raw one would end the path segment early.
   it("encodes a branch name that carries a slash", () => {
-    const url = proposalUrl("github", github, { ...change, head: "feat/read-replica" });
+    const url = buildProposalUrl("github", github, { ...change, head: "feat/read-replica" });
 
     expect(url).toContain("compare/main...feat%2Fread-replica");
   });
@@ -87,7 +87,7 @@ describe("canPropose", () => {
     branch: "sale-prep-2026",
     defaultBranch: "main",
     isOnRemote: true,
-    unpushed: 0,
+    commitsAhead: 0,
   };
 
   it("offers a pushed branch that is not the default", () => {
@@ -108,7 +108,7 @@ describe("canPropose", () => {
    * against a head that is missing the very work being proposed.
    */
   it("says no while commits sit here and nowhere else", () => {
-    expect(canPropose({ ...ready, unpushed: 2 })).toBe(false);
+    expect(canPropose({ ...ready, commitsAhead: 2 })).toBe(false);
   });
 });
 
@@ -127,7 +127,7 @@ describe("toProposal", () => {
     projectPath: "acme/designs",
     defaultBranch: "main",
   };
-  const pushed = { branch: "sale-prep-2026", isOnRemote: true, unpushed: 0 };
+  const pushed = { branch: "sale-prep-2026", isOnRemote: true, commitsAhead: 0 };
 
   it("gives a URL when there is something to propose", () => {
     expect(toProposal({ remote, ...pushed })?.url).toContain("compare/main...sale-prep-2026");
@@ -152,7 +152,7 @@ describe("toProposal", () => {
   });
 
   it("gives nothing when there is nothing to propose", () => {
-    expect(toProposal({ remote, ...pushed, unpushed: 3 })).toBeUndefined();
+    expect(toProposal({ remote, ...pushed, commitsAhead: 3 })).toBeUndefined();
   });
 
   /*

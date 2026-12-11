@@ -1,6 +1,5 @@
 import { GitProvider } from "./identity";
 
-import type { GitProvider as GitProviderId } from "./identity";
 import type { RepositoryOrigin } from "@/workspace/repository";
 
 /**
@@ -74,7 +73,7 @@ export interface ProposedChange {
  * Branch names are encoded because they may contain slashes, and both providers
  * accept `%2F` where a branch name goes.
  */
-export const proposalUrl = (
+export const buildProposalUrl = (
   gitProvider: GitProvider,
   origin: RepositoryOrigin,
   change: ProposedChange,
@@ -118,8 +117,8 @@ export const canPropose = (state: {
   branch: string;
   defaultBranch: string | undefined;
   isOnRemote: boolean;
-  unpushed: number;
-}): boolean => state.branch !== state.defaultBranch && state.isOnRemote && state.unpushed === 0;
+  commitsAhead: number;
+}): boolean => state.branch !== state.defaultBranch && state.isOnRemote && state.commitsAhead === 0;
 
 /**
  * What each provider calls one.
@@ -146,7 +145,7 @@ export const canPropose = (state: {
  * `config.ts` because that file is about connecting — client ids, scopes,
  * hosts — and this is this feature's own vocabulary.
  */
-const PROPOSAL_NOUN: Record<GitProviderId, string> = {
+const PROPOSAL_NOUN: Record<GitProvider, string> = {
   github: "pull request",
   gitlab: "merge request",
 };
@@ -176,7 +175,7 @@ export const toProposal = (input: {
   remote: { gitProvider: string; host: string; projectPath: string; defaultBranch: string };
   branch: string | undefined;
   isOnRemote: boolean;
-  unpushed: number;
+  commitsAhead: number;
 }): Proposal | undefined => {
   const gitProvider = GitProvider.safeParse(input.remote.gitProvider);
   if (!gitProvider.success || input.branch === undefined) return undefined;
@@ -185,13 +184,13 @@ export const toProposal = (input: {
     branch: input.branch,
     defaultBranch: input.remote.defaultBranch,
     isOnRemote: input.isOnRemote,
-    unpushed: input.unpushed,
+    commitsAhead: input.commitsAhead,
   });
   const change = { base: input.remote.defaultBranch, head: input.branch };
 
   return isProposable
     ? {
-        url: proposalUrl(gitProvider.data, input.remote, change),
+        url: buildProposalUrl(gitProvider.data, input.remote, change),
         noun: PROPOSAL_NOUN[gitProvider.data],
       }
     : undefined;

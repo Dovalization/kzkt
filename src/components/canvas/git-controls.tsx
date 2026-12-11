@@ -202,7 +202,7 @@ const offerToPropose = (repository: BoundRepository | null, reached: boolean) =>
     // The push is the evidence: it landed, so the remote has this branch and
     // nothing is left behind.
     isOnRemote: true,
-    unpushed: 0,
+    commitsAhead: 0,
   });
   if (proposal === undefined) return;
 
@@ -748,7 +748,7 @@ function RemoteActions({ repository }: { repository: BoundRepository }) {
           remote,
           branch,
           isOnRemote: branch !== undefined && remoteBranches.includes(branch),
-          unpushed,
+          commitsAhead: unpushed,
         });
 
   const onPropose = () => {
