@@ -3340,10 +3340,14 @@ const purityRules: Rule[] = [
   {
     id: "PU001",
     family: "PU",
-    description: "engine/ stays pure — no clock, no RNG, no I/O, no storage.",
+    description: "The engine stays pure — no clock, no RNG, no I/O, no storage.",
     run: ({ sourceFiles }) =>
       sourceFiles
-        .filter((file) => file.path.startsWith("src/engine/"))
+        .filter(
+          (file) =>
+            file.path.startsWith("packages/kzkt/src/") &&
+            !file.path.startsWith("packages/kzkt/src/cli/"),
+        )
         .flatMap((file) =>
           lineFindings(
             file,
@@ -3358,7 +3362,7 @@ const purityRules: Rule[] = [
               /\blocalStorage\b/.test(line) ||
               /\bsessionStorage\b/.test(line) ||
               /\bindexedDB\b/.test(line),
-            "engine/ must stay pure (invariant 1) — no clock, no RNG, no I/O, no ambient storage. Take the value as an argument instead: ids arrive on the command, timestamps and randomness arrive from the caller.",
+            "The engine (packages/kzkt/src, except cli/) must stay pure (invariant 1) — no clock, no RNG, no I/O, no ambient storage. Take the value as an argument instead: ids arrive on the command, timestamps and randomness arrive from the caller.",
           ),
         ),
   },

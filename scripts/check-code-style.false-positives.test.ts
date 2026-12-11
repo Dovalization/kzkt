@@ -432,7 +432,7 @@ describe("PU001 — engine purity", () => {
     const repoRoot = createRepo();
     writeRepoFile(
       repoRoot,
-      "src/engine/hash.ts",
+      "packages/kzkt/src/simulation/hash.ts",
       `
 export async function hashOf(bytes: Uint8Array): Promise<ArrayBuffer> {
   return crypto.subtle.digest("SHA-256", bytes);
@@ -447,7 +447,7 @@ export async function hashOf(bytes: Uint8Array): Promise<ArrayBuffer> {
     const repoRoot = createRepo();
     writeRepoFile(
       repoRoot,
-      "src/engine/notes.ts",
+      "packages/kzkt/src/simulation/notes.ts",
       `
 // No crypto.randomUUID(), no Date.now(), no Math.random() anywhere here.
 export const PURE = true;
@@ -457,7 +457,7 @@ export const PURE = true;
     expect(findingsAt(repoRoot, "PU001")).toEqual([]);
   });
 
-  it("leaves crypto.randomUUID() alone outside engine/, where purity is not the rule", () => {
+  it("leaves crypto.randomUUID() alone outside the engine, where purity is not the rule", () => {
     const repoRoot = createRepo();
     writeRepoFile(
       repoRoot,
@@ -472,11 +472,11 @@ export function newId(): string {
     expect(findingsAt(repoRoot, "PU001")).toEqual([]);
   });
 
-  it("still flags crypto.randomUUID() inside engine/", () => {
+  it("still flags crypto.randomUUID() inside the engine", () => {
     const repoRoot = createRepo();
     writeRepoFile(
       repoRoot,
-      "src/engine/new-thing.ts",
+      "packages/kzkt/src/simulation/new-thing.ts",
       `
 export function createThing(): { id: string } {
   return { id: crypto.randomUUID() };
@@ -487,11 +487,11 @@ export function createThing(): { id: string } {
     expect(findingsAt(repoRoot, "PU001")).toEqual([expect.objectContaining({ ruleId: "PU001" })]);
   });
 
-  it("still flags Date.now() and Math.random() inside engine/", () => {
+  it("still flags Date.now() and Math.random() inside the engine", () => {
     const repoRoot = createRepo();
     writeRepoFile(
       repoRoot,
-      "src/engine/clock.ts",
+      "packages/kzkt/src/simulation/clock.ts",
       `
 export function stamp(): number {
   return Date.now();
@@ -505,6 +505,20 @@ export function jitter(): number {
 
     const findings = findingsAt(repoRoot, "PU001");
     expect(findings).toHaveLength(2);
+  });
+  it("leaves the CLI alone, which is the one place in the package that touches a disk", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "packages/kzkt/src/cli/clock.ts",
+      `
+export function stamp(): number {
+  return Date.now();
+}
+`.trim(),
+    );
+
+    expect(findingsAt(repoRoot, "PU001")).toEqual([]);
   });
 });
 
