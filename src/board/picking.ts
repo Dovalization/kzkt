@@ -597,7 +597,10 @@ const findApproachedPort = (
   const dots = buildPlacedNodes(design)
     .filter(({ node }) => !addressed.has(node.id))
     .flatMap(({ node }) =>
-      buildCandidatePorts(getEndpoint, node.id).map((anchor) => ({ ...anchor, node })),
+      buildCandidatePorts(getEndpoint, node.id).map((candidatePort) => ({
+        ...candidatePort,
+        node,
+      })),
     );
   const dot = findNearestCandidatePort(dots, world, reach);
   if (!dot) return undefined;
@@ -648,13 +651,15 @@ export const findNearestCandidatePort = <T extends { side: EdgeSide; point: Poin
   reach: number,
 ): T | undefined =>
   candidates
-    .filter((anchor) => containsPoint(buildCandidateBounds(anchor.point, reach), world))
-    .reduce<T | undefined>((nearest, anchor) => {
-      if (!nearest) return anchor;
+    .filter((candidatePort) =>
+      containsPoint(buildCandidateBounds(candidatePort.point, reach), world),
+    )
+    .reduce<T | undefined>((nearest, candidatePort) => {
+      if (!nearest) return candidatePort;
 
       const getDistanceToPointer = (at: Point) => Math.hypot(at.x - world.x, at.y - world.y);
-      return getDistanceToPointer(anchor.point) < getDistanceToPointer(nearest.point)
-        ? anchor
+      return getDistanceToPointer(candidatePort.point) < getDistanceToPointer(nearest.point)
+        ? candidatePort
         : nearest;
     }, undefined);
 
