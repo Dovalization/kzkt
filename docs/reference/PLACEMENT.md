@@ -93,8 +93,7 @@ where I dropped it.**
   still touches that card. The bend on `A → B` does not survive. Its corridor ended at `B`,
   and the near hop now ends at `N`. _(2026-09-10, ADR-039. P6 in `scope-edge-model.md`.)_
 
-**N4. Cards do not end up on top of each other, and the board prevents it rather than
-tidying up afterwards.**
+**N4. Cards do not overlap. The board prevents it and does not tidy afterwards.**
 
 - While I am carrying a card — one I picked up off the board, or one I am placing from the
   palette — it draws as a ghost, above everything, so I can see both where it is going and
@@ -254,7 +253,7 @@ starters and cannot flip an edge on a card nobody touched, because it never look
 **E3. Dropping on a specific DOT means "connect them HERE, not wherever you would have".**
 
 - That end is yours. It attaches at that dot and stays there through every edit: a card
-  move, an arrange outside it, or a new neighbour. It stays until I pick that end up again.
+  move, an arrange outside it, or a new neighbour. It stays until I grab that end again.
   The board never chooses a pin again. _(2026-09-10, ADR-039. Before, a move of its own card
   released it.)_
 - The pin beats the port that the board prefers for that end. A pin is the one thing on
@@ -546,7 +545,7 @@ hide one.
    is not whether to have hysteresis but where to set it, and today it is set at never.
 
    **The price of never, measured:** after a dozen card moves, half or more of every end on
-   five of six boards is held to a side that disagrees with where the cards ended up.
+   five of six boards is held to a side that disagrees with where the cards now are.
    `docs/evidence/testbeds/stale-sides.ts` produces it. Releasing a side the moment it stops
    being natural is not the repair — that is the floating behaviour the inversion removed,
    flip for flip. What would work is recording WHO chose a side and ageing out only the

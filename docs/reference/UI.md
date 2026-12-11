@@ -472,7 +472,7 @@ having a board at all.
 
 ### An edge's controls come with selection, and there is no sub-mode
 
-Click an edge and it offers everything at once: a disc on each end to pick that end up, and a
+Click an edge and it offers everything at once: a disc on each end to grab that end, and a
 bar across every straight segment to slide it. One gesture, and the same one that shows the
 inspector.
 

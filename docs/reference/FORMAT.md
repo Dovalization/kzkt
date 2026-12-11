@@ -645,7 +645,7 @@ OPTIONAL, and absent means the generator chooses, which is what almost every edg
 **A `slot` says that the user chose the port.** A writer MUST NOT emit a `slot` for a port
 that the generator chose. `{ side }` alone means that the board chose. An editor MAY choose
 again when the node under that end moves. `{ side, slot }` is the user's. An editor MUST NOT
-choose again for that end, unless the user picks that end up (ADR-039).
+choose again for that end, unless the user grabs that end again (ADR-039).
 
 A side offers a fixed row of ports that do not move when an edge joins or leaves it, so a
 slot names a place on the card rather than a position in a list of edges. A slot past the
