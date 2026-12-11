@@ -93,7 +93,7 @@ const describeBreaker = (breaker: NonNullable<Edge["circuitBreaker"]>): string =
   return "declared";
 };
 
-export const edgeDeclarationRows = (
+export const buildEdgeDeclarationRows = (
   edge: Edge,
   route: EdgeRoute | undefined,
 ): EdgeDeclarationRow[] => {

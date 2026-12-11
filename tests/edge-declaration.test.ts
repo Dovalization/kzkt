@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { edgeDeclarationRows } from "@/board/edge-declaration";
+import { buildEdgeDeclarationRows } from "@/board/edge-declaration";
 
 import type { Edge } from "kzkt/design/design";
 
@@ -14,9 +14,9 @@ const edge = (extra: Partial<Edge> = {}): Edge => ({
 });
 
 const rowsBy = (subject: Edge) =>
-  Object.fromEntries(edgeDeclarationRows(subject, undefined).map((row) => [row.label, row]));
+  Object.fromEntries(buildEdgeDeclarationRows(subject, undefined).map((row) => [row.label, row]));
 
-describe("edgeDeclarationRows", () => {
+describe("buildEdgeDeclarationRows", () => {
   /*
    * The panel dims what is not set, so a column of `none`s stops competing with
    * the one or two fields the author actually chose.
@@ -72,7 +72,7 @@ describe("edgeDeclarationRows", () => {
   // Absent optional fields get no row at all, unlike the five that are always
   // present — there is no useful "breaker: none" to state.
   it("omits a breaker, fallback and carries that are not declared", () => {
-    const bare = edgeDeclarationRows(edge(), undefined).map((row) => row.label);
+    const bare = buildEdgeDeclarationRows(edge(), undefined).map((row) => row.label);
     expect(bare).toEqual([
       "mode",
       "fan-out",
@@ -84,7 +84,7 @@ describe("edgeDeclarationRows", () => {
       "bend",
     ]);
 
-    const full = edgeDeclarationRows(
+    const full = buildEdgeDeclarationRows(
       edge({
         circuitBreaker: { errorThreshold: 0.5, openMs: 1000 },
         fallback: "shed",
@@ -99,7 +99,7 @@ describe("edgeDeclarationRows", () => {
 
   it("names the open share of a breaker, which is the one figure the model reads", () => {
     const breakerRow = (circuitBreaker: NonNullable<Edge["circuitBreaker"]>) =>
-      edgeDeclarationRows(edge({ circuitBreaker }), undefined).find(
+      buildEdgeDeclarationRows(edge({ circuitBreaker }), undefined).find(
         (row) => row.label === "breaker",
       )?.value;
 
@@ -111,7 +111,7 @@ describe("edgeDeclarationRows", () => {
 
 describe("the network cost, and the timeout it has to fit inside", () => {
   const rowFor = (label: string, patch: Parameters<typeof edge>[0]) =>
-    edgeDeclarationRows(edge(patch), undefined).find((row) => row.label === label);
+    buildEdgeDeclarationRows(edge(patch), undefined).find((row) => row.label === label);
 
   it("says same rack when nothing declared one, as a reading rather than a silence", () => {
     // The panel's own rule: a user who opened it asked to be told everything,
@@ -156,8 +156,8 @@ describe("the network cost, and the timeout it has to fit inside", () => {
  * and not who put it there. ADR-039.
  */
 describe("who shaped the line", () => {
-  const rowsWith = (route: Parameters<typeof edgeDeclarationRows>[1]) =>
-    Object.fromEntries(edgeDeclarationRows(edge(), route).map((row) => [row.label, row]));
+  const rowsWith = (route: Parameters<typeof buildEdgeDeclarationRows>[1]) =>
+    Object.fromEntries(buildEdgeDeclarationRows(edge(), route).map((row) => [row.label, row]));
 
   it("calls the ends automatic when the board chose both", () => {
     const rows = rowsWith({ from: { side: "right" }, to: { side: "left" } });

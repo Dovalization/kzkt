@@ -7,7 +7,7 @@ import { buildWorstFindingBySubject } from "kzkt/simulation/rules/findings-pipel
 import { toWriteSegmentIds } from "kzkt/simulation/workload";
 import { Eye, Hourglass, Pencil, RotateCwFadingClock } from "lucide-react";
 
-import { type EdgeDeclarationRow, edgeDeclarationRows } from "@/board/edge-declaration";
+import { buildEdgeDeclarationRows, type EdgeDeclarationRow } from "@/board/edge-declaration";
 import { type FlowTrack, flowTracks } from "@/board/edge-marks";
 import { trackLevel } from "@/render/edge-layer";
 import {
@@ -219,7 +219,9 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
         <TrackRow key={track.kind} track={track} />
       ))}
 
-      {isSelected && <Declaration rows={edgeDeclarationRows(edge, design.routes?.[edge.id])} />}
+      {isSelected && (
+        <Declaration rows={buildEdgeDeclarationRows(edge, design.routes?.[edge.id])} />
+      )}
     </MarkTooltip>
   );
 }

@@ -421,9 +421,6 @@
       "stubEnds": 1,
       "viaWithSegmentAt": 1
     },
-    "src/board/edge-declaration.ts": {
-      "edgeDeclarationRows": 1
-    },
     "src/board/edge-geometry.ts": {
       "arcLengths": 1,
       "between": 1,
@@ -1111,7 +1108,7 @@
       "segmentHandles": 2
     },
     "src/board/edge-declaration.ts": {
-      "edgeDeclarationRows": 1
+      "buildEdgeDeclarationRows": 1
     },
     "src/board/edge-preview.ts": {
       "designWithPendingEnd": 1
