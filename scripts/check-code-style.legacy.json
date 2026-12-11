@@ -400,28 +400,7 @@
       "annotations": 1
     },
     "packages/kzkt/src/cli/solve-report.ts": {
-      "bar": 1,
-      "busiestNode": 1,
-      "cell": 1,
-      "duration": 1,
-      "figure": 1,
-      "findingLines": 1,
-      "inFlowOrder": 1,
-      "inputCounts": 1,
-      "inputsLine": 1,
-      "line": 1,
-      "listed": 1,
-      "namedInputs": 1,
-      "nodeRow": 1,
-      "nodeRows": 1,
-      "percent": 1,
-      "rate": 1,
-      "rounds": 1,
-      "shortened": 1,
-      "table": 1,
-      "trafficIn": 1,
-      "usageCell": 1,
-      "usagePercent": 1
+      "cell": 1
     },
     "packages/kzkt/src/cli/terminal.ts": {
       "ansi": 1,
@@ -1538,7 +1517,7 @@
   },
   "CS019": {
     "packages/kzkt/src/cli/solve-report.ts": {
-      "nodeRow(isSettled)": 1
+      "buildNodeRow(isSettled)": 1
     },
     "packages/kzkt/src/simulation/solver/ceiling-search.ts": {
       "bracketAbove(wasOnStep)": 1,

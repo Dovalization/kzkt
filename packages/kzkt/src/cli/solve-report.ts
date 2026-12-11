@@ -19,12 +19,12 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 const WHOLE = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
 /** Whole and grouped above a hundred, as a power of ten past twenty digits' worth. */
-const rate = (rps: number): string => {
+const formatRate = (rps: number): string => {
   if (rps >= 10_000_000) return rps.toPrecision(3);
   return rps >= 100 ? WHOLE.format(rps) : rps.toFixed(1);
 };
 
-const duration = (milliseconds: number): string => {
+const formatDuration = (milliseconds: number): string => {
   if (!Number.isFinite(milliseconds)) return "unbounded";
   if (milliseconds >= 600_000) return `${(milliseconds / 60_000).toFixed(1)} min`;
   if (milliseconds >= 10_000) return `${(milliseconds / 1000).toFixed(1)} s`;
@@ -33,14 +33,14 @@ const duration = (milliseconds: number): string => {
   return `${milliseconds.toFixed(2)} ms`;
 };
 
-const percent = (fraction: number, digits: number): string =>
+const formatPct = (fraction: number, digits: number): string =>
   `${(fraction * 100).toFixed(digits)}%`;
 
 const BAR_CELLS = 6;
 const PARTIAL_BLOCKS = ["", "▏", "▎", "▍", "▌", "▋", "▊", "▉"];
 
 /** The board's meter in eighths of a cell, full at capacity and no further. */
-const bar = (utilisation: number): string => {
+const formatBar = (utilisation: number): string => {
   const eighths = Math.round(Math.min(Math.max(utilisation, 0), 1) * BAR_CELLS * 8);
   const shown = utilisation > 0 && eighths === 0 ? 1 : eighths;
   return `${"█".repeat(Math.floor(shown / 8))}${PARTIAL_BLOCKS[shown % 8] ?? ""}`.padEnd(BAR_CELLS);
@@ -60,7 +60,7 @@ const SOURCE_ORDER: readonly InputSource[] = [
 ];
 
 /** How many of a node's number settings come from each source. */
-const inputCounts = (
+const countInputs = (
   node: NodeInstance,
   component: ComponentDefinition,
 ): ReadonlyMap<InputSource, number> => {
@@ -77,7 +77,7 @@ const inputCounts = (
 };
 
 /** The settings a node does not take from the registry, as "1 measured, 1 stated". */
-const namedInputs = (counts: ReadonlyMap<InputSource, number>): string =>
+const formatNamedInputs = (counts: ReadonlyMap<InputSource, number>): string =>
   SOURCE_ORDER.filter((source) => source !== "default")
     .flatMap((source) => {
       const count = counts.get(source);
@@ -107,7 +107,7 @@ export interface NodeRow {
  * down the calls, as the board reads left to right. A node no traffic reaches
  * follows, in the order of the file.
  */
-const inFlowOrder = (design: Design, workload: WorkloadInput): NodeInstance[] => {
+const listInFlowOrder = (design: Design, workload: WorkloadInput): NodeInstance[] => {
   const byId = new Map(design.nodes.map((node) => [node.id, node]));
   const callees = new Map<string, string[]>();
   design.edges.forEach((edge) => {
@@ -130,7 +130,7 @@ const inFlowOrder = (design: Design, workload: WorkloadInput): NodeInstance[] =>
   ];
 };
 
-const nodeRow = (
+const buildNodeRow = (
   node: NodeInstance,
   state: NodeState | undefined,
   component: ComponentDefinition | undefined,
@@ -138,8 +138,8 @@ const nodeRow = (
 ): NodeRow => {
   const label = node.label ?? "";
   const counts =
-    component === undefined ? new Map<InputSource, number>() : inputCounts(node, component);
-  const inputs = component === undefined ? "an unknown component" : namedInputs(counts);
+    component === undefined ? new Map<InputSource, number>() : countInputs(node, component);
+  const inputs = component === undefined ? "an unknown component" : formatNamedInputs(counts);
   const defaultInputs = counts.get("default") ?? 0;
   if (state === undefined) {
     return {
@@ -156,8 +156,8 @@ const nodeRow = (
     };
   }
 
-  const served = rate(state.servedRps);
-  const offered = rate(state.offeredRps);
+  const served = formatRate(state.servedRps);
+  const offered = formatRate(state.offeredRps);
   return {
     id: node.id,
     label,
@@ -167,8 +167,8 @@ const nodeRow = (
     utilisation: component?.archetype === "client" || !isSettled ? undefined : state.utilisation,
     // Only a node that turned traffic away says how much it was offered.
     served: served === offered ? served : `${served} of ${offered}`,
-    p99: isSettled ? duration(state.latencyMs) : "—",
-    errors: isSettled ? percent(state.errorRate, 2) : "—",
+    p99: isSettled ? formatDuration(state.latencyMs) : "—",
+    errors: isSettled ? formatPct(state.errorRate, 2) : "—",
     inputs,
     defaultInputs,
     tone: isSettled ? STATUS_TONE[state.status] : undefined,
@@ -182,12 +182,12 @@ export interface SolvedDesign {
   solution: SolveResult;
 }
 
-export const nodeRows = (
+export const buildNodeRows = (
   solved: SolvedDesign,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): NodeRow[] =>
-  inFlowOrder(solved.design, solved.workload).map((node) =>
-    nodeRow(
+  listInFlowOrder(solved.design, solved.workload).map((node) =>
+    buildNodeRow(
       node,
       solved.solution.nodes[node.id],
       components.get(node.component),
@@ -209,14 +209,14 @@ interface Column {
 }
 
 /** Never "0%" beside a bar that shows some load. */
-const usagePercent = (utilisation: number): string =>
-  utilisation > 0 && utilisation < 0.005 ? "<1%" : percent(utilisation, 0);
+const formatUtilisationPct = (utilisation: number): string =>
+  utilisation > 0 && utilisation < 0.005 ? "<1%" : formatPct(utilisation, 0);
 
-const usageCell = (row: NodeRow): Cell =>
+const buildUtilisationCell = (row: NodeRow): Cell =>
   row.utilisation === undefined
     ? { text: "" }
     : {
-        text: `${bar(row.utilisation)} ${usagePercent(row.utilisation).padStart(4)}`,
+        text: `${formatBar(row.utilisation)} ${formatUtilisationPct(row.utilisation).padStart(4)}`,
         tone: row.tone,
       };
 
@@ -228,7 +228,7 @@ const COLUMNS: readonly Column[] = [
     isRightAligned: false,
     cell: (row) => ({ text: row.status, tone: row.tone }),
   },
-  { heading: "Usage", isRightAligned: false, cell: usageCell },
+  { heading: "Usage", isRightAligned: false, cell: buildUtilisationCell },
   { heading: "Served", isRightAligned: true, cell: (row) => ({ text: row.served }) },
   { heading: "p99", isRightAligned: true, cell: (row) => ({ text: row.p99 }) },
   { heading: "Errors", isRightAligned: true, cell: (row) => ({ text: row.errors }) },
@@ -238,11 +238,11 @@ const LABEL_COLUMN = COLUMNS.findIndex((column) => column.heading === "Label");
 const SHORTEST_LABEL = 8;
 
 /** A label cut to fit, so that a long one does not push the table past the width. */
-const shortened = (text: string, width: number): string =>
+const formatShortened = (text: string, width: number): string =>
   text.length <= width ? text : `${text.slice(0, width - 1)}…`;
 
 /** Padded on the plain text, then painted, so a colour never moves a column. */
-const table = (rows: readonly NodeRow[], paint: Paint): string => {
+const formatTable = (rows: readonly NodeRow[], paint: Paint): string => {
   const fullCells = rows.map((row) => COLUMNS.map((column) => column.cell(row)));
   const fullWidths = COLUMNS.map((column, index) =>
     Math.max(column.heading.length, ...fullCells.map((row) => row[index]?.text.length ?? 0)),
@@ -255,14 +255,14 @@ const table = (rows: readonly NodeRow[], paint: Paint): string => {
 
   const cells = fullCells.map((row) =>
     row.map((cell, index) =>
-      index === LABEL_COLUMN ? { ...cell, text: shortened(cell.text, labelWidth) } : cell,
+      index === LABEL_COLUMN ? { ...cell, text: formatShortened(cell.text, labelWidth) } : cell,
     ),
   );
   const widths = fullWidths.map((width, index) =>
     index === LABEL_COLUMN ? Math.min(width, labelWidth) : width,
   );
 
-  const line = (row: readonly Cell[]): string =>
+  const formatRow = (row: readonly Cell[]): string =>
     `  ${row
       .map((cell, index) => {
         const width = widths[index] ?? 0;
@@ -274,10 +274,10 @@ const table = (rows: readonly NodeRow[], paint: Paint): string => {
       .join("  ")}`.trimEnd();
 
   const heading = paint(
-    line(COLUMNS.map((column) => ({ text: column.heading }))).trimEnd(),
+    formatRow(COLUMNS.map((column) => ({ text: column.heading }))).trimEnd(),
     "bold",
   );
-  return [heading, ...cells.map(line)].join("\n");
+  return [heading, ...cells.map(formatRow)].join("\n");
 };
 
 // ── the report ──
@@ -289,7 +289,7 @@ const UNSETTLED_FINDINGS = new Set([
   "solve.still-settling",
 ]);
 
-const findingLines = (findings: readonly Finding[], paint: Paint): string[] =>
+const formatFindingLines = (findings: readonly Finding[], paint: Paint): string[] =>
   findings.map((finding) =>
     wrap(
       `${paint(finding.severity, SEVERITY_TONE[finding.severity])}  ${finding.message} ${paint(`(${finding.ruleId})`, "dim")}`,
@@ -298,25 +298,25 @@ const findingLines = (findings: readonly Finding[], paint: Paint): string[] =>
     ),
   );
 
-const rounds = (solution: SolveResult): string =>
+const formatIterations = (solution: SolveResult): string =>
   `${solution.iterations.toString()} ${solution.iterations === 1 ? "round" : "rounds"}`;
 
 const LABEL_WIDTH = 12;
 
 /** One labelled figure of the system block, wrapped under its value. */
-const figure = (label: string, value: string): string =>
+const formatFigure = (label: string, value: string): string =>
   wrap(value, `  ${label.padEnd(LABEL_WIDTH)}`, " ".repeat(2 + LABEL_WIDTH));
 
-const trafficIn = (workload: WorkloadInput): string => {
+const formatTrafficIn = (workload: WorkloadInput): string => {
   const segments = workload.segments.map((segment) =>
     "share" in segment.rate
-      ? `${segment.label} ${percent(segment.rate.share, 0)}`
-      : `${segment.label} ${rate(segment.rate.rps)} rps`,
+      ? `${segment.label} ${formatPct(segment.rate.share, 0)}`
+      : `${segment.label} ${formatRate(segment.rate.rps)} rps`,
   );
-  return `${rate(workload.rps)} rps (${segments.join(", ")})`;
+  return `${formatRate(workload.rps)} rps (${segments.join(", ")})`;
 };
 
-const listed = (items: readonly string[]): string =>
+const formatList = (items: readonly string[]): string =>
   items.length <= 1
     ? (items[0] ?? "")
     : `${items.slice(0, -1).join(", ")} and ${items.at(-1) ?? ""}`;
@@ -325,7 +325,7 @@ const listed = (items: readonly string[]): string =>
  * What the figures rest on, once per design: the nodes with a setting that is
  * not a registry default, and what a default is worth.
  */
-const inputsLine = (rows: readonly NodeRow[]): string => {
+const formatInputsLine = (rows: readonly NodeRow[]): string => {
   const exceptions = rows
     .filter((row) => row.inputs !== "")
     .map((row) => `${row.id} (${row.inputs})`);
@@ -338,11 +338,11 @@ const inputsLine = (rows: readonly NodeRow[]): string => {
       : "Inputs: this design sets no number.";
   }
   if (!hasDefaults) return `Inputs: no number setting is a registry default.`;
-  return `Inputs: every number setting is a registry default, except on ${listed(exceptions)}. ${advice}`;
+  return `Inputs: every number setting is a registry default, except on ${formatList(exceptions)}. ${advice}`;
 };
 
 /** The node using the most of its capacity, or nothing when no node carries load. */
-const busiestNode = (rows: readonly NodeRow[]): string | undefined => {
+const formatBusiestNode = (rows: readonly NodeRow[]): string | undefined => {
   const busiest = rows
     .filter((row) => row.utilisation !== undefined && row.utilisation > 0)
     .reduce<NodeRow | undefined>(
@@ -352,7 +352,7 @@ const busiestNode = (rows: readonly NodeRow[]): string | undefined => {
     );
   if (busiest === undefined) return undefined;
   const name = busiest.label === "" ? busiest.id : `${busiest.id} (${busiest.label})`;
-  return `${name}, at ${percent(busiest.utilisation ?? 0, 0)} of capacity`;
+  return `${name}, at ${formatPct(busiest.utilisation ?? 0, 0)} of capacity`;
 };
 
 export const formatSolvedDesign = (
@@ -365,9 +365,9 @@ export const formatSolvedDesign = (
   const solverFindings = solution.findings.filter((finding) => finding.ruleId.startsWith("solve."));
   const unsettled = solverFindings.filter((finding) => UNSETTLED_FINDINGS.has(finding.ruleId));
   const others = solverFindings.filter((finding) => !UNSETTLED_FINDINGS.has(finding.ruleId));
-  const rows = nodeRows(solved, components);
+  const rows = buildNodeRows(solved, components);
   const { system } = solution;
-  const busiest = busiestNode(rows);
+  const busiest = formatBusiestNode(rows);
 
   return [
     paint(solved.path, "dim"),
@@ -379,34 +379,39 @@ export const formatSolvedDesign = (
       : [
           paint(
             wrap(
-              `NOT SETTLED (${solution.outcome} after ${rounds(solution)}). The figures below are from the last round and are not an answer.`,
+              `NOT SETTLED (${solution.outcome} after ${formatIterations(solution)}). The figures below are from the last round and are not an answer.`,
               "",
             ),
             "red",
           ),
-          ...findingLines(unsettled, paint),
+          ...formatFindingLines(unsettled, paint),
           "",
         ]),
-    figure("Traffic in", trafficIn(workload)),
+    formatFigure("Traffic in", formatTrafficIn(workload)),
     // Traffic in is an input, so it holds whether or not the solve settled. These do not.
-    figure("Served", isSettled ? `${rate(system.totalRps)} rps` : "—"),
-    figure("p50", isSettled ? duration(system.p50) : "—"),
-    figure("p99", isSettled ? duration(system.p99) : "—"),
-    figure("Errors", isSettled ? percent(system.errorRate, 2) : "—"),
-    figure("Cost", isSettled ? `${system.costUnits.toFixed(1)} units` : "—"),
+    formatFigure("Served", isSettled ? `${formatRate(system.totalRps)} rps` : "—"),
+    formatFigure("p50", isSettled ? formatDuration(system.p50) : "—"),
+    formatFigure("p99", isSettled ? formatDuration(system.p99) : "—"),
+    formatFigure("Errors", isSettled ? formatPct(system.errorRate, 2) : "—"),
+    formatFigure("Cost", isSettled ? `${system.costUnits.toFixed(1)} units` : "—"),
     isSettled
-      ? figure("Settled", `after ${rounds(solution)}`)
-      : paint(figure("Settled", `no (${solution.outcome} after ${rounds(solution)})`), "red"),
+      ? formatFigure("Settled", `after ${formatIterations(solution)}`)
+      : paint(
+          formatFigure("Settled", `no (${solution.outcome} after ${formatIterations(solution)})`),
+          "red",
+        ),
     // A busiest node in a round that did not settle is not an answer either.
-    ...(isSettled && busiest !== undefined ? [figure("Busiest", busiest)] : []),
+    ...(isSettled && busiest !== undefined ? [formatFigure("Busiest", busiest)] : []),
     "",
-    table(rows, paint),
+    formatTable(rows, paint),
     ...(isSettled
       ? []
       : ["", wrap("Served is the last round's load. It shows where the load grows.", "  ")]),
     "",
-    paint(wrap(inputsLine(rows), "  "), "dim"),
-    ...(others.length === 0 ? [] : ["", "The solver also says:", ...findingLines(others, paint)]),
+    paint(wrap(formatInputsLine(rows), "  "), "dim"),
+    ...(others.length === 0
+      ? []
+      : ["", "The solver also says:", ...formatFindingLines(others, paint)]),
     "",
   ].join("\n");
 };

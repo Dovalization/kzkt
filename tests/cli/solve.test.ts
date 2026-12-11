@@ -1,6 +1,6 @@
 import { solveSource } from "kzkt/cli/check";
 import { run } from "kzkt/cli/main";
-import { type NodeRow, nodeRows } from "kzkt/cli/solve-report";
+import { buildNodeRows, type NodeRow } from "kzkt/cli/solve-report";
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES } from "kzkt/registry/loader";
@@ -67,7 +67,7 @@ const rowsFor = (text: string): NodeRow[] => {
     { components: COMPONENT_REGISTRY, rules: RULES },
   );
   if (solved.kind !== "solved") throw new Error(`did not solve: ${solved.reason}`);
-  return nodeRows({ path: "design.design.yaml", ...solved }, COMPONENT_REGISTRY);
+  return buildNodeRows({ path: "design.design.yaml", ...solved }, COMPONENT_REGISTRY);
 };
 
 const rowOf = (rows: readonly NodeRow[], id: string): NodeRow => {
