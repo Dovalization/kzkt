@@ -7,9 +7,9 @@ import {
   totalRateAt,
 } from "./by-segment";
 import {
-  bracketBelow,
   type CeilingSearchRoot,
-  narrowed,
+  findPoolCeilingBracket,
+  findPoolCeilingPoint,
   type Point,
   type PoolSearch,
   STEP_MARGIN,
@@ -609,13 +609,18 @@ function solveCeilings(
     if (rps <= search.clearTo * (1 + SAME_RATE)) return undefined;
 
     searching.add(nodeId);
-    const bracket = bracketBelow(getTrial, search, startAt.get(nodeId), rps / (1 - STEP_MARGIN));
+    const bracket = findPoolCeilingBracket(
+      getTrial,
+      search,
+      startAt.get(nodeId),
+      rps / (1 - STEP_MARGIN),
+    );
     if (!bracket && search.keepsUp) {
       search.clearTo = Math.max(search.clearTo, search.keepsUp.trialRps * (1 - STEP_MARGIN));
     }
     if (bracket) {
       const below = bracket.high
-        ? narrowed(getTrial, {
+        ? findPoolCeilingPoint(getTrial, {
             low: bracket.low,
             high: bracket.high,
             weightLow: 1,

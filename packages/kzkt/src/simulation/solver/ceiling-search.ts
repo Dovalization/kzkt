@@ -83,7 +83,7 @@ export interface Switch {
  * is known to keep up and the rate asked. Otherwise it tries the rate asked,
  * and only a pool that falls short there gets a search.
  */
-export const bracketBelow = (
+export const findPoolCeilingBracket = (
   getTrial: (trialRps: number) => Point,
   search: PoolSearch,
   start: CeilingSearchRoot | undefined,
@@ -100,10 +100,10 @@ export const bracketBelow = (
     const atStart = getTrial(start.rps);
     if (atStart.excess < 0) {
       search.fallsShort = atStart;
-      return bracketUnder(getTrial, search, atStart, start.isOnStep);
+      return findBracketBelow(atStart, getTrial, search, start.isOnStep);
     }
     if (atStart.excess < CEILING_TOLERANCE * start.rps) return { low: atStart };
-    return bracketAbove(getTrial, search, demandRps, atStart, start.isOnStep, 0);
+    return findBracketAbove(atStart, getTrial, search, demandRps, start.isOnStep, 0);
   }
 
   const atAsk = known ?? getTrial(demandRps);
@@ -112,7 +112,7 @@ export const bracketBelow = (
     return undefined;
   }
   search.fallsShort = atAsk;
-  return { low: search.keepsUp ?? lowEnd(getTrial, atAsk, 0), high: atAsk };
+  return { low: search.keepsUp ?? findBracketLowEnd(getTrial, atAsk, 0), high: atAsk };
 };
 
 /**
@@ -122,11 +122,11 @@ export const bracketBelow = (
  * stood on a step is tried `STEP_TOLERANCE` above first: a step that has not
  * moved closes there.
  */
-const bracketAbove = (
+const findBracketAbove = (
+  low: Point,
   getTrial: (trialRps: number) => Point,
   search: PoolSearch,
   demandRps: number,
-  low: Point,
   wasOnStep: boolean,
   trials: number,
 ): { low: Point; high?: Point } | undefined => {
@@ -148,7 +148,7 @@ const bracketAbove = (
   }
   if (next.excess < CEILING_TOLERANCE * trialRps) return { low: next };
 
-  return bracketAbove(getTrial, search, demandRps, next, false, trials + 1);
+  return findBracketAbove(next, getTrial, search, demandRps, false, trials + 1);
 };
 
 /**
@@ -157,10 +157,10 @@ const bracketAbove = (
  * step is tried `STEP_TOLERANCE` below first: a step that has not moved closes
  * there.
  */
-const bracketUnder = (
+const findBracketBelow = (
+  high: Point,
   getTrial: (trialRps: number) => Point,
   search: PoolSearch,
-  high: Point,
   wasOnStep: boolean,
 ): { low: Point; high?: Point } => {
   if (wasOnStep) {
@@ -171,12 +171,12 @@ const bracketUnder = (
         : { low: beside, high };
     }
     search.fallsShort = beside;
-    return bracketUnder(getTrial, search, beside, false);
+    return findBracketBelow(beside, getTrial, search, false);
   }
 
   const { keepsUp } = search;
   const isKnownHigher = keepsUp !== undefined && keepsUp.trialRps >= high.trialRps + high.excess;
-  return { low: isKnownHigher ? keepsUp : lowEnd(getTrial, high, 0), high };
+  return { low: isKnownHigher ? keepsUp : findBracketLowEnd(getTrial, high, 0), high };
 };
 
 /**
@@ -184,7 +184,7 @@ const bracketUnder = (
  * rate at the failed trial is the first rate tried: a hold does not shorten
  * with more load, so the pool is at least that fast at any lower rate.
  */
-const lowEnd = (
+const findBracketLowEnd = (
   getTrial: (trialRps: number) => Point,
   fallsShort: Point,
   trials: number,
@@ -193,7 +193,7 @@ const lowEnd = (
   if (trials >= 2 || !(poolRps > 0 && poolRps < fallsShort.trialRps)) return getTrial(0);
   const atPoolRate = getTrial(poolRps);
 
-  return atPoolRate.excess >= 0 ? atPoolRate : lowEnd(getTrial, atPoolRate, trials + 1);
+  return atPoolRate.excess >= 0 ? atPoolRate : findBracketLowEnd(getTrial, atPoolRate, trials + 1);
 };
 
 interface Bracket {
@@ -213,7 +213,7 @@ interface Bracket {
  * linear in the rate tried while no node between sheds or binds, so the line is
  * exact there.
  */
-const switchesInside = (low: Point, high: Point): number[] =>
+const listSwitchRps = (low: Point, high: Point): number[] =>
   (high.switches ?? [])
     .flatMap((atHigh, index) => {
       const atLow = low.switches?.[index];
@@ -243,7 +243,7 @@ const switchesInside = (low: Point, high: Point): number[] =>
  * line that reaches zero above a change tries its upper side first: a pool
  * that keeps up there has no step at the change.
  */
-export const narrowed = (
+export const findPoolCeilingPoint = (
   getTrial: (trialRps: number) => Point,
   bracket: Bracket,
   step = 0,
@@ -251,7 +251,7 @@ export const narrowed = (
   const { low, high, weightLow, weightHigh, lastMoved, stalled } = bracket;
   if (low.excess < CEILING_TOLERANCE * low.trialRps) return low;
   const isStalled = stalled >= STALLED_STEPS;
-  const inside = switchesInside(low, high);
+  const inside = listSwitchRps(low, high);
   const switchRps = inside[Math.floor((inside.length - 1) / 2)];
   const isStep = low.excess > STEP_MARGIN * low.trialRps && (isStalled || switchRps !== undefined);
   const tolerance = isStep ? STEP_TOLERANCE : CEILING_TOLERANCE;
@@ -281,7 +281,7 @@ export const narrowed = (
 
   if (here.excess >= 0) {
     if (here.excess < CEILING_TOLERANCE * trialRps) return here;
-    return narrowed(
+    return findPoolCeilingPoint(
       getTrial,
       {
         low: here,
@@ -295,7 +295,7 @@ export const narrowed = (
     );
   }
 
-  return narrowed(
+  return findPoolCeilingPoint(
     getTrial,
     {
       low,

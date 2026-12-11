@@ -397,14 +397,6 @@
       "totalRate": 1,
       "totalRateAt": 1
     },
-    "packages/kzkt/src/simulation/solver/ceiling-search.ts": {
-      "bracketAbove": 1,
-      "bracketBelow": 1,
-      "bracketUnder": 1,
-      "lowEnd": 1,
-      "narrowed": 1,
-      "switchesInside": 1
-    },
     "packages/kzkt/src/simulation/solver/ceiling.ts": {
       "ceilingBelow": 1
     },
@@ -1211,8 +1203,8 @@
       "buildNodeRow(isSettled)": 1
     },
     "packages/kzkt/src/simulation/solver/ceiling-search.ts": {
-      "bracketAbove(wasOnStep)": 1,
-      "bracketUnder(wasOnStep)": 1
+      "findBracketAbove(wasOnStep)": 1,
+      "findBracketBelow(wasOnStep)": 1
     },
     "packages/kzkt/src/simulation/solver/edge.ts": {
       "getForwardedShare(isWriteSegment)": 1
@@ -1308,9 +1300,9 @@
       "(module)": 4
     },
     "packages/kzkt/src/simulation/solver/ceiling-search.ts": {
-      "bracketBelow": 1,
-      "narrowed": 1,
-      "switchesInside": 1
+      "findPoolCeilingBracket": 1,
+      "findPoolCeilingPoint": 1,
+      "listSwitchRps": 1
     },
     "packages/kzkt/src/simulation/solver/ceiling.ts": {
       "buildTrial": 1,
