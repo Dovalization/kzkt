@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isAwaitingRefresh } from "@/git-provider/identity";
 import { createGithubPort } from "@/git-provider/storage/github/adapter";
 import { createGitlabPort } from "@/git-provider/storage/gitlab/adapter";
 
@@ -33,5 +34,14 @@ export const createGitProviderPort = (
 ): GitProviderPort | undefined => {
   if (connection.credential.status !== "active") return undefined;
 
-  return ADAPTERS[connection.gitProvider](connection);
+  const port = ADAPTERS[connection.gitProvider](connection);
+  return {
+    async listRepositories() {
+      const listing = await port.listRepositories();
+      const isRefreshPending = isAwaitingRefresh(connection.credential, Date.now());
+      return listing.kind === "unauthorized" && isRefreshPending
+        ? { kind: "unavailable" }
+        : listing;
+    },
+  };
 };

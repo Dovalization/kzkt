@@ -52,3 +52,40 @@ describe("a listing whose answer does not match its schema", () => {
     expect(listing).toEqual({ kind: "listed", repositories: [] });
   });
 });
+
+describe("a listing refused while the refresh of its credential waits", () => {
+  it("is unavailable, so the page says try again and not sign in again", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("", { status: 401 })),
+    );
+    const { createGitProviderPort } = await import("@/git-provider/storage/git-provider-port");
+    const awaitingRefresh: GitProviderConnection = {
+      ...connectionOn("gitlab", "gitlab.com"),
+      credential: {
+        status: "active",
+        accessToken: "run-out",
+        expiresAtMs: Date.now() - 60_000,
+        refreshToken: "refresh",
+      },
+    };
+
+    const listing = await createGitProviderPort(awaitingRefresh)?.listRepositories();
+
+    expect(listing).toEqual({ kind: "unavailable" });
+  });
+
+  it("is still unauthorized when the access token has time left", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("", { status: 401 })),
+    );
+    const { createGitProviderPort } = await import("@/git-provider/storage/git-provider-port");
+
+    const listing = await createGitProviderPort(
+      connectionOn("gitlab", "gitlab.com"),
+    )?.listRepositories();
+
+    expect(listing).toEqual({ kind: "unauthorized" });
+  });
+});

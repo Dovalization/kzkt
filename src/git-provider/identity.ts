@@ -202,6 +202,20 @@ export const needsRefresh = (
 ): credential is Extract<GitProviderCredential, { status: "active" }> =>
   credential !== undefined && credential.status === "active" && isStale(credential, nowMs);
 
+/**
+ * True when the access token has run out and the refresh token is still held.
+ *
+ * The session refreshes a due credential on each request, and a refresh that
+ * reaches the Git provider either renews it or expires it. So a credential in
+ * this state is one whose refresh could not reach the token endpoint, and a
+ * refusal of its access token says nothing about the connection.
+ */
+export const isAwaitingRefresh = (credential: GitProviderCredential, nowMs: number): boolean =>
+  credential.status === "active" &&
+  credential.refreshToken !== undefined &&
+  credential.expiresAtMs !== undefined &&
+  credential.expiresAtMs <= nowMs;
+
 /** What a provider hands back from the token endpoint. */
 export const TokenResponse = z.object({
   access_token: z.string(),
