@@ -268,7 +268,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
    * A port pulled into empty space and an end lifted off an existing edge ask
    * the palette the same question — what should this reach? — so one shape
    * arms both, and `repoints` is the whole of the difference: with it,
-   * `placeNodeCommands` MOVES the edge it names instead of minting one, which
+   * `planPlaceNode` MOVES the edge it names instead of minting one, which
    * is what keeps the edge's mode, fan-out, timeout and retries.
    */
   const askingEnd = ((): PlacementSource | undefined => {

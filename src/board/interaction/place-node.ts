@@ -69,7 +69,7 @@ const agreesWithPull = (side: EdgeSide, source: Point, at: Point): boolean => {
  * The edge keeps the side it was pulled from, but only while the placement is
  * on that side — see `agreesWithPull`.
  */
-export function placeNodeCommands({
+export function planPlaceNode({
   component,
   nodeId,
   edgeId,
@@ -182,7 +182,7 @@ export interface Splice {
   through: { enters: EdgeSide; leaves: EdgeSide } | undefined;
 }
 
-export function spliceNodeCommands({
+export function planSpliceNode({
   component,
   nodeId,
   edgeId,

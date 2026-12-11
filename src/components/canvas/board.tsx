@@ -24,7 +24,7 @@ import {
 import { buildCandidatePorts } from "@/board/edge-slots";
 import { buildLandingPositions, withCarriedNodes } from "@/board/interaction/carry-nodes";
 import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
-import { placeNodeCommands, spliceNodeCommands } from "@/board/interaction/place-node";
+import { planPlaceNode, planSpliceNode } from "@/board/interaction/place-node";
 import { attachViewportControls } from "@/board/interaction/viewport-controls";
 import { getDesignBounds, resolvePositions } from "@/board/layout";
 import { type ScreenRect, toScreenRect } from "@/board/picking";
@@ -595,7 +595,7 @@ export function Board() {
           label,
           commands:
             split && onto
-              ? spliceNodeCommands({
+              ? planSpliceNode({
                   component,
                   nodeId,
                   edgeId: onto,
@@ -609,7 +609,7 @@ export function Board() {
                   step: interaction.getState().snapStep,
                   through: flowThroughAt(document, onto, at),
                 })
-              : placeNodeCommands({
+              : planPlaceNode({
                   component,
                   nodeId,
                   edgeId: crypto.randomUUID(),

@@ -2,7 +2,7 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { GRID_STEP } from "@/board/grid";
-import { placeNodeCommands, spliceNodeCommands } from "@/board/interaction/place-node";
+import { planPlaceNode, planSpliceNode } from "@/board/interaction/place-node";
 
 import type { PlacementSource } from "@/board/store";
 import type { Design, Edge, EdgeSide } from "kzkt/design/design";
@@ -37,7 +37,7 @@ const place = (
   at = { x: 96, y: 48 },
   sourceId = "traffic.client",
 ) =>
-  placeNodeCommands({
+  planPlaceNode({
     component: componentNamed(componentId),
     nodeId: "placed",
     edgeId: "wire",
@@ -220,7 +220,7 @@ describe("splicing a component into an edge", () => {
   };
 
   const splice = (componentId: string) =>
-    spliceNodeCommands({
+    planSpliceNode({
       component: componentNamed(componentId),
       nodeId: "placed",
       edgeId: "api-db",
@@ -329,7 +329,7 @@ describe("the sides a splice fixes", () => {
   };
 
   const spliceThrough = (through: { enters: EdgeSide; leaves: EdgeSide } | undefined) =>
-    spliceNodeCommands({
+    planSpliceNode({
       component: componentNamed("cache.redis"),
       nodeId: "placed",
       edgeId: "api-db",
@@ -395,7 +395,7 @@ describe("the route a splice keeps", () => {
   if (!edge) throw new Error("the fixture lost its edge");
 
   const routesAfter = (through: { enters: EdgeSide; leaves: EdgeSide } | undefined) => {
-    const commands = spliceNodeCommands({
+    const commands = planSpliceNode({
       component: componentNamed("cache.redis"),
       nodeId: "placed",
       edgeId: "api-db",
@@ -460,7 +460,7 @@ describe("the room a splice makes", () => {
     const edge = tight.edges[0];
     if (!edge) throw new Error("the fixture lost its edge");
 
-    const commands = spliceNodeCommands({
+    const commands = planSpliceNode({
       component: componentNamed("cache.redis"),
       nodeId: "placed",
       edgeId: "api-db",

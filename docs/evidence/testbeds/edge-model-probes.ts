@@ -21,7 +21,7 @@ import { resolvePositions } from "@/board/layout";
 import { planNodeDrag, buildDragTarget } from "@/board/interaction/drag-nodes";
 import { planConnect } from "@/board/interaction/connect-edge";
 import { getRouteAfterRelease } from "@/board/release-route";
-import { spliceNodeCommands } from "@/board/interaction/place-node";
+import { planSpliceNode } from "@/board/interaction/place-node";
 import { getFlowThrough } from "@/board/edge-geometry";
 import { components } from "@/components/canvas/registry";
 import type { Design } from "kzkt/design/design";
@@ -180,7 +180,7 @@ console.log("\n== P6. splice keeps the split edge's via and overwrites the far e
     anchors(d).get("e"),
   );
   const through = getFlowThrough(path, { x: 300, y: 0 });
-  const cmds = spliceNodeCommands({
+  const cmds = planSpliceNode({
     component: components.get("compute.app_server")!,
     nodeId: "n",
     edgeId: "e",
