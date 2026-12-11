@@ -8,6 +8,11 @@ import {
   toSigma,
 } from "./lognormal";
 
+interface Moments {
+  mean: number;
+  variance: number;
+}
+
 /**
  * What a retried call costs its caller, as a quantile of the TOTAL wait.
  *
@@ -85,7 +90,7 @@ const getAttemptMoments = (attempt: {
   p99Ms: number;
   networkMs: number;
   timeoutMs: number | undefined;
-}): { mean: number; variance: number } => {
+}): Moments => {
   const { p50Ms, p99Ms, networkMs, timeoutMs } = attempt;
   const sigma = toSigma(p50Ms, p99Ms);
   const median = log(p50Ms);
