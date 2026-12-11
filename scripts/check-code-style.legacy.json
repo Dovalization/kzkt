@@ -485,7 +485,6 @@
       "edgeTimeoutRate": 1,
       "edgeWaitByQuantile": 1,
       "edgeWaitMs": 1,
-      "fanoutAmplifiedFailure": 1,
       "forwardedFraction": 1,
       "keptByLevel": 1,
       "knownRetriedWait": 1,

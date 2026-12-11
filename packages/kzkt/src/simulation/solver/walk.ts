@@ -16,7 +16,7 @@ import {
   edgeReach,
   edgeRetryBudget,
   edgeWaitByQuantile,
-  fanoutAmplifiedFailure,
+  getFanoutErrorRate,
   getResidualErrorRate,
 } from "./edge";
 import { toMean, TRACKS } from "./lognormal";
@@ -684,7 +684,7 @@ export function walkNode(
     // Weighted by reach — law of total probability, since only the requests
     // that made the call can inherit its failure. This is the line that stops
     // a dead store failing the 85% of reads its cache never sent there.
-    return reach * fanoutAmplifiedFailure(residual, fanout);
+    return reach * getFanoutErrorRate(residual, fanout);
   });
 
   // The SAME shape as `residuals` above, isolating just the breaker's own

@@ -186,7 +186,7 @@ export function getResidualErrorRate(
  * residual)^fanout`, not the single-call residual alone. At `fanout: 1` this
  * is the identity, so a design with no fan-out is unaffected.
  */
-export const fanoutAmplifiedFailure = (residual: number, fanout: number): number =>
+export const getFanoutErrorRate = (residual: number, fanout: number): number =>
   1 - pow(1 - residual, fanout);
 
 /**

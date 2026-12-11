@@ -4,8 +4,8 @@ import {
   edgeContribution,
   edgeTimeoutRate,
   edgeWaitMs,
-  fanoutAmplifiedFailure,
   getAmplification,
+  getFanoutErrorRate,
   getResidualErrorRate,
   isWaitEligible,
 } from "kzkt/simulation/solver/edge";
@@ -280,26 +280,26 @@ describe("a retry budget", () => {
 
 describe("fanoutAmplifiedFailure", () => {
   it("is the identity at fanout 1", () => {
-    expect(fanoutAmplifiedFailure(0.3, 1)).toBeCloseTo(0.3, 10);
+    expect(getFanoutErrorRate(0.3, 1)).toBeCloseTo(0.3, 10);
   });
 
   it("matches 1 - (1 - residual)^fanout exactly", () => {
     // 1 - 0.9^3 = 1 - 0.729 = 0.271
-    expect(fanoutAmplifiedFailure(0.1, 3)).toBeCloseTo(0.271, 10);
+    expect(getFanoutErrorRate(0.1, 3)).toBeCloseTo(0.271, 10);
   });
 
   it("grows with fanout for the same residual", () => {
-    const two = fanoutAmplifiedFailure(0.1, 2);
-    const three = fanoutAmplifiedFailure(0.1, 3);
+    const two = getFanoutErrorRate(0.1, 2);
+    const three = getFanoutErrorRate(0.1, 3);
     expect(three).toBeGreaterThan(two);
   });
 
   it("stays at 0 when there is nothing to fail", () => {
-    expect(fanoutAmplifiedFailure(0, 5)).toBe(0);
+    expect(getFanoutErrorRate(0, 5)).toBe(0);
   });
 
   it("stays at 1 when the residual is certain", () => {
-    expect(fanoutAmplifiedFailure(1, 5)).toBe(1);
+    expect(getFanoutErrorRate(1, 5)).toBe(1);
   });
 });
 
