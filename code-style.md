@@ -233,6 +233,8 @@ const poolWaitMeanMs = getPoolWaitMeanMs(threads, serviceRps, holdingTimeMeanMs)
 
 **`get` and `find` differ in what they look through.** `find` searches among candidates and can come back with nothing. A part or a figure that can be absent is `get`, and its type says `| undefined`, as `Map.get` does.
 
+**A name says the positive thing that the caller acts on.** Write `findReportedFindings(…)`, not `findUnsuppressed(…)`. A caller that needs the other set asks for the positive one and tests whether it is empty. The one exception is a domain word that is negative and has no positive twin, such as `unsaved`, `unread` or `unreached`. The product owner decided this on 2026-12-10. No check enforces it.
+
 **A function that returns the commands of a gesture and changes nothing is `plan` + the action**, for example `planArrange(…)`. This replaces `build` + one word + `Command` or `Commands` (the product owner, 2026-12-10). `render` is for `render/` only, and `draw` is a random draw only, as `drawDesignName` is.
 
 **Other verbs name a domain operation, and stay:** `solve`, `snap`, `merge`, `resolve`, `forget`, and the domain verbs that the product owner accepted on 2026-12-10. `scripts/check-code-style.ts` holds that list. A verb that the table gives a meaning has no other meaning. `writeServiceRatio` computes a ratio for writes, and it reads as a write to storage.
