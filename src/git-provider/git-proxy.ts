@@ -95,12 +95,17 @@ export const buildUpstreamUrl = (segments: readonly string[], search: string): U
  * The cost is that a git client which chunks its push cannot use this proxy.
  * There is one client — `isomorphic-git`, sending a `Uint8Array`, which `fetch`
  * always gives a length — so the restriction is real and currently free.
+ *
+ * A length is digits and nothing else. `Number` reads an empty header as 0,
+ * and also takes `1e3` and `0x10`, none of which the HTTP parser stops at.
  */
+const DECLARED_LENGTH = /^\d+$/;
+
 export const isWithinSizeCap = (contentLength: string | null, hasBody: boolean): boolean => {
   if (contentLength === null) return !hasBody;
+  if (!DECLARED_LENGTH.test(contentLength)) return false;
 
-  const bytes = Number(contentLength);
-  return Number.isFinite(bytes) && bytes >= 0 && bytes <= MAX_BODY_BYTES;
+  return Number(contentLength) <= MAX_BODY_BYTES;
 };
 
 export interface RateLimiter {

@@ -105,6 +105,14 @@ describe("the size cap", () => {
     expect(isWithinSizeCap("-1", true)).toBe(false);
   });
 
+  /* `Number("")` is 0, so an empty header read as a body of no bytes. */
+  it("refuses an empty length, and one that only a number parser reads", () => {
+    expect(isWithinSizeCap("", true)).toBe(false);
+    expect(isWithinSizeCap(" ", true)).toBe(false);
+    expect(isWithinSizeCap("1e3", true)).toBe(false);
+    expect(isWithinSizeCap("0x10", true)).toBe(false);
+  });
+
   /*
    * The hole the cap had while it read `Content-Length` alone: a chunked body
    * declares nothing, so it answered `true` and the route then buffered it
