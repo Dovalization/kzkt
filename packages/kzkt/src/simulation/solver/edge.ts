@@ -87,7 +87,7 @@ export const combineFailures = (...rates: number[]): number =>
  * naming it here rather than in a milestone doc because the divergence is
  * invisible from a call site.
  */
-export const retriedFraction = (
+export const getRetriedShare = (
   unbudgetedMultiplier: number,
   budget: number | undefined,
 ): number => {
@@ -123,7 +123,7 @@ export function attemptMultiplier(
   retryBudgetShare?: number,
 ): number {
   const unbudgeted = unbudgetedMultiplier(clampRate(failureRate), Math.floor(attempts));
-  const permitted = retriedFraction(unbudgeted, retryBudgetShare);
+  const permitted = getRetriedShare(unbudgeted, retryBudgetShare);
 
   // A mixture of two populations, and at `permitted === 1` it is the geometric
   // series itself, term for term — which is what keeps every design that
@@ -166,7 +166,7 @@ export function residualFailure(
   const attemptBudget = Math.max(1, Math.floor(attempts));
   const spent = pow(probability, attemptBudget);
 
-  const permitted = retriedFraction(
+  const permitted = getRetriedShare(
     unbudgetedMultiplier(probability, Math.floor(attempts)),
     retryBudgetShare,
   );
@@ -441,7 +441,7 @@ export const edgeWaitByQuantile = (
   const parallel = Math.max(1, parallelCalls);
 
   const hasShedFallback = edge.fallback === "shed";
-  const permitted = retriedFraction(
+  const permitted = getRetriedShare(
     attemptMultiplier(failureRate, attempts),
     edgeRetryBudget(edge, segmentId),
   );

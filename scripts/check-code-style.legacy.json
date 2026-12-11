@@ -491,7 +491,6 @@
       "keptByLevel": 1,
       "knownRetriedWait": 1,
       "residualFailure": 1,
-      "retriedFraction": 1,
       "unbudgetedMultiplier": 1,
       "worstWaitAt": 1
     },
