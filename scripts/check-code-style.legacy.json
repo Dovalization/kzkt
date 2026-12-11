@@ -341,10 +341,6 @@
       "validateRule": 1,
       "validateScenario": 1
     },
-    "packages/kzkt/src/simulation/rules/matcher.ts": {
-      "edgesWhere": 1,
-      "nodesWhere": 1
-    },
     "packages/kzkt/src/simulation/rules/predicates.ts": {
       "declaredOutboundShare": 1,
       "ifStated": 1,

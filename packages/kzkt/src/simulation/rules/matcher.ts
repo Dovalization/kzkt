@@ -65,10 +65,10 @@ const toDomain = (matcher: Matcher): Domain => {
 };
 
 export const matchSubjects = (matcher: Matcher, context: RuleContext): MatchSet => {
-  const nodesWhere = (keep: (id: string) => boolean): ReadonlySet<string> =>
+  const findNodeIds = (keep: (id: string) => boolean): ReadonlySet<string> =>
     new Set(context.design.nodes.filter((node) => keep(node.id)).map((node) => node.id));
 
-  const edgesWhere = (keep: (id: string) => boolean): ReadonlySet<string> =>
+  const findEdgeIds = (keep: (id: string) => boolean): ReadonlySet<string> =>
     new Set(context.design.edges.filter((edge) => keep(edge.id)).map((edge) => edge.id));
 
   switch (matcher.kind) {
@@ -105,8 +105,8 @@ export const matchSubjects = (matcher: Matcher, context: RuleContext): MatchSet 
           : (has: (operand: MatchSet) => boolean) => operands.some(has);
 
       return {
-        nodes: nodesWhere((id) => holds((operand) => operand.nodes.has(id))),
-        edges: edgesWhere((id) => holds((operand) => operand.edges.has(id))),
+        nodes: findNodeIds((id) => holds((operand) => operand.nodes.has(id))),
+        edges: findEdgeIds((id) => holds((operand) => operand.edges.has(id))),
       };
     }
 
@@ -115,8 +115,8 @@ export const matchSubjects = (matcher: Matcher, context: RuleContext): MatchSet 
       const domain = toDomain(matcher.of);
 
       return {
-        nodes: domain.hasNodes ? nodesWhere((id) => !inner.nodes.has(id)) : EMPTY.nodes,
-        edges: domain.hasEdges ? edgesWhere((id) => !inner.edges.has(id)) : EMPTY.edges,
+        nodes: domain.hasNodes ? findNodeIds((id) => !inner.nodes.has(id)) : EMPTY.nodes,
+        edges: domain.hasEdges ? findEdgeIds((id) => !inner.edges.has(id)) : EMPTY.edges,
       };
     }
   }
