@@ -41,7 +41,7 @@ export const toHeldCard = (
   return {
     id: HELD_CARD_ID,
     position: heldCard.at,
-    label: undefined,
+    name: undefined,
     component,
     replicas: 1,
     nominalRps: component.baseline.rpsPerReplica ?? 0,

@@ -322,8 +322,8 @@ export const renderLabels = (
  * board with a mobile and a web client reads "Client" twice. The id is the last resort,
  * for a node naming a component the registry does not have.
  */
-export const getNodeName = (node: Pick<RenderableNode, "id" | "label" | "component">): string =>
-  node.label ?? node.component?.name ?? node.id;
+export const getNodeName = (node: Pick<RenderableNode, "id" | "name" | "component">): string =>
+  node.name ?? node.component?.name ?? node.id;
 
 /** Every pooled `Text`, for adding and destroying them as one set. */
 const getTexts = (labels: NodeLabels): Text[] => [

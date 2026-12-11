@@ -351,7 +351,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         nominalRps: 0,
         state: undefined,
         autoscales: false,
-        label: "",
+        name: "",
         depth: 0,
       });
 
