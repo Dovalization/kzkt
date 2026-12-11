@@ -37,7 +37,7 @@ import type { LabelledCommand } from "./history";
  * A node is unlabelled until somebody renames one, so the honest name most of
  * the time is what the registry calls its component — and the engine takes
  * definitions as arguments rather than loading them, the same rule `solve` and
- * `ruleContext` follow. The default here is the last resort on its own, which
+ * `buildRuleContext` follow. The default here is the last resort on its own, which
  * a caller with a registry should replace: found by watching a replayed edit
  * reach the commit-message draft as `01e4c4a3-3baf-478e-… ×4 → ×7`, which names
  * nothing a user can find on the board.

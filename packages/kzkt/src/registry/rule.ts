@@ -394,7 +394,7 @@ export const Fix = z.object({
        */
       z.object({ kind: z.literal("replicasForUtilisation") }),
       /**
-       * Inverts `edgeTimeoutRate`'s exceedance formula, through the same
+       * Inverts `getEdgeTimeoutRate`'s exceedance formula, through the same
        * capacity arithmetic, for the minimum `replicas` on an edge's `to`
        * node that clears the edge's own stated `timeoutRate` boundary.
        */
