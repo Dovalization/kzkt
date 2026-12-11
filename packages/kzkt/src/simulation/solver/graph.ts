@@ -172,7 +172,7 @@ const hasConverged = (
  * cycle is held to the load iteration's standard rather than a looser one
  * invented here.
  */
-const latencyHasSettled = (
+const hasLatencyConverged = (
   previous: RoundFacts | undefined,
   current: RoundFacts,
   cycleNodeIds: readonly string[],
@@ -263,9 +263,9 @@ const INITIAL_SETTLE_STATE: SettleState = {
   hasCallerHeldAtFullNode: false,
 };
 
-const replicasAt = (
-  designIndex: DesignIndex,
+const getReplicasAt = (
   offered: ReadonlyMap<string, SegmentRates>,
+  designIndex: DesignIndex,
 ): Map<string, number> =>
   new Map(
     [...designIndex.nodes]
@@ -282,7 +282,7 @@ const replicasAt = (
  * solve on its way to the step, and a fleet that moved only there straddles
  * no step. A fall before any rise says nothing about a step either.
  */
-const straddledFloors = (history: readonly ReadonlyMap<string, number>[]): Map<string, number> =>
+const getReplicaFloors = (history: readonly ReadonlyMap<string, number>[]): Map<string, number> =>
   new Map(
     [...(history[0]?.keys() ?? [])].flatMap((nodeId) => {
       const lastHalf = history.slice(Math.floor(history.length / 2));
@@ -385,14 +385,14 @@ const buildFlippedNodeIds = (
   offered?: ReadonlyMap<string, SegmentRates>,
 ): Set<string> => {
   if (previous === undefined) return new Set();
-  const relativeDelta = (nodeId: string, segmentId: string, delta: number): number =>
+  const getRelativeDelta = (nodeId: string, segmentId: string, delta: number): number =>
     offered === undefined
       ? Infinity
       : Math.abs(delta) / Math.max(offered.get(nodeId)?.get(segmentId) ?? 0, CONVERGENCE_FLOOR_RPS);
   const largest = Math.max(
     0,
     ...[...current].flatMap(([nodeId, deltas]) =>
-      [...deltas].map(([segmentId, delta]) => relativeDelta(nodeId, segmentId, delta)),
+      [...deltas].map(([segmentId, delta]) => getRelativeDelta(nodeId, segmentId, delta)),
     ),
   );
   const counts = Math.max(RELATIVE_CONVERGENCE_EPSILON, FLIP_SHARE * largest);
@@ -403,7 +403,7 @@ const buildFlippedNodeIds = (
         [...deltas].some(([segmentId, delta]) => {
           const previousValue = previous.get(nodeId)?.get(segmentId) ?? 0;
           return (
-            relativeDelta(nodeId, segmentId, delta) >= counts &&
+            getRelativeDelta(nodeId, segmentId, delta) >= counts &&
             previousValue !== 0 &&
             delta !== 0 &&
             Math.sign(delta) !== Math.sign(previousValue)
@@ -417,7 +417,11 @@ const buildFlippedNodeIds = (
 /** The share of the round's largest residual below which a sign flip does not damp. */
 const FLIP_SHARE = 0.1;
 
-const nextAlpha = (current: number, oscillating: boolean, calmRounds: number): number => {
+const getNextDampingFactor = (
+  current: number,
+  oscillating: boolean,
+  calmRounds: number,
+): number => {
   if (oscillating) return Math.max(0.125, current === 1 ? 0.5 : current / 2);
   return calmRounds >= CALM_ROUNDS_TO_EASE ? Math.min(1, current * 2) : current;
 };
@@ -439,7 +443,7 @@ const CALM_ROUNDS_TO_EASE = 1;
  * Key order is load-bearing: `classifyStalledOutcome` and `divergenceAt` sum
  * these, and a floating-point sum depends on the order of its terms.
  */
-const segmentDeltas = (before: SegmentRates, after: SegmentRates): SegmentRates => {
+const getRequestClassDeltas = (before: SegmentRates, after: SegmentRates): SegmentRates => {
   const deltas: SegmentRates = new Map();
 
   before.forEach((beforeValue, segmentId) => {
@@ -460,7 +464,10 @@ const toUndampedDelta = (
   new Map(
     nodeIds.map(
       (nodeId) =>
-        [nodeId, segmentDeltas(ratesAt(offered, nodeId), ratesAt(undamped, nodeId))] as const,
+        [
+          nodeId,
+          getRequestClassDeltas(ratesAt(offered, nodeId), ratesAt(undamped, nodeId)),
+        ] as const,
     ),
   );
 
@@ -544,7 +551,7 @@ export const classifyStalledOutcome = (
  * reads as a node, and the "did anything win" test then hides inside a falsy
  * string check that a real id could in principle fail.
  */
-const highestScoring = (
+const findHighestScoring = (
   nodeIds: readonly string[],
   score: (nodeId: string) => number,
 ): { nodeId: string; score: number } | undefined =>
@@ -567,14 +574,14 @@ const highestScoring = (
  * The two answers are different quantities, so `Divergence` is a union and each
  * arm names its own. See the note there.
  */
-export const divergenceAt = (
+export const getDivergence = (
   designIndex: DesignIndex,
   offered: ReadonlyMap<string, SegmentRates>,
   previousDelta: ReadonlyMap<string, SegmentRates> | undefined,
 ): Divergence | undefined => {
   const nodeIds = [...designIndex.nodes.keys()];
 
-  const mostOverCapacity = highestScoring(nodeIds, (nodeId) => {
+  const mostOverCapacity = findHighestScoring(nodeIds, (nodeId) => {
     const entry = designIndex.nodes.get(nodeId);
     if (!entry) return 0;
 
@@ -601,7 +608,7 @@ export const divergenceAt = (
     };
   }
 
-  const busiest = highestScoring(nodeIds, (nodeId) => totalRateAt(offered, nodeId));
+  const busiest = findHighestScoring(nodeIds, (nodeId) => totalRateAt(offered, nodeId));
   if (!busiest) return undefined;
 
   // `busiest.score` is its offered total, positive by construction — so this
@@ -697,7 +704,7 @@ const settle = (
       state.previousDelta,
       nodeIds,
     );
-    const divergence = divergenceAt(designIndex, offered, state.previousDelta);
+    const divergence = getDivergence(designIndex, offered, state.previousDelta);
 
     return {
       settled: {
@@ -714,7 +721,7 @@ const settle = (
         scaleFloors: new Map(),
       },
       straddledFloors:
-        outcome === "oscillating" ? straddledFloors(state.replicaHistory) : new Map(),
+        outcome === "oscillating" ? getReplicaFloors(state.replicaHistory) : new Map(),
       hasCallerHeldAtFullNode: outcome === "oscillating" && state.hasCallerHeldAtFullNode,
       seeds: state.previousFacts?.cycleSeeds,
       ceilingSearchRoots: state.previousCeilingSearchRoots,
@@ -739,7 +746,7 @@ const settle = (
   const alphaByNode = new Map(
     nodeIds.map((nodeId) => [
       nodeId,
-      nextAlpha(
+      getNextDampingFactor(
         state.alphaByNode.get(nodeId) ?? 1,
         flipped.has(nodeId),
         state.calmRoundsByNode.get(nodeId) ?? 0,
@@ -766,7 +773,7 @@ const settle = (
   // alone would report a cycle's first or second pass as its answer.
   const hasSettledLoad = hasConverged(offered, undampedDelta, nodeIds);
   const hasSettled =
-    hasSettledLoad && latencyHasSettled(state.previousFacts, facts, facts.cycleNodeIds);
+    hasSettledLoad && hasLatencyConverged(state.previousFacts, facts, facts.cycleNodeIds);
 
   return hasSettled
     ? {
@@ -790,7 +797,7 @@ const settle = (
         calmRoundsByNode,
         hasOscillated: state.hasOscillated || flipped.size > 0,
         previousCeilingSearchRoots: ceilingSearchRoots,
-        replicaHistory: [...state.replicaHistory, replicasAt(designIndex, offered)],
+        replicaHistory: [...state.replicaHistory, getReplicasAt(offered, designIndex)],
         hasCallerHeldAtFullNode: state.hasCallerHeldAtFullNode || hasCallerHeldAtFullNode,
       });
 };

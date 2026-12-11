@@ -1,6 +1,6 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { buildDesignIndex } from "kzkt/simulation/solver/design-index";
-import { classifyStalledOutcome, divergenceAt, isOscillating } from "kzkt/simulation/solver/graph";
+import { classifyStalledOutcome, getDivergence, isOscillating } from "kzkt/simulation/solver/graph";
 import { describe, expect, it } from "vitest";
 
 import type { Design } from "kzkt/design/design";
@@ -128,7 +128,7 @@ describe("divergenceAt", () => {
       ["api", new Map([["default", 1_000_000]])],
     ]);
 
-    const result = divergenceAt(designIndex, offered, undefined);
+    const result = getDivergence(designIndex, offered, undefined);
 
     expect(result?.nodeId).toBe("api");
     // Named for what it is. `utilisation` here is the same quantity
@@ -157,7 +157,7 @@ describe("divergenceAt", () => {
       ["echo", new Map([["default", 400]])],
     ]);
 
-    const result = divergenceAt(designIndex, offered, previousDelta);
+    const result = getDivergence(designIndex, offered, previousDelta);
 
     // Old bug: this reducer scored 0 everywhere and named no node at all when
     // nothing in the design had a capacity ceiling.
