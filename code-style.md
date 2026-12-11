@@ -789,6 +789,8 @@ aria-label={triggerName}
 
 `cn(…)` in `className` is the exception, because the class list is the value. Destructure the keys that you need, and do not pass the container on.
 
+Enforcement: PR006 finds a call, or an awaited call, in a JSX prop. The 70 props that broke the rule on the day that it landed are on its legacy list.
+
 ### Extract Complex List Items
 
 If a `.map()` body has multiple derived values, branching, handlers, or nested layout, extract a named local component or helper.
@@ -1546,6 +1548,7 @@ Do not imply a rule is automated when it is only a review preference.
 | Predicate-shaped booleans                   | Test/script-enforced | `PR002`, `PR003`                   |
 | Complex conditions                          | Test/script-enforced | `PR004`                            |
 | Inline JSX callback shape                   | Test/script-enforced | `PR005`                            |
+| A JSX prop takes a named value              | Test/script-enforced | `PR006`                            |
 | Component declaration and file order        | Test/script-enforced | `RC001`, `RC002`, `RC003`, `RC008` |
 | React named imports                         | Test/script-enforced | `RC009`                            |
 | React Hook Form for real forms              | Test/script-enforced | `RC004`, `RC005`                   |
@@ -1570,7 +1573,7 @@ Do not imply a rule is automated when it is only a review preference.
 | ------ | --------------------------------------------------------------------------------------------------------------------- |
 | `CS`   | assertions, exported helper signatures, Result shape, comments, literals, branch shape, size budgets, parameter lists |
 | `RC`   | exported component declarations, file order, form conventions                                                         |
-| `PR`   | callback prop names, boolean names, JSX condition shape, inline callback shape                                        |
+| `PR`   | callback prop names, boolean names, JSX condition shape, inline callback shape, calls in props                        |
 | `ST`   | Zustand selector shape, derived state, pending UI state, hook return shape                                            |
 | `NX`   | App Router search/params boundaries, Server Action naming, client mutation fetches                                    |
 | `ZD`   | raw JSON and static JSON boundary parsing                                                                             |

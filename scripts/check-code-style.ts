@@ -815,6 +815,39 @@ function inlineCallbackFindings(file: SourceFile): Finding[] {
   });
 }
 
+/** `cn(…)` builds the class list, which is the value of `className`, so it stays in the prop. */
+const PROP_CALLS_THAT_ARE_THE_VALUE = new Set(["cn"]);
+
+function isCallToName(expression: ts.Expression): boolean {
+  const called = ts.isAwaitExpression(expression) ? expression.expression : expression;
+  if (!ts.isCallExpression(called)) return false;
+  return !(
+    ts.isIdentifier(called.expression) && PROP_CALLS_THAT_ARE_THE_VALUE.has(called.expression.text)
+  );
+}
+
+function propCallFindings(file: SourceFile): Finding[] {
+  if (!file.path.endsWith(".tsx") || isTestOrStoryFile(file)) return [];
+
+  return Array.from(walkAst(file)).flatMap((node) => {
+    if (!ts.isJsxAttribute(node)) return [];
+    if (!node.initializer || !ts.isJsxExpression(node.initializer)) return [];
+    const expression = node.initializer.expression;
+    if (!expression || !isCallToName(expression)) return [];
+
+    return [
+      finding({
+        ruleId: "PR006",
+        severity: "error",
+        path: file.path,
+        line: lineForNode(file, expression),
+        message: `\`${jsxAttributeName(node) ?? "a prop"}\` calls a function. Give the value a name on its own line, then pass the name.`,
+        legacyKey: enclosingFunctionName(node),
+      }),
+    ];
+  });
+}
+
 function exportedInlineParamTypeFindings(file: SourceFile): Finding[] {
   return Array.from(walkAst(file)).flatMap((node) => {
     if (!ts.isFunctionDeclaration(node) || !isExportedNonComponentFunction(file, node)) return [];
@@ -3028,6 +3061,12 @@ const propRules: Rule[] = [
     family: "PR",
     description: "Inline JSX callbacks stay tiny.",
     run: ({ sourceFiles }) => sourceFiles.flatMap(inlineCallbackFindings),
+  },
+  {
+    id: "PR006",
+    family: "PR",
+    description: "A JSX prop takes a named value, not a call.",
+    run: ({ sourceFiles }) => sourceFiles.flatMap(propCallFindings),
   },
 ];
 

@@ -1086,3 +1086,42 @@ describe("CS018 — a verb starts each function", () => {
     expect(findingsAt(repoRoot, "CS018")).toEqual([]);
   });
 });
+
+describe("PR006 — a call in a JSX prop", () => {
+  it("leaves a named value, cn() in className, and a handler that calls something", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/components/link-row.tsx",
+      `
+export function LinkRow({ repository, isActive, onOpen }: LinkRowProps) {
+  const href = buildRepositoryUrl(repository);
+  return (
+    <a
+      href={href}
+      className={cn("underline", isActive && "font-medium")}
+      onClick={() => onOpen(repository)}
+    />
+  );
+}
+`.trim(),
+    );
+
+    expect(findingsAt(repoRoot, "PR006")).toEqual([]);
+  });
+
+  it("finds a call, and an awaited call, in a prop", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/components/link-row.tsx",
+      `
+export async function LinkRow({ repository, designId }: LinkRowProps) {
+  return <Workspace href={buildRepositoryUrl(repository)} design={await openDesign(designId)} />;
+}
+`.trim(),
+    );
+
+    expect(findingsAt(repoRoot, "PR006").map((finding) => finding.line)).toEqual([2, 2]);
+  });
+});

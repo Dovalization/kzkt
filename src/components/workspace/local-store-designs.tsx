@@ -60,16 +60,19 @@ export function LocalStoreDesigns({ store }: LocalStoreDesignsProps) {
 
   return (
     <ul className="flex flex-col">
-      {listing.designs.map((design) => (
-        <li key={design}>
-          <Link
-            href={sceneHref.localDesign(store.addressSegment, design)}
-            className="flex py-2 font-mono text-sm text-primary underline-offset-4 transition-colors hover:bg-accent/40 hover:underline"
-          >
-            {design}
-          </Link>
-        </li>
-      ))}
+      {listing.designs.map((design) => {
+        const designHref = sceneHref.localDesign(store.addressSegment, design);
+        return (
+          <li key={design}>
+            <Link
+              href={designHref}
+              className="flex py-2 font-mono text-sm text-primary underline-offset-4 transition-colors hover:bg-accent/40 hover:underline"
+            >
+              {design}
+            </Link>
+          </li>
+        );
+      })}
     </ul>
   );
 }
