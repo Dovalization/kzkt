@@ -1,4 +1,4 @@
-import { canonicalJson } from "./canonical-form";
+import { toCanonicalJson } from "./canonical-form";
 
 import type {
   AutoscalePolicy,
@@ -21,7 +21,7 @@ import type { ProvenanceSource } from "kzkt/primitives";
  */
 
 const differs = (before: unknown, after: unknown): boolean =>
-  canonicalJson(before) !== canonicalJson(after);
+  toCanonicalJson(before) !== toCanonicalJson(after);
 
 const byId = <T extends { id: string }>(items: readonly T[]): ReadonlyMap<string, T> =>
   new Map(items.map((item) => [item.id, item]));

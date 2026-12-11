@@ -1,4 +1,4 @@
-import { canonicalDesignForm } from "kzkt/design/canonical-form";
+import { toCanonicalDesignForm } from "kzkt/design/canonical-form";
 import { compareSolves } from "kzkt/simulation/solve-diff";
 
 import { solveSource } from "./check";
@@ -114,7 +114,7 @@ export const diffDesigns = (
       return { kind: "unreadable", path, reason: previous.reason };
     }
 
-    if (canonicalDesignForm(previous.design) === canonicalDesignForm(after.design)) {
+    if (toCanonicalDesignForm(previous.design) === toCanonicalDesignForm(after.design)) {
       return { kind: "unchanged", path };
     }
 

@@ -1,4 +1,4 @@
-import { canonicalDesignForm } from "kzkt/design/canonical-form";
+import { toCanonicalDesignForm } from "kzkt/design/canonical-form";
 import { applyCommands } from "kzkt/design/commands";
 import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
@@ -203,7 +203,7 @@ describe("a restack as a document edit", () => {
     const document = design(FLAT);
     const after = dispatched(document, bringNodesToFront(document, selectNodes(["first"])));
 
-    expect(canonicalDesignForm(after)).toBe(canonicalDesignForm(document));
+    expect(toCanonicalDesignForm(after)).toBe(toCanonicalDesignForm(document));
   });
 
   it("is undone exactly, back to the order it started in", () => {

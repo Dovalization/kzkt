@@ -1,4 +1,4 @@
-import { canonicalDesignForm } from "kzkt/design/canonical-form";
+import { toCanonicalDesignForm } from "kzkt/design/canonical-form";
 
 import type { Design, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition, RegistrySnapshot } from "kzkt/registry/component";
@@ -90,7 +90,7 @@ export function solveKey(
   components: ReadonlyMap<string, ComponentDefinition>,
 ): string {
   return JSON.stringify({
-    design: canonicalDesignForm(solverVisibleDesign(input.design, components)),
+    design: toCanonicalDesignForm(solverVisibleDesign(input.design, components)),
     workload: solverVisibleWorkload(input.workload),
     registryVersion: input.registryVersion,
     // Included, unlike in `canonicalDesignForm`: the same topology under twice

@@ -1,4 +1,4 @@
-import { canonicalDesignForm } from "kzkt/design/canonical-form";
+import { toCanonicalDesignForm } from "kzkt/design/canonical-form";
 import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { FormatError } from "kzkt/design/format/errors";
 import { parseDesignText, toDesignText } from "kzkt/design/format/text";
@@ -36,8 +36,8 @@ describe("a document becomes text and comes back", () => {
       const read = parseDesignText(toDesignText(document));
 
       expect(read.document).toEqual(document);
-      expect(canonicalDesignForm(fromDesignDocument(read.document))).toBe(
-        canonicalDesignForm(design),
+      expect(toCanonicalDesignForm(fromDesignDocument(read.document))).toBe(
+        toCanonicalDesignForm(design),
       );
       expect(toWorkload(read.document)).toEqual(toWorkload(document));
     });

@@ -1,4 +1,4 @@
-import { canonicalDesignForm } from "kzkt/design/canonical-form";
+import { toCanonicalDesignForm } from "kzkt/design/canonical-form";
 import { isDisjoint, toChangeset } from "kzkt/design/changeset";
 import { applyCommand } from "kzkt/design/commands";
 import { describe, expect, it } from "vitest";
@@ -99,7 +99,9 @@ describe("toChangeset reconstructs the far side", () => {
   it.each(Object.entries(EVERY_COMMAND))("replays %s back onto the base", (op, command) => {
     const target = after(command);
 
-    expect(canonicalDesignForm(replayOnto(CHAIN, target)), op).toBe(canonicalDesignForm(target));
+    expect(toCanonicalDesignForm(replayOnto(CHAIN, target)), op).toBe(
+      toCanonicalDesignForm(target),
+    );
   });
 
   it("says nothing about a design compared with itself", () => {
@@ -123,7 +125,7 @@ describe("toChangeset reconstructs the far side", () => {
       "removeNode",
       "setGroup",
     ]);
-    expect(canonicalDesignForm(replayOnto(CHAIN, target))).toBe(canonicalDesignForm(target));
+    expect(toCanonicalDesignForm(replayOnto(CHAIN, target))).toBe(toCanonicalDesignForm(target));
   });
 
   it("adds a node before the edge that names it", () => {
@@ -132,7 +134,7 @@ describe("toChangeset reconstructs the far side", () => {
       { op: "addEdge", edge: edge("api-cache", "api", "cache") },
     );
 
-    expect(canonicalDesignForm(replayOnto(CHAIN, target))).toBe(canonicalDesignForm(target));
+    expect(toCanonicalDesignForm(replayOnto(CHAIN, target))).toBe(toCanonicalDesignForm(target));
   });
 
   it("carries several unrelated edits at once", () => {
@@ -145,14 +147,14 @@ describe("toChangeset reconstructs the far side", () => {
       { op: "patchEdge", edgeId: "api-db", patch: { timeoutMs: 250 } },
     );
 
-    expect(canonicalDesignForm(replayOnto(CHAIN, target))).toBe(canonicalDesignForm(target));
+    expect(toCanonicalDesignForm(replayOnto(CHAIN, target))).toBe(toCanonicalDesignForm(target));
   });
 
   it("replays a typed figure with no entry, and says so once", () => {
     const target = after({ op: "setParam", nodeId: "api", key: "rpsPerReplica", value: 900 });
 
     expect(toChangeset(CHAIN, target).map((edit) => edit.command.op)).toEqual(["setParam"]);
-    expect(canonicalDesignForm(replayOnto(CHAIN, target))).toBe(canonicalDesignForm(target));
+    expect(toCanonicalDesignForm(replayOnto(CHAIN, target))).toBe(toCanonicalDesignForm(target));
   });
 
   it("writes the source after the value, when one side changed both", () => {
@@ -165,13 +167,13 @@ describe("toChangeset reconstructs the far side", () => {
       "setParam",
       "setProvenance",
     ]);
-    expect(canonicalDesignForm(replayOnto(CHAIN, target))).toBe(canonicalDesignForm(target));
+    expect(toCanonicalDesignForm(replayOnto(CHAIN, target))).toBe(toCanonicalDesignForm(target));
   });
 
   it("replays an edge edit that removed the entry of its field", () => {
     const target = after({ op: "patchEdge", edgeId: "api-db", patch: { mode: "async" } });
 
-    expect(canonicalDesignForm(replayOnto(CHAIN, target))).toBe(canonicalDesignForm(target));
+    expect(toCanonicalDesignForm(replayOnto(CHAIN, target))).toBe(toCanonicalDesignForm(target));
   });
 
   /** Clearing a param is not the same edit as setting one — invariant 3. */

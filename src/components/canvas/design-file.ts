@@ -1,4 +1,4 @@
-import { canonicalDesignForm, canonicalJson } from "kzkt/design/canonical-form";
+import { toCanonicalDesignForm, toCanonicalJson } from "kzkt/design/canonical-form";
 import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText, toDesignText } from "kzkt/design/format/text";
 
@@ -55,8 +55,8 @@ export type DesignFile = ReturnType<typeof readDesignFile>;
 export const isSidecarOnlyDifference = (before: DesignFile, after: DesignFile): boolean =>
   before !== undefined &&
   after !== undefined &&
-  canonicalDesignForm(before.design) === canonicalDesignForm(after.design) &&
-  canonicalJson(before.workload) === canonicalJson(after.workload);
+  toCanonicalDesignForm(before.design) === toCanonicalDesignForm(after.design) &&
+  toCanonicalJson(before.workload) === toCanonicalJson(after.workload);
 
 /** A design under another design's sidecars, so a move survives taking a version. */
 export const withSidecars = (design: Design, sidecars: Design): Design => ({

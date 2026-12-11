@@ -1,4 +1,4 @@
-import { canonicalDesignForm } from "kzkt/design/canonical-form";
+import { toCanonicalDesignForm } from "kzkt/design/canonical-form";
 import { toDesignDocument } from "kzkt/design/format/document";
 import { toDesignText } from "kzkt/design/format/text";
 import { assertDesignIntegrity } from "kzkt/design/integrity";
@@ -281,7 +281,7 @@ spec:
     // fail: `Provenance` carried the import's own wall clock, so two imports of
     // one bundle compared as different designs and missed the solve cache. This
     // is what a reintroduced clock would break.
-    expect(canonicalDesignForm(first.design)).toBe(canonicalDesignForm(second.design));
+    expect(toCanonicalDesignForm(first.design)).toBe(toCanonicalDesignForm(second.design));
   });
 });
 

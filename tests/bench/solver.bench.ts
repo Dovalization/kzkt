@@ -1,4 +1,4 @@
-import { canonicalDesignForm } from "kzkt/design/canonical-form";
+import { toCanonicalDesignForm } from "kzkt/design/canonical-form";
 import { loadComponentRegistry, loadRuleRegistry } from "kzkt/registry/loader";
 import { ruleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
@@ -94,7 +94,7 @@ for (const size of [50, 250]) {
     bench(
       "canonicalDesignForm",
       () => {
-        canonicalDesignForm(design);
+        toCanonicalDesignForm(design);
       },
       MIN_SAMPLES,
     );

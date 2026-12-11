@@ -1,4 +1,4 @@
-import { canonicalJson } from "kzkt/design/canonical-form";
+import { toCanonicalJson } from "kzkt/design/canonical-form";
 import { toChangeset } from "kzkt/design/changeset";
 import { diffDesigns } from "kzkt/design/diff";
 
@@ -179,7 +179,7 @@ export const bindRepository = (
     const { design, workload } = store.getState();
     return [
       ...describeChanges(diffDesigns(before.design, design), before.design, design, components),
-      ...(canonicalJson(before.workload) === canonicalJson(workload)
+      ...(toCanonicalJson(before.workload) === toCanonicalJson(workload)
         ? []
         : ["changed the traffic"]),
     ];

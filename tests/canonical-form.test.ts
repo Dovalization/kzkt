@@ -1,4 +1,4 @@
-import { canonicalDesignForm } from "kzkt/design/canonical-form";
+import { toCanonicalDesignForm } from "kzkt/design/canonical-form";
 import { createSeedDesign } from "kzkt/design/new-design";
 import { describe, expect, it } from "vitest";
 
@@ -14,14 +14,14 @@ describe("the canonical design form", () => {
     const base = designWith({});
     const nudged: Design = { ...base, layout: { "node-1": { x: 4, y: 9 } } };
 
-    expect(canonicalDesignForm(nudged)).toBe(canonicalDesignForm(base));
+    expect(toCanonicalDesignForm(nudged)).toBe(toCanonicalDesignForm(base));
   });
 
   it("changes when the topology changes", () => {
     const base = designWith({});
     const renamed: Design = { ...base, title: "Something else" };
 
-    expect(canonicalDesignForm(renamed)).not.toBe(canonicalDesignForm(base));
+    expect(toCanonicalDesignForm(renamed)).not.toBe(toCanonicalDesignForm(base));
   });
 
   /**
@@ -39,7 +39,7 @@ describe("the canonical design form", () => {
     });
     const reordered: Design = { ...base, nodes: [...base.nodes].reverse() };
 
-    expect(canonicalDesignForm(reordered)).toBe(canonicalDesignForm(base));
+    expect(toCanonicalDesignForm(reordered)).toBe(toCanonicalDesignForm(base));
   });
 
   it("does not depend on the order properties were built in", async () => {
@@ -52,7 +52,7 @@ describe("the canonical design form", () => {
       schema: "sdc/design@1",
     };
 
-    expect(canonicalDesignForm(backwards)).toBe(canonicalDesignForm(forwards));
+    expect(toCanonicalDesignForm(backwards)).toBe(toCanonicalDesignForm(forwards));
   });
 
   it("refuses a non-finite number rather than canonicalising it inconsistently", () => {
@@ -64,7 +64,7 @@ describe("the canonical design form", () => {
       nodes: base.nodes.map((node) => ({ ...node, replicas: Number.NaN })),
     };
 
-    expect(() => canonicalDesignForm(withNaN)).toThrow(/non-finite/);
+    expect(() => toCanonicalDesignForm(withNaN)).toThrow(/non-finite/);
   });
 });
 

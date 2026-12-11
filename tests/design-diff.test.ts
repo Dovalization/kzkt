@@ -1,4 +1,4 @@
-import { canonicalDesignForm } from "kzkt/design/canonical-form";
+import { toCanonicalDesignForm } from "kzkt/design/canonical-form";
 import { applyCommand } from "kzkt/design/commands";
 import { diffDesigns, isEmptyDiff } from "kzkt/design/diff";
 import { describe, expect, it } from "vitest";
@@ -153,7 +153,7 @@ describe("diffDesigns", () => {
     // so does this, or every drag would show up as an edit.
     const nudged = after({ op: "move", nodeId: "api", to: { x: 400, y: 120 } });
 
-    expect(canonicalDesignForm(nudged)).toBe(canonicalDesignForm(CHAIN));
+    expect(toCanonicalDesignForm(nudged)).toBe(toCanonicalDesignForm(CHAIN));
     expect(isEmptyDiff(diffDesigns(CHAIN, nudged))).toBe(true);
   });
 
@@ -259,7 +259,7 @@ describe("completeness against the canonical form", () => {
 
       // The premise. If a command does not move the canonical form it belongs in
       // `LAYOUT_ONLY`, not here.
-      expect(canonicalDesignForm(changed), label).not.toBe(canonicalDesignForm(CHAIN));
+      expect(toCanonicalDesignForm(changed), label).not.toBe(toCanonicalDesignForm(CHAIN));
       expect(isEmptyDiff(diffDesigns(CHAIN, changed)), label).toBe(false);
     },
   );
@@ -278,7 +278,7 @@ describe("completeness against the canonical form", () => {
     };
 
     Object.values(layoutOnly).forEach((command) => {
-      expect(canonicalDesignForm(after(command)), command.op).toBe(canonicalDesignForm(CHAIN));
+      expect(toCanonicalDesignForm(after(command)), command.op).toBe(toCanonicalDesignForm(CHAIN));
     });
   });
 });

@@ -62,7 +62,7 @@ const canonicalise = (value: unknown): unknown => {
  * cache: two notions of equality would let a diff report no change to a design
  * the cache had treated as new.
  */
-export const canonicalJson = (value: unknown): string => JSON.stringify(canonicalise(value));
+export const toCanonicalJson = (value: unknown): string => JSON.stringify(canonicalise(value));
 
 /**
  * A design's semantic content as one comparable string, `layout` and `routes`
@@ -70,7 +70,7 @@ export const canonicalJson = (value: unknown): string => JSON.stringify(canonica
  * invariant 5's boundary made concrete, and why the solve cache hits across a
  * drag and the diff panel reports nothing for one.
  */
-export function canonicalDesignForm(design: Design): string {
+export function toCanonicalDesignForm(design: Design): string {
   const semantic = Object.fromEntries(
     Object.entries(design).filter(([key]) => key !== "layout" && key !== "routes"),
   );

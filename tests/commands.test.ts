@@ -1,4 +1,4 @@
-import { canonicalDesignForm } from "kzkt/design/canonical-form";
+import { toCanonicalDesignForm } from "kzkt/design/canonical-form";
 import { CommandError } from "kzkt/design/command-result";
 import { applyCommands } from "kzkt/design/commands";
 import { findIntegrityProblems } from "kzkt/design/integrity";
@@ -42,7 +42,7 @@ const apply = (design: Design, ...commands: Command[]) => applyCommands(design, 
 describe("applyCommand", () => {
   it("leaves the design it was given alone", () => {
     const before = chain();
-    const snapshot = canonicalDesignForm(before);
+    const snapshot = toCanonicalDesignForm(before);
 
     apply(
       before,
@@ -51,7 +51,7 @@ describe("applyCommand", () => {
       { op: "move", nodeId: "client", to: { x: 10, y: 20 } },
     );
 
-    expect(canonicalDesignForm(before)).toBe(snapshot);
+    expect(toCanonicalDesignForm(before)).toBe(snapshot);
   });
 
   it("gives the same answer twice, which is what makes replay undo", () => {
@@ -64,7 +64,7 @@ describe("applyCommand", () => {
     const first = apply(chain(), ...commands).design;
     const second = apply(chain(), ...commands).design;
 
-    expect(canonicalDesignForm(second)).toBe(canonicalDesignForm(first));
+    expect(toCanonicalDesignForm(second)).toBe(toCanonicalDesignForm(first));
   });
 
   it("holds the design invariants across every command", () => {
@@ -359,7 +359,7 @@ describe("move", () => {
     const before = chain();
     const { design, dirty } = apply(before, { op: "move", nodeId: "api", to: { x: 12, y: 34 } });
 
-    expect(canonicalDesignForm(design)).toBe(canonicalDesignForm(before));
+    expect(toCanonicalDesignForm(design)).toBe(toCanonicalDesignForm(before));
     expect([...dirty.nodes]).toEqual(["api"]);
   });
 });
@@ -382,7 +382,7 @@ describe("batch", () => {
 
   it("is all-or-nothing, because nothing was ever mutated to roll back", () => {
     const before = chain();
-    const snapshot = canonicalDesignForm(before);
+    const snapshot = toCanonicalDesignForm(before);
 
     expect(() =>
       apply(before, {
@@ -395,7 +395,7 @@ describe("batch", () => {
       }),
     ).toThrow(CommandError);
 
-    expect(canonicalDesignForm(before)).toBe(snapshot);
+    expect(toCanonicalDesignForm(before)).toBe(snapshot);
   });
 
   it("nests, since a batch is a command like any other", () => {

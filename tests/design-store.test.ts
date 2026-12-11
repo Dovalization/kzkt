@@ -1,4 +1,4 @@
-import { canonicalDesignForm } from "kzkt/design/canonical-form";
+import { toCanonicalDesignForm } from "kzkt/design/canonical-form";
 import { applyCommands } from "kzkt/design/commands";
 import { normaliseParamCommand } from "kzkt/design/param-command";
 import { loadComponentRegistry } from "kzkt/registry/loader";
@@ -128,13 +128,13 @@ describe("param normalisation at dispatch", () => {
    */
   it("round-trips to a design with the identity it started with", () => {
     const design = normalisingStore();
-    const before = canonicalDesignForm(design.getState().design);
+    const before = toCanonicalDesignForm(design.getState().design);
 
     design.getState().dispatch(setParam("concurrency", 256), "set concurrency");
-    expect(canonicalDesignForm(design.getState().design)).not.toBe(before);
+    expect(toCanonicalDesignForm(design.getState().design)).not.toBe(before);
 
     design.getState().dispatch(setParam("concurrency", 128), "set concurrency");
-    expect(canonicalDesignForm(design.getState().design)).toBe(before);
+    expect(toCanonicalDesignForm(design.getState().design)).toBe(before);
   });
 
   it("does not normalise a text param, which has no default to compare against", () => {
@@ -194,7 +194,7 @@ describe("replay does not depend on the registry", () => {
       history.map((entry) => entry.command),
     ).design;
 
-    expect(canonicalDesignForm(replayed)).toBe(canonicalDesignForm(authored));
+    expect(toCanonicalDesignForm(replayed)).toBe(toCanonicalDesignForm(authored));
     expect(replayed.nodes.find((each) => each.id === "api")?.params).toEqual({ concurrency: 256 });
   });
 
@@ -815,15 +815,15 @@ describe("designAt", () => {
     // design are the same answer, or "now" would render differently from the
     // last entry beside it. It has to survive an undo too, since an undo now
     // extends the log rather than stepping back over it.
-    expect(canonicalDesignForm(designAt(state, state.history.length))).toBe(
-      canonicalDesignForm(state.design),
+    expect(toCanonicalDesignForm(designAt(state, state.history.length))).toBe(
+      toCanonicalDesignForm(state.design),
     );
 
     design.getState().undo();
     const undone = design.getState();
 
-    expect(canonicalDesignForm(designAt(undone, undone.history.length))).toBe(
-      canonicalDesignForm(undone.design),
+    expect(toCanonicalDesignForm(designAt(undone, undone.history.length))).toBe(
+      toCanonicalDesignForm(undone.design),
     );
   });
 
@@ -852,12 +852,12 @@ describe("designAt", () => {
 describe("undo", () => {
   it("puts the design back exactly", () => {
     const design = store();
-    const before = canonicalDesignForm(design.getState().design);
+    const before = toCanonicalDesignForm(design.getState().design);
 
     design.getState().dispatch(scale(9), "scaled api");
     design.getState().undo();
 
-    expect(canonicalDesignForm(design.getState().design)).toBe(before);
+    expect(toCanonicalDesignForm(design.getState().design)).toBe(before);
   });
 
   it("restores what a cascading delete took with it", () => {
@@ -865,14 +865,14 @@ describe("undo", () => {
     // deletes its edges, and replay brings them back without the command
     // having recorded them.
     const design = store();
-    const before = canonicalDesignForm(design.getState().design);
+    const before = toCanonicalDesignForm(design.getState().design);
 
     design.getState().dispatch({ op: "removeNode", nodeId: "api" }, "removed api");
     expect(design.getState().design.edges).toEqual([]);
 
     design.getState().undo();
 
-    expect(canonicalDesignForm(design.getState().design)).toBe(before);
+    expect(toCanonicalDesignForm(design.getState().design)).toBe(before);
   });
 
   it("walks back through several commands one at a time", () => {
@@ -911,12 +911,12 @@ describe("undo", () => {
 
   it("does nothing at the start of history", () => {
     const design = store();
-    const before = canonicalDesignForm(design.getState().design);
+    const before = toCanonicalDesignForm(design.getState().design);
 
     design.getState().undo();
     design.getState().undo();
 
-    expect(canonicalDesignForm(design.getState().design)).toBe(before);
+    expect(toCanonicalDesignForm(design.getState().design)).toBe(before);
     expect(design.getState().history).toEqual([]);
     expect(canUndo(design.getState())).toBe(false);
   });
@@ -926,12 +926,12 @@ describe("redo", () => {
   it("returns the design it undid", () => {
     const design = store();
     design.getState().dispatch(scale(7), "scaled api");
-    const after = canonicalDesignForm(design.getState().design);
+    const after = toCanonicalDesignForm(design.getState().design);
 
     design.getState().undo();
     design.getState().redo();
 
-    expect(canonicalDesignForm(design.getState().design)).toBe(after);
+    expect(toCanonicalDesignForm(design.getState().design)).toBe(after);
     expect(canRedo(design.getState())).toBe(false);
   });
 
@@ -970,7 +970,7 @@ describe("redo", () => {
   it("leaves undo working afterwards", () => {
     const design = store();
     design.getState().dispatch(scale(7), "scaled api");
-    const opened = canonicalDesignForm(designAt(design.getState(), 0));
+    const opened = toCanonicalDesignForm(designAt(design.getState(), 0));
 
     design.getState().undo();
     design.getState().redo();
@@ -978,7 +978,7 @@ describe("redo", () => {
 
     design.getState().undo();
 
-    expect(canonicalDesignForm(design.getState().design)).toBe(opened);
+    expect(toCanonicalDesignForm(design.getState().design)).toBe(opened);
   });
 
   it("is discarded by an edit made after an undo", () => {

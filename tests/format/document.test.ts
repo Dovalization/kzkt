@@ -1,4 +1,4 @@
-import { canonicalDesignForm, canonicalJson } from "kzkt/design/canonical-form";
+import { toCanonicalDesignForm, toCanonicalJson } from "kzkt/design/canonical-form";
 import { Edge, NodeInstance } from "kzkt/design/design";
 import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { FormatError } from "kzkt/design/format/errors";
@@ -45,7 +45,7 @@ const roundTripped = (design: Design): Design => fromDesignDocument(toDesignDocu
 describe("a design becomes a document and comes back", () => {
   corpusDesigns().forEach(({ name, design }) => {
     it(`is identity for ${name}`, () => {
-      expect(canonicalDesignForm(roundTripped(design))).toBe(canonicalDesignForm(design));
+      expect(toCanonicalDesignForm(roundTripped(design))).toBe(toCanonicalDesignForm(design));
     });
 
     it(`carries ${name}'s layout across unchanged`, () => {
@@ -234,8 +234,8 @@ describe("the workload section", () => {
     // above: `segments` is an array here and a map on disk, so its order is
     // what a keyed mapping cannot carry — and the canonical form is where this
     // project already says the order of an id-bearing array is not semantic.
-    expect(canonicalJson(toWorkload(documentWith(MAXIMAL_WORKLOAD)))).toBe(
-      canonicalJson(MAXIMAL_WORKLOAD),
+    expect(toCanonicalJson(toWorkload(documentWith(MAXIMAL_WORKLOAD)))).toBe(
+      toCanonicalJson(MAXIMAL_WORKLOAD),
     );
   });
 
