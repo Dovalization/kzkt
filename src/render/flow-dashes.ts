@@ -5,7 +5,7 @@ import type { Graphics } from "pixi.js";
  * The moving dashes that show traffic flowing along an edge.
  *
  * Separate from `graph-layer`: everything here is screen-space geometry with no
- * idea what a node or a registry is. It takes three points and a phase, and draws.
+ * idea what a node or a registry is. It takes three points and a dash offset, and draws.
  *
  * Screen space is the load-bearing part. Dashing in world space would be wrong
  * under the pitched camera — a world-length dash shrinks with depth, so a
@@ -53,7 +53,7 @@ const DASH = { ...FLOW_DASH, samples: 28 };
  * meaning on an edge any more — the rate left the channel entirely — so a small
  * difference is free of semantic content and buys the drift for nothing. SLOWER
  * rather than faster because it is cheaper: the aliasing bound below scales with
- * speed, so a faster short pattern would pull `FLOW_SPEED` down further for
+ * speed, so a faster short pattern would pull `FLOW_SPEED_PX_PER_S` down further for
  * every edge on the board.
  *
  * LIGHTER than the read track, not heavier: 33% ink against 65%. Writes are
@@ -66,7 +66,7 @@ const DASH = { ...FLOW_DASH, samples: 28 };
 const FLOW_PERIOD = DASH.length + DASH.gap;
 
 /** Frames the pattern has to survive per second. */
-const FRAME_RATE = 60;
+const FRAMES_PER_SECOND = 60;
 
 /**
  * How far a dash may travel per frame, as a fraction of one period.
@@ -94,7 +94,7 @@ const SAFE_PERIOD_FRACTION = 0.4;
  */
 const TIGHTEST_TRACK = FLOW_PERIOD;
 
-const MAX_DASH_SPEED = TIGHTEST_TRACK * SAFE_PERIOD_FRACTION * FRAME_RATE;
+const MAX_DASH_SPEED_PX_PER_S = TIGHTEST_TRACK * SAFE_PERIOD_FRACTION * FRAMES_PER_SECOND;
 
 /**
  * How fast the dashes crawl, in screen pixels per second. ONE rate, for every
@@ -103,7 +103,7 @@ const MAX_DASH_SPEED = TIGHTEST_TRACK * SAFE_PERIOD_FRACTION * FRAME_RATE;
  * ── Why the rate left the edge ───────────────────────────────
  *
  * This encoded `attemptedRps` logarithmically, and it came out on a measurement
- * rather than an argument. `35 · log10(1 + rps)` reaches `MAX_DASH_SPEED` at
+ * rather than an argument. `35 · log10(1 + rps)` reaches `MAX_DASH_SPEED_PX_PER_S` at
  * about 8,770 rps, and the only real design in this repo runs its two edges at
  * 22k and 34k — so both drew at exactly 138 px/s and the channel distinguished
  * nothing on the board it was calibrated for. The note that used to live here
@@ -128,10 +128,10 @@ const MAX_DASH_SPEED = TIGHTEST_TRACK * SAFE_PERIOD_FRACTION * FRAME_RATE;
  * multiplier reserved for. Still a clamp rather than a constant, so tightening
  * either weave slows the flow instead of silently aliasing it.
  */
-export const FLOW_SPEED = Math.min(116, MAX_DASH_SPEED);
+export const FLOW_SPEED_PX_PER_S = Math.min(116, MAX_DASH_SPEED_PX_PER_S);
 
 export interface DashStyle {
-  phase: number;
+  dashOffsetPx: number;
   color: number;
   width: number;
   /** Defaults to the read track's weave; `WRITE_DASH` is the write track's. */
@@ -179,8 +179,8 @@ export const strokeFlowDashes = (
 
   const pattern = style.pattern ?? DASH;
   const period = pattern.length + pattern.gap;
-  // Modulo twice, so a negative phase still lands in [0, period).
-  const offset = ((style.phase % period) + period) % period;
+  // Modulo twice, so a negative offset still lands in [0, period).
+  const offset = ((style.dashOffsetPx % period) + period) % period;
 
   Array.from(
     { length: Math.ceil((total + offset) / period) },
@@ -189,8 +189,8 @@ export const strokeFlowDashes = (
     .map((from) => ({ from: Math.max(0, from), to: Math.min(total, from + pattern.length) }))
     .filter((dash) => dash.to > dash.from)
     .forEach((dash) => {
-      const head = pointAtDistance(points, cumulative, dash.from);
-      const tail = pointAtDistance(points, cumulative, dash.to);
+      const head = getPointAtDistance(points, cumulative, dash.from);
+      const tail = getPointAtDistance(points, cumulative, dash.to);
       if (!head || !tail) return;
 
       graphics
@@ -206,7 +206,7 @@ export const strokeFlowDashes = (
 };
 
 /** Linear interpolation into the sampled polyline at a given arc length. */
-const pointAtDistance = (
+const getPointAtDistance = (
   points: readonly Point[],
   cumulative: readonly number[],
   distance: number,

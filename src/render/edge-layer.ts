@@ -16,7 +16,7 @@ import { DOT_RADIUS } from "@/board/port-geometry";
 import { type Point, type Projector } from "@/board/projection";
 import { MODE_COLOUR, SEVERITY_COLOUR, TRACK_COLOUR } from "@/shared/lib/colours";
 
-import { FLOW_SPEED, strokeFlowDashes } from "./flow-dashes";
+import { FLOW_SPEED_PX_PER_S, strokeFlowDashes } from "./flow-dashes";
 import { IDLE_ALPHA, PALETTE, themeColour } from "./theme";
 
 import type { RenderableNode } from "./graph-layer";
@@ -632,7 +632,7 @@ export const renderEdges = (
     // amplification and selection, so nothing has to share a channel: a pipe is
     // neither a read nor a write, and what moves through it is one or both.
     // One rate for every edge, so this says only that traffic is moving. How
-    // MUCH was here and left — `FLOW_SPEED` records the measurement that took it
+    // MUCH was here and left — `FLOW_SPEED_PX_PER_S` records the measurement that took it
     // out, and both node cards already print the figure.
     if (state && state.attemptedRps > 0) {
       drawnTracks(isSelected, getFlowTracks(state, writeSegmentIds)).forEach((track) => {
@@ -647,7 +647,7 @@ export const renderEdges = (
            * disagrees was drawn at the port anchor, under the port disc, on
            * every edge. Two bugs holding each other up.
            */
-          phase: -elapsedSeconds * FLOW_SPEED,
+          dashOffsetPx: -elapsedSeconds * FLOW_SPEED_PX_PER_S,
           color: track.colour,
           width: width * 1.35,
           // Clear of the arrowhead, which is drawn after this and is opaque.

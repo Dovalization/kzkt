@@ -618,9 +618,6 @@
       "trackColour": 1,
       "trackLevel": 1
     },
-    "src/render/flow-dashes.ts": {
-      "pointAtDistance": 1
-    },
     "src/render/graph-layer.ts": {
       "arrivingSide": 1,
       "dashSide": 1,
@@ -931,7 +928,7 @@
       "toCandidates": 2
     },
     "src/render/flow-dashes.ts": {
-      "pointAtDistance": 1
+      "getPointAtDistance": 1
     },
     "src/render/node-card.ts": {
       "renderUtilisationBar": 1
