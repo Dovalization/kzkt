@@ -16,7 +16,7 @@ import {
   setEdgeRoute,
   unsetEdgeRoute,
 } from "./edge-commands";
-import { groupById } from "./lookup";
+import { getGroup } from "./lookup";
 import { restoringProvenance, withoutFieldProvenance } from "./provenance";
 
 import type { Design, Group, LayoutHint, NodeInstance } from "./design";
@@ -446,7 +446,7 @@ const setGroup = (design: Design, command: CommandWithOp<"setGroup">): CommandRe
     );
   }
 
-  const existing = groupById(design, group.id);
+  const existing = getGroup(design, group.id);
   const before = existing?.children ?? [];
   // A node draws differently inside a box than outside one, so anything that
   // joined or left repaints even though nothing about it changed.

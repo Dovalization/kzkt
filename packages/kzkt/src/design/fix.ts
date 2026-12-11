@@ -17,7 +17,7 @@ import {
 import { toWriteSegmentIds } from "kzkt/simulation/workload";
 
 import { applyCommands } from "./commands";
-import { edgeById, nodeById } from "./lookup";
+import { getEdge, getNode } from "./lookup";
 
 import type { Design, Edge, NodeInstance } from "./design";
 import type { Command } from "./history";
@@ -351,7 +351,7 @@ interface FixContext {
 
 /** The edge a finding named, or a throw. */
 const edgeNamedBy = (design: Design, edgeId: string): Edge => {
-  const edge = edgeById(design, edgeId);
+  const edge = getEdge(design, edgeId);
   if (!edge) {
     throw new Error(`resolveFix: edge "${edgeId}" named by the finding is not in this design`);
   }
@@ -376,7 +376,7 @@ const edgeSubject = (
   }
 
   const edge = edgeNamedBy(design, subject.id);
-  const toNode = nodeById(design, edge.to.node);
+  const toNode = getNode(design, edge.to.node);
   if (!toNode) {
     throw new Error(
       `resolveFix: "${rule.id}"'s edge "${subject.id}" points at "${edge.to.node}", which is not in this design`,
@@ -403,7 +403,7 @@ const capacityForUtilisation = (context: FixContext): CapacityFix => {
       `resolveFix: "${rule.id}"'s capacityForUtilisation value source needs a node subject`,
     );
   }
-  const node = nodeById(design, subject.id);
+  const node = getNode(design, subject.id);
   if (!node) {
     throw new Error(`resolveFix: node "${subject.id}" named by the finding is not in this design`);
   }

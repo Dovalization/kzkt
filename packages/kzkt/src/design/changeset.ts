@@ -1,5 +1,5 @@
 import { diffDesigns } from "./diff";
-import { edgeById, groupById, nodeById } from "./lookup";
+import { getEdge, getGroup, getNode } from "./lookup";
 
 import type { Design } from "./design";
 import type { DesignDiff } from "./diff";
@@ -44,7 +44,7 @@ import type { LabelledCommand } from "./history";
  */
 export type NodeName = (nodeId: string, design: Design) => string;
 
-const getLabelOrId: NodeName = (nodeId, design) => nodeById(design, nodeId)?.label ?? nodeId;
+const getLabelOrId: NodeName = (nodeId, design) => getNode(design, nodeId)?.label ?? nodeId;
 
 const formatStated = (value: unknown): string => (value === undefined ? "default" : String(value));
 
@@ -68,7 +68,7 @@ export const toChangeset = (
   const diff = diffDesigns(base, after);
 
   const formatEdgeName = (design: Design, edgeId: string): string => {
-    const edge = edgeById(design, edgeId);
+    const edge = getEdge(design, edgeId);
     if (!edge) return edgeId;
     return `${nodeName(edge.from.node, design)} → ${nodeName(edge.to.node, design)}`;
   };
@@ -89,7 +89,7 @@ export const toChangeset = (
   ];
 
   const additions: LabelledCommand[] = diff.nodesAdded.flatMap((nodeId) => {
-    const node = nodeById(after, nodeId);
+    const node = getNode(after, nodeId);
     if (!node) return [];
 
     const layout = after.layout?.[nodeId];
@@ -181,7 +181,7 @@ export const toChangeset = (
 
   const connections: LabelledCommand[] = [
     ...diff.edgesAdded.flatMap((edgeId) => {
-      const edge = edgeById(after, edgeId);
+      const edge = getEdge(after, edgeId);
       return edge
         ? [
             {
@@ -283,12 +283,12 @@ const reachesRemoved = (
     ...diff.edgesAdded,
     ...diff.edgesChanged.map(({ edgeId }) => edgeId),
   ].some((edgeId) => {
-    const edge = edgeById(design, edgeId);
+    const edge = getEdge(design, edgeId);
     return edge !== undefined && (removed.has(edge.from.node) || removed.has(edge.to.node));
   });
 
   const hasGroupReaching = [...diff.groupsAdded, ...diff.groupsChanged].some((groupId) =>
-    (groupById(design, groupId)?.children ?? []).some((child) => removed.has(child)),
+    (getGroup(design, groupId)?.children ?? []).some((child) => removed.has(child)),
   );
 
   return hasEdgeReaching || hasGroupReaching;

@@ -1,4 +1,4 @@
-import { edgeById, nodeById } from "kzkt/design/lookup";
+import { getEdge, getNode } from "kzkt/design/lookup";
 
 import type { Design } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -24,7 +24,7 @@ export const nodeLabel = (
   design: Pick<Design, "nodes">,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): string => {
-  const node = nodeById(design, nodeId);
+  const node = getNode(design, nodeId);
   if (node?.label) return node.label;
 
   return components.get(node?.component ?? "")?.name ?? nodeId.slice(0, 8);
@@ -41,7 +41,7 @@ export const edgeLabel = (
   design: Pick<Design, "nodes" | "edges">,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): string => {
-  const edge = edgeById(design, edgeId);
+  const edge = getEdge(design, edgeId);
   if (!edge) return edgeId.slice(0, 8);
 
   return `${nodeLabel(edge.from.node, design, components)} → ${nodeLabel(edge.to.node, design, components)}`;

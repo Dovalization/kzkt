@@ -12,11 +12,11 @@ import type { Design, Edge, Group, NodeInstance } from "./design";
  * lookup: a reducer throws a `CommandError`, `fix.ts` a plain one, and the
  * board and the inspector treat a missing element as a legitimate answer.
  */
-export const nodeById = (design: Pick<Design, "nodes">, id: string): NodeInstance | undefined =>
+export const getNode = (design: Pick<Design, "nodes">, id: string): NodeInstance | undefined =>
   design.nodes.find((node) => node.id === id);
 
-export const edgeById = (design: Pick<Design, "edges">, id: string): Edge | undefined =>
+export const getEdge = (design: Pick<Design, "edges">, id: string): Edge | undefined =>
   design.edges.find((edge) => edge.id === id);
 
-export const groupById = (design: Pick<Design, "groups">, id: string): Group | undefined =>
+export const getGroup = (design: Pick<Design, "groups">, id: string): Group | undefined =>
   (design.groups ?? []).find((group) => group.id === id);

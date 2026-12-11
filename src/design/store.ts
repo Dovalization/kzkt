@@ -5,7 +5,7 @@ import {
   type DirtySet,
   mergeDirty,
 } from "kzkt/design/dirty-set";
-import { nodeById } from "kzkt/design/lookup";
+import { getNode } from "kzkt/design/lookup";
 import { normaliseParamCommand } from "kzkt/design/param-command";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
@@ -253,7 +253,7 @@ export function createDesignStore(
   const commandToLog = (command: Command, design: Design): Command | null => {
     if (command.op !== "setParam") return command;
 
-    const node = nodeById(design, command.nodeId);
+    const node = getNode(design, command.nodeId);
     const component = node ? components?.get(node.component) : undefined;
     const spec = component?.params.find((each) => each.key === command.key);
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { edgeById } from "kzkt/design/lookup";
+import { getEdge } from "kzkt/design/lookup";
 
 import { selectEdge } from "@/board/store";
 import { Separator } from "@/components/ui/separator";
@@ -69,7 +69,7 @@ export function DerivationPanel({
   const edgeNames = new Map(
     derivation.terms.flatMap((term): [string, string][] => {
       if (term.fromEdge === undefined) return [];
-      const edge = edgeById(design, term.fromEdge);
+      const edge = getEdge(design, term.fromEdge);
       return [[term.fromEdge, edge?.label ?? edgeLabel(term.fromEdge, design, components)]];
     }),
   );

@@ -2,7 +2,7 @@
 
 import { type ReactNode, type RefObject } from "react";
 
-import { edgeById } from "kzkt/design/lookup";
+import { getEdge } from "kzkt/design/lookup";
 import { worstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 import { toWriteSegmentIds } from "kzkt/simulation/workload";
 import { Eye, Hourglass, Pencil, RotateCwFadingClock } from "lucide-react";
@@ -127,7 +127,7 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
     hovered.kind === "edgeBadge" && hovered.mark !== "finding" ? hovered.mark : undefined;
 
   // Gone between the hover and this render — a delete, most often.
-  const edge = edgeById(design, subject.edgeId);
+  const edge = getEdge(design, subject.edgeId);
   const state = solution.edges[subject.edgeId];
   if (!edge || !state) return null;
 

@@ -1,4 +1,4 @@
-import { edgeById } from "kzkt/design/lookup";
+import { getEdge } from "kzkt/design/lookup";
 
 import { documentEdgeAnchors, type EdgeAttachment } from "@/board/edge-anchors";
 import { edgeApexPoint, edgeMarkBounds, edgePanelSide } from "@/board/edge-geometry";
@@ -42,7 +42,7 @@ const edgeSpan = (
   components: ReadonlyMap<string, ComponentDefinition>,
   edgeId: string,
 ): EdgeAttachment | undefined => {
-  const edge = edgeById(design, edgeId);
+  const edge = getEdge(design, edgeId);
   if (!edge) return undefined;
 
   const attachment = documentEdgeAnchors(design, components).get(edgeId);

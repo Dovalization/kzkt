@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useSyncExternalStore } from "react";
 
 import { defaultFilter } from "cmdk";
-import { edgeById, nodeById } from "kzkt/design/lookup";
+import { getEdge, getNode } from "kzkt/design/lookup";
 import { Star } from "lucide-react";
 
 import { isClearSpot } from "@/board/clearance";
@@ -128,7 +128,7 @@ const sourceComponent = (
   nodeId: string,
   design: Design,
 ): { component: ComponentDefinition } | undefined => {
-  const node = nodeById(design, nodeId);
+  const node = getNode(design, nodeId);
   const component = node ? components.get(node.component) : undefined;
   return component ? { component } : undefined;
 };
@@ -282,7 +282,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
       };
     if (!heldEnd) return undefined;
 
-    const edge = edgeById(designStore.getState().design, heldEnd.edgeId);
+    const edge = getEdge(designStore.getState().design, heldEnd.edgeId);
     const anchored = heldEnd.end === "from" ? edge?.to : edge?.from;
     if (!anchored) return undefined;
 

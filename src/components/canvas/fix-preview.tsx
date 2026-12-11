@@ -4,7 +4,7 @@ import { cloneElement, useState } from "react";
 
 import { applyCommand } from "kzkt/design/commands";
 import { FixUnreachable, resolveFixForFinding } from "kzkt/design/fix";
-import { nodeById } from "kzkt/design/lookup";
+import { getNode } from "kzkt/design/lookup";
 import { ruleContext } from "kzkt/simulation/rules/context";
 import { collectFindings, compareFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { compareSolves } from "kzkt/simulation/solve-diff";
@@ -134,7 +134,7 @@ const paramLabel = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): string => {
-  const node = nodeById(design, nodeId);
+  const node = getNode(design, nodeId);
   const component = node ? components.get(node.component) : undefined;
   return component?.params.find((param) => param.key === key)?.label ?? key;
 };

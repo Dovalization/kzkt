@@ -1,4 +1,4 @@
-import { nodeById } from "./lookup";
+import { getNode } from "./lookup";
 
 import type { Design } from "./design";
 import type { ComponentDefinition, Param } from "kzkt/registry/component";
@@ -70,7 +70,7 @@ const findPortProblems = (
   components: ReadonlyMap<string, ComponentDefinition>,
 ): IntegrityProblem[] => {
   const getNodePorts = (nodeId: string, side: "in" | "out"): string[] | undefined => {
-    const node = nodeById(design, nodeId);
+    const node = getNode(design, nodeId);
     const ports = node && components.get(node.component)?.ports[side];
     return ports?.map((port) => port.key);
   };

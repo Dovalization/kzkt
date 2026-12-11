@@ -1,4 +1,4 @@
-import { nodeById } from "kzkt/design/lookup";
+import { getNode } from "kzkt/design/lookup";
 
 import { type DetailTier, drawsFigures } from "./detail-tier";
 import { documentEdgeAnchors, type EdgeAttachment } from "./edge-anchors";
@@ -496,7 +496,7 @@ export function pickAt(
     const position = positions.get(nodeId);
     if (!position) return undefined;
 
-    const node = nodeById(design, nodeId);
+    const node = getNode(design, nodeId);
     return { position, component: node ? components.get(node.component) : undefined };
   };
 

@@ -1,4 +1,4 @@
-import { edgeById, nodeById } from "kzkt/design/lookup";
+import { getEdge, getNode } from "kzkt/design/lookup";
 import { resolveCapacity } from "kzkt/simulation/solver/node";
 import { Container, Graphics } from "pixi.js";
 
@@ -120,8 +120,8 @@ export const renderableNodes = (
       .map(({ node, position }) => {
         const state = solution?.nodes[node.id];
         const waitedOnEdge =
-          state?.waitedOnEdgeId === undefined ? undefined : edgeById(design, state.waitedOnEdgeId);
-        const waitedOn = waitedOnEdge && nodeById(design, waitedOnEdge.to.node);
+          state?.waitedOnEdgeId === undefined ? undefined : getEdge(design, state.waitedOnEdgeId);
+        const waitedOn = waitedOnEdge && getNode(design, waitedOnEdge.to.node);
         const component = components.get(node.component);
         // The SETTLED count, so a card never shows four while the solver ran
         // forty-eight. Falls back to the declared one before a solve exists.

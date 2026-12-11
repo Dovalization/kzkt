@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef } from "react";
 
-import { edgeById, nodeById } from "kzkt/design/lookup";
+import { getEdge, getNode } from "kzkt/design/lookup";
 import { criticalPathEdges } from "kzkt/simulation/critical-path";
 import { worstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 import { toSourceNodeIds, toWriteSegmentIds } from "kzkt/simulation/workload";
@@ -288,7 +288,7 @@ const aimingState = (
     const position = positions.get(id);
     if (!position) return undefined;
 
-    const node = nodeById(designDocument, id);
+    const node = getNode(designDocument, id);
     return { position, component: node ? components.get(node.component) : undefined };
   };
 
@@ -340,7 +340,7 @@ const aimingState = (
           : undefined;
   if (!from?.toWorld) return { pending: undefined, provisional: undefined, phantom: undefined };
 
-  const node = nodeById(designDocument, from.node);
+  const node = getNode(designDocument, from.node);
   const position = positions.get(from.node);
   const component = node ? components.get(node.component) : undefined;
   if (!position || !component)
@@ -570,10 +570,10 @@ export function Board() {
 
       const nodeId = crypto.randomUUID();
       const document = designStore.getState().design;
-      const split = onto ? edgeById(document, onto) : undefined;
+      const split = onto ? getEdge(document, onto) : undefined;
       const label = split ? `inserted ${component.name}` : `added ${component.name}`;
       const positions = resolvePositions(document);
-      const sourceNode = from ? nodeById(document, from.node) : undefined;
+      const sourceNode = from ? getNode(document, from.node) : undefined;
       const source = sourceNode ? components.get(sourceNode.component) : undefined;
 
       designStore.getState().dispatch(

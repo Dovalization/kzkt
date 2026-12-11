@@ -1,4 +1,4 @@
-import { nodeById } from "kzkt/design/lookup";
+import { getNode } from "kzkt/design/lookup";
 
 import { panCamera } from "@/board/camera";
 import { isClearSpot } from "@/board/clearance";
@@ -213,7 +213,7 @@ export function attachViewportControls({
    * so the command belongs with the other gestures rather than in a component.
    */
   const stepReplicas = (nodeId: string, delta: -1 | 1) => {
-    const node = nodeById(design.getState().design, nodeId);
+    const node = getNode(design.getState().design, nodeId);
     if (!node) return;
 
     const replicas = Math.max(0, node.replicas + delta);
@@ -243,8 +243,8 @@ export function attachViewportControls({
     },
   ) => {
     const document = design.getState().design;
-    const source = nodeById(document, from.fromNode);
-    const target = nodeById(document, to.node);
+    const source = getNode(document, from.fromNode);
+    const target = getNode(document, to.node);
     const connection = {
       edgeId: crypto.randomUUID(),
       from: { node: from.fromNode, port: from.fromPort },

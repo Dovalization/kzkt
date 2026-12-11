@@ -441,11 +441,6 @@
       "reachableWorkloads": 1,
       "skippedUnread": 1
     },
-    "packages/kzkt/src/design/lookup.ts": {
-      "edgeById": 1,
-      "groupById": 1,
-      "nodeById": 1
-    },
     "packages/kzkt/src/design/new-design.ts": {
       "loneEntryNode": 1,
       "newDesignFrom": 1

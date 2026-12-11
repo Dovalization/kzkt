@@ -1,4 +1,4 @@
-import { groupById } from "kzkt/design/lookup";
+import { getGroup } from "kzkt/design/lookup";
 
 import { groupMemberNodeIds, resolvePositions } from "@/board/layout";
 import { selectGroup, selectNodes, toggledNode } from "@/board/store";
@@ -109,7 +109,7 @@ const groupClickOutcome = (
   design: Design,
   world: Point | null,
 ): ClickOutcome => {
-  const group = groupById(design, groupId);
+  const group = getGroup(design, groupId);
   const members = group ? groupMemberNodeIds(design, group) : [];
   const isDraggable = group !== undefined && world !== null;
 

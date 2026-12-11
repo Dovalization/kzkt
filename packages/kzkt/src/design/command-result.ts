@@ -1,4 +1,4 @@
-import { edgeById, groupById, nodeById } from "./lookup";
+import { getEdge, getGroup, getNode } from "./lookup";
 
 import type { Design, Edge, Group, NodeInstance } from "./design";
 import type { DirtySet } from "./dirty-set";
@@ -30,19 +30,19 @@ export class CommandError extends Error {
 export type CommandWithOp<Op extends Command["op"]> = Extract<Command, { op: Op }>;
 
 export const requireNode = (design: Design, op: Command["op"], nodeId: string): NodeInstance => {
-  const node = nodeById(design, nodeId);
+  const node = getNode(design, nodeId);
   if (!node) throw new CommandError(op, `this design has no node \`${nodeId}\``);
   return node;
 };
 
 export const requireEdge = (design: Design, op: Command["op"], edgeId: string): Edge => {
-  const edge = edgeById(design, edgeId);
+  const edge = getEdge(design, edgeId);
   if (!edge) throw new CommandError(op, `this design has no edge \`${edgeId}\``);
   return edge;
 };
 
 export const requireGroup = (design: Design, op: Command["op"], groupId: string): Group => {
-  const group = groupById(design, groupId);
+  const group = getGroup(design, groupId);
   if (!group) throw new CommandError(op, `this design has no group \`${groupId}\``);
   return group;
 };

@@ -2,7 +2,7 @@
 
 import { Fragment } from "react";
 
-import { edgeById, nodeById } from "kzkt/design/lookup";
+import { getEdge, getNode } from "kzkt/design/lookup";
 import { CircleX, EyeOff, TriangleAlert, Wrench } from "lucide-react";
 
 import { TYPE_ICON } from "@/components/ui/icons";
@@ -67,7 +67,7 @@ const nodeEndpoint = (
   design: Pick<Design, "nodes">,
   registry: ReadonlyMap<string, ComponentDefinition>,
 ): SubjectEndpoint => {
-  const component = registry.get(nodeById(design, nodeId)?.component ?? "");
+  const component = registry.get(getNode(design, nodeId)?.component ?? "");
 
   return {
     nodeId,
@@ -84,7 +84,7 @@ const endpoints = (
 ): SubjectEndpoint[] => {
   if (subject.kind === "node") return [nodeEndpoint(subject.id, design, registry)];
 
-  const edge = edgeById(design, subject.id);
+  const edge = getEdge(design, subject.id);
   if (!edge) return [{ nodeId: subject.id, label: subject.id.slice(0, 8), icon: undefined }];
 
   return [
