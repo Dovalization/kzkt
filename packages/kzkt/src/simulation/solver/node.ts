@@ -821,7 +821,7 @@ export const nodeStretchRatio = (
   utilisation: number,
   isMeasured: boolean,
 ): number => {
-  const variability = serviceTimeVariability(capacity.serviceTimeMs, isMeasured);
+  const variability = getServiceVariability(capacity.serviceTimeMs, isMeasured);
   const shallowBuffer = computeShallowBuffer(capacity);
   const inflation = shallowBuffer
     ? 1 +
@@ -925,7 +925,7 @@ export const hasMeasuredServiceTime = (
   );
 };
 
-export const serviceTimeVariability = (
+export const getServiceVariability = (
   serviceTimeMs: { p50: number; p99: number },
   isMeasured: boolean,
 ): number => {

@@ -16,7 +16,7 @@ export {
   parallelQueueingFactor,
   resolveCapacity,
   type ResolvedCapacity,
-  serviceTimeVariability,
+  getServiceVariability as serviceTimeVariability,
   toCapacity,
 } from "./node";
 export { solve, SOLVE_FINDING_CATALOGUE, type SolveOptions } from "./solve";

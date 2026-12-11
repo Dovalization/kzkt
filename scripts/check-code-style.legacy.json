@@ -497,8 +497,7 @@
       "knownStretchRatio": 1,
       "nodeLatencyMs": 1,
       "nodeStretchRatio": 1,
-      "parallelQueueingFactor": 1,
-      "serviceTimeVariability": 1
+      "parallelQueueingFactor": 1
     },
     "packages/kzkt/src/simulation/solver/retry-wait.ts": {
       "attemptCounts": 1,
@@ -1258,8 +1257,8 @@
       "toStatus(isPoolBound)": 1
     },
     "packages/kzkt/src/simulation/solver/node.ts": {
-      "nodeLatencyMs(isFull)": 1,
-      "serviceTimeVariability(isMeasured)": 1
+      "getServiceVariability(isMeasured)": 1,
+      "nodeLatencyMs(isFull)": 1
     },
     "packages/kzkt/src/simulation/solver/retry-wait.ts": {
       "attemptCounts(hasShedFallback)": 1
