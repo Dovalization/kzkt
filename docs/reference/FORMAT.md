@@ -139,7 +139,7 @@ which reviews badly and reads worse.
 - A reader MUST NOT depend on key order. Order is a property of the file, not of the
   document.
 
-This is the one rule where the file deliberately diverges from `canonicalDesignForm`,
+This is the one rule where the file deliberately diverges from `toCanonicalDesignForm`,
 which sorts keys recursively. The two serve different questions — "are these the same
 design" versus "what does this look like on disk" — and both are deterministic, which is
 the only property the file needs from canonicalisation.
@@ -948,7 +948,7 @@ Everything above except these follows from `docs/roadmaps/19-the-file-format.md`
 had to make to be implementable, and are the ones to argue with:
 
 1. **Key order is UTF-16 code-unit order, not locale collation** (§4.4).
-   `canonicalDesignForm` uses `localeCompare`, which is locale-sensitive and therefore
+   `toCanonicalDesignForm` uses `localeCompare`, which is locale-sensitive and therefore
    cannot be the file rule if two implementations are to agree.
 2. **Number emission is fixed to shortest-round-trip** (§4.5). The milestone requires
    byte-stability and does not say how; this is the most likely place for a second
