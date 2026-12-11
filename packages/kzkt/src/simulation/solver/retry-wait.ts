@@ -80,7 +80,7 @@ import {
  * `Infinity` is not multiplied by the tail mass, which is zero there — that
  * product is `NaN`, and it is the one arithmetic trap in this file.
  */
-const attemptMoments = (attempt: {
+const getAttemptMoments = (attempt: {
   p50Ms: number;
   p99Ms: number;
   networkMs: number;
@@ -108,13 +108,14 @@ const attemptMoments = (attempt: {
   if (sigma === 0) return { mean: networkMs + Math.min(p50Ms, cap), variance: 0 };
   const isCapped = Number.isFinite(cap);
 
-  const below = (shift: number): number =>
+  const getShareBelowCap = (shift: number): number =>
     isCapped ? normalCdf((log(cap) - median - shift * sigma * sigma) / sigma) : 1;
   const beyond = isCapped ? 1 - normalCdf((log(cap) - median) / sigma) : 0;
 
-  const mean = exp(median + (sigma * sigma) / 2) * below(1) + (isCapped ? cap * beyond : 0);
+  const mean =
+    exp(median + (sigma * sigma) / 2) * getShareBelowCap(1) + (isCapped ? cap * beyond : 0);
   const secondMoment =
-    exp(2 * median + 2 * sigma * sigma) * below(2) + (isCapped ? cap * cap * beyond : 0);
+    exp(2 * median + 2 * sigma * sigma) * getShareBelowCap(2) + (isCapped ? cap * cap * beyond : 0);
 
   return { mean: networkMs + mean, variance: Math.max(0, secondMoment - mean * mean) };
 };
@@ -134,7 +135,7 @@ const attemptMoments = (attempt: {
  * before doing anything. Both are the same rule, and the second only looks
  * like a special case.
  */
-const attemptCounts = (
+const getPopulationAttemptLaw = (
   failureRate: number,
   attempts: number,
   hasShedFallback: boolean,
@@ -171,17 +172,17 @@ const attemptCounts = (
  * `permitted === 1` reproduces the single-population law term for term, which
  * is what keeps every edge with no budget identical.
  */
-const attemptLaw = (call: {
+const getAttemptLaw = (call: {
   failureRate: number;
   attempts: number;
   permitted: number;
   hasShedFallback: boolean;
 }): number[] => {
   const { failureRate, attempts, permitted, hasShedFallback } = call;
-  const full = attemptCounts(failureRate, attempts, hasShedFallback);
+  const full = getPopulationAttemptLaw(failureRate, attempts, hasShedFallback);
   if (permitted >= 1) return full;
 
-  const refused = attemptCounts(failureRate, 1, hasShedFallback);
+  const refused = getPopulationAttemptLaw(failureRate, 1, hasShedFallback);
 
   return full.map(
     (probability, count) => permitted * probability + (1 - permitted) * (refused[count] ?? 0),
@@ -212,9 +213,9 @@ const fitComponent = (probability: number, mean: number, variance: number): Fitt
 const SQRT_TWO_PI = Math.sqrt(2 * Math.PI);
 
 /** The mixture's CDF and density at one wait, each component's from the same `z`. */
-const mixtureAt = (
-  components: readonly FittedComponent[],
+const getMixtureAt = (
   wait: number,
+  components: readonly FittedComponent[],
 ): { below: number; density: number } => {
   const logWait = log(wait);
 
@@ -261,7 +262,7 @@ const NEWTON_MAX_ITERATIONS = 40;
  * the midpoint is used. Whatever comes back is clamped into the bracket by the
  * caller, so a seed can only ever shorten the search, never leave it.
  */
-const seedWait = (heaviest: FittedComponent, quantile: number): number | undefined => {
+const getSeedWaitMs = (heaviest: FittedComponent, quantile: number): number | undefined => {
   if (heaviest.pointMass !== undefined) {
     return heaviest.pointMass > 0 ? heaviest.pointMass : undefined;
   }
@@ -309,7 +310,7 @@ const solveLevel = (
   const tolerance = ceiling / pow(2, BISECTION_STEPS);
 
   const advanceSearch = (search: Search): number => {
-    const { below, density } = mixtureAt(components, search.at);
+    const { below, density } = getMixtureAt(search.at, components);
     // `F ≥ q` is the high side, exactly as the bisection read it. On a
     // staircase the residual is zero across a whole tread, and the quantile is
     // the tread's LEFT edge — `inf{x : F(x) ≥ q}` — which only a bracket that
@@ -336,7 +337,7 @@ const solveLevel = (
     });
   };
 
-  const seed = seedWait(heaviest, quantile);
+  const seed = getSeedWaitMs(heaviest, quantile);
   const start = seed !== undefined && seed > 0 && seed < ceiling ? seed : ceiling / 2;
 
   return advanceSearch({ low: 0, high: ceiling, at: start, lastStep: ceiling, iterations: 0 });
@@ -383,10 +384,10 @@ export const fitRetriedWait = (call: {
   hasShedFallback: boolean;
 }): ((quantile: number) => number) => {
   const { target, networkMs, timeoutMs, failureRate, attempts } = call;
-  const { mean, variance } = attemptMoments({ ...target, networkMs, timeoutMs });
+  const { mean, variance } = getAttemptMoments({ ...target, networkMs, timeoutMs });
   if (mean <= 0) return () => 0;
 
-  const probabilities = attemptLaw({
+  const probabilities = getAttemptLaw({
     failureRate: clampRate(failureRate),
     attempts: Math.floor(attempts),
     permitted: call.permitted,

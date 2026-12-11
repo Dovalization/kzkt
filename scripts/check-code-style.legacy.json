@@ -465,14 +465,6 @@
       "knownStretchRatio": 1,
       "nodeStretchRatio": 1
     },
-    "packages/kzkt/src/simulation/solver/retry-wait.ts": {
-      "attemptCounts": 1,
-      "attemptLaw": 1,
-      "attemptMoments": 1,
-      "below": 1,
-      "mixtureAt": 1,
-      "seedWait": 1
-    },
     "packages/kzkt/src/simulation/solver/round-facts.ts": {
       "ceilingTerms": 1,
       "fullQueueWaitMsIn": 1,
@@ -1221,7 +1213,7 @@
       "getServiceVariability(isMeasured)": 1
     },
     "packages/kzkt/src/simulation/solver/retry-wait.ts": {
-      "attemptCounts(hasShedFallback)": 1
+      "getPopulationAttemptLaw(hasShedFallback)": 1
     },
     "src/board/auto-layout.ts": {
       "sweep(deepestFirst)": 1
