@@ -39,7 +39,7 @@ import {
   renderPortDots,
   renderReplicaStacks,
 } from "./graph-layer";
-import { highlightedNodeIds, renderGroups } from "./group-layer";
+import { collectHighlightedNodeIds, renderGroups } from "./group-layer";
 import { type Held, HELD_CARD_ID, markHeld, toHeldCard } from "./held-card";
 import { getNodeName, type NodeLabels, renderLabels } from "./node-labels";
 import { getThemeColour, waitForTheme } from "./theme";
@@ -655,7 +655,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * fading in on a card that is not drawing one.
      */
     const highlighted = loop.design
-      ? highlightedNodeIds(loop.design, loop.selection, loop.selectedGroups)
+      ? collectHighlightedNodeIds(loop.design, loop.selection, loop.selectedGroups)
       : loop.selection;
     const hoveredCard = getHoveredNodeId(loop.hovered);
     /*
@@ -711,7 +711,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       projector,
       renderables,
       loop.design
-        ? highlightedNodeIds(loop.design, loop.selection, loop.selectedGroups)
+        ? collectHighlightedNodeIds(loop.design, loop.selection, loop.selectedGroups)
         : loop.selection,
       getHoveredNodeId(loop.hovered),
       loop.nodeFindings,

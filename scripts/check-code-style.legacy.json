@@ -623,9 +623,6 @@
       "dashSide": 1,
       "renderableNodes": 1
     },
-    "src/render/group-layer.ts": {
-      "highlightedNodeIds": 1
-    },
     "src/render/node-card.ts": {
       "stepperGlyph": 1
     },

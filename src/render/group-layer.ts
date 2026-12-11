@@ -82,7 +82,7 @@ export const renderGroups = (
  * clicking a group and getting no visible reaction on its members reads as
  * the click having missed.
  */
-export const highlightedNodeIds = (
+export const collectHighlightedNodeIds = (
   design: Pick<Design, "nodes" | "groups">,
   selection: ReadonlySet<string>,
   selectedGroups: ReadonlySet<string>,
