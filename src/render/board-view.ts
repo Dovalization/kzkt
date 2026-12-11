@@ -28,7 +28,6 @@ import { createPortFocus } from "./animation/port-focus";
 import { renderBoard } from "./board-layer";
 import { type EdgeLabel, renderEdgeLabels } from "./edge-labels";
 import { edgeBadges, renderEdges } from "./edge-layer";
-import { GHOST_ID, type Held, markHeld, toGhost } from "./ghost";
 import {
   type AimedPort,
   type NodeStage,
@@ -41,6 +40,7 @@ import {
   renderReplicaStacks,
 } from "./graph-layer";
 import { highlightedNodeIds, renderGroups } from "./group-layer";
+import { type Held, HELD_CARD_ID, markHeld, toHeldCard } from "./held-card";
 import { getNodeName, type NodeLabels, renderLabels } from "./node-labels";
 import { themeColour, waitForTheme } from "./theme";
 import {
@@ -612,15 +612,15 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       : [];
 
     /*
-     * The ghost is just another renderable, which is what makes it cost nothing:
+     * The held card is just another renderable, which is what makes it cost nothing:
      * the card, the type icon, the label and the replica stack all draw from
      * this list, so a carried component gets every one of them for free and
      * looks like exactly what it is about to become. It carries no `state`,
      * because nothing has been solved for a node that does not exist — so it
      * draws the way any unsolved node draws.
      */
-    const ghost = toGhost(loop.placing, loop.components, projector);
-    const renderables = ghost ? [...placed, ghost] : placed;
+    const renderableHeldCard = toHeldCard(loop.placing, loop.components, projector);
+    const renderables = renderableHeldCard ? [...placed, renderableHeldCard] : placed;
 
     const byId = new Map(renderables.map((renderable) => [renderable.id, renderable]));
     // A place, not a card — see `LoopState.phantom`. It joins the lookup the
@@ -740,13 +740,13 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     );
     /*
      * Dimmed after the fact rather than through the render path, because every
-     * one of those functions would need a "this one is a ghost" argument to say
+     * one of those functions would need a "this one is a held card" argument to say
      * the same thing. The stage is one container per node and alpha composites
      * the whole of it, card and glyphs together.
      */
-    /** What this frame holds: the palette's ghost, or a selection off the board. */
+    /** What this frame holds: the palette's held card, or a selection off the board. */
     const heldCard = (nodeId: string): Held | undefined => {
-      if (nodeId === GHOST_ID) return { isRefused: loop.placing?.isRefused === true };
+      if (nodeId === HELD_CARD_ID) return { isRefused: loop.placing?.isRefused === true };
       return loop.carry?.nodeIds.has(nodeId) ? { isRefused: loop.carry.isRefused } : undefined;
     };
 

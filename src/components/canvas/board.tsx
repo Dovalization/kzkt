@@ -75,9 +75,9 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  */
 
 /**
- * What the renderer draws as a ghost, or nothing while no component is carried.
+ * What the renderer draws as a held card, or nothing while no component is carried.
  *
- * `isRefused` rides along because the ghost has to READ as unplaceable before
+ * `isRefused` rides along because the held card has to READ as unplaceable before
  * the click rather than after it (N4) — and the answer is the same `findCrowdings`
  * the click itself will ask, so the mark and the refusal cannot disagree.
  */
@@ -90,12 +90,12 @@ const heldComponent = (
         component: gesture.component,
         at: gesture.at,
         isRefused:
-          findCrowdings(resolvePositions(design), new Map([[GHOST, gesture.at]])).length > 0,
+          findCrowdings(resolvePositions(design), new Map([[HELD_CARD_ID, gesture.at]])).length > 0,
       }
     : undefined;
 
-/** The id the ghost is judged under, matching the one the click uses. */
-const GHOST = "__placing__";
+/** The id the held card is judged under, matching the one the click uses. */
+const HELD_CARD_ID = "__placing__";
 
 /**
  * `?targets=<n>` grows the board's small marks, for driving it from a script.
@@ -175,7 +175,7 @@ const isHolding = (gesture: Gesture): boolean =>
  * The edge whose own line is hidden while one of its ends is being held.
  *
  * Two gestures hold one, not one: the end follows the pointer, and then — if it
- * was let go over empty board — it follows the ghost of the node the palette
+ * was let go over empty board — it follows the held card of the node the palette
  * was asked for. Missing the second left the old connection drawn beside the
  * one being aimed, which is the thing hiding it exists to prevent.
  */
@@ -289,7 +289,7 @@ const aimingState = (
    * Two gestures draw the same line, which is the point of the whole shape: an
    * edge pulled out of a port, and that same edge once it has been told what to
    * reach and is following the thing it will reach. The second is the first
-   * with its loose end tied to a ghost.
+   * with its loose end tied to a held card.
    */
   const designDocument = design.getState().design;
   const candidateNode = getCandidateNode(gesture);
@@ -832,8 +832,8 @@ export function Board() {
       /*
        * N4's refusal, said where the board can say things.
        *
-       * A toast rather than a mark on the ghost, because the reason is a
-       * sentence and the ghost is already carrying the answer to "where". The
+       * A toast rather than a mark on the held card, because the reason is a
+       * sentence and the held card is already carrying the answer to "where". The
        * card stays in hand either way — the gesture does not end — so this is
        * the only thing that tells somebody why their click did nothing.
        */
