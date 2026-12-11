@@ -2,7 +2,7 @@ import { createScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { layeredLayout, ROW_GAP } from "@/board/auto-layout";
+import { buildLayeredLayout, ROW_GAP } from "@/board/auto-layout";
 import { GRID_STEP, isSnapped, SNAP_STEPS, snapTo, snapUp } from "@/board/grid";
 import { drawnNodeBounds, drawnNodeExtent } from "@/board/node-frame";
 
@@ -34,7 +34,7 @@ const design = (nodes: string[], edges: Edge[]): Design => ({
 });
 
 const laid = (nodes: string[], edges: Edge[], step: SnapStep = GRID_STEP) => {
-  const { layout: positions, routes } = layeredLayout(design(nodes, edges), { step });
+  const { layout: positions, routes } = buildLayeredLayout(design(nodes, edges), { step });
   return {
     routes,
     x: (id: string) => positions[id]?.x ?? 0,
@@ -309,7 +309,9 @@ describe("over the corpus", () => {
 
     SNAP_STEPS.forEach((step) => {
       starters.forEach((starter) => {
-        const boxes = Object.values(layeredLayout(starter, { step }).layout).map(drawnNodeBounds);
+        const boxes = Object.values(buildLayeredLayout(starter, { step }).layout).map(
+          drawnNodeBounds,
+        );
 
         boxes.forEach((one, index) => {
           boxes.slice(index + 1).forEach((other) => {

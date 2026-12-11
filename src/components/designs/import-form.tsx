@@ -9,7 +9,7 @@ import { TAIL_SAMPLE_FLOOR } from "kzkt/design/otel-import/timing";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 
 import { sceneHref } from "@/app/scenes";
-import { layeredLayout } from "@/board/auto-layout";
+import { buildLayeredLayout } from "@/board/auto-layout";
 import { components } from "@/components/canvas/registry";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -72,7 +72,7 @@ interface SourceConfig {
  *
  * The importers used to do this and no longer can. A position is a fact about a
  * BOARD — how big a card is, what its name and its status marks add to it — and
- * `layeredLayout` reads that geometry directly rather than being handed numbers
+ * `buildLayeredLayout` reads that geometry directly rather than being handed numbers
  * the package would have to restate. This is the only place an import is ever
  * opened, so it is the place that knows.
  *
@@ -81,7 +81,7 @@ interface SourceConfig {
  * unreadable past about six services.
  */
 const laidOut = (result: ImportResult): ImportResult => {
-  const { layout, routes } = layeredLayout(result.design);
+  const { layout, routes } = buildLayeredLayout(result.design);
   return {
     ...result,
     design: {

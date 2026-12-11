@@ -12,7 +12,7 @@ import type { Design } from "kzkt/design/design";
  * `moveTo` already had the argument for existing — "a snap somebody has to
  * remember is a snap somebody forgets" — and the arrange panel was the call
  * site that forgot, building its `move` by hand and writing whatever
- * `layeredLayout` produced. Which is off the grid more often than not: a column
+ * `buildLayeredLayout` produced. Which is off the grid more often than not: a column
  * is centred on `(row − (n − 1) / 2) × 168`, a half-step whenever the column
  * holds an even number of nodes.
  */
@@ -38,7 +38,7 @@ const moves = (to: Iterable<readonly [string, Point]>) =>
 
 describe("movesTo", () => {
   it("puts every target on the grid", () => {
-    // The half-step an even column produces, straight from `layeredLayout`.
+    // The half-step an even column produces, straight from `buildLayeredLayout`.
     const commands = moves([["api", { x: 100, y: -84 }]]);
 
     expect(commands).toHaveLength(1);

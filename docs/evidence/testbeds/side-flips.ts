@@ -22,7 +22,7 @@
 //             separation, which is a fixed rule rather than a remembered one
 import { SCENARIOS } from "kzkt/registry/loader";
 
-import { layeredLayout } from "@/board/auto-layout";
+import { buildLayeredLayout } from "@/board/auto-layout";
 import { GRID_STEP } from "@/board/grid";
 import { resolvePositions } from "@/board/layout";
 import { drawnNodeExtent } from "@/board/node-frame";
@@ -120,7 +120,7 @@ const starters = (): { id: string; laid: Design }[] =>
       ...(starter.routes ? { routes: starter.routes } : {}),
     };
 
-    return [{ id: scenario.id, laid: { ...authored, ...layeredLayout(authored) } }];
+    return [{ id: scenario.id, laid: { ...authored, ...buildLayeredLayout(authored) } }];
   });
 
 /**

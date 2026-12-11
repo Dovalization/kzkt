@@ -15,7 +15,7 @@
 // BEFORE — taken against the constant this replaced.
 import { loadComponentRegistry } from "kzkt/registry/loader";
 
-import { layeredLayout } from "@/board/auto-layout";
+import { buildLayeredLayout } from "@/board/auto-layout";
 import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { drawnNodeBounds } from "@/board/node-frame";
@@ -66,7 +66,7 @@ const BASE: Design = {
 const components = loadComponentRegistry();
 
 const atRowSpacing = (rowGap: number): Design => {
-  const laid = layeredLayout(BASE, { rowGap });
+  const laid = buildLayeredLayout(BASE, { rowGap });
 
   return { ...BASE, ...laid };
 };

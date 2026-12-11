@@ -14,7 +14,7 @@
 // router failing.
 import { SCENARIOS } from "kzkt/registry/loader";
 
-import { layeredLayout } from "@/board/auto-layout";
+import { buildLayeredLayout } from "@/board/auto-layout";
 import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
@@ -82,7 +82,7 @@ console.log("                                    | card cut  band     | card cut
     ...(starter.layout ? { layout: starter.layout } : {}),
     ...(starter.routes ? { routes: starter.routes } : {}),
   };
-  const laid: Design = { ...authored, ...layeredLayout(authored) };
+  const laid: Design = { ...authored, ...buildLayeredLayout(authored) };
 
   const a = coverage(authored);
   const b = coverage(laid);
@@ -139,7 +139,7 @@ if (checkout?.starter) {
 
   // Every node dragged, one at a time, by one grid step in eight directions,
   // starting from the AUTO-LAID board. How fragile is a clean layout?
-  const laid: Design = { ...authored, ...layeredLayout(authored) };
+  const laid: Design = { ...authored, ...buildLayeredLayout(authored) };
   const steps = [
     [0, 96],
     [0, -96],

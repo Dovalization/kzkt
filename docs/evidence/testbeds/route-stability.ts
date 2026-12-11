@@ -20,7 +20,7 @@ import { SCENARIOS } from "kzkt/registry/loader";
 
 import { tree } from "../../../tests/bench/designs";
 
-import { layeredLayout } from "@/board/auto-layout";
+import { buildLayeredLayout } from "@/board/auto-layout";
 import {
   buildSideClaims,
   findKeptDeclaredBends,
@@ -121,7 +121,7 @@ const starters = (): { id: string; authored: Design; laid: Design }[] =>
       ...(starter.routes ? { routes: starter.routes } : {}),
     };
 
-    return [{ id: scenario.id, authored, laid: { ...authored, ...layeredLayout(authored) } }];
+    return [{ id: scenario.id, authored, laid: { ...authored, ...buildLayeredLayout(authored) } }];
   });
 
 const GRID = 24;
@@ -375,7 +375,7 @@ console.log("nodes  edges | sides 2+ | nudge: worst  mean | one more edge: worst
 
 [13, 25, 49].forEach((size) => {
   const generated = tree(size);
-  const design: Design = { ...generated, ...layeredLayout(generated) };
+  const design: Design = { ...generated, ...buildLayeredLayout(generated) };
   const positions = resolvePositions(design);
   const base = drawn(design);
 

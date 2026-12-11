@@ -17,7 +17,7 @@ import { SCENARIOS } from "kzkt/registry/loader";
 
 import { tree } from "../../../tests/bench/designs";
 
-import { layeredLayout } from "@/board/auto-layout";
+import { buildLayeredLayout } from "@/board/auto-layout";
 import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
@@ -107,11 +107,14 @@ const boards: { id: string; design: Design }[] = [
       ...(starter.layout ? { layout: starter.layout } : {}),
     };
 
-    return [{ id: scenario.id, design: { ...authored, ...layeredLayout(authored) } }];
+    return [{ id: scenario.id, design: { ...authored, ...buildLayeredLayout(authored) } }];
   }),
   ...[26, 50].map((size) => {
     const generated = tree(size);
-    return { id: `tree ${size.toString()}`, design: { ...generated, ...layeredLayout(generated) } };
+    return {
+      id: `tree ${size.toString()}`,
+      design: { ...generated, ...buildLayeredLayout(generated) },
+    };
   }),
 ];
 

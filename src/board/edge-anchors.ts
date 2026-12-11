@@ -490,7 +490,7 @@ export function resolveEdgeAttachments(
    *
    * `EdgeRoute.via` has been in the schema since Phase 45, is written by the
    * file format, and until now was read by nothing — the field existed and the
-   * board drew as though it did not. It is what `layeredLayout` writes for an
+   * board drew as though it did not. It is what `buildLayeredLayout` writes for an
    * edge it had to subdivide, and it is the one thing that can put a line
    * somewhere the router has no freedom to reach: `getClearBends` searches a single
    * coordinate, so two nodes on the same row give it no way around whatever sits

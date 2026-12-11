@@ -14,7 +14,7 @@
 import { SCENARIOS } from "kzkt/registry/loader";
 
 import { buildFlowArrangement } from "@/board/arrange";
-import { layeredLayout } from "@/board/auto-layout";
+import { buildLayeredLayout } from "@/board/auto-layout";
 import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { GRID_STEP, SNAP_STEPS, snapPoint } from "@/board/grid";
@@ -56,7 +56,7 @@ const starters = (): { id: string; authored: Design; laid: Design }[] =>
       ...(starter.routes ? { routes: starter.routes } : {}),
     };
 
-    return [{ id: scenario.id, authored, laid: { ...authored, ...layeredLayout(authored) } }];
+    return [{ id: scenario.id, authored, laid: { ...authored, ...buildLayeredLayout(authored) } }];
   });
 
 const boards = starters();

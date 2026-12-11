@@ -46,7 +46,7 @@ type ComponentMap = ReadonlyMap<string, ComponentDefinition>;
 /**
  * How far a grown node sits from the one it came from.
  *
- * **The gaps `layeredLayout` arranges with, and now actually read from it.** The claim was
+ * **The gaps `buildLayeredLayout` arranges with, and now actually read from it.** The claim was
  * always that a board built entirely of clicks is already in the shape an arrange would
  * produce rather than one it would immediately move — and it was true across and false
  * down, because this restated the numbers rather than reading them: a CARD plus a gap

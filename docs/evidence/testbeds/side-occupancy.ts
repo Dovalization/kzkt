@@ -18,7 +18,7 @@
 // scope-slot-control §3.1.
 import { SCENARIOS } from "kzkt/registry/loader";
 
-import { layeredLayout } from "@/board/auto-layout";
+import { buildLayeredLayout } from "@/board/auto-layout";
 import { buildSideClaims } from "@/board/edge-anchors";
 import { buildCandidatePorts, buildCandidatePortPoints } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
@@ -85,7 +85,7 @@ console.log(
   "starter                edges ends sides | AUTHORED busy sides           | AUTO-LAID busy sides",
 );
 starters().forEach((authored) => {
-  const laid: Design = { ...authored, ...layeredLayout(authored) };
+  const laid: Design = { ...authored, ...buildLayeredLayout(authored) };
 
   const a = occupancy(authored);
   const b = occupancy(laid);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { COLUMN_GAP, layeredLayout, ROW_GAP } from "@/board/auto-layout";
+import { buildLayeredLayout, COLUMN_GAP, ROW_GAP } from "@/board/auto-layout";
 import { GRID_STEP, SNAP_STEPS } from "@/board/grid";
 import { getLandingSpot } from "@/board/grow-node";
 import { drawnNodeBounds, drawnNodeExtent } from "@/board/node-frame";
@@ -125,7 +125,7 @@ describe("a direction with something already in it", () => {
  * in the shape an arrange would produce, rather than one an arrange would immediately
  * move.
  *
- * It was true across and false down. `layeredLayout` separates two nodes by what they
+ * It was true across and false down. `buildLayeredLayout` separates two nodes by what they
  * DRAW plus a gap; this restated it as a CARD plus the same gap, so a grown node sat 55
  * units nearer than an arranged one and their drawn extents overlapped by 31 — the name
  * above one card inside the marks below the other.
@@ -176,7 +176,7 @@ describe("landing where an arrange would put it", () => {
     };
 
     SNAP_STEPS.forEach((step) => {
-      const { layout } = layeredLayout(fan, { step });
+      const { layout } = buildLayeredLayout(fan, { step });
       const across = (layout["one"]?.x ?? 0) - (layout["hub"]?.x ?? 0);
       const down = Math.abs((layout["one"]?.y ?? 0) - (layout["two"]?.y ?? 0));
 

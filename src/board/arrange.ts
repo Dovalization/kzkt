@@ -1,4 +1,4 @@
-import { layeredLayout } from "./auto-layout";
+import { buildLayeredLayout } from "./auto-layout";
 import { findCrowdings } from "./clearance";
 import { GRID_STEP, snapPoint } from "./grid";
 import { NODE_FOOTPRINT } from "./node-geometry";
@@ -17,7 +17,7 @@ import type { Design, EdgeRoute } from "kzkt/design/design";
  *
  * Alignment reads the RESOLVED positions rather than `design.layout`, so it
  * works on a node that has never been placed — which is a board concept, and
- * the reason none of this is in the package. `layeredLayout` moved out of it
+ * the reason none of this is in the package. `buildLayeredLayout` moved out of it
  * for the same reason and a stronger one: a position is a fact about a BOARD,
  * sized from what a card draws, and the package had to be handed those numbers
  * to do anything with them.
@@ -202,7 +202,7 @@ export function buildFlowArrangement(
     edges: design.edges.filter((edge) => within.has(edge.from.node) && within.has(edge.to.node)),
   };
 
-  const laid = layeredLayout(subgraph, { step });
+  const laid = buildLayeredLayout(subgraph, { step });
   const toCentre = (points: readonly Point[]): Point => ({
     x: (Math.min(...points.map((p) => p.x)) + Math.max(...points.map((p) => p.x))) / 2,
     y: (Math.min(...points.map((p) => p.y)) + Math.max(...points.map((p) => p.y))) / 2,

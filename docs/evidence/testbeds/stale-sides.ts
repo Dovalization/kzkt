@@ -8,7 +8,7 @@
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
 import { SCENARIOS } from "kzkt/registry/loader";
-import { layeredLayout } from "@/board/auto-layout";
+import { buildLayeredLayout } from "@/board/auto-layout";
 import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
@@ -64,7 +64,7 @@ const boards: { id: string; design: Design }[] = [
       edges: st.edges,
       ...(st.layout ? { layout: st.layout } : {}),
     };
-    return [{ id: s.id, design: { ...base, ...layeredLayout(base) } }];
+    return [{ id: s.id, design: { ...base, ...buildLayeredLayout(base) } }];
   }),
 ];
 const raw = parse(readFileSync("docs/evidence/testbeds/hand-built-board.yaml", "utf8")) as {

@@ -86,17 +86,17 @@ export const COLUMN_GAP = 96;
  */
 const nodeSize = drawnNodeExtent;
 
-/** The spine, and the band under it. */
-const SPINE = 0;
-const AFTER_THE_ANSWER = 1;
+/** The request path, and the swimlane under it. */
+const REQUEST_PATH = 0;
+const BACKGROUND = 1;
 
 /**
  * An item occupying a slot in a column: a node, or one column's worth of an
  * edge that passes through.
  */
-type Item = { kind: "node"; id: string } | { kind: "bend"; edgeId: string; index: number };
+type Item = { kind: "node"; id: string } | { kind: "dummyNode"; edgeId: string; index: number };
 
-const itemKey = (item: Item): string =>
+const buildKey = (item: Item): string =>
   item.kind === "node" ? `n:${item.id}` : `b:${item.edgeId}:${String(item.index)}`;
 
 /** A bend is a line, so it reserves a line. */
@@ -114,7 +114,7 @@ const toExtent = (item: Item, options: LayoutMetrics): number =>
  */
 const isWaitedOn = (edge: Edge): boolean => edge.mode !== "async" || edge.awaited === true;
 
-const callersByNode = (design: Design): Map<string, Edge[]> =>
+const buildCallersByNode = (design: Design): Map<string, Edge[]> =>
   design.edges.reduce<Map<string, Edge[]>>(
     (byTarget, edge) => byTarget.set(edge.to.node, [...(byTarget.get(edge.to.node) ?? []), edge]),
     new Map(),
@@ -129,7 +129,10 @@ const callersByNode = (design: Design): Map<string, Edge[]> =>
  * loop, a service calling itself through a queue), so the walk carries the set
  * it has already visited on this path and stops rather than recursing forever.
  */
-const depthByNode = (design: Design, callers: ReadonlyMap<string, Edge[]>): Map<string, number> => {
+const buildRankByNode = (
+  design: Design,
+  callers: ReadonlyMap<string, Edge[]>,
+): Map<string, number> => {
   const toDepth = (nodeId: string, seen: ReadonlySet<string>): number => {
     const reached = (callers.get(nodeId) ?? [])
       .map((edge) => edge.from.node)
@@ -144,33 +147,33 @@ const depthByNode = (design: Design, callers: ReadonlyMap<string, Edge[]>): Map<
 };
 
 /**
- * Which band each node belongs to.
+ * Which swimlane each node belongs to.
  *
  * A node is on the spine when some caller the request waits on is itself on the
  * spine; a node nothing calls starts one. Decided in depth order, which is
  * enough because an edge only ever runs from a lower depth to a higher one —
- * except around a cycle, where `depthByNode` has already cut one edge and this
+ * except around a cycle, where `buildRankByNode` has already cut one edge and this
  * reads the cut caller as undecided rather than looping.
  */
-const bandByNode = (
+const buildSwimlaneByNode = (
   design: Design,
   callers: ReadonlyMap<string, Edge[]>,
   depths: ReadonlyMap<string, number>,
 ): Map<string, number> => {
-  const bands = new Map<string, number>();
+  const swimlanes = new Map<string, number>();
 
   [...design.nodes]
     .sort((left, right) => (depths.get(left.id) ?? 0) - (depths.get(right.id) ?? 0))
     .forEach((node) => {
       const inbound = callers.get(node.id) ?? [];
-      const isOnSpine =
+      const isOnRequestPath =
         inbound.length === 0 ||
-        inbound.some((edge) => isWaitedOn(edge) && bands.get(edge.from.node) === SPINE);
+        inbound.some((edge) => isWaitedOn(edge) && swimlanes.get(edge.from.node) === REQUEST_PATH);
 
-      bands.set(node.id, isOnSpine ? SPINE : AFTER_THE_ANSWER);
+      swimlanes.set(node.id, isOnRequestPath ? REQUEST_PATH : BACKGROUND);
     });
 
-  return bands;
+  return swimlanes;
 };
 
 /**
@@ -181,22 +184,25 @@ const bandByNode = (
  * which a cut cycle produces — gets none either, since there are no columns
  * between its ends to pass through.
  */
-const chainsByEdge = (design: Design, depths: ReadonlyMap<string, number>): Map<string, Item[]> =>
+const buildChainsByEdge = (
+  design: Design,
+  depths: ReadonlyMap<string, number>,
+): Map<string, Item[]> =>
   new Map(
     design.edges.map((edge) => {
       const span = (depths.get(edge.to.node) ?? 0) - (depths.get(edge.from.node) ?? 0);
-      const bends = Array.from({ length: Math.max(0, span - 1) }, (_, index): Item => ({
-        kind: "bend",
+      const dummyNodes = Array.from({ length: Math.max(0, span - 1) }, (_, index): Item => ({
+        kind: "dummyNode",
         edgeId: edge.id,
         index,
       }));
 
-      return [edge.id, bends];
+      return [edge.id, dummyNodes];
     }),
   );
 
 /** A node's place in its column, as a signed offset from the column's middle. */
-const centred = (row: number, size: number): number => row - (size - 1) / 2;
+const getCentredRow = (row: number, size: number): number => row - (size - 1) / 2;
 
 /** Which items each item connects to, one layer either side. */
 interface Links {
@@ -207,8 +213,8 @@ interface Links {
 interface Placement {
   /** Every column's items, in the order they sit, keyed by band and depth. */
   columns: Map<string, Item[]>;
-  depthByKey: Map<string, number>;
-  bandByKey: Map<string, number>;
+  rankByKey: Map<string, number>;
+  swimlaneByKey: Map<string, number>;
   links: Links;
 }
 
@@ -228,29 +234,35 @@ interface Placement {
 const placeItems = (
   design: Design,
   depths: ReadonlyMap<string, number>,
-  bands: ReadonlyMap<string, number>,
+  swimlanes: ReadonlyMap<string, number>,
   chains: ReadonlyMap<string, Item[]>,
 ): Placement => {
-  const depthByKey = new Map<string, number>();
-  const bandByKey = new Map<string, number>();
+  const rankByKey = new Map<string, number>();
+  const swimlaneByKey = new Map<string, number>();
   const order = new Map<string, number>();
 
   design.nodes.forEach((node, index) => {
-    depthByKey.set(itemKey({ kind: "node", id: node.id }), depths.get(node.id) ?? 0);
-    bandByKey.set(itemKey({ kind: "node", id: node.id }), bands.get(node.id) ?? SPINE);
-    order.set(itemKey({ kind: "node", id: node.id }), index);
+    rankByKey.set(buildKey({ kind: "node", id: node.id }), depths.get(node.id) ?? 0);
+    swimlaneByKey.set(
+      buildKey({ kind: "node", id: node.id }),
+      swimlanes.get(node.id) ?? REQUEST_PATH,
+    );
+    order.set(buildKey({ kind: "node", id: node.id }), index);
   });
 
   design.edges.forEach((edge, edgeIndex) => {
     const from = depths.get(edge.from.node) ?? 0;
     // A bend belongs to the band its edge is heading INTO: an edge crossing into
     // the async band takes its detour there rather than through the spine.
-    const band = bands.get(edge.to.node) ?? SPINE;
+    const swimlane = swimlanes.get(edge.to.node) ?? REQUEST_PATH;
 
-    (chains.get(edge.id) ?? []).forEach((bend) => {
-      depthByKey.set(itemKey(bend), from + 1 + (bend.kind === "bend" ? bend.index : 0));
-      bandByKey.set(itemKey(bend), band);
-      order.set(itemKey(bend), design.nodes.length + edgeIndex);
+    (chains.get(edge.id) ?? []).forEach((dummyNode) => {
+      rankByKey.set(
+        buildKey(dummyNode),
+        from + 1 + (dummyNode.kind === "dummyNode" ? dummyNode.index : 0),
+      );
+      swimlaneByKey.set(buildKey(dummyNode), swimlane);
+      order.set(buildKey(dummyNode), design.nodes.length + edgeIndex);
     });
   });
 
@@ -259,11 +271,12 @@ const placeItems = (
     ...design.edges.flatMap((edge) => chains.get(edge.id) ?? []),
   ];
 
-  const columnKey = (item: Item): string =>
-    `${String(bandByKey.get(itemKey(item)) ?? SPINE)}:${String(depthByKey.get(itemKey(item)) ?? 0)}`;
+  const buildColumnKey = (item: Item): string =>
+    `${String(swimlaneByKey.get(buildKey(item)) ?? REQUEST_PATH)}:${String(rankByKey.get(buildKey(item)) ?? 0)}`;
 
   const columns = items.reduce<Map<string, Item[]>>(
-    (byKey, item) => byKey.set(columnKey(item), [...(byKey.get(columnKey(item)) ?? []), item]),
+    (byKey, item) =>
+      byKey.set(buildColumnKey(item), [...(byKey.get(buildColumnKey(item)) ?? []), item]),
     new Map(),
   );
 
@@ -278,8 +291,8 @@ const placeItems = (
   const before = new Map<string, Item[]>();
   const after = new Map<string, Item[]>();
   const link = (left: Item, right: Item) => {
-    after.set(itemKey(left), [...(after.get(itemKey(left)) ?? []), right]);
-    before.set(itemKey(right), [...(before.get(itemKey(right)) ?? []), left]);
+    after.set(buildKey(left), [...(after.get(buildKey(left)) ?? []), right]);
+    before.set(buildKey(right), [...(before.get(buildKey(right)) ?? []), left]);
   };
 
   design.edges.forEach((edge) => {
@@ -296,38 +309,41 @@ const placeItems = (
 
   const place = new Map(
     [...columns.values()].flatMap((column) =>
-      column.map((item, row): [string, number] => [itemKey(item), centred(row, column.length)]),
+      column.map((item, row): [string, number] => [
+        buildKey(item),
+        getCentredRow(row, column.length),
+      ]),
     ),
   );
 
   const sweep = (towards: "before" | "after", deepestFirst: boolean): void => {
     const byDepth = [...columns.entries()].sort(
       ([, left], [, right]) =>
-        ((depthByKey.get(itemKey(left[0] ?? { kind: "node", id: "" })) ?? 0) -
-          (depthByKey.get(itemKey(right[0] ?? { kind: "node", id: "" })) ?? 0)) *
+        ((rankByKey.get(buildKey(left[0] ?? { kind: "node", id: "" })) ?? 0) -
+          (rankByKey.get(buildKey(right[0] ?? { kind: "node", id: "" })) ?? 0)) *
         (deepestFirst ? -1 : 1),
     );
 
     byDepth.forEach(([key, column]) => {
       const barycentre = (item: Item): number => {
-        const neighbours = (towards === "before" ? before : after).get(itemKey(item)) ?? [];
+        const neighbours = (towards === "before" ? before : after).get(buildKey(item)) ?? [];
         const seen = neighbours.flatMap((other) => {
-          const at = place.get(itemKey(other));
+          const at = place.get(buildKey(other));
           return at === undefined ? [] : [at];
         });
         return seen.length === 0
-          ? (place.get(itemKey(item)) ?? 0)
+          ? (place.get(buildKey(item)) ?? 0)
           : seen.reduce((total, at) => total + at, 0) / seen.length;
       };
 
       const ordered = [...column].sort(
         (left, right) =>
           barycentre(left) - barycentre(right) ||
-          (order.get(itemKey(left)) ?? 0) - (order.get(itemKey(right)) ?? 0),
+          (order.get(buildKey(left)) ?? 0) - (order.get(buildKey(right)) ?? 0),
       );
 
       columns.set(key, ordered);
-      ordered.forEach((item, row) => place.set(itemKey(item), centred(row, ordered.length)));
+      ordered.forEach((item, row) => place.set(buildKey(item), getCentredRow(row, ordered.length)));
     });
   };
 
@@ -335,7 +351,7 @@ const placeItems = (
   sweep("after", true);
   sweep("before", false);
 
-  return { columns, depthByKey, bandByKey, links: { before, after } };
+  return { columns, rankByKey, swimlaneByKey, links: { before, after } };
 };
 
 /**
@@ -355,39 +371,43 @@ const placeItems = (
  * Counts DOWN the screen; the caller negates once, because the board's axis runs
  * the maths way and `projection.ts` maps world `y` to `centerY − …`.
  */
-const downTheBand = (
-  band: number,
-  { columns, depthByKey, links }: Placement,
+const buildItemRowsIn = (
+  swimlane: number,
+  { columns, rankByKey, links }: Placement,
   options: LayoutMetrics,
 ): Map<string, number> => {
-  const inBand = [...columns.entries()].filter(([key]) => key.startsWith(`${String(band)}:`));
-  if (inBand.length === 0) return new Map();
-
-  const byDepth = [...inBand].sort(
-    ([, left], [, right]) => depthOfColumn(left, depthByKey) - depthOfColumn(right, depthByKey),
+  const inSwimlane = [...columns.entries()].filter(([key]) =>
+    key.startsWith(`${String(swimlane)}:`),
   );
-  const keysIn = new Set(byDepth.flatMap(([, column]) => column.map(itemKey)));
-  const within = (of: ReadonlyMap<string, Item[]>) =>
+  if (inSwimlane.length === 0) return new Map();
+
+  const byDepth = [...inSwimlane].sort(
+    ([, left], [, right]) => getRankOf(left, rankByKey) - getRankOf(right, rankByKey),
+  );
+  const keysIn = new Set(byDepth.flatMap(([, column]) => column.map(buildKey)));
+  const buildSwimlaneLinks = (of: ReadonlyMap<string, Item[]>) =>
     new Map(
       [...of].flatMap(([key, items]) =>
-        keysIn.has(key) ? [[key, items.map(itemKey).filter((other) => keysIn.has(other))]] : [],
+        keysIn.has(key) ? [[key, items.map(buildKey).filter((other) => keysIn.has(other))]] : [],
       ),
     );
 
   const extents = new Map(
-    byDepth.flatMap(([, column]) => column.map((item) => [itemKey(item), toExtent(item, options)])),
-  );
-  const bends = new Set(
     byDepth.flatMap(([, column]) =>
-      column.filter((item) => item.kind === "bend").map((item) => itemKey(item)),
+      column.map((item) => [buildKey(item), toExtent(item, options)]),
+    ),
+  );
+  const dummyNodes = new Set(
+    byDepth.flatMap(([, column]) =>
+      column.filter((item) => item.kind === "dummyNode").map((item) => buildKey(item)),
     ),
   );
 
   const placed = buildBalancedCoordinates({
-    columns: byDepth.map(([, column]) => column.map(itemKey)),
-    predecessors: within(links.before),
-    successors: within(links.after),
-    isDummyNode: (key) => bends.has(key),
+    columns: byDepth.map(([, column]) => column.map(buildKey)),
+    predecessors: buildSwimlaneLinks(links.before),
+    successors: buildSwimlaneLinks(links.after),
+    isDummyNode: (key) => dummyNodes.has(key),
     separation: (first, second) =>
       snapUp(
         ((extents.get(first) ?? 0) + (extents.get(second) ?? 0)) / 2 + options.rowGap,
@@ -407,12 +427,9 @@ const downTheBand = (
 };
 
 /** A column's depth, taken off any member — they all share one. */
-const depthOfColumn = (
-  column: readonly Item[],
-  depthByKey: ReadonlyMap<string, number>,
-): number => {
+const getRankOf = (column: readonly Item[], rankByKey: ReadonlyMap<string, number>): number => {
   const [first] = column;
-  return first ? (depthByKey.get(itemKey(first)) ?? 0) : 0;
+  return first ? (rankByKey.get(buildKey(first)) ?? 0) : 0;
 };
 
 /** What the recurrence needs to know about the things it is spacing. */
@@ -430,29 +447,34 @@ export interface LayoutOptions {
   rowGap?: number;
 }
 
-/** What `layeredLayout` produces: positions for the nodes, routes for the rest. */
+/** What `buildLayeredLayout` produces: positions for the nodes, routes for the rest. */
 export interface LayeredLayout {
   layout: Record<string, LayoutHint>;
   /** Only for edges that needed bends; the others are left to the router. */
   routes: Record<string, EdgeRoute>;
 }
 
-export const layeredLayout = (
+export const buildLayeredLayout = (
   design: Design,
   { step = GRID_STEP, rowGap = ROW_GAP }: LayoutOptions = {},
 ): LayeredLayout => {
   const options: LayoutMetrics = { nodeSize: nodeSize(), rowGap, columnGap: COLUMN_GAP, step };
-  const callers = callersByNode(design);
-  const depths = depthByNode(design, callers);
-  const bands = bandByNode(design, callers, depths);
-  const chains = chainsByEdge(design, depths);
-  const { columns, depthByKey, bandByKey, links } = placeItems(design, depths, bands, chains);
+  const callers = buildCallersByNode(design);
+  const depths = buildRankByNode(design, callers);
+  const swimlanes = buildSwimlaneByNode(design, callers, depths);
+  const chains = buildChainsByEdge(design, depths);
+  const { columns, rankByKey, swimlaneByKey, links } = placeItems(
+    design,
+    depths,
+    swimlanes,
+    chains,
+  );
 
   const columnPitch = snapUp(options.nodeSize.width + options.columnGap, step);
-  const placement = { columns, depthByKey, bandByKey, links };
+  const placement = { columns, rankByKey, swimlaneByKey, links };
   const down = new Map([
-    ...downTheBand(SPINE, placement, options),
-    ...downTheBand(AFTER_THE_ANSWER, placement, options),
+    ...buildItemRowsIn(REQUEST_PATH, placement, options),
+    ...buildItemRowsIn(BACKGROUND, placement, options),
   ]);
 
   /*
@@ -462,37 +484,42 @@ export const layeredLayout = (
    * rows are no longer a constant apart — a column carrying three bends is
    * shorter than one carrying three cards.
    */
-  const reach = (band: number, edge: "top" | "bottom"): number => {
+  const getSwimlaneBoundary = (swimlane: number, side: "top" | "bottom"): number => {
     const values = [...columns.entries()]
-      .filter(([key]) => key.startsWith(`${String(band)}:`))
+      .filter(([key]) => key.startsWith(`${String(swimlane)}:`))
       .flatMap(([, column]) =>
         column.map((item) => {
-          const at = down.get(itemKey(item)) ?? 0;
+          const at = down.get(buildKey(item)) ?? 0;
           const half = toExtent(item, options) / 2;
-          return edge === "top" ? at - half : at + half;
+          return side === "top" ? at - half : at + half;
         }),
       );
-    return values.length === 0 ? 0 : Math[edge === "top" ? "min" : "max"](...values);
+    return values.length === 0 ? 0 : Math[side === "top" ? "min" : "max"](...values);
   };
 
-  const hasSecondBand = [...columns.keys()].some((key) =>
-    key.startsWith(`${String(AFTER_THE_ANSWER)}:`),
+  const hasSecondSwimlane = [...columns.keys()].some((key) =>
+    key.startsWith(`${String(BACKGROUND)}:`),
   );
-  const bandOffset = hasSecondBand
-    ? snapUp(reach(SPINE, "bottom") + options.rowGap - reach(AFTER_THE_ANSWER, "top"), step)
+  const swimlaneOffset = hasSecondSwimlane
+    ? snapUp(
+        getSwimlaneBoundary(REQUEST_PATH, "bottom") +
+          options.rowGap -
+          getSwimlaneBoundary(BACKGROUND, "top"),
+        step,
+      )
     : 0;
 
-  const at = (item: Item): { x: number; y: number } => ({
-    x: (depthByKey.get(itemKey(item)) ?? 0) * columnPitch,
+  const buildPosition = (item: Item): { x: number; y: number } => ({
+    x: (rankByKey.get(buildKey(item)) ?? 0) * columnPitch,
     // Negated: the recurrence counts down the screen and world `y` counts up it.
     y: -(
-      (down.get(itemKey(item)) ?? 0) +
-      (bandByKey.get(itemKey(item)) === AFTER_THE_ANSWER ? bandOffset : 0)
+      (down.get(buildKey(item)) ?? 0) +
+      (swimlaneByKey.get(buildKey(item)) === BACKGROUND ? swimlaneOffset : 0)
     ),
   });
 
   const layout = Object.fromEntries(
-    design.nodes.map((node) => [node.id, at({ kind: "node", id: node.id })]),
+    design.nodes.map((node) => [node.id, buildPosition({ kind: "node", id: node.id })]),
   );
 
   /*
@@ -506,10 +533,10 @@ export const layeredLayout = (
    */
   const routes = Object.fromEntries(
     design.edges.flatMap((edge) => {
-      const bends = chains.get(edge.id) ?? [];
-      if (bends.length === 0) return [];
+      const dummyNodes = chains.get(edge.id) ?? [];
+      if (dummyNodes.length === 0) return [];
 
-      const points = bends.map(at);
+      const points = dummyNodes.map(buildPosition);
       const first = points[0];
       const last = points[points.length - 1];
       if (!first || !last) return [];

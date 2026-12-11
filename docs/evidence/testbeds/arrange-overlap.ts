@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { parse } from "yaml";
 import { SCENARIOS } from "kzkt/registry/loader";
 import { buildFlowArrangement } from "@/board/arrange";
-import { layeredLayout } from "@/board/auto-layout";
+import { buildLayeredLayout } from "@/board/auto-layout";
 import { getClearanceBetween, MARGIN } from "@/board/clearance";
 import { GRID_STEP, snapUp } from "@/board/grid";
 import { resolvePositions } from "@/board/layout";
@@ -31,7 +31,7 @@ const boards: { id: string; design: Design }[] = [
       edges: st.edges,
       ...(st.layout ? { layout: st.layout } : {}),
     };
-    return [{ id: s.id, design: { ...base, ...layeredLayout(base) } }];
+    return [{ id: s.id, design: { ...base, ...buildLayeredLayout(base) } }];
   }),
 ];
 const raw = parse(readFileSync("docs/evidence/testbeds/hand-built-board.yaml", "utf8")) as {

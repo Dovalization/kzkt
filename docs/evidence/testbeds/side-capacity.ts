@@ -20,7 +20,7 @@ import { readFileSync } from "node:fs";
 import { SCENARIOS } from "kzkt/registry/loader";
 import { parse } from "yaml";
 
-import { layeredLayout } from "@/board/auto-layout";
+import { buildLayeredLayout } from "@/board/auto-layout";
 import { buildSideClaims } from "@/board/edge-anchors";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
@@ -79,7 +79,7 @@ const boards = (): { id: string; design: Design }[] => {
 
     return [
       { id: `${scenario.id} (authored)`, design: authored },
-      { id: `${scenario.id} (laid)`, design: { ...authored, ...layeredLayout(authored) } },
+      { id: `${scenario.id} (laid)`, design: { ...authored, ...buildLayeredLayout(authored) } },
     ];
   });
 

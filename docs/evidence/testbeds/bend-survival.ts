@@ -17,7 +17,7 @@
 import { createScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadComponentRegistry, SCENARIOS } from "kzkt/registry/loader";
 
-import { layeredLayout } from "@/board/auto-layout";
+import { buildLayeredLayout } from "@/board/auto-layout";
 import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
@@ -304,6 +304,6 @@ header();
 [...SCENARIOS.values()].forEach((scenario) => {
   if (!scenario.starter) return;
   const seed = createScenarioSeedDesign(scenario);
-  const laid: Design = { ...seed, ...layeredLayout(seed) };
+  const laid: Design = { ...seed, ...buildLayeredLayout(seed) };
   row(scenario.id, measure(laid));
 });

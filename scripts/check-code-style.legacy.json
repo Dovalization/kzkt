@@ -360,21 +360,6 @@
       "at": 1,
       "landedAt": 1
     },
-    "src/board/auto-layout.ts": {
-      "at": 1,
-      "bandByNode": 1,
-      "callersByNode": 1,
-      "centred": 1,
-      "chainsByEdge": 1,
-      "columnKey": 1,
-      "depthByNode": 1,
-      "depthOfColumn": 1,
-      "downTheBand": 1,
-      "itemKey": 1,
-      "layeredLayout": 1,
-      "reach": 1,
-      "within": 1
-    },
     "src/board/brandes-koepf.ts": {
       "separation": 1
     },
