@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { getSegmentHandles } from "@/board/edge-bends";
 import { getEdgeApexPoint, getEdgeBadgeCentre } from "@/board/edge-geometry";
-import { candidateAnchors, offersPorts } from "@/board/edge-slots";
+import { buildCandidatePorts, offersPorts } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
 import { NODE_FOOTPRINT, nodeBounds, stepperLayout } from "@/board/node-geometry";
 import {
@@ -598,7 +598,7 @@ describe("picking up an edge's end", () => {
 describe("nearestCandidate", () => {
   const anchorsOn = (design: Design, nodeId: string) => {
     const positions = resolvePositions(design);
-    return candidateAnchors((id) => {
+    return buildCandidatePorts((id) => {
       const position = positions.get(id);
       return position ? { position, component: REGISTRY.get("compute.app_server") } : undefined;
     }, nodeId);
@@ -674,7 +674,7 @@ describe("candidate anchors while an edge is in the air", () => {
 
   const anchorPixel = (design: Design, projector: Projector, nodeId: string, side: string) => {
     const positions = resolvePositions(design);
-    const anchors = candidateAnchors((id) => {
+    const anchors = buildCandidatePorts((id) => {
       const position = positions.get(id);
       return position ? { position, component: REGISTRY.get("compute.app_server") } : undefined;
     }, nodeId);
@@ -738,7 +738,7 @@ describe("a dot reached from outside its card", () => {
 
   const rightAnchor = (design: Design, nodeId: string) => {
     const positions = resolvePositions(design);
-    const right = candidateAnchors((id) => {
+    const right = buildCandidatePorts((id) => {
       const position = positions.get(id);
       return position ? { position, component: REGISTRY.get("compute.app_server") } : undefined;
     }, nodeId).find((each) => each.side === "right");
@@ -892,7 +892,7 @@ describe("offering ports near the pointer", () => {
      */
     const design = board();
     const positions = resolvePositions(design);
-    const anchors = candidateAnchors((id) => {
+    const anchors = buildCandidatePorts((id) => {
       const position = positions.get(id);
       return position ? { position, component: REGISTRY.get("compute.app_server") } : undefined;
     }, "right");

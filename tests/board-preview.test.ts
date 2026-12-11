@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { findLandingUnder, PENDING_TARGET, withPendingEnd } from "@/board/edge-preview";
-import { candidateAnchors, candidateNodeAt, candidateSlots, pinnedPorts } from "@/board/edge-slots";
+import {
+  buildCandidatePortPoints,
+  buildCandidatePorts,
+  collectPinnedPorts,
+  findCandidateNodeAt,
+} from "@/board/edge-slots";
 import { GRID_STEP } from "@/board/grid";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
@@ -17,8 +22,8 @@ import type { Design } from "kzkt/design/design";
  * What the dragged line points at, and what letting go of it does.
  *
  * **These are one question and they were answered twice.** `board.tsx` walked
- * the nodes with `candidateAnchors`; `finishNewEdge` called `pickAt`, which
- * while an edge is in the air offers `candidateSlots` instead — a different set,
+ * the nodes with `buildCandidatePorts`; `finishNewEdge` called `pickAt`, which
+ * while an edge is in the air offers `buildCandidatePortPoints` instead — a different set,
  * so a different catchment. On a four-card fixture they disagreed at 345 of the
  * 510 sampled positions where either had an answer: 235 where the line snapped
  * to an anchor and the release found nothing, 110 the other way round.
@@ -39,8 +44,8 @@ const projector = createProjector(DEFAULT_CAMERA, { width: 1400, height: 900 });
  * Four cards close together, each already carrying edges.
  *
  * Both halves matter. Close, so two cards' reveal areas overlap; already wired,
- * so `candidateSlots` (one per existing edge on a side, plus one for the new
- * one) genuinely differs from `candidateAnchors` (one per side).
+ * so `buildCandidatePortPoints` (one per existing edge on a side, plus one for the new
+ * one) genuinely differs from `buildCandidatePorts` (one per side).
  */
 const design: Design = {
   schema: "sdc/design@1",
@@ -66,7 +71,7 @@ const design: Design = {
  * `viewport-controls` has: one node offers its ports and `pickAt` is told which.
  */
 const hitAt = (world: { x: number; y: number }) => {
-  const candidateNode = candidateNodeAt(resolvePositions(design), world, projector, undefined);
+  const candidateNode = findCandidateNodeAt(resolvePositions(design), world, projector, undefined);
 
   return pickAt(design, REGISTRY, projector, projector.project(world), {
     isHolding: true,
@@ -92,7 +97,7 @@ const byAnchorsOnly = (world: { x: number; y: number }): string | undefined => {
   return design.nodes.reduce<string | undefined>((found, node) => {
     if (found) return found;
 
-    const side = nearestCandidate(candidateAnchors(lookup, node.id), world, reach)?.side;
+    const side = nearestCandidate(buildCandidatePorts(lookup, node.id), world, reach)?.side;
     return side ? `${node.id}:${side}` : undefined;
   }, undefined);
 };
@@ -205,7 +210,7 @@ describe("the dots on the card being aimed at", () => {
    * is the neutral ask a card offering its sides gets.
    */
   const leftSlots = (document: Design) =>
-    candidateSlots(lookupIn(document), "queue")
+    buildCandidatePortPoints(lookupIn(document), "queue")
       .filter(({ side }) => side === "left")
       .map(({ point }) => point.y)
       .sort((one, other) => one - other);
@@ -253,8 +258,8 @@ describe("the dots on the card being aimed at", () => {
      */
     const positions = resolvePositions(receiving);
 
-    candidateSlots(lookupIn(receiving), "queue").forEach((dot) => {
-      const held = candidateNodeAt(positions, dot.point, projector, undefined);
+    buildCandidatePortPoints(lookupIn(receiving), "queue").forEach((dot) => {
+      const held = findCandidateNodeAt(positions, dot.point, projector, undefined);
 
       expect(findLandingUnder(dot.point, receiving, REGISTRY, projector, held)).toMatchObject({
         node: "queue",
@@ -266,7 +271,7 @@ describe("the dots on the card being aimed at", () => {
   it("resolves no dot at all while no card is offering its ports", () => {
     // The witness for the one above, and the state the board was actually in:
     // the dots are drawn, and not one of them resolves to a port.
-    candidateSlots(lookupIn(receiving), "queue").forEach((dot) => {
+    buildCandidatePortPoints(lookupIn(receiving), "queue").forEach((dot) => {
       expect(
         findLandingUnder(dot.point, receiving, REGISTRY, projector, undefined)?.side,
       ).toBeUndefined();
@@ -282,7 +287,7 @@ describe("the dots on the card being aimed at", () => {
     const positions = resolvePositions(receiving);
     const centre = positions.get("queue");
     if (!centre) throw new Error("the fixture has no queue");
-    const held = candidateNodeAt(positions, centre, projector, undefined);
+    const held = findCandidateNodeAt(positions, centre, projector, undefined);
 
     expect(findLandingUnder(centre, receiving, REGISTRY, projector, held)).toEqual({
       node: "queue",
@@ -297,7 +302,7 @@ describe("the dots on the card being aimed at", () => {
      * outside its reach — the witness is the next test. It reads the hit now,
      * so the hit on a drawn dot has to BE that dot.
      */
-    const dots = candidateSlots(lookupIn(receiving), "queue");
+    const dots = buildCandidatePortPoints(lookupIn(receiving), "queue");
     // Four sides of five ports each, in use or not.
     expect(dots).toHaveLength(20);
 
@@ -345,7 +350,7 @@ describe("the dots on the card being aimed at", () => {
 
     expect(showing.candidateNode).toBe("queue");
 
-    candidateSlots(lookupIn(receiving), "queue").forEach((dot) => {
+    buildCandidatePortPoints(lookupIn(receiving), "queue").forEach((dot) => {
       expect(
         pickAt(receiving, REGISTRY, projector, projector.project(dot.point), showing),
       ).toMatchObject({ kind: "port", nodeId: "queue", anchorSide: dot.side, slot: dot.slot });
@@ -354,12 +359,12 @@ describe("the dots on the card being aimed at", () => {
 
   it("offers a dot the anchors-only walk cannot reach", () => {
     const lookup = lookupIn(receiving);
-    const missed = candidateSlots(lookup, "queue")
+    const missed = buildCandidatePortPoints(lookup, "queue")
       .filter(({ side }) => side === "left")
       .filter(
         ({ point }) =>
           nearestCandidate(
-            candidateAnchors(lookup, "queue"),
+            buildCandidatePorts(lookup, "queue"),
             point,
             candidateReach(projector, point),
           ) === undefined,
@@ -443,7 +448,7 @@ describe("the card a drag started from", () => {
      * would leave. It draws its whole row of ports now, so what survives is the half that
      * was always the point: an edge never lands anywhere the card did not offer.
      */
-    const dots = candidateSlots(standing, "client")
+    const dots = buildCandidatePortPoints(standing, "client")
       .filter(({ side }) => side === "right")
       .map(({ point }) => point.y);
 
@@ -469,8 +474,8 @@ describe("the card a drag started from", () => {
  * Which card holds the ports while the pointer crosses the board.
  *
  * **The hold outranked the card under the hand, and that is what made a drop
- * miss.** `candidateNodeAt` keeps whichever card answered last for as long as the
- * pointer stays within `RELEASE_REACH`, which is 108 screen pixels past the card's
+ * miss.** `findCandidateNodeAt` keeps whichever card answered last for as long as the
+ * pointer stays within `RELEASE_DISTANCE_PX`, which is 108 screen pixels past the card's
  * own box — so a card 220 from its neighbour kept the ports until the pointer was
  * 204 out, most of the way across the card being aimed at. The user hovered a
  * port on the target, saw no dot under the pointer, let go, and `pickAt` resolved a
@@ -497,7 +502,7 @@ describe("the card offering its ports while a line is in the air", () => {
   ): (string | undefined)[] =>
     Array.from({ length: gap / STEP + 1 }, (_, step) => step * STEP).reduce(
       ({ holding, trace }, x) => {
-        const next = candidateNodeAt(cards, { x, y: 0 }, projector, holding, unreachable);
+        const next = findCandidateNodeAt(cards, { x, y: 0 }, projector, holding, unreachable);
         return { holding: next, trace: [...trace, next] };
       },
       { holding: start, trace: [] as (string | undefined)[] },
@@ -591,27 +596,28 @@ describe("a dot another edge pinned", () => {
     return position ? { position, component: REGISTRY.get("compute.app_server") } : undefined;
   };
   const leftDots = (withheld: ReadonlySet<string>) =>
-    candidateSlots(lookup, "b", undefined, withheld)
+    buildCandidatePortPoints(lookup, "b", undefined, withheld)
       .filter(({ side }) => side === "left")
       .map(({ slot }) => slot);
 
   it("names the pinned port and no other", () => {
-    expect([...pinnedPorts(pinned, "b")]).toEqual(["left:1"]);
+    expect([...collectPinnedPorts(pinned, "b")]).toEqual(["left:1"]);
     // The board's own pick for `cb` is not a pin.
-    expect(pinnedPorts(pinned, "b").has("left:2")).toBe(false);
+    expect(collectPinnedPorts(pinned, "b").has("left:2")).toBe(false);
   });
 
   it("is left out of the dots the card offers", () => {
-    expect(leftDots(pinnedPorts(pinned, "b"))).toEqual([0, 2, 3, 4]);
+    expect(leftDots(collectPinnedPorts(pinned, "b"))).toEqual([0, 2, 3, 4]);
   });
 
   it("is offered again to the edge that pinned it, so a drag can put its end back", () => {
-    expect(leftDots(pinnedPorts(pinned, "b", "ab"))).toEqual([0, 1, 2, 3, 4]);
+    expect(leftDots(collectPinnedPorts(pinned, "b", "ab"))).toEqual([0, 1, 2, 3, 4]);
   });
 
   it("cannot be hit through the picker, while the port beside it can", () => {
     const at = (slot: number) =>
-      candidateSlots(lookup, "b").find((dot) => dot.side === "left" && dot.slot === slot)?.point;
+      buildCandidatePortPoints(lookup, "b").find((dot) => dot.side === "left" && dot.slot === slot)
+        ?.point;
     const hit = (world: { x: number; y: number }, heldEdge?: string) =>
       pickAt(pinned, REGISTRY, projector, projector.project(world), {
         isHolding: true,

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgePath, ORTHOGONAL_STUB } from "@/board/edge-geometry";
-import { candidateSlots } from "@/board/edge-slots";
+import { buildCandidatePortPoints } from "@/board/edge-slots";
 import { GRID_STEP } from "@/board/grid";
 import { NODE_FOOTPRINT, nodeBounds } from "@/board/node-geometry";
 
@@ -696,7 +696,7 @@ describe("declared waypoints", () => {
  * three ports and moved all of them — the user was shown a place no port
  * would end up.
  */
-describe("candidateSlots", () => {
+describe("buildCandidatePortPoints", () => {
   const fanned: Record<string, Point> = {
     hub: { x: 0, y: 0 },
     a: { x: 600, y: -200 },
@@ -716,7 +716,7 @@ describe("candidateSlots", () => {
   });
 
   const rightSlots = () =>
-    candidateSlots(lookupIn(fanned), "hub").filter(({ side }) => side === "right");
+    buildCandidatePortPoints(lookupIn(fanned), "hub").filter(({ side }) => side === "right");
 
   it("offers every port a side has, in use or not", () => {
     /*
@@ -733,7 +733,7 @@ describe("candidateSlots", () => {
   it("offers the same five on a side nothing uses", () => {
     // A port is a place on a card rather than a slot in a list, so an empty side has
     // exactly as many as a full one.
-    const slots = candidateSlots(lookupIn(fanned), "hub");
+    const slots = buildCandidatePortPoints(lookupIn(fanned), "hub");
 
     expect(slots.filter(({ side }) => side === "left")).toHaveLength(5);
     expect(slots.filter(({ side }) => side === "top")).toHaveLength(5);

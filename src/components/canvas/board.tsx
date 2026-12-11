@@ -21,7 +21,7 @@ import {
   type PendingEnd,
   withPendingEnd,
 } from "@/board/edge-preview";
-import { candidateAnchors } from "@/board/edge-slots";
+import { buildCandidatePorts } from "@/board/edge-slots";
 import { carriedDesign, carriedTo } from "@/board/interaction/carry-nodes";
 import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
 import { placeNodeCommands, spliceNodeCommands } from "@/board/interaction/place-node";
@@ -357,7 +357,7 @@ const aimingState = (
   /*
    * The SLOT the pending edge takes, not the middle of the side it leaves by.
    *
-   * `candidateAnchors` answered this and gives one point per side — the middle
+   * `buildCandidatePorts` answered this and gives one point per side — the middle
    * — which was right while the source drew one edge per side and wrong the
    * moment it re-spaced. With three edges leaving at ±18 and 0 the line still
    * started at 0 whichever slot the pending edge had sorted into, so it came
@@ -380,7 +380,7 @@ const aimingState = (
   const stayedPut = gesture.kind === "edgeEnd" && gesture.end === "from" ? "to" : "from";
   const anchor = pulled
     ? { point: pulled[stayedPut] }
-    : candidateAnchors(() => ({ position, component }), from.node).find(
+    : buildCandidatePorts(() => ({ position, component }), from.node).find(
         (each) => each.side === from.side,
       );
 

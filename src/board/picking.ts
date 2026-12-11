@@ -5,7 +5,7 @@ import { buildEdgeAttachments, type EdgeAttachment } from "./edge-anchors";
 import { type EdgeBadgeKind } from "./edge-badges";
 import { getSegmentHandles } from "./edge-bends";
 import { EDGE_HIT_DISTANCE, getDistanceToEdge, getEdgeBadgeBounds } from "./edge-geometry";
-import { candidateAnchors, candidateSlots, pinnedPorts } from "./edge-slots";
+import { buildCandidatePortPoints, buildCandidatePorts, collectPinnedPorts } from "./edge-slots";
 import { groupBounds, placedNodes, resolvePositions } from "./layout";
 import { statusBadgeGroups } from "./node-badges";
 import { drawnNodeBounds, statusBadgeGroupBounds } from "./node-frame";
@@ -81,7 +81,7 @@ export interface BoardShowing {
    * Each node used to answer `offersPorts` for itself, so every node the
    * pointer was near offered at once — up to three across the corpus starters,
    * and a quarter of the positions on `feed.read-path`. It is decided once now,
-   * and it HOLDS: `candidateNodeAt` has the two thresholds and why there are
+   * and it HOLDS: `findCandidateNodeAt` has the two thresholds and why there are
    * two. `board-view` draws on this same field.
    */
   candidateNode?: string;
@@ -90,7 +90,7 @@ export interface BoardShowing {
    *
    * Its own pin on a card is still a dot it may land on — that is how an abandoned drag
    * puts the end back. Every other edge's pin on the candidate card is withheld:
-   * `pinnedPorts`.
+   * `collectPinnedPorts`.
    */
   heldEdge?: string;
   /**
@@ -192,7 +192,7 @@ export const boardShowing = (
     /*
      * The card offering its ports, which this return DROPPED and the one above kept.
      *
-     * `hitWithin` offers `candidateSlots` on the one card named here and nothing on the
+     * `hitWithin` offers `buildCandidatePortPoints` on the one card named here and nothing on the
      * rest, so losing the name meant no card anywhere offered a port to the pointer —
      * at every tier that draws figures, which is every tier a person works at. The
      * renderer reads the store straight, so the dots were drawn the whole time: the
@@ -534,14 +534,14 @@ export function pickAt(
         showing.offersPortDots === false
           ? []
           : showing.isHolding === true && showing.candidateNode === node.id
-            ? candidateSlots(
+            ? buildCandidatePortPoints(
                 endpointLookup,
                 node.id,
                 world,
-                pinnedPorts(design, node.id, showing.heldEdge),
+                collectPinnedPorts(design, node.id, showing.heldEdge),
               )
             : showing.addressed?.has(node.id) === true
-              ? candidateAnchors(endpointLookup, node.id)
+              ? buildCandidatePorts(endpointLookup, node.id)
               : [],
         showing.isHolding === true ? candidateReach(projector, world) : startDotReach,
       );
@@ -606,7 +606,7 @@ const findApproachedDot = (
   const dots = placedNodes(design)
     .filter(({ node }) => !addressed.has(node.id))
     .flatMap(({ node }) =>
-      candidateAnchors(endpointLookup, node.id).map((anchor) => ({ ...anchor, node })),
+      buildCandidatePorts(endpointLookup, node.id).map((anchor) => ({ ...anchor, node })),
     );
   const dot = nearestCandidate(dots, world, reach);
   if (!dot) return undefined;
@@ -647,7 +647,7 @@ export type EdgeSide = "top" | "bottom" | "left" | "right";
 /**
  * Generic over the candidate, so a dot that knows which PORT it is keeps saying so.
  *
- * `candidateSlots` tags each dot with the slot a file would name it by, and the release
+ * `buildCandidatePortPoints` tags each dot with the slot a file would name it by, and the release
  * writes that down — but only if it survives the walk that picks the nearest. Returning
  * the candidate itself rather than a rebuilt pair is what carries it.
  */

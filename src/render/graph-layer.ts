@@ -261,14 +261,14 @@ export interface AimedPort {
 /** One card's worth of what `renderPortDots` needs — see `CardContext` for why. */
 export interface PortDots {
   position: Point;
-  /** The sides it offers a drag from — see `candidateAnchors`. */
+  /** The sides it offers a drag from — see `buildCandidatePorts`. */
   candidates: readonly { side: EdgeSide; point: Point }[];
   /**
    * How addressed each candidate is, 0 to 1, eased — keyed by its INDEX in
    * `candidates`. Empty for a card with no dot addressed.
    *
    * By index rather than by side, because a side is not a dot. While an edge is
-   * in the air a card offers `candidateSlots` — one per edge already on that
+   * in the air a card offers `buildCandidatePortPoints` — one per edge already on that
    * side, plus one for the new one — so "left" can be two dots, and keying by
    * side lit up both of them as though either would take the drop.
    */
@@ -290,7 +290,7 @@ export interface PortDots {
  * FOUR sides, or however many the archetype offers — not the left-and-right pair
  * `portAnchors` used to draw. The affordance used to contradict the board: a
  * card offered two places to start a drag while its own edges left from four.
- * What is offered here is what `candidateAnchors` decides and what `pickAt`
+ * What is offered here is what `buildCandidatePorts` decides and what `pickAt`
  * hit-tests, so the dots, the targets and the routes are one answer.
  */
 /**
@@ -309,14 +309,14 @@ export interface AimedPort {
 /** One card's worth of what `renderPortDots` needs — see `CardContext` for why. */
 export interface PortDots {
   position: Point;
-  /** The sides it offers a drag from — see `candidateAnchors`. */
+  /** The sides it offers a drag from — see `buildCandidatePorts`. */
   candidates: readonly { side: EdgeSide; point: Point }[];
   /**
    * How addressed each candidate is, 0 to 1, eased — keyed by its INDEX in
    * `candidates`. Empty for a card with no dot addressed.
    *
    * By index rather than by side, because a side is not a dot. While an edge is
-   * in the air a card offers `candidateSlots` — one per edge already on that
+   * in the air a card offers `buildCandidatePortPoints` — one per edge already on that
    * side, plus one for the new one — so "left" can be two dots, and keying by
    * side lit up both of them as though either would take the drop.
    */
@@ -338,7 +338,7 @@ export interface PortDots {
  * FOUR sides, or however many the archetype offers — not the left-and-right pair
  * `portAnchors` used to draw. The affordance used to contradict the board: a
  * card offered two places to start a drag while its own edges left from four.
- * What is offered here is what `candidateAnchors` decides and what `pickAt`
+ * What is offered here is what `buildCandidatePorts` decides and what `pickAt`
  * hit-tests, so the dots, the targets and the routes are one answer.
  */
 
@@ -573,7 +573,7 @@ const traceRounded = (graphics: Graphics, points: readonly Point[], radius: numb
 /**
  * Which side a loose end arrives on, while there is no node to ask.
  *
- * A real edge takes both sides from `candidateAnchors`, which needs a target —
+ * A real edge takes both sides from `buildCandidatePorts`, which needs a target —
  * and the whole point of this line is that there is not one yet. The dominant
  * axis is the best available guess and it is the one a user would make: an end
  * dragged out to the right arrives on a left edge, one dragged upward arrives on

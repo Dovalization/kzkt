@@ -378,15 +378,6 @@
     "src/board/brandes-koepf.ts": {
       "separation": 1
     },
-    "src/board/edge-slots.ts": {
-      "candidateAnchors": 1,
-      "candidateNodeAt": 1,
-      "candidateSlots": 1,
-      "nearestSide": 1,
-      "pinnedPorts": 1,
-      "sideSlots": 1,
-      "sideSpan": 1
-    },
     "src/board/interaction/arrange-commands.ts": {
       "arrangeCommands": 1,
       "inside": 1

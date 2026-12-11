@@ -3,7 +3,7 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAttachments } from "@/board/edge-anchors";
-import { candidateSlots } from "@/board/edge-slots";
+import { buildCandidatePortPoints } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
 import { candidateReach, pickAt } from "@/board/picking";
@@ -208,7 +208,9 @@ describe("the dots and the file agree about which port is which", () => {
      * port would pin something nobody aimed at.
      */
     const document = design();
-    const dots = candidateSlots(lookupIn(document), "api").filter(({ side }) => side === "right");
+    const dots = buildCandidatePortPoints(lookupIn(document), "api").filter(
+      ({ side }) => side === "right",
+    );
 
     expect(dots.length).toBeGreaterThan(0);
     for (const dot of dots) {
@@ -236,7 +238,9 @@ describe("a card that declares no out port", () => {
 
   it("still answers a drop on one of its dots with that dot", () => {
     const document = design();
-    const dot = candidateSlots(lookupIn(document), "db").find(({ side }) => side === "top");
+    const dot = buildCandidatePortPoints(lookupIn(document), "db").find(
+      ({ side }) => side === "top",
+    );
     if (!dot) throw new Error("a card offers ports on every side");
 
     const hit = pickAt(document, REGISTRY, PROJECTOR, PROJECTOR.project(dot.point), {
@@ -251,7 +255,9 @@ describe("a card that declares no out port", () => {
     // The half that genuinely needs the registry's name: a new edge records which port it
     // left by, and a component with no `out` has none to record.
     const document = design();
-    const dot = candidateSlots(lookupIn(document), "db").find(({ side }) => side === "top");
+    const dot = buildCandidatePortPoints(lookupIn(document), "db").find(
+      ({ side }) => side === "top",
+    );
     if (!dot) throw new Error("a card offers ports on every side");
 
     const hit = pickAt(document, REGISTRY, PROJECTOR, PROJECTOR.project(dot.point), {

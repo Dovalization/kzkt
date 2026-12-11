@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { getEdgeApexPoint } from "@/board/edge-geometry";
-import { candidateAnchors } from "@/board/edge-slots";
+import { buildCandidatePorts } from "@/board/edge-slots";
 import { hoveredAt } from "@/board/interaction/hover-target";
 import { resolvePositions } from "@/board/layout";
 import { statusBadgeGroupBounds } from "@/board/node-frame";
@@ -89,9 +89,9 @@ describe("what a hover resolves to", () => {
     const component = REGISTRY.get("compute.app_server");
     if (!component) throw new Error("fixture: no component");
 
-    // The dots the card actually draws, which is `candidateAnchors` now —
+    // The dots the card actually draws, which is `buildCandidatePorts` now —
     // `portAnchors` answered this from a left/right placement nothing strokes.
-    const anchor = candidateAnchors(() => ({ position, component }), "left")[0];
+    const anchor = buildCandidatePorts(() => ({ position, component }), "left")[0];
     if (!anchor) throw new Error("fixture: no port");
 
     expect(hoverAt(design, PROJECTOR.project(anchor.point))).toEqual({ kind: "node", id: "left" });

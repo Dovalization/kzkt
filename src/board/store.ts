@@ -151,7 +151,7 @@ export type Gesture =
        *
        * Part of the gesture, so it ends with the gesture whichever way that ends. It HOLDS:
        * which node answered last decides whether it goes on answering, and
-       * `candidateNodeAt` has the two thresholds and why there are two.
+       * `findCandidateNodeAt` has the two thresholds and why there are two.
        */
       candidateNode: string | undefined;
       /**

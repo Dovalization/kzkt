@@ -20,7 +20,7 @@ import { SCENARIOS } from "kzkt/registry/loader";
 
 import { layeredLayout } from "@/board/auto-layout";
 import { buildSideClaims } from "@/board/edge-anchors";
-import { candidateAnchors, candidateSlots } from "@/board/edge-slots";
+import { buildCandidatePorts, buildCandidatePortPoints } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
 import { candidateReach, nearestCandidate } from "@/board/picking";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
@@ -115,7 +115,7 @@ const tally = { sides: 0, carrying: 0, dots: 0, fixed: 0, dotsOnCarrying: 0, pin
 starters().forEach((design) => {
   const lookup = lookupFor(design);
   design.nodes.forEach((node) => {
-    const dots = candidateSlots(lookup, node.id);
+    const dots = buildCandidatePortPoints(lookup, node.id);
     const perSide = new Map<string, number>();
     dots.forEach((dot) => perSide.set(dot.side, (perSide.get(dot.side) ?? 0) + 1));
     tally.sides += perSide.size;
@@ -125,7 +125,7 @@ starters().forEach((design) => {
       const isCarrying = (perSide.get(dot.side) ?? 0) > 1;
       const reach = candidateReach(projector, dot.point);
       const fixed =
-        nearestCandidate(candidateAnchors(lookup, node.id), dot.point, reach) !== undefined;
+        nearestCandidate(buildCandidatePorts(lookup, node.id), dot.point, reach) !== undefined;
       tally.dots += 1;
       if (fixed) tally.fixed += 1;
       if (isCarrying) tally.dotsOnCarrying += 1;

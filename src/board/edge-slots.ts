@@ -10,7 +10,7 @@ import {
 } from "@/board/side-geometry";
 
 import type { Point, Projector } from "@/board/projection";
-import type { Design, EdgeSide as Side } from "kzkt/design/design";
+import type { Design, EdgeSide } from "kzkt/design/design";
 
 /**
  * The ports a card offers, and where they sit.
@@ -25,7 +25,7 @@ import type { Design, EdgeSide as Side } from "kzkt/design/design";
  * and the same `getPointOnSide`, so they cannot land in different places.
  */
 
-const SIDES: Side[] = ["top", "right", "bottom", "left"];
+const SIDES: EdgeSide[] = ["top", "right", "bottom", "left"];
 
 /**
  * Which side of a card a point is nearest, measured to the side's own line.
@@ -35,9 +35,9 @@ const SIDES: Side[] = ["top", "right", "bottom", "left"];
  * the nearest wall. Distances to all four rather than a quadrant test, because a card is
  * not square in general and the diagonals would lie about a wide one.
  */
-const nearestSide = (at: Point, near: Point): Side => {
+const getNearestSide = (at: Point, near: Point): EdgeSide => {
   const box = nodeBounds(at);
-  const away: Record<Side, number> = {
+  const away: Record<EdgeSide, number> = {
     left: Math.abs(near.x - box.minX),
     right: Math.abs(near.x - box.maxX),
     top: Math.abs(near.y - box.maxY),
@@ -48,7 +48,7 @@ const nearestSide = (at: Point, near: Point): Side => {
 };
 
 /** The stretch of one side that slots may sit on, inset from both corners. */
-const sideSpan = (position: Point, side: Side) => {
+const buildSideSpan = (position: Point, side: EdgeSide) => {
   const box = nodeBounds(position);
 
   return side === "left" || side === "right"
@@ -68,8 +68,12 @@ const sideSpan = (position: Point, side: Side) => {
  * `buildAlignedOffsets` needs: a port is chosen by where the edge is going, so a preview built
  * from a count alone would draw its dots somewhere the drop does not put the line.
  */
-export const sideSlots = (position: Point, side: Side, wanted: readonly number[]): Point[] =>
-  buildAlignedOffsets(sideSpan(position, side), wanted).map((slot) =>
+export const buildSidePortPoints = (
+  position: Point,
+  side: EdgeSide,
+  wanted: readonly number[],
+): Point[] =>
+  buildAlignedOffsets(buildSideSpan(position, side), wanted).map((slot) =>
     getPointAtOffset(position, side, slot),
   );
 
@@ -104,7 +108,11 @@ export const sideSlots = (position: Point, side: Side, wanted: readonly number[]
  * from, and dropping it back there has to stay possible — it is how an abandoned drag
  * writes nothing. ADR-039
  */
-export const pinnedPorts = (design: Design, nodeId: string, except?: string): ReadonlySet<string> =>
+export const collectPinnedPorts = (
+  design: Design,
+  nodeId: string,
+  except?: string,
+): ReadonlySet<string> =>
   new Set(
     design.edges.flatMap((edge) => {
       if (edge.id === except) return [];
@@ -119,7 +127,7 @@ export const pinnedPorts = (design: Design, nodeId: string, except?: string): Re
     }),
   );
 
-export const candidateSlots = (
+export const buildCandidatePortPoints = (
   lookup: EndpointLookup,
   nodeId: string,
   /**
@@ -130,13 +138,13 @@ export const candidateSlots = (
    * gives every side, which is what a caller with no pointer to hand should get.
    */
   near?: Point,
-  /** The ports another edge pinned, from `pinnedPorts`. Those dots are not offered. */
+  /** The ports another edge pinned, from `collectPinnedPorts`. Those dots are not offered. */
   withheld: ReadonlySet<string> = new Set(),
-): { side: Side; point: Point; slot: number }[] => {
+): { side: EdgeSide; point: Point; slot: number }[] => {
   const at = lookup(nodeId)?.position;
   if (!at) return [];
 
-  const sides = near === undefined ? SIDES : [nearestSide(at, near)];
+  const sides = near === undefined ? SIDES : [getNearestSide(at, near)];
 
   return sides.flatMap((side) => {
     /*
@@ -153,7 +161,7 @@ export const candidateSlots = (
      * dots. That is the honest count — every one of them is a place the drop can land and
      * a place the file can name — and only the one card under the pointer draws them.
      */
-    const span = sideSpan(at, side);
+    const span = buildSideSpan(at, side);
 
     return Array.from({ length: getPortsPerSide(span) }, (_, slot) => ({
       side,
@@ -183,14 +191,14 @@ export const candidateSlots = (
  * ships a search index with no way to say how data reaches it. `ports` ranks the
  * insertion menu; it does not gate the geometry. Invariant 7.
  */
-export const candidateAnchors = (
+export const buildCandidatePorts = (
   lookup: EndpointLookup,
   nodeId: string,
-): { side: Side; point: Point }[] => {
+): { side: EdgeSide; point: Point }[] => {
   const here = lookup(nodeId);
   if (!here) return [];
 
-  return (["top", "right", "bottom", "left"] as Side[]).map((side) => ({
+  return (["top", "right", "bottom", "left"] as EdgeSide[]).map((side) => ({
     side,
     point: getPointOnSide(here.position, side, 0.5),
   }));
@@ -205,18 +213,18 @@ export const candidateAnchors = (
  * approachable from further out in world terms and the same distance in the
  * terms the user is actually using.
  */
-const REVEAL_REACH = 72;
+const REVEAL_DISTANCE_PX = 72;
 
 /**
  * How far the pointer must go before that node gives the ports back up.
  *
- * Looser than `REVEAL_REACH`, and the gap between them is the whole point. With
+ * Looser than `REVEAL_DISTANCE_PX`, and the gap between them is the whole point. With
  * one threshold, the pointer tracking along a boundary crosses it over and over
  * and the ports blink; with two, entering is a decision and leaving is a
  * separate, later one. Half again is enough to cover the wobble of a hand
  * holding a drag without letting a node hold ports it is nowhere near.
  */
-const RELEASE_REACH = REVEAL_REACH * 1.5;
+const RELEASE_DISTANCE_PX = REVEAL_DISTANCE_PX * 1.5;
 
 /**
  * Whether a card is close enough to the pointer to be worth offering.
@@ -234,16 +242,16 @@ export const offersPorts = (
   position: Point,
   pointer: Point,
   projector: Projector,
-  screenReach: number = REVEAL_REACH,
+  revealDistancePx: number = REVEAL_DISTANCE_PX,
 ): boolean => {
   const box = nodeBounds(position);
-  const reach = screenReach / projector.getScaleAt(position);
+  const revealDistance = revealDistancePx / projector.getScaleAt(position);
 
   return (
-    pointer.x >= box.minX - reach &&
-    pointer.x <= box.maxX + reach &&
-    pointer.y >= box.minY - reach &&
-    pointer.y <= box.maxY + reach
+    pointer.x >= box.minX - revealDistance &&
+    pointer.x <= box.maxX + revealDistance &&
+    pointer.y >= box.minY - revealDistance &&
+    pointer.y <= box.maxY + revealDistance
   );
 };
 
@@ -258,7 +266,7 @@ export const offersPorts = (
  * is going, and the marks compete with the line that does.
  *
  * The second half is that it HOLDS. `holding` is whichever node answered last,
- * and it keeps the ports while the pointer stays inside `RELEASE_REACH` — a
+ * and it keeps the ports while the pointer stays inside `RELEASE_DISTANCE_PX` — a
  * looser bound than the one that won them. One threshold made tracking along a
  * boundary blink the ports on and off; two make entering and leaving separate
  * decisions, which is what draw.io's `currentFocusArea` buys and the reason it
@@ -268,7 +276,7 @@ export const offersPorts = (
  * edge rank them the same — and the tie a centre distance cannot break is two
  * nodes stacked exactly, which is not a board anybody is aiming at.
  */
-export const candidateNodeAt = (
+export const findCandidateNodeAt = (
   positions: ReadonlyMap<string, Point>,
   pointer: Point,
   projector: Projector,
@@ -302,7 +310,7 @@ export const candidateNodeAt = (
 
   const held = current === unreachable ? undefined : current;
   const at = held === undefined ? undefined : positions.get(held);
-  if (at && offersPorts(at, pointer, projector, RELEASE_REACH)) return held;
+  if (at && offersPorts(at, pointer, projector, RELEASE_DISTANCE_PX)) return held;
 
   return offering.reduce<{ id: string; away: number } | undefined>((nearest, [id, position]) => {
     if (!offersPorts(position, pointer, projector)) return nearest;

@@ -4,7 +4,7 @@ import { panCamera } from "@/board/camera";
 import { isClearSpot } from "@/board/clearance";
 import { toDetailTier } from "@/board/detail-tier";
 import { buildEdgeAttachments } from "@/board/edge-anchors";
-import { candidateNodeAt } from "@/board/edge-slots";
+import { findCandidateNodeAt } from "@/board/edge-slots";
 import { snapPoint } from "@/board/grid";
 import { getLandingSpot } from "@/board/grow-node";
 import { getHoveredNodeId, isSameHovered } from "@/board/hovered";
@@ -183,7 +183,7 @@ export function attachViewportControls({
         edges: controls ? placing : new Set<string>(),
         isHolding,
         // The one node offering its ports, decided once rather than by each
-        // node for itself — `candidateNodeAt`.
+        // node for itself — `findCandidateNodeAt`.
         ...(() => {
           const candidateNode = getCandidateNode(interaction.getState().gesture);
           return candidateNode === undefined ? {} : { candidateNode };
@@ -577,7 +577,7 @@ export function attachViewportControls({
   ): string | undefined => {
     const world = projector().unproject(point);
     return world
-      ? candidateNodeAt(
+      ? findCandidateNodeAt(
           resolvePositions(design.getState().design),
           world,
           projector(),

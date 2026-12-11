@@ -3,7 +3,11 @@ import { Application, Container, Graphics } from "pixi.js";
 import { drawsFigures, toDetailTier } from "@/board/detail-tier";
 import { EDGE_BADGE_RADIUS } from "@/board/edge-geometry";
 import { PENDING_TARGET } from "@/board/edge-preview";
-import { candidateAnchors, candidateSlots, pinnedPorts } from "@/board/edge-slots";
+import {
+  buildCandidatePortPoints,
+  buildCandidatePorts,
+  collectPinnedPorts,
+} from "@/board/edge-slots";
 import { getHoveredNodeId, type Hovered } from "@/board/hovered";
 import { selectionBounds } from "@/board/layout";
 import { statusBadgeGroups } from "@/board/node-badges";
@@ -195,7 +199,7 @@ export interface BoardViewState {
    *
    * Decided in `viewport-controls` and pushed, because it HOLDS — which node
    * answered last is what decides whether it goes on answering, and that is
-   * state rather than a fact about this frame. `candidateNodeAt`.
+   * state rather than a fact about this frame. `findCandidateNodeAt`.
    */
   candidateNode: string | undefined;
   /** The edge whose end is being held, whose own line is not drawn. */
@@ -506,7 +510,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       /*
        * The design AS IT IS, never the one the drag would leave.
        *
-       * `candidateSlots` already models the arrangement after one more edge —
+       * `buildCandidatePortPoints` already models the arrangement after one more edge —
        * one slot per edge on the side, plus one for the edge being added — so
        * handing it `loop.provisional`, where the pending edge is already an edge,
        * counts that edge twice. On a card with one edge on its left it drew
@@ -530,7 +534,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
 
       /*
        * The ports the card WOULD have while an edge is in the air — see
-       * `candidateSlots`. `pickAt` reads the same condition, which is what keeps
+       * `buildCandidatePortPoints`. `pickAt` reads the same condition, which is what keeps
        * the dot the eye sees and the target the pointer takes one set.
        */
       const position = byId.get(nodeId)?.position;
@@ -561,7 +565,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         // The nearest port to where the line actually leaves, rather than an exact match:
         // `fromWorld` is captured at the grab and the ports are computed, and asking for
         // equality between the two would drop the dot on a rounding difference.
-        const nearest = candidateSlots(lookup, nodeId).reduce<
+        const nearest = buildCandidatePortPoints(lookup, nodeId).reduce<
           { side: EdgeSide; point: Point; slot: number } | undefined
         >((closest, dot) => {
           const away = (at: Point) => Math.hypot(at.x - from.x, at.y - from.y);
@@ -571,13 +575,13 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         return nearest ? [nearest] : [];
       }
 
-      const withheld = pinnedPorts(design, nodeId, loop.pending?.heldEdge);
+      const withheld = collectPinnedPorts(design, nodeId, loop.pending?.heldEdge);
       return loop.isHolding && position && loop.candidateNode === nodeId
         ? // The pointer, so only the side being aimed at offers its ports.
-          candidateSlots(lookup, nodeId, loop.phantom, withheld)
+          buildCandidatePortPoints(lookup, nodeId, loop.phantom, withheld)
         : loop.isHolding
           ? []
-          : candidateAnchors(lookup, nodeId);
+          : buildCandidatePorts(lookup, nodeId);
     };
 
     /*
