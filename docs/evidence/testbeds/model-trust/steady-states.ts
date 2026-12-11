@@ -125,7 +125,6 @@ const widestGap = (calm: Settled, storm: Settled): { nodeId: string; ratio: numb
 // ── Part 1: one small design ────────────────────────────────────────────────────────────────
 
 const small = (retryBudget: number | undefined): Design => ({
-  schema: "sdc/design@1",
   title: "api and db",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },

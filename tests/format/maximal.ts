@@ -17,7 +17,6 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * less than it claims.
  */
 export const MAXIMAL: Design = {
-  schema: "sdc/design@1",
   meta: { title: "Maximal", author: "the corpus", license: "CC0", tags: ["b", "a"] },
   title: "Every field at once",
   scenarioId: "checkout.fan-out",

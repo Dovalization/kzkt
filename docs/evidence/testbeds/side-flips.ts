@@ -112,7 +112,6 @@ const starters = (): { id: string; laid: Design }[] =>
     if (!starter) return [];
 
     const authored: Design = {
-      schema: "sdc/design@1",
       title: scenario.id,
       nodes: starter.nodes,
       edges: starter.edges,

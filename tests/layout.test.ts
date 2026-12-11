@@ -21,7 +21,6 @@ import type { Design, Group, NodeInstance } from "kzkt/design/design";
 const node = (id: string): NodeInstance => ({ id, component: "compute.app_server", replicas: 1 });
 
 const design = (nodes: NodeInstance[], groups: Group[]): Design => ({
-  schema: "sdc/design@1",
   title: "Design",
   nodes,
   edges: [],

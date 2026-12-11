@@ -33,7 +33,6 @@ const components = loadComponentRegistry();
 const SIDES: EdgeSide[] = ["right", "left", "top", "bottom"];
 
 const boardWith = (grownAt: Point): Design => ({
-  schema: "sdc/design@1",
   title: "Pull versus facing",
   nodes: [
     { id: "api", component: "compute.app_server", replicas: 1 },

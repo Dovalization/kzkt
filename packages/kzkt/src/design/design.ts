@@ -311,8 +311,7 @@ export type EdgeRoute = z.infer<typeof EdgeRoute>;
  * notices. `SchemaFileBase` still requires `id` for the registry documents,
  * where ids are genuinely referenced.
  */
-export const Design = SchemaFileBase.omit({ id: true }).extend({
-  schema: z.literal("sdc/design@1"),
+export const Design = SchemaFileBase.omit({ id: true, schema: true }).extend({
   /** Free-form, for attribution. */
   meta: z
     .object({

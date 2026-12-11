@@ -35,7 +35,6 @@ const timeoutMs = Number(timeoutWord);
 const attempts = Number(attemptsWord);
 
 const design: Design = {
-  schema: "sdc/design@1",
   title: "A retried call with a timeout into a store near its rate",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },

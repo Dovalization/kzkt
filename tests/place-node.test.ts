@@ -375,7 +375,6 @@ describe("the sides a splice fixes", () => {
  */
 describe("the route a splice keeps", () => {
   const document: Design = {
-    schema: "sdc/design@1",
     title: "Split",
     nodes: [
       { id: "api", component: "compute.app_server", replicas: 1 },
@@ -447,7 +446,6 @@ describe("the room a splice makes", () => {
   it("moves the two cards apart first, the way any card moves, then routes the hops", () => {
     // Close enough that the new card would sit on both, so both are pushed apart.
     const tight: Design = {
-      schema: "sdc/design@1",
       title: "Tight",
       nodes: [
         { id: "api", component: "compute.app_server", replicas: 1 },

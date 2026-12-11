@@ -21,7 +21,6 @@ import type { Design } from "kzkt/design/design";
  */
 
 const design = (layout: Record<string, { x: number; y: number }>): Design => ({
-  schema: "sdc/design@1",
   title: "Growing",
   nodes: Object.keys(layout).map((id) => ({
     id,
@@ -159,7 +158,6 @@ describe("landing where an arrange would put it", () => {
     // of two puts one column pitch across and one row pitch down; the reach has to
     // be those two numbers at every step, or the two have drifted again.
     const fan: Design = {
-      schema: "sdc/design@1",
       title: "Fan",
       nodes: ["hub", "one", "two"].map((id) => ({
         id,

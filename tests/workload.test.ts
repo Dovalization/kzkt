@@ -31,7 +31,6 @@ const mixed: WorkloadInput = {
 };
 
 const design: Design = {
-  schema: "sdc/design@1",
   title: "Two sources",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },

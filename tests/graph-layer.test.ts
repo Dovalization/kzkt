@@ -12,7 +12,6 @@ import type { Design, NodeInstance } from "kzkt/design/design";
  */
 
 const designOf = (node: NodeInstance): Design => ({
-  schema: "sdc/design@1",
   title: "Capacity",
   nodes: [node],
   edges: [],

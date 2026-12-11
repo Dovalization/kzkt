@@ -29,7 +29,6 @@ const valkey = (extra: Partial<NodeInstance> = {}): NodeInstance => ({
 });
 
 const design = (node: NodeInstance = valkey()): Design => ({
-  schema: "sdc/design@1",
   title: "Cart",
   nodes: [{ id: "cart", component: "compute.app_server", replicas: 2 }, node],
   edges: [

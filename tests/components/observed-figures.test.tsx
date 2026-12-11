@@ -17,7 +17,6 @@ const components = loadComponentRegistry();
 
 /** One service behind a client, at 100 rps: the board rate of the service is 100. */
 const design = (observed?: ObservedFigures): Design => ({
-  schema: "sdc/design@1",
   title: "Checkout",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },

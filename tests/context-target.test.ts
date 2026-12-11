@@ -132,7 +132,6 @@ describe("isInsideSelectionBounds", () => {
   });
 
   const design: Design = {
-    schema: "sdc/design@1",
     title: "Bracket",
     nodes: [node("left"), node("right")],
     edges: [],

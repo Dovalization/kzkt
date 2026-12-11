@@ -63,7 +63,6 @@ export const tree = (nodeCount: number): Design => {
   );
 
   return {
-    schema: "sdc/design@1",
     title: "Generated",
     nodes: [client, ...generated.map((each) => each.node)],
     edges: generated.map((each) => each.edge),

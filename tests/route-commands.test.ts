@@ -14,7 +14,6 @@ import type { Design, EdgeRoute } from "kzkt/design/design";
  */
 
 const design = (route?: EdgeRoute): Design => ({
-  schema: "sdc/design@1",
   title: "Routes",
   nodes: [
     { id: "api", component: "compute.app_server", replicas: 1 },

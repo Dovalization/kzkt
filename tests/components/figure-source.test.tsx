@@ -13,7 +13,6 @@ import type { Design, NodeInstance } from "kzkt/design/design";
 const components = loadComponentRegistry();
 
 const design = (api: Partial<NodeInstance> = {}): Design => ({
-  schema: "sdc/design@1",
   title: "Sources",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },

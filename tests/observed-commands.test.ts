@@ -16,7 +16,6 @@ const api = (extra: Partial<NodeInstance> = {}): NodeInstance => ({
 });
 
 const design = (node: NodeInstance = api()): Design => ({
-  schema: "sdc/design@1",
   title: "Checkout",
   nodes: [{ id: "client", component: "traffic.client", replicas: 1 }, node],
   edges: [{ id: "entry", from: { node: "client" }, to: { node: "api" }, mode: "sync", fanout: 1 }],

@@ -18,7 +18,6 @@ import type { Design } from "kzkt/design/design";
  */
 
 const design: Design = {
-  schema: "sdc/design@1",
   title: "moves",
   nodes: [
     { id: "api", component: "compute.app_server", replicas: 1 },

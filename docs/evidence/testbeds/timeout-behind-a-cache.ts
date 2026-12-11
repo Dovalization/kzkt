@@ -23,7 +23,6 @@ const ORIGIN_RPS = 200;
 const percent = (share: number): string => `${(share * 100).toFixed(1)}%`;
 
 const design: Design = {
-  schema: "sdc/design@1",
   title: "timeout behind a cache",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },

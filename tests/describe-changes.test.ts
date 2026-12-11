@@ -11,7 +11,6 @@ import type { Command } from "kzkt/design/history";
 const COMPONENTS = loadComponentRegistry();
 
 const MEASURED: Design = {
-  schema: "sdc/design@1",
   title: "Measured",
   nodes: [
     {

@@ -78,7 +78,6 @@ const parallelServers = (rpsPerReplica * serviceTimeP50Ms) / 1000;
 
 [0.5, 0.75, 0.9].forEach((load) => {
   const design: Design = {
-    schema: "sdc/design@1",
     title: "no queue",
     nodes: [
       { id: "client", component: "traffic.client", replicas: 1 },

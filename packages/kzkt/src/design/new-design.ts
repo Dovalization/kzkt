@@ -20,7 +20,6 @@ export { SCENARIO_ENTRY_NODE_ID };
  */
 export function buildSeedDesign(idFactory: () => string, title = "Untitled design"): Design {
   return {
-    schema: "sdc/design@1",
     title,
     nodes: [
       {
@@ -72,7 +71,6 @@ export function createStarterDesign(scenario: Scenario): Design {
   const { starter } = scenario;
 
   return {
-    schema: "sdc/design@1",
     title: scenario.title,
     nodes: starter ? starter.nodes : buildLoneEntryNode(),
     edges: starter?.edges ?? [],

@@ -6,7 +6,6 @@ import type { Design } from "kzkt/design/design";
 const ASSUMED = { source: "assumed" } as const;
 
 const design: Design = {
-  schema: "sdc/design@1",
   title: "Imported design",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },

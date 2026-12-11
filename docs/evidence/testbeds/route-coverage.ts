@@ -46,7 +46,6 @@ const wire = (id: string, from: string, to: string, mode: "sync" | "async" = "sy
 });
 
 const BASE: Design = {
-  schema: "sdc/design@1",
   title: "Photo upload pipeline",
   nodes: NODES.map(([id, component]) => ({ id, component, replicas: 1 })),
   edges: [

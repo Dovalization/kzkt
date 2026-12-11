@@ -23,7 +23,6 @@ const attach = () => {
   const interaction = createInteractionStore();
   const design = createDesignStore(
     {
-      schema: "sdc/design@1",
       title: "Carrying",
       nodes: [{ id: "api", component: "compute.app_server", replicas: 1 }],
       edges: [],

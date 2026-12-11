@@ -28,7 +28,6 @@ const SCREEN = { width: 1200, height: 800 };
 const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
 
 const design = (via?: Point[]): Design => ({
-  schema: "sdc/design@1",
   title: "Bends",
   nodes: [
     { id: "api", component: "compute.app_server", replicas: 1 },

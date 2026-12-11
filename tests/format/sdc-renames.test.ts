@@ -1,3 +1,4 @@
+import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { readSdcNames, writeSdcNames } from "kzkt/design/format/sdc-renames";
 import { parseDesignText, toDesignText } from "kzkt/design/format/text";
 import { readdirSync, readFileSync } from "node:fs";
@@ -37,7 +38,9 @@ describe("every golden design file", () => {
       const text = readFileSync(join(GOLDEN, name), "utf8");
       const parsed = parseDesignText(text);
 
-      expect(toDesignText(parsed.document)).toBe(text);
+      const design = fromDesignDocument(parsed.document);
+
+      expect(toDesignText(toDesignDocument(design, toWorkload(parsed.document)))).toBe(text);
     });
   }
 });

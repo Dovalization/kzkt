@@ -202,7 +202,6 @@ const NARROW_P50_MS = 30 / Math.exp(NARROW_SERVICE_SIGMA ** 2 / 2);
 const NARROW_RATE_RPS = 4000 / 30;
 
 const narrowPool: Design = {
-  schema: "sdc/design@1",
   title: "A narrow pool",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },
@@ -307,7 +306,6 @@ fullTargetComponents.set(
 );
 
 const callerOfFullTarget: Design = {
-  schema: "sdc/design@1",
   title: "A caller in front of a full target",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },

@@ -42,7 +42,6 @@ const group = (id: string, children: string[], extra: Partial<Group> = {}): Grou
 });
 
 const design = (parts: Partial<Design> = {}): Design => ({
-  schema: "sdc/design@1",
   title: "Chain",
   nodes: [node("api"), node("db")],
   edges: [edge("api-db", "api", "db")],

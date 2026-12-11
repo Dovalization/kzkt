@@ -71,7 +71,6 @@ describe("distributeNodes", () => {
 });
 
 const design: Design = {
-  schema: "sdc/design@1",
   title: "arrange fixture",
   nodes: [
     { id: "a", component: "client.browser", replicas: 1 },
@@ -153,7 +152,6 @@ describe("buildFlowArrangement", () => {
  */
 describe("buildFlowArrangement beside cards it does not arrange", () => {
   const pair: Design = {
-    schema: "sdc/design@1",
     title: "Pair",
     nodes: [
       { id: "a", component: "compute.app_server", replicas: 1 },

@@ -10,7 +10,6 @@ import type { CanvasScene } from "@/app/scenes";
 import type { Design, Edge } from "kzkt/design/design";
 
 const design = (call: Partial<Edge> = {}): Design => ({
-  schema: "sdc/design@1",
   title: "Checkout",
   nodes: [
     { id: "orders", component: "compute.app_server", replicas: 1 },

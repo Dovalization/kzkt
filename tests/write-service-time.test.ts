@@ -55,7 +55,6 @@ const registry = (writeServiceTimeMs?: { p50: number; p99: number }) =>
   ]);
 
 const design: Design = {
-  schema: "sdc/design@1",
   title: "Reads and writes",
   nodes: [
     { id: "client", component: "test.client", replicas: 1 },

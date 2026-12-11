@@ -44,7 +44,6 @@ const edge = (id: string, from: string, to: string) => ({
   fanout: 1,
 });
 const base = (over: Partial<Design>): Design => ({
-  schema: "sdc/design@1",
   title: "probe",
   nodes: [],
   edges: [],

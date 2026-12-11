@@ -22,7 +22,6 @@ const scene: CanvasScene = {
   design: {
     id: "design-id",
     design: {
-      schema: "sdc/design@1",
       title: "Feed",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },

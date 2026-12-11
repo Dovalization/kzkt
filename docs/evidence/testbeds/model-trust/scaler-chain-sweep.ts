@@ -39,7 +39,6 @@ const TRAFFIC_LEVELS = Array.from({ length: 3701 }, (_, index) =>
 const ROUNDS_OF_ONE_PASS = 64;
 
 const chainWith = (timeoutMs: number): Design => ({
-  schema: "sdc/design@1",
   title: "An autoscaled chain with retries",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },

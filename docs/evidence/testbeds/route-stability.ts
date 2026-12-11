@@ -113,7 +113,6 @@ const starters = (): { id: string; authored: Design; laid: Design }[] =>
     if (!starter) return [];
 
     const authored: Design = {
-      schema: "sdc/design@1",
       title: scenario.id,
       nodes: starter.nodes,
       edges: starter.edges,
@@ -445,7 +444,6 @@ console.log("nodes  edges | sides 2+ | nudge: worst  mean | one more edge: worst
 console.log("\n7. A BEND INSIDE A GROWN STUB\n");
 
 const twoCards: Design = {
-  schema: "sdc/design@1",
   title: "Bend",
   nodes: [
     { id: "api", component: "compute.app_server", replicas: 1 },

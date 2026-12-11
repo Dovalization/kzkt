@@ -29,7 +29,6 @@ const positions = new Map(Object.entries(layout));
 
 /** A chain a → b → c → d, with whatever routes the case needs. */
 const design = (routes: Record<string, EdgeRoute>): Design => ({
-  schema: "sdc/design@1",
   title: "Arranging",
   nodes: [
     { id: "a", component: "client.browser", replicas: 1 },

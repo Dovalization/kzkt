@@ -14,7 +14,6 @@ import type { Design, NodeInstance } from "kzkt/design/design";
 const node = (id: string): NodeInstance => ({ id, component: "compute.app_server", replicas: 1 });
 
 const design = (): Design => ({
-  schema: "sdc/design@1",
   title: "Clicks",
   nodes: [node("left"), node("right"), node("other")],
   edges: [],

@@ -29,7 +29,6 @@ const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): E
  * that came out sorted rather than in document order fails loudly.
  */
 const DESIGN: Design = {
-  schema: "sdc/design@1",
   title: "Matcher",
   nodes: [
     { id: "zeta-client", component: "traffic.client", replicas: 1 },

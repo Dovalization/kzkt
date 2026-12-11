@@ -22,7 +22,6 @@ import { createDesignStore } from "@/design/store";
 const board = () =>
   createDesignStore(
     {
-      schema: "sdc/design@1",
       title: "Carrying",
       nodes: [
         { id: "api", component: "compute.app_server", replicas: 1 },

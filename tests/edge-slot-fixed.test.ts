@@ -30,7 +30,6 @@ const REGISTRY = loadComponentRegistry();
 const PROJECTOR = buildProjector(DEFAULT_CAMERA, { width: 1200, height: 800 });
 
 const design = (routes?: Design["routes"]): Design => ({
-  schema: "sdc/design@1",
   title: "Fixed",
   nodes: [
     { id: "api", component: "compute.app_server", replicas: 1 },

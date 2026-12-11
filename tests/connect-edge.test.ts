@@ -19,7 +19,6 @@ const REGISTRY = loadComponentRegistry();
 
 /** `api` on the left, `db` to its right: a face drop arrives at `db`'s left. */
 const design: Design = {
-  schema: "sdc/design@1",
   title: "Connect",
   nodes: [
     { id: "api", component: "compute.app_server", replicas: 1 },

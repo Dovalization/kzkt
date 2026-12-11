@@ -30,7 +30,6 @@ import type { SegmentRates } from "kzkt/simulation/solver/by-segment";
 
 const components = loadComponentRegistry();
 const design: Design = {
-  schema: "sdc/design@1",
   title: "An autoscaled chain with retries",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },

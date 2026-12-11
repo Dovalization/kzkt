@@ -27,7 +27,6 @@ const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): E
 });
 
 const design = (nodes: string[], edges: Edge[]): Design => ({
-  schema: "sdc/design@1",
   title: "layout",
   nodes: nodes.map((id) => ({ id, component: "compute.app_server", replicas: 1 })),
   edges,

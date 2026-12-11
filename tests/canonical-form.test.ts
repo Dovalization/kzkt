@@ -49,7 +49,6 @@ describe("the canonical design form", () => {
       edges: forwards.edges,
       nodes: forwards.nodes,
       title: "A",
-      schema: "sdc/design@1",
     };
 
     expect(toCanonicalDesignForm(backwards)).toBe(toCanonicalDesignForm(forwards));

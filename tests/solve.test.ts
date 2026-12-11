@@ -38,7 +38,6 @@ const chain = (
   dbParams?: Record<string, number>,
   apiParams?: Record<string, number>,
 ): Design => ({
-  schema: "sdc/design@1",
   title: "Chain",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },
@@ -160,7 +159,6 @@ describe("saturation", () => {
      * scope-simulation-audit N9.
      */
     const twoOfTheSame: Design = {
-      schema: "sdc/design@1",
       title: "Same component, twice",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -224,7 +222,6 @@ describe("saturation", () => {
    * `storage.sql` means by calling itself a single-writer store.
    */
   const ledger: Design = {
-    schema: "sdc/design@1",
     title: "One primary",
     nodes: [
       { id: "client", component: "traffic.client", replicas: 1 },
@@ -397,7 +394,6 @@ describe("saturation", () => {
       },
     };
     const design: Design = {
-      schema: "sdc/design@1",
       title: "Shedder",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -443,7 +439,6 @@ describe("saturation", () => {
       },
     };
     const design: Design = {
-      schema: "sdc/design@1",
       title: "Buffered",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -477,7 +472,6 @@ describe("latency", () => {
 
   it("waits for the slowest call of a fan-out, which is slower than any one of them", () => {
     const direct = (fanout: number): Design => ({
-      schema: "sdc/design@1",
       title: "Direct",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -746,7 +740,6 @@ describe("backpressure", () => {
 
 describe("a cache on the read path", () => {
   const cachedChain = (hitRate: number, dbReplicas = 1): Design => ({
-    schema: "sdc/design@1",
     title: "Cached",
     nodes: [
       { id: "client", component: "traffic.client", replicas: 1 },
@@ -891,7 +884,6 @@ describe("the pair of each request type", () => {
     ],
   };
   const cached: Design = {
-    schema: "sdc/design@1",
     title: "Cached",
     nodes: [
       { id: "client", component: "traffic.client", replicas: 1 },
@@ -954,7 +946,6 @@ describe("the median of a node", () => {
       ],
     };
     const cached: Design = {
-      schema: "sdc/design@1",
       title: "Cached",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -1163,7 +1154,6 @@ describe("a fleet that answers the traffic", () => {
      * the solve. MODEL.md §8 item 30.
      */
     const design: Design = {
-      schema: "sdc/design@1",
       title: "An autoscaled chain with retries",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -1420,7 +1410,6 @@ describe("a cycle", () => {
      * with one timeout. This is the under-report the audit predicted, measured.
      */
     const ring: Design = {
-      schema: "sdc/design@1",
       title: "Ring",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -1554,7 +1543,6 @@ describe("a solve from a storm", () => {
     // T7: three attempts of 40 ms into one SQL Store, at 2,000 rps. Calm, the
     // store holds. From a storm, each call uses its three attempts.
     const stalled: Design = {
-      schema: "sdc/design@1",
       title: "Stall",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -1579,7 +1567,6 @@ describe("a solve from a storm", () => {
 describe("the derivation of a ceiling", () => {
   const pair = (callee: Design["nodes"][number], rps: number): SolveInput => ({
     ...at(1, {
-      schema: "sdc/design@1",
       title: "Pair",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -2393,7 +2380,6 @@ describe("writes do not scale with read replicas", () => {
    * the only shipped component these numbers move.
    */
   const store = (component: string, replicas: number): Design => ({
-    schema: "sdc/design@1",
     title: "Replicated store",
     nodes: [
       { id: "client", component: "traffic.client", replicas: 1 },
@@ -2567,7 +2553,6 @@ describe("occupancy, where the ceiling is slots", () => {
     solve(
       {
         design: {
-          schema: "sdc/design@1",
           title: "Sockets",
           nodes: [
             { id: "client", component: "traffic.client", replicas: 1 },
@@ -2644,7 +2629,6 @@ describe("occupancy, where the ceiling is slots", () => {
     const solved = solve(
       {
         design: {
-          schema: "sdc/design@1",
           title: "Requests",
           nodes: [
             { id: "client", component: "traffic.client", replicas: 1 },
@@ -2742,7 +2726,6 @@ describe("a graph deeper than the iteration budget", () => {
    * to claim both. scope-simulation-audit P2.
    */
   const longChain = (hops: number, beside: Pick<Design, "nodes" | "edges">): Design => ({
-    schema: "sdc/design@1",
     title: "A long chain",
     nodes: [
       { id: "client", component: "traffic.client", replicas: 1 },

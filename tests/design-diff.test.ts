@@ -16,7 +16,6 @@ const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): E
 });
 
 const CHAIN: Design = {
-  schema: "sdc/design@1",
   title: "Chain",
   nodes: [
     // A stated label, for `unsetNodeLabel`'s sake and for the same reason the

@@ -53,7 +53,6 @@ const projector = buildProjector(DEFAULT_CAMERA, { width: 1400, height: 900 });
  * one) genuinely differs from `buildCandidatePorts` (one per side).
  */
 const design: Design = {
-  schema: "sdc/design@1",
   title: "Preview",
   nodes: [
     { id: "a", component: "compute.app_server", replicas: 1 },
@@ -191,7 +190,6 @@ describe("the line's target and the drop's target", () => {
  */
 describe("the dots on the card being aimed at", () => {
   const receiving: Design = {
-    schema: "sdc/design@1",
     title: "Aim",
     nodes: [
       { id: "client", component: "traffic.client", replicas: 1 },
@@ -405,7 +403,6 @@ describe("the dots on the card being aimed at", () => {
  */
 describe("the card a drag started from", () => {
   const pulling: Design = {
-    schema: "sdc/design@1",
     title: "Source",
     nodes: [
       { id: "client", component: "traffic.client", replicas: 1 },
@@ -588,7 +585,6 @@ describe("the card offering its ports while a line is in the air", () => {
  */
 describe("a dot another edge fixed", () => {
   const fixedDesign: Design = {
-    schema: "sdc/design@1",
     title: "Fixed",
     nodes: [
       { id: "a", component: "compute.app_server", replicas: 1 },

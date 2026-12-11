@@ -22,7 +22,6 @@ import type { Design } from "kzkt/design/design";
 const components = loadComponentRegistry();
 
 const design = (nodes: [string, string][], edges: [string, string, string][]): Design => ({
-  schema: "sdc/design@1",
   title: "Anchors",
   nodes: nodes.map(([id, component]) => ({ id, component, replicas: 1 })),
   edges: edges.map(([id, from, to]) => ({

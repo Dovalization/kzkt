@@ -46,7 +46,6 @@ const edge = (from: string, to: string, extra: Partial<Edge> = {}): Edge => ({
 });
 
 const design = (nodes: NodeInstance[], edges: Edge[], groups: Group[] = []): Design => ({
-  schema: "sdc/design@1",
   title: "probe",
   nodes,
   edges,

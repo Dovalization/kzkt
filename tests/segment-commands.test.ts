@@ -22,7 +22,6 @@ const edge = (id: string, extra: Partial<Edge> = {}): Edge => ({
 });
 
 const design = (...edges: Edge[]): Design => ({
-  schema: "sdc/design@1",
   title: "Classes",
   nodes: [
     { id: "api", component: "compute.app_server", replicas: 1 },

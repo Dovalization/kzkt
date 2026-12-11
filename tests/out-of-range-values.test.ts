@@ -91,14 +91,12 @@ const behindAClient = (componentId: string): Design => {
   const component = COMPONENT_REGISTRY.get(componentId);
   if (componentId === "traffic.client" || !component) {
     return {
-      schema: "sdc/design@1",
       title: componentId,
       nodes: [{ id: "client", component: "traffic.client", replicas: 1 }],
       edges: [],
     };
   }
   return {
-    schema: "sdc/design@1",
     title: componentId,
     nodes: [
       { id: "client", component: "traffic.client", replicas: 1 },

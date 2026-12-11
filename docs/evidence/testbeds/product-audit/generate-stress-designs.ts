@@ -61,7 +61,6 @@ const chain = (length: number): Design => {
   );
 
   return {
-    schema: "sdc/design@1",
     title: `Stress: a chain of ${length.toString()} calls`,
     nodes: [client, ...nodes],
     edges,
@@ -88,7 +87,6 @@ const wideFanOut = (width: number): Design => {
   );
 
   return {
-    schema: "sdc/design@1",
     title: `Stress: one service calling ${width.toString()} stores`,
     nodes: [client, hub, ...leaves],
     edges: [
@@ -125,7 +123,6 @@ const retriedCycle = (size: number): Design => {
   );
 
   return {
-    schema: "sdc/design@1",
     title: `Stress: a loop of ${size.toString()} services that retry`,
     nodes: [client, ...nodes],
     edges: [syncEdge("e-entry", "client", "n0"), ...loopEdges],

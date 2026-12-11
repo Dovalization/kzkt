@@ -13,7 +13,6 @@ const ASSUMED = { source: "assumed" } as const;
 
 /** What the manifest import makes of a checkout that names a broker: A52. */
 const design = (): Design => ({
-  schema: "sdc/design@1",
   title: "Checkout",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },

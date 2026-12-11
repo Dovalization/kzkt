@@ -29,7 +29,6 @@ import type { Command } from "kzkt/design/history";
 const GRID = 24;
 
 const design = (): Design => ({
-  schema: "sdc/design@1",
   title: "Nudges",
   nodes: [
     { id: "api", component: "compute.app_server", replicas: 1 },

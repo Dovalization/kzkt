@@ -14,7 +14,6 @@ const REGISTRY = loadComponentRegistry();
 const problems = (design: Design) => findIntegrityProblems(design, REGISTRY);
 
 const base = (): Design => ({
-  schema: "sdc/design@1",
   title: "Base",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },

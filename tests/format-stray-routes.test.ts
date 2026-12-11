@@ -12,7 +12,6 @@ import type { Design } from "kzkt/design/design";
  */
 describe("a route that names no edge", () => {
   const design: Design = {
-    schema: "sdc/design@1",
     title: "Stray",
     nodes: [
       { id: "api", component: "compute.app_server", replicas: 1 },

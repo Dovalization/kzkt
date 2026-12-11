@@ -14,7 +14,6 @@ const components = loadComponentRegistry();
 
 /** What the manifest import makes of a Redis fork that it does not know: A53, A54. */
 const design = (valkey: Partial<NodeInstance> = {}): Design => ({
-  schema: "sdc/design@1",
   title: "Cart",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },

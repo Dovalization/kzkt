@@ -15,7 +15,6 @@ import type { EdgeState } from "kzkt/simulation/output";
  */
 
 const design = (edges: [string, string, string][]): Design => ({
-  schema: "sdc/design@1",
   title: "Paths",
   nodes: [],
   edges: edges.map(([id, from, to]) => ({

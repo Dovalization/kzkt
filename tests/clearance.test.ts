@@ -206,7 +206,6 @@ describe("the room a splice makes", () => {
 describe("the starters the corpus ships", () => {
   const authored = (scenario: Scenario): Design | undefined =>
     scenario.starter && {
-      schema: "sdc/design@1",
       title: scenario.id,
       nodes: scenario.starter.nodes,
       edges: scenario.starter.edges,

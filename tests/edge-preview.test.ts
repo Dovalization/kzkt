@@ -31,7 +31,6 @@ const at: NonNullable<Design["layout"]> = {
 };
 
 const design = (): Design => ({
-  schema: "sdc/design@1",
   title: "Preview",
   nodes: [
     { id: "a", component: "compute.app_server", replicas: 1 },
@@ -125,7 +124,6 @@ describe("previewing where a pending edge would land", () => {
  */
 describe("what the preview shows is what the release writes", () => {
   const sideBySide = (): Design => ({
-    schema: "sdc/design@1",
     title: "Side by side",
     nodes: [
       { id: "a", component: "compute.app_server", replicas: 1 },

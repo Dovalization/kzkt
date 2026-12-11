@@ -34,7 +34,6 @@ const starters = (): Design[] =>
     if (!starter) return [];
     return [
       {
-        schema: "sdc/design@1",
         title: scenario.id,
         nodes: starter.nodes,
         edges: starter.edges,

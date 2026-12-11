@@ -16,7 +16,6 @@ import type { Design } from "kzkt/design/design";
  */
 
 const design = (): Design => ({
-  schema: "sdc/design@1",
   title: "Deletions",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },

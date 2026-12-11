@@ -30,7 +30,6 @@ const pickNodeAt = (design: Design, projector: Projector, point: { x: number; y:
 const node = (id: string) => ({ id, component: "compute.app_server", replicas: 1 });
 
 const board = (): Design => ({
-  schema: "sdc/design@1",
   title: "Board",
   nodes: [node("left"), node("middle"), node("right")],
   edges: [],

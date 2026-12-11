@@ -12,7 +12,6 @@ import type { Design } from "kzkt/design/design";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
 const design: Design = {
-  schema: "sdc/design@1",
   title: "Imported design",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },

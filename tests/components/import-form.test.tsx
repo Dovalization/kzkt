@@ -380,7 +380,6 @@ describe("ImportForm", () => {
 
   describe("a design file", () => {
     const checkout: Design = {
-      schema: "sdc/design@1",
       title: "Checkout",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },

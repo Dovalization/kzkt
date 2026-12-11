@@ -70,7 +70,6 @@ describe("a route fixed off a vertical port", () => {
   const REGISTRY = loadComponentRegistry();
 
   const design = (route: EdgeRoute): Design => ({
-    schema: "sdc/design@1",
     title: "Bent",
     nodes: [
       { id: "api", component: "compute.app_server", replicas: 1 },
@@ -127,7 +126,6 @@ describe("a bend, as neighbours join the side", () => {
   ];
 
   const design = (neighbours: number): Design => ({
-    schema: "sdc/design@1",
     title: "Crowded",
     nodes: [
       { id: "api", component: "compute.app_server", replicas: 1 },
@@ -202,7 +200,6 @@ describe("a bend, as neighbours join the side", () => {
 describe("a bend past the stub it now arrives at", () => {
   const REGISTRY = loadComponentRegistry();
   const document: Design = {
-    schema: "sdc/design@1",
     title: "Spur",
     nodes: [
       { id: "a", component: "compute.app_server", replicas: 1 },

@@ -339,7 +339,6 @@ describe("the version a document declares", () => {
    * the wrong version.
    */
   const bare: Design = {
-    schema: "sdc/design@1",
     title: "Bare",
     nodes: [{ id: "alpha", component: "compute.app_server", replicas: 1 }],
     edges: [],
@@ -496,7 +495,6 @@ describe("the version a document declares", () => {
 
 describe("the observed figures of a node", () => {
   const observedDesign: Design = {
-    schema: "sdc/design@1",
     title: "Observed",
     nodes: [
       {

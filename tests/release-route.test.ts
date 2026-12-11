@@ -18,7 +18,6 @@ const REGISTRY = loadComponentRegistry();
 
 /** `a` on the left, `b` to its right, `c` below `a`. */
 const board = (routes?: Design["routes"]): Design => ({
-  schema: "sdc/design@1",
   title: "Release",
   nodes: [
     { id: "a", component: "compute.app_server", replicas: 1 },

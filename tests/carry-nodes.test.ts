@@ -108,7 +108,6 @@ describe("what a carry does not do", () => {
  * since a carry writes nothing until it lands.
  */
 const design = (): Design => ({
-  schema: "sdc/design@1",
   title: "Carrying",
   nodes: [
     { id: "api", component: "compute.app_server", replicas: 1 },

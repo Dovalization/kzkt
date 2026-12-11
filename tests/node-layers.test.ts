@@ -26,7 +26,6 @@ import type { Command } from "kzkt/design/history";
 const node = (id: string): NodeInstance => ({ id, component: "compute.app_server", replicas: 1 });
 
 const design = (layout: Record<string, LayoutHint>): Design => ({
-  schema: "sdc/design@1",
   title: "Layers",
   nodes: [node("first"), node("second"), node("third")],
   edges: [],

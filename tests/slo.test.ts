@@ -158,7 +158,6 @@ describe("a design that carries none of its traffic", () => {
   const server: NodeInstance = { id: "api", component: "compute.app_server", replicas: 1 };
 
   const design = (nodes: NodeInstance[], edges: Design["edges"] = []): Design => ({
-    schema: "sdc/design@1",
     title: "Under test",
     nodes,
     edges,

@@ -47,15 +47,8 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  */
 
 /**
- * The FILE's version, which is not the model's tag and stopped being the same
- * string here.
- *
- * `Design.schema` is `sdc/design@1` and stays there. It is inherited from
- * `SchemaFileBase`, read by nothing, and written into every Postgres row and
- * every history snapshot — so bumping it would invalidate every stored design
- * for a field no code consults. The version `migrate.ts` walks is this one, and
- * it never came from the model's field anyway: both directions have always
- * written a literal.
+ * The FILE's version. The model carries no version tag: `Design` has no `schema` field, because
+ * nothing read it and the version that `migrate.ts` walks is this one.
  */
 const DESIGN_SCHEMA_LINES = [
   "sdc/design@2",
@@ -497,7 +490,6 @@ const buildDesignMeta = (meta: DocumentMeta): NonNullable<Design["meta"]> => {
  */
 export function fromDesignDocument(document: DesignDocument): Design {
   return {
-    schema: "sdc/design@1",
     ...(document.meta === undefined ? {} : { meta: buildDesignMeta(document.meta) }),
     title: document.title,
     nodes: buildElementList(document.nodes, (id, value) => ({ id, ...value })),

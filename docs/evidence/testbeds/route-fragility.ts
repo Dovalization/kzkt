@@ -75,7 +75,6 @@ console.log("                                    | card cut  band     | card cut
   if (!starter) return;
 
   const authored: Design = {
-    schema: "sdc/design@1",
     title: scenario.id,
     nodes: starter.nodes,
     edges: starter.edges,
@@ -129,7 +128,6 @@ const perEdge = (design: Design) => {
 const checkout = [...SCENARIOS.values()].find((s) => s.id === "checkout.fan-out");
 if (checkout?.starter) {
   const authored: Design = {
-    schema: "sdc/design@1",
     title: "checkout",
     nodes: checkout.starter.nodes,
     edges: checkout.starter.edges,

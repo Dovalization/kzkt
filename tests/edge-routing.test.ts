@@ -15,7 +15,6 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 const service = { archetype: "service" } as ComponentDefinition;
 
 const design = (positions: Record<string, Point>): Design => ({
-  schema: "sdc/design@1",
   title: "routing",
   nodes: Object.keys(positions).map((id) => ({ id, component: "compute.app_server", replicas: 1 })),
   edges: [{ id: "a-b", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 }],
@@ -178,7 +177,6 @@ describe("a side that already emits", () => {
   };
 
   const design: Design = {
-    schema: "sdc/design@1",
     title: "sides",
     nodes: Object.keys(bothWantTop).map((id) => ({
       id,
@@ -219,7 +217,6 @@ describe("the card an edge is arriving at", () => {
   const aimedLeft: Record<string, Point> = { source: { x: -72, y: 330 }, target: { x: 0, y: 0 } };
 
   const design: Design = {
-    schema: "sdc/design@1",
     title: "arriving",
     nodes: Object.keys(aimedLeft).map((id) => ({
       id,

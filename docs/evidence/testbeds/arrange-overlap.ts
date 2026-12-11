@@ -25,7 +25,6 @@ const boards: { id: string; design: Design }[] = [
     const st = s.starter;
     if (!st) return [];
     const base: Design = {
-      schema: "sdc/design@1",
       title: s.id,
       nodes: st.nodes,
       edges: st.edges,
@@ -42,7 +41,6 @@ const raw = parse(readFileSync("docs/evidence/testbeds/hand-built-board.yaml", "
 boards.push({
   id: "placement-testbed",
   design: {
-    schema: "sdc/design@1",
     title: "hand-built",
     nodes: Object.entries(raw.nodes).map(([id, v]) => ({ id, ...(v as object) })),
     edges: Object.entries(raw.edges).map(([id, v]) => ({ id, ...(v as object) })),

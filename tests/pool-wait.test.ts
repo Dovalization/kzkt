@@ -148,7 +148,6 @@ describe("a store whose rate comes from its threads", () => {
    * fill the threads.
    */
   const design: Design = {
-    schema: "sdc/design@1",
     title: "An archive with a wide measured pair",
     nodes: [
       { id: "client", component: "traffic.client", replicas: 1 },
@@ -194,7 +193,6 @@ describe("a node in a cycle of waits", () => {
    * fill its 128 threads.
    */
   const design: Design = {
-    schema: "sdc/design@1",
     title: "A cycle of waits with a timeout",
     nodes: [
       { id: "client", component: "traffic.client", replicas: 1 },
@@ -245,7 +243,6 @@ describe("a node with threads to spare, whose rate gives it a part of a server",
 
   it.each(RATES_RPS)("is healthy at nine tenths of its rate of %d rps", (rateRps) => {
     const design: Design = {
-      schema: "sdc/design@1",
       title: "A gateway with a low rate",
       nodes: [
         { id: "client", component: "traffic.client", replicas: 1 },
@@ -290,7 +287,6 @@ describe("a full node with a shallow buffer", () => {
   /** The 32 threads above the 4 servers of the store drain in 240 ms at its rate. */
   const WAIT_FOR_A_SERVER_MS = 240;
   const design: Design = {
-    schema: "sdc/design@1",
     title: "A store with 4 servers, 36 threads and no queue",
     nodes: [
       { id: "client", component: "traffic.client", replicas: 1 },

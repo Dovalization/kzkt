@@ -37,7 +37,6 @@ const toEdge = (service: ServiceSpec, call: CallSpec, rareCallForm: RareCallForm
 };
 
 const toDesign = (regime: Regime, rareCallForm: RareCallForm): Design => ({
-  schema: "sdc/design@1",
   title: regime.name,
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },

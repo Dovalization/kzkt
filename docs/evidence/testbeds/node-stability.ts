@@ -47,7 +47,6 @@ const starters = (): { id: string; authored: Design; laid: Design }[] =>
     if (!starter) return [];
 
     const authored: Design = {
-      schema: "sdc/design@1",
       title: scenario.id,
       nodes: starter.nodes,
       edges: starter.edges,
@@ -76,7 +75,6 @@ console.log(
 // gesture and the layout came to disagree in the first place.
 const grownAbove = getLandingSpot(
   {
-    schema: "sdc/design@1",
     title: "One",
     nodes: [{ id: "one", component: "compute.app_server", replicas: 1 }],
     edges: [],

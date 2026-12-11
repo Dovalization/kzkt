@@ -650,7 +650,6 @@ const edge = (id: string, from: string, to: string, fanout = 1): Edge => ({
 });
 
 const chain = (replicas = { api: 6, db: 1 }): Design => ({
-  schema: "sdc/design@1",
   title: "Chain",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },
@@ -1035,7 +1034,6 @@ describe("solver parity — the capped cycle", () => {
  * for a param whose range leaves its field's domain.
  */
 const stream = (): Design => ({
-  schema: "sdc/design@1",
   title: "Stream",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },

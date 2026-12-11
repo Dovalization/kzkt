@@ -34,7 +34,6 @@ const call = (extra: Partial<Edge> = {}): Edge => ({
 });
 
 const design = (node: NodeInstance = api(), edge: Edge = call()): Design => ({
-  schema: "sdc/design@1",
   title: "Marked",
   nodes: [node, { id: "db", component: "storage.sql", replicas: 1 }],
   edges: [edge],

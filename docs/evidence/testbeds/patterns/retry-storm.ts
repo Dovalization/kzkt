@@ -20,7 +20,6 @@ const STORE_RATE = 300;
 const RATES = [100, 145, 150, 200, 250, 270, 272, 275, 280];
 
 const designWith = (retryBudget: number | undefined): Design => ({
-  schema: "sdc/design@1",
   title: "retry storm",
   nodes: [
     { id: "client", component: "traffic.client", replicas: 1 },

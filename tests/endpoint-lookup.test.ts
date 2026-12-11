@@ -8,7 +8,6 @@ import type { Design } from "kzkt/design/design";
 const components = loadComponentRegistry();
 
 const design: Design = {
-  schema: "sdc/design@1",
   title: "Endpoints",
   nodes: [
     { id: "api", component: "compute.app_server", replicas: 1 },

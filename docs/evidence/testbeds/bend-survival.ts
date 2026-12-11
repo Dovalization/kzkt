@@ -223,7 +223,6 @@ const wire = (id: string, from: string, to: string): Edge => ({
 });
 
 const bent: Design = {
-  schema: "sdc/design@1",
   title: "a bend, alone",
   nodes: [node("api", "compute.app_server"), node("db", "storage.sql")],
   edges: [wire("api-db", "api", "db")],
