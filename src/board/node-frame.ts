@@ -28,7 +28,7 @@ import type { Point, WorldRect } from "./projection";
  * errors row came out of the body to avoid.
  *
  * What that cost is written where it is paid — a name has a width budget again, which is
- * the one thing moving the label outside the card had bought. `BODY.nameHeight` states it.
+ * the one thing moving the label outside the card had bought. `BODY.labelHeight` states it.
  *
  * Every earlier position of the replica count is recorded at `buildStepperLayout`, because
  * each failed for its own reason and rediscovering them would be expensive.

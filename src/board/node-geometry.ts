@@ -396,7 +396,7 @@ const BODY = {
    * than that has to ellipsise. That machinery was deleted rather than tuned, so it comes
    * back — and it is the price of the crest, stated rather than discovered.
    */
-  nameHeight: LABEL_HEIGHT,
+  labelHeight: LABEL_HEIGHT,
   /**
    * Air above and below the name, INSIDE the title strip.
    *
@@ -406,7 +406,7 @@ const BODY = {
    * name's top. Six each side against `padTop`'s seven below the strip, so the two sides
    * of that boundary carry about the same air.
    */
-  namePad: 6,
+  labelPad: 6,
   /**
    * Between the reading rows. Deliberately TIGHTER than `dividerGap`, so the space around
    * the rule is the widest gap in the body — a divider with the same air either side as the
@@ -435,8 +435,8 @@ const BODY = {
     // them, because the gap that would have followed row zero is the divider's.
     return (
       this.crestClearance +
-      this.namePad * 2 +
-      this.nameHeight +
+      this.labelPad * 2 +
+      this.labelHeight +
       this.padTop +
       this.rowHeight * this.rows +
       this.dividerGap * 2 +
@@ -485,7 +485,7 @@ export const getLabelPoint = (position: Point): Point => {
 
   return {
     x: getRectCentre(card).x,
-    y: card.maxY - (BODY.crestClearance + BODY.namePad + BODY.nameHeight / 2),
+    y: card.maxY - (BODY.crestClearance + BODY.labelPad + BODY.labelHeight / 2),
   };
 };
 
@@ -504,7 +504,10 @@ export const getLabelPoint = (position: Point): Point => {
 export const getCardHeaderBounds = (position: Point): WorldRect => {
   const card = getCardBounds(position);
 
-  return { ...card, minY: card.maxY - (BODY.crestClearance + BODY.namePad * 2 + BODY.nameHeight) };
+  return {
+    ...card,
+    minY: card.maxY - (BODY.crestClearance + BODY.labelPad * 2 + BODY.labelHeight),
+  };
 };
 
 /** How wide a name may be before it has to ellipsise: the body, inset both sides. */
@@ -568,7 +571,7 @@ export const buildCardBodyLayout = (position: Point): CardBodyLayout => {
   // falls as its index rises, and `padBottom` is what clears the bar below.
   const firstY =
     card.maxY -
-    (BODY.crestClearance + BODY.namePad * 2 + BODY.nameHeight + BODY.padTop + BODY.rowHeight / 2);
+    (BODY.crestClearance + BODY.labelPad * 2 + BODY.labelHeight + BODY.padTop + BODY.rowHeight / 2);
 
   const rows = Array.from({ length: BODY.rows }, (_, index) => {
     // Row zero sits above the rule; everything after it is pushed down by the two gaps

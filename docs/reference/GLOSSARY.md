@@ -742,7 +742,6 @@ The column "Plan" has the meaning that it has in the Registry section.
 | `getDesignBounds`                                                                           | `getDesignExtentBounds`                                                  | 8    |
 | `groupSizes`, `badgeGroupSizes`                                                             | `badgeGroupCounts`                                                       | 8    |
 | "size", for the screen size in `wheel-camera.ts`                                            | `screenSize`                                                             | 8    |
-| `getNamePoint`, `NAME_WIDTH`, `nameHeight`, `namePad`                                       | `getLabelPoint`, `LABEL_WIDTH`, `labelHeight`, `labelPad`                | 8    |
 | `formatWaitedOnName`, `waitedOnName`                                                        | `formatWaitedOnLabel`, `waitedOnLabel`                                   | 8    |
 | "name", the key of the label of an edge in `edge-badges.ts`                                 | `"label"`                                                                | 8    |
 | "mark", an argument in `getBadgeLevel`, and a field of an edge badge hit                    | `badge`                                                                  | 8    |
