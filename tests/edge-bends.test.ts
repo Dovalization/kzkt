@@ -229,8 +229,8 @@ describe("sliding a segment", () => {
   };
 
   it("writes both of the segment's corners onto the new line", () => {
-    const { handle, via, ends } = slide(design(), 300);
-    const [first, second] = ends;
+    const { handle, via, waypointIndices } = slide(design(), 300);
+    const [first, second] = waypointIndices;
 
     expect(via[first]).toBeDefined();
     expect(via[second]).toBeDefined();
@@ -242,8 +242,8 @@ describe("sliding a segment", () => {
     // The whole difference from a free waypoint: only the coordinate ACROSS the
     // segment changes, so the path arrives and leaves where it always did and no
     // spike is expressible.
-    const { handle, via, ends } = slide(design(), 300);
-    const [first, second] = ends;
+    const { handle, via, waypointIndices } = slide(design(), 300);
+    const [first, second] = waypointIndices;
     const along = (point: Point | undefined) =>
       point === undefined ? undefined : handle.isHorizontal ? point.x : point.y;
 
@@ -252,9 +252,9 @@ describe("sliding a segment", () => {
   });
 
   it("puts the two corners in the order the line walks them", () => {
-    const { ends } = slide(design(), 300);
+    const { waypointIndices } = slide(design(), 300);
 
-    expect(ends[0]).toBeLessThan(ends[1]);
+    expect(waypointIndices[0]).toBeLessThan(waypointIndices[1]);
   });
 
   it("moves the same two entries on the second frame rather than adding two more", () => {
@@ -286,8 +286,8 @@ describe("sliding a segment", () => {
     const handle = handlesIn(document).find(({ ends }) => !ends[0].replaces && !ends[1].replaces);
     if (!handle) throw new Error("the fixture offered no segment between two generated corners");
 
-    const { via, ends } = withMovedSegment(untouched, handle, 300);
-    const kept = via.filter((_, index) => !ends.includes(index));
+    const { via, waypointIndices } = withMovedSegment(untouched, handle, 300);
+    const kept = via.filter((_, index) => !waypointIndices.includes(index));
 
     expect(via).toHaveLength(untouched.length + 2);
     expect(kept).toEqual(untouched);

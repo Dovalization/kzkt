@@ -257,7 +257,7 @@ export const withMovedSegment = (
   declared: readonly Point[],
   handle: SegmentHandle,
   coordinate: number,
-): { via: Point[]; ends: [number, number] } => {
+): { via: Point[]; waypointIndices: [number, number] } => {
   const [first, second] = handle.ends;
   const via = [...declared];
 
@@ -271,7 +271,7 @@ export const withMovedSegment = (
   const secondIndex = place(second);
   const firstIndex = place(first);
 
-  return { via, ends: [firstIndex, first.replaces ? secondIndex : secondIndex + 1] };
+  return { via, waypointIndices: [firstIndex, first.replaces ? secondIndex : secondIndex + 1] };
 };
 
 /**

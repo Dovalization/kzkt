@@ -423,7 +423,7 @@ export function attachViewportControls({
         kind: "edgeSegment",
         edgeId: hit.edgeId,
         segment: hit.segment,
-        ends: undefined,
+        waypointIndices: undefined,
         isHorizontal: hit.isHorizontal,
         coalesceKey: crypto.randomUUID(),
       });

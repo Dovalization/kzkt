@@ -63,7 +63,7 @@ export const createSegmentDragging = ({
     const across = gesture.isHorizontal ? at.y : at.x;
     const route = design.getState().design.routes?.[gesture.edgeId];
     const declared = route?.via ?? [];
-    const held = gesture.ends;
+    const held = gesture.waypointIndices;
 
     /*
      * The first frame asks the handles where this segment's corners go; every frame
@@ -80,7 +80,7 @@ export const createSegmentDragging = ({
                 : { x: across, y: corner.y }
               : corner,
           ),
-          ends: held,
+          waypointIndices: held,
         }
       : (() => {
           const handle = getSegmentHandle(gesture.edgeId, gesture.segment);
@@ -97,7 +97,7 @@ export const createSegmentDragging = ({
         { coalesceKey: gesture.coalesceKey },
       );
 
-    interaction.getState().setGesture({ ...gesture, ends: written.ends });
+    interaction.getState().setGesture({ ...gesture, waypointIndices: written.waypointIndices });
   };
 
   /**

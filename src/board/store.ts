@@ -241,7 +241,7 @@ export type Gesture =
       edgeId: string;
       /** Which of the segments the edge offered, as `getSegmentHandles` ordered them. */
       segment: number;
-      ends: [number, number] | undefined;
+      waypointIndices: [number, number] | undefined;
       isHorizontal: boolean;
       coalesceKey: string;
     }
