@@ -1006,13 +1006,20 @@ describe("CS018 — a verb starts each function", () => {
       "src/app/page.tsx",
       "export async function generateTitle(): Promise<string> { return ''; }",
     );
+    writeRepoFile(
+      repoRoot,
+      "packages/kzkt/src/cli/report.ts",
+      "export const plain = (text: string): string => text;",
+    );
 
     const keys = findingsAt(repoRoot, "CS018").map((finding) => finding.legacyKey);
 
-    expect(new Set(keys)).toEqual(new Set(["destroyLabel", "deleteBranch", "generateTitle"]));
+    expect(new Set(keys)).toEqual(
+      new Set(["destroyLabel", "deleteBranch", "generateTitle", "plain"]),
+    );
   });
 
-  it("keeps verbs, maths names, with, a boolean in the third person, components and props", () => {
+  it("keeps verbs, maths names, standard algorithm names, with, a boolean in the third person, components and props", () => {
     const repoRoot = createRepo();
     writeRepoFile(
       repoRoot,
@@ -1022,6 +1029,7 @@ describe("CS018 — a verb starts each function", () => {
         "export const placeItems = (count: number): number[] => [count];",
         "export const scaleRates = (rates: number[], factor: number): number[] => rates.map((rate) => rate * factor);",
         "export const log1p = (value: number): number => Math.log1p(value);",
+        "export const twoSum = (left: number, right: number): number => left + right;",
         "export const easeOutCubic = (progress: number): number => progress;",
         "export const withRoute = (route: string): string => route;",
         "export const matchesNode = (id: string, other: string) => id === other;",
@@ -1049,6 +1057,11 @@ describe("CS018 — a verb starts each function", () => {
       repoRoot,
       "src/app/page.tsx",
       "export async function generateMetadata(): Promise<object> { return {}; }",
+    );
+    writeRepoFile(
+      repoRoot,
+      "packages/kzkt/src/cli/terminal.ts",
+      "export const plain = (text: string): string => text;",
     );
     writeRepoFile(
       repoRoot,

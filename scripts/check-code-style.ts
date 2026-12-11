@@ -2610,6 +2610,7 @@ const LIBRARY_VERBS: readonly { words: readonly string[]; folder: string }[] = [
 const LIBRARY_NAMES: readonly { names: readonly string[]; folder: string }[] = [
   { names: ["generateMetadata", "generateStaticParams", "generateViewport"], folder: "src/app/" },
   { names: ["fastForwardBranch"], folder: "src/workspace/storage/" },
+  { names: ["plain", "ansi"], folder: "packages/kzkt/src/cli/terminal.ts" },
 ];
 
 function isLibraryName(file: SourceFile, name: string, firstWord: string): boolean {
@@ -2746,6 +2747,8 @@ function declaredFunction(node: ts.Node): DeclaredFunction | undefined {
  * capital first letter is a component, a class or a route handler, and an `on`
  * prop is PR001's to name.
  */
+const STANDARD_ALGORITHM_NAMES = new Set(["twoSum", "fastTwoSum", "twoProduct"]);
+
 const RETIRED_LEADING_WORDS = new Map([
   [
     "compute",
@@ -2764,6 +2767,7 @@ function leadingVerbFindings(file: SourceFile): Finding[] {
     if (/^[A-Z_$]/.test(name) || /^on[A-Z]/.test(name)) return [];
     const firstWord = identifierWords(name)[0] ?? "";
     if (FUNCTION_LEADING_WORDS.has(firstWord) || MATHS_NAMES.has(firstWord)) return [];
+    if (STANDARD_ALGORITHM_NAMES.has(name)) return [];
     if (isLibraryName(file, name, firstWord)) return [];
     if (isThirdPersonPredicate(firstWord, declared.signature)) return [];
 

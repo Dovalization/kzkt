@@ -268,8 +268,11 @@ const poolWaitMeanMs = getPoolWaitMeanMs(threads, serviceRps, holdingTimeMeanMs)
 | `src/render/`            | `destroy`                                                      | Pixi                |
 | `packages/kzkt/src/cli/` | `check`                                                        | The `check` command |
 | `src/app/`               | `generateMetadata`, `generateStaticParams`, `generateViewport` | Next.js             |
+| `cli/terminal.ts`        | `plain`, `ansi`: values of the type `Paint`, not actions       | The terminal output |
 
 **Three starts are not verbs, and are correct.** `with` or `without` starts a function that returns a changed copy. A predicate in the third person starts a function that returns a boolean, as `matchesNode` and `needsRefresh` do. A standard name from mathematics starts a function that computes it: `exp`, `pow`, `log`, `log1p`, `sum`, `quantile`, `median`, `lerp`, and the `ease` names. No other preposition starts a function name.
+
+**Three standard algorithms keep their names:** `twoSum`, `fastTwoSum` and `twoProduct`. The literature on exact floating-point arithmetic uses these names, and CS018 lets them pass as whole names in each file (the product owner, 2026-12-10).
 
 **This reverses "pure geometry keeps its bare nouns"**, settled on 2026-08-25. That rule found the collision with the caller's variable only theoretical outside I/O. The solver showed that it is real: `const wait = poolWaitMs(…)`.
 
