@@ -77,6 +77,11 @@ const WIDEST_POOL_WITH_A_WAIT = 1024;
 
 const ZERO_POOL_WAIT = { poolWaitMeanMs: 0, poolWaitShare: 0 };
 
+export interface PoolWaitMeanAndShare {
+  poolWaitMeanMs: number;
+  poolWaitShare: number;
+}
+
 /**
  * The pool wait of a pool below its limit: its mean, for a thread and then for
  * a server, and the share of the requests that wait for a thread. A
@@ -88,7 +93,7 @@ const ZERO_POOL_WAIT = { poolWaitMeanMs: 0, poolWaitShare: 0 };
 export const getPoolWait = (
   network: ClosedNetwork,
   { offeredRps, queueCapacityCount }: PoolLoad,
-): { poolWaitMeanMs: number; poolWaitShare: number } => {
+): PoolWaitMeanAndShare => {
   const { threadCount, serverCount, serviceDemandMeanMs, callWaitMeanMs } = network;
   if (threadCount <= 0 || offeredRps <= 0 || serviceDemandMeanMs <= 0) return ZERO_POOL_WAIT;
   // Threads well above the most a single queue at the servers would keep busy
