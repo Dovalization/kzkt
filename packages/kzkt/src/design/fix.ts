@@ -1,5 +1,5 @@
 import { solve } from "kzkt/simulation/solver";
-import { poolWaitMs } from "kzkt/simulation/solver/closed-network";
+import { getPoolWaitMeanMs } from "kzkt/simulation/solver/closed-network";
 import { isWaitEligible } from "kzkt/simulation/solver/edge";
 import { exceedance, toMean } from "kzkt/simulation/solver/lognormal";
 import {
@@ -510,7 +510,7 @@ const capacityForTimeoutRate = (context: FixContext): CapacityFix => {
     });
     const isQueueFull = charged >= effectiveRps;
     const poolWait = isQueueFull
-      ? poolWaitMs(
+      ? getPoolWaitMeanMs(
           resolved.concurrency * replicas,
           toCapacity(replicas, withShards(resolved, atShardCount)).nominalRps,
           ownHoldMs,

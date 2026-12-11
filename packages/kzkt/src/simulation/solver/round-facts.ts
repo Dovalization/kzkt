@@ -1,4 +1,4 @@
-import { type ClosedNetwork, poolWaitMs } from "./closed-network";
+import { type ClosedNetwork, getPoolWaitMeanMs } from "./closed-network";
 import { type NodeRoundTerms, nodeRoundTerms } from "./round-terms";
 import {
   computeEffectiveHoldingTimeMeanMs,
@@ -66,7 +66,8 @@ export const getFullQueueWaitMeanMs = (
   const round = toRoundWalk(designIndex, state);
   const terms = nodeRoundTerms(round, nodeId);
   return (
-    terms.drainMs + poolWaitMs(terms.threads, terms.serviceRps, meanHoldMs(round, nodeId, terms))
+    terms.drainMs +
+    getPoolWaitMeanMs(terms.threads, terms.serviceRps, meanHoldMs(round, nodeId, terms))
   );
 };
 
@@ -118,7 +119,7 @@ export const getPoolCeilingTerms = (
         {
           threads: terms.threads,
           meanHoldMs: meanHold,
-          poolWaitMs: poolWaitMs(terms.threads, terms.serviceRps, meanHold),
+          poolWaitMs: getPoolWaitMeanMs(terms.threads, terms.serviceRps, meanHold),
         },
       ];
     }),

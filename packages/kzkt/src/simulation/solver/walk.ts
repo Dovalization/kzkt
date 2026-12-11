@@ -3,7 +3,7 @@ import {
   type ClosedNetwork,
   computeClosedNetworkRps,
   computePoolWait,
-  poolWaitMs,
+  getPoolWaitMeanMs,
 } from "./closed-network";
 import { log } from "./correctly-rounded";
 import { canCeilingBind } from "./design-index";
@@ -471,7 +471,7 @@ const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): 
   // reads no downstream term of this round.
   round.poolWaits.set(nodeId, 0);
   if (terms.isFull) {
-    const fullPoolWaitMeanMs = poolWaitMs(
+    const fullPoolWaitMeanMs = getPoolWaitMeanMs(
       terms.threads,
       terms.serviceRps,
       meanHoldMs(round, nodeId, terms),
@@ -490,7 +490,7 @@ interface PoolWait {
   p99Ms: number;
 }
 
-const NO_POOL_WAIT: PoolWait = { meanMs: 0, p99Ms: 0 };
+const ZERO_POOL_WAIT: PoolWait = { meanMs: 0, p99Ms: 0 };
 
 /**
  * The p99 of a wait that is 0 for the share `1 − poolWaitShare` of the requests
@@ -526,10 +526,10 @@ const computePoolWaitBelowLimit = (
   terms: NodeRoundTerms,
 ): PoolWait => {
   const resolved = terms.entry?.resolved;
-  if (!resolved || resolved.concurrency <= 0 || terms.threads <= 0) return NO_POOL_WAIT;
-  if (!canCeilingBind(round.designIndex, nodeId)) return NO_POOL_WAIT;
+  if (!resolved || resolved.concurrency <= 0 || terms.threads <= 0) return ZERO_POOL_WAIT;
+  if (!canCeilingBind(round.designIndex, nodeId)) return ZERO_POOL_WAIT;
   const { network } = computeHoldingTime(round, nodeId, terms);
-  if (!network) return NO_POOL_WAIT;
+  if (!network) return ZERO_POOL_WAIT;
   const replicaCount = terms.threads / resolved.concurrency;
   const replicaServedRps = totalRateAt(round.served, nodeId) / replicaCount;
   const replicaCeilingRps = computeClosedNetworkRps(network);
@@ -602,7 +602,7 @@ export function walkNode(
   const serviceP50 = serviceTime?.p50 ?? 0;
   const poolWait = nodePoolWait(round, nodeId, terms);
   const belowLimitPoolWait: PoolWait = isFull
-    ? NO_POOL_WAIT
+    ? ZERO_POOL_WAIT
     : { meanMs: poolWait, p99Ms: round.poolWaitP99ByNode.get(nodeId) ?? poolWait };
   const latencyDrainMs = isFull ? drainMs : bufferDrainMs;
   const nodeP99 = getNodeLatencyMs(serviceP99, stretchFactor, latencyDrainMs, isFull, poolWait);

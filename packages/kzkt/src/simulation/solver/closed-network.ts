@@ -65,13 +65,17 @@ export const computeClosedNetworkRps = ({
  * zero, except where the ceiling sits on a callee's step: there the difference
  * is the part of that callee's queue the walk below the step does not see.
  */
-export const poolWaitMs = (threads: number, serviceRps: number, meanHoldMs: number): number =>
+export const getPoolWaitMeanMs = (
+  threads: number,
+  serviceRps: number,
+  meanHoldMs: number,
+): number =>
   threads > 0 && serviceRps > 0 ? Math.max(0, (threads / serviceRps) * 1000 - meanHoldMs) : 0;
 
 /** The most threads in a pool where a request can wait for one below the pool's limit. */
 const WIDEST_POOL_WITH_A_WAIT = 1024;
 
-const NO_POOL_WAIT = { poolWaitMeanMs: 0, poolWaitShare: 0 };
+const ZERO_POOL_WAIT = { poolWaitMeanMs: 0, poolWaitShare: 0 };
 
 /**
  * The pool wait of a pool below its limit: its mean, for a thread and then for
@@ -86,16 +90,16 @@ export const computePoolWait = (
   { offeredRps, queueCapacityCount }: PoolLoad,
 ): { poolWaitMeanMs: number; poolWaitShare: number } => {
   const { threadCount, serverCount, serviceDemandMeanMs, callWaitMeanMs } = network;
-  if (threadCount <= 0 || offeredRps <= 0 || serviceDemandMeanMs <= 0) return NO_POOL_WAIT;
+  if (threadCount <= 0 || offeredRps <= 0 || serviceDemandMeanMs <= 0) return ZERO_POOL_WAIT;
   // Threads well above the most a single queue at the servers would keep busy
   // never fill, and the wait for a server is then the congestion factor's.
   const serverLoad = Math.min(0.99, (offeredRps * serviceDemandMeanMs) / 1000 / serverCount);
   const busyThreads =
     (offeredRps * (serviceDemandMeanMs / (1 - serverLoad) + callWaitMeanMs)) / 1000;
-  if (threadCount > busyThreads + 10 * pow(busyThreads, 0.5) + 10) return NO_POOL_WAIT;
+  if (threadCount > busyThreads + 10 * pow(busyThreads, 0.5) + 10) return ZERO_POOL_WAIT;
   // A pool this wide fills only at its limit: the spread of its busy threads is
   // a small part of it, so below the limit no request waits for a thread.
-  if (threadCount > WIDEST_POOL_WITH_A_WAIT) return NO_POOL_WAIT;
+  if (threadCount > WIDEST_POOL_WITH_A_WAIT) return ZERO_POOL_WAIT;
   const NEGLIGIBLE = 1e-12;
   const TOO_LARGE = 1e250;
   const sums = { held: 0, weight: 1, total: 1, present: 0, isTailNegligible: false };
@@ -115,7 +119,7 @@ export const computePoolWait = (
   const answered = { servedRps: offeredRps, poolWaitShare: 0 };
   if (!sums.isTailNegligible) {
     const ratio = offeredRps / computeClosedNetworkRps(network);
-    if (ratio >= 1) return NO_POOL_WAIT;
+    if (ratio >= 1) return ZERO_POOL_WAIT;
     if (Number.isFinite(queueCapacityCount)) {
       const places = { place: 0, weight: sums.weight, waiting: 0 };
       while (places.place < queueCapacityCount) {

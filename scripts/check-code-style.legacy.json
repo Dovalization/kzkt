@@ -70,8 +70,7 @@
       "trialServed": 1
     },
     "packages/kzkt/src/simulation/solver/closed-network.ts": {
-      "meanHoldMs": 1,
-      "poolWaitMs": 1
+      "meanHoldMs": 1
     },
     "packages/kzkt/src/simulation/solver/design-index.ts": {
       "segment": 2,
@@ -400,8 +399,7 @@
     },
     "packages/kzkt/src/simulation/solver/closed-network.ts": {
       "computeClosedNetworkRps": 1,
-      "computePoolWait": 1,
-      "poolWaitMs": 1
+      "computePoolWait": 1
     },
     "packages/kzkt/src/simulation/solver/correctly-rounded.ts": {
       "bitLength": 1,
