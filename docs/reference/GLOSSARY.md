@@ -580,7 +580,7 @@ is in pixels, and its name ends in `Px`. "Card" is a word of the code only. The 
 | side tests     | —                  | The two tests of a side: top or bottom, and left or right                                                          | `isTopOrBottom`, `isLeftOrRight`                                                                                          | —                                             | —     |
 | panel side     | —                  | The side of a mark where its hover panel opens. It is not a side of a card                                         | `PanelSide`, `panelSide`                                                                                                  | —                                             | —     |
 | port           | Same (ELK)         | A fixed place on a side of a card where an edge end can attach. The next port is one grid step away                | `PORT_PITCH`, `PORT_INSET`, the hit kind `"port"`, `findApproachedPort`                                                   | "ports", in the edge panel                    | —     |
-| slot           | —                  | The index of a port on its side, in reading order, as a design file writes it                                      | the key `slot`, `EdgeSlot`, `getSlotAtOffset`                                                                             | —                                             | count |
+| slot           | —                  | The index of a port on its side, in reading order, as a design file writes it                                      | the key `slot`, `EdgeSlot`                                                                                                | —                                             | count |
 | offset         | —                  | A world coordinate along a side of a card, and nothing else                                                        | `getPortOffset`, `getPointAtOffset`, `buildOffsetsAlong`, `buildAlignedOffsets`, `offsets`                                | —                                             | world |
 | lattice index  | —                  | The place of a port on its side, as a count of port pitches from the middle of the side                            | `getLatticeIndex`, `MAX_LATTICE_INDEX`, `latticeIndex`                                                                    | —                                             | count |
 | port key       | —                  | The string that names one port of a card by its side and its slot, for example "top:2"                             | the strings that `collectPinnedPorts` returns                                                                             | —                                             | —     |
@@ -807,16 +807,140 @@ the point that a hover panel opens at, because Base UI uses that word.
 - **Three values changed their names at the boundary with Render.** Board said `placingEdges`,
   `heldEdge` and `hoveredNode`. Render said `edgeIdsWithHandles`, `heldEdgeId` and
   `hoveredNodeId` for the same values. The Render names win.
-- **`depthAt` returns a constant.** The camera looks square-on, so each point on the board has
-  the same depth.
+- **`depthAt` returned a constant.** The camera looks square-on, so each point on the board has
+  the same depth. Commit `e6cfcdb3` deletes it.
 - **A field name was on the screen.** The text of the status "shedding" said "shedAbove".
 - **A Render commit chose "name" for the text of a node.** Commit `bfedf3da` renamed
   `RenderableNode.label` to `name`. Item 87 decided that the text of a node is its label, never
   its name, so item 87 reverses that rename. The Render section has the row that reverses it.
 
+## Render
+
+Three tables, one for each subject. A term is in one table, and the other tables use it. Render
+draws the terms of the Board section, and this section gives only the terms of Render. The names
+follow the decisions of 2026-12-11 for the Board section, and items 87 and 90.
+
+Render draws on the screen. A length on the screen is in pixels, and its name ends in `Px`. A
+length on the board is in world units and has no suffix, as in the Board section. This section
+has no row "world unit", because most lengths in `src/render` are on the screen. A world length
+in Render is in the row "world length".
+
+"Colour" is the word in a name. `color` stays only as
+the key of a Pixi option.
+
+### Units and kinds
+
+| Term              | Standard term | Meaning                                                                             | In code                                                                                                                | On screen | Unit      |
+| ----------------- | ------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | --------- | --------- |
+| screen length     | —             | A length on the screen. A name writes it with the suffix `Px`                       | `PLATE_PADDING_PX`, `CORNER_RADIUS_PX`, `ROW_HEIGHT_PX`, `END_HANDLE_RADIUS_PX`, `radiusPx`, `widthPx`, `trimEndPx`    | —         | px        |
+| screen speed      | —             | The screen pixels that a drawing moves in one second. A name ends in `PX_PER_S`     | `FLOW_SPEED_PX_PER_S`, `MAX_DASH_SPEED_PX_PER_S`                                                                       | —         | px/s      |
+| world length      | —             | A length on the board that Render draws. A name writes it with no suffix            | `CORNER_RADIUS`, `GROUP_CORNER_RADIUS`, `ARROWHEAD_SIZE`                                                               | —         | world     |
+| stroke width      | Same (SVG)    | The width of the lines of an icon, in the units of the 24-unit grid of the icon     | `strokeWidth`, `DEFAULT_STROKE_WIDTH`, `BADGE_STROKE_WIDTH`, `GROW_STROKE_WIDTH`                                       | —         | icon grid |
+| size ratio        | —             | A correction to the shared size of an icon, for a glyph that does not fill its grid | `sizeRatio`, `FIGURE_ICON_SIZE_RATIO`                                                                                  | —         | ratio     |
+| elapsed time      | —             | The time since the animation started                                                | `elapsedSeconds`                                                                                                       | —         | s         |
+| frame time        | Same          | The time between two frames                                                         | `deltaMs`, `hoverDeltaMs`, `MAX_FRAME_MS`                                                                              | —         | ms        |
+| duration          | Same          | The time that one animation takes                                                   | `FOCUS_MS`, `APPEAR_MS`, `PORT_APPEAR_MS`                                                                              | —         | ms        |
+| share             | —             | A value from 0 to 1 that is not an alpha. A name writes it with the suffix `Share`  | `centreShare`, `boundaryShare`, `minorShare`, `appearanceShare`                                                        | —         | share     |
+| alpha             | Same (Pixi)   | The opacity of a drawing, from 0 to 1. A name keeps the word `ALPHA`                | `IDLE_ALPHA`, `PENDING_ALPHA`, `HELD_ALPHA`, `EDGE_BADGE_ALPHA`, `DOT_DIMMED_ALPHA`, `DOT_FOCUSED_ALPHA`, `GRID_ALPHA` | —         | share     |
+| colour            | Same          | A colour as Pixi takes it, as a number, or a theme token as a string                | `colour`, `PALETTE`, `getThemeColour`, `TRACK_COLOUR`                                                                  | —         | —         |
+| frames per second | Same          | The frames in one second that the limit on the dash speed must permit               | `FRAMES_PER_SECOND`                                                                                                    | —         | count     |
+| arrowhead spread  | —             | The angle between the shaft of an arrowhead and each of its two sides               | `ARROWHEAD_SPREAD_RADIANS`                                                                                             | —         | radians   |
+| dash offset       | Same (SVG)    | How far the dashes of a flow moved along the path                                   | `dashOffsetPx`                                                                                                         | —         | px        |
+
+### Dots, figures and edges
+
+| Term            | Standard term | Meaning                                                                                                              | In code                                                                                                               | On screen                                     | Unit  |
+| --------------- | ------------- | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ----- |
+| port dots       | —             | The dots of one card, how far each one came forward, and how far they faded in                                       | `PortDots`, `renderPortDots`                                                                                          | —                                             | —     |
+| dot focus       | —             | How far a dot has come forward, from 0 to 1, eased                                                                   | `dotFocus`, `dotFocusEase`, `buildDotFocus`, `createDotFocus`, `DotFocusFrame`, `EMPTY_DOT_FOCUS`, `MAX_FOCUSED_DOTS` | —                                             | share |
+| hovered port    | —             | The dot under the pointer while the user holds nothing                                                               | `HoveredPort`, `hoveredPort`                                                                                          | —                                             | —     |
+| focused dot     | —             | The dot that comes forward on its card because the pointer is on it. It grows by `DOT_HOVER_GROWTH` and shows a plus | `focusedDot`, `focusedNodeId`, `DOT_HOVER_GROWTH`, `buildGrowIcon`                                                    | —                                             | —     |
+| outline         | Same          | The line around a card                                                                                               | `traceCardOutline`                                                                                                    | —                                             | world |
+| node label      | —             | The text that Render draws above a node: its label, else the title of its component, else its id                     | `getNodeLabel`, `nodeLabel`, `NodeLabels`                                                                             | the text above a node                         | —     |
+| figure row      | —             | One row of figures on the face of a node: a word, a value and an icon                                                | `rows`, `getRowIcon`                                                                                                  | "replicas", "utilisation", "p99", "in flight" | —     |
+| figure icon     | —             | The icon for a figure row, found by the word that the face shows. A face word and its key change in one commit       | `FIGURE_ICON`, `getStatusBadgeIcon`, `ResolvedIcon`, `IconPlacement`, `renderIcons`, `getIconScale`                   | —                                             | —     |
+| stepper         | —             | The control that changes the replicas of a fixed fleet. It shows while its card has the pointer or is selected       | `isStepperShown`                                                                                                      | —                                             | —     |
+| falloff         | —             | The brightness of the grid, as a share of its brightness at the camera focus                                         | `FALLOFF`                                                                                                             | —                                             | share |
+| handles         | handle        | The end handles and the segment handles that Render draws on a selected edge                                         | `renderSegmentHandles`, `renderEndHandles`                                                                            | —                                             | —     |
+| edge annotation | —             | One line of text on an edge: its label, or its network time. Render draws each one as a text on a plate, from a pool | `EdgeAnnotation`, `buildEdgeAnnotations`, `EdgeAnnotationView`, `renderEdgeAnnotations`, `annotationPool`             | "+70ms"                                       | —     |
+| track level     | —             | Where a flow track is on the health ramp: healthy, degraded or failing                                               | `TRACK`, `getTrackLevel`, `buildDrawnTracks`                                                                          | "retrying", "losing requests"                 | —     |
+| flow dashes     | —             | The dashes that move along an edge, from the source to the target                                                    | `DashStyle`, `strokeFlowDashes`, `FLOW_DASH`, `FLOW_DASH_ALPHA`                                                       | —                                             | px    |
+| arrowhead       | Same          | The mark at the target end of an edge, which states its direction                                                    | `ARROWHEAD_SIZE`, `ARROWHEAD_SPREAD_RADIANS`                                                                          | —                                             | world |
+
+### What Render draws in hand
+
+| Term              | Standard term | Meaning                                                                                             | In code                                                             | On screen | Unit |
+| ----------------- | ------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | --------- | ---- |
+| held card         | drag preview  | The card that Render draws for a component from the palette until the user puts it down             | `Held`, `heldCard`, `HELD_CARD_ID`, `toHeldCard`, `markHeld`        | —         | —    |
+| moved nodes       | —             | The nodes of a move that Render draws at the pointer, and whether the place under them refuses them | `move`                                                              | —         | —    |
+| selection outline | —             | The dashed line that Render draws around the selection bounds                                       | `SELECTION_BOUNDS_DASH`, `renderSelectionBounds`, `selectionBounds` | —         | —    |
+
+### Project terms, and why
+
+| Term      | The term of the field | Why the glossary keeps its own term                                                              |
+| --------- | --------------------- | ------------------------------------------------------------------------------------------------ |
+| held card | drag preview, ghost   | The board says "held" for each thing in hand: a node and an edge end. One word keeps one meaning |
+
+### Names that change
+
+The column "Plan" has the meaning that it has in the Registry section.
+
+| Today                                                                                                | Becomes                                                                                               | Plan |
+| ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---- |
+| the keys "usage", "held", "waiting" and "skew" in `FIGURE_ICON`, and "held" in `FIGURE_ICON_SCALE`   | "utilisation", "in flight", "call wait" and "skew penalty", in the commit that renames the face words | 7    |
+| "name", in `RenderableNode`, in `NodeLabels`, in `toHeldCard`, and in the stub of the pending target | `label`                                                                                               | 8    |
+| `getNodeName`, `nodeName`                                                                            | `getNodeLabel`, `nodeLabel`                                                                           | 8    |
+| "scale", in `ResolvedIcon`, and `FIGURE_ICON_SCALE`                                                  | `sizeRatio`, `FIGURE_ICON_SIZE_RATIO`                                                                 | 8    |
+| `fromNode`, `candidateNode`, `hoveredNode`, `hoveredCard`, `focusedNode`                             | `fromNodeId`, `candidateNodeId`, `hoveredNodeId`, `focusedNodeId`                                     | 8    |
+| `heldEdge`                                                                                           | `heldEdgeId`                                                                                          | 8    |
+| `grownDot`                                                                                           | `focusedDot`                                                                                          | 8    |
+| `selection`, for the node ids in `renderNodes` and for the rectangle in `renderOverlay`              | `selectedNodeIds`, `selectionBounds`                                                                  | 8    |
+| "span", for a plain length                                                                           | `length`                                                                                              | 8    |
+| `isChosen`                                                                                           | `isPinned`                                                                                            | 8    |
+| `edgeFixed`, and the token `--canvas-edge-fixed`                                                     | `edgePinned`, `--canvas-edge-pinned`                                                                  | 8    |
+| `END_HANDLE_RADIUS`                                                                                  | `END_HANDLE_RADIUS_PX`                                                                                | 8    |
+| "radius", in `IconPlacement`                                                                         | `radiusPx`                                                                                            | 8    |
+| `carry`, in `BoardViewState`                                                                         | `move`                                                                                                | 8    |
+| `appearance`                                                                                         | `appearanceShare`, `getAppearanceShare`                                                               | 8    |
+| "color", "width" and `trimEnd`, in `DashStyle`                                                       | `colour`, `widthPx`, `trimEndPx`                                                                      | 8    |
+| "pattern" and "alpha", in `DashStyle`                                                                | nothing: no caller sets them. The alpha of the dashes is `FLOW_DASH_ALPHA`                            | 8    |
+| `losingShare`, and "amplifying", in `TRACK`                                                          | `timeoutRate`, `amplification`                                                                        | 8    |
+| "anchor", for the centre of a badge in `EdgeBadge`                                                   | `centre`                                                                                              | 8    |
+| "anchor", for a point in `edge-labels.ts` and in `node-labels.ts`                                    | `apexPoint`, `point`                                                                                  | 8    |
+| `startAnchor`, `endAnchor`, `bowPoint`                                                               | `start`, `end`, `apexPoint`                                                                           | 8    |
+| `EdgeLabel`, `renderEdgeLabels`, `destroyEdgeLabel`, `edgeLabelPool`                                 | `EdgeAnnotationView`, `renderEdgeAnnotations`, `destroyEdgeAnnotationView`, `annotationPool`          | 8    |
+
+A name in backticks in the column "Today" goes from each name in `src/render`. A word in quotes
+goes only where its row says. "Anchor" stays for the anchor of a Pixi `Text`, because Pixi uses
+that word. The rename of `nodeName` also changes `src/stories/design-system/Typography.stories.tsx`.
+The Board renames reach `src/render` where it imports from `src/board`: `getNamePoint`,
+`SEGMENT_HANDLE_RADIUS`, `drawsFigures`, `EdgeEndpoint`, `isHorizontal` and the key `via`.
+
+### What the glossary found
+
+- **A Render commit chose "name" for the text of a node.** Commit `bfedf3da` renamed
+  `RenderableNode.label` to `name`. Item 87 decided that the text of a node is its label, so
+  the first two "name" rows above reverse it.
+- **The icons are found by the words on the face.** `FIGURE_ICON` and `FIGURE_ICON_SCALE` use
+  "usage", "held", "waiting" and "skew" as keys. Item 90 changes those words, so the keys, the
+  words in `node-figures.ts` and the tests in `tests/node-figures.test.ts` change in one commit.
+  A test finds a row with no icon, so a missed key fails the suite and does not fail silently.
+- **Two constants named `CORNER_RADIUS` had one value in two units.** Both are 10. The one in
+  `graph-layer.ts` was in screen pixels, and it is `CORNER_RADIUS_PX` now. The one in
+  `edge-layer.ts` is in world units.
+- **The held card has one name and two values.** `held-card.ts` declares `HELD_CARD_ID` as
+  `"__placing"`. `board.tsx` declares its own `HELD_CARD_ID` as `"__placing__"`.
+- **A filter removed nothing.** `buildRenderableNodes` kept a node whose depth is more than
+  zero, and `toHeldCard` did the same check. The camera looks square-on, so the depth was the
+  same for each node. Commit `e6cfcdb3` deletes the field and the filter.
+- **`DashStyle` had two fields that no caller sets.** No caller sets `pattern` or `alpha`, and
+  the comment on `pattern` names a `WRITE_DASH` that does not exist.
+- **A comment says that the tool is a reasoning tool.** The comment on `TRACK` in
+  `edge-layer.ts` says so. `CLAUDE.md` reversed that claim on 2026-08-31.
+
 ## The other contexts
 
-Design, Scenario, Render and Workspace have no section yet. Each
+Design, Scenario and Workspace have no section yet. Each
 section starts with a scout pass of its context, and a check of each claim in the code.
 
 Until each context has a section, the terms of `docs/reference/strategic-ddd.md` are below. They

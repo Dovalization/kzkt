@@ -423,6 +423,49 @@
     },
     "src/git-provider/storage/gitlab/client.ts": {
       "getAll": 2
+    },
+    "src/render/animation/dot-focus.ts": {
+      "appearance": 1,
+      "focusedNode": 1
+    },
+    "src/render/board-view-state.ts": {
+      "candidateNode": 1,
+      "carry": 1
+    },
+    "src/render/board-view.ts": {
+      "appearance": 1,
+      "edgeLabelPool": 1,
+      "focusedNode": 1,
+      "grownDot": 1,
+      "hoveredCard": 1
+    },
+    "src/render/edge-labels.ts": {
+      "destroyEdgeLabel": 1,
+      "EdgeLabel": 1,
+      "renderEdgeLabels": 1
+    },
+    "src/render/edge-layer.ts": {
+      "bowPoint": 1,
+      "END_HANDLE_RADIUS": 1
+    },
+    "src/render/flow-dashes.ts": {
+      "trimEnd": 1
+    },
+    "src/render/graph-layer.ts": {
+      "appearance": 1,
+      "fromNode": 1,
+      "heldEdge": 1,
+      "hoveredNode": 1,
+      "selection": 2
+    },
+    "src/render/node-labels.ts": {
+      "getNodeName": 1
+    },
+    "src/render/theme.ts": {
+      "edgeFixed": 1
+    },
+    "src/render/type-icons.ts": {
+      "FIGURE_ICON_SCALE": 1
     }
   },
   "CS017": {
@@ -505,6 +548,18 @@
       "framingRequest": 1,
       "segment": 1,
       "step": 1
+    },
+    "src/render/flow-dashes.ts": {
+      "alpha": 1,
+      "color": 1,
+      "trimEnd": 1,
+      "width": 1
+    },
+    "src/render/graph-layer.ts": {
+      "appearance": 1
+    },
+    "src/render/type-icons.ts": {
+      "radius": 1
     }
   },
   "CS018": {
