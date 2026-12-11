@@ -441,9 +441,6 @@
       "reachableWorkloads": 1,
       "skippedUnread": 1
     },
-    "packages/kzkt/src/design/otel-import/trace.ts": {
-      "stringAttributes": 1
-    },
     "packages/kzkt/src/design/provenance.ts": {
       "clearingProvenance": 1,
       "restoringProvenance": 1

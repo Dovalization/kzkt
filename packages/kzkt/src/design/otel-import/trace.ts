@@ -190,7 +190,7 @@ const toDurationMs = (span: z.infer<typeof OtelRawSpan>): number | undefined => 
   return Number(end - start) / Number(NANOSECONDS_PER_MS);
 };
 
-const stringAttributes = (
+const buildStringAttributes = (
   attributes: readonly z.infer<typeof OtelAttribute>[] | undefined,
 ): Record<string, string> => {
   const result: Record<string, string> = {};
@@ -213,7 +213,7 @@ const isStream = (span: z.infer<typeof OtelRawSpan>): boolean => {
     const direction =
       directionAttribute === undefined
         ? undefined
-        : stringAttributes(event.attributes)[directionAttribute];
+        : buildStringAttributes(event.attributes)[directionAttribute];
     return direction === undefined ? [] : [direction];
   });
 
@@ -270,7 +270,7 @@ export function readTraces(traceJsonText: string): { spans: OtelSpan[]; unnamedS
   });
 
   const read = resources.map((resourceSpans) => ({
-    serviceName: stringAttributes(resourceSpans.resource?.attributes)[SERVICE_NAME_ATTRIBUTE],
+    serviceName: buildStringAttributes(resourceSpans.resource?.attributes)[SERVICE_NAME_ATTRIBUTE],
     rawSpans: (resourceSpans.scopeSpans ?? []).flatMap((scopeSpans) => scopeSpans.spans ?? []),
   }));
 
@@ -284,7 +284,7 @@ export function readTraces(traceJsonText: string): { spans: OtelSpan[]; unnamedS
             kind: toSpanKind(span.kind),
             name: span.name ?? "",
             isStream: isStream(span),
-            attributes: stringAttributes(span.attributes),
+            attributes: buildStringAttributes(span.attributes),
             durationMs: toDurationMs(span),
             startUnixMs: toStartUnixMs(span),
           }))
