@@ -1,0 +1,34 @@
+# A write tail below its own median is not a distribution, for the same reason
+# a read tail is not. The read pair is sound here, so only the write pair fails.
+schema: sdc/component@1
+id: broken.write_tail_below_median
+name: Broken
+archetype: datastore
+category: Storage
+summary: Declares a write p99 below its write p50.
+ports:
+  in:
+    - key: queries
+      label: Queries
+params: []
+baseline:
+  rpsPerReplica: 1000
+  serviceTimeMs:
+    p50: 5
+    p99: 20
+  writeServiceTimeMs:
+    p50: 20
+    p99: 10
+  queueDepth: 1024
+  costUnits: 3.5
+  confidence:
+    rpsPerReplica:
+      tier: estimate
+    serviceTimeMs:
+      tier: estimate
+    writeServiceTimeMs:
+      tier: estimate
+    queueDepth:
+      tier: estimate
+    costUnits:
+      tier: estimate

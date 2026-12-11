@@ -217,6 +217,24 @@ describe("a malformed component", () => {
     );
   });
 
+  it("rejects a write service time whose tail sits below its median", () => {
+    expect(() => parseBroken("write-tail-below-median.yaml")).toThrow(
+      /baseline\.writeServiceTimeMs\.p99[\s\S]*write p99 is 10ms and write p50 is 20ms/,
+    );
+  });
+
+  it("rejects concurrency that cannot sustain the writes the throughput implies", () => {
+    expect(() => parseBroken("write-concurrency-below-littles-law.yaml")).toThrow(
+      /baseline\.concurrency[\s\S]*7 slots cannot sustain 500 writes per second/,
+    );
+  });
+
+  it("rejects a write service time with no confidence tier", () => {
+    expect(() => parseBroken("uncited-write-service-time.yaml")).toThrow(
+      /baseline\.confidence\.writeServiceTimeMs[\s\S]*cites no confidence tier/,
+    );
+  });
+
   it("rejects a component with no ports", () => {
     expect(() => parseBroken("no-ports.yaml")).toThrow(/ports[\s\S]*declares no ports/);
   });

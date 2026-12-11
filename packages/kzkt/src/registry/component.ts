@@ -349,6 +349,7 @@ export type Baseline = z.infer<typeof Baseline>;
 const CITED_CAPACITY_FIELDS = [
   "rpsPerReplica",
   "serviceTimeMs",
+  "writeServiceTimeMs",
   "queueDepth",
   "parallelServers",
   "hitRate",
@@ -592,6 +593,15 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
     });
   }
 
+  const writeServiceTime = component.baseline.writeServiceTimeMs;
+  if (writeServiceTime && writeServiceTime.p99 < writeServiceTime.p50) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["baseline", "writeServiceTimeMs", "p99"],
+      message: `write p99 is ${String(writeServiceTime.p99)}ms and write p50 is ${String(writeServiceTime.p50)}ms — a tail cannot sit below its own median`,
+    });
+  }
+
   /*
    * Little's Law, as a coherence check between two fields that look
    * independent and are not.
@@ -623,6 +633,37 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
         code: "custom",
         path: ["baseline", "concurrency"],
         message: `${String(slots)} slots cannot sustain ${String(rate)} rps at a mean of ${meanMs.toFixed(1)}ms — Little's Law needs ${needed.toFixed(1)}. Either the throughput is too high for this concurrency, or the concurrency is too low for that throughput.`,
+      });
+    }
+  }
+
+  /*
+   * The same law for a write. A write holds a slot for its own mean time, and
+   * the solver charges it as `write p50 ÷ read p50` reads, so a replica that
+   * takes nothing but writes saturates at `rpsPerReplica` over that ratio and
+   * holds `rate ÷ ratio × write mean` requests at once. Fewer slots than that
+   * and the stated write capacity is unreachable by the component's own
+   * arithmetic, which reads as `queueing` at a moderate write load.
+   */
+  const writeMeanMs =
+    writeServiceTime && writeServiceTime.p50 > 0
+      ? toMean(writeServiceTime.p50, writeServiceTime.p99)
+      : undefined;
+  const hasWriteCapacityToCheck =
+    rate !== undefined &&
+    median !== undefined &&
+    median > 0 &&
+    writeServiceTime !== undefined &&
+    writeMeanMs !== undefined &&
+    slots !== undefined;
+  if (hasWriteCapacityToCheck) {
+    const writeRate = rate / (writeServiceTime.p50 / median);
+    const neededForWrites = (writeRate * writeMeanMs) / 1000;
+    if (slots < neededForWrites) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["baseline", "concurrency"],
+        message: `${String(slots)} slots cannot sustain ${writeRate.toFixed(0)} writes per second at a write mean of ${writeMeanMs.toFixed(1)}ms — Little's Law needs ${neededForWrites.toFixed(1)}. Either the write time is too long for this concurrency, or the concurrency is too low.`,
       });
     }
   }

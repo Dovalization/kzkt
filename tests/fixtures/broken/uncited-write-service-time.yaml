@@ -1,0 +1,33 @@
+# States a write time with no confidence tier. A figure with no tier cannot be
+# reviewed in a pull request, and the write time moves the capacity of every
+# store that declares it.
+schema: sdc/component@1
+id: broken.uncited_write_service_time
+name: Broken
+archetype: datastore
+category: Storage
+summary: Declares a write service time and cites nothing for it.
+ports:
+  in:
+    - key: queries
+      label: Queries
+params: []
+baseline:
+  rpsPerReplica: 1000
+  serviceTimeMs:
+    p50: 5
+    p99: 20
+  writeServiceTimeMs:
+    p50: 10
+    p99: 40
+  queueDepth: 1024
+  costUnits: 3.5
+  confidence:
+    rpsPerReplica:
+      tier: estimate
+    serviceTimeMs:
+      tier: estimate
+    queueDepth:
+      tier: estimate
+    costUnits:
+      tier: estimate
