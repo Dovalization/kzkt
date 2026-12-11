@@ -84,7 +84,7 @@ const SERVICE_TIME_KEYS = ["serviceTimeP50Ms", "serviceTimeP99Ms"];
  * the file. Each new version adds one clause, tested HIGHEST first — a document
  * that needs `@4` is not asked whether it also needs `@3`.
  */
-const lowestSchemaLine = (document: {
+const getLowestSchemaLine = (document: {
   nodes: Record<string, NodeValue>;
   edges: Record<string, EdgeValue>;
   workload: WorkloadSection | undefined;
@@ -226,63 +226,69 @@ type Segmented<T> = T | PerSegment<T>;
  * runtime, and a locale-sensitive collation is the classic way two conforming
  * writers produce different bytes for the same document. FORMAT §4.4.
  */
-const byCodeUnit = (left: string, right: string): number => {
+const compareByCodeUnit = (left: string, right: string): number => {
   if (left < right) return -1;
   return left > right ? 1 : 0;
 };
 
-const keyed = <V>(entries: readonly (readonly [string, V])[]): Record<string, V> =>
-  Object.fromEntries([...entries].sort(([left], [right]) => byCodeUnit(left, right)));
+const buildSortedRecord = <V>(entries: readonly (readonly [string, V])[]): Record<string, V> =>
+  Object.fromEntries([...entries].sort(([left], [right]) => compareByCodeUnit(left, right)));
 
-const keyedById = <T extends { id: string }, V>(
+const buildRecordById = <T extends { id: string }, V>(
   elements: readonly T[],
   toValue: (element: T) => V,
-): Record<string, V> => keyed(elements.map((element) => [element.id, toValue(element)] as const));
+): Record<string, V> =>
+  buildSortedRecord(elements.map((element) => [element.id, toValue(element)] as const));
 
-const sortedByKey = <V>(map: Record<string, V>): Record<string, V> => keyed(Object.entries(map));
+const withSortedKeys = <V>(map: Record<string, V>): Record<string, V> =>
+  buildSortedRecord(Object.entries(map));
 
-const listedById = <V, T>(map: Record<string, V>, toElement: (id: string, value: V) => T): T[] =>
-  Object.entries(map).map(([id, value]) => toElement(id, value));
+const buildElementList = <V, T>(
+  map: Record<string, V>,
+  toElement: (id: string, value: V) => T,
+): T[] => Object.entries(map).map(([id, value]) => toElement(id, value));
 
 // ── Values, each written in its declared order ──
 
 const isPerSegment = <T>(value: Segmented<T>): value is PerSegment<T> =>
   typeof value === "object" && value !== null && "bySegment" in value;
 
-const perSegment = <T>(
+const mapByRequestClass = <T>(
   value: Segmented<T>,
   inner: (each: T) => T = (each) => each,
 ): Segmented<T> => {
   if (!isPerSegment(value)) return inner(value);
 
   return {
-    bySegment: keyed(
+    bySegment: buildSortedRecord(
       Object.entries(value.bySegment).map(([id, each]) => [id, inner(each)] as const),
     ),
     ...(value.default === undefined ? {} : { default: inner(value.default) }),
   };
 };
 
-const endpoint = (end: Edge["from"]): Edge["from"] => ({
+const buildEndpoint = (end: Edge["from"]): Edge["from"] => ({
   node: end.node,
   ...(end.port === undefined ? {} : { port: end.port }),
 });
 
-const retryValue = (retry: RetryPolicy): RetryPolicy => ({
+const buildRetryValue = (retry: RetryPolicy): RetryPolicy => ({
   attempts: retry.attempts,
   ...(retry.backoff === undefined ? {} : { backoff: retry.backoff }),
   ...(retry.jitter === undefined ? {} : { jitter: retry.jitter }),
   ...(retry.budget === undefined ? {} : { budget: retry.budget }),
 });
 
-const breakerValue = (breaker: NonNullable<Edge["circuitBreaker"]>): Edge["circuitBreaker"] => ({
+const buildBreakerValue = (
+  breaker: NonNullable<Edge["circuitBreaker"]>,
+): Edge["circuitBreaker"] => ({
   ...(breaker.errorThreshold === undefined ? {} : { errorThreshold: breaker.errorThreshold }),
   ...(breaker.openMs === undefined ? {} : { openMs: breaker.openMs }),
   ...(breaker.halfOpenProbes === undefined ? {} : { halfOpenProbes: breaker.halfOpenProbes }),
   ...(breaker.openFraction === undefined ? {} : { openFraction: breaker.openFraction }),
 });
 
-const nodeValue = (node: NodeInstance): NodeValue => ({
+const buildNodeValue = (node: NodeInstance): NodeValue => ({
   component: node.component,
   ...(node.label === undefined ? {} : { label: node.label }),
   replicas: node.replicas,
@@ -296,8 +302,8 @@ const nodeValue = (node: NodeInstance): NodeValue => ({
             : { targetUtilisation: node.autoscale.targetUtilisation }),
         },
       }),
-  ...(node.params === undefined ? {} : { params: sortedByKey(node.params) }),
-  ...(node.provenance === undefined ? {} : { provenance: sortedByKey(node.provenance) }),
+  ...(node.params === undefined ? {} : { params: withSortedKeys(node.params) }),
+  ...(node.provenance === undefined ? {} : { provenance: withSortedKeys(node.provenance) }),
   ...(node.observed === undefined
     ? {}
     : {
@@ -313,26 +319,26 @@ const nodeValue = (node: NodeInstance): NodeValue => ({
   ...(node.owners === undefined ? {} : { owners: node.owners }),
 });
 
-const edgeValue = (edge: Edge): EdgeValue => ({
-  from: endpoint(edge.from),
-  to: endpoint(edge.to),
+const buildEdgeValue = (edge: Edge): EdgeValue => ({
+  from: buildEndpoint(edge.from),
+  to: buildEndpoint(edge.to),
   mode: edge.mode,
   ...(edge.awaited === undefined ? {} : { awaited: edge.awaited }),
   ...(edge.carries === undefined ? {} : { carries: edge.carries }),
-  fanout: perSegment(edge.fanout),
-  ...(edge.share === undefined ? {} : { share: perSegment(edge.share) }),
+  fanout: mapByRequestClass(edge.fanout),
+  ...(edge.share === undefined ? {} : { share: mapByRequestClass(edge.share) }),
   ...(edge.networkMs === undefined ? {} : { networkMs: edge.networkMs }),
-  ...(edge.timeoutMs === undefined ? {} : { timeoutMs: perSegment(edge.timeoutMs) }),
-  ...(edge.retry === undefined ? {} : { retry: perSegment(edge.retry, retryValue) }),
+  ...(edge.timeoutMs === undefined ? {} : { timeoutMs: mapByRequestClass(edge.timeoutMs) }),
+  ...(edge.retry === undefined ? {} : { retry: mapByRequestClass(edge.retry, buildRetryValue) }),
   ...(edge.circuitBreaker === undefined
     ? {}
-    : { circuitBreaker: breakerValue(edge.circuitBreaker) }),
+    : { circuitBreaker: buildBreakerValue(edge.circuitBreaker) }),
   ...(edge.fallback === undefined ? {} : { fallback: edge.fallback }),
   ...(edge.label === undefined ? {} : { label: edge.label }),
-  ...(edge.provenance === undefined ? {} : { provenance: sortedByKey(edge.provenance) }),
+  ...(edge.provenance === undefined ? {} : { provenance: withSortedKeys(edge.provenance) }),
 });
 
-const groupValue = (group: Group): GroupValue => ({
+const buildGroupValue = (group: Group): GroupValue => ({
   label: group.label,
   tags: group.tags,
   children: group.children,
@@ -360,14 +366,14 @@ const groupValue = (group: Group): GroupValue => ({
  * are its stated purpose, and nothing in this section is semantic — delete it
  * whole and the design still simulates.
  */
-const layoutHintValue = (hint: LayoutHint): LayoutHint => {
+const buildLayoutHintValue = (hint: LayoutHint): LayoutHint => {
   const { x, y, layer, ...extras } = hint;
 
   return {
     x: Math.round(x),
     y: Math.round(y),
     ...(layer === undefined ? {} : { layer }),
-    ...sortedByKey(extras),
+    ...withSortedKeys(extras),
   };
 };
 
@@ -382,7 +388,7 @@ const layoutHintValue = (hint: LayoutHint): LayoutHint => {
  * renderer-specific extras to carry, so §4.6's ordinary rule applies and an
  * unknown key is dropped like any other.
  */
-const routeValue = (route: EdgeRoute): EdgeRoute => ({
+const toRoundedRoute = (route: EdgeRoute): EdgeRoute => ({
   ...(route.from === undefined ? {} : { from: route.from }),
   ...(route.to === undefined ? {} : { to: route.to }),
   ...(route.via === undefined
@@ -390,7 +396,7 @@ const routeValue = (route: EdgeRoute): EdgeRoute => ({
     : { via: route.via.map((point) => ({ x: Math.round(point.x), y: Math.round(point.y) })) }),
 });
 
-const segmentValue = (segment: TrafficSegment): SegmentValue => ({
+const buildRequestClassValue = (segment: TrafficSegment): SegmentValue => ({
   label: segment.label,
   source: segment.source,
   rate: segment.rate,
@@ -409,27 +415,27 @@ const segmentValue = (segment: TrafficSegment): SegmentValue => ({
  * schema was the wrong shape, `id` became required, and the throw became
  * unreachable. Phase 19.
  */
-const profileValue = (profile: NonNullable<WorkloadInput["profiles"]>[number]) => ({
+const buildProfileValue = (profile: NonNullable<WorkloadInput["profiles"]>[number]) => ({
   label: profile.label,
   rps: profile.rps,
   ...(profile.segments === undefined
     ? {}
     : {
-        segments: keyed(profile.segments.map(({ id, ...rest }) => [id, rest] as const)),
+        segments: buildSortedRecord(profile.segments.map(({ id, ...rest }) => [id, rest] as const)),
       }),
 });
 
-const workloadSection = (workload: WorkloadInput): WorkloadSection => ({
+const buildWorkloadSection = (workload: WorkloadInput): WorkloadSection => ({
   rps: workload.rps,
-  segments: keyedById(workload.segments, segmentValue),
+  segments: buildRecordById(workload.segments, buildRequestClassValue),
   ...(workload.profiles === undefined
     ? {}
     : {
-        profiles: keyed(
-          workload.profiles.map((profile) => [profile.id, profileValue(profile)] as const),
+        profiles: buildSortedRecord(
+          workload.profiles.map((profile) => [profile.id, buildProfileValue(profile)] as const),
         ),
       }),
-  ...(workload.provenance === undefined ? {} : { provenance: sortedByKey(workload.provenance) }),
+  ...(workload.provenance === undefined ? {} : { provenance: withSortedKeys(workload.provenance) }),
 });
 
 /**
@@ -440,30 +446,36 @@ const workloadSection = (workload: WorkloadInput): WorkloadSection => ({
  * merely uncheckable, which is what `kzkt check` reports rather than refuses.
  */
 export function toDesignDocument(design: Design, workload?: WorkloadInput): DesignDocument {
-  const nodes = keyedById(design.nodes, nodeValue);
-  const edges = keyedById(design.edges, edgeValue);
-  const section = workload === undefined ? undefined : workloadSection(workload);
+  const nodes = buildRecordById(design.nodes, buildNodeValue);
+  const edges = buildRecordById(design.edges, buildEdgeValue);
+  const section = workload === undefined ? undefined : buildWorkloadSection(workload);
   const document: DesignDocument = {
-    schema: lowestSchemaLine({ nodes, edges, workload: section }),
+    schema: getLowestSchemaLine({ nodes, edges, workload: section }),
     ...(design.meta === undefined ? {} : { meta: design.meta }),
     title: design.title,
     ...(design.scenarioId === undefined ? {} : { scenarioId: design.scenarioId }),
     nodes,
     edges,
-    ...(design.groups === undefined ? {} : { groups: keyedById(design.groups, groupValue) }),
+    ...(design.groups === undefined
+      ? {}
+      : { groups: buildRecordById(design.groups, buildGroupValue) }),
     ...(section === undefined ? {} : { workload: section }),
     ...(design.layout === undefined
       ? {}
       : {
-          layout: keyed(
-            Object.entries(design.layout).map(([id, hint]) => [id, layoutHintValue(hint)] as const),
+          layout: buildSortedRecord(
+            Object.entries(design.layout).map(
+              ([id, hint]) => [id, buildLayoutHintValue(hint)] as const,
+            ),
           ),
         }),
     ...(design.routes === undefined
       ? {}
       : {
-          routes: keyed(
-            Object.entries(design.routes).map(([id, route]) => [id, routeValue(route)] as const),
+          routes: buildSortedRecord(
+            Object.entries(design.routes).map(
+              ([id, route]) => [id, toRoundedRoute(route)] as const,
+            ),
           ),
         }),
   };
@@ -474,7 +486,7 @@ export function toDesignDocument(design: Design, workload?: WorkloadInput): Desi
 }
 
 /** The four fields a `Design` has; the two a migration wrote stay on the file. */
-const designMeta = (meta: DocumentMeta): NonNullable<Design["meta"]> => {
+const buildDesignMeta = (meta: DocumentMeta): NonNullable<Design["meta"]> => {
   const { writtenBy: _writtenBy, migratedFrom: _migratedFrom, ...carried } = meta;
   return carried;
 };
@@ -486,13 +498,13 @@ const designMeta = (meta: DocumentMeta): NonNullable<Design["meta"]> => {
 export function fromDesignDocument(document: DesignDocument): Design {
   return {
     schema: "sdc/design@1",
-    ...(document.meta === undefined ? {} : { meta: designMeta(document.meta) }),
+    ...(document.meta === undefined ? {} : { meta: buildDesignMeta(document.meta) }),
     title: document.title,
-    nodes: listedById(document.nodes, (id, value) => ({ id, ...value })),
-    edges: listedById(document.edges, (id, value) => ({ id, ...value })),
+    nodes: buildElementList(document.nodes, (id, value) => ({ id, ...value })),
+    edges: buildElementList(document.edges, (id, value) => ({ id, ...value })),
     ...(document.groups === undefined
       ? {}
-      : { groups: listedById(document.groups, (id, value) => ({ id, ...value })) }),
+      : { groups: buildElementList(document.groups, (id, value) => ({ id, ...value })) }),
     ...(document.layout === undefined ? {} : { layout: document.layout }),
     ...(document.routes === undefined ? {} : { routes: document.routes }),
     ...(document.scenarioId === undefined ? {} : { scenarioId: document.scenarioId }),
@@ -508,18 +520,18 @@ export function toWorkload(document: DesignDocument): WorkloadInput | undefined 
 
   return {
     rps: section.rps,
-    segments: listedById(section.segments, (id, value) => ({ id, ...value })),
+    segments: buildElementList(section.segments, (id, value) => ({ id, ...value })),
     ...(profiles === undefined
       ? {}
       : {
-          profiles: listedById(profiles, (id, profile: Profile) => ({
+          profiles: buildElementList(profiles, (id, profile: Profile) => ({
             id,
             label: profile.label,
             rps: profile.rps,
             ...(profile.segments === undefined
               ? {}
               : {
-                  segments: listedById(profile.segments, (segmentId, value) => ({
+                  segments: buildElementList(profile.segments, (segmentId, value) => ({
                     id: segmentId,
                     ...value,
                   })),

@@ -435,27 +435,6 @@
       "smallestClearingCapacity": 1,
       "upperBound": 1
     },
-    "packages/kzkt/src/design/format/document.ts": {
-      "breakerValue": 1,
-      "byCodeUnit": 1,
-      "designMeta": 1,
-      "edgeValue": 1,
-      "endpoint": 1,
-      "groupValue": 1,
-      "keyed": 1,
-      "keyedById": 1,
-      "layoutHintValue": 1,
-      "listedById": 1,
-      "lowestSchemaLine": 1,
-      "nodeValue": 1,
-      "perSegment": 1,
-      "profileValue": 1,
-      "retryValue": 1,
-      "routeValue": 1,
-      "segmentValue": 1,
-      "sortedByKey": 1,
-      "workloadSection": 1
-    },
     "packages/kzkt/src/design/format/migrate.ts": {
       "declaredVersion": 1,
       "oldestReadable": 1,
