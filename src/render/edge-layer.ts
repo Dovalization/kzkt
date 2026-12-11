@@ -368,9 +368,9 @@ const renderSegmentHandles = (
   projector: Projector,
   design: Design,
   attachments: ReadonlyMap<string, EdgeAttachment>,
-  selectedEdgeIds: ReadonlySet<string>,
+  edgeIdsWithHandles: ReadonlySet<string>,
 ): void => {
-  selectedEdgeIds.forEach((edgeId) => {
+  edgeIdsWithHandles.forEach((edgeId) => {
     const attachment = attachments.get(edgeId);
     if (!attachment) return;
 
@@ -432,9 +432,9 @@ const renderEndHandles = (
   projector: Projector,
   design: Design,
   attachments: ReadonlyMap<string, EdgeAttachment>,
-  selectedEdgeIds: ReadonlySet<string>,
+  edgeIdsWithHandles: ReadonlySet<string>,
 ): void => {
-  selectedEdgeIds.forEach((edgeId) => {
+  edgeIdsWithHandles.forEach((edgeId) => {
     const attachment = attachments.get(edgeId);
     if (!attachment) return;
 
@@ -701,14 +701,16 @@ export const renderEdges = (
    * somewhere else entirely. Whatever is being dragged has one mark, which is
    * the pending line.
    */
-  const controlled = new Set([...selectedEdgeIds].filter((edgeId) => edgeId !== heldEdgeId));
+  const edgeIdsWithHandles = new Set(
+    [...selectedEdgeIds].filter((edgeId) => edgeId !== heldEdgeId),
+  );
 
   // Bends first, so an end handle sitting near one is the mark on top — it is
   // the control with somewhere else to go, and the hit test prefers it too.
   if (!drawsControls) return;
 
-  renderSegmentHandles(graphics, projector, design, attachments, controlled);
-  renderEndHandles(graphics, projector, design, attachments, controlled);
+  renderSegmentHandles(graphics, projector, design, attachments, edgeIdsWithHandles);
+  renderEndHandles(graphics, projector, design, attachments, edgeIdsWithHandles);
 };
 
 /** One disc on an edge: which edge, which kind, what colour, and where. */
