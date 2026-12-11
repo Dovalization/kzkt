@@ -81,7 +81,9 @@ const withOptional = <T extends object, K extends keyof T>(
  * The widest thread pool any component's slider offers. The pool model takes one step for each
  * thread, so a wider pool from a file is held here.
  */
-const threadPoolBounds = (components: ReadonlyMap<string, ComponentDefinition>): NumericBounds => {
+const getThreadPoolBounds = (
+  components: ReadonlyMap<string, ComponentDefinition>,
+): NumericBounds => {
   const widest = Math.max(
     ...[...components.values()].flatMap((component) =>
       component.params.flatMap((spec) =>
@@ -239,26 +241,26 @@ export const clampSolveInput = (
   components: ReadonlyMap<string, ComponentDefinition>,
 ): { input: SolveInput; boundedValues: BoundedValue[] } => {
   const boundedValues: BoundedValue[] = [];
-  const recorder =
+  const buildClampRecorder =
     (subject: FindingSubject | undefined) =>
     (field: string): Note =>
     (given, used) => {
       boundedValues.push({ subject, field, given, used });
     };
 
-  const threadPool = threadPoolBounds(components);
+  const threadPool = getThreadPoolBounds(components);
   const nodes = input.design.nodes.map((node) =>
     clampNode(
       node,
       components.get(node.component),
       threadPool,
-      recorder({ kind: "node", id: node.id }),
+      buildClampRecorder({ kind: "node", id: node.id }),
     ),
   );
   const edges = input.design.edges.map((edge) =>
-    clampEdge(edge, recorder({ kind: "edge", id: edge.id })),
+    clampEdge(edge, buildClampRecorder({ kind: "edge", id: edge.id })),
   );
-  const workload = clampWorkload(input.workload, recorder(undefined));
+  const workload = clampWorkload(input.workload, buildClampRecorder(undefined));
 
   if (boundedValues.length === 0) return { input, boundedValues };
 

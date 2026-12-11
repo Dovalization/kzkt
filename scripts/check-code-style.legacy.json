@@ -405,10 +405,6 @@
       "computeShallowBuffer": 1,
       "computeShallowBufferWaitRatio": 1
     },
-    "packages/kzkt/src/simulation/solver/input-bounds.ts": {
-      "recorder": 1,
-      "threadPoolBounds": 1
-    },
     "packages/kzkt/src/simulation/solver/lognormal.ts": {
       "upperCdf": 1
     },
