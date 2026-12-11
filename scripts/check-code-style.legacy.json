@@ -297,9 +297,6 @@
     "packages/kzkt/src/cli/solve-report.ts": {
       "cell": 1
     },
-    "packages/kzkt/src/design/fix.ts": {
-      "chargedRate": 1
-    },
     "packages/kzkt/src/design/kubernetes-import/import-manifests.ts": {
       "directedEdges": 1,
       "exposedWorkloads": 1,

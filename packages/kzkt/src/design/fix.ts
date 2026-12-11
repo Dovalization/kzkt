@@ -181,7 +181,7 @@ const writeShareOf = (context: FixContext, nodeId: string): number => {
  * `replicas` and `shardCount`: those are the two things the search is varying,
  * and a write's cost is a function of both.
  */
-const chargedRate = (
+const getFleetChargedRps = (
   load: { offeredRps: number; writeShare: number },
   resolved: ResolvedCapacity,
   fleet: { replicas: number; shardCount: number },
@@ -425,7 +425,10 @@ const getCapacityForUtilisation = (context: FixContext): CapacityFix => {
   // between two copies of one formula.
   const writeShare = writeShareOf(context, node.id);
   const clearsAt = (replicas: number, atShardCount: number): boolean =>
-    chargedRate({ offeredRps, writeShare }, resolved, { replicas, shardCount: atShardCount }) /
+    getFleetChargedRps({ offeredRps, writeShare }, resolved, {
+      replicas,
+      shardCount: atShardCount,
+    }) /
       getEffectiveRps(resolved, replicas, atShardCount) <
     threshold;
 
@@ -498,7 +501,7 @@ const getCapacityForTimeoutRate = (context: FixContext): CapacityFix => {
   const clearsAt = (replicas: number, atShardCount: number): boolean => {
     const effectiveRps = getEffectiveRps(resolved, replicas, atShardCount);
     if (effectiveRps <= 0) return false;
-    const charged = chargedRate({ offeredRps, writeShare }, resolved, {
+    const charged = getFleetChargedRps({ offeredRps, writeShare }, resolved, {
       replicas,
       shardCount: atShardCount,
     });
