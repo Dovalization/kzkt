@@ -94,7 +94,6 @@ export interface ViewportControlsOptions {
    * point it was let go at, where the answer lands when there is room (ADR-044).
    */
   onEdgeReleased: (at: Point | undefined) => void;
-  /** Called on a double-click on bare board, with the snapped point under it (A44). */
   onBareBoardDoubleClicked: (at: Point) => void;
   /**
    * Called when a held component is put down, with the world point it landed
