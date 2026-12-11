@@ -35,7 +35,7 @@ export interface NodeRoundTerms {
   nodeErrorRate: number;
 }
 
-export const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms => {
+export const getNodeIterationTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms => {
   const cached = round.nodeTerms.get(nodeId);
   if (cached) return cached;
 

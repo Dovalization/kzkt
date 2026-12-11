@@ -21,7 +21,7 @@ import {
 } from "./edge";
 import { toMean, TRACKS } from "./lognormal";
 import { computeContendedShareOfMean, getNodeLatencyMs } from "./node";
-import { type NodeRoundTerms, nodeRoundTerms } from "./round-terms";
+import { getNodeIterationTerms, type NodeRoundTerms } from "./round-terms";
 
 import type { DesignIndex, DesignIndexEntry } from "./design-index";
 import type { Edge } from "kzkt/design/design";
@@ -207,7 +207,7 @@ export interface Downstream {
 /** The call's step wait, where the walk does not already see its target's queue full. */
 export const stepWaitOn = (round: RoundWalk, edge: Edge): number => {
   const waitMs = round.stepWaits.get(edge.id);
-  return waitMs === undefined || nodeRoundTerms(round, edge.to.node).isFull ? 0 : waitMs;
+  return waitMs === undefined || getNodeIterationTerms(round, edge.to.node).isFull ? 0 : waitMs;
 };
 
 const withStepWait = (result: WalkResult, stepWaitMs: number): WalkResult =>
@@ -377,7 +377,7 @@ export const computeHoldingTime = (
     );
     const refusedShare =
       slowest && getEdgeAttempts(slowest.edge, segmentId) <= 1
-        ? nodeRoundTerms(round, slowest.edge.to.node).shedRate
+        ? getNodeIterationTerms(round, slowest.edge.to.node).shedRate
         : 0;
     const hold = (ownP50Ms: number, ownP99Ms: number): number => {
       const admittedMs = toMean(ownP50Ms + callWaitP50Ms, ownP99Ms + callWaitP99Ms);
@@ -584,7 +584,7 @@ export function walkNode(
   const cached = memo.get(memoKey);
   if (cached) return cached;
 
-  const terms = nodeRoundTerms(round, nodeId);
+  const terms = getNodeIterationTerms(round, nodeId);
   const { entry, stretchFactor, drainMs, bufferDrainMs, isFull, nodeErrorRate } = terms;
 
   /*

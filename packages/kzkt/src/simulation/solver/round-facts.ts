@@ -1,5 +1,5 @@
 import { type ClosedNetwork, getPoolWaitMeanMs } from "./closed-network";
-import { type NodeRoundTerms, nodeRoundTerms } from "./round-terms";
+import { getNodeIterationTerms, type NodeRoundTerms } from "./round-terms";
 import {
   computeEffectiveHoldingTimeMeanMs,
   computeHoldingTime,
@@ -64,7 +64,7 @@ export const getFullQueueWaitMeanMs = (
   nodeId: string,
 ): number => {
   const round = toRoundWalk(designIndex, state);
-  const terms = nodeRoundTerms(round, nodeId);
+  const terms = getNodeIterationTerms(round, nodeId);
   return (
     terms.drainMs +
     getPoolWaitMeanMs(terms.threads, terms.serviceRps, meanHoldMs(round, nodeId, terms))
@@ -79,7 +79,7 @@ export const buildClosedNetworks = (
 ): (ClosedNetwork | undefined)[] => {
   const round = toRoundWalk(designIndex, state);
   return nodeIds.map(
-    (nodeId) => computeHoldingTime(round, nodeId, nodeRoundTerms(round, nodeId)).network,
+    (nodeId) => computeHoldingTime(round, nodeId, getNodeIterationTerms(round, nodeId)).network,
   );
 };
 
@@ -91,7 +91,7 @@ export const listEffectiveHoldingTimeMeanMs = (
 ): number[] => {
   const round = toRoundWalk(designIndex, state);
   return nodeIds.map((nodeId) =>
-    computeEffectiveHoldingTimeMeanMs(round, nodeId, nodeRoundTerms(round, nodeId)),
+    computeEffectiveHoldingTimeMeanMs(round, nodeId, getNodeIterationTerms(round, nodeId)),
   );
 };
 
@@ -112,7 +112,7 @@ export const getPoolCeilingTerms = (
 
   return new Map(
     nodeIds.map((nodeId) => {
-      const terms = nodeRoundTerms(round, nodeId);
+      const terms = getNodeIterationTerms(round, nodeId);
       const meanHold = meanHoldMs(round, nodeId, terms);
       return [
         nodeId,
@@ -211,7 +211,7 @@ export function resolveRoundFactsAndHolds(
 
   return {
     facts,
-    holds: nodeIds.map((nodeId) => meanHoldMs(round, nodeId, nodeRoundTerms(round, nodeId))),
+    holds: nodeIds.map((nodeId) => meanHoldMs(round, nodeId, getNodeIterationTerms(round, nodeId))),
     walked: round,
   };
 }

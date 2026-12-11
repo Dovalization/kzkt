@@ -173,7 +173,6 @@
     },
     "packages/kzkt/src/simulation/solver/round-terms.ts": {
       "chargedServed": 1,
-      "nodeRoundTerms": 1,
       "NodeRoundTerms": 1,
       "round": 1,
       "servedTotal": 1
@@ -460,9 +459,6 @@
       "computeContendedShareOfMean": 1,
       "knownStretchRatio": 1,
       "nodeStretchRatio": 1
-    },
-    "packages/kzkt/src/simulation/solver/round-terms.ts": {
-      "nodeRoundTerms": 1
     },
     "packages/kzkt/src/simulation/solver/shared-wait.ts": {
       "threadsAt": 1
