@@ -86,6 +86,14 @@ export interface RepositoryBinding extends RepositoryActions {
   /** Stop listening to the store. The binding outlives no design. */
   stop(): void;
   /**
+   * Stop listening to the store, then wait for every write already queued.
+   *
+   * When it resolves, an edit made before it is on disk and no edit after it
+   * is written, so a caller can move the file. Work queued while it waits is
+   * waited for too.
+   */
+  drain(): Promise<void>;
+  /**
    * Take the remote's newer state, or say why it cannot be taken.
    *
    * **Replaces `rebasedOnto` for a repository-backed design.** That name
@@ -751,6 +759,16 @@ export const bindRepository = (
 
     stop: () => {
       unsubscribe();
+    },
+
+    drain: async () => {
+      unsubscribe();
+      const settle = async (): Promise<void> => {
+        const tail = queue.tail;
+        await tail;
+        if (queue.tail !== tail) await settle();
+      };
+      await settle();
     },
 
     async commit(message: string) {

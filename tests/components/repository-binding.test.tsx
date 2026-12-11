@@ -729,3 +729,33 @@ describe("when the remote has moved", () => {
     binding.stop();
   });
 });
+
+/**
+ * Plan 4, step 2: a rename moves the file, so it needs a moment when the binding
+ * has written everything it was given and writes nothing more.
+ */
+describe("draining a binding", () => {
+  beforeEach(() => {
+    pushBranch.mockReset();
+    pushBranch.mockImplementation(landsPush);
+    isPreMigration.mockReset();
+    isPreMigration.mockResolvedValue(false);
+  });
+
+  it("writes every edit made before it, and none made after it", async () => {
+    const { store, binding, seen, nodeId, home } = await bound();
+    const designOnDisk = () => readFile(home.workspaceId, home.repositoryId, home.designPath);
+
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 5 }, "scaled it to 5");
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 7 }, "scaled it to 7");
+    await binding.drain();
+    // The refresh that ends each queued write has run, with no wait here.
+    expect(seen.at(-1)?.state).toBe("uncommitted");
+    expect(await designOnDisk()).toContain("replicas: 7");
+
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 8 }, "scaled it to 8");
+    await binding.drain();
+    expect(await designOnDisk()).toContain("replicas: 7");
+    expect(await designOnDisk()).not.toContain("replicas: 8");
+  });
+});
