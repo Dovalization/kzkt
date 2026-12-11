@@ -49,7 +49,7 @@ import type { Edge } from "kzkt/design/design";
  * round, and the fixed point stays a function of offered load alone.
  */
 
-const NO_CEILINGS: ReadonlyMap<string, number> = new Map();
+const EMPTY_POOL_CEILINGS: ReadonlyMap<string, number> = new Map();
 
 /** Two sums of one rate differ by less than this share of it. */
 const SAME_RATE = 1e-12;
@@ -65,7 +65,7 @@ const VERIFY_MARGIN = 0.02;
 /** The share of a load by which two rounds can differ and still be walked as one. */
 const SAME_LOAD = 1e-3;
 
-const NO_STARTS: ReadonlyMap<string, CeilingSearchRoot> = new Map();
+const EMPTY_STARTS: ReadonlyMap<string, CeilingSearchRoot> = new Map();
 
 export interface ServedRound {
   served: Map<string, SegmentRates>;
@@ -88,13 +88,13 @@ export function serveRound(
   entries: ReadonlyMap<string, SegmentRates>,
   segmentIds: readonly string[],
   previous: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>> | undefined,
-  startAt: ReadonlyMap<string, CeilingSearchRoot> = NO_STARTS,
+  startAt: ReadonlyMap<string, CeilingSearchRoot> = EMPTY_STARTS,
 ): ServedRound {
   const rateServed = servedRates(offered, designIndex);
   const rateState = {
     offered,
     served: rateServed,
-    ceilings: NO_CEILINGS,
+    ceilings: EMPTY_POOL_CEILINGS,
     previous,
   };
   const pooled = designIndex.callersFirst
@@ -108,7 +108,7 @@ export function serveRound(
     walked,
   } = resolveRoundFactsAndHolds(designIndex, rateState, segmentIds, pooled);
   const next = designIndex.callersFirst
-    ? nextLoads(designIndex, entries, NO_CEILINGS, rateFacts)
+    ? getNextLoads(designIndex, entries, EMPTY_POOL_CEILINGS, rateFacts)
     : undefined;
   const withRoom = findPoolsWithRoom(designIndex, rateState, pooled, holds);
   if (
@@ -119,8 +119,8 @@ export function serveRound(
   ) {
     return {
       served: rateServed,
-      ceilings: NO_CEILINGS,
-      stepWaits: NO_CEILINGS,
+      ceilings: EMPTY_POOL_CEILINGS,
+      stepWaits: EMPTY_POOL_CEILINGS,
       facts: rateFacts,
       ceilingSearchRoots: startAt,
       hasCallerHeldAtFullNode: false,
@@ -225,19 +225,19 @@ const isEveryNodeClearOfSteps = (designIndex: DesignIndex, rateState: RateState)
  * The load one edge carries into its target for one segment: what its source
  * serves through it, times the attempts its target's failures cause.
  */
-export const edgeLoad = (
+export const getEdgeAttemptedRps = (
   edge: Edge,
   segmentId: string,
   sourceRate: number,
   designIndex: DesignIndex,
   facts: RoundFacts,
 ): number => {
-  const base = edgeBase(edge, segmentId, sourceRate, designIndex);
+  const base = getBaseRps(edge, segmentId, sourceRate, designIndex);
 
-  return base === 0 ? 0 : base * edgeAttemptMultiplier(edge, segmentId, facts);
+  return base === 0 ? 0 : base * getEdgeAmplification(edge, segmentId, facts);
 };
 
-const edgeBase = (
+const getBaseRps = (
   edge: Edge,
   segmentId: string,
   sourceRate: number,
@@ -256,7 +256,7 @@ const edgeBase = (
 };
 
 /** The attempts one request on this edge becomes, from the failures of this round. */
-const edgeAttemptMultiplier = (edge: Edge, segmentId: string, facts: RoundFacts): number => {
+const getEdgeAmplification = (edge: Edge, segmentId: string, facts: RoundFacts): number => {
   const target99 = facts.latencyByNodeSegment.get(edge.to.node)?.get(segmentId) ?? 0;
   const target50 = facts.latencyP50ByNodeSegment.get(edge.to.node)?.get(segmentId) ?? 0;
   const targetFailure = facts.failureByNodeSegment.get(edge.to.node)?.get(segmentId) ?? 0;
@@ -287,7 +287,7 @@ const hasThreadPool = (designIndex: DesignIndex, nodeId: string): boolean => {
 };
 
 /** What a node waits on, at any depth, each one after the callers it has in the set. */
-const waitedOnInOrder = (designIndex: DesignIndex, nodeId: string): string[] => {
+const listWaitedOnNodeIds = (designIndex: DesignIndex, nodeId: string): string[] => {
   const postOrder: string[] = [];
   const visited = new Set([nodeId]);
   const visit = (callerId: string): void => {
@@ -308,7 +308,7 @@ const waitedOnInOrder = (designIndex: DesignIndex, nodeId: string): string[] => 
  * serves its load under its rate and under its ceiling, and each node it calls
  * is offered what that sends. Nothing where the edges form a cycle.
  */
-const sweptLoads = (
+const getOfferedLoads = (
   designIndex: DesignIndex,
   entries: ReadonlyMap<string, SegmentRates>,
   ceilings: ReadonlyMap<string, number>,
@@ -344,23 +344,23 @@ const sweptLoads = (
 };
 
 /** The load each node is offered when every call is made once and no pool binds. */
-export const firstAttemptLoads = (
+export const getFirstAttemptLoads = (
   designIndex: DesignIndex,
   entries: ReadonlyMap<string, SegmentRates>,
 ): Map<string, SegmentRates> | undefined =>
-  sweptLoads(designIndex, entries, NO_CEILINGS, (edge, segmentId, sourceRate) =>
-    edgeBase(edge, segmentId, sourceRate, designIndex),
+  getOfferedLoads(designIndex, entries, EMPTY_POOL_CEILINGS, (edge, segmentId, sourceRate) =>
+    getBaseRps(edge, segmentId, sourceRate, designIndex),
   );
 
 /** The load each node is offered next, from the ceilings and the attempts a round found. */
-export const nextLoads = (
+export const getNextLoads = (
   designIndex: DesignIndex,
   entries: ReadonlyMap<string, SegmentRates>,
   ceilings: ReadonlyMap<string, number>,
   facts: RoundFacts,
 ): Map<string, SegmentRates> | undefined =>
-  sweptLoads(designIndex, entries, ceilings, (edge, segmentId, sourceRate) =>
-    edgeLoad(edge, segmentId, sourceRate, designIndex, facts),
+  getOfferedLoads(designIndex, entries, ceilings, (edge, segmentId, sourceRate) =>
+    getEdgeAttemptedRps(edge, segmentId, sourceRate, designIndex, facts),
   );
 
 interface RateState {
@@ -401,12 +401,12 @@ function solveCeilings(
   const searches = new Map<string, PoolSearch>();
   const searching = new Set<string>();
   const multipliers = new Map<Edge, Map<string, number>>();
-  const edgeMultiplier = (edge: Edge, segmentId: string): number => {
+  const getCachedAmplification = (edge: Edge, segmentId: string): number => {
     const bySegment = multipliers.get(edge) ?? new Map<string, number>();
     multipliers.set(edge, bySegment);
     const known = bySegment.get(segmentId);
     if (known !== undefined) return known;
-    const multiplier = edgeAttemptMultiplier(edge, segmentId, rateFacts);
+    const multiplier = getEdgeAmplification(edge, segmentId, rateFacts);
     bySegment.set(segmentId, multiplier);
     return multiplier;
   };
@@ -430,16 +430,16 @@ function solveCeilings(
    * round before, and a node not reached has none of this round above it, so
    * the lower of the two is the load of the round once the loads settle.
    */
-  function servedUnderCallerCeilings(nodeId: string): SegmentRates {
+  function getThroughputUnderCallers(nodeId: string): SegmentRates {
     const known = settled.get(nodeId) ?? reached.get(nodeId);
     if (known) return known;
 
     const offeredHere = new Map(entries.get(nodeId) ?? []);
     (designIndex.incomingEdges.get(nodeId) ?? []).forEach((edge) => {
-      servedUnderCallerCeilings(edge.from.node).forEach((rate, segmentId) => {
-        const base = edgeBase(edge, segmentId, rate, designIndex);
+      getThroughputUnderCallers(edge.from.node).forEach((rate, segmentId) => {
+        const base = getBaseRps(edge, segmentId, rate, designIndex);
         if (base !== 0)
-          addSegmentRate(offeredHere, segmentId, base * edgeMultiplier(edge, segmentId));
+          addSegmentRate(offeredHere, segmentId, base * getCachedAmplification(edge, segmentId));
       });
     });
     const letThrough = servedAt(designIndex, nodeId, offeredHere);
@@ -451,10 +451,10 @@ function solveCeilings(
     return servedUnderCallers;
   }
   const servedInTrial: Pick<ReadonlyMap<string, SegmentRates>, "get"> = designIndex.callersFirst
-    ? { get: servedUnderCallerCeilings }
+    ? { get: getThroughputUnderCallers }
     : served;
 
-  const nodeExcess = (nodeId: string): ((servedRps: number) => Point) | undefined => {
+  const buildTrial = (nodeId: string): ((servedRps: number) => Point) | undefined => {
     const entry = designIndex.nodes.get(nodeId);
     const offeredRates = ratesAt(rateState.offered, nodeId);
     const offeredTotal = totalRate(offeredRates);
@@ -465,32 +465,32 @@ function solveCeilings(
     const threads =
       entry.resolved.concurrency * getScaledReplicas(entry.node, entry.resolved, offeredTotal);
     const waits: { on?: string[] } = {};
-    const poolExcess = (poolThreads: number, holdMs: number, rps: number): number =>
+    const getPoolExcessRps = (poolThreads: number, holdMs: number, rps: number): number =>
       (holdMs > 0 ? poolThreads / (holdMs / 1000) : Infinity) - rps;
 
     const isNearSwitch = (switches: readonly Switch[]): boolean =>
       switches.some(({ load, at }) => at > load && at * (1 - 2 * STEP_MARGIN) < load);
 
     return (servedRps) => {
-      waits.on ??= waitedOnInOrder(designIndex, nodeId);
+      waits.on ??= listWaitedOnNodeIds(designIndex, nodeId);
       const request = {
         served: servedInTrial,
         nodeId,
         nodeRates: scaledBy(offeredRates, servedRps / offeredTotal),
         waitedOn: waits.on,
       };
-      const open = trialState(designIndex, entries, rateState, edgeMultiplier, {
+      const open = buildTrialState(designIndex, entries, rateState, getCachedAmplification, {
         ...request,
-        ceilingBelow: knownCeilingBelow,
+        ceilingBelow: getKnownPoolCeilingBelow,
       });
       const [holdMs = 0, ...openHolds] = meanHolds(designIndex, open, [
         nodeId,
         ...open.pending.map((callee) => callee.nodeId),
       ]);
-      const excess = poolExcess(threads, holdMs, servedRps);
+      const excess = getPoolExcessRps(threads, holdMs, servedRps);
       const hasTightCallee = open.pending.some(
         (callee, index) =>
-          poolExcess(callee.threads, openHolds[index] ?? 0, callee.ask) <
+          getPoolExcessRps(callee.threads, openHolds[index] ?? 0, callee.ask) <
           VERIFY_MARGIN * callee.ask,
       );
       /**
@@ -499,10 +499,10 @@ function solveCeilings(
        * search of its own tries first. One walk asks it of all of them.
        */
       const calleesKeepUpAbove = (): boolean => {
-        const above = trialState(designIndex, entries, rateState, edgeMultiplier, {
+        const above = buildTrialState(designIndex, entries, rateState, getCachedAmplification, {
           ...request,
           nodeRates: scaledBy(offeredRates, servedRps / (1 - STEP_MARGIN) / offeredTotal),
-          ceilingBelow: knownCeilingBelow,
+          ceilingBelow: getKnownPoolCeilingBelow,
         });
         if (isNearSwitch(above.switches)) return false;
         const holds = meanHolds(
@@ -522,7 +522,7 @@ function solveCeilings(
           return (
             here !== undefined &&
             here.ask >= (callee.ask / (1 - STEP_MARGIN)) * (1 - SAME_RATE) &&
-            poolExcess(here.threads, here.holdMs, here.ask) >= 0
+            getPoolExcessRps(here.threads, here.holdMs, here.ask) >= 0
           );
         });
       };
@@ -532,43 +532,46 @@ function solveCeilings(
           (!hasTightCallee || (excess >= 0 && calleesKeepUpAbove())));
       if (isOpenTrialEnough) {
         open.pending.forEach((callee) => {
-          const calleeSearch = nodeSearch(callee.nodeId);
+          const calleeSearch = getSearch(callee.nodeId);
           calleeSearch.clearTo = Math.max(calleeSearch.clearTo, callee.ask);
         });
       }
       if (isOpenTrialEnough || excess < 0)
         return { trialRps: servedRps, excess, switches: open.switches };
 
-      const exact = trialState(designIndex, entries, rateState, edgeMultiplier, {
+      const exact = buildTrialState(designIndex, entries, rateState, getCachedAmplification, {
         ...request,
-        ceilingBelow,
+        ceilingBelow: findPoolCeilingBelow,
       });
 
       const [exactHoldMs = 0] = meanHolds(designIndex, exact, [nodeId]);
       return {
         trialRps: servedRps,
-        excess: poolExcess(threads, exactHoldMs, servedRps),
+        excess: getPoolExcessRps(threads, exactHoldMs, servedRps),
         switches: exact.switches,
       };
     };
   };
 
-  const nodeSearch = (nodeId: string): PoolSearch => {
+  const getSearch = (nodeId: string): PoolSearch => {
     const known = searches.get(nodeId);
     if (known) return known;
-    const search: PoolSearch = { getTrial: nodeExcess(nodeId), clearTo: 0 };
+    const search: PoolSearch = { getTrial: buildTrial(nodeId), clearTo: 0 };
     searches.set(nodeId, search);
     return search;
   };
 
   /** The node's ceiling below `rps` where this round knows it, and `UNKNOWN` where no trial has asked. */
-  const knownCeilingBelow = (nodeId: string, rps: number): number | undefined | typeof UNKNOWN => {
+  const getKnownPoolCeilingBelow = (
+    rps: number,
+    nodeId: string,
+  ): number | undefined | typeof UNKNOWN => {
     if (searching.has(nodeId)) return undefined;
-    const search = nodeSearch(nodeId);
+    const search = getSearch(nodeId);
     if (!search.getTrial) return undefined;
     if (search.ceiling !== undefined) return search.ceiling < rps ? search.ceiling : undefined;
     if (rps <= search.clearTo * (1 + SAME_RATE)) return undefined;
-    return ownsItsSubtree(nodeId) ? UNKNOWN : ceilingBelow(nodeId, rps);
+    return ownsItsSubtree(nodeId) ? UNKNOWN : findPoolCeilingBelow(rps, nodeId);
   };
 
   const ownsSubtree = new Map<string, boolean>();
@@ -581,7 +584,7 @@ function solveCeilings(
     if (designIndex.subtreeOwnerNodeIds.has(nodeId)) return true;
     const known = ownsSubtree.get(nodeId);
     if (known !== undefined) return known;
-    const waitedOn = waitedOnInOrder(designIndex, nodeId);
+    const waitedOn = listWaitedOnNodeIds(designIndex, nodeId);
     const inside = new Set([nodeId, ...waitedOn]);
     const isSubtreeOwner = waitedOn.every((calleeId) =>
       (designIndex.incomingEdges.get(calleeId) ?? []).every((edge) => inside.has(edge.from.node)),
@@ -597,9 +600,9 @@ function solveCeilings(
    * ceiling on a step backs off by that margin, so a pool that keeps up at the
    * rate asked can still have its ceiling below it.
    */
-  function ceilingBelow(nodeId: string, rps: number): number | undefined {
+  function findPoolCeilingBelow(rps: number, nodeId: string): number | undefined {
     if (searching.has(nodeId)) return undefined;
-    const search = nodeSearch(nodeId);
+    const search = getSearch(nodeId);
     const { getTrial } = search;
     if (!getTrial) return undefined;
     if (search.ceiling !== undefined) return search.ceiling < rps ? search.ceiling : undefined;
@@ -670,10 +673,10 @@ function solveCeilings(
     // is less than the round offers it: a ceiling above the load it gets binds nothing.
     designIndex.callersFirst.forEach((nodeId) => {
       const rateRates = ratesAt(rateState.served, nodeId);
-      const servedUnderCallers = servedUnderCallerCeilings(nodeId);
+      const servedUnderCallers = getThroughputUnderCallers(nodeId);
       asked.set(nodeId, { rateRates, servedUnderCallers });
       const demandRps = Math.min(totalRate(rateRates), totalRate(servedUnderCallers));
-      setCeiling(nodeId, demandRps > 0 ? ceilingBelow(nodeId, demandRps) : undefined);
+      setCeiling(nodeId, demandRps > 0 ? findPoolCeilingBelow(demandRps, nodeId) : undefined);
       reached.clear();
     });
     const askAt = (nodeId: string): number | undefined => {
@@ -701,7 +704,9 @@ function solveCeilings(
       getLoadOn: (edge, sourceRates) =>
         [...sourceRates].reduce(
           (sum, [segmentId, rate]) =>
-            sum + edgeBase(edge, segmentId, rate, designIndex) * edgeMultiplier(edge, segmentId),
+            sum +
+            getBaseRps(edge, segmentId, rate, designIndex) *
+              getCachedAmplification(edge, segmentId),
           0,
         ),
       walked: { offered: rateState.offered, served, ceilings, previous: rateState.previous },
@@ -718,7 +723,8 @@ function solveCeilings(
     designIndex.calleesFirst.forEach((nodeId) => {
       const rateRates = ratesAt(rateState.served, nodeId);
       const rateServedTotal = totalRate(rateRates);
-      const ceiling = rateServedTotal > 0 ? ceilingBelow(nodeId, rateServedTotal) : undefined;
+      const ceiling =
+        rateServedTotal > 0 ? findPoolCeilingBelow(rateServedTotal, nodeId) : undefined;
       if (ceiling === undefined) return;
 
       ceilings.set(nodeId, ceiling);
@@ -771,7 +777,7 @@ interface OpenCallee {
 
 interface TrialRequest {
   served: Pick<ReadonlyMap<string, SegmentRates>, "get">;
-  ceilingBelow: (nodeId: string, rps: number) => number | undefined | typeof UNKNOWN;
+  ceilingBelow: (rps: number, nodeId: string) => number | undefined | typeof UNKNOWN;
   nodeId: string;
   nodeRates: SegmentRates;
   waitedOn: readonly string[];
@@ -782,7 +788,7 @@ interface TrialRequest {
  * on is offered what the next round would offer it, from what every caller
  * serves now, and serves it under its own rate and its own ceiling.
  */
-const trialState = (
+const buildTrialState = (
   designIndex: DesignIndex,
   entries: ReadonlyMap<string, SegmentRates>,
   rateState: RateState,
@@ -799,7 +805,7 @@ const trialState = (
     const offeredHere = new Map(entries.get(calleeId) ?? []);
     (designIndex.incomingEdges.get(calleeId) ?? []).forEach((edge) => {
       ratesAt(trialServed, edge.from.node).forEach((rate, segmentId) => {
-        const base = edgeBase(edge, segmentId, rate, designIndex);
+        const base = getBaseRps(edge, segmentId, rate, designIndex);
         if (base !== 0)
           addSegmentRate(offeredHere, segmentId, base * edgeMultiplier(edge, segmentId));
       });
@@ -808,7 +814,7 @@ const trialState = (
 
     const rateServedHere = servedAt(designIndex, calleeId, offeredHere);
     const rateServedTotal = totalRate(rateServedHere);
-    const answer = ceilingBelow(calleeId, rateServedTotal);
+    const answer = ceilingBelow(rateServedTotal, calleeId);
     const ceiling = answer === UNKNOWN ? undefined : answer;
     const entry = designIndex.nodes.get(calleeId);
     const offeredTotal = totalRate(offeredHere);

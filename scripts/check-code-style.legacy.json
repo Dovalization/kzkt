@@ -64,7 +64,6 @@
       "servedInTrial": 1,
       "ServedRound": 1,
       "servedRps": 2,
-      "servedUnderCallerCeilings": 1,
       "servedUnderCallers": 3,
       "serveRound": 1,
       "settled": 1,
@@ -408,21 +407,7 @@
       "switchesInside": 1
     },
     "packages/kzkt/src/simulation/solver/ceiling.ts": {
-      "ceilingBelow": 2,
-      "edgeAttemptMultiplier": 1,
-      "edgeBase": 1,
-      "edgeLoad": 1,
-      "edgeMultiplier": 1,
-      "firstAttemptLoads": 1,
-      "knownCeilingBelow": 1,
-      "nextLoads": 1,
-      "nodeExcess": 1,
-      "nodeSearch": 1,
-      "poolExcess": 1,
-      "servedUnderCallerCeilings": 1,
-      "sweptLoads": 1,
-      "trialState": 1,
-      "waitedOnInOrder": 1
+      "ceilingBelow": 1
     },
     "packages/kzkt/src/simulation/solver/closed-network.ts": {
       "computeClosedNetworkRps": 1,
@@ -1334,7 +1319,7 @@
       "switchesInside": 1
     },
     "packages/kzkt/src/simulation/solver/ceiling.ts": {
-      "nodeExcess": 1,
+      "buildTrial": 1,
       "serveRound": 1
     },
     "packages/kzkt/src/simulation/solver/closed-network.ts": {

@@ -1,5 +1,5 @@
 import { addSegmentRate, ratesAt, type SegmentRates, totalRate, totalRateAt } from "./by-segment";
-import { edgeLoad, firstAttemptLoads, nextLoads, serveRound } from "./ceiling";
+import { getEdgeAttemptedRps, getFirstAttemptLoads, getNextLoads, serveRound } from "./ceiling";
 import { capacityAt } from "./design-index";
 import { getScaledReplicas } from "./node";
 import { ceilingTerms, stepWaitsIn } from "./round-facts";
@@ -84,7 +84,7 @@ export function advanceRound(
     next: known,
   } = serveRound(designIndex, offered, entries, segmentIds, previousSeeds, startAt);
 
-  const swept = known ?? nextLoads(designIndex, entries, ceilings, facts);
+  const swept = known ?? getNextLoads(designIndex, entries, ceilings, facts);
   if (swept) return { offered: swept, facts, ceilingSearchRoots, hasCallerHeldAtFullNode };
 
   const next = new Map<string, SegmentRates>(
@@ -97,7 +97,7 @@ export function advanceRound(
     if (!sourceServed || !target) return;
 
     sourceServed.forEach((rate, segmentId) => {
-      const load = edgeLoad(edge, segmentId, rate, designIndex, facts);
+      const load = getEdgeAttemptedRps(edge, segmentId, rate, designIndex, facts);
       if (load !== 0) addSegmentRate(target, segmentId, load);
     });
   });
@@ -887,7 +887,7 @@ export function propagate(
   from: SolveStart = "calm",
 ): Flow {
   const calm =
-    firstAttemptLoads(declaredIndex, entries) ??
+    getFirstAttemptLoads(declaredIndex, entries) ??
     new Map<string, SegmentRates>(
       [...declaredIndex.nodes.keys()].map((nodeId) => [nodeId, new Map(entries.get(nodeId) ?? [])]),
     );
