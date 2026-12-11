@@ -3,7 +3,7 @@ import { containsPoint } from "@/board/node-geometry";
 import { getHitNodeId } from "@/board/picking";
 import { buildEdgeSelection, EMPTY_SELECTION } from "@/board/store";
 
-import { selectionAfterClick } from "./click-target";
+import { buildSelectionAfterClick } from "./click-target";
 
 import type { ClickTarget } from "./click-target";
 import type { Hit } from "@/board/picking";
@@ -31,7 +31,7 @@ import type { Design } from "kzkt/design/design";
  * board while holding a node gives it back, which is the same thing clicking
  * there has always done.
  *
- * Unlike `clickOutcome` this produces no gesture. A right-click starts nothing:
+ * Unlike `buildClickOutcome` this produces no gesture. A right-click starts nothing:
  * no drag, no marquee, no connection.
  */
 
@@ -106,7 +106,7 @@ export const selectionAfterRightClick = (
   if (!target) return undefined;
 
   // Never additive. Shift-right-click is not a way to build a selection, and
-  // `selectionAfterClick` is shared with the left-click path so that "clicked a
+  // `buildSelectionAfterClick` is shared with the left-click path so that "clicked a
   // node already in a multi-selection" cannot mean two different things.
-  return selectionAfterClick(target, selection, false);
+  return buildSelectionAfterClick(target, selection, false);
 };

@@ -363,12 +363,6 @@
     "src/board/brandes-koepf.ts": {
       "separation": 1
     },
-    "src/board/interaction/click-target.ts": {
-      "clickOutcome": 1,
-      "groupClickOutcome": 1,
-      "nodeClickOutcome": 1,
-      "selectionAfterClick": 1
-    },
     "src/board/interaction/connect-edge.ts": {
       "connectedEdge": 1,
       "newEdgeMode": 1
@@ -811,7 +805,7 @@
       "buildZigZagPoints(vertical)": 1
     },
     "src/board/interaction/click-target.ts": {
-      "selectionAfterClick(shiftKey)": 1
+      "buildSelectionAfterClick(shiftKey)": 1
     },
     "src/board/interaction/context-target.ts": {
       "selectionAfterRightClick(insideSelectionBounds)": 1

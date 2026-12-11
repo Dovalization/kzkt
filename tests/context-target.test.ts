@@ -42,7 +42,7 @@ describe("selectionAfterRightClick", () => {
   });
 
   it("keeps a multi-selection when it lands inside one", () => {
-    // The rule `selectionAfterClick` already applies to a left-click, shared so
+    // The rule `buildSelectionAfterClick` already applies to a left-click, shared so
     // the two cannot disagree: right-clicking one of three selected nodes opens a
     // menu about all three rather than collapsing to the one under the pointer.
     const selection = buildNodeSelection(["api", "cache", "db"]);

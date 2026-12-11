@@ -37,7 +37,7 @@ export interface ClickOutcome {
  *
  * Exported because a RIGHT-click wants exactly this half and nothing else: it
  * addresses a target so the context menu is about that target, and it starts
- * nothing. Threading `world: null` through `clickOutcome` would get the same
+ * nothing. Threading `world: null` through `buildClickOutcome` would get the same
  * answer by making the gesture fall out, which is an accident rather than a
  * statement.
  *
@@ -45,7 +45,7 @@ export interface ClickOutcome {
  * different conclusions about what "click a node already in a multi-selection"
  * means.
  */
-export const selectionAfterClick = (
+export const buildSelectionAfterClick = (
   target: ClickTarget,
   selection: Selection,
   shiftKey: boolean,
@@ -103,7 +103,7 @@ const toCarry = (
   return grabbed ? { origins, grabbed: grabbed.id } : undefined;
 };
 
-const groupClickOutcome = (
+const buildGroupOutcome = (
   selection: Selection,
   groupId: string,
   design: Design,
@@ -131,7 +131,7 @@ const groupClickOutcome = (
 };
 
 /** What a node click drags, given what it has already decided to select. */
-const nodeClickOutcome = (
+const buildNodeOutcome = (
   selection: Selection,
   nodeId: string,
   design: Design,
@@ -150,16 +150,16 @@ const nodeClickOutcome = (
   return { selection, gesture };
 };
 
-export function clickOutcome(
+export function buildClickOutcome(
   target: ClickTarget,
   design: Design,
   selection: Selection,
   shiftKey: boolean,
   world: Point | null,
 ): ClickOutcome {
-  const next = selectionAfterClick(target, selection, shiftKey);
+  const next = buildSelectionAfterClick(target, selection, shiftKey);
 
   return target.kind === "group"
-    ? groupClickOutcome(next, target.groupId, design, world)
-    : nodeClickOutcome(next, target.nodeId, design, world);
+    ? buildGroupOutcome(next, target.groupId, design, world)
+    : buildNodeOutcome(next, target.nodeId, design, world);
 }

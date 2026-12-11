@@ -28,7 +28,7 @@ import {
 } from "@/board/store";
 import { type DesignStore } from "@/design/store";
 
-import { clickOutcome } from "./click-target";
+import { buildClickOutcome } from "./click-target";
 import { insideSelectionBracket, selectionAfterRightClick } from "./context-target";
 import { boardCursor, hoveredAt } from "./hover-target";
 import { nodeCarrying } from "./node-carrying";
@@ -502,7 +502,7 @@ export function attachViewportControls({
 
     // A node (or a badge/inward port, which address their node the same way
     // `getHitNodeId` already reads them) or a group: what either does to
-    // selection and the drag that follows is worked out in `clickOutcome`,
+    // selection and the drag that follows is worked out in `buildClickOutcome`,
     // since it is genuinely decision logic rather than a one-line dispatch
     // like every hit kind above it.
     const nodeId = getHitNodeId(hit);
@@ -515,7 +515,7 @@ export function attachViewportControls({
     if (!target) return;
 
     const { selection, setSelection, setGesture } = interaction.getState();
-    const outcome = clickOutcome(
+    const outcome = buildClickOutcome(
       target,
       design.getState().design,
       selection,

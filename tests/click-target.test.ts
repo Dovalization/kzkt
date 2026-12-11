@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clickOutcome } from "@/board/interaction/click-target";
+import { buildClickOutcome } from "@/board/interaction/click-target";
 import { buildGroupSelection, buildNodeSelection, EMPTY_SELECTION } from "@/board/store";
 
 import type { Design, NodeInstance } from "kzkt/design/design";
@@ -24,9 +24,9 @@ const design = (): Design => ({
 const WORLD = { x: 10, y: 20 };
 /** A board with no room, which is what every case below but the last group is. */
 
-describe("clickOutcome — node target", () => {
+describe("buildClickOutcome — node target", () => {
   it("selects a node not already selected and starts a drag on it alone", () => {
-    const outcome = clickOutcome(
+    const outcome = buildClickOutcome(
       { kind: "node", nodeId: "left" },
       design(),
       EMPTY_SELECTION,
@@ -52,7 +52,7 @@ describe("clickOutcome — node target", () => {
 
   it("dragging a node already inside a multi-selection moves the whole selection", () => {
     const selection = buildNodeSelection(["left", "right"]);
-    const outcome = clickOutcome(
+    const outcome = buildClickOutcome(
       { kind: "node", nodeId: "left" },
       design(),
       selection,
@@ -68,7 +68,7 @@ describe("clickOutcome — node target", () => {
   });
 
   it("shift-click adds a node to the selection and drags the result", () => {
-    const outcome = clickOutcome(
+    const outcome = buildClickOutcome(
       { kind: "node", nodeId: "right" },
       design(),
       buildNodeSelection(["left"]),
@@ -81,7 +81,7 @@ describe("clickOutcome — node target", () => {
   });
 
   it("shift-click removing the node from the selection leaves nothing to drag", () => {
-    const outcome = clickOutcome(
+    const outcome = buildClickOutcome(
       { kind: "node", nodeId: "left" },
       design(),
       buildNodeSelection(["left"]),
@@ -94,7 +94,7 @@ describe("clickOutcome — node target", () => {
   });
 
   it("starts no gesture with no ground point to anchor it", () => {
-    const outcome = clickOutcome(
+    const outcome = buildClickOutcome(
       { kind: "node", nodeId: "left" },
       design(),
       EMPTY_SELECTION,
@@ -106,9 +106,9 @@ describe("clickOutcome — node target", () => {
   });
 });
 
-describe("clickOutcome — group target", () => {
+describe("buildClickOutcome — group target", () => {
   it("selects the group and drags every member node under it", () => {
-    const outcome = clickOutcome(
+    const outcome = buildClickOutcome(
       { kind: "group", groupId: "zone" },
       design(),
       EMPTY_SELECTION,
@@ -124,7 +124,7 @@ describe("clickOutcome — group target", () => {
   });
 
   it("starts no gesture with no ground point to anchor it", () => {
-    const outcome = clickOutcome(
+    const outcome = buildClickOutcome(
       { kind: "group", groupId: "zone" },
       design(),
       EMPTY_SELECTION,
@@ -140,7 +140,7 @@ describe("clickOutcome — group target", () => {
     // A selection outlives what it names, the same reasoning `deleteSelection`
     // filters against — here there is nothing to filter against yet, so the
     // selection is set and the (empty) drag is simply skipped.
-    const outcome = clickOutcome(
+    const outcome = buildClickOutcome(
       { kind: "group", groupId: "ghost" },
       design(),
       EMPTY_SELECTION,
@@ -156,7 +156,7 @@ describe("clickOutcome — group target", () => {
     // A selection outlives what it names, the same reasoning `deleteSelection`
     // filters against — here there is nothing to filter against yet, so the
     // selection is set and the (empty) drag is simply skipped.
-    const outcome = clickOutcome(
+    const outcome = buildClickOutcome(
       { kind: "group", groupId: "ghost" },
       design(),
       EMPTY_SELECTION,
