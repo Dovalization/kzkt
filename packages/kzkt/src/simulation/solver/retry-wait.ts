@@ -217,11 +217,13 @@ const fitComponent = (probability: number, mean: number, variance: number): Fitt
 
 const SQRT_TWO_PI = Math.sqrt(2 * Math.PI);
 
+interface MixtureValue {
+  below: number;
+  density: number;
+}
+
 /** The mixture's CDF and density at one wait, each component's from the same `z`. */
-const getMixtureAt = (
-  wait: number,
-  components: readonly FittedComponent[],
-): { below: number; density: number } => {
+const getMixtureAt = (wait: number, components: readonly FittedComponent[]): MixtureValue => {
   const logWait = log(wait);
 
   return components.reduce(
