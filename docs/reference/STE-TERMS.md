@@ -88,7 +88,7 @@ Terms specific to this project. Each has one meaning.
 | re-point              | The gesture that drops the held end of an existing edge in a new place. Noun and verb.                                                                             |
 | reader                | A program that parses a design file, as `FORMAT.md` defines it. Not the person at the board.                                                                       |
 | registry              | The components, rules and scenarios that the kzkt package ships as YAML files.                                                                                     |
-| request type          | One kind of request in a workload, with its own share of the traffic or its own fixed rate. `MODEL.md` calls it a segment.                                         |
+| request class         | One kind of request in a workload, with its own share of the traffic or its own fixed rate. `MODEL.md` calls it a segment.                                         |
 | reviewer              | The persona who approves or rejects a change to a design in a pull request.                                                                                        |
 | route                 | The record that says how an edge is drawn: its two ends and its bends.                                                                                             |
 | rung                  | One traffic factor on the ladder that "What breaks first?" solves: 1, 1.5, 2, 3, 4, 6, 8, 12 and 16.                                                               |
@@ -99,7 +99,7 @@ Terms specific to this project. Each has one meaning.
 | stub                  | The straight part of an edge between a port and its first corner.                                                                                                  |
 | subscriber            | A service that gets each message that a pub/sub topic publishes.                                                                                                   |
 | thread pool           | The fixed number of threads that a server uses to run requests at the same time.                                                                                   |
-| traffic factor        | The number that scales every request type that has a share. At 3×, those request types send three times the requests.                                              |
+| traffic factor        | The number that scales every request class that has a share. At 3×, those request classes send three times the requests.                                           |
 | trust zone            | A group with the `trust_zone` tag. It marks a network boundary or a security boundary.                                                                             |
 | undo                  | The command that reverts the last edit. Noun only.                                                                                                                 |
 | user                  | A person who uses the board. Not a program, and not one named person.                                                                                              |

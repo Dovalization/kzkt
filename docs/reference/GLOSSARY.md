@@ -64,24 +64,24 @@ convergence.
 
 ### Traffic and load
 
-| Term               | Standard term                | Meaning                                                                                                             | In code                                                                      | On screen                        | Unit  |
-| ------------------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------- | ----- |
-| workload           | Same                         | The load pinned to a solve. It is not part of the design                                                            | `WorkloadInput`                                                              | "Traffic"                        | —     |
-| request class      | Same                         | One kind of request in a workload, with its own share of the traffic or its own fixed rate                          | `requestClass`, `requestClassId`, `byRequestClass`, the key `requestClasses` | "request class"                  | —     |
-| traffic factor     | —                            | The number that multiplies each request class that has a share                                                      | `trafficFactor`                                                              | "Traffic, 3×"                    | ratio |
-| headroom           | Same                         | The traffic factor up to which no node saturates                                                                    | `Headroom`, `useHeadroom`                                                    | the headroom panel               | ratio |
-| recovery           | —                            | The highest traffic factor at which a solve from the storm start converges on the answer of the calm start          | `recoversUpTo`                                                               | "Recovers from a storm up to 4×" | ratio |
-| metastable failure | Same                         | A failure that continues after its trigger stops. In the solve, a storm start that converges on a worse answer      | —                                                                            | Step 6 chooses the words         | —     |
-| vulnerable         | vulnerable state             | A design is vulnerable at a traffic factor above its recovery, because a storm there can start a metastable failure | —                                                                            | Step 6 chooses the words         | —     |
-| rate               | Same                         | Requests per second                                                                                                 | the suffix `Rps`                                                             | "rps"                            | rps   |
-| offered rate       | offered load, arrival rate λ | The rate that arrives at a node                                                                                     | `offeredRps`, `offered`                                                      | —                                | rps   |
-| demand             | Same                         | The rate that the ceiling search of a node must meet: the rate that its callers send, held to their ceilings        | `demandRps`                                                                  | —                                | rps   |
-| admitted rate      | Same                         | The rate that a node takes in: its capacity times its shed threshold. It refuses the rest                           | `admittedRps`                                                                | —                                | rps   |
-| throughput         | Same, carried load           | The rate that a node serves                                                                                         | `throughputRps`                                                              | "throughput"                     | rps   |
-| charged rate       | —                            | The offered rate, with each write counted at what it costs against a read                                           | `chargedLoad`                                                                | —                                | rps   |
-| sync call          | synchronous call             | A call on which the caller waits                                                                                    | `mode: "sync"`                                                               | —                                | —     |
-| async call         | asynchronous call            | A call on which the caller does not wait. An awaited async call is a sync call for latency and failure              | `mode: "async"`, `awaited`                                                   | "Asynchronous"                   | —     |
-| fan-out            | Same                         | The calls that an edge makes to its target for each request that reaches its source                                 | the key `fanout`                                                             | "Fan-out"                        | ratio |
+| Term               | Standard term                | Meaning                                                                                                                                      | In code                                                                      | On screen                        | Unit  |
+| ------------------ | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------- | ----- |
+| workload           | Same                         | The load pinned to a solve. It is not part of the design                                                                                     | `WorkloadInput`                                                              | "Traffic"                        | —     |
+| request class      | Same                         | One kind of request in a workload, with its own share of the traffic or its own fixed rate                                                   | `requestClass`, `requestClassId`, `byRequestClass`, the key `requestClasses` | "request class"                  | —     |
+| traffic factor     | —                            | The number that multiplies each request class that has a share                                                                               | `trafficFactor`                                                              | "Traffic, 3×"                    | ratio |
+| headroom           | Same                         | The traffic factor up to which no node saturates                                                                                             | `Headroom`, `useHeadroom`                                                    | the headroom panel               | ratio |
+| recovery           | —                            | The highest traffic factor at which a solve from the storm start converges on the answer of the calm start                                   | `recoversUpTo`                                                               | "Recovers from a storm up to 4×" | ratio |
+| metastable failure | Same                         | A failure that continues after its trigger stops. In the solve, a storm start that converges on a worse answer                               | —                                                                            | Step 6 chooses the words         | —     |
+| vulnerable         | vulnerable state             | A design is vulnerable at a traffic factor above its recovery, because a storm there can start a metastable failure                          | —                                                                            | Step 6 chooses the words         | —     |
+| rate               | Same                         | Requests per second                                                                                                                          | the suffix `Rps`                                                             | "rps"                            | rps   |
+| offered rate       | offered load, arrival rate λ | The rate that arrives at a node                                                                                                              | `offeredRps`, `offered`                                                      | —                                | rps   |
+| demand             | Same                         | The rate that the ceiling search of a node must meet: the rate that its callers send, held to their ceilings                                 | `demandRps`                                                                  | —                                | rps   |
+| admitted rate      | Same                         | The rate that a node takes in: its capacity times its shed threshold. It refuses the rest                                                    | `admittedRps`                                                                | —                                | rps   |
+| throughput         | Same, carried load           | The rate that a node serves                                                                                                                  | `throughputRps`                                                              | "throughput"                     | rps   |
+| charged rate       | —                            | The offered rate, with each write counted at what it costs against a read                                                                    | `chargedLoad`                                                                | —                                | rps   |
+| sync call          | synchronous call             | A call on which the caller waits                                                                                                             | `mode: "sync"`                                                               | —                                | —     |
+| async call         | asynchronous call            | A call on which the caller does not wait. An awaited async call is a sync call for latency and failure                                       | `mode: "async"`, `awaited`                                                   | "Asynchronous"                   | —     |
+| fan-out            | Same                         | The calls that an edge makes to its target for each request that reaches its source. Ids and prose say "fan-out", and the key stays `fanout` | the key `fanout`                                                             | "Fan-out"                        | ratio |
 
 ### Capacity and threads
 
@@ -91,17 +91,17 @@ convergence.
 | nominal capacity  | Same                    | The most requests per second that the replicas of a node serve at their stated rate, before a hot shard limits a store                                   | `nominalRps`                                       | the meter, for example "300 / 1.0k rps"        | rps   |
 | replica           | Same                    | One copy of a node that serves requests                                                                                                                  | the key `replicas`                                 | "Replicas"                                     | count |
 | replica capacity  | Same                    | The most requests per second that one replica can serve                                                                                                  | the key `replicaCapacityRps`                       | "Capacity per replica"                         | rps   |
-| max replicas      | Same                    | The most replicas that an autoscaled fleet can reach                                                                                                     | the key `maxReplicas`                              | "Ceiling"                                      | count |
+| max replicas      | Same                    | The most replicas that an autoscaled fleet can reach                                                                                                     | the key `maxReplicas`                              | "Max replicas"                                 | count |
 | utilisation       | Same, ρ                 | The charged rate of a node divided by its capacity                                                                                                       | `utilisation`                                      | "utilisation"                                  | ratio |
 | traffic intensity | Same                    | The offered rate of a node divided by its capacity. It differs from utilisation where a write costs more than a read                                     | `trafficIntensity`                                 | "its own capacity"                             | ratio |
 | spare capacity    | headroom                | The capacity of a node less its throughput                                                                                                               | —                                                  | the meter                                      | rps   |
 | shed threshold    | load-shedding threshold | The utilisation above which a node refuses work and does not queue it                                                                                    | the key `shedAbove`                                | —                                              | ratio |
-| concurrency       | concurrency limit       | The threads or the connections of one replica                                                                                                            | the key `concurrency`                              | "Concurrency per replica"                      | count |
+| concurrency       | concurrency limit       | The threads, the slots, the tickets or the connections of one replica. The text of the registry says "concurrency" for each of them                      | the key `concurrency`                              | "Concurrency per replica (connections)"        | count |
 | threads           | population, N           | The threads of the whole fleet: concurrency times replicas                                                                                               | `threads`                                          | the term `threads`                             | count |
 | servers           | Same, c                 | The requests that one replica works on at one time. Absent a declaration, its rate times its mean service time                                           | `servers`, the key `parallelServers`               | —                                              | count |
 | in flight         | Same, L                 | The requests that a node holds at one time, against its limit                                                                                            | `inFlight`, `inFlightRatio`                        | "in flight"                                    | count |
 | backlog           | queue length, Lq        | The requests in flight beyond the limit, which wait in the queue                                                                                         | `backlog`                                          | "backlog"                                      | count |
-| queue capacity    | buffer size, K          | The most requests that the queue of one replica holds                                                                                                    | the key `queueCapacity`                            | "Max depth"                                    | count |
+| queue capacity    | buffer size, K          | The most requests that the queue of one replica holds                                                                                                    | the key `queueCapacity`                            | "Queue capacity"                               | count |
 | shallow buffer    | finite buffer, M/M/c/K  | The places above the servers of a replica, when its threads and its queue leave 64 or fewer. Bursts fill them, so the node drops requests below its rate | `ShallowBuffer`, `bufferCount`, `getShallowBuffer` | —                                              | count |
 | burst drop        | blocking probability    | The share of the requests that a shallow buffer drops below the rate of its node                                                                         | `getBurstDropShare`                                | —                                              | share |
 | stretch factor    | Same                    | The factor by which queueing stretches the service time of a node that is not full                                                                       | `stretchFactor`                                    | —                                              | ratio |
@@ -131,7 +131,7 @@ more.
 | Term                   | Standard term                    | Meaning                                                                                                                                                                                                                | In code                                                                                        | On screen                          | Unit |
 | ---------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------- | ---- |
 | latency                | Same, response time              | The time from when a request arrives at a node to when the node answers it                                                                                                                                             | `latencyP50Ms`, `latencyP99Ms`                                                                 | "p99"                              | ms   |
-| p50, p99               | percentiles                      | The latency that 50% or 99% of the requests are faster than                                                                                                                                                            | the suffixes `P50Ms` and `P99Ms`                                                               | "p50", "p99"                       | ms   |
+| p50, p99               | percentiles                      | The latency that 50% or 99% of the requests are faster than. "Quantile" names only the function of a share from 0 to 1                                                                                                 | the suffixes `P50Ms` and `P99Ms`                                                               | "p50", "p99"                       | ms   |
 | own work               | service time plus queueing delay | The service time of the node itself. In a node that is not full, the stretch factor stretches it                                                                                                                       | `ownWorkMeanMs`                                                                                | the term `ownWork`                 | ms   |
 | service demand         | Same, D                          | The part of the own work that a request does on a server                                                                                                                                                               | `serviceDemandMeanMs`                                                                          | —                                  | ms   |
 | call wait              | blocked time                     | The time that a request waits on its sync calls, while it keeps its thread                                                                                                                                             | `callWaitP50Ms`, `callWaitP99Ms`, `callWaitMeanMs`                                             | "call wait"                        | ms   |
@@ -211,10 +211,13 @@ drain and the pool wait.
 | `workRps`                                                                                                            | `serviceRps`                                                                  | 4    |
 | `Divergence.utilisation`                                                                                             | `trafficIntensity`                                                            | 6    |
 | "usage", on the node face                                                                                            | "utilisation"                                                                 | 6    |
+| `isWaitEligible`, `waitEligibleEdges`                                                                                | `isAwaited`, `awaitedEdges`                                                   | 4    |
+| "Ceiling", the label of the max replicas                                                                             | "Max replicas"                                                                | 6    |
+| "request type", on the screen and in the text of the rules                                                           | "request class"                                                               | 6    |
 | `congestion`, and the word in other names, as `nodeCongestion`                                                       | `stretchFactor`, as `nodeStretchFactor`                                       | 4    |
 | "congestion" and "queueing factor", in prose                                                                         | "stretch factor"                                                              | 6    |
 | the key `queueDepth`                                                                                                 | the key `queueCapacity`                                                       | 6    |
-| "Max depth", the label of the queue capacity                                                                         | words that say "queue capacity"                                               | 6    |
+| "Max depth", the label of the queue capacity                                                                         | "Queue capacity"                                                              | 6    |
 | `queueDepth`, in the output                                                                                          | `backlog`                                                                     | 6    |
 | `occupancy: { inFlight, limit }`                                                                                     | `inFlight: { count, limit }`                                                  | 6    |
 | "held", on the node face                                                                                             | "in flight"                                                                   | 6    |
@@ -256,16 +259,22 @@ The product owner decided each one on 2026-12-07. On 2026-12-10, a key that is a
 migration reads the old keys. A key that only the registry uses changes with the code, and needs
 no migration, for example `shedAbove` and `baseErrorRate`.
 
-| Today                           | Becomes                            | Where                     |
-| ------------------------------- | ---------------------------------- | ------------------------- |
-| `segments`                      | `requestClasses`                   | The workload and profiles |
-| `rpsPerReplica`                 | `replicaCapacityRps`               | A node's params           |
-| `queueDepth`                    | `queueCapacity`                    | A node's params           |
-| `budget`                        | `budgetShare`                      | The retry of an edge      |
-| `openFraction`                  | `openShare`                        | A circuit breaker         |
-| `shardCount`                    | `shards`                           | A node's params           |
-| `datastore.hot-partition`       | `datastore.hot-shard`              | A rule id                 |
-| `breaker.` and each id after it | `circuit-breaker.` and the same id | Rule ids                  |
+The interview of 2026-12-11 added the last three rows. A renamed rule id stays readable, and
+the reader says that it changed. The rule id `spof.single-instance-store` keeps its name.
+
+| Today                            | Becomes                               | Where                     |
+| -------------------------------- | ------------------------------------- | ------------------------- |
+| `segments`                       | `requestClasses`                      | The workload and profiles |
+| `rpsPerReplica`                  | `replicaCapacityRps`                  | A node's params           |
+| `queueDepth`                     | `queueCapacity`                       | A node's params           |
+| `budget`                         | `budgetShare`                         | The retry of an edge      |
+| `openFraction`                   | `openShare`                           | A circuit breaker         |
+| `shardCount`                     | `shards`                              | A node's params           |
+| `datastore.hot-partition`        | `datastore.hot-shard`                 | A rule id                 |
+| `breaker.` and each id after it  | `circuit-breaker.` and the same id    | Rule ids                  |
+| `rate:`                          | `traffic:`                            | A request class           |
+| `sync.no-timeout-into-saturated` | `sync.without-timeout-into-saturated` | A rule id                 |
+| `fanout.into-loaded-dependency`  | `fan-out.into-loaded-dependency`      | A rule id                 |
 
 These keys follow the rules already: `replicas`, `concurrency`, `errorRate`, `hitRate`, `keySkew`,
 `partitions`, `fanout`, `attempts`, `halfOpenProbes`, `timeoutMs`, `networkMs`, `serviceTimeP50Ms`,
@@ -289,35 +298,39 @@ These keys follow the rules already: `replicas`, `concurrency`, `errorRate`, `hi
 
 ## Registry
 
-Three tables, one for each subject. A term is in one table, and the other tables use it.
+Three tables, one for each subject. A term is in one table, and the other tables use it. The
+product owner decided the names of this section in an interview on 2026-12-11.
 
 ### Files and ids
 
-| Term             | Standard term | Meaning                                                                                        | In code                                       | On screen                    | Unit |
-| ---------------- | ------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------- | ---------------------------- | ---- |
-| component        | —             | One kind of node that the registry defines in one YAML file, for example the SQL Store         | `ComponentDefinition`, `COMPONENT_REGISTRY`   | "Components", in the palette | —    |
-| component id     | —             | The name of the file of a component with no extension, in kebab case, which a design file uses | the field `id`, the key `component` of a node | —                            | —    |
-| archetype        | —             | One of the seven behaviours that a component takes its formulas from                           | `Archetype`                                   | —                            | —    |
-| category         | —             | The group of a component in the palette, as a string that no formula reads                     | `category`                                    | "Storage", "Traffic & Edge"  | —    |
-| rule             | —             | A check in the registry that reports a finding when its condition is true                      | `Rule`, `RULES`                               | —                            | —    |
-| scenario         | —             | A problem that a user can load: a brief, a starter design, a workload and objectives           | `Scenario`, `SCENARIOS`                       | —                            | —    |
-| registry version | FNV-1a hash   | A hash of the component files, which changes when one of the files changes                     | `REGISTRY_VERSION`, `RULES_VERSION`, `fnv1a`  | —                            | —    |
-| index by id      | —             | A map from each id to its item, which stops with an error on a duplicate id                    | `buildIndexById`                              | —                            | —    |
+| Term             | Standard term | Meaning                                                                                                                      | In code                                       | On screen                                  | Unit |
+| ---------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------ | ---- |
+| component        | —             | One kind of node that the registry defines in one YAML file, for example the SQL store                                       | `ComponentDefinition`, `COMPONENT_REGISTRY`   | "Components", in the palette               | —    |
+| rule             | —             | A check in the registry that reports a finding when its condition is true                                                    | `Rule`, `RULES`                               | —                                          | —    |
+| scenario         | —             | A problem that a user can load: a brief, a starter design, a workload and objectives                                         | `Scenario`, `SCENARIOS`                       | —                                          | —    |
+| id               | —             | The name of the file of a component, a rule or a scenario, with no extension. A design file and `kzkt.config.yaml` use it    | the field `id`, the key `component` of a node | the rule id, in the output of `kzkt check` | —    |
+| title            | —             | The name of a component, a rule or a scenario on the screen, in sentence case                                                | the key `title`                               | "SQL store", in the palette                | —    |
+| archetype        | —             | One of the seven behaviours that a component takes its formulas from                                                         | `Archetype`                                   | —                                          | —    |
+| category         | —             | The group of a component in the palette. The file holds a kebab-case id, and the screen shows its label. No formula reads it | `category`                                    | "Storage"                                  | —    |
+| registry version | FNV-1a hash   | A hash of the component files, which changes when one of the files changes                                                   | `REGISTRY_VERSION`, `RULES_VERSION`, `fnv1a`  | —                                          | —    |
+| index by id      | —             | A map from each id to its item, which stops with an error on a duplicate id                                                  | `buildIndexById`                              | —                                          | —    |
 
 ### Declared figures and params
 
-| Term            | Standard term | Meaning                                                                                                      | In code                                                                              | On screen                               | Unit |
-| --------------- | ------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | --------------------------------------- | ---- |
-| baseline        | —             | The figures that a component declares for its own work: service time, concurrency, errors, cost and sharding | `Baseline`, the key `baseline`, `baselineReadersByField`                             | —                                       | —    |
-| capacity        | Same, c·μ     | A request rate, and nothing else, in the text and the labels of the registry                                 | the key `replicaCapacityRps`                                                         | "Capacity per replica"                  | rps  |
-| solver field    | —             | A figure of a component that the solver reads and that a param can change                                    | `SolverField`, `CONFIDENCE_KEY`, `SOLVER_FIELD_DOMAIN`                               | —                                       | —    |
-| confidence tier | —             | How the registry knows a default figure: from a benchmark, a vendor claim, a rule of thumb or an estimate    | `ConfidenceTier`, `"benchmarked"`, `"vendor-claim"`, `"rule-of-thumb"`, `"estimate"` | —                                       | —    |
-| citation        | —             | The source of a figure: its confidence tier, a link and the date when someone read the link                  | `Cited`, `url`, `readOn`                                                             | —                                       | —    |
-| param           | parameter     | A setting of a node that a user can change in the inspector                                                  | `Param`                                                                              | the label of the param                  | —    |
-| label           | —             | The words of a param: the word of the component, then the term of the key in parentheses                     | `label`                                                                              | "Connections per replica (concurrency)" | —    |
-| slider scale    | —             | How the slider of a number param moves: linear or logarithmic                                                | `sliderScale`, `"linear"`, `"log"`                                                   | —                                       | —    |
-| unit            | Same          | The unit of a number param or of an objective                                                                | `Unit`, `"share"`, `"usd-per-month"`                                                 | —                                       | —    |
-| port            | Same          | An input or an output that a component declares by name, which an edge end can name                          | `Port`, the key `ports`                                                              | —                                       | —    |
+| Term            | Standard term | Meaning                                                                                                                                                    | In code                                                                              | On screen                               | Unit |
+| --------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------- | ---- |
+| baseline        | —             | The figures that a component declares for its own work: service time, concurrency, errors, cost and sharding. Their names say "baseline", never "capacity" | `Baseline`, the key `baseline`, `baselineReadersByField`, `CITED_BASELINE_FIELDS`    | —                                       | —    |
+| capacity        | Same, c·μ     | A request rate, and nothing else, in the text and the labels of the registry                                                                               | the key `replicaCapacityRps`                                                         | "Capacity per replica"                  | rps  |
+| pool            | Same          | A word that always takes its noun: a connection pool, a thread pool or a backend pool                                                                      | —                                                                                    | —                                       | —    |
+| solver field    | —             | A figure of a component that the solver reads and that a param can change                                                                                  | `SolverField`, `CONFIDENCE_KEY`, `SOLVER_FIELD_DOMAIN`                               | —                                       | —    |
+| confidence tier | —             | How the registry knows a default figure: from a benchmark, a vendor claim, a rule of thumb or an estimate                                                  | `ConfidenceTier`, `"benchmarked"`, `"vendor-claim"`, `"rule-of-thumb"`, `"estimate"` | —                                       | —    |
+| citation        | —             | The source of a figure: its confidence tier, a link and the date when someone read the link                                                                | `Cited`, `url`, `readOn`                                                             | —                                       | —    |
+| param           | parameter     | A setting of a node that a user can change in the inspector                                                                                                | `Param`                                                                              | the label of the param                  | —    |
+| label           | —             | The words of a param: the term of the key, then the word of the component in parentheses                                                                   | `label`                                                                              | "Concurrency per replica (connections)" | —    |
+| slider scale    | —             | How the slider of a number param moves: linear or logarithmic                                                                                              | `sliderScale`, `"linear"`, `"log"`                                                   | —                                       | —    |
+| unit            | Same          | The unit of a number param or of an objective                                                                                                              | `Unit`, `"share"`, `"usd-per-month"`                                                 | —                                       | —    |
+| port            | Same          | An input or an output that a component declares by name, which an edge end can name                                                                        | `Port`, the key `ports`                                                              | —                                       | —    |
+| kind            | discriminant  | The key that says which variant of a union a record is. Each union uses it                                                                                 | `kind`                                                                               | —                                       | —    |
 
 ### Rules and scenarios
 
@@ -325,7 +338,8 @@ Three tables, one for each subject. A term is in one table, and the other tables
 | ------------------------ | ----------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------ | --------- | ----- |
 | fix                      | —                       | A change that a rule can apply: the field that it sets, and how it calculates the value  | `Fix`, `valueFrom`                         | —         | —     |
 | replicas for utilisation | —                       | The kind of fix that gives the replicas at which a node meets its target utilisation     | `replicasForUtilisation`                   | —         | count |
-| ceiling                  | —                       | In the text of the registry, the pool ceiling or the max replicas, and nothing else      | —                                          | —         | —     |
+| margin factor            | —                       | The number that a timeout fix multiplies the declared percentile by                      | the key `marginFactor`                     | —         | ratio |
+| ceiling                  | —                       | In the text of the registry, the pool ceiling, and nothing else                          | —                                          | —         | —     |
 | limit                    | Same                    | In the text of the registry, each other bound                                            | —                                          | —         | —     |
 | objective                | service level objective | A limit that a scenario grades a design against                                          | `metric`, `op`, `value`, `unit`            | —         | —     |
 | error rate objective     | —                       | An objective on the error rate, as a share from 0 to 1, as each other error rate is      | the metric `errorRate`, the unit `"share"` | a percent | share |
@@ -333,22 +347,35 @@ Three tables, one for each subject. A term is in one table, and the other tables
 
 ### Names that change
 
-| Today                                                                             | Becomes                                                                                         | Step |
-| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---- |
-| `DeclaredCapacity`, and the key `capacity` of a component file                    | `Baseline`, and the key `baseline`                                                              | 4    |
-| `capacityValuesByArchetype`                                                       | `baselineReadersByField`                                                                        | 4    |
-| `capacityForUtilisation`, the kind of fix                                         | `replicasForUtilisation`                                                                        | 4    |
-| `indexById`                                                                       | `buildIndexById`                                                                                | 4    |
-| `scale`, the field of a number param                                              | `sliderScale`                                                                                   | 4    |
-| the confidence tiers "rule_of_thumb" and "vendor_claim"                           | "rule-of-thumb" and "vendor-claim"                                                              | 4    |
-| "ceiling", in the text of the registry, for each other bound                      | "limit"                                                                                         | 5    |
-| the labels of one key, as "Connections per replica" and "Concurrency per replica" | the word of the component, then the term of the key, as "Connections per replica (concurrency)" | 6    |
-| the component ids, as "net.api_gateway"                                           | the name of the file in kebab case, as "api-gateway"                                            | 6    |
-| the unit "usd_month"                                                              | `"usd-per-month"`                                                                               | 6    |
-| the group tag "trust_zone"                                                        | "trust-zone"                                                                                    | 6    |
-| the error rate objective of a scenario, in `"percent"`                            | a share, with a new unit `"share"`                                                              | 6    |
+The column "Plan" gives the plan that makes each rename. Plan 7 changes what a user or a design
+file sees: a screen word, a key or a rule id. Plan 8 changes a name that only the code sees.
 
-The component ids that step 6 renames. One format version renames them, and its migration reads
+| Today                                                                              | Becomes                                                                                         | Plan |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---- |
+| "name", the key of a component                                                     | `title`                                                                                         | 7    |
+| "meta.title", in a component, a rule or a scenario file                            | nothing: no file sets it, and the key goes                                                      | 7    |
+| the titles of the components, in title case, as "SQL Store" and "Message Queue"    | sentence case, as "SQL store" and "Message queue"                                               | 7    |
+| the stored values of a category, as "Traffic & Edge"                               | a kebab-case id, with a label for the screen                                                    | 7    |
+| the labels of one key, as "Connections per replica" and "Concurrency per replica"  | the term of the key, then the word of the component, as "Concurrency per replica (connections)" | 7    |
+| "ceiling", in the text of the registry, for each other bound                       | "limit"                                                                                         | 7    |
+| "Ceiling", in the text of a rule, for the max replicas                             | "Max replicas"                                                                                  | 7    |
+| "threads", "slots" and "tickets", in the text of the registry, for the concurrency | "concurrency"                                                                                   | 7    |
+| "pool", alone, in the text of the registry                                         | "connection pool", "thread pool" or "backend pool"                                              | 7    |
+| "fanout", in a rule id and in prose                                                | "fan-out"                                                                                       | 7    |
+| the component ids, as "net.api_gateway"                                            | the name of the file in kebab case, as "api-gateway"                                            | 7    |
+| the strategy `"round_robin"`                                                       | `"round-robin"`                                                                                 | 7    |
+| the unit "usd_month"                                                               | `"usd-per-month"`                                                                               | 7    |
+| the group tag "trust_zone"                                                         | "trust-zone"                                                                                    | 7    |
+| the error rate objective of a scenario, in `"percent"`                             | a share, with a new unit `"share"`                                                              | 7    |
+| the file of a rule or a scenario, as `breaker-would-trip.yaml`                     | its id, as `circuit-breaker.would-be-tripping.yaml`                                             | 8    |
+| `onCallerBudget`, the key of a rule's edge condition                               | `awaited`                                                                                       | 8    |
+| `margin`, the key of a timeout fix                                                 | `marginFactor`                                                                                  | 8    |
+| `CITED_CAPACITY_FIELDS`, `statedCapacityFields`                                    | `CITED_BASELINE_FIELDS`, `statedBaselineFields`                                                 | 8    |
+| `validateComponent`, `validateRule`, `validateScenario`, `validateAgainst`         | `parseComponent`, `parseRule`, `parseScenario`, `parseWithSchema`                               | 8    |
+| `checkStarters`, `checkSupersession`                                               | `assertStarterIntegrity`, `assertNoSupersessionCycle`                                           | 8    |
+| `loadComponentRegistry`, `loadRuleRegistry`, `loadScenarioRegistry`                | `buildComponentRegistry`, `buildRuleRegistry`, `buildScenarioRegistry`                          | 8    |
+
+The component ids that Plan 7 renames. One format version renames them, and its migration reads
 the old ids.
 
 | Today                | Becomes           |
@@ -378,9 +405,15 @@ the old ids.
 - **A scenario wrote its error rate objective in percent.** Each other error rate is a share from
   0 to 1. The objective becomes a share, and the panel still shows a percent.
 - **The `capacity:` block of a component held more than capacity.** It held service time, errors,
-  cost and sharding. The block becomes `baseline:`, and capacity means only a request rate.
+  cost and sharding. The block became `baseline:`, and capacity means only a request rate.
 - **"Ceiling" had six meanings in the registry.** The text used it for a rate, a concurrency, a
-  shard count and a quota. Only the pool ceiling and the max replicas keep the word.
+  shard count and a quota. Only the pool ceiling keeps the word. The max replicas shows as "Max
+  replicas".
+- **A registry item had three keys for its name.** A component used `name`, a rule and a scenario
+  used `title`, and each file could also set `meta.title`, which no file set. `title` is the one
+  key now.
+- **One fact had three names.** A design file says `awaited`, a rule said `onCallerBudget`, and
+  the solver said `isWaitEligible`. Each one follows the design file.
 
 ## Git provider
 
@@ -485,6 +518,16 @@ moved here on 2026-12-11. A term that a section above already gives is not here 
 | starter     | —             | The system that a scenario gives a user, which runs and has a problem. With none, the board opens on the entry node alone                            | `ScenarioDesignStarter`, the key `starter` | —         | —    |
 | attempt     | —             | One submission of a scenario: a design, its workload, its traffic factor and a time. It holds no result, because a solve gives the same result again | `Attempt`                                  | —         | —    |
 | requirement | —             | A sentence in the brief of a scenario. No check grades it, unlike an objective                                                                       | the key `requirements`                     | —         | —    |
+
+The names of Design and Scenario that the interview of 2026-12-11 changed. The column "Plan" has
+the meaning that it has in the Registry section.
+
+| Today                                                      | Becomes                                              | Plan |
+| ---------------------------------------------------------- | ---------------------------------------------------- | ---- |
+| `buildScenarioSeedDesign`                                  | `buildScenarioStarterDesign`                         | 8    |
+| `costRate`, in the grade of an objective                   | `usdPerCostUnit`                                     | 8    |
+| the metrics "p95", "p99" and "costMonthly" of an objective | "latencyP95Ms", "latencyP99Ms" and "costUsdPerMonth" | 7    |
+| the fallbacks "stale_cache" and "default_value" of an edge | "stale-cache" and "default-value"                    | 7    |
 
 ### Workspace
 

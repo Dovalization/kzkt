@@ -1,5 +1,22 @@
 {
   "CS016": {
+    "packages/kzkt/src/registry/component.ts": {
+      "CITED_CAPACITY_FIELDS": 1,
+      "statedCapacityFields": 1
+    },
+    "packages/kzkt/src/registry/loader.ts": {
+      "loadComponentRegistry": 1,
+      "loadRuleRegistry": 1,
+      "loadScenarioRegistry": 1
+    },
+    "packages/kzkt/src/registry/validate.ts": {
+      "checkStarters": 1,
+      "checkSupersession": 1,
+      "validateAgainst": 1,
+      "validateComponent": 1,
+      "validateRule": 1,
+      "validateScenario": 1
+    },
     "packages/kzkt/src/simulation/output.ts": {
       "bySegment": 3,
       "ceilingTrace": 1,
@@ -72,12 +89,14 @@
     "packages/kzkt/src/simulation/solver/design-index.ts": {
       "segment": 2,
       "toSegmentIds": 1,
+      "waitEligibleEdges": 2,
       "writeSegmentIds": 5
     },
     "packages/kzkt/src/simulation/solver/edge.ts": {
       "attemptBudget": 2,
       "budget": 1,
       "EdgeSegmentLoad": 1,
+      "isWaitEligible": 1,
       "isWriteSegment": 3,
       "segmentId": 12,
       "segmentIds": 1,
