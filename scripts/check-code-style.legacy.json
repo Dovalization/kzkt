@@ -485,7 +485,6 @@
       "edgeTimeoutRate": 1,
       "edgeWaitByQuantile": 1,
       "edgeWaitMs": 1,
-      "forwardedFraction": 1,
       "keptByLevel": 1,
       "knownRetriedWait": 1,
       "unbudgetedMultiplier": 1,
@@ -1289,7 +1288,7 @@
       "bracketUnder(wasOnStep)": 1
     },
     "packages/kzkt/src/simulation/solver/edge.ts": {
-      "forwardedFraction(isWriteSegment)": 1
+      "getForwardedShare(isWriteSegment)": 1
     },
     "packages/kzkt/src/simulation/solver/graph.ts": {
       "classifyStalledOutcome(hasOscillated)": 1,

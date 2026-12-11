@@ -226,7 +226,7 @@ export const breakerOpenFraction = (edge: Edge): number => edge.circuitBreaker?.
  * `isWriteSegment` is required rather than defaulted, so adding a call site is a
  * decision the compiler makes you state.
  */
-export const forwardedFraction = (
+export const getForwardedShare = (
   component: ComponentDefinition | undefined,
   resolved: ResolvedCapacity | undefined,
   isWriteSegment: boolean,
@@ -264,7 +264,7 @@ export function edgeReach(
   if (edge.carries && !edge.carries.includes(segmentId)) return 0;
 
   return (
-    forwardedFraction(sourceComponent, sourceResolved, isWriteSegment) *
+    getForwardedShare(sourceComponent, sourceResolved, isWriteSegment) *
     forSegmentOr<number>(edge.share, segmentId, 1)
   );
 }
@@ -293,7 +293,7 @@ export function edgeContribution(
 ): number {
   if (edge.carries && !edge.carries.includes(segmentId)) return 0;
 
-  const forwarded = forwardedFraction(sourceComponent, sourceResolved, isWriteSegment);
+  const forwarded = getForwardedShare(sourceComponent, sourceResolved, isWriteSegment);
   const fanout = forSegmentOr<number>(edge.fanout, segmentId, 1);
   const share = forSegmentOr<number>(edge.share, segmentId, 1);
 
