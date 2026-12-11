@@ -776,7 +776,7 @@ export const nodeLatencyMs = (
  * below 1 lives on the registry and a node's params can move `rpsPerReplica`
  * and `serviceTimeMs` afterwards.
  */
-const contendedShare = (capacity: ResolvedCapacity): number => {
+const getContendedShare = (capacity: ResolvedCapacity): number => {
   const inFlightAtCapacity = (capacity.rpsPerReplica * capacity.serviceTimeMs.p50) / 1000;
   if (inFlightAtCapacity <= 0) return 1;
 
@@ -829,7 +829,7 @@ export const nodeStretchRatio = (
         ((POISSON_ARRIVAL_VARIABILITY + variability) / 2)
     : parallelQueueingFactor(capacity.parallelServers, utilisation, variability);
 
-  return 1 + contendedShare(capacity) * (inflation - 1);
+  return 1 + getContendedShare(capacity) * (inflation - 1);
 };
 
 /**
