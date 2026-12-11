@@ -157,7 +157,7 @@ function unbudgetedMultiplier(probability: number, attemptBudget: number): numbe
  * call does. That is the direction that makes a budget a real trade rather
  * than free money: it buys back load by spending availability.
  */
-export function residualFailure(
+export function getResidualErrorRate(
   failureRate: number,
   attempts: number,
   retryBudgetShare?: number,

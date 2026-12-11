@@ -489,7 +489,6 @@
       "forwardedFraction": 1,
       "keptByLevel": 1,
       "knownRetriedWait": 1,
-      "residualFailure": 1,
       "unbudgetedMultiplier": 1,
       "worstWaitAt": 1
     },

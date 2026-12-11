@@ -6,8 +6,8 @@ import {
   edgeWaitMs,
   fanoutAmplifiedFailure,
   getAmplification,
+  getResidualErrorRate,
   isWaitEligible,
-  residualFailure,
 } from "kzkt/simulation/solver/edge";
 import {
   exceedance,
@@ -117,27 +117,27 @@ describe("attempt multiplier", () => {
 
 describe("residual failure", () => {
   it("is the raw failure rate when there is no retry", () => {
-    expect(residualFailure(0.3, 1)).toBeCloseTo(0.3, 9);
+    expect(getResidualErrorRate(0.3, 1)).toBeCloseTo(0.3, 9);
   });
 
   it("compounds across attempts", () => {
     // Three independent tries at a 50% failure rate leave one in eight failing.
-    expect(residualFailure(0.5, 3)).toBeCloseTo(0.125, 9);
+    expect(getResidualErrorRate(0.5, 3)).toBeCloseTo(0.125, 9);
   });
 
   it("stays certain when the downstream service is completely down", () => {
     // Retrying something that is not there does not help, and this is what
     // carries that fact upstream into the caller's own error rate.
-    expect(residualFailure(1, 5)).toBeCloseTo(1, 9);
+    expect(getResidualErrorRate(1, 5)).toBeCloseTo(1, 9);
   });
 
   it("is nothing when nothing fails", () => {
-    expect(residualFailure(0, 3)).toBe(0);
+    expect(getResidualErrorRate(0, 3)).toBe(0);
   });
 
   it("only ever falls as the budget grows", () => {
-    expect(residualFailure(0.4, 1)).toBeGreaterThan(residualFailure(0.4, 2));
-    expect(residualFailure(0.4, 2)).toBeGreaterThan(residualFailure(0.4, 3));
+    expect(getResidualErrorRate(0.4, 1)).toBeGreaterThan(getResidualErrorRate(0.4, 2));
+    expect(getResidualErrorRate(0.4, 2)).toBeGreaterThan(getResidualErrorRate(0.4, 3));
   });
 });
 
@@ -161,7 +161,7 @@ describe("a retry budget", () => {
 
   it("changes nothing when absent — every existing figure is this arm", () => {
     expect(getAmplification(0.5, 3, undefined)).toBe(getAmplification(0.5, 3));
-    expect(residualFailure(0.5, 3, undefined)).toBe(residualFailure(0.5, 3));
+    expect(getResidualErrorRate(0.5, 3, undefined)).toBe(getResidualErrorRate(0.5, 3));
   });
 
   it("changes nothing while the failure rate stays under it", () => {
@@ -169,7 +169,7 @@ describe("a retry budget", () => {
     // base and a 25% budget is never reached. A budget does not refuse retries
     // below its own ratio — that is what makes it a budget rather than a cap.
     expect(getAmplification(0.1, 2, 0.25)).toBeCloseTo(1.1, 9);
-    expect(residualFailure(0.1, 2, 0.25)).toBeCloseTo(0.01, 9);
+    expect(getResidualErrorRate(0.1, 2, 0.25)).toBeCloseTo(0.01, 9);
   });
 
   it("holds the multiplier at exactly 1 + budget once it binds", () => {
@@ -183,18 +183,18 @@ describe("a retry budget", () => {
     expect(getAmplification(0.5, 3, 0)).toBe(1);
     // And the failure rate is the single-attempt one, because that is what
     // never retrying means.
-    expect(residualFailure(0.5, 3, 0)).toBeCloseTo(0.5, 9);
+    expect(getResidualErrorRate(0.5, 3, 0)).toBeCloseTo(0.5, 9);
   });
 
   it("buys back load by spending availability, which is the whole trade", () => {
-    const unbudgeted = residualFailure(0.5, 3);
-    const budgeted = residualFailure(0.5, 3, 0.2);
+    const unbudgeted = getResidualErrorRate(0.5, 3);
+    const budgeted = getResidualErrorRate(0.5, 3, 0.2);
 
     // 0.125 unbudgeted; the budget lifts it, and to less than one attempt's
     // 0.5 because most requests still get their retries.
     expect(unbudgeted).toBeCloseTo(0.125, 9);
     expect(budgeted).toBeGreaterThan(unbudgeted);
-    expect(budgeted).toBeLessThan(residualFailure(0.5, 1));
+    expect(budgeted).toBeLessThan(getResidualErrorRate(0.5, 1));
   });
 
   it("is bit-identical to no budget at all, across the whole input space", () => {
@@ -211,8 +211,8 @@ describe("a retry budget", () => {
           ? []
           : [`multiplier at p=${probability} n=${attempts}`]),
         ...(Object.is(
-          residualFailure(probability, attempts, undefined),
-          residualFailure(probability, attempts),
+          getResidualErrorRate(probability, attempts, undefined),
+          getResidualErrorRate(probability, attempts),
         )
           ? []
           : [`residual at p=${probability} n=${attempts}`]),
@@ -230,9 +230,9 @@ describe("a retry budget", () => {
     // move both numbers toward "did not retry".
     const violationsAt = (probability: number, attempts: number, budget: number): string[] => {
       const multiplier = getAmplification(probability, attempts, budget);
-      const residual = residualFailure(probability, attempts, budget);
+      const residual = getResidualErrorRate(probability, attempts, budget);
       const unbudgetedMultiplier = getAmplification(probability, attempts);
-      const unbudgetedResidual = residualFailure(probability, attempts);
+      const unbudgetedResidual = getResidualErrorRate(probability, attempts);
       const at = `p=${probability} n=${attempts} b=${budget}`;
 
       return [
@@ -274,7 +274,7 @@ describe("a retry budget", () => {
       (getAmplification(probability, attempts) - 1);
     const byHand = permitted * probability ** attempts + (1 - permitted) * probability;
 
-    expect(residualFailure(probability, attempts, budget)).toBeCloseTo(byHand, 12);
+    expect(getResidualErrorRate(probability, attempts, budget)).toBeCloseTo(byHand, 12);
   });
 });
 

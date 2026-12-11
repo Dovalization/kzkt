@@ -17,7 +17,7 @@ import {
   edgeRetryBudget,
   edgeWaitByQuantile,
   fanoutAmplifiedFailure,
-  residualFailure,
+  getResidualErrorRate,
 } from "./edge";
 import { toMean, TRACKS } from "./lognormal";
 import { computeContendedShareOfMean, nodeLatencyMs } from "./node";
@@ -672,7 +672,7 @@ export function walkNode(
     const residual = attenuateResidual(
       combineFailures(
         breakerOpenFraction(edge),
-        residualFailure(
+        getResidualErrorRate(
           edgeFailure,
           edgeAttempts(edge, segmentId),
           edgeRetryBudget(edge, segmentId),
