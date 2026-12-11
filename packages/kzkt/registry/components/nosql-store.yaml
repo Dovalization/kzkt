@@ -160,7 +160,8 @@ baseline:
       tier: rule-of-thumb
       note: >-
         Single-digit-millisecond point reads on a warm working set. Generic
-        across engines on purpose — this is a reasoning tool, not a sizing tool.
+        across engines on purpose. A rule-of-thumb figure is for ratios and
+        orderings. To size with it, enter your measured figure in its place.
     serviceTimeMs:
       tier: rule-of-thumb
       note: Point-read latency on a warm cache. Range scans are not modelled.

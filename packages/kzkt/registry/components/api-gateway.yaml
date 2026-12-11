@@ -129,8 +129,9 @@ baseline:
       note: >-
         Well below `net.load_balancer`'s ceiling — auth and policy checks
         cost real CPU per request that pure L4/L7 forwarding never pays.
-        Generic across vendors on purpose, this is a reasoning tool, not a
-        sizing tool.
+        Generic across vendors on purpose. A rule-of-thumb figure is for
+        ratios and orderings. To size with it, enter your measured figure in
+        its place.
     serviceTimeMs:
       tier: rule-of-thumb
       note: >-

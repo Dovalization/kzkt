@@ -101,8 +101,9 @@ baseline:
       note: >-
         One edge point of presence rather than one machine — a CDN's whole
         premise is aggregate capacity no single origin server could match.
-        Generic across providers on purpose, this is a reasoning tool, not a
-        sizing tool.
+        Generic across providers on purpose. A rule-of-thumb figure is for
+        ratios and orderings. To size with it, enter your measured figure in
+        its place.
     serviceTimeMs:
       tier: rule-of-thumb
       note: >-

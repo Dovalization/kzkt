@@ -116,7 +116,8 @@ baseline:
       tier: rule-of-thumb
       note: >-
         Small, indexed OLTP transactions on modest hardware. Generic across
-        engines on purpose — this is a reasoning tool, not a sizing tool.
+        engines on purpose. A rule-of-thumb figure is for ratios and
+        orderings. To size with it, enter your measured figure in its place.
     serviceTimeMs:
       tier: rule-of-thumb
       note: >-

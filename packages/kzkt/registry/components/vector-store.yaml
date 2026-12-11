@@ -144,7 +144,8 @@ baseline:
         A single approximate-nearest-neighbor query against a warm,
         moderately-sized index. Index type and dimensionality swing this by
         an order of magnitude in practice — generic across engines on
-        purpose, this is a reasoning tool, not a sizing tool.
+        purpose. A rule-of-thumb figure is for ratios and orderings. To size
+        with it, enter your measured figure in its place.
     serviceTimeMs:
       tier: rule-of-thumb
       note: >-

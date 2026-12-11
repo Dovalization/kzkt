@@ -140,8 +140,9 @@ baseline:
       note: >-
         A simple term-match query on a warm index. Scoring, aggregations and
         faceting all cost more than this and are not modelled separately —
-        generic across engines on purpose, this is a reasoning tool, not a
-        sizing tool.
+        generic across engines on purpose. A rule-of-thumb figure is for
+        ratios and orderings. To size with it, enter your measured figure in
+        its place.
     serviceTimeMs:
       tier: rule-of-thumb
       note: >-
