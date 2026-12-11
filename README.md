@@ -13,10 +13,11 @@ single points of failure, retry storms, which hop gives way first, and none of
 those need an accurate absolute. Give it your own measured figures and the same
 arithmetic sizes.
 
-Where it still falls short, it says so rather than rounding up. The median is
-overstated by the queueing approximation — in the safe direction, and it feeds
-how busy a node is rather than whether a timeout fires. A hop costs nothing
-until you price it, so a design that has not been told where its services sit is
+Where it still falls short, it says so rather than rounding up. At wide
+parallelism and high load, the queueing approximation can read the median up to
+14% low, in the unsafe direction. It can read the p99 up to 26% high.
+`docs/reference/MODEL.md` §8 lists each known error. A hop costs nothing until
+you price it, so a design that has not been told where its services sit is
 modelled as one rack. And a fleet grows with the load only where you say it
 does; otherwise it sheds, which is what a fixed fleet really does.
 
@@ -53,9 +54,10 @@ Select one and the inspector shows the solver's working: the equation, its named
 terms, and which upstream edges brought the load. Nodes snap to the grid they
 are drawn over, at a step you choose.
 
-**An account is required.** There is no signed-out mode and no local draft —
-`proxy.ts` gates every route rather than degrading gracefully. That reverses an
-earlier decision; `CLAUDE.md` invariant 12 records both.
+**An account is required to keep a design.** A visitor with no account can start
+a design, import a file or open a scenario. The browser tab keeps that work
+until the tab closes. `proxy.ts` gates every other route. `CLAUDE.md` invariant
+12 and ADR-046 record the rule.
 
 **And a design lives in a git repository.** Not a row in a database this project
 runs: a real repository, with objects, refs and an index. One in your browser,
