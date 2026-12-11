@@ -623,10 +623,15 @@ const getExactPow = (base: number, y: number): number => {
   }, POW_ATTEMPTS);
 };
 
+interface TwosSplit {
+  odd: bigint;
+  twos: number;
+}
+
 // ── Exact and midpoint powers ────────────────────────────────────────
 
 /** A positive integer as an odd integer times a power of two. */
-const splitOddPart = (value: bigint, twos = 0): { odd: bigint; twos: number } =>
+const splitOddPart = (value: bigint, twos = 0): TwosSplit =>
   (value & 1n) === 1n ? { odd: value, twos } : splitOddPart(value >> 1n, twos + 1);
 
 /** `⌊√value⌋` for a positive integer, by Newton's method from above. */
