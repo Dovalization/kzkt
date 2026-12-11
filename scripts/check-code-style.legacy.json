@@ -291,12 +291,6 @@
     },
     "src/git-provider/provenance.ts": {
       "migratedFrom": 1
-    },
-    "src/git-provider/storage/github/client.ts": {
-      "status": 1
-    },
-    "src/git-provider/storage/gitlab/client.ts": {
-      "status": 1
     }
   },
   "CS018": {

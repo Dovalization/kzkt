@@ -91,7 +91,7 @@ export function createGithubPort(connection: GitProviderConnection): GitProvider
       // redoing it could not help. A GitHub App with expiring user tokens
       // turned OFF issues no refresh token, so there is nothing to renew and
       // reconnecting really is the only remedy: the answer has to say so.
-      if (installations.outcome === "failed" && installations.status === 401) {
+      if (installations.outcome === "failed" && installations.httpStatusCode === 401) {
         return { kind: "unauthorized" };
       }
       if (installations.outcome !== "ok") return { kind: "unavailable" };

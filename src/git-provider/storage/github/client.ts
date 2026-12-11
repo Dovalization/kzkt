@@ -35,7 +35,7 @@ import { getRetryAfterMs, isRateLimited } from "@/git-provider/rate-limit";
 export type GitHubResult<T> =
   | { outcome: "ok"; data: T }
   | { outcome: "rate-limited"; retryAfterMs: number }
-  | { outcome: "failed"; status: number; message: string };
+  | { outcome: "failed"; httpStatusCode: number; message: string };
 
 export interface GitHubClient {
   /**
@@ -124,7 +124,7 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
           };
         }
         if (!answer.ok) {
-          return { outcome: "failed", status: answer.status, message: answer.statusText };
+          return { outcome: "failed", httpStatusCode: answer.status, message: answer.statusText };
         }
 
         collected.push(...itemsOf(await answer.json()));
