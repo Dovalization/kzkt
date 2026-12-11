@@ -31,6 +31,8 @@ import type { Command } from "kzkt/design/history";
 /** Higher paints in front. Absent is zero, which is what an untouched board is. */
 const getLayer = (design: Design, nodeId: string): number => design.layout?.[nodeId]?.layer ?? 0;
 
+type StackEnd = "front" | "back";
+
 interface Restack {
   commands: Command[];
   label: string;
@@ -43,7 +45,7 @@ const formatNodeCount = (count: number): string =>
  * The moves that put `selection` at one end of the stack, or nothing if it is
  * already there.
  *
- * `toFront` decides which end. Both directions keep the selection's own relative
+ * `end` decides which end of the stack. Both directions keep the selection's own relative
  * order — three nodes brought forward arrive in front in the order they were
  * already in, rather than collapsing onto one layer where document order would
  * silently re-sort them.
@@ -58,7 +60,7 @@ const formatNodeCount = (count: number): string =>
 const planRestack = (
   design: Design,
   selection: { nodes: ReadonlySet<string> },
-  toFront: boolean,
+  end: StackEnd,
 ): Restack | undefined => {
   const placed = buildPlacedNodes(design);
   const moving = placed.filter(({ node }) => selection.nodes.has(node.id));
@@ -66,16 +68,16 @@ const planRestack = (
   // Nothing to be in front OF — a selection of everything is already at both ends.
   if (moving.length === 0 || moving.length === placed.length) return undefined;
 
-  const end = toFront ? placed.slice(-moving.length) : placed.slice(0, moving.length);
-  if (end.every(({ node }) => selection.nodes.has(node.id))) return undefined;
+  const endOfStack =
+    end === "front" ? placed.slice(-moving.length) : placed.slice(0, moving.length);
+  if (endOfStack.every(({ node }) => selection.nodes.has(node.id))) return undefined;
 
   const stayingLayers = placed
     .filter(({ node }) => !selection.nodes.has(node.id))
     .map(({ node }) => getLayer(design, node.id));
 
-  const base = toFront
-    ? Math.max(...stayingLayers) + 1
-    : Math.min(...stayingLayers) - moving.length;
+  const base =
+    end === "front" ? Math.max(...stayingLayers) + 1 : Math.min(...stayingLayers) - moving.length;
 
   return {
     commands: moving.map(({ node, position }, index): Command =>
@@ -85,8 +87,8 @@ const planRestack = (
       // design, say — sideways as a side effect of changing its layer.
       planMove(design, node.id, position, FINEST_STEP, base + index),
     ),
-    label: `${toFront ? "brought" : "sent"} ${formatNodeCount(moving.length)} to the ${
-      toFront ? "front" : "back"
+    label: `${end === "front" ? "brought" : "sent"} ${formatNodeCount(moving.length)} to the ${
+      end
     }`,
   };
 };
@@ -95,10 +97,10 @@ const planRestack = (
 export const planBringToFront = (
   design: Design,
   selection: { nodes: ReadonlySet<string> },
-): Restack | undefined => planRestack(design, selection, true);
+): Restack | undefined => planRestack(design, selection, "front");
 
 /** Behind everything else, keeping the selection's own order. */
 export const planSendToBack = (
   design: Design,
   selection: { nodes: ReadonlySet<string> },
-): Restack | undefined => planRestack(design, selection, false);
+): Restack | undefined => planRestack(design, selection, "back");

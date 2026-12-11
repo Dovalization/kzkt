@@ -629,7 +629,7 @@ is in pixels, and its name ends in `Px`. "Card" is a word of the code only. The 
 | gap          | Same                  | The distance from the edge of one thing to the edge of the next                                         | `COLUMN_GAP`, `ROW_GAP`, `BADGE_GAP`, `gap`                                                                       | —                                | world |
 | clearance    | —                     | The smallest gap that the board keeps between two extents                                               | `MIN_CLEARANCE`, `findCrowdings`                                                                                  | —                                | world |
 | padding      | Same (CSS)            | The space inside a box, between its edge and what it holds                                              | `GROUP_PADDING`, `SELECTION_BOUNDS_PADDING`                                                                       | —                                | world |
-| layer        | paint order           | The drawing order: of a node in a design file, and of the passes that Render draws                      | the key `layer`, `getLayer`, `planBringToFront`, `planSendToBack`, `planReorder`                                  | "Bring to Front", "Send to Back" | count |
+| layer        | paint order           | The drawing order: of a node in a design file, and of the passes that Render draws                      | the key `layer`, `getLayer`, `planBringToFront`, `planSendToBack`, `planRestack`                                  | "Bring to Front", "Send to Back" | count |
 
 ### The camera and the pointer
 
@@ -764,8 +764,7 @@ The column "Plan" has the meaning that it has in the Registry section.
 | "segment", the index of a segment in `picking.ts` and in `store.ts`                         | `segmentIndex`                                                           | 8    |
 | `depths`                                                                                    | `rankByNode`                                                             | 8    |
 | "band", in comments, for a swimlane                                                         | "swimlane"                                                               | 8    |
-| `planRestack`                                                                               | `planReorder`                                                            | 8    |
-| `toFront`, a flag in `planReorder`                                                          | two functions, which `planBringToFront` and `planSendToBack` call        | 8    |
+| `toFront`, a flag in `planRestack`                                                          | `end`, of the type `StackEnd`, with the values `"front"` and `"back"`    | 8    |
 | "low" and "high", "floor" and "ceiling", and "from" and "to", for the ends of an interval   | `min`, `max`                                                             | 8    |
 | `costRate`, `setCostRate`                                                                   | `usdPerCostUnit`, `setUsdPerCostUnit`                                    | 8    |
 | `losing`, `amplifying`                                                                      | `timeoutRate`, `amplification`                                           | 8    |

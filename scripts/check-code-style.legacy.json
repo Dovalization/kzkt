@@ -315,10 +315,6 @@
     "src/board/interaction/edge-release.ts": {
       "fromNode": 1
     },
-    "src/board/interaction/layer-commands.ts": {
-      "planRestack": 1,
-      "toFront": 1
-    },
     "src/board/interaction/node-carrying.ts": {
       "dragNodes": 1,
       "releaseCarry": 1
@@ -933,9 +929,6 @@
     },
     "src/board/interaction/context-target.ts": {
       "getRightClickSelection(insideSelectionBounds)": 1
-    },
-    "src/board/interaction/layer-commands.ts": {
-      "planRestack(toFront)": 1
     },
     "src/board/node-badges.ts": {
       "buildStatusRows(isNodeFailing)": 1
