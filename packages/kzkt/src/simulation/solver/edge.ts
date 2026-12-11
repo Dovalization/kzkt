@@ -1,4 +1,9 @@
-import { declaredValues, forSegment, forSegmentOr, ratesAt } from "./by-segment";
+import {
+  getRatesAt,
+  getRequestClassValue,
+  getRequestClassValueOr,
+  listDeclaredValues,
+} from "./by-segment";
 import { pow } from "./correctly-rounded";
 import { clampRate, EPSILON, exceedance, maxOfN, type Track, TRACKS } from "./lognormal";
 import { fitRetriedWait, isRetried } from "./retry-wait";
@@ -265,7 +270,7 @@ export function getEdgeReach(
 
   return (
     getForwardedShare(sourceComponent, sourceResolved, isWriteSegment) *
-    forSegmentOr<number>(edge.share, segmentId, 1)
+    getRequestClassValueOr<number>(edge.share, segmentId, 1)
   );
 }
 
@@ -294,8 +299,8 @@ export function getEdgeBaseRps(
   if (edge.carries && !edge.carries.includes(segmentId)) return 0;
 
   const forwarded = getForwardedShare(sourceComponent, sourceResolved, isWriteSegment);
-  const fanout = forSegmentOr<number>(edge.fanout, segmentId, 1);
-  const share = forSegmentOr<number>(edge.share, segmentId, 1);
+  const fanout = getRequestClassValueOr<number>(edge.fanout, segmentId, 1);
+  const share = getRequestClassValueOr<number>(edge.share, segmentId, 1);
 
   return servedFromSource * forwarded * fanout * share * (1 - getBreakerOpenShare(edge));
 }
@@ -303,7 +308,7 @@ export function getEdgeBaseRps(
 // ── What one call across this edge costs ───────────────────────────
 
 export const getEdgeAttempts = (edge: Edge, segmentId: string): number =>
-  forSegment<RetryPolicy>(edge.retry, segmentId)?.attempts ?? 1;
+  getRequestClassValue<RetryPolicy>(edge.retry, segmentId)?.attempts ?? 1;
 
 /**
  * The retry budget declared for this segment, or nothing.
@@ -315,7 +320,7 @@ export const getEdgeAttempts = (edge: Edge, segmentId: string): number =>
  * retries on analytics traffic and leave checkout alone.
  */
 export const getEdgeRetryBudgetShare = (edge: Edge, segmentId: string): number | undefined =>
-  forSegment<RetryPolicy>(edge.retry, segmentId)?.budget;
+  getRequestClassValue<RetryPolicy>(edge.retry, segmentId)?.budget;
 
 /**
  * What the wire costs before the target has done anything, in milliseconds.
@@ -345,7 +350,7 @@ export interface LatencyPair {
  * calibration point that matters: a timeout at the p99 fires 1% of the time.
  */
 export const getEdgeTimeoutRate = (edge: Edge, segmentId: string, target: LatencyPair): number => {
-  const timeoutMs = forSegment<number>(edge.timeoutMs, segmentId);
+  const timeoutMs = getRequestClassValue<number>(edge.timeoutMs, segmentId);
   // No timeout means the caller waits forever — a real and common
   // configuration, not a missing value (invariant 6).
   if (timeoutMs === undefined || timeoutMs <= 0) return 0;
@@ -434,7 +439,7 @@ export const getEdgeWaitMsByQuantile = (
   retriedWaits: RetriedWaits,
 ): ((quantile: number) => number) => {
   const { target, failureRate, parallelCalls } = call;
-  const timeoutMs = forSegment<number>(edge.timeoutMs, segmentId);
+  const timeoutMs = getRequestClassValue<number>(edge.timeoutMs, segmentId);
   const attempts = getEdgeAttempts(edge, segmentId);
   const networkMs = getEdgeNetworkMs(edge);
   const rejected = getBreakerOpenShare(edge);
@@ -586,7 +591,7 @@ interface EdgeSegmentLoad {
 const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeSegmentLoad[] => {
   const sourceEntry = designIndex.nodes.get(edge.from.node);
 
-  return [...ratesAt(flow.served, edge.from.node)]
+  return [...getRatesAt(edge.from.node, flow.served)]
     .filter(([segmentId]) => !edge.carries || edge.carries.includes(segmentId))
     .map(([segmentId, servedFromSource]) => {
       const baseRps = getEdgeBaseRps(
@@ -602,10 +607,11 @@ const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeSegme
       const stepWaitMs = flow.stepWaits.get(edge.id) ?? 0;
       const target = {
         p50Ms:
-          (ratesAt(flow.latencyP50ByNodeSegment, edge.to.node).get(segmentId) ?? 0) + stepWaitMs,
-        p99Ms: (ratesAt(flow.latencyByNodeSegment, edge.to.node).get(segmentId) ?? 0) + stepWaitMs,
+          (getRatesAt(edge.to.node, flow.latencyP50ByNodeSegment).get(segmentId) ?? 0) + stepWaitMs,
+        p99Ms:
+          (getRatesAt(edge.to.node, flow.latencyByNodeSegment).get(segmentId) ?? 0) + stepWaitMs,
       };
-      const targetFailure = ratesAt(flow.failureByNodeSegment, edge.to.node).get(segmentId) ?? 0;
+      const targetFailure = getRatesAt(edge.to.node, flow.failureByNodeSegment).get(segmentId) ?? 0;
       const failure = getEdgeErrorRate(edge, segmentId, target, targetFailure);
 
       // A fanned-out edge waits for the slowest of its N parallel calls, so the
@@ -618,7 +624,7 @@ const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeSegme
         {
           target,
           failureRate: failure,
-          parallelCalls: forSegmentOr<number>(edge.fanout, segmentId, 1),
+          parallelCalls: getRequestClassValueOr<number>(edge.fanout, segmentId, 1),
         },
         designIndex.retriedWaits,
       );
@@ -857,7 +863,7 @@ export interface ModelLimit {
 const MODELLED_BACKOFF: RetryPolicy["backoff"][] = ["none", undefined];
 
 const declaresUnmodelledBackoff = (edge: Edge): boolean =>
-  declaredValues<RetryPolicy>(edge.retry).some(
+  listDeclaredValues<RetryPolicy>(edge.retry).some(
     (policy) => !MODELLED_BACKOFF.includes(policy.backoff) || policy.jitter === true,
   );
 

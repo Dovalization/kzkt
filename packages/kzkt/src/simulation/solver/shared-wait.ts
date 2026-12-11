@@ -1,4 +1,4 @@
-import { addSegmentRate, ratesAt, scaledBy, type SegmentRates, totalRate } from "./by-segment";
+import { addSegmentRate, getRatesAt, scaleRates, type SegmentRates, sumRps } from "./by-segment";
 import { STEP_MARGIN } from "./ceiling-search";
 import { type ClosedNetwork, computeClosedNetworkRps } from "./closed-network";
 import { getCapacityAt, getChargedRpsAt } from "./design-index";
@@ -115,8 +115,8 @@ export interface CeilingPass {
 const buildStateBelowStep = (pass: CeilingPass, nodeId: string): RoundState => {
   const { designIndex, walked } = pass;
   const entry = designIndex.nodes.get(nodeId);
-  const offeredHere = ratesAt(walked.offered, nodeId);
-  const offeredTotal = totalRate(offeredHere);
+  const offeredHere = getRatesAt(nodeId, walked.offered);
+  const offeredTotal = sumRps(offeredHere);
   if (!entry || offeredTotal <= 0) return walked;
   const load = getChargedRpsAt(entry, offeredHere, designIndex.writeSegmentIds, offeredTotal);
   const stepLoad = getCapacityAt(entry, offeredTotal).effectiveRps * (1 - STEP_MARGIN);
@@ -124,7 +124,7 @@ const buildStateBelowStep = (pass: CeilingPass, nodeId: string): RoundState => {
 
   return {
     ...walked,
-    offered: new Map([...walked.offered, [nodeId, scaledBy(offeredHere, stepLoad / load)]]),
+    offered: new Map([...walked.offered, [nodeId, scaleRates(offeredHere, stepLoad / load)]]),
   };
 };
 
@@ -177,7 +177,7 @@ export const findSharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
     const entry = designIndex.nodes.get(sharedId);
     const offered = offeredUnderCallers.get(sharedId);
     if (!entry || !offered) return rates;
-    const offeredTotal = totalRate(offered);
+    const offeredTotal = sumRps(offered);
     const charged = getChargedRpsAt(entry, offered, designIndex.writeSegmentIds, offeredTotal);
     const rate = getCapacityAt(entry, offeredTotal).effectiveRps;
     if (charged <= 0) return rates;
@@ -192,7 +192,7 @@ export const findSharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
         .reduce((sum, edge) => sum + pass.getLoadOn(edge, servedRates), 0);
     });
     const callers = callerIds.flatMap((nodeId, index): StepCaller[] => {
-      const servedRps = totalRate(settled.get(nodeId) ?? new Map<string, number>());
+      const servedRps = sumRps(settled.get(nodeId) ?? new Map<string, number>());
       const demandRps = pass.getDemandRpsAt(nodeId);
       if (demandRps === undefined || servedRps <= 0) return [];
       return [

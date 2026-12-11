@@ -1,4 +1,4 @@
-import { ratesAt, totalRateAt } from "./by-segment";
+import { getRatesAt, sumRpsAt } from "./by-segment";
 import { getCapacityAt, getChargedRpsAt, getQueuedServiceRatioAt } from "./design-index";
 import { combineFailures } from "./edge";
 import { computeShallowBuffer } from "./finite-queue";
@@ -41,8 +41,8 @@ export const getNodeIterationTerms = (round: RoundWalk, nodeId: string): NodeRou
 
   const { designIndex, offered, served } = round;
   const entry = designIndex.nodes.get(nodeId);
-  const offeredTotal = totalRateAt(offered, nodeId);
-  const servedTotal = totalRateAt(served, nodeId);
+  const offeredTotal = sumRpsAt(nodeId, offered);
+  const servedTotal = sumRpsAt(nodeId, served);
 
   // The SERVED rate sets the operating point, not the offered one. A shedder
   // refuses work before saturation precisely so the requests it accepts see a
@@ -64,10 +64,10 @@ export const getNodeIterationTerms = (round: RoundWalk, nodeId: string): NodeRou
   // showed at 300% queued as if it were at 75%.
   // scope-simulation-audit N1.
   const chargedServed = entry
-    ? getChargedRpsAt(entry, ratesAt(served, nodeId), designIndex.writeSegmentIds, offeredTotal)
+    ? getChargedRpsAt(entry, getRatesAt(nodeId, served), designIndex.writeSegmentIds, offeredTotal)
     : servedTotal;
   const chargedOffered = entry
-    ? getChargedRpsAt(entry, ratesAt(offered, nodeId), designIndex.writeSegmentIds, offeredTotal)
+    ? getChargedRpsAt(entry, getRatesAt(nodeId, offered), designIndex.writeSegmentIds, offeredTotal)
     : offeredTotal;
   const utilisation =
     running && running.effectiveRps > 0 ? chargedServed / running.effectiveRps : 0;
@@ -141,7 +141,7 @@ export const getNodeIterationTerms = (round: RoundWalk, nodeId: string): NodeRou
   const queuedRatio = entry
     ? getQueuedServiceRatioAt(
         entry,
-        ratesAt(served, nodeId),
+        getRatesAt(nodeId, served),
         designIndex.writeSegmentIds,
         offeredTotal,
       )

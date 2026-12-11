@@ -1,8 +1,8 @@
 export {
   type BySegment,
-  declaredValues,
-  forSegment,
-  forSegmentOr,
+  listDeclaredValues as declaredValues,
+  getRequestClassValue as forSegment,
+  getRequestClassValueOr as forSegmentOr,
   isBySegmentWrapped,
   mergeBySegment,
 } from "./by-segment";

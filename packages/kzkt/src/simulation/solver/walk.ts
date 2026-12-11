@@ -1,4 +1,4 @@
-import { forSegmentOr, ratesAt, type SegmentRates, totalRateAt } from "./by-segment";
+import { getRatesAt, getRequestClassValueOr, type SegmentRates, sumRpsAt } from "./by-segment";
 import {
   type ClosedNetwork,
   computeClosedNetworkRps,
@@ -301,7 +301,7 @@ function walkDownstream(
         {
           target: { p50Ms: result.latencyP50Ms, p99Ms: result.latencyMs },
           failureRate: edgeFailure,
-          parallelCalls: forSegmentOr<number>(edge.fanout, segmentId, 1),
+          parallelCalls: getRequestClassValueOr<number>(edge.fanout, segmentId, 1),
         },
         designIndex.retriedWaits,
       ),
@@ -398,7 +398,7 @@ export const computeHoldingTime = (
     };
   };
 
-  const servedHere = [...ratesAt(round.served, nodeId)].filter(([, rate]) => rate > 0);
+  const servedHere = [...getRatesAt(nodeId, round.served)].filter(([, rate]) => rate > 0);
   const servedTotal = servedHere.reduce((sum, [, rate]) => sum + rate, 0);
   const serviceTime = terms.entry?.resolved.serviceTimeMs;
   const idleMeanMs = toMean(serviceTime?.p50 ?? 0, serviceTime?.p99 ?? 0);
@@ -537,7 +537,7 @@ const computePoolWaitBelowLimit = (
   const { network } = computeHoldingTime(round, nodeId, terms);
   if (!network) return ZERO_POOL_WAIT;
   const replicaCount = terms.threads / resolved.concurrency;
-  const replicaServedRps = totalRateAt(round.served, nodeId) / replicaCount;
+  const replicaServedRps = sumRpsAt(nodeId, round.served) / replicaCount;
   const replicaCeilingRps = computeClosedNetworkRps(network);
   const fullQueueWaitMs =
     Number.isFinite(resolved.queueDepth) && replicaCeilingRps > 0
@@ -686,7 +686,7 @@ export function walkNode(
       ),
       edge.fallback,
     );
-    const fanout = forSegmentOr<number>(edge.fanout, segmentId, 1);
+    const fanout = getRequestClassValueOr<number>(edge.fanout, segmentId, 1);
     // Weighted by reach — law of total probability, since only the requests
     // that made the call can inherit its failure. This is the line that stops
     // a dead store failing the 85% of reads its cache never sent there.

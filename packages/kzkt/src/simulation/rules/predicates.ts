@@ -1,4 +1,4 @@
-import { forSegment } from "../solver/by-segment";
+import { getRequestClassValue } from "../solver/by-segment";
 import { isWaitEligible } from "../solver/edge";
 
 import type { RuleContext } from "./context";
@@ -147,7 +147,7 @@ const declaredOutboundShare = (nodeId: string, context: RuleContext): number | u
     ...arriving.map((segmentId) =>
       outgoing
         .filter((edge) => context.segmentsReaching.get(edge.id)?.has(segmentId) ?? false)
-        .reduce((sum, edge) => sum + (forSegment<number>(edge.share, segmentId) ?? 0), 0),
+        .reduce((sum, edge) => sum + (getRequestClassValue<number>(edge.share, segmentId) ?? 0), 0),
     ),
   );
 };
@@ -237,18 +237,21 @@ const matchesType = (
   ifStated(where.carries, (want) => (Array.isArray(want) ? want : [want]).includes(segmentId)) &&
   ifStated(where.carriesKind, (want) => segmentKinds.get(segmentId) === want) &&
   ifStated(where.fanout, (want) =>
-    matchesPredicate(forSegment<number>(edge.fanout, segmentId), want),
+    matchesPredicate(getRequestClassValue<number>(edge.fanout, segmentId), want),
   ) &&
-  ifStated(where.hasRetry, (want) => (forSegment(edge.retry, segmentId) !== undefined) === want) &&
+  ifStated(
+    where.hasRetry,
+    (want) => (getRequestClassValue(edge.retry, segmentId) !== undefined) === want,
+  ) &&
   ifStated(
     where.hasTimeout,
-    (want) => (forSegment(edge.timeoutMs, segmentId) !== undefined) === want,
+    (want) => (getRequestClassValue(edge.timeoutMs, segmentId) !== undefined) === want,
   ) &&
   // Read off the DOCUMENT rather than the solve, so it fires on a design
   // nobody has run — the arithmetic is `timeoutMs − networkMs` and needs no
   // fixed point to be true.
   ifStated(where.timeoutHeadroomMs, (want) => {
-    const timeoutMs = forSegment<number>(edge.timeoutMs, segmentId);
+    const timeoutMs = getRequestClassValue<number>(edge.timeoutMs, segmentId);
     return timeoutMs !== undefined && matchesPredicate(timeoutMs - (edge.networkMs ?? 0), want);
   });
 

@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 
 import { importTraces } from "kzkt/design/otel-import/import-traces";
 import { loadComponentRegistry } from "kzkt/registry/loader";
-import { declaredValues } from "kzkt/simulation/solver/by-segment";
+import { listDeclaredValues } from "kzkt/simulation/solver/by-segment";
 import { solve } from "kzkt/simulation/solver";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 
@@ -53,7 +53,7 @@ nodes.forEach((node) => {
   );
 });
 edges.forEach((edge) => {
-  const fanout = declaredValues(edge.fanout)[0];
+  const fanout = listDeclaredValues(edge.fanout)[0];
   console.log(
     `  edge ${labelOf(edge.from.node)} → ${labelOf(edge.to.node)} (${edge.mode}${fanout === undefined ? "" : `, fan-out ${fanout.toFixed(2)}`})`,
   );

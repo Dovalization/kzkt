@@ -1,4 +1,4 @@
-import { forSegment, mergeBySegment } from "kzkt/simulation/solver/by-segment";
+import { getRequestClassValue, mergeBySegment } from "kzkt/simulation/solver/by-segment";
 import { describe, expect, it } from "vitest";
 
 import type { RetryPolicy } from "kzkt/design/design";
@@ -21,8 +21,8 @@ describe("mergeBySegment", () => {
     // only the segment being edited.
     const merged = mergeBySegment<number>(3, "read", 5, SEGMENTS);
 
-    expect(forSegment(merged, "read")).toBe(5);
-    expect(forSegment(merged, "write")).toBe(3);
+    expect(getRequestClassValue(merged, "read")).toBe(5);
+    expect(getRequestClassValue(merged, "write")).toBe(3);
   });
 
   it("leaves the other segments alone when the value is already per segment", () => {
@@ -33,8 +33,8 @@ describe("mergeBySegment", () => {
       SEGMENTS,
     );
 
-    expect(forSegment(merged, "read")).toBe(5);
-    expect(forSegment(merged, "write")).toBe(7);
+    expect(getRequestClassValue(merged, "read")).toBe(5);
+    expect(getRequestClassValue(merged, "write")).toBe(7);
   });
 
   it("materialises a declared default instead of carrying it forward", () => {
@@ -47,8 +47,8 @@ describe("mergeBySegment", () => {
       SEGMENTS,
     );
 
-    expect(forSegment(merged, "read")).toBe(5);
-    expect(forSegment(merged, "write")).toBe(9);
+    expect(getRequestClassValue(merged, "read")).toBe(5);
+    expect(getRequestClassValue(merged, "write")).toBe(9);
   });
 
   it("clears one segment without restoring it through a fallback", () => {
@@ -57,8 +57,8 @@ describe("mergeBySegment", () => {
     // reads" and "the old timeout on reads" are not the same edge.
     const merged = mergeBySegment<number>(500, "read", undefined, SEGMENTS);
 
-    expect(forSegment(merged, "read")).toBeUndefined();
-    expect(forSegment(merged, "write")).toBe(500);
+    expect(getRequestClassValue(merged, "read")).toBeUndefined();
+    expect(getRequestClassValue(merged, "write")).toBe(500);
   });
 
   it("returns nothing once every segment is cleared", () => {
@@ -70,15 +70,15 @@ describe("mergeBySegment", () => {
   it("sets a segment on a field nothing declared", () => {
     const merged = mergeBySegment<number>(undefined, "read", 250, SEGMENTS);
 
-    expect(forSegment(merged, "read")).toBe(250);
-    expect(forSegment(merged, "write")).toBeUndefined();
+    expect(getRequestClassValue(merged, "read")).toBe(250);
+    expect(getRequestClassValue(merged, "write")).toBeUndefined();
   });
 
   it("carries object values per segment, not just numbers", () => {
     const merged = mergeBySegment<RetryPolicy>({ attempts: 3 }, "read", { attempts: 5 }, SEGMENTS);
 
-    expect(forSegment(merged, "read")?.attempts).toBe(5);
-    expect(forSegment(merged, "write")?.attempts).toBe(3);
+    expect(getRequestClassValue(merged, "read")?.attempts).toBe(5);
+    expect(getRequestClassValue(merged, "write")?.attempts).toBe(3);
   });
 
   it("ignores a segment the workload no longer declares", () => {
@@ -92,6 +92,6 @@ describe("mergeBySegment", () => {
       SEGMENTS,
     );
 
-    expect(forSegment(merged, "retired")).toBeUndefined();
+    expect(getRequestClassValue(merged, "retired")).toBeUndefined();
   });
 });

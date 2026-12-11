@@ -1,4 +1,4 @@
-import { addSegmentRate, ratesAt, type SegmentRates, totalRate, totalRateAt } from "./by-segment";
+import { addSegmentRate, getRatesAt, type SegmentRates, sumRps, sumRpsAt } from "./by-segment";
 import { getEdgeAttemptedRps, getFirstAttemptLoads, getNextLoads, serveRound } from "./ceiling";
 import { getCapacityAt } from "./design-index";
 import { getScaledReplicas } from "./node";
@@ -148,9 +148,9 @@ const hasConverged = (
   nodeIds: readonly string[],
 ): boolean =>
   nodeIds.every((nodeId) => {
-    const before = ratesAt(offered, nodeId);
+    const before = getRatesAt(nodeId, offered);
 
-    return [...ratesAt(undampedDelta, nodeId)].every(
+    return [...getRatesAt(nodeId, undampedDelta)].every(
       ([segmentId, delta]) =>
         Math.abs(delta) / Math.max(before.get(segmentId) ?? 0, CONVERGENCE_FLOOR_RPS) <
         RELATIVE_CONVERGENCE_EPSILON,
@@ -181,8 +181,8 @@ const hasLatencyConverged = (
   if (!previous) return false;
 
   return cycleNodeIds.every((nodeId) => {
-    const before = ratesAt(previous.latencyByNodeSegment, nodeId);
-    const after = ratesAt(current.latencyByNodeSegment, nodeId);
+    const before = getRatesAt(nodeId, previous.latencyByNodeSegment);
+    const after = getRatesAt(nodeId, current.latencyByNodeSegment);
     const segmentIds = new Set([...before.keys(), ...after.keys()]);
 
     return [...segmentIds].every((segmentId) => {
@@ -272,7 +272,7 @@ const getReplicasAt = (
       .filter(([, entry]) => entry.node.autoscale !== undefined)
       .map(([nodeId, entry]) => [
         nodeId,
-        getScaledReplicas(entry.node, entry.resolved, totalRateAt(offered, nodeId)),
+        getScaledReplicas(entry.node, entry.resolved, sumRpsAt(nodeId, offered)),
       ]),
   );
 
@@ -466,7 +466,7 @@ const toUndampedDelta = (
       (nodeId) =>
         [
           nodeId,
-          getRequestClassDeltas(ratesAt(offered, nodeId), ratesAt(undamped, nodeId)),
+          getRequestClassDeltas(getRatesAt(nodeId, offered), getRatesAt(nodeId, undamped)),
         ] as const,
     ),
   );
@@ -532,11 +532,11 @@ export const classifyStalledOutcome = (
 ): Exclude<SolveStatus, "settled"> => {
   if (hasOscillated) return "oscillating";
 
-  const totalOffered = nodeIds.reduce((sum, nodeId) => sum + totalRateAt(offered, nodeId), 0);
+  const totalOffered = nodeIds.reduce((sum, nodeId) => sum + sumRpsAt(nodeId, offered), 0);
   // Net per node — the growth question is about load still arriving, and a
   // per-segment rebalance that cancels within a node is not growth.
   const totalDelta = previousDelta
-    ? [...previousDelta.values()].reduce((sum, deltas) => sum + Math.abs(totalRate(deltas)), 0)
+    ? [...previousDelta.values()].reduce((sum, deltas) => sum + Math.abs(sumRps(deltas)), 0)
     : 0;
 
   return totalOffered > 0 && totalDelta / totalOffered > GROWTH_THRESHOLD_RATIO
@@ -587,7 +587,7 @@ export const getDivergence = (
 
     // At the load it is actually carrying, so a node whose policy grew it is
     // not reported as the one that diverged when it was the only one keeping up.
-    const offeredHere = totalRateAt(offered, nodeId);
+    const offeredHere = sumRpsAt(nodeId, offered);
     const capacity = getCapacityAt(entry, offeredHere);
     if (capacity.effectiveRps <= 0) return 0;
 
@@ -608,12 +608,12 @@ export const getDivergence = (
     };
   }
 
-  const busiest = findHighestScoring(nodeIds, (nodeId) => totalRateAt(offered, nodeId));
+  const busiest = findHighestScoring(nodeIds, (nodeId) => sumRpsAt(nodeId, offered));
   if (!busiest) return undefined;
 
   // `busiest.score` is its offered total, positive by construction — so this
   // needs no divide-by-zero guard.
-  const movedThisRound = previousDelta ? Math.abs(totalRateAt(previousDelta, busiest.nodeId)) : 0;
+  const movedThisRound = previousDelta ? Math.abs(sumRpsAt(busiest.nodeId, previousDelta)) : 0;
 
   return {
     kind: "growth-per-round",

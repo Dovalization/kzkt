@@ -1,4 +1,4 @@
-import { ratesAt, type SegmentRates } from "./by-segment";
+import { getRatesAt, type SegmentRates } from "./by-segment";
 import { getEdgeBaseRps } from "./edge";
 import { toMean } from "./lognormal";
 import {
@@ -215,7 +215,7 @@ export const findContributorsTo = (
     .flatMap((edge) => {
       const sourceEntry = designIndex.nodes.get(edge.from.node);
 
-      return [...ratesAt(flow.served, edge.from.node)]
+      return [...getRatesAt(edge.from.node, flow.served)]
         .filter(([segmentId]) => !edge.carries || edge.carries.includes(segmentId))
         .map(([segmentId, rate]) => ({
           edgeId: edge.id,

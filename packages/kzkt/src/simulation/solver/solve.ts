@@ -1,5 +1,5 @@
 import { toWriteSegmentIds } from "../workload";
-import { ratesAt, type SegmentRates, totalRate, writeRate } from "./by-segment";
+import { getRatesAt, type SegmentRates, sumRps, writeRate } from "./by-segment";
 import {
   buildDesignIndex,
   canCeilingBind,
@@ -73,9 +73,9 @@ export function solve(
   // reads the settled answer rather than recomputing it.
   const settledNodes = new Map<string, SettledNode>(
     [...designIndex.nodes.entries()].map(([nodeId, entry]) => {
-      const offeredBySegment = ratesAt(flow.offered, nodeId);
-      const servedBySegment = ratesAt(flow.served, nodeId);
-      const offeredRps = totalRate(offeredBySegment);
+      const offeredBySegment = getRatesAt(nodeId, flow.offered);
+      const servedBySegment = getRatesAt(nodeId, flow.served);
+      const offeredRps = sumRps(offeredBySegment);
       const writeRps = writeRate(offeredBySegment, designIndex.writeSegmentIds);
 
       // A write is applied by every replica, so it is charged more than a read
@@ -106,7 +106,7 @@ export function solve(
           servedBySegment,
           offeredRps,
           writeRps,
-          servedRps: totalRate(servedBySegment),
+          servedRps: sumRps(servedBySegment),
           utilisation: capacity.effectiveRps > 0 ? chargedRps / capacity.effectiveRps : 0,
           concurrencyLimit: entry.resolved.concurrency * replicas,
         },
@@ -179,10 +179,10 @@ export function solve(
         latencyMs: getWorstValue(latencyByNodeSegment, nodeId),
         latencyP50Ms: getLatencyP50Ms(nodeId),
         latencySplit: getLatencySplit(nodeId),
-        errorShareByRequestClass: ratesAt(flow.failureByNodeSegment, nodeId),
+        errorShareByRequestClass: getRatesAt(nodeId, flow.failureByNodeSegment),
         failureBreakdownBySegment: flow.failureBreakdownByNodeSegment.get(nodeId) ?? new Map(),
-        latencyBySegment: ratesAt(latencyByNodeSegment, nodeId),
-        latencyP50BySegment: ratesAt(latencyP50ByNodeSegment, nodeId),
+        latencyBySegment: getRatesAt(nodeId, latencyByNodeSegment),
+        latencyP50BySegment: getRatesAt(nodeId, latencyP50ByNodeSegment),
         contributors: findContributorsTo(nodeId, designIndex, flow),
         canCeilingBind: canCeilingBind(designIndex, nodeId),
         isPoolAtLimit: flow.fullPoolNodeIds.includes(nodeId),
@@ -227,7 +227,7 @@ const keepArrivingClasses = <T>(
 ): Map<string, Map<string, T>> =>
   new Map(
     [...byNodeSegment].map(([nodeId, walked]) => {
-      const arriving = ratesAt(offered, nodeId);
+      const arriving = getRatesAt(nodeId, offered);
       const reaching = new Map(
         [...walked].filter(([segmentId]) => (arriving.get(segmentId) ?? 0) > 0),
       );
@@ -246,7 +246,7 @@ const keepArrivingClasses = <T>(
  * go green the moment the slow traffic was declared second.
  */
 const getWorstValue = (byNodeSegment: ReadonlyMap<string, SegmentRates>, nodeId: string): number =>
-  Math.max(0, ...ratesAt(byNodeSegment, nodeId).values());
+  Math.max(0, ...getRatesAt(nodeId, byNodeSegment).values());
 
 /**
  * The worst segment's p95, fitted where it was walked.
@@ -267,8 +267,8 @@ const getWorstLatencyP95Ms = (
   latencyP50ByNodeSegment: ReadonlyMap<string, SegmentRates>,
   nodeId: string,
 ): number => {
-  const p99BySegment = ratesAt(latencyByNodeSegment, nodeId);
-  const p50BySegment = ratesAt(latencyP50ByNodeSegment, nodeId);
+  const p99BySegment = getRatesAt(nodeId, latencyByNodeSegment);
+  const p50BySegment = getRatesAt(nodeId, latencyP50ByNodeSegment);
 
   return Math.max(
     0,
@@ -290,7 +290,7 @@ const buildSystemMetrics = (
   latencyP50ByNodeSegment: ReadonlyMap<string, SegmentRates>,
   failureByNodeSegment: ReadonlyMap<string, SegmentRates>,
 ): SolveResult["system"] => {
-  const totalRps = [...entries.values()].reduce((sum, rates) => sum + totalRate(rates), 0);
+  const totalRps = [...entries.values()].reduce((sum, rates) => sum + sumRps(rates), 0);
 
   // The longest synchronous path from any entry point, which is what a caller
   // actually waits for. Latencies already include downstream, so the entry
@@ -330,7 +330,7 @@ const buildSystemMetrics = (
       const getHighestEntryRps = (byNodeSegment: ReadonlyMap<string, SegmentRates>): number =>
         Math.max(
           0,
-          ...entersAt.map((nodeId) => ratesAt(byNodeSegment, nodeId).get(segmentId) ?? 0),
+          ...entersAt.map((nodeId) => getRatesAt(nodeId, byNodeSegment).get(segmentId) ?? 0),
         );
 
       return [
@@ -358,7 +358,7 @@ const buildSystemMetrics = (
       sum +
       [...rates].reduce(
         (nodeSum, [segmentId, rps]) =>
-          nodeSum + rps * (ratesAt(failureByNodeSegment, nodeId).get(segmentId) ?? 0),
+          nodeSum + rps * (getRatesAt(nodeId, failureByNodeSegment).get(segmentId) ?? 0),
         0,
       ),
     0,

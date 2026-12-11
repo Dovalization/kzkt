@@ -1,5 +1,5 @@
 import { toSegmentEntryRates } from "../workload";
-import { addSegmentRate, type SegmentRates, totalRate, writeRate } from "./by-segment";
+import { addSegmentRate, type SegmentRates, sumRps, writeRate } from "./by-segment";
 import { computeBurstDropShare } from "./finite-queue";
 import {
   type Capacity,
@@ -252,7 +252,7 @@ const getThroughputShare = (
 ): number => {
   if (!entry || entry.resolved.rpsPerReplica <= 0) return 1;
 
-  const offeredTotal = totalRate(rates);
+  const offeredTotal = sumRps(rates);
   const effectiveRps = getCapacityAt(entry, offeredTotal).effectiveRps;
   if (effectiveRps <= 0) return 0;
 
@@ -333,7 +333,7 @@ export const getChargedRpsAt = (
   offeredTotal: number,
 ): number =>
   getChargedRps(
-    totalRate(rates),
+    sumRps(rates),
     writeRate(rates, writeSegmentIds),
     writeChargeMultiplier(
       entry.component?.archetype,
@@ -356,7 +356,7 @@ export const getQueuedServiceRatioAt = (
   offeredTotal: number,
 ): number =>
   getQueuedServiceRatio({
-    offeredRps: totalRate(rates),
+    offeredRps: sumRps(rates),
     writeRps: writeRate(rates, writeSegmentIds),
     replicationFactor: writeCostMultiplier(
       entry.component?.archetype,

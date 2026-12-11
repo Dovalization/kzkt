@@ -27,7 +27,10 @@ export const isBySegmentWrapped = <T>(
 ): value is { bySegment: Record<string, T>; default?: T | undefined } =>
   typeof value === "object" && value !== null && "bySegment" in value;
 
-export function forSegment<T>(value: BySegment<T> | undefined, segmentId: string): T | undefined {
+export function getRequestClassValue<T>(
+  value: BySegment<T> | undefined,
+  segmentId: string,
+): T | undefined {
   if (value === undefined) return undefined;
   if (!isBySegmentWrapped(value)) return value;
 
@@ -35,11 +38,11 @@ export function forSegment<T>(value: BySegment<T> | undefined, segmentId: string
 }
 
 /** The same read with a stated fallback, for the many places absence means one. */
-export const forSegmentOr = <T>(
+export const getRequestClassValueOr = <T>(
   value: BySegment<T> | undefined,
   segmentId: string,
   fallback: T,
-): T => forSegment(value, segmentId) ?? fallback;
+): T => getRequestClassValue(value, segmentId) ?? fallback;
 
 /**
  * Every value declared, regardless of wrapping, with no segment to key on.
@@ -53,7 +56,7 @@ export const forSegmentOr = <T>(
  * Empty means the field is absent — which is what `hasTimeout: false` is
  * asking, and why absence has to be readable rather than merely falsy.
  */
-export const declaredValues = <T>(value: BySegment<T> | undefined): T[] => {
+export const listDeclaredValues = <T>(value: BySegment<T> | undefined): T[] => {
   if (value === undefined) return [];
   if (!isBySegmentWrapped(value)) return [value];
 
@@ -77,7 +80,7 @@ const spreadAcross = <T>(
 ): Record<string, T> =>
   Object.fromEntries(
     segmentIds
-      .map((segmentId) => [segmentId, forSegment(value, segmentId)] as const)
+      .map((segmentId) => [segmentId, getRequestClassValue(value, segmentId)] as const)
       .filter((entry): entry is readonly [string, T] => entry[1] !== undefined),
   );
 
@@ -125,7 +128,7 @@ export function mergeBySegment<T>(
 export type SegmentRates = Map<string, number>;
 
 /** Every segment's rate in the map, summed to one number. */
-export const totalRate = (rates: SegmentRates): number => {
+export const sumRps = (rates: SegmentRates): number => {
   const total = { rps: 0 };
   rates.forEach((rate) => {
     total.rps += rate;
@@ -153,15 +156,17 @@ export const writeRate = (rates: SegmentRates, writeSegmentIds: ReadonlySet<stri
  * — naming the absent case at every read of a value that is always there. A
  * node nothing reaches carries nothing, which is the same answer.
  */
-export const ratesAt = (byNode: ReadonlyMap<string, SegmentRates>, nodeId: string): SegmentRates =>
-  byNode.get(nodeId) ?? new Map<string, number>();
+export const getRatesAt = (
+  nodeId: string,
+  byNode: ReadonlyMap<string, SegmentRates>,
+): SegmentRates => byNode.get(nodeId) ?? new Map<string, number>();
 
 /** Every segment's rate at one node, summed. `0` for a node nothing reaches. */
-export const scaledBy = (rates: SegmentRates, factor: number): SegmentRates =>
+export const scaleRates = (rates: SegmentRates, factor: number): SegmentRates =>
   new Map([...rates].map(([segmentId, rate]) => [segmentId, rate * factor]));
 
-export const totalRateAt = (byNode: ReadonlyMap<string, SegmentRates>, nodeId: string): number =>
-  totalRate(ratesAt(byNode, nodeId));
+export const sumRpsAt = (nodeId: string, byNode: ReadonlyMap<string, SegmentRates>): number =>
+  sumRps(getRatesAt(nodeId, byNode));
 
 /** Adds `amount` to one segment's entry in `rates`, starting from `0` if it has none yet. */
 export const addSegmentRate = (rates: SegmentRates, segmentId: string, amount: number): void => {

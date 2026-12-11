@@ -38,8 +38,6 @@
       "addSegmentRate": 1,
       "bySegment": 2,
       "BySegment": 1,
-      "forSegment": 1,
-      "forSegmentOr": 1,
       "isBySegmentWrapped": 1,
       "mergeBySegment": 1,
       "segmentId": 6,
@@ -371,15 +369,6 @@
     "packages/kzkt/src/simulation/rules/reach.ts": {
       "outgoingEdgesByNode": 1,
       "segmentReach": 1
-    },
-    "packages/kzkt/src/simulation/solver/by-segment.ts": {
-      "declaredValues": 1,
-      "forSegment": 1,
-      "forSegmentOr": 1,
-      "ratesAt": 1,
-      "scaledBy": 1,
-      "totalRate": 1,
-      "totalRateAt": 1
     },
     "packages/kzkt/src/simulation/solver/ceiling.ts": {
       "ceilingBelow": 1
