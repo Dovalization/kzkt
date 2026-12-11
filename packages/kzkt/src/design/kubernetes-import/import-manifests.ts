@@ -34,7 +34,7 @@ const NOT_PLACED = {
   unknownImage: "No component matches the image. Add these by hand.",
 } as const;
 
-const skippedUnread = ({ kind, name, isOfReadKind }: UnreadObject): Skipped => {
+const buildSkippedUnread = ({ kind, name, isOfReadKind }: UnreadObject): Skipped => {
   const reason = isOfReadKind
     ? NOT_PLACED.absentFields
     : kind === "DaemonSet"
@@ -53,7 +53,7 @@ interface DirectedEdge extends InferredWorkloadEdge {
 const isIngress = (resource: K8sResource): resource is K8sIngressResource =>
   resource.kind === "Ingress";
 
-const ingressBackendServiceNames = (resources: readonly K8sResource[]): string[] =>
+const findBackendServiceNames = (resources: readonly K8sResource[]): string[] =>
   resources
     .filter(isIngress)
     .flatMap((ingress) => ingress.spec.rules ?? [])
@@ -69,8 +69,8 @@ const isExposedService = (resource: K8sResource): resource is K8sServiceResource
  * An `Ingress` that names a Service states it. With no Ingress, a Service of
  * type `LoadBalancer` or `NodePort` states it.
  */
-const exposedWorkloads = (resources: readonly K8sResource[]): K8sWorkloadResource[] => {
-  const viaIngress = ingressBackendServiceNames(resources).flatMap((name) =>
+const findExposedWorkloads = (resources: readonly K8sResource[]): K8sWorkloadResource[] => {
+  const viaIngress = findBackendServiceNames(resources).flatMap((name) =>
     findWorkloadsFor(name, resources),
   );
   if (viaIngress.length > 0) return [...new Set(viaIngress)];
@@ -84,7 +84,7 @@ const exposedWorkloads = (resources: readonly K8sResource[]): K8sWorkloadResourc
   ];
 };
 
-const reachableWorkloads = (
+const collectReachableWorkloads = (
   frontier: readonly K8sWorkloadResource[],
   reached: ReadonlySet<K8sWorkloadResource>,
   edges: readonly InferredWorkloadEdge[],
@@ -99,14 +99,14 @@ const reachableWorkloads = (
 
   return next.length === 0
     ? reached
-    : reachableWorkloads(next, new Set([...reached, ...next]), edges);
+    : collectReachableWorkloads(next, new Set([...reached, ...next]), edges);
 };
 
 /** How many workloads the calls and the messages of a workload reach. */
 const countReachable = (
   start: K8sWorkloadResource,
   edges: readonly InferredWorkloadEdge[],
-): number => reachableWorkloads([start], new Set([start]), edges).size - 1;
+): number => collectReachableWorkloads([start], new Set([start]), edges).size - 1;
 
 /**
  * Where the client enters, and whether that is a guess.
@@ -118,12 +118,12 @@ const countReachable = (
  * workloads, and the first of those in the order of the manifests.
  * Phase 57, decision 10.
  */
-const frontDoor = (
+const findFrontDoor = (
   resources: readonly K8sResource[],
   edges: readonly InferredWorkloadEdge[],
   placed: readonly K8sWorkloadResource[],
 ): { workloads: K8sWorkloadResource[]; isAssumed: boolean } => {
-  const stated = exposedWorkloads(resources).filter((workload) => placed.includes(workload));
+  const stated = findExposedWorkloads(resources).filter((workload) => placed.includes(workload));
   if (stated.length > 0) return { workloads: stated, isAssumed: false };
 
   const hasCaller = new Set(edges.map((edge) => edge.to));
@@ -153,7 +153,7 @@ const frontDoor = (
  * mode. A call to a store is synchronous with no mark, because a store answers.
  * Phase 57, decisions 12 and 13.
  */
-const directedEdges = (
+const buildDirectedEdges = (
   references: readonly InferredWorkloadEdge[],
   roleByWorkload: ReadonlyMap<K8sWorkloadResource, WorkloadComponent["role"]>,
   calledFromOutside: ReadonlySet<K8sWorkloadResource>,
@@ -177,7 +177,11 @@ const directedEdges = (
   });
 };
 
-const passThroughEdge = (idFactory: () => string, fromNodeId: string, toNodeId: string): Edge => ({
+const buildPassThroughEdge = (
+  idFactory: () => string,
+  fromNodeId: string,
+  toNodeId: string,
+): Edge => ({
   id: idFactory(),
   from: { node: fromNodeId },
   to: { node: toNodeId },
@@ -213,7 +217,7 @@ export function importManifests(
 
   const nodeIdByWorkload = new Map<K8sWorkloadResource, string>();
   const roleByWorkload = new Map<K8sWorkloadResource, WorkloadComponent["role"]>();
-  const skipped: Skipped[] = unread.map(skippedUnread);
+  const skipped: Skipped[] = unread.map(buildSkippedUnread);
   const nodes: NodeInstance[] = [];
 
   workloads.forEach((workload) => {
@@ -243,10 +247,10 @@ export function importManifests(
     });
   });
 
-  const inferredEdges = directedEdges(
+  const inferredEdges = buildDirectedEdges(
     inferEdges(resources),
     roleByWorkload,
-    new Set(exposedWorkloads(resources)),
+    new Set(findExposedWorkloads(resources)),
   );
   const workloadEdges: Edge[] = inferredEdges.flatMap((inferred) => {
     const fromNodeId = nodeIdByWorkload.get(inferred.from);
@@ -257,7 +261,7 @@ export function importManifests(
 
     return [
       {
-        ...passThroughEdge(idFactory, fromNodeId, toNodeId),
+        ...buildPassThroughEdge(idFactory, fromNodeId, toNodeId),
         mode: inferred.mode,
         ...(inferred.provenance ? { provenance: inferred.provenance } : {}),
       },
@@ -265,14 +269,14 @@ export function importManifests(
   });
 
   const clientNodeId = idFactory();
-  const entry = frontDoor(resources, inferredEdges, [...nodeIdByWorkload.keys()]);
+  const entry = findFrontDoor(resources, inferredEdges, [...nodeIdByWorkload.keys()]);
   const entryEdges: Edge[] = entry.workloads.flatMap((workload) => {
     const targetNodeId = nodeIdByWorkload.get(workload);
     if (!targetNodeId) return [];
 
     return [
       {
-        ...passThroughEdge(idFactory, clientNodeId, targetNodeId),
+        ...buildPassThroughEdge(idFactory, clientNodeId, targetNodeId),
         ...(entry.isAssumed ? { provenance: { to: ASSUMED } } : {}),
       },
     ];

@@ -297,15 +297,6 @@
     "packages/kzkt/src/cli/solve-report.ts": {
       "cell": 1
     },
-    "packages/kzkt/src/design/kubernetes-import/import-manifests.ts": {
-      "directedEdges": 1,
-      "exposedWorkloads": 1,
-      "frontDoor": 1,
-      "ingressBackendServiceNames": 1,
-      "passThroughEdge": 1,
-      "reachableWorkloads": 1,
-      "skippedUnread": 1
-    },
     "packages/kzkt/src/primitives.ts": {
       "bySegment": 1
     },
