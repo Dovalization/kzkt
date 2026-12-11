@@ -49,14 +49,14 @@ const APPEAR_MS = 90;
  * bounds the EASE, not the dots — a card with more draws them all and eases the
  * first twenty, which is a case nobody will see and a loop that cannot run away.
  */
-const FOCUS_SLOTS = 20;
+const MAX_FOCUSED_DOTS = 20;
 
 /** No card but the addressed one has a dot focused, and they all share this. */
-export const NO_PORT_FOCUS: ReadonlyMap<number, number> = new Map();
+export const EMPTY_DOT_FOCUS: ReadonlyMap<number, number> = new Map();
 
-export interface PortFocusFrame {
+export interface DotFocusFrame {
   /** How addressed each dot on the focused card is, keyed by candidate index. */
-  focusOn: (nodeId: string) => ReadonlyMap<number, number>;
+  buildDotFocus: (nodeId: string) => ReadonlyMap<number, number>;
   /** How far a card's dots have arrived, 0 when it is not offering any. */
   appearance: (nodeId: string) => number;
   /** The card the focus values describe, held until they settle back to zero. */
@@ -65,11 +65,11 @@ export interface PortFocusFrame {
   isMoving: boolean;
 }
 
-export interface PortFocusInput {
+export interface DotFocusInput {
   /** Milliseconds since the previous frame of any kind, already clamped. */
-  delta: number;
+  deltaMs: number;
   /** The dot the pointer addresses, however it came to be addressed. */
-  addressed: AimedPort | undefined;
+  aimedPort: AimedPort | undefined;
   /** The candidates a card offers, in the order they are drawn. */
   toCandidates: (nodeId: string) => readonly { side: EdgeSide; point: Point }[];
   /** Which cards are offering dots at all. */
@@ -86,16 +86,16 @@ export interface PortFocusInput {
  * slots and would name none of them in particular — which is one of the reasons
  * the treatment does not run then. `board-view`.
  */
-const addressedIndex = (
-  addressed: AimedPort,
+const findAddressedIndex = (
+  aimedPort: AimedPort,
   candidates: readonly { side: EdgeSide; point: Point }[],
-): number => candidates.findIndex(({ side }) => side === addressed.side);
+): number => candidates.findIndex(({ side }) => side === aimedPort.side);
 
 /** One value stepped toward its target, and whether it has further to go. */
-const toward = (current: number, target: number, step: number): number =>
+const getSteppedValue = (current: number, target: number, step: number): number =>
   current < target ? Math.min(target, current + step) : Math.max(target, current - step);
 
-export const createPortFocus = () => {
+export const createDotFocus = () => {
   const focus = new Map<number, number>();
   const fade = new Map<string, number>();
   /*
@@ -108,39 +108,39 @@ export const createPortFocus = () => {
 
   return {
     step: ({
-      delta,
-      addressed,
+      deltaMs,
+      aimedPort,
       toCandidates,
       offering,
       present,
-    }: PortFocusInput): PortFocusFrame => {
-      const wanted = addressed ? addressedIndex(addressed, toCandidates(addressed.nodeId)) : -1;
+    }: DotFocusInput): DotFocusFrame => {
+      const wanted = aimedPort ? findAddressedIndex(aimedPort, toCandidates(aimedPort.nodeId)) : -1;
 
       const isStillEasing = [...focus.values()].some((at) => at > 0);
-      if (addressed) held.node = addressed.nodeId;
+      if (aimedPort) held.node = aimedPort.nodeId;
       else if (!isStillEasing) held.node = undefined;
 
-      const focusStep = delta / FOCUS_MS;
-      const isSettling = Array.from({ length: FOCUS_SLOTS }, (_, slot) => {
+      const focusStep = deltaMs / FOCUS_MS;
+      const isSettling = Array.from({ length: MAX_FOCUSED_DOTS }, (_, slot) => {
         const target = slot === wanted ? 1 : 0;
         const current = focus.get(slot) ?? 0;
         if (current === target) return false;
 
-        const next = toward(current, target, focusStep);
+        const next = getSteppedValue(current, target, focusStep);
         if (next === 0) focus.delete(slot);
         else focus.set(slot, next);
 
         return next !== target;
       }).some(Boolean);
 
-      const appearStep = delta / APPEAR_MS;
+      const appearStep = deltaMs / APPEAR_MS;
       const isArriving = present
         .map((id) => {
           const target = offering.has(id) ? 1 : 0;
           const current = fade.get(id) ?? 0;
           if (current === target) return false;
 
-          const next = toward(current, target, appearStep);
+          const next = getSteppedValue(current, target, appearStep);
           // Dropped at zero rather than left at it, so the map holds the cards
           // showing dots and not every card ever pointed at.
           if (next === 0) fade.delete(id);
@@ -151,7 +151,7 @@ export const createPortFocus = () => {
         .some(Boolean);
 
       return {
-        focusOn: (nodeId) => (held.node === nodeId ? focus : NO_PORT_FOCUS),
+        buildDotFocus: (nodeId) => (held.node === nodeId ? focus : EMPTY_DOT_FOCUS),
         appearance: (nodeId) => fade.get(nodeId) ?? 0,
         focusedNode: held.node,
         isMoving: isSettling || isArriving,
@@ -160,7 +160,7 @@ export const createPortFocus = () => {
 
     /** The addressed dot's own eased value, for the glyph that rides it. */
     grownSlot: (): { slot: number; focus: number } | undefined =>
-      Array.from({ length: FOCUS_SLOTS }, (_, slot) => ({
+      Array.from({ length: MAX_FOCUSED_DOTS }, (_, slot) => ({
         slot,
         focus: focus.get(slot) ?? 0,
       })).find(({ focus: at }) => at > 0.01),

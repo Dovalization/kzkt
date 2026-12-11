@@ -23,8 +23,8 @@ import { type ScreenRect } from "@/board/picking";
 import { DOT_RADIUS } from "@/board/port-geometry";
 import { type Camera, createProjector, DEFAULT_CAMERA } from "@/board/projection";
 
+import { createDotFocus } from "./animation/dot-focus";
 import { easeOutBack } from "./animation/easing";
-import { createPortFocus } from "./animation/port-focus";
 import { renderBoard } from "./board-layer";
 import { type EdgeLabel, renderEdgeLabels } from "./edge-labels";
 import { edgeBadges, renderEdges } from "./edge-layer";
@@ -377,7 +377,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
    * Everything else drawn here is handed over by `board.tsx`; these two ease per
    * frame off a wall clock, so they are held beside the loop rather than in it.
    */
-  const portFocus = createPortFocus();
+  const portFocus = createDotFocus();
   const growIcons = new Container();
   const growPool = new Map<string, PooledIcon>();
   world.addChild(
@@ -673,8 +673,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     );
 
     const eased = portFocus.step({
-      delta: hoverDelta,
-      addressed: addressedPort,
+      deltaMs: hoverDelta,
+      aimedPort: addressedPort,
       toCandidates: toCandidates,
       offering,
       present: renderables.map(({ id }) => id),
@@ -732,7 +732,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
             // The card whose dots are eased, and how far each has come.
             // `focusedSide` above decides WHICH dot; this hands the whole card
             // its four values, so the three receding recede on the same frame.
-            portFocus: eased.focusOn(renderable.id),
+            portFocus: eased.buildDotFocus(renderable.id),
             appearance,
           },
         ];

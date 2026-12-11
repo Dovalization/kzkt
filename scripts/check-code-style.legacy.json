@@ -583,10 +583,8 @@
       "rejectReadOnly": 1,
       "repointedWorkload": 1
     },
-    "src/render/animation/port-focus.ts": {
-      "addressedIndex": 1,
-      "appearance": 1,
-      "toward": 1
+    "src/render/animation/dot-focus.ts": {
+      "appearance": 1
     },
     "src/render/board-view.ts": {
       "away": 1,
