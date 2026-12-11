@@ -359,40 +359,41 @@ product owner decided the names of this section in an interview on 2026-12-11.
 
 ### Names that change
 
-The column "Plan" gives the plan that makes each rename. Plan 7 changes what a user or a design
-file sees: a screen word, a key or a rule id. Plan 8 changes a name that only the code sees.
+The column "Step" gives the step of Phase 61 that makes each rename. Step 6 changes what a user
+or a design file sees: a screen word, a key or a rule id. Step 4 changes a name that only the code
+sees.
 
-| Today                                                                                                                                      | Becomes                                                                                         | Plan |
+| Today                                                                                                                                      | Becomes                                                                                         | Step |
 | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- | ---- |
-| "name", the key of a component                                                                                                             | `title`                                                                                         | 7    |
-| "meta.title", in a component, a rule or a scenario file                                                                                    | nothing: no file sets it, and the key goes                                                      | 7    |
-| the titles of the components, in title case, as "SQL Store" and "Message Queue"                                                            | sentence case, as "SQL store" and "Message queue"                                               | 7    |
-| the stored values of a category, as "Traffic & Edge"                                                                                       | a kebab-case id, with a label for the screen                                                    | 7    |
-| the labels of one key, as "Connections per replica" and "Concurrency per replica"                                                          | the term of the key, then the word of the component, as "Concurrency per replica (connections)" | 7    |
-| "ceiling", in the text of the registry, for each other bound                                                                               | "limit"                                                                                         | 7    |
-| "Ceiling", in the text of a rule, for the max replicas                                                                                     | "Max replicas"                                                                                  | 7    |
-| "threads", "slots" and "tickets", in the text of the registry, for the concurrency                                                         | "concurrency"                                                                                   | 7    |
-| "pool", alone, in the text of the registry                                                                                                 | "connection pool", "thread pool" or "backend pool"                                              | 7    |
-| "Upstream" and "Downstream calls", the labels of a port                                                                                    | "Callers" for an input, "Calls" for an output                                                   | 7    |
-| "upstream" and "downstream", in the text of the registry                                                                                   | words that say who calls whom                                                                   | 7    |
-| "latency budget", for the sum of the hops on a path                                                                                        | "path latency"                                                                                  | 7    |
-| a confidence note with a history, the name of an internal document, a teaching aim, a key of the code or a claim that the product reversed | a note that says only what the figure rests on                                                  | 7    |
-| "fanout", in a rule id and in prose                                                                                                        | "fan-out"                                                                                       | 7    |
-| the component ids, as "net.api_gateway"                                                                                                    | the name of the file in kebab case, as "api-gateway"                                            | 7    |
-| the strategy `"round_robin"`                                                                                                               | `"round-robin"`                                                                                 | 7    |
-| the unit "usd_month"                                                                                                                       | `"usd-per-month"`                                                                               | 7    |
-| the group tag "trust_zone"                                                                                                                 | "trust-zone"                                                                                    | 7    |
-| the error rate objective of a scenario, in `"percent"`                                                                                     | a share, with a new unit `"share"`                                                              | 7    |
-| the file of a rule or a scenario, as `breaker-would-trip.yaml`                                                                             | its id, as `circuit-breaker.would-be-tripping.yaml`                                             | 8    |
-| `onCallerBudget`, the key of a rule's edge condition                                                                                       | `awaited`                                                                                       | 8    |
-| `margin`, the key of a timeout fix                                                                                                         | `marginFactor`                                                                                  | 8    |
-| `capacitySearch`, the kind of fix                                                                                                          | `scaleOutSearch`                                                                                | 8    |
-| `CITED_CAPACITY_FIELDS`, `statedCapacityFields`                                                                                            | `CITED_BASELINE_FIELDS`, `statedBaselineFields`                                                 | 8    |
-| `validateComponent`, `validateRule`, `validateScenario`, `validateAgainst`                                                                 | `parseComponent`, `parseRule`, `parseScenario`, `parseWithSchema`                               | 8    |
-| `checkStarters`, `checkSupersession`                                                                                                       | `assertStarterIntegrity`, `assertNoSupersessionCycle`                                           | 8    |
-| `loadComponentRegistry`, `loadRuleRegistry`, `loadScenarioRegistry`                                                                        | `buildComponentRegistry`, `buildRuleRegistry`, `buildScenarioRegistry`                          | 8    |
+| "name", the key of a component                                                                                                             | `title`                                                                                         | 6    |
+| "meta.title", in a component, a rule or a scenario file                                                                                    | nothing: no file sets it, and the key goes                                                      | 6    |
+| the titles of the components, in title case, as "SQL Store" and "Message Queue"                                                            | sentence case, as "SQL store" and "Message queue"                                               | 6    |
+| the stored values of a category, as "Traffic & Edge"                                                                                       | a kebab-case id, with a label for the screen                                                    | 6    |
+| the labels of one key, as "Connections per replica" and "Concurrency per replica"                                                          | the term of the key, then the word of the component, as "Concurrency per replica (connections)" | 6    |
+| "ceiling", in the text of the registry, for each other bound                                                                               | "limit"                                                                                         | 6    |
+| "Ceiling", in the text of a rule, for the max replicas                                                                                     | "Max replicas"                                                                                  | 6    |
+| "threads", "slots" and "tickets", in the text of the registry, for the concurrency                                                         | "concurrency"                                                                                   | 6    |
+| "pool", alone, in the text of the registry                                                                                                 | "connection pool", "thread pool" or "backend pool"                                              | 6    |
+| "Upstream" and "Downstream calls", the labels of a port                                                                                    | "Callers" for an input, "Calls" for an output                                                   | 6    |
+| "upstream" and "downstream", in the text of the registry                                                                                   | words that say who calls whom                                                                   | 6    |
+| "latency budget", for the sum of the hops on a path                                                                                        | "path latency"                                                                                  | 6    |
+| a confidence note with a history, the name of an internal document, a teaching aim, a key of the code or a claim that the product reversed | a note that says only what the figure rests on                                                  | 6    |
+| "fanout", in a rule id and in prose                                                                                                        | "fan-out"                                                                                       | 6    |
+| the component ids, as "net.api_gateway"                                                                                                    | the name of the file in kebab case, as "api-gateway"                                            | 6    |
+| the strategy `"round_robin"`                                                                                                               | `"round-robin"`                                                                                 | 6    |
+| the unit "usd_month"                                                                                                                       | `"usd-per-month"`                                                                               | 6    |
+| the group tag "trust_zone"                                                                                                                 | "trust-zone"                                                                                    | 6    |
+| the error rate objective of a scenario, in `"percent"`                                                                                     | a share, with a new unit `"share"`                                                              | 6    |
+| the file of a rule or a scenario, as `breaker-would-trip.yaml`                                                                             | its id, as `circuit-breaker.would-be-tripping.yaml`                                             | 4    |
+| `onCallerBudget`, the key of a rule's edge condition                                                                                       | `awaited`                                                                                       | 4    |
+| `margin`, the key of a timeout fix                                                                                                         | `marginFactor`                                                                                  | 4    |
+| `capacitySearch`, the kind of fix                                                                                                          | `scaleOutSearch`                                                                                | 4    |
+| `CITED_CAPACITY_FIELDS`, `statedCapacityFields`                                                                                            | `CITED_BASELINE_FIELDS`, `statedBaselineFields`                                                 | 4    |
+| `validateComponent`, `validateRule`, `validateScenario`, `validateAgainst`                                                                 | `parseComponent`, `parseRule`, `parseScenario`, `parseWithSchema`                               | 4    |
+| `checkStarters`, `checkSupersession`                                                                                                       | `assertStarterIntegrity`, `assertNoSupersessionCycle`                                           | 4    |
+| `loadComponentRegistry`, `loadRuleRegistry`, `loadScenarioRegistry`                                                                        | `buildComponentRegistry`, `buildRuleRegistry`, `buildScenarioRegistry`                          | 4    |
 
-The component ids that Plan 7 renames. They change in the format `kzkt/design@1`, and `kzkt fmt`
+The component ids that step 6 renames. They change in the format `kzkt/design@1`, and `kzkt fmt`
 converts each file one time.
 
 | Today                | Becomes           |
@@ -500,43 +501,43 @@ product owner decided the names of this section in an interview on 2026-12-11.
 
 ### Names that change
 
-The column "Plan" has the meaning that it has in the Registry section.
+The column "Step" has the meaning that it has in the Registry section.
 
-| Today                                                                              | Becomes                                       | Plan |
+| Today                                                                              | Becomes                                       | Step |
 | ---------------------------------------------------------------------------------- | --------------------------------------------- | ---- |
-| "outcome", the tag of a client result, and "status", the tag of a credential       | `kind`                                        | 8    |
-| "stale", for a credential in its refresh window                                    | `"refresh-due"`                               | 8    |
-| "expired", for a refusal or a network error                                        | `"revoked"` or `"unavailable"`                | 8    |
-| `isStale`, `findStaleKeys`                                                         | `isRefreshDue`, `findRefreshDueKeys`          | 8    |
-| `needsRefresh`                                                                     | `shouldRefresh`                               | 8    |
-| "renew", in prose                                                                  | "refresh"                                     | 8    |
-| "allow", the method of a rate limiter                                              | `tryAcquire`                                  | 8    |
-| "limit" and "until", in the rate limiter of the git proxy                          | `requestLimit`, `windowEndsAtMs`              | 8    |
-| the outcome `"rate-limited"`                                                       | `"too-many-requests"`                         | 8    |
-| the refusal `"not-connected"` of the git proxy, for a request with no session      | `"not-signed-in"`                             | 7    |
-| `RepositorySnapshot`                                                               | `ProviderRepository`                          | 8    |
-| `GitProviderConnectionSnapshot`, `summariseConnections`                            | `PublicConnection`, `buildPublicConnections`  | 8    |
-| `createGithubPort`, `createGitlabPort`                                             | `createGitHubPort`, `createGitLabPort`        | 8    |
-| "hostname", on the screen, and the aria-label "GitProvider hostname"               | "host", and "Git provider host"               | 7    |
-| a bare "provider", on the screen                                                   | "Git provider"                                | 7    |
-| `getAll`, and its argument "path"                                                  | `fetchAllPages`, `apiPath`                    | 8    |
-| `readConnectionRepositories`                                                       | `fetchConnectionRepositories`                 | 8    |
-| `readConnections`, which parses a value                                            | `parseConnections`                            | 8    |
-| `getConnectionByHost`, `getConnectionByKey`                                        | `findConnectionByHost`, `findConnectionByKey` | 8    |
-| "state", in the connect flow                                                       | `stateNonce`                                  | 8    |
-| "key", for the key of a connection                                                 | `connectionKey`                               | 8    |
-| "status", for an HTTP status code                                                  | `httpStatusCode`                              | 8    |
-| "status", the field of a public connection that holds the status of its credential | `credentialStatus`                            | 8    |
-| "base", in a proposed change                                                       | `baseBranch`                                  | 8    |
-| `DraftMessage`                                                                     | `DraftCommitMessage`                          | 8    |
-| the slug length `60`                                                               | `MAX_SLUG_LENGTH`                             | 8    |
-| the file `storage/session.ts`                                                      | `storage/credential-exchange.ts`              | 8    |
-| `isHosted`, an argument that is always true                                        | nothing: it goes                              | 8    |
-| the field `origin` of a connection                                                 | —                                             | 8    |
-| `RepositoryOrigin`, in the Workspace context                                       | `Repository`                                  | 8    |
-| `now`, for the current time                                                        | `nowMs`                                       | 8    |
-| `unpushed`                                                                         | `commitsAhead`                                | 8    |
-| the name of a found design, and the design of a design address                     | `designName`                                  | 8    |
+| "outcome", the tag of a client result, and "status", the tag of a credential       | `kind`                                        | 4    |
+| "stale", for a credential in its refresh window                                    | `"refresh-due"`                               | 4    |
+| "expired", for a refusal or a network error                                        | `"revoked"` or `"unavailable"`                | 4    |
+| `isStale`, `findStaleKeys`                                                         | `isRefreshDue`, `findRefreshDueKeys`          | 4    |
+| `needsRefresh`                                                                     | `shouldRefresh`                               | 4    |
+| "renew", in prose                                                                  | "refresh"                                     | 4    |
+| "allow", the method of a rate limiter                                              | `tryAcquire`                                  | 4    |
+| "limit" and "until", in the rate limiter of the git proxy                          | `requestLimit`, `windowEndsAtMs`              | 4    |
+| the outcome `"rate-limited"`                                                       | `"too-many-requests"`                         | 4    |
+| the refusal `"not-connected"` of the git proxy, for a request with no session      | `"not-signed-in"`                             | 6    |
+| `RepositorySnapshot`                                                               | `ProviderRepository`                          | 4    |
+| `GitProviderConnectionSnapshot`, `summariseConnections`                            | `PublicConnection`, `buildPublicConnections`  | 4    |
+| `createGithubPort`, `createGitlabPort`                                             | `createGitHubPort`, `createGitLabPort`        | 4    |
+| "hostname", on the screen, and the aria-label "GitProvider hostname"               | "host", and "Git provider host"               | 6    |
+| a bare "provider", on the screen                                                   | "Git provider"                                | 6    |
+| `getAll`, and its argument "path"                                                  | `fetchAllPages`, `apiPath`                    | 4    |
+| `readConnectionRepositories`                                                       | `fetchConnectionRepositories`                 | 4    |
+| `readConnections`, which parses a value                                            | `parseConnections`                            | 4    |
+| `getConnectionByHost`, `getConnectionByKey`                                        | `findConnectionByHost`, `findConnectionByKey` | 4    |
+| "state", in the connect flow                                                       | `stateNonce`                                  | 4    |
+| "key", for the key of a connection                                                 | `connectionKey`                               | 4    |
+| "status", for an HTTP status code                                                  | `httpStatusCode`                              | 4    |
+| "status", the field of a public connection that holds the status of its credential | `credentialStatus`                            | 4    |
+| "base", in a proposed change                                                       | `baseBranch`                                  | 4    |
+| `DraftMessage`                                                                     | `DraftCommitMessage`                          | 4    |
+| the slug length `60`                                                               | `MAX_SLUG_LENGTH`                             | 4    |
+| the file `storage/session.ts`                                                      | `storage/credential-exchange.ts`              | 4    |
+| `isHosted`, an argument that is always true                                        | nothing: it goes                              | 4    |
+| the field `origin` of a connection                                                 | —                                             | 4    |
+| `RepositoryOrigin`, in the Workspace context                                       | `Repository`                                  | 4    |
+| `now`, for the current time                                                        | `nowMs`                                       | 4    |
+| `unpushed`                                                                         | `commitsAhead`                                | 4    |
+| the name of a found design, and the design of a design address                     | `designName`                                  | 4    |
 
 ### What the glossary found
 
@@ -690,87 +691,87 @@ is in pixels, and its name ends in `Px`. "Card" is a word of the code only. The 
 
 ### Names that change
 
-The column "Plan" has the meaning that it has in the Registry section.
+The column "Step" has the meaning that it has in the Registry section.
 
-| Today                                                                                       | Becomes                                                               | Plan |
+| Today                                                                                       | Becomes                                                               | Step |
 | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ---- |
-| the key `via`, of a route                                                                   | the key `waypoints`, in `kzkt/design@1`                               | 7    |
-| "node", the key of an edge end                                                              | the key `nodeId`, in `kzkt/design@1`                                  | 7    |
-| "bends", the edge panel row                                                                 | "waypoints"                                                           | 7    |
-| "mode", the edge panel row                                                                  | "call"                                                                | 7    |
-| "retry", the edge panel row                                                                 | "attempts"                                                            | 7    |
-| "card", in the refusals and in "still in your hand"                                         | "node", as "No room there — that node would sit on another"           | 7    |
-| "fixed the edge", the undo label                                                            | "moved an edge end"                                                   | 7    |
-| "dissolved", the undo label                                                                 | "ungrouped"                                                           | 7    |
-| "shedAbove", in the text of the status "shedding"                                           | "shed threshold"                                                      | 7    |
-| `findApproachedDot`, `findNearestCandidate`                                                 | `findApproachedPort`, `findNearestCandidatePort`                      | 8    |
-| "fixed", for an end whose port the user chose, in comments                                  | "pinned"                                                              | 8    |
-| "band", a field in `Coverage`, and "bands"                                                  | `extent`, `extents`                                                   | 8    |
-| "reach", for a hit radius in `picking.ts`                                                   | `hitRadius`                                                           | 8    |
-| "slot", for the place of a badge in `picking.ts`                                            | `badgeIndex`                                                          | 8    |
-| "slots", for world coordinates in `edge-attachments.ts`                                     | `offsets`                                                             | 8    |
-| "offset", for the shift of a point                                                          | `delta`                                                               | 8    |
-| "offset", for a lattice index in `buildAlignedOffsets`                                      | `latticeIndex`                                                        | 8    |
-| `Side`, the alias in `side-geometry.ts`                                                     | `EdgeSide`                                                            | 8    |
-| "side", for the side of a hover panel in `Hovered`                                          | `panelSide`                                                           | 8    |
-| "side", an argument in `getSwimlaneBoundary`                                                | `boundary`                                                            | 8    |
-| `AlignEdge`, and "edge", its argument in `arrange.ts`                                       | `Alignment`, `alignment`                                              | 8    |
-| `toExtent`, in `arrange.ts` and in `auto-layout.ts`                                         | `toCoordinate`, `getItemHeight`                                       | 8    |
-| `getPreviewRoute`                                                                           | `getPreviewPath`                                                      | 8    |
-| `corridors`                                                                                 | `routes`                                                              | 8    |
-| "corridor", in comments                                                                     | "lane"                                                                | 8    |
-| `grabbedWorld`, `lastScreen`                                                                | `grabbedPoint`, `lastScreenPoint`                                     | 8    |
-| `groundUnderPointer`, `snappedGround`                                                       | `getWorldPointUnder`, `getSnappedWorldPoint`                          | 8    |
-| `finishNewEdge`, `finishEdgeEnd`                                                            | `releaseNewEdge`, `releaseEdgeEnd`                                    | 8    |
-| "step", for the direction of a nudge in `keyboard-controls.ts`                              | `direction`                                                           | 8    |
-| "from", "to" and "step", fields in `TrafficSweepOptions`                                    | `fromTrafficFactor`, `toTrafficFactor`, `trafficFactorStep`           | 8    |
-| `BADGE_STEP`, `FALLBACK_SPACING`, `BADGE_SPACING`                                           | `BADGE_PITCH`, `FALLBACK_PITCH`, `BADGE_GAP`                          | 8    |
-| "spacing", the overlap of the badge row in `BADGE_ROW`                                      | `overlap`                                                             | 8    |
-| `MARGIN`, `FIT_MARGIN`                                                                      | `MIN_CLEARANCE`, `FIT_SHARE`                                          | 8    |
-| "gaps", for runs of free lattice indices in `side-geometry.ts`                              | `freeRuns`                                                            | 8    |
-| `getDesignBounds`                                                                           | `getDesignExtentBounds`                                               | 8    |
-| `groupSizes`, `badgeGroupSizes`                                                             | `badgeGroupCounts`                                                    | 8    |
-| "size", for the screen size in `wheel-camera.ts`                                            | `screenSize`                                                          | 8    |
-| "name", the key of the label of an edge in `edge-badges.ts`                                 | `"label"`                                                             | 8    |
-| "mark", an argument in `getBadgeLevel`, and a field of an edge badge hit                    | `badge`                                                               | 8    |
-| `edgeMarks`                                                                                 | `edgeBadges`                                                          | 8    |
-| "badge", the hit kind for a group of badges                                                 | `"badgeGroup"`                                                        | 8    |
-| `USAGE`, `HELD`, `WAITING`, the figures in `node-figures.ts`                                | `UTILISATION`, `IN_FLIGHT`, `CALL_WAIT`                               | 8    |
-| `fromNode`, `candidateNode`, `hoveredNode`                                                  | `fromNodeId`, `candidateNodeId`, `hoveredNodeId`                      | 8    |
-| "id", for the node of a hovered node in `Hovered`, and "node", a field in `PlacementSource` | `nodeId`                                                              | 8    |
-| `heldEdge`                                                                                  | `heldEdgeId`                                                          | 8    |
-| `isHolding`                                                                                 | `isHoldingSomething`                                                  | 8    |
-| "held", for a local that holds a gesture, the waypoints of a gesture or a start point       | a name for what it holds: `gesture`, `heldWaypoints`, `heldOrigin`    | 8    |
-| `placingEdges`, and "placing" and "selected", for the edges that draw handles               | `edgeIdsWithHandles`                                                  | 8    |
-| "node", the kind of the gesture that holds a new component                                  | `"placement"`                                                         | 8    |
-| `CarryGesture`, `dragNodes`, `releaseCarry`, `planNodeDrag`                                 | `MoveGesture`, `moveNodes`, `releaseMove`, `planNodeMove`             | 8    |
-| `DragTarget`, `buildDragTarget`                                                             | `MoveDesign`, `buildMoveDesign`                                       | 8    |
-| "carry", "carried" and "drag", in the other names and the files of the move gesture         | "move"                                                                | 8    |
-| "target" and "source", for a component at an end of a new edge                              | `targetComponent`, `sourceComponent`                                  | 8    |
-| `paletteTarget`, `sourceAt`                                                                 | `palettePoint`, `sourcePoint`                                         | 8    |
-| `EdgeEndpoint`                                                                              | `EdgeEndNode`                                                         | 8    |
-| `writeSegmentIds`                                                                           | `writeRequestClassIds`                                                | 8    |
-| "segment", the index of a segment in `picking.ts` and in `store.ts`                         | `segmentIndex`                                                        | 8    |
-| `depths`                                                                                    | `rankByNode`                                                          | 8    |
-| "band", in comments, for a swimlane                                                         | "swimlane"                                                            | 8    |
-| `toFront`, a flag in `planRestack`                                                          | `end`, of the type `StackEnd`, with the values `"front"` and `"back"` | 8    |
-| "low" and "high", "floor" and "ceiling", and "from" and "to", for the ends of an interval   | `min`, `max`                                                          | 8    |
-| `costRate`, `setCostRate`                                                                   | `usdPerCostUnit`, `setUsdPerCostUnit`                                 | 8    |
-| `losing`, `amplifying`                                                                      | `timeoutRate`, `amplification`                                        | 8    |
-| `isZoom`                                                                                    | `kind`, with the values `"zoom"` and `"pan"`, and two functions       | 8    |
-| "vertical", `isHorizontal`                                                                  | `axis`                                                                | 8    |
-| `shiftKey`                                                                                  | `shouldToggle`                                                        | 8    |
-| `drawsFigures`                                                                              | `showsFigures`                                                        | 8    |
-| `offersPorts`, a field in `BoardShowing`                                                    | `canOfferPorts`                                                       | 8    |
-| `offersPorts`, the function in `edge-slots.ts`                                              | `isWithinRevealDistance`                                              | 8    |
-| `arrangesGeometry`                                                                          | `isLayoutMode`                                                        | 8    |
-| `isRunning`, `setRunning`                                                                   | `isAnimating`, `setAnimating`                                         | 8    |
-| "times", an argument in `setTargetScale`                                                    | `scale`                                                               | 8    |
-| "ramp", in comments                                                                         | "sweep"                                                               | 8    |
-| `insideSelectionBounds`                                                                     | `isInsideSelectionBounds`                                             | 8    |
-| "span", for a plain length                                                                  | `length`                                                              | 8    |
-| "span", for a line or an edge attachment                                                    | `line`, `attachment`                                                  | 8    |
-| "along", for a position from 0 to 1 on a side or a segment                                  | `alongShare`                                                          | 8    |
+| the key `via`, of a route                                                                   | the key `waypoints`, in `kzkt/design@1`                               | 6    |
+| "node", the key of an edge end                                                              | the key `nodeId`, in `kzkt/design@1`                                  | 6    |
+| "bends", the edge panel row                                                                 | "waypoints"                                                           | 6    |
+| "mode", the edge panel row                                                                  | "call"                                                                | 6    |
+| "retry", the edge panel row                                                                 | "attempts"                                                            | 6    |
+| "card", in the refusals and in "still in your hand"                                         | "node", as "No room there — that node would sit on another"           | 6    |
+| "fixed the edge", the undo label                                                            | "moved an edge end"                                                   | 6    |
+| "dissolved", the undo label                                                                 | "ungrouped"                                                           | 6    |
+| "shedAbove", in the text of the status "shedding"                                           | "shed threshold"                                                      | 6    |
+| `findApproachedDot`, `findNearestCandidate`                                                 | `findApproachedPort`, `findNearestCandidatePort`                      | 4    |
+| "fixed", for an end whose port the user chose, in comments                                  | "pinned"                                                              | 4    |
+| "band", a field in `Coverage`, and "bands"                                                  | `extent`, `extents`                                                   | 4    |
+| "reach", for a hit radius in `picking.ts`                                                   | `hitRadius`                                                           | 4    |
+| "slot", for the place of a badge in `picking.ts`                                            | `badgeIndex`                                                          | 4    |
+| "slots", for world coordinates in `edge-attachments.ts`                                     | `offsets`                                                             | 4    |
+| "offset", for the shift of a point                                                          | `delta`                                                               | 4    |
+| "offset", for a lattice index in `buildAlignedOffsets`                                      | `latticeIndex`                                                        | 4    |
+| `Side`, the alias in `side-geometry.ts`                                                     | `EdgeSide`                                                            | 4    |
+| "side", for the side of a hover panel in `Hovered`                                          | `panelSide`                                                           | 4    |
+| "side", an argument in `getSwimlaneBoundary`                                                | `boundary`                                                            | 4    |
+| `AlignEdge`, and "edge", its argument in `arrange.ts`                                       | `Alignment`, `alignment`                                              | 4    |
+| `toExtent`, in `arrange.ts` and in `auto-layout.ts`                                         | `toCoordinate`, `getItemHeight`                                       | 4    |
+| `getPreviewRoute`                                                                           | `getPreviewPath`                                                      | 4    |
+| `corridors`                                                                                 | `routes`                                                              | 4    |
+| "corridor", in comments                                                                     | "lane"                                                                | 4    |
+| `grabbedWorld`, `lastScreen`                                                                | `grabbedPoint`, `lastScreenPoint`                                     | 4    |
+| `groundUnderPointer`, `snappedGround`                                                       | `getWorldPointUnder`, `getSnappedWorldPoint`                          | 4    |
+| `finishNewEdge`, `finishEdgeEnd`                                                            | `releaseNewEdge`, `releaseEdgeEnd`                                    | 4    |
+| "step", for the direction of a nudge in `keyboard-controls.ts`                              | `direction`                                                           | 4    |
+| "from", "to" and "step", fields in `TrafficSweepOptions`                                    | `fromTrafficFactor`, `toTrafficFactor`, `trafficFactorStep`           | 4    |
+| `BADGE_STEP`, `FALLBACK_SPACING`, `BADGE_SPACING`                                           | `BADGE_PITCH`, `FALLBACK_PITCH`, `BADGE_GAP`                          | 4    |
+| "spacing", the overlap of the badge row in `BADGE_ROW`                                      | `overlap`                                                             | 4    |
+| `MARGIN`, `FIT_MARGIN`                                                                      | `MIN_CLEARANCE`, `FIT_SHARE`                                          | 4    |
+| "gaps", for runs of free lattice indices in `side-geometry.ts`                              | `freeRuns`                                                            | 4    |
+| `getDesignBounds`                                                                           | `getDesignExtentBounds`                                               | 4    |
+| `groupSizes`, `badgeGroupSizes`                                                             | `badgeGroupCounts`                                                    | 4    |
+| "size", for the screen size in `wheel-camera.ts`                                            | `screenSize`                                                          | 4    |
+| "name", the key of the label of an edge in `edge-badges.ts`                                 | `"label"`                                                             | 4    |
+| "mark", an argument in `getBadgeLevel`, and a field of an edge badge hit                    | `badge`                                                               | 4    |
+| `edgeMarks`                                                                                 | `edgeBadges`                                                          | 4    |
+| "badge", the hit kind for a group of badges                                                 | `"badgeGroup"`                                                        | 4    |
+| `USAGE`, `HELD`, `WAITING`, the figures in `node-figures.ts`                                | `UTILISATION`, `IN_FLIGHT`, `CALL_WAIT`                               | 4    |
+| `fromNode`, `candidateNode`, `hoveredNode`                                                  | `fromNodeId`, `candidateNodeId`, `hoveredNodeId`                      | 4    |
+| "id", for the node of a hovered node in `Hovered`, and "node", a field in `PlacementSource` | `nodeId`                                                              | 4    |
+| `heldEdge`                                                                                  | `heldEdgeId`                                                          | 4    |
+| `isHolding`                                                                                 | `isHoldingSomething`                                                  | 4    |
+| "held", for a local that holds a gesture, the waypoints of a gesture or a start point       | a name for what it holds: `gesture`, `heldWaypoints`, `heldOrigin`    | 4    |
+| `placingEdges`, and "placing" and "selected", for the edges that draw handles               | `edgeIdsWithHandles`                                                  | 4    |
+| "node", the kind of the gesture that holds a new component                                  | `"placement"`                                                         | 4    |
+| `CarryGesture`, `dragNodes`, `releaseCarry`, `planNodeDrag`                                 | `MoveGesture`, `moveNodes`, `releaseMove`, `planNodeMove`             | 4    |
+| `DragTarget`, `buildDragTarget`                                                             | `MoveDesign`, `buildMoveDesign`                                       | 4    |
+| "carry", "carried" and "drag", in the other names and the files of the move gesture         | "move"                                                                | 4    |
+| "target" and "source", for a component at an end of a new edge                              | `targetComponent`, `sourceComponent`                                  | 4    |
+| `paletteTarget`, `sourceAt`                                                                 | `palettePoint`, `sourcePoint`                                         | 4    |
+| `EdgeEndpoint`                                                                              | `EdgeEndNode`                                                         | 4    |
+| `writeSegmentIds`                                                                           | `writeRequestClassIds`                                                | 4    |
+| "segment", the index of a segment in `picking.ts` and in `store.ts`                         | `segmentIndex`                                                        | 4    |
+| `depths`                                                                                    | `rankByNode`                                                          | 4    |
+| "band", in comments, for a swimlane                                                         | "swimlane"                                                            | 4    |
+| `toFront`, a flag in `planRestack`                                                          | `end`, of the type `StackEnd`, with the values `"front"` and `"back"` | 4    |
+| "low" and "high", "floor" and "ceiling", and "from" and "to", for the ends of an interval   | `min`, `max`                                                          | 4    |
+| `costRate`, `setCostRate`                                                                   | `usdPerCostUnit`, `setUsdPerCostUnit`                                 | 4    |
+| `losing`, `amplifying`                                                                      | `timeoutRate`, `amplification`                                        | 4    |
+| `isZoom`                                                                                    | `kind`, with the values `"zoom"` and `"pan"`, and two functions       | 4    |
+| "vertical", `isHorizontal`                                                                  | `axis`                                                                | 4    |
+| `shiftKey`                                                                                  | `shouldToggle`                                                        | 4    |
+| `drawsFigures`                                                                              | `showsFigures`                                                        | 4    |
+| `offersPorts`, a field in `BoardShowing`                                                    | `canOfferPorts`                                                       | 4    |
+| `offersPorts`, the function in `edge-slots.ts`                                              | `isWithinRevealDistance`                                              | 4    |
+| `arrangesGeometry`                                                                          | `isLayoutMode`                                                        | 4    |
+| `isRunning`, `setRunning`                                                                   | `isAnimating`, `setAnimating`                                         | 4    |
+| "times", an argument in `setTargetScale`                                                    | `scale`                                                               | 4    |
+| "ramp", in comments                                                                         | "sweep"                                                               | 4    |
+| `insideSelectionBounds`                                                                     | `isInsideSelectionBounds`                                             | 4    |
+| "span", for a plain length                                                                  | `length`                                                              | 4    |
+| "span", for a line or an edge attachment                                                    | `line`, `attachment`                                                  | 4    |
+| "along", for a position from 0 to 1 on a side or a segment                                  | `alongShare`                                                          | 4    |
 
 A name in backticks in the column "Today" goes from each name in `src/board`. A word in quotes
 goes only where its row says, because the same word is right in other names. "Anchor" stays for
@@ -868,32 +869,32 @@ the key of a Pixi option.
 
 ### Names that change
 
-The column "Plan" has the meaning that it has in the Registry section.
+The column "Step" has the meaning that it has in the Registry section.
 
-| Today                                                                                                | Becomes                                                                                               | Plan |
+| Today                                                                                                | Becomes                                                                                               | Step |
 | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---- |
-| the keys "usage", "held", "waiting" and "skew" in `FIGURE_ICON`, and "held" in `FIGURE_ICON_SCALE`   | "utilisation", "in flight", "call wait" and "skew penalty", in the commit that renames the face words | 7    |
-| "name", in `RenderableNode`, in `NodeLabels`, in `toHeldCard`, and in the stub of the pending target | `label`                                                                                               | 8    |
-| `getNodeName`, `nodeName`                                                                            | `getNodeLabel`, `nodeLabel`                                                                           | 8    |
-| "scale", in `ResolvedIcon`, and `FIGURE_ICON_SCALE`                                                  | `sizeRatio`, `FIGURE_ICON_SIZE_RATIO`                                                                 | 8    |
-| `fromNode`, `candidateNode`, `hoveredNode`, `hoveredCard`, `focusedNode`                             | `fromNodeId`, `candidateNodeId`, `hoveredNodeId`, `focusedNodeId`                                     | 8    |
-| `heldEdge`                                                                                           | `heldEdgeId`                                                                                          | 8    |
-| `grownDot`                                                                                           | `focusedDot`                                                                                          | 8    |
-| `selection`, for the node ids in `renderNodes` and for the rectangle in `renderOverlay`              | `selectedNodeIds`, `selectionBounds`                                                                  | 8    |
-| "span", for a plain length                                                                           | `length`                                                                                              | 8    |
-| `isChosen`                                                                                           | `isPinned`                                                                                            | 8    |
-| `edgeFixed`, and the token `--canvas-edge-fixed`                                                     | `edgePinned`, `--canvas-edge-pinned`                                                                  | 8    |
-| `END_HANDLE_RADIUS`                                                                                  | `END_HANDLE_RADIUS_PX`                                                                                | 8    |
-| "radius", in `IconPlacement`                                                                         | `radiusPx`                                                                                            | 8    |
-| `carry`, in `BoardViewState`                                                                         | `move`                                                                                                | 8    |
-| `appearance`                                                                                         | `appearanceShare`, `getAppearanceShare`                                                               | 8    |
-| "color", "width" and `trimEnd`, in `DashStyle`                                                       | `colour`, `widthPx`, `trimEndPx`                                                                      | 8    |
-| "pattern" and "alpha", in `DashStyle`                                                                | nothing: no caller sets them. The alpha of the dashes is `FLOW_DASH_ALPHA`                            | 8    |
-| `losingShare`, and "amplifying", in `TRACK`                                                          | `timeoutRate`, `amplification`                                                                        | 8    |
-| "anchor", for the centre of a badge in `EdgeBadge`                                                   | `centre`                                                                                              | 8    |
-| "anchor", for a point in `edge-labels.ts` and in `node-labels.ts`                                    | `apexPoint`, `point`                                                                                  | 8    |
-| `startAnchor`, `endAnchor`, `bowPoint`                                                               | `start`, `end`, `apexPoint`                                                                           | 8    |
-| `EdgeLabel`, `renderEdgeLabels`, `destroyEdgeLabel`, `edgeLabelPool`                                 | `EdgeAnnotationView`, `renderEdgeAnnotations`, `destroyEdgeAnnotationView`, `annotationPool`          | 8    |
+| the keys "usage", "held", "waiting" and "skew" in `FIGURE_ICON`, and "held" in `FIGURE_ICON_SCALE`   | "utilisation", "in flight", "call wait" and "skew penalty", in the commit that renames the face words | 6    |
+| "name", in `RenderableNode`, in `NodeLabels`, in `toHeldCard`, and in the stub of the pending target | `label`                                                                                               | 4    |
+| `getNodeName`, `nodeName`                                                                            | `getNodeLabel`, `nodeLabel`                                                                           | 4    |
+| "scale", in `ResolvedIcon`, and `FIGURE_ICON_SCALE`                                                  | `sizeRatio`, `FIGURE_ICON_SIZE_RATIO`                                                                 | 4    |
+| `fromNode`, `candidateNode`, `hoveredNode`, `hoveredCard`, `focusedNode`                             | `fromNodeId`, `candidateNodeId`, `hoveredNodeId`, `focusedNodeId`                                     | 4    |
+| `heldEdge`                                                                                           | `heldEdgeId`                                                                                          | 4    |
+| `grownDot`                                                                                           | `focusedDot`                                                                                          | 4    |
+| `selection`, for the node ids in `renderNodes` and for the rectangle in `renderOverlay`              | `selectedNodeIds`, `selectionBounds`                                                                  | 4    |
+| "span", for a plain length                                                                           | `length`                                                                                              | 4    |
+| `isChosen`                                                                                           | `isPinned`                                                                                            | 4    |
+| `edgeFixed`, and the token `--canvas-edge-fixed`                                                     | `edgePinned`, `--canvas-edge-pinned`                                                                  | 4    |
+| `END_HANDLE_RADIUS`                                                                                  | `END_HANDLE_RADIUS_PX`                                                                                | 4    |
+| "radius", in `IconPlacement`                                                                         | `radiusPx`                                                                                            | 4    |
+| `carry`, in `BoardViewState`                                                                         | `move`                                                                                                | 4    |
+| `appearance`                                                                                         | `appearanceShare`, `getAppearanceShare`                                                               | 4    |
+| "color", "width" and `trimEnd`, in `DashStyle`                                                       | `colour`, `widthPx`, `trimEndPx`                                                                      | 4    |
+| "pattern" and "alpha", in `DashStyle`                                                                | nothing: no caller sets them. The alpha of the dashes is `FLOW_DASH_ALPHA`                            | 4    |
+| `losingShare`, and "amplifying", in `TRACK`                                                          | `timeoutRate`, `amplification`                                                                        | 4    |
+| "anchor", for the centre of a badge in `EdgeBadge`                                                   | `centre`                                                                                              | 4    |
+| "anchor", for a point in `edge-labels.ts` and in `node-labels.ts`                                    | `apexPoint`, `point`                                                                                  | 4    |
+| `startAnchor`, `endAnchor`, `bowPoint`                                                               | `start`, `end`, `apexPoint`                                                                           | 4    |
+| `EdgeLabel`, `renderEdgeLabels`, `destroyEdgeLabel`, `edgeLabelPool`                                 | `EdgeAnnotationView`, `renderEdgeAnnotations`, `destroyEdgeAnnotationView`, `annotationPool`          | 4    |
 
 A name in backticks in the column "Today" goes from each name in `src/render`. A word in quotes
 goes only where its row says. "Anchor" stays for the anchor of a Pixi `Text`, because Pixi uses
@@ -990,36 +991,36 @@ gives workload, request class and fallback. This section does not give them agai
 
 ### Names that change
 
-The column "Plan" has the meaning that it has in the Registry section. The Simulation table "Keys
+The column "Step" has the meaning that it has in the Registry section. The Simulation table "Keys
 and rule ids that step 6 renames" gives the keys of a design file that the solver reads.
 
-| Today                                                                                                                   | Becomes                                                                                                   | Plan |
+| Today                                                                                                                   | Becomes                                                                                                   | Step |
 | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---- |
-| "component", the key of a node and a key of its provenance                                                              | `componentId`                                                                                             | 7    |
-| the keys "p50Ms", "p99Ms" and "requests" of the observed figures                                                        | `latencyP50Ms`, `latencyP99Ms`, `requestCount`                                                            | 7    |
-| the keys `p50LowMs` and `p50HighMs` of the observed figures                                                             | `latencyP50LowMs`, `latencyP50HighMs`                                                                     | 7    |
-| "children" and "parent", the keys of a group                                                                            | `childIds`, `parentId`                                                                                    | 7    |
-| the fallback "shed" of an edge                                                                                          | `"fail"`                                                                                                  | 7    |
-| the fallbacks "stale_cache" and "default_value" of an edge                                                              | "stale-cache" and "default-value"                                                                         | 7    |
-| the group tag "ownership"                                                                                               | the key `owners` of the group, which `kzkt fmt` fills with the label of the group                         | 7    |
-| "sdc/design@N", the schema line of a design file                                                                        | "kzkt/design@1", with the new keys. `kzkt fmt` converts a file one time, and then a reader refuses "sdc/" | 7    |
-| "sdc/component@1", "sdc/rule@1" and "sdc/scenario@1", the schema lines of the registry files                            | "kzkt/component@1", "kzkt/rule@1" and "kzkt/scenario@1"                                                   | 7    |
-| "positions", in `FORMAT.md`, for the places of the nodes                                                                | "layout"                                                                                                  | 7    |
-| "positions", in `FORMAT.md`, for a line and a column                                                                    | "source positions"                                                                                        | 7    |
-| the field "schema" of the in-memory design, "sdc/design@1"                                                              | nothing: it goes                                                                                          | 8    |
-| `createStarterDesign`                                                                                                   | `buildStarterDesign`                                                                                      | 8    |
-| `buildScenarioSeedDesign`                                                                                               | `buildScenarioStarterDesign`                                                                              | 8    |
-| "previous" and "current", in a pair of a diff, and "from" and "to", in an entry of a diff                               | `before`, `after`                                                                                         | 8    |
-| `NodeName`, and its argument "nodeName"                                                                                 | `NodeLabelLookup`, `nodeLabel`                                                                            | 8    |
-| "name", the field of a skipped item of an import                                                                        | `label`                                                                                                   | 8    |
-| `parseTraces`                                                                                                           | `parseSpans`                                                                                              | 8    |
-| the counts "components", "modes" and "directions" of an assumed summary                                                 | `componentCount`, `modeCount`, `directionCount`                                                           | 8    |
-| "samples" and "requests", the requests behind a measured figure                                                         | `requestCount`                                                                                            | 8    |
-| "seconds", the time that the spans cover, and `getCoveredSeconds`                                                       | `windowMs`, `getSpanWindowMs`, in milliseconds                                                            | 8    |
-| "p50Ms" and "p99Ms", the own work in a measured service time and in the pair of an import                               | `serviceTimeP50Ms`, `serviceTimeP99Ms`                                                                    | 8    |
-| `ObservedServiceTime`, `buildObservedServiceTimes`, `ObservedNodeTiming`, and "observed", the field of an import result | `MeasuredServiceTime`, `buildMeasuredServiceTimes`, `NodeServiceTimeComparison`, `serviceTimes`           | 8    |
-| `TAIL_SAMPLE_FLOOR`                                                                                                     | `MIN_TAIL_REQUEST_COUNT`                                                                                  | 8    |
-| "latest", the newest version of a schema chain                                                                          | `latestSchemaVersion`                                                                                     | 8    |
+| "component", the key of a node and a key of its provenance                                                              | `componentId`                                                                                             | 6    |
+| the keys "p50Ms", "p99Ms" and "requests" of the observed figures                                                        | `latencyP50Ms`, `latencyP99Ms`, `requestCount`                                                            | 6    |
+| the keys `p50LowMs` and `p50HighMs` of the observed figures                                                             | `latencyP50LowMs`, `latencyP50HighMs`                                                                     | 6    |
+| "children" and "parent", the keys of a group                                                                            | `childIds`, `parentId`                                                                                    | 6    |
+| the fallback "shed" of an edge                                                                                          | `"fail"`                                                                                                  | 6    |
+| the fallbacks "stale_cache" and "default_value" of an edge                                                              | "stale-cache" and "default-value"                                                                         | 6    |
+| the group tag "ownership"                                                                                               | the key `owners` of the group, which `kzkt fmt` fills with the label of the group                         | 6    |
+| "sdc/design@N", the schema line of a design file                                                                        | "kzkt/design@1", with the new keys. `kzkt fmt` converts a file one time, and then a reader refuses "sdc/" | 6    |
+| "sdc/component@1", "sdc/rule@1" and "sdc/scenario@1", the schema lines of the registry files                            | "kzkt/component@1", "kzkt/rule@1" and "kzkt/scenario@1"                                                   | 6    |
+| "positions", in `FORMAT.md`, for the places of the nodes                                                                | "layout"                                                                                                  | 6    |
+| "positions", in `FORMAT.md`, for a line and a column                                                                    | "source positions"                                                                                        | 6    |
+| the field "schema" of the in-memory design, "sdc/design@1"                                                              | nothing: it goes                                                                                          | 4    |
+| `createStarterDesign`                                                                                                   | `buildStarterDesign`                                                                                      | 4    |
+| `buildScenarioSeedDesign`                                                                                               | `buildScenarioStarterDesign`                                                                              | 4    |
+| "previous" and "current", in a pair of a diff, and "from" and "to", in an entry of a diff                               | `before`, `after`                                                                                         | 4    |
+| `NodeName`, and its argument "nodeName"                                                                                 | `NodeLabelLookup`, `nodeLabel`                                                                            | 4    |
+| "name", the field of a skipped item of an import                                                                        | `label`                                                                                                   | 4    |
+| `parseTraces`                                                                                                           | `parseSpans`                                                                                              | 4    |
+| the counts "components", "modes" and "directions" of an assumed summary                                                 | `componentCount`, `modeCount`, `directionCount`                                                           | 4    |
+| "samples" and "requests", the requests behind a measured figure                                                         | `requestCount`                                                                                            | 4    |
+| "seconds", the time that the spans cover, and `getCoveredSeconds`                                                       | `windowMs`, `getSpanWindowMs`, in milliseconds                                                            | 4    |
+| "p50Ms" and "p99Ms", the own work in a measured service time and in the pair of an import                               | `serviceTimeP50Ms`, `serviceTimeP99Ms`                                                                    | 4    |
+| `ObservedServiceTime`, `buildObservedServiceTimes`, `ObservedNodeTiming`, and "observed", the field of an import result | `MeasuredServiceTime`, `buildMeasuredServiceTimes`, `NodeServiceTimeComparison`, `serviceTimes`           | 4    |
+| `TAIL_SAMPLE_FLOOR`                                                                                                     | `MIN_TAIL_REQUEST_COUNT`                                                                                  | 4    |
+| "latest", the newest version of a schema chain                                                                          | `latestSchemaVersion`                                                                                     | 4    |
 
 ### What the glossary found
 
@@ -1075,29 +1076,29 @@ again.
 
 ### Names that change
 
-The column "Plan" has the meaning that it has in the Registry section.
+The column "Step" has the meaning that it has in the Registry section.
 
-| Today                                                                          | Becomes                                                                                                     | Plan |
+| Today                                                                          | Becomes                                                                                                     | Step |
 | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- | ---- |
-| the key `slos` of a scenario file                                              | the key `objectives`                                                                                        | 7    |
-| the keys "op" and "value" of an objective                                      | `comparison`, `threshold`                                                                                   | 7    |
-| the metrics "p95", "p99" and "costMonthly" of an objective                     | "latencyP95Ms", "latencyP99Ms" and "costUsdPerMonth"                                                        | 7    |
-| the availability objective of a scenario, in "percent"                         | a share, with the unit `"share"`                                                                            | 7    |
-| the keys "beats" and "rubric" of a scenario file                               | nothing: no file sets them, and the keys go                                                                 | 7    |
-| "An SLO on", in the error for a scenario file                                  | "An objective on"                                                                                           | 7    |
-| "example" and "problem", for a scenario on the screen                          | "scenario"                                                                                                  | 7    |
-| "Attempt 2", the heading of a submission in the Objectives panel               | "Submission 2"                                                                                              | 7    |
-| `Slo`, `SloReading`, `gradeSlo`, `gradeSlos`, `getSloDelta`, `SLO_UNIT`        | `Objective`, `ObjectiveReading`, `gradeObjective`, `gradeObjectives`, `getObjectiveDelta`, `OBJECTIVE_UNIT` | 8    |
-| the file `slo.ts`                                                              | `objective.ts`                                                                                              | 8    |
-| `costRate`, in the grade of an objective                                       | `usdPerCostUnit`                                                                                            | 8    |
-| `Attempt`, the type of the package for a submission, and its file `attempt.ts` | `Submission`, and the file `submission.ts`                                                                  | 8    |
-| `AttemptVerdict`                                                               | `SubmissionVerdict`                                                                                         | 8    |
-| `submittedAt`, `ordinal`                                                       | `submittedAtMs`, `submissionNumber`                                                                         | 8    |
-| "met" and "gradable", the counts of a submission verdict                       | `metCount`, `gradableCount`                                                                                 | 8    |
-| "actual", the value of an objective reading                                    | `value`                                                                                                     | 8    |
-| `toVerdict`                                                                    | `buildVerdict`                                                                                              | 8    |
-| "attempts", a list of submissions                                              | `submissions`                                                                                               | 8    |
-| "quest log", in prose                                                          | "Objectives panel"                                                                                          | 8    |
+| the key `slos` of a scenario file                                              | the key `objectives`                                                                                        | 6    |
+| the keys "op" and "value" of an objective                                      | `comparison`, `threshold`                                                                                   | 6    |
+| the metrics "p95", "p99" and "costMonthly" of an objective                     | "latencyP95Ms", "latencyP99Ms" and "costUsdPerMonth"                                                        | 6    |
+| the availability objective of a scenario, in "percent"                         | a share, with the unit `"share"`                                                                            | 6    |
+| the keys "beats" and "rubric" of a scenario file                               | nothing: no file sets them, and the keys go                                                                 | 6    |
+| "An SLO on", in the error for a scenario file                                  | "An objective on"                                                                                           | 6    |
+| "example" and "problem", for a scenario on the screen                          | "scenario"                                                                                                  | 6    |
+| "Attempt 2", the heading of a submission in the Objectives panel               | "Submission 2"                                                                                              | 6    |
+| `Slo`, `SloReading`, `gradeSlo`, `gradeSlos`, `getSloDelta`, `SLO_UNIT`        | `Objective`, `ObjectiveReading`, `gradeObjective`, `gradeObjectives`, `getObjectiveDelta`, `OBJECTIVE_UNIT` | 4    |
+| the file `slo.ts`                                                              | `objective.ts`                                                                                              | 4    |
+| `costRate`, in the grade of an objective                                       | `usdPerCostUnit`                                                                                            | 4    |
+| `Attempt`, the type of the package for a submission, and its file `attempt.ts` | `Submission`, and the file `submission.ts`                                                                  | 4    |
+| `AttemptVerdict`                                                               | `SubmissionVerdict`                                                                                         | 4    |
+| `submittedAt`, `ordinal`                                                       | `submittedAtMs`, `submissionNumber`                                                                         | 4    |
+| "met" and "gradable", the counts of a submission verdict                       | `metCount`, `gradableCount`                                                                                 | 4    |
+| "actual", the value of an objective reading                                    | `value`                                                                                                     | 4    |
+| `toVerdict`                                                                    | `buildVerdict`                                                                                              | 4    |
+| "attempts", a list of submissions                                              | `submissions`                                                                                               | 4    |
+| "quest log", in prose                                                          | "Objectives panel"                                                                                          | 4    |
 
 ### What the glossary found
 
