@@ -15,49 +15,58 @@ export interface SolverFindingText {
 }
 
 /** One paragraph broken into lines at a word, never inside one. */
-const wrapped = (paragraph: string): string => wrap(paragraph, "");
+const wrapParagraph = (paragraph: string): string => wrap(paragraph, "");
 
-const paragraphs = (text: string): string =>
+const formatParagraphs = (text: string): string =>
   text
     .split("\n")
     .map((paragraph) => paragraph.trim())
     .filter((paragraph) => paragraph !== "")
-    .map(wrapped)
+    .map(wrapParagraph)
     .join("\n\n");
 
 /** The id, then the title in bold and the severity in its colour. */
-const heading = (id: string, title: string, severity: Severity, kind: string, paint: Paint) => [
+const formatHeading = (
+  id: string,
+  title: string,
+  severity: Severity,
+  kind: string,
+  paint: Paint,
+) => [
   paint(id, "dim"),
   `${paint(title, "bold")} (${paint(severity, SEVERITY_TONE[severity])}, ${kind})`,
 ];
 
-const ruleText = (rule: Rule, paint: Paint): string =>
+const formatRuleText = (rule: Rule, paint: Paint): string =>
   [
-    ...heading(rule.id, rule.title, rule.severity, "a rule", paint),
+    ...formatHeading(rule.id, rule.title, rule.severity, "a rule", paint),
     "",
-    paragraphs(rule.explain),
+    formatParagraphs(rule.explain),
     ...(rule.fix === undefined
       ? []
-      : ["", wrapped(`The board offers a fix: it sets \`${rule.fix.field}\` on the subject.`)]),
+      : [
+          "",
+          wrapParagraph(`The board offers a fix: it sets \`${rule.fix.field}\` on the subject.`),
+        ]),
     ...(rule.supersededBy === undefined || rule.supersededBy.length === 0
       ? []
       : [
           "",
-          wrapped(
+          wrapParagraph(
             `Not reported in a design where ${rule.supersededBy.join(" or ")} also fires, which says more.`,
           ),
         ]),
     ...(rule.introducedIn === undefined ? [] : ["", `New in kzkt ${rule.introducedIn}.`]),
   ].join("\n");
 
-const solverText = (finding: SolverFindingText, paint: Paint): string =>
+const formatSolverText = (finding: SolverFindingText, paint: Paint): string =>
   [
-    ...heading(finding.ruleId, finding.title, finding.severity, "from the solver", paint),
+    ...formatHeading(finding.ruleId, finding.title, finding.severity, "from the solver", paint),
     "",
-    paragraphs(finding.explain),
+    formatParagraphs(finding.explain),
   ].join("\n");
 
-const listing = (
+const formatListing = (
   rules: readonly Rule[],
   solverFindings: readonly SolverFindingText[],
   paint: Paint,
@@ -68,7 +77,7 @@ const listing = (
   );
   // A long title wraps under its own column, so the ids stay a column a reader can scan.
   const titleColumn = " ".repeat(2 + idWidth + 1 + 5 + 2);
-  const line = (id: string, severity: Severity, title: string) =>
+  const formatLine = (id: string, severity: Severity, title: string) =>
     wrap(
       `  ${id.padEnd(idWidth)} ${paint(severity.padEnd(5), SEVERITY_TONE[severity])}  ${title}`,
       "",
@@ -78,12 +87,12 @@ const listing = (
     paint("Rules", "bold"),
     ...[...rules]
       .sort((one, other) => one.id.localeCompare(other.id))
-      .map((rule) => line(rule.id, rule.severity, rule.title)),
+      .map((rule) => formatLine(rule.id, rule.severity, rule.title)),
     "",
     paint("From the solver", "bold"),
     ...[...solverFindings]
       .sort((one, other) => one.ruleId.localeCompare(other.ruleId))
-      .map((finding) => line(finding.ruleId, finding.severity, finding.title)),
+      .map((finding) => formatLine(finding.ruleId, finding.severity, finding.title)),
     "",
     "kzkt explain <id> says what one of them means.",
   ].join("\n");
@@ -96,11 +105,11 @@ export const explainText = (
   solverFindings: readonly SolverFindingText[],
   paint: Paint = plain,
 ): string | undefined => {
-  if (id === undefined) return `${listing(rules, solverFindings, paint)}\n`;
+  if (id === undefined) return `${formatListing(rules, solverFindings, paint)}\n`;
 
   const rule = rules.find((each) => each.id === id);
-  if (rule !== undefined) return `${ruleText(rule, paint)}\n`;
+  if (rule !== undefined) return `${formatRuleText(rule, paint)}\n`;
 
   const finding = solverFindings.find((each) => each.ruleId === id);
-  return finding === undefined ? undefined : `${solverText(finding, paint)}\n`;
+  return finding === undefined ? undefined : `${formatSolverText(finding, paint)}\n`;
 };

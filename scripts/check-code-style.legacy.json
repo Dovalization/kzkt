@@ -396,15 +396,6 @@
       "findingsAt": 1,
       "refusalFor": 1
     },
-    "packages/kzkt/src/cli/explain.ts": {
-      "heading": 1,
-      "line": 1,
-      "listing": 1,
-      "paragraphs": 1,
-      "ruleText": 1,
-      "solverText": 1,
-      "wrapped": 1
-    },
     "packages/kzkt/src/cli/main.ts": {
       "candidatePaths": 1,
       "configKeys": 1,
