@@ -2,7 +2,7 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
-import { segmentHandles } from "@/board/edge-bends";
+import { getSegmentHandles } from "@/board/edge-bends";
 import { getEdgeApexPoint, getEdgeBadgeCentre } from "@/board/edge-geometry";
 import { candidateAnchors, offersPorts } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
@@ -928,7 +928,7 @@ describe("segment handles on a selected edge", () => {
 
   const firstSegmentPixel = (design: Design) => {
     const attachment = attachmentIn(design, "left-right");
-    const handle = segmentHandles(attachment, [], projector)[0];
+    const handle = getSegmentHandles(attachment, [], projector)[0];
     if (!handle) throw new Error("the fixture offered no segment");
     return projector.project(handle.at);
   };

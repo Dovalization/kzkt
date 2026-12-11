@@ -2,7 +2,7 @@ import { type Graphics } from "pixi.js";
 
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { type EdgeBadgeKind, type FlowTrack, getFlowTracks } from "@/board/edge-badges";
-import { BEND_HANDLE_RADIUS, segmentHandles } from "@/board/edge-bends";
+import { getSegmentHandles, SEGMENT_HANDLE_RADIUS } from "@/board/edge-bends";
 import {
   buildEdgePath,
   EDGE_BADGE_RADIUS,
@@ -374,10 +374,10 @@ const renderSegmentHandles = (
     const attachment = attachments.get(edgeId);
     if (!attachment) return;
 
-    segmentHandles(attachment, design.routes?.[edgeId]?.via ?? [], projector).forEach(
+    getSegmentHandles(attachment, design.routes?.[edgeId]?.via ?? [], projector).forEach(
       ({ at, isHorizontal }) => {
         const screen = projector.project(at);
-        const grown = BEND_HANDLE_RADIUS * getTargetScale();
+        const grown = SEGMENT_HANDLE_RADIUS * getTargetScale();
         const [half, thin] = [grown * 2, grown * 0.6];
 
         /*

@@ -22,7 +22,7 @@ import type { Point, Projector } from "@/board/projection";
  */
 
 /** How big a segment handle is drawn, in screen pixels. Smaller than an end's. */
-export const BEND_HANDLE_RADIUS = 4.5;
+export const SEGMENT_HANDLE_RADIUS = 4.5;
 
 /**
  * How much room a segment needs before it offers a handle, in screen pixels.
@@ -32,7 +32,7 @@ export const BEND_HANDLE_RADIUS = 4.5;
  * nothing, and the marks then pile into each other as the board zooms out.
  * Eight radii is enough that two adjacent handles never touch.
  */
-const HANDLE_CLEARANCE = BEND_HANDLE_RADIUS * 8;
+const HANDLE_CLEARANCE = SEGMENT_HANDLE_RADIUS * 8;
 
 /** What one corner of a slid segment becomes, in the edge's declared `via`. */
 export interface BendEnd {
@@ -53,11 +53,11 @@ export interface SegmentHandle {
 }
 
 /** A point moved onto a new line, across whichever axis its segment does not use. */
-const across = (point: Point, isHorizontal: boolean, coordinate: number): Point =>
+const withAcross = (point: Point, isHorizontal: boolean, coordinate: number): Point =>
   isHorizontal ? { x: point.x, y: coordinate } : { x: coordinate, y: point.y };
 
 /** Where an edge's two stubs end, which is where its declared waypoints begin. */
-const stubEnds = (attachment: EdgeAttachment): { leaving: Point; arriving: Point } => ({
+const buildStubEnds = (attachment: EdgeAttachment): { leaving: Point; arriving: Point } => ({
   leaving: buildOffsetPoint(
     attachment.from,
     attachment.fromSide,
@@ -78,12 +78,12 @@ const stubEnds = (attachment: EdgeAttachment): { leaving: Point; arriving: Point
  * can take and one the eye can see have to be the same set, and computing it
  * once is the only way to guarantee they are.
  */
-export const segmentHandles = (
+export const getSegmentHandles = (
   attachment: EdgeAttachment,
   declared: readonly Point[],
   projector: Projector,
 ): SegmentHandle[] => {
-  const { leaving, arriving } = stubEnds(attachment);
+  const { leaving, arriving } = buildStubEnds(attachment);
 
   /*
    * The path BEFORE `buildEdgePath` dedupes it, which is the only version the index
@@ -118,7 +118,7 @@ export const segmentHandles = (
    * survivor further along the path, which is what keeps `via` in the order the
    * line walks it. A corner past every survivor appends.
    */
-  const cornerAt = (index: number, point: Point): BendEnd => {
+  const buildBendEndAt = (index: number, point: Point): BendEnd => {
     const declaredIndex = declaredAt.get(index);
     if (declaredIndex !== undefined) return { at: point, index: declaredIndex, replaces: true };
 
@@ -179,7 +179,7 @@ export const segmentHandles = (
             at: { x: (start.point.x + end.point.x) / 2, y: (start.point.y + end.point.y) / 2 },
             isHorizontal:
               Math.abs(end.point.x - start.point.x) >= Math.abs(end.point.y - start.point.y),
-            ends: [cornerAt(start.index, start.point), cornerAt(end.index, end.point)],
+            ends: [buildBendEndAt(start.index, start.point), buildBendEndAt(end.index, end.point)],
           },
         },
       ];
@@ -243,17 +243,17 @@ export const segmentHandles = (
  * a mark there would sit where the path has no corner. It is still an
  * instruction, and moving the node it hides behind brings both back.
  */
-export const drawnBends = (attachment: EdgeAttachment, declared: readonly Point[]): Point[] => {
+export const getDrawnBends = (attachment: EdgeAttachment, declared: readonly Point[]): Point[] => {
   if (declared.length === 0) return [];
 
-  const { leaving, arriving } = stubEnds(attachment);
+  const { leaving, arriving } = buildStubEnds(attachment);
 
   return keptWaypoints(declared, leaving, attachment.fromSide, arriving, attachment.toSide).map(
     (index) => declared[index] as Point,
   );
 };
 
-export const viaWithSegmentAt = (
+export const withMovedSegment = (
   declared: readonly Point[],
   handle: SegmentHandle,
   coordinate: number,
@@ -262,7 +262,7 @@ export const viaWithSegmentAt = (
   const via = [...declared];
 
   const place = (end: BendEnd): number => {
-    const at = across(end.at, handle.isHorizontal, coordinate);
+    const at = withAcross(end.at, handle.isHorizontal, coordinate);
     if (end.replaces) via[end.index] = at;
     else via.splice(end.index, 0, at);
     return end.index;
@@ -285,16 +285,18 @@ export const viaWithSegmentAt = (
 const SAME_LINE = 0.5;
 
 /** Whether the middle point turns a corner, or merely sits on the line. */
-const bends = (before: Point, at: Point, after: Point): boolean => {
-  const same = (one: number, other: number): boolean => Math.abs(one - other) < SAME_LINE;
-  const samePoint = (one: Point, other: Point): boolean =>
-    same(one.x, other.x) && same(one.y, other.y);
+const isBendBetween = (before: Point, at: Point, after: Point): boolean => {
+  const isSameCoordinate = (one: number, other: number): boolean =>
+    Math.abs(one - other) < SAME_LINE;
+  const isSamePoint = (one: Point, other: Point): boolean =>
+    isSameCoordinate(one.x, other.x) && isSameCoordinate(one.y, other.y);
 
   // A point already stood on turns nothing, whichever way the line goes next.
-  if (samePoint(before, at) || samePoint(at, after)) return false;
+  if (isSamePoint(before, at) || isSamePoint(at, after)) return false;
 
   return (
-    !(same(before.x, at.x) && same(at.x, after.x)) && !(same(before.y, at.y) && same(at.y, after.y))
+    !(isSameCoordinate(before.x, at.x) && isSameCoordinate(at.x, after.x)) &&
+    !(isSameCoordinate(before.y, at.y) && isSameCoordinate(at.y, after.y))
   );
 };
 
@@ -302,7 +304,7 @@ const bends = (before: Point, at: Point, after: Point): boolean => {
  * The declared waypoints that still bend something, in path order.
  *
  * **A segment slid flush with its neighbour leaves a corner that no longer turns**,
- * and `viaWithSegmentAt` cannot drop it while the drag is live: the gesture
+ * and `withMovedSegment` cannot drop it while the drag is live: the gesture
  * holds its two corners by INDEX, so collapsing the array mid-drag would move
  * the entries the next frame writes. So the drag writes freely and this settles
  * the result once the segment is put down — the same split draw.io makes, which
@@ -310,7 +312,7 @@ const bends = (before: Point, at: Point, after: Point): boolean => {
  *
  * Without it a route accumulates points that draw nothing: a zero-length segment,
  * and a waypoint that says "pass through here" about somewhere the line was
- * going anyway. `segmentHandles` hides them, since the clearance test discards a
+ * going anyway. `getSegmentHandles` hides them, since the clearance test discards a
  * segment with no length, so nothing on screen ever says they are there.
  *
  * The stubs stand in as the outer neighbours, which is what lets the FIRST and
@@ -322,13 +324,16 @@ const bends = (before: Point, at: Point, after: Point): boolean => {
  * is left alone deliberately — `keptWaypoints` declines to draw it, but it is
  * still an instruction, and moving the node it hides behind brings it back.
  */
-export const settledVia = (attachment: EdgeAttachment, declared: readonly Point[]): Point[] => {
-  const { leaving, arriving } = stubEnds(attachment);
+export const findBendingViaPoints = (
+  attachment: EdgeAttachment,
+  declared: readonly Point[],
+): Point[] => {
+  const { leaving, arriving } = buildStubEnds(attachment);
 
   return declared.reduce<Point[]>((kept, point, index) => {
     const before = kept[kept.length - 1] ?? leaving;
     const after = declared[index + 1] ?? arriving;
 
-    return bends(before, point, after) ? [...kept, point] : kept;
+    return isBendBetween(before, point, after) ? [...kept, point] : kept;
   }, []);
 };

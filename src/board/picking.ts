@@ -3,7 +3,7 @@ import { getNode } from "kzkt/design/lookup";
 import { type DetailTier, drawsFigures } from "./detail-tier";
 import { documentEdgeAnchors, type EdgeAttachment } from "./edge-anchors";
 import { type EdgeBadgeKind } from "./edge-badges";
-import { segmentHandles } from "./edge-bends";
+import { getSegmentHandles } from "./edge-bends";
 import { EDGE_HIT_DISTANCE, getDistanceToEdge, getEdgeBadgeBounds } from "./edge-geometry";
 import { candidateAnchors, candidateSlots, pinnedPorts } from "./edge-slots";
 import { groupBounds, placedNodes, resolvePositions } from "./layout";
@@ -314,9 +314,9 @@ export type Hit =
    * A straight segment of an edge in placement, which can be slid sideways.
    *
    * Its position among the segments the edge offers rather than what a drag writes:
-   * `segmentHandles` answers that from the route as it stands, and the route
+   * `getSegmentHandles` answers that from the route as it stands, and the route
    * changes under the first frame of the drag. The gesture asks it once and then
-   * holds the two entries it got — see `viaWithSegmentAt`.
+   * holds the two entries it got — see `withMovedSegment`.
    *
    * Checked before the nodes for the same reason an end is, and AFTER the ends:
    * a segment's middle can fall near an endpoint on a short edge, and the end is the
@@ -765,7 +765,7 @@ const edgeBendAt = (
     const attachment = attachments.get(edgeId);
     if (!attachment) continue;
 
-    const handles = segmentHandles(attachment, design.routes?.[edgeId]?.via ?? [], projector);
+    const handles = getSegmentHandles(attachment, design.routes?.[edgeId]?.via ?? [], projector);
     const segment = handles.findIndex(
       ({ at }) =>
         Math.hypot(at.x - world.x, at.y - world.y) <=

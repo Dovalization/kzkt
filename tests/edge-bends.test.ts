@@ -2,7 +2,7 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { documentEdgeAnchors } from "@/board/edge-anchors";
-import { segmentHandles, settledVia, viaWithSegmentAt } from "@/board/edge-bends";
+import { findBendingViaPoints, getSegmentHandles, withMovedSegment } from "@/board/edge-bends";
 import { buildEdgePath, ORTHOGONAL_STUB } from "@/board/edge-geometry";
 import { boardCursor } from "@/board/interaction/hover-target";
 import { NODE_FOOTPRINT } from "@/board/node-geometry";
@@ -46,7 +46,7 @@ const attachmentIn = (document: Design) => {
 };
 
 const handlesIn = (document: Design) =>
-  segmentHandles(attachmentIn(document), document.routes?.["api-db"]?.via ?? [], projector);
+  getSegmentHandles(attachmentIn(document), document.routes?.["api-db"]?.via ?? [], projector);
 
 /** The drawn path, which is what a handle has to sit on. */
 const pathOf = (document: Design) => {
@@ -148,7 +148,7 @@ describe("the segments an edge offers", () => {
     const handle = handlesIn(straight)[0];
     if (!handle) throw new Error("a straight edge offered nothing to slide");
 
-    const { via } = viaWithSegmentAt([], handle, 96);
+    const { via } = withMovedSegment([], handle, 96);
     const slid = pathOf({ ...straight, routes: { "api-db": { via } } });
 
     expect(slid.some(({ y }) => y === 96)).toBe(true);
@@ -225,7 +225,7 @@ describe("sliding a segment", () => {
     const handle = handlesIn(document)[0];
     if (!handle) throw new Error("the fixture offered no segment");
 
-    return { handle, ...viaWithSegmentAt(document.routes?.["api-db"]?.via ?? [], handle, to) };
+    return { handle, ...withMovedSegment(document.routes?.["api-db"]?.via ?? [], handle, to) };
   };
 
   it("writes both of the segment's corners onto the new line", () => {
@@ -262,7 +262,7 @@ describe("sliding a segment", () => {
     // the handles again would be asking about a route this drag already moved.
     const first = slide(design(), 300);
     const document = design(first.via);
-    const second = viaWithSegmentAt(first.via, first.handle, 360);
+    const second = withMovedSegment(first.via, first.handle, 360);
 
     expect(second.via).toHaveLength(first.via.length + 2);
     // Which is exactly why the drag does NOT do this — it writes `ends` instead.
@@ -286,7 +286,7 @@ describe("sliding a segment", () => {
     const handle = handlesIn(document).find(({ ends }) => !ends[0].replaces && !ends[1].replaces);
     if (!handle) throw new Error("the fixture offered no segment between two generated corners");
 
-    const { via, ends } = viaWithSegmentAt(untouched, handle, 300);
+    const { via, ends } = withMovedSegment(untouched, handle, 300);
     const kept = via.filter((_, index) => !ends.includes(index));
 
     expect(via).toHaveLength(untouched.length + 2);
@@ -344,7 +344,7 @@ describe("a route with no room", () => {
  * only the stored document said they were there.
  */
 describe("settling a route once the segment is put down", () => {
-  const settledIn = (via: Point[]) => settledVia(attachmentIn(design(via)), via);
+  const settledIn = (via: Point[]) => findBendingViaPoints(attachmentIn(design(via)), via);
 
   /**
    * The coordinate the stub leaves on, read rather than written down.
@@ -362,7 +362,7 @@ describe("settling a route once the segment is put down", () => {
     const handle = handlesIn(document)[segment];
     if (!handle) throw new Error("the fixture offered no such segment");
 
-    return viaWithSegmentAt(document.routes?.["api-db"]?.via ?? [], handle, to).via;
+    return withMovedSegment(document.routes?.["api-db"]?.via ?? [], handle, to).via;
   };
 
   it("drops the whole detour when a segment is pushed out and put back", () => {

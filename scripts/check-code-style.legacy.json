@@ -407,17 +407,6 @@
       "throughWaypoints": 1,
       "withinBounds": 1
     },
-    "src/board/edge-bends.ts": {
-      "across": 1,
-      "cornerAt": 1,
-      "drawnBends": 1,
-      "same": 1,
-      "samePoint": 1,
-      "segmentHandles": 1,
-      "settledVia": 1,
-      "stubEnds": 1,
-      "viaWithSegmentAt": 1
-    },
     "src/board/edge-slots.ts": {
       "candidateAnchors": 1,
       "candidateNodeAt": 1,
@@ -955,7 +944,7 @@
       "buildEdgeBadgeKinds(hasFinding)": 1
     },
     "src/board/edge-bends.ts": {
-      "across(isHorizontal)": 1
+      "withAcross(isHorizontal)": 1
     },
     "src/board/edge-geometry.ts": {
       "buildZigZagPoints(vertical)": 1
@@ -1051,8 +1040,8 @@
       "resolveEdgeAnchors": 1
     },
     "src/board/edge-bends.ts": {
-      "isStraightThrough": 1,
-      "segmentHandles": 2
+      "getSegmentHandles": 2,
+      "isStraightThrough": 1
     },
     "src/board/edge-declaration.ts": {
       "buildEdgeDeclarationRows": 1

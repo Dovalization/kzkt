@@ -239,7 +239,7 @@ export type Gesture =
   | {
       kind: "bend";
       edgeId: string;
-      /** Which of the segments the edge offered, as `segmentHandles` ordered them. */
+      /** Which of the segments the edge offered, as `getSegmentHandles` ordered them. */
       segment: number;
       ends: [number, number] | undefined;
       isHorizontal: boolean;

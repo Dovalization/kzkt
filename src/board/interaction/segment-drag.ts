@@ -1,5 +1,5 @@
 import { documentEdgeAnchors } from "@/board/edge-anchors";
-import { segmentHandles, settledVia, viaWithSegmentAt } from "@/board/edge-bends";
+import { findBendingViaPoints, getSegmentHandles, withMovedSegment } from "@/board/edge-bends";
 import { stored } from "@/board/interaction/route-commands";
 
 import type { Point, Projector } from "@/board/projection";
@@ -38,7 +38,7 @@ export const segmentDragging = ({
     const attachment = documentEdgeAnchors(design.getState().design, components).get(edgeId);
     if (!attachment) return undefined;
 
-    return segmentHandles(
+    return getSegmentHandles(
       attachment,
       design.getState().design.routes?.[edgeId]?.via ?? [],
       projector(),
@@ -84,7 +84,7 @@ export const segmentDragging = ({
         }
       : (() => {
           const handle = segmentHandleAt(gesture.edgeId, gesture.segment);
-          return handle ? viaWithSegmentAt(declared, handle, across) : undefined;
+          return handle ? withMovedSegment(declared, handle, across) : undefined;
         })();
     if (!written) return;
 
@@ -119,7 +119,7 @@ export const segmentDragging = ({
     const attachment = documentEdgeAnchors(document, components).get(gesture.edgeId);
     if (!attachment) return;
 
-    const via = settledVia(attachment, declared);
+    const via = findBendingViaPoints(attachment, declared);
     if (via.length === declared.length) return;
 
     const settled: EdgeRoute = { ...route };
