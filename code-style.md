@@ -127,7 +127,7 @@ itself the first time the function is used, so write the call site before settli
 name.
 
 **Abbreviations.** `Repo` where the rest of the codebase says `Repository`. The only
-acceptable ones are universal — HTTP, API, URL, id.
+acceptable ones are universal — HTTP, API, URL, id and the others listed below.
 
 Two consequences worth stating separately.
 
@@ -142,9 +142,17 @@ models met. Alias at the one call site that holds both, and record the pair in
 because it is read almost entirely in `components/` where the other `Repository` is also
 in scope.
 
-### A preposition may lead, never trail
+### Where a preposition goes
 
-The rule the six failures resolve to, settled 2026-08-25 against a full audit.
+**A name that leads with a verb may end in a preposition when the noun of that preposition is the first argument.** The product owner decided this on 2026-12-10. It reverses "a preposition may lead, never trail", settled on 2026-08-25, for a name that leads with a verb. The argument finishes the phrase, so the name does not repeat it:
+
+```ts
+listRepositoriesIn(workspace)   findWorkloadsFrontedBy(service, workloads)   readSourcesUnder(root)
+```
+
+A noun stays in the name when it says more than the argument. When the noun of the preposition is a later argument, reorder the parameters so that it comes first. Each reorder is a code change of its own.
+
+The rule of 2026-08-25 follows. It still applies to a name that does not lead with a verb, such as a type or a value.
 
 **Leading, a preposition announces a conversion** and reads as an idiom every TypeScript
 codebase knows. **Trailing, it promises a noun that never arrives** — so the reader opens
@@ -157,8 +165,8 @@ capacityFrom(spec)         reasonFor(outcome)        // ✗ trails: promises a n
 
 So a conversion leads with `to` or `from`, and each other function leads with a verb. The next section gives the verbs.
 
-**Universal abbreviations are HTTP, API, URL, id, `Props`, `Ref` and `Config`** — the last
-three settled as either React's own vocabulary or near-universal. Everything else is spelled
+**Universal abbreviations are HTTP, API, URL, id, `Props`, `Ref`, `Config` and `Pct`.** `Props`, `Ref` and `Config`
+are React's own vocabulary or near-universal. `Pct` is a percent, from 2026-12-10. Everything else is spelled
 out.
 
 **CS014 enforces the mechanical half, and the backlog is cleared.** Trailing `Of`/`For`/`From`
@@ -190,35 +198,37 @@ costs a rename every time.
 const wait = poolWaitMs(threads, workRps, meanHoldMs);
 
 // ✓ The caller keeps the noun.
-const poolWaitMeanMs = computePoolWaitMeanMs(threadCount, serviceRps, holdingTimeMeanMs);
+const poolWaitMeanMs = getPoolWaitMeanMs(threads, serviceRps, holdingTimeMeanMs);
 ```
 
-| Verb                         | Meaning                                                                                                 | Example                                                   |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `compute`                    | A figure from its inputs, with no I/O, when no more specific verb fits                                  | `computePoolWaitMeanMs(…)`, `computeNodeBounds(position)` |
-| `get`                        | A part of a value that is already there, with no I/O and no arithmetic                                  | `getNodeLayer(node)`                                      |
-| `create`                     | A thing that lives on after the call: state that changes, a resource to release, or a record that lasts | `createBranch(…)`, `createDesignStore()`                  |
-| `build`                      | A new plain value. The same inputs give an equal value                                                  | `buildDesignIndex(…)`, `buildDefaultWorkload(…)`          |
-| `parse`                      | Serialised text to a typed value                                                                        | `parseDesignText(…)`                                      |
-| `format`                     | One value to a string for the screen                                                                    | `formatRps(…)`                                            |
-| `render`                     | Draws onto the board, in `render/` only                                                                 | `renderEdges(…)`                                          |
-| `read`, `write`              | The app's own storage: IndexedDB, the working tree and `localStorage`                                   | `readAttempt(…)`, `writeDesignFile(…)`                    |
-| `fetch`                      | The network                                                                                             | `fetchRemote(…)`                                          |
-| `to`, `from`                 | A conversion: X becomes Y                                                                               | `toCapacity(spec)`, `fromDesignDocument(doc)`             |
-| `is`, `has`, `can`, `should` | A predicate                                                                                             | `hasUnpushedCommits`                                      |
-| `use`                        | A React hook                                                                                            | `useHeadroom()`                                           |
-| `handle`                     | A local event adapter: it converts the value of a control, wraps a setter, or does two things           | `handleSelect`                                            |
-| `set`                        | Replaces one stored value and does nothing else: a `useState` setter, a store action, a command         | `setReplicas(…)`                                          |
-| `remove`                     | Takes one thing out of a collection or the document                                                     | `removeNode(…)`                                           |
-| `clear`                      | Empties a whole thing                                                                                   | `clearAttempt(…)`                                         |
-| `unset`                      | Takes away a sparse value, the inverse of `set`                                                         | `unsetAutoscale(…)`                                       |
-| `assert`                     | Throws when a condition fails, and returns nothing                                                      | `assertDesignIntegrity(…)`                                |
-| `require`                    | Returns the thing, or throws                                                                            | `requireEdge(…)`                                          |
-| `ensure`                     | Makes a condition true, and does the work that it needs                                                 | `ensureOnBranch(…)`                                       |
+| Verb                         | Meaning                                                                                                 | Example                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `get`                        | Answers a question about its arguments: a figure, a measure or a part. It changes nothing               | `getNodeLayer(node)`                             |
+| `create`                     | A thing that lives on after the call: state that changes, a resource to release, or a record that lasts | `createBranch(…)`, `createDesignStore()`         |
+| `build`                      | Makes a new thing from its arguments. The same inputs give an equal value                               | `buildDesignIndex(…)`, `buildDefaultWorkload(…)` |
+| `find`                       | Searches among candidates, and can come back empty                                                      | `findIntegrityProblems(…)`                       |
+| `parse`                      | Serialised text to a typed value                                                                        | `parseDesignText(…)`                             |
+| `format`                     | One value to a string for the screen                                                                    | `formatRps(…)`                                   |
+| `render`                     | Draws onto the board, in `render/` only                                                                 | `renderEdges(…)`                                 |
+| `read`, `write`              | The app's own storage: IndexedDB, the working tree and `localStorage`                                   | `readAttempt(…)`, `writeDesignFile(…)`           |
+| `fetch`                      | The network                                                                                             | `fetchRemote(…)`                                 |
+| `to`, `from`                 | A conversion: X becomes Y                                                                               | `toCapacity(spec)`, `fromDesignDocument(doc)`    |
+| `is`, `has`, `can`, `should` | A predicate                                                                                             | `hasUnpushedCommits`                             |
+| `use`                        | A React hook                                                                                            | `useHeadroom()`                                  |
+| `handle`                     | A local event adapter: it converts the value of a control, wraps a setter, or does two things           | `handleSelect`                                   |
+| `set`                        | Replaces one stored value and does nothing else: a `useState` setter, a store action, a command         | `setReplicas(…)`                                 |
+| `remove`                     | Takes one thing out of a collection or the document                                                     | `removeNode(…)`                                  |
+| `clear`                      | Empties a whole thing                                                                                   | `clearAttempt(…)`                                |
+| `unset`                      | Takes away a sparse value, the inverse of `set`                                                         | `unsetAutoscale(…)`                              |
+| `assert`                     | Throws when a condition fails, and returns nothing                                                      | `assertDesignIntegrity(…)`                       |
+| `require`                    | Returns the thing, or throws                                                                            | `requireEdge(…)`                                 |
+| `ensure`                     | Makes a condition true, and does the work that it needs                                                 | `ensureOnBranch(…)`                              |
 
 **`create` and `build` differ in what comes back.** Call the function twice with the same inputs. Two equal values mean `build`. Two separate things, such as two stores, two branches or two clients, mean `create`. So `create` makes a thing that lives on after the call: state that changes, a resource to release, or a record that lasts. The product owner decided this on 2026-12-07.
 
-**A function that returns commands and changes nothing is `build` + one word + `Command` or `Commands`**, as `buildMoveCommand` and `buildArrangeCommands` are. `render` is for `render/` only, and `draw` is a random draw only, as `drawDesignName` is.
+**`get` and `find` differ in what they look through.** `find` searches among candidates and can come back with nothing. A part or a figure that can be absent is `get`, and its type says `| undefined`, as `Map.get` does.
+
+**A function that returns the commands of a gesture and changes nothing is `plan` + the action**, for example `planArrange(…)`. This replaces `build` + one word + `Command` or `Commands` (the product owner, 2026-12-10). `render` is for `render/` only, and `draw` is a random draw only, as `drawDesignName` is.
 
 **Other verbs name a domain operation, and stay:** `solve`, `snap`, `merge`, `resolve`, `forget`, and the domain verbs that the product owner accepted on 2026-12-10. `scripts/check-code-style.ts` holds that list. A verb that the table gives a meaning has no other meaning. `writeServiceRatio` computes a ratio for writes, and it reads as a write to storage.
 
