@@ -324,7 +324,7 @@ export const getEdgeRetryBudgetShare = (edge: Edge, segmentId: string): number |
  * written before this field identical to the digit. Not `forSegment`: it is a
  * property of the link rather than of the traffic, argued on `Edge.networkMs`.
  */
-export const edgeNetworkMs = (edge: Edge): number => Math.max(0, edge.networkMs ?? 0);
+export const getEdgeNetworkMs = (edge: Edge): number => Math.max(0, edge.networkMs ?? 0);
 
 /** The two walked quantiles of a target's total latency, as one argument. */
 export interface LatencyPair {
@@ -363,7 +363,7 @@ export const edgeTimeoutRate = (edge: Edge, segmentId: string, target: LatencyPa
    * It is the real failure mode of a budget set from a same-region measurement
    * and then deployed across an ocean, and everything times out.
    */
-  const forTheTarget = timeoutMs - edgeNetworkMs(edge);
+  const forTheTarget = timeoutMs - getEdgeNetworkMs(edge);
   if (forTheTarget <= 0) return 1;
 
   return exceedance(target.p50Ms, target.p99Ms, forTheTarget);
@@ -436,7 +436,7 @@ export const getEdgeWaitMsByQuantile = (
   const { target, failureRate, parallelCalls } = call;
   const timeoutMs = forSegment<number>(edge.timeoutMs, segmentId);
   const attempts = getEdgeAttempts(edge, segmentId);
-  const networkMs = edgeNetworkMs(edge);
+  const networkMs = getEdgeNetworkMs(edge);
   const rejected = getBreakerOpenShare(edge);
   const parallel = Math.max(1, parallelCalls);
 

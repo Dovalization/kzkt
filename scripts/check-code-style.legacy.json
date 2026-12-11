@@ -473,7 +473,6 @@
       "attemptWeightedTimeoutRate": 1,
       "criticalKey": 1,
       "edgeFailureRate": 1,
-      "edgeNetworkMs": 1,
       "edgeSegmentLoads": 1,
       "edgeStates": 1,
       "edgeTimeoutRate": 1,
