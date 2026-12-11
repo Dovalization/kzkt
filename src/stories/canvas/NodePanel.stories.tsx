@@ -49,7 +49,7 @@ const argsFor = (id: string, trafficFactor: number) => {
   const node = nodeOrThrow(seededDesign(), id);
   return {
     node,
-    component: componentOrThrow(node.component),
+    component: componentOrThrow(node.componentId),
     state: solveSeeded(trafficFactor).nodes[id],
   };
 };

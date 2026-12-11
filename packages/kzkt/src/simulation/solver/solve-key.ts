@@ -45,7 +45,7 @@ const withoutTextParams = (
   if (!node.params) return node;
 
   const textKeys = new Set(
-    (components.get(node.component)?.params ?? [])
+    (components.get(node.componentId)?.params ?? [])
       .filter((spec) => spec.kind === "text")
       .map((spec) => spec.key),
   );

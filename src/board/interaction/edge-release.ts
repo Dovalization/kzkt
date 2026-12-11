@@ -65,8 +65,8 @@ export const createEdgeRelease = ({
       edgeId: crypto.randomUUID(),
       from: { node: from.fromNodeId, port: from.fromPortName },
       to,
-      source: source ? components.get(source.component) : undefined,
-      target: target ? components.get(target.component) : undefined,
+      source: source ? components.get(source.componentId) : undefined,
+      target: target ? components.get(target.componentId) : undefined,
     };
 
     design.getState().dispatch(

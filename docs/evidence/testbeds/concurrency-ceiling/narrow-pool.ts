@@ -80,10 +80,10 @@ const parallelServers = (rpsPerReplica * serviceTimeP50Ms) / 1000;
   const design: Design = {
     title: "no queue",
     nodes: [
-      { id: "client", component: "traffic.client", replicas: 1 },
+      { id: "client", componentId: "traffic.client", replicas: 1 },
       {
         id: "a",
-        component: "compute.app_server",
+        componentId: "compute.app_server",
         replicas: 1,
         params: { serviceTimeP50Ms, serviceTimeP99Ms, concurrency: THREADS + 32, rpsPerReplica },
       },

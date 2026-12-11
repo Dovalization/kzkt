@@ -24,8 +24,8 @@ const scene: CanvasScene = {
     design: {
       title: "Feed",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "posts", component: "compute.app_server", replicas: 1 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "posts", componentId: "compute.app_server", replicas: 1 },
       ],
       edges: [
         {

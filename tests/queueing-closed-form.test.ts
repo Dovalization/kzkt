@@ -390,7 +390,7 @@ describe("the share of service time that actually queues", () => {
   const componentsById = loadComponentRegistry();
   const capacityOf = (componentId: string) =>
     resolveCapacity(
-      { id: "n", component: componentId, replicas: 1 },
+      { id: "n", componentId: componentId, replicas: 1 },
       componentsById.get(componentId),
     );
 

@@ -24,8 +24,8 @@ const attach = () => {
     {
       title: "Two cards",
       nodes: [
-        { id: "api", component: "compute.app_server", replicas: 1 },
-        { id: "store", component: "storage.sql", replicas: 1 },
+        { id: "api", componentId: "compute.app_server", replicas: 1 },
+        { id: "store", componentId: "storage.sql", replicas: 1 },
       ],
       edges: [],
       layout: { api: { x: 0, y: 0 }, store: { x: 300, y: 0 } },

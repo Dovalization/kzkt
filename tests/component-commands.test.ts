@@ -17,12 +17,12 @@ const definition = (id: string): ComponentDefinition => {
 /** What the manifest import makes of a Redis fork that it does not know: A53, A54. */
 const valkey = (extra: Partial<NodeInstance> = {}): NodeInstance => ({
   id: "valkey",
-  component: "compute.app_server",
+  componentId: "compute.app_server",
   replicas: 3,
   label: "valkey-cart",
   params: { serviceTimeP50Ms: 2, concurrency: 64 },
   provenance: {
-    component: { source: "assumed" },
+    componentId: { source: "assumed" },
     serviceTimeP50Ms: { source: "measured" },
   },
   ...extra,
@@ -30,7 +30,7 @@ const valkey = (extra: Partial<NodeInstance> = {}): NodeInstance => ({
 
 const design = (node: NodeInstance = valkey()): Design => ({
   title: "Cart",
-  nodes: [{ id: "cart", component: "compute.app_server", replicas: 2 }, node],
+  nodes: [{ id: "cart", componentId: "compute.app_server", replicas: 2 }, node],
   edges: [
     { id: "cart-valkey", from: { node: "cart" }, to: { node: "valkey" }, mode: "sync", fanout: 2 },
   ],
@@ -51,7 +51,7 @@ describe("setComponent", () => {
 
     expect(valkeyIn(changed)).toMatchObject({
       id: "valkey",
-      component: "cache.redis",
+      componentId: "cache.redis",
       replicas: 3,
       label: "valkey-cart",
     });
@@ -99,7 +99,7 @@ describe("toComponentChange", () => {
     expect(declared.has("serviceTimeP50Ms")).toBe(false);
     expect(valkeyIn(changed)).toEqual({
       id: "valkey",
-      component: "cache.redis",
+      componentId: "cache.redis",
       replicas: 3,
       label: "valkey-cart",
     });

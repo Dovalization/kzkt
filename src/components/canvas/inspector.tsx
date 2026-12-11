@@ -84,7 +84,7 @@ export function Inspector() {
 
   if (group) return <GroupPanel key={group.id} group={group} />;
 
-  const component = node ? components.get(node.component) : undefined;
+  const component = node ? components.get(node.componentId) : undefined;
   if (node && component) {
     // Keyed, so switching nodes remounts rather than re-renders: the blast
     // radius holds a computed answer in local state, and an answer about the

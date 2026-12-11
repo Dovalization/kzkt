@@ -36,34 +36,34 @@ starter:
   nodes:
     - id: client
       label: Shoppers
-      component: traffic.client
+      componentId: traffic.client
       replicas: 1
     # No label: "Load Balancer" is already the clearest name for this one, and a
     # corpus where every node states a label never exercises the fallback.
     - id: edge
-      component: net.load_balancer
+      componentId: net.load_balancer
       replicas: 2
       autoscale: { maxReplicas: 12 }
     - id: orders
       label: Checkout API
-      component: compute.app_server
+      componentId: compute.app_server
       replicas: 4
       autoscale: { maxReplicas: 40 }
     - id: records
       label: Order records
-      component: storage.nosql
+      componentId: storage.nosql
       replicas: 2
     - id: history
       label: History cache
-      component: cache.redis
+      componentId: cache.redis
       replicas: 2
     - id: ledger
       label: Order ledger
-      component: storage.sql
+      componentId: storage.sql
       replicas: 2
     - id: notify
       label: Receipts
-      component: queue.broker
+      componentId: queue.broker
       replicas: 2
     # Three. It was "three, not four": at the 780 receipts a second the
     # workload declared until 2026-09-03, two workers at 500 rps each queued at
@@ -74,7 +74,7 @@ starter:
     # stayed because the retune moved the workload, not the fleet.
     - id: mailer
       label: Receipt mailer
-      component: compute.worker
+      componentId: compute.worker
       replicas: 3
       autoscale: { maxReplicas: 30 }
   edges:

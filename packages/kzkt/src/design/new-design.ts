@@ -24,7 +24,7 @@ export function buildSeedDesign(idFactory: () => string, title = "Untitled desig
     nodes: [
       {
         id: idFactory(),
-        component: "traffic.client",
+        componentId: "traffic.client",
         replicas: 1,
         // `params` stays absent rather than `{}`: absence means "use the
         // registry default", and `{}` is the first step toward a dense design.
@@ -40,7 +40,7 @@ export function buildSeedDesign(idFactory: () => string, title = "Untitled desig
  * `workload.segments[].source` is written ahead of any design answering it.
  */
 const buildLoneEntryNode = (): Design["nodes"] => [
-  { id: SCENARIO_ENTRY_NODE_ID, component: "traffic.client", replicas: 1 },
+  { id: SCENARIO_ENTRY_NODE_ID, componentId: "traffic.client", replicas: 1 },
 ];
 
 /**

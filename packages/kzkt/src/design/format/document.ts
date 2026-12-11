@@ -282,7 +282,7 @@ const buildBreakerValue = (
 });
 
 const buildNodeValue = (node: NodeInstance): NodeValue => ({
-  component: node.component,
+  componentId: node.componentId,
   ...(node.label === undefined ? {} : { label: node.label }),
   replicas: node.replicas,
   ...(node.autoscale === undefined

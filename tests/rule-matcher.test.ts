@@ -31,10 +31,10 @@ const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): E
 const DESIGN: Design = {
   title: "Matcher",
   nodes: [
-    { id: "zeta-client", component: "traffic.client", replicas: 1 },
-    { id: "mid-api", component: "compute.app_server", replicas: 6 },
-    { id: "alpha-cache", component: "cache.redis", replicas: 1 },
-    { id: "beta-db", component: "storage.nosql", replicas: 4 },
+    { id: "zeta-client", componentId: "traffic.client", replicas: 1 },
+    { id: "mid-api", componentId: "compute.app_server", replicas: 6 },
+    { id: "alpha-cache", componentId: "cache.redis", replicas: 1 },
+    { id: "beta-db", componentId: "storage.nosql", replicas: 4 },
   ],
   edges: [
     edge("z-in", "zeta-client", "mid-api"),

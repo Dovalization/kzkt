@@ -38,12 +38,12 @@ const NAME_BY_ID = Object.fromEntries(EVERY_COMPONENT.map((each) => [each.id, ea
  */
 export function ComponentField({ node, component }: ComponentFieldProps) {
   const store = useDesignStore();
-  const source = node.provenance?.component?.source;
+  const source = node.provenance?.componentId?.source;
   const nodeName = node.label ?? component.name;
 
   const change = (next: unknown): void => {
     const chosen = components.get(String(next));
-    if (!chosen || chosen.id === node.component) return;
+    if (!chosen || chosen.id === node.componentId) return;
 
     store
       .getState()
@@ -54,7 +54,7 @@ export function ComponentField({ node, component }: ComponentFieldProps) {
     store
       .getState()
       .dispatch(
-        { op: "unsetProvenance", nodeId: node.id, field: "component" },
+        { op: "unsetProvenance", nodeId: node.id, field: "componentId" },
         `confirmed the component of ${nodeName}`,
       );
   };
@@ -72,7 +72,7 @@ export function ComponentField({ node, component }: ComponentFieldProps) {
           />
         )}
       </div>
-      <Select items={NAME_BY_ID} value={node.component} onValueChange={change}>
+      <Select items={NAME_BY_ID} value={node.componentId} onValueChange={change}>
         <SelectTrigger className="w-full" aria-label="Component">
           <SelectValue />
         </SelectTrigger>

@@ -32,16 +32,16 @@ const CHAIN: Design = {
     // Labelled, so `unsetNodeLabel` has a name to clear. Clearing one that was
     // never there is a no-op, and a no-op replays onto the base perfectly while
     // proving nothing about the arm.
-    { id: "client", component: "traffic.client", replicas: 1, label: "Web" },
+    { id: "client", componentId: "traffic.client", replicas: 1, label: "Web" },
     {
       id: "api",
-      component: "compute.app_server",
+      componentId: "compute.app_server",
       replicas: 6,
       params: { rpsPerReplica: 400 },
       // A stated entry, so `unsetProvenance` has one to remove.
       provenance: { rpsPerReplica: { source: "measured" } },
     },
-    { id: "db", component: "storage.nosql", replicas: 1 },
+    { id: "db", componentId: "storage.nosql", replicas: 1 },
   ],
   edges: [
     edge("client-api", "client", "api"),
@@ -70,7 +70,7 @@ describe("toChangeset reconstructs the far side", () => {
   type DiffableOp = Exclude<Command["op"], LayoutOnlyOp | "batch">;
 
   const EVERY_COMMAND: Record<DiffableOp, Command> = {
-    addNode: { op: "addNode", node: { id: "cache", component: "cache.redis", replicas: 1 } },
+    addNode: { op: "addNode", node: { id: "cache", componentId: "cache.redis", replicas: 1 } },
     removeNode: { op: "removeNode", nodeId: "db" },
     setComponent: { op: "setComponent", nodeId: "db", component: "storage.sql" },
     setParam: { op: "setParam", nodeId: "db", key: "keySkew", value: 0.6 },
@@ -129,7 +129,7 @@ describe("toChangeset reconstructs the far side", () => {
 
   it("adds a node before the edge that names it", () => {
     const target = after(
-      { op: "addNode", node: { id: "cache", component: "cache.redis", replicas: 1 } },
+      { op: "addNode", node: { id: "cache", componentId: "cache.redis", replicas: 1 } },
       { op: "addEdge", edge: edge("api-cache", "api", "cache") },
     );
 
@@ -141,7 +141,7 @@ describe("toChangeset reconstructs the far side", () => {
       { op: "setTitle", title: "Widened" },
       { op: "setReplicas", nodeId: "db", replicas: 4 },
       { op: "setParam", nodeId: "api", key: "rpsPerReplica", value: 900 },
-      { op: "addNode", node: { id: "cache", component: "cache.redis", replicas: 2 } },
+      { op: "addNode", node: { id: "cache", componentId: "cache.redis", replicas: 2 } },
       { op: "addEdge", edge: edge("api-cache", "api", "cache") },
       { op: "patchEdge", edgeId: "api-db", patch: { timeoutMs: 250 } },
     );
@@ -191,13 +191,13 @@ describe("toChangeset reconstructs the far side", () => {
   it("never carries an array position", () => {
     const target = after({
       op: "addNode",
-      node: { id: "cache", component: "cache.redis", replicas: 1 },
+      node: { id: "cache", componentId: "cache.redis", replicas: 1 },
       index: 0,
     });
 
     expect(toChangeset(CHAIN, target)[0]?.command).toEqual({
       op: "addNode",
-      node: { id: "cache", component: "cache.redis", replicas: 1 },
+      node: { id: "cache", componentId: "cache.redis", replicas: 1 },
     });
   });
 
@@ -296,7 +296,7 @@ describe("isDisjoint", () => {
     const theirs = after({
       op: "setProvenance",
       nodeId: "db",
-      field: "component",
+      field: "componentId",
       source: "assumed",
     });
 

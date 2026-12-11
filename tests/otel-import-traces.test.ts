@@ -124,11 +124,11 @@ describe("importTraces", () => {
     const checkout = nodeByLabel(design, "checkout");
     const inventory = nodeByLabel(design, "inventory");
     const db = nodeByLabel(design, "orders-db");
-    expect(checkout?.component).toBe("compute.app_server");
-    expect(inventory?.component).toBe("compute.app_server");
-    expect(db?.component).toBe("storage.sql");
+    expect(checkout?.componentId).toBe("compute.app_server");
+    expect(inventory?.componentId).toBe("compute.app_server");
+    expect(db?.componentId).toBe("storage.sql");
 
-    const clientId = design.nodes.find((node) => node.component === "traffic.client")?.id;
+    const clientId = design.nodes.find((node) => node.componentId === "traffic.client")?.id;
     expect(design.edges).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ from: { node: clientId }, to: { node: checkout?.id } }),
@@ -176,7 +176,7 @@ describe("importTraces", () => {
     expect(skipped).toEqual([
       { name: "some-future-database", reason: expect.stringMatching(/does not know/) },
     ]);
-    expect(design.nodes.map((node) => node.component)).not.toContain("storage.sql");
+    expect(design.nodes.map((node) => node.componentId)).not.toContain("storage.sql");
     expect(() => {
       assertDesignIntegrity(design, COMPONENTS);
     }).not.toThrow();
@@ -187,7 +187,7 @@ describe("importTraces", () => {
 
     const checkout = nodeByLabel(design, "checkout");
     const inventory = nodeByLabel(design, "inventory");
-    const clientId = design.nodes.find((node) => node.component === "traffic.client")?.id;
+    const clientId = design.nodes.find((node) => node.componentId === "traffic.client")?.id;
 
     expect(design.edges).toContainEqual(
       expect.objectContaining({ from: { node: clientId }, to: { node: checkout?.id } }),
@@ -251,7 +251,7 @@ describe("importTraces", () => {
     const { design, skipped } = importTraces(createIdFactory(), "not a trace export at all: {{{");
 
     expect(design.nodes).toHaveLength(1);
-    expect(design.nodes[0]?.component).toBe("traffic.client");
+    expect(design.nodes[0]?.componentId).toBe("traffic.client");
     expect(design.edges).toEqual([]);
     expect(skipped).toEqual([]);
     expect(() => {
@@ -476,7 +476,7 @@ describe("importTraces gives a message through a broker its direction (A57)", ()
   it("routes the message through the topic, with an asynchronous edge on each side", () => {
     const { design } = importTraces(createIdFactory(), PUBLISHED);
 
-    expect(nodeByLabel(design, "orders")?.component).toBe("stream.log");
+    expect(nodeByLabel(design, "orders")?.componentId).toBe("stream.log");
     expect(edgeBetween(design, "checkout", "orders")).toMatchObject({
       mode: "async",
       fanout: 1,
@@ -671,7 +671,7 @@ describe("importTraces reads the rate and the observed figures (A59)", () => {
 
   it("sends the traffic of the workload into the client of the design", () => {
     const { design, workload } = importTraces(createIdFactory(), WINDOW);
-    const clientId = design.nodes.find((node) => node.component === "traffic.client")?.id;
+    const clientId = design.nodes.find((node) => node.componentId === "traffic.client")?.id;
 
     expect(workload?.segments.map((segment) => segment.source)).toEqual([clientId]);
   });
@@ -718,7 +718,7 @@ describe("importTraces reads the rate and the observed figures (A59)", () => {
     const { design } = importTraces(createIdFactory(), WINDOW);
     const untimed = importTraces(createIdFactory(), CLEAN_BUNDLE).design;
 
-    expect(design.nodes.find((node) => node.component === "traffic.client")).not.toHaveProperty(
+    expect(design.nodes.find((node) => node.componentId === "traffic.client")).not.toHaveProperty(
       "observed",
     );
     untimed.nodes.forEach((node) => {

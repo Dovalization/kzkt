@@ -51,12 +51,12 @@ const findNodeProblems = (
   components: ReadonlyMap<string, ComponentDefinition>,
 ): IntegrityProblem[] =>
   design.nodes.flatMap((node) =>
-    components.has(node.component)
+    components.has(node.componentId)
       ? []
       : [
           {
             subject: node.id,
-            detail: `names component \`${node.component}\`, which is not in the registry`,
+            detail: `names component \`${node.componentId}\`, which is not in the registry`,
           },
         ],
   );
@@ -71,7 +71,7 @@ const findPortProblems = (
 ): IntegrityProblem[] => {
   const getNodePorts = (nodeId: string, side: "in" | "out"): string[] | undefined => {
     const node = getNode(design, nodeId);
-    const ports = node && components.get(node.component)?.ports[side];
+    const ports = node && components.get(node.componentId)?.ports[side];
     return ports?.map((port) => port.key);
   };
 
@@ -135,7 +135,7 @@ const findParamProblems = (
   components: ReadonlyMap<string, ComponentDefinition>,
 ): IntegrityProblem[] =>
   design.nodes.flatMap((node) => {
-    const component = components.get(node.component);
+    const component = components.get(node.componentId);
     if (!component) return [];
 
     const declared = new Map(component.params.map((spec) => [spec.key, spec]));
@@ -146,7 +146,7 @@ const findParamProblems = (
         return [
           {
             subject: node.id,
-            detail: `sets \`${key}\`, which \`${node.component}\` does not declare — so nothing reads it`,
+            detail: `sets \`${key}\`, which \`${node.componentId}\` does not declare — so nothing reads it`,
           },
         ];
       }

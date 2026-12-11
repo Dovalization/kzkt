@@ -339,7 +339,7 @@ const aimingState = (
 
   const node = getNode(designDocument, from.node);
   const position = positions.get(from.node);
-  const component = node ? components.get(node.component) : undefined;
+  const component = node ? components.get(node.componentId) : undefined;
   if (!position || !component)
     return { pending: undefined, provisional: undefined, phantom: undefined };
 
@@ -574,7 +574,7 @@ export function Board() {
       const label = split ? `inserted ${component.name}` : `added ${component.name}`;
       const positions = resolvePositions(document);
       const sourceNode = from ? getNode(document, from.nodeId) : undefined;
-      const source = sourceNode ? components.get(sourceNode.component) : undefined;
+      const source = sourceNode ? components.get(sourceNode.componentId) : undefined;
 
       designStore.getState().dispatch(
         {

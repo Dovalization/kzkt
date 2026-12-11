@@ -525,7 +525,7 @@ function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
   // Clients are counted out: an importer seeds one that the source never
   // described, and a design file's clients are its traffic, not its services.
   const placedNodeCount = preview.design.nodes.filter(
-    (node) => node.component !== "traffic.client",
+    (node) => node.componentId !== "traffic.client",
   ).length;
   const assumed = assumedLines(summariseAssumed(preview.design, preview.workload), preview.design);
   const rate = preview.measuredRate;

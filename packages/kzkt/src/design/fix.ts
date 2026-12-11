@@ -409,7 +409,7 @@ const getReplicasForUtilisation = (context: FixContext): CapacityFix => {
   }
 
   const threshold = getPredicateThreshold(getPredicateAt("utilisation", rule), "utilisation");
-  const component = components.get(node.component);
+  const component = components.get(node.componentId);
   const resolved = resolveCapacity(node, component);
   // Charged, because `NodeState.utilisation` is — the number the finding fired
   // on. Searching the raw rate would clear a threshold the board still shows
@@ -475,7 +475,7 @@ const getReplicasForTimeoutRate = (context: FixContext): CapacityFix => {
   }
 
   const threshold = getPredicateThreshold(getPredicateAt("timeoutRate", rule), "timeoutRate");
-  const resolved = resolveCapacity(toNode, components.get(toNode.component));
+  const resolved = resolveCapacity(toNode, components.get(toNode.componentId));
   const writeShare = writeShareOf(context, toNode.id);
   const ownHoldMs = getOwnHoldMeanMs(resolved, writeShare);
 
@@ -501,7 +501,7 @@ const getReplicasForTimeoutRate = (context: FixContext): CapacityFix => {
     const stretchFactor = getNodeStretchFactor(
       resolved,
       admittedRps / effectiveRps,
-      hasMeasuredServiceTime(toNode, components.get(toNode.component)),
+      hasMeasuredServiceTime(toNode, components.get(toNode.componentId)),
     );
     const drainMs = getDrainPlateauMs({ offeredRps, writeShare }, resolved, {
       replicas,
@@ -537,7 +537,7 @@ const getReplicasForTimeoutRate = (context: FixContext): CapacityFix => {
     rule,
     subject.id,
     resolved.sharding.shardCount,
-    findParamKeyFor(components.get(toNode.component), "shardCount"),
+    findParamKeyFor(components.get(toNode.componentId), "shardCount"),
     clearsAt,
   );
 };
@@ -559,7 +559,7 @@ const findCapacityBySearch = (context: FixContext): CapacityFix => {
   const { toNode } = requireEdgeSubject(context, "capacitySearch");
 
   const threshold = getPredicateThreshold(getPredicateAt("amplification", rule), "amplification");
-  const component = components.get(toNode.component);
+  const component = components.get(toNode.componentId);
   const resolved = resolveCapacity(toNode, component);
   const shardParamKey = findParamKeyFor(component, "shardCount");
 
@@ -602,7 +602,7 @@ const getDownstreamServiceTimeMs = (
   const { components } = context;
   const { toNode } = requireEdgeSubject(context, "downstreamServiceTime");
 
-  const resolved = resolveCapacity(toNode, components.get(toNode.component));
+  const resolved = resolveCapacity(toNode, components.get(toNode.componentId));
   return Math.round(resolved.serviceTimeMs[valueFrom.percentile] * valueFrom.margin);
 };
 

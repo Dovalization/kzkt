@@ -80,12 +80,12 @@ const saveAndRead = async (page: Page): Promise<ImportedDesign> => {
     const { design, workload } = held;
     const labelOf = (nodeId: string): string => {
       const node = design.nodes.find((candidate) => candidate.id === nodeId);
-      return node?.label ?? node?.component ?? nodeId;
+      return node?.label ?? node?.componentId ?? nodeId;
     };
     return {
       nodes: design.nodes.map((node) => ({
-        label: node.label ?? node.component,
-        component: node.component,
+        label: node.label ?? node.componentId,
+        component: node.componentId,
         replicas: node.replicas,
         measured: Object.keys(node.provenance ?? {}),
       })),
@@ -179,7 +179,7 @@ test.describe("O1.1 and O1.4: Kubernetes manifests", () => {
       const edges = held?.edges.filter((edge) =>
         [edge.from.node, edge.to.node].includes(node?.id ?? ""),
       );
-      return { component: node?.component, edges: edges?.length };
+      return { component: node?.componentId, edges: edges?.length };
     });
     expect(changed).toEqual({ component: "compute.worker", edges: edgesOfCart });
   });

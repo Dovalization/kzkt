@@ -24,7 +24,7 @@ const attach = () => {
   const design = createDesignStore(
     {
       title: "Carrying",
-      nodes: [{ id: "api", component: "compute.app_server", replicas: 1 }],
+      nodes: [{ id: "api", componentId: "compute.app_server", replicas: 1 }],
       edges: [],
       layout: { api: { x: 0, y: 0 } },
     },

@@ -230,11 +230,11 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
     nodesRemoved: findRemovedIds(beforeNodes, afterNodes),
 
     componentsChanged: commonNodes
-      .filter(({ previous, current }) => previous.component !== current.component)
+      .filter(({ previous, current }) => previous.componentId !== current.componentId)
       .map(({ previous, current }) => ({
         nodeId: current.id,
-        from: previous.component,
-        to: current.component,
+        from: previous.componentId,
+        to: current.componentId,
       })),
 
     paramsChanged: commonNodes.flatMap(({ previous, current }) =>

@@ -84,7 +84,7 @@ export function planPlaceNode({
 
   const added: Command = {
     op: "addNode",
-    node: { id: nodeId, component: component.id, replicas: 1 },
+    node: { id: nodeId, componentId: component.id, replicas: 1 },
     layout: { x: at.x, y: at.y },
   };
 
@@ -198,7 +198,7 @@ export function planSpliceNode({
   const inbound = component.ports.in?.[0]?.key;
   const outbound = component.ports.out?.[0]?.key;
   const sourceNode = design?.nodes.find((node) => node.id === edge.from.node);
-  const source = sourceNode ? components.get(sourceNode.component) : undefined;
+  const source = sourceNode ? components.get(sourceNode.componentId) : undefined;
 
   /*
    * The two cards the line joins move apart, which is N4d and P1's only
@@ -219,7 +219,7 @@ export function planSpliceNode({
 
   const added: Command = {
     op: "addNode",
-    node: { id: nodeId, component: component.id, replicas: 1 },
+    node: { id: nodeId, componentId: component.id, replicas: 1 },
     layout: { x: at.x, y: at.y },
   };
   const patched: Command = {

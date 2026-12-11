@@ -52,7 +52,7 @@ export const summariseAssumed = (design: Design, workload?: WorkloadInput): Assu
     provenance?.[field]?.source === "assumed";
 
   return {
-    components: design.nodes.filter((node) => isAssumed(node.provenance, "component")).length,
+    components: design.nodes.filter((node) => isAssumed(node.provenance, "componentId")).length,
     modes: design.edges.filter((edge) => isAssumed(edge.provenance, "mode")).length,
     directions: design.edges.filter((edge) => isAssumed(edge.provenance, "from")).length,
     entryNodeIds: design.edges

@@ -3,7 +3,7 @@ import type { Command } from "./history";
 import type { ComponentDefinition, Param } from "kzkt/registry/component";
 
 /** The fields of a node that are not settings, and so belong to no component. */
-const NODE_FIELDS = new Set(["component", "replicas"]);
+const NODE_FIELDS = new Set(["componentId", "replicas"]);
 
 const VALUE_TYPE: Record<Param["kind"], string> = {
   number: "number",

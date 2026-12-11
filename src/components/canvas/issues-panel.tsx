@@ -67,7 +67,7 @@ const nodeEndpoint = (
   design: Pick<Design, "nodes">,
   registry: ReadonlyMap<string, ComponentDefinition>,
 ): SubjectEndpoint => {
-  const component = registry.get(getNode(design, nodeId)?.component ?? "");
+  const component = registry.get(getNode(design, nodeId)?.componentId ?? "");
 
   return {
     nodeId,

@@ -42,29 +42,29 @@ starter:
   nodes:
     - id: client
       label: Device fleet
-      component: traffic.client
+      componentId: traffic.client
       replicas: 1
     - id: gateway
       label: Device gateway
-      component: net.api_gateway
+      componentId: net.api_gateway
       replicas: 2
       autoscale: { maxReplicas: 16 }
     - id: ingest
       label: Ingest API
-      component: compute.app_server
+      componentId: compute.app_server
       replicas: 6
       autoscale: { maxReplicas: 48 }
     - id: events
       label: Event store
-      component: storage.nosql
+      componentId: storage.nosql
       replicas: 1
     - id: firehose
       label: Telemetry firehose
-      component: stream.log
+      componentId: stream.log
       replicas: 2
     - id: rollups
       label: Rollups
-      component: compute.worker
+      componentId: compute.worker
       replicas: 2
       autoscale: { maxReplicas: 20 }
     # A second reader, because that is the property a stream has and a queue
@@ -73,7 +73,7 @@ starter:
     # without it, and only the bill moved.
     - id: alerts
       label: Threshold alerts
-      component: compute.worker
+      componentId: compute.worker
       replicas: 2
       autoscale: { maxReplicas: 20 }
   edges:

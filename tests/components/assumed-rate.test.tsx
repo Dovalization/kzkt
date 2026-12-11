@@ -14,8 +14,8 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 const design: Design = {
   title: "Imported design",
   nodes: [
-    { id: "client", component: "traffic.client", replicas: 1 },
-    { id: "api", component: "compute.app_server", replicas: 1, label: "api" },
+    { id: "client", componentId: "traffic.client", replicas: 1 },
+    { id: "api", componentId: "compute.app_server", replicas: 1, label: "api" },
   ],
   edges: [{ id: "entry", from: { node: "client" }, to: { node: "api" }, mode: "sync", fanout: 1 }],
 };

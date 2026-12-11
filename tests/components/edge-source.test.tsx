@@ -15,10 +15,10 @@ const ASSUMED = { source: "assumed" } as const;
 const design = (): Design => ({
   title: "Checkout",
   nodes: [
-    { id: "client", component: "traffic.client", replicas: 1 },
-    { id: "frontend", component: "compute.app_server", replicas: 1, label: "frontend" },
-    { id: "checkout", component: "compute.app_server", replicas: 1, label: "checkout" },
-    { id: "kafka", component: "stream.log", replicas: 1, label: "kafka" },
+    { id: "client", componentId: "traffic.client", replicas: 1 },
+    { id: "frontend", componentId: "compute.app_server", replicas: 1, label: "frontend" },
+    { id: "checkout", componentId: "compute.app_server", replicas: 1, label: "checkout" },
+    { id: "kafka", componentId: "stream.log", replicas: 1, label: "kafka" },
   ],
   edges: [
     { id: "entry", from: { node: "client" }, to: { node: "frontend" }, mode: "sync", fanout: 1 },

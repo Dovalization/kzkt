@@ -135,7 +135,7 @@ const paramLabel = (
   components: ReadonlyMap<string, ComponentDefinition>,
 ): string => {
   const node = getNode(design, nodeId);
-  const component = node ? components.get(node.component) : undefined;
+  const component = node ? components.get(node.componentId) : undefined;
   return component?.params.find((param) => param.key === key)?.label ?? key;
 };
 

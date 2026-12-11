@@ -12,8 +12,8 @@ const REGISTRY = loadComponentRegistry();
 const CHAIN: Design = {
   title: "Chain",
   nodes: [
-    { id: "client", component: "traffic.client", replicas: 1 },
-    { id: "api", component: "compute.app_server", replicas: 6 },
+    { id: "client", componentId: "traffic.client", replicas: 1 },
+    { id: "api", componentId: "compute.app_server", replicas: 6 },
   ],
   edges: [
     { id: "client-api", from: { node: "client" }, to: { node: "api" }, mode: "sync", fanout: 1 },

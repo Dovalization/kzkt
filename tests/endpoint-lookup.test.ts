@@ -10,8 +10,8 @@ const components = loadComponentRegistry();
 const design: Design = {
   title: "Endpoints",
   nodes: [
-    { id: "api", component: "compute.app_server", replicas: 1 },
-    { id: "mystery", component: "no.such_component", replicas: 1 },
+    { id: "api", componentId: "compute.app_server", replicas: 1 },
+    { id: "mystery", componentId: "no.such_component", replicas: 1 },
   ],
   edges: [],
   layout: { api: { x: 120, y: -40 }, mystery: { x: 0, y: 0 } },

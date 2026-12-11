@@ -25,12 +25,17 @@ const percent = (share: number): string => `${(share * 100).toFixed(1)}%`;
 const design: Design = {
   title: "timeout behind a cache",
   nodes: [
-    { id: "client", component: "traffic.client", replicas: 1 },
-    { id: "front", component: "net.load_balancer", replicas: 1 },
-    { id: "cdn", component: "cache.cdn", replicas: 1, params: { hitRate: HIT_RATE, errorRate: 0 } },
+    { id: "client", componentId: "traffic.client", replicas: 1 },
+    { id: "front", componentId: "net.load_balancer", replicas: 1 },
+    {
+      id: "cdn",
+      componentId: "cache.cdn",
+      replicas: 1,
+      params: { hitRate: HIT_RATE, errorRate: 0 },
+    },
     {
       id: "origin",
-      component: "compute.app_server",
+      componentId: "compute.app_server",
       replicas: 1,
       params: { rpsPerReplica: ORIGIN_RPS, errorRate: 0 },
     },

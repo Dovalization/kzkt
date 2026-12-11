@@ -55,7 +55,7 @@ design.nodes.forEach((node) => {
   const state = solution.nodes[node.id];
   if (!state) return;
   console.log(
-    `  ${(node.label ?? node.id).padEnd(18)} ${node.component.padEnd(20)} ×${state.replicas.toString().padEnd(3)} util ${percent(state.utilisation).padStart(7)}  ${state.status.padEnd(9)} p99 ${milliseconds(state.latencyMs).padStart(10)}  cost ${state.costUnits.toFixed(2)}`,
+    `  ${(node.label ?? node.id).padEnd(18)} ${node.componentId.padEnd(20)} ×${state.replicas.toString().padEnd(3)} util ${percent(state.utilisation).padStart(7)}  ${state.status.padEnd(9)} p99 ${milliseconds(state.latencyMs).padStart(10)}  cost ${state.costUnits.toFixed(2)}`,
   );
 });
 

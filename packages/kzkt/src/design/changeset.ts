@@ -162,7 +162,7 @@ export const toChangeset = (
   const fieldsWithNewValue = new Set([
     ...diff.paramsChanged.map(({ nodeId, key }) => `${nodeId}:${key}`),
     ...diff.replicasChanged.map(({ nodeId }) => `${nodeId}:replicas`),
-    ...diff.componentsChanged.map(({ nodeId }) => `${nodeId}:component`),
+    ...diff.componentsChanged.map(({ nodeId }) => `${nodeId}:componentId`),
   ]);
   const provenance: LabelledCommand[] = diff.provenanceChanged
     .filter(
@@ -244,7 +244,7 @@ const buildTouchedKeys = (diff: DesignDiff): Set<string> =>
     ...(diff.titleChanged === undefined ? [] : ["title"]),
     ...diff.nodesAdded.map((id) => `node:${id}`),
     ...diff.nodesRemoved.map((id) => `node:${id}`),
-    ...diff.componentsChanged.map(({ nodeId }) => `component:${nodeId}`),
+    ...diff.componentsChanged.map(({ nodeId }) => `componentId:${nodeId}`),
     ...diff.replicasChanged.map(({ nodeId }) => `replicas:${nodeId}`),
     ...diff.autoscaleChanged.map(({ nodeId }) => `autoscale:${nodeId}`),
     ...diff.observedChanged.map(({ nodeId }) => `observed:${nodeId}`),
@@ -252,7 +252,7 @@ const buildTouchedKeys = (diff: DesignDiff): Set<string> =>
     // The key of the value that the entry describes: a source says what that
     // value rests on, so it collides with a change to the value.
     ...diff.provenanceChanged.map(({ nodeId, field }) =>
-      field === "replicas" || field === "component"
+      field === "replicas" || field === "componentId"
         ? `${field}:${nodeId}`
         : `param:${nodeId}:${field}`,
     ),

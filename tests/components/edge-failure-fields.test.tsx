@@ -12,8 +12,8 @@ import type { Design, Edge } from "kzkt/design/design";
 const design = (call: Partial<Edge> = {}): Design => ({
   title: "Checkout",
   nodes: [
-    { id: "orders", component: "compute.app_server", replicas: 1 },
-    { id: "payments", component: "compute.app_server", replicas: 1 },
+    { id: "orders", componentId: "compute.app_server", replicas: 1 },
+    { id: "payments", componentId: "compute.app_server", replicas: 1 },
   ],
   edges: [
     {

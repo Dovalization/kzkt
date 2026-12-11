@@ -92,15 +92,15 @@ const behindAClient = (componentId: string): Design => {
   if (componentId === "traffic.client" || !component) {
     return {
       title: componentId,
-      nodes: [{ id: "client", component: "traffic.client", replicas: 1 }],
+      nodes: [{ id: "client", componentId: "traffic.client", replicas: 1 }],
       edges: [],
     };
   }
   return {
     title: componentId,
     nodes: [
-      { id: "client", component: "traffic.client", replicas: 1 },
-      { id: "subject", component: componentId, replicas: 2 },
+      { id: "client", componentId: "traffic.client", replicas: 1 },
+      { id: "subject", componentId: componentId, replicas: 2 },
     ],
     edges: [
       {
@@ -137,7 +137,7 @@ const componentCases = (): Case[] =>
 /** The same fields on the nodes of a starter, where calls go downstream and the pool model runs. */
 const starterParamCases = (): Case[] =>
   checkout.nodes.flatMap((target) =>
-    (COMPONENT_REGISTRY.get(target.component)?.params ?? [])
+    (COMPONENT_REGISTRY.get(target.componentId)?.params ?? [])
       .filter((param) => param.kind === "number")
       .flatMap((param) =>
         OUT_OF_RANGE_VALUES.map((value) => ({
@@ -164,7 +164,7 @@ const everyFieldAtOnce = (): Case[] => [
       nodes: checkout.nodes.map((node) => ({
         ...node,
         params: Object.fromEntries(
-          (COMPONENT_REGISTRY.get(node.component)?.params ?? [])
+          (COMPONENT_REGISTRY.get(node.componentId)?.params ?? [])
             .filter((param) => param.kind === "number")
             .map((param) => [param.key, 1e18]),
         ),

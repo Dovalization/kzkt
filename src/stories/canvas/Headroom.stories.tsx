@@ -69,9 +69,9 @@ export const RecoversFromAStorm: Story = {
       scene: designScene({
         title: "Retries into one store",
         nodes: [
-          { id: "client", component: "traffic.client", replicas: 1 },
-          { id: "api", component: "compute.app_server", replicas: 4 },
-          { id: "db", component: "storage.sql", replicas: 2 },
+          { id: "client", componentId: "traffic.client", replicas: 1 },
+          { id: "api", componentId: "compute.app_server", replicas: 4 },
+          { id: "db", componentId: "storage.sql", replicas: 2 },
         ],
         edges: [
           {

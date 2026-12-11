@@ -54,7 +54,7 @@ const sideCounts = (design: Design): Map<string, number> => {
   const lookup = (id: string) => {
     const position = positions.get(id);
     const node = design.nodes.find((each) => each.id === id);
-    return position && node ? { position, component: components.get(node.component) } : undefined;
+    return position && node ? { position, component: components.get(node.componentId) } : undefined;
   };
 
   return buildSideClaims(design, lookup).reduce<Map<string, number>>((counts, claim) => {

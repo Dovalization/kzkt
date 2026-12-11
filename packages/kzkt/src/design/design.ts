@@ -59,7 +59,7 @@ export type AutoscalePolicy = z.infer<typeof AutoscalePolicy>;
 export const NodeInstance = z.object({
   id: z.string(),
   /** ComponentDefinition.id */
-  component: z.string(),
+  componentId: z.string(),
   label: z.string().optional(),
   replicas: z.number(),
 

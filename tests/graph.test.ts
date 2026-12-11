@@ -112,8 +112,8 @@ describe("getDivergence", () => {
   const design: Design = {
     title: "Two clients",
     nodes: [
-      { id: "client", component: "traffic.client", replicas: 1 },
-      { id: "api", component: "compute.app_server", replicas: 6 },
+      { id: "client", componentId: "traffic.client", replicas: 1 },
+      { id: "api", componentId: "compute.app_server", replicas: 6 },
     ],
     edges: [],
   };
@@ -142,8 +142,8 @@ describe("getDivergence", () => {
     const uncapped: Design = {
       ...design,
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "echo", component: "traffic.client", replicas: 1 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "echo", componentId: "traffic.client", replicas: 1 },
       ],
     };
     const designIndex = buildDesignIndex(uncapped, REGISTRY, NO_WRITE_SEGMENTS);

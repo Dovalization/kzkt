@@ -15,7 +15,11 @@ import type { Command } from "kzkt/design/history";
 
 const REGISTRY = loadComponentRegistry();
 
-const node = (id: string, component: string): NodeInstance => ({ id, component, replicas: 1 });
+const node = (id: string, component: string): NodeInstance => ({
+  id,
+  componentId: component,
+  replicas: 1,
+});
 
 const edge = (id: string, from: string, to: string): Edge => ({
   id,

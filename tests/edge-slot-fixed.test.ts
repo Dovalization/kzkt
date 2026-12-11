@@ -32,8 +32,8 @@ const PROJECTOR = buildProjector(DEFAULT_CAMERA, { width: 1200, height: 800 });
 const design = (routes?: Design["routes"]): Design => ({
   title: "Fixed",
   nodes: [
-    { id: "api", component: "compute.app_server", replicas: 1 },
-    { id: "db", component: "storage.sql", replicas: 1 },
+    { id: "api", componentId: "compute.app_server", replicas: 1 },
+    { id: "db", componentId: "storage.sql", replicas: 1 },
   ],
   edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
   layout: { api: { x: 0, y: 0 }, db: { x: 600, y: 0 } },
@@ -45,7 +45,7 @@ const lookupIn = (document: Design): EndpointLookup => {
   return (id) => {
     const position = positions.get(id);
     const node = document.nodes.find((each) => each.id === id);
-    return position && node ? { position, component: REGISTRY.get(node.component) } : undefined;
+    return position && node ? { position, component: REGISTRY.get(node.componentId) } : undefined;
   };
 };
 

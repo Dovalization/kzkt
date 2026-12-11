@@ -43,7 +43,7 @@ const coverage = (design: Design) => {
     const position = positions.get(nodeId);
     if (!position) return undefined;
     const node = design.nodes.find((candidate) => candidate.id === nodeId);
-    return { position, component: node ? components.get(node.component) : undefined };
+    return { position, component: node ? components.get(node.componentId) : undefined };
   };
   const attachments = resolveEdgeAttachments(design, lookup);
   const cards = [...positions.values()].map((at) => getCardBounds(at));
@@ -107,7 +107,7 @@ const perEdge = (design: Design) => {
     const position = positions.get(nodeId);
     if (!position) return undefined;
     const node = design.nodes.find((candidate) => candidate.id === nodeId);
-    return { position, component: node ? components.get(node.component) : undefined };
+    return { position, component: node ? components.get(node.componentId) : undefined };
   };
   const attachments = resolveEdgeAttachments(design, lookup);
   const cards = [...positions.values()].map((at) => getCardBounds(at));

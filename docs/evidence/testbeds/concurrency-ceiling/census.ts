@@ -155,8 +155,8 @@ const heldByNode = (input: SolveInput): Held[] => {
     const limit = concurrency * replicas;
     return [
       {
-        label: entry.node.label ?? entry.node.component,
-        componentId: entry.node.component,
+        label: entry.node.label ?? entry.node.componentId,
+        componentId: entry.node.componentId,
         ratio: limit > 0 ? inThreads / limit : 0,
         ratioWithBacklog: limit > 0 ? heldWith(0) / limit : 0,
         offeredRps,
@@ -229,7 +229,7 @@ REGIMES.forEach((regime) => {
   const entryService = regime.services[0];
   if (!entryService) return;
   const state = solveOnBoard(regime, "share")[entryService.id];
-  const capacity = eventSimulationComponents.get(toNode(entryService).component)?.baseline;
+  const capacity = eventSimulationComponents.get(toNode(entryService).componentId)?.baseline;
   if (!state || !capacity?.concurrency) return;
   const threads =
     (entryService.params?.["concurrency"] ?? capacity.concurrency) * entryService.replicas;

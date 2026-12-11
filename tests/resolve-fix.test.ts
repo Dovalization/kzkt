@@ -93,8 +93,8 @@ describe("resolveFix", () => {
     const design: Design = {
       title: "Solo store",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "db", component: "storage.nosql", replicas: 1 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "db", componentId: "storage.nosql", replicas: 1 },
       ],
       edges: [edge("client-db", "client", "db")],
     };
@@ -125,9 +125,9 @@ describe("resolveFix", () => {
     const design: Design = {
       title: "Solo cache",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "cache", component: "cache.redis", replicas: 1 },
-        { id: "db", component: "storage.nosql", replicas: 3 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "cache", componentId: "cache.redis", replicas: 1 },
+        { id: "db", componentId: "storage.nosql", replicas: 3 },
       ],
       edges: [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
     };
@@ -159,9 +159,9 @@ describe("resolveFix", () => {
     const design: Design = {
       title: "Fan-out",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "api", component: "compute.app_server", replicas: 6 },
-        { id: "db", component: "storage.nosql", replicas: 1 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "api", componentId: "compute.app_server", replicas: 6 },
+        { id: "db", componentId: "storage.nosql", replicas: 1 },
       ],
       edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
     };
@@ -192,9 +192,9 @@ describe("resolveFix", () => {
     const design: Design = {
       title: "Cross-zone",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "api", component: "compute.app_server", replicas: 1 },
-        { id: "downstream", component: "compute.app_server", replicas: 1 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "api", componentId: "compute.app_server", replicas: 1 },
+        { id: "downstream", componentId: "compute.app_server", replicas: 1 },
       ],
       edges: [edge("client-api", "client", "api"), edge("api-downstream", "api", "downstream")],
       groups: [
@@ -239,8 +239,8 @@ describe("resolveFix", () => {
     const design: Design = {
       title: "Held connection, awaited",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "rooms", component: "compute.realtime", replicas: 1 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "rooms", componentId: "compute.realtime", replicas: 1 },
       ],
       edges: [edge("client-rooms", "client", "rooms", { mode: "async", awaited: true })],
     };
@@ -266,8 +266,8 @@ describe("resolveFix", () => {
     const design: Design = {
       title: "Held connection",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "rooms", component: "compute.realtime", replicas: 1 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "rooms", componentId: "compute.realtime", replicas: 1 },
       ],
       edges: [edge("client-rooms", "client", "rooms")],
     };
@@ -305,11 +305,11 @@ describe("resolveFix", () => {
     const design: Design = {
       title: "Retries, no timeout",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
         // compute.app_server's declared serviceTimeMs.p99 is 45 — the fix
         // should read that, not any solved value, and this design never
         // saturates it at trafficFactor 0.
-        { id: "api", component: "compute.app_server", replicas: 6 },
+        { id: "api", componentId: "compute.app_server", replicas: 6 },
       ],
       edges: [edge("client-api", "client", "api", { retry: { attempts: 3 } })],
     };
@@ -340,12 +340,12 @@ describe("resolveFix", () => {
     const design: Design = {
       title: "Saturated downstream",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "api", component: "compute.app_server", replicas: 6 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "api", componentId: "compute.app_server", replicas: 6 },
         // storage.nosql's declared serviceTimeMs.p99 is 18 — the fix should
         // read that healthy number, not the elevated solved p99 this same
         // saturated node reports once traffic is turned up.
-        { id: "db", component: "storage.nosql", replicas: 1 },
+        { id: "db", componentId: "storage.nosql", replicas: 1 },
       ],
       edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
     };
@@ -395,8 +395,8 @@ describe("resolveFix", () => {
     const withReplicas = (replicas: number): Design => ({
       title: "Hot key, more machines",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "db", component: "storage.nosql", replicas, params: { keySkew: 0.8 } },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "db", componentId: "storage.nosql", replicas, params: { keySkew: 0.8 } },
       ],
       edges: [edge("client-db", "client", "db")],
     });
@@ -424,8 +424,8 @@ describe("resolveFix", () => {
     const design: Design = {
       title: "Hot key, leader-bound",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "db", component: "storage.nosql", replicas: 4, params: { keySkew: 0.3 } },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "db", componentId: "storage.nosql", replicas: 4, params: { keySkew: 0.3 } },
       ],
       edges: [edge("client-db", "client", "db")],
     };
@@ -455,8 +455,8 @@ describe("resolveFix", () => {
     const design: Design = {
       title: "Timing out",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "api", component: "compute.app_server", replicas: 1 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "api", componentId: "compute.app_server", replicas: 1 },
       ],
       edges: [edge("client-api", "client", "api", { timeoutMs: 40, circuitBreaker: BREAKER })],
     };
@@ -490,9 +490,9 @@ describe("resolveFix", () => {
     const design: Design = {
       title: "Timing out, sharded downstream",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "api", component: "compute.app_server", replicas: 6, params: WIDE_POOL },
-        { id: "db", component: "storage.nosql", replicas: 4 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "api", componentId: "compute.app_server", replicas: 6, params: WIDE_POOL },
+        { id: "db", componentId: "storage.nosql", replicas: 4 },
       ],
       edges: [
         edge("client-api", "client", "api"),
@@ -526,8 +526,8 @@ describe("resolveFix", () => {
     const design: Design = {
       title: "Timeout tighter than baseline latency",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "api", component: "compute.app_server", replicas: 1 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "api", componentId: "compute.app_server", replicas: 1 },
       ],
       edges: [edge("client-api", "client", "api", { timeoutMs: 2, circuitBreaker: BREAKER })],
     };
@@ -548,9 +548,9 @@ describe("resolveFix", () => {
     const design: Design = {
       title: "Callee has its own downstream call",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "api", component: "compute.app_server", replicas: 1 },
-        { id: "downstream", component: "compute.app_server", replicas: 1 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "api", componentId: "compute.app_server", replicas: 1 },
+        { id: "downstream", componentId: "compute.app_server", replicas: 1 },
       ],
       edges: [
         edge("client-api", "client", "api", { timeoutMs: 40, circuitBreaker: BREAKER }),
@@ -574,8 +574,8 @@ describe("resolveFix", () => {
     const design: Design = {
       title: "Retried edge",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "api", component: "compute.app_server", replicas: 1 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "api", componentId: "compute.app_server", replicas: 1 },
       ],
       edges: [
         edge("client-api", "client", "api", {
@@ -602,8 +602,8 @@ describe("resolveFix", () => {
     const design: Design = {
       title: "Per-segment timeout",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "api", component: "compute.app_server", replicas: 1 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "api", componentId: "compute.app_server", replicas: 1 },
       ],
       edges: [
         edge("client-api", "client", "api", {
@@ -633,8 +633,8 @@ describe("resolveFix", () => {
     const design: Design = {
       title: "Hot key, no fix reachable",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "db", component: "storage.nosql", replicas: 2, params: { keySkew: 0.8 } },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "db", componentId: "storage.nosql", replicas: 2, params: { keySkew: 0.8 } },
       ],
       edges: [edge("client-db", "client", "db")],
     };
@@ -678,8 +678,8 @@ describe("resolveFix", () => {
     const design: Design = {
       title: "Solo store",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "db", component: "storage.nosql", replicas: 1 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "db", componentId: "storage.nosql", replicas: 1 },
       ],
       edges: [edge("client-db", "client", "db")],
     };
@@ -706,8 +706,8 @@ describe("resolveFix", () => {
     const design: Design = {
       title: "Solo store",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "db", component: "storage.nosql", replicas: 1 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "db", componentId: "storage.nosql", replicas: 1 },
       ],
       edges: [edge("client-db", "client", "db")],
     };
@@ -732,8 +732,8 @@ describe("resolveFix", () => {
     const design: Design = {
       title: "Solo store",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "db", component: "storage.nosql", replicas: 1 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "db", componentId: "storage.nosql", replicas: 1 },
       ],
       edges: [edge("client-db", "client", "db")],
     };
@@ -749,8 +749,8 @@ describe("resolveFix", () => {
     const design: Design = {
       title: "Retry storm",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "api", component: "compute.app_server", replicas: 1 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "api", componentId: "compute.app_server", replicas: 1 },
       ],
       edges: [edge("client-api", "client", "api", { retry: { attempts: 3 } })],
     };
@@ -778,9 +778,9 @@ describe("resolveFix", () => {
     const design: Design = {
       title: "Retry storm, sharded downstream",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "api", component: "compute.app_server", replicas: 6, params: WIDE_POOL },
-        { id: "db", component: "storage.nosql", replicas: 1 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "api", componentId: "compute.app_server", replicas: 6, params: WIDE_POOL },
+        { id: "db", componentId: "storage.nosql", replicas: 1 },
       ],
       edges: [
         edge("client-api", "client", "api"),
@@ -815,8 +815,8 @@ describe("resolveFix", () => {
     const designAt = (apiReplicas: number): Design => ({
       title: "Retry storm",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "api", component: "compute.app_server", replicas: apiReplicas },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "api", componentId: "compute.app_server", replicas: apiReplicas },
       ],
       edges: [edge("client-api", "client", "api", { retry: { attempts: 3 } })],
     });
@@ -846,10 +846,10 @@ describe("resolveFixForFinding", () => {
     const design: Design = {
       title: "One cache, two stores",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "cache", component: "cache.redis", replicas: 1 },
-        { id: "store-a", component: "storage.nosql", replicas: 3 },
-        { id: "store-b", component: "storage.nosql", replicas: 3 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "cache", componentId: "cache.redis", replicas: 1 },
+        { id: "store-a", componentId: "storage.nosql", replicas: 3 },
+        { id: "store-b", componentId: "storage.nosql", replicas: 3 },
       ],
       edges: [
         edge("client-cache", "client", "cache"),
@@ -875,9 +875,9 @@ describe("resolveFixForFinding", () => {
     const design: Design = {
       title: "Two solo stores",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "db1", component: "storage.nosql", replicas: 1 },
-        { id: "db2", component: "storage.nosql", replicas: 1 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "db1", componentId: "storage.nosql", replicas: 1 },
+        { id: "db2", componentId: "storage.nosql", replicas: 1 },
       ],
       edges: [edge("client-db1", "client", "db1"), edge("client-db2", "client", "db2")],
     };
@@ -910,8 +910,8 @@ describe("resolveFixForFinding", () => {
     const design: Design = {
       title: "Hot key, leader-bound",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "db", component: "storage.nosql", replicas: 4, params: { keySkew: 0.3 } },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "db", componentId: "storage.nosql", replicas: 4, params: { keySkew: 0.3 } },
       ],
       edges: [edge("client-db", "client", "db")],
     };

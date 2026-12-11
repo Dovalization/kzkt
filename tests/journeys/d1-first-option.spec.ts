@@ -30,7 +30,7 @@ test("D1.2: a new design has a client and a workload before anything is set", as
   await newDesign(page, "Journey D1.2");
 
   const components = await page.evaluate(() =>
-    window.designStore?.getState().design.nodes.map((node) => node.component),
+    window.designStore?.getState().design.nodes.map((node) => node.componentId),
   );
   const workloadRps = await page.evaluate(() => window.designStore?.getState().workload.rps);
 

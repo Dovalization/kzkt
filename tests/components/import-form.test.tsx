@@ -382,8 +382,8 @@ describe("ImportForm", () => {
     const checkout: Design = {
       title: "Checkout",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "api", component: "compute.app_server", replicas: 2 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "api", componentId: "compute.app_server", replicas: 2 },
       ],
       edges: [
         { id: "call", from: { node: "client" }, to: { node: "api" }, mode: "sync", fanout: 1 },

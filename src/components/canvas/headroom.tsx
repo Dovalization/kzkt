@@ -301,7 +301,7 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
   // A client is a source, never a bottleneck — its own caveat says so — so
   // listing one as holding is a row that could never have said anything else.
   const holding = design.nodes.filter(
-    (node) => !broken.has(node.id) && components.get(node.component)?.archetype !== "client",
+    (node) => !broken.has(node.id) && components.get(node.componentId)?.archetype !== "client",
   );
 
   /**
@@ -334,7 +334,7 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
    * `shared/lib/format.ts`, `formatUtilisation`.
    */
   const toShedThreshold = (nodeId: string): number | undefined =>
-    components.get(design.nodes.find((node) => node.id === nodeId)?.component ?? "")?.baseline
+    components.get(design.nodes.find((node) => node.id === nodeId)?.componentId ?? "")?.baseline
       .shedAbove;
 
   return (

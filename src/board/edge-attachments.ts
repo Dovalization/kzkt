@@ -37,7 +37,7 @@ export const buildEndpointLookup = (
     if (!position) return undefined;
 
     const node = getNode(design, nodeId);
-    return { position, component: node ? components.get(node.component) : undefined };
+    return { position, component: node ? components.get(node.componentId) : undefined };
   };
 };
 

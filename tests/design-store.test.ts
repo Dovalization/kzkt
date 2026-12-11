@@ -17,7 +17,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * evidence it holds.
  */
 
-const node = (id: string): NodeInstance => ({ id, component: "compute.app_server", replicas: 1 });
+const node = (id: string): NodeInstance => ({ id, componentId: "compute.app_server", replicas: 1 });
 
 const edge = (id: string, from: string, to: string): Edge => ({
   id,
@@ -29,7 +29,7 @@ const edge = (id: string, from: string, to: string): Edge => ({
 
 const chain = (): Design => ({
   title: "Chain",
-  nodes: [{ id: "client", component: "traffic.client", replicas: 1 }, node("api")],
+  nodes: [{ id: "client", componentId: "traffic.client", replicas: 1 }, node("api")],
   edges: [edge("client-api", "client", "api")],
 });
 
@@ -286,7 +286,7 @@ describe("the source of a figure", () => {
   const measured = (): Design => ({
     ...chain(),
     nodes: [
-      { id: "client", component: "traffic.client", replicas: 1 },
+      { id: "client", componentId: "traffic.client", replicas: 1 },
       {
         ...node("api"),
         params: { rpsPerReplica: 400 },
@@ -736,7 +736,7 @@ describe("load", () => {
     const design = store();
     const other: Design = {
       title: "Other",
-      nodes: [{ id: "elsewhere", component: "traffic.client", replicas: 1 }],
+      nodes: [{ id: "elsewhere", componentId: "traffic.client", replicas: 1 }],
       edges: [],
     };
 

@@ -127,9 +127,9 @@ const widestGap = (calm: Settled, storm: Settled): { nodeId: string; ratio: numb
 const small = (retryBudget: number | undefined): Design => ({
   title: "api and db",
   nodes: [
-    { id: "client", component: "traffic.client", replicas: 1 },
-    { id: "api", component: "compute.app_server", replicas: 4 },
-    { id: "db", component: "storage.sql", replicas: 1 },
+    { id: "client", componentId: "traffic.client", replicas: 1 },
+    { id: "api", componentId: "compute.app_server", replicas: 4 },
+    { id: "db", componentId: "storage.sql", replicas: 1 },
   ],
   edges: [
     {

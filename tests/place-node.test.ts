@@ -52,7 +52,7 @@ describe("placing a carried component", () => {
     expect(place("net.load_balancer", undefined)).toEqual([
       {
         op: "addNode",
-        node: { id: "placed", component: "net.load_balancer", replicas: 1 },
+        node: { id: "placed", componentId: "net.load_balancer", replicas: 1 },
         layout: { x: 96, y: 48 },
       },
     ]);
@@ -377,8 +377,8 @@ describe("the route a splice keeps", () => {
   const document: Design = {
     title: "Split",
     nodes: [
-      { id: "api", component: "compute.app_server", replicas: 1 },
-      { id: "db", component: "storage.sql", replicas: 1 },
+      { id: "api", componentId: "compute.app_server", replicas: 1 },
+      { id: "db", componentId: "storage.sql", replicas: 1 },
     ],
     edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
     layout: { api: { x: 0, y: 0 }, db: { x: 600, y: 0 } },
@@ -448,8 +448,8 @@ describe("the room a splice makes", () => {
     const tight: Design = {
       title: "Tight",
       nodes: [
-        { id: "api", component: "compute.app_server", replicas: 1 },
-        { id: "db", component: "storage.sql", replicas: 1 },
+        { id: "api", componentId: "compute.app_server", replicas: 1 },
+        { id: "db", componentId: "storage.sql", replicas: 1 },
       ],
       edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
       layout: { api: { x: 0, y: 0 }, db: { x: 216, y: 0 } },

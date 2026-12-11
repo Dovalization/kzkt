@@ -54,7 +54,7 @@ const withObserved = (node: NodeInstance, observed: ObservedFigures | undefined)
 
 const buildServiceNode = (idFactory: () => string, serviceName: string): NodeInstance => ({
   id: idFactory(),
-  component: DEFAULT_SERVICE_COMPONENT_ID,
+  componentId: DEFAULT_SERVICE_COMPONENT_ID,
   // No signal in a trace says how many replicas serve a request, where
   // Kubernetes' `spec.replicas` was a stated fact.
   replicas: 1,
@@ -66,7 +66,7 @@ const buildDependencyNode = (
   dependency: InferredDependency,
 ): NodeInstance => ({
   id: idFactory(),
-  component: dependency.componentId,
+  componentId: dependency.componentId,
   replicas: 1,
   label: dependency.targetName ?? dependency.system,
 });
@@ -164,7 +164,7 @@ export function importTraces(
 
   const placed: Design = {
     title: "Imported from a trace export",
-    nodes: [{ id: clientNodeId, component: CLIENT_COMPONENT_ID, replicas: 1 }, ...nodes],
+    nodes: [{ id: clientNodeId, componentId: CLIENT_COMPONENT_ID, replicas: 1 }, ...nodes],
     edges: [...edges, ...entryEdges],
   };
 
@@ -281,7 +281,7 @@ const getObservedTimings = (
 
   return buildObservedServiceTimes(spans).flatMap((observed) => {
     const node = nodeByLabel.get(observed.serviceName);
-    const assumed = node && components.get(node.component)?.baseline.serviceTimeMs;
+    const assumed = node && components.get(node.componentId)?.baseline.serviceTimeMs;
     if (!node || !assumed) return [];
 
     return [

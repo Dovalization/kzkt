@@ -47,7 +47,7 @@ const wire = (id: string, from: string, to: string, mode: "sync" | "async" = "sy
 
 const BASE: Design = {
   title: "Photo upload pipeline",
-  nodes: NODES.map(([id, component]) => ({ id, component, replicas: 1 })),
+  nodes: NODES.map(([id, component]) => ({ id, componentId: component, replicas: 1 })),
   edges: [
     wire("client-lb", "client", "lb"),
     wire("lb-gw", "lb", "gw"),
@@ -94,7 +94,7 @@ const routed = (design: Design) => {
     const position = positions.get(nodeId);
     if (!position) return undefined;
     const node = design.nodes.find((candidate) => candidate.id === nodeId);
-    return { position, component: node ? components.get(node.component) : undefined };
+    return { position, component: node ? components.get(node.componentId) : undefined };
   };
   const attachments = resolveEdgeAttachments(design, lookup);
 

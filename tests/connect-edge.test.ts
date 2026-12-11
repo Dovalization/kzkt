@@ -21,8 +21,8 @@ const REGISTRY = loadComponentRegistry();
 const design: Design = {
   title: "Connect",
   nodes: [
-    { id: "api", component: "compute.app_server", replicas: 1 },
-    { id: "db", component: "storage.sql", replicas: 1 },
+    { id: "api", componentId: "compute.app_server", replicas: 1 },
+    { id: "db", componentId: "storage.sql", replicas: 1 },
   ],
   edges: [],
   layout: { api: { x: 0, y: 0 }, db: { x: 600, y: 0 } },

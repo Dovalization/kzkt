@@ -29,14 +29,14 @@ starter:
   nodes:
     - id: client
       label: Readers
-      component: traffic.client
+      componentId: traffic.client
       replicas: 1
     - id: cdn
       label: Edge CDN
-      component: cache.cdn
+      componentId: cache.cdn
       replicas: 1
     - id: edge
-      component: net.load_balancer
+      componentId: net.load_balancer
       replicas: 2
       autoscale: { maxReplicas: 12 }
     # Eight, and the number is the scenario rather than a detail of it. At four
@@ -48,22 +48,22 @@ starter:
     # front end has to be big enough for the store to be the story.
     - id: feed
       label: Feed API
-      component: compute.app_server
+      componentId: compute.app_server
       replicas: 8
       autoscale: { maxReplicas: 64 }
     - id: graph
       label: Follow graph
-      component: storage.nosql
+      componentId: storage.nosql
       replicas: 2
     - id: posts
       label: Posts
-      component: storage.nosql
+      componentId: storage.nosql
       replicas: 2
       params:
         keySkew: 0.85
     - id: authors
       label: Author profiles
-      component: storage.sql
+      componentId: storage.sql
       replicas: 3
   edges:
     # Reads go through the edge cache; writes do not. A CDN absorbs what it can

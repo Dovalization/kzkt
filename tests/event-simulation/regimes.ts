@@ -103,7 +103,7 @@ export const eventSimulationComponents: ReadonlyMap<string, ComponentDefinition>
 
 export const toNode = (service: ServiceSpec): NodeInstance => ({
   id: service.id,
-  component: service.isDead === true ? DEAD_COMPONENT_ID : service.component,
+  componentId: service.isDead === true ? DEAD_COMPONENT_ID : service.component,
   replicas: service.replicas,
   label: service.id,
   ...(service.params === undefined ? {} : { params: service.params }),

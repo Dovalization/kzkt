@@ -67,7 +67,7 @@ const unsharded: ComponentDefinition = {
 
 const nodeWith = (component: string, params?: NodeInstance["params"]): NodeInstance => ({
   id: "n1",
-  component,
+  componentId: component,
   replicas: 1,
   ...(params ? { params } : {}),
 });
@@ -169,7 +169,7 @@ describe("what a write costs once replication is counted", () => {
     replicas: number,
     shardCount: number,
   ): number => {
-    const node: NodeInstance = { id: "n", component: "c", replicas };
+    const node: NodeInstance = { id: "n", componentId: "c", replicas };
     const capacity = toCapacity(replicas, {
       ...resolveCapacity(node, undefined),
       rpsPerReplica: 1000,
@@ -441,12 +441,12 @@ describe("getScaledReplicas", () => {
    * `toCapacity` knows about. That blindness is why a hot partition survives
    * autoscaling, which is the finding the model exists to keep.
    */
-  const resolved = resolveCapacity({ id: "n", component: "c", replicas: 1 }, undefined);
+  const resolved = resolveCapacity({ id: "n", componentId: "c", replicas: 1 }, undefined);
   const bounded = { ...resolved, rpsPerReplica: 1000 };
 
   const node = (replicas: number, autoscale?: NodeInstance["autoscale"]): NodeInstance => ({
     id: "n",
-    component: "c",
+    componentId: "c",
     replicas,
     ...(autoscale === undefined ? {} : { autoscale }),
   });

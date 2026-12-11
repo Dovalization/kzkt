@@ -19,10 +19,10 @@ const components = loadComponentRegistry();
 const design = (observed?: ObservedFigures): Design => ({
   title: "Checkout",
   nodes: [
-    { id: "client", component: "traffic.client", replicas: 1 },
+    { id: "client", componentId: "traffic.client", replicas: 1 },
     {
       id: "api",
-      component: "compute.app_server",
+      componentId: "compute.app_server",
       replicas: 2,
       label: "checkout",
       ...(observed ? { observed } : {}),
@@ -49,7 +49,7 @@ function Panel({ nodeId }: PanelProps) {
   const held = useDesign((state) => state.design);
   const solution = useSolution();
   const node = held.nodes.find((each) => each.id === nodeId);
-  const component = node ? components.get(node.component) : undefined;
+  const component = node ? components.get(node.componentId) : undefined;
   if (!node || !component) throw new Error("the design should hold the node");
 
   const state = solution.nodes[nodeId];

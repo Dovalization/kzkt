@@ -10,14 +10,14 @@ import type { Design, NodeInstance } from "kzkt/design/design";
 
 const api = (extra: Partial<NodeInstance> = {}): NodeInstance => ({
   id: "api",
-  component: "compute.app_server",
+  componentId: "compute.app_server",
   replicas: 2,
   ...extra,
 });
 
 const design = (node: NodeInstance = api()): Design => ({
   title: "Checkout",
-  nodes: [{ id: "client", component: "traffic.client", replicas: 1 }, node],
+  nodes: [{ id: "client", componentId: "traffic.client", replicas: 1 }, node],
   edges: [{ id: "entry", from: { node: "client" }, to: { node: "api" }, mode: "sync", fanout: 1 }],
 });
 

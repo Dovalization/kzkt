@@ -151,14 +151,14 @@ const setComponent = (design: Design, command: CommandWithOp<"setComponent">): C
   const node = requireNode(design, "setComponent", command.nodeId);
 
   return {
-    inverse: withProvenanceRestore(node, "component", {
+    inverse: withProvenanceRestore(node, "componentId", {
       op: "setComponent",
       nodeId: command.nodeId,
-      component: node.component,
+      component: node.componentId,
     }),
     design: mapNode(design, command.nodeId, (each) => ({
-      ...withoutFieldProvenance(each, "component"),
-      component: command.component,
+      ...withoutFieldProvenance(each, "componentId"),
+      componentId: command.component,
     })),
     // The ports of a component are its own, so each edge of the node repaints.
     dirty: buildDirtySet({

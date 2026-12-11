@@ -20,9 +20,9 @@ const REGISTRY = loadComponentRegistry();
 const board = (routes?: Design["routes"]): Design => ({
   title: "Release",
   nodes: [
-    { id: "a", component: "compute.app_server", replicas: 1 },
-    { id: "b", component: "compute.app_server", replicas: 1 },
-    { id: "c", component: "compute.app_server", replicas: 1 },
+    { id: "a", componentId: "compute.app_server", replicas: 1 },
+    { id: "b", componentId: "compute.app_server", replicas: 1 },
+    { id: "c", componentId: "compute.app_server", replicas: 1 },
   ],
   edges: [{ id: "e", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 }],
   layout: { a: { x: 0, y: 0 }, b: { x: 400, y: 0 }, c: { x: 0, y: -400 } },

@@ -105,7 +105,7 @@ describe("how a string is written", () => {
     toDesignText(
       toDesignDocument({
         ...MAXIMAL,
-        nodes: [{ id: "n", component: "traffic.client", replicas: 1, params: strings }],
+        nodes: [{ id: "n", componentId: "traffic.client", replicas: 1, params: strings }],
         edges: [],
         groups: undefined,
         layout: undefined,
@@ -171,7 +171,7 @@ describe("how a number is written", () => {
     toDesignText(
       toDesignDocument({
         ...MAXIMAL,
-        nodes: [{ id: "n", component: "traffic.client", replicas: 1, params: { v: value } }],
+        nodes: [{ id: "n", componentId: "traffic.client", replicas: 1, params: { v: value } }],
         edges: [],
         groups: undefined,
         layout: undefined,

@@ -520,7 +520,7 @@ export function pickAt(
       const hit = pickInNode(
         node.id,
         position,
-        components.get(node.component),
+        components.get(node.componentId),
         world,
         showing.badgeGroupCounts?.get(node.id) ?? [],
         (showing.addressed?.has(node.id) ?? false) && node.autoscale === undefined,
@@ -613,7 +613,7 @@ const findApproachedPort = (
   const dot = findNearestCandidatePort(dots, world, hitRadius);
   if (!dot) return undefined;
 
-  const port = getOutPortName(components.get(dot.node.component));
+  const port = getOutPortName(components.get(dot.node.componentId));
   return {
     kind: "port",
     nodeId: dot.node.id,

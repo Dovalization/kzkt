@@ -21,7 +21,7 @@ import type { Design } from "kzkt/design/design";
 
 const withParams = (params: Record<string, string | number | boolean>): Design => ({
   ...MAXIMAL,
-  nodes: [{ id: "n", component: "traffic.client", replicas: 1, params }],
+  nodes: [{ id: "n", componentId: "traffic.client", replicas: 1, params }],
   edges: [],
   groups: undefined,
   layout: undefined,
@@ -118,7 +118,7 @@ describe("where the check looks", () => {
     // credential would be typed, and all of them are prose a person wrote.
     const labelled: Design = {
       ...MAXIMAL,
-      nodes: [{ id: "n", component: "traffic.client", label: "auth", replicas: 1 }],
+      nodes: [{ id: "n", componentId: "traffic.client", label: "auth", replicas: 1 }],
       edges: [],
       groups: [{ id: "g", label: "secret", tags: ["password"], children: ["n"] }],
       layout: undefined,

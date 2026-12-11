@@ -16,8 +16,8 @@ import type { Design, EdgeRoute } from "kzkt/design/design";
 const design = (route?: EdgeRoute): Design => ({
   title: "Routes",
   nodes: [
-    { id: "api", component: "compute.app_server", replicas: 1 },
-    { id: "db", component: "storage.sql", replicas: 1 },
+    { id: "api", componentId: "compute.app_server", replicas: 1 },
+    { id: "db", componentId: "storage.sql", replicas: 1 },
   ],
   edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
   layout: { api: { x: 0, y: 0 }, db: { x: 480, y: 0 } },

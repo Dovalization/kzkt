@@ -40,7 +40,7 @@ const lookupIn = (design: Design): EndpointLookup => {
     const position = positions.get(nodeId);
     if (!position) return undefined;
     const node = design.nodes.find((candidate) => candidate.id === nodeId);
-    return { position, component: node ? components.get(node.component) : undefined };
+    return { position, component: node ? components.get(node.componentId) : undefined };
   };
 };
 
@@ -446,9 +446,9 @@ console.log("\n7. A BEND INSIDE A GROWN STUB\n");
 const twoCards: Design = {
   title: "Bend",
   nodes: [
-    { id: "api", component: "compute.app_server", replicas: 1 },
-    { id: "db", component: "storage.sql", replicas: 1 },
-    { id: "cache", component: "cache.redis", replicas: 1 },
+    { id: "api", componentId: "compute.app_server", replicas: 1 },
+    { id: "db", componentId: "storage.sql", replicas: 1 },
+    { id: "cache", componentId: "cache.redis", replicas: 1 },
   ],
   edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
   layout: { api: { x: 0, y: 0 }, db: { x: 480, y: 0 }, cache: { x: 480, y: -200 } },

@@ -90,7 +90,7 @@ describe("solving a scenario-seeded design", () => {
   it("still reflects an ordinary edit, the same as any other design", () => {
     const grown: Design = {
       ...design,
-      nodes: [...design.nodes, { id: "extra", component: "storage.nosql", replicas: 2 }],
+      nodes: [...design.nodes, { id: "extra", componentId: "storage.nosql", replicas: 2 }],
     };
     const workload = workloadForSolve(scenarioById(SCENARIOS, grown.scenarioId), decoyWorkload);
     const result = solve(

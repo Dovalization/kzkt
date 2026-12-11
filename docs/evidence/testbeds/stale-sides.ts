@@ -21,7 +21,7 @@ const lookup = (d: Design) => {
   return (id: string) => {
     const at = pos.get(id);
     const n = d.nodes.find((x) => x.id === id);
-    return at && n ? { position: at, component: components.get(n.component) } : undefined;
+    return at && n ? { position: at, component: components.get(n.componentId) } : undefined;
   };
 };
 

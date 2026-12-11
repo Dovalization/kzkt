@@ -72,8 +72,8 @@ function PanelFor({ nodeId }: { nodeId: string }) {
   );
   if (!node) throw new Error(`no node \`${nodeId}\``);
 
-  const component = components.get(node.component);
-  if (!component) throw new Error(`no component \`${node.component}\``);
+  const component = components.get(node.componentId);
+  if (!component) throw new Error(`no component \`${node.componentId}\``);
 
   return <NodePanel node={node} component={component} state={undefined} />;
 }

@@ -31,8 +31,8 @@ const GRID = 24;
 const design = (): Design => ({
   title: "Nudges",
   nodes: [
-    { id: "api", component: "compute.app_server", replicas: 1 },
-    { id: "db", component: "storage.sql", replicas: 1 },
+    { id: "api", componentId: "compute.app_server", replicas: 1 },
+    { id: "db", componentId: "storage.sql", replicas: 1 },
   ],
   edges: [],
   layout: { api: { x: 96, y: 48 }, db: { x: 240, y: 48 } },
@@ -298,7 +298,7 @@ describe("what a move does to a route", () => {
   it("says nothing about an edge neither end of which moved", () => {
     const third = {
       ...routed({ via: bend }),
-      nodes: [...design().nodes, { id: "cache", component: "cache.redis", replicas: 1 }],
+      nodes: [...design().nodes, { id: "cache", componentId: "cache.redis", replicas: 1 }],
       layout: { ...design().layout, cache: { x: 400, y: 400 } },
     };
 

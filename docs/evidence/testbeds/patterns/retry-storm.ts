@@ -22,11 +22,11 @@ const RATES = [100, 145, 150, 200, 250, 270, 272, 275, 280];
 const designWith = (retryBudget: number | undefined): Design => ({
   title: "retry storm",
   nodes: [
-    { id: "client", component: "traffic.client", replicas: 1 },
-    { id: "app", component: "compute.app_server", replicas: 50 },
+    { id: "client", componentId: "traffic.client", replicas: 1 },
+    { id: "app", componentId: "compute.app_server", replicas: 50 },
     {
       id: "db",
-      component: "storage.sql",
+      componentId: "storage.sql",
       replicas: 1,
       params: { rpsPerReplica: STORE_RATE, serviceTimeP50Ms: 80, serviceTimeP99Ms: 300 },
     },

@@ -45,26 +45,26 @@ starter:
     # somebody can do something about.
     - id: client
       label: Callers
-      component: traffic.client
+      componentId: traffic.client
       replicas: 1
     - id: gateway
       label: Edge gateway
-      component: net.api_gateway
+      componentId: net.api_gateway
       replicas: 4
     # Twelve, which is the "two rounds of extra servers" the brief mentions. It
     # is 17% busy at rest and still over budget, because the thing it is waiting
     # for is not capacity.
     - id: api
       label: Orders API
-      component: compute.app_server
+      componentId: compute.app_server
       replicas: 12
     - id: sessions
       label: Session cache
-      component: cache.redis
+      componentId: cache.redis
       replicas: 2
     - id: ledger
       label: Order database
-      component: storage.nosql
+      componentId: storage.nosql
       replicas: 4
   edges:
     - id: client-gateway

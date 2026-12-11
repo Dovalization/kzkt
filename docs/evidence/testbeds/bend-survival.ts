@@ -36,7 +36,7 @@ const lookupIn = (design: Design): EndpointLookup => {
     const position = positions.get(nodeId);
     if (!position) return undefined;
     const node = design.nodes.find((candidate) => candidate.id === nodeId);
-    return { position, component: node ? components.get(node.component) : undefined };
+    return { position, component: node ? components.get(node.componentId) : undefined };
   };
 };
 
@@ -213,7 +213,11 @@ const header = (): void => {
 
 // ── 1. The audit's case: a bend 36 out, then a neighbour joins the side ────
 
-const node = (id: string, component: string): NodeInstance => ({ id, component, replicas: 1 });
+const node = (id: string, component: string): NodeInstance => ({
+  id,
+  componentId: component,
+  replicas: 1,
+});
 const wire = (id: string, from: string, to: string): Edge => ({
   id,
   from: { node: from },

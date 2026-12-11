@@ -33,9 +33,9 @@ const mixed: WorkloadInput = {
 const design: Design = {
   title: "Two sources",
   nodes: [
-    { id: "client", component: "traffic.client", replicas: 1 },
-    { id: "worker", component: "traffic.client", replicas: 1 },
-    { id: "db", component: "storage.nosql", replicas: 4 },
+    { id: "client", componentId: "traffic.client", replicas: 1 },
+    { id: "worker", componentId: "traffic.client", replicas: 1 },
+    { id: "db", componentId: "storage.nosql", replicas: 4 },
   ],
   edges: [
     { id: "client-db", from: { node: "client" }, to: { node: "db" }, mode: "sync", fanout: 1 },

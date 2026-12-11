@@ -15,7 +15,7 @@ const MEASURED: Design = {
   nodes: [
     {
       id: "api",
-      component: "compute.app_server",
+      componentId: "compute.app_server",
       replicas: 3,
       label: "Orders",
       params: { rpsPerReplica: 400 },

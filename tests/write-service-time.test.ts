@@ -57,8 +57,8 @@ const registry = (writeServiceTimeMs?: { p50: number; p99: number }) =>
 const design: Design = {
   title: "Reads and writes",
   nodes: [
-    { id: "client", component: "test.client", replicas: 1 },
-    { id: "store", component: "test.store", replicas: 1 },
+    { id: "client", componentId: "test.client", replicas: 1 },
+    { id: "store", componentId: "test.store", replicas: 1 },
   ],
   edges: [{ id: "c-s", from: { node: "client" }, to: { node: "store" }, mode: "sync", fanout: 1 }],
 };

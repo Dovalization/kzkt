@@ -66,15 +66,15 @@ const firedOn = (subject: Design, trafficFactor = 1, workload?: WorkloadInput): 
   ).map((finding) => finding.ruleId);
 };
 
-const CLIENT = { id: "client", component: "traffic.client", replicas: 1 };
-const api = (replicas: number) => ({ id: "api", component: "compute.app_server", replicas });
+const CLIENT = { id: "client", componentId: "traffic.client", replicas: 1 };
+const api = (replicas: number) => ({ id: "api", componentId: "compute.app_server", replicas });
 const store = (replicas: number, params?: Record<string, number>) => ({
   id: "db",
-  component: "storage.nosql",
+  componentId: "storage.nosql",
   replicas,
   ...(params ? { params } : {}),
 });
-const sqlStore = (replicas: number) => ({ id: "db", component: "storage.sql", replicas });
+const sqlStore = (replicas: number) => ({ id: "db", componentId: "storage.sql", replicas });
 
 const chain = (
   apiReplicas: number,
@@ -139,7 +139,7 @@ interface RuleCase {
  */
 const cache = (replicas: number, params?: Record<string, number>) => ({
   id: "cache",
-  component: "cache.redis",
+  componentId: "cache.redis",
   replicas,
   ...(params ? { params } : {}),
 });
@@ -175,8 +175,8 @@ const queueChain = (workerReplicas: number): Design =>
     [
       CLIENT,
       api(8),
-      { id: "q", component: "queue.broker", replicas: 2 },
-      { id: "worker", component: "compute.worker", replicas: workerReplicas },
+      { id: "q", componentId: "queue.broker", replicas: 2 },
+      { id: "worker", componentId: "compute.worker", replicas: workerReplicas },
     ],
     [
       edge("client-api", "client", "api"),
@@ -196,7 +196,7 @@ const queueChain = (workerReplicas: number): Design =>
  */
 const firedAndForgotten = (consumerReplicas: number, rest: Partial<Edge> = {}): Design =>
   design(
-    [CLIENT, api(8), { id: "audit", component: "compute.worker", replicas: consumerReplicas }],
+    [CLIENT, api(8), { id: "audit", componentId: "compute.worker", replicas: consumerReplicas }],
     [
       edge("client-api", "client", "api"),
       edge("api-audit", "api", "audit", { mode: "async", ...rest }),
@@ -538,7 +538,7 @@ const CASES: RuleCase[] = [
     trips: {
       design: {
         ...design(
-          [CLIENT, api(1), { id: "downstream", component: "compute.app_server", replicas: 1 }],
+          [CLIENT, api(1), { id: "downstream", componentId: "compute.app_server", replicas: 1 }],
           [edge("client-api", "client", "api"), edge("api-downstream", "api", "downstream")],
         ),
         groups: [
@@ -551,7 +551,7 @@ const CASES: RuleCase[] = [
     repaired: {
       design: {
         ...design(
-          [CLIENT, api(1), { id: "downstream", component: "compute.app_server", replicas: 1 }],
+          [CLIENT, api(1), { id: "downstream", componentId: "compute.app_server", replicas: 1 }],
           [
             edge("client-api", "client", "api"),
             edge("api-downstream", "api", "downstream", { mode: "async" }),
@@ -584,14 +584,14 @@ const CASES: RuleCase[] = [
       "hold the connection instead of waiting on it, so the session leaves the caller's budget",
     trips: {
       design: design(
-        [CLIENT, { id: "rooms", component: "compute.realtime", replicas: 1 }],
+        [CLIENT, { id: "rooms", componentId: "compute.realtime", replicas: 1 }],
         [edge("client-rooms", "client", "rooms", { mode: "async", awaited: true })],
       ),
       trafficFactor: 0,
     },
     repaired: {
       design: design(
-        [CLIENT, { id: "rooms", component: "compute.realtime", replicas: 1 }],
+        [CLIENT, { id: "rooms", componentId: "compute.realtime", replicas: 1 }],
         [edge("client-rooms", "client", "rooms", { mode: "async" })],
       ),
       trafficFactor: 0,
@@ -631,7 +631,7 @@ const CASES: RuleCase[] = [
     repair: "give the queue a consumer",
     trips: {
       design: design(
-        [CLIENT, api(8), { id: "q", component: "queue.broker", replicas: 2 }],
+        [CLIENT, api(8), { id: "q", componentId: "queue.broker", replicas: 2 }],
         [edge("client-api", "client", "api"), edge("api-q", "api", "q", { mode: "async" })],
       ),
       trafficFactor: 1,
@@ -885,7 +885,7 @@ describe("what the rules deliberately do not say", () => {
     // same numbers and a `datastore` archetype, so writes landing in it are
     // writes landing where they live.
     const keyvalue = design(
-      [CLIENT, { id: "kv", component: "storage.keyvalue", replicas: 3 }],
+      [CLIENT, { id: "kv", componentId: "storage.keyvalue", replicas: 3 }],
       [edge("client-kv", "client", "kv")],
     );
 
@@ -954,7 +954,7 @@ describe("what the rules deliberately do not say", () => {
     const proxyBlocked = design(
       [
         CLIENT,
-        { id: "lb", component: "net.load_balancer", replicas: 20, params: { concurrency: 32 } },
+        { id: "lb", componentId: "net.load_balancer", replicas: 20, params: { concurrency: 32 } },
         store(SLOW_STORE.replicas, SLOW_STORE.params),
       ],
       [edge("client-lb", "client", "lb"), edge("lb-db", "lb", "db", { fanout: 3 })],
@@ -1091,7 +1091,7 @@ describe("what the rules deliberately do not say", () => {
     // firing on its own.
     const asyncCrossing: Design = {
       ...design(
-        [CLIENT, api(1), { id: "downstream", component: "compute.app_server", replicas: 1 }],
+        [CLIENT, api(1), { id: "downstream", componentId: "compute.app_server", replicas: 1 }],
         [
           edge("client-api", "client", "api"),
           edge("api-downstream", "api", "downstream", { mode: "async" }),
@@ -1109,7 +1109,7 @@ describe("what the rules deliberately do not say", () => {
   it("cross-zone-sync-call: nothing when both ends share the same trust zone", () => {
     const sameZone: Design = {
       ...design(
-        [CLIENT, api(1), { id: "downstream", component: "compute.app_server", replicas: 1 }],
+        [CLIENT, api(1), { id: "downstream", componentId: "compute.app_server", replicas: 1 }],
         [edge("client-api", "client", "api"), edge("api-downstream", "api", "downstream")],
       ),
       groups: [
@@ -1127,7 +1127,7 @@ describe("what the rules deliberately do not say", () => {
 
   it("cross-zone-sync-call: nothing when neither node carries a trust_zone tag at all", () => {
     const untagged = design(
-      [CLIENT, api(1), { id: "downstream", component: "compute.app_server", replicas: 1 }],
+      [CLIENT, api(1), { id: "downstream", componentId: "compute.app_server", replicas: 1 }],
       [edge("client-api", "client", "api"), edge("api-downstream", "api", "downstream")],
     );
 
@@ -1139,7 +1139,7 @@ describe("what the rules deliberately do not say", () => {
     // changing the design, and a hop priced at zero is still a stated price.
     const pricedAt = (networkMs: number): Design => ({
       ...design(
-        [CLIENT, api(1), { id: "downstream", component: "compute.app_server", replicas: 1 }],
+        [CLIENT, api(1), { id: "downstream", componentId: "compute.app_server", replicas: 1 }],
         [
           edge("client-api", "client", "api"),
           edge("api-downstream", "api", "downstream", { networkMs }),
@@ -1212,7 +1212,7 @@ describe("the request types that reach an edge, on the audit's designs", () => {
 describe("a rule matching a whole archetype list", () => {
   it("spof: fires on a single-instance queue, not only on a store", () => {
     const singleBroker = design(
-      [CLIENT, api(3), { id: "q", component: "queue.broker", replicas: 1 }],
+      [CLIENT, api(3), { id: "q", componentId: "queue.broker", replicas: 1 }],
       [edge("client-api", "client", "api"), edge("api-q", "api", "q", { mode: "async" })],
     );
 
@@ -1221,7 +1221,7 @@ describe("a rule matching a whole archetype list", () => {
 
   it("spof: fires on a single-instance stream too", () => {
     const singleLog = design(
-      [CLIENT, api(3), { id: "log", component: "stream.log", replicas: 1 }],
+      [CLIENT, api(3), { id: "log", componentId: "stream.log", replicas: 1 }],
       [edge("client-api", "client", "api"), edge("api-log", "api", "log", { mode: "async" })],
     );
 
@@ -1230,7 +1230,7 @@ describe("a rule matching a whole archetype list", () => {
 
   it("spof: says nothing once the broker is replicated", () => {
     const replicated = design(
-      [CLIENT, api(3), { id: "q", component: "queue.broker", replicas: 3 }],
+      [CLIENT, api(3), { id: "q", componentId: "queue.broker", replicas: 3 }],
       [edge("client-api", "client", "api"), edge("api-q", "api", "q", { mode: "async" })],
     );
 

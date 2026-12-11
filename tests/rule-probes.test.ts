@@ -29,7 +29,7 @@ const node = (
   component: string,
   replicas = 1,
   extra: Partial<NodeInstance> = {},
-): NodeInstance => ({ id, component, replicas, ...extra });
+): NodeInstance => ({ id, componentId: component, replicas, ...extra });
 
 const edge = (from: string, to: string, extra: Partial<Edge> = {}): Edge => ({
   id: `${from}->${to}`,

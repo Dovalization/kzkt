@@ -26,7 +26,7 @@ const { design } = result;
 const { nodes, edges } = design;
 const labelOf = (nodeId: string): string => {
   const node = nodes.find((candidate) => candidate.id === nodeId);
-  if (node?.component === "traffic.client") return "Client";
+  if (node?.componentId === "traffic.client") return "Client";
   return node?.label ?? nodeId;
 };
 
@@ -35,7 +35,7 @@ console.log(
 );
 nodes.forEach((node) => {
   console.log(
-    `  node ${labelOf(node.id).padEnd(24)} ${node.component.padEnd(20)} ×${node.replicas.toString()}`,
+    `  node ${labelOf(node.id).padEnd(24)} ${node.componentId.padEnd(20)} ×${node.replicas.toString()}`,
   );
 });
 edges.forEach((edge) => {

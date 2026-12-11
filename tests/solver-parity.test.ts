@@ -652,9 +652,9 @@ const edge = (id: string, from: string, to: string, fanout = 1): Edge => ({
 const chain = (replicas = { api: 6, db: 1 }): Design => ({
   title: "Chain",
   nodes: [
-    { id: "client", component: "traffic.client", replicas: 1 },
-    { id: "api", component: "compute.app_server", replicas: replicas.api },
-    { id: "db", component: "storage.nosql", replicas: replicas.db },
+    { id: "client", componentId: "traffic.client", replicas: 1 },
+    { id: "api", componentId: "compute.app_server", replicas: replicas.api },
+    { id: "db", componentId: "storage.nosql", replicas: replicas.db },
   ],
   edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", 3)],
 });
@@ -878,7 +878,7 @@ describe("solver parity — a cache in front of the store", () => {
   it("1×", () => {
     const withCache: Design = {
       ...chain(),
-      nodes: [...chain().nodes, { id: "cache", component: "cache.test", replicas: 1 }],
+      nodes: [...chain().nodes, { id: "cache", componentId: "cache.test", replicas: 1 }],
       edges: [
         edge("client-api", "client", "api"),
         edge("api-cache", "api", "cache", 3),
@@ -1036,8 +1036,8 @@ describe("solver parity — the capped cycle", () => {
 const stream = (): Design => ({
   title: "Stream",
   nodes: [
-    { id: "client", component: "traffic.client", replicas: 1 },
-    { id: "log", component: "stream.log", replicas: 1 },
+    { id: "client", componentId: "traffic.client", replicas: 1 },
+    { id: "log", componentId: "stream.log", replicas: 1 },
   ],
   edges: [edge("client-log", "client", "log")],
 });

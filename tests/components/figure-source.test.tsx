@@ -15,8 +15,8 @@ const components = loadComponentRegistry();
 const design = (api: Partial<NodeInstance> = {}): Design => ({
   title: "Sources",
   nodes: [
-    { id: "client", component: "traffic.client", replicas: 1 },
-    { id: "api", component: "compute.app_server", replicas: 2, ...api },
+    { id: "client", componentId: "traffic.client", replicas: 1 },
+    { id: "api", componentId: "compute.app_server", replicas: 2, ...api },
   ],
   edges: [
     { id: "client-api", from: { node: "client" }, to: { node: "api" }, mode: "sync", fanout: 1 },

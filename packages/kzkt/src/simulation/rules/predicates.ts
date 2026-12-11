@@ -158,7 +158,7 @@ export const matchesNode = (
   context: RuleContext,
 ): boolean => {
   const where = predicate.node;
-  const component = context.components.get(node.component);
+  const component = context.components.get(node.componentId);
   // Absent for a node the solver did not reach. Every clause below reads
   // through `matchesPredicate`, which never matches `undefined`, so an unsolved node
   // silently fails a solved-state clause rather than matching it at zero.
@@ -166,7 +166,7 @@ export const matchesNode = (
 
   return (
     isClauseMet(where.archetype, (want) => matchesAny(component?.archetype, want)) &&
-    isClauseMet(where.component, (want) => matchesAny(node.component, want)) &&
+    isClauseMet(where.component, (want) => matchesAny(node.componentId, want)) &&
     isClauseMet(where.replicas, (want) => matchesPredicate(node.replicas, want)) &&
     isClauseMet(where.utilisation, (want) => matchesPredicate(state?.utilisation, want)) &&
     isClauseMet(where.status, (want) => matchesAny(state?.status, want)) &&

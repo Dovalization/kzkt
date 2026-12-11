@@ -44,7 +44,7 @@ export const describeChanges = (
   const fieldsWithNewValue = new Set([
     ...diff.paramsChanged.map(({ nodeId, key }) => `${nodeId}:${key}`),
     ...diff.replicasChanged.map(({ nodeId }) => `${nodeId}:replicas`),
-    ...diff.componentsChanged.map(({ nodeId }) => `${nodeId}:component`),
+    ...diff.componentsChanged.map(({ nodeId }) => `${nodeId}:componentId`),
   ]);
   const componentName = (id: string) => components.get(id)?.name ?? id;
   const sourcesChanged = diff.provenanceChanged.filter(

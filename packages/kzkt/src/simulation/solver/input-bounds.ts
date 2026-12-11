@@ -257,7 +257,7 @@ export const clampSolveInput = (
   const nodes = input.design.nodes.map((node) =>
     clampNode(
       node,
-      components.get(node.component),
+      components.get(node.componentId),
       threadPool,
       buildClampRecorder({ kind: "node", id: node.id }),
     ),

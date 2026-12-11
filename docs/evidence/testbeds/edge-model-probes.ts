@@ -31,11 +31,11 @@ const lookup = (d: Design) => {
   return (id: string) => {
     const at = pos.get(id);
     const n = d.nodes.find((x) => x.id === id);
-    return at && n ? { position: at, component: components.get(n.component) } : undefined;
+    return at && n ? { position: at, component: components.get(n.componentId) } : undefined;
   };
 };
 const attachments = (d: Design) => resolveEdgeAttachments(d, lookup(d));
-const node = (id: string) => ({ id, component: "compute.app_server", replicas: 1 });
+const node = (id: string) => ({ id, componentId: "compute.app_server", replicas: 1 });
 const edge = (id: string, from: string, to: string) => ({
   id,
   from: { node: from },

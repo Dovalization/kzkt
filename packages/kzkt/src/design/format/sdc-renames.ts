@@ -26,7 +26,10 @@ export interface ValueRenameRow {
 
 export type SdcRenameRow = KeyRenameRow | ValueRenameRow;
 
-export const SDC_RENAMES: readonly SdcRenameRow[] = [];
+export const SDC_RENAMES: readonly SdcRenameRow[] = [
+  { where: ["nodes", "*"], from: "component", to: "componentId" },
+  { where: ["nodes", "*", "provenance"], from: "component", to: "componentId" },
+];
 
 type PlainObject = Record<string, unknown>;
 

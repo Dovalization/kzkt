@@ -39,7 +39,7 @@ const toEdge = (service: ServiceSpec, call: CallSpec, rareCallForm: RareCallForm
 const toDesign = (regime: Regime, rareCallForm: RareCallForm): Design => ({
   title: regime.name,
   nodes: [
-    { id: "client", component: "traffic.client", replicas: 1 },
+    { id: "client", componentId: "traffic.client", replicas: 1 },
     ...regime.services.map(toNode),
   ],
   edges: [

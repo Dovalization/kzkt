@@ -33,9 +33,9 @@ const at: NonNullable<Design["layout"]> = {
 const design = (): Design => ({
   title: "Preview",
   nodes: [
-    { id: "a", component: "compute.app_server", replicas: 1 },
-    { id: "b", component: "compute.app_server", replicas: 1 },
-    { id: "sink", component: "storage.sql", replicas: 1 },
+    { id: "a", componentId: "compute.app_server", replicas: 1 },
+    { id: "b", componentId: "compute.app_server", replicas: 1 },
+    { id: "sink", componentId: "storage.sql", replicas: 1 },
   ],
   edges: [{ id: "a-sink", from: { node: "a" }, to: { node: "sink" }, mode: "sync", fanout: 1 }],
   layout: at,
@@ -48,7 +48,7 @@ const lookupIn = (document: Design): EndpointLookup => {
     if (!position) return undefined;
 
     const node = document.nodes.find((each) => each.id === id);
-    return { position, component: node ? REGISTRY.get(node.component) : undefined };
+    return { position, component: node ? REGISTRY.get(node.componentId) : undefined };
   };
 };
 
@@ -126,9 +126,9 @@ describe("what the preview shows is what the release writes", () => {
   const sideBySide = (): Design => ({
     title: "Side by side",
     nodes: [
-      { id: "a", component: "compute.app_server", replicas: 1 },
-      { id: "b", component: "compute.app_server", replicas: 1 },
-      { id: "c", component: "compute.app_server", replicas: 1 },
+      { id: "a", componentId: "compute.app_server", replicas: 1 },
+      { id: "b", componentId: "compute.app_server", replicas: 1 },
+      { id: "c", componentId: "compute.app_server", replicas: 1 },
     ],
     edges: [],
     layout: { a: { x: 0, y: 0 }, b: { x: 400, y: 0 }, c: { x: 400, y: -300 } },

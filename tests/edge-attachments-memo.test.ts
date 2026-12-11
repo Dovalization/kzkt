@@ -23,7 +23,7 @@ const components = loadComponentRegistry();
 
 const design = (nodes: [string, string][], edges: [string, string, string][]): Design => ({
   title: "Anchors",
-  nodes: nodes.map(([id, component]) => ({ id, component, replicas: 1 })),
+  nodes: nodes.map(([id, component]) => ({ id, componentId: component, replicas: 1 })),
   edges: edges.map(([id, from, to]) => ({
     id,
     from: { node: from },

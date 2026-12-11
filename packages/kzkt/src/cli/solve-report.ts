@@ -190,7 +190,7 @@ export const buildNodeRows = (
     buildNodeRow(
       node,
       solved.solution.nodes[node.id],
-      components.get(node.component),
+      components.get(node.componentId),
       solved.solution.outcome === "settled",
     ),
   );

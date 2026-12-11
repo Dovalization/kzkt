@@ -130,7 +130,7 @@ const sourceComponent = (
   design: Design,
 ): { component: ComponentDefinition } | undefined => {
   const node = getNode(design, nodeId);
-  const component = node ? components.get(node.component) : undefined;
+  const component = node ? components.get(node.componentId) : undefined;
   return component ? { component } : undefined;
 };
 

@@ -23,7 +23,7 @@ export const MAXIMAL: Design = {
   nodes: [
     {
       id: "zeta",
-      component: "compute.app_server",
+      componentId: "compute.app_server",
       label: "API",
       replicas: 3,
       // Deliberately not alphabetical, so the sort has something to do.
@@ -39,7 +39,7 @@ export const MAXIMAL: Design = {
         rpsPerReplica: { source: "derived" },
         serviceTimeP50Ms: { source: "measured" },
         serviceTimeP99Ms: { source: "measured" },
-        component: { source: "assumed" },
+        componentId: { source: "assumed" },
       },
       // Deliberately not in declaration order, as `params` is not.
       observed: {
@@ -52,7 +52,7 @@ export const MAXIMAL: Design = {
       },
       owners: ["payments", "platform"],
     },
-    { id: "alpha", component: "traffic.client", replicas: 1 },
+    { id: "alpha", componentId: "traffic.client", replicas: 1 },
   ],
   edges: [
     {

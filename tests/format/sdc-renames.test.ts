@@ -128,13 +128,53 @@ describe("the write side", () => {
   });
 });
 
-describe("with no rows, as shipped", () => {
-  it("changes nothing in a design document", () => {
-    const text = readFileSync(join(GOLDEN, "maximal.design.yaml"), "utf8");
-    const { document } = parseDesignText(text);
+describe("the rows of the shipped table", () => {
+  const FILE = [
+    "schema: sdc/design@7",
+    "title: One",
+    "nodes:",
+    "  api:",
+    "    component: compute.app_server",
+    "    replicas: 1",
+    "    provenance:",
+    "      component:",
+    "        source: assumed",
+    "edges: {}",
+    "",
+  ].join("\n");
 
-    expect(readSdcNames(document)).toBe(document);
-    expect(writeSdcNames(document)).toBe(document);
+  it("reads `component` as `componentId` on a node and on its provenance", () => {
+    const { document } = parseDesignText(FILE);
+
+    expect(document.nodes["api"]).toMatchObject({
+      componentId: "compute.app_server",
+      provenance: { componentId: { source: "assumed" } },
+    });
+    expect(document.nodes["api"]).not.toHaveProperty("component");
+  });
+
+  it("writes the file's key back, in the place it was", () => {
+    const { document } = parseDesignText(FILE);
+    const written = toDesignText(toDesignDocument(fromDesignDocument(document), undefined));
+
+    expect(written).toContain("    component: compute.app_server\n    replicas: 1\n");
+    expect(written).toContain("      component:\n        source: assumed\n");
+    expect(written).not.toContain("componentId");
+  });
+
+  it("keeps the file's value when the file holds the model's key too", () => {
+    const both = FILE.replace(
+      "    component: compute.app_server\n",
+      "    component: compute.app_server\n    componentId: net.load_balancer\n",
+    );
+
+    expect(parseDesignText(both).document.nodes["api"]?.componentId).toBe("compute.app_server");
+  });
+
+  it("names the file's key when the value under it is wrong", () => {
+    const wrong = FILE.replace("component: compute.app_server", "component: 5");
+
+    expect(() => parseDesignText(wrong)).toThrow(/^nodes\.api\.component\b/);
   });
 });
 

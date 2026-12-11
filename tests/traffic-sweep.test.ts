@@ -54,14 +54,14 @@ const sweep = (subject: Design) =>
     })),
   );
 
-const CLIENT = { id: "client", component: "traffic.client", replicas: 1 };
+const CLIENT = { id: "client", componentId: "traffic.client", replicas: 1 };
 
 /** The store gives way well before the app server, which is the whole point. */
 const CHAIN = design(
   [
     CLIENT,
-    { id: "api", component: "compute.app_server", replicas: 6 },
-    { id: "db", component: "storage.nosql", replicas: 1 },
+    { id: "api", componentId: "compute.app_server", replicas: 6 },
+    { id: "db", componentId: "storage.nosql", replicas: 1 },
   ],
   [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
 );
@@ -69,10 +69,10 @@ const CHAIN = design(
 const SLOW_STORE_CHAIN = design(
   [
     CLIENT,
-    { id: "api", component: "compute.app_server", replicas: 6 },
+    { id: "api", componentId: "compute.app_server", replicas: 6 },
     {
       id: "db",
-      component: "storage.nosql",
+      componentId: "storage.nosql",
       replicas: 6,
       params: { serviceTimeP50Ms: 40, serviceTimeP99Ms: 80 },
     },
@@ -147,8 +147,8 @@ describe("findBreakingPoints", () => {
     const roomier = design(
       [
         CLIENT,
-        { id: "api", component: "compute.app_server", replicas: 6 },
-        { id: "db", component: "storage.nosql", replicas: 3 },
+        { id: "api", componentId: "compute.app_server", replicas: 6 },
+        { id: "db", componentId: "storage.nosql", replicas: 3 },
       ],
       [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
     );
@@ -169,7 +169,7 @@ describe("findBreakingPoints", () => {
 
   it("returns nothing when nothing gives way", () => {
     const roomy = design(
-      [CLIENT, { id: "db", component: "storage.nosql", replicas: 200 }],
+      [CLIENT, { id: "db", componentId: "storage.nosql", replicas: 200 }],
       [edge("client-db", "client", "db")],
     );
 
@@ -182,8 +182,8 @@ describe("findBreakingPoints", () => {
     const scaled = design(
       [
         CLIENT,
-        { id: "api", component: "compute.app_server", replicas: 6 },
-        { id: "db", component: "storage.nosql", replicas: 8 },
+        { id: "api", componentId: "compute.app_server", replicas: 6 },
+        { id: "db", componentId: "storage.nosql", replicas: 8 },
       ],
       [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
     );
@@ -224,7 +224,7 @@ describe("solveBreakingPoints", () => {
 
   /** Twenty workers at 500 rps each hold 10,000 — five times the default 2,000, exactly. */
   const WORKERS = design(
-    [CLIENT, { id: "worker", component: "compute.worker", replicas: 20 }],
+    [CLIENT, { id: "worker", componentId: "compute.worker", replicas: 20 }],
     [edge("client-worker", "client", "worker")],
   );
 
@@ -262,9 +262,9 @@ describe("readLadder", () => {
   const stall = (retry: Edge["retry"]): Design =>
     design(
       [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "api", component: "compute.app_server", replicas: 4 },
-        { id: "db", component: "storage.sql", replicas: 1 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "api", componentId: "compute.app_server", replicas: 4 },
+        { id: "db", componentId: "storage.sql", replicas: 1 },
       ],
       [edge("client-api", "client", "api"), edge("api-db", "api", "db", { timeoutMs: 40, retry })],
     );
@@ -306,8 +306,8 @@ describe("findHighestHoldingRps", () => {
   const chain = (apiParams: Record<string, number> = {}) =>
     design(
       [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "api", component: "compute.app_server", replicas: 1, params: apiParams },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "api", componentId: "compute.app_server", replicas: 1, params: apiParams },
       ],
       [edge("client-api", "client", "api")],
     );
@@ -346,8 +346,8 @@ describe("findHighestHoldingRps", () => {
   it("is the highest rate when the design holds there", () => {
     const wide = design(
       [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "api", component: "compute.app_server", replicas: 40 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "api", componentId: "compute.app_server", replicas: 40 },
       ],
       [edge("client-api", "client", "api")],
     );

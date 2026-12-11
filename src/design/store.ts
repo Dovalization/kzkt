@@ -273,7 +273,7 @@ export function createDesignStore(
     if (command.op !== "setParam") return command;
 
     const node = getNode(design, command.nodeId);
-    const component = node ? components?.get(node.component) : undefined;
+    const component = node ? components?.get(node.componentId) : undefined;
     const spec = component?.params.find((each) => each.key === command.key);
 
     return normaliseParamCommand(command, spec, design);

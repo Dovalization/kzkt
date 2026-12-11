@@ -55,10 +55,10 @@ const projector = buildProjector(DEFAULT_CAMERA, { width: 1400, height: 900 });
 const design: Design = {
   title: "Preview",
   nodes: [
-    { id: "a", component: "compute.app_server", replicas: 1 },
-    { id: "b", component: "compute.app_server", replicas: 1 },
-    { id: "c", component: "storage.sql", replicas: 1 },
-    { id: "d", component: "storage.sql", replicas: 1 },
+    { id: "a", componentId: "compute.app_server", replicas: 1 },
+    { id: "b", componentId: "compute.app_server", replicas: 1 },
+    { id: "c", componentId: "storage.sql", replicas: 1 },
+    { id: "d", componentId: "storage.sql", replicas: 1 },
   ],
   edges: [
     { id: "e1", from: { node: "a" }, to: { node: "c" }, mode: "sync", fanout: 1 },
@@ -192,9 +192,9 @@ describe("the dots on the card being aimed at", () => {
   const receiving: Design = {
     title: "Aim",
     nodes: [
-      { id: "client", component: "traffic.client", replicas: 1 },
-      { id: "api", component: "compute.app_server", replicas: 1 },
-      { id: "queue", component: "queue.broker", replicas: 1 },
+      { id: "client", componentId: "traffic.client", replicas: 1 },
+      { id: "api", componentId: "compute.app_server", replicas: 1 },
+      { id: "queue", componentId: "queue.broker", replicas: 1 },
     ],
     edges: [{ id: "e1", from: { node: "client" }, to: { node: "queue" }, mode: "sync", fanout: 1 }],
     layout: { client: { x: -600, y: 0 }, api: { x: -600, y: -300 }, queue: { x: 0, y: 0 } },
@@ -205,7 +205,7 @@ describe("the dots on the card being aimed at", () => {
     return (id) => {
       const position = positions.get(id);
       const node = document.nodes.find((each) => each.id === id);
-      return position && node ? { position, component: REGISTRY.get(node.component) } : undefined;
+      return position && node ? { position, component: REGISTRY.get(node.componentId) } : undefined;
     };
   };
 
@@ -405,9 +405,9 @@ describe("the card a drag started from", () => {
   const pulling: Design = {
     title: "Source",
     nodes: [
-      { id: "client", component: "traffic.client", replicas: 1 },
-      { id: "lb", component: "traffic.load_balancer", replicas: 1 },
-      { id: "cdn", component: "cache.cdn", replicas: 1 },
+      { id: "client", componentId: "traffic.client", replicas: 1 },
+      { id: "lb", componentId: "traffic.load_balancer", replicas: 1 },
+      { id: "cdn", componentId: "cache.cdn", replicas: 1 },
     ],
     edges: [
       { id: "e1", from: { node: "client" }, to: { node: "lb" }, mode: "sync", fanout: 1 },
@@ -429,7 +429,7 @@ describe("the card a drag started from", () => {
     const positions = resolvePositions(pulling);
     const position = positions.get(id);
     const node = pulling.nodes.find((each) => each.id === id);
-    return position && node ? { position, component: REGISTRY.get(node.component) } : undefined;
+    return position && node ? { position, component: REGISTRY.get(node.componentId) } : undefined;
   };
 
   const leaving = (document: Design, lookup: EndpointLookup) =>
@@ -587,9 +587,9 @@ describe("a dot another edge fixed", () => {
   const fixedDesign: Design = {
     title: "Fixed",
     nodes: [
-      { id: "a", component: "compute.app_server", replicas: 1 },
-      { id: "b", component: "compute.app_server", replicas: 1 },
-      { id: "c", component: "compute.app_server", replicas: 1 },
+      { id: "a", componentId: "compute.app_server", replicas: 1 },
+      { id: "b", componentId: "compute.app_server", replicas: 1 },
+      { id: "c", componentId: "compute.app_server", replicas: 1 },
     ],
     edges: [
       { id: "ab", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 },

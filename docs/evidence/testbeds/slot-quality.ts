@@ -34,7 +34,7 @@ const lookupIn = (design: Design): EndpointLookup => {
     const position = positions.get(nodeId);
     if (!position) return undefined;
     const node = design.nodes.find((candidate) => candidate.id === nodeId);
-    return { position, component: node ? components.get(node.component) : undefined };
+    return { position, component: node ? components.get(node.componentId) : undefined };
   };
 };
 

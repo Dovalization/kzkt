@@ -37,7 +37,7 @@ const lookupIn = (design: Design): EndpointLookup => {
     const position = positions.get(nodeId);
     if (!position) return undefined;
     const node = design.nodes.find((each) => each.id === nodeId);
-    return { position, component: node ? components.get(node.component) : undefined };
+    return { position, component: node ? components.get(node.componentId) : undefined };
   };
 };
 
@@ -76,7 +76,7 @@ console.log(
 const grownAbove = getLandingSpot(
   {
     title: "One",
-    nodes: [{ id: "one", component: "compute.app_server", replicas: 1 }],
+    nodes: [{ id: "one", componentId: "compute.app_server", replicas: 1 }],
     edges: [],
     layout: { one: { x: 0, y: 0 } },
   },

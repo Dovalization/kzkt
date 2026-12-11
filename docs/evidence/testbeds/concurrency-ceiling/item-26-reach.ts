@@ -88,7 +88,7 @@ const rows = shipped.flatMap(({ name, design, workload }) =>
       });
       if (fullTargets.length === 0) return [];
       const isFanOut = fullTargets.some((entry) => entry.callsPerRequest > 1.001);
-      const component = components.get(node.component);
+      const component = components.get(node.componentId);
       const capacity = component ? resolveCapacity(node, component) : undefined;
       const replicas = state.replicas ?? node.replicas;
       const shedAbove = component?.baseline.shedAbove ?? 1;

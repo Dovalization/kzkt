@@ -27,7 +27,7 @@ const REGISTRY = loadComponentRegistry();
 const pickNodeAt = (design: Design, projector: Projector, point: { x: number; y: number }) =>
   getHitNodeId(pickAt(design, REGISTRY, projector, point));
 
-const node = (id: string) => ({ id, component: "compute.app_server", replicas: 1 });
+const node = (id: string) => ({ id, componentId: "compute.app_server", replicas: 1 });
 
 const board = (): Design => ({
   title: "Board",
@@ -665,7 +665,7 @@ describe("findNearestCandidatePort", () => {
   it("offers a store's anchors, which have no out port behind them", () => {
     const store: Design = {
       ...board(),
-      nodes: [{ id: "db", component: "storage.sql", replicas: 1 }],
+      nodes: [{ id: "db", componentId: "storage.sql", replicas: 1 }],
       layout: { db: { x: 0, y: 0 } },
     };
     const anchors = anchorsOn(store, "db");

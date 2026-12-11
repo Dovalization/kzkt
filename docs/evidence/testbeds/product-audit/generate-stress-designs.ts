@@ -22,7 +22,7 @@ if (!outputFolder) throw new Error("usage: generate-stress-designs.ts <folder>")
 const columnSpacing = 240;
 const rowSpacing = 216;
 const benchRowSpacing = 168;
-const client: NodeInstance = { id: "client", component: "traffic.client", replicas: 1 };
+const client: NodeInstance = { id: "client", componentId: "traffic.client", replicas: 1 };
 
 // The bench tree puts its rows 168 units apart, so a card overlaps the card below it by 24.
 const respaced = (design: Design): Design => ({
@@ -46,7 +46,7 @@ const syncEdge = (id: string, from: string, to: string): Edge => ({
 const chain = (length: number): Design => {
   const nodes = Array.from({ length }, (_, index): NodeInstance => ({
     id: `n${index.toString()}`,
-    component: index === length - 1 ? "storage.nosql" : "compute.app_server",
+    componentId: index === length - 1 ? "storage.nosql" : "compute.app_server",
     replicas: 4,
   }));
   const edges = nodes.map((node, index) =>
@@ -69,10 +69,10 @@ const chain = (length: number): Design => {
 };
 
 const wideFanOut = (width: number): Design => {
-  const hub: NodeInstance = { id: "hub", component: "compute.app_server", replicas: 8 };
+  const hub: NodeInstance = { id: "hub", componentId: "compute.app_server", replicas: 8 };
   const leaves = Array.from({ length: width }, (_, index): NodeInstance => ({
     id: `leaf${index.toString()}`,
-    component: "storage.nosql",
+    componentId: "storage.nosql",
     replicas: 3,
   }));
   const leavesPerRow = 10;
@@ -100,7 +100,7 @@ const wideFanOut = (width: number): Design => {
 const retriedCycle = (size: number): Design => {
   const nodes = Array.from({ length: size }, (_, index): NodeInstance => ({
     id: `n${index.toString()}`,
-    component: "compute.app_server",
+    componentId: "compute.app_server",
     replicas: 4,
   }));
   const loopEdges = nodes.map((node, index) => ({

@@ -40,9 +40,9 @@ const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): E
 const DESIGN: Design = {
   title: "Evaluate",
   nodes: [
-    { id: "client", component: "traffic.client", replicas: 1 },
-    { id: "api", component: "compute.app_server", replicas: 6 },
-    { id: "db", component: "storage.nosql", replicas: 1 },
+    { id: "client", componentId: "traffic.client", replicas: 1 },
+    { id: "api", componentId: "compute.app_server", replicas: 6 },
+    { id: "db", componentId: "storage.nosql", replicas: 1 },
   ],
   edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
 };

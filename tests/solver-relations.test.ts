@@ -88,7 +88,7 @@ const laidOut = (design: Design): Design => ({
 
 const withIsolatedNode = (design: Design): Design => ({
   ...design,
-  nodes: [...design.nodes, { id: "isolated", component: "storage.sql", replicas: 1 }],
+  nodes: [...design.nodes, { id: "isolated", componentId: "storage.sql", replicas: 1 }],
 });
 
 /** The read segment as two halves that are the same in each other respect. */
@@ -204,10 +204,10 @@ const NARROW_RATE_RPS = 4000 / 30;
 const narrowPool: Design = {
   title: "A narrow pool",
   nodes: [
-    { id: "client", component: "traffic.client", replicas: 1 },
+    { id: "client", componentId: "traffic.client", replicas: 1 },
     {
       id: "app",
-      component: "compute.app_server",
+      componentId: "compute.app_server",
       replicas: 1,
       params: {
         serviceTimeP50Ms: NARROW_P50_MS,
@@ -308,9 +308,9 @@ fullTargetComponents.set(
 const callerOfFullTarget: Design = {
   title: "A caller in front of a full target",
   nodes: [
-    { id: "client", component: "traffic.client", replicas: 1 },
-    { id: "caller", component: "relations.caller", replicas: 1 },
-    { id: "target", component: "relations.target", replicas: 1 },
+    { id: "client", componentId: "traffic.client", replicas: 1 },
+    { id: "caller", componentId: "relations.caller", replicas: 1 },
+    { id: "target", componentId: "relations.target", replicas: 1 },
   ],
   edges: [
     { id: "in", from: { node: "client" }, to: { node: "caller" }, mode: "sync", fanout: 1 },

@@ -62,12 +62,12 @@ const editsOf = (starter: Design, registry: Components): Edit[] => {
   return [
     { name: "as shipped", design: starter, components: registry },
     ...starter.nodes
-      .filter((node) => node.component !== "traffic.client")
+      .filter((node) => node.componentId !== "traffic.client")
       .flatMap((node): Edit[] => {
         const { autoscale: _removed, ...fixed } = node;
-        const component = registry.get(node.component);
+        const component = registry.get(node.componentId);
         const hasRateSetting = component?.params.some((spec) => spec.key === "rpsPerReplica");
-        const shortQueueComponentId = `${node.component}.queue-${String(SHORT_QUEUE_DEPTH)}`;
+        const shortQueueComponentId = `${node.componentId}.queue-${String(SHORT_QUEUE_DEPTH)}`;
         return [
           ...MORE_REPLICAS.map((times) => ({
             name: `${node.id} ×${String(times)}`,
@@ -109,7 +109,7 @@ const editsOf = (starter: Design, registry: Components): Edit[] => {
             ? [
                 {
                   name: `${node.id} queue ${String(SHORT_QUEUE_DEPTH)}`,
-                  design: withNode({ ...node, component: shortQueueComponentId }),
+                  design: withNode({ ...node, componentId: shortQueueComponentId }),
                   components: new Map([
                     ...registry,
                     [

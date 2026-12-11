@@ -177,7 +177,7 @@ export function buildDesignIndex(
 ): DesignIndex {
   const nodes = new Map<string, DesignIndexEntry>(
     design.nodes.map((node) => {
-      const component = components.get(node.component);
+      const component = components.get(node.componentId);
       const resolved = resolveCapacity(node, component);
       const capacity = toCapacity(node.replicas, resolved);
       return [

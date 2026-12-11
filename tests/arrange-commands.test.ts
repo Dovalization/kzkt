@@ -31,10 +31,10 @@ const positions = new Map(Object.entries(layout));
 const design = (routes: Record<string, EdgeRoute>): Design => ({
   title: "Arranging",
   nodes: [
-    { id: "a", component: "client.browser", replicas: 1 },
-    { id: "b", component: "compute.app_server", replicas: 1 },
-    { id: "c", component: "storage.sql", replicas: 1 },
-    { id: "d", component: "storage.sql", replicas: 1 },
+    { id: "a", componentId: "client.browser", replicas: 1 },
+    { id: "b", componentId: "compute.app_server", replicas: 1 },
+    { id: "c", componentId: "storage.sql", replicas: 1 },
+    { id: "d", componentId: "storage.sql", replicas: 1 },
   ],
   edges: [
     { id: "ab", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 },

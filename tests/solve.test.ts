@@ -40,16 +40,16 @@ const chain = (
 ): Design => ({
   title: "Chain",
   nodes: [
-    { id: "client", component: "traffic.client", replicas: 1 },
+    { id: "client", componentId: "traffic.client", replicas: 1 },
     {
       id: "api",
-      component: "compute.app_server",
+      componentId: "compute.app_server",
       replicas: replicas.api,
       ...(apiParams ? { params: apiParams } : {}),
     },
     {
       id: "db",
-      component: "storage.nosql",
+      componentId: "storage.nosql",
       replicas: replicas.db,
       ...(dbParams ? { params: dbParams } : {}),
     },
@@ -161,9 +161,9 @@ describe("saturation", () => {
     const twoOfTheSame: Design = {
       title: "Same component, twice",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "first", component: "compute.app_server", replicas: 2 },
-        { id: "second", component: "compute.app_server", replicas: 2 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "first", componentId: "compute.app_server", replicas: 2 },
+        { id: "second", componentId: "compute.app_server", replicas: 2 },
       ],
       edges: [edge("client-first", "client", "first"), edge("first-second", "first", "second")],
     };
@@ -224,8 +224,8 @@ describe("saturation", () => {
   const ledger: Design = {
     title: "One primary",
     nodes: [
-      { id: "client", component: "traffic.client", replicas: 1 },
-      { id: "ledger", component: "storage.sql", replicas: 2 },
+      { id: "client", componentId: "traffic.client", replicas: 1 },
+      { id: "ledger", componentId: "storage.sql", replicas: 2 },
     ],
     edges: [edge("client-ledger", "client", "ledger")],
   };
@@ -396,8 +396,8 @@ describe("saturation", () => {
     const design: Design = {
       title: "Shedder",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "svc", component: "service.shedder", replicas: 1 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "svc", componentId: "service.shedder", replicas: 1 },
       ],
       edges: [edge("client-svc", "client", "svc")],
     };
@@ -441,8 +441,8 @@ describe("saturation", () => {
     const design: Design = {
       title: "Buffered",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "svc", component: "service.buffered", replicas: 1 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "svc", componentId: "service.buffered", replicas: 1 },
       ],
       edges: [edge("client-svc", "client", "svc")],
     };
@@ -474,8 +474,8 @@ describe("latency", () => {
     const direct = (fanout: number): Design => ({
       title: "Direct",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "db", component: "storage.nosql", replicas: 1 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "db", componentId: "storage.nosql", replicas: 1 },
       ],
       edges: [edge("client-db", "client", "db", fanout)],
     });
@@ -742,9 +742,9 @@ describe("a cache on the read path", () => {
   const cachedChain = (hitRate: number, dbReplicas = 1): Design => ({
     title: "Cached",
     nodes: [
-      { id: "client", component: "traffic.client", replicas: 1 },
-      { id: "cache", component: "cache.redis", replicas: 1, params: { hitRate } },
-      { id: "db", component: "storage.nosql", replicas: dbReplicas },
+      { id: "client", componentId: "traffic.client", replicas: 1 },
+      { id: "cache", componentId: "cache.redis", replicas: 1, params: { hitRate } },
+      { id: "db", componentId: "storage.nosql", replicas: dbReplicas },
     ],
     edges: [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
   });
@@ -886,9 +886,9 @@ describe("the pair of each request type", () => {
   const cached: Design = {
     title: "Cached",
     nodes: [
-      { id: "client", component: "traffic.client", replicas: 1 },
-      { id: "cache", component: "cache.redis", replicas: 2 },
-      { id: "db", component: "storage.nosql", replicas: 3 },
+      { id: "client", componentId: "traffic.client", replicas: 1 },
+      { id: "cache", componentId: "cache.redis", replicas: 2 },
+      { id: "db", componentId: "storage.nosql", replicas: 3 },
     ],
     edges: [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
   };
@@ -948,9 +948,9 @@ describe("the median of a node", () => {
     const cached: Design = {
       title: "Cached",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "cache", component: "cache.redis", replicas: 2 },
-        { id: "db", component: "storage.nosql", replicas: 3 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "cache", componentId: "cache.redis", replicas: 2 },
+        { id: "db", componentId: "storage.nosql", replicas: 3 },
       ],
       edges: [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
     };
@@ -968,7 +968,7 @@ describe("the median of a node", () => {
   it("is the declared median for a node that no traffic reaches, as the tail is the declared tail", () => {
     const idle: Design = {
       ...chain(),
-      nodes: [...chain().nodes, { id: "spare", component: "compute.app_server", replicas: 1 }],
+      nodes: [...chain().nodes, { id: "spare", componentId: "compute.app_server", replicas: 1 }],
     };
     const declared = REGISTRY.get("compute.app_server")?.baseline.serviceTimeMs;
     const spare = solve(at(1, idle), components).nodes["spare"];
@@ -1156,9 +1156,14 @@ describe("a fleet that answers the traffic", () => {
     const design: Design = {
       title: "An autoscaled chain with retries",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "api", component: "compute.app_server", replicas: 2, autoscale: { maxReplicas: 16 } },
-        { id: "db", component: "storage.sql", replicas: 1, autoscale: { maxReplicas: 8 } },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        {
+          id: "api",
+          componentId: "compute.app_server",
+          replicas: 2,
+          autoscale: { maxReplicas: 16 },
+        },
+        { id: "db", componentId: "storage.sql", replicas: 1, autoscale: { maxReplicas: 8 } },
       ],
       edges: [
         edge("e1", "client", "api"),
@@ -1311,7 +1316,7 @@ describe("a cache in front of the store", () => {
   it("passes only the misses through", () => {
     const withCache: Design = {
       ...chain(),
-      nodes: [...chain().nodes, { id: "cache", component: "cache.test", replicas: 1 }],
+      nodes: [...chain().nodes, { id: "cache", componentId: "cache.test", replicas: 1 }],
       edges: [
         edge("client-api", "client", "api"),
         edge("api-cache", "api", "cache", 3),
@@ -1412,10 +1417,10 @@ describe("a cycle", () => {
     const ring: Design = {
       title: "Ring",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "a", component: "compute.app_server", replicas: 40 },
-        { id: "b", component: "compute.app_server", replicas: 40 },
-        { id: "c", component: "compute.app_server", replicas: 40 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "a", componentId: "compute.app_server", replicas: 40 },
+        { id: "b", componentId: "compute.app_server", replicas: 40 },
+        { id: "c", componentId: "compute.app_server", replicas: 40 },
       ],
       edges: [
         edge("client-a", "client", "a"),
@@ -1462,8 +1467,8 @@ describe("a cycle", () => {
     const uncapped: Design = {
       ...chain(),
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "echo", component: "traffic.client", replicas: 1 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "echo", componentId: "traffic.client", replicas: 1 },
       ],
       edges: [edge("client-echo", "client", "echo", 2), edge("echo-client", "echo", "client", 2)],
     };
@@ -1498,9 +1503,9 @@ describe("a cycle", () => {
     const runawayIntoCapped: Design = {
       ...chain(),
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "echo", component: "traffic.client", replicas: 1 },
-        { id: "api", component: "compute.app_server", replicas: 1 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "echo", componentId: "traffic.client", replicas: 1 },
+        { id: "api", componentId: "compute.app_server", replicas: 1 },
       ],
       edges: [
         edge("client-echo", "client", "echo", 2),
@@ -1545,9 +1550,9 @@ describe("a solve from a storm", () => {
     const stalled: Design = {
       title: "Stall",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "api", component: "compute.app_server", replicas: 4 },
-        { id: "db", component: "storage.sql", replicas: 1 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "api", componentId: "compute.app_server", replicas: 4 },
+        { id: "db", componentId: "storage.sql", replicas: 1 },
       ],
       edges: [
         edge("client-api", "client", "api"),
@@ -1569,8 +1574,8 @@ describe("the derivation of a ceiling", () => {
     ...at(1, {
       title: "Pair",
       nodes: [
-        { id: "client", component: "traffic.client", replicas: 1 },
-        { id: "api", component: "compute.app_server", replicas: 4 },
+        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "api", componentId: "compute.app_server", replicas: 4 },
         callee,
       ],
       edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
@@ -1588,7 +1593,7 @@ describe("the derivation of a ceiling", () => {
     // At 9,000 rps the store is held just below its rate. Each request then
     // waits for one of the api's 512 threads beyond its own hold.
     const result = solve(
-      pair({ id: "db", component: "storage.sql", replicas: 2 }, 9000),
+      pair({ id: "db", componentId: "storage.sql", replicas: 2 }, 9000),
       components,
     );
     const trace = result.nodes.api?.ceilingTrace;
@@ -1607,7 +1612,7 @@ describe("the derivation of a ceiling", () => {
       pair(
         {
           id: "db",
-          component: "compute.app_server",
+          componentId: "compute.app_server",
           replicas: 20,
           params: { serviceTimeP50Ms: 200 },
         },
@@ -2382,8 +2387,8 @@ describe("writes do not scale with read replicas", () => {
   const store = (component: string, replicas: number): Design => ({
     title: "Replicated store",
     nodes: [
-      { id: "client", component: "traffic.client", replicas: 1 },
-      { id: "db", component, replicas },
+      { id: "client", componentId: "traffic.client", replicas: 1 },
+      { id: "db", componentId: component, replicas },
     ],
     edges: [
       {
@@ -2555,8 +2560,8 @@ describe("occupancy, where the ceiling is slots", () => {
         design: {
           title: "Sockets",
           nodes: [
-            { id: "client", component: "traffic.client", replicas: 1 },
-            { id: "rooms", component: "compute.realtime", replicas },
+            { id: "client", componentId: "traffic.client", replicas: 1 },
+            { id: "rooms", componentId: "compute.realtime", replicas },
           ],
           edges: [
             {
@@ -2631,8 +2636,8 @@ describe("occupancy, where the ceiling is slots", () => {
         design: {
           title: "Requests",
           nodes: [
-            { id: "client", component: "traffic.client", replicas: 1 },
-            { id: "api", component: "compute.app_server", replicas: 1 },
+            { id: "client", componentId: "traffic.client", replicas: 1 },
+            { id: "api", componentId: "compute.app_server", replicas: 1 },
           ],
           edges: [
             {
@@ -2728,10 +2733,10 @@ describe("a graph deeper than the iteration budget", () => {
   const longChain = (hops: number, beside: Pick<Design, "nodes" | "edges">): Design => ({
     title: "A long chain",
     nodes: [
-      { id: "client", component: "traffic.client", replicas: 1 },
+      { id: "client", componentId: "traffic.client", replicas: 1 },
       ...Array.from({ length: hops }, (_, index) => ({
         id: `s${String(index)}`,
-        component: "compute.app_server",
+        componentId: "compute.app_server",
         replicas: 4,
       })),
       ...beside.nodes,
@@ -2752,8 +2757,8 @@ describe("a graph deeper than the iteration budget", () => {
   /** Two services that pass half of each message back, so the loop settles by itself. */
   const quietLoop: Pick<Design, "nodes" | "edges"> = {
     nodes: [
-      { id: "a", component: "compute.app_server", replicas: 4 },
-      { id: "b", component: "compute.app_server", replicas: 4 },
+      { id: "a", componentId: "compute.app_server", replicas: 4 },
+      { id: "b", componentId: "compute.app_server", replicas: 4 },
     ],
     edges: [
       edge("client-a", "client", "a"),

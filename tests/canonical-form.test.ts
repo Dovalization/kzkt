@@ -32,8 +32,8 @@ describe("the canonical design form", () => {
   it("does not depend on the order of id-bearing arrays", () => {
     const base = designWith({
       nodes: [
-        { id: "a", component: "traffic.client", replicas: 1 },
-        { id: "b", component: "compute.app_server", replicas: 1 },
+        { id: "a", componentId: "traffic.client", replicas: 1 },
+        { id: "b", componentId: "compute.app_server", replicas: 1 },
       ],
       edges: [],
     });
@@ -75,7 +75,7 @@ describe("a new design", () => {
     // is the one that checks it resolves.
     const design = buildSeedDesign(() => crypto.randomUUID());
     expect(design.nodes).toHaveLength(1);
-    expect(design.nodes[0]?.component).toBe("traffic.client");
+    expect(design.nodes[0]?.componentId).toBe("traffic.client");
   });
 
   it("leaves params absent rather than empty, because storage is sparse", () => {

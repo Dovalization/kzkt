@@ -240,13 +240,13 @@ export function importManifests(
     roleByWorkload.set(workload, component.role);
     nodes.push({
       id: nodeId,
-      component: component.componentId,
+      componentId: component.componentId,
       // Kubernetes' own default when a Deployment/StatefulSet omits it.
       replicas: workload.spec.replicas ?? 1,
       label: workload.metadata.name,
       provenance: {
         // The default of a Deployment is a guess. A component that an image names is not.
-        ...(component.role === "service" ? { component: ASSUMED } : {}),
+        ...(component.role === "service" ? { componentId: ASSUMED } : {}),
         replicas: { source: "derived" },
       },
     });
@@ -289,7 +289,7 @@ export function importManifests(
 
   const placed: Design = {
     title: "Imported design",
-    nodes: [{ id: clientNodeId, component: CLIENT_COMPONENT_ID, replicas: 1 }, ...nodes],
+    nodes: [{ id: clientNodeId, componentId: CLIENT_COMPONENT_ID, replicas: 1 }, ...nodes],
     edges: [...workloadEdges, ...entryEdges],
   };
 

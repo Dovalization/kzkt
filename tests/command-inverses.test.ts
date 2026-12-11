@@ -20,7 +20,7 @@ import type { Command } from "kzkt/design/history";
 
 const node = (id: string, extra: Partial<NodeInstance> = {}): NodeInstance => ({
   id,
-  component: "compute.app_server",
+  componentId: "compute.app_server",
   replicas: 1,
   ...extra,
 });

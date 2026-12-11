@@ -37,7 +37,7 @@ const { design } = result;
 const { nodes, edges } = design;
 const labelOf = (nodeId: string): string => {
   const node = nodes.find((candidate) => candidate.id === nodeId);
-  if (node?.component === "traffic.client") return "Client";
+  if (node?.componentId === "traffic.client") return "Client";
   return node?.label ?? nodeId;
 };
 
@@ -49,7 +49,7 @@ nodes.forEach((node) => {
   const p99 = node.params?.["serviceTimeP99Ms"];
   const measured = Object.keys(node.provenance ?? {}).join(", ");
   console.log(
-    `  node ${labelOf(node.id).padEnd(24)} ${node.component.padEnd(20)} ×${node.replicas.toString()}${p50 === undefined ? "" : `  p50 ${String(p50)} ms`}${p99 === undefined ? "" : `  p99 ${String(p99)} ms`}${measured ? `  (${measured} measured)` : ""}`,
+    `  node ${labelOf(node.id).padEnd(24)} ${node.componentId.padEnd(20)} ×${node.replicas.toString()}${p50 === undefined ? "" : `  p50 ${String(p50)} ms`}${p99 === undefined ? "" : `  p99 ${String(p99)} ms`}${measured ? `  (${measured} measured)` : ""}`,
   );
 });
 edges.forEach((edge) => {

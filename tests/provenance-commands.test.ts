@@ -7,7 +7,7 @@ import type { Command } from "kzkt/design/history";
 
 const api = (extra: Partial<NodeInstance> = {}): NodeInstance => ({
   id: "api",
-  component: "compute.app_server",
+  componentId: "compute.app_server",
   replicas: 3,
   params: { rpsPerReplica: 400, serviceTimeMs: 12 },
   provenance: {
@@ -35,7 +35,7 @@ const call = (extra: Partial<Edge> = {}): Edge => ({
 
 const design = (node: NodeInstance = api(), edge: Edge = call()): Design => ({
   title: "Marked",
-  nodes: [node, { id: "db", component: "storage.sql", replicas: 1 }],
+  nodes: [node, { id: "db", componentId: "storage.sql", replicas: 1 }],
   edges: [edge],
 });
 

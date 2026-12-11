@@ -16,15 +16,15 @@ const components = loadComponentRegistry();
 const design = (valkey: Partial<NodeInstance> = {}): Design => ({
   title: "Cart",
   nodes: [
-    { id: "client", component: "traffic.client", replicas: 1 },
-    { id: "cart", component: "compute.app_server", replicas: 2 },
+    { id: "client", componentId: "traffic.client", replicas: 1 },
+    { id: "cart", componentId: "compute.app_server", replicas: 2 },
     {
       id: "valkey",
-      component: "compute.app_server",
+      componentId: "compute.app_server",
       replicas: 3,
       label: "valkey-cart",
       params: { serviceTimeP50Ms: 2 },
-      provenance: { component: { source: "assumed" }, replicas: { source: "assumed" } },
+      provenance: { componentId: { source: "assumed" }, replicas: { source: "assumed" } },
       ...valkey,
     },
   ],
@@ -43,7 +43,7 @@ function ValkeyPanel() {
   const store = useDesignStore();
   const held = useDesign((state) => state.design);
   const node = held.nodes.find((each) => each.id === "valkey");
-  const component = node ? components.get(node.component) : undefined;
+  const component = node ? components.get(node.componentId) : undefined;
   if (!node || !component) throw new Error("the design should hold the node");
 
   const written = JSON.stringify({ node, edges: held.edges.length });
@@ -110,7 +110,7 @@ describe("the component of a node, in the inspector (A54)", () => {
     expect(written()).toEqual({
       node: {
         id: "valkey",
-        component: "cache.redis",
+        componentId: "cache.redis",
         replicas: 3,
         label: "valkey-cart",
         provenance: { replicas: { source: "assumed" } },
@@ -149,7 +149,7 @@ describe("the component of a node, in the inspector (A54)", () => {
     await user.click(screen.getByRole("button", { name: "Source of Component: assumed" }));
     await user.click(await screen.findByRole("menuitemradio", { name: /^Stated/ }));
 
-    expect(written().node.component).toBe("compute.app_server");
+    expect(written().node.componentId).toBe("compute.app_server");
     expect(written().node.provenance).toEqual({ replicas: { source: "assumed" } });
   });
 
@@ -162,7 +162,7 @@ describe("the component of a node, in the inspector (A54)", () => {
     await user.click(screen.getByRole("button", { name: "Source of Replicas: assumed" }));
     await user.click(await screen.findByRole("menuitemradio", { name: /^Stated/ }));
 
-    expect(written().node.provenance).toEqual({ component: { source: "assumed" } });
+    expect(written().node.provenance).toEqual({ componentId: { source: "assumed" } });
   });
 
   it("writes a typed replica count, and ignores a half-typed one", async () => {

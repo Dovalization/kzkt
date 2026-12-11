@@ -16,8 +16,8 @@ const problems = (design: Design) => findIntegrityProblems(design, REGISTRY);
 const base = (): Design => ({
   title: "Base",
   nodes: [
-    { id: "client", component: "traffic.client", replicas: 1 },
-    { id: "api", component: "compute.app_server", replicas: 2 },
+    { id: "client", componentId: "traffic.client", replicas: 1 },
+    { id: "api", componentId: "compute.app_server", replicas: 2 },
   ],
   edges: [
     {
@@ -50,7 +50,7 @@ describe("component resolution", () => {
       ...design,
       // The exact value the seed design shipped with: the filename, not the id.
       nodes: design.nodes.map((node) =>
-        node.id === "client" ? { ...node, component: "client" } : node,
+        node.id === "client" ? { ...node, componentId: "client" } : node,
       ),
     };
 
@@ -116,7 +116,7 @@ describe("duplicate ids", () => {
     const design = base();
     const collided: Design = {
       ...design,
-      nodes: [...design.nodes, { id: "client", component: "traffic.client", replicas: 1 }],
+      nodes: [...design.nodes, { id: "client", componentId: "traffic.client", replicas: 1 }],
     };
 
     expect(problems(collided)).toContainEqual({
@@ -131,8 +131,8 @@ describe("reporting", () => {
     const design: Design = {
       ...base(),
       nodes: [
-        { id: "a", component: "nope.one", replicas: 1 },
-        { id: "b", component: "nope.two", replicas: 1 },
+        { id: "a", componentId: "nope.one", replicas: 1 },
+        { id: "b", componentId: "nope.two", replicas: 1 },
       ],
     };
 
@@ -150,7 +150,7 @@ describe("reporting", () => {
   it("carries the problems on the error, not only in its message", () => {
     const design: Design = {
       ...base(),
-      nodes: [{ id: "a", component: "nope.one", replicas: 1 }],
+      nodes: [{ id: "a", componentId: "nope.one", replicas: 1 }],
     };
 
     expect(() => assertDesignIntegrity(design, REGISTRY)).toThrow(DesignIntegrityError);
@@ -173,8 +173,8 @@ describe("a param that resolves to nothing", () => {
   const withParams = (params: Record<string, number | string | boolean>): Design => ({
     ...base(),
     nodes: [
-      { id: "client", component: "traffic.client", replicas: 1 },
-      { id: "cache", component: "cache.redis", replicas: 2, params },
+      { id: "client", componentId: "traffic.client", replicas: 1 },
+      { id: "cache", componentId: "cache.redis", replicas: 2, params },
     ],
     edges: [
       {
@@ -225,7 +225,7 @@ describe("a param that resolves to nothing", () => {
     // the one worth reading.
     const found = problems({
       ...base(),
-      nodes: [{ id: "ghost", component: "nope.missing", replicas: 1, params: { anything: 1 } }],
+      nodes: [{ id: "ghost", componentId: "nope.missing", replicas: 1, params: { anything: 1 } }],
       edges: [],
     });
 

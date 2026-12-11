@@ -31,7 +31,7 @@ const SCREEN = { width: 1200, height: 800 };
 const REGISTRY = loadComponentRegistry();
 const PROJECTOR = buildProjector(DEFAULT_CAMERA, SCREEN);
 
-const node = (id: string) => ({ id, component: "compute.app_server", replicas: 1 });
+const node = (id: string) => ({ id, componentId: "compute.app_server", replicas: 1 });
 
 const board = (): Design => ({
   title: "Hovering",

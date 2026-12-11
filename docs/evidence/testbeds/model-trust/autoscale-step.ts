@@ -32,9 +32,9 @@ const components = loadComponentRegistry();
 const design: Design = {
   title: "An autoscaled chain with retries",
   nodes: [
-    { id: "client", component: "traffic.client", replicas: 1 },
-    { id: "api", component: "compute.app_server", replicas: 2, autoscale: { maxReplicas: 16 } },
-    { id: "db", component: "storage.sql", replicas: 1, autoscale: { maxReplicas: 8 } },
+    { id: "client", componentId: "traffic.client", replicas: 1 },
+    { id: "api", componentId: "compute.app_server", replicas: 2, autoscale: { maxReplicas: 16 } },
+    { id: "db", componentId: "storage.sql", replicas: 1, autoscale: { maxReplicas: 8 } },
   ],
   edges: [
     { id: "e1", from: { node: "client" }, to: { node: "api" }, mode: "sync", fanout: 1 },
