@@ -29,7 +29,13 @@ import type { ConnectIntent } from "@/git-provider/storage/connect-state";
  */
 
 /**
- * A refresh, or `undefined` when the provider refused.
+ * A refresh, the credential unchanged when the token endpoint could not answer,
+ * or `expired` when the provider refused.
+ *
+ * Unreachable is not refused. A network error, a server error or a rate limit
+ * says nothing about the refresh token, so the credential stays as it was and
+ * the next request tries again. Reading it as expired asked the user to
+ * reconnect for an outage.
  *
  * Refused is not exceptional. A refresh token expires, and it is revoked the
  * moment somebody uninstalls the App — which is a thing users do, deliberately,
@@ -59,7 +65,10 @@ export async function refreshCredential(
     },
   );
 
-  return parsed ? buildRefreshedCredential(credential, parsed, nowMs) : { status: "expired" };
+  if (parsed.kind === "unreachable") return credential;
+  return parsed.kind === "token"
+    ? buildRefreshedCredential(credential, parsed.token, nowMs)
+    : { status: "expired" };
 }
 
 /**
@@ -116,13 +125,14 @@ export async function exchangeCode(
     redirect_uri: redirectUri,
   });
 
-  if (!parsed) return undefined;
+  if (parsed.kind !== "token") return undefined;
 
+  const { token } = parsed;
   return {
     status: "active",
-    accessToken: parsed.access_token,
-    ...(parsed.expires_in === undefined ? {} : { expiresAtMs: nowMs + parsed.expires_in * 1000 }),
-    ...(parsed.refresh_token === undefined ? {} : { refreshToken: parsed.refresh_token }),
+    accessToken: token.access_token,
+    ...(token.expires_in === undefined ? {} : { expiresAtMs: nowMs + token.expires_in * 1000 }),
+    ...(token.refresh_token === undefined ? {} : { refreshToken: token.refresh_token }),
   };
 }
 
@@ -134,11 +144,17 @@ export async function exchangeCode(
  * token endpoint reliably returns on failure is a 200 carrying an `error` field
  * instead of a token. `Accept: application/json` is what stops GitHub answering
  * in form encoding, which it still does by default.
+ *
+ * A 4xx other than 429 is a refusal, as is a 200 that carries no token. A
+ * network error, a 5xx and a 429 are `unreachable`: the endpoint did not judge
+ * the request.
  */
-async function postForToken(
-  tokenUrl: string,
-  body: Record<string, string>,
-): Promise<TokenResponse | undefined> {
+type TokenAnswer =
+  { kind: "token"; token: TokenResponse } | { kind: "refused" } | { kind: "unreachable" };
+
+const TOO_MANY_REQUESTS = 429;
+
+async function postForToken(tokenUrl: string, body: Record<string, string>): Promise<TokenAnswer> {
   try {
     const answer = await fetch(tokenUrl, {
       method: "POST",
@@ -146,14 +162,13 @@ async function postForToken(
       body: JSON.stringify(body),
     });
 
-    if (!answer.ok) return undefined;
+    const isUnjudged = answer.status >= 500 || answer.status === TOO_MANY_REQUESTS;
+    if (isUnjudged) return { kind: "unreachable" };
+    if (!answer.ok) return { kind: "refused" };
 
     const parsed = TokenResponse.safeParse(await answer.json());
-    return parsed.success ? parsed.data : undefined;
+    return parsed.success ? { kind: "token", token: parsed.data } : { kind: "refused" };
   } catch {
-    // A network failure is not an expiry, but it cannot be told apart here and
-    // the safe reading is the one that prompts rather than the one that
-    // silently keeps a token that may already be dead.
-    return undefined;
+    return { kind: "unreachable" };
   }
 }
