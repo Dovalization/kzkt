@@ -181,6 +181,38 @@ The product owner took three of the open questions on 2026-12-07.
 | How the scouts of the other contexts run    | Read-only Sonnet agents, one for each context, all seven at once. A check in the code confirms each claim before it goes into the glossary                              |
 | Whether the renames outside Simulation wait | Only a file that Phase 56 still changes waits: the solver, the solve output and the node card. Step 3 can start now, and so can the renames of a context with a section |
 
+## What the rules review of 2026-12-10 decided
+
+The product owner reviewed the rules of naming on 2026-12-10, after the first batch of renames.
+This section supersedes three decisions above: "Kinds in names", the `compute` verb of "A verb
+starts each function", and "Two answers meet at one name". The text above stays as the record of
+2026-12-07. `code-style.md` and `GLOSSARY.md` hold the rules as they are now.
+
+| Rule                        | Decision                                                                                                                                                                                                                                                                                           |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `compute` retires           | `get` answers a question about its arguments. `build` makes a new thing                                                                                                                                                                                                                            |
+| `find` is a search          | `find` searches among candidates and can come back empty. A part or a figure that can be absent is `get`, and its type says so                                                                                                                                                                     |
+| `plan` names commands       | A function that returns the commands of a gesture and changes nothing is `plan` and the action, for example `planArrange`. It replaces `build`, one word, and `Command` or `Commands`                                                                                                              |
+| `derive` and `memoise`      | `derive` builds the `Derivation` record of a figure. `memoise` returns a function that keeps the answer for each input                                                                                                                                                                             |
+| A preposition can come last | A name that leads with a verb may end in a preposition when the noun of that preposition is the first argument. Otherwise the parameters change order, one function in each commit. CS014 does not warn on a trailing `Of`, `For` or `From` now                                                    |
+| A term, then a unit         | A number is the term of the field and its unit, as the field writes the term: `errorRate`, `utilisation`, `replicas`, `trafficFactor`. A kind word comes last only where the name is not a quantity without it, as in `retryBudgetShare`. This reverses "Kinds in names" and "a factor is a ratio" |
+| A private name is short     | A function that only its file uses drops the words that its file or its arguments say. `to` leads a conversion of one value                                                                                                                                                                        |
+| `Pct`                       | A percent ends in `Pct`, and `Pct` joins the universal abbreviations                                                                                                                                                                                                                               |
+
+**Five keys change in `@8`, not 14.** The key `segments` becomes `requestClasses`, and
+`rpsPerReplica` becomes `replicaCapacityRps`. The key `queueDepth` becomes `queueCapacity`,
+`budget` becomes `budgetShare`, and `openFraction` becomes `openShare`. `Share` is the one kind word for a number from 0 to 1. The share of the time that a circuit breaker is open is `openShare`.
+
+The other nine keys keep their names, because each one is a term of the field. The key `shardCount` keeps its name too.
+
+**Eight landed names change again.** `STORM_RATIO`, `threadCount`, `nodeErrorShare`,
+`inheritedErrorShare` and `stretchRatio` follow the rule of a term and a unit. `computeTrial`,
+`computeLoadAt` and `computeLoadOn` follow the retirement of `compute`. A rename moves no figure.
+
+**Utilisation on a node is `utilisation`.** The row of the glossary says that it is the charged
+rate over capacity, so the qualifier "charged" repeats the row. The figure of the divergence is
+`trafficIntensity`.
+
 ## Steps
 
 1. ~~**The decisions.**~~ Done on 2026-12-07.
