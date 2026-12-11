@@ -208,9 +208,9 @@ const getRpsFromConcurrency = (capacity: DeclaredCapacity): number | undefined =
  * The servers that a replica needs to serve its rate: `rate × mean service time`. A rate that
  * comes from the threads keeps the threads as its count.
  */
-const serversAtRate = (capacity: DeclaredCapacity, derivedRate: number | undefined): number => {
+const getServers = (capacity: DeclaredCapacity, derivedRps: number | undefined): number => {
   const { p50 = 0, p99 = 0 } = capacity.serviceTimeMs ?? {};
-  if (capacity.rpsPerReplica === undefined) return ((derivedRate ?? 0) * p50) / 1000;
+  if (capacity.rpsPerReplica === undefined) return ((derivedRps ?? 0) * p50) / 1000;
 
   return (capacity.rpsPerReplica * toMean(p50, p99)) / 1000;
 };
@@ -254,7 +254,7 @@ const withSolverDefaults = (capacity: DeclaredCapacity): ResolvedCapacity => {
       p99: clampToSolverFieldDomain("serviceTimeP99Ms", capacity.writeServiceTimeMs.p99),
     },
     concurrency: clampToSolverFieldDomain("concurrency", capacity.concurrency ?? 0),
-    parallelServers: capacity.parallelServers ?? serversAtRate(capacity, rpsFromConcurrency),
+    parallelServers: capacity.parallelServers ?? getServers(capacity, rpsFromConcurrency),
     queueDepth: clampToSolverFieldDomain("queueDepth", capacity.queueDepth ?? Infinity),
     shedAbove: capacity.shedAbove ?? 1,
     baseErrorRate: clampToSolverFieldDomain("errorRate", capacity.baseErrorRate ?? 0),

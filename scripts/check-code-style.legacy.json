@@ -504,7 +504,6 @@
       "paramKeyAffecting": 1,
       "queuedServiceRatio": 1,
       "scaledReplicas": 1,
-      "serversAtRate": 1,
       "serviceTimeVariability": 1
     },
     "packages/kzkt/src/simulation/solver/retry-wait.ts": {
