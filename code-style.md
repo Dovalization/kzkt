@@ -1211,43 +1211,6 @@ Disabled controls must use real `disabled` or `aria-disabled` semantics.
 
 Disabled state should not be the only way the user learns why an action is unavailable. Render nearby explanatory text when the reason matters.
 
-## Motion
-
-### Use Motion For Product-Level Transitions
-
-Prefer Motion for intentional product-level transitions:
-
-```txt
-enter / exit
-layout transitions
-shared layout
-staged reveal
-option reveal
-round splash
-drawers
-counters
-```
-
-Use `LazyMotion` and `m.*` components for Motion usage in app code.
-
-### Keep CSS For Primitive Affordances
-
-Use CSS utilities for primitive hover, focus, disabled, color, opacity, and simple transition affordances.
-
-Do not replace every simple hover or focus state with Motion.
-
-### Share Repeated Motion Constants
-
-Repeated animations should be extracted to shared constants, usually in `src/shared/lib/*`.
-
-Local animation constants are fine when behavior is specific to one component.
-
-Use `AnimatePresence` only when exit animation matters. Keys should represent the thing being animated, not incidental render state.
-
-Long-running timers and intervals must clean up in effects.
-
-Non-essential or looping animation should be subtle and compatible with reduced-motion expectations.
-
 ## Constants, Collections, And Registries
 
 ### Name Product Rules And Units
