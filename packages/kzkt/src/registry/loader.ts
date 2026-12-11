@@ -1,3 +1,5 @@
+import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver/solve";
+
 import { COMPONENT_DOCUMENTS, RULE_DOCUMENTS, SCENARIO_DOCUMENTS } from "./generated";
 import {
   buildIndexById,
@@ -53,7 +55,11 @@ export const loadRuleRegistry = (): Rule[] => {
   // The one check that needs every rule at once, so it cannot live on the
   // schema: a `supersededBy` cycle silences both ends, and silence is the
   // failure nobody notices.
-  checkSupersession(rules, "registry/rules");
+  checkSupersession(
+    rules,
+    SOLVE_FINDING_CATALOGUE.map((finding) => finding.ruleId),
+    "registry/rules",
+  );
 
   return rules;
 };

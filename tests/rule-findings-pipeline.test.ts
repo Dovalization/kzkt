@@ -1,4 +1,4 @@
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { loadComponentRegistry, loadRuleRegistry } from "kzkt/registry/loader";
 import { checkSupersession } from "kzkt/registry/validate";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import {
@@ -14,6 +14,8 @@ import { describe, expect, it } from "vitest";
 import type { Design, Edge } from "kzkt/design/design";
 import type { Matcher, Rule } from "kzkt/registry/rule";
 import type { Finding } from "kzkt/simulation/output";
+
+const SOLVER_FINDING_IDS = ["solve.did-not-converge"];
 
 /**
  * Rules to findings, and both lists ranked as one.
@@ -281,19 +283,36 @@ describe("supersededBy", () => {
     ];
 
     expect(collectFindings(mutual, context)).toEqual([]);
-    expect(() => checkSupersession(mutual, "registry/rules")).toThrow(/leads back to it/);
+    expect(() => checkSupersession(mutual, SOLVER_FINDING_IDS, "registry/rules")).toThrow(
+      /leads back to it/,
+    );
   });
 
-  it("accepts a deferral to something that is not a rule", () => {
-    // `retry.storm` is not in the rules list and never will be. Unlike a
-    // cycle this fails safe — the suppression just never happens — so it is not
-    // an error.
+  it("accepts a deferral to a rule, and to a finding of the solver", () => {
     expect(() =>
       checkSupersession(
-        [rule("r", "warn", anyNode, { supersededBy: ["retry.storm"] })],
+        [
+          rule("r", "warn", anyNode, { supersededBy: ["retry.storm", "solve.did-not-converge"] }),
+          rule("retry.storm", "error", anyNode),
+        ],
+        SOLVER_FINDING_IDS,
         "registry/rules",
       ),
     ).not.toThrow();
+  });
+
+  it("rejects a deferral to a name that is neither, naming the rule and the name", () => {
+    expect(() =>
+      checkSupersession(
+        [rule("r", "warn", anyNode, { supersededBy: ["retry.strom"] })],
+        SOLVER_FINDING_IDS,
+        "registry/rules",
+      ),
+    ).toThrow(/"r" is superseded by "retry.strom", which is neither a rule nor a finding/);
+  });
+
+  it("resolves every deferral in the shipped corpus", () => {
+    expect(() => loadRuleRegistry()).not.toThrow();
   });
 
   it("catches a longer cycle, not just a mutual pair", () => {
@@ -304,6 +323,7 @@ describe("supersededBy", () => {
           rule("b", "warn", anyNode, { supersededBy: ["c"] }),
           rule("c", "warn", anyNode, { supersededBy: ["a"] }),
         ],
+        SOLVER_FINDING_IDS,
         "registry/rules",
       ),
     ).toThrow(/leads back to it/);
@@ -317,6 +337,7 @@ describe("supersededBy", () => {
           rule("b", "warn", anyNode, { supersededBy: ["c"] }),
           rule("c", "warn", anyNode),
         ],
+        SOLVER_FINDING_IDS,
         "registry/rules",
       ),
     ).not.toThrow();

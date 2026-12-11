@@ -143,16 +143,25 @@ export const checkStarters = (
  * defect in the corpus, not a case the evaluator should hold an opinion about,
  * and a contributor should meet it while editing the file.
  *
- * A name matching no rule is deliberately NOT an error. It may legitimately be
- * a solver finding — the shipped corpus defers to `solve.did-not-converge`
- * — and unlike a cycle it fails safe: the suppression never happens and the
- * finding still appears. Guard the silent failure, not the loud one.
+ * A name must be a rule or a solver finding. A name that is neither suppresses
+ * nothing, so a typo leaves the finding it meant to silence on screen with
+ * nothing to say why, and the rule that was meant to defer never does.
  */
 export const checkSupersession = (
   rules: readonly { id: string; supersededBy?: string[] | undefined }[],
+  solverFindingIds: readonly string[],
   source: string,
 ): void => {
   const defersTo = new Map(rules.map((rule) => [rule.id, rule.supersededBy ?? []]));
+  const knownIds = new Set([...defersTo.keys(), ...solverFindingIds]);
+
+  rules.forEach((rule) => {
+    const unknownName = (rule.supersededBy ?? []).find((name) => !knownIds.has(name));
+    if (unknownName === undefined) return;
+    throw new Error(
+      `${source}: "${rule.id}" is superseded by "${unknownName}", which is neither a rule nor a finding of the solver, so it would never be suppressed.`,
+    );
+  });
 
   // `next === target` is tested BEFORE the visited guard. Seeding `seen` with
   // the starting rule — or checking the guard first — blocks the one edge that
