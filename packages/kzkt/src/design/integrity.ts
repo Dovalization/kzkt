@@ -30,15 +30,15 @@ export class DesignIntegrityError extends Error {
   }
 }
 
-const duplicates = (ids: string[]): string[] => [
+const findDuplicates = (ids: string[]): string[] => [
   ...new Set(ids.filter((id, index) => ids.indexOf(id) !== index)),
 ];
 
-const duplicateProblems = (design: Design): IntegrityProblem[] =>
+const findDuplicateIdProblems = (design: Design): IntegrityProblem[] =>
   [
-    ...duplicates(design.nodes.map((node) => node.id)).map((id) => ["node", id] as const),
-    ...duplicates(design.edges.map((edge) => edge.id)).map((id) => ["edge", id] as const),
-    ...duplicates((design.groups ?? []).map((group) => group.id)).map(
+    ...findDuplicates(design.nodes.map((node) => node.id)).map((id) => ["node", id] as const),
+    ...findDuplicates(design.edges.map((edge) => edge.id)).map((id) => ["edge", id] as const),
+    ...findDuplicates((design.groups ?? []).map((group) => group.id)).map(
       (id) => ["group", id] as const,
     ),
   ].map(([kind, id]) => ({
@@ -46,7 +46,7 @@ const duplicateProblems = (design: Design): IntegrityProblem[] =>
     detail: `two ${kind}s share this id, so anything referring to it is ambiguous`,
   }));
 
-const nodeProblems = (
+const findNodeProblems = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): IntegrityProblem[] =>
@@ -65,11 +65,11 @@ const nodeProblems = (
  * Checked because drag-from-port is how nodes get added, so these strings are
  * written by the tool far more often than by a human.
  */
-const portProblems = (
+const findPortProblems = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): IntegrityProblem[] => {
-  const nodePorts = (nodeId: string, side: "in" | "out"): string[] | undefined => {
+  const getNodePorts = (nodeId: string, side: "in" | "out"): string[] | undefined => {
     const node = nodeById(design, nodeId);
     const ports = node && components.get(node.component)?.ports[side];
     return ports?.map((port) => port.key);
@@ -83,7 +83,7 @@ const portProblems = (
       ] as const
     ).flatMap(([side, nodeId, portKey]) => {
       if (portKey === undefined) return [];
-      const keys = nodePorts(nodeId, side);
+      const keys = getNodePorts(nodeId, side);
       if (!keys || keys.includes(portKey)) return [];
       return [
         {
@@ -130,7 +130,7 @@ const PARAM_VALUE_TYPE: Record<Param["kind"], string> = {
  * `nodeProblems` already names that, and a second problem per param would bury
  * the one worth reading.
  */
-const paramProblems = (
+const findParamProblems = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): IntegrityProblem[] =>
@@ -163,7 +163,7 @@ const paramProblems = (
     });
   });
 
-const edgeProblems = (design: Design): IntegrityProblem[] => {
+const findEdgeProblems = (design: Design): IntegrityProblem[] => {
   const nodeIds = new Set(design.nodes.map((node) => node.id));
 
   return design.edges.flatMap((edge) =>
@@ -176,7 +176,7 @@ const edgeProblems = (design: Design): IntegrityProblem[] => {
   );
 };
 
-const groupProblems = (design: Design): IntegrityProblem[] => {
+const findGroupProblems = (design: Design): IntegrityProblem[] => {
   const groups = design.groups ?? [];
   const known = new Set([
     ...design.nodes.map((node) => node.id),
@@ -211,12 +211,12 @@ export function findIntegrityProblems(
   components: ReadonlyMap<string, ComponentDefinition>,
 ): IntegrityProblem[] {
   return [
-    ...duplicateProblems(design),
-    ...nodeProblems(design, components),
-    ...edgeProblems(design),
-    ...portProblems(design, components),
-    ...paramProblems(design, components),
-    ...groupProblems(design),
+    ...findDuplicateIdProblems(design),
+    ...findNodeProblems(design, components),
+    ...findEdgeProblems(design),
+    ...findPortProblems(design, components),
+    ...findParamProblems(design, components),
+    ...findGroupProblems(design),
   ];
 }
 

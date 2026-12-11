@@ -432,15 +432,6 @@
       "smallestClearingCapacity": 1,
       "upperBound": 1
     },
-    "packages/kzkt/src/design/integrity.ts": {
-      "duplicates": 1,
-      "edgeProblems": 1,
-      "groupProblems": 1,
-      "nodePorts": 1,
-      "nodeProblems": 1,
-      "paramProblems": 1,
-      "portProblems": 1
-    },
     "packages/kzkt/src/design/kubernetes-import/component-mapping.ts": {
       "containerImages": 1,
       "workloadComponent": 1
