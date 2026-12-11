@@ -319,8 +319,8 @@ One accepted limit: node ids are part of the form, so regenerating ids changes w
 design compares as even when it is otherwise identical. Id-independent comparison is
 graph isomorphism.
 
-**Implemented** in `src/design/canonical-form.ts` as `canonicalDesignForm` (the whole
-document, `layout` excluded) and `canonicalJson` (any value). Recursive key sort;
+**Implemented** in `src/design/canonical-form.ts` as `toCanonicalDesignForm` (the whole
+document, `layout` excluded) and `toCanonicalJson` (any value). Recursive key sort;
 non-finite numbers throw rather than compare inconsistently.
 
 **Id-bearing arrays are sorted**, which is what the paragraph above means by "sorted
