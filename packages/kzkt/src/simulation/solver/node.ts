@@ -109,6 +109,8 @@ export interface ResolvedCapacity {
   ceilingFromConcurrency: boolean;
 }
 
+export type ServiceTimeMs = ResolvedCapacity["serviceTimeMs"];
+
 /**
  * The registry states a default; a node's sparse `params` can override some of
  * it. `Param.affects` is the declared bridge between the two — this is
@@ -362,7 +364,7 @@ function applyField(
 function resolveServiceTime(
   overrides: ReadonlyMap<SolverField, number>,
   registryDefault: Baseline,
-): { p50: number; p99: number } {
+): ServiceTimeMs {
   const defaultP50 = registryDefault.serviceTimeMs?.p50 ?? 0;
   const defaultP99 = registryDefault.serviceTimeMs?.p99 ?? 0;
 

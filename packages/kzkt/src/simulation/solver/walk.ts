@@ -20,7 +20,7 @@ import {
   getResidualErrorRate,
 } from "./edge";
 import { toMean, TRACKS } from "./lognormal";
-import { getContendedShareOfMean, getNodeLatencyMs } from "./node";
+import { getContendedShareOfMean, getNodeLatencyMs, type ServiceTimeMs } from "./node";
 import { getNodeIterationTerms, type NodeRoundTerms } from "./round-terms";
 
 import type { DesignIndex, DesignIndexEntry } from "./design-index";
@@ -351,7 +351,7 @@ const getServiceTimeMs = (
   designIndex: DesignIndex,
   entry: DesignIndexEntry | undefined,
   segmentId: string,
-): { p50: number; p99: number } | undefined =>
+): ServiceTimeMs | undefined =>
   (designIndex.writeSegmentIds.has(segmentId) ? entry?.resolved.writeServiceTimeMs : undefined) ??
   entry?.resolved.serviceTimeMs;
 
