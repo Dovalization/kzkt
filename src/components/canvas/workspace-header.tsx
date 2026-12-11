@@ -7,8 +7,9 @@ import { AppHeader } from "@/components/ui/app-header";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "@/components/ui/toast";
 
-import { useDesign, useDesignStore } from "./design-provider";
+import { useDesign } from "./design-provider";
 import { LegendPopover } from "./legend-popover";
+import { useRenameDesign } from "./rename-design";
 
 import type { ReactNode } from "react";
 
@@ -159,7 +160,7 @@ const useClearOfControls = (band: RefObject<HTMLDivElement | null>): number => {
  * it is called.
  */
 function DocumentTitle({ title, readOnly }: { title: string; readOnly: boolean }) {
-  const store = useDesignStore();
+  const renameDesign = useRenameDesign();
   const [draft, setDraft] = useState<string | undefined>();
   const band = useRef<HTMLDivElement>(null);
   const inset = useClearOfControls(band);
@@ -191,17 +192,28 @@ function DocumentTitle({ title, readOnly }: { title: string; readOnly: boolean }
     if (event.key === "Escape") setDraft(undefined);
   };
 
-  const commit = () => {
+  const commitDraft = async () => {
     const next = draft?.trim() ?? "";
     setDraft(undefined);
     // Blank and unchanged are both no-ops, and neither deserves a toast: one is
     // a rejection the person can see for themselves, the other is not an event.
     if (next === "" || next === title) return;
 
-    store
-      .getState()
-      .dispatch({ op: "setTitle", title: next }, "renamed design", { skipUndo: true });
-    toast.add({ title: "Renamed", description: `This design is now "${next}".`, type: "success" });
+    const outcome = await renameDesign(next);
+    if (outcome.kind === "refused") {
+      toast.add({ title: "Not renamed", description: outcome.reason, type: "error" });
+      return;
+    }
+    const where = outcome.kind === "renamed" ? ", at a new address" : "";
+    toast.add({
+      title: "Renamed",
+      description: `This design is now "${next}"${where}.`,
+      type: "success",
+    });
+  };
+
+  const handleBlur = () => {
+    void commitDraft();
   };
 
   return (
@@ -229,7 +241,7 @@ function DocumentTitle({ title, readOnly }: { title: string; readOnly: boolean }
           onChange={(event) => {
             setDraft(event.target.value);
           }}
-          onBlur={commit}
+          onBlur={handleBlur}
           onKeyDown={onKeyDown}
           className="min-w-0 rounded-md border border-input bg-transparent px-1.5 py-0.5 text-center text-base font-medium text-foreground transition-colors focus-ring"
         />

@@ -27,6 +27,25 @@ const addReplicas = (page: Page, count: number): Promise<void> =>
       .dispatch({ op: "setReplicas", nodeId: node.id, replicas: node.replicas + extra }, "scale");
   }, count);
 
+const renameInHeader = async (page: Page, title: string): Promise<void> => {
+  const current = await page.title();
+  await page.locator("header").getByTitle(current.replace(" · KZKT", "")).click();
+  const field = page.getByRole("textbox", { name: "Design name" });
+  await field.fill(title);
+  await field.press("Enter");
+};
+
+/** A mark on `window` and on the store, which a reload or a new opening of the board would lose. */
+const markThePage = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    Object.assign(window, { storeBeforeRename: window.designStore });
+  });
+
+const isPageMarked = (page: Page): Promise<boolean> =>
+  page.evaluate(
+    () => (window as { storeBeforeRename?: unknown }).storeBeforeRename === window.designStore,
+  );
+
 test.describe("a visitor", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -189,6 +208,37 @@ test.describe("a visitor", () => {
       .toBe(true);
   });
 
+  test("renames a design, and its address follows with no reload", async ({ page }) => {
+    await page.goto("/designs/new");
+    await expect(page).toHaveURL(SHARED_ADDRESS);
+    await waitForBoard(page);
+    await markThePage(page);
+
+    await renameInHeader(page, "Payments Flow");
+
+    await expect(page).toHaveURL(/\/designs\/local\/public\/payments-flow$/);
+    await expect(page.getByText(/at a new address/)).toBeVisible();
+    expect(await isPageMarked(page)).toBe(true);
+    await page.reload();
+    await waitForBoard(page);
+    await expect(page).toHaveTitle("Payments Flow · KZKT");
+  });
+
+  test("is refused a name that another design here has", async ({ page }) => {
+    await page.goto("/designs/new?starter=checkout.fan-out");
+    await expect(page).toHaveURL(new RegExp(`${STARTER_ADDRESS}$`));
+    await waitForBoard(page);
+    await page.goto("/designs/new");
+    await expect(page).toHaveURL(SHARED_ADDRESS);
+    await waitForBoard(page);
+    const address = page.url();
+
+    await renameInHeader(page, "The checkout that retries itself down");
+
+    await expect(page.getByText(/There is already a design called/)).toBeVisible();
+    expect(page.url()).toBe(address);
+  });
+
   test("is still sent to sign in from every other route", async ({ page }) => {
     for (const path of ["/designs", "/connections", "/designs/local/ada"]) {
       await page.goto(path);
@@ -210,5 +260,22 @@ test.describe("a signed-in user", () => {
     await page.goto("/designs/new");
     await expect(page).toHaveURL(/\/designs\/local\/[^/]+\/[a-z]+-[a-z]+$/);
     await waitForBoard(page);
+  });
+
+  test("renames a design in My local designs, and its address follows with no reload", async ({
+    page,
+  }) => {
+    await page.goto("/designs/new");
+    await expect(page).toHaveURL(/\/designs\/local\/[^/]+\/[a-z]+-[a-z]+$/);
+    await waitForBoard(page);
+    await markThePage(page);
+
+    await renameInHeader(page, "Payments Flow");
+
+    await expect(page).toHaveURL(/\/designs\/local\/(?!public\/)[^/]+\/payments-flow$/);
+    expect(await isPageMarked(page)).toBe(true);
+    await page.reload();
+    await waitForBoard(page);
+    await expect(page).toHaveTitle("Payments Flow · KZKT");
   });
 });
