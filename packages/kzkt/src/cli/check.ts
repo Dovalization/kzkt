@@ -106,7 +106,7 @@ export type SolvedSource =
   | { kind: "unsupported"; reason: string };
 
 /** What a throw while reading or solving says about the file, or about this build. */
-const refusalFor = (
+const toRefusal = (
   error: unknown,
 ): { kind: "rejected"; reason: string } | { kind: "unsupported"; reason: string } =>
   error instanceof UnsupportedVersionError
@@ -148,7 +148,7 @@ export const readSource = (
 
     return { kind: "read", design, workload, migrated: parsed.migratedFrom !== undefined };
   } catch (error) {
-    return refusalFor(error);
+    return toRefusal(error);
   }
 };
 
@@ -158,7 +158,7 @@ const solveAt = (
   components: ReadonlyMap<string, ComponentDefinition>,
 ): SolveResult => solve({ design, workload, registryVersion: REGISTRY_VERSION }, { components });
 
-const findingsAt = (
+const getFindings = (
   design: Design,
   workload: WorkloadInput,
   { components, rules }: CheckOptions,
@@ -187,7 +187,7 @@ export const solveSource = (source: DesignSource, options: CheckOptions): Solved
       solution: solveAt(design, workload, options.components),
     };
   } catch (error) {
-    return refusalFor(error);
+    return toRefusal(error);
   }
 };
 
@@ -200,19 +200,19 @@ export function checkDesign(source: DesignSource, options: CheckOptions): CheckR
     const named = options.gateProfiles ?? [];
     const profiles =
       named.length === 0
-        ? [{ profile: undefined, findings: findingsAt(read.design, read.workload, options) }]
+        ? [{ profile: undefined, findings: getFindings(read.design, read.workload, options) }]
         : named.map((profileId): CheckedProfile => {
             const scoped = withProfile(read.workload, profileId);
             if (scoped === undefined) {
               throw new ConfiguredProfileMissing(profileId, design.designPath);
             }
-            return { profile: profileId, findings: findingsAt(read.design, scoped, options) };
+            return { profile: profileId, findings: getFindings(read.design, scoped, options) };
           });
 
     return { kind: "checked", design, migrated: read.migrated, profiles };
   } catch (error) {
     if (error instanceof ConfiguredProfileMissing) throw error;
-    return { ...refusalFor(error), design };
+    return { ...toRefusal(error), design };
   }
 }
 

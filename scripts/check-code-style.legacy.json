@@ -392,10 +392,6 @@
     }
   },
   "CS018": {
-    "packages/kzkt/src/cli/check.ts": {
-      "findingsAt": 1,
-      "refusalFor": 1
-    },
     "packages/kzkt/src/cli/reporters.ts": {
       "annotations": 1
     },
