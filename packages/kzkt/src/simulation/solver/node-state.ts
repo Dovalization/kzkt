@@ -419,7 +419,7 @@ interface WalkedFacts {
 const POOL_WAIT_SHARE = 1e-3;
 
 /** `ceiling = threads ÷ (meanHold + poolWait)`, with the pool wait only where it moves the number. */
-const ceilingDerivation = ({
+const derivePoolCeiling = ({
   rps,
   terms,
   waitedOnEdgeId,
@@ -567,7 +567,7 @@ export const toNodeState = (
         }
       : {}),
     trace: utilisationDerivation(settled, contributors),
-    ...(ceiling ? { ceilingTrace: ceilingDerivation(ceiling) } : {}),
+    ...(ceiling ? { ceilingTrace: derivePoolCeiling(ceiling) } : {}),
     ...(ceiling?.waitedOnEdgeId === undefined ? {} : { waitedOnEdgeId: ceiling.waitedOnEdgeId }),
   };
 };
