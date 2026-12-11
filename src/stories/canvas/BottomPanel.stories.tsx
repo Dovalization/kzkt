@@ -10,8 +10,8 @@ import type { ReactNode } from "react";
 /**
  * The strip along the foot of the board, with the Issues list in it.
  *
- * The panel overlays the board, so its height is the board it covers. The Issues list keeps one
- * height and scrolls, however many findings there are.
+ * The panel overlays the board, so its height is the board it covers. The Issues list is capped
+ * at one height and scrolls past it, however many findings there are.
  */
 const meta = {
   title: "Canvas/BottomPanel",
@@ -30,16 +30,16 @@ const listOf = (canvas: HTMLElement): HTMLElement => {
   return list;
 };
 
-/** One finding: the list is as tall as it is with many, so the panel does not move. */
-export const OneFinding: Story = {
-  decorators: [canvasHarness({ scene: designScene() })],
+/** Nothing to report: the list takes only the room it needs, under its cap. */
+export const ShortList: Story = {
+  decorators: [canvasHarness({ scene: designScene({ edges: [] }) })],
   play: async ({ canvasElement, canvas }) => {
-    await canvas.findAllByText("→");
-    await expect(listOf(canvasElement).clientHeight).toBe(112);
+    await canvas.findByText(/nothing to report/i);
+    await expect(listOf(canvasElement).clientHeight).toBeLessThan(112);
   },
 };
 
-/** Many findings: the list keeps its height and scrolls, so it does not cover more of the board. */
+/** Many findings: the list stops at its cap and scrolls, so it does not cover more of the board. */
 export const ManyFindings: Story = {
   decorators: [canvasHarness({ scene: designScene(), trafficFactor: 12 })],
   play: async ({ canvasElement, canvas }) => {
