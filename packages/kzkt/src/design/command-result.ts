@@ -50,7 +50,7 @@ export const requireGroup = (design: Design, op: Command["op"], groupId: string)
 /**
  * Put `item` back at `index`, or append when there is none.
  *
- * Array position is not semantic — `canonicalDesignForm` sorts id-bearing
+ * Array position is not semantic — `toCanonicalDesignForm` sorts id-bearing
  * arrays precisely because it is not — but it IS visible: `placedNodes` falls
  * back to `fallbackPosition(index)` for an unpositioned node. An inverse that
  * restored presence without position would reshuffle the board.

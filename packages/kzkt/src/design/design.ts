@@ -330,7 +330,7 @@ export const Design = SchemaFileBase.omit({ id: true }).extend({
    * Invariant 5 binds it exactly as it binds `layout`: delete `routes` and every
    * edge falls back to the shape `resolveEdgeAnchors` generates, which is a
    * valid, simulable, fully drawable design. Invariant 11 binds it too — it
-   * stays OUT of `canonicalDesignForm`, or pinning an edge would change what a
+   * stays OUT of `toCanonicalDesignForm`, or pinning an edge would change what a
    * design compares as and the diff would report a change to a document nobody
    * altered.
    */

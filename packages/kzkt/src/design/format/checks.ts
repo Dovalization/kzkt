@@ -17,7 +17,7 @@ import { FormatError } from "./errors";
  *
  * A walk rather than a check at each of the thirty positions a number can
  * occupy, because `params` is an open record and no per-field check would ever
- * reach it. `canonicalDesignForm` refuses the same values for the same reason —
+ * reach it. `toCanonicalDesignForm` refuses the same values for the same reason —
  * a form that silently differs is worse than one that refuses.
  *
  * The parser runs it BEFORE Zod: YAML spells `.inf` and `.nan`, so a file can

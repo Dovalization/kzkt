@@ -12,7 +12,7 @@ import { benchWorkload, fullPoolTree, retriedTree, tree } from "./designs";
  *
  * `solution` changes on every pointer frame, and three things are memoised on
  * it: the solve itself, `collectFindings` in `findings-provider`, and — through
- * the solve cache key — `canonicalDesignForm`. Timing them together is what
+ * the solve cache key — `toCanonicalDesignForm`. Timing them together is what
  * says whether a frame is affordable; timing the solve alone is what let this
  * project quote a per-frame cost that left two thirds of the path out.
  *
@@ -27,7 +27,7 @@ import { benchWorkload, fullPoolTree, retriedTree, tree } from "./designs";
  *
  * tinybench runs for a wall-clock budget, so the sample count falls as the case
  * gets more expensive — the first run of this file collected 6,747 samples for
- * `canonicalDesignForm` and **36** for the 251-node solve. A `p99` of 36 samples
+ * `toCanonicalDesignForm` and **36** for the 251-node solve. A `p99` of 36 samples
  * is just the maximum, so exactly the case whose tail matters most was the one
  * reporting a statistic it could not support.
  *

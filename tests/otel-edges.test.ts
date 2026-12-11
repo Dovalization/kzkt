@@ -27,7 +27,7 @@ const span = (
   parentSpanId,
   attributes,
   durationMs: undefined,
-  // Topology, not timing: these files never reach `observedServiceTimes`.
+  // Topology, not timing: these files never reach `buildObservedServiceTimes`.
   kind,
   name: "",
   isStream: false,

@@ -24,7 +24,7 @@ import type { z } from "zod";
  * to be implemented twice: two libraries' ideas of when a string needs quotes
  * differ, and the first time they disagree is a design that round-trips
  * through one tool and changes under the other. §4.1 and §4.7 are the rules,
- * and `scalarStyle` is where they are enforced rather than inherited.
+ * and `getScalarStyle` is where they are enforced rather than inherited.
  */
 
 export interface ParsedDocument<T> {

@@ -98,7 +98,7 @@ describe("a port somebody pinned", () => {
 
   it("survives a round trip through the file, schema included", () => {
     // Parsed on the way back rather than merely re-read, because the schema is what a
-    // file coming from anywhere else goes through — `routeValue` spreads the end whole,
+    // file coming from anywhere else goes through — `toRoundedRoute` spreads the end whole,
     // so a slot only survives if `EdgeRoute` declares it.
     const pinned = design({ "api-db": { from: { side: "right", slot: 1 } } });
     const parsed = DesignDocument.parse(

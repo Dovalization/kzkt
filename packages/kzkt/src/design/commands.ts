@@ -375,7 +375,7 @@ const unsetAutoscale = (
  * as an empty line where a name should be, and `unsetNodeLabel` is the
  * operation that already means "no label". Trimmed on the way in, so a stray
  * space is not a second, invisible way to spell the same name — which would
- * make two designs differ in `canonicalDesignForm` over nothing a user can
+ * make two designs differ in `toCanonicalDesignForm` over nothing a user can
  * see.
  */
 const setNodeLabel = (design: Design, command: CommandWithOp<"setNodeLabel">): CommandResult => {
@@ -401,7 +401,7 @@ const setNodeLabel = (design: Design, command: CommandWithOp<"setNodeLabel">): C
  *
  * The key is removed rather than set to `undefined`, so a set/unset round trip
  * lands on a design deep-equal to the one it started from — `unsetParam`'s rule,
- * and what keeps `canonicalDesignForm` from seeing a difference that is not one.
+ * and what keeps `toCanonicalDesignForm` from seeing a difference that is not one.
  * A node with no label is a no-op, reachable by replaying a log that clears one
  * twice.
  */

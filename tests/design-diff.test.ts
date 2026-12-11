@@ -149,7 +149,7 @@ describe("diffDesigns", () => {
   });
 
   it("ignores a node that only moved", () => {
-    // Invariant 11: layout is not the design. `canonicalDesignForm` drops it and
+    // Invariant 11: layout is not the design. `toCanonicalDesignForm` drops it and
     // so does this, or every drag would show up as an edit.
     const nudged = after({ op: "move", nodeId: "api", to: { x: 400, y: 120 } });
 
@@ -190,7 +190,7 @@ describe("diffDesigns", () => {
 /**
  * The property the field-by-field cases cannot give on their own.
  *
- * `canonicalDesignForm` is what the storage layer calls "a different design", so
+ * `toCanonicalDesignForm` is what the storage layer calls "a different design", so
  * a diff reporting nothing about two designs that hash differently is a diff
  * that contradicts the thing deciding identity. This is also what caught the
  * missing group coverage — `setGroup` is a working command with no UI,

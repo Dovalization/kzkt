@@ -17,7 +17,7 @@ import type { DesignDocument } from "kzkt/design/format/document";
  * nothing to do with YAML. FORMAT is what these assert against.
  *
  * **The round trip is identity in the sense this project already defines
- * identity, which is `canonicalDesignForm`.** Phase 19 asks for
+ * identity, which is `toCanonicalDesignForm`.** Phase 19 asks for
  * `fromDocument(toDocument(d))` to deep-equal `d`, and that is not quite
  * available: `nodes` is an ARRAY in memory and a MAP on disk, so the order the
  * caller happened to build the array in cannot survive a key-sorted mapping.
@@ -230,7 +230,7 @@ describe("the workload section", () => {
   const documentWith = (workload: WorkloadInput) => toDesignDocument(MAXIMAL, workload);
 
   it("round-trips, profiles and all", () => {
-    // `canonicalJson` for the same reason the design uses `canonicalDesignForm`
+    // `toCanonicalJson` for the same reason the design uses `toCanonicalDesignForm`
     // above: `segments` is an array here and a map on disk, so its order is
     // what a keyed mapping cannot carry — and the canonical form is where this
     // project already says the order of an id-bearing array is not semantic.

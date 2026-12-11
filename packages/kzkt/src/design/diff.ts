@@ -109,17 +109,17 @@ const findChangedPairs = <T extends { id: string }>(
   findCommonPairs(before, after).filter(({ previous, current }) => differs(previous, current));
 
 /**
- * Complete with respect to `canonicalDesignForm`, and tested as a property
+ * Complete with respect to `toCanonicalDesignForm`, and tested as a property
  * rather than field by field: if two designs differ in canonical form, this
  * reports something. A diff that says "no changes" about two designs the
  * storage layer calls different is worse than no diff.
  *
  * `layout` is excluded, per invariant 11 — moving a node is not a change to the
- * design, and `canonicalDesignForm` drops it for the same reason.
+ * design, and `toCanonicalDesignForm` drops it for the same reason.
  */
 export interface DesignDiff {
   /**
-   * The document's own name, which `canonicalDesignForm` carries because it
+   * The document's own name, which `toCanonicalDesignForm` carries because it
    * excludes only `layout`.
    *
    * A required key holding `undefined` rather than an optional one, because

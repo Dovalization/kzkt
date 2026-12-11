@@ -380,7 +380,7 @@ const buildLayoutHintValue = (hint: LayoutHint): LayoutHint => {
 /**
  * One edge's route, with its parts in the order they are read.
  *
- * Coordinates rounded, exactly as `layoutHintValue` rounds a position: a
+ * Coordinates rounded, exactly as `buildLayoutHintValue` rounds a position: a
  * waypoint is a pixel a human dragged to, and sub-pixel precision in a file
  * only ever produces a diff nobody caused.
  *

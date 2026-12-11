@@ -147,7 +147,7 @@ export const patchEdge = (design: Design, command: CommandWithOp<"patchEdge">): 
 /**
  * How an edge is drawn. `layout`'s pair, one sidecar over.
  *
- * A route is not semantic — `canonicalDesignForm` drops it with `layout` — so
+ * A route is not semantic — `toCanonicalDesignForm` drops it with `layout` — so
  * this dirties the EDGE for redraw and changes nothing a diff would report.
  */
 export const setEdgeRoute = (

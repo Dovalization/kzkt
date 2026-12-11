@@ -14,7 +14,7 @@ import type { Command } from "kzkt/design/history";
  * distinctions that matter most here are exactly the ones `toEqual` forgives:
  * `params: {}` where `params` was absent, and a `layout` key that came back
  * fixed when it should have gone. Both are "equivalent" designs and neither is
- * the same design — the first changes `canonicalDesignForm`, so undo would move
+ * the same design — the first changes `toCanonicalDesignForm`, so undo would move
  * what the diff and the solve cache both treat as the document's identity.
  */
 

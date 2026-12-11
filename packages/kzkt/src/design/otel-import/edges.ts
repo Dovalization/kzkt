@@ -7,7 +7,7 @@ import type { OtelSpan } from "./trace";
  * parent in a different service is a call across the boundary. Kubernetes
  * manifests can say two workloads call each other; only a trace says how often.
  *
- * `spanInvocationCounts` is exported because `dependencies.ts` divides by the
+ * `buildInvocationsByService` is exported because `dependencies.ts` divides by the
  * identical count — the same number asked for twice, not an early extraction.
  */
 
@@ -103,7 +103,7 @@ export function buildInvocationsByService(spans: readonly OtelSpan[]): ReadonlyM
  * positive analogue of `kubernetes-import`'s `entryPointWorkloads`, which
  * infers by absence instead. `undefined` for an empty batch.
  *
- * Narrower than `spanInvocationCounts` on purpose: a CROSS-SERVICE parent means
+ * Narrower than `buildInvocationsByService` on purpose: a CROSS-SERVICE parent means
  * the call came from a service this batch captured, which is a real edge rather
  * than evidence of being the entry point.
  */
@@ -135,10 +135,10 @@ export function findEntryServiceName(spans: readonly OtelSpan[]): string | undef
  * and not by a guard: `callCounts` only gains a `from->to` entry when some
  * span's `toCrossServiceParent` resolves to a real span belonging to `from`.
  * That parent span is itself one of `spans`, so it was itself walked by
- * `spanInvocationCounts` — and any chain of same-service parents is finite and
+ * `buildInvocationsByService` — and any chain of same-service parents is finite and
  * can only end at a span with no parent, an unresolvable one, or a
  * cross-service one. Each of those is an entry into `from` or a call that
- * `from` starts on its own, and `spanInvocationCounts` gives a service with no
+ * `from` starts on its own, and `buildInvocationsByService` gives a service with no
  * entry the count of its own calls. So `from` always has a count of at least
  * one by the time a pair naming it as caller exists at all.
  *

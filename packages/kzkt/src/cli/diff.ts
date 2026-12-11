@@ -28,7 +28,7 @@ import type { SolveComparison } from "kzkt/simulation/solve-diff";
  * A design and a change to it are two different questions, and the answer is
  * three states rather than two.
  *
- * `canonicalDesignForm` says whether the DOCUMENT changed; `compareSolves` says
+ * `toCanonicalDesignForm` says whether the DOCUMENT changed; `compareSolves` says
  * whether the NUMBERS did. Those were nearly the same question until Phase 44
  * gave a node a name and Phase 45 gave an edge one and a `routes` sidecar:
  *

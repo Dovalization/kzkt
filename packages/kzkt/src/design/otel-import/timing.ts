@@ -258,7 +258,7 @@ export interface ObservedServiceTime {
  * Every service the export timed, with the pair its spans actually show.
  *
  * Services with no span that counts are absent rather than reported at zero,
- * and `untimedSpans` says why for each one.
+ * and `buildSkippedUntimedSpans` says why for each one.
  */
 export const buildObservedServiceTimes = (spans: readonly OtelSpan[]): ObservedServiceTime[] =>
   [...buildOwnWorkByService(spans)]

@@ -114,7 +114,7 @@ const buildResolvedEdges = (
  * `skipped` names every unrecognised `db.system`/`messaging.system` value the
  * batch carried, as the bare value (`"some-future-database"`) rather than the
  * `kind/name` the Kubernetes importer reports: a span has no such identity,
- * and `dependencyMapping` does not say which attribute matched. It also counts
+ * and `getDependencyMapping` does not say which attribute matched. It also counts
  * the spans of a resource with no `service.name`.
  */
 export function importTraces(

@@ -62,7 +62,7 @@ describe("the shipped schema", () => {
 
   it("ships a chain contiguous from the oldest version it can read", () => {
     // Migrations never disappear (§8.1 rule 1), so a chain is a run of steps
-    // from `oldestReadable` up to `latest`. A gap would be a version that
+    // from `getOldestReadableVersion` up to `latest`. A gap would be a version that
     // parses, claims to be supported, and then cannot be carried forward.
     [DESIGN_SCHEMA, grewATitle, twoSteps].forEach((schema) => {
       const oldest = getOldestReadableVersion(schema);

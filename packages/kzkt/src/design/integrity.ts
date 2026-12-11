@@ -107,7 +107,7 @@ const PARAM_VALUE_TYPE: Record<Param["kind"], string> = {
  * A param a node sets that its component does not declare, or declares as
  * something else.
  *
- * **The same shape as `portProblems`, and it is here for the same reason:**
+ * **The same shape as `findPortProblems`, and it is here for the same reason:**
  * both are references into the registry that resolve to nothing, and both are
  * silent everywhere else. `params` is the only open key space in the format, so
  * no schema reaches it — `format/checks.ts` says so where it walks the same
@@ -127,7 +127,7 @@ const PARAM_VALUE_TYPE: Record<Param["kind"], string> = {
  * not exist, and exactly as quiet.
  *
  * A node whose component is not in the registry raises nothing here.
- * `nodeProblems` already names that, and a second problem per param would bury
+ * `findNodeProblems` already names that, and a second problem per param would bury
  * the one worth reading.
  */
 const findParamProblems = (

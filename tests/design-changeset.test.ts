@@ -12,7 +12,7 @@ import type { Command } from "kzkt/design/history";
  *
  * The property below is the acceptance criterion the scope names, and it leans
  * on one `diffDesigns` already carries: the diff is complete with respect to
- * `canonicalDesignForm`. So a changeset derived from it must be able to
+ * `toCanonicalDesignForm`. So a changeset derived from it must be able to
  * RECONSTRUCT the far side, not merely describe it — and if that fails, the
  * diff is incomplete somewhere and this says where.
  */

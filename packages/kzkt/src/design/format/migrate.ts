@@ -41,11 +41,11 @@ export interface VersionedSchema {
   /**
    * Keyed by the version each step migrates FROM, and contiguous up to
    * `latest`. Migrations never disappear (§8.1 rule 1), so this only ever
-   * grows — which is what makes `oldestReadable` a subtraction.
+   * grows — which is what makes `getOldestReadableVersion` a subtraction.
    */
   migrations: Readonly<Record<number, Migration>>;
   /**
-   * What to do about a version below `oldestReadable`, keyed by that version.
+   * What to do about a version below `getOldestReadableVersion`, keyed by that version.
    *
    * **This exists because `@1 → @2` is not a document migration.** `@1` was
    * three files and `@2` is one, and a chain that transforms one parsed value
@@ -68,7 +68,7 @@ export const DESIGN_SCHEMA: VersionedSchema = {
     /*
      * `networkMs` on an edge, and nothing else — an optional field, so every
      * `@2` document already IS a valid `@3` one and there is nothing to
-     * transform. The step is identity and still has to exist: `oldestReadable`
+     * transform. The step is identity and still has to exist: `getOldestReadableVersion`
      * is a subtraction over this map (§8.1 rule 1), so an addition that skipped
      * it would silently declare `@2` unreadable.
      *

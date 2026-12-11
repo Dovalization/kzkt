@@ -51,7 +51,7 @@ describe("what a new design accepts", () => {
 
 describe("what a new design starts as", () => {
   // A const-owned counter rather than a bare `let`: the ids have to be stable
-  // per test, so each one resets it before calling `newDesignFrom`.
+  // per test, so each one resets it before calling `buildNewDesignFrom`.
   const counter = { next: 0 };
   const ids = () => `id-${String((counter.next += 1))}`;
 

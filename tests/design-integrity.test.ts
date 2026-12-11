@@ -222,7 +222,7 @@ describe("a param that resolves to nothing", () => {
   });
 
   it("stays quiet on a node whose component is not in the registry", () => {
-    // `nodeProblems` already names that, and one problem per param would bury
+    // `findNodeProblems` already names that, and one problem per param would bury
     // the one worth reading.
     const found = problems({
       ...base(),

@@ -24,7 +24,7 @@ import type { LabelledCommand } from "./history";
  * The diff says WHICH elements moved and the documents say what they became —
  * `nodesAdded` carries ids, so the node itself is read out of `after`.
  *
- * Nothing here is a text merge. A design file is `canonicalDesignForm` rendered
+ * Nothing here is a text merge. A design file is `toCanonicalDesignForm` rendered
  * by a writer and has no reader who could resolve a conflict marker; markers
  * would also stop it parsing, so the file would cease to be a design in order
  * to describe a disagreement about itself.
@@ -57,7 +57,7 @@ const formatStated = (value: unknown): string => (value === undefined ? "default
  * - **Nodes before everything that names one.** `addEdge` and `setGroup` both
  *   refuse a reference the design does not hold.
  * - **`index` is never carried.** Array position is not semantic
- *   (`canonicalDesignForm` sorts), and a position from `after` means nothing in
+ *   (`toCanonicalDesignForm` sorts), and a position from `after` means nothing in
  *   the document this replays onto.
  */
 export const toChangeset = (
