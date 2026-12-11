@@ -14,6 +14,7 @@ import { components } from "@/components/canvas/registry";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { writeUnsavedDesign } from "@/design/storage/unsaved";
+import { plural } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 import { createScratchDesignFrom } from "@/workspace/storage/scratch";
 
@@ -470,9 +471,6 @@ function SourceButton({ current, value, label, onSelect }: SourceButtonProps) {
   );
 }
 
-const counted = (count: number, singular: string): string =>
-  `${count.toString()} ${singular}${count === 1 ? "" : "s"}`;
-
 /** The names that share a reason, in the order that the import gave the reasons. */
 const namesByReason = (entries: readonly Skipped[]): { reason: string; names: string[] }[] =>
   [...new Set(entries.map((each) => each.reason))].map((reason) => ({
@@ -519,9 +517,13 @@ const assumedLines = (summary: AssumedSummary, design: Design): string[] => {
   );
 
   return [
-    ...(summary.components > 0 ? [`the component of ${counted(summary.components, "node")}`] : []),
-    ...(summary.modes > 0 ? [`the mode of ${counted(summary.modes, "edge")}`] : []),
-    ...(summary.directions > 0 ? [`the direction of ${counted(summary.directions, "edge")}`] : []),
+    ...(summary.components > 0
+      ? [`the component of ${plural(summary.components, "node", "nodes")}`]
+      : []),
+    ...(summary.modes > 0 ? [`the mode of ${plural(summary.modes, "edge", "edges")}`] : []),
+    ...(summary.directions > 0
+      ? [`the direction of ${plural(summary.directions, "edge", "edges")}`]
+      : []),
     ...(entryNames.length > 0 ? [`the front door of the client: ${entryNames.join(", ")}`] : []),
     ...(summary.rps === undefined
       ? []
@@ -540,13 +542,13 @@ function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
   // A rate from 30 seconds of spans is a different claim from a rate from a day, so the basis is stated.
   const rateSentence =
     rate &&
-    `The rate is ${rate.rps.toString()} rps: ${counted(rate.requests, "request")} entered ${rate.entryLabel} in ${rate.seconds.toString()} s.`;
+    `The rate is ${rate.rps.toString()} rps: ${plural(rate.requests, "request", "requests")} entered ${rate.entryLabel} in ${rate.seconds.toString()} s.`;
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
       <p className="text-sm">
-        {placedNodeCount} node{placedNodeCount === 1 ? "" : "s"}, {preview.design.edges.length} edge
-        {preview.design.edges.length === 1 ? "" : "s"}.
+        {plural(placedNodeCount, "node", "nodes")},{" "}
+        {plural(preview.design.edges.length, "edge", "edges")}.
       </p>
 
       {rateSentence && (
@@ -573,9 +575,7 @@ function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
                 <span>
                   assumed {timing.assumed.p50Ms}/{timing.assumed.p99Ms}ms
                 </span>
-                <span>
-                  from {timing.samples} request{timing.samples === 1 ? "" : "s"}
-                </span>
+                <span>from {plural(timing.samples, "request", "requests")}</span>
                 {timing.p99Operation !== "" && <span>p99 from {timing.p99Operation}</span>}
                 {timing.samples < TAIL_SAMPLE_FLOOR && (
                   <span className="text-muted-foreground-subtle">tail not applied</span>

@@ -10,6 +10,7 @@ import {
   type InteractionStore,
 } from "@/board/store";
 import { type DesignStore } from "@/design/store";
+import { plural } from "@/shared/lib/format";
 
 import type { Point } from "@/board/projection";
 import type { Design } from "kzkt/design/design";
@@ -69,13 +70,13 @@ const isTyping = (target: EventTarget | null): boolean =>
  */
 const describeDeletion = (nodes: number, edges: number, groups: number): string => {
   const removed = [
-    nodes > 0 ? `${String(nodes)} node${nodes === 1 ? "" : "s"}` : "",
-    edges > 0 ? `${String(edges)} edge${edges === 1 ? "" : "s"}` : "",
+    nodes > 0 ? plural(nodes, "node", "nodes") : "",
+    edges > 0 ? plural(edges, "edge", "edges") : "",
   ].filter(Boolean);
 
   const parts = [
     removed.length > 0 ? `deleted ${removed.join(" · ")}` : "",
-    groups > 0 ? `dissolved ${String(groups)} group${groups === 1 ? "" : "s"}` : "",
+    groups > 0 ? `dissolved ${plural(groups, "group", "groups")}` : "",
   ].filter(Boolean);
 
   return parts.join(", ");
@@ -181,7 +182,7 @@ export const planUngroup = (
     // would answer "ungroup these" by handing back nothing, and the nodes are
     // the only thing left that the group used to be.
     nodeIds: dissolving.flatMap((group) => collectGroupMemberNodeIds(design, group)),
-    label: `dissolved ${String(dissolving.length)} group${dissolving.length === 1 ? "" : "s"}`,
+    label: `dissolved ${plural(dissolving.length, "group", "groups")}`,
   };
 };
 
