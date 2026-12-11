@@ -796,7 +796,7 @@ export const Param = z.discriminatedUnion("kind", [...]);
 export type Param = z.infer<typeof Param>;
 ```
 
-**No `Schema` suffix**, which `CLAUDE.md` states as a rule and 63 sites follow. This example
+**No `Schema` suffix**, which `CLAUDE.md` states as a rule and every exported schema follows. This example
 showed `GenerationRecordSchema` until 2026-08-25 and was the only thing in the repo
 contradicting it — a canonical example that broke the rule it sat next to, which is worse
 than no example.
