@@ -1376,7 +1376,7 @@ checks is not exact. A relation that holds says nothing about the size of the fi
 | The answered rate, elsewhere                        | The event simulation                                                                       | −10% at a node at its rate, from the shed threshold (assumption 5 of §9.1)                                                                      | §9.2                   |
 | The error share                                     | The event simulation                                                                       | Up to 10 points high at a node at its rate. Item 26 of §8                                                                                       | §9.2                   |
 | The congestion of one node                          | Exact, for exponential service: M/M/c                                                      | With the true count of servers: p99 up to 26% high, p50 up to 14% low, at ρ ≥ 0.9. The board reads fewer servers, and its p99 is up to 41% high | §2.3, §9.5             |
-| The congestion of one node, with log-normal service | The event simulation                                                                       | p99 10% high at ρ = 0.9                                                                                                                         | §9.2, the control rows |
+| The congestion of one node, with log-normal service | The event simulation                                                                       | p99 7% high at ρ = 0.9                                                                                                                          | §9.2, the control rows |
 | The p50 and the p99 of a path                       | The event simulation                                                                       | Up to +51% on the p99 of a chain (T6), and −48% on the p50 of calls in sequence (T5)                                                            | §9.2                   |
 | The break point of the headroom panel               | None of its own. It reads the answered rate and the error share, so it has their error     | —                                                                                                                                               | §4                     |
 | The recovery figure                                 | The event simulation, on one design                                                        | It assumes clients that do not wait for an answer. A small population of such clients recovers where it says "does not" (§9.6)                  | §4, §9.2 `stall`       |
@@ -1427,7 +1427,7 @@ percent. The table above shows where that holds today, and where it does not.
   - the quantiles of a path
   - the answered rate and the error share of a node at its rate.
 
-Each of these errors has an item in §8 or a row in §7. The second pass of Phase 56 repairs some
+Each of these errors has an item in §8 or a row in §7. Phase 68, the number pass, repairs some
 of them. When a repair lands, the row above changes in the same commit.
 
 ### 10.5 The patterns of real systems
