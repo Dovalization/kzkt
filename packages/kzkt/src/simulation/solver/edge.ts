@@ -704,7 +704,7 @@ const criticalKey = (edgeId: string, segmentId: string, track: Track): string =>
  * because `waitEligibleEdges` is keyed the same way. An edge has one caller, so
  * there is no aggregation to get wrong.
  */
-const criticalEdges = (
+const findCriticalEdgeIds = (
   edges: readonly Edge[],
   loadsByEdge: ReadonlyMap<string, readonly EdgeSegmentLoad[]>,
 ): ReadonlySet<string> => {
@@ -820,7 +820,7 @@ export const edgeStates = (
   const loadsByEdge = new Map(
     edges.map((edge) => [edge.id, edgeSegmentLoads(edge, designIndex, flow)] as const),
   );
-  const critical = criticalEdges(edges, loadsByEdge);
+  const critical = findCriticalEdgeIds(edges, loadsByEdge);
 
   return Object.fromEntries(
     edges.map((edge) => [
