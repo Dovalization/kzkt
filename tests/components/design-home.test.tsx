@@ -68,13 +68,20 @@ const mountInRepository = async () => {
     writeDesignFile(design, workload),
   );
 
-  render(
-    <CanvasProviders
-      scene={{ name: "design", design: { id: "local-home", design, workload, repository: home } }}
-    >
+  const scene = {
+    name: "design" as const,
+    design: { id: "local-home", design, workload, repository: home },
+  };
+  const page = (readOnly: boolean) => (
+    <CanvasProviders scene={scene} readOnly={readOnly}>
       <Probe />
-    </CanvasProviders>,
+    </CanvasProviders>
   );
+  const { rerender } = render(page(false));
+  // The same scene with another `readOnly` runs the binding effect again, with no new scene.
+  const runBindingEffect = (readOnly: boolean) => {
+    rerender(page(readOnly));
+  };
   await waitFor(() => {
     expect(held.repository?.snapshot.state).toBe("uncommitted");
   });
@@ -88,7 +95,16 @@ const mountInRepository = async () => {
   };
   const storeText = () => writeDesignFile(store.getState().design, store.getState().workload);
 
-  return { store, repository, home, fileAt, scaleTo, storeText };
+  const renameTo = (path: string) => async (from: RepositoryHome) => {
+    await moveFile(from.workspaceId, from.repositoryId, {
+      from: from.designPath,
+      to: path,
+      text: storeText(),
+    });
+    return { ...from, designPath: path };
+  };
+
+  return { store, repository, home, fileAt, scaleTo, storeText, renameTo, runBindingEffect };
 };
 
 describe("a move of home", () => {
@@ -121,7 +137,9 @@ describe("a move of home", () => {
     });
     expect(await fileAt("checkout.design.yaml")).toBeUndefined();
     expect(held.repository?.home.designPath).toBe(RENAMED_PATH);
-    expect(store.getState().hold).toBeNull();
+    await waitFor(() => {
+      expect(store.getState().hold).toBeNull();
+    });
   });
 
   it("writes to the new home after the change, and nothing to the old one", async () => {
@@ -162,7 +180,9 @@ describe("a move of home", () => {
     await waitFor(async () => {
       expect(await fileAt("checkout.design.yaml")).toContain("replicas: 5");
     });
-    expect(store.getState().hold).toBeNull();
+    await waitFor(() => {
+      expect(store.getState().hold).toBeNull();
+    });
   });
 
   it("refuses to start while another change holds the design", async () => {
@@ -175,5 +195,42 @@ describe("a move of home", () => {
     expect(outcome).toEqual({ kind: "held", holder: "move" });
     expect(moveFiles).not.toHaveBeenCalled();
     expect(store.getState().hold).toBe("move");
+  });
+
+  it("holds the design until the new home has bound, so a second move in that gap is refused", async () => {
+    const { repository, renameTo } = await mountInRepository();
+    const secondMove = vi.fn<(from: RepositoryHome) => Promise<RepositoryHome>>();
+
+    // Outside `act`, so the effect that binds the new home has not run when the second move starts.
+    const first = await repository.moveHome("rename", renameTo(RENAMED_PATH));
+    const second = await repository.moveHome("rename", secondMove);
+
+    expect(first).toMatchObject({ kind: "moved" });
+    expect(second).toEqual({ kind: "held", holder: "rename" });
+    expect(secondMove).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(held.store?.getState().hold).toBeNull();
+    });
+  });
+
+  it("lets the store win at the first bind after a move only, and the disk at a later one", async () => {
+    const { store, repository, fileAt, home, scaleTo, renameTo, runBindingEffect } =
+      await mountInRepository();
+    await act(() => repository.moveHome("rename", renameTo(RENAMED_PATH)));
+    scaleTo(2);
+    await waitFor(async () => {
+      expect(await fileAt(RENAMED_PATH)).toContain("replicas: 2");
+    });
+
+    // Another tab changes the file while this one has no binding.
+    runBindingEffect(true);
+    const changedElsewhere = (await fileAt(RENAMED_PATH))?.replace("replicas: 2", "replicas: 7");
+    await writeFile(home.workspaceId, home.repositoryId, RENAMED_PATH, changedElsewhere ?? "");
+    runBindingEffect(false);
+
+    await waitFor(() => {
+      expect(store.getState().design.nodes[0]?.replicas).toBe(7);
+    });
+    expect(await fileAt(RENAMED_PATH)).toContain("replicas: 7");
   });
 });

@@ -62,7 +62,8 @@ export interface BoundRepository extends RepositoryActions {
    *
    * It holds the store, drains the binding, runs `moveFiles`, and binds the home that it gives.
    * The store wins over the disk at that bind, so an edit made while `moveFiles` ran is kept. When
-   * `moveFiles` throws, the old home is bound again, the same way.
+   * `moveFiles` throws, the old home is bound again, the same way. The hold lasts until that bind
+   * has bound, after the outcome is given.
    */
   moveHome: (holder: string, moveFiles: HomeMove) => Promise<HomeMoveOutcome>;
 }
@@ -75,15 +76,18 @@ export type HomeMoveOutcome =
   | { kind: "held"; holder: string }
   | { kind: "failed"; reason: string };
 
-/** The home the binding is on, and whether the store wins at the bind. See `BindOptions`. */
+/**
+ * The home the binding is on, and whether a move of home put it there. The first bind after a
+ * move lets the store win over the disk (`BindOptions`), and clears the hold once it has bound.
+ */
 interface BoundHome {
   home: RepositoryHome | undefined;
-  keepsStore: boolean;
+  isAfterMove: boolean;
 }
 
 const toBoundHome = (scene: CanvasScene): BoundHome => ({
   home: scene.name === "design" ? scene.design.repository : undefined,
-  keepsStore: false,
+  isAfterMove: false,
 });
 
 const BoundRepositoryContext = createContext<BoundRepository | null>(null);
@@ -181,6 +185,8 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
   const binding = useRef<RepositoryBinding | null>(null);
   /** The home `binding` writes to, read when a move of home starts. */
   const bindingHome = useRef<RepositoryHome | undefined>(undefined);
+  /** The last `BoundHome` the binding effect saw, so that only its first run finishes a move. */
+  const seenBoundHome = useRef<BoundHome | null>(null);
   /** Whether the last report said the branch had moved. See the bind below. */
   const wasBehind = useRef(false);
 
@@ -324,10 +330,22 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
    * module small enough to live beside the one sink that still uses it.
    */
   useEffect(() => {
+    // A later run with the same `boundHome`, such as one for `readOnly`, is not after a move.
+    const move = { isOpen: boundHome.isAfterMove && seenBoundHome.current !== boundHome };
+    seenBoundHome.current = boundHome;
+    const finishMove = () => {
+      if (!move.isOpen) return;
+      move.isOpen = false;
+      store.getState().clearHold();
+    };
+
     // Nothing to flush: `dispatch`/`setWorkload` are no-ops on a read-only
     // store, so the document never actually changes and this would only
     // ever call a Server Action that's going to reject it anyway.
-    if (readOnly) return undefined;
+    if (readOnly) {
+      finishMove();
+      return undefined;
+    }
 
     if (home) {
       const handleSnapshot = (snapshot: LocalRepositorySnapshot) => {
@@ -347,16 +365,17 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
         if (isBehind && !wasBehind.current) router.refresh();
         wasBehind.current = isBehind;
       };
-      const running = bindRepository(store, home, handleSnapshot, {
-        keepsStore: boundHome.keepsStore,
-      });
+      const running = bindRepository(store, home, handleSnapshot, { keepsStore: move.isOpen });
       binding.current = running;
       bindingHome.current = home;
+      void running.ready.then(finishMove);
       return () => {
         binding.current = null;
         running.stop();
+        finishMove();
       };
     }
+    finishMove();
 
     const unsavedName = scene.name === "design" ? scene.design.unsaved?.name : undefined;
     const writeToTab =
@@ -452,22 +471,21 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
     if (from === undefined) {
       return { kind: "failed", reason: "This design is not in a repository." };
     }
-    const { takeHold, clearHold, hold } = store.getState();
+    const { takeHold, hold } = store.getState();
     if (!takeHold(holder)) return { kind: "held", holder: hold ?? holder };
 
     // With no binding, every repository action answers that nothing landed while the files move.
+    // The hold lasts until the next bind has bound, which clears it.
     const running = binding.current;
     binding.current = null;
     try {
       await running?.drain();
       const to = await moveFiles(from);
-      setBoundHome({ home: to, keepsStore: true });
+      setBoundHome({ home: to, isAfterMove: true });
       return { kind: "moved", home: to };
     } catch (error) {
-      setBoundHome({ home: from, keepsStore: true });
+      setBoundHome({ home: from, isAfterMove: true });
       return { kind: "failed", reason: error instanceof Error ? error.message : String(error) };
-    } finally {
-      clearHold();
     }
   };
 
