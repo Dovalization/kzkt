@@ -1,7 +1,7 @@
 import { createScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
 import { type Attempt } from "kzkt/scenario/attempt";
-import { sloDelta, toVerdict } from "kzkt/scenario/verdict";
+import { getSloDelta, toVerdict } from "kzkt/scenario/verdict";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -85,7 +85,7 @@ describe("comparing two attempts", () => {
     // 8x answers in 482ms and 1x in 86.6ms, so the second attempt is faster and
     // the delta is negative. A positive number here would mean the sign
     // convention had flipped, which is exactly the bug a user cannot see.
-    const delta = sloDelta("p99", verdict);
+    const delta = getSloDelta("p99", verdict);
     expect(delta).toBeDefined();
     expect(delta).toBeLessThan(0);
   });
@@ -112,7 +112,7 @@ describe("a metric solve() does not report", () => {
     if (!verdict) throw new Error("two attempts should produce a verdict");
 
     expect(verdict.latest.gradable).toBe(0);
-    expect(sloDelta("costMonthly", verdict)).toBeUndefined();
+    expect(getSloDelta("costMonthly", verdict)).toBeUndefined();
   });
 
   it("grades once a rate turns costUnits into a currency", () => {
@@ -127,7 +127,7 @@ describe("a metric solve() does not report", () => {
     expect(verdict.latest.gradable).toBe(1);
     expect(verdict.latest.met).toBe(0);
     // Same traffic on both attempts, so the same fleet and the same bill.
-    expect(sloDelta("costMonthly", verdict)).toBe(0);
+    expect(getSloDelta("costMonthly", verdict)).toBe(0);
   });
 
   it("moves the bill when the traffic moves, now that a fleet can grow", () => {
@@ -150,6 +150,6 @@ describe("a metric solve() does not report", () => {
     );
     if (!verdict) throw new Error("two attempts should produce a verdict");
 
-    expect(sloDelta("costMonthly", verdict)).toBeGreaterThan(0);
+    expect(getSloDelta("costMonthly", verdict)).toBeGreaterThan(0);
   });
 });

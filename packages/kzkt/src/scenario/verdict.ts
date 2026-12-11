@@ -100,19 +100,19 @@ export function toVerdict(
  * not report has no delta, and rendering one as `0` would read as "no change"
  * rather than "no answer".
  */
-export const sloDelta = (
+export const getSloDelta = (
   metric: SloReading["slo"]["metric"],
   verdict: Verdict,
 ): number | undefined => {
   // `SloReading` is a union and `actual` exists only on a graded arm, which is
   // the type doing its job: an ungraded metric has no number to subtract.
-  const reported = (readings: readonly SloReading[] | undefined): number | undefined => {
+  const findActualValue = (readings: readonly SloReading[] | undefined): number | undefined => {
     const reading = readings?.find((each) => each.slo.metric === metric);
     return reading && reading.status !== "not-modelled" ? reading.actual : undefined;
   };
 
-  const now = reported(verdict.latest.readings);
-  const before = reported(verdict.previous?.readings);
+  const now = findActualValue(verdict.latest.readings);
+  const before = findActualValue(verdict.previous?.readings);
   if (now === undefined || before === undefined) return undefined;
 
   return now - before;

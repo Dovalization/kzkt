@@ -665,10 +665,6 @@
       "validateRule": 1,
       "validateScenario": 1
     },
-    "packages/kzkt/src/scenario/verdict.ts": {
-      "reported": 1,
-      "sloDelta": 1
-    },
     "packages/kzkt/src/simulation/critical-path.ts": {
       "criticalPathEdges": 1
     },
