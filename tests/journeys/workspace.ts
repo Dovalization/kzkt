@@ -41,10 +41,10 @@ export const expectEmptyWorkspace = async (page: Page): Promise<void> => {
   await page.goto(STORAGE_PROBE);
   expect(await appDatabases(page), "the workspace holds a database").toEqual([]);
   expect(await storedKeyCount(page), "the workspace holds stored data").toBe(0);
-  expect(await tabKeyCount(page), "the tab holds a design").toBe(0);
+  expect(await tabKeyCount(page), "the tab holds stored data").toBe(0);
 };
 
-/** Deletes every design, in the workspace and in this tab, and every stored preference, then checks. */
+/** Deletes every design and every stored preference, then checks. */
 export const emptyWorkspace = async (page: Page): Promise<void> => {
   await page.goto(STORAGE_PROBE);
   await page.evaluate(async () => {

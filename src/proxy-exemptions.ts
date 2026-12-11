@@ -61,10 +61,10 @@ const EXEMPT_PREFIXES = ["/sign-in"];
  * string-matching test to whatever happens to be in the local `.env`.
  *
  * The menu at `/`, the picture a link preview shows, `/sign-in` so the gate's own
- * redirect has somewhere to land, a visitor's design (`/designs/new`, `/designs/import`,
- * `/designs/unsaved` and one name below it), the shared store in this browser (`/designs/local/public`
- * and one name below it, ADR-047) and the scenarios, `/scenarios` and one id below it (ADR-046). The tab keeps a visitor's
- * design or attempt until it closes, so no work outlives the tab without an account.
+ * redirect has somewhere to land, a visitor's design (`/designs/new`, `/designs/import`), the
+ * shared store in this browser (`/designs/local/public` and one name below it, ADR-047), the old
+ * `/designs/unsaved` addresses that redirect to it, and the scenarios, `/scenarios` and one id
+ * below it.
  */
 export function isExemptRoute(pathname: string): boolean {
   const isUnsavedDesign =

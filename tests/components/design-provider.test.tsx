@@ -12,7 +12,6 @@ import { useStore } from "zustand";
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useDesignStore } from "@/components/canvas/design-provider";
 import { toast } from "@/components/ui/toast";
-import { readUnsavedDesign } from "@/design/storage/unsaved";
 import { clearAttempt, readAttempt, writeAttempt } from "@/scenario/storage/attempt";
 
 import { FIXTURE_SCENARIO_ID } from "./scenario-fixture";
@@ -87,65 +86,6 @@ describe("design-provider's read-only feedback", () => {
     await userEvent.click(screen.getByRole("button", { name: "trigger" }));
 
     expect(toast.add).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe("an unsaved design", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.restoreAllMocks();
-    window.sessionStorage.clear();
-  });
-
-  const mountUnsaved = () => {
-    const design = buildSeedDesign(() => crypto.randomUUID(), "Brave otter");
-    const nodeId = design.nodes[0]?.id;
-    if (!nodeId) throw new Error("the seed design should have a node");
-
-    return render(
-      <CanvasProviders
-        scene={{
-          name: "design",
-          design: { id: "brave-otter", design, unsaved: { name: "brave-otter" } },
-        }}
-      >
-        <TriggerDispatch nodeId={nodeId} />
-      </CanvasProviders>,
-    );
-  };
-
-  it("keeps an edit in the tab", async () => {
-    const { unmount } = mountUnsaved();
-
-    await userEvent.click(screen.getByRole("button", { name: "trigger" }));
-    unmount();
-
-    const read = readUnsavedDesign(window.sessionStorage, "brave-otter");
-    expect(read.kind).toBe("found");
-    if (read.kind !== "found") return;
-    expect(read.unsaved.design.title).toBe("Brave otter");
-    expect(read.unsaved.design.nodes[0]?.replicas).toBe(2);
-  });
-
-  it("says once, not on every write, that a full tab cannot keep it", async () => {
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
-    });
-    mountUnsaved();
-
-    await userEvent.click(screen.getByRole("button", { name: "trigger" }));
-    await waitFor(() => {
-      expect(toast.add).toHaveBeenCalledTimes(1);
-    });
-    await userEvent.click(screen.getByRole("button", { name: "trigger" }));
-    await new Promise((resolve) => setTimeout(resolve, 700));
-
-    expect(toast.add).toHaveBeenCalledTimes(1);
-    expect(toast.add).toHaveBeenCalledWith({
-      title: "Not kept in this tab",
-      description: "This tab has no room left to keep the design. Download it to keep a copy.",
-      type: "error",
-    });
   });
 });
 

@@ -758,9 +758,6 @@
       "replayedPatch": 1,
       "reseededPatch": 1
     },
-    "src/design/storage/unsaved.ts": {
-      "keyOf": 1
-    },
     "src/design/store.ts": {
       "commandToLog": 1,
       "designAt": 1,

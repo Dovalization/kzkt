@@ -8,10 +8,9 @@ import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { useStore } from "zustand";
 
 import { toast } from "@/components/ui/toast";
-import { writeUnsavedDesign } from "@/design/storage/unsaved";
 import { createDesignStore, type DesignStore, type DesignStoreState } from "@/design/store";
 import { ensureAccountAttemptCopied, readAttempt, writeAttempt } from "@/scenario/storage/attempt";
-import { type AutosaveDocument, startAutosave } from "@/scenario/storage/autosave";
+import { startAutosave } from "@/scenario/storage/autosave";
 import { env } from "@/shared/infra/env";
 
 import { components, scenarios } from "./registry";
@@ -375,26 +374,6 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
       };
     }
     finishMove();
-
-    const unsavedName = scene.name === "design" ? scene.design.unsaved?.name : undefined;
-    const writeToTab =
-      unsavedName !== undefined
-        ? (document: AutosaveDocument) =>
-            writeUnsavedDesign(window.sessionStorage, unsavedName, document)
-        : undefined;
-
-    if (writeToTab) {
-      // A full tab refuses every write after the first, so it is said once, not twice a second.
-      const failure = { isShown: false };
-      return startAutosave(store, (document) => {
-        const saved = writeToTab(document);
-        if (!saved.success && !failure.isShown) {
-          toast.add({ title: "Not kept in this tab", description: saved.message, type: "error" });
-        }
-        failure.isShown = !saved.success;
-        return Promise.resolve();
-      });
-    }
 
     if (scene.name === "scenario") {
       const { scenarioId } = scene;

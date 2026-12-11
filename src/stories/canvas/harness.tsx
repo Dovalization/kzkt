@@ -214,7 +214,6 @@ export const repositoryDesignScene = (workspaceId = "story"): CanvasScene => {
     ...scene,
     design: {
       ...scene.design,
-      unsaved: undefined,
       repository: {
         repositoryId: toRepositoryId(ADDRESS),
         workspaceId,
@@ -430,7 +429,6 @@ export const localDesignScene = (workspaceId = "story-local"): CanvasScene => {
     ...scene,
     design: {
       ...scene.design,
-      unsaved: undefined,
       repository: {
         repositoryId: `local-${workspaceId}`,
         workspaceId,

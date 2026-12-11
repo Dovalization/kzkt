@@ -28,18 +28,9 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  */
 export type OpenDesign = OpenDesignDocument & DesignHome;
 
-/**
- * Where a design is kept, which also says where its edits go. A repository and the tab are never
- * both a design's home.
- */
-type DesignHome =
-  | { repository?: RepositoryHome | undefined; unsaved?: undefined }
-  | { unsaved: UnsavedHome; repository?: undefined };
-
-/** A visitor's design, kept in this tab until they sign in (ADR-046). */
-export interface UnsavedHome {
-  /** The last segment of its address, and its key in the tab. */
-  name: string;
+/** Where a design is kept, which also says where its edits go. */
+interface DesignHome {
+  repository?: RepositoryHome | undefined;
 }
 
 interface OpenDesignDocument {
