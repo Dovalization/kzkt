@@ -1,11 +1,7 @@
 import { applyCommand } from "kzkt/design/commands";
 import { describe, expect, it } from "vitest";
 
-import {
-  deleteSelection,
-  groupNodes,
-  ungroupSelection,
-} from "@/board/interaction/keyboard-controls";
+import { planGroup, planRemoveSelection, planUngroup } from "@/board/interaction/keyboard-controls";
 
 import type { Design } from "kzkt/design/design";
 
@@ -40,14 +36,14 @@ const selection = (nodes: string[], edges: string[], groups: string[] = []) => (
   groups: new Set(groups),
 });
 
-describe("deleteSelection", () => {
+describe("planRemoveSelection", () => {
   it("names nothing when the selection is empty", () => {
-    expect(deleteSelection(design(), selection([], []))).toBeUndefined();
+    expect(planRemoveSelection(design(), selection([], []))).toBeUndefined();
   });
 
   it("puts every edge before every node", () => {
     // The ordering rule, and the reason is the next test.
-    const deletion = deleteSelection(design(), selection(["api"], ["api-db"]));
+    const deletion = planRemoveSelection(design(), selection(["api"], ["api-db"]));
 
     expect(deletion?.commands.map((command) => command.op)).toEqual(["removeEdge", "removeNode"]);
   });
@@ -59,7 +55,7 @@ describe("deleteSelection", () => {
      * no longer exists — and `requireEdge` throws rather than shrugging. A
      * marquee across two connected nodes produces exactly this selection.
      */
-    const deletion = deleteSelection(design(), selection(["api", "db"], ["api-db"]));
+    const deletion = planRemoveSelection(design(), selection(["api", "db"], ["api-db"]));
     if (!deletion) throw new Error("expected a deletion");
 
     const applied = deletion.commands.reduce(
@@ -72,7 +68,7 @@ describe("deleteSelection", () => {
   });
 
   it("cascades the edges of a node deleted on its own", () => {
-    const deletion = deleteSelection(design(), selection(["api"], []));
+    const deletion = planRemoveSelection(design(), selection(["api"], []));
     if (!deletion) throw new Error("expected a deletion");
 
     const applied = deletion.commands.reduce(
@@ -89,52 +85,52 @@ describe("deleteSelection", () => {
   it("drops ids the design no longer has", () => {
     // A selection outlives what it names: the history timeline can move the
     // document under one. Unfiltered, this throws in `requireNode`.
-    const deletion = deleteSelection(design(), selection(["ghost"], ["vanished"]));
+    const deletion = planRemoveSelection(design(), selection(["ghost"], ["vanished"]));
 
     expect(deletion).toBeUndefined();
   });
 
   it("keeps the live half of a partly stale selection", () => {
-    const deletion = deleteSelection(design(), selection(["api", "ghost"], []));
+    const deletion = planRemoveSelection(design(), selection(["api", "ghost"], []));
 
     expect(deletion?.commands).toEqual([{ op: "removeNode", nodeId: "api" }]);
   });
 
   it("counts what it deleted, for the history entry", () => {
-    expect(deleteSelection(design(), selection(["api"], []))?.label).toBe("deleted 1 node");
-    expect(deleteSelection(design(), selection(["api", "db"], ["api-db"]))?.label).toBe(
+    expect(planRemoveSelection(design(), selection(["api"], []))?.label).toBe("deleted 1 node");
+    expect(planRemoveSelection(design(), selection(["api", "db"], ["api-db"]))?.label).toBe(
       "deleted 2 nodes · 1 edge",
     );
   });
 
   it("dissolves a selected group rather than deleting it", () => {
-    const deletion = deleteSelection(design(), selection([], [], ["zone"]));
+    const deletion = planRemoveSelection(design(), selection([], [], ["zone"]));
 
     expect(deletion?.commands).toEqual([{ op: "removeGroup", groupId: "zone" }]);
     expect(deletion?.label).toBe("dissolved 1 group");
   });
 
   it("words a mixed selection with both verbs", () => {
-    const deletion = deleteSelection(design(), selection(["api"], [], ["zone"]));
+    const deletion = planRemoveSelection(design(), selection(["api"], [], ["zone"]));
 
     expect(deletion?.label).toBe("deleted 1 node, dissolved 1 group");
   });
 
   it("drops a stale group id the same way it drops stale nodes and edges", () => {
-    const deletion = deleteSelection(design(), selection([], [], ["ghost"]));
+    const deletion = planRemoveSelection(design(), selection([], [], ["ghost"]));
 
     expect(deletion).toBeUndefined();
   });
 });
 
-describe("groupNodes", () => {
+describe("planGroup", () => {
   it("names nothing for fewer than two nodes", () => {
-    expect(groupNodes(design(), selection(["api"], []), "new-group")).toBeUndefined();
-    expect(groupNodes(design(), selection([], []), "new-group")).toBeUndefined();
+    expect(planGroup(design(), selection(["api"], []), "new-group")).toBeUndefined();
+    expect(planGroup(design(), selection([], []), "new-group")).toBeUndefined();
   });
 
   it("boxes two or more selected nodes into a new group", () => {
-    const grouping = groupNodes(design(), selection(["client", "api"], []), "new-group");
+    const grouping = planGroup(design(), selection(["client", "api"], []), "new-group");
 
     expect(grouping).toEqual({
       command: {
@@ -147,7 +143,7 @@ describe("groupNodes", () => {
   });
 
   it("drops ids the design no longer has before counting", () => {
-    const grouping = groupNodes(design(), selection(["client", "api", "ghost"], []), "new-group");
+    const grouping = planGroup(design(), selection(["client", "api", "ghost"], []), "new-group");
 
     expect(grouping?.command).toEqual({
       op: "setGroup",
@@ -156,7 +152,7 @@ describe("groupNodes", () => {
   });
 
   it("produces a command `setGroup` accepts", () => {
-    const grouping = groupNodes(design(), selection(["client", "api"], []), "new-group");
+    const grouping = planGroup(design(), selection(["client", "api"], []), "new-group");
     if (!grouping) throw new Error("expected a grouping");
 
     const applied = applyCommand(design(), grouping.command).design;
@@ -176,36 +172,36 @@ describe("groupNodes", () => {
  * members fill it. So the selection that actually asks to ungroup is usually a
  * NODE, and the group has to be found from it.
  */
-describe("ungroupSelection", () => {
+describe("planUngroup", () => {
   it("dissolves a group that is itself selected", () => {
-    expect(ungroupSelection(design(), selection([], [], ["zone"]))?.commands).toEqual([
+    expect(planUngroup(design(), selection([], [], ["zone"]))?.commands).toEqual([
       { op: "removeGroup", groupId: "zone" },
     ]);
   });
 
   it("dissolves the group a selected NODE is in", () => {
-    expect(ungroupSelection(design(), selection(["api"], []))?.commands).toEqual([
+    expect(planUngroup(design(), selection(["api"], []))?.commands).toEqual([
       { op: "removeGroup", groupId: "zone" },
     ]);
   });
 
   it("hands back the members, so what you dissolved stays in your hands", () => {
-    expect(ungroupSelection(design(), selection(["api"], []))?.nodeIds).toEqual(["api", "db"]);
+    expect(planUngroup(design(), selection(["api"], []))?.nodeIds).toEqual(["api", "db"]);
   });
 
   it("dissolves a group once when both it and one of its nodes are selected", () => {
-    const dissolution = ungroupSelection(design(), selection(["api"], [], ["zone"]));
+    const dissolution = planUngroup(design(), selection(["api"], [], ["zone"]));
 
     expect(dissolution?.commands).toEqual([{ op: "removeGroup", groupId: "zone" }]);
     expect(dissolution?.label).toBe("dissolved 1 group");
   });
 
   it("does nothing for a selection that touches no group", () => {
-    expect(ungroupSelection(design(), selection(["client"], []))).toBeUndefined();
+    expect(planUngroup(design(), selection(["client"], []))).toBeUndefined();
   });
 
   it("does nothing for an empty selection", () => {
-    expect(ungroupSelection(design(), selection([], []))).toBeUndefined();
+    expect(planUngroup(design(), selection([], []))).toBeUndefined();
   });
 
   it("dissolves every group the selection reaches", () => {
@@ -216,7 +212,7 @@ describe("ungroupSelection", () => {
         { id: "edge", label: "Edge", tags: [], children: ["client"] },
       ],
     };
-    const dissolution = ungroupSelection(twoGroups, selection(["api", "client"], []));
+    const dissolution = planUngroup(twoGroups, selection(["api", "client"], []));
 
     expect(dissolution?.commands).toEqual([
       { op: "removeGroup", groupId: "zone" },
@@ -226,7 +222,7 @@ describe("ungroupSelection", () => {
   });
 
   it("produces commands the reducer accepts", () => {
-    const dissolution = ungroupSelection(design(), selection(["api"], []));
+    const dissolution = planUngroup(design(), selection(["api"], []));
     if (!dissolution) throw new Error("expected a dissolution");
 
     const applied = dissolution.commands.reduce(

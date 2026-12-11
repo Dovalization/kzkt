@@ -369,11 +369,6 @@
       "hoveredAt": 1,
       "projectedRect": 1
     },
-    "src/board/interaction/keyboard-controls.ts": {
-      "deleteSelection": 1,
-      "deletionLabel": 1,
-      "groupNodes": 1
-    },
     "src/board/interaction/node-carrying.ts": {
       "nodeCarrying": 1,
       "projector": 1
@@ -896,8 +891,8 @@
       "hoveredAt": 1
     },
     "src/board/interaction/keyboard-controls.ts": {
-      "deleteSelection": 1,
-      "onKeyDown": 4
+      "onKeyDown": 4,
+      "planRemoveSelection": 1
     },
     "src/board/interaction/move-command.ts": {
       "planMoves": 1

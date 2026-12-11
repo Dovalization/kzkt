@@ -14,10 +14,10 @@ import {
 } from "lucide-react";
 
 import {
-  deleteSelection,
-  duplicateNodes,
-  groupNodes,
-  ungroupSelection,
+  planDuplicate,
+  planGroup,
+  planRemoveSelection,
+  planUngroup,
 } from "@/board/interaction/keyboard-controls";
 import { planBringToFront, planSendToBack } from "@/board/interaction/layer-commands";
 import { planResetEdgeRoute } from "@/board/interaction/route-commands";
@@ -152,7 +152,7 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
 
   const duplicate = () => {
     const document = design.getState().design;
-    const duplication = duplicateNodes(
+    const duplication = planDuplicate(
       document,
       interaction.getState().selection,
       resolvePositions(document),
@@ -192,7 +192,7 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
   };
 
   const group = () => {
-    const grouping = groupNodes(
+    const grouping = planGroup(
       design.getState().design,
       interaction.getState().selection,
       crypto.randomUUID(),
@@ -204,10 +204,7 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
   };
 
   const ungroup = () => {
-    const dissolution = ungroupSelection(
-      design.getState().design,
-      interaction.getState().selection,
-    );
+    const dissolution = planUngroup(design.getState().design, interaction.getState().selection);
     if (!dissolution) return;
 
     design
@@ -221,7 +218,10 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
   };
 
   const remove = () => {
-    const deletion = deleteSelection(design.getState().design, interaction.getState().selection);
+    const deletion = planRemoveSelection(
+      design.getState().design,
+      interaction.getState().selection,
+    );
     if (!deletion) return;
 
     design

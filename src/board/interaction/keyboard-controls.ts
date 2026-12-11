@@ -67,7 +67,7 @@ const isTyping = (target: EventTarget | null): boolean =>
  * organisational only — its children survive, only ungrouped — and a shared
  * verb would claim otherwise.
  */
-const deletionLabel = (nodes: number, edges: number, groups: number): string => {
+const describeDeletion = (nodes: number, edges: number, groups: number): string => {
   const removed = [
     nodes > 0 ? `${String(nodes)} node${nodes === 1 ? "" : "s"}` : "",
     edges > 0 ? `${String(edges)} edge${edges === 1 ? "" : "s"}` : "",
@@ -97,7 +97,7 @@ const deletionLabel = (nodes: number, edges: number, groups: number): string => 
  * FILTERED against the live design, because a selection outlives what it names:
  * the history timeline can move the document under a selection made before it.
  */
-export const deleteSelection = (
+export const planRemoveSelection = (
   design: Design,
   selection: {
     nodes: ReadonlySet<string>;
@@ -118,7 +118,7 @@ export const deleteSelection = (
       ...nodeIds.map((nodeId): Command => ({ op: "removeNode", nodeId })),
       ...groupIds.map((groupId): Command => ({ op: "removeGroup", groupId })),
     ],
-    label: deletionLabel(nodeIds.length, edgeIds.length, groupIds.length),
+    label: describeDeletion(nodeIds.length, edgeIds.length, groupIds.length),
   };
 };
 
@@ -131,7 +131,7 @@ export const deleteSelection = (
  * doesn't already. `setGroup` itself enforces no minimum — this is a board
  * affordance's choice, not a schema rule.
  */
-export const groupNodes = (
+export const planGroup = (
   design: Design,
   selection: { nodes: ReadonlySet<string> },
   groupId: string,
@@ -165,7 +165,7 @@ export const groupNodes = (
  * dragging a group has to move everything under it; this does not, for the same
  * reason the matcher does not.
  */
-export const ungroupSelection = (
+export const planUngroup = (
   design: Design,
   selection: { nodes: ReadonlySet<string>; groups: ReadonlySet<string> },
 ): { commands: Command[]; label: string; nodeIds: string[] } | undefined => {
@@ -203,7 +203,7 @@ export const ungroupSelection = (
  * command that changes one replaces the value rather than mutating it — invariant
  * 3 keeps params sparse by rewriting, never by editing in place.
  */
-export const duplicateNodes = (
+export const planDuplicate = (
   design: Design,
   selection: { nodes: ReadonlySet<string> },
   positions: ReadonlyMap<string, Point>,
@@ -262,7 +262,7 @@ export function attachKeyboardControls({
   /** Everything selected, removed as ONE history entry. */
   const onDeleteKey = () => {
     const { selection, setSelection } = interaction.getState();
-    const deletion = deleteSelection(design.getState().design, selection);
+    const deletion = planRemoveSelection(design.getState().design, selection);
     if (!deletion) return;
 
     design
@@ -279,7 +279,7 @@ export function attachKeyboardControls({
   /** The selected nodes, boxed into a freshly minted group and selected. */
   const onGroupKey = () => {
     const { selection, setSelection } = interaction.getState();
-    const grouping = groupNodes(design.getState().design, selection, crypto.randomUUID());
+    const grouping = planGroup(design.getState().design, selection, crypto.randomUUID());
     if (!grouping) return;
 
     design.getState().dispatch(grouping.command, grouping.label);
@@ -289,7 +289,7 @@ export function attachKeyboardControls({
   /** The group under the selection, dissolved — and its members handed back. */
   const onUngroupKey = () => {
     const { selection, setSelection } = interaction.getState();
-    const dissolution = ungroupSelection(design.getState().design, selection);
+    const dissolution = planUngroup(design.getState().design, selection);
     if (!dissolution) return;
 
     design
