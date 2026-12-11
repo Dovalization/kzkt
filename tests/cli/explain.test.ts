@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
  */
 
 const OK = 0;
-const UNUSABLE = 2;
+const TOOL_ERROR = 2;
 
 const explain = (...argv: string[]) => {
   const written: string[] = [];
@@ -95,7 +95,7 @@ describe("kzkt explain", () => {
   it("refuses an id that nothing declares, and says where the list is", () => {
     const { exitCode, output } = explain("retry.without-timeot");
 
-    expect(exitCode).toBe(UNUSABLE);
+    expect(exitCode).toBe(TOOL_ERROR);
     expect(output).toContain("`kzkt explain` lists them");
   });
 });

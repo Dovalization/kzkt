@@ -21,7 +21,7 @@ const GOLDEN = join(import.meta.dirname, "..", "format", "golden");
 
 const OK = 0;
 const FOUND = 1;
-const UNUSABLE = 2;
+const TOOL_ERROR = 2;
 
 /** A const-owned box, because the suite needs a fresh directory per test. */
 const sandbox = { repo: "", cwd: "" };
@@ -90,7 +90,7 @@ describe("kzkt check", () => {
     );
 
     // Not 1: the design is not the problem, this build is.
-    expect(run(["check", "--format=human"], write)).toBe(UNUSABLE);
+    expect(run(["check", "--format=human"], write)).toBe(TOOL_ERROR);
     expect(written()).toContain("Upgrade `kzkt`");
   });
 
@@ -213,7 +213,7 @@ describe("kzkt check, configured", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt");
     configure("ignore:\n  - retry.without-timout\n");
 
-    expect(run(["check"], write)).toBe(UNUSABLE);
+    expect(run(["check"], write)).toBe(TOOL_ERROR);
     expect(written()).toContain("which no rule declares");
   });
 
@@ -228,7 +228,7 @@ describe("kzkt check, configured", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt");
     configure("failOn: warn\nignroe:\n  - retry.without-timeout\n");
 
-    expect(run(["check"], write)).toBe(UNUSABLE);
+    expect(run(["check"], write)).toBe(TOOL_ERROR);
     expect(written()).toContain("`ignroe`");
     expect(written()).toContain("`failOn`, `gateProfiles`, `ignore`");
   });
@@ -236,14 +236,14 @@ describe("kzkt check, configured", () => {
   /*
    * A key from a NEWER kzkt fails the same way, and that is the correct half.
    * Honouring what it can and ignoring the rest would run a weaker gate than
-   * the file asks for — silently. `UNUSABLE` says the tool could not do its
+   * the file asks for — silently. `TOOL_ERROR` says the tool could not do its
    * job, which is the distinction this CLI opens with.
    */
   it("refuses a key that needs a newer build, rather than running a weaker gate", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt");
     configure("requireTimeouts: true\n");
 
-    expect(run(["check"], write)).toBe(UNUSABLE);
+    expect(run(["check"], write)).toBe(TOOL_ERROR);
     expect(written()).toContain("needs a newer kzkt");
   });
 
@@ -253,7 +253,7 @@ describe("kzkt check, configured", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt");
     configure("failOn: banana\n");
 
-    expect(run(["check"], write)).toBe(UNUSABLE);
+    expect(run(["check"], write)).toBe(TOOL_ERROR);
     expect(written()).toContain("`failOn`");
     expect(written()).not.toContain("[");
   });
@@ -271,7 +271,7 @@ describe("kzkt check, configured", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt");
     configure("gateProfiles:\n  - black-friday\n");
 
-    expect(run(["check"], write)).toBe(UNUSABLE);
+    expect(run(["check"], write)).toBe(TOOL_ERROR);
     expect(written()).toContain("black-friday");
   });
 
@@ -391,11 +391,11 @@ describe("the command line itself", () => {
   });
 
   it("exits 2 on a command it does not have", () => {
-    expect(run(["deploy"], write)).toBe(UNUSABLE);
+    expect(run(["deploy"], write)).toBe(TOOL_ERROR);
   });
 
   it("exits 2 on a format it does not have", () => {
-    expect(run(["check", "--format=xml"], write)).toBe(UNUSABLE);
+    expect(run(["check", "--format=xml"], write)).toBe(TOOL_ERROR);
     expect(written()).toContain("unknown --format");
   });
 });

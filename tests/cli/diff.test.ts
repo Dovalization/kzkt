@@ -19,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const GOLDEN = join(import.meta.dirname, "..", "format", "golden");
 const OK = 0;
-const UNUSABLE = 2;
+const TOOL_ERROR = 2;
 
 const sandbox = { root: "", cwd: "" };
 const output: string[] = [];
@@ -153,7 +153,7 @@ describe("kzkt diff", () => {
     plant("base");
     plant("head");
 
-    expect(run(["diff"], write)).toBe(UNUSABLE);
+    expect(run(["diff"], write)).toBe(TOOL_ERROR);
     expect(written()).toContain("base directory");
   });
 

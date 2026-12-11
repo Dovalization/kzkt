@@ -42,7 +42,7 @@ const OK = 0;
 /** The user's file is the problem: findings, a parse failure, a broken design. */
 const FOUND = 1;
 /** The tool could not do its job: bad flags, unreadable path, a newer format. */
-const UNUSABLE = 2;
+const TOOL_ERROR = 2;
 
 const VERSION = "0.3.0";
 
@@ -284,7 +284,7 @@ const runCheck = (
 
   write(formatReport(report, format, paint));
 
-  if (outcomes.some((outcome) => outcome.kind === "unsupported")) return UNUSABLE;
+  if (outcomes.some((outcome) => outcome.kind === "unsupported")) return TOOL_ERROR;
 
   const blocking = BLOCKS_AT[failOn];
   const isBlocking =
@@ -389,7 +389,7 @@ const runSolve = (
     `${paint(`kzkt ${VERSION}  registry ${REGISTRY_VERSION}  rules ${RULES_VERSION}`, "dim")}\n`,
   );
 
-  if (outcomes.some(({ solved }) => solved.kind === "unsupported")) return UNUSABLE;
+  if (outcomes.some(({ solved }) => solved.kind === "unsupported")) return TOOL_ERROR;
   return outcomes.some(({ solved }) => solved.kind === "rejected") ? FOUND : OK;
 };
 
@@ -474,17 +474,17 @@ export function run(
       return OK;
     }
     write(USAGE);
-    return args.command === undefined || args.command === "--help" ? OK : UNUSABLE;
+    return args.command === undefined || args.command === "--help" ? OK : TOOL_ERROR;
   } catch (error) {
     if (error instanceof UsageError || error instanceof ConfiguredProfileMissing) {
       write(`kzkt: ${error.message}\n`);
-      return UNUSABLE;
+      return TOOL_ERROR;
     }
     if (error instanceof FormatError) {
       write(`kzkt: ${error.message}\n`);
       return FOUND;
     }
     write(`kzkt: ${error instanceof Error ? error.message : String(error)}\n`);
-    return UNUSABLE;
+    return TOOL_ERROR;
   }
 }

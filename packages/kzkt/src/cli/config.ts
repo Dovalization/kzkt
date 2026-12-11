@@ -31,7 +31,7 @@ export type FailOn = z.infer<typeof FailOn>;
  * **A newer file fails too, and that is the correct half rather than the cost.**
  * When this build meets a key some later `kzkt` understands it cannot honour
  * it, and continuing would run a weaker gate than the file asks for — silently.
- * Refusing exits `UNUSABLE` rather than `FOUND`, which is the distinction
+ * Refusing exits `TOOL_ERROR` rather than `FOUND`, which is the distinction
  * `main.ts` opens with: the TOOL could not do its job, not "your design is
  * wrong". Telling the two apart in the MESSAGE needs a version line the file
  * does not have yet; scope-format-versions has that argument
