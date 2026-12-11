@@ -38,8 +38,9 @@ context.
 ## Decision
 
 One field, `owners`, says who owns a thing, on a node and on a group. A node with no
-`owners` takes the owners of the group that holds it. The group tag `ownership` goes. Format
-version 8 removes it, and its migration moves each tag into the `owners` of its group. The
+`owners` takes the owners of the nearest group around it that names owners. The group tag
+`ownership` goes. The format `kzkt/design@1` does not have it, and the conversion to that format
+moves each tag into the `owners` of its group. The
 rule `ownership.crosses-into-datastore` reads `owners`: an edge crosses an ownership
 boundary when the owners of its two ends are different.
 
@@ -47,17 +48,16 @@ boundary when the owners of its two ends are different.
 
 - **One answer to "who owns this".** The rule and the inspector read the same field, so a
   finding agrees with what the user typed.
-- **A design file changes.** A file that uses the tag `ownership` needs the migration of
-  format version 8. A reader of an older version keeps the file readable, and FORMAT.md §8
-  gives the rules for that.
-- **The migration must name an owner that the tag did not name.** The tag said "this group
-  is a team" and did not say which team. The migration takes the label of the group as the
-  owner. A group with no label gets its id. The notice of the migration names each group
+- **A design file changes.** A file that uses the tag `ownership` changes when `kzkt fmt`
+  converts it to `kzkt/design@1`. FORMAT.md §8 gives the steps of the conversion.
+- **The conversion must name an owner that the tag did not name.** The tag said "this group
+  is a team" and did not say which team. The conversion takes the label of the group as the
+  owner. A group with no label gets its id. The report of the conversion names each group
   that it filled, so that a user can correct the owner in the inspector. The product owner
   agreed to this on 2026-12-11.
 - **The rule needs an engine change.** Today the rule matches `crossesGroup: ownership`.
   It needs a condition on `owners`, which the matcher does not have yet. Until that lands,
-  the rule reads the tag, and the migration must not run before the rule can read the field.
+  the rule reads the tag, and the conversion must not run before the rule can read the field.
 - **Groups gain a field.** A group had a label, tags and members. It now also has `owners`,
   and the inspector shows it for a group as it does for a node.
 - **`CLAUDE.md` changes in a later step of Phase 61.** Its "Open, deliberately" entry on `Group.tags` and
