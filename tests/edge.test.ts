@@ -1,10 +1,10 @@
 import {
   attenuateResidual,
   combineFailures,
-  edgeContribution,
   edgeTimeoutRate,
   edgeWaitMs,
   getAmplification,
+  getEdgeBaseRps,
   getFanoutErrorRate,
   getResidualErrorRate,
   isWaitEligible,
@@ -334,7 +334,7 @@ describe("edgeContribution with a declared breaker", () => {
   const CIRCUIT_BREAKER = { errorThreshold: 0.5, openMs: 5000 };
 
   it("is unaffected when the breaker declares no open fraction", () => {
-    const withBreaker = edgeContribution(
+    const withBreaker = getEdgeBaseRps(
       edge({ circuitBreaker: CIRCUIT_BREAKER }),
       "default",
       100,
@@ -342,13 +342,13 @@ describe("edgeContribution with a declared breaker", () => {
       undefined,
       false,
     );
-    const withoutBreaker = edgeContribution(edge(), "default", 100, undefined, undefined, false);
+    const withoutBreaker = getEdgeBaseRps(edge(), "default", 100, undefined, undefined, false);
 
     expect(withBreaker).toBe(withoutBreaker);
   });
 
   it("removes exactly the asserted fraction from what reaches the target", () => {
-    const contribution = edgeContribution(
+    const contribution = getEdgeBaseRps(
       edge({ circuitBreaker: { ...CIRCUIT_BREAKER, openFraction: 0.3 } }),
       "default",
       100,
@@ -361,7 +361,7 @@ describe("edgeContribution with a declared breaker", () => {
   });
 
   it("sends nothing downstream once the breaker is asserted open 100% of the time", () => {
-    const contribution = edgeContribution(
+    const contribution = getEdgeBaseRps(
       edge({ circuitBreaker: { ...CIRCUIT_BREAKER, openFraction: 1 } }),
       "default",
       100,

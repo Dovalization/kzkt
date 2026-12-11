@@ -283,7 +283,7 @@ export function getEdgeReach(
  * reaches the target: the downstream service is offered `(1 − f)` of what this edge would
  * otherwise have sent it, `f` being asserted, not derived (invariant 1).
  */
-export function edgeContribution(
+export function getEdgeBaseRps(
   edge: Edge,
   segmentId: string,
   servedFromSource: number,
@@ -589,7 +589,7 @@ const edgeSegmentLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): Edg
   return [...ratesAt(flow.served, edge.from.node)]
     .filter(([segmentId]) => !edge.carries || edge.carries.includes(segmentId))
     .map(([segmentId, servedFromSource]) => {
-      const baseRps = edgeContribution(
+      const baseRps = getEdgeBaseRps(
         edge,
         segmentId,
         servedFromSource,

@@ -17,10 +17,10 @@ import {
 } from "./ceiling-search";
 import { capacityAt, chargedLoad, servedAt, servedRates } from "./design-index";
 import {
-  edgeContribution,
   edgeFailureRate,
   getAmplification,
   getEdgeAttempts,
+  getEdgeBaseRps,
   getEdgeRetryBudgetShare,
 } from "./edge";
 import { nextScaleAt, scaledReplicas } from "./node";
@@ -245,7 +245,7 @@ const edgeBase = (
 ): number => {
   const sourceEntry = designIndex.nodes.get(edge.from.node);
 
-  return edgeContribution(
+  return getEdgeBaseRps(
     edge,
     segmentId,
     sourceRate,

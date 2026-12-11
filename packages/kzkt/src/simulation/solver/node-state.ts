@@ -1,5 +1,5 @@
 import { ratesAt, type SegmentRates } from "./by-segment";
-import { edgeContribution } from "./edge";
+import { getEdgeBaseRps } from "./edge";
 import { toMean } from "./lognormal";
 import {
   type Capacity,
@@ -220,7 +220,7 @@ export const contributorsTo = (
         .map(([segmentId, rate]) => ({
           edgeId: edge.id,
           segmentId,
-          rps: edgeContribution(
+          rps: getEdgeBaseRps(
             edge,
             segmentId,
             rate,
