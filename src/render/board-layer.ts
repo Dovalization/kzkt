@@ -28,13 +28,13 @@ const getRamp = (value: number, low: number, high: number): number =>
 /**
  * How much a line dims with distance from what the camera is looking at.
  *
- * This replaces a depth fade that had stopped being able to fade. It read
- * `depthAt` and interpolated near-to-far brightness, which under a pitched
- * camera is not decoration — it is how a vanishing point reads as distance
- * rather than as a skewed rectangle. Square-on, `depthAt` returns ONE value for
- * every point on the ground plane, so `near` and `far` were equal and the whole
- * thing evaluated to its own `bright` argument on every line. Twenty lines of
- * machinery computing a constant.
+ * This replaces a depth fade that had stopped being able to fade. It
+ * interpolated near-to-far brightness by depth, which under a pitched camera is
+ * not decoration — it is how a vanishing point reads as distance rather than as
+ * a skewed rectangle. Square-on, every point on the ground plane has ONE depth,
+ * so `near` and `far` were equal and the whole thing evaluated to its own
+ * `bright` argument on every line. Twenty lines of machinery computing a
+ * constant.
  *
  * Distance from the FOCUS is the spatial quantity that still varies, and it is
  * honest about what it encodes: not how far away the board is — it is flat and

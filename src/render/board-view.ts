@@ -324,7 +324,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      */
 
     const placed = loop.design
-      ? buildRenderableNodes(loop.design, loop.components, projector, loop.solution)
+      ? buildRenderableNodes(loop.design, loop.components, loop.solution)
       : [];
 
     /*
@@ -335,7 +335,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * because nothing has been solved for a node that does not exist — so it
      * draws the way any unsolved node draws.
      */
-    const renderableHeldCard = toHeldCard(loop.heldCard, loop.components, projector);
+    const renderableHeldCard = toHeldCard(loop.heldCard, loop.components);
     const renderables = renderableHeldCard ? [...placed, renderableHeldCard] : placed;
 
     const byId = new Map(renderables.map((renderable) => [renderable.id, renderable]));
@@ -352,7 +352,6 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         state: undefined,
         autoscales: false,
         name: "",
-        depth: 0,
       });
 
     const toCandidates = (nodeId: string) => buildPortCandidates(loop, byId, nodeId);

@@ -1,7 +1,7 @@
 import { PALETTE } from "./theme";
 
 import type { RenderableNode } from "./graph-layer";
-import type { Point, Projector } from "@/board/projection";
+import type { Point } from "@/board/projection";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Container } from "pixi.js";
 
@@ -27,16 +27,11 @@ export const HELD_CARD_ID = "__placing";
 export const toHeldCard = (
   heldCard: { component: string; at: Point; isRefused: boolean } | undefined,
   components: ReadonlyMap<string, ComponentDefinition>,
-  projector: Projector,
 ): RenderableNode | undefined => {
   if (!heldCard) return undefined;
 
   const component = components.get(heldCard.component);
   if (!component) return undefined;
-
-  const depth = projector.depthAt(heldCard.at);
-  // Behind the camera, the same filter `buildRenderableNodes` applies to a real one.
-  if (depth <= 0) return undefined;
 
   return {
     id: HELD_CARD_ID,
@@ -46,7 +41,6 @@ export const toHeldCard = (
     replicas: 1,
     nominalRps: component.baseline.rpsPerReplica ?? 0,
     autoscales: false,
-    depth,
     state: undefined,
   };
 };

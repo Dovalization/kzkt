@@ -80,8 +80,6 @@ export interface Point {
 
 export interface Projector {
   project: (world: Point, height?: number) => Point;
-  /** Distance along the view axis. Larger is farther away. */
-  depthAt: (world: Point, height?: number) => number;
   /** Screen pixels per world unit at that point — for line widths and hit radii. */
   getScaleAt: (world: Point, height?: number) => number;
   /**
@@ -145,7 +143,6 @@ export const buildProjector = (camera: Camera, screen: ScreenSize): Projector =>
 
   return {
     project,
-    depthAt: (_world, height = 0) => getDepthAt(height),
     getScaleAt: (_world, height = 0) => focal / getDepthAt(height),
     unprojectAt,
     unproject: (screenPoint) => unprojectAt(screenPoint, 0),

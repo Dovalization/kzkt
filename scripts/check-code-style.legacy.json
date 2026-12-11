@@ -371,9 +371,6 @@
     "src/board/node-figures.ts": {
       "description": 1
     },
-    "src/board/projection.ts": {
-      "depthAt": 1
-    },
     "src/board/store.ts": {
       "frame": 1
     },

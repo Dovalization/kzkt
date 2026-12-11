@@ -521,7 +521,7 @@ export function pickAt(
     ? getCandidateHitRadius(projector, world)
     : getPortHitRadius(projector, world);
 
-  const nearestNode = buildPlacedNodes(design).reduce<{ hit: Hit; depth: number } | undefined>(
+  const nearestNode = buildPlacedNodes(design).reduce<Hit | undefined>(
     (nearest, { node, position }) => {
       const hit = pickInNode(
         node.id,
@@ -551,19 +551,14 @@ export function pickAt(
               : [],
         showing.isHolding === true ? getCandidateHitRadius(projector, world) : portHitRadius,
       );
-      if (!hit) return nearest;
-
-      const depth = projector.depthAt(position);
-      // Strictly nearer, so an equal depth prefers the later node.
-      if (nearest && nearest.depth < depth) return nearest;
-
-      return { hit, depth };
+      // The later node is drawn on top, so it wins the overlap.
+      return hit ?? nearest;
     },
     undefined,
   );
 
   // Nodes are drawn over edges, so they win the pointer over them too.
-  if (nearestNode) return nearestNode.hit;
+  if (nearestNode) return nearestNode;
 
   const approachedDot = findApproachedDot(
     design,

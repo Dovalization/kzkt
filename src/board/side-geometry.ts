@@ -124,24 +124,6 @@ export const getLatticeIndex = (
     : inRange - maxLatticeIndex;
 };
 
-/**
- * The inverse of `getLatticeIndex`: a coordinate on a side, back to the slot a FILE would name.
- *
- * Used where a dot has to say which port it is — the preview draws points and the release
- * has to write down which one the user dropped on.
- */
-export const getSlotAtOffset = (
-  span: { low: number; high: number },
-  side: "top" | "right" | "bottom" | "left",
-  offset: number,
-): number => {
-  const maxLatticeIndex = (getPortsPerSide(span) - 1) / 2;
-  const middle = (span.low + span.high) / 2;
-  const index = Math.round((offset - middle) / PORT_PITCH);
-
-  return side === "left" || side === "right" ? maxLatticeIndex - index : index + maxLatticeIndex;
-};
-
 /** Where one port sits along its side, in world units, from the slot a file names it by. */
 export const getPortOffset = (
   span: { low: number; high: number },

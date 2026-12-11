@@ -86,7 +86,6 @@ export interface RenderableNode {
    * the floor is not on the card. So the control goes and the count stays.
    */
   autoscales: boolean;
-  depth: number;
   /**
    * The solver's answer for this node, absent before the first solve. Handed
    * down with everything else rather than looked up here — this module reads no
@@ -104,56 +103,47 @@ export interface RenderableNode {
  *
  * `buildPlacedNodes` decides that order, by layer and then by document position, and
  * this passes it straight through. There WAS a far-to-near re-sort here, left
- * over from the pitched camera: square-on it sorted a constant, so it survived
- * as a stable no-op — and a no-op that silently outranks the layer the moment
- * anything makes depth vary again is worse than no sort at all.
+ * over from the pitched camera. Square-on it sorted a constant, and a no-op that
+ * could outrank the layer if depth ever varied again is worse than no sort.
  */
 export const buildRenderableNodes = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
-  projector: Projector,
   solution?: SolveResult,
 ): RenderableNode[] => {
-  return (
-    buildPlacedNodes(design)
-      .map(({ node, position }) => {
-        const state = solution?.nodes[node.id];
-        const waitedOnEdge =
-          state?.waitedOnEdgeId === undefined ? undefined : getEdge(design, state.waitedOnEdgeId);
-        const waitedOn = waitedOnEdge && getNode(design, waitedOnEdge.to.node);
-        const component = components.get(node.component);
-        // The SETTLED count, so a card never shows four while the solver ran
-        // forty-eight. Falls back to the declared one before a solve exists.
-        const replicas = state?.replicas ?? node.replicas;
-        const capacity = component && resolveCapacity(node, component);
-        const nominalRps =
-          capacity && !capacity.ceilingFromConcurrency ? capacity.rpsPerReplica * replicas : 0;
+  return buildPlacedNodes(design).map(({ node, position }) => {
+    const state = solution?.nodes[node.id];
+    const waitedOnEdge =
+      state?.waitedOnEdgeId === undefined ? undefined : getEdge(design, state.waitedOnEdgeId);
+    const waitedOn = waitedOnEdge && getNode(design, waitedOnEdge.to.node);
+    const component = components.get(node.component);
+    // The SETTLED count, so a card never shows four while the solver ran
+    // forty-eight. Falls back to the declared one before a solve exists.
+    const replicas = state?.replicas ?? node.replicas;
+    const capacity = component && resolveCapacity(node, component);
+    const nominalRps =
+      capacity && !capacity.ceilingFromConcurrency ? capacity.rpsPerReplica * replicas : 0;
 
-        return {
-          id: node.id,
-          position,
-          name: node.label,
-          component,
-          replicas,
-          nominalRps,
-          autoscales: node.autoscale !== undefined,
-          depth: projector.depthAt(position),
-          state,
-          ...(waitedOn
-            ? {
-                waitedOn: {
-                  id: waitedOn.id,
-                  name: waitedOn.label,
-                  component: components.get(waitedOn.component),
-                },
-              }
-            : {}),
-        };
-      })
-      // Behind the camera, so there is nothing to draw and `project` would put it
-      // on the wrong side of the vanishing point.
-      .filter((renderable) => renderable.depth > 0)
-  );
+    return {
+      id: node.id,
+      position,
+      name: node.label,
+      component,
+      replicas,
+      nominalRps,
+      autoscales: node.autoscale !== undefined,
+      state,
+      ...(waitedOn
+        ? {
+            waitedOn: {
+              id: waitedOn.id,
+              name: waitedOn.label,
+              component: components.get(waitedOn.component),
+            },
+          }
+        : {}),
+    };
+  });
 };
 
 /**
