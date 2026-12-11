@@ -1001,11 +1001,10 @@ finds in the prose of a tracked Markdown file. It ignores code, quotations and t
 `docs/adr`, `docs/roadmaps` and `docs/evidence`. A word that is wrong in one place only does not
 go here, because the check cannot see the place.
 
-| Use               | Do not use            | Where the pair comes from                   |
-| ----------------- | --------------------- | ------------------------------------------- |
-| traffic factor    | `traffic multiplier`  | The Simulation section, "Names that change" |
-| spare capacity    | `throughput headroom` | The Simulation section, "Names that change" |
-| capacity          | `throughput ceiling`  | The Simulation section, "Names that change" |
-| shed threshold    | `operating ceiling`   | The Simulation section, "Names that change" |
-| stretch factor    | `queueing factor`     | The Simulation section, "Names that change" |
-| latency objective | `latency budget`      | The Simulation section, "Names that change" |
+| Use            | Do not use            | Where the pair comes from                   |
+| -------------- | --------------------- | ------------------------------------------- |
+| traffic factor | `traffic multiplier`  | The Simulation section, "Names that change" |
+| spare capacity | `throughput headroom` | The Simulation section, "Names that change" |
+| capacity       | `throughput ceiling`  | The Simulation section, "Names that change" |
+| shed threshold | `operating ceiling`   | The Simulation section, "Names that change" |
+| stretch factor | `queueing factor`     | The Simulation section, "Names that change" |
