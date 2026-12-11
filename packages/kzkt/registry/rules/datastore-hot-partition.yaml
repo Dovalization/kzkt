@@ -68,4 +68,4 @@ supersededBy:
 # corpus already rejected for that field. Phase 13.
 fix:
   field: replicas
-  valueFrom: { kind: capacityForUtilisation }
+  valueFrom: { kind: replicasForUtilisation }

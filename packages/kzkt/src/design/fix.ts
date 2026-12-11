@@ -399,12 +399,12 @@ const requireEdgeSubject = (
  * Phase 13 has the derivation, and why capacity can never clear
  * the `skewPenalty` conjunct.
  */
-const getCapacityForUtilisation = (context: FixContext): CapacityFix => {
+const getReplicasForUtilisation = (context: FixContext): CapacityFix => {
   const { rule, subject, design, components, solution } = context;
 
   if (subject.kind !== "node") {
     throw new Error(
-      `resolveFix: "${rule.id}"'s capacityForUtilisation value source needs a node subject`,
+      `resolveFix: "${rule.id}"'s replicasForUtilisation value source needs a node subject`,
     );
   }
   const node = getNode(design, subject.id);
@@ -644,8 +644,8 @@ const getFixedCapacity = (
   valueFrom: NonNullable<Fix["valueFrom"]>,
 ): CapacityFix => {
   switch (valueFrom.kind) {
-    case "capacityForUtilisation":
-      return getCapacityForUtilisation(context);
+    case "replicasForUtilisation":
+      return getReplicasForUtilisation(context);
     case "capacityForTimeoutRate":
       return getCapacityForTimeoutRate(context);
     case "capacitySearch":

@@ -71,7 +71,7 @@ supersededBy:
   - solve.sync-cycle-latency-unbounded
 
 # No `fix`, for the reason `queue.consumer-cannot-keep-up` states: the repair is
-# capacity on the target, `capacityForUtilisation` needs a NODE subject and this
+# capacity on the target, `replicasForUtilisation` needs a NODE subject and this
 # names an edge, and the other two value sources invert a numeric boundary this
 # rule does not state — it matches on `status`, which is a word. The two other
 # repairs the explain names are trades rather than corrections, and a fix button
