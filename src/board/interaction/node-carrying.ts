@@ -88,5 +88,5 @@ export const createNodeCarrying = ({
     design.getState().dispatch({ op: "batch", label, commands: moves }, label);
   };
 
-  return { dragNodes, releaseCarry: releaseCarry };
+  return { dragNodes, releaseCarry };
 };
