@@ -470,7 +470,6 @@
       "unreachedSegmentIds": 1
     },
     "packages/kzkt/src/simulation/solver/edge.ts": {
-      "attemptMultiplier": 1,
       "attemptWeightedTimeoutRate": 1,
       "breakerOpenFraction": 1,
       "criticalEdges": 1,

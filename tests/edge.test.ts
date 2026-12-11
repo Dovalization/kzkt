@@ -1,11 +1,11 @@
 import {
-  attemptMultiplier,
   attenuateResidual,
   combineFailures,
   edgeContribution,
   edgeTimeoutRate,
   edgeWaitMs,
   fanoutAmplifiedFailure,
+  getAmplification,
   isWaitEligible,
   residualFailure,
 } from "kzkt/simulation/solver/edge";
@@ -68,18 +68,18 @@ describe("attempt multiplier", () => {
   it("is exactly 1 when the policy allows no retry", () => {
     // The identity the whole restructure rests on: an edge with no retry must
     // leave every existing number untouched.
-    expect(attemptMultiplier(0.9, 1)).toBe(1);
-    expect(attemptMultiplier(0.9, 0)).toBe(1);
+    expect(getAmplification(0.9, 1)).toBe(1);
+    expect(getAmplification(0.9, 0)).toBe(1);
   });
 
   it("is exactly 1 when nothing is failing, however generous the budget", () => {
-    expect(attemptMultiplier(0, 5)).toBe(1);
+    expect(getAmplification(0, 5)).toBe(1);
   });
 
   it("follows the geometric series", () => {
     // Three attempts at a 50% failure rate: 1 + 0.5 + 0.25.
-    expect(attemptMultiplier(0.5, 3)).toBeCloseTo(1.75, 9);
-    expect(attemptMultiplier(0.1, 2)).toBeCloseTo(1.1, 9);
+    expect(getAmplification(0.5, 3)).toBeCloseTo(1.75, 9);
+    expect(getAmplification(0.1, 2)).toBeCloseTo(1.1, 9);
   });
 
   /**
@@ -88,15 +88,15 @@ describe("attempt multiplier", () => {
    * limit needs a cycle, where each pass multiplies again.
    */
   it("is bounded by the attempt budget, however bad it gets", () => {
-    expect(attemptMultiplier(0.999, 3)).toBeLessThanOrEqual(3);
-    expect(attemptMultiplier(1, 3)).toBe(3);
+    expect(getAmplification(0.999, 3)).toBeLessThanOrEqual(3);
+    expect(getAmplification(1, 3)).toBe(3);
   });
 
   it("stays finite as the failure rate approaches certainty", () => {
     // The closed form divides by (1 − p), which blows up long before p is
     // exactly 1. Every one of these must be a real number.
     [0.9, 0.99, 0.999, 0.999999, 1 - 1e-12, 1].forEach((probability) => {
-      const multiplier = attemptMultiplier(probability, 4);
+      const multiplier = getAmplification(probability, 4);
 
       expect(Number.isFinite(multiplier)).toBe(true);
       expect(multiplier).toBeGreaterThan(0);
@@ -106,7 +106,7 @@ describe("attempt multiplier", () => {
 
   it("rises with the failure rate, never falls", () => {
     const rates = [0, 0.2, 0.4, 0.6, 0.8, 0.95, 1];
-    const multipliers = rates.map((rate) => attemptMultiplier(rate, 3));
+    const multipliers = rates.map((rate) => getAmplification(rate, 3));
 
     multipliers.forEach((multiplier, index) => {
       if (index === 0) return;
@@ -160,7 +160,7 @@ describe("a retry budget", () => {
   const ATTEMPT_COUNTS = [1, 2, 3, 4, 5, 8, 13, 50];
 
   it("changes nothing when absent — every existing figure is this arm", () => {
-    expect(attemptMultiplier(0.5, 3, undefined)).toBe(attemptMultiplier(0.5, 3));
+    expect(getAmplification(0.5, 3, undefined)).toBe(getAmplification(0.5, 3));
     expect(residualFailure(0.5, 3, undefined)).toBe(residualFailure(0.5, 3));
   });
 
@@ -168,19 +168,19 @@ describe("a retry budget", () => {
     // At p = 0.1 with two attempts the multiplier is 1.1, so retries are 10% of
     // base and a 25% budget is never reached. A budget does not refuse retries
     // below its own ratio — that is what makes it a budget rather than a cap.
-    expect(attemptMultiplier(0.1, 2, 0.25)).toBeCloseTo(1.1, 9);
+    expect(getAmplification(0.1, 2, 0.25)).toBeCloseTo(1.1, 9);
     expect(residualFailure(0.1, 2, 0.25)).toBeCloseTo(0.01, 9);
   });
 
   it("holds the multiplier at exactly 1 + budget once it binds", () => {
     // p = 0.5, three attempts: the unbudgeted multiplier is 1.75, so retries
     // are 75% of base. A 20% budget permits 0.2/0.75 of requests their retries.
-    expect(attemptMultiplier(0.5, 3, 0.2)).toBeCloseTo(1.2, 9);
-    expect(attemptMultiplier(0.9, 5, 0.1)).toBeCloseTo(1.1, 9);
+    expect(getAmplification(0.5, 3, 0.2)).toBeCloseTo(1.2, 9);
+    expect(getAmplification(0.9, 5, 0.1)).toBeCloseTo(1.1, 9);
   });
 
   it("is a policy that never retries at zero, not a missing value", () => {
-    expect(attemptMultiplier(0.5, 3, 0)).toBe(1);
+    expect(getAmplification(0.5, 3, 0)).toBe(1);
     // And the failure rate is the single-attempt one, because that is what
     // never retrying means.
     expect(residualFailure(0.5, 3, 0)).toBeCloseTo(0.5, 9);
@@ -205,8 +205,8 @@ describe("a retry budget", () => {
     const drift = RATES.flatMap((probability) =>
       ATTEMPT_COUNTS.flatMap((attempts) => [
         ...(Object.is(
-          attemptMultiplier(probability, attempts, undefined),
-          attemptMultiplier(probability, attempts),
+          getAmplification(probability, attempts, undefined),
+          getAmplification(probability, attempts),
         )
           ? []
           : [`multiplier at p=${probability} n=${attempts}`]),
@@ -229,9 +229,9 @@ describe("a retry budget", () => {
     // between the fully-retried `p^N` and the un-retried `p`. A budget can only
     // move both numbers toward "did not retry".
     const violationsAt = (probability: number, attempts: number, budget: number): string[] => {
-      const multiplier = attemptMultiplier(probability, attempts, budget);
+      const multiplier = getAmplification(probability, attempts, budget);
       const residual = residualFailure(probability, attempts, budget);
-      const unbudgetedMultiplier = attemptMultiplier(probability, attempts);
+      const unbudgetedMultiplier = getAmplification(probability, attempts);
       const unbudgetedResidual = residualFailure(probability, attempts);
       const at = `p=${probability} n=${attempts} b=${budget}`;
 
@@ -270,8 +270,8 @@ describe("a retry budget", () => {
     const budget = 0.3;
 
     const permitted =
-      (attemptMultiplier(probability, attempts, budget) - 1) /
-      (attemptMultiplier(probability, attempts) - 1);
+      (getAmplification(probability, attempts, budget) - 1) /
+      (getAmplification(probability, attempts) - 1);
     const byHand = permitted * probability ** attempts + (1 - permitted) * probability;
 
     expect(residualFailure(probability, attempts, budget)).toBeCloseTo(byHand, 12);

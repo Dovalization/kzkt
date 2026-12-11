@@ -117,7 +117,7 @@ export const getRetriedShare = (
  * `retryBudgetShare` caps it lower still, and is the whole of what honouring
  * `RetryPolicy.budget` costs on the load side — see `retriedFraction`.
  */
-export function attemptMultiplier(
+export function getAmplification(
   failureRate: number,
   attempts: number,
   retryBudgetShare?: number,
@@ -442,7 +442,7 @@ export const edgeWaitByQuantile = (
 
   const hasShedFallback = edge.fallback === "shed";
   const permitted = getRetriedShare(
-    attemptMultiplier(failureRate, attempts),
+    getAmplification(failureRate, attempts),
     edgeRetryBudget(edge, segmentId),
   );
 
@@ -628,7 +628,7 @@ const edgeSegmentLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): Edg
         baseRps,
         attemptedRps:
           baseRps *
-          attemptMultiplier(
+          getAmplification(
             failure,
             edgeAttempts(edge, segmentId),
             edgeRetryBudget(edge, segmentId),
