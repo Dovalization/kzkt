@@ -43,7 +43,7 @@ const GIT_ENDPOINTS = ["info/refs", "git-upload-pack", "git-receive-pack"];
  * smuggles a second URL past the host check; an endpoint that is not git's
  * turns this into a general-purpose authenticated proxy for the whole host.
  */
-export const upstreamUrl = (segments: readonly string[], search: string): URL | undefined => {
+export const buildUpstreamUrl = (segments: readonly string[], search: string): URL | undefined => {
   if (segments.length < 3) return undefined;
 
   const [host, ...rest] = segments;
@@ -96,7 +96,7 @@ export const upstreamUrl = (segments: readonly string[], search: string): URL | 
  * There is one client — `isomorphic-git`, sending a `Uint8Array`, which `fetch`
  * always gives a length — so the restriction is real and currently free.
  */
-export const withinSizeCap = (contentLength: string | null, hasBody: boolean): boolean => {
+export const isWithinSizeCap = (contentLength: string | null, hasBody: boolean): boolean => {
   if (contentLength === null) return !hasBody;
 
   const bytes = Number(contentLength);
@@ -105,7 +105,7 @@ export const withinSizeCap = (contentLength: string | null, hasBody: boolean): b
 
 export interface RateLimiter {
   /** Whether this caller may make another request now. Records it if so. */
-  allow: (key: string, now: number) => boolean;
+  allow: (key: string, nowMs: number) => boolean;
 }
 
 /**
@@ -125,16 +125,16 @@ export const createRateLimiter = (limit: number, windowMs: number): RateLimiter 
   const seen = new Map<string, { count: number; until: number }>();
 
   return {
-    allow: (key, now) => {
+    allow: (key, nowMs) => {
       const window = seen.get(key);
 
-      if (window === undefined || now >= window.until) {
-        seen.set(key, { count: 1, until: now + windowMs });
+      if (window === undefined || nowMs >= window.until) {
+        seen.set(key, { count: 1, until: nowMs + windowMs });
 
         // Swept on write rather than on a timer: a timer is ambient state the
         // tests would have to control, and the map only grows when somebody is
         // using it.
-        for (const [each, held] of seen) if (now >= held.until) seen.delete(each);
+        for (const [each, held] of seen) if (nowMs >= held.until) seen.delete(each);
 
         return true;
       }

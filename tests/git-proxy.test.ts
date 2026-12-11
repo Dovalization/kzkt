@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildUpstreamUrl,
   createRateLimiter,
+  isWithinSizeCap,
   MAX_BODY_BYTES,
-  upstreamUrl,
-  withinSizeCap,
 } from "@/git-provider/git-proxy";
 
 /**
@@ -15,7 +15,7 @@ import {
  * named in its own URL earns that. Phase 39.5, Step 0.
  */
 
-const refs = (host: string, ...rest: string[]) => upstreamUrl([host, ...rest], "");
+const refs = (host: string, ...rest: string[]) => buildUpstreamUrl([host, ...rest], "");
 
 describe("what the proxy will forward", () => {
   it("builds the upstream URL for git's two endpoints", () => {
@@ -32,7 +32,8 @@ describe("what the proxy will forward", () => {
 
   it("carries the query, which is where the service name lives", () => {
     expect(
-      upstreamUrl(["github.com", "o", "r.git", "info", "refs"], "?service=git-upload-pack")?.href,
+      buildUpstreamUrl(["github.com", "o", "r.git", "info", "refs"], "?service=git-upload-pack")
+        ?.href,
     ).toBe("https://github.com/o/r.git/info/refs?service=git-upload-pack");
   });
 
@@ -71,8 +72,8 @@ describe("what the proxy will forward", () => {
   });
 
   it("refuses a path too short to name a repository", () => {
-    expect(upstreamUrl(["github.com"], "")).toBeUndefined();
-    expect(upstreamUrl([], "")).toBeUndefined();
+    expect(buildUpstreamUrl(["github.com"], "")).toBeUndefined();
+    expect(buildUpstreamUrl([], "")).toBeUndefined();
   });
 
   /*
@@ -90,18 +91,18 @@ describe("what the proxy will forward", () => {
 
 describe("the size cap", () => {
   it("passes a request with no body", () => {
-    expect(withinSizeCap(null, false)).toBe(true);
+    expect(isWithinSizeCap(null, false)).toBe(true);
   });
 
   it("passes a packfile under the cap and refuses one over it", () => {
-    expect(withinSizeCap(String(MAX_BODY_BYTES), true)).toBe(true);
-    expect(withinSizeCap(String(MAX_BODY_BYTES + 1), true)).toBe(false);
+    expect(isWithinSizeCap(String(MAX_BODY_BYTES), true)).toBe(true);
+    expect(isWithinSizeCap(String(MAX_BODY_BYTES + 1), true)).toBe(false);
   });
 
   /* A header somebody wrote by hand, rather than one a git client sent. */
   it("refuses a length that is not a length", () => {
-    expect(withinSizeCap("nonsense", true)).toBe(false);
-    expect(withinSizeCap("-1", true)).toBe(false);
+    expect(isWithinSizeCap("nonsense", true)).toBe(false);
+    expect(isWithinSizeCap("-1", true)).toBe(false);
   });
 
   /*
@@ -111,7 +112,7 @@ describe("the size cap", () => {
    * HTTP parser enforces.
    */
   it("refuses a body that declares no length", () => {
-    expect(withinSizeCap(null, true)).toBe(false);
+    expect(isWithinSizeCap(null, true)).toBe(false);
   });
 });
 

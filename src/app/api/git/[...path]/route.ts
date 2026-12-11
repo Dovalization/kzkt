@@ -3,10 +3,10 @@ import "server-only";
 import { z } from "zod";
 
 import {
+  buildUpstreamUrl,
   createRateLimiter,
+  isWithinSizeCap,
   type ProxyRefusal,
-  upstreamUrl,
-  withinSizeCap,
 } from "@/git-provider/git-proxy";
 import { connectionByHost } from "@/git-provider/storage/connections";
 import { auth } from "@/shared/infra/auth";
@@ -67,9 +67,9 @@ const forward = async (request: Request, raw: unknown): Promise<Response> => {
   if (!limiter.allow(session.user.id, Date.now())) return refuse("too-many-requests");
 
   const hasBody = request.method === "POST";
-  if (!withinSizeCap(request.headers.get("content-length"), hasBody)) return refuse("too-large");
+  if (!isWithinSizeCap(request.headers.get("content-length"), hasBody)) return refuse("too-large");
 
-  const url = upstreamUrl(parsed.data.path, new URL(request.url).search);
+  const url = buildUpstreamUrl(parsed.data.path, new URL(request.url).search);
   if (!url) return refuse("not-git");
 
   /*
