@@ -267,7 +267,7 @@ The product owner decided each one on 2026-12-07. On 2026-12-10, a key that is a
 migration reads the old keys. A key that only the registry uses changes with the code, and needs
 no migration, for example `shedAbove` and `baseErrorRate`.
 
-The interview of 2026-12-11 added the last three rows. A renamed rule id stays readable, and
+The interviews of 2026-12-11 added the last five rows. A renamed rule id stays readable, and
 the reader says that it changed. The rule id `spof.single-instance-store` keeps its name.
 
 | Today                            | Becomes                               | Where                     |
@@ -283,6 +283,8 @@ the reader says that it changed. The rule id `spof.single-instance-store` keeps 
 | `rate:`                          | `traffic:`                            | A request class           |
 | `sync.no-timeout-into-saturated` | `sync.without-timeout-into-saturated` | A rule id                 |
 | `fanout.into-loaded-dependency`  | `fan-out.into-loaded-dependency`      | A rule id                 |
+| `via`                            | `waypoints`                           | The route of an edge      |
+| "node"                           | `nodeId`                              | An end of an edge         |
 
 These keys follow the rules already: `replicas`, `concurrency`, `errorRate`, `hitRate`, `keySkew`,
 `partitions`, `fanout`, `attempts`, `halfOpenProbes`, `timeoutMs`, `networkMs`, `serviceTimeP50Ms`,
@@ -547,9 +549,274 @@ The column "Plan" has the meaning that it has in the Registry section.
 - **"Snapshot" had three meanings.** What a Git provider lists, a connection with no credential,
   and a local state. Only the local state keeps the word.
 
+## Board
+
+Six tables, one for each subject. A term is in one table, and the other tables use it. The
+product owner decided the names of this section in interviews on 2026-12-11.
+
+A length on the board is in world units, and its name has no suffix for the unit. A number whose
+name ends in a word of the row "world unit" is a length in world units. A length on the screen
+is in pixels, and its name ends in `Px`. "Card" is a word of the code only. The screen says
+"node".
+
+### Nodes and cards
+
+| Term      | Standard term | Meaning                                                                                                                      | In code                                                                                                                                                   | On screen                                             | Unit  |
+| --------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ----- |
+| node      | Same          | One component in the design, with its id and its params                                                                      | `NodeInstance`, `nodeId`                                                                                                                                  | "node", in the menu, the undo labels and the refusals | —     |
+| label     | —             | The text that a user gives a node or an edge, which the board shows beside it. It is never "name"                            | the key `label`, `getLabelPoint`, `LABEL_WIDTH`, `LABEL_HEIGHT`, `labelHeight`, `labelPad`, `waitedOnLabel`                                               | the text above a node                                 | —     |
+| card      | —             | The square that the board draws for a node, 192 by 192 world units, with its centre at the position of the node              | `CARD_SIZE`, `getCardBounds`, `isOnCard`                                                                                                                  | "node"                                                | world |
+| stack     | —             | The copies of a card that the board draws behind it, one for each replica after the first, to a limit                        | `getStackCount`, `getStackedCardBounds`                                                                                                                   | —                                                     | count |
+| extent    | —             | The area that a node fills on the board: its card, its label above the card and its badge row below the card                 | `extentByNode`, `getExtentBounds`, `getExtentSize`, `nearExtents`, `buildExtentsAround`, `extents`, `getDesignExtentBounds`                               | —                                                     | world |
+| bounds    | bounding box  | The last word of a name that holds a rectangle, as in `getCardBounds`. It is not a term of its own                           | `WorldRect`, the suffix `Bounds`                                                                                                                          | —                                                     | world |
+| badge     | Same          | A small disc that shows a state: the status of a node, or a finding or an asynchronous call on an edge. It is never a "mark" | `StatusBadge`, `EdgeBadgeKind`, `BadgeLevel`, `getBadgeLevel`, `EDGE_BADGE_RADIUS`, `findEdgeBadgeAt`, `getEdgeBadgeCentre`, `FAULT_BADGES`, `edgeBadges` | a tooltip, with no word                               | —     |
+| badge row | —             | The row of status badges below a card, in groups                                                                             | `BADGE_ROW`, `StatusBadgeRow`, `badgeGroupCounts`, `BADGE_GAP`, `BADGE_PITCH`, the hit kind `"badgeGroup"`                                                | —                                                     | world |
+
+### Ports and ends
+
+| Term           | Standard term      | Meaning                                                                                                            | In code                                                                                                                   | On screen                                     | Unit  |
+| -------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ----- |
+| side           | port side (ELK)    | One of the four sides of a card: top, right, bottom or left                                                        | `EdgeSide`, `getFacingSide`, `getNearestSide`, `getPortsPerSide`                                                          | —                                             | —     |
+| side tests     | —                  | The two tests of a side: top or bottom, and left or right                                                          | `isTopOrBottom`, `isLeftOrRight`                                                                                          | —                                             | —     |
+| panel side     | —                  | The side of a mark where its hover panel opens. It is not a side of a card                                         | `PanelSide`, `panelSide`                                                                                                  | —                                             | —     |
+| port           | Same (ELK)         | A fixed place on a side of a card where an edge end can attach. The next port is one grid step away                | `PORT_PITCH`, `PORT_INSET`, the hit kind `"port"`, `findApproachedPort`                                                   | "ports", in the edge panel                    | —     |
+| slot           | —                  | The index of a port on its side, in reading order, as a design file writes it                                      | the key `slot`, `EdgeSlot`, `getSlotAtOffset`                                                                             | —                                             | count |
+| offset         | —                  | A world coordinate along a side of a card, and nothing else                                                        | `getPortOffset`, `getPointAtOffset`, `buildOffsetsAlong`, `buildAlignedOffsets`, `offsets`                                | —                                             | world |
+| lattice index  | —                  | The place of a port on its side, as a count of port pitches from the middle of the side                            | `getLatticeIndex`, `MAX_LATTICE_INDEX`, `latticeIndex`                                                                    | —                                             | count |
+| port key       | —                  | The string that names one port of a card by its side and its slot, for example "top:2"                             | the strings that `collectPinnedPorts` returns                                                                             | —                                             | —     |
+| port name      | —                  | The name of a port that a component declares in the registry. An edge end can name it                              | `portName`, `fromPortName`, `getOutPortName`, the key `port`                                                              | —                                             | —     |
+| dot            | —                  | The disc that Render draws for a port that a card offers                                                           | `DOT_RADIUS`, `canOfferPorts`                                                                                             | —                                             | world |
+| end            | source and target  | One of the two ends of an edge, from or to, and nothing else                                                       | `"from"`, `"to"`, the key `nodeId` of an end, the hit kind `"edgeEnd"`, `findEdgeEndAt`, `releaseEdgeEnd`                 | —                                             | —     |
+| end node       | —                  | The node at one end of an edge, as the board needs it: its position and its component                              | `EdgeEndNode`                                                                                                             | —                                             | —     |
+| end point      | —                  | The point where an end touches its card                                                                            | the fields `from` and `to` of `EdgeAttachment`                                                                            | —                                             | world |
+| fixed end      | —                  | The end that stays in its place while the user moves the other end                                                 | `fixedEnd`, `fixedEndNodeId`, `fixedEndSide`, `fixedEndPoint`                                                             | —                                             | —     |
+| candidate port | —                  | A port that a card offers while an edge end is in the air                                                          | `buildCandidatePorts`, `buildCandidatePortPoints`, `candidatePort`, `findNearestCandidatePort`, `CANDIDATE_HIT_RADIUS_PX` | —                                             | —     |
+| landing port   | —                  | The port that a released edge end lands on                                                                         | `landingPort`                                                                                                             | —                                             | —     |
+| pinned         | —                  | An end whose port the user chose. The board does not choose it again                                               | `isPinned`, `collectPinnedPorts`, `getPinnedPort`, `pinnedSide`                                                           | "ports: yours", and "automatic" if not pinned | —     |
+| stub           | —                  | The straight piece of an edge from its port to its first bend                                                      | `ORTHOGONAL_STUB`, `fromStub`, `toStub`, `STUB_PITCH`, `stubLengthByEnd`, `buildStubEnds`                                 | —                                             | world |
+| along          | —                  | A world coordinate along a side or a path                                                                          | `along`, `getAlongCoordinate`, `alongSpan`                                                                                | —                                             | world |
+| along share    | —                  | A position along a side or a segment, from 0 at its start to 1 at its end                                          | `alongShare`                                                                                                              | —                                             | share |
+| attachment     | edge section (ELK) | The shape that the board finds for one edge: its two end points, its two sides, its bends and its two stub lengths | `EdgeAttachment`, `buildEdgeAttachments`, `resolveEdgeAttachments`, `getEdgeAttachment`, `attachments`                    | —                                             | —     |
+
+### The path of an edge
+
+| Term           | Standard term    | Meaning                                                                                                     | In code                                                                                                                                         | On screen                     | Unit  |
+| -------------- | ---------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ----- |
+| route          | —                | The record in a design file that says how the board draws an edge: its two ends and its waypoints           | `EdgeRoute`, the key `routes`, `planResetEdgeRoute`, `getRouteAfterRelease`                                                                     | "Reset route"                 | —     |
+| path           | Same             | The line of points that an edge follows from its from end to its to end                                     | `buildEdgePath`, `getPointAlongPath`, `getPreviewPath`                                                                                          | —                             | world |
+| waypoint       | Same (draw.io)   | A point in the route of an edge that the path must go through. It stays until the user straightens the edge | the key `waypoints`, `waypoint`, `waypoints`, `hasWaypoints`, `findKeptWaypoints`, `findBendingWaypoints`, `waypointIndices`                    | "waypoints", with their count | world |
+| bend           | bend point (ELK) | A point where the drawn path of an edge turns. A waypoint gives one, or the board calculates one            | `bends`, `getDrawnBends`, `isBendBetween`, `buildBendCandidates`, `getClearBends`, `BendEnd`                                                    | —                             | world |
+| segment        | —                | A straight piece of the path of an edge, and nothing else                                                   | `getSegmentHandles`, `releaseSegment`, `getDistanceToSegment`, `segmentIndex`, `axis`                                                           | —                             | world |
+| segment handle | handle           | The bar in the middle of a segment that the user drags to move the segment                                  | `SegmentHandle`, `SEGMENT_HANDLE_RADIUS_PX`, `HANDLE_CLEARANCE_PX`, the hit kind `"edgeSegment"`, `findSegmentHandleAt`, `grabbedSegmentHandle` | —                             | px    |
+| end handle     | handle           | The disc or the square at an end of a selected edge that the user drags to move the end                     | `END_HANDLE_HIT_RADIUS_PX`, the hit kind `"edgeEnd"`, `edgeIdsWithHandles`                                                                      | —                             | px    |
+| corner         | —                | The rounded point that Render draws where a path bends, or a corner of a card or a group                    | `CORNER_RADIUS`, `GROUP_CORNER_RADIUS`, `buildBendEndAt`                                                                                        | —                             | world |
+| line           | line segment     | Two points as one value: the straight line from the first point to the second                               | `Line`, `toLine`, `line`                                                                                                                        | —                             | world |
+| lane           | —                | A coordinate that one segment of an edge holds, so that the next parallel segment stays one lane pitch away | `Lanes`, `toLane`, `claimLane`, `findLanesNear`, `LANE_PITCH`                                                                                   | —                             | world |
+| span           | interval         | An interval on one axis, from a minimum to a maximum, and nothing else                                      | `acrossSpan`, `alongSpan`, `buildSideSpan`, `min`, `max`                                                                                        | —                             | world |
+| call           | Same             | The kind of an edge in the edge panel: a sync call or an async call, as the Simulation section says         | the key `mode`                                                                                                                                  | "call"                        | —     |
+
+### The auto layout
+
+| Term         | Standard term         | Meaning                                                                                                 | In code                                                                                                           | On screen                        | Unit  |
+| ------------ | --------------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------- | ----- |
+| swimlane     | Same                  | One of the two horizontal strips that the auto layout puts each node in                                 | `buildSwimlaneByNode`, `swimlaneByKey`, `swimlanes`, `swimlaneOffset`, `hasSecondSwimlane`, `getSwimlaneBoundary` | —                                | —     |
+| request path | —                     | The swimlane of each node that nothing calls, and of each node that a node on the request path waits on | `REQUEST_PATH`, `isOnRequestPath`                                                                                 | —                                | —     |
+| background   | —                     | The swimlane of each other node                                                                         | `BACKGROUND`                                                                                                      | —                                | —     |
+| rank         | Same                  | The number of edges on the longest path to a node from a node that nothing calls                        | `buildRankByNode`, `rankByNode`, `getRankOf`, `rankByKey`                                                         | —                                | count |
+| column       | layer (Sugiyama, ELK) | The items at one rank in one swimlane                                                                   | `columns`, `columnByKey`, `inColumn`, `buildColumnKey`, `COLUMN_GAP`, `columnPitch`                               | —                                | —     |
+| dummy node   | long edge dummy (ELK) | An item that keeps a place for a long edge in each column that the edge goes through                    | `"dummyNode"`, `isDummyNode`, `getInnerUpperDummyNode`                                                            | —                                | —     |
+| pitch        | —                     | The distance from the centre of one column, row, port, lane or badge to the centre of the next          | `getPitchAt`, `PORT_PITCH`, `LANE_PITCH`, `columnPitch`, `BADGE_PITCH`, `FALLBACK_PITCH`                          | —                                | world |
+| gap          | Same                  | The distance from the edge of one thing to the edge of the next                                         | `COLUMN_GAP`, `ROW_GAP`, `BADGE_GAP`, `gap`                                                                       | —                                | world |
+| clearance    | —                     | The smallest gap that the board keeps between two extents                                               | `MIN_CLEARANCE`, `findCrowdings`                                                                                  | —                                | world |
+| padding      | Same (CSS)            | The space inside a box, between its edge and what it holds                                              | `GROUP_PADDING`, `SELECTION_BOUNDS_PADDING`                                                                       | —                                | world |
+| layer        | paint order           | The drawing order: of a node in a design file, and of the passes that Render draws                      | the key `layer`, `getLayer`, `planBringToFront`, `planSendToBack`, `planReorder`                                  | "Bring to Front", "Send to Back" | count |
+
+### The camera and the pointer
+
+| Term                     | Standard term  | Meaning                                                                                                                                           | In code                                                                                                                                                     | On screen                 | Unit      |
+| ------------------------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | --------- |
+| world                    | world space    | A position on the plane of the board, in world units                                                                                              | `WorldRect`, `Point`, `getSnappedWorldPoint`, `getWorldPointUnder`, `buildWorldQuad`, `unproject`, `fromWorldPoint`, `toWorldPoint`                         | —                         | world     |
+| world unit               | —              | The unit of a length on the board. A number whose name ends in one of these words is a length in world units, and its name has no suffix          | `X`, `Y`, `Width`, `Height`, `Gap`, `Radius`, `Rise`                                                                                                        | "units", in the snap step | world     |
+| screen                   | screen space   | A position on the canvas of the board, in pixels                                                                                                  | `ScreenRect`, `ScreenSize`, `screenSize`                                                                                                                    | —                         | px        |
+| pixel                    | Same           | The unit of a length on the screen. A name writes it as the suffix `Px`                                                                           | the suffix `Px`                                                                                                                                             | —                         | px        |
+| projector                | —              | The pair of functions between world and screen for one camera and one screen size                                                                 | `Projector`, `buildProjector`                                                                                                                               | —                         | —         |
+| camera                   | viewport       | The view of the board: its zoom, and the world point in its centre                                                                                | `Camera`, `focusX`, `focusY`                                                                                                                                | —                         | —         |
+| zoom                     | Same           | The screen pixels for each world unit                                                                                                             | `zoom`, `zoomCamera`                                                                                                                                        | —                         | —         |
+| zoom factor              | Same           | The number that multiplies the zoom in one step                                                                                                   | `ZOOM_STEP_FACTOR`, `getWheelZoomFactor`, `factor`                                                                                                          | —                         | ratio     |
+| zoom range               | —              | A range of zoom values, from a minimum to a maximum                                                                                               | `ZOOM_RANGE`, `SHAPE_TIER_ZOOM_RANGE`                                                                                                                       | —                         | —         |
+| wheel input              | —              | What the wheel of the mouse or a pinch on a trackpad says: a zoom or a pan                                                                        | `WheelInput`, `kind`                                                                                                                                        | —                         | px        |
+| snap step                | grid step      | The grid step that a moved node lands on                                                                                                          | `SNAP_STEPS`, `SnapStep`, `snapStep`, `GRID_STEP`, `FINEST_STEP`                                                                                            | "Snap to grid"            | world     |
+| hit radius               | —              | The distance from a target inside which the pointer picks it. A constant gives it in screen pixels. A function gives it in world units at a point | `PORT_HIT_RADIUS_PX`, `CANDIDATE_HIT_RADIUS_PX`, `END_HANDLE_HIT_RADIUS_PX`, `EDGE_HIT_RADIUS_PX`, `getCandidateHitRadius`, `getEdgeHitRadius`, `hitRadius` | —                         | px, world |
+| reveal distance          | —              | The pointer distance at which the board starts to show the ports of a card                                                                        | `REVEAL_DISTANCE_PX`, `isWithinRevealDistance`                                                                                                              | —                         | px        |
+| release distance         | —              | The pointer distance at which the board stops showing the ports of a card                                                                         | `RELEASE_DISTANCE_PX`                                                                                                                                       | —                         | px        |
+| move threshold           | drag threshold | The pointer distance under which a press and a release are a click and not a move                                                                 | `MOVE_THRESHOLD_PX`                                                                                                                                         | —                         | px        |
+| search limit             | —              | The largest count that a search tries. Its name starts with `MAX`                                                                                 | `MAX_LATTICE_INDEX`, `MAX_CROSS_LANE_STEPS`                                                                                                                 | —                         | count     |
+| hover                    | Same           | What the pointer is on: a node, an edge, a badge, a port or an edge badge                                                                         | `Hovered`, `hovered`, `getHoveredNodeId`, `hoveredNodeId`, `isSameHovered`, `setHovered`                                                                    | —                         | —         |
+| pick                     | hit testing    | To find the item under a screen point, in world space                                                                                             | `pickAt`, `pickInNode`, `Hit`                                                                                                                               | —                         | —         |
+| start and current point  | —              | The screen point where a drag started, and the screen point of the pointer now                                                                    | `startScreenPoint`, `currentScreenPoint`, `lastScreenPoint`                                                                                                 | —                         | px        |
+| fixed and held end point | —              | The world points of the fixed end and of the held end of the line that a gesture draws                                                            | `fixedEndPoint`, `heldEndPoint`, `grabbedPoint`                                                                                                             | —                         | world     |
+
+### Gestures and selection
+
+| Term             | Standard term     | Meaning                                                                                  | In code                                                                                     | On screen                       | Unit  |
+| ---------------- | ----------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------- | ----- |
+| board mode       | —                 | What the board lets the user change: the layout of the design, or its numbers            | `BoardMode`, `isLayoutMode`                                                                 | "Layout", "Edit"                | —     |
+| gesture          | —                 | The action of the pointer that is in progress, as a pan, a move, a new edge or a marquee | `Gesture`, `MoveGesture`                                                                    | —                               | —     |
+| move             | Same              | The gesture that moves the selected nodes as one                                         | the kind `"move"`, `MoveGesture`, `moveNodes`, `releaseMove`, `planNodeMove`, `MoveDesign`  | "moved node", in the undo label | —     |
+| placement        | —                 | The gesture that holds a new component from the palette until the user puts it down      | the kind `"placement"`, `PlacementSource`, `sourceComponent`, `sourcePoint`, `palettePoint` | —                               | —     |
+| release          | —                 | To let go of the pointer, which ends a gesture                                           | `releaseNewEdge`, `releaseEdgeEnd`, `releaseMove`, `releaseSegment`                         | —                               | —     |
+| landing          | —                 | Where a release puts a thing: a node, an edge end or a new component                     | `Landing`, `buildLandingPositions`, `findLandingUnder`, `landsAt`, `getLandingSpot`         | —                               | world |
+| held             | —                 | A node or an edge end that the user has in hand, which moves with the pointer            | `heldEdgeId`, `heldEndPoint`, `isHoldingSomething`                                          | "in your hand"                  | —     |
+| pending          | rubber band       | The line from the fixed end to the pointer while a new edge or a moved end is in the air | `PendingConnection`, `PendingEnd`, `withPendingEnd`                                         | —                               | —     |
+| provisional      | —                 | The design that the board draws during a drag, as the release will make it               | `provisional`, `withProvisionalRoute`                                                       | —                               | —     |
+| phantom          | —                 | The place of a held end over open board, where no port is near                           | `phantom`                                                                                   | —                               | —     |
+| candidate node   | —                 | The one node that offers its ports while an edge end is in the air                       | `candidateNodeId`, `findCandidateNodeAt`, `getCandidateNode`                                | —                               | —     |
+| target           | —                 | What a click or a hit picks, and the component at the to end of a new edge               | `getTargetScale`, `ClickTarget`, `targetComponent`                                          | —                               | —     |
+| selection        | Same              | The selected nodes, edges and groups, as one record                                      | `Selection`, `selectedNodeIds`, `selectedEdgeIds`, `selectedGroupIds`, `shouldToggle`       | "Select all"                    | —     |
+| selection bounds | bounding box      | The rectangle around a selection of more than one node                                   | `getSelectionBounds`, `isInsideSelectionBounds`, `SELECTION_BOUNDS_PADDING`                 | —                               | world |
+| marquee          | marquee selection | The rectangle that the user drags on open board to select the nodes in it                | `marquee`, `findNodesInScreenRect`                                                          | —                               | px    |
+| traffic sweep    | —                 | A run of the traffic factor from one value to another, at the steps of the slider        | `TrafficSweepOptions`, `fromTrafficFactor`, `toTrafficFactor`, `trafficFactorStep`          | "sweep"                         | ratio |
+| flow animation   | —                 | The dashes that move along each edge. They do not start or stop a solve                  | `isAnimating`, `setAnimating`                                                               | "flow animation"                | —     |
+
+### Project terms, and why
+
+| Term         | The term of the field | Why the glossary keeps its own term                                                                                                                            |
+| ------------ | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| card         | node                  | The node is a part of the design. The card is what the board draws, and its extent and its badges are not part of the node. Only the code says "card"          |
+| column       | layer                 | On the board, a layer is the drawing order. The column of the auto layout is the layer of a layered graph                                                      |
+| request path | —                     | Diagramming has no standard name for a main swimlane. The request path is each node that a caller waits on, which is more than the critical path of the solver |
+| line         | line segment          | A segment is only a straight piece of the path of an edge                                                                                                      |
+
+### Names that change
+
+The column "Plan" has the meaning that it has in the Registry section.
+
+| Today                                                                                       | Becomes                                                                  | Plan |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ---- |
+| the key `via`, of a route                                                                   | the key `waypoints`, in format version 8, with a migration               | 7    |
+| "node", the key of an edge end                                                              | the key `nodeId`, in format version 8, with a migration                  | 7    |
+| "bends", the edge panel row                                                                 | "waypoints"                                                              | 7    |
+| "mode", the edge panel row                                                                  | "call"                                                                   | 7    |
+| "retry", the edge panel row                                                                 | "attempts"                                                               | 7    |
+| "card", in the refusals and in "still in your hand"                                         | "node", as "No room there — that node would sit on another"              | 7    |
+| "fixed the edge", the undo label                                                            | "moved an edge end"                                                      | 7    |
+| "dissolved", the undo label                                                                 | "ungrouped"                                                              | 7    |
+| "shedAbove", in the text of the status "shedding"                                           | "shed threshold"                                                         | 7    |
+| `declaredBends`, `hasDeclaredBends`, `findKeptDeclaredBends`, `findBendingViaPoints`        | `waypoints`, `hasWaypoints`, `findKeptWaypoints`, `findBendingWaypoints` | 8    |
+| "via", for the bends that the board calculates, in `EdgeSides`                              | `bends`                                                                  | 8    |
+| "ends", for the indices of the waypoints that a segment gesture holds                       | `waypointIndices`                                                        | 8    |
+| "turns", for the bends of a path                                                            | `bends`                                                                  | 8    |
+| `anchors`                                                                                   | `attachments`                                                            | 8    |
+| "anchor", in `PendingEnd`                                                                   | `fixedEnd`                                                               | 8    |
+| `anchorNode`, `anchorSide`                                                                  | `fixedEndNodeId`, `fixedEndSide`                                         | 8    |
+| "anchor", for a candidate port in `picking.ts`                                              | `candidatePort`                                                          | 8    |
+| "anchor", for the port that a release lands on in `viewport-controls.ts`                    | `landingPort`                                                            | 8    |
+| the file `edge-anchors.ts`                                                                  | `edge-attachments.ts`                                                    | 8    |
+| `findApproachedDot`, `findNearestCandidate`                                                 | `findApproachedPort`, `findNearestCandidatePort`                         | 8    |
+| `isFixed`                                                                                   | `isPinned`                                                               | 8    |
+| "fixed", for an end whose port the user chose, in comments                                  | "pinned"                                                                 | 8    |
+| "band", a field in `Coverage`, and "bands"                                                  | `extent`, `extents`                                                      | 8    |
+| "reach", for a hit radius in `picking.ts`                                                   | `hitRadius`                                                              | 8    |
+| "slot", for the place of a badge in `picking.ts`                                            | `badgeIndex`                                                             | 8    |
+| "slots", for world coordinates in `edge-anchors.ts`                                         | `offsets`                                                                | 8    |
+| "offset", for the shift of a point                                                          | `delta`                                                                  | 8    |
+| "offset", for a lattice index in `buildAlignedOffsets`                                      | `latticeIndex`                                                           | 8    |
+| `Side`, the alias in `side-geometry.ts`                                                     | `EdgeSide`                                                               | 8    |
+| "side", for the side of a hover panel in `Hovered`                                          | `panelSide`                                                              | 8    |
+| "side", an argument in `getSwimlaneBoundary`                                                | `boundary`                                                               | 8    |
+| `AlignEdge`, and "edge", its argument in `arrange.ts`                                       | `Alignment`, `alignment`                                                 | 8    |
+| `toExtent`, in `arrange.ts` and in `auto-layout.ts`                                         | `toCoordinate`, `getItemHeight`                                          | 8    |
+| `getPreviewRoute`                                                                           | `getPreviewPath`                                                         | 8    |
+| `corridors`                                                                                 | `routes`                                                                 | 8    |
+| "corridor", in comments                                                                     | "lane"                                                                   | 8    |
+| `SEGMENT_HANDLE_RADIUS`, `HANDLE_CLEARANCE`, `MOVE_THRESHOLD`                               | `SEGMENT_HANDLE_RADIUS_PX`, `HANDLE_CLEARANCE_PX`, `MOVE_THRESHOLD_PX`   | 8    |
+| `grabbedWorld`, `lastScreen`                                                                | `grabbedPoint`, `lastScreenPoint`                                        | 8    |
+| `groundUnderPointer`, `snappedGround`                                                       | `getWorldPointUnder`, `getSnappedWorldPoint`                             | 8    |
+| `finishNewEdge`, `finishEdgeEnd`                                                            | `releaseNewEdge`, `releaseEdgeEnd`                                       | 8    |
+| "step", for the direction of a nudge in `keyboard-controls.ts`                              | `direction`                                                              | 8    |
+| "from", "to" and "step", fields in `TrafficSweepOptions`                                    | `fromTrafficFactor`, `toTrafficFactor`, `trafficFactorStep`              | 8    |
+| `BADGE_STEP`, `FALLBACK_SPACING`, `BADGE_SPACING`                                           | `BADGE_PITCH`, `FALLBACK_PITCH`, `BADGE_GAP`                             | 8    |
+| "spacing", the overlap of the badge row in `BADGE_ROW`                                      | `overlap`                                                                | 8    |
+| `MARGIN`, `FIT_MARGIN`                                                                      | `MIN_CLEARANCE`, `FIT_SHARE`                                             | 8    |
+| "gaps", for runs of free lattice indices in `side-geometry.ts`                              | `freeRuns`                                                               | 8    |
+| `getDesignBounds`                                                                           | `getDesignExtentBounds`                                                  | 8    |
+| `groupSizes`, `badgeGroupSizes`                                                             | `badgeGroupCounts`                                                       | 8    |
+| "size", for the screen size in `wheel-camera.ts`                                            | `screenSize`                                                             | 8    |
+| `getNamePoint`, `NAME_WIDTH`, `nameHeight`, `namePad`                                       | `getLabelPoint`, `LABEL_WIDTH`, `labelHeight`, `labelPad`                | 8    |
+| `formatWaitedOnName`, `waitedOnName`                                                        | `formatWaitedOnLabel`, `waitedOnLabel`                                   | 8    |
+| "name", the key of the label of an edge in `edge-badges.ts`                                 | `"label"`                                                                | 8    |
+| "mark", an argument in `getBadgeLevel`, and a field of an edge badge hit                    | `badge`                                                                  | 8    |
+| `edgeMarks`                                                                                 | `edgeBadges`                                                             | 8    |
+| "badge", the hit kind for a group of badges                                                 | `"badgeGroup"`                                                           | 8    |
+| `USAGE`, `HELD`, `WAITING`, the figures in `node-figures.ts`                                | `UTILISATION`, `IN_FLIGHT`, `CALL_WAIT`                                  | 8    |
+| `fromNode`, `candidateNode`, `hoveredNode`                                                  | `fromNodeId`, `candidateNodeId`, `hoveredNodeId`                         | 8    |
+| "id", for the node of a hovered node in `Hovered`, and "node", a field in `PlacementSource` | `nodeId`                                                                 | 8    |
+| `heldEdge`                                                                                  | `heldEdgeId`                                                             | 8    |
+| `isHolding`                                                                                 | `isHoldingSomething`                                                     | 8    |
+| "held", for a local that holds a gesture, the waypoints of a gesture or a start point       | a name for what it holds: `gesture`, `heldWaypoints`, `heldOrigin`       | 8    |
+| `placingEdges`, and "placing" and "selected", for the edges that draw handles               | `edgeIdsWithHandles`                                                     | 8    |
+| "node", the kind of the gesture that holds a new component                                  | `"placement"`                                                            | 8    |
+| `CarryGesture`, `dragNodes`, `releaseCarry`, `planNodeDrag`                                 | `MoveGesture`, `moveNodes`, `releaseMove`, `planNodeMove`                | 8    |
+| `DragTarget`, `buildDragTarget`                                                             | `MoveDesign`, `buildMoveDesign`                                          | 8    |
+| "carry", "carried" and "drag", in the other names and the files of the move gesture         | "move"                                                                   | 8    |
+| "target" and "source", for a component at an end of a new edge                              | `targetComponent`, `sourceComponent`                                     | 8    |
+| `paletteTarget`, `sourceAt`                                                                 | `palettePoint`, `sourcePoint`                                            | 8    |
+| `EdgeEndpoint`                                                                              | `EdgeEndNode`                                                            | 8    |
+| `writeSegmentIds`                                                                           | `writeRequestClassIds`                                                   | 8    |
+| "segment", the index of a segment in `picking.ts` and in `store.ts`                         | `segmentIndex`                                                           | 8    |
+| `depths`                                                                                    | `rankByNode`                                                             | 8    |
+| "band", in comments, for a swimlane                                                         | "swimlane"                                                               | 8    |
+| `planRestack`                                                                               | `planReorder`                                                            | 8    |
+| `toFront`, a flag in `planReorder`                                                          | two functions, which `planBringToFront` and `planSendToBack` call        | 8    |
+| `ZOOM_STEP_RATIO`, and "ratio", the field of the zoom request                               | `ZOOM_STEP_FACTOR`, `factor`                                             | 8    |
+| "low" and "high", "floor" and "ceiling", and "from" and "to", for the ends of an interval   | `min`, `max`                                                             | 8    |
+| `costRate`, `setCostRate`                                                                   | `usdPerCostUnit`, `setUsdPerCostUnit`                                    | 8    |
+| `losing`, `amplifying`                                                                      | `timeoutRate`, `amplification`                                           | 8    |
+| `isZoom`                                                                                    | `kind`, with the values `"zoom"` and `"pan"`, and two functions          | 8    |
+| "vertical", `isHorizontal`                                                                  | `axis`                                                                   | 8    |
+| `shiftKey`                                                                                  | `shouldToggle`                                                           | 8    |
+| `drawsFigures`                                                                              | `showsFigures`                                                           | 8    |
+| `offersPorts`, a field in `BoardShowing`                                                    | `canOfferPorts`                                                          | 8    |
+| `offersPorts`, the function in `edge-slots.ts`                                              | `isWithinRevealDistance`                                                 | 8    |
+| `arrangesGeometry`                                                                          | `isLayoutMode`                                                           | 8    |
+| `isRunning`, `setRunning`                                                                   | `isAnimating`, `setAnimating`                                            | 8    |
+| "times", an argument in `setTargetScale`                                                    | `scale`                                                                  | 8    |
+| "ramp", in comments                                                                         | "sweep"                                                                  | 8    |
+| `insideSelectionBounds`                                                                     | `isInsideSelectionBounds`                                                | 8    |
+| "span", for a plain length                                                                  | `length`                                                                 | 8    |
+| "span", for a line or an edge attachment                                                    | `line`, `attachment`                                                     | 8    |
+| "along", for a position from 0 to 1 on a side or a segment                                  | `alongShare`                                                             | 8    |
+
+A name in backticks in the column "Today" goes from each name in `src/board`. A word in quotes
+goes only where its row says, because the same word is right in other names. "Anchor" stays for
+the point that a hover panel opens at, because Base UI uses that word.
+
+### What the glossary found
+
+- **The size of a card was stale in two places.** `CLAUDE.md` says 192 by 120, and a comment in
+  `grid.ts` says 192 by 144. `CARD_SIZE` is 192 by 192 world units.
+- **A user read "card" and "node" for one thing.** The refusals said "card", and the undo labels
+  said "node". The screen says "node" now, and "card" is a word of the code.
+- **One point had four names.** The file said `via`, the code said "declared bend" and
+  "waypoint", and the edge panel said "bends". Each one says "waypoint" now.
+- **`anchor` named five things.** The code used it for the attachments of each edge and for the
+  fixed end of a drag. It also used it for a candidate port, the port that a release lands on,
+  and the point of a hover panel. Only the last keeps the word.
+- **One gesture had three names.** Its kind said "move", its type said "carry", and its functions
+  said "drag". Each one says "move" now.
+- **Three values changed their names at the boundary with Render.** Board said `placingEdges`,
+  `heldEdge` and `hoveredNode`. Render said `edgeIdsWithHandles`, `heldEdgeId` and
+  `hoveredNodeId` for the same values. The Render names win.
+- **`depthAt` returns a constant.** The camera looks square-on, so each point on the board has
+  the same depth.
+- **A field name was on the screen.** The text of the status "shedding" said "shedAbove".
+- **A Render commit chose "name" for the text of a node.** Commit `bfedf3da` renamed
+  `RenderableNode.label` to `name`. Item 87 decided that the text of a node is its label, never
+  its name, so item 87 reverses that rename. The Render section has the row that reverses it.
+
 ## The other contexts
 
-Design, Scenario, Board, Render and Workspace have no section yet. Each
+Design, Scenario, Render and Workspace have no section yet. Each
 section starts with a scout pass of its context, and a check of each claim in the code.
 
 Until each context has a section, the terms of `docs/reference/strategic-ddd.md` are below. They
@@ -607,9 +874,6 @@ SLO and traffic segment. "Draft" went, because the `/draft` route went at Phase 
 
 `src/components/canvas/fix-preview.tsx` declares a local type `Outcome`, which this table rules
 out.
-
-**The rule of kinds reaches the geometry of the board.** A position, a width and a zoom are
-numbers. The Board section decides the unit word for a world unit and for a pixel.
 
 ### Words to avoid in prose
 

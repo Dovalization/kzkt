@@ -247,6 +247,150 @@
       "TrafficSegmentKind": 1,
       "withSegmentAdded": 1
     },
+    "src/board/arrange.ts": {
+      "AlignEdge": 1,
+      "isHorizontal": 1,
+      "toExtent": 1
+    },
+    "src/board/auto-layout.ts": {
+      "depths": 4,
+      "toExtent": 1,
+      "via": 1
+    },
+    "src/board/camera.ts": {
+      "FIT_MARGIN": 1,
+      "ZOOM_STEP_RATIO": 1
+    },
+    "src/board/clearance.ts": {
+      "MARGIN": 1
+    },
+    "src/board/detail-tier.ts": {
+      "drawsFigures": 1
+    },
+    "src/board/edge-anchors.ts": {
+      "anchors": 2,
+      "declaredBends": 2,
+      "findKeptDeclaredBends": 1,
+      "hasDeclaredBends": 1,
+      "isHorizontal": 3,
+      "via": 2
+    },
+    "src/board/edge-badges.ts": {
+      "amplifying": 1,
+      "losing": 1,
+      "writeSegmentIds": 2
+    },
+    "src/board/edge-bends.ts": {
+      "findBendingViaPoints": 1,
+      "HANDLE_CLEARANCE": 1,
+      "isHorizontal": 2,
+      "SEGMENT_HANDLE_RADIUS": 1,
+      "via": 2
+    },
+    "src/board/edge-geometry.ts": {
+      "BADGE_SPACING": 1,
+      "EdgeEndpoint": 1
+    },
+    "src/board/edge-preview.ts": {
+      "candidateNode": 1,
+      "getPreviewRoute": 1,
+      "heldEdge": 1
+    },
+    "src/board/edge-slots.ts": {
+      "offersPorts": 1
+    },
+    "src/board/grow-node.ts": {
+      "anchors": 1
+    },
+    "src/board/interaction/arrange-commands.ts": {
+      "anchors": 1
+    },
+    "src/board/interaction/click-target.ts": {
+      "MOVE_THRESHOLD": 1,
+      "shiftKey": 2
+    },
+    "src/board/interaction/context-target.ts": {
+      "insideSelectionBounds": 1
+    },
+    "src/board/interaction/drag-nodes.ts": {
+      "anchors": 1,
+      "buildDragTarget": 1,
+      "DragTarget": 1,
+      "planNodeDrag": 1
+    },
+    "src/board/interaction/edge-release.ts": {
+      "fromNode": 1
+    },
+    "src/board/interaction/layer-commands.ts": {
+      "planRestack": 1,
+      "toFront": 1
+    },
+    "src/board/interaction/node-carrying.ts": {
+      "dragNodes": 1,
+      "releaseCarry": 1
+    },
+    "src/board/interaction/place-node.ts": {
+      "isFixed": 1,
+      "sourceAt": 1
+    },
+    "src/board/interaction/segment-drag.ts": {
+      "via": 1
+    },
+    "src/board/interaction/viewport-controls.ts": {
+      "anchorNode": 1,
+      "anchorSide": 1,
+      "arrangesGeometry": 1,
+      "candidateNode": 3,
+      "isHolding": 1
+    },
+    "src/board/interaction/wheel-camera.ts": {
+      "isZoom": 1
+    },
+    "src/board/layout.ts": {
+      "FALLBACK_SPACING": 1,
+      "getDesignBounds": 1
+    },
+    "src/board/node-figures.ts": {
+      "formatWaitedOnName": 1,
+      "HELD": 1,
+      "USAGE": 1,
+      "waitedOnName": 1,
+      "WAITING": 1
+    },
+    "src/board/node-frame.ts": {
+      "BADGE_STEP": 1,
+      "groupSizes": 3
+    },
+    "src/board/node-geometry.ts": {
+      "getNamePoint": 1,
+      "NAME_WIDTH": 1
+    },
+    "src/board/picking.ts": {
+      "badgeGroupSizes": 1,
+      "candidateNode": 2,
+      "findApproachedDot": 1,
+      "findNearestCandidate": 1,
+      "groupSizes": 1,
+      "heldEdge": 2,
+      "hoveredNode": 1,
+      "isHolding": 2,
+      "isHorizontal": 1,
+      "offersPorts": 2,
+      "placingEdges": 1
+    },
+    "src/board/store.ts": {
+      "candidateNode": 2,
+      "CarryGesture": 1,
+      "costRate": 1,
+      "fromNode": 1,
+      "grabbedWorld": 1,
+      "isHorizontal": 1,
+      "isRunning": 1,
+      "lastScreen": 1,
+      "paletteTarget": 1,
+      "setCostRate": 1,
+      "setRunning": 1
+    },
     "src/git-provider/commit-message.ts": {
       "DraftMessage": 1
     },
@@ -283,7 +427,6 @@
   },
   "CS017": {
     "packages/kzkt/src/simulation/observed.ts": {
-      "factor": 1,
       "FEWEST_REQUESTS_FOR_INTERVAL": 1,
       "fraction": 1,
       "RATE_AGREEMENT": 1,
@@ -340,6 +483,28 @@
     "packages/kzkt/src/simulation/traffic-sweep.ts": {
       "atTrafficFactor": 1,
       "TRAFFIC_STEP": 1
+    },
+    "src/board/edge-badges.ts": {
+      "amplifying": 1,
+      "losing": 1
+    },
+    "src/board/grid.ts": {
+      "GRID_MAJOR_EVERY": 1
+    },
+    "src/board/interaction/click-target.ts": {
+      "MOVE_THRESHOLD": 1
+    },
+    "src/board/node-figures.ts": {
+      "ROWS": 1
+    },
+    "src/board/picking.ts": {
+      "segment": 1
+    },
+    "src/board/store.ts": {
+      "costRate": 1,
+      "framingRequest": 1,
+      "segment": 1,
+      "step": 1
     }
   },
   "CS018": {
