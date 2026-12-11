@@ -61,13 +61,13 @@ const IMAGE_MAPPINGS: readonly ImageMapping[] = [
  */
 const DEPLOYMENT_DEFAULT_COMPONENT = "compute.app_server";
 
-const containerImages = (workload: K8sWorkloadResource): string[] =>
+const getContainerImages = (workload: K8sWorkloadResource): string[] =>
   workload.spec.template.spec.containers.flatMap((container) =>
     container.image ? [container.image.toLowerCase()] : [],
   );
 
 const matchByImage = (workload: K8sWorkloadResource): WorkloadComponent | undefined => {
-  const images = containerImages(workload);
+  const images = getContainerImages(workload);
   const mapping = IMAGE_MAPPINGS.find(({ hints }) =>
     hints.some((hint) => images.some((image) => image.includes(hint))),
   );
@@ -84,7 +84,9 @@ const matchByImage = (workload: K8sWorkloadResource): WorkloadComponent | undefi
  * the workload is stateful without saying WHICH kind of stateful thing it is,
  * and `storage.nosql` for every unrecognised one is exactly that invention.
  */
-export const workloadComponent = (workload: K8sWorkloadResource): WorkloadComponent | undefined => {
+export const findWorkloadComponent = (
+  workload: K8sWorkloadResource,
+): WorkloadComponent | undefined => {
   const byImage = matchByImage(workload);
   if (byImage) return byImage;
 

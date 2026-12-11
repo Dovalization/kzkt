@@ -1,7 +1,7 @@
 import { highestHoldingRate } from "kzkt/simulation/traffic-sweep";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 
-import { workloadComponent } from "./component-mapping";
+import { findWorkloadComponent } from "./component-mapping";
 import { inferEdges, workloadsForService } from "./edges";
 import { isK8sWorkload, readManifests } from "./manifest";
 
@@ -217,7 +217,7 @@ export function importManifests(
   const nodes: NodeInstance[] = [];
 
   workloads.forEach((workload) => {
-    const component = workloadComponent(workload);
+    const component = findWorkloadComponent(workload);
     if (!component) {
       skipped.push({
         name: `${workload.kind}/${workload.metadata.name}`,

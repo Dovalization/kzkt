@@ -432,10 +432,6 @@
       "smallestClearingCapacity": 1,
       "upperBound": 1
     },
-    "packages/kzkt/src/design/kubernetes-import/component-mapping.ts": {
-      "containerImages": 1,
-      "workloadComponent": 1
-    },
     "packages/kzkt/src/design/kubernetes-import/edges.ts": {
       "envValues": 1,
       "hostPattern": 1,

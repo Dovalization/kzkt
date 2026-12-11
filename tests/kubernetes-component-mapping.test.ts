@@ -1,4 +1,4 @@
-import { workloadComponent } from "kzkt/design/kubernetes-import/component-mapping";
+import { findWorkloadComponent } from "kzkt/design/kubernetes-import/component-mapping";
 import { isK8sWorkload, parseManifests } from "kzkt/design/kubernetes-import/manifest";
 import { describe, expect, it } from "vitest";
 
@@ -34,7 +34,7 @@ spec:
 };
 
 const componentId = (subject: K8sWorkloadResource): string | undefined =>
-  workloadComponent(subject)?.componentId;
+  findWorkloadComponent(subject)?.componentId;
 
 describe("workloadComponent", () => {
   it("maps a recognized datastore image regardless of kind", () => {
@@ -98,16 +98,16 @@ describe("workloadComponent", () => {
   });
 
   it("says which role the component has, because the edges of a broker and a store differ", () => {
-    expect(workloadComponent(workload("StatefulSet", "postgres:16"))?.role).toBe("store");
-    expect(workloadComponent(workload("Deployment", "redis:7"))?.role).toBe("store");
-    expect(workloadComponent(workload("StatefulSet", "confluentinc/cp-kafka:7.5.0"))?.role).toBe(
-      "broker",
-    );
-    expect(workloadComponent(workload("Deployment", "rabbitmq:3"))?.role).toBe("broker");
+    expect(findWorkloadComponent(workload("StatefulSet", "postgres:16"))?.role).toBe("store");
+    expect(findWorkloadComponent(workload("Deployment", "redis:7"))?.role).toBe("store");
+    expect(
+      findWorkloadComponent(workload("StatefulSet", "confluentinc/cp-kafka:7.5.0"))?.role,
+    ).toBe("broker");
+    expect(findWorkloadComponent(workload("Deployment", "rabbitmq:3"))?.role).toBe("broker");
   });
 
   it("gives a Deployment with an unknown image the role of a service, which is a guess (A53)", () => {
-    expect(workloadComponent(workload("Deployment", "example/checkout-api:1.2.3"))).toEqual({
+    expect(findWorkloadComponent(workload("Deployment", "example/checkout-api:1.2.3"))).toEqual({
       componentId: "compute.app_server",
       role: "service",
     });
