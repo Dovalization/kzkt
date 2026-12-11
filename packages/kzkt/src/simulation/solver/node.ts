@@ -755,14 +755,14 @@ const erlangBlockingProbability = (servers: number, offeredLoad: number): number
  */
 export const nodeLatencyMs = (
   serviceMs: number,
-  stretchRatio: number,
+  stretchFactor: number,
   drainMs: number,
   isFull: boolean,
   poolWait = 0,
 ): number =>
   isFull && Number.isFinite(drainMs)
     ? serviceMs + drainMs + poolWait
-    : Math.min(serviceMs * stretchRatio, serviceMs + drainMs);
+    : Math.min(serviceMs * stretchFactor, serviceMs + drainMs);
 
 /**
  * How much of a component's service time is spent on the resource that queues.
@@ -806,7 +806,7 @@ export const computeContendedShareOfMean = (capacity: ResolvedCapacity): number 
  * things measured separately: how wide the queue is, how variable the service
  * is, and how much of the latency is on the queue at all.
  *
- *     stretchRatio = 1 + contendedShare × (parallelQueueingFactor(…) − 1)
+ *     stretchFactor = 1 + contendedShare × (parallelQueueingFactor(…) − 1)
  *
  * The damping is what makes the Redis case expressible, and it is exact rather
  * than a fudge: congestion inflates the contended part and leaves the rest
@@ -855,9 +855,9 @@ export const knownStretchRatio = (
   const cached = known.get(loaded);
   if (cached !== undefined) return cached;
 
-  const stretchRatio = nodeStretchRatio(capacity, loaded, isMeasured);
-  known.set(loaded, stretchRatio);
-  return stretchRatio;
+  const stretchFactor = nodeStretchRatio(capacity, loaded, isMeasured);
+  known.set(loaded, stretchFactor);
+  return stretchFactor;
 };
 
 /** `Cs² = 1`: what a queueing formula assumes when nobody has measured. */

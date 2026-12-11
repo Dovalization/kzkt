@@ -499,7 +499,7 @@ const capacityForTimeoutRate = (context: FixContext): CapacityFix => {
       shardCount: atShardCount,
     });
     const admittedRps = Math.min(charged, effectiveRps * resolved.shedAbove);
-    const stretchRatio = nodeStretchRatio(
+    const stretchFactor = nodeStretchRatio(
       resolved,
       admittedRps / effectiveRps,
       hasMeasuredServiceTime(toNode, components.get(toNode.component)),
@@ -518,14 +518,14 @@ const capacityForTimeoutRate = (context: FixContext): CapacityFix => {
       : 0;
     const nodeP99 = nodeLatencyMs(
       resolved.serviceTimeMs.p99,
-      stretchRatio,
+      stretchFactor,
       drainMs,
       isQueueFull,
       poolWait,
     );
     const nodeP50 = nodeLatencyMs(
       resolved.serviceTimeMs.p50,
-      stretchRatio,
+      stretchFactor,
       drainMs,
       isQueueFull,
       poolWait,

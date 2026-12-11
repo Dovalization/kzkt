@@ -366,7 +366,7 @@ describe("saturation", () => {
     // shed threshold. A shedder with no declared queue plateaus there rather
     // than at the display clamp, and the plateau is now its OWN: 1,000 rps at
     // a mean of 16.3ms (a 10ms median under a 100ms p99) holds sixteen
-    // requests at once, so it is `stretchRatio(16, 0.8)` rather than the
+    // requests at once, so it is `stretchFactor(16, 0.8)` rather than the
     // single-server `1/(1 − 0.8) = 5×` this used to read.
     //
     // Its tail is what makes the number 1.127 and not 1.095. A p99/p50 of ten
