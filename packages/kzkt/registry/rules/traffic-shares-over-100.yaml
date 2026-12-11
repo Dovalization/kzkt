@@ -5,8 +5,9 @@ introducedIn: "0.2.0"
 title: Traffic shares over 100%
 
 message: >-
-  The shares on this node's outgoing edges add up to more than 100% for one
-  request type. As a split, more leaves than arrives.
+  The declared shares on this node's outgoing edges add up to more than 100%
+  for one request type. A share is a fraction of requests that makes that call,
+  set for each edge. It is not a split of this node's traffic.
 
 explain: >-
   The Share of each outgoing edge is the fraction of this node's traffic that
