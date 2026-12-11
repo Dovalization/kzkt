@@ -367,6 +367,11 @@ const requireEdgeNamedBy = (design: Design, edgeId: string): Edge => {
   return edge;
 };
 
+interface EdgeSubject {
+  edge: Edge;
+  toNode: NodeInstance;
+}
+
 /**
  * The edge a `valueFrom` was pointed at, and the node on the receiving end of
  * it — which is the node every edge-subject fix actually changes.
@@ -374,10 +379,7 @@ const requireEdgeNamedBy = (design: Design, edgeId: string): Edge => {
  * `valueSource` only shapes the message, so a rule that pairs one of the three
  * with a node subject is told which one it was.
  */
-const requireEdgeSubject = (
-  context: FixContext,
-  valueSource: string,
-): { edge: Edge; toNode: NodeInstance } => {
+const requireEdgeSubject = (context: FixContext, valueSource: string): EdgeSubject => {
   const { rule, subject, design } = context;
 
   if (subject.kind !== "edge") {
