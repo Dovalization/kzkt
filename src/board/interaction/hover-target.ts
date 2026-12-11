@@ -1,7 +1,7 @@
 import { getEdge } from "kzkt/design/lookup";
 
 import { documentEdgeAnchors, type EdgeAttachment } from "@/board/edge-anchors";
-import { edgeApexPoint, edgeMarkBounds, edgePanelSide } from "@/board/edge-geometry";
+import { getEdgeApexPoint, getEdgeBadgeBounds, getEdgePanelSide } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { statusBadgeGroupBounds } from "@/board/node-frame";
 import { type BoardShowing, type Hit, toScreenRect } from "@/board/picking";
@@ -136,12 +136,12 @@ const resolve = (
    * The apex, projected — a POINT rather than a box, matching the fallback
    * `projectedRect` takes for a vanished subject. There is no drawn box to
    * measure here the way a badge has one; the apex is what every edge already
-   * names (`edgeMarkCentre` starts its row there too), and it keeps the panel
+   * names (`getEdgeBadgeCentre` starts its row there too), and it keeps the panel
    * still while the pointer runs along the curve.
    */
   if (hit.kind === "edge") {
     const span = edgeSpan(design, components, hit.edgeId);
-    const anchor = span ? projector.project(edgeApexPoint(span.from, span.to, span)) : point;
+    const anchor = span ? projector.project(getEdgeApexPoint(span.from, span.to, span)) : point;
 
     return {
       kind: "edge",
@@ -149,7 +149,7 @@ const resolve = (
       screen: toScreenRect(anchor, anchor),
       // Across the chord, away from the bow: the cards sit at the edge's ENDS,
       // so the along-chord axis is exactly where they are.
-      side: span ? edgePanelSide(span.from, span.to, span) : "top",
+      side: span ? getEdgePanelSide(span.from, span.to, span) : "top",
     };
   }
 
@@ -165,13 +165,13 @@ const resolve = (
       mark: hit.mark,
       screen: projectedRect(
         projector,
-        span && edgeMarkBounds(span.from, span.to, Math.max(0, slot), span),
+        span && getEdgeBadgeBounds(span.from, span.to, Math.max(0, slot), span),
         point,
       ),
       // The same side the line's own panel opens on, because they are one panel
       // now — pointing at a disc and pointing at its edge must not put the
       // answer in two different places.
-      side: span ? edgePanelSide(span.from, span.to, span) : "top",
+      side: span ? getEdgePanelSide(span.from, span.to, span) : "top",
     };
   }
 

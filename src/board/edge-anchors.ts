@@ -1,4 +1,10 @@
-import { isVertical, ORTHOGONAL_STUB, step, turnCandidates, zigZag } from "./edge-geometry";
+import {
+  buildBendCandidates,
+  buildOffsetPoint,
+  buildZigZagPoints,
+  isTopOrBottom,
+  ORTHOGONAL_STUB,
+} from "./edge-geometry";
 import { resolvePositions } from "./layout";
 import { drawnNodeBounds, drawnNodeExtent } from "./node-frame";
 import { nodeBounds } from "./node-geometry";
@@ -42,7 +48,7 @@ export interface EdgeSides {
   /**
    * The turns between the two stubs, chosen with every card in view.
    *
-   * On the attachment rather than computed in `edgePath`, because avoiding a
+   * On the attachment rather than computed in `buildEdgePath`, because avoiding a
    * card is a WHOLE-DESIGN question and that function knows two points. It is
    * also what keeps the drawn line, the flow, the apex and the hit test on one
    * answer: they all read the attachment.
@@ -60,7 +66,7 @@ export interface EdgeSides {
    * `libavoid` calls nudging.
    *
    * On the attachment for the reason `via` is: the offset depends on which
-   * OTHER edges chose that side, which `edgePath` cannot know from two points —
+   * OTHER edges chose that side, which `buildEdgePath` cannot know from two points —
    * and the renderer and the hit test have to agree about it to the world unit.
    */
   fromStub?: number;
@@ -490,7 +496,7 @@ export function resolveEdgeAnchors(
    *
    * A staircase, alternating axes: the first move follows the departing stub's
    * own axis, and each waypoint is reached by travelling to its far coordinate
-   * and then turning onto it. `dedupe` in `edgePath` removes the turns that land
+   * and then turning onto it. `dedupe` in `buildEdgePath` removes the turns that land
    * on a point already there, so a waypoint already on the path costs nothing.
    */
   const throughWaypoints = (
@@ -514,7 +520,7 @@ export function resolveEdgeAnchors(
           waypoint,
         ],
       }),
-      { at: leaving, isHorizontal: !isVertical(fromSide), turns: [] },
+      { at: leaving, isHorizontal: !isTopOrBottom(fromSide), turns: [] },
     );
 
     /*
@@ -574,8 +580,8 @@ export function resolveEdgeAnchors(
 
     const fromStub = standoff.get(`${edge.id}:from`) ?? ORTHOGONAL_STUB;
     const toStub = standoff.get(`${edge.id}:to`) ?? ORTHOGONAL_STUB;
-    const leaving = step(from, fromSide, fromStub);
-    const arriving = step(to, toSide, toStub);
+    const leaving = buildOffsetPoint(from, fromSide, fromStub);
+    const arriving = buildOffsetPoint(to, toSide, toStub);
     const waypoints = design.routes?.[edge.id]?.via;
     const via =
       waypoints && waypoints.length > 0
@@ -782,9 +788,9 @@ const clearTurns = (
   bands: readonly WorldRect[],
   lanes: Lanes,
 ): Point[] => {
-  const leaving = step(from, fromSide, stubs.from);
-  const arriving = step(to, toSide, stubs.to);
-  const isOnVerticalAxis = isVertical(fromSide);
+  const leaving = buildOffsetPoint(from, fromSide, stubs.from);
+  const arriving = buildOffsetPoint(to, toSide, stubs.to);
+  const isOnVerticalAxis = isTopOrBottom(fromSide);
   const along = (point: Point): number => (isOnVerticalAxis ? point.y : point.x);
 
   const sumOver = (from: Point, to: Point, boxes: readonly WorldRect[]): number =>
@@ -811,8 +817,8 @@ const clearTurns = (
 
   // The expected shape first, so it wins whenever nothing is in the way and ties
   // go to it: the midpoint for a Z, the plain corner for the other pair.
-  const isSameAxis = isVertical(fromSide) === isVertical(toSide);
-  const spread = turnCandidates(along(leaving), along(arriving));
+  const isSameAxis = isTopOrBottom(fromSide) === isTopOrBottom(toSide);
+  const spread = buildBendCandidates(along(leaving), along(arriving));
   const candidates = isSameAxis ? spread : [along(arriving), ...spread];
 
   /*
@@ -832,7 +838,7 @@ const clearTurns = (
    * its two stubs travel on different axes, so its corner is not fixed to
    * either anchor's line.
    *
-   * The reach is deliberately larger than `turnCandidates` gives: with both
+   * The reach is deliberately larger than `buildBendCandidates` gives: with both
    * anchors on one row its span is zero, and it falls back to four stubs, which
    * does not clear a card that is 120 tall before its name and marks.
    */
@@ -844,8 +850,8 @@ const clearTurns = (
     : [];
 
   const routes = [
-    ...candidates.map((at) => zigZag(leaving, arriving, isOnVerticalAxis, at)),
-    ...crossing.map((at) => zigZag(leaving, arriving, !isOnVerticalAxis, at)),
+    ...candidates.map((at) => buildZigZagPoints(leaving, arriving, isOnVerticalAxis, at)),
+    ...crossing.map((at) => buildZigZagPoints(leaving, arriving, !isOnVerticalAxis, at)),
   ];
 
   /*

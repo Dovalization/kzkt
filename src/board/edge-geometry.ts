@@ -50,15 +50,15 @@ export const ORTHOGONAL_STUB = 24;
  * axes meet at one corner. `resolveEdgeAnchors` chooses the sides and the turns
  * between them; this only walks what it is handed.
  */
-export const edgePath = (start: Point, end: Point, sides?: EdgeSides): Point[] => {
+export const buildEdgePath = (start: Point, end: Point, sides?: EdgeSides): Point[] => {
   // Absent sides is the pre-anchor shape: out of the right, in through the left.
   const from = sides?.fromSide ?? "right";
   const to = sides?.toSide ?? "left";
 
   // The standoff is per END, because a fan of edges on one side nests rather
   // than stacking every turn on one line — see `EdgeSides.fromStub`.
-  const leaving = step(start, from, sides?.fromStub ?? ORTHOGONAL_STUB);
-  const arriving = step(end, to, sides?.toStub ?? ORTHOGONAL_STUB);
+  const leaving = buildOffsetPoint(start, from, sides?.fromStub ?? ORTHOGONAL_STUB);
+  const arriving = buildOffsetPoint(end, to, sides?.toStub ?? ORTHOGONAL_STUB);
 
   /*
    * The turns come from the ROUTER when it has thought about them.
@@ -69,7 +69,7 @@ export const edgePath = (start: Point, end: Point, sides?: EdgeSides): Point[] =
    * it falls back to the obvious turns, which are right whenever nothing is in
    * the way.
    */
-  const turns = sides?.via ?? between(leaving, from, arriving, to);
+  const turns = sides?.via ?? buildPathBetween(leaving, from, arriving, to);
 
   return dedupe([start, leaving, ...turns, arriving, end]);
 };
@@ -82,12 +82,12 @@ const OUTWARD: Record<Side, Point> = {
   right: { x: 1, y: 0 },
 };
 
-export const step = (from: Point, side: Side, distance: number): Point => ({
+export const buildOffsetPoint = (from: Point, side: Side, distance: number): Point => ({
   x: from.x + OUTWARD[side].x * distance,
   y: from.y + OUTWARD[side].y * distance,
 });
 
-export const isVertical = (side: Side): boolean => side === "top" || side === "bottom";
+export const isTopOrBottom = (side: Side): boolean => side === "top" || side === "bottom";
 
 /**
  * The turns between two stubs, given the axis each one is travelling on.
@@ -99,17 +99,17 @@ export const isVertical = (side: Side): boolean => side === "top" || side === "b
  * does not try to solve: Phase 45 keeps lane assignment and
  * card avoidance as later steps with their own triggers.
  */
-export const between = (from: Point, fromSide: Side, to: Point, toSide: Side): Point[] => {
-  if (isVertical(fromSide) === isVertical(toSide)) {
-    const isOnVerticalAxis = isVertical(fromSide);
+export const buildPathBetween = (from: Point, fromSide: Side, to: Point, toSide: Side): Point[] => {
+  if (isTopOrBottom(fromSide) === isTopOrBottom(toSide)) {
+    const isOnVerticalAxis = isTopOrBottom(fromSide);
     const at = isOnVerticalAxis ? (from.y + to.y) / 2 : (from.x + to.x) / 2;
 
-    return zigZag(from, to, isOnVerticalAxis, at);
+    return buildZigZagPoints(from, to, isOnVerticalAxis, at);
   }
 
   // The vertical stub keeps its x and the horizontal one keeps its y, so the
   // single corner is the point where those two lines meet.
-  return isVertical(fromSide) ? [{ x: from.x, y: to.y }] : [{ x: to.x, y: from.y }];
+  return isTopOrBottom(fromSide) ? [{ x: from.x, y: to.y }] : [{ x: to.x, y: from.y }];
 };
 
 /**
@@ -120,7 +120,7 @@ export const between = (from: Point, fromSide: Side, to: Point, toSide: Side): P
  * few sit BEYOND the two stubs — a detour rather than a Z, which is the only
  * thing left when the whole span between them is occupied.
  */
-export const turnCandidates = (from: number, to: number): number[] => {
+export const buildBendCandidates = (from: number, to: number): number[] => {
   const middle = (from + to) / 2;
   const span = Math.abs(to - from) || ORTHOGONAL_STUB * 4;
 
@@ -136,7 +136,12 @@ export const turnCandidates = (from: number, to: number): number[] => {
 };
 
 /** The two turns of a Z, given which coordinate its middle segment sits on. */
-export const zigZag = (from: Point, to: Point, vertical: boolean, at: number): Point[] =>
+export const buildZigZagPoints = (
+  from: Point,
+  to: Point,
+  vertical: boolean,
+  at: number,
+): Point[] =>
   vertical
     ? [
         { x: from.x, y: at },
@@ -159,7 +164,7 @@ const dedupe = (points: readonly Point[]): Point[] =>
   });
 
 /** Cumulative arc length at each vertex, so a fraction can be resolved to a point. */
-const arcLengths = (path: readonly Point[]): number[] =>
+const buildArcLengths = (path: readonly Point[]): number[] =>
   path.reduce<number[]>((lengths, point, index) => {
     const previous = path[index - 1];
     if (!previous) return [0];
@@ -175,8 +180,8 @@ const arcLengths = (path: readonly Point[]): number[] =>
  * the halfway point, and the marks would bunch at whichever corner happened to
  * be in the middle of the list.
  */
-export const pointAlongPath = (path: readonly Point[], fraction: number): Point => {
-  const lengths = arcLengths(path);
+export const getPointAlongPath = (path: readonly Point[], fraction: number): Point => {
+  const lengths = buildArcLengths(path);
   const total = lengths[lengths.length - 1] ?? 0;
   const target = total * fraction;
 
@@ -195,10 +200,10 @@ export const pointAlongPath = (path: readonly Point[], fraction: number): Point 
 };
 
 /** The unit direction of the segment a fraction along the path sits on. */
-export const tangentAlongPath = (path: readonly Point[], fraction: number): Point => {
-  const at = pointAlongPath(path, fraction);
-  const ahead = pointAlongPath(path, Math.min(1, fraction + 0.01));
-  const behind = pointAlongPath(path, Math.max(0, fraction - 0.01));
+export const getTangentAlong = (path: readonly Point[], fraction: number): Point => {
+  const at = getPointAlongPath(path, fraction);
+  const ahead = getPointAlongPath(path, Math.min(1, fraction + 0.01));
+  const behind = getPointAlongPath(path, Math.max(0, fraction - 0.01));
   const dx = ahead.x - behind.x;
   const dy = ahead.y - behind.y;
   const span = Math.hypot(dx, dy) || 1;
@@ -224,8 +229,8 @@ export const tangentAlongPath = (path: readonly Point[], fraction: number): Poin
  * than arc-length — `quadraticAt` at t = 0.5, which differs by five to eleven
  * world units on an asymmetric span. Both arms went with `EDGE_STYLE`.
  */
-export const edgeApexPoint = (start: Point, end: Point, sides?: EdgeSides): Point =>
-  pointAlongPath(edgePath(start, end, sides), 0.5);
+export const getEdgeApexPoint = (start: Point, end: Point, sides?: EdgeSides): Point =>
+  getPointAlongPath(buildEdgePath(start, end, sides), 0.5);
 
 /**
  * The disc that marks a finding on an edge.
@@ -239,7 +244,7 @@ export const edgeApexPoint = (start: Point, end: Point, sides?: EdgeSides): Poin
 export const EDGE_BADGE_RADIUS = 11;
 
 /** Between two discs' edges in the row. Tight, exactly as the node band is. */
-const MARK_SPACING = 3;
+const BADGE_SPACING = 3;
 
 /**
  * Where the marks sit: a row starting AT the apex, running along the curve.
@@ -257,19 +262,19 @@ const MARK_SPACING = 3;
  * so the row lies on the line rather than drifting off a steep edge the way a
  * horizontal row would.
  */
-export const edgeMarkCentre = (
+export const getEdgeBadgeCentre = (
   start: Point,
   end: Point,
   index: number,
   sides?: EdgeSides,
 ): Point => {
-  const apex = edgeApexPoint(start, end, sides);
+  const apex = getEdgeApexPoint(start, end, sides);
   // Along the PATH's own direction where the row starts, not along the chord —
   // an orthogonal edge turns, and a row laid out on the chord would walk off it.
   // For a bow the two agree: a quadratic's tangent at its apex is parallel to
   // the chord, which is why the row looked right before there was a path at all.
-  const along = tangentAlongPath(edgePath(start, end, sides), 0.5);
-  const distance = index * (EDGE_BADGE_RADIUS * 2 + MARK_SPACING);
+  const along = getTangentAlong(buildEdgePath(start, end, sides), 0.5);
+  const distance = index * (EDGE_BADGE_RADIUS * 2 + BADGE_SPACING);
 
   return { x: apex.x + along.x * distance, y: apex.y + along.y * distance };
 };
@@ -282,13 +287,13 @@ export const edgeMarkCentre = (
  * `side="top"` was fine while the panel was two rows and buried a whole card
  * once it grew to seven.
  */
-export const edgePanelSide = (
+export const getEdgePanelSide = (
   start: Point,
   end: Point,
   sides?: EdgeSides,
 ): "top" | "bottom" | "left" | "right" => {
-  const path = edgePath(start, end, sides);
-  const along = tangentAlongPath(path, 0.5);
+  const path = buildEdgePath(start, end, sides);
+  const along = getTangentAlong(path, 0.5);
 
   // Across whatever the edge is doing where the panel opens, not across the
   // chord: an orthogonal edge's middle segment is often perpendicular to the line
@@ -302,13 +307,13 @@ export const edgePanelSide = (
  * cannot put a mark in two places — the one-way dependency `statusBadgeBounds`
  * has on `statusBadgeCentre`.
  */
-export const edgeMarkBounds = (
+export const getEdgeBadgeBounds = (
   start: Point,
   end: Point,
   index: number,
   sides?: EdgeSides,
 ): WorldRect => {
-  const centre = edgeMarkCentre(start, end, index, sides);
+  const centre = getEdgeBadgeCentre(start, end, index, sides);
 
   return {
     minX: centre.x - EDGE_BADGE_RADIUS,
@@ -325,19 +330,24 @@ export const edgeMarkBounds = (
  * this scale the sampled one is wrong by less than the thickness of the line it
  * is testing — which is the only tolerance that matters for a pointer.
  */
-export function distanceToEdge(start: Point, end: Point, point: Point, sides?: EdgeSides): number {
-  const path = edgePath(start, end, sides);
+export function getDistanceToEdge(
+  start: Point,
+  end: Point,
+  point: Point,
+  sides?: EdgeSides,
+): number {
+  const path = buildEdgePath(start, end, sides);
 
   return path.reduce((nearest, vertex, index) => {
     const previous = path[index - 1];
     if (!previous) return nearest;
 
-    return Math.min(nearest, distanceToSegment(previous, vertex, point));
+    return Math.min(nearest, getDistanceToSegment(previous, vertex, point));
   }, Number.POSITIVE_INFINITY);
 }
 
 /** Perpendicular distance to a segment, clamped to its ends. */
-const distanceToSegment = (from: Point, to: Point, point: Point): number => {
+const getDistanceToSegment = (from: Point, to: Point, point: Point): number => {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const lengthSquared = dx * dx + dy * dy;
@@ -371,7 +381,7 @@ export const EDGE_HIT_DISTANCE = 26;
  *
  * World +y is UP, which is why travelling with a negative `dy` enters the top.
  */
-export const flowThrough = (
+export const getFlowThrough = (
   path: readonly Point[],
   at: Point,
 ): { enters: Side; leaves: Side } | undefined => {

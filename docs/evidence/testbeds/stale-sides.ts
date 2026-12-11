@@ -10,7 +10,7 @@ import { parse } from "yaml";
 import { SCENARIOS } from "kzkt/registry/loader";
 import { layeredLayout } from "@/board/auto-layout";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
-import { edgePath } from "@/board/edge-geometry";
+import { buildEdgePath } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
 import { components } from "@/components/canvas/registry";
@@ -91,7 +91,7 @@ const drawing = (d: Design): { cut: number; length: number } => {
     (total, edge) => {
       const a = anchors.get(edge.id);
       if (!a) return total;
-      const path = edgePath(a.from, a.to, a);
+      const path = buildEdgePath(a.from, a.to, a);
 
       return path.reduce((run, point, index) => {
         const previous = path[index - 1];

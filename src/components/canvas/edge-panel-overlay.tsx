@@ -177,7 +177,7 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
        *
        * `top` was right while this was one or two rows and buried a whole card
        * once it grew to seven. The two nodes an edge connects sit at its ENDS,
-       * so `edgePanelSide` opens the panel ACROSS the chord — beside a steep
+       * so `getEdgePanelSide` opens the panel ACROSS the chord — beside a steep
        * edge, above a flat one — which is where the cards are not.
        */
       side={subject.side}

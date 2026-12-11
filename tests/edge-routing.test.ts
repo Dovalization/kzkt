@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
-import { edgePath, ORTHOGONAL_STUB } from "@/board/edge-geometry";
+import { buildEdgePath, ORTHOGONAL_STUB } from "@/board/edge-geometry";
 import { candidateSlots } from "@/board/edge-slots";
 import { GRID_STEP } from "@/board/grid";
 import { NODE_FOOTPRINT, nodeBounds } from "@/board/node-geometry";
@@ -70,7 +70,7 @@ const pathBetween = (positions: Record<string, Point>): Point[] => {
   const attachment = resolveEdgeAnchors(scene, lookupIn(positions)).get("a-b");
   if (!attachment) throw new Error("no attachment");
 
-  return edgePath(attachment.from, attachment.to, attachment);
+  return buildEdgePath(attachment.from, attachment.to, attachment);
 };
 
 describe("routing around the cards", () => {
@@ -247,7 +247,7 @@ describe("the card an edge is arriving at", () => {
 
     expect(arriving.toSide).toBe("left");
     expect(
-      intrusion(edgePath(arriving.from, arriving.to, arriving), aimedLeft.target as Point),
+      intrusion(buildEdgePath(arriving.from, arriving.to, arriving), aimedLeft.target as Point),
     ).toBeLessThan(1);
   });
 });
@@ -355,9 +355,9 @@ describe("where a slot sits on its side", () => {
     if (!attachment) throw new Error("no attachment");
 
     expect(attachment.from.y).toBe(attachment.to.y);
-    expect(new Set(edgePath(attachment.from, attachment.to, attachment).map((p) => p.y)).size).toBe(
-      1,
-    );
+    expect(
+      new Set(buildEdgePath(attachment.from, attachment.to, attachment).map((p) => p.y)).size,
+    ).toBe(1);
   });
 
   it("draws a level pair straight, which is what a laid-out row is", () => {
@@ -368,9 +368,9 @@ describe("where a slot sits on its side", () => {
     ).get("a-sink");
     if (!attachment) throw new Error("no attachment");
 
-    expect(new Set(edgePath(attachment.from, attachment.to, attachment).map((p) => p.y)).size).toBe(
-      1,
-    );
+    expect(
+      new Set(buildEdgePath(attachment.from, attachment.to, attachment).map((p) => p.y)).size,
+    ).toBe(1);
   });
 
   it("puts two that want one port a grid step apart, and gives up centring to do it", () => {
@@ -551,10 +551,10 @@ describe("a fan arriving on one side", () => {
 
   it("draws the line the standoff says", () => {
     // The attachment and the drawn path have to agree, which is the whole
-    // reason this is not a constant inside `edgePath`.
+    // reason this is not a constant inside `buildEdgePath`.
     const anchors = resolveEdgeAnchors(fanIn, lookupIn(positions));
     const drawn = [...anchors.values()].map((attachment) => {
-      const path = edgePath(attachment.from, attachment.to, attachment);
+      const path = buildEdgePath(attachment.from, attachment.to, attachment);
       return Math.round(attachment.to.x - (path[path.length - 2]?.x ?? 0));
     });
 
@@ -635,7 +635,7 @@ describe("declared waypoints", () => {
   const pathOf = (document: Design): Point[] => {
     const [attachment] = [...resolveEdgeAnchors(document, lookupIn(positions)).values()];
     if (!attachment) throw new Error("the one edge should have an attachment");
-    return edgePath(attachment.from, attachment.to, {
+    return buildEdgePath(attachment.from, attachment.to, {
       fromSide: attachment.fromSide,
       toSide: attachment.toSide,
       ...(attachment.via ? { via: attachment.via } : {}),

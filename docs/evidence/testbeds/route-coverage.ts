@@ -17,7 +17,7 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 
 import { layeredLayout } from "@/board/auto-layout";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
-import { edgePath } from "@/board/edge-geometry";
+import { buildEdgePath } from "@/board/edge-geometry";
 import { drawnNodeBounds } from "@/board/node-frame";
 import { nodeBounds } from "@/board/node-geometry";
 
@@ -105,7 +105,7 @@ const routed = (design: Design) => {
     return [
       {
         edge,
-        path: edgePath(attachment.from, attachment.to, attachment),
+        path: buildEdgePath(attachment.from, attachment.to, attachment),
       },
     ];
   });

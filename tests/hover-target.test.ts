@@ -2,7 +2,7 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
-import { edgeApexPoint } from "@/board/edge-geometry";
+import { getEdgeApexPoint } from "@/board/edge-geometry";
 import { candidateAnchors } from "@/board/edge-slots";
 import { hoveredAt } from "@/board/interaction/hover-target";
 import { resolvePositions } from "@/board/layout";
@@ -143,7 +143,7 @@ describe("where a tooltip anchors", () => {
     }).get(edge.id);
     if (!span) throw new Error("fixture: edge has no span");
 
-    const apex = PROJECTOR.project(edgeApexPoint(span.from, span.to, span));
+    const apex = PROJECTOR.project(getEdgeApexPoint(span.from, span.to, span));
     // Deliberately NOT at the apex: hovering there would let "anchored on the
     // apex" and "anchored on the pointer" agree, and the point of the anchor is
     // that they do not.

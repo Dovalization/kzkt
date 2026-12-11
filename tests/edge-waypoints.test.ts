@@ -2,7 +2,7 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { documentEdgeAnchors, keptWaypoints } from "@/board/edge-anchors";
-import { edgePath, ORTHOGONAL_STUB, step } from "@/board/edge-geometry";
+import { buildEdgePath, buildOffsetPoint, ORTHOGONAL_STUB } from "@/board/edge-geometry";
 
 import type { Side } from "@/board/edge-anchors";
 import type { Point } from "@/board/projection";
@@ -24,8 +24,12 @@ const STUB = 24;
 
 /** A stub's far end, and the points one lane ahead of it and halfway back along it. */
 const around = (anchor: Point, side: Side) => {
-  const end = step(anchor, side, STUB);
-  return { end, ahead: step(end, side, STUB), behind: step(end, side, -STUB / 2) };
+  const end = buildOffsetPoint(anchor, side, STUB);
+  return {
+    end,
+    ahead: buildOffsetPoint(end, side, STUB),
+    behind: buildOffsetPoint(end, side, -STUB / 2),
+  };
 };
 
 describe("keptWaypoints, on every side", () => {
@@ -81,7 +85,7 @@ describe("a route fixed off a vertical port", () => {
   const drawn = (route: EdgeRoute): Point[] => {
     const attachment = documentEdgeAnchors(design(route), REGISTRY).get("api-db");
     if (!attachment) throw new Error("the fixture lost its edge");
-    return edgePath(attachment.from, attachment.to, attachment);
+    return buildEdgePath(attachment.from, attachment.to, attachment);
   };
 
   it("walks through the bend it was given", () => {
@@ -162,7 +166,7 @@ describe("a bend, as neighbours join the side", () => {
   const drawn = (neighbours: number): Point[] => {
     const attachment = documentEdgeAnchors(design(neighbours), REGISTRY).get("api-db");
     if (!attachment) throw new Error("the fixture lost its edge");
-    return edgePath(attachment.from, attachment.to, attachment);
+    return buildEdgePath(attachment.from, attachment.to, attachment);
   };
 
   it("is walked when the edge is alone on its side", () => {
@@ -217,7 +221,7 @@ describe("a bend past the stub it now arrives at", () => {
     const attachment = documentEdgeAnchors(document, REGISTRY).get("e");
     if (!attachment) throw new Error("the fixture lost its edge");
 
-    const path = edgePath(attachment.from, attachment.to, attachment);
+    const path = buildEdgePath(attachment.from, attachment.to, attachment);
     const headings = path.slice(1).map((point, index) => {
       const previous = path[index];
       if (!previous) throw new Error("unreachable");

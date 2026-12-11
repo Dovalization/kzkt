@@ -15,14 +15,14 @@
 import { applyCommand, applyCommands } from "kzkt/design/commands";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { withPendingEnd, PENDING_EDGE } from "@/board/edge-preview";
-import { edgePath } from "@/board/edge-geometry";
+import { buildEdgePath } from "@/board/edge-geometry";
 import { buildAlignedOffsets } from "@/board/side-geometry";
 import { resolvePositions } from "@/board/layout";
 import { nodeDragCommands, dragTarget } from "@/board/interaction/drag-nodes";
 import { connectCommands } from "@/board/interaction/connect-edge";
 import { getRouteAfterRelease } from "@/board/release-route";
 import { spliceNodeCommands } from "@/board/interaction/place-node";
-import { flowThrough } from "@/board/edge-geometry";
+import { getFlowThrough } from "@/board/edge-geometry";
 import { components } from "@/components/canvas/registry";
 import type { Design } from "kzkt/design/design";
 
@@ -174,8 +174,12 @@ console.log("\n== P6. splice keeps the split edge's via and overwrites the far e
       },
     },
   });
-  const path = edgePath(anchors(d).get("e")!.from, anchors(d).get("e")!.to, anchors(d).get("e"));
-  const through = flowThrough(path, { x: 300, y: 0 });
+  const path = buildEdgePath(
+    anchors(d).get("e")!.from,
+    anchors(d).get("e")!.to,
+    anchors(d).get("e"),
+  );
+  const through = getFlowThrough(path, { x: 300, y: 0 });
   const cmds = spliceNodeCommands({
     component: components.get("compute.app_server")!,
     nodeId: "n",

@@ -3,11 +3,11 @@ import { type Graphics } from "pixi.js";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { BEND_HANDLE_RADIUS, segmentHandles } from "@/board/edge-bends";
 import {
+  buildEdgePath,
   EDGE_BADGE_RADIUS,
-  edgeApexPoint,
   type EdgeEndpoint,
-  edgeMarkCentre,
-  edgePath,
+  getEdgeApexPoint,
+  getEdgeBadgeCentre,
 } from "@/board/edge-geometry";
 import { type EdgeMarkKind, type FlowTrack, flowTracks } from "@/board/edge-marks";
 import { PENDING_EDGE } from "@/board/edge-preview";
@@ -548,10 +548,10 @@ export const renderEdges = (
     // styles, which the bow's control point never was. The ATTACHMENT goes with
     // it: without one this walks the default right-to-left shape, which put
     // `checkout.fan-out`'s `orders-ledger` marks 143 world units off their line.
-    const bowPoint = edgeApexPoint(startAnchor, endAnchor, attachment);
+    const bowPoint = getEdgeApexPoint(startAnchor, endAnchor, attachment);
 
     const screenPath = roundedPath(
-      edgePath(startAnchor, endAnchor, attachment).map((point) => projector.project(point)),
+      buildEdgePath(startAnchor, endAnchor, attachment).map((point) => projector.project(point)),
       CORNER_RADIUS * projector.getScaleAt(bowPoint),
     );
     const startScreen = screenPath[0] ?? projector.project(startAnchor);
@@ -779,7 +779,7 @@ export const edgeBadges = (
       // `exactOptionalPropertyTypes` refuses an explicit `undefined` — omitted rather than
       // set when this is not a finding badge, or the finding somehow carries no severity.
       ...(kind === "finding" && findingSeverity !== undefined ? { severity: findingSeverity } : {}),
-      anchor: edgeMarkCentre(startAnchor, endAnchor, index, attachment),
+      anchor: getEdgeBadgeCentre(startAnchor, endAnchor, index, attachment),
     }));
   });
 };

@@ -16,7 +16,7 @@ import { SCENARIOS } from "kzkt/registry/loader";
 
 import { layeredLayout } from "@/board/auto-layout";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
-import { edgePath } from "@/board/edge-geometry";
+import { buildEdgePath } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { drawnNodeBounds } from "@/board/node-frame";
 import { nodeBounds } from "@/board/node-geometry";
@@ -53,7 +53,7 @@ const coverage = (design: Design) => {
     (total, edge) => {
       const attachment = anchors.get(edge.id);
       if (!attachment) return total;
-      const path = edgePath(attachment.from, attachment.to, attachment);
+      const path = buildEdgePath(attachment.from, attachment.to, attachment);
 
       return path.reduce((running, point, index) => {
         const previous = path[index - 1];
@@ -116,7 +116,7 @@ const perEdge = (design: Design) => {
   return design.edges.flatMap((edge) => {
     const attachment = anchors.get(edge.id);
     if (!attachment) return [];
-    const path = edgePath(attachment.from, attachment.to, attachment);
+    const path = buildEdgePath(attachment.from, attachment.to, attachment);
     const cut = path.reduce((total, point, index) => {
       const previous = path[index - 1];
       if (!previous) return total;

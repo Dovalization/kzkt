@@ -147,7 +147,7 @@ export interface DashStyle {
  * **Takes the polyline rather than deriving one.** It used to be handed the
  * quadratic's three control points and sample them here, with a private copy of
  * `quadraticAt` to do it — a second derivation of a curve `edge-geometry`
- * already owned, and one that could only ever draw a bow. `edgePath` produces
+ * already owned, and one that could only ever draw a bow. `buildEdgePath` produces
  * the shape now, so a dash track follows whatever the edge actually is.
  *
  * Each dash draws as a chord between its endpoints, which is indistinguishable

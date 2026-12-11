@@ -11,7 +11,7 @@ import { fitCamera, zoomCamera } from "@/board/camera";
 import { findCrowdings } from "@/board/clearance";
 import { documentEdgeAnchors, type EndpointLookup } from "@/board/edge-anchors";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
-import { edgePath, flowThrough } from "@/board/edge-geometry";
+import { buildEdgePath, getFlowThrough } from "@/board/edge-geometry";
 import { edgeMarkList } from "@/board/edge-marks";
 import {
   findLandingUnder,
@@ -562,7 +562,7 @@ export function Board() {
   const flowThroughAt = (document: Design, edgeId: string, at: Point) => {
     const attachment = documentEdgeAnchors(document, components).get(edgeId);
     return attachment
-      ? flowThrough(edgePath(attachment.from, attachment.to, attachment), at)
+      ? getFlowThrough(buildEdgePath(attachment.from, attachment.to, attachment), at)
       : undefined;
   };
 

@@ -19,7 +19,7 @@ import { tree } from "../../../tests/bench/designs";
 
 import { layeredLayout } from "@/board/auto-layout";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
-import { edgePath } from "@/board/edge-geometry";
+import { buildEdgePath } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
 import { components } from "@/components/canvas/registry";
@@ -73,7 +73,7 @@ const measure = (design: Design) => {
     const attachment = anchors.get(edge.id);
     if (!attachment) continue;
 
-    const path = edgePath(attachment.from, attachment.to, attachment);
+    const path = buildEdgePath(attachment.from, attachment.to, attachment);
     const others = [...positions]
       .filter(([nodeId]) => nodeId !== edge.from.node && nodeId !== edge.to.node)
       .map(([, at]) => nodeBounds(at));

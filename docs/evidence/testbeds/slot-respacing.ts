@@ -28,7 +28,7 @@ import { tree } from "../../../tests/bench/designs";
 
 import { layeredLayout } from "@/board/auto-layout";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
-import { edgePath } from "@/board/edge-geometry";
+import { buildEdgePath } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { components } from "@/components/canvas/registry";
 
@@ -78,7 +78,7 @@ const shapes = (design: Design): Map<string, Shape> => {
     const attachment = anchors.get(edge.id);
     if (!attachment) return byEdge;
 
-    const points = corners(edgePath(attachment.from, attachment.to, attachment));
+    const points = corners(buildEdgePath(attachment.from, attachment.to, attachment));
 
     return byEdge.set(edge.id, {
       sides: `${attachment.fromSide}|${attachment.toSide}`,

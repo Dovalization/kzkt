@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { documentEdgeAnchors } from "@/board/edge-anchors";
 import { segmentHandles, settledVia, viaWithSegmentAt } from "@/board/edge-bends";
-import { edgePath, ORTHOGONAL_STUB } from "@/board/edge-geometry";
+import { buildEdgePath, ORTHOGONAL_STUB } from "@/board/edge-geometry";
 import { boardCursor } from "@/board/interaction/hover-target";
 import { NODE_FOOTPRINT } from "@/board/node-geometry";
 import { pickAt } from "@/board/picking";
@@ -51,7 +51,7 @@ const handlesIn = (document: Design) =>
 /** The drawn path, which is what a handle has to sit on. */
 const pathOf = (document: Design) => {
   const attachment = attachmentIn(document);
-  return edgePath(attachment.from, attachment.to, attachment);
+  return buildEdgePath(attachment.from, attachment.to, attachment);
 };
 
 /** Whether a point lies on one of a path's straight segments, within a hair. */

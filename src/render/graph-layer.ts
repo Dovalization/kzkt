@@ -3,7 +3,7 @@ import { resolveCapacity } from "kzkt/simulation/solver/node";
 import { Container, Graphics } from "pixi.js";
 
 import { type DetailTier } from "@/board/detail-tier";
-import { edgePath } from "@/board/edge-geometry";
+import { buildEdgePath } from "@/board/edge-geometry";
 import { placedNodes } from "@/board/layout";
 import { stackDepth, stackedCardBounds } from "@/board/node-geometry";
 import { type ScreenRect } from "@/board/picking";
@@ -546,7 +546,7 @@ const CORNER_RADIUS = 10;
  * The radius is CLAMPED to half the shorter of the two segments meeting at each
  * corner. Without that, a short segment between two turns would have both arcs
  * eat past its middle and the path would double back on itself — which on this
- * board is not hypothetical: `edgePath` emits a stub of `ORTHOGONAL_STUB` at
+ * board is not hypothetical: `buildEdgePath` emits a stub of `ORTHOGONAL_STUB` at
  * each end, and a node dropped close to its source makes exactly that shape.
  */
 const traceRounded = (graphics: Graphics, points: readonly Point[], radius: number): void => {
@@ -610,7 +610,7 @@ export const renderOverlay = (
   if (!pending) return;
 
   /*
-   * Routed by `edgePath`, the same function every committed edge is drawn with.
+   * Routed by `buildEdgePath`, the same function every committed edge is drawn with.
    *
    * It was a straight `lineTo` for as long as the line only existed between a
    * pointer-down and a pointer-up. Now that it survives the pointer — held while
@@ -621,7 +621,7 @@ export const renderOverlay = (
    */
   const path = (
     pending.path ??
-    edgePath(pending.fromWorld, pending.toWorld, {
+    buildEdgePath(pending.fromWorld, pending.toWorld, {
       fromSide: pending.fromSide,
       toSide: pending.toSide ?? arrivingSide(pending.fromWorld, pending.toWorld),
     })

@@ -2,7 +2,7 @@ import { Graphics, Text } from "pixi.js";
 
 import { type DetailTier, drawsFigures } from "@/board/detail-tier";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
-import { edgeApexPoint } from "@/board/edge-geometry";
+import { getEdgeApexPoint } from "@/board/edge-geometry";
 import { edgeAnnotations } from "@/board/edge-marks";
 import { type Projector } from "@/board/projection";
 
@@ -141,7 +141,7 @@ export const renderEdgeLabels = (
       pool.set(id, label);
     }
 
-    const anchor = edgeApexPoint(attachment.from, attachment.to, attachment);
+    const anchor = getEdgeApexPoint(attachment.from, attachment.to, attachment);
     const screen = projector.project(anchor);
     const scale = Math.max(0.35, projector.getScaleAt(anchor));
 

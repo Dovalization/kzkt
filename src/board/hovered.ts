@@ -42,7 +42,7 @@ export type Hovered =
   /**
    * A hover on the edge's own line, not a disc on it.
    *
-   * A curve has no box, so `screen` is the projected APEX (`edgeApexPoint`) —
+   * A curve has no box, so `screen` is the projected APEX (`getEdgeApexPoint`) —
    * the pointer can enter this edge's generous tolerance from either side and
    * both have to land the tooltip in one place.
    */
@@ -55,7 +55,7 @@ export type Hovered =
        *
        * Carried rather than chosen by the component, because the component has
        * no projector and must never hold one — the cost that killed the HTML
-       * overlay. `edgePanelSide` decides it where the geometry already lives.
+       * overlay. `getEdgePanelSide` decides it where the geometry already lives.
        */
       side: EdgeSide;
     }

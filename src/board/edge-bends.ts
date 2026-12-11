@@ -1,5 +1,5 @@
 import { keptWaypoints } from "@/board/edge-anchors";
-import { ORTHOGONAL_STUB, step } from "@/board/edge-geometry";
+import { buildOffsetPoint, ORTHOGONAL_STUB } from "@/board/edge-geometry";
 
 import type { EdgeAttachment } from "@/board/edge-anchors";
 import type { Point, Projector } from "@/board/projection";
@@ -58,8 +58,16 @@ const across = (point: Point, isHorizontal: boolean, coordinate: number): Point 
 
 /** Where an edge's two stubs end, which is where its declared waypoints begin. */
 const stubEnds = (attachment: EdgeAttachment): { leaving: Point; arriving: Point } => ({
-  leaving: step(attachment.from, attachment.fromSide, attachment.fromStub ?? ORTHOGONAL_STUB),
-  arriving: step(attachment.to, attachment.toSide, attachment.toStub ?? ORTHOGONAL_STUB),
+  leaving: buildOffsetPoint(
+    attachment.from,
+    attachment.fromSide,
+    attachment.fromStub ?? ORTHOGONAL_STUB,
+  ),
+  arriving: buildOffsetPoint(
+    attachment.to,
+    attachment.toSide,
+    attachment.toStub ?? ORTHOGONAL_STUB,
+  ),
 });
 
 /**
@@ -78,7 +86,7 @@ export const segmentHandles = (
   const { leaving, arriving } = stubEnds(attachment);
 
   /*
-   * The path BEFORE `edgePath` dedupes it, which is the only version the index
+   * The path BEFORE `buildEdgePath` dedupes it, which is the only version the index
    * arithmetic below survives.
    *
    * `throughWaypoints` emits a corner and then the waypoint itself for each one,

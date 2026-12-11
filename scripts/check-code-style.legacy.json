@@ -418,23 +418,6 @@
       "stubEnds": 1,
       "viaWithSegmentAt": 1
     },
-    "src/board/edge-geometry.ts": {
-      "arcLengths": 1,
-      "between": 1,
-      "distanceToEdge": 1,
-      "distanceToSegment": 1,
-      "edgeApexPoint": 1,
-      "edgeMarkBounds": 1,
-      "edgeMarkCentre": 1,
-      "edgePanelSide": 1,
-      "edgePath": 1,
-      "flowThrough": 1,
-      "pointAlongPath": 1,
-      "step": 1,
-      "tangentAlongPath": 1,
-      "turnCandidates": 1,
-      "zigZag": 1
-    },
     "src/board/edge-marks.ts": {
       "edgeAnnotations": 1,
       "edgeMarkList": 1,
@@ -978,7 +961,7 @@
       "across(isHorizontal)": 1
     },
     "src/board/edge-geometry.ts": {
-      "zigZag(vertical)": 1
+      "buildZigZagPoints(vertical)": 1
     },
     "src/board/edge-marks.ts": {
       "edgeMarkList(hasFinding)": 1

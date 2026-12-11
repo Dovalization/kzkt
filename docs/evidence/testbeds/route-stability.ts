@@ -22,7 +22,7 @@ import { tree } from "../../../tests/bench/designs";
 
 import { layeredLayout } from "@/board/auto-layout";
 import { claimSides, keptWaypoints, resolveEdgeAnchors } from "@/board/edge-anchors";
-import { edgePath, step } from "@/board/edge-geometry";
+import { buildEdgePath, buildOffsetPoint } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
 import { components } from "@/components/canvas/registry";
@@ -48,7 +48,7 @@ const drawn = (design: Design): Map<string, string> => {
     const attachment = anchors.get(edge.id);
     if (!attachment) return paths;
 
-    const path = edgePath(attachment.from, attachment.to, attachment)
+    const path = buildEdgePath(attachment.from, attachment.to, attachment)
       .map(({ x, y }) => `${String(Math.round(x))},${String(Math.round(y))}`)
       .join(" ");
 
@@ -76,7 +76,7 @@ const cardCut = (design: Design): number => {
     const attachment = anchors.get(edge.id);
     if (!attachment) return total;
 
-    const path = edgePath(attachment.from, attachment.to, attachment);
+    const path = buildEdgePath(attachment.from, attachment.to, attachment);
     return path.reduce((running, point, index) => {
       const previous = path[index - 1];
       if (!previous) return running;
@@ -492,13 +492,13 @@ const withNeighbour: Design = {
       `walked ${String(
         keptWaypoints(
           declared,
-          step(
+          buildOffsetPoint(
             attachment?.from ?? { x: 0, y: 0 },
             attachment?.fromSide ?? "right",
             attachment?.fromStub ?? 24,
           ),
           attachment?.fromSide ?? "right",
-          step(
+          buildOffsetPoint(
             attachment?.to ?? { x: 0, y: 0 },
             attachment?.toSide ?? "left",
             attachment?.toStub ?? 24,

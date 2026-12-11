@@ -3,7 +3,7 @@ import { getNode } from "kzkt/design/lookup";
 import { type DetailTier, drawsFigures } from "./detail-tier";
 import { documentEdgeAnchors, type EdgeAttachment } from "./edge-anchors";
 import { segmentHandles } from "./edge-bends";
-import { distanceToEdge, EDGE_HIT_DISTANCE, edgeMarkBounds } from "./edge-geometry";
+import { EDGE_HIT_DISTANCE, getDistanceToEdge, getEdgeBadgeBounds } from "./edge-geometry";
 import { type EdgeMarkKind } from "./edge-marks";
 import { candidateAnchors, candidateSlots, pinnedPorts } from "./edge-slots";
 import { groupBounds, placedNodes, resolvePositions } from "./layout";
@@ -829,7 +829,9 @@ const edgeMarkAt = (
     const span = toSpan(attachments.get(edge.id));
     if (!span) return undefined;
 
-    const index = kinds.findIndex((_, slot) => containsPoint(edgeMarkBounds(...span, slot), world));
+    const index = kinds.findIndex((_, slot) =>
+      containsPoint(getEdgeBadgeBounds(...span, slot), world),
+    );
     const mark = kinds[index];
 
     return mark ? { kind: "edgeBadge", edgeId: edge.id, mark } : undefined;
@@ -856,7 +858,7 @@ const nearestEdge = (
       // The ATTACHMENT, not two sides rebuilt from it: `via` is part of the
       // shape, so a hit test given only the sides walks a path the router
       // already moved off the cards.
-      const distance = distanceToEdge(...span, world, attachments.get(edge.id));
+      const distance = getDistanceToEdge(...span, world, attachments.get(edge.id));
       if (distance > EDGE_HIT_DISTANCE) return nearest;
 
       return nearest && nearest.distance <= distance ? nearest : { edgeId: edge.id, distance };

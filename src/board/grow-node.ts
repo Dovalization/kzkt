@@ -1,7 +1,7 @@
 import { COLUMN_GAP, ROW_GAP } from "@/board/auto-layout";
 import { findCrowdings } from "@/board/clearance";
 import { documentEdgeAnchors, hasBend } from "@/board/edge-anchors";
-import { edgePath } from "@/board/edge-geometry";
+import { buildEdgePath } from "@/board/edge-geometry";
 import { snapUp } from "@/board/grid";
 import { resolvePositions } from "@/board/layout";
 import { drawnNodeExtent } from "@/board/node-frame";
@@ -103,7 +103,7 @@ const buildDeclaredRuns = (design: Design, components: ComponentMap): WorldRect[
     const attachment = anchors.get(edge.id);
     if (!attachment) return [];
 
-    const path = edgePath(attachment.from, attachment.to, attachment);
+    const path = buildEdgePath(attachment.from, attachment.to, attachment);
 
     return path.slice(1).map((point, index) => {
       const previous = path[index] as Point;

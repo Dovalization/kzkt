@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { segmentHandles } from "@/board/edge-bends";
-import { edgeApexPoint, edgeMarkCentre } from "@/board/edge-geometry";
+import { getEdgeApexPoint, getEdgeBadgeCentre } from "@/board/edge-geometry";
 import { candidateAnchors, offersPorts } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
 import { NODE_FOOTPRINT, nodeBounds, stepperLayout } from "@/board/node-geometry";
@@ -300,7 +300,7 @@ describe("the finding disc on an edge", () => {
   const discPixel = (design: Design, projector: Projector) => {
     const attachment = attachmentIn(design, design.edges[0]?.id ?? "");
 
-    return projector.project(edgeApexPoint(attachment.from, attachment.to, attachment));
+    return projector.project(getEdgeApexPoint(attachment.from, attachment.to, attachment));
   };
 
   it("takes the pointer from the line it sits on, at every camera", () => {
@@ -355,7 +355,7 @@ describe("the mode disc on an edge", () => {
   const markPixel = (design: Design, projector: Projector, slot: number) => {
     const attachment = attachmentIn(design, "left-right");
 
-    return projector.project(edgeMarkCentre(attachment.from, attachment.to, slot, attachment));
+    return projector.project(getEdgeBadgeCentre(attachment.from, attachment.to, slot, attachment));
   };
 
   it("is there on an async edge, with nothing else told to the pointer", () => {

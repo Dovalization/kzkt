@@ -19,7 +19,7 @@ import { loadComponentRegistry, SCENARIOS } from "kzkt/registry/loader";
 
 import { layeredLayout } from "@/board/auto-layout";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
-import { edgePath } from "@/board/edge-geometry";
+import { buildEdgePath } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { drawnNodeBounds } from "@/board/node-frame";
 import { nodeBounds } from "@/board/node-geometry";
@@ -119,7 +119,7 @@ const measure = (design: Design): Report => {
     design.edges.flatMap((edge) => {
       const attachment = anchors.get(edge.id);
       return attachment
-        ? [[edge.id, edgePath(attachment.from, attachment.to, attachment)] as const]
+        ? [[edge.id, buildEdgePath(attachment.from, attachment.to, attachment)] as const]
         : [];
     }),
   );

@@ -177,7 +177,7 @@ export interface Splice {
   step: SnapStep;
   /**
    * The sides the line should keep using, from the direction it was travelling
-   * where it was dropped on — see `flowThrough`. Absent leaves both to the
+   * where it was dropped on — see `getFlowThrough`. Absent leaves both to the
    * router, which is right when the drop point tells us nothing.
    */
   through: { enters: Side; leaves: Side } | undefined;

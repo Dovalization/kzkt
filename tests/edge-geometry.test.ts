@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  distanceToEdge,
+  buildEdgePath,
   EDGE_BADGE_RADIUS,
-  edgeApexPoint,
-  edgeMarkCentre,
-  edgePath,
-  flowThrough,
+  getDistanceToEdge,
+  getEdgeApexPoint,
+  getEdgeBadgeCentre,
+  getFlowThrough,
 } from "@/board/edge-geometry";
 
 import type { Point } from "@/board/projection";
@@ -24,11 +24,11 @@ import type { Point } from "@/board/projection";
 
 /**
  * What has to hold for ANY path shape, and therefore what a style change must
- * not break. `edgePath` is the one representation the stroke, the dashes, the
+ * not break. `buildEdgePath` is the one representation the stroke, the dashes, the
  * apex and the hit test all read, so these are the properties every consumer
  * is entitled to assume.
  */
-describe("edgePath", () => {
+describe("buildEdgePath", () => {
   const cases: [string, Point, Point][] = [
     ["a forward hop", { x: 0, y: 0 }, { x: 300, y: 0 }],
     ["a drop to a lower row", { x: 0, y: 0 }, { x: 300, y: -168 }],
@@ -36,7 +36,7 @@ describe("edgePath", () => {
   ];
 
   it.each(cases)("starts and ends on its ports — %s", (_name, start, end) => {
-    const path = edgePath(start, end);
+    const path = buildEdgePath(start, end);
 
     expect(path[0]).toEqual(start);
     expect(path[path.length - 1]).toEqual(end);
@@ -47,12 +47,12 @@ describe("edgePath", () => {
    * off the line, all three point at empty board.
    */
   it.each(cases)("puts the apex ON the drawn line — %s", (_name, start, end) => {
-    expect(distanceToEdge(start, end, edgeApexPoint(start, end))).toBeLessThan(0.5);
+    expect(getDistanceToEdge(start, end, getEdgeApexPoint(start, end))).toBeLessThan(0.5);
   });
 
   it.each(cases)("finds every vertex to be on the line — %s", (_name, start, end) => {
-    edgePath(start, end).forEach((vertex) => {
-      expect(distanceToEdge(start, end, vertex)).toBeLessThan(0.5);
+    buildEdgePath(start, end).forEach((vertex) => {
+      expect(getDistanceToEdge(start, end, vertex)).toBeLessThan(0.5);
     });
   });
 
@@ -64,7 +64,7 @@ describe("edgePath", () => {
       { x: 300, y: -168 },
     ];
 
-    expect(edgeMarkCentre(start, end, 0)).toEqual(edgeApexPoint(start, end));
+    expect(getEdgeBadgeCentre(start, end, 0)).toEqual(getEdgeApexPoint(start, end));
   });
 });
 
@@ -84,11 +84,13 @@ describe("reading an edge that is not drawn left to right", () => {
   const sides = { fromSide: "top", toSide: "right" } as const;
 
   it("puts the apex on the line the sides actually describe", () => {
-    expect(distanceToEdge(start, end, edgeApexPoint(start, end, sides), sides)).toBeLessThan(0.5);
+    expect(getDistanceToEdge(start, end, getEdgeApexPoint(start, end, sides), sides)).toBeLessThan(
+      0.5,
+    );
   });
 
   it("anchors the mark row there too", () => {
-    expect(edgeMarkCentre(start, end, 0, sides)).toEqual(edgeApexPoint(start, end, sides));
+    expect(getEdgeBadgeCentre(start, end, 0, sides)).toEqual(getEdgeApexPoint(start, end, sides));
   });
 
   /*
@@ -97,8 +99,8 @@ describe("reading an edge that is not drawn left to right", () => {
    * entirely, which is exactly what was on the board.
    */
   it("is a different point from the one the default shape gives", () => {
-    const drifted = edgeApexPoint(start, end);
-    const onLine = edgeApexPoint(start, end, sides);
+    const drifted = getEdgeApexPoint(start, end);
+    const onLine = getEdgeApexPoint(start, end, sides);
 
     expect(Math.hypot(drifted.x - onLine.x, drifted.y - onLine.y)).toBeGreaterThan(
       EDGE_BADGE_RADIUS,
@@ -113,7 +115,7 @@ describe("reading an edge that is not drawn left to right", () => {
  * the vertical cases are spelled out rather than inferred from the horizontal
  * ones.
  */
-describe("flowThrough", () => {
+describe("getFlowThrough", () => {
   const down = [
     { x: 0, y: 200 },
     { x: 0, y: -200 },
@@ -124,18 +126,18 @@ describe("flowThrough", () => {
   ];
 
   it("enters the top of something on a downward run", () => {
-    expect(flowThrough(down, { x: 0, y: 0 })).toEqual({ enters: "top", leaves: "bottom" });
+    expect(getFlowThrough(down, { x: 0, y: 0 })).toEqual({ enters: "top", leaves: "bottom" });
   });
 
   it("enters the bottom of something on an upward run", () => {
-    expect(flowThrough([...down].reverse(), { x: 0, y: 0 })).toEqual({
+    expect(getFlowThrough([...down].reverse(), { x: 0, y: 0 })).toEqual({
       enters: "bottom",
       leaves: "top",
     });
   });
 
   it("enters the left of something on a rightward run", () => {
-    expect(flowThrough(right, { x: 0, y: 0 })).toEqual({ enters: "left", leaves: "right" });
+    expect(getFlowThrough(right, { x: 0, y: 0 })).toEqual({ enters: "left", leaves: "right" });
   });
 
   it("takes the nearest run, measured to the segment and not to its corners", () => {
@@ -148,8 +150,8 @@ describe("flowThrough", () => {
       { x: 0, y: -400 },
     ];
 
-    expect(flowThrough(bend, { x: 20, y: -300 })).toEqual({ enters: "top", leaves: "bottom" });
-    expect(flowThrough(bend, { x: -300, y: 20 })).toEqual({ enters: "left", leaves: "right" });
+    expect(getFlowThrough(bend, { x: 20, y: -300 })).toEqual({ enters: "top", leaves: "bottom" });
+    expect(getFlowThrough(bend, { x: -300, y: 20 })).toEqual({ enters: "left", leaves: "right" });
   });
 
   it("prefers a run it is beside to one whose corner is closer", () => {
@@ -171,16 +173,16 @@ describe("flowThrough", () => {
       { x: 480, y: 900 },
     ];
 
-    expect(flowThrough(doubledBack, { x: 500, y: 10 })).toEqual({
+    expect(getFlowThrough(doubledBack, { x: 500, y: 10 })).toEqual({
       enters: "left",
       leaves: "right",
     });
   });
 
   it("says nothing about a path that goes nowhere", () => {
-    expect(flowThrough([{ x: 0, y: 0 }], { x: 0, y: 0 })).toBeUndefined();
+    expect(getFlowThrough([{ x: 0, y: 0 }], { x: 0, y: 0 })).toBeUndefined();
     expect(
-      flowThrough(
+      getFlowThrough(
         [
           { x: 0, y: 0 },
           { x: 0, y: 0 },
