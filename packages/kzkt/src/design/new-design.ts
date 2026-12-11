@@ -40,7 +40,7 @@ export function createSeedDesign(idFactory: () => string, title = "Untitled desi
  * id is FIXED where `createSeedDesign`'s is minted, because a `Scenario`'s
  * `workload.segments[].source` is written ahead of any design answering it.
  */
-const loneEntryNode = (): Design["nodes"] => [
+const buildLoneEntryNode = (): Design["nodes"] => [
   { id: SCENARIO_ENTRY_NODE_ID, component: "traffic.client", replicas: 1 },
 ];
 
@@ -74,7 +74,7 @@ export function createStarterDesign(scenario: Scenario): Design {
   return {
     schema: "sdc/design@1",
     title: scenario.title,
-    nodes: starter ? starter.nodes : loneEntryNode(),
+    nodes: starter ? starter.nodes : buildLoneEntryNode(),
     edges: starter?.edges ?? [],
     ...(starter?.groups ? { groups: starter.groups } : {}),
     ...(starter?.layout ? { layout: starter.layout } : {}),
@@ -117,7 +117,7 @@ export type NewDesign = z.infer<typeof NewDesign>;
  * canvas would synthesise the same one on open, and only one of those two is
  * something another client can read back.
  */
-export const newDesignFrom = (
+export const buildNewDesignFrom = (
   request: NewDesign,
   idFactory: () => string,
 ): { design: Design; workload: WorkloadInput } => {

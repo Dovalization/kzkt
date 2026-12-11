@@ -1,4 +1,4 @@
-import { NewDesign, newDesignFrom } from "kzkt/design/new-design";
+import { buildNewDesignFrom, NewDesign } from "kzkt/design/new-design";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -57,7 +57,7 @@ describe("what a new design starts as", () => {
 
   it("carries the name into the document, trimmed", () => {
     counter.next = 0;
-    const { design } = newDesignFrom({ title: "  Checkout path  ", rps: 2000 }, ids);
+    const { design } = buildNewDesignFrom({ title: "  Checkout path  ", rps: 2000 }, ids);
 
     expect(design.title).toBe("Checkout path");
   });
@@ -69,7 +69,7 @@ describe("what a new design starts as", () => {
    */
   it("pins the rate onto a workload aimed at the seed node", () => {
     counter.next = 0;
-    const { design, workload } = newDesignFrom({ title: "Checkout path", rps: 8000 }, ids);
+    const { design, workload } = buildNewDesignFrom({ title: "Checkout path", rps: 8000 }, ids);
 
     expect(workload.rps).toBe(8000);
     expect(workload.segments[0]?.source).toBe(design.nodes[0]?.id);
@@ -77,7 +77,7 @@ describe("what a new design starts as", () => {
 
   it("starts as one client and nothing else, whatever the request said", () => {
     counter.next = 0;
-    const { design } = newDesignFrom({ title: "Checkout path", rps: 8000 }, ids);
+    const { design } = buildNewDesignFrom({ title: "Checkout path", rps: 8000 }, ids);
 
     expect(design.nodes).toHaveLength(1);
     expect(design.nodes[0]?.component).toBe("traffic.client");

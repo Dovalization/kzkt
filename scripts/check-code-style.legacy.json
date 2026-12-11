@@ -441,10 +441,6 @@
       "reachableWorkloads": 1,
       "skippedUnread": 1
     },
-    "packages/kzkt/src/design/new-design.ts": {
-      "loneEntryNode": 1,
-      "newDesignFrom": 1
-    },
     "packages/kzkt/src/design/otel-import/component-mapping.ts": {
       "componentIdForSystem": 1,
       "dependencyMapping": 1,
