@@ -4,7 +4,11 @@ import { loadScenarioRegistry } from "kzkt/registry/loader";
 import { z } from "zod";
 
 import { requireSessionHome } from "@/app/designs/session-home";
+import { AccountPanel } from "@/components/auth/account-panel";
+import { NoAddressNotice } from "@/components/designs/no-address-notice";
 import { StartDesign } from "@/components/designs/start-design";
+import { PageHeading, PageShell } from "@/components/ui/page-shell";
+import { hasOwnAddress } from "@/workspace/local-store";
 
 import type { Metadata } from "next";
 
@@ -29,6 +33,15 @@ export default async function NewDesignPage({ searchParams }: NewDesignPageProps
   if (starter !== undefined && !loadScenarioRegistry().has(starter)) notFound();
 
   const { store, author } = await requireSessionHome();
+
+  if (!hasOwnAddress(store)) {
+    return (
+      <PageShell account={<AccountPanel />}>
+        <PageHeading title="New design" />
+        <NoAddressNotice />
+      </PageShell>
+    );
+  }
 
   return <StartDesign starterId={starter} store={store} author={author} />;
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { requireAccountHome } from "@/app/designs/session-home";
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
+import { NoAddressNotice } from "@/components/designs/no-address-notice";
 import { HostRepositories } from "@/components/git-provider/host-repositories";
 import { StarterOffer } from "@/components/git-provider/starter-offer";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
@@ -14,6 +15,7 @@ import { RecentDesigns } from "@/components/workspace/recent-designs";
 import { WorkspaceList } from "@/components/workspace/workspace-list";
 import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
 import { readCurrentConnections } from "@/git-provider/storage/connections";
+import { hasOwnAddress } from "@/workspace/local-store";
 
 import type { Metadata } from "next";
 
@@ -45,6 +47,8 @@ export default async function DesignsPage() {
   // The redacted summary would do here, but the full set is already what
   // `readCurrentConnections` returns and nothing below it leaves the server.
   const connections = Object.values(await readCurrentConnections());
+  const isAddressed = hasOwnAddress(store);
+  const newDesign = isAddressed ? <NewDesign store={store} author={author} /> : undefined;
 
   return (
     <PageShell account={<AccountPanel />}>
@@ -57,7 +61,7 @@ export default async function DesignsPage() {
           where. It also outlives its old section, which does not exist until
           this browser holds a design of its own.
         */
-        actions={<NewDesign store={store} author={author} />}
+        actions={newDesign}
       />
 
       {/*
@@ -70,7 +74,7 @@ export default async function DesignsPage() {
         somebody has opened something, so a first visit is not a heading over a
         rule.
       */}
-      <RecentDesigns store={store} />
+      {isAddressed ? <RecentDesigns store={store} /> : <NoAddressNotice />}
 
       {/*
         The control sits beside the heading rather than above the list, which is
@@ -84,7 +88,7 @@ export default async function DesignsPage() {
         A location, listed beside the other locations — it renders itself, and
         renders nothing when this browser holds no design of its own.
       */}
-      <WorkspaceList store={store} />
+      {isAddressed && <WorkspaceList store={store} />}
 
       {connections.length === 0 ? (
         <PageSection title="Servers">

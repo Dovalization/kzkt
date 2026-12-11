@@ -17,6 +17,6 @@ describe("the addresses of a design with no account", () => {
     expect(sceneHref.localDesign("ada", "systems/checkout")).toBe(
       "/designs/local/ada/systems/checkout",
     );
-    expect(sceneHref.localDesign("~public", "a b")).toBe("/designs/local/~public/a%20b");
+    expect(sceneHref.localDesign("ada", "a b")).toBe("/designs/local/ada/a%20b");
   });
 });

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { parseStoreSegment, SHARED_STORE, toAccountStore } from "@/workspace/local-store";
+import {
+  hasOwnAddress,
+  parseStoreSegment,
+  SHARED_STORE,
+  toAccountStore,
+} from "@/workspace/local-store";
 import { SHARED_WORKSPACE_ID, toAccountWorkspaceId } from "@/workspace/workspace";
 
 describe("the address of a store in this browser", () => {
@@ -17,14 +22,13 @@ describe("the address of a store in this browser", () => {
     expect(parseStoreSegment("ada")).toEqual({ kind: "account", addressSegment: "ada" });
   });
 
-  it("gives the account whose login is public an address that is not the shared store's", () => {
+  it("gives the account whose login is public no address, because the shared store wins", () => {
     const store = toAccountStore({ accountId: "1", login: "public" });
 
-    expect(store.addressSegment).toBe("~public");
-    expect(parseStoreSegment(store.addressSegment)).toEqual({
-      kind: "account",
-      addressSegment: "~public",
-    });
+    expect(parseStoreSegment(store.addressSegment)).toEqual({ kind: "shared" });
+    expect(hasOwnAddress(store)).toBe(false);
+    expect(hasOwnAddress(SHARED_STORE)).toBe(true);
+    expect(hasOwnAddress(toAccountStore({ accountId: "2", login: "ada" }))).toBe(true);
   });
 
   it("knows an address from before ADR-047, which named a repository", () => {

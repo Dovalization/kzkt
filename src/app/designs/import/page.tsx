@@ -2,7 +2,9 @@ import { requireSessionHome } from "@/app/designs/session-home";
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { ImportForm, type ImportHome } from "@/components/designs/import-form";
+import { NoAddressNotice } from "@/components/designs/no-address-notice";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
+import { hasOwnAddress } from "@/workspace/local-store";
 
 import type { Metadata } from "next";
 
@@ -50,7 +52,7 @@ export default async function ImportPage() {
       />
 
       <div className="max-w-2xl">
-        <ImportForm home={home} />
+        {hasOwnAddress(home.store) ? <ImportForm home={home} /> : <NoAddressNotice />}
       </div>
     </PageShell>
   );

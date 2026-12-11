@@ -15,10 +15,7 @@ export const SHARED_STORE: LocalStore = {
   addressSegment: SHARED_STORE_SEGMENT,
 };
 
-/**
- * An account's "My local designs". A login is `[a-z0-9-]` only, so the one login that would name
- * the shared store gets a `~` and still has an address of its own.
- */
+/** An account's "My local designs", addressed by the account's login. */
 export const toAccountStore = ({
   accountId,
   login,
@@ -27,8 +24,16 @@ export const toAccountStore = ({
   login: string;
 }): LocalStore => ({
   workspaceId: toAccountWorkspaceId(accountId),
-  addressSegment: login === SHARED_STORE_SEGMENT ? `~${login}` : login,
+  addressSegment: login,
 });
+
+/**
+ * Whether a store's address opens that store. The login `public` is also the shared store's
+ * address, and the shared store wins, so that account's own store has no address. ADR-047
+ */
+export const hasOwnAddress = (store: LocalStore): boolean =>
+  store.workspaceId === SHARED_STORE.workspaceId ||
+  store.addressSegment !== SHARED_STORE.addressSegment;
 
 /** The repository id a local design had before ADR-047, which was its address then. */
 const LEGACY_REPOSITORY_ID = /^local-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
