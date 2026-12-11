@@ -205,7 +205,10 @@ const isSameObserved = (
 ): boolean =>
   previous?.rps === current?.rps &&
   previous?.p50Ms === current?.p50Ms &&
-  previous?.p99Ms === current?.p99Ms;
+  previous?.p50LowMs === current?.p50LowMs &&
+  previous?.p50HighMs === current?.p50HighMs &&
+  previous?.p99Ms === current?.p99Ms &&
+  previous?.requests === current?.requests;
 
 export function diffDesigns(before: Design, after: Design): DesignDiff {
   const beforeNodes = buildById(before.nodes);

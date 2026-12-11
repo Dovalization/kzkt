@@ -98,6 +98,28 @@ describe("diffDesigns", () => {
     expect(diffDesigns(changed, changed).observedChanged).toEqual([]);
   });
 
+  it("reports a change in any observed figure, including the interval of the median and the request count", () => {
+    const measured = { rps: 900, p50Ms: 4, p50LowMs: 3, p50HighMs: 5, p99Ms: 40, requests: 500 };
+    const withMeasured = after({ op: "setObserved", nodeId: "db", observed: measured });
+
+    for (const [field, changedValue] of [
+      ["p50LowMs", 2],
+      ["p50HighMs", 6],
+      ["requests", 800],
+    ] as const) {
+      const withChange = applyCommand(withMeasured, {
+        op: "setObserved",
+        nodeId: "db",
+        observed: { ...measured, [field]: changedValue },
+      }).design;
+
+      expect(
+        diffDesigns(withMeasured, withChange).observedChanged,
+        `${field} changed and the diff did not say so`,
+      ).toHaveLength(1);
+    }
+  });
+
   it("reports a node that became a different component, with both sides", () => {
     const changed = after({ op: "setComponent", nodeId: "db", component: "storage.sql" });
 
