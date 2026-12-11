@@ -35,7 +35,7 @@ export type ObservedComparison =
   /** The board's p50 is inside the 90% interval of the observed median. */
   | { kind: "insideInterval" };
 
-const relativeDifference = (boardFigure: number, observedFigure: number): number =>
+const getRelativeDifference = (boardFigure: number, observedFigure: number): number =>
   (boardFigure - observedFigure) / observedFigure;
 
 /**
@@ -56,18 +56,20 @@ export const compareObserved = (
 ): Partial<Record<ComparedFigure, ObservedComparison>> => {
   const hasRate = observed.rps !== undefined && observed.rps > 0;
   const rateFraction =
-    observed.rps !== undefined && hasRate ? relativeDifference(board.offeredRps, observed.rps) : 0;
+    observed.rps !== undefined && hasRate
+      ? getRelativeDifference(board.offeredRps, observed.rps)
+      : 0;
 
-  const latency = (observedMs: number, boardMs: number): ObservedComparison => {
+  const compareLatency = (observedMs: number, boardMs: number): ObservedComparison => {
     if (!hasRate || observedMs <= 0) return { kind: "noRate" };
     if (Math.abs(rateFraction) > RATE_AGREEMENT) {
       return { kind: "otherRate", factor: rateFraction + 1 };
     }
-    return { kind: "difference", fraction: relativeDifference(boardMs, observedMs) };
+    return { kind: "difference", fraction: getRelativeDifference(boardMs, observedMs) };
   };
 
   const median = (observedMs: number, boardMs: number): ObservedComparison => {
-    const comparison = latency(observedMs, boardMs);
+    const comparison = compareLatency(observedMs, boardMs);
     if (comparison.kind !== "difference") return comparison;
     if (observed.requests !== undefined && observed.requests < FEWEST_REQUESTS_FOR_INTERVAL) {
       return { kind: "tooFewRequests", requests: observed.requests };
@@ -86,6 +88,8 @@ export const compareObserved = (
       ? {}
       : { rps: hasRate ? { kind: "difference", fraction: rateFraction } : { kind: "noRate" } }),
     ...(observed.p50Ms === undefined ? {} : { p50Ms: median(observed.p50Ms, board.latencyP50Ms) }),
-    ...(observed.p99Ms === undefined ? {} : { p99Ms: latency(observed.p99Ms, board.latencyMs) }),
+    ...(observed.p99Ms === undefined
+      ? {}
+      : { p99Ms: compareLatency(observed.p99Ms, board.latencyMs) }),
   };
 };
