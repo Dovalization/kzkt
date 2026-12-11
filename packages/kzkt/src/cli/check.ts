@@ -105,10 +105,10 @@ export type SolvedSource =
   | { kind: "rejected"; reason: string }
   | { kind: "unsupported"; reason: string };
 
+type Refusal = { kind: "rejected"; reason: string } | { kind: "unsupported"; reason: string };
+
 /** What a throw while reading or solving says about the file, or about this build. */
-const toRefusal = (
-  error: unknown,
-): { kind: "rejected"; reason: string } | { kind: "unsupported"; reason: string } =>
+const toRefusal = (error: unknown): Refusal =>
   error instanceof UnsupportedVersionError
     ? { kind: "unsupported", reason: error.message }
     : { kind: "rejected", reason: error instanceof Error ? error.message : String(error) };
