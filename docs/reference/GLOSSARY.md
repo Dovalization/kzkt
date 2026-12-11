@@ -28,7 +28,7 @@ that the field has no term for the thing.
 | A share holds its noun                         | A rate that is a share always holds its noun: error rate, hit rate, timeout rate. In the code it keeps the word of the field, as `errorRate` does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | The code can say more                          | A name in the code can add a qualifier or a kind to the word on the screen, as `hottestShardShare` does to "shard". It uses a different word only when its row gives the reason                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | A reserved word has one meaning                | "Capacity", "ceiling" and "iteration" have one meaning in each context. A compound, for example "queue capacity", is a term of its own, with its own row and unit                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| A key and a rule id change once                | Step 6 of Phase 61 renames the keys of a design file in one format version, with a migration. A renamed rule id stays readable in a user's `kzkt.config.yaml`, and the reader says that it changed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| A key and a rule id change once                | Step 6 of Phase 61 renames the keys of a design file in the format `kzkt/design@1`, and `kzkt fmt` converts each file one time. A renamed rule id stays readable in a user's `kzkt.config.yaml`, and the reader says that it changed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | A function starts with a verb                  | `code-style.md`, "Lead With A Verb", gives each verb and its meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 ## Simulation
@@ -262,11 +262,11 @@ each field of an exported type that has none, and the interview of step 4 names 
 
 ### Keys and rule ids that step 6 renames
 
-The product owner decided each one on 2026-12-07. On 2026-12-10, a key that is a term of the field kept its name, and `shardCount` became `shards`, as `partitions` and `replicas` are. One format version renames the keys, and its
-migration reads the old keys. A key that only the registry uses changes with the code, and needs
-no migration, for example `shedAbove` and `baseErrorRate`.
+The product owner decided each one on 2026-12-07. On 2026-12-10, a key that is a term of the field kept its name, and `shardCount` became `shards`, as `partitions` and `replicas` are. The keys change in the format `kzkt/design@1`, and `kzkt fmt`
+converts each file to it one time. A key that only the registry uses changes with the code, and needs
+no conversion, for example `shedAbove` and `baseErrorRate`.
 
-The interviews of 2026-12-11 added the last five rows. A renamed rule id stays readable, and
+The interviews of 2026-12-11 added the last eight rows. A renamed rule id stays readable, and
 the reader says that it changed. The rule id `spof.single-instance-store` keeps its name.
 
 | Today                            | Becomes                               | Where                     |
@@ -284,6 +284,9 @@ the reader says that it changed. The rule id `spof.single-instance-store` keeps 
 | `fanout.into-loaded-dependency`  | `fan-out.into-loaded-dependency`      | A rule id                 |
 | `via`                            | `waypoints`                           | The route of an edge      |
 | "node"                           | `nodeId`                              | An end of an edge         |
+| "share"                          | `trafficShare`                        | An edge                   |
+| `errorThreshold`                 | `errorRateThreshold`                  | A circuit breaker         |
+| "source"                         | `entryNodeId`                         | A request class           |
 
 These keys follow the rules already: `replicas`, `concurrency`, `errorRate`, `hitRate`, `keySkew`,
 `partitions`, `fanout`, `attempts`, `halfOpenProbes`, `timeoutMs`, `networkMs`, `serviceTimeP50Ms`,
@@ -389,8 +392,8 @@ file sees: a screen word, a key or a rule id. Plan 8 changes a name that only th
 | `checkStarters`, `checkSupersession`                                                                                                       | `assertStarterIntegrity`, `assertNoSupersessionCycle`                                           | 8    |
 | `loadComponentRegistry`, `loadRuleRegistry`, `loadScenarioRegistry`                                                                        | `buildComponentRegistry`, `buildRuleRegistry`, `buildScenarioRegistry`                          | 8    |
 
-The component ids that Plan 7 renames. One format version renames them, and its migration reads
-the old ids.
+The component ids that Plan 7 renames. They change in the format `kzkt/design@1`, and `kzkt fmt`
+converts each file one time.
 
 | Today                | Becomes           |
 | -------------------- | ----------------- |
@@ -453,7 +456,6 @@ product owner decided the names of this section in an interview on 2026-12-11.
 | scope             | Same (OAuth)         | The grant that a connection asks the Git provider for, from which the app gets its capability                                                                                                 | `CONNECT_SCOPES`                                                                                                    | —                                    | —    |
 | token response    | Same (OAuth)         | The answer of the token endpoint to an authorization code or to a refresh token                                                                                                               | `TokenResponse`                                                                                                     | —                                    | —    |
 | HTTP status code  | status code (HTTP)   | The number that a Git provider gives with a failed answer, for example 401. Its variable is `httpStatusCode`, and never `status`                                                              | `httpStatusCode`                                                                                                    | —                                    | —    |
-| schema version    | Same                 | The format version that a design file stated, when the file was older than this build                                                                                                         | `migratedFromSchemaVersion`                                                                                         | —                                    | —    |
 | JWT session       | Same (Auth.js)       | The signed cookie that holds the session and the connections of the user                                                                                                                      | the JWT key `connections`                                                                                           | —                                    | —    |
 | expiry            | —                    | The time when a credential stops working, in milliseconds after the epoch                                                                                                                     | `expiresAtMs`, `REFRESH_WINDOW_MS`                                                                                  | —                                    | ms   |
 | now               | —                    | The current time, in milliseconds after the epoch, which a function gets as an argument                                                                                                       | `nowMs`                                                                                                             | —                                    | ms   |
@@ -692,8 +694,8 @@ The column "Plan" has the meaning that it has in the Registry section.
 
 | Today                                                                                       | Becomes                                                               | Plan |
 | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ---- |
-| the key `via`, of a route                                                                   | the key `waypoints`, in format version 8, with a migration            | 7    |
-| "node", the key of an edge end                                                              | the key `nodeId`, in format version 8, with a migration               | 7    |
+| the key `via`, of a route                                                                   | the key `waypoints`, in `kzkt/design@1`                               | 7    |
+| "node", the key of an edge end                                                              | the key `nodeId`, in `kzkt/design@1`                                  | 7    |
 | "bends", the edge panel row                                                                 | "waypoints"                                                           | 7    |
 | "mode", the edge panel row                                                                  | "call"                                                                | 7    |
 | "retry", the edge panel row                                                                 | "attempts"                                                            | 7    |
@@ -921,35 +923,206 @@ The Board renames reach `src/render` where it imports from `src/board`: `getName
 - **A comment says that the tool is a reasoning tool.** The comment on `TRACK` in
   `edge-layer.ts` says so. `CLAUDE.md` reversed that claim on 2026-08-31.
 
+## Design
+
+Three tables, one for each subject. A term is in one table, and the other tables use it. The
+product owner decided the names of this section in an interview on 2026-12-11. ADR-048 records
+the decision on owners.
+
+The Board section gives node, label, port, end, route, waypoint and layer. The Simulation section
+gives workload, request class and fallback. This section does not give them again.
+
+### The document
+
+| Term              | Standard term | Meaning                                                                                                                                                    | In code                                                                               | On screen                                       | Unit |
+| ----------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------- | ---- |
+| design            | —             | The document that a user authors: its nodes, edges and groups, with their params and a layout. The workload is not part of it                              | `Design`                                                                              | "design"                                        | —    |
+| design title      | —             | The name of a design. A node, an edge and a group have a label, and nothing in a design has a "name"                                                       | the key `title`                                                                       | —                                               | —    |
+| edge              | Same          | A call from one node to another, with its mode, fan-out, timeout, retry and fallback                                                                       | `Edge`, `edgeId`, `EdgePatch`                                                         | "edge"                                          | —    |
+| group             | —             | A box that holds nodes and other groups. It has a label, tags and owners                                                                                   | `Group`, `groupId`, the keys `childIds` and `parentId`                                | "group"                                         | —    |
+| group tag         | —             | A word on a group that a rule can read. The board suggests three: `deployment`, `trust-zone` and `logical`                                                 | the key `tags`, `SUGGESTED_GROUP_TAGS`                                                | —                                               | —    |
+| owners            | —             | The teams that own a node or a group. A node with no owners takes the owners of the nearest group that holds it and states them                            | the key `owners`                                                                      | —                                               | —    |
+| scenario id       | —             | The id of the scenario that a design is an attempt at. A design with a scenario id holds back its findings until the user submits                          | the key `scenarioId`                                                                  | —                                               | —    |
+| observed figures  | —             | The figures that a dashboard shows for a node in production: the latency of a whole request, the rate and the request count. The solver does not read them | `ObservedFigures`, the key `observed`, `latencyP50Ms`, `latencyP99Ms`, `requestCount` | "Observed p50", "Observed p99", "Observed rate" | —    |
+| observed interval | —             | The 90% interval of the observed p50: its low bound and its high bound                                                                                     | `latencyP50LowMs`, `latencyP50HighMs`                                                 | —                                               | ms   |
+| provenance        | —             | What a figure rests on: measured, derived or assumed. Each key names the field or the param that it describes                                              | `Provenance`, `ProvenanceSource`, the key `provenance`                                | —                                               | —    |
+| layout            | —             | The part of a design file that gives the place of each node: its x, its y and its layer. A design with no layout is valid                                  | the key `layout`, `LayoutHint`                                                        | —                                               | —    |
+
+### Edits and history
+
+| Term              | Standard term   | Meaning                                                                                                              | In code                                                    | On screen                                 | Unit |
+| ----------------- | --------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------- | ---- |
+| command           | command pattern | One edit of a design, which the app can store. Undo, the diff and the history use the same commands                  | `Command`, `applyCommand`, `applyCommands`, the field `op` | —                                         | —    |
+| op name           | —               | The name of a kind of command, for example `addNode` or `move`. The history stores it, so an op name does not change | `"addNode"`, `"removeNode"`, `"move"`, `"batch"`           | —                                         | —    |
+| inverse           | Same            | The command that undoes a command. A command makes its inverse before it changes the design                          | `inverse`                                                  | —                                         | —    |
+| dirty set         | —               | The nodes, the edges and the groups that a command changed. The board draws them again                               | `DirtySet`, `mergeDirty`                                   | —                                         | —    |
+| history entry     | —               | One line of the edit log of a design, with its label and its position in the log                                     | `HistoryEntry`, `logPosition`                              | "History", the tab                        | —    |
+| changeset         | —               | The commands of one change, each with the label that says what it did                                                | `toChangeset`, `LabelledCommand`                           | —                                         | —    |
+| diff              | Same            | What changed from one design to another. Each entry gives the value before and the value after                       | `DesignDiff`, `diffDesigns`, `before`, `after`             | —                                         | —    |
+| merge sides       | three-way merge | The three designs of a merge: the base, mine and theirs                                                              | `isDisjoint`, `base`, `mine`, `theirs`                     | —                                         | —    |
+| canonical form    | —               | The form in which two designs compare: the keys in order, and the layout left out                                    | `toCanonicalDesignForm`                                    | —                                         | —    |
+| integrity problem | —               | A reference in a design that names nothing, for example an edge to a node that is not there. It is not a finding     | `IntegrityProblem`, `findIntegrityProblems`                | the reason of "rejected", in `kzkt check` | —    |
+
+### The file and the imports
+
+| Term                  | Standard term        | Meaning                                                                                                                       | In code                                                                               | On screen                                                | Unit  |
+| --------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------- | ----- |
+| design file           | —                    | A design as one YAML file, with its workload and its layout. Its name ends in `.design.yaml`                                  | `DesignDocument`, `DESIGN_EXTENSION`                                                  | —                                                        | —     |
+| schema line           | —                    | The key `schema` of a design file, for example "kzkt/design@1". It gives the kind of the file and its format version          | the key `schema`, `DESIGN_SCHEMA_LINES`                                               | —                                                        | —     |
+| migration             | Same                 | A step that changes a design file from one format version to the next. A migrated file loses its source positions             | `Migration`, `migrateToLatest`, `VersionedSchema`, `latestSchemaVersion`              | "Migrated from v{n}", only when a load migrates the file | —     |
+| source position       | —                    | The line and the column of a value in the text of a design file. `kzkt check` gives them with each finding                    | `SourcePosition`, `line`, `column`, `PositionMap`                                     | the line number of an annotation                         | —     |
+| format error          | —                    | The refusal of a design file that does not parse. It names the key path of the value that it refuses                          | `FormatError`, `UnsupportedVersionError`                                              | —                                                        | —     |
+| import                | —                    | A design that the app makes from Kubernetes manifests or from a trace export. It marks each figure that it guesses as assumed | `ImportResult`, `importManifests`, `importTraces`                                     | "Import"                                                 | —     |
+| Kubernetes            | Same                 | The platform whose manifests an import reads. Prose, folders and the screen say "Kubernetes", and the code says "K8s"         | `K8sResource`, `isK8sWorkload`                                                        | "Kubernetes"                                             | —     |
+| trace export          | Same (OTLP)          | One file of OpenTelemetry spans, which an import reads                                                                        | `OtelTraceExport`, `traceJsonText`                                                    | "trace export"                                           | —     |
+| span                  | Same (OpenTelemetry) | One timed operation of one service. A function that returns spans says "spans" in its name                                    | `OtelSpan`, `parseSpans`                                                              | "spans"                                                  | —     |
+| assumed summary       | —                    | The counts of the figures that an import guessed: the components, the modes and the directions                                | `AssumedSummary`, `summariseAssumed`, `componentCount`, `modeCount`, `directionCount` | —                                                        | count |
+| measured rate         | —                    | The rate of the system in a trace export: the requests at the entry service divided by the time that the spans cover          | `MeasuredRate`, `getMeasuredRate`, `windowMs`                                         | —                                                        | rps   |
+| measured service time | —                    | The own work of a service in a trace export, with the call wait taken off. The import writes it in the params of the node     | `MeasuredServiceTime`, `serviceTimeP50Ms`, `serviceTimeP99Ms`                         | —                                                        | ms    |
+| schema version        | Same                 | The format version that a design file stated, when the file was older than this build                                         | `migratedFromSchemaVersion`                                                           | —                                                        | —     |
+
+### Project terms, and why
+
+| Term              | The term of the field | Why the glossary keeps its own term                                                                                         |
+| ----------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| integrity problem | validation error      | A validation error stops a step. An integrity problem never stops a solve, because each design can always run (invariant 6) |
+| observed figures  | metrics               | The solver also gives metrics. "Observed" says that the figures come from the system in production                          |
+
+### Names that change
+
+The column "Plan" has the meaning that it has in the Registry section. The Simulation table "Keys
+and rule ids that step 6 renames" gives the keys of a design file that the solver reads.
+
+| Today                                                                                                                   | Becomes                                                                                                   | Plan |
+| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---- |
+| "component", the key of a node and a key of its provenance                                                              | `componentId`                                                                                             | 7    |
+| the keys "p50Ms", "p99Ms" and "requests" of the observed figures                                                        | `latencyP50Ms`, `latencyP99Ms`, `requestCount`                                                            | 7    |
+| the keys `p50LowMs` and `p50HighMs` of the observed figures                                                             | `latencyP50LowMs`, `latencyP50HighMs`                                                                     | 7    |
+| "children" and "parent", the keys of a group                                                                            | `childIds`, `parentId`                                                                                    | 7    |
+| the fallback "shed" of an edge                                                                                          | `"fail"`                                                                                                  | 7    |
+| the fallbacks "stale_cache" and "default_value" of an edge                                                              | "stale-cache" and "default-value"                                                                         | 7    |
+| the group tag "ownership"                                                                                               | the key `owners` of the group, which `kzkt fmt` fills with the label of the group                         | 7    |
+| "sdc/design@N", the schema line of a design file                                                                        | "kzkt/design@1", with the new keys. `kzkt fmt` converts a file one time, and then a reader refuses "sdc/" | 7    |
+| "sdc/component@1", "sdc/rule@1" and "sdc/scenario@1", the schema lines of the registry files                            | "kzkt/component@1", "kzkt/rule@1" and "kzkt/scenario@1"                                                   | 7    |
+| "positions", in `FORMAT.md`, for the places of the nodes                                                                | "layout"                                                                                                  | 7    |
+| "positions", in `FORMAT.md`, for a line and a column                                                                    | "source positions"                                                                                        | 7    |
+| the field "schema" of the in-memory design, "sdc/design@1"                                                              | nothing: it goes                                                                                          | 8    |
+| `createStarterDesign`                                                                                                   | `buildStarterDesign`                                                                                      | 8    |
+| `buildScenarioSeedDesign`                                                                                               | `buildScenarioStarterDesign`                                                                              | 8    |
+| "previous" and "current", in a pair of a diff, and "from" and "to", in an entry of a diff                               | `before`, `after`                                                                                         | 8    |
+| `NodeName`, and its argument "nodeName"                                                                                 | `NodeLabelLookup`, `nodeLabel`                                                                            | 8    |
+| "name", the field of a skipped item of an import                                                                        | `label`                                                                                                   | 8    |
+| `parseTraces`                                                                                                           | `parseSpans`                                                                                              | 8    |
+| the counts "components", "modes" and "directions" of an assumed summary                                                 | `componentCount`, `modeCount`, `directionCount`                                                           | 8    |
+| "samples" and "requests", the requests behind a measured figure                                                         | `requestCount`                                                                                            | 8    |
+| "seconds", the time that the spans cover, and `getCoveredSeconds`                                                       | `windowMs`, `getSpanWindowMs`, in milliseconds                                                            | 8    |
+| "p50Ms" and "p99Ms", the own work in a measured service time and in the pair of an import                               | `serviceTimeP50Ms`, `serviceTimeP99Ms`                                                                    | 8    |
+| `ObservedServiceTime`, `buildObservedServiceTimes`, `ObservedNodeTiming`, and "observed", the field of an import result | `MeasuredServiceTime`, `buildMeasuredServiceTimes`, `NodeServiceTimeComparison`, `serviceTimes`           | 8    |
+| `TAIL_SAMPLE_FLOOR`                                                                                                     | `MIN_TAIL_REQUEST_COUNT`                                                                                  | 8    |
+| "latest", the newest version of a schema chain                                                                          | `latestSchemaVersion`                                                                                     | 8    |
+
+### What the glossary found
+
+- **Two fields said who owns a thing.** A node had `owners`, and a group had the tag `ownership`.
+  A rule read the tag and not the node. ADR-048 keeps `owners` only.
+- **"Shed" had two meanings.** A node sheds load above its shed threshold. The fallback "shed"
+  failed the final attempt at once. That fallback is "fail" now.
+- **One key held two quantities.** `p50Ms` was the latency of a whole request on a node, and own
+  work in an import. The two are `latencyP50Ms` and `serviceTimeP50Ms` now.
+- **The in-memory design had a schema tag that nothing read.** It said `sdc/design@1`, and the
+  files said `@2` to `@7`. The tag goes, and the format starts again at `kzkt/design@1`.
+- **Only one key that holds an id said so.** `scenarioId` had the suffix. `component`, `parent`,
+  `children` and the node of an edge end did not. Each key that holds an id ends in `Id` now.
+
+## Scenario
+
+Two tables, one for each subject. A term is in one table, and the other tables use it. The
+product owner decided the names of this section in an interview on 2026-12-11. The Registry
+section gives scenario, objective and error rate objective, and this section does not give them
+again.
+
+### The brief and the attempt
+
+| Term             | Standard term | Meaning                                                                                                                                        | In code                                                                                        | On screen               | Unit |
+| ---------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------- | ---- |
+| brief            | —             | The text of a scenario that gives the problem to the user                                                                                      | the key `brief`                                                                                | "Brief"                 | —    |
+| requirement      | —             | A sentence in the brief of a scenario. No check grades it, unlike an objective                                                                 | the key `requirements`                                                                         | —                       | —    |
+| starter          | —             | The system that a scenario gives a user, which runs and has a problem. With none, the board opens on the entry node alone                      | `ScenarioDesignStarter`, the key `starter`, `buildStarterDesign`, `buildScenarioStarterDesign` | —                       | —    |
+| entry node       | —             | The node where the traffic of a request class enters the design. A scenario with no starter opens on one, with the id "client"                 | the key `entryNodeId`, `SCENARIO_ENTRY_NODE_ID`                                                | —                       | —    |
+| attempt          | —             | The work in progress on a scenario: a design and its workload, which this browser keeps                                                        | `Attempt`, `writeAttempt`, `readUnsavedAttempt`                                                | "Start a fresh attempt" | —    |
+| submission       | —             | An attempt that the user submits, frozen with its traffic factor and the time. It holds no result, because a solve gives the same result again | `Submission`, `submittedAtMs`                                                                  | "Submit"                | —    |
+| findings gate    | —             | The rule that holds back the findings of a design with a scenario id until the user submits                                                    | `shouldWithholdFindings`                                                                       | —                       | —    |
+| Objectives panel | —             | The panel of a scenario on the board: the brief, the objectives and the verdict                                                                | `ScenarioLog`                                                                                  | "Objectives"            | —    |
+
+### Grades
+
+| Term                | Standard term | Meaning                                                                                                                     | In code                                                              | On screen                | Unit                                 |
+| ------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------ | ------------------------------------ |
+| metric              | —             | What an objective measures: the p95 or the p99 latency, the error rate, the availability or the cost for each month         | the key `metric`                                                     | —                        | —                                    |
+| comparison          | —             | How an objective compares a value with its threshold: at most or at least                                                   | the key `comparison`                                                 | —                        | —                                    |
+| threshold           | —             | The number that an objective compares a value with, in the unit of the objective                                            | the key `threshold`                                                  | —                        | the unit of the objective            |
+| objective reading   | —             | The grade of one objective against one solve: pass or fail with its value, or not modelled                                  | `ObjectiveReading`, `gradeObjective`, `gradeObjectives`, `value`     | the rows of "Objectives" | —                                    |
+| not modelled        | —             | A reading with no value, because the solve cannot give the metric. A cost objective with no price for each cost unit is one | `"not-modelled"`                                                     | "not modelled"           | —                                    |
+| price per cost unit | —             | The dollars that one cost unit costs for each month, which the user types                                                   | `usdPerCostUnit`                                                     | "per cost unit·mo"       | US dollars per cost unit, each month |
+| submission verdict  | —             | The grade of one submission: its position, its readings, and how many objectives it met of those that a solve can grade     | `SubmissionVerdict`, `submissionNumber`, `metCount`, `gradableCount` | —                        | —                                    |
+| verdict             | —             | The grades of the last two submissions. A solve makes it again each time, and nothing stores it                             | `Verdict`, `buildVerdict`                                            | —                        | —                                    |
+
+### Project terms, and why
+
+| Term    | The term of the field | Why the glossary keeps its own term                                                                  |
+| ------- | --------------------- | ---------------------------------------------------------------------------------------------------- |
+| starter | template, example     | A template is a design to copy. A starter runs, and it has a problem that the user must find and fix |
+
+### Names that change
+
+The column "Plan" has the meaning that it has in the Registry section.
+
+| Today                                                                          | Becomes                                                                                                     | Plan |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- | ---- |
+| the key `slos` of a scenario file                                              | the key `objectives`                                                                                        | 7    |
+| the keys "op" and "value" of an objective                                      | `comparison`, `threshold`                                                                                   | 7    |
+| the metrics "p95", "p99" and "costMonthly" of an objective                     | "latencyP95Ms", "latencyP99Ms" and "costUsdPerMonth"                                                        | 7    |
+| the availability objective of a scenario, in "percent"                         | a share, with the unit `"share"`                                                                            | 7    |
+| the keys "beats" and "rubric" of a scenario file                               | nothing: no file sets them, and the keys go                                                                 | 7    |
+| "An SLO on", in the error for a scenario file                                  | "An objective on"                                                                                           | 7    |
+| "example" and "problem", for a scenario on the screen                          | "scenario"                                                                                                  | 7    |
+| "Attempt 2", the heading of a submission in the Objectives panel               | "Submission 2"                                                                                              | 7    |
+| `Slo`, `SloReading`, `gradeSlo`, `gradeSlos`, `getSloDelta`, `SLO_UNIT`        | `Objective`, `ObjectiveReading`, `gradeObjective`, `gradeObjectives`, `getObjectiveDelta`, `OBJECTIVE_UNIT` | 8    |
+| the file `slo.ts`                                                              | `objective.ts`                                                                                              | 8    |
+| `costRate`, in the grade of an objective                                       | `usdPerCostUnit`                                                                                            | 8    |
+| `Attempt`, the type of the package for a submission, and its file `attempt.ts` | `Submission`, and the file `submission.ts`                                                                  | 8    |
+| `AttemptVerdict`                                                               | `SubmissionVerdict`                                                                                         | 8    |
+| `submittedAt`, `ordinal`                                                       | `submittedAtMs`, `submissionNumber`                                                                         | 8    |
+| "met" and "gradable", the counts of a submission verdict                       | `metCount`, `gradableCount`                                                                                 | 8    |
+| "actual", the value of an objective reading                                    | `value`                                                                                                     | 8    |
+| `toVerdict`                                                                    | `buildVerdict`                                                                                              | 8    |
+| "attempts", a list of submissions                                              | `submissions`                                                                                               | 8    |
+| "quest log", in prose                                                          | "Objectives panel"                                                                                          | 8    |
+
+### What the glossary found
+
+- **Two types had the name `Attempt`.** The package used it for a submission, and the app for the
+  work in progress. "Attempt" means the work now, and "submission" means what the user submits.
+- **The availability objective was in percent.** Each other share is from 0 to 1. It becomes a
+  share, as the error rate objective does.
+- **The screen called a scenario by three names.** It said "scenario", "problem" and "example".
+  It says "scenario" now.
+- **The comments called the Objectives panel a "quest log".** The words of a game do not suit a
+  tool for a team that runs a system.
+
 ## The other contexts
 
-Design, Scenario and Workspace have no section yet. Each
-section starts with a scout pass of its context, and a check of each claim in the code.
+Workspace has no section yet. Its section starts with a scout pass of its context, and a check of
+each claim in the code.
 
-Until each context has a section, the terms of `docs/reference/strategic-ddd.md` are below. They
+Until Workspace has a section, its terms from `docs/reference/strategic-ddd.md` are below. They
 moved here on 2026-12-11. A term that a section above already gives is not here again.
 
-### Design and Scenario
+### Scenes
 
-| Term        | Standard term | Meaning                                                                                                                                              | In code                                    | On screen | Unit |
-| ----------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | --------- | ---- |
-| design      | —             | The document that a user authors: nodes, edges, groups and params. It was `Scene` until 2026-08-05                                                   | `Design`                                   | "design"  | —    |
-| scene       | —             | The screen that a user is on: the menu, a scenario or a design. It is never the document                                                             | `Scene`, `sceneHref`                       | —         | —    |
-| starter     | —             | The system that a scenario gives a user, which runs and has a problem. With none, the board opens on the entry node alone                            | `ScenarioDesignStarter`, the key `starter` | —         | —    |
-| attempt     | —             | One submission of a scenario: a design, its workload, its traffic factor and a time. It holds no result, because a solve gives the same result again | `Attempt`                                  | —         | —    |
-| requirement | —             | A sentence in the brief of a scenario. No check grades it, unlike an objective                                                                       | the key `requirements`                     | —         | —    |
-
-The names of Design and Scenario that the interview of 2026-12-11 changed. The column "Plan" has
-the meaning that it has in the Registry section.
-
-| Today                                                      | Becomes                                              | Plan |
-| ---------------------------------------------------------- | ---------------------------------------------------- | ---- |
-| `buildScenarioSeedDesign`                                  | `buildScenarioStarterDesign`                         | 8    |
-| `costRate`, in the grade of an objective                   | `usdPerCostUnit`                                     | 8    |
-| the key `slos` of a scenario file                          | the key `objectives`                                 | 7    |
-| `Slo`, `SloReading`, `gradeSlo`                            | `Objective`, `ObjectiveReading`, `gradeObjective`    | 8    |
-| the metrics "p95", "p99" and "costMonthly" of an objective | "latencyP95Ms", "latencyP99Ms" and "costUsdPerMonth" | 7    |
-| the fallbacks "stale_cache" and "default_value" of an edge | "stale-cache" and "default-value"                    | 7    |
+| Term  | Standard term | Meaning                                                                                  | In code              | On screen | Unit |
+| ----- | ------------- | ---------------------------------------------------------------------------------------- | -------------------- | --------- | ---- |
+| scene | —             | The screen that a user is on: the menu, a scenario or a design. It is never the document | `Scene`, `sceneHref` | —         | —    |
 
 ### Workspace
 
@@ -981,6 +1154,10 @@ SLO and traffic segment. "Draft" went, because the `/draft` route went at Phase 
 
 `src/components/canvas/fix-preview.tsx` declares a local type `Outcome`, which this table rules
 out.
+
+The rows design, starter, attempt and requirement moved into the sections above. The six rename
+rows moved too: two into Design, four into Scenario. "the fallbacks stale_cache and default_value"
+is in Design only.
 
 ### Words to avoid in prose
 

@@ -1,5 +1,26 @@
 {
   "CS016": {
+    "packages/kzkt/src/design/changeset.ts": {
+      "NodeName": 1
+    },
+    "packages/kzkt/src/design/import-result.ts": {
+      "ObservedNodeTiming": 1
+    },
+    "packages/kzkt/src/design/new-design.ts": {
+      "buildScenarioSeedDesign": 1,
+      "createStarterDesign": 1
+    },
+    "packages/kzkt/src/design/otel-import/observed.ts": {
+      "getCoveredSeconds": 1
+    },
+    "packages/kzkt/src/design/otel-import/timing.ts": {
+      "buildObservedServiceTimes": 1,
+      "ObservedServiceTime": 1,
+      "TAIL_SAMPLE_FLOOR": 1
+    },
+    "packages/kzkt/src/design/otel-import/trace.ts": {
+      "parseTraces": 1
+    },
     "packages/kzkt/src/registry/component.ts": {
       "CITED_CAPACITY_FIELDS": 1,
       "statedCapacityFields": 1
@@ -16,6 +37,27 @@
       "validateComponent": 1,
       "validateRule": 1,
       "validateScenario": 1
+    },
+    "packages/kzkt/src/scenario/attempt.ts": {
+      "Attempt": 2
+    },
+    "packages/kzkt/src/scenario/scenario.ts": {
+      "Slo": 2,
+      "SLO_UNIT": 1
+    },
+    "packages/kzkt/src/scenario/slo.ts": {
+      "costRate": 4,
+      "gradeSlo": 1,
+      "gradeSlos": 1,
+      "slo": 6,
+      "SloReading": 1,
+      "slos": 2
+    },
+    "packages/kzkt/src/scenario/verdict.ts": {
+      "AttemptVerdict": 1,
+      "costRate": 2,
+      "ordinal": 2,
+      "toVerdict": 1
     },
     "packages/kzkt/src/simulation/output.ts": {
       "bySegment": 3,
@@ -408,6 +450,33 @@
     }
   },
   "CS017": {
+    "packages/kzkt/src/design/format/migrate.ts": {
+      "latest": 1
+    },
+    "packages/kzkt/src/design/import-result.ts": {
+      "components": 1,
+      "directions": 1,
+      "modes": 1,
+      "requests": 1,
+      "samples": 1,
+      "seconds": 1
+    },
+    "packages/kzkt/src/design/otel-import/observed.ts": {
+      "requests": 1,
+      "seconds": 1
+    },
+    "packages/kzkt/src/design/otel-import/timing.ts": {
+      "samples": 1,
+      "TAIL_SAMPLE_FLOOR": 1
+    },
+    "packages/kzkt/src/scenario/slo.ts": {
+      "actual": 1
+    },
+    "packages/kzkt/src/scenario/verdict.ts": {
+      "gradable": 1,
+      "met": 1,
+      "ordinal": 1
+    },
     "packages/kzkt/src/simulation/observed.ts": {
       "FEWEST_REQUESTS_FOR_INTERVAL": 1,
       "fraction": 1,
