@@ -510,6 +510,8 @@
       "waitedOnInOrder": 1
     },
     "packages/kzkt/src/simulation/solver/closed-network.ts": {
+      "computeClosedNetworkRps": 1,
+      "computePoolWait": 1,
       "poolWaitMs": 1
     },
     "packages/kzkt/src/simulation/solver/correctly-rounded.ts": {
@@ -570,6 +572,12 @@
       "unbudgetedMultiplier": 1,
       "worstWaitAt": 1
     },
+    "packages/kzkt/src/simulation/solver/finite-queue.ts": {
+      "computeBurstDropShare": 1,
+      "computeFiniteQueueState": 1,
+      "computeShallowBuffer": 1,
+      "computeShallowBufferWaitRatio": 1
+    },
     "packages/kzkt/src/simulation/solver/graph.ts": {
       "divergenceAt": 1,
       "highestScoring": 1,
@@ -598,6 +606,7 @@
     },
     "packages/kzkt/src/simulation/solver/node.ts": {
       "chargedForUtilisation": 1,
+      "computeContendedShareOfMean": 1,
       "contendedShare": 1,
       "declaredOverrides": 1,
       "knownStretchRatio": 1,
@@ -633,6 +642,8 @@
     },
     "packages/kzkt/src/simulation/solver/shared-wait.ts": {
       "callerEdges": 1,
+      "computeLoadAt": 1,
+      "computeLoadOn": 1,
       "heldBelowStep": 1,
       "servedAtWait": 1,
       "sharedWaits": 1,
@@ -664,6 +675,11 @@
       "worstSegmentValue": 1
     },
     "packages/kzkt/src/simulation/solver/walk.ts": {
+      "computeEffectiveHoldingTimeMeanMs": 1,
+      "computeHoldingTime": 1,
+      "computeLatencyWithPoolWait": 1,
+      "computePoolWaitBelowLimit": 1,
+      "computePoolWaitP99Ms": 1,
       "edgeWaitsAt": 1,
       "hold": 1,
       "longest": 1,

@@ -865,7 +865,7 @@ describe("PR004 — named conditions, in each file", () => {
       repoRoot,
       "src/board/picking.ts",
       [
-        "export function computePick(a: boolean, b: boolean, c: boolean): number {",
+        "export function getPick(a: boolean, b: boolean, c: boolean): number {",
         "  if (a && b && c) return 1;",
         "  while (a || (b && c)) return 2;",
         "  const pick = a && !b && c ? 3 : 4;",
@@ -877,7 +877,7 @@ describe("PR004 — named conditions, in each file", () => {
     const findings = findingsAt(repoRoot, "PR004");
 
     expect(findings.map((finding) => finding.line)).toEqual([2, 3, 4, 5]);
-    expect(new Set(findings.map((finding) => finding.legacyKey))).toEqual(new Set(["computePick"]));
+    expect(new Set(findings.map((finding) => finding.legacyKey))).toEqual(new Set(["getPick"]));
   });
 
   it("keeps two terms, and a returned boolean, which its function's name names", () => {
@@ -962,6 +962,20 @@ describe("CS018 — a verb starts each function", () => {
     expect(keys).toHaveLength(6);
   });
 
+  it("finds compute, and says which verb takes its place", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/board/geometry.ts",
+      "export const computeNodeBounds = (width: number): number => width * 2;",
+    );
+
+    const findings = findingsAt(repoRoot, "CS018");
+
+    expect(findings.map((finding) => finding.legacyKey)).toEqual(["computeNodeBounds"]);
+    expect(findings[0]?.message).toContain("use `get`");
+  });
+
   it("keeps a library's verb only under its folder, and a framework's name only as spelled", () => {
     const repoRoot = createRepo();
     writeRepoFile(repoRoot, "src/board/label.ts", "export const destroyLabel = (): void => {};");
@@ -987,7 +1001,7 @@ describe("CS018 — a verb starts each function", () => {
       repoRoot,
       "src/board/geometry.ts",
       [
-        "export const computeNodeBounds = (width: number): number => width * 2;",
+        "export const getNodeBounds = (width: number): number => width * 2;",
         "export const placeItems = (count: number): number[] => [count];",
         "export const log1p = (value: number): number => Math.log1p(value);",
         "export const easeOutCubic = (progress: number): number => progress;",

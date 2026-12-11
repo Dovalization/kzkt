@@ -2616,7 +2616,7 @@ function flagParameterFindings(file: SourceFile): Finding[] {
  */
 const FUNCTION_LEADING_WORDS = new Set(
   [
-    "compute get create build parse format render read write fetch to from download",
+    "get create build parse format render read write fetch to from download",
     "is has can should use handle with without",
     "solve snap merge resolve forget assert require ensure",
     "add advance align allow announce answer apply arrive ask attach attenuate",
@@ -2796,6 +2796,13 @@ function declaredFunction(node: ts.Node): DeclaredFunction | undefined {
  * capital first letter is a component, a class or a route handler, and an `on`
  * prop is PR001's to name.
  */
+const RETIRED_LEADING_WORDS = new Map([
+  [
+    "compute",
+    "The product owner retired `compute` on 2026-12-10: use `get` for a function that answers a question about its arguments, and `build` for one that makes a new thing.",
+  ],
+]);
+
 function leadingVerbFindings(file: SourceFile): Finding[] {
   if (isTestOrStoryFile(file) || VERB_BOUNDARY_FILES.has(file.path)) return [];
 
@@ -2816,7 +2823,9 @@ function leadingVerbFindings(file: SourceFile): Finding[] {
         severity: "error",
         path: file.path,
         line: lineForNode(file, node),
-        message: `\`${name}\` does not start with a verb. \`code-style.md\`, "Lead With A Verb", gives the verbs and their meanings.`,
+        message:
+          RETIRED_LEADING_WORDS.get(firstWord) ??
+          `\`${name}\` does not start with a verb. \`code-style.md\`, "Lead With A Verb", gives the verbs and their meanings.`,
         legacyKey: name,
       }),
     ];

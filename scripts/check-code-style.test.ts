@@ -430,7 +430,7 @@ export function readThing({ id }: { id: string }) {
       repoRoot,
       "src/lib/long-but-fine.ts",
       [
-        "export function computeLongButFine(): number {",
+        "export function getLongButFine(): number {",
         ...Array.from({ length: 500 }, (_, index) => `  const value${index} = ${index};`),
         "  return 1;",
         "}",
