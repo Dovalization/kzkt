@@ -7,7 +7,7 @@ import { getSegmentHandles } from "./edge-bends";
 import { EDGE_HIT_DISTANCE, getDistanceToEdge, getEdgeBadgeBounds } from "./edge-geometry";
 import { buildCandidatePortPoints, buildCandidatePorts, collectPinnedPorts } from "./edge-slots";
 import { buildPlacedNodes, getGroupBounds, resolvePositions } from "./layout";
-import { statusBadgeGroups } from "./node-badges";
+import { buildStatusBadgeGroups } from "./node-badges";
 import { drawnNodeBounds, statusBadgeGroupBounds } from "./node-frame";
 import { containsPoint, stepperLayout } from "./node-geometry";
 import { getTargetScale } from "./pointer-targets";
@@ -120,7 +120,7 @@ export interface BoardShowing {
 /**
  * What the board is drawing, assembled from the pieces the caller holds.
  *
- * `statusBadgeGroups` is the same function the badges are drawn from, so the
+ * `buildStatusBadgeGroups` is the same function the badges are drawn from, so the
  * shape of a row cannot drift from what is on screen — and it is the SHAPE, not
  * a count, because a grouped row is not evenly spaced.
  *
@@ -182,7 +182,7 @@ export const boardShowing = (
     marks: new Map(
       Object.entries(nodeStates).map(([id, state]) => [
         id,
-        statusBadgeGroups(state, nodeFindings.get(id)).map((group) => group.badges.length),
+        buildStatusBadgeGroups(state, nodeFindings.get(id)).map((group) => group.badges.length),
       ]),
     ),
     addressed,
@@ -236,7 +236,7 @@ export type Hit =
    * and hovering each in turn to read it is the cost grouping removes. An INDEX
    * rather than a level, because the row is packed — which levels a node has depends
    * on what is currently wrong with it. Whoever resolves this asks
-   * `statusBadgeGroups` for the same list the discs were drawn from, which is the
+   * `buildStatusBadgeGroups` for the same list the discs were drawn from, which is the
    * only way the two cannot disagree.
    */
   | { kind: "badge"; nodeId: string; index: number }

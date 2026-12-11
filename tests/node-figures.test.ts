@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { statusBadgeGroups, statusBadges } from "@/board/node-badges";
+import { buildStatusBadgeGroups, buildStatusBadges } from "@/board/node-badges";
 import { buildBodyRows } from "@/board/node-figures";
 import { iconScale, rowIcon } from "@/render/type-icons";
 
@@ -159,7 +159,7 @@ describe("what a card says when something is wrong", () => {
     expect(rows).not.toContain("errors");
     expect(rows).not.toContain("healthy");
     // Nor in the band, which is where that figure went.
-    expect(statusBadges(state())).toEqual([]);
+    expect(buildStatusBadges(state())).toEqual([]);
   });
 
   it("gains BADGES as things break, which is the signal", () => {
@@ -173,8 +173,8 @@ describe("what a card says when something is wrong", () => {
       queueDepth: 1000,
     });
 
-    expect(statusBadges(state())).toHaveLength(0);
-    expect(statusBadges(broken).length).toBeGreaterThan(1);
+    expect(buildStatusBadges(state())).toHaveLength(0);
+    expect(buildStatusBadges(broken).length).toBeGreaterThan(1);
     // And the body is unchanged, which is the other half: nothing shifts under the pointer.
     expect(buildBodyRows(broken, "service")).toHaveLength(buildBodyRows(state(), "service").length);
   });
@@ -198,7 +198,7 @@ describe("what a card says when something is wrong", () => {
     expect(rows.map((row) => row.label)).toContain("saturated");
     expect(rows.map((row) => row.label)).not.toContain("usage");
     expect(rows).toHaveLength(buildBodyRows(state(), "service").length);
-    expect(statusBadges(saturated)[0]?.status).toBe("saturated");
+    expect(buildStatusBadges(saturated)[0]?.status).toBe("saturated");
   });
 
   it("leaves the four statuses with no partner figure to the badges alone", () => {
@@ -257,7 +257,7 @@ describe("what a card says when something is wrong", () => {
     // dependency starts rejecting everything — so a client can be `healthy` and failing
     // at once. Without the flag its status row had no glyph while the badge below the
     // same card had one, and the card's own outline read green.
-    const [badge] = statusBadges(state({ errorRate: 0.84 }));
+    const [badge] = buildStatusBadges(state({ errorRate: 0.84 }));
 
     expect(badge?.label).toBe("failing");
     expect(badge?.status).toBe("healthy");
@@ -274,7 +274,7 @@ describe("what a card says when something is wrong", () => {
       offeredRps: 2000,
       servedRps: 1700,
     });
-    const [badge] = statusBadges(shedding);
+    const [badge] = buildStatusBadges(shedding);
 
     expect(badge?.label).toBe("shedding");
     expect(badge?.value).toBeDefined();
@@ -290,8 +290,8 @@ describe("what a card says when something is wrong", () => {
       offeredRps: 2000,
       servedRps: 1500,
     });
-    const groups = statusBadgeGroups(full);
-    const [badge] = statusBadges(full);
+    const groups = buildStatusBadgeGroups(full);
+    const [badge] = buildStatusBadges(full);
 
     expect(badge?.label).toBe("pool exhausted");
     expect(badge?.value).toBe("25%");
@@ -299,7 +299,9 @@ describe("what a card says when something is wrong", () => {
   });
 
   it("leaves a full pool's badge bare when it refuses nothing", () => {
-    const [badge] = statusBadges(state({ status: "queueing", utilisation: 0.75, queueDepth: 12 }));
+    const [badge] = buildStatusBadges(
+      state({ status: "queueing", utilisation: 0.75, queueDepth: 12 }),
+    );
 
     expect(badge?.label).toBe("pool exhausted");
     expect(badge?.value).toBeUndefined();
@@ -326,7 +328,7 @@ describe("what a card says when something is wrong", () => {
     // Invariant 6: every design is always simulable, and the count is editable before
     // anything has been solved — so the row and its plates cannot depend on a result.
     expect(buildBodyRows(undefined, "service")).toEqual([{ label: "replicas" }]);
-    expect(statusBadges(undefined)).toEqual([]);
+    expect(buildStatusBadges(undefined)).toEqual([]);
   });
 
   it("falls back to a service's figures for an unknown archetype", () => {
@@ -359,7 +361,7 @@ describe("a finding on the badge row", () => {
     // 0 the finding holds still while a node picks up a status and three faults
     // on its way to saturation.
     const saturated = state({ status: "saturated", errorRate: 0.4, utilisation: 3 });
-    const badges = statusBadges(saturated, finding);
+    const badges = buildStatusBadges(saturated, finding);
 
     expect(badges[0]?.severity).toBe("warn");
     expect(badges[0]?.label).toBe("One instance holding state");
@@ -369,7 +371,7 @@ describe("a finding on the badge row", () => {
   it("carries the finding's own words into the hover", () => {
     // `StatusBadge` already had the shape — label and description — so the
     // tooltip reads a finding with no branch of its own.
-    const [badge] = statusBadges(state(), finding);
+    const [badge] = buildStatusBadges(state(), finding);
 
     expect(badge?.description).toBe(finding.message);
   });
@@ -377,18 +379,18 @@ describe("a finding on the badge row", () => {
   it("is the only mark on an otherwise healthy node", () => {
     // A rule can fire on a node that is comfortably inside every limit —
     // `spof.single-instance-store` is exactly that — and the row exists for it.
-    const badges = statusBadges(state(), finding);
+    const badges = buildStatusBadges(state(), finding);
 
     expect(badges).toHaveLength(1);
     expect(badges[0]?.severity).toBe("warn");
   });
 
   it("leaves the row alone when no rule fired", () => {
-    expect(statusBadges(state())).toEqual([]);
+    expect(buildStatusBadges(state())).toEqual([]);
   });
 
   it("sets no severity on a fault, which is what keeps the two kinds apart", () => {
-    const faults = statusBadges(state({ status: "saturated", errorRate: 0.4 }));
+    const faults = buildStatusBadges(state({ status: "saturated", errorRate: 0.4 }));
 
     faults.forEach((badge) => {
       expect(badge.severity).toBeUndefined();
@@ -421,7 +423,7 @@ describe("badge groups", () => {
     // together. The glyphs still say which is which inside the run.
     const errorFinding: Finding = { ...warnFinding, severity: "error" };
     const failing = state({ status: "saturated", errorRate: 0.4 });
-    const groups = statusBadgeGroups(failing, errorFinding);
+    const groups = buildStatusBadgeGroups(failing, errorFinding);
     const lost = groups.find((group) => group.level === "lost");
 
     expect(lost?.badges.map((badge) => badge.label)).toContain("One instance holding state");
@@ -430,7 +432,7 @@ describe("badge groups", () => {
 
   it("orders the runs worst first", () => {
     const failing = state({ status: "saturated", errorRate: 0.4, queueDepth: 12 });
-    const levels = statusBadgeGroups(failing, warnFinding).map((group) => group.level);
+    const levels = buildStatusBadgeGroups(failing, warnFinding).map((group) => group.level);
 
     // Whatever fired, `lost` cannot come after `waiting`.
     const lost = levels.indexOf("lost");
@@ -439,15 +441,15 @@ describe("badge groups", () => {
   });
 
   it("emits no empty runs", () => {
-    statusBadgeGroups(state({ status: "saturated", errorRate: 0.4 })).forEach((group) => {
+    buildStatusBadgeGroups(state({ status: "saturated", errorRate: 0.4 })).forEach((group) => {
       expect(group.badges.length).toBeGreaterThan(0);
     });
   });
 
   it("keeps every mark — grouping reorders, it does not drop", () => {
     const busy = state({ status: "saturated", errorRate: 0.4, queueDepth: 90 });
-    const flat = statusBadges(busy, warnFinding);
-    const grouped = statusBadgeGroups(busy, warnFinding).flatMap((group) => group.badges);
+    const flat = buildStatusBadges(busy, warnFinding);
+    const grouped = buildStatusBadgeGroups(busy, warnFinding).flatMap((group) => group.badges);
 
     expect(grouped).toHaveLength(flat.length);
     expect(new Set(grouped.map((badge) => badge.label))).toEqual(
@@ -460,13 +462,13 @@ describe("badge groups", () => {
     // rejects everything, so trusting it would put a quiet level on a node
     // losing every request.
     const failing = state({ status: "healthy", errorRate: 0.6 });
-    const [first] = statusBadgeGroups(failing);
+    const [first] = buildStatusBadgeGroups(failing);
 
     expect(first?.level).toBe("lost");
   });
 
   it("says nothing at all about a node with nothing wrong", () => {
-    expect(statusBadgeGroups(state())).toEqual([]);
+    expect(buildStatusBadgeGroups(state())).toEqual([]);
   });
 });
 

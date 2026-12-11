@@ -20,7 +20,7 @@ import type { Finding, NodeState } from "kzkt/simulation/output";
  */
 
 /** A full pool refuses what does not fit, as a shedding node does, so both show the share refused. */
-const statusReading = (state: NodeState): string | undefined =>
+const formatStatusReading = (state: NodeState): string | undefined =>
   state.status === "shedding" || state.status === "queueing"
     ? formatIfAbove(shedFraction(state), ERROR_FLOOR, formatErrorRate)
     : undefined;
@@ -36,7 +36,7 @@ const statusReading = (state: NodeState): string | undefined =>
  * Never emitted for a healthy node. A mark on every node in a working design marks none of
  * them, and "fine" is carried by the outline's colour and by the band being empty.
  */
-const statusRows = (state: NodeState, isNodeFailing: boolean): StatusMark[] => {
+const buildStatusRows = (state: NodeState, isNodeFailing: boolean): StatusBadgeRow[] => {
   if (state.status === "healthy" && !isNodeFailing) return [];
 
   /*
@@ -51,11 +51,11 @@ const statusRows = (state: NodeState, isNodeFailing: boolean): StatusMark[] => {
    * healthy-looking status describing a node whose dependency is rejecting everything.
    */
   const isStatusMisleading = state.status === "idle" || state.status === "healthy";
-  const value = statusReading(state);
+  const value = formatStatusReading(state);
 
   return [
     {
-      label: statusWord(state),
+      label: formatStatusWord(state),
       status: state.status,
       ...(value !== undefined ? { value } : {}),
       ...(isNodeFailing && isStatusMisleading ? { isFailing: true } : {}),
@@ -68,14 +68,14 @@ const statusRows = (state: NodeState, isNodeFailing: boolean): StatusMark[] => {
  *
  * The status leads because it says WHY, where a rate only says how much.
  */
-export const statusBadges = (
+export const buildStatusBadges = (
   state: NodeState | undefined,
   /** The worst finding naming this node, if a rule fired on it. */
   finding?: Finding,
 ): StatusBadge[] => {
   if (!state) return [];
 
-  const status: StatusBadge[] = statusRows(state, isFailing(state)).map((row) => ({
+  const status: StatusBadge[] = buildStatusRows(state, isFailing(state)).map((row) => ({
     ...row,
     /*
      * Keyed on `row.isFailing`, not on `isFailing(state)`.
@@ -83,7 +83,7 @@ export const statusBadges = (
      * The same slip as the colour, one line further on: a node with no replicas is `down`
      * AND failing, so keying on the raw predicate gave it the failure's description —
      * "its own capacity may be fine" — for a node whose capacity is exactly the problem.
-     * `statusRows` already resolved when the status would mislead; this reads its answer
+     * `buildStatusRows` already resolved when the status would mislead; this reads its answer
      * rather than recomputing a different one.
      */
     description: row.isFailing
@@ -163,7 +163,7 @@ const LEVEL_BY_FAULT: Record<string, BadgeLevel> = {
  * dependency rejects everything, so trusting it would put a green-ish level on a
  * node losing every request.
  */
-export const badgeLevel = (mark: StatusBadge): BadgeLevel => {
+export const getBadgeLevel = (mark: StatusBadge): BadgeLevel => {
   if (mark.severity) return LEVEL_BY_SEVERITY[mark.severity];
   if (mark.status) return mark.isFailing ? "lost" : LEVEL_BY_STATUS[mark.status];
 
@@ -191,14 +191,14 @@ export interface StatusBadgeGroup {
  *
  * Order within a group is emission order, so the finding still leads its own.
  */
-export const statusBadgeGroups = (
+export const buildStatusBadgeGroups = (
   state: NodeState | undefined,
   finding?: Finding,
 ): StatusBadgeGroup[] => {
-  const badges = statusBadges(state, finding);
+  const badges = buildStatusBadges(state, finding);
 
   return LEVEL_ORDER.flatMap((level) => {
-    const inLevel = badges.filter((badge) => badgeLevel(badge) === level);
+    const inLevel = badges.filter((badge) => getBadgeLevel(badge) === level);
     return inLevel.length > 0 ? [{ level, badges: inLevel }] : [];
   });
 };
@@ -212,7 +212,7 @@ export const statusBadgeGroups = (
  * body never sets it and a field on the body's own type that the body never writes is
  * scaffolding for a row that no longer exists.
  */
-interface StatusMark extends CardRow {
+interface StatusBadgeRow extends CardRow {
   /**
    * Whether the node is failing, which `status` cannot say.
    *
@@ -224,7 +224,7 @@ interface StatusMark extends CardRow {
   isFailing?: boolean;
 }
 
-export interface StatusBadge extends StatusMark {
+export interface StatusBadge extends StatusBadgeRow {
   /** One line on what it means, shown under the heading on hover. */
   description: string;
   /**
@@ -269,7 +269,7 @@ export const STATUS_MEANING: Record<NodeStatus, string> = {
  * and because the card must not contradict itself. The capacity status is still
  * recoverable from the meter and from `usage`.
  */
-const statusWord = (state: NodeState): string =>
+const formatStatusWord = (state: NodeState): string =>
   (state.status === "idle" || state.status === "healthy") && isFailing(state)
     ? "failing"
     : STATUS_WORD[state.status];

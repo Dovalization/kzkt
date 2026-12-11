@@ -356,13 +356,13 @@ export interface RenderableLike {
  * The icon for each status that has one.
  *
  * `healthy` deliberately has none: an icon on every node in a working design marks none of
- * them, and `statusBadges` does not emit a status badge for a healthy node at all.
+ * them, and `buildStatusBadges` does not emit a status badge for a healthy node at all.
  *
  * This used to feed a single corner badge through `badgeIconFor`/`badgeColourFor`, which
  * chose ONE icon for a node by priority — a notable status outranking a bare failure rate.
  * The band is a row now, so nothing has to be chosen: every badge is drawn, and
  * `statusBadgeIcon` resolves one at a time. The priority those two encoded survives as
- * the ORDER `statusBadges` returns, status first because it says why. Exported, see
+ * the ORDER `buildStatusBadges` returns, status first because it says why. Exported, see
  * `TYPE_ICON_GEOMETRY`.
  */
 export const BY_STATUS: Partial<Record<NodeStatus, { name: string; node: IconNode }>> = {
@@ -551,7 +551,7 @@ export const findingIcon = (severity: Severity): ResolvedIcon => {
  *
  * Sync gets nothing. It is the schema's default and the ordinary case, and an
  * icon on every edge of a design marks none of them — the same argument
- * `statusBadges` makes for drawing no badge on a healthy node. Absence means
+ * `buildStatusBadges` makes for drawing no badge on a healthy node. Absence means
  * synchronous, which is one thing to learn instead of two.
  *
  * `RotateCwFadingClock`: a clock spinning ahead and fading out reads as time passing

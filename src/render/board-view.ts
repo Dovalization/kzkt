@@ -10,7 +10,7 @@ import {
 } from "@/board/edge-slots";
 import { getHoveredNodeId, type Hovered } from "@/board/hovered";
 import { getSelectionBounds } from "@/board/layout";
-import { statusBadgeGroups } from "@/board/node-badges";
+import { buildStatusBadgeGroups } from "@/board/node-badges";
 import { buildBodyRows } from "@/board/node-figures";
 import {
   STATUS_BADGE_GLYPH_RATIO,
@@ -134,7 +134,7 @@ export interface BoardViewState {
    * The worst finding naming each NODE, for its badge row.
    *
    * The finding itself rather than a flag, because the badge carries its title
-   * and its message into the hover — `statusBadges` folds it into the same
+   * and its message into the hover — `buildStatusBadges` folds it into the same
    * `StatusBadge` shape the faults use, so the tooltip needed no branch at all.
    */
   nodeFindings: ReadonlyMap<string, Finding>;
@@ -784,7 +784,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      *
      * One pool for the whole row rather than one per badge, keyed by index — a node with
      * four badges and one with one share the pool and the eviction pass drops whichever
-     * slots stopped being wanted. `statusBadges` is the same function the discs
+     * slots stopped being wanted. `buildStatusBadges` is the same function the discs
      * were placed from, so an icon cannot land on the wrong disc.
      */
     renderIcons(nodeStage, badgePool, renderables, (renderable) => {
@@ -795,7 +795,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         STATUS_BADGE_RADIUS * STATUS_BADGE_GLYPH_RATIO * projector.getScaleAt(renderable.position),
       );
 
-      const groups = statusBadgeGroups(renderable.state, loop.nodeFindings.get(renderable.id));
+      const groups = buildStatusBadgeGroups(renderable.state, loop.nodeFindings.get(renderable.id));
       const sizes = groups.map((group) => group.badges.length);
 
       // The icon stays PER BADGE even though the colour is per group: the run
@@ -824,7 +824,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      *
      * `edgeBadges` is the same function `renderEdges` placed the discs from, so an
      * icon cannot land beside a disc instead of inside it — the same guarantee
-     * `statusBadges` gives the badge row above. `badge.severity ?? "info"` is a
+     * `buildStatusBadges` gives the badge row above. `badge.severity ?? "info"` is a
      * defensive fallback, not a real case: `edgeBadges` only ever sets it
      * alongside `kind === "finding"`, and this branch never runs otherwise.
      *

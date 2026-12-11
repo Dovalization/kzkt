@@ -1,5 +1,5 @@
 import { drawsFigures } from "@/board/detail-tier";
-import { statusBadgeGroups } from "@/board/node-badges";
+import { buildStatusBadgeGroups } from "@/board/node-badges";
 import { STATUS_BADGE_RADIUS, statusBadgeCentre } from "@/board/node-frame";
 import {
   cardBodyLayout,
@@ -388,7 +388,7 @@ const renderStatusBadges = (
   scale: number,
   finding: Finding | undefined,
 ): void => {
-  const groups = statusBadgeGroups(state, finding);
+  const groups = buildStatusBadgeGroups(state, finding);
   const sizes = groups.map((group) => group.badges.length);
 
   groups.forEach((group, groupIndex) => {
