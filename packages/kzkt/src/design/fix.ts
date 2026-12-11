@@ -50,7 +50,7 @@ const parseFieldPath = (field: string): { endpoint?: "from" | "to"; bareField: s
  * `Record<string, unknown>` rather than a typed lookup because `field` is an
  * author-supplied string, not a literal known ahead of time.
  */
-const predicateAt = (rule: Rule, field: string): unknown => {
+const getPredicateAt = (field: string, rule: Rule): unknown => {
   const { match } = rule;
   const { endpoint, bareField } = parseFieldPath(field);
 
@@ -86,7 +86,7 @@ const predicateAt = (rule: Rule, field: string): unknown => {
  * invented beyond what the rule committed to. For a DISCRETE field only:
  * `eq: 3` is cleared by 4, `gt: 3` by 3 itself.
  */
-const clearingThreshold = (value: unknown, field: string): number => {
+const getClearingThreshold = (value: unknown, field: string): number => {
   const bounds: NumericPredicate =
     typeof value === "number" || (typeof value === "object" && value !== null)
       ? (value as NumericPredicate)
@@ -110,7 +110,7 @@ const clearingThreshold = (value: unknown, field: string): number => {
  * there is no next value to step to — `utilisation` is a ratio, so the
  * threshold itself is all a search can aim under.
  */
-const predicateThreshold = (value: unknown, field: string): number => {
+const getPredicateThreshold = (value: unknown, field: string): number => {
   if (typeof value !== "object" || value === null) {
     throw new Error(`resolveFix: "${field}" is not a NumericPredicate in this rule's own match`);
   }
@@ -145,7 +145,7 @@ const withShards = (resolved: ResolvedCapacity, shardCount: number): ResolvedCap
  * agree. Calling `toCapacity` is the durable answer — there is one formula now,
  * and no way for the second to drift.
  */
-const effectiveNodeRps = (
+const getEffectiveRps = (
   resolved: ResolvedCapacity,
   replicas: number,
   shardCount: number,
@@ -202,7 +202,7 @@ const chargedRate = (
  * replica's queue at one replica's rate, stretched by how much longer the
  * average request queued at one machine takes than a read.
  */
-const drainPlateauMs = (
+const getDrainPlateauMs = (
   load: { offeredRps: number; writeShare: number },
   resolved: ResolvedCapacity,
   fleet: { replicas: number; shardCount: number },
@@ -223,7 +223,7 @@ const drainPlateauMs = (
  * when its queue is full: its own work, not inflated, over the reads and the
  * writes it serves. `meanHoldMs` in the walk, for that one case.
  */
-const meanOwnHoldMs = (resolved: ResolvedCapacity, writeShare: number): number => {
+const getOwnHoldMeanMs = (resolved: ResolvedCapacity, writeShare: number): number => {
   const readMs = toMean(resolved.serviceTimeMs.p50, resolved.serviceTimeMs.p99);
   const writeMs = resolved.writeServiceTimeMs
     ? toMean(resolved.writeServiceTimeMs.p50, resolved.writeServiceTimeMs.p99)
@@ -242,16 +242,16 @@ const meanOwnHoldMs = (resolved: ResolvedCapacity, writeShare: number): number =
  * `undefined` if `giveUpAt` is reached without `clears` ever turning true —
  * a fix genuinely out of capacity's reach, not a failure of the search.
  */
-const smallestClearing = (
+const findSmallestClearing = (
   from: number,
   clears: (candidate: number) => boolean,
   giveUpAt: number,
 ): number | undefined => {
   if (clears(from)) return from;
 
-  const upperBound = (candidate: number): number =>
-    candidate >= giveUpAt || clears(candidate) ? candidate : upperBound(candidate * 2);
-  const upper = upperBound(from * 2);
+  const findUpperBound = (candidate: number): number =>
+    candidate >= giveUpAt || clears(candidate) ? candidate : findUpperBound(candidate * 2);
+  const upper = findUpperBound(from * 2);
   if (!clears(upper)) return undefined;
 
   const bisect = (low: number, high: number): number => {
@@ -284,7 +284,7 @@ interface CapacityFix {
  * walks only declared keys it would write a param nobody reads — a fix that
  * reports success and changes nothing.
  */
-const paramKeyAffecting = (
+const findParamKeyFor = (
   component: ComponentDefinition | undefined,
   field: SolverField,
 ): string | undefined =>
@@ -301,35 +301,39 @@ const paramKeyAffecting = (
  * Without a `shardParamKey` the joint branch has no command to issue, so the
  * honest answer past the leader bound is that no fix is within reach.
  */
-const smallestClearingCapacity = (
+const findClearingCapacity = (
   rule: Rule,
   subjectId: string,
   shardCount: number,
   shardParamKey: string | undefined,
   clearsAt: (replicas: number, atShardCount: number) => boolean,
 ): CapacityFix => {
-  const noFixWithinReach = (): Error =>
+  const buildOutOfReachError = (): Error =>
     new FixUnreachable(
       `resolveFix: "${rule.id}" has no capacity fix within reach for "${subjectId}" — the offered load exceeds what any amount of capacity here can serve`,
     );
 
   if (shardCount <= 1) {
-    const unbounded = smallestClearing(
+    const unbounded = findSmallestClearing(
       1,
       (n) => clearsAt(n, shardCount),
       CAPACITY_SEARCH_GIVE_UP_AT,
     );
-    if (unbounded === undefined) throw noFixWithinReach();
+    if (unbounded === undefined) throw buildOutOfReachError();
     return { replicas: unbounded };
   }
 
-  const belowLeaderBound = smallestClearing(1, (n) => clearsAt(n, shardCount), shardCount);
+  const belowLeaderBound = findSmallestClearing(1, (n) => clearsAt(n, shardCount), shardCount);
   if (belowLeaderBound !== undefined) return { replicas: belowLeaderBound };
 
-  if (shardParamKey === undefined) throw noFixWithinReach();
+  if (shardParamKey === undefined) throw buildOutOfReachError();
 
-  const joint = smallestClearing(shardCount + 1, (n) => clearsAt(n, n), CAPACITY_SEARCH_GIVE_UP_AT);
-  if (joint === undefined) throw noFixWithinReach();
+  const joint = findSmallestClearing(
+    shardCount + 1,
+    (n) => clearsAt(n, n),
+    CAPACITY_SEARCH_GIVE_UP_AT,
+  );
+  if (joint === undefined) throw buildOutOfReachError();
   return { replicas: joint, shard: { paramKey: shardParamKey, count: joint } };
 };
 
@@ -350,7 +354,7 @@ interface FixContext {
 }
 
 /** The edge a finding named, or a throw. */
-const edgeNamedBy = (design: Design, edgeId: string): Edge => {
+const requireEdgeNamedBy = (design: Design, edgeId: string): Edge => {
   const edge = getEdge(design, edgeId);
   if (!edge) {
     throw new Error(`resolveFix: edge "${edgeId}" named by the finding is not in this design`);
@@ -365,7 +369,7 @@ const edgeNamedBy = (design: Design, edgeId: string): Edge => {
  * `valueSource` only shapes the message, so a rule that pairs one of the three
  * with a node subject is told which one it was.
  */
-const edgeSubject = (
+const requireEdgeSubject = (
   context: FixContext,
   valueSource: string,
 ): { edge: Edge; toNode: NodeInstance } => {
@@ -375,7 +379,7 @@ const edgeSubject = (
     throw new Error(`resolveFix: "${rule.id}"'s ${valueSource} value source needs an edge subject`);
   }
 
-  const edge = edgeNamedBy(design, subject.id);
+  const edge = requireEdgeNamedBy(design, subject.id);
   const toNode = getNode(design, edge.to.node);
   if (!toNode) {
     throw new Error(
@@ -395,7 +399,7 @@ const edgeSubject = (
  * Phase 13 has the derivation, and why capacity can never clear
  * the `skewPenalty` conjunct.
  */
-const capacityForUtilisation = (context: FixContext): CapacityFix => {
+const getCapacityForUtilisation = (context: FixContext): CapacityFix => {
   const { rule, subject, design, components, solution } = context;
 
   if (subject.kind !== "node") {
@@ -412,7 +416,7 @@ const capacityForUtilisation = (context: FixContext): CapacityFix => {
     throw new Error(`resolveFix: node "${subject.id}" has no solved state to read offeredRps from`);
   }
 
-  const threshold = predicateThreshold(predicateAt(rule, "utilisation"), "utilisation");
+  const threshold = getPredicateThreshold(getPredicateAt("utilisation", rule), "utilisation");
   const component = components.get(node.component);
   const resolved = resolveCapacity(node, component);
   // Charged, because `NodeState.utilisation` is — the number the finding fired
@@ -422,14 +426,14 @@ const capacityForUtilisation = (context: FixContext): CapacityFix => {
   const writeShare = writeShareOf(context, node.id);
   const clearsAt = (replicas: number, atShardCount: number): boolean =>
     chargedRate({ offeredRps, writeShare }, resolved, { replicas, shardCount: atShardCount }) /
-      effectiveNodeRps(resolved, replicas, atShardCount) <
+      getEffectiveRps(resolved, replicas, atShardCount) <
     threshold;
 
-  return smallestClearingCapacity(
+  return findClearingCapacity(
     rule,
     subject.id,
     resolved.sharding.shardCount,
-    paramKeyAffecting(component, "shardCount"),
+    findParamKeyFor(component, "shardCount"),
     clearsAt,
   );
 };
@@ -444,10 +448,10 @@ const capacityForUtilisation = (context: FixContext): CapacityFix => {
  * The three guards below all protect one assumption — that the solved
  * `offeredRps` stays true across every candidate searched.
  */
-const capacityForTimeoutRate = (context: FixContext): CapacityFix => {
+const getCapacityForTimeoutRate = (context: FixContext): CapacityFix => {
   const { rule, subject, design, components, solution } = context;
 
-  const { edge, toNode } = edgeSubject(context, "capacityForTimeoutRate");
+  const { edge, toNode } = requireEdgeSubject(context, "capacityForTimeoutRate");
 
   if (edge.retry !== undefined) {
     throw new Error(
@@ -475,10 +479,10 @@ const capacityForTimeoutRate = (context: FixContext): CapacityFix => {
     throw new Error(`resolveFix: node "${toNode.id}" has no solved state to read offeredRps from`);
   }
 
-  const threshold = predicateThreshold(predicateAt(rule, "timeoutRate"), "timeoutRate");
+  const threshold = getPredicateThreshold(getPredicateAt("timeoutRate", rule), "timeoutRate");
   const resolved = resolveCapacity(toNode, components.get(toNode.component));
   const writeShare = writeShareOf(context, toNode.id);
-  const ownHoldMs = meanOwnHoldMs(resolved, writeShare);
+  const ownHoldMs = getOwnHoldMeanMs(resolved, writeShare);
 
   if (resolved.concurrency * 1000 < resolved.rpsPerReplica * ownHoldMs) {
     throw new Error(
@@ -492,7 +496,7 @@ const capacityForTimeoutRate = (context: FixContext): CapacityFix => {
   // charged for its writes there too, so a write-heavy target is replayed at
   // the utilisation the board shows it at rather than at its raw rate.
   const clearsAt = (replicas: number, atShardCount: number): boolean => {
-    const effectiveRps = effectiveNodeRps(resolved, replicas, atShardCount);
+    const effectiveRps = getEffectiveRps(resolved, replicas, atShardCount);
     if (effectiveRps <= 0) return false;
     const charged = chargedRate({ offeredRps, writeShare }, resolved, {
       replicas,
@@ -504,7 +508,7 @@ const capacityForTimeoutRate = (context: FixContext): CapacityFix => {
       admittedRps / effectiveRps,
       hasMeasuredServiceTime(toNode, components.get(toNode.component)),
     );
-    const drainMs = drainPlateauMs({ offeredRps, writeShare }, resolved, {
+    const drainMs = getDrainPlateauMs({ offeredRps, writeShare }, resolved, {
       replicas,
       shardCount: atShardCount,
     });
@@ -534,11 +538,11 @@ const capacityForTimeoutRate = (context: FixContext): CapacityFix => {
     return exceedance(nodeP50, nodeP99, timeoutMs) < threshold;
   };
 
-  return smallestClearingCapacity(
+  return findClearingCapacity(
     rule,
     subject.id,
     resolved.sharding.shardCount,
-    paramKeyAffecting(components.get(toNode.component), "shardCount"),
+    findParamKeyFor(components.get(toNode.component), "shardCount"),
     clearsAt,
   );
 };
@@ -554,15 +558,15 @@ const capacityForTimeoutRate = (context: FixContext): CapacityFix => {
  * Phase 13 has why the other two fixes' preconditions do not
  * apply here, and why an unsettled solve never counts as clearing.
  */
-const capacitySearch = (context: FixContext): CapacityFix => {
+const findCapacityBySearch = (context: FixContext): CapacityFix => {
   const { rule, subject, design, components, input } = context;
 
-  const { toNode } = edgeSubject(context, "capacitySearch");
+  const { toNode } = requireEdgeSubject(context, "capacitySearch");
 
-  const threshold = predicateThreshold(predicateAt(rule, "amplification"), "amplification");
+  const threshold = getPredicateThreshold(getPredicateAt("amplification", rule), "amplification");
   const component = components.get(toNode.component);
   const resolved = resolveCapacity(toNode, component);
-  const shardParamKey = paramKeyAffecting(component, "shardCount");
+  const shardParamKey = findParamKeyFor(component, "shardCount");
 
   const clearsAt = (replicas: number, atShardCount: number): boolean => {
     const commands: Command[] = [{ op: "setReplicas", nodeId: toNode.id, replicas }];
@@ -582,7 +586,7 @@ const capacitySearch = (context: FixContext): CapacityFix => {
     return amplification !== undefined && amplification < threshold;
   };
 
-  return smallestClearingCapacity(
+  return findClearingCapacity(
     rule,
     subject.id,
     resolved.sharding.shardCount,
@@ -596,12 +600,12 @@ const capacitySearch = (context: FixContext): CapacityFix => {
  * saturated downstream service's solved p99 is exactly what this rule fires on,
  * so a timeout derived from it would be "however slow it is while broken".
  */
-const downstreamServiceTime = (
+const getDownstreamServiceTimeMs = (
   context: FixContext,
   valueFrom: Extract<NonNullable<Fix["valueFrom"]>, { kind: "downstreamServiceTime" }>,
 ): number => {
   const { components } = context;
-  const { toNode } = edgeSubject(context, "downstreamServiceTime");
+  const { toNode } = requireEdgeSubject(context, "downstreamServiceTime");
 
   const resolved = resolveCapacity(toNode, components.get(toNode.component));
   return Math.round(resolved.serviceTimeMs[valueFrom.percentile] * valueFrom.margin);
@@ -627,22 +631,22 @@ const resolveMutationTarget = (
   }
   if (!endpoint) return { kind: "edge", edgeId: subject.id };
 
-  const edge = edgeNamedBy(design, subject.id);
+  const edge = requireEdgeNamedBy(design, subject.id);
   return { kind: "node", nodeId: endpoint === "from" ? edge.from.node : edge.to.node };
 };
 
 /** Which capacity search a `valueFrom` names, for a fix that moves `replicas`. */
-const fixedCapacity = (
+const getFixedCapacity = (
   context: FixContext,
   valueFrom: NonNullable<Fix["valueFrom"]>,
 ): CapacityFix => {
   switch (valueFrom.kind) {
     case "capacityForUtilisation":
-      return capacityForUtilisation(context);
+      return getCapacityForUtilisation(context);
     case "capacityForTimeoutRate":
-      return capacityForTimeoutRate(context);
+      return getCapacityForTimeoutRate(context);
     case "capacitySearch":
-      return capacitySearch(context);
+      return findCapacityBySearch(context);
     default:
       // `downstreamServiceTime` is the only remaining kind, and it names
       // `timeoutMs` rather than `replicas`.
@@ -657,7 +661,7 @@ const fixedCapacity = (
  * rule names, and a capacity search may raise `shardCount` with it when the
  * leader bound puts the answer past what replicas alone can reach.
  */
-const nodeFixCommands = (context: FixContext, fix: Fix, nodeId: string): readonly Command[] => {
+const planNodeFix = (context: FixContext, fix: Fix, nodeId: string): readonly Command[] => {
   const { rule } = context;
   const { bareField } = parseFieldPath(fix.field);
 
@@ -670,11 +674,11 @@ const nodeFixCommands = (context: FixContext, fix: Fix, nodeId: string): readonl
   // No `valueFrom` is Tier 1a: the clearing value comes straight off this
   // rule's own `match` threshold.
   if (fix.valueFrom === undefined) {
-    const stated = predicateAt(rule, fix.field);
-    return [{ op: "setReplicas", nodeId, replicas: clearingThreshold(stated, fix.field) }];
+    const stated = getPredicateAt(fix.field, rule);
+    return [{ op: "setReplicas", nodeId, replicas: getClearingThreshold(stated, fix.field) }];
   }
 
-  const capacity = fixedCapacity(context, fix.valueFrom);
+  const capacity = getFixedCapacity(context, fix.valueFrom);
   const commands: Command[] = [{ op: "setReplicas", nodeId, replicas: capacity.replicas }];
   if (capacity.shard) {
     commands.push({
@@ -688,7 +692,7 @@ const nodeFixCommands = (context: FixContext, fix: Fix, nodeId: string): readonl
 };
 
 /** What a fix on an edge changes, by the field it names. */
-const edgeFixCommands = (context: FixContext, fix: Fix, edgeId: string): readonly Command[] => {
+const planEdgeFix = (context: FixContext, fix: Fix, edgeId: string): readonly Command[] => {
   const { rule } = context;
   const { bareField } = parseFieldPath(fix.field);
 
@@ -712,7 +716,7 @@ const edgeFixCommands = (context: FixContext, fix: Fix, edgeId: string): readonl
       return [{ op: "patchEdge", edgeId, patch: { mode: "async", awaited: undefined } }];
 
     case "mode": {
-      const stated = predicateAt(rule, fix.field);
+      const stated = getPredicateAt(fix.field, rule);
       if (stated !== "sync" && stated !== "async") {
         throw new Error(`resolveFix: "${rule.id}" states a non-mode value for "mode"`);
       }
@@ -720,8 +724,10 @@ const edgeFixCommands = (context: FixContext, fix: Fix, edgeId: string): readonl
     }
 
     case "fanout": {
-      const stated = predicateAt(rule, fix.field);
-      return [{ op: "patchEdge", edgeId, patch: { fanout: clearingThreshold(stated, fix.field) } }];
+      const stated = getPredicateAt(fix.field, rule);
+      return [
+        { op: "patchEdge", edgeId, patch: { fanout: getClearingThreshold(stated, fix.field) } },
+      ];
     }
 
     case "timeoutMs": {
@@ -739,7 +745,7 @@ const edgeFixCommands = (context: FixContext, fix: Fix, edgeId: string): readonl
         {
           op: "patchEdge",
           edgeId,
-          patch: { timeoutMs: downstreamServiceTime(context, fix.valueFrom) },
+          patch: { timeoutMs: getDownstreamServiceTimeMs(context, fix.valueFrom) },
         },
       ];
     }
@@ -766,8 +772,8 @@ export const resolveFix = (
   const target = resolveMutationTarget(context, fix.field);
 
   return target.kind === "node"
-    ? nodeFixCommands(context, fix, target.nodeId)
-    : edgeFixCommands(context, fix, target.edgeId);
+    ? planNodeFix(context, fix, target.nodeId)
+    : planEdgeFix(context, fix, target.edgeId);
 };
 
 /**

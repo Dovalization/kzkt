@@ -298,27 +298,7 @@
       "cell": 1
     },
     "packages/kzkt/src/design/fix.ts": {
-      "capacityForTimeoutRate": 1,
-      "capacityForUtilisation": 1,
-      "capacitySearch": 1,
-      "chargedRate": 1,
-      "clearingThreshold": 1,
-      "downstreamServiceTime": 1,
-      "drainPlateauMs": 1,
-      "edgeFixCommands": 1,
-      "edgeNamedBy": 1,
-      "edgeSubject": 1,
-      "effectiveNodeRps": 1,
-      "fixedCapacity": 1,
-      "meanOwnHoldMs": 1,
-      "nodeFixCommands": 1,
-      "noFixWithinReach": 1,
-      "paramKeyAffecting": 1,
-      "predicateAt": 1,
-      "predicateThreshold": 1,
-      "smallestClearing": 1,
-      "smallestClearingCapacity": 1,
-      "upperBound": 1
+      "chargedRate": 1
     },
     "packages/kzkt/src/design/kubernetes-import/import-manifests.ts": {
       "directedEdges": 1,
@@ -1090,7 +1070,7 @@
       "toFormat": 1
     },
     "packages/kzkt/src/design/fix.ts": {
-      "clearingThreshold": 1
+      "getClearingThreshold": 1
     },
     "packages/kzkt/src/design/format/migrate.ts": {
       "renameServiceTimeKey": 1,
