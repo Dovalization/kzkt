@@ -550,7 +550,7 @@ export function pickAt(
   // Nodes are drawn over edges, so they win the pointer over them too.
   if (nearestNode) return nearestNode;
 
-  const approachedDot = findApproachedDot(
+  const approachedDot = findApproachedPort(
     design,
     components,
     getEndpoint,
@@ -581,7 +581,7 @@ export function pickAt(
  * Only where the board draws dots for a hovered card: at a tier with figures, in Layout, and with
  * no line in the air, which offers its own dots.
  */
-const findApproachedDot = (
+const findApproachedPort = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   getEndpoint: (nodeId: string) => EdgeEndpoint | undefined,

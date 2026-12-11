@@ -366,7 +366,6 @@
     "src/board/picking.ts": {
       "badgeGroupSizes": 1,
       "candidateNode": 2,
-      "findApproachedDot": 1,
       "findNearestCandidate": 1,
       "groupSizes": 1,
       "heldEdge": 2,
