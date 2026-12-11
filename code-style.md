@@ -206,28 +206,28 @@ const wait = poolWaitMs(threads, workRps, meanHoldMs);
 const poolWaitMeanMs = getPoolWaitMeanMs(threads, serviceRps, holdingTimeMeanMs);
 ```
 
-| Verb                         | Meaning                                                                                                 | Example                                          |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `get`                        | Answers a question about its arguments: a figure, a measure or a part. It changes nothing               | `getNodeLayer(node)`                             |
-| `create`                     | A thing that lives on after the call: state that changes, a resource to release, or a record that lasts | `createBranch(…)`, `createDesignStore()`         |
-| `build`                      | Makes a new thing from its arguments. The same inputs give an equal value                               | `buildDesignIndex(…)`, `buildDefaultWorkload(…)` |
-| `find`                       | Searches among candidates, and can come back empty                                                      | `findIntegrityProblems(…)`                       |
-| `parse`                      | Serialised text to a typed value                                                                        | `parseDesignText(…)`                             |
-| `format`                     | One value to a string for the screen                                                                    | `formatRps(…)`                                   |
-| `render`                     | Draws onto the board, in `render/` only                                                                 | `renderEdges(…)`                                 |
-| `read`, `write`              | The app's own storage: IndexedDB, the working tree and `localStorage`                                   | `readAttempt(…)`, `writeDesignFile(…)`           |
-| `fetch`                      | The network                                                                                             | `fetchRemote(…)`                                 |
-| `to`, `from`                 | A conversion: X becomes Y                                                                               | `toCapacity(spec)`, `fromDesignDocument(doc)`    |
-| `is`, `has`, `can`, `should` | A predicate                                                                                             | `hasUnpushedCommits`                             |
-| `use`                        | A React hook                                                                                            | `useHeadroom()`                                  |
-| `handle`                     | A local event adapter: it converts the value of a control, wraps a setter, or does two things           | `handleSelect`                                   |
-| `set`                        | Replaces one stored value and does nothing else: a `useState` setter, a store action, a command         | `setReplicas(…)`                                 |
-| `remove`                     | Takes one thing out of a collection or the document                                                     | `removeNode(…)`                                  |
-| `clear`                      | Empties a whole thing                                                                                   | `clearAttempt(…)`                                |
-| `unset`                      | Takes away a sparse value, the inverse of `set`                                                         | `unsetAutoscale(…)`                              |
-| `assert`                     | Throws when a condition fails, and returns nothing                                                      | `assertDesignIntegrity(…)`                       |
-| `require`                    | Returns the thing, or throws                                                                            | `requireEdge(…)`                                 |
-| `ensure`                     | Makes a condition true, and does the work that it needs                                                 | `ensureOnBranch(…)`                              |
+| Verb                         | Meaning                                                                                                 | Example                                       |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `get`                        | Answers a question about its arguments: a figure, a measure or a part. It changes nothing               | `getNodeLatencyMs(…)`                         |
+| `create`                     | A thing that lives on after the call: state that changes, a resource to release, or a record that lasts | `createBranch(…)`, `createDesignStore()`      |
+| `build`                      | Makes a new thing from its arguments. The same inputs give an equal value                               | `buildDesignIndex(…)`                         |
+| `find`                       | Searches among candidates, and can come back empty                                                      | `findIntegrityProblems(…)`                    |
+| `parse`                      | Serialised text to a typed value                                                                        | `parseDesignText(…)`                          |
+| `format`                     | One value to a string for the screen                                                                    | `formatRps(…)`                                |
+| `render`                     | Draws onto the board, in `render/` only                                                                 | `renderEdges(…)`                              |
+| `read`, `write`              | The app's own storage: IndexedDB, the working tree and `localStorage`                                   | `readAttempt(…)`, `writeDesignFile(…)`        |
+| `fetch`                      | The network                                                                                             | `fetchRemote(…)`                              |
+| `to`, `from`                 | A conversion: X becomes Y                                                                               | `toCapacity(spec)`, `fromDesignDocument(doc)` |
+| `is`, `has`, `can`, `should` | A predicate                                                                                             | `hasUnpushedCommits`                          |
+| `use`                        | A React hook                                                                                            | `useHeadroom()`                               |
+| `handle`                     | A local event adapter: it converts the value of a control, wraps a setter, or does two things           | `handleSignOut`                               |
+| `set`                        | Replaces one stored value and does nothing else: a `useState` setter, a store action, a command         | `setReplicas(…)`                              |
+| `remove`                     | Takes one thing out of a collection or the document                                                     | `removeNode(…)`                               |
+| `clear`                      | Empties a whole thing                                                                                   | `clearAttempt(…)`                             |
+| `unset`                      | Takes away a sparse value, the inverse of `set`                                                         | `unsetAutoscale(…)`                           |
+| `assert`                     | Throws when a condition fails, and returns nothing                                                      | `assertDesignIntegrity(…)`                    |
+| `require`                    | Returns the thing, or throws                                                                            | `requireEdge(…)`                              |
+| `ensure`                     | Makes a condition true, and does the work that it needs                                                 | `ensureOnBranch(…)`                           |
 
 **`create` and `build` differ in what comes back.** Call the function twice with the same inputs. Two equal values mean `build`. Two separate things, such as two stores, two branches or two clients, mean `create`. So `create` makes a thing that lives on after the call: state that changes, a resource to release, or a record that lasts. The product owner decided this on 2026-12-07.
 
@@ -299,18 +299,16 @@ Boolean variables, boolean-returning functions, and boolean props should be pred
 Good names:
 
 ```ts
-const isSelected = pendingId === option.id;
-const hasCompletedTutorial = moduleState.tutorial_completed;
-const canPublish = record.approved && !record.published;
-const shouldShowNudge = sessionRounds >= SESSION_NUDGE_THRESHOLD && !isNudgeDismissed;
+const isFromOutside = source !== "default" && source !== "stated";
+const isEmptyRead = current !== null && current.result === null;
+const isSignInConnection = connection.source === "sign-in";
 ```
 
 Schema fields can keep their source name:
 
 ```ts
-record.published;
-moduleState.tutorial_completed;
-settings.sound_enabled;
+response.expires_in;
+response.refresh_token;
 ```
 
 Derived values should use frontend predicate names.
@@ -332,7 +330,7 @@ const logPosition = base.length + 1;
 
 `HistoryEntry.logPosition` is the reason this is written down. It sat beside a 0-based `cursor` covering the same entries, `cursor === logPosition - 1`, and nothing in either name said so — mixing them lands one command off, which shows up as a design that looks almost right rather than as an error.
 
-Prefer keeping a number in the base its source hands you rather than converting for tidiness. `logPosition` stays 1-based partly because Phase 17 sources it from a Redis `INCR`, which returns 1 on its first call.
+Prefer keeping a number in the base its source hands you rather than converting for tidiness. `logPosition` is 1-based because Phase 17 first took it from a Redis `INCR`, which returns 1 on its first call. Redis went at Phase 36, and the base stayed.
 
 ### Name Interchangeable Parameters
 
@@ -364,7 +362,7 @@ Enforcement: Test/script-enforced, `CS015`.
 
 ```ts
 // Two latencies behind one flag: one for a full node, one for a node that is not full.
-nodeLatencyMs(serviceMs, stretchRatio, drainMs, isFull, poolWait);
+getNodeLatencyMs(serviceMs, stretchFactor, drainMs, isFull, poolWait);
 ```
 
 Each caller knows which latency it wants, so it calls that function by its name. A boolean that is data, as `isMeasured` is on a record, or that a function only passes on, is not a flag.
@@ -376,7 +374,7 @@ Enforcement: CS019, in each file. The 26 functions that broke the rule on the da
 Name complex booleans before JSX or branching.
 
 ```tsx
-const shouldShowPrescription = step === "diagnosis" && diagnosisCorrect;
+const isMistyped = typed !== "" && !isArmed;
 ```
 
 Avoid placing multi-clause conditions directly in JSX.
@@ -392,20 +390,21 @@ Use `interface` for component props, context values, and named object shapes int
 Use `type` for unions, discriminated unions, mapped types, function aliases, and derived schema types.
 
 ```ts
-interface FeedbackPanelProps {
-  validity: Validity;
-  feedback: string;
+interface FigureSourceMenuProps {
+  figure: string;
+  offered: readonly ChosenSource[];
+  onChoose: (source: ChosenSource) => void;
 }
 
-type Validity = "strong" | "partial" | "weak";
+type ChosenSource = "default" | "stated" | "measured";
 ```
 
 ### Derive Runtime Unions From Constants
 
-When a value exists both at runtime and type level, define the runtime value first and derive the type.
+When a value exists both at runtime and type level, define the runtime value first and derive the type. When code also parses the union, it is a Zod enum, and the type has its name:
 
 ```ts
-export const ARCHETYPES = [
+export const Archetype = z.enum([
   "client",
   "proxy",
   "service",
@@ -413,8 +412,8 @@ export const ARCHETYPES = [
   "cache",
   "queue",
   "stream",
-] as const;
-export type Archetype = (typeof ARCHETYPES)[number];
+]);
+export type Archetype = z.infer<typeof Archetype>;
 ```
 
 Use `as const` for literal discriminants and readonly registries when it improves inference.
@@ -464,7 +463,13 @@ When a file crosses its budget, extract a typed helper, local subcomponent, hook
 Use function declarations for React components.
 
 ```tsx
-export function Inspector({ selection, isReadOnly = false, onParamChange }: InspectorProps) {
+export function FigureSourceMenu({
+  figure,
+  source,
+  offered,
+  defaultText,
+  onChoose,
+}: FigureSourceMenuProps) {
   // ...
 }
 ```
@@ -522,20 +527,17 @@ Callback props use `onX` names from the child component's perspective.
 
 ```tsx
 onSelect;
-onComplete;
-onOpen;
-onDismiss;
-onToggleFocus;
+onChange;
+onClear;
+onChoose;
+onCommit;
 ```
 
 Use named payload types when the callback object has domain meaning.
 
 ```ts
-interface PatternFlashcardsResult {
-  correct: boolean;
-  mode: PatternMode;
-  totalModes: number;
-}
+onChoose: (source: ChosenSource) => void;
+onCommit: (next: WorkloadInput) => void;
 ```
 
 ### Prefer Slots For Extension Points
@@ -545,10 +547,8 @@ Use `children` for the main body.
 Use named `ReactNode` slots for secondary regions:
 
 ```tsx
-action?: ReactNode;
-statusText?: ReactNode;
-footer?: ReactNode;
-aside?: ReactNode;
+icon: ReactNode;
+panel: ReactNode;
 ```
 
 Do not add boolean props that imply hidden layout branches when a slot or variant would make the API clearer.
@@ -566,8 +566,8 @@ checked / onCheckedChange;
 Domain components use domain pairs:
 
 ```tsx
-selectedRecord / onSelectRecord;
-focusMode / onToggleFocus;
+source / onChoose;
+workload / onCommit;
 ```
 
 ### Keep Shared Components Presentational
@@ -606,11 +606,9 @@ Use Server Actions or server data for server-owned mutations and data.
 
 Use narrow Zustand selectors.
 
-Use `useShallow` when selecting multiple fields into an object.
-
 Do not read the whole store in render code.
 
-`useGameStore.getState()` is acceptable in effects, events, persistence helpers, initialization, and one-shot snapshots. Avoid it during render.
+`store.getState()` is acceptable in effects, events, persistence helpers, initialization, and one-shot snapshots, as `keyboard-controls.ts` reads the design store. Avoid it during render.
 
 ### Use Hooks For One Concern
 
@@ -627,8 +625,8 @@ Hooks should own one concern. Split hooks that manage unrelated concerns.
 Hooks that perform effects must make the external system obvious from the name:
 
 ```tsx
-useAutosaveScene(sceneId);
-useSceneStoreInit(initialScene);
+useSolveWorker(enabled);
+usePersistentStorage();
 ```
 
 ### Return Named Values From Hooks
@@ -636,7 +634,7 @@ useSceneStoreInit(initialScene);
 Hooks returning multiple named values or actions should return an object.
 
 ```tsx
-return { showNudge, dismissNudge };
+return { text, setText };
 ```
 
 Tuples are reserved for React-like primitives where ordering is obvious and local.
@@ -650,32 +648,32 @@ Context and hook APIs expose domain actions, not JSX handler names.
 Good:
 
 ```ts
-submitRound;
-reopenTutorial;
-startTutorial;
-skipTutorial;
-dismissNudge;
+dispatch;
+undo;
+redo;
+setWorkload;
 ```
 
-Avoid leaking names like `handleTutorialStart` from hooks or context. Migrate those names when touched.
+Avoid leaking names like `handleUndo` from hooks or context. Migrate those names when touched.
 
 ### Use `handleX` For Local Event Adapters
 
 Use `handleX` for local JSX event handlers inside the component that wires them to DOM or component events.
 
 ```tsx
-function handleOptionClick(id: string) {
-  if (committed) return;
-  setPendingId((previousId) => (previousId === id ? null : id));
-}
+const handleSignOut = () => {
+  startSignOut(async () => {
+    await signOutOfAccount();
+  });
+};
 ```
 
 Async actions should read as commands:
 
 ```ts
-publishRecord;
-generateScenario;
-signOutUser;
+signOutOfAccount;
+disconnectGitProvider;
+listPublishTargets;
 ```
 
 Avoid generic names such as `handleAsync`.
@@ -687,8 +685,7 @@ Do not pass `handleX` across component boundaries unless the receiving prop is e
 Inline callbacks are fine for tiny adapters.
 
 ```tsx
-onClick={() => setReferenceOpen(true)}
-onSelect={() => selectRecord(record)}
+onClick={() => void repository.switchTo(each)}
 ```
 
 Extract inline callbacks when they contain branching, async work, multiple statements, or domain meaning worth naming.
@@ -698,13 +695,6 @@ If a handler needs an event object, name it `event`. Use `e` only for tiny inlin
 ### Guard Before Acting
 
 Event handlers should guard duplicate or impossible states at the top, then perform the action.
-
-```tsx
-async function handleCommit() {
-  if (!pendingId || committed) return;
-  // ...
-}
-```
 
 ### Use Memoization When Identity Or Work Matters
 
@@ -731,9 +721,7 @@ Exhaustive-deps disables must include a specific reason.
 Use early returns for whole-component states: loading, empty, missing data, unauthorized, or fatal error.
 
 ```tsx
-if (!activeScenario) {
-  return <ModuleFrame.Empty message="No scenarios available." />;
-}
+if (read === undefined) return <BoardSkeleton label={name} />;
 ```
 
 Avoid non-null assertions caused by wrapper components.
@@ -751,7 +739,7 @@ Avoid nested ternaries in JSX and in `cn()`.
 If a prop is chosen by state, compute it before JSX.
 
 ```tsx
-const inlineTitle = step === "diagnosis" ? "Diagnosis" : "Prescription";
+const label = open ? "Hide the inspector" : "Show the inspector";
 ```
 
 ### Extract Complex List Items
@@ -763,10 +751,12 @@ If a `.map()` body has multiple derived values, branching, handlers, or nested l
 Use typed object registries for static slug, mode, status, or type rendering.
 
 ```tsx
-const PROMPT_RENDERERS = {
-  name_to_code: renderNameToCodePrompt,
-  code_to_name: renderCodeToNamePrompt,
-} satisfies Record<Mode, (context: PromptContext) => ReactNode>;
+export const CATEGORY_COLOUR = {
+  Compute: "canvas-category-compute",
+  Storage: "canvas-category-storage",
+  Async: "canvas-category-async",
+  "Traffic & Edge": "canvas-category-traffic",
+} as const satisfies Record<ComponentDefinition["category"], string>;
 ```
 
 Use `Map` only for dynamic grouping, accumulation, non-string keys, insertion-order behavior, or Map-specific operations.
@@ -858,9 +848,11 @@ Validation helpers should be neutral, generic, side-effect-free, and not import 
 New helper-level results use the project result pattern:
 
 ```ts
-type ActionResult<T> =
+type Result<T> =
   { success: true; data: T } | { success: false; message: string; statusCode: number };
 ```
+
+`succeed(data)` and `fail(message, statusCode)` in `src/shared/utils/result.ts` make the two halves.
 
 HTTP handlers translate `statusCode` into HTTP status and return JSON failure payloads with `success: false` and `message`.
 
@@ -903,16 +895,6 @@ A `<form action={serverAction}>` around one field or none is a local control, no
 
 Use Zod with `zodResolver`.
 
-```tsx
-const form = useForm<LoginFormValues>({
-  resolver: zodResolver(LoginFormSchema),
-  defaultValues: {
-    password: "",
-    rememberDevice: false,
-  },
-});
-```
-
 React Hook Form owns field values, validation errors, dirty state, and submission state.
 
 Do not mirror form fields in `useState` unless the state belongs to adjacent UI behavior rather than submitted data.
@@ -923,23 +905,11 @@ Use `form.setError("root.server", { message })` for server/action failures.
 
 ### Name Submit Actions By Intent
 
-Use RHF's `handleSubmit` at the JSX boundary and give the submitted action a domain name.
-
-```tsx
-async function submitPassword(values: LoginFormValues): Promise<void> {
-  const result = await logIn(values);
-
-  if (!result.success) {
-    form.setError("root.server", { message: result.message });
-  }
-}
-
-return <form onSubmit={form.handleSubmit(submitPassword)} />;
-```
+Give the submitted action a domain name, as `signInWithGitHub` and `disconnectGitProvider` have. With React Hook Form, call its `handleSubmit` at the JSX boundary.
 
 ### Use Toasts For Transient Events
 
-Use toasts for transient events: badge unlocks, save success, copy success, and background action failures where the user can keep working.
+Use toasts for transient events: save success, copy success, and background action failures where the user can keep working.
 
 Do not use toasts for blocking form validation, page load failures, or workflow errors that need to stay visible.
 
@@ -947,7 +917,7 @@ Do not use toasts for blocking form validation, page load failures, or workflow 
 
 Use inline alerts or errors for blocking and contextual failures: failed generation, failed submit, invalid state, missing setup, or unavailable data.
 
-Prefer the shared `Alert` primitive for user-visible error, success, and warning panels unless the layout needs custom treatment.
+The shared UI has no alert primitive. An inline panel takes its colour from the tone classes in `src/shared/lib/colours.ts`, and `src/components/ui/toast.tsx` gives the transient kind.
 
 Error messages at boundaries should include action, target or id when available, status code or network failure, and a human-readable message.
 
@@ -1232,7 +1202,7 @@ MAX_RESULT_COUNT
 OPACITY_PERCENT
 ```
 
-Motion timing constants use seconds and should say `_SECONDS`.
+A duration in seconds says `_SECONDS`, as `CONNECT_STATE_MAX_AGE_SECONDS` does.
 
 Timer and CSS animation constants use milliseconds and should say `_MS`.
 
@@ -1241,10 +1211,10 @@ Timer and CSS animation constants use milliseconds and should say `_MS`.
 Domain constants, static registries, and config maps use `UPPER_SNAKE_CASE`.
 
 ```ts
-BADGE_CATALOG;
-CHALLENGE_CONFIG;
-PROMPT_RENDERERS;
-FLASHCARD_BOX_MODE_THRESHOLDS;
+CATEGORY_COLOUR;
+STATUS_COLOUR;
+ZOOM_RANGE;
+CARD_SIZE;
 ```
 
 Prefer `satisfies Record<KeyUnion, Value>` for static config maps.
@@ -1264,11 +1234,10 @@ One-off visual Tailwind values can stay inline when they are layout composition.
 React list keys should use stable domain identifiers:
 
 ```tsx
-key={record.id}
-key={entry.round_id}
-key={entry.slug}
-key={tab.href}
-key={option.id}
+key={node.id}
+key={trafficSegment.id}
+key={design.designPath}
+key={point.nodeId}
 ```
 
 Index keys are allowed only for static, display-only lists that never reorder, insert, delete, or hold per-row state.
@@ -1277,12 +1246,10 @@ If list text can duplicate, do not use text alone as a key.
 
 ### Make Reset Keys Obvious
 
-`key` can intentionally reset component state or drive animation, but the variable should make that intent obvious.
+`key` can intentionally reset component state, but the variable should make that intent obvious. In `inspector.tsx`, a new selection gives the panel a new key, so the panel drops the state of the last node:
 
 ```tsx
-key = { roundKey };
-key = { activeMode };
-key = { step };
+<NodePanel key={node.id} node={node} component={component} state={solution.nodes[node.id]} />
 ```
 
 ### Choose Lookup Structures By Use
@@ -1460,9 +1427,9 @@ Test names should state behavior, not implementation.
 Test helpers should use domain verbs:
 
 ```ts
-openStarter(page, "checkout");
-selectNode(page, "api");
-setTraffic(page, 2);
+seedDesign(page, DESIGN_FILES.checkoutSync);
+selectNode(page, "Payments");
+openTrafficPanel(page);
 ```
 
 Fixtures should be small and realistic.
