@@ -89,6 +89,11 @@ const toEdgePatch = (before: Edge, after: Edge): EdgePatch => {
     }, {}) as EdgePatch;
 };
 
+interface MatchedPair<T> {
+  previous: T;
+  current: T;
+}
+
 /**
  * Items present on BOTH sides, paired — so "this one is in both" is a fact the
  * compiler holds rather than a non-null assertion at each call site.
@@ -96,7 +101,7 @@ const toEdgePatch = (before: Edge, after: Edge): EdgePatch => {
 const findCommonPairs = <T extends { id: string }>(
   before: ReadonlyMap<string, T>,
   after: ReadonlyMap<string, T>,
-): { previous: T; current: T }[] =>
+): MatchedPair<T>[] =>
   [...after.values()].flatMap((current) => {
     const previous = before.get(current.id);
     return previous ? [{ previous, current }] : [];
@@ -105,7 +110,7 @@ const findCommonPairs = <T extends { id: string }>(
 const findChangedPairs = <T extends { id: string }>(
   before: ReadonlyMap<string, T>,
   after: ReadonlyMap<string, T>,
-): { previous: T; current: T }[] =>
+): MatchedPair<T>[] =>
   findCommonPairs(before, after).filter(({ previous, current }) => differs(previous, current));
 
 /**
