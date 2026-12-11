@@ -3,7 +3,12 @@ import { snapPoint } from "@/board/grid";
 import { nudgedTo } from "@/board/interaction/carry-nodes";
 import { dragTarget, nodeDragCommands } from "@/board/interaction/drag-nodes";
 import { collectGroupMemberNodeIds } from "@/board/layout";
-import { EMPTY_SELECTION, type InteractionStore, selectGroup, selectNodes } from "@/board/store";
+import {
+  buildGroupSelection,
+  buildNodeSelection,
+  EMPTY_SELECTION,
+  type InteractionStore,
+} from "@/board/store";
 import { type DesignStore } from "@/design/store";
 
 import type { Point } from "@/board/projection";
@@ -278,7 +283,7 @@ export function attachKeyboardControls({
     if (!grouping) return;
 
     design.getState().dispatch(grouping.command, grouping.label);
-    setSelection(selectGroup(grouping.groupId));
+    setSelection(buildGroupSelection(grouping.groupId));
   };
 
   /** The group under the selection, dissolved — and its members handed back. */
@@ -293,7 +298,7 @@ export function attachKeyboardControls({
         { op: "batch", label: dissolution.label, commands: dissolution.commands },
         dissolution.label,
       );
-    setSelection(selectNodes(dissolution.nodeIds));
+    setSelection(buildNodeSelection(dissolution.nodeIds));
   };
 
   /**

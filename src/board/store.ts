@@ -128,7 +128,7 @@ export type Gesture =
        * `accepts` and holds here for the same reason. `Edge.from.port` is optional, so the
        * edge such a drag makes simply names none.
        */
-      fromPort: string | undefined;
+      fromPortName: string | undefined;
       /**
        * The side the drag started on, which the finished edge fixes.
        *
@@ -144,8 +144,8 @@ export type Gesture =
        * off that side — and the two are one gesture until the pointer either
        * moves or does not. `grow-node.ts` has what the click does.
        */
-      fromScreen: Point;
-      toScreen: Point;
+      startScreenPoint: Point;
+      currentScreenPoint: Point;
       /**
        * The one node offering its ports while this line is in the air.
        *
@@ -214,8 +214,8 @@ export type Gesture =
       /** The end being moved. The other stays where it is. */
       end: "from" | "to";
       /** The node the line stays anchored to, and the side it leaves by. */
-      anchorNode: string;
-      anchorSide: EdgeSide;
+      fixedEndNodeId: string;
+      fixedEndSide: EdgeSide;
       toScreen: Point;
       /** The one node offering its ports, as on a new edge. */
       candidateNode: string | undefined;
@@ -237,7 +237,7 @@ export type Gesture =
    * moved and insert a third and a fourth.
    */
   | {
-      kind: "bend";
+      kind: "edgeSegment";
       edgeId: string;
       /** Which of the segments the edge offered, as `getSegmentHandles` ordered them. */
       segment: number;
@@ -281,19 +281,19 @@ export interface Selection {
 
 export const EMPTY_SELECTION: Selection = { nodes: new Set(), edges: new Set(), groups: new Set() };
 
-export const selectNodes = (ids: Iterable<string>): Selection => ({
+export const buildNodeSelection = (ids: Iterable<string>): Selection => ({
   nodes: new Set(ids),
   edges: new Set(),
   groups: new Set(),
 });
 
-export const selectEdge = (id: string): Selection => ({
+export const buildEdgeSelection = (id: string): Selection => ({
   nodes: new Set(),
   edges: new Set([id]),
   groups: new Set(),
 });
 
-export const selectGroup = (id: string): Selection => ({
+export const buildGroupSelection = (id: string): Selection => ({
   nodes: new Set(),
   edges: new Set(),
   groups: new Set([id]),
@@ -634,7 +634,7 @@ export const getCandidateNode = (gesture: Gesture): string | undefined =>
   gesture.kind === "newEdge" || gesture.kind === "edgeEnd" ? gesture.candidateNode : undefined;
 
 /** Shift-click semantics, kept here so the controls do not reimplement it. */
-export const toggledNode = (selection: Selection, id: string): Selection => {
+export const withToggledNode = (selection: Selection, id: string): Selection => {
   const nodes = new Set(selection.nodes);
   if (!nodes.delete(id)) nodes.add(id);
   return { nodes, edges: selection.edges, groups: selection.groups };

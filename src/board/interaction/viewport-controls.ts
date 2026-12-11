@@ -20,11 +20,11 @@ import {
 import { createProjector, type Point } from "@/board/projection";
 import { getRouteAfterRelease } from "@/board/release-route";
 import {
+  buildEdgeSelection,
   EMPTY_SELECTION,
   getCandidateNode,
   type InteractionStore,
   type PlacementSource,
-  selectEdge,
 } from "@/board/store";
 import { type DesignStore } from "@/design/store";
 
@@ -234,7 +234,7 @@ export function attachViewportControls({
    * draws an edge between the wrong things (CS015).
    */
   const connect = (
-    from: { fromNode: string; fromPort: string | undefined },
+    from: { fromNode: string; fromPortName: string | undefined },
     to: {
       node: string;
       port: string | undefined;
@@ -247,7 +247,7 @@ export function attachViewportControls({
     const target = getNode(document, to.node);
     const connection = {
       edgeId: crypto.randomUUID(),
-      from: { node: from.fromNode, port: from.fromPort },
+      from: { node: from.fromNode, port: from.fromPortName },
       to,
       source: source ? components.get(source.component) : undefined,
       target: target ? components.get(target.component) : undefined,
@@ -450,8 +450,8 @@ export function attachViewportControls({
         kind: "edgeEnd",
         edgeId: hit.edgeId,
         end: hit.end,
-        anchorNode,
-        anchorSide,
+        fixedEndNodeId: anchorNode,
+        fixedEndSide: anchorSide,
         toScreen: point,
         candidateNode: undefined,
       });
@@ -464,7 +464,7 @@ export function attachViewportControls({
      */
     if (hit.kind === "edgeSegment" && arrangesGeometry()) {
       interaction.getState().setGesture({
-        kind: "bend",
+        kind: "edgeSegment",
         edgeId: hit.edgeId,
         segment: hit.segment,
         ends: undefined,
@@ -475,7 +475,7 @@ export function attachViewportControls({
     }
 
     if (hit.kind === "edge" || hit.kind === "edgeBadge") {
-      interaction.getState().setSelection(selectEdge(hit.edgeId));
+      interaction.getState().setSelection(buildEdgeSelection(hit.edgeId));
       return;
     }
 
@@ -491,10 +491,10 @@ export function attachViewportControls({
       interaction.getState().setGesture({
         kind: "newEdge",
         fromNode: hit.nodeId,
-        fromPort: hit.portName,
+        fromPortName: hit.portName,
         fromSide: hit.side,
-        fromScreen: point,
-        toScreen: point,
+        startScreenPoint: point,
+        currentScreenPoint: point,
         candidateNode: undefined,
       });
       return;
@@ -663,17 +663,17 @@ export function attachViewportControls({
 
     if (gesture.kind === "newEdge") {
       const candidateNode = holdCandidateNode(point, gesture.candidateNode, gesture.fromNode);
-      setGesture({ ...gesture, toScreen: point, candidateNode });
+      setGesture({ ...gesture, currentScreenPoint: point, candidateNode });
       return;
     }
 
     if (gesture.kind === "edgeEnd") {
-      const candidateNode = holdCandidateNode(point, gesture.candidateNode, gesture.anchorNode);
+      const candidateNode = holdCandidateNode(point, gesture.candidateNode, gesture.fixedEndNodeId);
       setGesture({ ...gesture, toScreen: point, candidateNode });
       return;
     }
 
-    if (gesture.kind === "bend") dragSegment(gesture, point);
+    if (gesture.kind === "edgeSegment") dragSegment(gesture, point);
   };
 
   const finishNewEdge = (
@@ -697,7 +697,10 @@ export function attachViewportControls({
      * same outcome as before rather than a refusal: a dot that sometimes does
      * nothing is worse than one that sometimes asks where.
      */
-    const travelled = Math.hypot(point.x - gesture.fromScreen.x, point.y - gesture.fromScreen.y);
+    const travelled = Math.hypot(
+      point.x - gesture.startScreenPoint.x,
+      point.y - gesture.startScreenPoint.y,
+    );
     if (travelled <= MOVE_THRESHOLD) {
       const lands = getLandingSpot(
         document,
@@ -776,7 +779,7 @@ export function attachViewportControls({
 
     // Onto the node at the OTHER end, which would be a self-loop. Abandoning is
     // doing nothing, because nothing was written.
-    if (targetNode === undefined || targetNode === gesture.anchorNode) return;
+    if (targetNode === undefined || targetNode === gesture.fixedEndNodeId) return;
 
     const edge = document.edges.find((each) => each.id === gesture.edgeId);
     if (!edge) return;
@@ -896,7 +899,7 @@ export function attachViewportControls({
       return;
     }
 
-    if (gesture.kind === "bend") settleSegment(gesture);
+    if (gesture.kind === "edgeSegment") settleSegment(gesture);
 
     setGesture({ kind: "idle" });
 

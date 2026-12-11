@@ -277,7 +277,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
         node: pulledEdge.fromNode,
         // Spread rather than assigned, because `exactOptionalPropertyTypes` distinguishes
         // "no port" from "the port undefined" — and a datastore's pull genuinely has none.
-        ...(pulledEdge.fromPort === undefined ? {} : { port: pulledEdge.fromPort }),
+        ...(pulledEdge.fromPortName === undefined ? {} : { port: pulledEdge.fromPortName }),
         side: pulledEdge.fromSide,
       };
     if (!heldEnd) return undefined;
@@ -287,9 +287,9 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
     if (!anchored) return undefined;
 
     return {
-      node: heldEnd.anchorNode,
+      node: heldEnd.fixedEndNodeId,
       ...(anchored.port ? { port: anchored.port } : {}),
-      side: heldEnd.anchorSide,
+      side: heldEnd.fixedEndSide,
       repoints: { edgeId: heldEnd.edgeId, end: heldEnd.end },
     };
   })();

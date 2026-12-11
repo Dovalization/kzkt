@@ -22,7 +22,7 @@ import {
 import { bringNodesToFront, sendNodesToBack } from "@/board/interaction/layer-commands";
 import { resetEdgeRoute } from "@/board/interaction/route-commands";
 import { resolvePositions } from "@/board/layout";
-import { selectGroup, selectNodes } from "@/board/store";
+import { buildGroupSelection, buildNodeSelection } from "@/board/store";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -147,7 +147,7 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
   const selectAll = () => {
     interaction
       .getState()
-      .setSelection(selectNodes(design.getState().design.nodes.map(({ id }) => id)));
+      .setSelection(buildNodeSelection(design.getState().design.nodes.map(({ id }) => id)));
   };
 
   const duplicate = () => {
@@ -168,7 +168,7 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
       );
     // Selecting the copies is what makes a second duplicate stack rather than
     // making the same one twice — and it hands you the thing you just asked for.
-    interaction.getState().setSelection(selectNodes(duplication.nodeIds));
+    interaction.getState().setSelection(buildNodeSelection(duplication.nodeIds));
   };
 
   /**
@@ -200,7 +200,7 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
     if (!grouping) return;
 
     design.getState().dispatch(grouping.command, grouping.label);
-    interaction.getState().setSelection(selectGroup(grouping.groupId));
+    interaction.getState().setSelection(buildGroupSelection(grouping.groupId));
   };
 
   const ungroup = () => {
@@ -217,7 +217,7 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
         dissolution.label,
       );
     // The members, so what you dissolved stays in your hands.
-    interaction.getState().setSelection(selectNodes(dissolution.nodeIds));
+    interaction.getState().setSelection(buildNodeSelection(dissolution.nodeIds));
   };
 
   const remove = () => {
@@ -230,7 +230,7 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
         { op: "batch", label: deletion.label, commands: deletion.commands },
         deletion.label,
       );
-    interaction.getState().setSelection(selectNodes([]));
+    interaction.getState().setSelection(buildNodeSelection([]));
   };
 
   return (

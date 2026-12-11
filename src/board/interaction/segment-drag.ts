@@ -54,7 +54,7 @@ export const segmentDragging = ({
    * lands on, so a route lines up with the cards it passes.
    */
   const dragSegment = (
-    gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "bend" }>,
+    gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "edgeSegment" }>,
     point: Point,
   ) => {
     const at = snappedGround(point);
@@ -109,7 +109,7 @@ export const segmentDragging = ({
    * by "moved edge" never appears.
    */
   const settleSegment = (
-    gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "bend" }>,
+    gesture: Extract<ReturnType<InteractionStore["getState"]>["gesture"], { kind: "edgeSegment" }>,
   ) => {
     const document = design.getState().design;
     const route = document.routes?.[gesture.edgeId];

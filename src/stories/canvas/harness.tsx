@@ -8,7 +8,7 @@ import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 
-import { selectEdge, selectGroup, selectNodes } from "@/board/store";
+import { buildEdgeSelection, buildGroupSelection, buildNodeSelection } from "@/board/store";
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useInteractionStore } from "@/components/canvas/interaction-provider";
 import { components, registryVersion, rules } from "@/components/canvas/registry";
@@ -292,17 +292,17 @@ function Seed({
       interaction.getState().setGesture({
         kind: "newEdge",
         fromNode: connectingFrom.node,
-        fromPort: connectingFrom.port,
+        fromPortName: connectingFrom.port,
         fromSide: connectingFrom.side,
-        fromScreen: { x: 40, y: 40 },
-        toScreen: { x: 40, y: 40 },
+        startScreenPoint: { x: 40, y: 40 },
+        currentScreenPoint: { x: 40, y: 40 },
         candidateNode: undefined,
       });
     }
     if (paletteOpen !== undefined) setPaletteOpen(paletteOpen);
-    if (edgeId) setSelection(selectEdge(edgeId));
-    else if (groupId) setSelection(selectGroup(groupId));
-    else if (nodeId) setSelection(selectNodes([nodeId]));
+    if (edgeId) setSelection(buildEdgeSelection(edgeId));
+    else if (groupId) setSelection(buildGroupSelection(groupId));
+    else if (nodeId) setSelection(buildNodeSelection([nodeId]));
   }, [interaction, nodeId, edgeId, groupId, trafficFactor, hovered, paletteOpen, connectingFrom]);
 
   return children;

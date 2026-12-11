@@ -1,7 +1,7 @@
 import { getSelectionBounds } from "@/board/layout";
 import { containsPoint } from "@/board/node-geometry";
 import { getHitNodeId } from "@/board/picking";
-import { EMPTY_SELECTION, selectEdge } from "@/board/store";
+import { buildEdgeSelection, EMPTY_SELECTION } from "@/board/store";
 
 import { selectionAfterClick } from "./click-target";
 
@@ -85,7 +85,7 @@ export const selectionAfterRightClick = (
   }
 
   // The disc belongs to its edge, the same reading a left-click gives it.
-  if (hit.kind === "edge" || hit.kind === "edgeBadge") return selectEdge(hit.edgeId);
+  if (hit.kind === "edge" || hit.kind === "edgeBadge") return buildEdgeSelection(hit.edgeId);
 
   /*
    * Everything left resolves to the node or group it is drawn on — a badge, a

@@ -336,10 +336,10 @@ describe("dismissing the palette", () => {
     store.getState().setGesture({
       kind: "newEdge",
       fromNode: "api",
-      fromPort: "calls",
+      fromPortName: "calls",
       fromSide: "right",
-      fromScreen: { x: 10, y: 10 },
-      toScreen: { x: 10, y: 10 },
+      startScreenPoint: { x: 10, y: 10 },
+      currentScreenPoint: { x: 10, y: 10 },
       candidateNode: undefined,
     });
     store.getState().setPaletteOpen(true);

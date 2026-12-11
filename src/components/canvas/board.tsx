@@ -30,7 +30,7 @@ import { getDesignBounds, resolvePositions } from "@/board/layout";
 import { type ScreenRect, toScreenRect } from "@/board/picking";
 import { setTargetScale } from "@/board/pointer-targets";
 import { createProjector } from "@/board/projection";
-import { getCandidateNode, selectNodes } from "@/board/store";
+import { buildNodeSelection, getCandidateNode } from "@/board/store";
 import { toast } from "@/components/ui/toast";
 import {
   type BoardView,
@@ -308,7 +308,7 @@ const aimingState = (
           // Unprojected here, because the router works in world units — the same
           // ones a committed edge is routed in.
           ...aimedAt(
-            gesture.toScreen,
+            gesture.currentScreenPoint,
             designDocument,
             projector,
             {
@@ -316,7 +316,7 @@ const aimingState = (
               end: "to",
               anchor: {
                 node: gesture.fromNode,
-                port: gesture.fromPort,
+                port: gesture.fromPortName,
               },
             },
             candidateNode,
@@ -326,8 +326,8 @@ const aimingState = (
         // that stayed put — the third gesture to share this shape.
         gesture.kind === "edgeEnd"
         ? {
-            node: gesture.anchorNode,
-            side: gesture.anchorSide,
+            node: gesture.fixedEndNodeId,
+            side: gesture.fixedEndSide,
             ...aimedAt(
               gesture.toScreen,
               designDocument,
@@ -336,7 +336,7 @@ const aimingState = (
                 edgeId: gesture.edgeId,
                 end: gesture.end,
                 anchor: {
-                  node: gesture.anchorNode,
+                  node: gesture.fixedEndNodeId,
                   port: undefined,
                 },
               },
@@ -626,7 +626,7 @@ export function Board() {
       const sourceArchetype = source?.archetype;
       if (sourceArchetype) recordInsertion(sourceArchetype, componentId);
 
-      interaction.getState().setSelection(selectNodes([nodeId]));
+      interaction.getState().setSelection(buildNodeSelection([nodeId]));
     },
     [designStore, interaction],
   );

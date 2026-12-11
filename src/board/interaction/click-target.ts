@@ -1,7 +1,7 @@
 import { getGroup } from "kzkt/design/lookup";
 
 import { collectGroupMemberNodeIds, resolvePositions } from "@/board/layout";
-import { selectGroup, selectNodes, toggledNode } from "@/board/store";
+import { buildGroupSelection, buildNodeSelection, withToggledNode } from "@/board/store";
 
 import type { Point } from "@/board/projection";
 import type { Gesture, Selection } from "@/board/store";
@@ -50,7 +50,7 @@ export const selectionAfterClick = (
   selection: Selection,
   shiftKey: boolean,
 ): Selection => {
-  if (target.kind === "group") return selectGroup(target.groupId);
+  if (target.kind === "group") return buildGroupSelection(target.groupId);
 
   /*
    * Grabbing a node already inside a multi-selection keeps the whole
@@ -58,8 +58,8 @@ export const selectionAfterClick = (
    * Shift always toggles just the one node; a plain click only collapses the
    * selection down to it when it was not already part of one.
    */
-  if (shiftKey) return toggledNode(selection, target.nodeId);
-  return selection.nodes.has(target.nodeId) ? selection : selectNodes([target.nodeId]);
+  if (shiftKey) return withToggledNode(selection, target.nodeId);
+  return selection.nodes.has(target.nodeId) ? selection : buildNodeSelection([target.nodeId]);
 };
 
 /**

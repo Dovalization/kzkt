@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { clickOutcome } from "@/board/interaction/click-target";
-import { EMPTY_SELECTION, selectGroup, selectNodes } from "@/board/store";
+import { buildGroupSelection, buildNodeSelection, EMPTY_SELECTION } from "@/board/store";
 
 import type { Design, NodeInstance } from "kzkt/design/design";
 
@@ -34,7 +34,7 @@ describe("clickOutcome — node target", () => {
       WORLD,
     );
 
-    expect(outcome.selection).toEqual(selectNodes(["left"]));
+    expect(outcome.selection).toEqual(buildNodeSelection(["left"]));
     /*
      * `origins` and `grabbed` rather than a running anchor, as of 2026-09-08:
      * a carry measures its travel from the GRAB so the selection stays rigid.
@@ -51,7 +51,7 @@ describe("clickOutcome — node target", () => {
   });
 
   it("dragging a node already inside a multi-selection moves the whole selection", () => {
-    const selection = selectNodes(["left", "right"]);
+    const selection = buildNodeSelection(["left", "right"]);
     const outcome = clickOutcome(
       { kind: "node", nodeId: "left" },
       design(),
@@ -71,7 +71,7 @@ describe("clickOutcome — node target", () => {
     const outcome = clickOutcome(
       { kind: "node", nodeId: "right" },
       design(),
-      selectNodes(["left"]),
+      buildNodeSelection(["left"]),
       true,
       WORLD,
     );
@@ -84,7 +84,7 @@ describe("clickOutcome — node target", () => {
     const outcome = clickOutcome(
       { kind: "node", nodeId: "left" },
       design(),
-      selectNodes(["left"]),
+      buildNodeSelection(["left"]),
       true,
       WORLD,
     );
@@ -116,7 +116,7 @@ describe("clickOutcome — group target", () => {
       WORLD,
     );
 
-    expect(outcome.selection).toEqual(selectGroup("zone"));
+    expect(outcome.selection).toEqual(buildGroupSelection("zone"));
     expect(outcome.gesture?.kind).toBe("move");
     expect(
       outcome.gesture && "nodeIds" in outcome.gesture ? [...outcome.gesture.nodeIds].sort() : [],
@@ -132,7 +132,7 @@ describe("clickOutcome — group target", () => {
       null,
     );
 
-    expect(outcome.selection).toEqual(selectGroup("zone"));
+    expect(outcome.selection).toEqual(buildGroupSelection("zone"));
     expect(outcome.gesture).toBeUndefined();
   });
 
@@ -148,7 +148,7 @@ describe("clickOutcome — group target", () => {
       WORLD,
     );
 
-    expect(outcome.selection).toEqual(selectGroup("ghost"));
+    expect(outcome.selection).toEqual(buildGroupSelection("ghost"));
     expect(outcome.gesture).toBeUndefined();
   });
 
@@ -164,7 +164,7 @@ describe("clickOutcome — group target", () => {
       WORLD,
     );
 
-    expect(outcome.selection).toEqual(selectGroup("ghost"));
+    expect(outcome.selection).toEqual(buildGroupSelection("ghost"));
     expect(outcome.gesture).toBeUndefined();
   });
 });

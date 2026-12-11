@@ -447,8 +447,7 @@
       "depthAt": 1
     },
     "src/board/store.ts": {
-      "frame": 1,
-      "toggledNode": 1
+      "frame": 1
     },
     "src/components/canvas/auto-layout-control.tsx": {
       "layOut": 1

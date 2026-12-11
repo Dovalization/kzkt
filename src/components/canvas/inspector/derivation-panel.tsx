@@ -2,7 +2,7 @@
 
 import { getEdge } from "kzkt/design/lookup";
 
-import { selectEdge } from "@/board/store";
+import { buildEdgeSelection } from "@/board/store";
 import { Separator } from "@/components/ui/separator";
 import { formatRps } from "@/shared/lib/format";
 
@@ -97,7 +97,7 @@ export function DerivationPanel({
                     <button
                       type="button"
                       onClick={() => {
-                        interaction.getState().setSelection(selectEdge(fromEdge));
+                        interaction.getState().setSelection(buildEdgeSelection(fromEdge));
                       }}
                       className="-mx-1 flex items-baseline gap-1 rounded-sm px-1 text-left transition-colors outline-none hover:bg-accent/40 focus-ring"
                     >
@@ -135,7 +135,7 @@ export function DerivationPanel({
                   type="button"
                   key={`${contributor.edgeId}:${contributor.segmentId ?? ""}`}
                   onClick={() => {
-                    interaction.getState().setSelection(selectEdge(contributor.edgeId));
+                    interaction.getState().setSelection(buildEdgeSelection(contributor.edgeId));
                   }}
                   className="-mx-1 flex items-baseline justify-between gap-3 rounded-sm px-1 py-0.5 text-left transition-colors outline-none hover:bg-accent/40 focus-ring"
                 >

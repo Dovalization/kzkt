@@ -4,7 +4,12 @@ import {
   insideSelectionBracket,
   selectionAfterRightClick,
 } from "@/board/interaction/context-target";
-import { EMPTY_SELECTION, selectEdge, selectGroup, selectNodes } from "@/board/store";
+import {
+  buildEdgeSelection,
+  buildGroupSelection,
+  buildNodeSelection,
+  EMPTY_SELECTION,
+} from "@/board/store";
 
 import type { Hit } from "@/board/picking";
 import type { Selection } from "@/board/store";
@@ -27,46 +32,48 @@ describe("selectionAfterRightClick", () => {
   it("clears the selection over bare board", () => {
     // Which is also a RELEASE — the selection is the lock — so this is the same
     // thing a left-click on empty board has always done.
-    expect(rightClick(undefined, selectNodes(["held"]))).toEqual(EMPTY_SELECTION);
+    expect(rightClick(undefined, buildNodeSelection(["held"]))).toEqual(EMPTY_SELECTION);
   });
 
   it("selects the node it lands on", () => {
     const hit: Hit = { kind: "node", nodeId: "api" };
 
-    expect(rightClick(hit, EMPTY_SELECTION)).toEqual(selectNodes(["api"]));
+    expect(rightClick(hit, EMPTY_SELECTION)).toEqual(buildNodeSelection(["api"]));
   });
 
   it("keeps a multi-selection when it lands inside one", () => {
     // The rule `selectionAfterClick` already applies to a left-click, shared so
     // the two cannot disagree: right-clicking one of three selected nodes opens a
     // menu about all three rather than collapsing to the one under the pointer.
-    const selection = selectNodes(["api", "cache", "db"]);
+    const selection = buildNodeSelection(["api", "cache", "db"]);
 
     expect(rightClick({ kind: "node", nodeId: "cache" }, selection)).toBe(selection);
   });
 
   it("collapses to the node when it lands outside the selection", () => {
-    const selection = selectNodes(["api", "cache"]);
+    const selection = buildNodeSelection(["api", "cache"]);
 
-    expect(rightClick({ kind: "node", nodeId: "db" }, selection)).toEqual(selectNodes(["db"]));
+    expect(rightClick({ kind: "node", nodeId: "db" }, selection)).toEqual(
+      buildNodeSelection(["db"]),
+    );
   });
 
   it("selects the group it lands on", () => {
     const hit: Hit = { kind: "group", groupId: "zone" };
 
-    expect(rightClick(hit, selectNodes(["api"]))).toEqual(selectGroup("zone"));
+    expect(rightClick(hit, buildNodeSelection(["api"]))).toEqual(buildGroupSelection("zone"));
   });
 
   it("selects the edge it lands on", () => {
     const hit: Hit = { kind: "edge", edgeId: "api-db" };
 
-    expect(rightClick(hit, EMPTY_SELECTION)).toEqual(selectEdge("api-db"));
+    expect(rightClick(hit, EMPTY_SELECTION)).toEqual(buildEdgeSelection("api-db"));
   });
 
   it("selects an edge from its disc, which belongs to that edge", () => {
     const hit: Hit = { kind: "edgeBadge", edgeId: "api-db", mark: "finding" };
 
-    expect(rightClick(hit, EMPTY_SELECTION)).toEqual(selectEdge("api-db"));
+    expect(rightClick(hit, EMPTY_SELECTION)).toEqual(buildEdgeSelection("api-db"));
   });
 
   it("selects the node under a badge, a port and a stepper plate", () => {
@@ -87,29 +94,33 @@ describe("selectionAfterRightClick", () => {
     ];
 
     hits.forEach((hit) => {
-      expect(rightClick(hit, EMPTY_SELECTION)).toEqual(selectNodes(["api"]));
+      expect(rightClick(hit, EMPTY_SELECTION)).toEqual(buildNodeSelection(["api"]));
     });
   });
 
   it("is never additive, whatever the selection already holds", () => {
     // Shift-right-click is not a way to build a selection. There is no shift
     // parameter at all, which is the strongest form of that.
-    const selection = selectNodes(["api"]);
+    const selection = buildNodeSelection(["api"]);
 
-    expect(rightClick({ kind: "node", nodeId: "db" }, selection)).toEqual(selectNodes(["db"]));
+    expect(rightClick({ kind: "node", nodeId: "db" }, selection)).toEqual(
+      buildNodeSelection(["db"]),
+    );
   });
 
   it("keeps the selection in the GAP inside its own bracket", () => {
     // The point of drawing the bracket: between two selected nodes there is
     // nothing to hit, so without this a right-click aimed at "these two" would
     // land on bare board and clear them.
-    const selection = selectNodes(["api", "db"]);
+    const selection = buildNodeSelection(["api", "db"]);
 
     expect(rightClick(undefined, selection, true)).toBe(selection);
   });
 
   it("still clears on bare board outside the bracket", () => {
-    expect(rightClick(undefined, selectNodes(["api", "db"]), false)).toEqual(EMPTY_SELECTION);
+    expect(rightClick(undefined, buildNodeSelection(["api", "db"]), false)).toEqual(
+      EMPTY_SELECTION,
+    );
   });
 });
 
