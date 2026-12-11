@@ -49,7 +49,7 @@ params:
     min: 1
     max: 10000000
     step: 1
-    scale: log
+    sliderScale: log
     default: 30000
     affects: [rpsPerReplica]
     help: >-

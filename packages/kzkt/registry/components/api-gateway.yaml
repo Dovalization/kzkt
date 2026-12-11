@@ -73,7 +73,7 @@ params:
     min: 64
     max: 65536
     step: 64
-    scale: log
+    sliderScale: log
     default: 4096
     affects: [concurrency]
     help: >-
@@ -87,7 +87,7 @@ params:
     min: 1
     max: 10000000
     step: 1
-    scale: log
+    sliderScale: log
     default: 15000
     affects: [rpsPerReplica]
     help: >-
