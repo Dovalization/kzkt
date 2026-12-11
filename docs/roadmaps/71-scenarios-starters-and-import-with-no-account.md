@@ -55,6 +55,15 @@ needs no account.
 at 1,024 px the title of the scenario shows as one word and an ellipsis, as Phase 70 decided for
 a long title.
 
+**An account action answered `{}` on a public page.** The deploy check called
+`listPublishTargets` with no session on `/designs/new`. The answer was 200 with the JSON `{}`.
+The worker of that page does not hold the action, so Next sends the call to the first worker that
+holds it, `/designs/[...address]`. The proxy sends that call to sign-in.
+
+Next answers each sent call that does not return a component stream with a fixed `{}`. So the
+action did not run. On `/designs/unsaved/<name>` and on a scenario page, the workers hold the
+action. There it returns its refusal for a call with no session, with the status 401.
+
 ## What the fresh pass found
 
 A fresh pass on the deploy of Phase 70 tried to draw an edge about twelve times and did not make
