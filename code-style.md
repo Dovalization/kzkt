@@ -278,7 +278,7 @@ const poolWaitMeanMs = getPoolWaitMeanMs(threads, serviceRps, holdingTimeMeanMs)
 
 **This reverses "pure geometry keeps its bare nouns"**, settled on 2026-08-25. That rule found the collision with the caller's variable only theoretical outside I/O. The solver showed that it is real: `const wait = poolWaitMs(…)`.
 
-**When it applies.** CS018 compares the first word of each function name with the words above, in each file. The 880 names that broke the rule on the day that it landed are on its legacy list. The list only gets shorter: a rename takes a name off it, and no change adds one. A noun use of a verb passes CS018. The glossary table of its context names it, so that CS016 finds it.
+**When it applies.** CS018 compares the first word of each function name with the words above, in each file. The names that broke the rule on the day that it landed are on its legacy list. The list only gets shorter: a rename takes a name off it, and no change adds one. A noun use of a verb passes CS018. The glossary table of its context names it, so that CS016 finds it.
 
 ### Match Case To Layer
 
@@ -1480,47 +1480,54 @@ Do not imply a rule is automated when it is only a review preference.
 
 ### Current Enforcement Matrix
 
-| Rule area                            | Enforcement          | Gate or owner                      |
-| ------------------------------------ | -------------------- | ---------------------------------- |
-| Formatting                           | Test/script-enforced | `pnpm format:check`                |
-| Import sorting                       | Lint-enforced        | `simple-import-sort/imports`       |
-| Type-only imports                    | Lint-enforced        | `consistent-type-imports`          |
-| No `let`                             | Lint-enforced        | `no-restricted-syntax`             |
-| No `any` in any context              | Lint-enforced        | `no-explicit-any`                  |
-| No non-null assertions               | Lint-enforced        | `no-non-null-assertion`            |
-| Engine purity boundaries             | Lint-enforced        | `no-restricted-imports`            |
-| Store stays renderer-agnostic        | Lint-enforced        | `no-restricted-imports`            |
-| Renderer never reaches the server    | Test/script-enforced | `BD001`                            |
-| Server-only modules marked as such   | Test/script-enforced | `BD002`                            |
-| contexts have no clock, RNG, I/O     | Test/script-enforced | `PU001`                            |
-| Project rule catalog                 | Test/script-enforced | `pnpm check:style-rules`           |
-| Full gate                            | Test/script-enforced | `pnpm check`                       |
-| Every commit                         | Test/script-enforced | `.husky/pre-commit`                |
-| Registry files match the schema      | Test/script-enforced | `pnpm build:registry`, at build    |
-| Zod parsing at HTTP/route boundaries | Test/script-enforced | `ZD001`, `NX001`, `NX002`          |
-| Static JSON Zod parsing              | Test/script-enforced | `ZD002`                            |
-| Result pattern                       | Test/script-enforced | `CS004`                            |
-| Exported helper signatures           | Test/script-enforced | `CS006`, `CS007`                   |
-| File size budget                     | Test/script-enforced | `CS011`                            |
-| Function length                      | Reported at `info`   | `CS012`                            |
-| Interchangeable parameter lists      | Test/script-enforced | `CS015`                            |
-| Comment path references resolve      | Test/script-enforced | `CS013`                            |
-| Predicate-shaped booleans            | Test/script-enforced | `PR002`, `PR003`                   |
-| Complex conditions                   | Test/script-enforced | `PR004`                            |
-| Inline JSX callback shape            | Test/script-enforced | `PR005`                            |
-| Component declaration and file order | Test/script-enforced | `RC001`, `RC002`, `RC003`, `RC008` |
-| React named imports                  | Test/script-enforced | `RC009`                            |
-| React Hook Form for real forms       | Test/script-enforced | `RC004`, `RC005`                   |
-| Server Action vs Route Handler use   | Test/script-enforced | `NX003`, `NX004`                   |
-| Accessibility semantics              | Test/script-enforced | `AX001`, `AX002`, `AX003`          |
-| Comments earning their keep          | Test/script-enforced | `CS003`, `CS005`, `CS008`          |
-| Magic timer/threshold literals       | Test/script-enforced | `CS009`                            |
-| Extensible branch registries         | Test/script-enforced | `CS010`                            |
-| React state/effect ergonomics        | Test/script-enforced | `ST002`, `ST003`, `ST004`          |
-| No word that the glossary retires    | Test/script-enforced | `CS016`                            |
-| A verb at the start of each function | Test/script-enforced | `CS018`                            |
-| A unit or a kind on each number      | Test/script-enforced | `CS017`                            |
-| No boolean that switches a formula   | Test/script-enforced | `CS019`                            |
+| Rule area                                   | Enforcement          | Gate or owner                      |
+| ------------------------------------------- | -------------------- | ---------------------------------- |
+| Formatting                                  | Test/script-enforced | `pnpm format:check`                |
+| Import sorting                              | Lint-enforced        | `simple-import-sort/imports`       |
+| Type-only imports                           | Lint-enforced        | `consistent-type-imports`          |
+| No `let`                                    | Lint-enforced        | `no-restricted-syntax`             |
+| No `any` in any context                     | Lint-enforced        | `no-explicit-any`                  |
+| No non-null assertions                      | Lint-enforced        | `no-non-null-assertion`            |
+| Engine purity boundaries                    | Lint-enforced        | `no-restricted-imports`            |
+| Store stays renderer-agnostic               | Lint-enforced        | `import/no-restricted-paths`       |
+| Renderer reads no store                     | Lint-enforced        | `import/no-restricted-paths`       |
+| No reach into another context's `storage/`  | Lint-enforced        | `import/no-restricted-paths`       |
+| Server components do not reach the renderer | Test/script-enforced | `BD001`                            |
+| Server-only modules marked as such          | Test/script-enforced | `BD002`                            |
+| The allow-lists name files that exist       | Test/script-enforced | `BD003`                            |
+| The engine has no clock, RNG or I/O         | Test/script-enforced | `PU001`                            |
+| Project rule catalog                        | Test/script-enforced | `pnpm check:style-rules`           |
+| Full gate                                   | Test/script-enforced | `pnpm check`                       |
+| Every commit                                | Test/script-enforced | `.husky/pre-commit`                |
+| Registry files match the schema             | Test/script-enforced | `pnpm build:registry`, at build    |
+| Zod parsing at HTTP/route boundaries        | Test/script-enforced | `ZD001`, `NX001`, `NX002`          |
+| Static JSON Zod parsing                     | Test/script-enforced | `ZD002`                            |
+| No broad or double assertions               | Test/script-enforced | `CS001`, `CS002`                   |
+| Result pattern                              | Test/script-enforced | `CS004`                            |
+| Exported helper signatures                  | Test/script-enforced | `CS006`, `CS007`                   |
+| File size budget                            | Test/script-enforced | `CS011`                            |
+| Function length                             | Reported at `info`   | `CS012`                            |
+| Interchangeable parameter lists             | Test/script-enforced | `CS015`                            |
+| Comment path references resolve             | Test/script-enforced | `CS013`                            |
+| Callback props named `onEvent`              | Test/script-enforced | `PR001`                            |
+| Predicate-shaped booleans                   | Test/script-enforced | `PR002`, `PR003`                   |
+| Complex conditions                          | Test/script-enforced | `PR004`                            |
+| Inline JSX callback shape                   | Test/script-enforced | `PR005`                            |
+| Component declaration and file order        | Test/script-enforced | `RC001`, `RC002`, `RC003`, `RC008` |
+| React named imports                         | Test/script-enforced | `RC009`                            |
+| React Hook Form for real forms              | Test/script-enforced | `RC004`, `RC005`                   |
+| Server Action vs Route Handler use          | Test/script-enforced | `NX003`, `NX004`                   |
+| Accessibility semantics                     | Test/script-enforced | `AX001`, `AX002`, `AX003`          |
+| Comments earning their keep                 | Test/script-enforced | `CS003`, `CS005`, `CS008`          |
+| Magic timer/threshold literals              | Test/script-enforced | `CS009`                            |
+| Extensible branch registries                | Test/script-enforced | `CS010`                            |
+| Zustand components select slices            | Test/script-enforced | `ST001`                            |
+| React state/effect ergonomics               | Test/script-enforced | `ST002`, `ST003`, `ST004`          |
+| No word that the glossary retires           | Test/script-enforced | `CS016`                            |
+| Names finish themselves                     | Test/script-enforced | `CS014`                            |
+| A verb at the start of each function        | Test/script-enforced | `CS018`                            |
+| A unit or a kind on each number             | Test/script-enforced | `CS017`                            |
+| No boolean that switches a formula          | Test/script-enforced | `CS019`                            |
 
 ### Code-Style Rule Catalog
 
@@ -1529,14 +1536,14 @@ Do not imply a rule is automated when it is only a review preference.
 | Family | Scope                                                                                                                 |
 | ------ | --------------------------------------------------------------------------------------------------------------------- |
 | `CS`   | assertions, exported helper signatures, Result shape, comments, literals, branch shape, size budgets, parameter lists |
-| `RC`   | exported component declarations, file order, form conventions, motion conventions                                     |
+| `RC`   | exported component declarations, file order, form conventions                                                         |
 | `PR`   | callback prop names, boolean names, JSX condition shape, inline callback shape                                        |
 | `ST`   | Zustand selector shape, derived state, pending UI state, hook return shape                                            |
 | `NX`   | App Router search/params boundaries, Server Action naming, client mutation fetches                                    |
 | `ZD`   | raw JSON and static JSON boundary parsing                                                                             |
 | `AX`   | clickable semantics, image alt text, icon-button names                                                                |
 | `BD`   | the server/client boundary ESLint cannot see                                                                          |
-| `PU`   | context purity — no clock, RNG, I/O or storage, at the call level ESLint's import fence cannot see                    |
+| `PU`   | the engine's purity — no clock, RNG, I/O or storage, at the call level ESLint's import fence cannot see               |
 
 Use `pnpm check:style-rules --family RC` to run one family while iterating, and
 `--quiet` to print only failures — which is what the pre-commit hook does.
@@ -1556,7 +1563,7 @@ the point rather than the bookkeeping:
 
 ### Write Rules Against The Thing, Not A Proxy
 
-A rule that tests something merely _correlated_ with the violation will flag correct code. Five in this checker did:
+A rule that tests something merely _correlated_ with the violation will flag correct code. Six in this checker did:
 
 ```txt
 RC004  "has a <form>"                for "is a real form"

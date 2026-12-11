@@ -22,7 +22,7 @@ import { z } from "zod";
  *
  * ## Before adding a rule: do not encode a proxy
  *
- * Five rules here shipped testing something *correlated with* the violation
+ * Six rules here shipped testing something *correlated with* the violation
  * instead of the violation, and every one of them flagged correct code:
  *
  *   RC004  "has a `<form>`"          for "is a real form"
