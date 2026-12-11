@@ -407,10 +407,7 @@
       "plain": 1
     },
     "packages/kzkt/src/design/edge-commands.ts": {
-      "clearedBy": 1,
-      "eraseRoutes": 1,
-      "omitting": 1,
-      "patched": 1
+      "eraseRoutes": 1
     },
     "packages/kzkt/src/design/fix.ts": {
       "capacityForTimeoutRate": 1,

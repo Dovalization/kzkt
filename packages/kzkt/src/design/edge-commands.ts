@@ -73,14 +73,14 @@ export const removeEdge = (design: Design, command: CommandWithOp<"removeEdge">)
 };
 
 /** The keys a patch names but leaves empty — an explicit request to clear. */
-const clearedBy = (patch: EdgePatch): Set<string> =>
+const buildClearedKeys = (patch: EdgePatch): Set<string> =>
   new Set(
     Object.entries(patch)
       .filter(([, value]) => value === undefined)
       .map(([key]) => key),
   );
 
-const omitting = (edge: Edge, keys: Set<string>): Record<string, unknown> =>
+const withoutKeys = (edge: Edge, keys: Set<string>): Record<string, unknown> =>
   Object.fromEntries(Object.entries(edge).filter(([key]) => !keys.has(key)));
 
 /** The keys a patch names and gives a value to — its other half. */
@@ -97,8 +97,8 @@ const setBy = (patch: EdgePatch): Record<string, unknown> =>
  * that refusing to clear a required field asks the schema rather than restating
  * which keys those are.
  */
-const patched = (edge: Edge, patch: EdgePatch): Edge => {
-  const result = Edge.safeParse({ ...omitting(edge, clearedBy(patch)), ...setBy(patch) });
+const withPatch = (edge: Edge, patch: EdgePatch): Edge => {
+  const result = Edge.safeParse({ ...withoutKeys(edge, buildClearedKeys(patch)), ...setBy(patch) });
 
   if (!result.success) {
     const detail = result.error.issues
@@ -120,7 +120,7 @@ export const patchEdge = (design: Design, command: CommandWithOp<"patchEdge">): 
   }
 
   const patch = clearingProvenance(edge, command.patch);
-  const next = patched(edge, patch);
+  const next = withPatch(edge, patch);
   requireNode(design, "patchEdge", next.from.node);
   requireNode(design, "patchEdge", next.to.node);
 
