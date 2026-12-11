@@ -2152,7 +2152,7 @@ describe("solveKey", () => {
      * `label`, `color` and `payloadBytes` are never read below
      * `toSegmentEntryRates`, so renaming a segment or recolouring it was a
      * cache miss for an identical answer — the same argument
-     * `solverVisibleDesign` already makes about text params, one field over.
+     * `toSolverDesign` already makes about text params, one field over.
      * scope-simulation-audit P5.
      */
     const named = (label: string, color?: string): SolveInput => ({
