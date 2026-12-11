@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { buildEdgeAttachments } from "@/board/edge-anchors";
 import { findBendingViaPoints, getSegmentHandles, withMovedSegment } from "@/board/edge-bends";
 import { buildEdgePath, ORTHOGONAL_STUB } from "@/board/edge-geometry";
-import { boardCursor } from "@/board/interaction/hover-target";
+import { getBoardCursorName } from "@/board/interaction/hover-target";
 import { CARD_SIZE } from "@/board/node-geometry";
 import { pickAt } from "@/board/picking";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
@@ -441,7 +441,7 @@ describe("the cursor a segment bar asks for", () => {
 
     return {
       isHorizontal: handle.isHorizontal,
-      cursor: boardCursor(
+      cursor: getBoardCursorName(
         pickAt(document, REGISTRY, projector, projector.project(handle.at), {
           placingEdges: new Set(["api-db"]),
         }),
@@ -467,12 +467,12 @@ describe("the cursor a segment bar asks for", () => {
   });
 
   it("says nothing over a bare stretch of board", () => {
-    expect(boardCursor(undefined)).toBe("default");
+    expect(getBoardCursorName(undefined)).toBe("default");
   });
 
   it("offers a crosshair over a dot, where a drag starts an edge", () => {
-    expect(boardCursor({ kind: "port", nodeId: "api", side: "right", at: { x: 0, y: 0 } })).toBe(
-      "crosshair",
-    );
+    expect(
+      getBoardCursorName({ kind: "port", nodeId: "api", side: "right", at: { x: 0, y: 0 } }),
+    ).toBe("crosshair");
   });
 });

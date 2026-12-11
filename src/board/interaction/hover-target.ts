@@ -37,7 +37,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  */
 
 /** The endpoints an edge is drawn between, or nothing if either end is missing. */
-const edgeSpan = (
+const getEdgeAttachment = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   edgeId: string,
@@ -64,7 +64,7 @@ const edgeSpan = (
  * line — a node deleted under the pointer. A tooltip at the pointer is a worse
  * anchor than one on the mark and a better outcome than none.
  */
-const projectedRect = (projector: Projector, world: WorldRect | undefined, point: Point) =>
+const buildProjectedRect = (projector: Projector, world: WorldRect | undefined, point: Point) =>
   world
     ? toScreenRect(
         projector.project({ x: world.minX, y: world.maxY }),
@@ -81,7 +81,7 @@ const projectedRect = (projector: Projector, world: WorldRect | undefined, point
  * subject, because a mark is the thing you are pointing at and it has something
  * of its own to say.
  */
-export const hoveredAt = (
+export const buildHoverTarget = (
   hit: Hit | undefined,
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
@@ -114,7 +114,7 @@ export const hoveredAt = (
  * of them, and the thing worth pointing out is the mark that is not obviously a
  * control.
  */
-export const boardCursor = (hit: Hit | undefined): string => {
+export const getBoardCursorName = (hit: Hit | undefined): string => {
   if (hit?.kind === "edgeSegment") return hit.isHorizontal ? "row-resize" : "col-resize";
   // An end is picked UP and put somewhere, which is a grab rather than a slide.
   if (hit?.kind === "edgeEnd") return "grab";
@@ -124,7 +124,7 @@ export const boardCursor = (hit: Hit | undefined): string => {
 };
 
 const resolve = (
-  // Never a group or a handle — `hoveredAt` filters all three out first.
+  // Never a group or a handle — `buildHoverTarget` filters all three out first.
   hit: Exclude<Hit, { kind: "group" } | { kind: "edgeEnd" } | { kind: "edgeSegment" }>,
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
@@ -134,13 +134,13 @@ const resolve = (
 ): Hovered => {
   /*
    * The apex, projected — a POINT rather than a box, matching the fallback
-   * `projectedRect` takes for a vanished subject. There is no drawn box to
+   * `buildProjectedRect` takes for a vanished subject. There is no drawn box to
    * measure here the way a badge has one; the apex is what every edge already
    * names (`getEdgeBadgeCentre` starts its row there too), and it keeps the panel
    * still while the pointer runs along the curve.
    */
   if (hit.kind === "edge") {
-    const span = edgeSpan(design, components, hit.edgeId);
+    const span = getEdgeAttachment(design, components, hit.edgeId);
     const anchor = span ? projector.project(getEdgeApexPoint(span.from, span.to, span)) : point;
 
     return {
@@ -154,7 +154,7 @@ const resolve = (
   }
 
   if (hit.kind === "edgeBadge") {
-    const span = edgeSpan(design, components, hit.edgeId);
+    const span = getEdgeAttachment(design, components, hit.edgeId);
     // The slot, from the same list the hit test indexed. Re-deriving the order
     // here would be the second assembly of a packed row that has to match.
     const slot = (showing.edgeMarks?.get(hit.edgeId) ?? []).indexOf(hit.mark);
@@ -163,7 +163,7 @@ const resolve = (
       kind: "edgeBadge",
       id: hit.edgeId,
       mark: hit.mark,
-      screen: projectedRect(
+      screen: buildProjectedRect(
         projector,
         span && getEdgeBadgeBounds(span.from, span.to, Math.max(0, slot), span),
         point,
@@ -185,7 +185,7 @@ const resolve = (
       kind: "badge",
       id: hit.nodeId,
       index: hit.index,
-      screen: projectedRect(
+      screen: buildProjectedRect(
         projector,
         at && getStatusBadgeGroupBounds(at, sizes, hit.index),
         point,

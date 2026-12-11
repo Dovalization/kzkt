@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { getEdgeApexPoint } from "@/board/edge-geometry";
 import { buildCandidatePorts } from "@/board/edge-slots";
-import { hoveredAt } from "@/board/interaction/hover-target";
+import { buildHoverTarget } from "@/board/interaction/hover-target";
 import { resolvePositions } from "@/board/layout";
 import { getStatusBadgeGroupBounds } from "@/board/node-frame";
 import { pickAt } from "@/board/picking";
@@ -50,7 +50,7 @@ const board = (): Design => ({
 });
 
 const hoverAt = (design: Design, point: Point, showing: BoardShowing = {}) =>
-  hoveredAt(
+  buildHoverTarget(
     pickAt(design, REGISTRY, PROJECTOR, point, showing),
     design,
     REGISTRY,

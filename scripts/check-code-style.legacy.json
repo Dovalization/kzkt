@@ -363,12 +363,6 @@
     "src/board/brandes-koepf.ts": {
       "separation": 1
     },
-    "src/board/interaction/hover-target.ts": {
-      "boardCursor": 1,
-      "edgeSpan": 1,
-      "hoveredAt": 1,
-      "projectedRect": 1
-    },
     "src/board/interaction/node-carrying.ts": {
       "nodeCarrying": 1,
       "projector": 1
@@ -886,7 +880,7 @@
       "getSharedDisplacement": 1
     },
     "src/board/interaction/hover-target.ts": {
-      "hoveredAt": 1
+      "buildHoverTarget": 1
     },
     "src/board/interaction/keyboard-controls.ts": {
       "onKeyDown": 4,

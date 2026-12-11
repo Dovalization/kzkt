@@ -30,7 +30,7 @@ import { type DesignStore } from "@/design/store";
 
 import { buildClickOutcome } from "./click-target";
 import { getRightClickSelection, isInsideSelectionBounds } from "./context-target";
-import { boardCursor, hoveredAt } from "./hover-target";
+import { buildHoverTarget, getBoardCursorName } from "./hover-target";
 import { nodeCarrying } from "./node-carrying";
 import { createSegmentDragging } from "./segment-drag";
 import { buildCameraAfterWheel } from "./wheel-camera";
@@ -616,11 +616,18 @@ export function attachViewportControls({
       // Straight onto the element rather than through the store: it is not board
       // state, nothing else reads it, and routing it through React would put a
       // re-render on every pointer move to set a style the DOM can set itself.
-      host.style.cursor = arrangesGeometry() ? boardCursor(hit) : "default";
+      host.style.cursor = arrangesGeometry() ? getBoardCursorName(hit) : "default";
 
       const next =
         point && hit
-          ? hoveredAt(hit, design.getState().design, components, projector(), point, showing())
+          ? buildHoverTarget(
+              hit,
+              design.getState().design,
+              components,
+              projector(),
+              point,
+              showing(),
+            )
           : undefined;
       // Compared rather than written every move: this fires at pointer rate, and
       // an unconditional `set` would re-render the React tree a hundred times a
