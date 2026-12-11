@@ -1,6 +1,6 @@
 # Journeys: what each persona must be able to do
 
-_Written 2026-09-11, before the product audit in `docs/evidence/scope-product-audit.md`._
+_Written 2026-09-11, before the product audit in `docs/evidence/scope-product-audit.md`. §6 was filled on 2026-09-14 and changed again until 2026-12-08. The visitor journey D7 came on 2026-12-11._
 
 **Scope: what a user must be able to do, from the user's side.** A story here says what a user
 needs. It does not describe today's app, and it does not say how the UI does it. §6 says where
@@ -319,6 +319,48 @@ Goal: the evidence for my choice, in a form that other engineers can check.
 - The table says which figures are defaults (U2).
 - The evidence states the limits of the model that apply to this design. For example, a breaker
   cannot trip over time, because the model has no clock.
+
+### D7. Before an account: a design, a scenario, a file
+
+Goal: the first answer of D1 with no account, and the work kept until I close the tab or sign in
+(ADR-046). I am the decision maker, before my first sign-in.
+
+**D7.1. I start a design with no account, and the board opens at once.**
+
+- From the menu, I start a design. No form asks for an account or for a name.
+- The back control returns me to the menu.
+- Each other route sends me to sign in.
+- Tests: `tests/journeys/t1-a-design-with-no-account.spec.ts`, "starts a design from the menu"
+  and "is still sent to sign in from every other route".
+
+**D7.2. A reload keeps my design, and closing the tab discards it.**
+
+- An edit that I made just before a reload is still there.
+- Another tab does not see my design. The list of this tab shows it.
+- Tests: the same spec, "keeps an edit across a reload made at once", "finds the design in another
+  tab is not there" and "sees the design in the list of this tab".
+
+**D7.3. I open a scenario with no account, and the tab keeps my attempt.**
+
+- I open a scenario from the menu, and a reload keeps my attempt. A new tab gets the starter.
+- I submit the attempt, and the findings show.
+- I open the example of a scenario as a new design.
+- Tests: `tests/journeys/t2-a-scenario-and-an-import-with-no-account.spec.ts`, "opens a scenario from
+  the menu", "keeps an attempt across a reload", "submits an attempt" and "opens the example as a
+  new design".
+
+**D7.4. I import a design file with no account.**
+
+- The tab keeps the design under the name of its title.
+- When the tab has no room, the form says why it refused, and I stay on the form.
+- I can download a plain design file that the import form reads.
+- Tests: the t2 spec, "imports a design file into the tab" and "reads why a full tab refused an
+  import"; the t1 spec, "downloads a plain design file that the import form reads".
+
+**D7.5. When I sign in, I keep the work of the tab.**
+
+- Each design of the tab moves into my workspace, and I lose nothing.
+- This story waits for Phase 72. No test covers it.
 
 ## 4. The operator: sizes a system that already runs
 
@@ -711,13 +753,22 @@ Goal: who owns each part of the design, and how a past version compares with tod
 ## 6. Where today's app differs
 
 The product audit filled this section on 2026-09-14 (`docs/evidence/scope-product-audit.md`). Each
-story gets one row: its result (holds, partial, fails or declined), the observations behind it,
+story gets one row: its result (holds, partial or fails), the observations behind it,
 and its candidate phase from the triage. A dash means that no observation or phase applies.
-"Known limit" points to a limit that `MODEL.md` already lists. "Not scheduled" means that no
+"Declined" in the phase column means that a decision already covers the story, and the review
+does not change it. "Known limit" points to a limit that `MODEL.md` already lists. "Not scheduled" means that no
 decision of the review covers the story yet. When a phase lands, its rows change to the result
 that the phase's browser check saw.
 
 A row that waits on more than one phase says which of them landed, for example "54 landed, 59".
+
+A table cannot say why a row is `partial`. These rows have a reason that is not an observation:
+
+- **D3.7.** No setting puts a node in a zone or a region. A group tag can mark a zone, and
+  `networkMs` of an edge prices one hop.
+- **O1.1.** The import does not read a `HorizontalPodAutoscaler`, so the range of an autoscaler is
+  not in the design.
+- **O1.4.** A service that has no span in the traces has no node.
 
 ### The decision maker (§3)
 
@@ -734,13 +785,13 @@ A row that waits on more than one phase says which of them landed, for example "
 | D2.3  | holds   | A25                            | 54, landed                                                |
 | D2.4  | partial | —                              | known limit                                               |
 | D2.5  | fails   | —                              | known limit                                               |
-| D3.1  | partial | A26, A73, A78                  | 54 landed, 59 landed                                      |
+| D3.1  | holds   | A26, A73, A78                  | 54 landed, 59 landed                                      |
 | D3.2  | partial | A3, A5, A8, A12, A40, A72, A79 | 54 landed, 56 steps 2 and 3 landed, 56 second pass, later |
 | D3.3  | holds   | A17, A28, A40                  | 54, landed                                                |
 | D3.4  | holds   | A29                            | 59 landed                                                 |
 | D3.5  | partial | A1, A2, A15, A36               | 56 steps 2 and 4 landed, 59 landed, later                 |
 | D3.6  | fails   | A45                            | 58                                                        |
-| D3.7  | holds   | A11, A19                       | 54, landed                                                |
+| D3.7  | partial | A11, A19                       | 54 landed, not scheduled                                  |
 | D4.1  | partial | A37                            | 58                                                        |
 | D4.2  | partial | A37                            | 58                                                        |
 | D4.3  | fails   | A37                            | 58                                                        |
@@ -755,6 +806,11 @@ A row that waits on more than one phase says which of them landed, for example "
 | D6.1  | fails   | A47                            | 58                                                        |
 | D6.2  | partial | A48                            | 58                                                        |
 | D6.3  | partial | A47                            | 58                                                        |
+| D7.1  | holds   | —                              | 70 landed                                                 |
+| D7.2  | holds   | —                              | 70 landed                                                 |
+| D7.3  | holds   | —                              | 71 landed                                                 |
+| D7.4  | holds   | —                              | 71 landed                                                 |
+| D7.5  | fails   | —                              | 72                                                        |
 
 ### The operator (§4)
 
@@ -777,7 +833,7 @@ A row that waits on more than one phase says which of them landed, for example "
 | O4.4  | partial | A3            | 56 step 2 landed, not scheduled        |
 | O5.1  | partial | —             | not scheduled                          |
 | O5.2  | fails   | —             | not scheduled                          |
-| O6.1  | fails   | A82           | 55                                     |
+| O6.1  | fails   | A82 to A86    | 55                                     |
 | O6.2  | fails   | —             | not scheduled                          |
 | O6.3  | partial | A55           | 55                                     |
 | O6.4  | fails   | —             | not scheduled                          |
