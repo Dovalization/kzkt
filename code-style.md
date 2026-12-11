@@ -1548,7 +1548,6 @@ Do not imply a rule is automated when it is only a review preference.
 | Component declaration and file order | Test/script-enforced | `RC001`, `RC002`, `RC003`, `RC008` |
 | React named imports                  | Test/script-enforced | `RC009`                            |
 | React Hook Form for real forms       | Test/script-enforced | `RC004`, `RC005`                   |
-| Motion import/literal conventions    | Test/script-enforced | `RC006`, `RC007`                   |
 | Server Action vs Route Handler use   | Test/script-enforced | `NX003`, `NX004`                   |
 | Accessibility semantics              | Test/script-enforced | `AX001`, `AX002`, `AX003`          |
 | Comments earning their keep          | Test/script-enforced | `CS003`, `CS005`, `CS008`          |

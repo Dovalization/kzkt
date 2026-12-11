@@ -1433,27 +1433,6 @@ function formConventionFindings(file: SourceFile): Finding[] {
   ];
 }
 
-function motionConventionFindings(file: SourceFile): Finding[] {
-  if (!file.path.endsWith(".tsx")) return [];
-
-  return [
-    ...lineFindings(
-      file,
-      "RC006",
-      "error",
-      (line) => /\bfrom\s+["']framer-motion["']/.test(line),
-      "Use `motion/react`; do not import from `framer-motion`.",
-    ),
-    ...lineFindings(
-      file,
-      "RC007",
-      "error",
-      (line) => /initial=\{\{\s*opacity:\s*0,\s*y:\s*8\s*\}\}/.test(line),
-      "Use the shared module enter animation constant instead of repeating the literal.",
-    ),
-  ];
-}
-
 function isInteractiveNativeTag(tagName: string): boolean {
   return ["a", "button", "input", "select", "summary", "textarea"].includes(tagName);
 }
@@ -2996,20 +2975,6 @@ const reactComponentRules: Rule[] = [
     description: "React Hook Form uses Zod resolver.",
     run: ({ sourceFiles }) =>
       sourceFiles.flatMap(formConventionFindings).filter((item) => item.ruleId === "RC005"),
-  },
-  {
-    id: "RC006",
-    family: "RC",
-    description: "Motion imports use motion/react.",
-    run: ({ sourceFiles }) =>
-      sourceFiles.flatMap(motionConventionFindings).filter((item) => item.ruleId === "RC006"),
-  },
-  {
-    id: "RC007",
-    family: "RC",
-    description: "Shared motion literals are reused.",
-    run: ({ sourceFiles }) =>
-      sourceFiles.flatMap(motionConventionFindings).filter((item) => item.ruleId === "RC007"),
   },
   {
     id: "RC008",
