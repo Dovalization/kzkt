@@ -361,6 +361,12 @@ export interface HoldingTime {
   network?: ClosedNetwork;
 }
 
+export interface HoldingTimeParts {
+  holdingTimeMeanMs: number;
+  bareHoldingTimeMeanMs: number;
+  ownWorkMeanMs: number;
+}
+
 /**
  * How long a request holds a thread at this node, on average over the traffic
  * it serves, and the closed network of one replica's pool where it has one.
@@ -375,9 +381,7 @@ export const getHoldingTime = (
   const { designIndex } = round;
   const seen = new Set([nodeId]);
   const resolved = terms.entry?.resolved;
-  const buildHoldingTimes = (
-    segmentId: string,
-  ): { holdingTimeMeanMs: number; bareHoldingTimeMeanMs: number; ownWorkMeanMs: number } => {
+  const buildHoldingTimes = (segmentId: string): HoldingTimeParts => {
     const serviceTime = getServiceTimeMs(designIndex, terms.entry, segmentId);
     const getOwnWorkMs = (serviceMs: number): number =>
       terms.isFull
