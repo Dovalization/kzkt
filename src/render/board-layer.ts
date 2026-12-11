@@ -49,7 +49,7 @@ const getRamp = (value: number, low: number, high: number): number =>
  * Gentle on purpose. Panning moves the focus, so anything steeper would make
  * the grid pulse as you drag rather than sit still under the nodes.
  */
-const FALLOFF = { centre: 1, boundary: 0.45 };
+const FALLOFF = { centreShare: 1, boundaryShare: 0.45 };
 
 /**
  * Minor lines fade out once they are too close together to read as a grid.
@@ -129,7 +129,7 @@ const getLinesAt = (rect: WorldRect, camera: Camera, step: number, major: boolea
   const halfWidth = (rect.maxX - rect.minX) / 2;
   const halfHeight = (rect.maxY - rect.minY) / 2;
   const getFade = (offset: number, halfExtent: number) =>
-    lerp(FALLOFF.centre, FALLOFF.boundary, getRamp(Math.abs(offset), 0, halfExtent));
+    lerp(FALLOFF.centreShare, FALLOFF.boundaryShare, getRamp(Math.abs(offset), 0, halfExtent));
 
   return [
     ...getStepsBetween(rect.minX, rect.maxX, step).map((index) => ({
