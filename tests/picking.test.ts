@@ -342,6 +342,42 @@ describe("the finding disc on an edge", () => {
   });
 });
 
+describe("the hit width of an edge", () => {
+  const joined = (): Design => ({
+    ...board(),
+    nodes: [node("left"), node("right")],
+    edges: [
+      {
+        id: "left-right",
+        from: { node: "left" },
+        to: { node: "right" },
+        mode: "sync",
+        fanout: 1,
+      },
+    ],
+  });
+
+  const pixelBesideApex = (projector: Projector, design: Design, pixelsAway: number) => {
+    const attachment = attachmentIn(design, "left-right");
+    const apex = projector.project(getEdgeApexPoint(attachment.from, attachment.to, attachment));
+
+    return { x: apex.x, y: apex.y + pixelsAway };
+  };
+
+  it.each([0.5, 2])("is 24 screen pixels from the line at zoom %s", (zoom) => {
+    const design = joined();
+    const projector = createProjector({ ...DEFAULT_CAMERA, zoom }, SCREEN);
+
+    expect(pickAt(design, REGISTRY, projector, pixelBesideApex(projector, design, 20))).toEqual({
+      kind: "edge",
+      edgeId: "left-right",
+    });
+    expect(
+      pickAt(design, REGISTRY, projector, pixelBesideApex(projector, design, 30)),
+    ).toBeUndefined();
+  });
+});
+
 /**
  * The MODE disc, which sits a quarter along rather than at the apex.
  *

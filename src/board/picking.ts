@@ -4,7 +4,7 @@ import { type DetailTier, drawsFigures } from "./detail-tier";
 import { buildEdgeAttachments, type EdgeAttachment } from "./edge-anchors";
 import { type EdgeBadgeKind } from "./edge-badges";
 import { getSegmentHandles } from "./edge-bends";
-import { EDGE_HIT_DISTANCE, getDistanceToEdge, getEdgeBadgeBounds } from "./edge-geometry";
+import { getDistanceToEdge, getEdgeBadgeBounds } from "./edge-geometry";
 import { buildCandidatePortPoints, buildCandidatePorts, collectPinnedPorts } from "./edge-slots";
 import { buildPlacedNodes, getGroupBounds, resolvePositions } from "./layout";
 import { buildStatusBadgeGroups } from "./node-badges";
@@ -580,7 +580,7 @@ export function pickAt(
   // line's own tolerance is more than twice the disc's radius.
   return (
     findEdgeBadgeAt(design, world, showing.edgeMarks, attachments) ??
-    findNearestEdge(design, world, attachments) ??
+    findNearestEdge(design, projector, world, attachments) ??
     findGroupAt(design, world)
   );
 }
@@ -847,8 +847,16 @@ const findEdgeBadgeAt = (
   }, undefined);
 };
 
+/** How far from an edge a pointer still hits it, in screen pixels at every zoom. */
+const EDGE_HIT_RADIUS_PX = 24;
+
+/** The same tolerance in world units at that point, which is what the distance is measured in. */
+const getEdgeHitRadius = (projector: Projector, world: Point): number =>
+  (EDGE_HIT_RADIUS_PX / projector.getScaleAt(world)) * getTargetScale();
+
 /**
- * The edge running closest to a world point, within a generous tolerance.
+ * The edge running closest to a world point, within a tolerance that is the same on the screen at
+ * every zoom.
  *
  * Generous because an edge is a thin curve on a receding plane, and asking
  * someone to hit it exactly at the far end of the board is asking them to zoom
@@ -856,9 +864,11 @@ const findEdgeBadgeAt = (
  */
 const findNearestEdge = (
   design: Design,
+  projector: Projector,
   world: Point,
   attachments: Map<string, EdgeAttachment>,
 ): Hit | undefined => {
+  const reach = getEdgeHitRadius(projector, world);
   const closest = design.edges.reduce<{ edgeId: string; distance: number } | undefined>(
     (nearest, edge) => {
       const span = toLine(attachments.get(edge.id));
@@ -868,7 +878,7 @@ const findNearestEdge = (
       // shape, so a hit test given only the sides walks a path the router
       // already moved off the cards.
       const distance = getDistanceToEdge(...span, world, attachments.get(edge.id));
-      if (distance > EDGE_HIT_DISTANCE) return nearest;
+      if (distance > reach) return nearest;
 
       return nearest && nearest.distance <= distance ? nearest : { edgeId: edge.id, distance };
     },

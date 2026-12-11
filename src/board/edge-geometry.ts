@@ -244,7 +244,7 @@ export const getEdgeApexPoint = (start: Point, end: Point, sides?: EdgeSides): P
  * A hair larger than a node's status badge, and for a reason rather than for
  * emphasis: this one is the ONLY thing at that spot, where a node's sits in a
  * row of up to four under a 192-unit card that already anchors the eye. It also
- * has to be hittable on a thin curve, which `EDGE_HIT_DISTANCE` says is the
+ * has to be hittable on a thin curve, which `EDGE_HIT_RADIUS_PX` says is the
  * hard part of pointing at an edge at all.
  */
 export const EDGE_BADGE_RADIUS = 11;
@@ -366,9 +366,6 @@ const getDistanceToSegment = (from: Point, to: Point, point: Point): number => {
 
   return Math.hypot(point.x - (from.x + dx * t), point.y - (from.y + dy * t));
 };
-
-/** How close the pointer has to be, in world units. Generous — edges are thin. */
-export const EDGE_HIT_DISTANCE = 26;
 
 /**
  * Which way a path is travelling where it passes a point, as two sides.
