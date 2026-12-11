@@ -76,6 +76,8 @@ import type { EdgeSide as Side } from "kzkt/design/design";
  * two cards a grid step apart get lattices 8 out of phase, and no edge between them can
  * ever be drawn straight.
  *
+ * It also clears `DOT_RADIUS * 2` with air to spare, so two neighbouring dots read as two.
+ *
  * Measured over the corpus and two generated trees, tightening the pitch looks like a win
  * on the wrong instrument and is not: 16 takes the straight-to-jogged transitions from 11
  * down to 4, and it does that by taking the straight edges from 44 down to 41. Fewer
