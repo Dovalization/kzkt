@@ -314,7 +314,7 @@ export const getEdgeAttempts = (edge: Edge, segmentId: string): number =>
  * per-segment exactly as the attempt count already is: a design may cap
  * retries on analytics traffic and leave checkout alone.
  */
-export const edgeRetryBudget = (edge: Edge, segmentId: string): number | undefined =>
+export const getEdgeRetryBudgetShare = (edge: Edge, segmentId: string): number | undefined =>
   forSegment<RetryPolicy>(edge.retry, segmentId)?.budget;
 
 /**
@@ -443,7 +443,7 @@ export const edgeWaitByQuantile = (
   const hasShedFallback = edge.fallback === "shed";
   const permitted = getRetriedShare(
     getAmplification(failureRate, attempts),
-    edgeRetryBudget(edge, segmentId),
+    getEdgeRetryBudgetShare(edge, segmentId),
   );
 
   // One attempt, no shedding fallback, or a failure rate of zero, and the
@@ -631,7 +631,7 @@ const edgeSegmentLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): Edg
           getAmplification(
             failure,
             getEdgeAttempts(edge, segmentId),
-            edgeRetryBudget(edge, segmentId),
+            getEdgeRetryBudgetShare(edge, segmentId),
           ),
         timeoutRate: edgeTimeoutRate(edge, segmentId, target),
         waitMs: { p50: waitAt(TRACKS.p50), p99: waitAt(TRACKS.p99) },

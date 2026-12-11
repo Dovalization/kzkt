@@ -12,10 +12,10 @@ import {
   breakerOpenFraction,
   combineFailures,
   edgeFailureRate,
-  edgeRetryBudget,
   edgeWaitByQuantile,
   getEdgeAttempts,
   getEdgeReach,
+  getEdgeRetryBudgetShare,
   getFanoutErrorRate,
   getResidualErrorRate,
 } from "./edge";
@@ -675,7 +675,7 @@ export function walkNode(
         getResidualErrorRate(
           edgeFailure,
           getEdgeAttempts(edge, segmentId),
-          edgeRetryBudget(edge, segmentId),
+          getEdgeRetryBudgetShare(edge, segmentId),
         ),
       ),
       edge.fallback,
