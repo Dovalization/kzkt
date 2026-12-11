@@ -37,10 +37,10 @@ import type { ConnectIntent } from "@/git-provider/storage/connect-state";
  */
 export async function refreshCredential(
   connection: GitProviderConnection,
-  now: number,
+  nowMs: number,
 ): Promise<GitProviderCredential> {
   const { credential } = connection;
-  if (!needsRefresh(credential, now)) return credential;
+  if (!needsRefresh(credential, nowMs)) return credential;
   if (credential.refreshToken === undefined) return { status: "expired" };
 
   const client = toGitProviderClient(env, connection.gitProvider);
@@ -59,7 +59,7 @@ export async function refreshCredential(
     },
   );
 
-  return parsed ? refreshed(credential, parsed, now) : { status: "expired" };
+  return parsed ? refreshed(credential, parsed, nowMs) : { status: "expired" };
 }
 
 /**
@@ -77,9 +77,9 @@ export async function refreshCredential(
  */
 export async function refreshConnections(
   connections: GitProviderConnections,
-  now: number,
+  nowMs: number,
 ): Promise<GitProviderConnections> {
-  const stale = staleKeys(connections, now);
+  const stale = staleKeys(connections, nowMs);
   if (stale.length === 0) return connections;
 
   return stale.reduce(async (pending, key) => {
@@ -87,7 +87,7 @@ export async function refreshConnections(
     const connection = soFar[key];
     if (!connection) return soFar;
 
-    return withCredential(soFar, key, await refreshCredential(connection, now));
+    return withCredential(soFar, key, await refreshCredential(connection, nowMs));
   }, Promise.resolve(connections));
 }
 
@@ -103,7 +103,7 @@ export async function exchangeCode(
   intent: ConnectIntent,
   code: string,
   redirectUri: string,
-  now: number,
+  nowMs: number,
 ): Promise<GitProviderCredential | undefined> {
   const client = toGitProviderClient(env, intent.gitProvider);
   if (!client) return undefined;
@@ -121,7 +121,7 @@ export async function exchangeCode(
   return {
     status: "active",
     accessToken: parsed.access_token,
-    ...(parsed.expires_in === undefined ? {} : { expiresAt: now + parsed.expires_in * 1000 }),
+    ...(parsed.expires_in === undefined ? {} : { expiresAt: nowMs + parsed.expires_in * 1000 }),
     ...(parsed.refresh_token === undefined ? {} : { refreshToken: parsed.refresh_token }),
   };
 }
