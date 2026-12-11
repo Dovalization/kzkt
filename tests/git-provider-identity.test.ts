@@ -2,15 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import {
   applyConnectionUpdate,
+  buildConnectionKey,
+  buildRefreshedCredential,
+  buildSignInConnection,
   canDisconnect,
-  connectionKey,
+  findStaleKeys,
   GitProviderCredential,
   needsRefresh,
   readConnections,
   REFRESH_WINDOW_MS,
-  refreshed,
-  signInConnection,
-  staleKeys,
   summariseConnections,
   toCredential,
   withConnection,
@@ -36,7 +36,7 @@ const active = (over: Partial<Active> = {}): Active => {
   const parsed = GitProviderCredential.parse({
     status: "active",
     accessToken: "gho_first",
-    expiresAt: NOW + 3_600_000,
+    expiresAtMs: NOW + 3_600_000,
     refreshToken: "ghr_first",
     ...over,
   });
@@ -52,16 +52,16 @@ describe("when a credential is due for refresh", () => {
   it("is, once it is inside the window", () => {
     // A token that expires DURING the request it was fetched for is a token
     // that expired, so the window has to cover the slowest provider round trip.
-    expect(needsRefresh(active({ expiresAt: NOW + REFRESH_WINDOW_MS - 1 }), NOW)).toBe(true);
+    expect(needsRefresh(active({ expiresAtMs: NOW + REFRESH_WINDOW_MS - 1 }), NOW)).toBe(true);
   });
 
   it("is, once it has already gone", () => {
-    expect(needsRefresh(active({ expiresAt: NOW - 1 }), NOW)).toBe(true);
+    expect(needsRefresh(active({ expiresAtMs: NOW - 1 }), NOW)).toBe(true);
   });
 
   /**
    * Pins the behaviour, and deliberately cannot pin the guard that states it:
-   * removing `expiresAt !== undefined` leaves this passing, because
+   * removing `expiresAtMs !== undefined` leaves this passing, because
    * `undefined - 60000` is `NaN` and `NaN <= now` is false. Checked by
    * mutation, which is how the accident was found — `isStale` is three
    * refusals now rather than one expression that is right by luck.
@@ -86,8 +86,8 @@ describe("when a credential is due for refresh", () => {
 
 describe("what a refresh produces", () => {
   it("takes the new token, and dates it from now rather than from the old expiry", () => {
-    const next = refreshed(
-      active({ expiresAt: NOW - 1 }),
+    const next = buildRefreshedCredential(
+      active({ expiresAtMs: NOW - 1 }),
       { access_token: "gho_second", expires_in: 28_800, refresh_token: "ghr_second" },
       NOW,
     );
@@ -95,7 +95,7 @@ describe("what a refresh produces", () => {
     expect(next).toEqual({
       status: "active",
       accessToken: "gho_second",
-      expiresAt: NOW + 28_800_000,
+      expiresAtMs: NOW + 28_800_000,
       refreshToken: "ghr_second",
     });
   });
@@ -104,7 +104,7 @@ describe("what a refresh produces", () => {
     // A rotating provider sends a new one; a non-rotating provider sends none.
     // Dropping it on the second turns a working credential into one that can
     // never be renewed again.
-    const next = refreshed(active(), { access_token: "gho_second" }, NOW);
+    const next = buildRefreshedCredential(active(), { access_token: "gho_second" }, NOW);
 
     expect(next).toEqual({
       status: "active",
@@ -114,9 +114,9 @@ describe("what a refresh produces", () => {
   });
 
   it("carries no expiry when the gitProvider states none", () => {
-    expect(refreshed(active(), { access_token: "gho_second" }, NOW)).not.toHaveProperty(
-      "expiresAt",
-    );
+    expect(
+      buildRefreshedCredential(active(), { access_token: "gho_second" }, NOW),
+    ).not.toHaveProperty("expiresAtMs");
   });
 });
 
@@ -133,7 +133,7 @@ describe("the credential a sign-in establishes", () => {
     expect(credential).toEqual({
       status: "active",
       accessToken: "gho_first",
-      expiresAt: NOW + 28_800_000,
+      expiresAtMs: NOW + 28_800_000,
       refreshToken: "ghr_first",
     });
   });
@@ -193,8 +193,8 @@ describe("what a connection is keyed by", () => {
   it("gives the hosted gitProviders their canonical host rather than a special case", () => {
     // A key whose shape depends on which provider it is, is a key every reader has
     // to stop and think about.
-    expect(connectionKey("github", "github.com")).toBe("github:github.com");
-    expect(connectionKey("gitlab", "gitlab.com")).toBe("gitlab:gitlab.com");
+    expect(buildConnectionKey("github", "github.com")).toBe("github:github.com");
+    expect(buildConnectionKey("gitlab", "gitlab.com")).toBe("gitlab:gitlab.com");
   });
 
   it("normalises the host, so one server is never two connections", () => {
@@ -211,7 +211,7 @@ describe("the connection a sign-in establishes", () => {
   it("is the gitProvider you signed in with, already connected", () => {
     // You do not "connect GitHub" after signing in with GitHub. That is asking
     // somebody to say the same thing twice.
-    expect(signInConnection("github", { access_token: "gho_first" })).toEqual({
+    expect(buildSignInConnection("github", { access_token: "gho_first" })).toEqual({
       gitProvider: "github",
       host: "github.com",
       capability: "identity",
@@ -224,7 +224,9 @@ describe("the connection a sign-in establishes", () => {
     // OAuth authorises and installation grants; only the first happened here.
     // Claiming `repos` would send somebody to push a design that cannot be
     // pushed.
-    expect(signInConnection("github", { access_token: "gho_first" })?.capability).toBe("identity");
+    expect(buildSignInConnection("github", { access_token: "gho_first" })?.capability).toBe(
+      "identity",
+    );
   });
 
   it("is nothing for a way in that is not a Git gitProvider", () => {
@@ -232,12 +234,12 @@ describe("the connection a sign-in establishes", () => {
     // behind them. Auth.js's provider id doubles as ours where they overlap, so
     // this is one question
     // rather than a list of names to keep in step.
-    expect(signInConnection("sso", { access_token: "oidc_token" })).toBeUndefined();
-    expect(signInConnection("dev", { access_token: "whatever" })).toBeUndefined();
+    expect(buildSignInConnection("sso", { access_token: "oidc_token" })).toBeUndefined();
+    expect(buildSignInConnection("dev", { access_token: "whatever" })).toBeUndefined();
   });
 
   it("is nothing when the gitProvider issued no token", () => {
-    expect(signInConnection("github", {})).toBeUndefined();
+    expect(buildSignInConnection("github", {})).toBeUndefined();
   });
 });
 
@@ -314,11 +316,11 @@ describe("when one gitProvider's credential dies", () => {
 
   it("is refreshed alone, so a live connection is not re-fetched", () => {
     const connections = setOf(
-      connection({ credential: active({ expiresAt: NOW - 1 }) }),
+      connection({ credential: active({ expiresAtMs: NOW - 1 }) }),
       connection({ gitProvider: "gitlab", host: "gitlab.com" }),
     );
 
-    expect(staleKeys(connections, NOW)).toEqual(["github:github.com"]);
+    expect(findStaleKeys(connections, NOW)).toEqual(["github:github.com"]);
   });
 
   it("removing one leaves the rest", () => {

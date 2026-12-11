@@ -1423,11 +1423,6 @@
       "rejectReadOnly": 1,
       "repointedWorkload": 1
     },
-    "src/git-provider/identity.ts": {
-      "connectionKey": 1,
-      "refreshed": 1,
-      "staleKeys": 1
-    },
     "src/git-provider/propose.ts": {
       "proposalUrl": 1
     },

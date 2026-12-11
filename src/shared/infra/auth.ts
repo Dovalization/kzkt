@@ -3,9 +3,9 @@ import Credentials from "next-auth/providers/credentials";
 
 import {
   applyConnectionUpdate,
+  buildSignInConnection,
   readConnections,
   SignedInAccount,
-  signInConnection,
   summariseConnections,
   withConnection,
 } from "@/git-provider/identity";
@@ -191,7 +191,7 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
       if (account) {
         const parsed = SignedInAccount.safeParse(account);
         const connection = parsed.success
-          ? signInConnection(account.provider, parsed.data)
+          ? buildSignInConnection(account.provider, parsed.data)
           : undefined;
         // Absent for SSO and for the developer sign-in, neither of which is a
         // provider. Left absent rather than marked expired: there was never a

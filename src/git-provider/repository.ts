@@ -48,7 +48,7 @@ export type Repository = z.infer<typeof Repository>;
  *
  * A colon is safe here and would need escaping in a path segment, which is why
  * a URL spells the parts out instead — `buildDesignAddressSegments` below, and the
- * route that consumes it. Same shape as `connectionKey`, deliberately: two
+ * route that consumes it. Same shape as `buildConnectionKey`, deliberately: two
  * identifiers in one system that read differently are two things to learn.
  */
 export const buildRepositoryKey = (repository: Repository): string =>

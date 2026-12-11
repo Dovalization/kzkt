@@ -25,7 +25,7 @@ import { z } from "zod";
  * meant is never a question the reader has to answer from context.
  *
  * The identifiers double as Auth.js provider ids where they DO overlap, which
- * is what lets `signInConnection` decide by parsing rather than by keeping a
+ * is what lets `buildSignInConnection` decide by parsing rather than by keeping a
  * list of names in step.
  */
 export const GitProvider = z.enum(["github", "gitlab"]);
@@ -105,7 +105,7 @@ export const GitProviderCredential = z.union([
     status: z.literal("active"),
     accessToken: z.string(),
     /** Epoch milliseconds. Absent for a token that does not expire. */
-    expiresAt: z.number().optional(),
+    expiresAtMs: z.number().optional(),
     refreshToken: z.string().optional(),
   }),
   z.object({ status: z.literal("expired") }),
@@ -163,7 +163,7 @@ export type GitProviderConnections = z.infer<typeof GitProviderConnections>;
  */
 const normaliseHost = (host: string): string => host.trim().toLowerCase();
 
-export const connectionKey = (gitProvider: GitProvider, host: string): string =>
+export const buildConnectionKey = (gitProvider: GitProvider, host: string): string =>
   `${gitProvider}:${normaliseHost(host)}`;
 
 /**
@@ -179,14 +179,14 @@ export const REFRESH_WINDOW_MS = 60_000;
 /**
  * Written as three refusals rather than one expression, and the middle one is
  * the reason: without it the arithmetic still gives the right answer, because
- * `undefined - 60000` is `NaN` and `NaN <= now` is false. That is correct by
+ * `undefined - 60000` is `NaN` and `NaN <= nowMs` is false. That is correct by
  * accident, unobservable to any test, and exactly the kind of thing that stops
  * being true when somebody rearranges the comparison.
  */
-export const isStale = (credential: GitProviderCredential, now: number): boolean => {
+export const isStale = (credential: GitProviderCredential, nowMs: number): boolean => {
   if (credential.status !== "active") return false;
-  if (credential.expiresAt === undefined) return false;
-  return credential.expiresAt - REFRESH_WINDOW_MS <= now;
+  if (credential.expiresAtMs === undefined) return false;
+  return credential.expiresAtMs - REFRESH_WINDOW_MS <= nowMs;
 };
 
 /**
@@ -198,18 +198,18 @@ export const isStale = (credential: GitProviderCredential, now: number): boolean
  */
 export const needsRefresh = (
   credential: GitProviderCredential | undefined,
-  now: number,
+  nowMs: number,
 ): credential is Extract<GitProviderCredential, { status: "active" }> =>
-  credential !== undefined && credential.status === "active" && isStale(credential, now);
+  credential !== undefined && credential.status === "active" && isStale(credential, nowMs);
 
 /** What a provider hands back from the token endpoint. */
-export const RefreshResponse = z.object({
+export const TokenResponse = z.object({
   access_token: z.string(),
   /** Seconds, which is what OAuth 2 says and what GitHub sends. */
   expires_in: z.number().optional(),
   refresh_token: z.string().optional(),
 });
-export type RefreshResponse = z.infer<typeof RefreshResponse>;
+export type TokenResponse = z.infer<typeof TokenResponse>;
 
 /**
  * The credential a refresh produced.
@@ -219,14 +219,14 @@ export type RefreshResponse = z.infer<typeof RefreshResponse>;
  * on the second would turn a working credential into one that can never be
  * renewed again.
  */
-export const refreshed = (
+export const buildRefreshedCredential = (
   previous: Extract<GitProviderCredential, { status: "active" }>,
-  response: RefreshResponse,
-  now: number,
+  response: TokenResponse,
+  nowMs: number,
 ): GitProviderCredential => ({
   status: "active",
   accessToken: response.access_token,
-  ...(response.expires_in === undefined ? {} : { expiresAt: now + response.expires_in * 1000 }),
+  ...(response.expires_in === undefined ? {} : { expiresAtMs: nowMs + response.expires_in * 1000 }),
   ...((response.refresh_token ?? previous.refreshToken)
     ? { refreshToken: response.refresh_token ?? previous.refreshToken }
     : {}),
@@ -257,7 +257,7 @@ export const toCredential = (account: SignedInAccount): GitProviderCredential | 
   return {
     status: "active",
     accessToken: account.access_token,
-    ...(account.expires_at === undefined ? {} : { expiresAt: account.expires_at * 1000 }),
+    ...(account.expires_at === undefined ? {} : { expiresAtMs: account.expires_at * 1000 }),
     ...(account.refresh_token === undefined ? {} : { refreshToken: account.refresh_token }),
   };
 };
@@ -281,7 +281,7 @@ export const toCredential = (account: SignedInAccount): GitProviderCredential | 
  * the first of those happened here. `source: "sign-in"` is what later makes
  * this the one connection that cannot be disconnected.
  */
-export const signInConnection = (
+export const buildSignInConnection = (
   authProviderId: string,
   account: SignedInAccount,
 ): GitProviderConnection | undefined => {
@@ -367,7 +367,7 @@ export const withConnection = (
   connection: GitProviderConnection,
 ): GitProviderConnections => {
   const host = normaliseHost(connection.host);
-  const key = connectionKey(connection.gitProvider, host);
+  const key = buildConnectionKey(connection.gitProvider, host);
   const source = connections[key]?.source === "sign-in" ? "sign-in" : connection.source;
 
   // The stored host is the normalised one too, so what a surface prints and
@@ -412,9 +412,9 @@ export const withCredential = (
 };
 
 /** Which connections are due a refresh, so the caller fetches only those. */
-export const staleKeys = (connections: GitProviderConnections, now: number): string[] =>
+export const findStaleKeys = (connections: GitProviderConnections, nowMs: number): string[] =>
   Object.entries(connections)
-    .filter(([, connection]) => needsRefresh(connection.credential, now))
+    .filter(([, connection]) => needsRefresh(connection.credential, nowMs))
     .map(([key]) => key);
 
 /**

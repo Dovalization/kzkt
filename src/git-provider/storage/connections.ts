@@ -81,7 +81,7 @@ export async function getConnectionByKey(key: string): Promise<GitProviderConnec
  * the scheme. The provider comes back from the connection.
  *
  * **A host serves one provider**, so this is a lookup rather than a choice.
- * `connectionKey` keys on both because two connections can be the same provider
+ * `buildConnectionKey` keys on both because two connections can be the same provider
  * on different servers; nothing makes two providers answer at one hostname.
  *
  * The host arrives from a URL, so it is data: `GitProviderHost` has already

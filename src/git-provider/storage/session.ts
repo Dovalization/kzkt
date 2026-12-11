@@ -2,10 +2,10 @@ import "server-only";
 
 import { buildEndpoints, toGitProviderClient } from "@/git-provider/config";
 import {
+  buildRefreshedCredential,
+  findStaleKeys,
   needsRefresh,
-  refreshed,
-  RefreshResponse,
-  staleKeys,
+  TokenResponse,
   withCredential,
 } from "@/git-provider/identity";
 import { env } from "@/shared/infra/env";
@@ -59,7 +59,7 @@ export async function refreshCredential(
     },
   );
 
-  return parsed ? refreshed(credential, parsed, nowMs) : { status: "expired" };
+  return parsed ? buildRefreshedCredential(credential, parsed, nowMs) : { status: "expired" };
 }
 
 /**
@@ -79,7 +79,7 @@ export async function refreshConnections(
   connections: GitProviderConnections,
   nowMs: number,
 ): Promise<GitProviderConnections> {
-  const stale = staleKeys(connections, nowMs);
+  const stale = findStaleKeys(connections, nowMs);
   if (stale.length === 0) return connections;
 
   return stale.reduce(async (pending, key) => {
@@ -121,7 +121,7 @@ export async function exchangeCode(
   return {
     status: "active",
     accessToken: parsed.access_token,
-    ...(parsed.expires_in === undefined ? {} : { expiresAt: nowMs + parsed.expires_in * 1000 }),
+    ...(parsed.expires_in === undefined ? {} : { expiresAtMs: nowMs + parsed.expires_in * 1000 }),
     ...(parsed.refresh_token === undefined ? {} : { refreshToken: parsed.refresh_token }),
   };
 }
@@ -138,7 +138,7 @@ export async function exchangeCode(
 async function postForToken(
   tokenUrl: string,
   body: Record<string, string>,
-): Promise<RefreshResponse | undefined> {
+): Promise<TokenResponse | undefined> {
   try {
     const answer = await fetch(tokenUrl, {
       method: "POST",
@@ -148,7 +148,7 @@ async function postForToken(
 
     if (!answer.ok) return undefined;
 
-    const parsed = RefreshResponse.safeParse(await answer.json());
+    const parsed = TokenResponse.safeParse(await answer.json());
     return parsed.success ? parsed.data : undefined;
   } catch {
     // A network failure is not an expiry, but it cannot be told apart here and

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { connectionsWith } from "@/app/connect/redirects";
 import { sceneHref } from "@/app/scenes";
-import { connectionKey, GitProvider } from "@/git-provider/identity";
+import { buildConnectionKey, GitProvider } from "@/git-provider/identity";
 import { toCapability } from "@/git-provider/install";
 import { getConnectionByKey } from "@/git-provider/storage/connections";
 import { createGitProviderPort } from "@/git-provider/storage/git-provider-port";
@@ -43,7 +43,7 @@ export async function GET(
   // back from today — an Enterprise Server App is registered on that server and
   // sets its own Setup URL, which is a Phase 43 concern rather than a guess to
   // encode here.
-  const key = connectionKey(gitProvider.data, "github.com");
+  const key = buildConnectionKey(gitProvider.data, "github.com");
   const connection = await getConnectionByKey(key);
   if (!connection) return connectionsWith(request, "unknown-provider");
 

@@ -159,7 +159,7 @@ describe("the first separator wins, which is GitLab's rule", () => {
 describe("the host is normalised the way a connection key is", () => {
   it("lower-cases, so one repository has one address", () => {
     // `GitProviderHost` does this, and agreeing with it is the point: an
-    // address that parsed to a different host from `connectionKey` would 404
+    // address that parsed to a different host from `buildConnectionKey` would 404
     // on a connection that exists.
     const parsed = parseDesignAddress(["GitHub.COM", "owner", "repo"]);
 
