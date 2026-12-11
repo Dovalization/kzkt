@@ -1,3 +1,5 @@
+import { clamp } from "kzkt/clamp";
+
 import {
   buildProjector,
   type Camera,
@@ -36,9 +38,6 @@ import {
  * is why it is not simply set to where `shape` becomes readable.
  */
 export const ZOOM_RANGE = { min: 0.3, max: 2.5 };
-
-const clamp = (value: number, min: number, max: number): number =>
-  Math.min(Math.max(value, min), max);
 
 /** One press of a zoom button or key. */
 export const ZOOM_STEP_FACTOR = 1.25;

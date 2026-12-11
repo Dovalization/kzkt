@@ -1,3 +1,4 @@
+import { clamp } from "kzkt/clamp";
 import { SOLVER_FIELD_DOMAIN } from "kzkt/registry/component";
 
 import { exp, pow } from "./correctly-rounded";
@@ -169,7 +170,7 @@ const buildBaseline = (node: NodeInstance, component: ComponentDefinition): Base
 
 const clampToSolverFieldDomain = (field: SolverField, value: number): number => {
   const { min, max } = SOLVER_FIELD_DOMAIN[field];
-  return Math.min(Math.max(value, min), max);
+  return clamp(value, min, max);
 };
 
 /**

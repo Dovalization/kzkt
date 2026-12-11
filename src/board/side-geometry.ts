@@ -1,3 +1,5 @@
+import { clamp } from "kzkt/clamp";
+
 import { GRID_STEP } from "@/board/grid";
 import { getCardBounds } from "@/board/node-geometry";
 
@@ -160,8 +162,7 @@ export const buildAlignedOffsets = (
   // so `buildOffsetsAlong`'s compressed layout is what answers.
   if (wanted.length > maxLatticeIndex * 2 + 1) return buildOffsetsAlong(span, wanted.length);
 
-  const clamp = (index: number): number =>
-    Math.max(-maxLatticeIndex, Math.min(maxLatticeIndex, index));
+  const clampToLattice = (index: number): number => clamp(index, -maxLatticeIndex, maxLatticeIndex);
 
   /*
    * Pins first, as fixed points.
@@ -177,13 +178,13 @@ export const buildAlignedOffsets = (
     const pin = pinned[index];
     if (pin === undefined) return undefined;
 
-    const want = clamp(pin);
+    const want = clampToLattice(pin);
     const outward = want >= 0 ? 1 : -1;
     const free = [
       ...Array.from({ length: maxLatticeIndex * 2 + 1 }, (_, offset) => want + outward * offset),
       ...Array.from({ length: maxLatticeIndex * 2 + 1 }, (_, offset) => want - outward * offset),
     ]
-      .map(clamp)
+      .map(clampToLattice)
       .find((candidate) => !taken.has(candidate));
     if (free === undefined) return undefined;
 
@@ -226,7 +227,13 @@ export const buildAlignedOffsets = (
 
   const freeClaims = wanted.flatMap((at, index) =>
     settled[index] === undefined
-      ? [{ index, want: clamp(Math.round((at - middle) / pitch)), exact: (at - middle) / pitch }]
+      ? [
+          {
+            index,
+            want: clampToLattice(Math.round((at - middle) / pitch)),
+            exact: (at - middle) / pitch,
+          },
+        ]
       : [],
   );
   const byGap = freeClaims.reduce<Map<number, { index: number; want: number }[]>>(
