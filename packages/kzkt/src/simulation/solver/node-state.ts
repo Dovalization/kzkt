@@ -319,7 +319,7 @@ const getWeightedBreakdown = (
   };
 };
 
-const bySegmentStates = (
+const buildRequestClassStates = (
   settled: SettledNode,
   errorShareByRequestClass: SegmentRates,
 ): NonNullable<NodeState["bySegment"]> =>
@@ -517,7 +517,7 @@ export const toNodeState = (
   return {
     offeredRps: settled.offeredRps,
     servedRps: settled.servedRps,
-    bySegment: bySegmentStates(settled, errorShareByRequestClass),
+    bySegment: buildRequestClassStates(settled, errorShareByRequestClass),
     utilisation: settled.utilisation,
     queueDepth: toQueueDepth(inFlight, settled),
     // On the resolved ceiling rather than on the archetype, unlike `hitRate`

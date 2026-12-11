@@ -134,7 +134,6 @@
     },
     "packages/kzkt/src/simulation/solver/node-state.ts": {
       "breakdownBySegment": 1,
-      "bySegmentStates": 1,
       "failureBreakdownBySegment": 1,
       "inFlightAcrossSegments": 1,
       "latencyBySegment": 2,
@@ -495,7 +494,6 @@
       "upperCdf": 1
     },
     "packages/kzkt/src/simulation/solver/node-state.ts": {
-      "bySegmentStates": 1,
       "inFlightAcrossSegments": 1
     },
     "packages/kzkt/src/simulation/solver/node.ts": {
