@@ -395,19 +395,19 @@ export function attachViewportControls({
      */
     if (hit.kind === "edgeEnd" && arrangesGeometry()) {
       const edge = design.getState().design.edges.find((each) => each.id === hit.edgeId);
-      const anchorNode = edge && (hit.end === "from" ? edge.to.node : edge.from.node);
+      const fixedEndNodeId = edge && (hit.end === "from" ? edge.to.node : edge.from.node);
       // The side the edge already leaves the OTHER end by, so the line being
       // dragged starts exactly where the drawn one did.
       const attachment = buildEdgeAttachments(design.getState().design, components).get(hit.edgeId);
-      const anchorSide = hit.end === "from" ? attachment?.toSide : attachment?.fromSide;
-      if (!anchorNode || !anchorSide) return;
+      const fixedEndSide = hit.end === "from" ? attachment?.toSide : attachment?.fromSide;
+      if (!fixedEndNodeId || !fixedEndSide) return;
 
       interaction.getState().setGesture({
         kind: "edgeEnd",
         edgeId: hit.edgeId,
         end: hit.end,
-        fixedEndNodeId: anchorNode,
-        fixedEndSide: anchorSide,
+        fixedEndNodeId,
+        fixedEndSide,
         currentScreenPoint: point,
         candidateNode: undefined,
       });

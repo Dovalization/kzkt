@@ -287,8 +287,6 @@
       "via": 1
     },
     "src/board/interaction/viewport-controls.ts": {
-      "anchorNode": 1,
-      "anchorSide": 1,
       "arrangesGeometry": 1,
       "candidateNode": 3,
       "isHolding": 1
