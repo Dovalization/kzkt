@@ -35,7 +35,7 @@ export const toHeldCard = (
   if (!component) return undefined;
 
   const depth = projector.depthAt(heldCard.at);
-  // Behind the camera, the same filter `renderableNodes` applies to a real one.
+  // Behind the camera, the same filter `buildRenderableNodes` applies to a real one.
   if (depth <= 0) return undefined;
 
   return {

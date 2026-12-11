@@ -30,13 +30,13 @@ import type { Finding, NodeState, SolveResult } from "kzkt/simulation/output";
 export interface PendingConnection {
   /** The card the drag came out of, which goes on offering its dots. */
   fromNode: string;
-  fromWorld: Point;
+  fixedEndPoint: Point;
   /** The side it was pulled from, which the finished edge will fix. */
   fromSide: EdgeSide;
   /** The edge being re-pointed, when one is. Its own pin stays a dot; other pins are withheld. */
   heldEdge?: string;
   /** WORLD, not screen — the line is routed the way a real edge is routed. */
-  toWorld: Point;
+  heldEndPoint: Point;
   /**
    * The route it would take, resolved against the design it would land in.
    *
@@ -50,7 +50,7 @@ export interface PendingConnection {
    * The side it will arrive by, when the loose end is on an anchor.
    *
    * Absent while it is over open board, where there is nothing to arrive at and
-   * `arrivingSide` guessing from the direction of travel is the best available
+   * `getArrivingSide` guessing from the direction of travel is the best available
    * answer. Present, it is not a guess at all — it is the side the release will
    * fix, so the preview bends into the card exactly where the edge will.
    */
@@ -108,7 +108,7 @@ export interface RenderableNode {
  * as a stable no-op — and a no-op that silently outranks the layer the moment
  * anything makes depth vary again is worse than no sort at all.
  */
-export const renderableNodes = (
+export const buildRenderableNodes = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   projector: Projector,
@@ -378,7 +378,7 @@ export const renderPortDots = (
             DOT_RADIUS *
               getTargetScale() *
               scale *
-              lerp(1, PORT_HOVER_GROWTH, easeOutBack(focus)) *
+              lerp(1, DOT_HOVER_GROWTH, easeOutBack(focus)) *
               arriving,
           ),
         )
@@ -388,7 +388,7 @@ export const renderPortDots = (
            * Two steps, because the addressed dot is not merely un-dimmed.
            *
            * The card's attention takes every dot back toward
-           * `PORT_DIMMED_ALPHA`; this dot's own focus then takes it the other
+           * `DOT_DIMMED_ALPHA`; this dot's own focus then takes it the other
            * way, past where it started, to full. So the gap the eye reads is the
            * whole span rather than the 0.95-to-dimmed half of it.
            *
@@ -396,8 +396,8 @@ export const renderPortDots = (
            */
           alpha:
             lerp(
-              lerp(PORT_ALPHA, PORT_DIMMED_ALPHA, easeOutCubic(attention)),
-              PORT_FOCUSED_ALPHA,
+              lerp(DOT_ALPHA, DOT_DIMMED_ALPHA, easeOutCubic(attention)),
+              DOT_FOCUSED_ALPHA,
               easeOutCubic(focus),
             ) * arriving,
         });
@@ -413,7 +413,7 @@ export const renderPortDots = (
  * what actually picks this one out, so the growth only has to make room rather
  * than carry the whole signal.
  */
-export const PORT_HOVER_GROWTH = 2;
+export const DOT_HOVER_GROWTH = 2;
 
 /**
  * What the other dots fade to while one is addressed.
@@ -423,13 +423,13 @@ export const PORT_HOVER_GROWTH = 2;
  * means finding something that looks unavailable. Enough of a drop to say which
  * one is addressed, and no more; the growth and the chevron carry the rest.
  */
-const PORT_DIMMED_ALPHA = 0.55;
+const DOT_DIMMED_ALPHA = 0.55;
 
 /** What a dot draws at when nothing on its card is addressed. */
-const PORT_ALPHA = 0.95;
+const DOT_ALPHA = 0.95;
 
 /** And what the addressed one draws at — the only mark on the card at full. */
-const PORT_FOCUSED_ALPHA = 1;
+const DOT_FOCUSED_ALPHA = 1;
 
 /**
  * The bracket's weave, in SCREEN pixels.
@@ -440,7 +440,7 @@ const PORT_FOCUSED_ALPHA = 1;
  * flow is a stream and wants near-continuous ink, where this is a boundary and
  * wants to be legible as broken.
  */
-const SELECTION_DASH = { length: 7, gap: 6 };
+const SELECTION_BOUNDS_DASH = { length: 7, gap: 6 };
 
 /**
  * One side of the bracket, dashed from its own start.
@@ -455,15 +455,15 @@ const SELECTION_DASH = { length: 7, gap: 6 };
  * four sides stopping a different distance short of its corner, which is the
  * same fault by another route.
  */
-const dashSide = (graphics: Graphics, from: Point, to: Point): void => {
+const renderDashSide = (graphics: Graphics, from: Point, to: Point): void => {
   const spanX = to.x - from.x;
   const spanY = to.y - from.y;
   const span = Math.hypot(spanX, spanY);
   if (span < 1) return;
 
-  const period = SELECTION_DASH.length + SELECTION_DASH.gap;
+  const period = SELECTION_BOUNDS_DASH.length + SELECTION_BOUNDS_DASH.gap;
   const marks = Math.max(1, Math.round(span / period));
-  const markFraction = SELECTION_DASH.length / period / marks;
+  const markFraction = SELECTION_BOUNDS_DASH.length / period / marks;
 
   Array.from({ length: marks }, (_, index) => index / marks).forEach((start) => {
     const end = start + markFraction;
@@ -493,7 +493,11 @@ const dashSide = (graphics: Graphics, from: Point, to: Point): void => {
  * line, and the ticks were a FRACTION of each side, so any selection that was not
  * square drew four Ls with one long arm and one short one.
  */
-const drawSelectionBounds = (graphics: Graphics, projector: Projector, bounds: WorldRect): void => {
+const renderSelectionBounds = (
+  graphics: Graphics,
+  projector: Projector,
+  bounds: WorldRect,
+): void => {
   const corners = [
     { x: bounds.minX, y: bounds.maxY },
     { x: bounds.maxX, y: bounds.maxY },
@@ -503,7 +507,7 @@ const drawSelectionBounds = (graphics: Graphics, projector: Projector, bounds: W
 
   corners.forEach((from, index) => {
     const to = corners[(index + 1) % corners.length];
-    if (to) dashSide(graphics, from, to);
+    if (to) renderDashSide(graphics, from, to);
   });
 
   // Butt caps, so a mark is the length it says it is. Round ones add half a
@@ -533,7 +537,7 @@ const PENDING_EDGE_WIDTH = 4;
 const PENDING_ALPHA = 0.5;
 
 /** How tightly a pending edge turns, in screen pixels. */
-const CORNER_RADIUS = 10;
+const CORNER_RADIUS_PX = 10;
 
 /**
  * A polyline with its corners rounded, as a path on `graphics`.
@@ -578,7 +582,7 @@ const traceRounded = (graphics: Graphics, points: readonly Point[], radius: numb
  * dragged out to the right arrives on a left edge, one dragged upward arrives on
  * a bottom.
  */
-const arrivingSide = (from: Point, to: Point): EdgeSide => {
+const getArrivingSide = (from: Point, to: Point): EdgeSide => {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
 
@@ -597,7 +601,7 @@ export const renderOverlay = (
 ): void => {
   graphics.clear();
 
-  if (selection) drawSelectionBounds(graphics, projector, selection);
+  if (selection) renderSelectionBounds(graphics, projector, selection);
 
   if (rect) {
     graphics
@@ -620,9 +624,9 @@ export const renderOverlay = (
    */
   const path = (
     pending.path ??
-    buildEdgePath(pending.fromWorld, pending.toWorld, {
+    buildEdgePath(pending.fixedEndPoint, pending.heldEndPoint, {
       fromSide: pending.fromSide,
-      toSide: pending.toSide ?? arrivingSide(pending.fromWorld, pending.toWorld),
+      toSide: pending.toSide ?? getArrivingSide(pending.fixedEndPoint, pending.heldEndPoint),
     })
   ).map((point) => projector.project(point));
 
@@ -657,9 +661,9 @@ export const renderOverlay = (
    * a live edge looks round because its dash train walks the corner in short
    * round-capped segments, and a solid line has to earn it geometrically.
    */
-  const width = Math.max(1.5, PENDING_EDGE_WIDTH * projector.getScaleAt(pending.toWorld));
+  const width = Math.max(1.5, PENDING_EDGE_WIDTH * projector.getScaleAt(pending.heldEndPoint));
 
-  traceRounded(graphics, path, CORNER_RADIUS);
+  traceRounded(graphics, path, CORNER_RADIUS_PX);
   graphics.stroke({
     color: PALETTE.labelDim,
     width,
@@ -668,7 +672,7 @@ export const renderOverlay = (
     join: "round",
   });
 
-  const tip = projector.project(pending.toWorld);
+  const tip = projector.project(pending.heldEndPoint);
   graphics.circle(tip.x, tip.y, 4).fill({ color: PALETTE.labelDim, alpha: PENDING_ALPHA });
 };
 

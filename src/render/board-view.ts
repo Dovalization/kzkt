@@ -30,10 +30,10 @@ import { type EdgeLabel, renderEdgeLabels } from "./edge-labels";
 import { buildEdgeBadges, renderEdges } from "./edge-layer";
 import {
   type AimedPort,
+  buildRenderableNodes,
+  DOT_HOVER_GROWTH,
   type NodeStage,
   type PendingConnection,
-  PORT_HOVER_GROWTH,
-  renderableNodes,
   renderNodes,
   renderOverlay,
   renderPortDots,
@@ -558,11 +558,11 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
        * does.
        */
       if (loop.isHolding && position && isSource) {
-        const from = loop.pending?.fromWorld;
+        const from = loop.pending?.fixedEndPoint;
         if (!from) return [];
 
         // The nearest port to where the line actually leaves, rather than an exact match:
-        // `fromWorld` is captured at the grab and the ports are computed, and asking for
+        // `fixedEndPoint` is captured at the grab and the ports are computed, and asking for
         // equality between the two would drop the dot on a rounding difference.
         const nearest = buildCandidatePortPoints(lookup, nodeId).reduce<
           { side: EdgeSide; point: Point; slot: number } | undefined
@@ -608,7 +608,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      */
 
     const placed = loop.design
-      ? renderableNodes(loop.design, loop.components, projector, loop.solution)
+      ? buildRenderableNodes(loop.design, loop.components, projector, loop.solution)
       : [];
 
     /*
@@ -901,7 +901,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
           radius: Math.max(
             1,
             DOT_RADIUS *
-              PORT_HOVER_GROWTH *
+              DOT_HOVER_GROWTH *
               GROW_GLYPH_FILL *
               projector.getScaleAt(at) *
               easeOutBack(focus),

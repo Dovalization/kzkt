@@ -389,9 +389,9 @@ const aimingState = (
   return {
     pending: {
       fromNode: from.node,
-      fromWorld: anchor?.point ?? position,
+      fixedEndPoint: anchor?.point ?? position,
       fromSide: from.side,
-      toWorld: from.toWorld,
+      heldEndPoint: from.toWorld,
       ...(gesture.kind === "edgeEnd" ? { heldEdge: gesture.edgeId } : {}),
       ...("toSide" in from && from.toSide ? { toSide: from.toSide } : {}),
       ...("path" in from && from.path ? { path: from.path } : {}),

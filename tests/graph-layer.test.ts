@@ -2,7 +2,7 @@ import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { createProjector } from "@/board/projection";
-import { renderableNodes } from "@/render/graph-layer";
+import { buildRenderableNodes } from "@/render/graph-layer";
 
 import type { Design, NodeInstance } from "kzkt/design/design";
 
@@ -23,7 +23,7 @@ const designOf = (node: NodeInstance): Design => ({
 });
 
 const nominalRpsOf = (node: NodeInstance): number | undefined =>
-  renderableNodes(designOf(node), COMPONENT_REGISTRY, projector)[0]?.nominalRps;
+  buildRenderableNodes(designOf(node), COMPONENT_REGISTRY, projector)[0]?.nominalRps;
 
 describe("the nominal capacity of a renderable node", () => {
   it("gives the registry's rate across the replicas when the node states none", () => {

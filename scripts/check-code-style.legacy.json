@@ -593,11 +593,6 @@
       "nodeStage": 1,
       "update": 1
     },
-    "src/render/graph-layer.ts": {
-      "arrivingSide": 1,
-      "dashSide": 1,
-      "renderableNodes": 1
-    },
     "src/scenario/storage/attempt.ts": {
       "attemptFilesystem": 1,
       "attemptPath": 1

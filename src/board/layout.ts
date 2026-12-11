@@ -55,7 +55,7 @@ export function buildPlacedNodes(design: Pick<Design, "nodes" | "layout">): Plac
       /*
        * Back to front, and the ONE place that order is decided.
        *
-       * Both the painter and the picker walk this list — `renderableNodes` maps it
+       * Both the painter and the picker walk this list — `buildRenderableNodes` maps it
        * straight through, and `pickAt` reduces over it taking the last on a tie — so
        * "which of these two stacked nodes is in front" has a single answer rather
        * than two implementations that have to be kept in step by comment.
