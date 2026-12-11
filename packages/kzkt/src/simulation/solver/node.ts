@@ -827,7 +827,7 @@ export const nodeStretchRatio = (
     ? 1 +
       computeShallowBufferWaitRatio(shallowBuffer, utilisation) *
         ((POISSON_ARRIVAL_VARIABILITY + variability) / 2)
-    : parallelQueueingFactor(capacity.parallelServers, utilisation, variability);
+    : getStretchFactor(capacity.parallelServers, utilisation, variability);
 
   return 1 + getContendedShare(capacity) * (inflation - 1);
 };
@@ -975,7 +975,7 @@ export const getServiceVariability = (
  */
 const POISSON_ARRIVAL_VARIABILITY = 1;
 
-export const parallelQueueingFactor = (
+export const getStretchFactor = (
   parallelServers: number,
   utilisation: number,
   serviceVariability: number,

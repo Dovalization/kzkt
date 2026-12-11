@@ -8,7 +8,7 @@
 // the board, beside the congestion that §2 gives for its load.
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
-import { parallelQueueingFactor } from "kzkt/simulation/solver/node";
+import { getStretchFactor } from "kzkt/simulation/solver/node";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 
 import { solveOnBoard } from "../../../../tests/event-simulation/board";
@@ -109,7 +109,7 @@ const parallelServers = (rpsPerReplica * serviceTimeP50Ms) / 1000;
   );
   const node = result.nodes.a;
   if (!node) throw new Error("no answer for a");
-  const congestion = parallelQueueingFactor(parallelServers, load, 1);
+  const congestion = getStretchFactor(parallelServers, load, 1);
   console.log(
     `   ${load.toFixed(2)}   ${node.latencyP50Ms.toFixed(0).padStart(4)} ${node.latencyMs.toFixed(0).padStart(7)}   ${congestion.toFixed(2).padStart(10)}`,
   );

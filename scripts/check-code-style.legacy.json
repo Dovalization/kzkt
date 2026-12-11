@@ -496,8 +496,7 @@
       "computeContendedShareOfMean": 1,
       "knownStretchRatio": 1,
       "nodeLatencyMs": 1,
-      "nodeStretchRatio": 1,
-      "parallelQueueingFactor": 1
+      "nodeStretchRatio": 1
     },
     "packages/kzkt/src/simulation/solver/retry-wait.ts": {
       "attemptCounts": 1,

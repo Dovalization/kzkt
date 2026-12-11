@@ -13,7 +13,7 @@ export {
   hasMeasuredServiceTime,
   nodeLatencyMs,
   nodeStretchRatio,
-  parallelQueueingFactor,
+  getStretchFactor as parallelQueueingFactor,
   resolveCapacity,
   type ResolvedCapacity,
   getServiceVariability as serviceTimeVariability,

@@ -2,7 +2,7 @@
 // on one node with exponential service and no thread pool. Phase 56.5, step 3. Nothing asserts.
 //
 //   pnpm exec tsx docs/evidence/testbeds/erlang-c/against-the-event-simulation.ts
-import { parallelQueueingFactor } from "kzkt/simulation/solver/node";
+import { getStretchFactor } from "kzkt/simulation/solver/node";
 
 import { solveOnBoard } from "../../../../tests/event-simulation/board";
 import { exactSojournQuantileMs } from "../../../../tests/event-simulation/erlang-c";
@@ -64,7 +64,7 @@ for (const servers of SERVERS) {
     const measured = simulate(regime, EVENT_SIMULATION_SEED).get("a");
     const board = solveOnBoard(regime, "fanout").a;
     if (!measured || !board) throw new Error("no answer for a");
-    const factor = parallelQueueingFactor(servers, load, 1);
+    const factor = getStretchFactor(servers, load, 1);
     const formulaP50 = MEAN_MS * Math.LN2 * factor;
     const formulaP99 = MEAN_MS * Math.log(100) * factor;
     console.log(
