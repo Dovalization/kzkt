@@ -846,6 +846,17 @@ than no example.
 
 Use `z.input` only when code intentionally accepts the raw pre-parse shape.
 
+### Read The Environment Through `env`
+
+The environment has one shape, and the product owner made it binding on 2026-12-11.
+
+- **One module.** `src/shared/infra/env.ts` parses the environment with Zod at import and exports one const, `env`. A bad environment stops the boot, not the first request that reads it.
+- **No split for server and client.** There is no `server-env.ts` and no `server-only` marker. On the client, each variable except `NODE_ENV` reads as `undefined`.
+- **No accessor and no derived boolean.** Callers destructure the variable that they need: `const { NODE_ENV } = env;`. Do not export `isAuthConfigured` or a `getEnv()`: each site checks the one variable that it needs.
+- **Absent means `undefined`.** `null` means that a lookup ran and found nothing.
+
+In `src/`, no file but `env.ts` reads `process.env`. The CLI reads its own environment in `packages/kzkt/src/cli/`.
+
 ### Normalize Data Before Render
 
 Use Zod defaults, transforms, and discriminated unions so render code does not need `!`, nullable branches, or type guesses.
