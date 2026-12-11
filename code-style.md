@@ -100,6 +100,10 @@ scenario        a problem statement with a workload and SLOs
 
 Prefer domain words over generic names such as `item`, `data`, `record`, or `value` when the domain is known.
 
+### Use The Term Of The Field First
+
+`docs/reference/GLOSSARY.md` holds this rule, in "Rules for each context": use the term of queueing theory or of the industry, and give a project term its reason. This document does not repeat it. In a naming question, recommend the standard term first. The product owner made this binding on 2026-12-11.
+
 ### Finish The Name
 
 **A name has to be complete on its own.** The reader meeting it in an import list, a
