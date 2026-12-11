@@ -1,8 +1,8 @@
 import { COMPONENT_DOCUMENTS, RULE_DOCUMENTS, SCENARIO_DOCUMENTS } from "./generated";
 import {
+  buildIndexById,
   checkStarters,
   checkSupersession,
-  indexById,
   validateComponent,
   validateRule,
   validateScenario,
@@ -22,7 +22,7 @@ import type { Scenario } from "kzkt/scenario/scenario";
  * because they all pass through the same Zod gate.
  */
 export const loadComponentRegistry = (): Map<string, ComponentDefinition> =>
-  indexById(
+  buildIndexById(
     Object.entries(COMPONENT_DOCUMENTS).map(([name, document]) =>
       validateComponent(document, `registry/components/${name}`),
     ),
@@ -31,7 +31,7 @@ export const loadComponentRegistry = (): Map<string, ComponentDefinition> =>
 
 /**
  * Rules come out as an array rather than a map, because nothing looks one up by
- * id — the matcher runs all of them. They still go through `indexById` on the
+ * id — the matcher runs all of them. They still go through `buildIndexById` on the
  * way, for the duplicate check: `supersededBy` names a rule by id, so two rules
  * sharing one makes suppression ambiguous rather than merely untidy.
  *
@@ -42,7 +42,7 @@ export const loadComponentRegistry = (): Map<string, ComponentDefinition> =>
  */
 export const loadRuleRegistry = (): Rule[] => {
   const rules = [
-    ...indexById(
+    ...buildIndexById(
       Object.entries(RULE_DOCUMENTS).map(([name, document]) =>
         validateRule(document, `registry/rules/${name}`),
       ),
@@ -64,7 +64,7 @@ export const loadRuleRegistry = (): Rule[] => {
  * walks every rule.
  */
 export const loadScenarioRegistry = (): Map<string, Scenario> =>
-  indexById(
+  buildIndexById(
     Object.entries(SCENARIO_DOCUMENTS).map(([name, document]) =>
       validateScenario(document, `registry/scenarios/${name}`),
     ),

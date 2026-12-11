@@ -78,7 +78,10 @@ export const validateScenario = (input: unknown, filename: string): Scenario =>
  * `source` rather than a hardcoded directory, because the message is the whole
  * value here and pointing a contributor at the wrong folder wastes the message.
  */
-export const indexById = <T extends { id: string }>(items: T[], source: string): Map<string, T> =>
+export const buildIndexById = <T extends { id: string }>(
+  items: T[],
+  source: string,
+): Map<string, T> =>
   items.reduce((registry, item) => {
     if (registry.has(item.id)) {
       throw new Error(
