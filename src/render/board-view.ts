@@ -423,10 +423,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       nodeStages,
       projector,
       renderables,
-      loop.design
-        ? collectHighlightedNodeIds(loop.design, loop.selectedNodeIds, loop.selectedGroupIds)
-        : loop.selectedNodeIds,
-      getHoveredNodeId(loop.hovered),
+      highlighted,
+      hoveredCard,
       loop.nodeFindings,
       tier,
     );
