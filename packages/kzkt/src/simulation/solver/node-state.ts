@@ -35,7 +35,7 @@ import type { Derivation, ErrorBreakdown, LatencySplit, NodeState } from "kzkt/s
  * has grown enough branches to need explaining, an instrumented re-run explains
  * a computation that has already drifted from the one that produced the number.
  */
-function utilisationDerivation(
+function deriveUtilisation(
   settled: SettledNode,
   contributors: NonNullable<Derivation["contributors"]>,
 ): Derivation {
@@ -566,7 +566,7 @@ export const toNodeState = (
               : 1,
         }
       : {}),
-    trace: utilisationDerivation(settled, contributors),
+    trace: deriveUtilisation(settled, contributors),
     ...(ceiling ? { ceilingTrace: derivePoolCeiling(ceiling) } : {}),
     ...(ceiling?.waitedOnEdgeId === undefined ? {} : { waitedOnEdgeId: ceiling.waitedOnEdgeId }),
   };

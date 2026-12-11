@@ -499,8 +499,7 @@
       "contributorsTo": 1,
       "inFlightAcrossSegments": 1,
       "offeredWeightedBreakdown": 1,
-      "offeredWeightedFailure": 1,
-      "utilisationDerivation": 1
+      "offeredWeightedFailure": 1
     },
     "packages/kzkt/src/simulation/solver/node.ts": {
       "chargedForUtilisation": 1,
