@@ -31,11 +31,16 @@ export const getShallowBuffer = (capacity: ResolvedCapacity): ShallowBuffer | un
     : undefined;
 };
 
+interface FiniteQueueState {
+  dropShare: number;
+  backlogMeanCount: number;
+}
+
 /** An M/M/c/K queue at `offeredErlangs`: the share it drops and the mean count that waits. */
 const getQueueState = (
   { serverCount, bufferCount }: ShallowBuffer,
   offeredErlangs: number,
-): { dropShare: number; backlogMeanCount: number } => {
+): FiniteQueueState => {
   const TOO_LARGE = 1e250;
   const placeCount = serverCount + bufferCount;
   const sums = { count: 0, weight: 1, total: 1, waiting: 0 };
