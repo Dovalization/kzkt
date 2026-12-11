@@ -192,18 +192,21 @@ disagreement, it's rework.
     compares as. Arrays of id-bearing elements are sorted there too, added when
     Phase 15's `removeNode` inverse began re-adding nodes by appending.
 
-12. **An account is required to keep anything; there is no durable signed-out mode.**
+12. **No Design data on a KZKT server, and a design in this browser needs no account.**
     `proxy.ts` gates every route except the exact shapes in `src/proxy-exemptions.ts`, rather
     than merely enabling auth-dependent features when configured. _(DECIDED 2026-08-07,
     reversing "the tool works signed out and offline" — see `ROADMAP.md`, "Reopened
-    once, on the record". Narrowed by ADR-042 on 2026-12-07, then by ADR-046 on 2026-12-10.)_
+    once, on the record". Narrowed by ADR-042 on 2026-12-07, then by ADR-046 on 2026-12-10.
+    ADR-047 dropped the account half on 2026-12-11 and kept the server half.)_
 
-    **A visitor can work, and the tab keeps it until sign-in.** ADR-046 supersedes ADR-042.
-    A visitor with no account starts a design at `/designs/new`, opens a scenario, and
-    imports a file. The work lives in the tab's `sessionStorage`, at `/designs/unsaved/<name>`.
-    A reload keeps it, closing the tab discards it, and a sign-in moves it into the workspace.
-    The scene decides what is kept, as in ADR-042, and never an `isSignedIn` flag. Phases 70
-    to 72 build it. Phase 70 removed ADR-042's public board, which kept nothing.
+    **Two homes in this browser, and neither needs an account.** ADR-047 supersedes ADR-003
+    and ADR-046. "Shared in this browser", at `/designs/local/public/<design>`, is open to
+    anybody on the browser profile: a visitor's designs and every scenario attempt go there.
+    "My local designs", at `/designs/local/<login>/<design>`, opens only for its signed-in
+    account, and its files are encrypted at rest with a key that only a signed-in session gets.
+    That protects them from a reader of the profile who is signed out, not from one who has
+    the session. The scene decides what is kept, never an `isSignedIn` flag. Phase 72 builds
+    it and removes the tab store of Phases 70 and 71.
 
     **v3, landed with Phase 36 (2026-08-26), and the arc is complete.** v1 was "no
     design data outside the browser", v2 "no Design data outside Postgres", and this
@@ -214,6 +217,10 @@ disagreement, it's rework.
     > A design with NO remote is durable in the browser and nowhere else, for a
     > signed-in user — and the account requirement is untouched, which is the half of
     > invariant 12 that never moved.
+
+    ADR-047 moved that half on 2026-12-11: no account is needed to keep a design in this
+    browser. The server half holds for storage. A design with a remote still passes through
+    the git proxy in transit, and ADR-047 says so.
 
     It is a statement rather than the first draft's "no Design data in any KZKT
     store", which was about our servers and accidentally silent about the browser —
@@ -235,13 +242,11 @@ disagreement, it's rework.
     **IndexedDB is back, and it does not reverse anything**, because the invariant
     was never about IndexedDB. `src/workspace/storage/filesystem.ts` is a POSIX
     filesystem over it, and a design in a workspace is durable there with no row
-    anywhere — but its own test is the one at the bottom of this entry, and a
-    workspace fails that test in the direction that keeps it legal: reaching one at
-    all means signing in first. What Phase 9 removed was the signed-out canvas;
-    banning browser storage was the mechanism, not the point.
+    anywhere — and its own test is the one at the bottom of this entry. What Phase 9
+    removed was the signed-out canvas; banning browser storage was the mechanism, not the
+    point, and ADR-047 brought the canvas back under the same test.
 
-    Two things that does NOT license. Storage that outlives the tab with no account is still
-    gone, which is the test doing its job rather than a second rule. And a workspace
+    One thing that does NOT license. A workspace
     is durable in ONE browser — no sync, no sharing, no recovery from a cleared
     profile — so `requestPersistentStorage` returns a refusal rather than swallowing
     it, and the UI has to say so rather than let somebody discover it.
@@ -259,16 +264,15 @@ disagreement, it's rework.
     _an attempt dies with the tab_. A scenario attempt is a file in a scratch
     repository now (`src/scenario/storage/attempt.ts`). `sessionStorage` came back at
     Phase 70 for a visitor's work (`src/design/storage/unsaved.ts`, ADR-046), under the test
-    below rather than as an exception to it.
+    below rather than as an exception to it, and goes again at Phase 72 (ADR-047).
 
     The carve-out stays written down because the TEST is what matters, not its
     examples — and non-Design UI state still uses it freely: which panel is open, the
-    grid step, theme. The test: would this storage keep someone's work after the tab
-    closes, without ever having an account? If yes, it's the kind that's gone. If no —
-    it dies with the tab, or it isn't Design data at all — it was never the problem.
-    _(Until ADR-046 the test said "across a reload". A visitor's `sessionStorage` survives a
-    reload on purpose. A browser that restores its last session can bring it back, and
-    ADR-046 records that.)_
+    grid step, theme. The test: does this storage keep Design data anywhere other than
+    this browser or the remote that the design names? If yes, it's the kind that's gone.
+    If no, it was never the problem. _(Until ADR-047 the test asked whether storage kept
+    work after the tab closed with no account, and until ADR-046 whether it kept work across
+    a reload.)_
 
     **The closest calls are `workspace/storage/last-branch.ts` and `recent.ts`**, which survives a
     reload on purpose and is worth naming because it looks like the banned kind. It is

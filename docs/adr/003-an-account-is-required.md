@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: superseded
+superseded_by: "ADR-047"
 date: 2026-08-07
 deciders:
   - Guilherme Doval

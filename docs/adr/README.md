@@ -86,7 +86,7 @@ of a default.
 | --- | ---------------------------------------------------------------------------- | ----------------------------------------- |
 | 001 | A server and an account, reversing "no backend in v1"                        | `superseded` by ADR-005                   |
 | 002 | A square-on camera, reversing the pitched one                                | `accepted`                                |
-| 003 | An account is required, and there is no signed-out mode                      | `accepted`                                |
+| 003 | An account is required, and there is no signed-out mode                      | `superseded` by ADR-047                   |
 | 004 | Drop the content hash, keep the canonical form                               | `accepted`                                |
 | 005 | A design's home is a set of destinations, and zero is one of them            | `accepted`                                |
 | 006 | The sizing claim is conditional, replacing "not a sizing tool"               | `accepted`                                |
@@ -129,4 +129,5 @@ of a default.
 | 043 | The story suite runs on the Mac, before each push, and not in CI             | `accepted`                                |
 | 044 | A card lands where the user points, when there is room                       | `accepted`                                |
 | 045 | The headroom ladder is a plan of solves, and a pool of workers runs them     | `accepted`                                |
-| 046 | A design starts with no account, and the tab keeps it until sign-in          | `accepted`                                |
+| 046 | A design starts with no account, and the tab keeps it until sign-in          | `superseded` by ADR-047                   |
+| 047 | A design in this browser has two homes, and neither needs an account         | `accepted`                                |

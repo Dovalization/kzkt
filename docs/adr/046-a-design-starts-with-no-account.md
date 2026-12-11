@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: superseded
+superseded_by: "ADR-047"
 supersedes: "ADR-042"
 date: 2026-12-10
 deciders:
