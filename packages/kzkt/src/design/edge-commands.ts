@@ -8,7 +8,7 @@ import {
 } from "./command-result";
 import { type Design, Edge, type EdgePatch, type EdgeRoute } from "./design";
 import { buildDirtySet, buildEdgeDirtySet } from "./dirty-set";
-import { clearingProvenance, withoutEntries } from "./provenance";
+import { buildProvenanceClearingPatch, withoutEntries } from "./provenance";
 
 import type { Command } from "./history";
 
@@ -119,7 +119,7 @@ export const patchEdge = (design: Design, command: CommandWithOp<"patchEdge">): 
     throw new CommandError("patchEdge", "an edge id cannot be patched, only its fields");
   }
 
-  const patch = clearingProvenance(edge, command.patch);
+  const patch = buildProvenanceClearingPatch(edge, command.patch);
   const next = withPatch(edge, patch);
   requireNode(design, "patchEdge", next.from.node);
   requireNode(design, "patchEdge", next.to.node);

@@ -20,7 +20,7 @@ export const withoutFieldProvenance = (node: NodeInstance, field: string): NodeI
 };
 
 /** `inverse`, then the entry that the edit removed from `field`. ADR-040 */
-export const restoringProvenance = (
+export const withProvenanceRestore = (
   node: NodeInstance,
   field: string,
   inverse: Command,
@@ -40,7 +40,7 @@ export const restoringProvenance = (
  * that names `provenance` states the entries, so it stays as it is — which is
  * what lets the inverse put them back. ADR-040
  */
-export const clearingProvenance = (edge: Edge, patch: EdgePatch): EdgePatch => {
+export const buildProvenanceClearingPatch = (edge: Edge, patch: EdgePatch): EdgePatch => {
   if ("provenance" in patch || edge.provenance === undefined) return patch;
 
   const kept = withoutEntries(edge.provenance, Object.keys(patch));

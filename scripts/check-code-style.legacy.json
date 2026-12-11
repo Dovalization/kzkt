@@ -441,10 +441,6 @@
       "reachableWorkloads": 1,
       "skippedUnread": 1
     },
-    "packages/kzkt/src/design/provenance.ts": {
-      "clearingProvenance": 1,
-      "restoringProvenance": 1
-    },
     "packages/kzkt/src/design/segment-commands.ts": {
       "asCommand": 1
     },

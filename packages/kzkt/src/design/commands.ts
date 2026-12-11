@@ -17,7 +17,7 @@ import {
   unsetEdgeRoute,
 } from "./edge-commands";
 import { getGroup } from "./lookup";
-import { restoringProvenance, withoutFieldProvenance } from "./provenance";
+import { withoutFieldProvenance, withProvenanceRestore } from "./provenance";
 
 import type { Design, Group, LayoutHint, NodeInstance } from "./design";
 import type { Command } from "./history";
@@ -151,7 +151,7 @@ const setComponent = (design: Design, command: CommandWithOp<"setComponent">): C
   const node = requireNode(design, "setComponent", command.nodeId);
 
   return {
-    inverse: restoringProvenance(node, "component", {
+    inverse: withProvenanceRestore(node, "component", {
       op: "setComponent",
       nodeId: command.nodeId,
       component: node.component,
@@ -182,7 +182,7 @@ const setParam = (design: Design, command: CommandWithOp<"setParam">): CommandRe
   const previous = node.params?.[command.key];
 
   return {
-    inverse: restoringProvenance(
+    inverse: withProvenanceRestore(
       node,
       command.key,
       previous === undefined
@@ -214,7 +214,7 @@ const unsetParam = (design: Design, command: CommandWithOp<"unsetParam">): Comma
 
   return {
     // Clearing a key that was not there is a no-op, and so is its inverse.
-    inverse: restoringProvenance(
+    inverse: withProvenanceRestore(
       node,
       command.key,
       previous === undefined
@@ -258,7 +258,7 @@ const unsetProvenance = (
   const node = requireNode(design, "unsetProvenance", command.nodeId);
 
   return {
-    inverse: restoringProvenance(node, command.field, {
+    inverse: withProvenanceRestore(node, command.field, {
       op: "unsetProvenance",
       nodeId: command.nodeId,
       field: command.field,
@@ -286,7 +286,7 @@ const setReplicas = (design: Design, command: CommandWithOp<"setReplicas">): Com
       replicas: command.replicas,
     })),
     dirty: buildDirtySet({ nodes: new Set([command.nodeId]) }),
-    inverse: restoringProvenance(node, "replicas", {
+    inverse: withProvenanceRestore(node, "replicas", {
       op: "setReplicas",
       nodeId: command.nodeId,
       replicas: node.replicas,
