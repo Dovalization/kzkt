@@ -106,7 +106,7 @@ export const getRouteAfterRelease = (
  * The end the drag started from is the board's — the side it was PULLED from is not a
  * decision, which 51.2 measured: a top or bottom pull loses its side on 80% of the drops
  * a hand can make. The board chooses it with the far end already settled, so the two
- * ends agree with each other. `connectCommands` writes this and the preview draws it.
+ * ends agree with each other. `planConnect` writes this and the preview draws it.
  */
 export const getRouteForNewEdge = (
   design: Design,

@@ -1,7 +1,7 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { connectCommands } from "@/board/interaction/connect-edge";
+import { planConnect } from "@/board/interaction/connect-edge";
 
 import type { Connection } from "@/board/interaction/connect-edge";
 import type { Design } from "kzkt/design/design";
@@ -38,14 +38,14 @@ const connection = (to: Partial<Connection["to"]> = {}): Connection => ({
 });
 
 const connect = (to: Partial<Connection["to"]> = {}) =>
-  connectCommands(connection(to), design, REGISTRY);
+  planConnect(connection(to), design, REGISTRY);
 
-const routeIn = (commands: ReturnType<typeof connectCommands>) =>
+const routeIn = (commands: ReturnType<typeof planConnect>) =>
   commands.find((command) => command.op === "setEdgeRoute");
 
 describe("an edge out of a queue or a stream", () => {
   const modeFrom = (sourceId: string, targetId: string) => {
-    const [added] = connectCommands(
+    const [added] = planConnect(
       { ...connection(), source: REGISTRY.get(sourceId), target: REGISTRY.get(targetId) },
       design,
       REGISTRY,
@@ -126,7 +126,7 @@ describe("the edge a connection mints", () => {
   it("takes its mode from the component being connected TO", () => {
     // `ComponentDefinition.inboundEdgeMode` is the one field the target decides,
     // which is why an edge into a queue is async whoever draws it.
-    const [added] = connectCommands(
+    const [added] = planConnect(
       { ...connection(), target: REGISTRY.get("queue.broker") },
       design,
       REGISTRY,
@@ -137,7 +137,7 @@ describe("the edge a connection mints", () => {
 
   it("falls back to sync when the target says nothing, or is not in the registry", () => {
     const [known] = connect();
-    const [missing] = connectCommands({ ...connection(), target: undefined }, design, REGISTRY);
+    const [missing] = planConnect({ ...connection(), target: undefined }, design, REGISTRY);
 
     expect(known?.op === "addEdge" ? known.edge.mode : undefined).toBe("sync");
     expect(missing?.op === "addEdge" ? missing.edge.mode : undefined).toBe("sync");

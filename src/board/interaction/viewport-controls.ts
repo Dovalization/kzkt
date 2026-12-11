@@ -8,7 +8,7 @@ import { findCandidateNodeAt } from "@/board/edge-slots";
 import { snapPoint } from "@/board/grid";
 import { getLandingSpot } from "@/board/grow-node";
 import { getHoveredNodeId, isSameHovered } from "@/board/hovered";
-import { connectCommands } from "@/board/interaction/connect-edge";
+import { planConnect } from "@/board/interaction/connect-edge";
 import { resolvePositions } from "@/board/layout";
 import {
   buildBoardShowing,
@@ -229,7 +229,7 @@ export function attachViewportControls({
    * one undo rather than two — and so an undo can never leave a route pointing
    * at an edge that no longer exists.
    *
-   * `connectCommands` holds the rule about which end a release fixes. Two ends
+   * `planConnect` holds the rule about which end a release fixes. Two ends
    * rather than four strings: `connect(fromPort, fromNode, …)` compiles and
    * draws an edge between the wrong things (CS015).
    */
@@ -257,7 +257,7 @@ export function attachViewportControls({
       {
         op: "batch",
         label: "connected",
-        commands: connectCommands(connection, document, components),
+        commands: planConnect(connection, document, components),
       },
       "connected",
     );

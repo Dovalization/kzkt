@@ -1,7 +1,7 @@
 import { applyCommands } from "kzkt/design/commands";
 
 import { withSpliceRoom } from "@/board/clearance";
-import { handsOver, newEdgeMode } from "@/board/interaction/connect-edge";
+import { getNewEdgeMode, handsOver } from "@/board/interaction/connect-edge";
 import { dragTarget, nodeDragCommands } from "@/board/interaction/drag-nodes";
 import { resolvePositions } from "@/board/layout";
 import { getRouteAfterRelease } from "@/board/release-route";
@@ -120,7 +120,7 @@ export function placeNodeCommands({
               id: edgeId,
               from: { node: from.node, ...(from.port ? { port: from.port } : {}) },
               to: { node: nodeId, ...(inbound ? { port: inbound } : {}) },
-              mode: newEdgeMode(source, component),
+              mode: getNewEdgeMode(source, component),
               fanout: 1,
             },
           },
@@ -150,7 +150,7 @@ export function placeNodeCommands({
  * said.
  *
  * `mode` is the exception, because the ends decide it rather than the caller —
- * `newEdgeMode`. So the first half takes the mode its two ends give, `A` and
+ * `getNewEdgeMode`. So the first half takes the mode its two ends give, `A` and
  * `N`. The second half keeps the mode the original had, which `B` had decided,
  * and `B` is still there — unless `N` is a queue or a stream, which hands work
  * over and does not wait for it. A69.
@@ -226,7 +226,7 @@ export function spliceNodeCommands({
     edgeId,
     patch: {
       to: { node: nodeId, ...(inbound ? { port: inbound } : {}) },
-      mode: newEdgeMode(source, component),
+      mode: getNewEdgeMode(source, component),
     },
   };
   const onward: Edge = {

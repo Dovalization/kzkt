@@ -363,10 +363,6 @@
     "src/board/brandes-koepf.ts": {
       "separation": 1
     },
-    "src/board/interaction/connect-edge.ts": {
-      "connectedEdge": 1,
-      "newEdgeMode": 1
-    },
     "src/board/interaction/context-target.ts": {
       "insideSelectionBracket": 1,
       "selectionAfterRightClick": 1

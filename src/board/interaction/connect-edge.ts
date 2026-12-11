@@ -36,7 +36,7 @@ export interface Connection {
     side: EdgeSide | undefined;
     slot: number | undefined;
   };
-  /** The component being connected FROM. A queue or a stream decides `mode` — `newEdgeMode`. */
+  /** The component being connected FROM. A queue or a stream decides `mode` — `getNewEdgeMode`. */
   source: ComponentDefinition | undefined;
   /** The component being connected TO, which decides `mode` everywhere else. */
   target: ComponentDefinition | undefined;
@@ -56,7 +56,7 @@ export const handsOver = (component: ComponentDefinition | undefined): boolean =
  * consumer. Everywhere else the target decides with `inboundEdgeMode`, which is why an edge into
  * a queue is async whoever draws it. A target that declares nothing is called synchronously.
  */
-export const newEdgeMode = (
+export const getNewEdgeMode = (
   source: ComponentDefinition | undefined,
   target: ComponentDefinition | undefined,
 ): Edge["mode"] => (handsOver(source) ? "async" : (target?.inboundEdgeMode ?? "sync"));
@@ -68,11 +68,11 @@ export const newEdgeMode = (
  * out which sides the router gives it, and building the same edge twice is how
  * the two drift.
  */
-export const connectedEdge = ({ edgeId, from, to, source, target }: Connection): Edge => ({
+export const buildConnectedEdge = ({ edgeId, from, to, source, target }: Connection): Edge => ({
   id: edgeId,
   from: { node: from.node, ...(from.port ? { port: from.port } : {}) },
   to: { node: to.node, ...(to.port ? { port: to.port } : {}) },
-  mode: newEdgeMode(source, target),
+  mode: getNewEdgeMode(source, target),
   fanout: 1,
 });
 
@@ -91,13 +91,13 @@ export const connectedEdge = ({ edgeId, from, to, source, target }: Connection):
  * side 16 times over a sweep and all-written flips none, while card cutting during a
  * drag goes DOWN, 576 to 516. `scope-board-ux.md` §4.
  */
-export function connectCommands(
+export function planConnect(
   connection: Connection,
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): Command[] {
   const { edgeId, to } = connection;
-  const edge = connectedEdge(connection);
+  const edge = buildConnectedEdge(connection);
   const route = getRouteForNewEdge(design, components, edge, {
     ...(to.side === undefined ? {} : { side: to.side }),
     ...(to.slot === undefined ? {} : { slot: to.slot }),

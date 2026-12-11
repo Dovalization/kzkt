@@ -19,7 +19,7 @@ import { buildEdgePath } from "@/board/edge-geometry";
 import { buildAlignedOffsets } from "@/board/side-geometry";
 import { resolvePositions } from "@/board/layout";
 import { nodeDragCommands, dragTarget } from "@/board/interaction/drag-nodes";
-import { connectCommands } from "@/board/interaction/connect-edge";
+import { planConnect } from "@/board/interaction/connect-edge";
 import { getRouteAfterRelease } from "@/board/release-route";
 import { spliceNodeCommands } from "@/board/interaction/place-node";
 import { getFlowThrough } from "@/board/edge-geometry";
@@ -93,7 +93,7 @@ console.log("\n== P2. preview vs release: new edge pulled from a NON-facing side
     source: undefined,
     target: undefined,
   };
-  const landed = applyCommands(d, connectCommands(connection, d, components), "x").design;
+  const landed = applyCommands(d, planConnect(connection, d, components), "x").design;
   console.log(
     `preview leaves by ${previewed.fromSide}; release leaves by ${anchors(landed).get("n1")!.fromSide}`,
   );
