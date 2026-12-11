@@ -356,9 +356,6 @@
       "BADGE_STEP": 1,
       "groupSizes": 3
     },
-    "src/board/node-geometry.ts": {
-      "NAME_WIDTH": 1
-    },
     "src/board/picking.ts": {
       "badgeGroupSizes": 1,
       "candidateNode": 2,

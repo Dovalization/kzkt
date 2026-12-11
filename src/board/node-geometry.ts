@@ -508,7 +508,7 @@ export const getCardHeaderBounds = (position: Point): WorldRect => {
 };
 
 /** How wide a name may be before it has to ellipsise: the body, inset both sides. */
-export const NAME_WIDTH = CARD_SIZE.width - BODY.inset * 2;
+export const LABEL_WIDTH = CARD_SIZE.width - BODY.inset * 2;
 
 /**
  * How far the crest reaches above the card's top edge, which is what the drawn extent
