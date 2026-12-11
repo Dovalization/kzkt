@@ -979,10 +979,10 @@ describe("what the rules deliberately do not say", () => {
 
   it("hot-partition: still fires when skew compounds a store that is overloaded anyway", () => {
     // The case the previous match clause went quiet on: at 8× this store is
-    // over its ceiling even on the even-key counterfactual, so
-    // `evenlyDistributedUtilisation: { lt: 1 }` stopped matching at exactly
-    // the loads where the skew does the most damage. The penalty RATIO does
-    // not care how overloaded the baseline is.
+    // over its ceiling even on the even-key counterfactual, so a bound on the
+    // even-key utilisation stopped matching at exactly the loads where the
+    // skew does the most damage. The penalty RATIO does not care how
+    // overloaded the baseline is.
     const compounded = design(
       [CLIENT, store(2, { keySkew: 0.8 })],
       [edge("client-db", "client", "db")],

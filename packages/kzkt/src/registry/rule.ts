@@ -64,24 +64,13 @@ export const NodePredicate = z.object({
      */
     utilisation: NumericPredicate.optional(),
     status: z.union([NodeStatus, z.array(NodeStatus)]).optional(),
-    queueDepth: NumericPredicate.optional(),
-    latencyMs: NumericPredicate.optional(),
-    errorRate: NumericPredicate.optional(),
     /**
-     * What `utilisation` would be with an even key. Absent unless the component
-     * is sharded, so a rule on it skips the rest.
+     * How many times over an even key would out-serve this one. Absent unless
+     * the component is sharded, so a rule on it skips the rest.
      *
-     * Pair it with `utilisation` to ask about the GAP, which is the only way to
-     * write a skew rule that stops firing once the skew is gone: a store busy
-     * for ordinary reasons has the two close together.
-     */
-    evenlyDistributedUtilisation: NumericPredicate.optional(),
-    /**
-     * The ratio between the two — how many times over an even key would
-     * out-serve this one. The gap as a multiplier rather than as two bounds,
-     * because "skew is most of why this is over its ceiling" must keep firing
-     * when the store would be over even on the counterfactual, and
-     * `evenlyDistributedUtilisation: { lt: 1 }` cannot.
+     * A ratio rather than two bounds on utilisation, because "skew is most of
+     * why this is over its ceiling" must keep firing when the store would be
+     * over its ceiling with an even key too.
      */
     skewPenalty: NumericPredicate.optional(),
     /**

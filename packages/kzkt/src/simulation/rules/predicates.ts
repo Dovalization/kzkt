@@ -170,12 +170,6 @@ export const matchesNode = (
     isClauseMet(where.replicas, (want) => matchesPredicate(node.replicas, want)) &&
     isClauseMet(where.utilisation, (want) => matchesPredicate(state?.utilisation, want)) &&
     isClauseMet(where.status, (want) => matchesAny(state?.status, want)) &&
-    isClauseMet(where.queueDepth, (want) => matchesPredicate(state?.queueDepth, want)) &&
-    isClauseMet(where.latencyMs, (want) => matchesPredicate(state?.latencyMs, want)) &&
-    isClauseMet(where.errorRate, (want) => matchesPredicate(state?.errorRate, want)) &&
-    isClauseMet(where.evenlyDistributedUtilisation, (want) =>
-      matchesPredicate(state?.evenlyDistributedUtilisation, want),
-    ) &&
     isClauseMet(where.skewPenalty, (want) => matchesPredicate(state?.skewPenalty, want)) &&
     isClauseMet(where.hitRate, (want) => matchesPredicate(state?.hitRate, want)) &&
     isClauseMet(where.params, (want) => matchesParams(node, component, want)) &&

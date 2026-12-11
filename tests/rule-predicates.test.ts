@@ -236,36 +236,6 @@ describe("matchesNode", () => {
     expect(matchesNode(nodeIn(CHAIN, "api"), struggling, loaded)).toBe(false);
   });
 
-  it("separates skew from load, which one number cannot", () => {
-    // The pair is the point. `utilisation` alone cannot tell a store that is
-    // over its ceiling BECAUSE of skew from one that is simply busy, and the
-    // old `hottestShardUtilisation` was algebraically `utilisation`, so it
-    // could not either.
-    // TWO replicas, and the number is load-bearing since 2026-08-31: a hot
-    // partition on a single machine costs nothing, because one machine is all
-    // you had either way. `skewPenalty` is bounded by `min(replicas, shards)`
-    // now — you can only waste the machines you have — so a one-replica store
-    // reads 1.00 and this fixture had no skew to separate from load at all.
-    // scope-sharding §3.
-    const skewed = design(
-      [{ id: "db", component: "storage.nosql", replicas: 2, params: { keySkew: 0.8 } }],
-      [],
-    );
-    const skewIsTheCause: NodePredicate = {
-      node: { utilisation: { gte: 1 }, evenlyDistributedUtilisation: { lt: 1 } },
-    };
-
-    // 8×: over its ceiling at 113%, but only 67% of what an even key could
-    // serve. The skew is what put it over, so the rule has something to say.
-    expect(matchesNode(nodeIn(skewed, "db"), skewIsTheCause, contextFor(skewed, 8))).toBe(true);
-    expect(matchesNode(nodeIn(skewed, "db"), skewIsTheCause, contextFor(skewed, 0))).toBe(false);
-
-    // 16×: over even on the counterfactual, so the two-bound form stands down —
-    // at exactly the load where the skew is costing the most. That blind spot
-    // is why the shipped rule matches `skewPenalty`, the RATIO, instead.
-    expect(matchesNode(nodeIn(skewed, "db"), skewIsTheCause, contextFor(skewed, 16))).toBe(false);
-  });
-
   it("keeps the skew penalty matchable however overloaded the baseline is", () => {
     // The ratio is load-independent — it is a property of the key and the
     // fleet, not of the traffic — so "over its ceiling AND skew costs half
@@ -286,9 +256,9 @@ describe("matchesNode", () => {
   });
 
   it("cannot fire on an evenly distributed store, however busy", () => {
-    // With no skew the two numbers are equal by construction, so the clause
-    // `utilisation >= 1 AND evenlyDistributedUtilisation < 1` is unsatisfiable.
-    // That is what stops the rule being a second way of saying "saturated".
+    // With no skew the penalty is 1 by construction, so "over its ceiling AND
+    // skew costs half again" is unsatisfiable. That is what stops the rule
+    // being a second way of saying "saturated".
     const even = design(
       [{ id: "db", component: "storage.nosql", replicas: 1, params: { keySkew: 0 } }],
       [],
@@ -297,31 +267,20 @@ describe("matchesNode", () => {
     const state = loaded.solution.nodes.db;
 
     expect(state?.utilisation).toBeGreaterThan(1);
-    expect(state?.evenlyDistributedUtilisation).toBeCloseTo(state?.utilisation ?? -1, 12);
+    expect(state?.skewPenalty).toBeCloseTo(1, 12);
     expect(
       matchesNode(
         nodeIn(even, "db"),
-        { node: { utilisation: { gte: 1 }, evenlyDistributedUtilisation: { lt: 1 } } },
+        { node: { utilisation: { gte: 1 }, skewPenalty: { gte: 1.5 } } },
         loaded,
       ),
     ).toBe(false);
   });
 
-  it("never matches evenlyDistributedUtilisation on an unsharded component", () => {
+  it("never matches skewPenalty on an unsharded component", () => {
     // Absent rather than zero, and `matchesPredicate` refuses `undefined` — so a
     // rule about shard skew stays silent on things that have no shards.
-    expect(match("api", { node: { evenlyDistributedUtilisation: { gte: 0 } } })).toBe(false);
     expect(match("api", { node: { skewPenalty: { gte: 0 } } })).toBe(false);
-  });
-
-  it("reads the remaining solved numbers", () => {
-    const loaded = contextFor(CHAIN, 8);
-
-    expect(matchesNode(nodeIn(CHAIN, "db"), { node: { errorRate: { gt: 0 } } }, loaded)).toBe(true);
-    expect(matchesNode(nodeIn(CHAIN, "db"), { node: { latencyMs: { gt: 0 } } }, loaded)).toBe(true);
-    expect(matchesNode(nodeIn(CHAIN, "api"), { node: { queueDepth: { gt: 0 } } }, loaded)).toBe(
-      true,
-    );
   });
 
   describe("hasDownstream", () => {

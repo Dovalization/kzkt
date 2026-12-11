@@ -22,9 +22,9 @@ explain: >-
 # and skew is a material part of why — an even key would serve half again as
 # much. `skewPenalty` is the ratio between utilisation and its even-key
 # counterfactual, so the rule keeps firing when skew compounds a store that
-# would be over its ceiling even with an even key — the case the previous
-# `evenlyDistributedUtilisation: { lt: 1 }` clause went quiet on, at exactly
-# the loads where the skew does the most damage.
+# would be over its ceiling even with an even key — the case a bound on the
+# even-key utilisation alone went quiet on, at exactly the loads where the
+# skew does the most damage.
 #
 # On an even key the penalty is 1 by construction, so this cannot fire on a
 # store that is merely working hard — nor on one that is only leader-bound,
