@@ -223,7 +223,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     components: new Map(),
     pending: undefined,
     provisional: undefined,
-    isHoldingEdgeEnd: false,
+    isHoldingSomething: false,
     phantom: undefined,
     candidateNode: undefined,
     heldEdgeId: undefined,
@@ -312,7 +312,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * would take, which says the same thing with a mark that is already there.
      */
     const hoveredPort: HoveredPort | undefined =
-      !loop.isHoldingEdgeEnd && loop.hovered?.kind === "port" && loop.mode === "layout"
+      !loop.isHoldingSomething && loop.hovered?.kind === "port" && loop.mode === "layout"
         ? { nodeId: loop.hovered.id, side: loop.hovered.side }
         : undefined;
     /*
@@ -378,7 +378,9 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     const offering = new Set(
       loop.mode === "layout"
         ? renderables
-            .filter(({ id }) => highlighted.has(id) || hoveredCard === id || loop.isHoldingEdgeEnd)
+            .filter(
+              ({ id }) => highlighted.has(id) || hoveredCard === id || loop.isHoldingSomething,
+            )
             .map(({ id }) => id)
         : [],
     );
@@ -518,7 +520,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      */
     // The plus offers a click, so no plus is drawn while an end is held — not even on
     // a dot that is still fading back from an earlier hover.
-    const grown = loop.isHoldingEdgeEnd ? undefined : dotFocusEase.grownSlot();
+    const grown = loop.isHoldingSomething ? undefined : dotFocusEase.grownSlot();
     const grownDot =
       grown && focusedNode !== undefined && loop.design
         ? toCandidates(focusedNode)[grown.slot]

@@ -101,15 +101,8 @@ export interface BoardViewState {
    * dispatches it.
    */
   provisional: Design | undefined;
-  /**
-   * Whether an END is in the air, as opposed to a node being positioned.
-   *
-   * Separate from `pending`, which is also set while a chosen component follows
-   * the pointer — there the click PLACES the node, so offering a card's ports as
-   * targets would take that click. This is the question the ports are actually
-   * about: is something looking for a side to land on.
-   */
-  isHoldingEdgeEnd: boolean;
+  /** True while something is in the hand: an edge end, a new edge or a palette card. */
+  isHoldingSomething: boolean;
   /**
    * Where a loose end stands while it is over open board.
    *

@@ -160,12 +160,8 @@ const carriedBoard = (
  * files. One concept spelled two ways across exactly the two halves that have
  * to agree about what is drawn and what is hittable is the drift `BoardShowing`
  * exists to stop.
- *
- * `isHolding` rather than `isHolding` because `holding` is one of the three
- * kinds it covers, and an umbrella must not be named after one of its members —
- * which is what `isConnecting` did, silently including `reconnect`.
  */
-const isHolding = (gesture: Gesture): boolean =>
+const isHoldingSomething = (gesture: Gesture): boolean =>
   gesture.kind === "newEdge" || gesture.kind === "edgeEnd" || gesture.kind === "node";
 
 /**
@@ -724,7 +720,7 @@ export function Board() {
         writeSegmentIds: writeSegmentIdsRef.current,
         marquee: marqueeRect(gesture),
         ...aimingState(gesture, designStore, components, toProjector(opening)),
-        isHoldingEdgeEnd: isHolding(gesture),
+        isHoldingSomething: isHoldingSomething(gesture),
         heldEdgeId: heldEdge(gesture),
         mode: interaction.getState().mode,
         candidateNode: getCandidateNode(gesture),
@@ -796,7 +792,7 @@ export function Board() {
       update({
         marquee: marqueeRect(state.gesture),
         ...aimingState(state.gesture, designStore, components, projector),
-        isHoldingEdgeEnd: isHolding(state.gesture),
+        isHoldingSomething: isHoldingSomething(state.gesture),
         heldEdgeId: heldEdge(state.gesture),
         candidateNode: getCandidateNode(state.gesture),
         heldCard: heldComponent(state.gesture, designStore.getState().design),
