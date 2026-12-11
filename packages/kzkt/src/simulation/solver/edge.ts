@@ -583,7 +583,7 @@ interface EdgeSegmentLoad {
   reach: number;
 }
 
-const edgeSegmentLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeSegmentLoad[] => {
+const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeSegmentLoad[] => {
   const sourceEntry = designIndex.nodes.get(edge.from.node);
 
   return [...ratesAt(flow.served, edge.from.node)]
@@ -818,7 +818,7 @@ export const edgeStates = (
   // One pass for the loads, because the argmax is a comparison BETWEEN edges
   // and cannot be made while building one of them.
   const loadsByEdge = new Map(
-    edges.map((edge) => [edge.id, edgeSegmentLoads(edge, designIndex, flow)] as const),
+    edges.map((edge) => [edge.id, buildLoads(edge, designIndex, flow)] as const),
   );
   const critical = findCriticalEdgeIds(edges, loadsByEdge);
 

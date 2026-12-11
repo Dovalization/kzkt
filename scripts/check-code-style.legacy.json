@@ -87,7 +87,6 @@
       "attemptBudget": 2,
       "budget": 1,
       "EdgeSegmentLoad": 1,
-      "edgeSegmentLoads": 1,
       "isWriteSegment": 3,
       "segmentId": 12,
       "segmentIds": 1,
@@ -472,7 +471,6 @@
     "packages/kzkt/src/simulation/solver/edge.ts": {
       "attemptWeightedTimeoutRate": 1,
       "criticalKey": 1,
-      "edgeSegmentLoads": 1,
       "edgeStates": 1,
       "unbudgetedMultiplier": 1,
       "worstWaitAt": 1
