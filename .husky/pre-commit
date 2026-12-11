@@ -1,18 +1,26 @@
 # The checks that a commit can break in a file it does not touch, and the tests related to what
-# it changes. It takes about 30 s, most of it the typecheck. The whole test suite runs before a
-# push, and the full gate, with the build, is `pnpm check`.
+# it changes. The whole test suite runs before a push, and the full gate, with the build, is
+# `pnpm check`.
 #
 # lint-staged first: it rewrites staged files with eslint --fix and prettier, so
 # the checks below run against what is actually about to be committed.
 pnpm exec lint-staged
 
-# Read here, while git's variables still name the real index. A file that is not code or prose
-# (registry YAML, JSON, the manifest, the lockfile, a config) reaches its tests through no
-# import, and neither does a deleted file, so either one runs the whole suite.
+# Read here, while git's variables still name the real index.
+# A test reaches a source file through an import, so `vitest related` finds it. Four kinds of
+# change reach their tests another way, or through none:
+#   - a file that is not code or prose (registry YAML, JSON, the manifest, the lockfile, a config)
+#     reaches its tests through no import, so it runs the whole suite;
+#   - a deleted file that is not code or prose does the same;
+#   - a Markdown file is read by the three tests named below, by path;
+#   - a deleted .ts or .tsx file needs no test run: the typecheck fails on any file that imports it.
 staged=$(git diff --cached --name-only --diff-filter=ACMR)
 deleted=$(git diff --cached --name-only --diff-filter=D)
 staged_code=$(printf '%s\n' "$staged" | grep -E '\.tsx?$' || true)
 staged_other=$(printf '%s\n' "$staged" | grep -vE '\.(tsx?|md)$' | grep -v '^$' || true)
+deleted_other=$(printf '%s\n' "$deleted" | grep -vE '\.(tsx?|md)$' | grep -v '^$' || true)
+changed_markdown=$(printf '%s\n%s\n' "$staged" "$deleted" | grep -E '\.md$' || true)
+markdown_tests="tests/docs-links.test.ts scripts/check-code-style.test.ts scripts/check-ste-terms.test.ts"
 
 # Whole-project, not per-file. A type error and a broken layer fence are both
 # things a staged file can cause in a file it does not touch.
@@ -23,10 +31,16 @@ staged_other=$(printf '%s\n' "$staged" | grep -vE '\.(tsx?|md)$' | grep -v '^$' 
 env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE pnpm typecheck
 env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE pnpm check:style-rules --quiet
 
-if [ -n "$staged_other" ] || [ -n "$deleted" ]; then
+if [ -n "$staged_other" ] || [ -n "$deleted_other" ]; then
   env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE pnpm test
-elif [ -n "$staged_code" ]; then
-  # shellcheck disable=SC2086 # one path per word; no path in this repository has a space
-  env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE pnpm exec vitest related --run \
-    --passWithNoTests --project node --project dom $staged_code
+else
+  if [ -n "$staged_code" ]; then
+    # shellcheck disable=SC2086 # one path per word; no path in this repository has a space
+    env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE pnpm exec vitest related --run \
+      --passWithNoTests --project node --project dom $staged_code
+  fi
+  if [ -n "$changed_markdown" ]; then
+    # shellcheck disable=SC2086 # one path per word; no path in this repository has a space
+    env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE pnpm exec vitest run --project node $markdown_tests
+  fi
 fi

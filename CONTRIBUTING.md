@@ -44,9 +44,13 @@ pnpm test:journeys  # the user journeys in Playwright, against the dev server
 The hooks install with `pnpm install`.
 
 - **Before a commit:** lint-staged, the typecheck and the style check. Then the tests that import
-  a staged `.ts` or `.tsx` file. A commit of Markdown files runs no tests. A commit that changes
-  or deletes any other file runs the whole suite. A registry file, a manifest or a config reaches
-  its tests through no import.
+  a staged `.ts` or `.tsx` file.
+- **Before a commit, for a change that no import reaches:** a commit that changes or deletes a
+  Markdown file also runs three tests. They read Markdown by path: the link check, the style-rule
+  check and the term check. A commit that deletes a `.ts` or `.tsx` file runs no test for it,
+  because the typecheck fails on each file that imports it. A commit that changes or deletes any
+  other file runs the whole suite. A registry file, a manifest or a config reaches its tests
+  through no import.
 - **Before a push:** the whole test suite, then the story suite in Chromium. The story suite needs
   a Playwright browser: `pnpm exec playwright install chromium`.
 
