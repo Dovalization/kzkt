@@ -406,12 +406,6 @@
       "ansi": 1,
       "plain": 1
     },
-    "packages/kzkt/src/design/changeset.ts": {
-      "byIdOrLabel": 1,
-      "edgeName": 1,
-      "stated": 1,
-      "touched": 1
-    },
     "packages/kzkt/src/design/command-result.ts": {
       "insertedAt": 1
     },

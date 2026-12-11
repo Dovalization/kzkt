@@ -44,9 +44,9 @@ import type { LabelledCommand } from "./history";
  */
 export type NodeName = (nodeId: string, design: Design) => string;
 
-const byIdOrLabel: NodeName = (nodeId, design) => nodeById(design, nodeId)?.label ?? nodeId;
+const getLabelOrId: NodeName = (nodeId, design) => nodeById(design, nodeId)?.label ?? nodeId;
 
-const stated = (value: unknown): string => (value === undefined ? "default" : String(value));
+const formatStated = (value: unknown): string => (value === undefined ? "default" : String(value));
 
 /**
  * The order is the whole subtlety, and each step earns its place:
@@ -63,11 +63,11 @@ const stated = (value: unknown): string => (value === undefined ? "default" : St
 export const toChangeset = (
   base: Design,
   after: Design,
-  nodeName: NodeName = byIdOrLabel,
+  nodeName: NodeName = getLabelOrId,
 ): LabelledCommand[] => {
   const diff = diffDesigns(base, after);
 
-  const edgeName = (design: Design, edgeId: string): string => {
+  const formatEdgeName = (design: Design, edgeId: string): string => {
     const edge = edgeById(design, edgeId);
     if (!edge) return edgeId;
     return `${nodeName(edge.from.node, design)} → ${nodeName(edge.to.node, design)}`;
@@ -76,7 +76,7 @@ export const toChangeset = (
   const removals: LabelledCommand[] = [
     ...diff.edgesRemoved.map((edgeId) => ({
       command: { op: "removeEdge" as const, edgeId },
-      label: `disconnected ${edgeName(base, edgeId)}`,
+      label: `disconnected ${formatEdgeName(base, edgeId)}`,
     })),
     ...diff.nodesRemoved.map((nodeId) => ({
       command: { op: "removeNode" as const, nodeId },
@@ -117,7 +117,7 @@ export const toChangeset = (
           : // The diff's own value, which came out of a sparse `params` record
             // and so is already one of the three a param can hold.
             ({ op: "setParam", nodeId, key, value: to as number | string | boolean } as const),
-      label: `${nodeName(nodeId, after)} ${key} ${stated(from)} → ${stated(to)}`,
+      label: `${nodeName(nodeId, after)} ${key} ${formatStated(from)} → ${formatStated(to)}`,
     })),
     ...diff.labelsChanged.map(({ nodeId, from, to }) => ({
       command:
@@ -186,14 +186,14 @@ export const toChangeset = (
         ? [
             {
               command: { op: "addEdge" as const, edge },
-              label: `connected ${edgeName(after, edgeId)}`,
+              label: `connected ${formatEdgeName(after, edgeId)}`,
             },
           ]
         : [];
     }),
     ...diff.edgesChanged.map(({ edgeId, patch }) => ({
       command: { op: "patchEdge" as const, edgeId, patch },
-      label: `${edgeName(after, edgeId)} — ${Object.keys(patch).join(", ")}`,
+      label: `${formatEdgeName(after, edgeId)} — ${Object.keys(patch).join(", ")}`,
     })),
   ];
 
@@ -239,7 +239,7 @@ export const toChangeset = (
  * on one node have not collided — that granularity is the difference between a
  * useful answer and "you both edited the database".
  */
-const touched = (diff: DesignDiff): Set<string> =>
+const buildTouchedKeys = (diff: DesignDiff): Set<string> =>
   new Set([
     ...(diff.titleChanged === undefined ? [] : ["title"]),
     ...diff.nodesAdded.map((id) => `node:${id}`),
@@ -311,8 +311,8 @@ export const isDisjoint = (base: Design, mine: Design, theirs: Design): boolean 
   const mineDiff = diffDesigns(base, mine);
   const theirsDiff = diffDesigns(base, theirs);
 
-  const mineTouched = touched(mineDiff);
-  const hasSharedElement = [...touched(theirsDiff)].some((key) => mineTouched.has(key));
+  const mineTouched = buildTouchedKeys(mineDiff);
+  const hasSharedElement = [...buildTouchedKeys(theirsDiff)].some((key) => mineTouched.has(key));
   if (hasSharedElement) return false;
 
   return !(
