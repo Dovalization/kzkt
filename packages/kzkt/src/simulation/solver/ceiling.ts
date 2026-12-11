@@ -381,6 +381,8 @@ interface PoolCeilingSolution {
   hasCallerHeldAtFullNode: boolean;
 }
 
+type PoolTrial = (servedRps: number) => Point;
+
 /**
  * Every ceiling of one round, callees first.
  *
@@ -459,7 +461,7 @@ function solveCeilings(
     ? { get: getThroughputUnderCallers }
     : served;
 
-  const buildTrial = (nodeId: string): ((servedRps: number) => Point) | undefined => {
+  const buildTrial = (nodeId: string): PoolTrial | undefined => {
     const entry = designIndex.nodes.get(nodeId);
     const offeredRates = getRatesAt(nodeId, rateState.offered);
     const offeredTotal = sumRps(offeredRates);
