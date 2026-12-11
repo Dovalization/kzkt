@@ -82,7 +82,7 @@ export const COLUMN_GAP = 96;
  * marks below, and a layout that reserved only the card would overlap both.
  *
  * `drawnNodeExtent` rather than a second sum of the same parts — this file spelled it out
- * again, which is how `landingSpot` came to disagree with it about the same number.
+ * again, which is how `getLandingSpot` came to disagree with it about the same number.
  */
 const nodeSize = drawnNodeExtent;
 

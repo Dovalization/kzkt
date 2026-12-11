@@ -6,7 +6,7 @@ import { toDetailTier } from "@/board/detail-tier";
 import { documentEdgeAnchors } from "@/board/edge-anchors";
 import { candidateNodeAt } from "@/board/edge-slots";
 import { snapPoint } from "@/board/grid";
-import { landingSpot } from "@/board/grow-node";
+import { getLandingSpot } from "@/board/grow-node";
 import { getHoveredNodeId, isSameHovered } from "@/board/hovered";
 import { connectCommands } from "@/board/interaction/connect-edge";
 import { resolvePositions } from "@/board/layout";
@@ -699,7 +699,7 @@ export function attachViewportControls({
      */
     const travelled = Math.hypot(point.x - gesture.fromScreen.x, point.y - gesture.fromScreen.y);
     if (travelled <= MOVE_THRESHOLD) {
-      const lands = landingSpot(
+      const lands = getLandingSpot(
         document,
         components,
         gesture.fromNode,

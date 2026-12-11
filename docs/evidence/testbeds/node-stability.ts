@@ -18,7 +18,7 @@ import { layeredLayout } from "@/board/auto-layout";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { edgePath } from "@/board/edge-geometry";
 import { GRID_STEP, SNAP_STEPS, snapPoint } from "@/board/grid";
-import { landingSpot } from "@/board/grow-node";
+import { getLandingSpot } from "@/board/grow-node";
 import { resolvePositions } from "@/board/layout";
 import { drawnNodeBounds, drawnNodeExtent } from "@/board/node-frame";
 import { NODE_FOOTPRINT, nodeBounds } from "@/board/node-geometry";
@@ -75,7 +75,7 @@ console.log(
 
 // Read from `landingSpot` rather than restating its arithmetic, which is how the
 // gesture and the layout came to disagree in the first place.
-const grownAbove = landingSpot(
+const grownAbove = getLandingSpot(
   {
     schema: "sdc/design@1",
     title: "One",
@@ -308,7 +308,7 @@ boards.forEach(({ id, laid }) => {
   const asked = laid.nodes.flatMap((node) =>
     (["top", "right", "bottom", "left"] as EdgeSide[]).map((side) => ({
       side,
-      lands: landingSpot(laid, components, node.id, side, GRID_STEP),
+      lands: getLandingSpot(laid, components, node.id, side, GRID_STEP),
     })),
   );
 

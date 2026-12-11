@@ -22,7 +22,7 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 
 import { documentEdgeAnchors } from "@/board/edge-anchors";
 import { GRID_STEP } from "@/board/grid";
-import { landingSpot } from "@/board/grow-node";
+import { getLandingSpot } from "@/board/grow-node";
 import { NODE_FOOTPRINT } from "@/board/node-geometry";
 
 import type { EdgeSide } from "kzkt/design/design";
@@ -67,7 +67,7 @@ console.log("\n=== 1. the click path: landingSpot, read back by facing ===\n");
 
 const board = boardWith({ x: 0, y: 0 });
 SIDES.forEach((side) => {
-  const lands = landingSpot(board, components, "api", side, GRID_STEP);
+  const lands = getLandingSpot(board, components, "api", side, GRID_STEP);
   if (!lands) {
     console.log(`  ${side.padEnd(7)} refused`);
     return;

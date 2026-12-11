@@ -61,7 +61,7 @@ type ComponentMap = ReadonlyMap<string, ComponentDefinition>;
  * `grow-node.test.ts` asserts that against the layout itself rather than against a
  * formula, so the next drift shows up as a failing test rather than a docstring.
  */
-const reachAt = (step: SnapStep): { across: number; down: number } => {
+const getPitchAt = (step: SnapStep): { across: number; down: number } => {
   const extent = drawnNodeExtent();
 
   return {
@@ -93,7 +93,7 @@ const overlaps = (one: WorldRect, other: WorldRect): boolean =>
  * through. Testing the declared points alone refuses nothing on this corpus,
  * because a waypoint sits in the gap between two rows by construction.
  */
-const fixedRuns = (design: Design, components: ComponentMap): WorldRect[] => {
+const buildDeclaredRuns = (design: Design, components: ComponentMap): WorldRect[] => {
   const bent = design.edges.filter((edge) => hasBend(design.routes?.[edge.id]));
   if (bent.length === 0) return [];
 
@@ -132,9 +132,9 @@ const fixedRuns = (design: Design, components: ComponentMap): WorldRect[] => {
  * asking.
  *
  * Every card is tested including the one being grown from, with no exception for
- * itself: the reach clears a whole footprint on both axes. `grow-node.test.ts`
+ * itself: the pitch clears a whole card on both axes. `grow-node.test.ts`
  * asserts that gap rather than an exception, because the gap is the property
- * that makes an exception unnecessary — shrink the reach and the test says so.
+ * that makes an exception unnecessary — shrink the pitch and the test says so.
  *
  * **A declared route is an occupant too, and a generated one is not.** Growing
  * onto the run of a bend somebody placed drew the line under the new card: both
@@ -145,7 +145,7 @@ const fixedRuns = (design: Design, components: ComponentMap): WorldRect[] => {
  * placement search already hit, where on a dense board nothing is clear and the
  * tie-break stops meaning anything.
  */
-export const landingSpot = (
+export const getLandingSpot = (
   design: Design,
   components: ComponentMap,
   nodeId: string,
@@ -156,18 +156,18 @@ export const landingSpot = (
   const at = positions.get(nodeId);
   if (!at) return undefined;
 
-  const reach = reachAt(step);
+  const pitch = getPitchAt(step);
 
   // World +y is UP — `projection.ts` maps it to `centerY - …` — so the side
   // called "top" is the one with the GREATER y.
   const offset: Point =
     side === "right"
-      ? { x: reach.across, y: 0 }
+      ? { x: pitch.across, y: 0 }
       : side === "left"
-        ? { x: -reach.across, y: 0 }
+        ? { x: -pitch.across, y: 0 }
         : side === "top"
-          ? { x: 0, y: reach.down }
-          : { x: 0, y: -reach.down };
+          ? { x: 0, y: pitch.down }
+          : { x: 0, y: -pitch.down };
 
   const lands = { x: at.x + offset.x, y: at.y + offset.y };
 
@@ -179,14 +179,14 @@ export const landingSpot = (
    * and a margin, which is stricter — at the pitch this gesture uses, one card's
    * marks already sat on the card below. Two tests for one question is how they
    * drift, and this one had already drifted from the layout's: 48.3 measured
-   * card against extent as identical at reach 199 and dropped the change, which
-   * was true of the reach and not of the rule.
+   * card against extent as identical at pitch 199 and dropped the change, which
+   * was true of the pitch and not of the rule.
    *
    * A grown card has no origin, so the rule judges it absolutely — nothing to
    * grandfather, because it has never occupied anything.
    */
   const isCrowded = findCrowdings(positions, new Map([[GROWN, lands]])).length > 0;
-  const isOverAFixedRun = fixedRuns(design, components).some((run) =>
+  const isOverAFixedRun = buildDeclaredRuns(design, components).some((run) =>
     overlaps(run, nodeBounds(lands)),
   );
 

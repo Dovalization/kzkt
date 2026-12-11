@@ -453,11 +453,6 @@
       "sideSlots": 1,
       "sideSpan": 1
     },
-    "src/board/grow-node.ts": {
-      "fixedRuns": 1,
-      "landingSpot": 1,
-      "reachAt": 1
-    },
     "src/board/interaction/arrange-commands.ts": {
       "arrangeCommands": 1,
       "inside": 1
