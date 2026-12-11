@@ -124,7 +124,7 @@ export const planRemoveSelection = (
 
 /**
  * What grouping the selection dispatches, or nothing if there is nothing to
- * group. Pure, for the same reason `deleteSelection` is.
+ * group. Pure, for the same reason `planRemoveSelection` is.
  *
  * Requires two or more nodes, matching Phase 6's own "done
  * when": a box around one node says nothing that selecting the node alone
@@ -187,7 +187,7 @@ export const planUngroup = (
 
 /**
  * Copies of the selected nodes, offset so they do not land under the originals.
- * Pure, for the same reason `deleteSelection` is.
+ * Pure, for the same reason `planRemoveSelection` is.
  *
  * **No new `Command`.** Step 5.5 was scoped believing duplicate needed one, with
  * an inverse and coalescing semantics of its own; it does not. `addNode` already

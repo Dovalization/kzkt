@@ -15,7 +15,7 @@ import type { Command } from "kzkt/design/history";
  * restacking is the command that already exists, applied to a hint with a
  * different `layer`. Its inverse comes for free and is exact: `move` back to the
  * previous hint, or `unsetLayout` for a node that never had one. That is the
- * same reasoning `duplicateNodes` uses for reaching for `addNode` rather than
+ * same reasoning `planDuplicate` uses for reaching for `addNode` rather than
  * minting a `duplicate`.
  *
  * The consequence worth knowing is that a restack is a LAYOUT edit, all the way
@@ -24,7 +24,7 @@ import type { Command } from "kzkt/design/history";
  * dragging it, and for the same reason: neither changes what was designed.
  *
  * Pure, and its own module rather than more of `keyboard-controls`: no key does
- * this, and `deleteSelection` and friends only live over there because that was
+ * this, and `planRemoveSelection` and friends only live over there because that was
  * the only caller until the context menu arrived.
  */
 

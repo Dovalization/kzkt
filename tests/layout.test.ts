@@ -152,7 +152,7 @@ describe("getSelectionBounds", () => {
   });
 
   it("is null when the selection names ids the design does not have", () => {
-    // A selection outlives what it names, the same way `deleteSelection` filters.
+    // A selection outlives what it names, the same way `planRemoveSelection` filters.
     expect(getSelectionBounds(twoNodes, new Set(["ghost", "phantom"]))).toBeNull();
   });
 
