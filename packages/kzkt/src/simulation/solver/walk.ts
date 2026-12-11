@@ -355,6 +355,12 @@ const getServiceTimeMs = (
   (designIndex.writeSegmentIds.has(segmentId) ? entry?.resolved.writeServiceTimeMs : undefined) ??
   entry?.resolved.serviceTimeMs;
 
+export interface HoldingTime {
+  holdingTimeMeanMs: number;
+  effectiveHoldingTimeMeanMs: number;
+  network?: ClosedNetwork;
+}
+
 /**
  * How long a request holds a thread at this node, on average over the traffic
  * it serves, and the closed network of one replica's pool where it has one.
@@ -365,7 +371,7 @@ export const getHoldingTime = (
   round: RoundWalk,
   nodeId: string,
   terms: NodeRoundTerms,
-): { holdingTimeMeanMs: number; effectiveHoldingTimeMeanMs: number; network?: ClosedNetwork } => {
+): HoldingTime => {
   const { designIndex } = round;
   const seen = new Set([nodeId]);
   const resolved = terms.entry?.resolved;
