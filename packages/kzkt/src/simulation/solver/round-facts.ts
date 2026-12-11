@@ -199,13 +199,19 @@ export function resolveRoundFacts(
   return buildIterationFacts(toRoundWalk(designIndex, state), segmentIds);
 }
 
+export interface IterationFactsAndHolds {
+  facts: RoundFacts;
+  holds: number[];
+  walked: RoundWalk;
+}
+
 /** The facts of one round, and the mean hold of each of `nodeIds` read from the same walk. */
 export function resolveRoundFactsAndHolds(
   designIndex: DesignIndex,
   state: RoundState,
   segmentIds: readonly string[],
   nodeIds: readonly string[],
-): { facts: RoundFacts; holds: number[]; walked: RoundWalk } {
+): IterationFactsAndHolds {
   const round = toRoundWalk(designIndex, state);
   const facts = buildIterationFacts(round, segmentIds);
 
