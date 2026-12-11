@@ -212,7 +212,7 @@ answering a question nobody has asked.
 matcher.** Six clauses ask about request types: `carries`, `carriesKind`, `fanout`,
 `hasRetry`, `hasTimeout` and `timeoutHeadroomMs`. They read only the types that reach the
 edge, and one type must meet all of them. `rules/reach.ts` walks from the source of each type
-over the edges whose `edgeReach` is above zero. The rule context builds it once for each
+over the edges whose `getEdgeReach` is above zero. The rule context builds it once for each
 evaluation, so the matcher stays set algebra. No rate enters the walk, so its answer is the
 same at each position of the slider.
 

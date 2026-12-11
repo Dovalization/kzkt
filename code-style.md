@@ -344,11 +344,11 @@ rememberBranch(workspaceId, repositoryId, designPath, branch);
 rememberBranch({ workspaceId, repositoryId, designPath }, branch);
 ```
 
-**Same type, not "primitive".** A `string` beside a `number` cannot be swapped silently, so the count is per type. `edgeContribution(edge, segmentId, rate, component, resolved, isWrite)` is a long list rather than an ambiguous one, and the compiler is already doing the checking.
+**Same type, not "primitive".** A `string` beside a `number` cannot be swapped silently, so the count is per type. `getEdgeBaseRps(edge, segmentId, rate, component, resolved, isWrite)` is a long list rather than an ambiguous one, and the compiler is already doing the checking.
 
 **Anywhere in the list, not adjacent.** A caller writes the whole list at once, and nothing about a parameter in the middle protects the two either side of it.
 
-**The subject stays positional.** The fix is an object for the interchangeable half, not for everything — `revertCommit(workspaceId, id, { oid, path, message, author })` keeps the leading pair every function in `refs.ts` takes, and `edgeWaitMs(edge, segmentId, { … })` still reads like the four siblings that take `(edge, segmentId, …)`.
+**The subject stays positional.** The fix is an object for the interchangeable half, not for everything — `revertCommit(workspaceId, id, { oid, path, message, author })` keeps the leading pair every function in `refs.ts` takes, and `getEdgeWaitMs(edge, segmentId, { … })` still reads like the four siblings that take `(edge, segmentId, …)`.
 
 **Four is a measurement, not a preference.** Across 941 functions in this repo, three flags 55 — `clamp(value, min, max)`, `lerp(from, to, t)`, thirteen `edge(id, from, to)` test helpers — where the order IS the convention. Four flags nine, of which eight are functions nobody can call from memory.
 
