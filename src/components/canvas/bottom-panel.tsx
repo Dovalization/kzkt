@@ -242,8 +242,16 @@ export function BottomPanel() {
         the row — the same reason the inspector's scroll region carries it. The
         board is what gives way when this is tall, and it cannot if the panel
         refuses to be smaller than what is in it.
+
+        Issues keeps one height and scrolls its list. The panel overlays the foot
+        of the board, so a height that grew with every finding covered more of the
+        board each time a rule fired.
       */}
-      {!isCollapsed && <div className="min-h-0 overflow-y-auto">{active?.panel}</div>}
+      {!isCollapsed && (
+        <div className={cn("min-h-0 overflow-y-auto", active?.id === "issues" && "h-28")}>
+          {active?.panel}
+        </div>
+      )}
     </section>
   );
 }
