@@ -134,7 +134,7 @@ describe("properness", () => {
    * The defect this phase exists for. `a → c` spans two columns with `b` sitting
    * in the one between, both endpoints on the same row — so both stubs are
    * horizontal, the Z degenerates to a straight line, and no router can help:
-   * `clearTurns` searches where the middle run sits and no value of it lifts the
+   * `getClearBends` searches where the middle run sits and no value of it lifts the
    * horizontal legs off the row `b` is on.
    */
   const spanning = () =>

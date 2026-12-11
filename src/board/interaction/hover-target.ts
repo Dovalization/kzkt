@@ -1,6 +1,6 @@
 import { getEdge } from "kzkt/design/lookup";
 
-import { documentEdgeAnchors, type EdgeAttachment } from "@/board/edge-anchors";
+import { buildEdgeAttachments, type EdgeAttachment } from "@/board/edge-anchors";
 import { getEdgeApexPoint, getEdgeBadgeBounds, getEdgePanelSide } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { statusBadgeGroupBounds } from "@/board/node-frame";
@@ -45,7 +45,7 @@ const edgeSpan = (
   const edge = getEdge(design, edgeId);
   if (!edge) return undefined;
 
-  const attachment = documentEdgeAnchors(design, components).get(edgeId);
+  const attachment = buildEdgeAttachments(design, components).get(edgeId);
 
   /*
    * The whole attachment, not the two points off it. Every reader here has to

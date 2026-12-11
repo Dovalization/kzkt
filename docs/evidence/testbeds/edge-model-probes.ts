@@ -13,7 +13,7 @@
 // joining a side; P8 re-fixing a side over a bend; P9 two pins on one port; P10 the far end
 // in a re-point preview.
 import { applyCommand, applyCommands } from "kzkt/design/commands";
-import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { withPendingEnd, PENDING_EDGE } from "@/board/edge-preview";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { buildAlignedOffsets } from "@/board/side-geometry";
@@ -34,7 +34,7 @@ const lookup = (d: Design) => {
     return at && n ? { position: at, component: components.get(n.component) } : undefined;
   };
 };
-const anchors = (d: Design) => resolveEdgeAnchors(d, lookup(d));
+const anchors = (d: Design) => resolveEdgeAttachments(d, lookup(d));
 const node = (id: string) => ({ id, component: "compute.app_server", replicas: 1 });
 const edge = (id: string, from: string, to: string) => ({
   id,

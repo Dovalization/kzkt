@@ -1,6 +1,6 @@
 import { COLUMN_GAP, ROW_GAP } from "@/board/auto-layout";
 import { findCrowdings } from "@/board/clearance";
-import { documentEdgeAnchors, hasBend } from "@/board/edge-anchors";
+import { buildEdgeAttachments, hasDeclaredBends } from "@/board/edge-anchors";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { snapUp } from "@/board/grid";
 import { resolvePositions } from "@/board/layout";
@@ -94,10 +94,10 @@ const overlaps = (one: WorldRect, other: WorldRect): boolean =>
  * because a waypoint sits in the gap between two rows by construction.
  */
 const buildDeclaredRuns = (design: Design, components: ComponentMap): WorldRect[] => {
-  const bent = design.edges.filter((edge) => hasBend(design.routes?.[edge.id]));
+  const bent = design.edges.filter((edge) => hasDeclaredBends(design.routes?.[edge.id]));
   if (bent.length === 0) return [];
 
-  const anchors = documentEdgeAnchors(design, components);
+  const anchors = buildEdgeAttachments(design, components);
 
   return bent.flatMap((edge) => {
     const attachment = anchors.get(edge.id);

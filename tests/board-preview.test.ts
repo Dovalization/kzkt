@@ -1,7 +1,7 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { findLandingUnder, PENDING_TARGET, withPendingEnd } from "@/board/edge-preview";
 import { candidateAnchors, candidateNodeAt, candidateSlots, pinnedPorts } from "@/board/edge-slots";
 import { GRID_STEP } from "@/board/grid";
@@ -218,7 +218,7 @@ describe("the dots on the card being aimed at", () => {
      * not happen to take.
      */
     const provisional = withPendingEnd(receiving, REGISTRY, landed);
-    const arriving = [...resolveEdgeAnchors(provisional, lookupIn(provisional)).values()]
+    const arriving = [...resolveEdgeAttachments(provisional, lookupIn(provisional)).values()]
       .filter((attachment) => attachment.toSide === "left")
       .map((attachment) => attachment.to.y);
 
@@ -417,7 +417,7 @@ describe("the card a drag started from", () => {
   };
 
   const leaving = (document: Design, lookup: EndpointLookup) =>
-    [...resolveEdgeAnchors(document, lookup).values()]
+    [...resolveEdgeAttachments(document, lookup).values()]
       .filter((attachment) => attachment.fromSide === "right")
       .map((attachment) => attachment.from.y)
       .sort((one, other) => one - other);

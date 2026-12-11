@@ -18,7 +18,7 @@ import { createScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadComponentRegistry, SCENARIOS } from "kzkt/registry/loader";
 
 import { layeredLayout } from "@/board/auto-layout";
-import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { drawnNodeBounds } from "@/board/node-frame";
@@ -114,7 +114,7 @@ interface Report {
 
 const measure = (design: Design): Report => {
   const positions = resolvePositions(design);
-  const anchors = resolveEdgeAnchors(design, lookupIn(design));
+  const anchors = resolveEdgeAttachments(design, lookupIn(design));
   const paths = new Map(
     design.edges.flatMap((edge) => {
       const attachment = anchors.get(edge.id);

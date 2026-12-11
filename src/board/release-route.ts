@@ -1,4 +1,4 @@
-import { documentEdgeAnchors } from "@/board/edge-anchors";
+import { buildEdgeAttachments } from "@/board/edge-anchors";
 
 import type { Design, Edge, EdgeRoute, EdgeSide } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -86,7 +86,7 @@ export const getRouteAfterRelease = (
       return onto.slot === undefined ? { side: onto.side } : { side: onto.side, slot: onto.slot };
     }
 
-    const attachment = documentEdgeAnchors(
+    const attachment = buildEdgeAttachments(
       withProvisionalRoute(design, edge, floated),
       components,
     ).get(edge.id);

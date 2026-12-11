@@ -1,7 +1,7 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { getSegmentHandles } from "@/board/edge-bends";
 import { getEdgeApexPoint, getEdgeBadgeCentre } from "@/board/edge-geometry";
 import { candidateAnchors, offersPorts } from "@/board/edge-slots";
@@ -59,7 +59,7 @@ const CAMERAS: { name: string; camera: Camera }[] = [
 /** One edge's resolved attachment, the way every reader of an edge gets one. */
 const attachmentIn = (design: Design, edgeId: string) => {
   const positions = resolvePositions(design);
-  const attachment = resolveEdgeAnchors(design, (nodeId) => {
+  const attachment = resolveEdgeAttachments(design, (nodeId) => {
     const position = positions.get(nodeId);
     return position ? { position, component: REGISTRY.get("compute.app_server") } : undefined;
   }).get(edgeId);
@@ -292,7 +292,7 @@ describe("the finding disc on an edge", () => {
   /**
    * The disc's own centre, projected — the pixel a pointer would be on.
    *
-   * Through `resolveEdgeAnchors`, which is what `pickAt` walks. It used to build
+   * Through `resolveEdgeAttachments`, which is what `pickAt` walks. It used to build
    * the two points with `edgeAnchorPoint`, the left/right placement the board
    * stopped drawing at Phase 45 — so the test was aiming at a line the code
    * under test does not use, and passing because both ends were wrong together.

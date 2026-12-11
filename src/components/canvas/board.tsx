@@ -9,8 +9,8 @@ import { toSourceNodeIds, toWriteSegmentIds } from "kzkt/simulation/workload";
 
 import { fitCamera, zoomCamera } from "@/board/camera";
 import { findCrowdings } from "@/board/clearance";
-import { documentEdgeAnchors, type EndpointLookup } from "@/board/edge-anchors";
-import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { buildEdgeAttachments, type EndpointLookup } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgeBadgeKinds } from "@/board/edge-badges";
 import { buildEdgePath, getFlowThrough } from "@/board/edge-geometry";
 import {
@@ -370,7 +370,7 @@ const aimingState = (
    */
   const provisional = "provisional" in from ? (from.provisional as Design | undefined) : undefined;
   const pulled = provisional
-    ? resolveEdgeAnchors(provisional, (id) => {
+    ? resolveEdgeAttachments(provisional, (id) => {
         if (id === PENDING_TARGET && "phantom" in from && from.phantom)
           return { position: from.phantom, component: undefined };
         return lookup(id);
@@ -563,7 +563,7 @@ export function Board() {
    */
   /** Which way the split edge was running where the component landed on it. */
   const flowThroughAt = (document: Design, edgeId: string, at: Point) => {
-    const attachment = documentEdgeAnchors(document, components).get(edgeId);
+    const attachment = buildEdgeAttachments(document, components).get(edgeId);
     return attachment
       ? getFlowThrough(buildEdgePath(attachment.from, attachment.to, attachment), at)
       : undefined;

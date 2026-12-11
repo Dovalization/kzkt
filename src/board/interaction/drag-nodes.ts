@@ -1,4 +1,4 @@
-import { documentEdgeAnchors } from "@/board/edge-anchors";
+import { buildEdgeAttachments } from "@/board/edge-anchors";
 import { snapPoint } from "@/board/grid";
 import { moveTo } from "@/board/interaction/move-command";
 import { stored } from "@/board/interaction/route-commands";
@@ -152,7 +152,7 @@ const movedRoutes = (
   const anchors =
     chosenAgain.size === 0
       ? undefined
-      : documentEdgeAnchors(released(landed, chosenAgain), components);
+      : buildEdgeAttachments(released(landed, chosenAgain), components);
 
   return design.edges.flatMap<Command>((edge) => {
     if (!moving.has(edge.from.node) && !moving.has(edge.to.node)) return [];

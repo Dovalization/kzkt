@@ -19,7 +19,7 @@
 import { SCENARIOS } from "kzkt/registry/loader";
 
 import { layeredLayout } from "@/board/auto-layout";
-import { claimSides } from "@/board/edge-anchors";
+import { buildSideClaims } from "@/board/edge-anchors";
 import { candidateAnchors, candidateSlots } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
 import { candidateReach, nearestCandidate } from "@/board/picking";
@@ -55,7 +55,7 @@ const lookupFor = (design: Design) => {
 };
 
 const occupancy = (design: Design) => {
-  const claims = claimSides(design, lookupFor(design));
+  const claims = buildSideClaims(design, lookupFor(design));
   const bySide = new Map<string, typeof claims>();
   claims.forEach((claim) => {
     const key = `${claim.nodeId}:${claim.side}`;

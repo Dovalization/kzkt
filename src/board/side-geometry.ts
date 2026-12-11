@@ -55,7 +55,7 @@ import type { EdgeSide as Side } from "kzkt/design/design";
  * a neighbour arriving — the index depends on the far end rather than on how many edges
  * share the side.
  *
- * The preferences arrive non-decreasing, because `slotOrder` sorts the claims by this same
+ * The preferences arrive non-decreasing, because `buildPortOffsetComparator` sorts the claims by this same
  * coordinate. So resolving a collision is one forward pass: take the preference, or one
  * above the last index taken, whichever is higher. That is the least strictly-increasing
  * sequence at or above the preferences, which is the smallest displacement that keeps the

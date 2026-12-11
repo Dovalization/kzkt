@@ -3,7 +3,7 @@ import { getNode } from "kzkt/design/lookup";
 import { panCamera } from "@/board/camera";
 import { isClearSpot } from "@/board/clearance";
 import { toDetailTier } from "@/board/detail-tier";
-import { documentEdgeAnchors } from "@/board/edge-anchors";
+import { buildEdgeAttachments } from "@/board/edge-anchors";
 import { candidateNodeAt } from "@/board/edge-slots";
 import { snapPoint } from "@/board/grid";
 import { getLandingSpot } from "@/board/grow-node";
@@ -442,7 +442,7 @@ export function attachViewportControls({
       const anchorNode = edge && (hit.end === "from" ? edge.to.node : edge.from.node);
       // The side the edge already leaves the OTHER end by, so the line being
       // dragged starts exactly where the drawn one did.
-      const attachment = documentEdgeAnchors(design.getState().design, components).get(hit.edgeId);
+      const attachment = buildEdgeAttachments(design.getState().design, components).get(hit.edgeId);
       const anchorSide = hit.end === "from" ? attachment?.toSide : attachment?.fromSide;
       if (!anchorNode || !anchorSide) return;
 

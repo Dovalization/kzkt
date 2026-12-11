@@ -1,6 +1,6 @@
 import { type Graphics } from "pixi.js";
 
-import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { type EdgeBadgeKind, type FlowTrack, getFlowTracks } from "@/board/edge-badges";
 import { getSegmentHandles, SEGMENT_HANDLE_RADIUS } from "@/board/edge-bends";
 import {
@@ -522,7 +522,7 @@ export const renderEdges = (
       : undefined;
   };
 
-  const attachments = resolveEdgeAnchors(design, lookup);
+  const attachments = resolveEdgeAttachments(design, lookup);
 
   design.edges.forEach((edge) => {
     if (edge.id === reconnecting) return;
@@ -754,7 +754,7 @@ export const edgeBadges = (
       : undefined;
   };
 
-  const attachments = resolveEdgeAnchors(design, lookup);
+  const attachments = resolveEdgeAttachments(design, lookup);
 
   return design.edges.flatMap((edge) => {
     const badgeKinds = edgeMarks.get(edge.id) ?? [];

@@ -18,7 +18,7 @@ import { SCENARIOS } from "kzkt/registry/loader";
 import { tree } from "../../../tests/bench/designs";
 
 import { layeredLayout } from "@/board/auto-layout";
-import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
@@ -62,7 +62,7 @@ const cutBy = (
 };
 
 const measure = (design: Design) => {
-  const anchors = resolveEdgeAnchors(design, lookupIn(design));
+  const anchors = resolveEdgeAttachments(design, lookupIn(design));
   const positions = resolvePositions(design);
   let length = 0;
   let turns = 0;

@@ -1,4 +1,4 @@
-import { documentEdgeAnchors } from "@/board/edge-anchors";
+import { buildEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { hitNodeId, pickAt } from "@/board/picking";
 import { getRouteAfterRelease, getRouteForNewEdge } from "@/board/release-route";
@@ -159,7 +159,7 @@ export const getPreviewRoute = (
 
   const provisional = withPendingEnd(design, components, pending);
   const id = pending.edgeId ?? PENDING_EDGE;
-  const attachment = documentEdgeAnchors(provisional, components).get(id);
+  const attachment = buildEdgeAttachments(provisional, components).get(id);
 
   return attachment ? buildEdgePath(attachment.from, attachment.to, attachment) : undefined;
 };

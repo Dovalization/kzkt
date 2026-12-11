@@ -1,7 +1,7 @@
 import { Graphics, Text } from "pixi.js";
 
 import { type DetailTier, drawsFigures } from "@/board/detail-tier";
-import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgeAnnotations } from "@/board/edge-badges";
 import { getEdgeApexPoint } from "@/board/edge-geometry";
 import { type Projector } from "@/board/projection";
@@ -125,7 +125,7 @@ export const renderEdgeLabels = (
       : undefined;
   };
 
-  const attachments = resolveEdgeAnchors(design, lookup);
+  const attachments = resolveEdgeAttachments(design, lookup);
 
   drawn.forEach(({ text, row, rows, edgeId }, id) => {
     const attachment = attachments.get(edgeId);

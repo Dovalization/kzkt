@@ -1,7 +1,7 @@
 import { getNode } from "kzkt/design/lookup";
 
 import { type DetailTier, drawsFigures } from "./detail-tier";
-import { documentEdgeAnchors, type EdgeAttachment } from "./edge-anchors";
+import { buildEdgeAttachments, type EdgeAttachment } from "./edge-anchors";
 import { type EdgeBadgeKind } from "./edge-badges";
 import { getSegmentHandles } from "./edge-bends";
 import { EDGE_HIT_DISTANCE, getDistanceToEdge, getEdgeBadgeBounds } from "./edge-geometry";
@@ -490,7 +490,7 @@ export function pickAt(
    * temporal-dead-zone throw.
    */
   const positions = resolvePositions(design);
-  const attachments = documentEdgeAnchors(design, components);
+  const attachments = buildEdgeAttachments(design, components);
 
   const endpointLookup = (nodeId: string): EdgeEndpoint | undefined => {
     const position = positions.get(nodeId);
@@ -794,7 +794,7 @@ const groupAt = (design: Design, world: Point): Hit | undefined => {
  * Resolved for the WHOLE design rather than one edge, because a side depends on
  * where the other node is and a slot depends on which other edges chose that
  * side. Asked one edge at a time, every edge on a side would land on the same
- * point — see `resolveEdgeAnchors`.
+ * point — see `resolveEdgeAttachments`.
  */
 const toSpan = (attachment: EdgeAttachment | undefined): [Point, Point] | undefined =>
   attachment ? [attachment.from, attachment.to] : undefined;

@@ -1,12 +1,11 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { documentEdgeAnchors, keptWaypoints } from "@/board/edge-anchors";
+import { buildEdgeAttachments, findKeptDeclaredBends } from "@/board/edge-anchors";
 import { buildEdgePath, buildOffsetPoint, ORTHOGONAL_STUB } from "@/board/edge-geometry";
 
-import type { Side } from "@/board/edge-anchors";
 import type { Point } from "@/board/projection";
-import type { Design, EdgeRoute } from "kzkt/design/design";
+import type { Design, EdgeRoute, EdgeSide } from "kzkt/design/design";
 
 /**
  * Which declared waypoints an edge walks through.
@@ -19,11 +18,11 @@ import type { Design, EdgeRoute } from "kzkt/design/design";
  * by side, so every route it draws runs between a right side and a left one.
  */
 
-const SIDES: Side[] = ["top", "right", "bottom", "left"];
+const SIDES: EdgeSide[] = ["top", "right", "bottom", "left"];
 const STUB = 24;
 
 /** A stub's far end, and the points one lane ahead of it and halfway back along it. */
-const around = (anchor: Point, side: Side) => {
+const around = (anchor: Point, side: EdgeSide) => {
   const end = buildOffsetPoint(anchor, side, STUB);
   return {
     end,
@@ -32,7 +31,7 @@ const around = (anchor: Point, side: Side) => {
   };
 };
 
-describe("keptWaypoints, on every side", () => {
+describe("findKeptDeclaredBends, on every side", () => {
   // Far enough away, and facing the other way, that no waypoint here is behind it.
   const farRight = { at: { x: 10_000, y: 0 }, side: "left" as const };
   const farLeft = { at: { x: -10_000, y: 0 }, side: "right" as const };
@@ -41,15 +40,15 @@ describe("keptWaypoints, on every side", () => {
     it(`keeps a waypoint ahead of a ${side} stub it leaves by, and drops one behind it`, () => {
       const { end, ahead, behind } = around({ x: 0, y: 0 }, side);
 
-      expect(keptWaypoints([ahead], end, side, farRight.at, farRight.side)).toEqual([0]);
-      expect(keptWaypoints([behind], end, side, farRight.at, farRight.side)).toEqual([]);
+      expect(findKeptDeclaredBends([ahead], end, side, farRight.at, farRight.side)).toEqual([0]);
+      expect(findKeptDeclaredBends([behind], end, side, farRight.at, farRight.side)).toEqual([]);
     });
 
     it(`keeps a waypoint ahead of a ${side} stub it arrives by, and drops one behind it`, () => {
       const { end, ahead, behind } = around({ x: 0, y: 0 }, side);
 
-      expect(keptWaypoints([ahead], farLeft.at, farLeft.side, end, side)).toEqual([0]);
-      expect(keptWaypoints([behind], farLeft.at, farLeft.side, end, side)).toEqual([]);
+      expect(findKeptDeclaredBends([ahead], farLeft.at, farLeft.side, end, side)).toEqual([0]);
+      expect(findKeptDeclaredBends([behind], farLeft.at, farLeft.side, end, side)).toEqual([]);
     });
   });
 
@@ -57,7 +56,7 @@ describe("keptWaypoints, on every side", () => {
     const { end, ahead, behind } = around({ x: 0, y: 0 }, "bottom");
 
     expect(
-      keptWaypoints([behind, ahead, behind], end, "bottom", farRight.at, farRight.side),
+      findKeptDeclaredBends([behind, ahead, behind], end, "bottom", farRight.at, farRight.side),
     ).toEqual([1]);
   });
 });
@@ -83,7 +82,7 @@ describe("a route fixed off a vertical port", () => {
   });
 
   const drawn = (route: EdgeRoute): Point[] => {
-    const attachment = documentEdgeAnchors(design(route), REGISTRY).get("api-db");
+    const attachment = buildEdgeAttachments(design(route), REGISTRY).get("api-db");
     if (!attachment) throw new Error("the fixture lost its edge");
     return buildEdgePath(attachment.from, attachment.to, attachment);
   };
@@ -164,7 +163,7 @@ describe("a bend, as neighbours join the side", () => {
   });
 
   const drawn = (neighbours: number): Point[] => {
-    const attachment = documentEdgeAnchors(design(neighbours), REGISTRY).get("api-db");
+    const attachment = buildEdgeAttachments(design(neighbours), REGISTRY).get("api-db");
     if (!attachment) throw new Error("the fixture lost its edge");
     return buildEdgePath(attachment.from, attachment.to, attachment);
   };
@@ -184,7 +183,7 @@ describe("a bend, as neighbours join the side", () => {
   });
 
   it("keeps the plain stub, so the line reaches the bend without doubling back", () => {
-    const attachment = documentEdgeAnchors(design(2), REGISTRY).get("api-db");
+    const attachment = buildEdgeAttachments(design(2), REGISTRY).get("api-db");
 
     expect(attachment?.fromStub).toBe(ORTHOGONAL_STUB);
   });
@@ -218,7 +217,7 @@ describe("a bend past the stub it now arrives at", () => {
   };
 
   it("draws no segment that doubles back on the one before it", () => {
-    const attachment = documentEdgeAnchors(document, REGISTRY).get("e");
+    const attachment = buildEdgeAttachments(document, REGISTRY).get("e");
     if (!attachment) throw new Error("the fixture lost its edge");
 
     const path = buildEdgePath(attachment.from, attachment.to, attachment);
@@ -239,7 +238,7 @@ describe("a bend past the stub it now arrives at", () => {
   });
 
   it("still walks through the bend", () => {
-    const attachment = documentEdgeAnchors(document, REGISTRY).get("e");
+    const attachment = buildEdgeAttachments(document, REGISTRY).get("e");
 
     expect(attachment?.via).toContainEqual({ x: 200, y: 150 });
   });

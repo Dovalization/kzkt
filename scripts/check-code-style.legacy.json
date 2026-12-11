@@ -388,25 +388,6 @@
       "segmentKey": 1,
       "separation": 1
     },
-    "src/board/edge-anchors.ts": {
-      "across": 2,
-      "along": 3,
-      "alongSide": 1,
-      "asLane": 1,
-      "bandsAround": 1,
-      "beyond": 1,
-      "bucketsAt": 1,
-      "covered": 1,
-      "documentEdgeAnchors": 1,
-      "facing": 1,
-      "keptWaypoints": 1,
-      "lanesNear": 1,
-      "overlapAlong": 1,
-      "pinnedPort": 1,
-      "slotOrder": 1,
-      "throughWaypoints": 1,
-      "withinBounds": 1
-    },
     "src/board/edge-slots.ts": {
       "candidateAnchors": 1,
       "candidateNodeAt": 1,
@@ -1036,8 +1017,8 @@
       "toExtent": 1
     },
     "src/board/edge-anchors.ts": {
-      "pinnedPort": 1,
-      "resolveEdgeAnchors": 1
+      "getPinnedPort": 1,
+      "resolveEdgeAttachments": 1
     },
     "src/board/edge-bends.ts": {
       "getSegmentHandles": 2,

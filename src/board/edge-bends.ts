@@ -1,4 +1,4 @@
-import { keptWaypoints } from "@/board/edge-anchors";
+import { findKeptDeclaredBends } from "@/board/edge-anchors";
 import { buildOffsetPoint, ORTHOGONAL_STUB } from "@/board/edge-geometry";
 
 import type { EdgeAttachment } from "@/board/edge-anchors";
@@ -89,7 +89,7 @@ export const getSegmentHandles = (
    * The path BEFORE `buildEdgePath` dedupes it, which is the only version the index
    * arithmetic below survives.
    *
-   * `throughWaypoints` emits a corner and then the waypoint itself for each one,
+   * `buildPathThrough` emits a corner and then the waypoint itself for each one,
    * after `[from, leaving]` — so the k-th survivor sits at index `2k + 3`. That
    * holds exactly until a turn lands on a point already there and `dedupe` drops
    * it, which is the case its own docstring calls free ("a waypoint already on
@@ -104,7 +104,7 @@ export const getSegmentHandles = (
    */
   const drawn = [attachment.from, leaving, ...(attachment.via ?? []), arriving, attachment.to];
 
-  const surviving = keptWaypoints(
+  const surviving = findKeptDeclaredBends(
     declared,
     leaving,
     attachment.fromSide,
@@ -147,7 +147,7 @@ export const getSegmentHandles = (
    * longest segment and a straight edge's segments are all one stub long.
    *
    * **Between them, a straight run is ONE segment** however many turns lie along
-   * it. `clearTurns` returns a degenerate Z for a straight line — two turns at
+   * it. `getClearBends` returns a degenerate Z for a straight line — two turns at
    * the same point — which cut a 48-unit run into 24, 0 and 24 and sent the tie
    * for longest to whichever came first. The turns inside a run are the router's
    * and are recomputed on the next resolve; only the two ends reach `via`.
@@ -239,7 +239,7 @@ export const getSegmentHandles = (
  * between a bend the user placed and one the router chose, which is the
  * distinction the fixed-side mark exists to draw.
  *
- * A waypoint behind a stub is left out: `keptWaypoints` declines to draw it, so
+ * A waypoint behind a stub is left out: `findKeptDeclaredBends` declines to draw it, so
  * a mark there would sit where the path has no corner. It is still an
  * instruction, and moving the node it hides behind brings both back.
  */
@@ -248,9 +248,13 @@ export const getDrawnBends = (attachment: EdgeAttachment, declared: readonly Poi
 
   const { leaving, arriving } = buildStubEnds(attachment);
 
-  return keptWaypoints(declared, leaving, attachment.fromSide, arriving, attachment.toSide).map(
-    (index) => declared[index] as Point,
-  );
+  return findKeptDeclaredBends(
+    declared,
+    leaving,
+    attachment.fromSide,
+    arriving,
+    attachment.toSide,
+  ).map((index) => declared[index] as Point);
 };
 
 export const withMovedSegment = (
@@ -321,7 +325,7 @@ const isBendBetween = (before: Point, at: Point, after: Point): boolean => {
  * collapse to none rather than to the middle one.
  *
  * It only ever drops a point the path already ignores. A waypoint behind a stub
- * is left alone deliberately — `keptWaypoints` declines to draw it, but it is
+ * is left alone deliberately — `findKeptDeclaredBends` declines to draw it, but it is
  * still an instruction, and moving the node it hides behind brings it back.
  */
 export const findBendingViaPoints = (

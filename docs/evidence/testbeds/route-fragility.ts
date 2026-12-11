@@ -15,7 +15,7 @@
 import { SCENARIOS } from "kzkt/registry/loader";
 
 import { layeredLayout } from "@/board/auto-layout";
-import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { drawnNodeBounds } from "@/board/node-frame";
@@ -45,7 +45,7 @@ const coverage = (design: Design) => {
     const node = design.nodes.find((candidate) => candidate.id === nodeId);
     return { position, component: node ? components.get(node.component) : undefined };
   };
-  const anchors = resolveEdgeAnchors(design, lookup);
+  const anchors = resolveEdgeAttachments(design, lookup);
   const cards = [...positions.values()].map((at) => nodeBounds(at));
   const fulls = [...positions.values()].map((at) => drawnNodeBounds(at));
 
@@ -110,7 +110,7 @@ const perEdge = (design: Design) => {
     const node = design.nodes.find((candidate) => candidate.id === nodeId);
     return { position, component: node ? components.get(node.component) : undefined };
   };
-  const anchors = resolveEdgeAnchors(design, lookup);
+  const anchors = resolveEdgeAttachments(design, lookup);
   const cards = [...positions.values()].map((at) => nodeBounds(at));
 
   return design.edges.flatMap((edge) => {

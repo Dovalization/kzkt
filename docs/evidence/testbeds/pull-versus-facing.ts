@@ -20,7 +20,7 @@
 
 import { loadComponentRegistry } from "kzkt/registry/loader";
 
-import { documentEdgeAnchors } from "@/board/edge-anchors";
+import { buildEdgeAttachments } from "@/board/edge-anchors";
 import { GRID_STEP } from "@/board/grid";
 import { getLandingSpot } from "@/board/grow-node";
 import { NODE_FOOTPRINT } from "@/board/node-geometry";
@@ -47,7 +47,7 @@ const boardWith = (grownAt: Point): Design => ({
 
 /** The side the board picks for the source end, with nothing fixed. */
 const automaticSide = (grownAt: Point): EdgeSide | undefined =>
-  documentEdgeAnchors(boardWith(grownAt), components).get("api-grown")?.fromSide;
+  buildEdgeAttachments(boardWith(grownAt), components).get("api-grown")?.fromSide;
 
 /** `place-node.ts`'s guard, reproduced — the pull is an instruction while the drop agrees. */
 const agreesWithPull = (side: EdgeSide, source: Point, at: Point): boolean => {

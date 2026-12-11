@@ -5,7 +5,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  *
  * **It used to place them, and it placed them wrongly.** `portAnchors` put every
  * `in` on a card's left edge and every `out` on its right, spread along it — and
- * kept saying so in its own docstring for a whole phase after `resolveEdgeAnchors`
+ * kept saying so in its own docstring for a whole phase after `resolveEdgeAttachments`
  * started choosing sides from where the other node sits. Nothing drew through it
  * by the end: it survived as a NAME lookup wearing a geometry function's shape,
  * which is how a stale claim goes unnoticed. `edgeAnchorPoint` and `edgeAnchors`,

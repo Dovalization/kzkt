@@ -1,7 +1,7 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { documentEdgeAnchors } from "@/board/edge-anchors";
+import { buildEdgeAttachments } from "@/board/edge-anchors";
 import { findBendingViaPoints, getSegmentHandles, withMovedSegment } from "@/board/edge-bends";
 import { buildEdgePath, ORTHOGONAL_STUB } from "@/board/edge-geometry";
 import { boardCursor } from "@/board/interaction/hover-target";
@@ -40,7 +40,7 @@ const design = (via?: Point[]): Design => ({
 });
 
 const attachmentIn = (document: Design) => {
-  const attachment = documentEdgeAnchors(document, REGISTRY).get("api-db");
+  const attachment = buildEdgeAttachments(document, REGISTRY).get("api-db");
   if (!attachment) throw new Error("the fixture lost its edge");
   return attachment;
 };
@@ -116,7 +116,7 @@ describe("the segments an edge offers", () => {
 
   it("puts a straight edge's one handle between the stubs, not on one", () => {
     /*
-     * The simplest edge there is, and it was the broken one. `clearTurns` returns
+     * The simplest edge there is, and it was the broken one. `getClearBends` returns
      * a degenerate Z for a straight line — two turns at the same point — so every
      * drawn segment was one stub long, the tie for longest went to the first, and
      * that first is `from → leaving`. The run between the two stub ends is one
@@ -204,7 +204,7 @@ describe("which entry of `via` a corner names", () => {
 
   it("still names it when a declared waypoint was trimmed off the route", () => {
     /*
-     * A waypoint behind the departing stub is dropped by `keptWaypoints`, so
+     * A waypoint behind the departing stub is dropped by `findKeptDeclaredBends`, so
      * the survivors and the declared array stop lining up. Counting positions in
      * the wrong one of those two is the same class of mistake as the off-by-one
      * above, and it only shows on a route somebody has bent past an endpoint.

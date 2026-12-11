@@ -1,4 +1,4 @@
-import { documentEdgeAnchors } from "@/board/edge-anchors";
+import { buildEdgeAttachments } from "@/board/edge-anchors";
 import { isSameRoute } from "@/board/release-route";
 
 import type { Design, EdgeRoute } from "kzkt/design/design";
@@ -49,7 +49,7 @@ export const resetEdgeRoute = (
     ...design,
     routes: Object.fromEntries(Object.entries(design.routes ?? {}).filter(([id]) => id !== edgeId)),
   };
-  const attachment = documentEdgeAnchors(free, components).get(edgeId);
+  const attachment = buildEdgeAttachments(free, components).get(edgeId);
   if (!attachment) return undefined;
 
   const route: EdgeRoute = { from: { side: attachment.fromSide }, to: { side: attachment.toSide } };

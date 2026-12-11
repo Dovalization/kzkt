@@ -27,7 +27,7 @@ import { SCENARIOS } from "kzkt/registry/loader";
 import { tree } from "../../../tests/bench/designs";
 
 import { layeredLayout } from "@/board/auto-layout";
-import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { components } from "@/components/canvas/registry";
@@ -72,7 +72,7 @@ interface Shape {
 
 /** Each edge's drawn line, split into the three things E5 distinguishes. */
 const shapes = (design: Design): Map<string, Shape> => {
-  const anchors = resolveEdgeAnchors(design, lookupIn(design));
+  const anchors = resolveEdgeAttachments(design, lookupIn(design));
 
   return design.edges.reduce<Map<string, Shape>>((byEdge, edge) => {
     const attachment = anchors.get(edge.id);
@@ -195,7 +195,7 @@ for (const [move, n] of [...everyTurn].sort((a, b) => b[1] - a[1])) {
  * off-centre a fan sits, per busy side, in world units.
  */
 const offCentre = (design: Design): number[] => {
-  const anchors = resolveEdgeAnchors(design, lookupIn(design));
+  const anchors = resolveEdgeAttachments(design, lookupIn(design));
   const positions = resolvePositions(design);
   const bySide = new Map<string, number[]>();
 

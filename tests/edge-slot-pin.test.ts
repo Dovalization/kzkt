@@ -2,7 +2,7 @@ import { DesignDocument, fromDesignDocument, toDesignDocument } from "kzkt/desig
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { candidateSlots } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
@@ -51,7 +51,7 @@ const lookupIn = (document: Design): EndpointLookup => {
 };
 
 const anchorOf = (document: Design, end: "from" | "to") => {
-  const attachment = resolveEdgeAnchors(document, lookupIn(document)).get("api-db");
+  const attachment = resolveEdgeAttachments(document, lookupIn(document)).get("api-db");
   if (!attachment) throw new Error("the fixture lost its edge");
   return attachment[end];
 };

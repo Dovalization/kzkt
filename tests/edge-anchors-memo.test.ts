@@ -1,12 +1,12 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { documentEdgeAnchors } from "@/board/edge-anchors";
+import { buildEdgeAttachments } from "@/board/edge-anchors";
 
 import type { Design } from "kzkt/design/design";
 
 /**
- * That `documentEdgeAnchors` remembers, and that remembering is safe.
+ * That `buildEdgeAttachments` remembers, and that remembering is safe.
  *
  * It exists because `pickAt` runs on `pointermove` with no throttle and was
  * recomputing every anchor in the design each time — 29.8ms per move on 201
@@ -47,13 +47,13 @@ const chain = () =>
     ],
   );
 
-describe("documentEdgeAnchors", () => {
+describe("buildEdgeAttachments", () => {
   it("hands the same design the same map, rather than an equal one", () => {
     const held = chain();
 
     // Identity, not deep equality: an equal map recomputed each time would pass
     // a `toEqual` and would be the bug this exists to remove.
-    expect(documentEdgeAnchors(held, components)).toBe(documentEdgeAnchors(held, components));
+    expect(buildEdgeAttachments(held, components)).toBe(buildEdgeAttachments(held, components));
   });
 
   it("answers a different design separately", () => {
@@ -72,11 +72,11 @@ describe("documentEdgeAnchors", () => {
       ],
     );
 
-    expect([...documentEdgeAnchors(two, components).keys()].sort()).toEqual([
+    expect([...buildEdgeAttachments(two, components).keys()].sort()).toEqual([
       "api-db",
       "client-api",
     ]);
-    expect([...documentEdgeAnchors(three, components).keys()].sort()).toEqual([
+    expect([...buildEdgeAttachments(three, components).keys()].sort()).toEqual([
       "api-cache",
       "api-db",
       "client-api",
@@ -85,7 +85,7 @@ describe("documentEdgeAnchors", () => {
 
   it("re-answers an edited design, because an edit is a new object", () => {
     const before = chain();
-    const anchors = documentEdgeAnchors(before, components);
+    const anchors = buildEdgeAttachments(before, components);
 
     // What a `Command` produces: the same content plus one edge, as a new value.
     const after: Design = {
@@ -96,7 +96,7 @@ describe("documentEdgeAnchors", () => {
       ],
     };
 
-    expect(documentEdgeAnchors(after, components)).not.toBe(anchors);
-    expect(documentEdgeAnchors(after, components).has("db-client")).toBe(true);
+    expect(buildEdgeAttachments(after, components)).not.toBe(anchors);
+    expect(buildEdgeAttachments(after, components).has("db-client")).toBe(true);
   });
 });

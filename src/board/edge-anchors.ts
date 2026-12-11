@@ -17,7 +17,7 @@ import {
 
 import type { EdgeEndpoint } from "./edge-geometry";
 import type { Point, WorldRect } from "./projection";
-import type { Design, Edge, EdgeRoute } from "kzkt/design/design";
+import type { Design, Edge, EdgeRoute, EdgeSide } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
 /** The same lookup `edgeAnchors` takes, so every caller already holds one. */
@@ -27,7 +27,8 @@ export type EndpointLookup = (nodeId: string) => EdgeEndpoint | undefined;
  * Whether a route carries a bend — one predicate, where there were four spellings, one
  * of them `isFixed`, the word ADR-037 had given to an END.
  */
-export const hasBend = (route: EdgeRoute | undefined): boolean => (route?.via?.length ?? 0) > 0;
+export const hasDeclaredBends = (route: EdgeRoute | undefined): boolean =>
+  (route?.via?.length ?? 0) > 0;
 
 /**
  * Where each edge meets each card, and which way it leaves.
@@ -39,12 +40,10 @@ export const hasBend = (route: EdgeRoute | undefined): boolean => (route?.via?.l
  * neighbours.
  */
 
-export type Side = "top" | "right" | "bottom" | "left";
-
 /** Which side each end of an edge leaves and arrives on. */
 export interface EdgeSides {
-  fromSide: Side;
-  toSide: Side;
+  fromSide: EdgeSide;
+  toSide: EdgeSide;
   /**
    * The turns between the two stubs, chosen with every card in view.
    *
@@ -138,7 +137,7 @@ export interface EdgeAttachment extends EdgeSides {
  * corpus clear of both cards and bands. The 55 had been written off twice as
  * stub length near the anchors that no spacing could remove — it was this.
  */
-const facing = (from: Point, towards: Point): Side => {
+const getFacingSide = (from: Point, towards: Point): EdgeSide => {
   const dx = towards.x - from.x;
   // World y grows toward the top of the screen, so a target with greater y is
   // above and wants the `top` side.
@@ -150,10 +149,10 @@ const facing = (from: Point, towards: Point): Side => {
   if (!isStacked) return dx > 0 ? "right" : "left";
   if (!isSideBySide) return dy > 0 ? "top" : "bottom";
 
-  const reach: Record<Side, number> = { right: dx, left: -dx, top: dy, bottom: -dy };
+  const distanceBySide: Record<EdgeSide, number> = { right: dx, left: -dx, top: dy, bottom: -dy };
 
-  return (["right", "left", "top", "bottom"] as Side[]).reduce((best, side) =>
-    reach[side] > reach[best] ? side : best,
+  return (["right", "left", "top", "bottom"] as EdgeSide[]).reduce((best, side) =>
+    distanceBySide[side] > distanceBySide[best] ? side : best,
   );
 };
 
@@ -161,7 +160,7 @@ interface Claim {
   edgeId: string;
   end: "from" | "to";
   nodeId: string;
-  side: Side;
+  side: EdgeSide;
   /** Where the OTHER end of this edge is, which is what orders the slots. */
   towards: Point;
 }
@@ -171,7 +170,7 @@ interface Claim {
  *
  * **A port carries one direction; a side carries as many as it likes.** The
  * exclusivity is real and it needs no bookkeeping, because a port IS a slot and
- * `resolveEdgeAnchors` derives a distinct one per edge — an arrival and a
+ * `resolveEdgeAttachments` derives a distinct one per edge — an arrival and a
  * departure sharing a side simply land at different fractions along it.
  *
  * It was enforced a side at a time and that was the wrong grain. A card whose
@@ -179,8 +178,8 @@ interface Claim {
  * arriving edge was pushed onto a horizontal side and had to travel around to
  * reach it — a detour to honour a constraint that was never about sides.
  */
-export const claimSides = (design: Design, lookup: EndpointLookup): Claim[] => {
-  const claim = (
+export const buildSideClaims = (design: Design, lookup: EndpointLookup): Claim[] => {
+  const getSideClaim = (
     edge: Edge,
     end: "from" | "to",
     nodeId: string,
@@ -202,7 +201,7 @@ export const claimSides = (design: Design, lookup: EndpointLookup): Claim[] => {
      * precisely for the cases the generator gets wrong. A fixed side that produces a
      * questionable shape is a rule's business, not this function's; invariant 7.
      */
-    const fixed = design.routes?.[edge.id]?.[end]?.side;
+    const pinnedSide = design.routes?.[edge.id]?.[end]?.side;
 
     // `towards` is the far node, bend or no bend: which face an edge leaves by is a
     // fact about the two cards, and where along that face is ordered by the same.
@@ -210,14 +209,14 @@ export const claimSides = (design: Design, lookup: EndpointLookup): Claim[] => {
       edgeId: edge.id,
       end,
       nodeId,
-      side: fixed ?? facing(at, towards),
+      side: pinnedSide ?? getFacingSide(at, towards),
       towards,
     };
   };
 
   return design.edges.flatMap((edge) => {
-    const from = claim(edge, "from", edge.from.node, edge.to.node);
-    const to = claim(edge, "to", edge.to.node, edge.from.node);
+    const from = getSideClaim(edge, "from", edge.from.node, edge.to.node);
+    const to = getSideClaim(edge, "to", edge.to.node, edge.from.node);
 
     return from && to ? [from, to] : [];
   });
@@ -261,14 +260,14 @@ export const claimSides = (design: Design, lookup: EndpointLookup): Claim[] => {
  * port lost its whole bend and drew as though nobody had bent it. Nothing
  * caught it because every route the layout writes runs between left and right.
  */
-export const keptWaypoints = (
+export const findKeptDeclaredBends = (
   declared: readonly Point[],
   leaving: Point,
-  fromSide: Side,
+  fromSide: EdgeSide,
   arriving: Point,
-  toSide: Side,
+  toSide: EdgeSide,
 ): number[] => {
-  const beyond = (point: Point, at: Point, side: Side): boolean =>
+  const isBeyond = (point: Point, at: Point, side: EdgeSide): boolean =>
     side === "left"
       ? point.x > at.x
       : side === "right"
@@ -279,7 +278,9 @@ export const keptWaypoints = (
 
   return declared.reduce<number[]>(
     (kept, point, index) =>
-      beyond(point, arriving, toSide) || beyond(point, leaving, fromSide) ? kept : [...kept, index],
+      isBeyond(point, arriving, toSide) || isBeyond(point, leaving, fromSide)
+        ? kept
+        : [...kept, index],
     [],
   );
 };
@@ -299,30 +300,29 @@ export const keptWaypoints = (
  * corpus's busy sides have that shape, and one of them drew the crossing.
  * scope-slot-control §5.
  */
-const slotOrder =
-  (side: Side, centre: Point) =>
+const buildPortOffsetComparator =
+  (side: EdgeSide, centre: Point) =>
   (left: Claim, right: Claim): number => {
-    const isHorizontalSide = side === "top" || side === "bottom";
-    const along = (point: Point): number => (isHorizontalSide ? point.x : point.y);
-    const across = (point: Point): number =>
-      Math.abs(isHorizontalSide ? point.y - centre.y : point.x - centre.x);
+    const getAlongCoordinate = (point: Point): number => (isTopOrBottom(side) ? point.x : point.y);
+    const getAcrossDistance = (point: Point): number =>
+      Math.abs(isTopOrBottom(side) ? point.y - centre.y : point.x - centre.x);
 
-    const byRow = along(left.towards) - along(right.towards);
+    const byRow = getAlongCoordinate(left.towards) - getAlongCoordinate(right.towards);
     if (byRow !== 0) return byRow;
 
     // Below or left of the card the nearer one takes the low slot; above or
     // right of it, the high one.
-    const heading = Math.sign(along(left.towards) - along(centre));
-    const byTurn = across(left.towards) - across(right.towards);
+    const heading = Math.sign(getAlongCoordinate(left.towards) - getAlongCoordinate(centre));
+    const byTurn = getAcrossDistance(left.towards) - getAcrossDistance(right.towards);
 
     return heading > 0 ? -byTurn : byTurn;
   };
 
-export function resolveEdgeAnchors(
+export function resolveEdgeAttachments(
   design: Design,
   lookup: EndpointLookup,
 ): Map<string, EdgeAttachment> {
-  const claims = claimSides(design, lookup);
+  const claims = buildSideClaims(design, lookup);
 
   const bySide = claims.reduce<Map<string, Claim[]>>((grouped, entry) => {
     const key = `${entry.nodeId}:${entry.side}`;
@@ -330,18 +330,20 @@ export function resolveEdgeAnchors(
   }, new Map());
 
   const placed = new Map<string, Point>();
-  const standoff = new Map<string, number>();
+  const stubLengthByEnd = new Map<string, number>();
 
   bySide.forEach((sharing, key) => {
     const first = sharing[0];
     const side = first?.side ?? "right";
     const centre = first ? lookup(first.nodeId)?.position : undefined;
-    const ordered = centre ? [...sharing].sort(slotOrder(side, centre)) : [...sharing];
+    const ordered = centre
+      ? [...sharing].sort(buildPortOffsetComparator(side, centre))
+      : [...sharing];
 
     const box = centre ? nodeBounds(centre) : undefined;
-    const isVerticalSide = side === "left" || side === "right";
+    const isLeftOrRight = side === "left" || side === "right";
     const span = box
-      ? isVerticalSide
+      ? isLeftOrRight
         ? { low: box.minY + PORT_INSET, high: box.maxY - PORT_INSET }
         : { low: box.minX + PORT_INSET, high: box.maxX - PORT_INSET }
       : { low: 0, high: 0 };
@@ -361,11 +363,11 @@ export function resolveEdgeAnchors(
      * of a side; `buildAlignedOffsets` rounds the ask onto a fixed lattice instead, so the ports
      * stay a grid step apart and hold still when a neighbour arrives.
      */
-    const alongSide = (point: Point): number => (isVerticalSide ? point.y : point.x);
+    const getAlongSideCoordinate = (point: Point): number => (isLeftOrRight ? point.y : point.x);
     const midpoint = (claim: Claim): number =>
       centre === undefined
-        ? alongSide(claim.towards)
-        : (alongSide(centre) + alongSide(claim.towards)) / 2;
+        ? getAlongSideCoordinate(claim.towards)
+        : (getAlongSideCoordinate(centre) + getAlongSideCoordinate(claim.towards)) / 2;
 
     /*
      * The port each end was PINNED to, where the user named one.
@@ -375,14 +377,14 @@ export function resolveEdgeAnchors(
      * is not in. `design.ts` says a slot cannot be written without a side for the same
      * reason.
      */
-    const pinnedPort = (claim: Claim): number | undefined => {
+    const getPinnedPort = (claim: Claim): number | undefined => {
       const end = design.routes?.[claim.edgeId]?.[claim.end];
       if (!end || end.side !== claim.side || end.slot === undefined) return undefined;
 
       return getLatticeIndex(span, claim.side, end.slot);
     };
 
-    const slots = buildAlignedOffsets(span, ordered.map(midpoint), ordered.map(pinnedPort));
+    const slots = buildAlignedOffsets(span, ordered.map(midpoint), ordered.map(getPinnedPort));
 
     ordered.forEach((entry, index) => {
       const at = lookup(entry.nodeId)?.position;
@@ -397,7 +399,7 @@ export function resolveEdgeAnchors(
        *
        * **Except for an edge somebody bent, which keeps the plain stub.** A
        * nested stub grows when a neighbour sorts ahead on the side, and
-       * `keptWaypoints` then drops every waypoint the longer stub has overtaken:
+       * `findKeptDeclaredBends` then drops every waypoint the longer stub has overtaken:
        * a bend 36 units out survived alone and vanished the moment a second edge
        * joined the side, with the document unchanged. The nesting exists for
        * edges the router shapes; a bent edge's shape is already decided, it is
@@ -407,9 +409,9 @@ export function resolveEdgeAnchors(
        * growing reversal and no crossing the nesting would have prevented.
        * the bend-survival testbed.
        */
-      standoff.set(
+      stubLengthByEnd.set(
         `${entry.edgeId}:${entry.end}`,
-        hasBend(design.routes?.[entry.edgeId])
+        hasDeclaredBends(design.routes?.[entry.edgeId])
           ? ORTHOGONAL_STUB
           : ORTHOGONAL_STUB + index * STUB_PITCH,
       );
@@ -426,7 +428,7 @@ export function resolveEdgeAnchors(
    * avoid it. That is true of the stubs and false of the segment between them: an
    * edge arriving on a card's left, from a source directly above it, dropped
    * through the whole card and turned back out to reach its own anchor. The
-   * stubs cost nothing to include, because `overlapAlong` measures a segment
+   * stubs cost nothing to include, because `getOverlapAlong` measures a segment
    * leaving a boundary as zero overlap — so only the segment is ever scored, which
    * is the part that could have gone elsewhere.
    */
@@ -448,7 +450,7 @@ export function resolveEdgeAnchors(
    * instead would move every route on the board the moment the traffic slider
    * made a badge appear.
    */
-  const bandByNode = new Map(
+  const extentByNode = new Map(
     design.nodes.flatMap((node) => {
       const at = lookup(node.id)?.position;
       return at ? [[node.id, drawnNodeBounds(at)] as const] : [];
@@ -464,8 +466,8 @@ export function resolveEdgeAnchors(
    * being attached, and it made every one-bend route score worse than a
    * two-bend one that hugged the card instead. Other nodes' bands still count.
    */
-  const bandsAround = (edge: Edge): WorldRect[] =>
-    [...bandByNode].flatMap(([nodeId, box]) =>
+  const buildExtentsAround = (edge: Edge): WorldRect[] =>
+    [...extentByNode].flatMap(([nodeId, box]) =>
       nodeId === edge.from.node || nodeId === edge.to.node ? [] : [box],
     );
 
@@ -474,7 +476,7 @@ export function resolveEdgeAnchors(
    * per edge over a list as long as the design — which was O(E squared) on a
    * function the pointer path calls.
    */
-  const sideByEnd = claims.reduce<Map<string, Side>>(
+  const sideByEnd = claims.reduce<Map<string, EdgeSide>>(
     (sides, claim) => sides.set(`${claim.edgeId}:${claim.end}`, claim.side),
     new Map(),
   );
@@ -490,7 +492,7 @@ export function resolveEdgeAnchors(
    * file format, and until now was read by nothing — the field existed and the
    * board drew as though it did not. It is what `layeredLayout` writes for an
    * edge it had to subdivide, and it is the one thing that can put a line
-   * somewhere the router has no freedom to reach: `clearTurns` searches a single
+   * somewhere the router has no freedom to reach: `getClearBends` searches a single
    * coordinate, so two nodes on the same row give it no way around whatever sits
    * between them.
    *
@@ -499,18 +501,18 @@ export function resolveEdgeAnchors(
    * and then turning onto it. `dedupe` in `buildEdgePath` removes the turns that land
    * on a point already there, so a waypoint already on the path costs nothing.
    */
-  const throughWaypoints = (
+  const buildPathThrough = (
     leaving: Point,
-    fromSide: Side,
+    fromSide: EdgeSide,
     declared: readonly Point[],
     arriving: Point,
-    toSide: Side,
+    toSide: EdgeSide,
   ): Point[] => {
-    const waypoints = keptWaypoints(declared, leaving, fromSide, arriving, toSide).map(
+    const declaredBends = findKeptDeclaredBends(declared, leaving, fromSide, arriving, toSide).map(
       (index) => declared[index] as Point,
     );
 
-    const walked = waypoints.reduce<{ at: Point; isHorizontal: boolean; turns: Point[] }>(
+    const walked = declaredBends.reduce<{ at: Point; isHorizontal: boolean; turns: Point[] }>(
       ({ at, isHorizontal, turns }, waypoint) => ({
         at: waypoint,
         isHorizontal: !isHorizontal,
@@ -535,11 +537,11 @@ export function resolveEdgeAnchors(
      * (ADR-039), so the case is reachable from the board rather than only from a file.
      */
     const corner = walked.turns.at(-2);
-    const along = (point: Point): number => (walked.isHorizontal ? point.x : point.y);
+    const getAlongCoordinate = (point: Point): number => (walked.isHorizontal ? point.x : point.y);
     const isReversing =
       corner !== undefined &&
-      Math.sign(along(arriving) - along(walked.at)) ===
-        -Math.sign(along(walked.at) - along(corner));
+      Math.sign(getAlongCoordinate(arriving) - getAlongCoordinate(walked.at)) ===
+        -Math.sign(getAlongCoordinate(walked.at) - getAlongCoordinate(corner));
     const isClosingOnFreeAxis = walked.isHorizontal !== isReversing;
 
     return [
@@ -548,7 +550,7 @@ export function resolveEdgeAnchors(
     ];
   };
 
-  const isBent = (edge: Edge): boolean => hasBend(design.routes?.[edge.id]);
+  const isBent = (edge: Edge): boolean => hasDeclaredBends(design.routes?.[edge.id]);
 
   /*
    * The edges with nowhere else to go, FIRST.
@@ -578,22 +580,22 @@ export function resolveEdgeAnchors(
     const toSide = sideByEnd.get(`${edge.id}:to`);
     if (!from || !to || !fromSide || !toSide) return attachments;
 
-    const fromStub = standoff.get(`${edge.id}:from`) ?? ORTHOGONAL_STUB;
-    const toStub = standoff.get(`${edge.id}:to`) ?? ORTHOGONAL_STUB;
+    const fromStub = stubLengthByEnd.get(`${edge.id}:from`) ?? ORTHOGONAL_STUB;
+    const toStub = stubLengthByEnd.get(`${edge.id}:to`) ?? ORTHOGONAL_STUB;
     const leaving = buildOffsetPoint(from, fromSide, fromStub);
     const arriving = buildOffsetPoint(to, toSide, toStub);
-    const waypoints = design.routes?.[edge.id]?.via;
+    const declaredBends = design.routes?.[edge.id]?.via;
     const via =
-      waypoints && waypoints.length > 0
-        ? throughWaypoints(leaving, fromSide, waypoints, arriving, toSide)
-        : clearTurns(
+      declaredBends && declaredBends.length > 0
+        ? buildPathThrough(leaving, fromSide, declaredBends, arriving, toSide)
+        : getClearBends(
             from,
             fromSide,
             to,
             toSide,
             { from: fromStub, to: toStub },
             cards,
-            bandsAround(edge),
+            buildExtentsAround(edge),
             lanes,
           );
 
@@ -608,7 +610,7 @@ export function resolveEdgeAnchors(
 }
 
 /** How much of a segment a rectangle covers, in world units along that segment. */
-const overlapAlong = (from: Point, to: Point, box: WorldRect): number => {
+const getOverlapAlong = (from: Point, to: Point, box: WorldRect): number => {
   const isHorizontal = Math.abs(to.x - from.x) >= Math.abs(to.y - from.y);
   const along = isHorizontal ? [from.x, to.x] : [from.y, to.y];
   const across = isHorizontal ? from.y : from.x;
@@ -645,7 +647,7 @@ const STUB_PITCH = LANE_PITCH;
  * room to spare — the point being that this family only earns its place when it
  * can reach PAST whatever the Z was stuck on.
  */
-const CROSS_REACH = 12;
+const MAX_CROSS_LANE_STEPS = 12;
 
 /**
  * What a candidate costs, worst kind of collision first.
@@ -707,18 +709,18 @@ interface Lanes {
   vertical: Map<number, WorldRect[]>;
 }
 
-const isSegmentHorizontal = (from: Point, to: Point): boolean =>
+const isHorizontal = (from: Point, to: Point): boolean =>
   Math.abs(to.x - from.x) >= Math.abs(to.y - from.y);
 
-/** A committed segment as a thin box, which is what lets `overlapAlong` score it. */
-const asLane = (from: Point, to: Point): { across: number; box: WorldRect } => {
-  const isHorizontal = isSegmentHorizontal(from, to);
-  const across = isHorizontal ? from.y : from.x;
+/** A committed segment as a thin box, which is what lets `getOverlapAlong` score it. */
+const toLane = (from: Point, to: Point): { across: number; box: WorldRect } => {
+  const isHorizontalSegment = isHorizontal(from, to);
+  const across = isHorizontalSegment ? from.y : from.x;
   const half = LANE_PITCH / 2;
 
   return {
     across,
-    box: isHorizontal
+    box: isHorizontalSegment
       ? {
           minX: Math.min(from.x, to.x),
           maxX: Math.max(from.x, to.x),
@@ -735,7 +737,7 @@ const asLane = (from: Point, to: Point): { across: number; box: WorldRect } => {
 };
 
 /** The three buckets a segment at this coordinate could collide in. */
-const bucketsAt = (across: number): number[] => {
+const getBucketsAt = (across: number): number[] => {
   const bucket = Math.round(across / LANE_PITCH);
   return [bucket - 1, bucket, bucket + 1];
 };
@@ -743,19 +745,21 @@ const bucketsAt = (across: number): number[] => {
 const claimLane = (lanes: Lanes, from: Point, to: Point): void => {
   if (from.x === to.x && from.y === to.y) return;
 
-  const { across, box } = asLane(from, to);
-  const side = isSegmentHorizontal(from, to) ? lanes.horizontal : lanes.vertical;
+  const { across, box } = toLane(from, to);
+  const side = isHorizontal(from, to) ? lanes.horizontal : lanes.vertical;
   const bucket = Math.round(across / LANE_PITCH);
 
   side.set(bucket, [...(side.get(bucket) ?? []), box]);
 };
 
 /** Every committed segment this one could lie along. */
-const lanesNear = (lanes: Lanes, from: Point, to: Point): WorldRect[] => {
-  const isHorizontal = isSegmentHorizontal(from, to);
-  const side = isHorizontal ? lanes.horizontal : lanes.vertical;
+const findLanesNear = (lanes: Lanes, from: Point, to: Point): WorldRect[] => {
+  const isHorizontalSegment = isHorizontal(from, to);
+  const side = isHorizontalSegment ? lanes.horizontal : lanes.vertical;
 
-  return bucketsAt(isHorizontal ? from.y : from.x).flatMap((bucket) => side.get(bucket) ?? []);
+  return getBucketsAt(isHorizontalSegment ? from.y : from.x).flatMap(
+    (bucket) => side.get(bucket) ?? [],
+  );
 };
 
 /**
@@ -778,11 +782,11 @@ const lanesNear = (lanes: Lanes, from: Point, to: Point): WorldRect[] => {
  * nothing is clear, and "take the first candidate" then parks the line
  * somewhere absurd. Least-covered degrades into a near miss instead.
  */
-const clearTurns = (
+const getClearBends = (
   from: Point,
-  fromSide: Side,
+  fromSide: EdgeSide,
   to: Point,
-  toSide: Side,
+  toSide: EdgeSide,
   stubs: { from: number; to: number },
   obstacles: readonly WorldRect[],
   bands: readonly WorldRect[],
@@ -791,15 +795,15 @@ const clearTurns = (
   const leaving = buildOffsetPoint(from, fromSide, stubs.from);
   const arriving = buildOffsetPoint(to, toSide, stubs.to);
   const isOnVerticalAxis = isTopOrBottom(fromSide);
-  const along = (point: Point): number => (isOnVerticalAxis ? point.y : point.x);
+  const getAlongCoordinate = (point: Point): number => (isOnVerticalAxis ? point.y : point.x);
 
   const sumOver = (from: Point, to: Point, boxes: readonly WorldRect[]): number =>
-    boxes.reduce((total, box) => total + overlapAlong(from, to, box), 0);
+    boxes.reduce((total, box) => total + getOverlapAlong(from, to, box), 0);
 
-  const covered = (
+  const buildCoverage = (
     turns: Point[],
     nearCards: readonly WorldRect[],
-    nearBands: readonly WorldRect[],
+    nearExtents: readonly WorldRect[],
   ): Coverage =>
     [leaving, ...turns, arriving].reduce<Coverage>(
       (total, point, index, path) => {
@@ -808,8 +812,8 @@ const clearTurns = (
 
         return {
           card: total.card + sumOver(previous, point, nearCards),
-          band: total.band + sumOver(previous, point, nearBands),
-          lane: total.lane + sumOver(previous, point, lanesNear(lanes, previous, point)),
+          band: total.band + sumOver(previous, point, nearExtents),
+          lane: total.lane + sumOver(previous, point, findLanesNear(lanes, previous, point)),
         };
       },
       { card: 0, band: 0, lane: 0 },
@@ -818,8 +822,8 @@ const clearTurns = (
   // The expected shape first, so it wins whenever nothing is in the way and ties
   // go to it: the midpoint for a Z, the plain corner for the other pair.
   const isSameAxis = isTopOrBottom(fromSide) === isTopOrBottom(toSide);
-  const spread = buildBendCandidates(along(leaving), along(arriving));
-  const candidates = isSameAxis ? spread : [along(arriving), ...spread];
+  const spread = buildBendCandidates(getAlongCoordinate(leaving), getAlongCoordinate(arriving));
+  const candidates = isSameAxis ? spread : [getAlongCoordinate(arriving), ...spread];
 
   /*
    * The same Z, turned onto the other axis — and it is the whole of the repair
@@ -842,10 +846,14 @@ const clearTurns = (
    * anchors on one row its span is zero, and it falls back to four stubs, which
    * does not clear a card that is 120 tall before its name and marks.
    */
-  const across = (point: Point): number => (isOnVerticalAxis ? point.x : point.y);
+  const getAcrossCoordinate = (point: Point): number => (isOnVerticalAxis ? point.x : point.y);
   const crossing = isSameAxis
-    ? Array.from({ length: CROSS_REACH * 2 + 1 }, (_, index) => index - CROSS_REACH).map(
-        (steps) => (across(leaving) + across(arriving)) / 2 + steps * LANE_PITCH,
+    ? Array.from(
+        { length: MAX_CROSS_LANE_STEPS * 2 + 1 },
+        (_, index) => index - MAX_CROSS_LANE_STEPS,
+      ).map(
+        (steps) =>
+          (getAcrossCoordinate(leaving) + getAcrossCoordinate(arriving)) / 2 + steps * LANE_PITCH,
       )
     : [];
 
@@ -859,7 +867,7 @@ const clearTurns = (
    * board.
    *
    * Scoring is ten candidate routes over three segments each, so an unfiltered
-   * `obstacles` costs thirty `overlapAlong` calls per card per edge — over a
+   * `obstacles` costs thirty `getOverlapAlong` calls per card per edge — over a
    * million of them on a 200-node design. The cheap half of that work is a
    * rectangle comparison and the expensive half is the overlap arithmetic, so
    * narrowing first turns O(E x N) expensive into O(E x N) cheap plus
@@ -884,16 +892,19 @@ const clearTurns = (
     minY: Math.min(...points.map((point) => point.y)),
     maxY: Math.max(...points.map((point) => point.y)),
   };
-  const withinBounds = (box: WorldRect): boolean =>
+  const overlapsBounds = (box: WorldRect): boolean =>
     box.maxX >= bounds.minX &&
     box.minX <= bounds.maxX &&
     box.maxY >= bounds.minY &&
     box.minY <= bounds.maxY;
 
-  const nearCards = obstacles.filter(withinBounds);
-  const nearBands = bands.filter(withinBounds);
+  const nearCards = obstacles.filter(overlapsBounds);
+  const nearExtents = bands.filter(overlapsBounds);
 
-  const scored = routes.map((turns) => ({ turns, covered: covered(turns, nearCards, nearBands) }));
+  const scored = routes.map((turns) => ({
+    turns,
+    covered: buildCoverage(turns, nearCards, nearExtents),
+  }));
 
   // Strictly better, so a tie keeps the earlier candidate — which is what puts
   // the expected shape first in the list and lets it win when nothing is in the way.
@@ -916,7 +927,7 @@ const clearTurns = (
  * identity is exactly the right key. One computation per edit rather than one
  * per pointer event.
  *
- * Separate from `resolveEdgeAnchors` rather than replacing it, because the
+ * Separate from `resolveEdgeAttachments` rather than replacing it, because the
  * RENDERER's lookup is not derivable this way: `edge-labels` reads a live
  * position off each renderable, which is what a node being dragged actually
  * sits at and is not what `resolvePositions` would say. Memoising that on the
@@ -925,20 +936,20 @@ const clearTurns = (
  * `components` is compared because nothing stops a second registry, and the
  * guard costs one reference check.
  */
-const anchorsByDesign = new WeakMap<
+const attachmentsByDesign = new WeakMap<
   Design,
   { components: ReadonlyMap<string, ComponentDefinition>; anchors: Map<string, EdgeAttachment> }
 >();
 
-export const documentEdgeAnchors = (
+export const buildEdgeAttachments = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): Map<string, EdgeAttachment> => {
-  const cached = anchorsByDesign.get(design);
+  const cached = attachmentsByDesign.get(design);
   if (cached && cached.components === components) return cached.anchors;
 
   const positions = resolvePositions(design);
-  const anchors = resolveEdgeAnchors(design, (nodeId) => {
+  const anchors = resolveEdgeAttachments(design, (nodeId) => {
     const position = positions.get(nodeId);
     if (!position) return undefined;
 
@@ -946,7 +957,7 @@ export const documentEdgeAnchors = (
     return { position, component: node ? components.get(node.component) : undefined };
   });
 
-  anchorsByDesign.set(design, { components, anchors });
+  attachmentsByDesign.set(design, { components, anchors });
 
   return anchors;
 };

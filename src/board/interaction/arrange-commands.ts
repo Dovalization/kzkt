@@ -1,5 +1,5 @@
 import { buildFlowArrangement } from "@/board/arrange";
-import { documentEdgeAnchors } from "@/board/edge-anchors";
+import { buildEdgeAttachments } from "@/board/edge-anchors";
 import { movesTo } from "@/board/interaction/move-command";
 import { isSameRoute } from "@/board/release-route";
 
@@ -83,7 +83,7 @@ export const arrangeCommands = (
     },
     routes: { ...design.routes, ...Object.fromEntries(kept) },
   };
-  const anchors = documentEdgeAnchors(arranged, components);
+  const anchors = buildEdgeAttachments(arranged, components);
 
   const routeCommands = design.edges.flatMap<Command>((edge) => {
     const route = kept.get(edge.id);

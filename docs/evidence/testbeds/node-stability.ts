@@ -15,7 +15,7 @@ import { SCENARIOS } from "kzkt/registry/loader";
 
 import { buildFlowArrangement } from "@/board/arrange";
 import { layeredLayout } from "@/board/auto-layout";
-import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { GRID_STEP, SNAP_STEPS, snapPoint } from "@/board/grid";
 import { getLandingSpot } from "@/board/grow-node";
@@ -174,7 +174,7 @@ console.log(
 );
 
 const cardCut = (design: Design): number => {
-  const anchors = resolveEdgeAnchors(design, lookupIn(design));
+  const anchors = resolveEdgeAttachments(design, lookupIn(design));
   const cards = [...resolvePositions(design).values()].map((at) => nodeBounds(at));
 
   return design.edges.reduce((total, edge) => {

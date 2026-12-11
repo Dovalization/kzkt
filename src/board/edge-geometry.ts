@@ -1,5 +1,6 @@
-import type { EdgeSides, Side } from "./edge-anchors";
+import type { EdgeSides } from "./edge-anchors";
 import type { Point, WorldRect } from "./projection";
+import type { EdgeSide } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
@@ -29,7 +30,7 @@ export interface EdgeEndpoint {
  *
  * **The old anchoring path went too.** `edgeAnchorPoint` and `edgeAnchors` put
  * every `in` on a card's left edge and every `out` on its right;
- * `resolveEdgeAnchors` has chosen sides from where the other node sits since
+ * `resolveEdgeAttachments` has chosen sides from where the other node sits since
  * Phase 45, so both were dead in `src` and reachable only from a test — which
  * was therefore fixing a shape the board does not draw. Phase 45
  */
@@ -47,7 +48,7 @@ export const ORTHOGONAL_STUB = 24;
  * waypoints later insert points here rather than needing a fifth derivation.
  *
  * The sides decide the elbow: two stubs on one axis meet in a Z, two on different
- * axes meet at one corner. `resolveEdgeAnchors` chooses the sides and the turns
+ * axes meet at one corner. `resolveEdgeAttachments` chooses the sides and the turns
  * between them; this only walks what it is handed.
  */
 export const buildEdgePath = (start: Point, end: Point, sides?: EdgeSides): Point[] => {
@@ -63,7 +64,7 @@ export const buildEdgePath = (start: Point, end: Point, sides?: EdgeSides): Poin
   /*
    * The turns come from the ROUTER when it has thought about them.
    *
-   * `resolveEdgeAnchors` knows where every card is and picks a middle segment that
+   * `resolveEdgeAttachments` knows where every card is and picks a middle segment that
    * clears them; this function knows only two points and two sides. When it is
    * asked without a route — a story, a test, a span with no design behind it —
    * it falls back to the obvious turns, which are right whenever nothing is in
@@ -75,19 +76,19 @@ export const buildEdgePath = (start: Point, end: Point, sides?: EdgeSides): Poin
 };
 
 /** Which way a side points out of its card. */
-const OUTWARD: Record<Side, Point> = {
+const OUTWARD: Record<EdgeSide, Point> = {
   top: { x: 0, y: 1 },
   bottom: { x: 0, y: -1 },
   left: { x: -1, y: 0 },
   right: { x: 1, y: 0 },
 };
 
-export const buildOffsetPoint = (from: Point, side: Side, distance: number): Point => ({
+export const buildOffsetPoint = (from: Point, side: EdgeSide, distance: number): Point => ({
   x: from.x + OUTWARD[side].x * distance,
   y: from.y + OUTWARD[side].y * distance,
 });
 
-export const isTopOrBottom = (side: Side): boolean => side === "top" || side === "bottom";
+export const isTopOrBottom = (side: EdgeSide): boolean => side === "top" || side === "bottom";
 
 /**
  * The turns between two stubs, given the axis each one is travelling on.
@@ -99,7 +100,12 @@ export const isTopOrBottom = (side: Side): boolean => side === "top" || side ===
  * does not try to solve: Phase 45 keeps lane assignment and
  * card avoidance as later steps with their own triggers.
  */
-export const buildPathBetween = (from: Point, fromSide: Side, to: Point, toSide: Side): Point[] => {
+export const buildPathBetween = (
+  from: Point,
+  fromSide: EdgeSide,
+  to: Point,
+  toSide: EdgeSide,
+): Point[] => {
   if (isTopOrBottom(fromSide) === isTopOrBottom(toSide)) {
     const isOnVerticalAxis = isTopOrBottom(fromSide);
     const at = isOnVerticalAxis ? (from.y + to.y) / 2 : (from.x + to.x) / 2;
@@ -384,7 +390,7 @@ export const EDGE_HIT_DISTANCE = 26;
 export const getFlowThrough = (
   path: readonly Point[],
   at: Point,
-): { enters: Side; leaves: Side } | undefined => {
+): { enters: EdgeSide; leaves: EdgeSide } | undefined => {
   const nearest = path
     .slice(1)
     .reduce<{ away: number; from: Point; to: Point } | undefined>((best, to, index) => {

@@ -16,7 +16,7 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 
 import { layeredLayout } from "@/board/auto-layout";
-import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { drawnNodeBounds } from "@/board/node-frame";
 import { nodeBounds } from "@/board/node-geometry";
@@ -97,7 +97,7 @@ const routed = (design: Design) => {
     const node = design.nodes.find((candidate) => candidate.id === nodeId);
     return { position, component: node ? components.get(node.component) : undefined };
   };
-  const anchors = resolveEdgeAnchors(design, lookup);
+  const anchors = resolveEdgeAttachments(design, lookup);
 
   const paths = design.edges.flatMap((edge) => {
     const attachment = anchors.get(edge.id);

@@ -21,7 +21,11 @@ import { SCENARIOS } from "kzkt/registry/loader";
 import { tree } from "../../../tests/bench/designs";
 
 import { layeredLayout } from "@/board/auto-layout";
-import { claimSides, keptWaypoints, resolveEdgeAnchors } from "@/board/edge-anchors";
+import {
+  buildSideClaims,
+  findKeptDeclaredBends,
+  resolveEdgeAttachments,
+} from "@/board/edge-anchors";
 import { buildEdgePath, buildOffsetPoint } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
@@ -42,7 +46,7 @@ const lookupIn = (design: Design): EndpointLookup => {
 
 /** Every edge's drawn polyline, as a comparable string, keyed by edge id. */
 const drawn = (design: Design): Map<string, string> => {
-  const anchors = resolveEdgeAnchors(design, lookupIn(design));
+  const anchors = resolveEdgeAttachments(design, lookupIn(design));
 
   return design.edges.reduce<Map<string, string>>((paths, edge) => {
     const attachment = anchors.get(edge.id);
@@ -58,7 +62,7 @@ const drawn = (design: Design): Map<string, string> => {
 
 /** Which SIDE each end took, ignoring the corridor between them. */
 const sides = (design: Design): Map<string, string> => {
-  const anchors = resolveEdgeAnchors(design, lookupIn(design));
+  const anchors = resolveEdgeAttachments(design, lookupIn(design));
 
   return design.edges.reduce<Map<string, string>>((taken, edge) => {
     const attachment = anchors.get(edge.id);
@@ -69,7 +73,7 @@ const sides = (design: Design): Map<string, string> => {
 /** How much card every edge on a board covers, in world units. */
 const cardCut = (design: Design): number => {
   const positions = resolvePositions(design);
-  const anchors = resolveEdgeAnchors(design, lookupIn(design));
+  const anchors = resolveEdgeAttachments(design, lookupIn(design));
   const cards = [...positions.values()].map((at) => nodeBounds(at));
 
   return design.edges.reduce((total, edge) => {
@@ -277,7 +281,7 @@ console.log("\n4. SHARED SIDES — where slot order can be felt at all\n");
 console.log("starter                sides used | carrying 2+   busiest side");
 
 boards.forEach(({ id, laid }) => {
-  const perSide = claimSides(laid, lookupIn(laid)).reduce<Map<string, number>>(
+  const perSide = buildSideClaims(laid, lookupIn(laid)).reduce<Map<string, number>>(
     (counted, claim) =>
       counted.set(
         `${claim.nodeId}:${claim.side}`,
@@ -309,7 +313,7 @@ console.log("starter                pairs | existing edges redrawn:  worst   mea
 
 const withOneMoreEdge = (design: Design): { redrawn: number; shifted: number }[] => {
   const base = drawn(design);
-  const baseAnchors = resolveEdgeAnchors(design, lookupIn(design));
+  const baseAnchors = resolveEdgeAttachments(design, lookupIn(design));
   const joined = new Set(design.edges.map((edge) => `${edge.from.node}>${edge.to.node}`));
 
   return design.nodes.flatMap((from) =>
@@ -330,7 +334,7 @@ const withOneMoreEdge = (design: Design): { redrawn: number; shifted: number }[]
         ],
       };
 
-      const after = resolveEdgeAnchors(added, lookupIn(added));
+      const after = resolveEdgeAttachments(added, lookupIn(added));
       const shifted = design.edges.reduce((furthest, edge) => {
         const was = baseAnchors.get(edge.id);
         const now = after.get(edge.id);
@@ -375,7 +379,7 @@ console.log("nodes  edges | sides 2+ | nudge: worst  mean | one more edge: worst
   const positions = resolvePositions(design);
   const base = drawn(design);
 
-  const perSide = claimSides(design, lookupIn(design)).reduce<Map<string, number>>(
+  const perSide = buildSideClaims(design, lookupIn(design)).reduce<Map<string, number>>(
     (counted, claim) => {
       const key = `${claim.nodeId}:${claim.side}`;
       return counted.set(key, (counted.get(key) ?? 0) + 1);
@@ -480,7 +484,7 @@ const withNeighbour: Design = {
   { name: "alone on the side", design: bent },
   { name: "one more edge on it", design: withNeighbour },
 ].forEach(({ name, design }) => {
-  const attachment = resolveEdgeAnchors(design, lookupIn(design)).get("api-db");
+  const attachment = resolveEdgeAttachments(design, lookupIn(design)).get("api-db");
   const declared = design.routes?.["api-db"]?.via ?? [];
   const walked = attachment?.via ?? [];
 
@@ -490,7 +494,7 @@ const withNeighbour: Design = {
       `stub ${String(attachment?.fromStub ?? 0)}`.padEnd(10),
       `declared ${String(declared.length)}`.padEnd(13),
       `walked ${String(
-        keptWaypoints(
+        findKeptDeclaredBends(
           declared,
           buildOffsetPoint(
             attachment?.from ?? { x: 0, y: 0 },
@@ -523,7 +527,7 @@ console.log(
 );
 
 boards.forEach(({ id, laid }) => {
-  const anchors = resolveEdgeAnchors(laid, lookupIn(laid));
+  const anchors = resolveEdgeAttachments(laid, lookupIn(laid));
 
   // `connect` writes the source side on every edge somebody drags out, whether
   // or not they aimed anything — so `source` is what an ordinary hand-built

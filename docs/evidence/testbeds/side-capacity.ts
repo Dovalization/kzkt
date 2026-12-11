@@ -21,7 +21,7 @@ import { SCENARIOS } from "kzkt/registry/loader";
 import { parse } from "yaml";
 
 import { layeredLayout } from "@/board/auto-layout";
-import { claimSides } from "@/board/edge-anchors";
+import { buildSideClaims } from "@/board/edge-anchors";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
 import { DOT_RADIUS } from "@/board/port-geometry";
@@ -57,7 +57,7 @@ const sideCounts = (design: Design): Map<string, number> => {
     return position && node ? { position, component: components.get(node.component) } : undefined;
   };
 
-  return claimSides(design, lookup).reduce<Map<string, number>>((counts, claim) => {
+  return buildSideClaims(design, lookup).reduce<Map<string, number>>((counts, claim) => {
     const key = `${claim.nodeId}:${claim.side}`;
     return counts.set(key, (counts.get(key) ?? 0) + 1);
   }, new Map());

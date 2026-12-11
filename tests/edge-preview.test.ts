@@ -1,7 +1,7 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { getPreviewRoute, PENDING_EDGE, withPendingEnd } from "@/board/edge-preview";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
@@ -69,7 +69,7 @@ describe("previewing where a pending edge would land", () => {
     // release would make two.
     const document = design();
     const path = ontoOccupiedSide(document);
-    const taken = resolveEdgeAnchors(document, lookupIn(document)).get("a-sink")?.to;
+    const taken = resolveEdgeAttachments(document, lookupIn(document)).get("a-sink")?.to;
 
     expect(path).toBeDefined();
     expect(taken).toBeDefined();
@@ -211,8 +211,8 @@ describe("what the preview shows is what the release writes", () => {
       anchor: { node: "a", port: undefined },
       onto: { node: "c", side: "left" },
     });
-    const before = resolveEdgeAnchors(document, lookupIn(document)).get("e");
-    const during = resolveEdgeAnchors(provisional, lookupIn(provisional)).get("e");
+    const before = resolveEdgeAttachments(document, lookupIn(document)).get("e");
+    const during = resolveEdgeAttachments(provisional, lookupIn(provisional)).get("e");
 
     expect(provisional.routes?.e?.from).toEqual({ side: "right", slot: 0 });
     expect(during?.from).toEqual(before?.from);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgePath, ORTHOGONAL_STUB } from "@/board/edge-geometry";
 import { candidateSlots } from "@/board/edge-slots";
 import { GRID_STEP } from "@/board/grid";
@@ -67,7 +67,7 @@ const intrusion = (path: readonly Point[], at: Point): number => {
 
 const pathBetween = (positions: Record<string, Point>): Point[] => {
   const scene = design(positions);
-  const attachment = resolveEdgeAnchors(scene, lookupIn(positions)).get("a-b");
+  const attachment = resolveEdgeAttachments(scene, lookupIn(positions)).get("a-b");
   if (!attachment) throw new Error("no attachment");
 
   return buildEdgePath(attachment.from, attachment.to, attachment);
@@ -100,7 +100,7 @@ describe("routing around the cards", () => {
 
   /*
    * The limit, stated rather than discovered later — the shape the one above
-   * was originally written at, and which stopped being routable when `facing`
+   * was originally written at, and which stopped being routable when `getFacingSide`
    * started choosing a vertical pair only for cards that actually sit above one
    * another.
    *
@@ -173,7 +173,7 @@ describe("a side that already emits", () => {
     source: { x: -72, y: 330 },
     b: { x: 0, y: 0 },
     // Stacked over `b` rather than off to the side, which is now what makes a
-    // vertical pair — see `facing`.
+    // vertical pair — see `getFacingSide`.
     above: { x: 72, y: 330 },
   };
 
@@ -195,7 +195,7 @@ describe("a side that already emits", () => {
   };
 
   it("still receives, at a port of its own", () => {
-    const anchors = resolveEdgeAnchors(design, lookupIn(bothWantTop));
+    const anchors = resolveEdgeAttachments(design, lookupIn(bothWantTop));
     const leaving = anchors.get("b-above");
     const arriving = anchors.get("source-b");
 
@@ -242,7 +242,7 @@ describe("the card an edge is arriving at", () => {
   };
 
   it("is not something that edge may cut through to reach its own anchor", () => {
-    const arriving = resolveEdgeAnchors(design, lookupIn(aimedLeft)).get("source-target");
+    const arriving = resolveEdgeAttachments(design, lookupIn(aimedLeft)).get("source-target");
     if (!arriving) throw new Error("the edge lost its attachment");
 
     expect(arriving.toSide).toBe("left");
@@ -281,7 +281,7 @@ describe("two edges over the same ground", () => {
 
   /** The coordinate each edge's middle run sits on — the one free number. */
   const corridors = (document: Design): number[] =>
-    [...resolveEdgeAnchors(document, lookupIn(positions)).values()].flatMap((attachment) => {
+    [...resolveEdgeAttachments(document, lookupIn(positions)).values()].flatMap((attachment) => {
       const [turn] = attachment.via ?? [];
       return turn ? [turn.x] : [];
     });
@@ -351,7 +351,7 @@ describe("where a slot sits on its side", () => {
      * make this happen: they were always there, and the ask is what changed.
      */
     const lone: Design = { ...design(nearlyLevel), edges: oneEdge };
-    const attachment = resolveEdgeAnchors(lone, lookupIn(nearlyLevel)).get("a-sink");
+    const attachment = resolveEdgeAttachments(lone, lookupIn(nearlyLevel)).get("a-sink");
     if (!attachment) throw new Error("no attachment");
 
     expect(attachment.from.y).toBe(attachment.to.y);
@@ -362,7 +362,7 @@ describe("where a slot sits on its side", () => {
 
   it("draws a level pair straight, which is what a laid-out row is", () => {
     const level: Record<string, Point> = { a: { x: 0, y: 0 }, sink: { x: 800, y: 0 } };
-    const attachment = resolveEdgeAnchors(
+    const attachment = resolveEdgeAttachments(
       { ...design(level), edges: oneEdge },
       lookupIn(level),
     ).get("a-sink");
@@ -399,7 +399,7 @@ describe("where a slot sits on its side", () => {
         { id: "b-sink", from: { node: "b" }, to: { node: "sink" }, mode: "sync", fanout: 1 },
       ],
     };
-    const anchors = resolveEdgeAnchors(crowded, lookupIn(twoSources));
+    const anchors = resolveEdgeAttachments(crowded, lookupIn(twoSources));
     const first = anchors.get("a-sink")?.to.y ?? 0;
     const second = anchors.get("b-sink")?.to.y ?? 0;
 
@@ -444,7 +444,10 @@ describe("where a slot sits on its side", () => {
       [wire("near"), wire("far")],
       [wire("far"), wire("near")],
     ].forEach((edges) => {
-      const anchors = resolveEdgeAnchors({ ...design(belowRight), edges }, lookupIn(belowRight));
+      const anchors = resolveEdgeAttachments(
+        { ...design(belowRight), edges },
+        lookupIn(belowRight),
+      );
 
       expect(fromY(anchors, "a-near")).toBeLessThan(fromY(anchors, "a-far"));
     });
@@ -456,7 +459,7 @@ describe("where a slot sits on its side", () => {
       near: { x: 288, y: 240 },
       far: { x: 576, y: 240 },
     };
-    const anchors = resolveEdgeAnchors(
+    const anchors = resolveEdgeAttachments(
       { ...design(aboveRight), edges: [wire("far"), wire("near")] },
       lookupIn(aboveRight),
     );
@@ -472,7 +475,7 @@ describe("where a slot sits on its side", () => {
       near: { x: -100, y: -400 },
       far: { x: -100, y: -800 },
     };
-    const anchors = resolveEdgeAnchors(
+    const anchors = resolveEdgeAttachments(
       { ...design(belowLeft), edges: [wire("far"), wire("near")] },
       lookupIn(belowLeft),
     );
@@ -485,7 +488,7 @@ describe("where a slot sits on its side", () => {
     // A far end way off the card must still land ON the card, or the line
     // detaches from the thing it connects.
     const distant: Record<string, Point> = { a: { x: 0, y: 4000 }, sink: { x: 800, y: 0 } };
-    const attachment = resolveEdgeAnchors(
+    const attachment = resolveEdgeAttachments(
       { ...design(distant), edges: oneEdge },
       lookupIn(distant),
     ).get("a-sink");
@@ -527,7 +530,7 @@ describe("a fan arriving on one side", () => {
   };
 
   const standoffs = (document: Design): number[] =>
-    [...resolveEdgeAnchors(document, lookupIn(positions)).values()]
+    [...resolveEdgeAttachments(document, lookupIn(positions)).values()]
       .map((attachment) => attachment.toStub ?? 0)
       .sort((left, right) => left - right);
 
@@ -552,7 +555,7 @@ describe("a fan arriving on one side", () => {
   it("draws the line the standoff says", () => {
     // The attachment and the drawn path have to agree, which is the whole
     // reason this is not a constant inside `buildEdgePath`.
-    const anchors = resolveEdgeAnchors(fanIn, lookupIn(positions));
+    const anchors = resolveEdgeAttachments(fanIn, lookupIn(positions));
     const drawn = [...anchors.values()].map((attachment) => {
       const path = buildEdgePath(attachment.from, attachment.to, attachment);
       return Math.round(attachment.to.x - (path[path.length - 2]?.x ?? 0));
@@ -604,7 +607,7 @@ describe("what cannot move is routed first", () => {
   };
 
   const verticalSegmentOf = (document: Design, edgeId: string): number | undefined => {
-    const attachment = resolveEdgeAnchors(document, lookupIn(positions)).get(edgeId);
+    const attachment = resolveEdgeAttachments(document, lookupIn(positions)).get(edgeId);
     return attachment?.via?.[0]?.x;
   };
 
@@ -621,7 +624,7 @@ describe("declared waypoints", () => {
   /*
    * `EdgeRoute.via` has been in the schema since Phase 45 and the file format
    * has been writing it; until the layout learned to subdivide, nothing read it
-   * back. It is the one thing that can put a line where `clearTurns` has no
+   * back. It is the one thing that can put a line where `getClearBends` has no
    * freedom to reach — a single free coordinate cannot lift a route off the row
    * both its endpoints sit on.
    */
@@ -633,7 +636,7 @@ describe("declared waypoints", () => {
   });
 
   const pathOf = (document: Design): Point[] => {
-    const [attachment] = [...resolveEdgeAnchors(document, lookupIn(positions)).values()];
+    const [attachment] = [...resolveEdgeAttachments(document, lookupIn(positions)).values()];
     if (!attachment) throw new Error("the one edge should have an attachment");
     return buildEdgePath(attachment.from, attachment.to, {
       fromSide: attachment.fromSide,
@@ -758,7 +761,7 @@ describe("candidateSlots", () => {
       ],
     };
     const positions = { ...fanned, d: { x: 600, y: 400 } };
-    const anchors = resolveEdgeAnchors(withFourth, lookupIn(positions));
+    const anchors = resolveEdgeAttachments(withFourth, lookupIn(positions));
     const landed = ["hub-a", "hub-b", "hub-c", "hub-d"]
       .map((id) => anchors.get(id)?.from.y ?? 0)
       .sort((left, right) => left - right);

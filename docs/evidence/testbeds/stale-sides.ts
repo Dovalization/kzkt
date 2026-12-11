@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { parse } from "yaml";
 import { SCENARIOS } from "kzkt/registry/loader";
 import { layeredLayout } from "@/board/auto-layout";
-import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
@@ -27,7 +27,7 @@ const lookup = (d: Design) => {
 
 /** Every edge fixed at the sides it currently takes — the state a board is now born in. */
 const asBorn = (d: Design): Design => {
-  const anchors = resolveEdgeAnchors(d, lookup(d));
+  const anchors = resolveEdgeAttachments(d, lookup(d));
   return {
     ...d,
     routes: Object.fromEntries(
@@ -46,7 +46,10 @@ const asBorn = (d: Design): Design => {
 const naturalSides = (d: Design) => {
   const bare: Design = { ...d, routes: undefined };
   return new Map(
-    [...resolveEdgeAnchors(bare, lookup(bare))].map(([id, a]) => [id, `${a.fromSide}|${a.toSide}`]),
+    [...resolveEdgeAttachments(bare, lookup(bare))].map(([id, a]) => [
+      id,
+      `${a.fromSide}|${a.toSide}`,
+    ]),
   );
 };
 
@@ -84,7 +87,7 @@ boards.push({
 
 /** How much card every edge covers, and how much line it takes to get there. */
 const drawing = (d: Design): { cut: number; length: number } => {
-  const anchors = resolveEdgeAnchors(d, lookup(d));
+  const anchors = resolveEdgeAttachments(d, lookup(d));
   const cards = [...resolvePositions(d).values()].map((at) => nodeBounds(at));
 
   return d.edges.reduce(
@@ -124,7 +127,7 @@ const writes: string[] = [];
 /** The side each end is DRAWN on, whatever the sidecar says. */
 const sidesOf = (d: Design) =>
   new Map(
-    [...resolveEdgeAnchors(d, lookup(d))].map(([id, a]) => [id, `${a.fromSide}|${a.toSide}`]),
+    [...resolveEdgeAttachments(d, lookup(d))].map(([id, a]) => [id, `${a.fromSide}|${a.toSide}`]),
   );
 
 /** Ends whose drawn side changed although their own card did not move — what E2 rules out. */
@@ -166,7 +169,7 @@ for (const { id, design } of boards) {
   /** The narrow rule: keep every fixed side except one the target has crossed away from. */
   const released = (d: Design): Design => {
     const bare: Design = { ...d, routes: undefined };
-    const natural = new Map(resolveEdgeAnchors(bare, lookup(bare)));
+    const natural = new Map(resolveEdgeAttachments(bare, lookup(bare)));
     return {
       ...d,
       routes: Object.fromEntries(
@@ -200,7 +203,7 @@ for (const { id, design } of boards) {
       }));
       const taken = walk.map((d) => {
         const r = released(d);
-        return [...resolveEdgeAnchors(r, lookup(r))].map(
+        return [...resolveEdgeAttachments(r, lookup(r))].map(
           ([id, a]) => `${id}:${a.fromSide}:${a.toSide}`,
         );
       });
@@ -266,7 +269,7 @@ for (const { id, design } of boards) {
    */
   const writeOwn = (d: Design, nodeId: string): Design => {
     const loose = releaseOwn(d, nodeId);
-    const anchors = resolveEdgeAnchors(loose, lookup(loose));
+    const anchors = resolveEdgeAttachments(loose, lookup(loose));
     return {
       ...loose,
       routes: Object.fromEntries(
@@ -355,7 +358,7 @@ for (const { id, design } of boards) {
   };
   const naturalNow = new Map(
     [
-      ...resolveEdgeAnchors(
+      ...resolveEdgeAttachments(
         { ...after, routes: undefined },
         lookup({ ...after, routes: undefined }),
       ),

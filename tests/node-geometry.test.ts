@@ -412,7 +412,7 @@ describe("the ports", () => {
    * Three tests lived here and all three fixed `portAnchors` — two inputs on
    * the left edge 16 apart, inputs on `minX` and outputs on `maxX`, slots spread
    * inside the face. Every one of them described a placement the board stopped
-   * using at Phase 45, when `resolveEdgeAnchors` began choosing sides from where
+   * using at Phase 45, when `resolveEdgeAttachments` began choosing sides from where
    * the other node sits. They went with the function.
    *
    * `DOT_RADIUS` is what survives, and it is still 8 for the reason those tests
@@ -424,7 +424,7 @@ describe("the ports", () => {
     const node = nodeBounds(AT);
     const side = node.maxY - node.minY;
 
-    // Two edges on one side sit at 1/3 and 2/3 of it — `resolveEdgeAnchors`.
+    // Two edges on one side sit at 1/3 and 2/3 of it — `resolveEdgeAttachments`.
     expect(side / 3).toBeGreaterThanOrEqual(DOT_RADIUS * 2);
   });
 });

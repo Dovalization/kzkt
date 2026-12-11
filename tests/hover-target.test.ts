@@ -1,7 +1,7 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { getEdgeApexPoint } from "@/board/edge-geometry";
 import { candidateAnchors } from "@/board/edge-slots";
 import { hoveredAt } from "@/board/interaction/hover-target";
@@ -137,7 +137,7 @@ describe("where a tooltip anchors", () => {
     // The SAME resolution the board draws through. This read the deleted
     // `edgeAnchors`, which put every `out` on a card's right — so the apex it
     // computed was on a line nothing strokes.
-    const span = resolveEdgeAnchors(design, (nodeId) => {
+    const span = resolveEdgeAttachments(design, (nodeId) => {
       const position = positions.get(nodeId);
       return position ? { position, component: REGISTRY.get("compute.app_server") } : undefined;
     }).get(edge.id);

@@ -1,4 +1,4 @@
-import { documentEdgeAnchors } from "@/board/edge-anchors";
+import { buildEdgeAttachments } from "@/board/edge-anchors";
 import { findBendingViaPoints, getSegmentHandles, withMovedSegment } from "@/board/edge-bends";
 import { stored } from "@/board/interaction/route-commands";
 
@@ -35,7 +35,7 @@ export const segmentDragging = ({
 }) => {
   /** One of the segments an edge offers, as the handles stand right now. */
   const segmentHandleAt = (edgeId: string, segment: number) => {
-    const attachment = documentEdgeAnchors(design.getState().design, components).get(edgeId);
+    const attachment = buildEdgeAttachments(design.getState().design, components).get(edgeId);
     if (!attachment) return undefined;
 
     return getSegmentHandles(
@@ -116,7 +116,7 @@ export const segmentDragging = ({
     const declared = route?.via;
     if (!declared?.length) return;
 
-    const attachment = documentEdgeAnchors(document, components).get(gesture.edgeId);
+    const attachment = buildEdgeAttachments(document, components).get(gesture.edgeId);
     if (!attachment) return;
 
     const via = findBendingViaPoints(attachment, declared);
