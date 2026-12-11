@@ -376,31 +376,31 @@ const CITED_CAPACITY_FIELDS = [
  * both are exhaustive over `SolverField`, so a tenth field fails to compile in
  * both places.
  */
-const capacityValuesByArchetype: Record<
+const baselineReadersByField: Record<
   SolverField,
-  (capacity: Baseline) => { path: string[]; value: number | undefined }[]
+  (baseline: Baseline) => { path: string[]; value: number | undefined }[]
 > = {
-  rpsPerReplica: (capacity) => [{ path: ["rpsPerReplica"], value: capacity.rpsPerReplica }],
+  rpsPerReplica: (baseline) => [{ path: ["rpsPerReplica"], value: baseline.rpsPerReplica }],
   /*
    * Both paths, because a stated p50 moves both: with no p99 override the tail
    * is scaled to keep the registry's own ratio, so an out-of-domain p99 reaches
    * the solver through a design that never mentioned it.
    */
-  serviceTimeP50Ms: (capacity) => [
-    { path: ["serviceTimeMs", "p50"], value: capacity.serviceTimeMs?.p50 },
-    { path: ["serviceTimeMs", "p99"], value: capacity.serviceTimeMs?.p99 },
+  serviceTimeP50Ms: (baseline) => [
+    { path: ["serviceTimeMs", "p50"], value: baseline.serviceTimeMs?.p50 },
+    { path: ["serviceTimeMs", "p99"], value: baseline.serviceTimeMs?.p99 },
   ],
-  serviceTimeP99Ms: (capacity) => [
-    { path: ["serviceTimeMs", "p99"], value: capacity.serviceTimeMs?.p99 },
+  serviceTimeP99Ms: (baseline) => [
+    { path: ["serviceTimeMs", "p99"], value: baseline.serviceTimeMs?.p99 },
   ],
-  concurrency: (capacity) => [{ path: ["concurrency"], value: capacity.concurrency }],
-  queueDepth: (capacity) => [{ path: ["queueDepth"], value: capacity.queueDepth }],
-  errorRate: (capacity) => [{ path: ["baseErrorRate"], value: capacity.baseErrorRate }],
-  hitRate: (capacity) => [{ path: ["hitRate"], value: capacity.hitRate }],
-  shardCount: (capacity) => [
-    { path: ["sharding", "shardCount"], value: capacity.sharding?.shardCount },
+  concurrency: (baseline) => [{ path: ["concurrency"], value: baseline.concurrency }],
+  queueDepth: (baseline) => [{ path: ["queueDepth"], value: baseline.queueDepth }],
+  errorRate: (baseline) => [{ path: ["baseErrorRate"], value: baseline.baseErrorRate }],
+  hitRate: (baseline) => [{ path: ["hitRate"], value: baseline.hitRate }],
+  shardCount: (baseline) => [
+    { path: ["sharding", "shardCount"], value: baseline.sharding?.shardCount },
   ],
-  keySkew: (capacity) => [{ path: ["sharding", "keySkew"], value: capacity.sharding?.keySkew }],
+  keySkew: (baseline) => [{ path: ["sharding", "keySkew"], value: baseline.sharding?.keySkew }],
 };
 
 /**
@@ -409,7 +409,7 @@ const capacityValuesByArchetype: Record<
  * `confidence` is keyed by the capacity field a figure is authored on, and a
  * solver field is not always that name: the two service-time quantiles are two
  * halves of ONE cited pair, and `errorRate` lives at `baseErrorRate` — the same
- * five mismatches `capacityValuesByArchetype` spells out above, for the same
+ * five mismatches `baselineReadersByField` spells out above, for the same
  * reason.
  *
  * `undefined` is an answer rather than a gap. The sharding fields are
@@ -656,7 +656,7 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
   SolverField.options.forEach((field) => {
     const { min, max } = SOLVER_FIELD_DOMAIN[field];
 
-    capacityValuesByArchetype[field](component.baseline).forEach(({ path, value }) => {
+    baselineReadersByField[field](component.baseline).forEach(({ path, value }) => {
       if (value === undefined || (value >= min && value <= max)) return;
 
       ctx.addIssue({
@@ -685,7 +685,7 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
     if (spec.kind !== "number") return;
 
     affects.forEach((field) => {
-      const shipped = capacityValuesByArchetype[field](component.baseline)[0]?.value;
+      const shipped = baselineReadersByField[field](component.baseline)[0]?.value;
       if (shipped === undefined || shipped === spec.default) return;
 
       ctx.addIssue({
