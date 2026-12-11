@@ -23,7 +23,7 @@ import {
   getEdgeErrorRate,
   getEdgeRetryBudgetShare,
 } from "./edge";
-import { getScaledReplicas, nextScaleAt } from "./node";
+import { getNextScaleRps, getScaledReplicas } from "./node";
 import {
   meanHolds,
   resolveRoundFacts,
@@ -832,7 +832,7 @@ const trialState = (
     if (entry?.node.autoscale) {
       switches.push({
         load: offeredTotal,
-        at: nextScaleAt(entry.node, entry.resolved, offeredTotal),
+        at: getNextScaleRps(entry.node, entry.resolved, offeredTotal),
       });
     }
     if (ceiling !== undefined) {

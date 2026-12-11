@@ -534,7 +534,7 @@ export function getScaledReplicas(
 }
 
 /** The offered rate above which an autoscaled fleet adds its next replica: never, at its maximum. */
-export function nextScaleAt(
+export function getNextScaleRps(
   node: NodeInstance,
   resolved: ResolvedCapacity,
   offeredRps: number,
