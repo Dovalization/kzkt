@@ -17,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toInitials } from "@/shared/lib/initials";
+import { announceSignOut } from "@/workspace/storage/sign-out";
 
 interface AccountMenuProps {
   name: string | null;
@@ -44,8 +45,9 @@ export function AccountMenu({ name, email, image }: AccountMenuProps) {
   const handleSignOut = () => {
     startSignOut(async () => {
       // Before the action, not after: it redirects, so anything queued behind
-      // it may never run. Other tabs are signed out the moment the cookie goes
-      // either way, so telling them a beat early is the honest order.
+      // it may never run. The redirect is a client navigation, so this tab
+      // forgets its keys here too, not only the other tabs.
+      announceSignOut();
       await signOutOfAccount();
     });
   };

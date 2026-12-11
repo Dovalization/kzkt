@@ -1,5 +1,6 @@
 import "./globals.css";
 
+import { SignOutListener } from "@/components/auth/sign-out-listener";
 import { Toaster } from "@/components/ui/toast";
 import { env } from "@/shared/infra/env";
 
@@ -58,6 +59,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         {children}
         <Toaster />
+        <SignOutListener />
       </body>
     </html>
   );

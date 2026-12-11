@@ -281,3 +281,19 @@ test.describe("local designs kept before they were encrypted", () => {
     await emptyWorkspace(designs);
   });
 });
+
+test.describe("a sign-out in another tab", () => {
+  test("sends a tab that shows a local design to the start page", async ({ page }) => {
+    await emptyWorkspace(page);
+    const opened = await newDesign(page, "Open elsewhere");
+
+    const menu = await page.context().newPage();
+    await menu.goto("/designs");
+    await menu.getByRole("button", { name: /^Account:/ }).click();
+    await menu.getByRole("menuitem", { name: "Sign out" }).click();
+
+    await page.waitForURL((url) => url.pathname === "/");
+    expect(new URL(page.url()).pathname).not.toBe(opened.address);
+    await emptyWorkspace(page);
+  });
+});
