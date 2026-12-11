@@ -206,12 +206,7 @@ export function attachViewportControls({
     return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
   };
 
-  /**
-   * The replica count, stepped by the plates an open card draws.
-   *
-   * Back here after a detour through an HTML popover. The plates are Pixi again,
-   * so the command belongs with the other gestures rather than in a component.
-   */
+  /** The replica count, stepped by the plates an open card draws. */
   const stepReplicas = (nodeId: string, delta: -1 | 1) => {
     const node = getNode(design.getState().design, nodeId);
     if (!node) return;
