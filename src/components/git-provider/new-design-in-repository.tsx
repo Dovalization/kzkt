@@ -16,7 +16,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { designPathForTitle } from "@/git-provider/design-path";
+import { toDesignPathFromTitle } from "@/git-provider/design-path";
 import { createDesignInRepository } from "@/workspace/storage/new-design";
 
 import type { Repository } from "@/git-provider/repository";
@@ -51,7 +51,7 @@ export function NewDesignInRepository({
   const [failure, setFailure] = useState<string | null>(null);
   const [isCreating, startCreating] = useTransition();
 
-  const designPath = designPathForTitle(title);
+  const designPath = toDesignPathFromTitle(title);
 
   /**
    * **A commit in the clone, then a push** — where this was a Server Action

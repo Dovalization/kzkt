@@ -35,4 +35,4 @@ export const toFileName = (title: string): string => {
 };
 
 /** The full path a new design gets, from its title. */
-export const designPathForTitle = (title: string): string => toDesignPath(toFileName(title));
+export const toDesignPathFromTitle = (title: string): string => toDesignPath(toFileName(title));

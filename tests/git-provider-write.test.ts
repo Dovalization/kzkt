@@ -6,7 +6,7 @@ import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { buildCommitMessage, buildDraftCommitMessage } from "@/git-provider/commit-message";
-import { designPathForTitle, toFileName } from "@/git-provider/design-path";
+import { toDesignPathFromTitle, toFileName } from "@/git-provider/design-path";
 
 /**
  * The write half, everywhere it can be decided without a network.
@@ -62,7 +62,7 @@ describe("what a design becomes on the way into a commit", () => {
   it("turns a title into a path somebody will meet in a diff", () => {
     // The name is what a colleague sees in a pull request, so it is lower-case
     // and hyphenated rather than whatever was typed.
-    expect(designPathForTitle("Checkout write path")).toBe("checkout-write-path.design.yaml");
+    expect(toDesignPathFromTitle("Checkout write path")).toBe("checkout-write-path.design.yaml");
     expect(toFileName("  Ingest fan-out — v3!  ")).toBe("ingest-fan-out-v3");
   });
 

@@ -21,7 +21,7 @@ import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import { usePersistentStorage } from "@/components/workspace/use-persistent-storage";
-import { designPathForTitle } from "@/git-provider/design-path";
+import { toDesignPathFromTitle } from "@/git-provider/design-path";
 import { cn } from "@/shared/utils/cn";
 import { createDesignInRepository } from "@/workspace/storage/new-design";
 import { createScratchDesign } from "@/workspace/storage/scratch";
@@ -124,7 +124,7 @@ export function NewDesign({ workspaceId, author, storage }: NewDesignProps) {
             projectPath: chosen.projectPath,
           },
           branch: chosen.defaultBranch,
-          designPath: designPathForTitle(title),
+          designPath: toDesignPathFromTitle(title),
           title,
           author,
         }).then(({ design }) => sceneHref.repositoryDesign(chosen.host, chosen.projectPath, design))
@@ -248,7 +248,7 @@ export function NewDesign({ workspaceId, author, storage }: NewDesignProps) {
                 detail={
                   title.trim() === ""
                     ? `Committed to ${target.defaultBranch}, and pushed.`
-                    : `Committed to ${target.defaultBranch} as ${designPathForTitle(title)}, and pushed.`
+                    : `Committed to ${target.defaultBranch} as ${toDesignPathFromTitle(title)}, and pushed.`
                 }
               />
             ))}
