@@ -408,9 +408,13 @@ function HeadroomBar({
     <>
       <div className="flex items-baseline justify-between gap-2 text-sm">
         <span
-          className={cn("min-w-0 truncate", isQuiet ? "text-muted-foreground" : "text-foreground")}
+          className={cn(
+            "flex min-w-0 flex-wrap gap-x-1",
+            isQuiet ? "text-muted-foreground" : "text-foreground",
+          )}
         >
-          {label} <span className="text-muted-foreground-subtle">{detail}</span>
+          <span className="shrink-0">{label}</span>
+          <span className="min-w-0 text-muted-foreground-subtle">{detail}</span>
         </span>
         <span
           className={cn(

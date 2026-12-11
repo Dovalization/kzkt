@@ -134,3 +134,36 @@ export const ARowMovesTheSlider: Story = {
     await expect(canvas.getByLabelText("traffic")).toHaveTextContent(factor ?? "");
   },
 };
+
+/**
+ * A narrow panel. The label keeps its line, and a detail that does not fit beside it wraps onto a
+ * second line, so nothing is cut: "exhausts its thread pool · 83% busy" used to be truncated
+ * (fresh-pass finding R8).
+ */
+export const ALongDetailWraps: Story = {
+  decorators: [
+    canvasHarness({
+      scene: designScene(),
+      className: "w-72 border border-border bg-card p-4",
+    }),
+  ],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /what breaks first/i }));
+
+    const details = await canvas.findAllByText(/ · \d+% busy/);
+    await expect(details.length).toBeGreaterThan(1);
+    details.forEach((detail) => {
+      expect(detail.scrollWidth, `"${detail.textContent}" is cut`).toBeLessThanOrEqual(
+        detail.clientWidth,
+      );
+    });
+
+    const longDetail = await canvas.findByText(/starts shedding above \d+% · \d+% busy/);
+    const label = longDetail.previousElementSibling;
+    if (!label) throw new Error("A detail sits beside its label");
+    await expect(longDetail).toBeVisible();
+    await expect(longDetail.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      label.getBoundingClientRect().bottom - 1,
+    );
+  },
+};
