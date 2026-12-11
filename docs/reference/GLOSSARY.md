@@ -37,19 +37,20 @@ Six tables, one for each subject. A term is in one table, and the other tables u
 
 ### The solve
 
-| Term           | Standard term         | Meaning                                                                                                     | In code                                                        | On screen                   | Unit  |
-| -------------- | --------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------- | ----- |
-| iteration      | fixed-point iteration | One pass that carries the load from each source through each edge, and then updates failures and retries    | `IterationState`, `MAX_ITERATIONS`, `iterations`               | "iteration"                 | count |
-| converge       | convergence           | The solve converges when no request class at any node changes by 0.01% of its load or more in one iteration | `"converged"`, `isConverged`, `hasConverged`                   | "converges"                 | —     |
-| fixed point    | Same                  | The loads at which the solve converges                                                                      | —                                                              | —                           | —     |
-| solve status   | —                     | How a solve ended. The table below gives the four values                                                    | `SolveStatus`, the field `status`                              | —                           | —     |
-| last iteration | —                     | The state after the final iteration of a solve, whatever its status                                         | `LastIteration`, `LastIterationNode`                           | "the last iteration"        | —     |
-| calm start     | —                     | A solve that starts from the loads of each first attempt, with no retries                                   | `"calm"`, `SolveStart`                                         | —                           | —     |
-| storm start    | —                     | A solve that starts from 20 times the loads of the calm start                                               | `"storm"`, `STORM_FACTOR`                                      | "a storm"                   | —     |
-| cycle          | Same                  | A path of edges that returns to the node where it starts                                                    | `cycleNodeIds`, `waitCycleNodeIds`                             | "cycle"                     | —     |
-| trial          | —                     | One pass of a search, which tries one rate, the trial rate                                                  | `trialRps`, `getTrial`, `MAX_CEILING_TRIALS`, `STALLED_TRIALS` | —                           | count |
-| derivation     | —                     | The record that says how the solver got one number: the equation, its terms and the edges that added to it  | `Derivation`, `derivation`, `ceilingDerivation`                | "Why", "Why it serves less" | —     |
-| model limit    | —                     | Something that the solver ignores on each design                                                            | —                                                              | —                           | —     |
+| Term           | Standard term         | Meaning                                                                                                           | In code                                                        | On screen                   | Unit  |
+| -------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------- | ----- |
+| iteration      | fixed-point iteration | One pass that carries the load from each source through each edge, and then updates failures and retries          | `IterationState`, `MAX_ITERATIONS`, `iterations`               | "iteration"                 | count |
+| converge       | convergence           | The solve converges when no request class at any node changes by 0.01% of its load or more in one iteration       | `"converged"`, `isConverged`, `hasConverged`                   | "converges"                 | —     |
+| fixed point    | Same                  | The loads at which the solve converges                                                                            | —                                                              | —                           | —     |
+| solve status   | —                     | How a solve ended. The table below gives the four values                                                          | `SolveStatus`, the field `status`                              | —                           | —     |
+| last iteration | —                     | The state after the final iteration of a solve, whatever its status                                               | `LastIteration`, `LastIterationNode`                           | "the last iteration"        | —     |
+| calm start     | —                     | A solve that starts from the loads of each first attempt, with no retries                                         | `"calm"`, `SolveStart`                                         | —                           | —     |
+| storm start    | —                     | A solve that starts from 20 times the loads of the calm start                                                     | `"storm"`, `STORM_FACTOR`                                      | "a storm"                   | —     |
+| cycle          | Same                  | A path of edges that returns to the node where it starts                                                          | `cycleNodeIds`, `waitCycleNodeIds`                             | "cycle"                     | —     |
+| trial          | —                     | One pass of a search, which tries one rate, the trial rate                                                        | `trialRps`, `getTrial`, `MAX_CEILING_TRIALS`, `STALLED_TRIALS` | —                           | count |
+| derivation     | —                     | The record that says how the solver got one number: the equation, its terms and the edges that added to it        | `Derivation`, `derivation`, `ceilingDerivation`                | "Why", "Why it serves less" | —     |
+| model limit    | —                     | Something that the solver ignores on each design                                                                  | —                                                              | —                           | —     |
+| finding        | —                     | What a rule says about a design. The list ranks the findings, and a scenario holds them back until a user submits | `Finding`                                                      | "Issues", the tab           | —     |
 
 | Solve status  | Meaning                                                                                                        |
 | ------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -471,6 +472,50 @@ in again.
 
 Design, Scenario, Board, Render and Workspace have no section yet. Each
 section starts with a scout pass of its context, and a check of each claim in the code.
+
+Until each context has a section, the terms of `docs/reference/strategic-ddd.md` are below. They
+moved here on 2026-12-11. A term that a section above already gives is not here again.
+
+### Design and Scenario
+
+| Term        | Standard term | Meaning                                                                                                                                              | In code                                    | On screen | Unit |
+| ----------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | --------- | ---- |
+| design      | —             | The document that a user authors: nodes, edges, groups and params. It was `Scene` until 2026-08-05                                                   | `Design`                                   | "design"  | —    |
+| scene       | —             | The screen that a user is on: the menu, a scenario or a design. It is never the document                                                             | `Scene`, `sceneHref`                       | —         | —    |
+| starter     | —             | The system that a scenario gives a user, which runs and has a problem. With none, the board opens on the entry node alone                            | `ScenarioDesignStarter`, the key `starter` | —         | —    |
+| attempt     | —             | One submission of a scenario: a design, its workload, its traffic factor and a time. It holds no result, because a solve gives the same result again | `Attempt`                                  | —         | —    |
+| requirement | —             | A sentence in the brief of a scenario. No check grades it, unlike an objective                                                                       | the key `requirements`                     | —         | —    |
+
+### Workspace
+
+| Term         | Standard term | Meaning                                                                                                                                        | In code                    | On screen | Unit |
+| ------------ | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | --------- | ---- |
+| workspace    | Same          | The repositories that a user works across, in one filesystem with one folder for each repository                                               | `workspaceId`              | —         | —    |
+| working tree | Same          | The files of a repository as they are on the disk. It is never "tree", which is a git object                                                   | `working-tree.ts`          | —         | —    |
+| working copy | Same          | A local repository that stands in for a remote one                                                                                             | —                          | —         | —    |
+| change       | —             | One path that is different in the working tree and the last commit: added, modified or deleted. It is never "diff", which compares two designs | `FileChange`, `ChangeKind` | —         | —    |
+| home         | —             | Where a design lives: its repository. A working copy and its remote are one home, not two (invariant 12)                                       | —                          | —         | —    |
+
+### Words to avoid
+
+| Concept                        | Use                   | Do not use                                                      |
+| ------------------------------ | --------------------- | --------------------------------------------------------------- |
+| The document the user authors  | `Design`              | `Scene` (a screen), `Document` (it means nothing in particular) |
+| A scenario's starting topology | `starter`             | `seed` (a fresh empty design)                                   |
+| A repository, in Workspace     | `Repository`          | `Repo` (an abbreviation that the code does not use)             |
+| How something ended, as a word | `Status`              | `Outcome` (a synonym of `Result`)                               |
+| What an action answered        | `Result`              | `Outcome`, and `.outcome` as its discriminant: use `kind`       |
+| A contributed block definition | `ComponentDefinition` | `ComponentDef`                                                  |
+| A repository's files on disk   | `working tree`        | `tree` (a git object type), `workdir` (the isomorphic-git word) |
+| Shared, non-context code       | `shared/`             | `lib/` (it was a grab-bag, and the name asks for another)       |
+
+Two rows of the table in strategic-ddd.md did not move. `share-link.ts` went with sharing at
+Phase 27. "Avoid `WorkloadInput`" is false: the code uses it, and the Simulation section says why.
+Four terms did not move, because a section above has a newer row: design path, confidence tier,
+SLO and traffic segment. "Draft" went, because the `/draft` route went at Phase 9.
+
+`src/components/canvas/fix-preview.tsx` declares a local type `Outcome`, which this table rules
+out.
 
 **The rule of kinds reaches the geometry of the board.** A position, a width and a zoom are
 numbers. The Board section decides the unit word for a world unit and for a pixel.
