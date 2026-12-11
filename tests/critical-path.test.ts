@@ -38,7 +38,7 @@ const state = (setsP99: boolean): EdgeState => ({
   setsCallerWait: { p50: setsP99, p99: setsP99 },
 });
 
-describe("criticalPathEdges", () => {
+describe("findCriticalPathEdgeIds", () => {
   it("follows the flags from the source", () => {
     const graph = design([
       ["a", "client", "api"],

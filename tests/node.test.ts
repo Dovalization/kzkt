@@ -432,7 +432,7 @@ describe("what the charged rate turns out to be", () => {
   });
 });
 
-describe("scaledReplicas", () => {
+describe("getScaledReplicas", () => {
   /**
    * The fleet a node is actually running, which was `node.replicas` for every
    * node in every design until `autoscale` existed.

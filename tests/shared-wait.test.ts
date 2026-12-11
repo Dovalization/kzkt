@@ -31,7 +31,7 @@ const loadOf = (callers: readonly StepCaller[], rates: ReadonlyMap<string, numbe
     0,
   );
 
-describe("splitAtSharedWait", () => {
+describe("getSharedWaitSplit", () => {
   it("gives each caller what it asks, and no wait, where the callers fit below the step", () => {
     const { waitMs, rates } = getSharedWaitSplit([wide, narrow], 5000, NO_WAIT_CAP);
 

@@ -331,7 +331,7 @@ describe("supersededBy", () => {
  * the reduction over an ALREADY-RANKED list — feeding it a real solve would
  * test `byRank` a second time and say nothing about this.
  */
-describe("worstFindingBySubject", () => {
+describe("buildWorstFindingBySubject", () => {
   const finding = (ruleId: string, severity: Rule["severity"], edges: string[]): Finding => ({
     ruleId,
     severity,

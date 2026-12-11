@@ -278,7 +278,7 @@ describe("a retry budget", () => {
   });
 });
 
-describe("fanoutAmplifiedFailure", () => {
+describe("getFanoutErrorRate", () => {
   it("is the identity at fanout 1", () => {
     expect(getFanoutErrorRate(0.3, 1)).toBeCloseTo(0.3, 10);
   });
@@ -557,7 +557,7 @@ describe("max of N", () => {
 const flat = (ms: number) => ({ p50Ms: ms, p99Ms: ms });
 const P99 = 0.99;
 
-describe("edgeWaitMs", () => {
+describe("getEdgeWaitMs", () => {
   it("collapses to the target's full latency with no timeout and no retry", () => {
     expect(
       getEdgeWaitMs(edge(), "default", {
@@ -894,7 +894,7 @@ describe("edgeWaitMs", () => {
   });
 });
 
-describe("edgeTimeoutRate", () => {
+describe("getEdgeTimeoutRate", () => {
   it("is zero when the caller declares no timeout, rather than an error", () => {
     // Waiting forever is a real configuration, not a missing value.
     expect(getEdgeTimeoutRate(edge(), "default", { p50Ms: 20, p99Ms: 200 })).toBe(0);

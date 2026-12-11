@@ -57,7 +57,7 @@ const poolWaitsAt = (pool: Pool, sharesOfLimit: readonly number[]) =>
 const waitsAt = (pool: Pool, sharesOfLimit: readonly number[]): number[] =>
   poolWaitsAt(pool, sharesOfLimit).map(({ poolWaitMeanMs }) => poolWaitMeanMs);
 
-describe("computePoolWait", () => {
+describe("getPoolWait", () => {
   it("is 0 at the limit of the pool and above it, with a queue and with none", () => {
     const waits = POOLS.flatMap((pool) => waitsAt(pool, SHARES_FROM_THE_LIMIT));
 

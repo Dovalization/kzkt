@@ -12,7 +12,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * +99.9% errors" names nothing a user can find on the board.
  *
  * The registry arrives as an argument rather than being imported, the same way
- * it does for `solve`, `ruleContext` and `findIntegrityProblems`. Anything
+ * it does for `solve`, `buildRuleContext` and `findIntegrityProblems`. Anything
  * naming nodes can then be driven from a fixture.
  */
 export const nodeLabel = (

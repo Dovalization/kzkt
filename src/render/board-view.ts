@@ -112,7 +112,7 @@ export interface BoardViewState {
    * solve, and empty for a design nothing fired on.
    *
    * Already reduced to one per edge, and already ranked, because `render/` must
-   * not hold a second opinion about which finding matters most — `byRank` is
+   * not hold a second opinion about which finding matters most — `compareByRank` is
    * the only ordering, and it lives beside the rules that produced it. Same
    * direction `writeSegmentIds` goes in: the layer that owns the document resolves
    * it, the renderer draws what it is handed.

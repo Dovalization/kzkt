@@ -20,7 +20,7 @@ import { benchWorkload, tree } from "./designs";
  * Here because the solve is NOT the whole per-frame cost and this project has
  * twice quoted a frame budget as if it were. `collectFindings` was the first
  * omission and turned out to be 4% of the solve; these four are the rest of the
- * path, and `criticalPathEdges` is a graph traversal rather than a map, so it is
+ * path, and `findCriticalPathEdgeIds` is a graph traversal rather than a map, so it is
  * the one with room to surprise.
  *
  * Read `mean` and `p75`. See `solver.bench.ts` for why the tail columns are not
@@ -43,7 +43,7 @@ for (const size of [50, 250]) {
 
   describe(`${design.nodes.length.toString()} nodes`, () => {
     bench(
-      "criticalPathEdges",
+      "findCriticalPathEdgeIds",
       () => {
         findCriticalPathEdgeIds(design, solution.edges, sources);
       },

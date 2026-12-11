@@ -98,7 +98,7 @@ describe("TRAFFIC_LADDER", () => {
   });
 });
 
-describe("breakingPoints", () => {
+describe("findBreakingPoints", () => {
   it("orders by when each node gives way", () => {
     const points = sweep(CHAIN);
 
@@ -216,7 +216,7 @@ describe("breakingPoints", () => {
   });
 });
 
-describe("breakingPointsAlongLadder", () => {
+describe("solveBreakingPoints", () => {
   const along = (subject: Design) =>
     solveBreakingPoints(
       { design: subject, workload: createDefaultWorkload("client"), registryVersion: "test" },
@@ -303,7 +303,7 @@ describe("readLadder", () => {
   });
 });
 
-describe("highestHoldingRate", () => {
+describe("findHighestHoldingRps", () => {
   const chain = (apiParams: Record<string, number> = {}) =>
     design(
       [

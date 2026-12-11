@@ -108,7 +108,7 @@ describe("isOscillating", () => {
   });
 });
 
-describe("divergenceAt", () => {
+describe("getDivergence", () => {
   const design: Design = {
     schema: "sdc/design@1",
     title: "Two clients",
