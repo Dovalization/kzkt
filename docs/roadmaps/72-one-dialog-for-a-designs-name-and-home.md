@@ -21,6 +21,20 @@ visitor who signs in keeps the work.
 
 The dialog is never a step before the board runs. The board solves under it.
 
+## The encryption of "My local designs" (step 4b)
+
+ADR-047 decides that AES-GCM encrypts the files of an account's store, with a key that only a
+signed-in session gets. On 2026-12-11 the product owner added three decisions:
+
+| Subject                     | Decision                                                                                                                                                                                         |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A store from before ADR-047 | The page offers a copy first. One tar archive holds the folder of each repository, with `.git` and the edits that are not committed. The encryption starts only after the download.              |
+| The seal                    | A record in the store says that each file is encrypted. It records `downloaded`, or `nothing-to-copy` for a store with no plain files. After the seal, a file that is not encrypted is an error. |
+| A sign-out                  | A `BroadcastChannel` tells each tab of the browser. A tab that holds the key forgets it and loads the start page again.                                                                          |
+
+The deploy needs `WORKSPACE_KEY_SECRET` in each environment, before the first deploy of this
+step.
+
 ## Steps
 
 1. A file moves in the working tree, and the pointers to it follow.
