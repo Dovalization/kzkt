@@ -227,6 +227,12 @@
       "TrafficSegment": 2,
       "TrafficSegmentKind": 1,
       "withSegmentAdded": 1
+    },
+    "src/git-provider/storage/github/client.ts": {
+      "now": 2
+    },
+    "src/git-provider/storage/gitlab/client.ts": {
+      "now": 2
     }
   },
   "CS017": {
@@ -288,6 +294,15 @@
     "packages/kzkt/src/simulation/traffic-sweep.ts": {
       "atTrafficFactor": 1,
       "TRAFFIC_STEP": 1
+    },
+    "src/git-provider/provenance.ts": {
+      "migratedFrom": 1
+    },
+    "src/git-provider/storage/github/client.ts": {
+      "status": 1
+    },
+    "src/git-provider/storage/gitlab/client.ts": {
+      "status": 1
     }
   },
   "CS018": {

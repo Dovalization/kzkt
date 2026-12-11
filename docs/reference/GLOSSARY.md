@@ -381,9 +381,93 @@ the old ids.
 - **"Ceiling" had six meanings in the registry.** The text used it for a rate, a concurrency, a
   shard count and a quota. Only the pool ceiling and the max replicas keep the word.
 
+## Git provider
+
+Three tables, one for each subject. A term is in one table, and the other tables use it.
+
+### Connections and credentials
+
+| Term              | Standard term        | Meaning                                                                                       | In code                                                                                            | On screen                            | Unit |
+| ----------------- | -------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------ | ---- |
+| Git provider      | —                    | GitHub or GitLab                                                                              | `GitProvider`, `gitProvider`, `GIT_PROVIDER_NAME`, `gitProviderName`                               | "GitHub", "GitLab"                   | —    |
+| host              | Same                 | The address of one server of a Git provider, for example a GitLab server that a team runs     | `GitProviderHost`, `host`                                                                          | —                                    | —    |
+| connection        | account (Auth.js)    | The record for one host that the user signed in with or connected to                          | `GitProviderConnection`, `GitProviderConnections`, `buildConnectionKey`, the JWT key `connections` | "Connections"                        | —    |
+| credential        | access token (OAuth) | The token part of a connection: an access token, a refresh token and the time when it expires | `GitProviderCredential`, `toCredential`, `withCredential`                                          | —                                    | —    |
+| signed-in account | account (Auth.js)    | The shape that Auth.js gives at sign-in, which the app changes into a connection              | `SignedInAccount`                                                                                  | —                                    | —    |
+| connection source | —                    | How a connection started: at sign-in, or through the connect flow                             | `ConnectionSource`, `"sign-in"`, `"connect"`                                                       | —                                    | —    |
+| capability        | scope (OAuth)        | What a connection lets the app do: identify the user only, or also list and push repositories | `GitProviderCapability`, `"identity"`, `"repositories"`, `GRANTED_CAPABILITY`                      | "Connected, with repository access." | —    |
+| scope             | Same (OAuth)         | The grant that a connection asks the Git provider for, from which the app gets its capability | `CONNECT_SCOPES`                                                                                   | —                                    | —    |
+| token response    | Same (OAuth)         | The answer of the token endpoint to an authorization code or to a refresh token               | `TokenResponse`                                                                                    | —                                    | —    |
+| JWT session       | Same (Auth.js)       | The signed cookie that holds the session and the connections of the user                      | the JWT key `connections`                                                                          | —                                    | —    |
+| expiry            | —                    | The time when a credential stops working, in milliseconds after the epoch                     | `expiresAtMs`, `REFRESH_WINDOW_MS`                                                                 | —                                    | ms   |
+| now               | —                    | The current time, in milliseconds after the epoch, which a function gets as an argument       | `nowMs`                                                                                            | —                                    | ms   |
+| wire time         | —                    | A time that OAuth, Auth.js or a cookie gives in seconds, which keeps its name from the wire   | `expires_in`, `expires_at`, `CONNECT_STATE_MAX_AGE_SECONDS`                                        | —                                    | s    |
+
+### Repositories and designs
+
+| Term           | Standard term               | Meaning                                                                                           | In code                                                  | On screen                       | Unit  |
+| -------------- | --------------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------- | ----- |
+| repository     | Same                        | One repository on a host, named by its Git provider, its host and its project path                | `Repository`, `buildRepositoryKey`, `buildRepositoryUrl` | —                               | —     |
+| origin         | Same (git)                  | The remote of a repository, and nothing else                                                      | `origin`                                                 | —                               | —     |
+| commits ahead  | ahead (git)                 | The commits on a local branch that its remote does not have                                       | `commitsAhead`                                           | —                               | count |
+| design path    | —                           | The path of a design file in a repository, with its extension                                     | `designPath`                                             | —                               | —     |
+| design name    | —                           | The path of a design file with no extension                                                       | `designName`                                             | —                               | —     |
+| design address | —                           | The segments of a URL that name a host, a repository or a design                                  | `DesignAddress`, `ADDRESS_SEPARATOR`                     | —                               | —     |
+| proposal       | pull request, merge request | A change from a branch that the user asks the owners of a repository to merge                     | `Proposal`, `PROPOSAL_NOUN`                              | "pull request", "merge request" | —     |
+| port           | port (ports and adapters)   | The one interface that each Git provider implements, which lists the repositories of a connection | `GitProviderPort`, `createGitProviderPort`               | —                               | —     |
+
+### Rate limits
+
+| Term               | Standard term           | Meaning                                                               | In code                  | On screen | Unit  |
+| ------------------ | ----------------------- | --------------------------------------------------------------------- | ------------------------ | --------- | ----- |
+| rate budget        | rate limit              | What a Git provider says is left of its request quota                 | `RateBudget`, `toBudget` | —         | —     |
+| request limit      | `X-RateLimit-Limit`     | The requests that a Git provider permits in one window                | `requestLimit`           | —         | count |
+| requests remaining | `X-RateLimit-Remaining` | The requests that are left in the current window                      | `requestsRemaining`      | —         | count |
+| reset time         | `X-RateLimit-Reset`     | The time when a new window starts, in milliseconds after the epoch    | `resetAtMs`              | —         | ms    |
+| rate limiter       | Same                    | The limit that the app puts on the requests through its own git proxy | `RateLimiter`            | —         | —     |
+
+### Project terms, and why
+
+| Term       | The term of the field | Why the glossary keeps its own term                                                                                              |
+| ---------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| connection | account               | Auth.js gives an account at sign-in. A connection is one for each host, and the user can have a connection that is not a sign-in |
+| capability | scope                 | The scopes are different strings for each Git provider. A capability is one of two values that the app acts on                   |
+
+### Names that change
+
+| Today                                                          | Becomes                             | Step |
+| -------------------------------------------------------------- | ----------------------------------- | ---- |
+| the JWT key `gitProviders`                                     | the JWT key `connections`           | 6    |
+| the capability `"repos"`                                       | `"repositories"`                    | 6    |
+| `ConnectionOrigin`                                             | `ConnectionSource`                  | 4    |
+| the connection source "connected"                              | `"connect"`                         | 6    |
+| the field `origin` of a connection                             | —                                   | 6    |
+| `RepositoryOrigin`, in the Workspace context                   | `Repository`                        | 4    |
+| `GitProviderId`, the alias in `propose.ts`                     | `GitProvider`                       | 4    |
+| `expiresAt`, in a credential                                   | `expiresAtMs`                       | 6    |
+| `resetAt`, in a rate budget                                    | `resetAtMs`                         | 4    |
+| `now`, for the current time                                    | `nowMs`                             | 4    |
+| `unpushed`                                                     | `commitsAhead`                      | 4    |
+| the limit and remaining fields of a rate budget                | `requestLimit`, `requestsRemaining` | 4    |
+| the name of a found design, and the design of a design address | `designName`                        | 4    |
+| `RefreshResponse`                                              | `TokenResponse`                     | 4    |
+| the file `storage/provider-port.ts`                            | `storage/git-provider-port.ts`      | 4    |
+| `providerName`, in the frame                                   | `gitProviderName`                   | 4    |
+
+An old session cookie holds the key `gitProviders`. It fails to parse one time, and the user signs
+in again.
+
+### What the glossary found
+
+- **`RefreshResponse` also parsed the first token.** The token endpoint gives the same answer to an
+  authorization code and to a refresh token. The name said refresh only, so it becomes
+  `TokenResponse`.
+- **Two types held one repository.** Workspace had a copy of `Repository` with the Git provider as
+  a string. The Zod type of the Git provider context replaces it.
+
 ## The other contexts
 
-Design, Scenario, Board, Render, Git provider and Workspace have no section yet. Each
+Design, Scenario, Board, Render and Workspace have no section yet. Each
 section starts with a scout pass of its context, and a check of each claim in the code.
 
 **The rule of kinds reaches the geometry of the board.** A position, a width and a zoom are
