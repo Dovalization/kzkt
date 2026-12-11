@@ -1,6 +1,6 @@
 import { ERROR_FLOOR, formatErrorRate, isFailing, shedFraction } from "@/shared/lib/format";
 
-import { type CardRow, FAULT_MARKS, formatIfAbove } from "./node-figures";
+import { type CardRow, FAULT_BADGES, formatIfAbove } from "./node-figures";
 
 import type { NodeStatus } from "kzkt/primitives";
 import type { Severity } from "kzkt/registry/rule";
@@ -91,7 +91,7 @@ export const statusBadges = (
       : STATUS_MEANING[state.status],
   }));
 
-  const faults = FAULT_MARKS.flatMap<StatusBadge>((fault) => {
+  const faults = FAULT_BADGES.flatMap<StatusBadge>((fault) => {
     const value = fault.read(state);
     return value === undefined
       ? []

@@ -1,7 +1,7 @@
 import { Text } from "pixi.js";
 
 import { type DetailTier, drawsFigures } from "@/board/detail-tier";
-import { bodyRows, ROWS } from "@/board/node-figures";
+import { buildBodyRows, ROWS } from "@/board/node-figures";
 import { nameAnchor } from "@/board/node-geometry";
 import { cardBodyLayout, meterReadingAnchor, stepperLayout } from "@/board/node-geometry";
 import { type Point, type Projector } from "@/board/projection";
@@ -92,7 +92,7 @@ const buildLabels = (): NodeLabels => {
      *
      * Set at BUILD time rather than per frame, which is only possible because row zero is
      * always `replicas` — the same fixed-slot guarantee `stepperLayout` depends on for
-     * stable picking. If `bodyRows` ever packs something else into slot zero, this
+     * stable picking. If `buildBodyRows` ever packs something else into slot zero, this
      * bolds the wrong word and nothing will complain.
      */
     rows: Array.from({ length: ROWS }, (_, index) => ({
@@ -258,7 +258,7 @@ export const renderLabels = (
      * index and both left holes — a client's suppressed `usage` stranded `p99` in
      * the right-hand column with nothing beside it.
      */
-    const rows = bodyRows(
+    const rows = buildBodyRows(
       state,
       renderable.component?.archetype,
       renderable.component?.baseline.shedAbove,
@@ -301,7 +301,7 @@ export const renderLabels = (
        * Keyed on `row.status` rather than on `row.label === "usage"`, which is what it
        * was. That predicate was the pairing rule written a second time and in one place
        * only — it coloured a saturated node's usage and said nothing about a queueing
-       * node's backlog, which is the other half of the same idea. `bodyRows` decides
+       * node's backlog, which is the other half of the same idea. `buildBodyRows` decides
        * which row the status took; this draws that decision rather than re-deriving it.
        */
       value.style.fill = row?.status ? themeColour(STATUS_COLOUR[row.status]) : PALETTE.label;

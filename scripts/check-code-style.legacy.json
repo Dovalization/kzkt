@@ -449,9 +449,7 @@
       "statusWord": 1
     },
     "src/board/node-figures.ts": {
-      "bodyRows": 1,
-      "description": 1,
-      "errorsDescription": 1
+      "description": 1
     },
     "src/board/node-frame.ts": {
       "drawnNodeBounds": 1,

@@ -162,7 +162,7 @@ const formatWaitedOnName = (name: string): string =>
  * node with no fan-out nothing and is the whole reason an inherited share can
  * run past what the dependency itself reports.
  */
-const errorsDescription = (state: NodeState): string => {
+const describeErrors = (state: NodeState): string => {
   const breakdown = state.errorBreakdown;
   if (!breakdown || breakdown.inheritedRate < ERROR_FLOOR) {
     return "Requests that did not get an answer — failures from this node plus whatever it inherited from what it calls.";
@@ -171,11 +171,11 @@ const errorsDescription = (state: NodeState): string => {
   return `Requests that did not get an answer — ${formatErrorRate(breakdown.nodeRate)} from this node, ${formatErrorRate(breakdown.inheritedRate)} inherited from what it calls, amplified by fan-out.`;
 };
 
-export const FAULT_MARKS: readonly (Figure & { description: (state: NodeState) => string })[] = [
+export const FAULT_BADGES: readonly (Figure & { description: (state: NodeState) => string })[] = [
   {
     label: "errors",
     read: (state) => formatIfAbove(state.errorRate, ERROR_FLOOR, formatErrorRate),
-    description: errorsDescription,
+    description: describeErrors,
   },
 ];
 
@@ -336,7 +336,7 @@ const STATUS_SHARES: Record<NodeStatus, string | undefined> = {
  * a second opinion about which rows a node has would put a mark beside the wrong word.
  * The text and the badges are two renderings of this list.
  */
-export const bodyRows = (
+export const buildBodyRows = (
   state: NodeState | undefined,
   archetype: Archetype | undefined,
   shedAbove?: number,

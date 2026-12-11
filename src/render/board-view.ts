@@ -11,7 +11,7 @@ import {
 import { getHoveredNodeId, type Hovered } from "@/board/hovered";
 import { getSelectionBounds } from "@/board/layout";
 import { statusBadgeGroups } from "@/board/node-badges";
-import { bodyRows } from "@/board/node-figures";
+import { buildBodyRows } from "@/board/node-figures";
 import {
   STATUS_BADGE_GLYPH_RATIO,
   STATUS_BADGE_RADIUS,
@@ -916,7 +916,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      *
      * Its own pool, because a node draws up to five of these and the two pools above
      * draw one each — a shared pool would evict a body icon whenever the type icon for
-     * the same node changed. The rows come from `bodyRows`, the same function the
+     * the same node changed. The rows come from `buildBodyRows`, the same function the
      * text is placed from, so an icon cannot end up beside the wrong word.
      */
     renderIcons(nodeStage, rowIconPool, renderables, (renderable) => {
@@ -925,7 +925,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       const layout = cardBodyLayout(renderable.position);
       const radius = Math.max(2.5, BODY_GLYPH_RADIUS * projector.getScaleAt(renderable.position));
 
-      return bodyRows(
+      return buildBodyRows(
         renderable.state,
         renderable.component?.archetype,
         renderable.component?.baseline.shedAbove,

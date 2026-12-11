@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { statusBadgeGroups, statusBadges } from "@/board/node-badges";
-import { bodyRows } from "@/board/node-figures";
+import { buildBodyRows } from "@/board/node-figures";
 import { iconScale, rowIcon } from "@/render/type-icons";
 
 import type { Archetype } from "kzkt/registry/component";
@@ -32,7 +32,7 @@ const state = (over: Partial<NodeState> = {}): NodeState => ({
 });
 
 const labelsOf = (node: NodeState | undefined, archetype: Archetype | undefined) =>
-  bodyRows(node, archetype).map((row) => row.label);
+  buildBodyRows(node, archetype).map((row) => row.label);
 
 /**
  * The rows after `replicas`, which always leads.
@@ -78,7 +78,7 @@ describe("the figures a card shows", () => {
     });
 
     it("prints both terms, because usage was already the ratio of them", () => {
-      const row = bodyRows(held(), "service").find((each) => each.label === "held");
+      const row = buildBodyRows(held(), "service").find((each) => each.label === "held");
 
       expect(row?.value).toBe("36k/50k");
     });
@@ -176,7 +176,7 @@ describe("what a card says when something is wrong", () => {
     expect(statusBadges(state())).toHaveLength(0);
     expect(statusBadges(broken).length).toBeGreaterThan(1);
     // And the body is unchanged, which is the other half: nothing shifts under the pointer.
-    expect(bodyRows(broken, "service")).toHaveLength(bodyRows(state(), "service").length);
+    expect(buildBodyRows(broken, "service")).toHaveLength(buildBodyRows(state(), "service").length);
   });
 
   it("lets the status SHARE the row of the figure it pairs with, costing none", () => {
@@ -193,11 +193,11 @@ describe("what a card says when something is wrong", () => {
      * the word rather than trusted.
      */
     const saturated = state({ status: "saturated", utilisation: 1.43 });
-    const rows = bodyRows(saturated, "service");
+    const rows = buildBodyRows(saturated, "service");
 
     expect(rows.map((row) => row.label)).toContain("saturated");
     expect(rows.map((row) => row.label)).not.toContain("usage");
-    expect(rows).toHaveLength(bodyRows(state(), "service").length);
+    expect(rows).toHaveLength(buildBodyRows(state(), "service").length);
     expect(statusBadges(saturated)[0]?.status).toBe("saturated");
   });
 
@@ -212,7 +212,7 @@ describe("what a card says when something is wrong", () => {
      * reverse the move that took the error rows out of the body.
      */
     for (const status of ["shedding", "down", "idle", "healthy"] as const) {
-      const rows = bodyRows(state({ status, utilisation: 1.1 }), "service");
+      const rows = buildBodyRows(state({ status, utilisation: 1.1 }), "service");
 
       expect(rows.map((row) => row.status)).not.toContain(status);
       expect(rows.map((row) => row.label)).toContain("usage");
@@ -220,7 +220,7 @@ describe("what a card says when something is wrong", () => {
   });
 
   it("pairs a full pool with no row, because its figure is on the badge", () => {
-    const rows = bodyRows(state({ status: "queueing", queueDepth: 4200 }), "queue");
+    const rows = buildBodyRows(state({ status: "queueing", queueDepth: 4200 }), "queue");
 
     expect(rows.map((row) => row.status)).not.toContain("queueing");
     expect(rows.map((row) => row.label)).toContain("backlog");
@@ -228,7 +228,7 @@ describe("what a card says when something is wrong", () => {
 
   it("names the node a full pool waits on, in the waiting row's place", () => {
     const full = state({ status: "queueing", utilisation: 0.64 });
-    const rows = bodyRows(full, "service", undefined, "Ledger");
+    const rows = buildBodyRows(full, "service", undefined, "Ledger");
 
     expect(rows.map((row) => row.label)).toContain("waits on");
     expect(rows.map((row) => row.label)).not.toContain("waiting");
@@ -236,7 +236,7 @@ describe("what a card says when something is wrong", () => {
   });
 
   it("cuts a long waited-on name to the width of the row", () => {
-    const rows = bodyRows(
+    const rows = buildBodyRows(
       state({ status: "queueing" }),
       "service",
       undefined,
@@ -247,7 +247,7 @@ describe("what a card says when something is wrong", () => {
   });
 
   it("drops the space before the ellipsis", () => {
-    const rows = bodyRows(state({ status: "queueing" }), "service", undefined, "Checkout API");
+    const rows = buildBodyRows(state({ status: "queueing" }), "service", undefined, "Checkout API");
 
     expect(rows.find((row) => row.label === "waits on")?.value).toBe("Checkout…");
   });
@@ -318,14 +318,14 @@ describe("what a card says when something is wrong", () => {
       skewPenalty: 4,
     });
 
-    expect(bodyRows(worst, "datastore")).toHaveLength(4);
-    expect(bodyRows(worst, "service")).toHaveLength(4);
+    expect(buildBodyRows(worst, "datastore")).toHaveLength(4);
+    expect(buildBodyRows(worst, "service")).toHaveLength(4);
   });
 
   it("still offers the replicas row before the first solve", () => {
     // Invariant 6: every design is always simulable, and the count is editable before
     // anything has been solved — so the row and its plates cannot depend on a result.
-    expect(bodyRows(undefined, "service")).toEqual([{ label: "replicas" }]);
+    expect(buildBodyRows(undefined, "service")).toEqual([{ label: "replicas" }]);
     expect(statusBadges(undefined)).toEqual([]);
   });
 
@@ -501,7 +501,7 @@ describe("every row a card can draw", () => {
 
   it("has an icon, on every archetype", () => {
     const missing = ARCHETYPES.flatMap((archetype) =>
-      bodyRows(everything, archetype)
+      buildBodyRows(everything, archetype)
         .filter((row) => rowIcon(row) === undefined)
         .map((row) => `${archetype}: ${row.label}`),
     );
@@ -512,7 +512,7 @@ describe("every row a card can draw", () => {
   /** The suppressed half of the pair needs one too, or the app server loses its. */
   it("has one for the figures the occupancy case hides", () => {
     const missing = ARCHETYPES.flatMap((archetype) =>
-      bodyRows(state(), archetype)
+      buildBodyRows(state(), archetype)
         .filter((row) => rowIcon(row) === undefined)
         .map((row) => `${archetype}: ${row.label}`),
     );

@@ -94,7 +94,7 @@ export const LABEL_HEIGHT = 18;
  * of the ladder and by nothing above it, where 72 was divided by two of them, which is
  * the whole argument that took the card off 120 in the first place. The next height
  * that clears two rungs is 192, and it buys 24 units no archetype has a figure for:
- * `bodyRows` packs three, and `FIGURES` declares three for every archetype. So the
+ * `buildBodyRows` packs three, and `FIGURES` declares three for every archetype. So the
  * alignment is spent rather than the space, deliberately and on the record.
  */
 export const NODE_FOOTPRINT = { width: 192, height: 192 };
