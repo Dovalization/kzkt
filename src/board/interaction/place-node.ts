@@ -79,7 +79,7 @@ export function planPlaceNode({
   sourceAt,
 }: Placement): Command[] {
   const inbound = component.ports.in?.[0]?.key;
-  const isFixed = from && sourceAt && !from.repoints && agreesWithPull(from.side, sourceAt, at);
+  const isPinned = from && sourceAt && !from.repoints && agreesWithPull(from.side, sourceAt, at);
 
   const added: Command = {
     op: "addNode",
@@ -124,7 +124,7 @@ export function planPlaceNode({
               fanout: 1,
             },
           },
-          ...(isFixed
+          ...(isPinned
             ? [{ op: "setEdgeRoute" as const, edgeId, route: { from: { side: from.side } } }]
             : []),
         ]

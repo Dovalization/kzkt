@@ -280,7 +280,6 @@
       "releaseCarry": 1
     },
     "src/board/interaction/place-node.ts": {
-      "isFixed": 1,
       "sourceAt": 1
     },
     "src/board/interaction/segment-drag.ts": {

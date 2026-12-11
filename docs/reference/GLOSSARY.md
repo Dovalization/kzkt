@@ -702,7 +702,6 @@ The column "Plan" has the meaning that it has in the Registry section.
 | "dissolved", the undo label                                                                 | "ungrouped"                                                           | 7    |
 | "shedAbove", in the text of the status "shedding"                                           | "shed threshold"                                                      | 7    |
 | `findApproachedDot`, `findNearestCandidate`                                                 | `findApproachedPort`, `findNearestCandidatePort`                      | 8    |
-| `isFixed`                                                                                   | `isPinned`                                                            | 8    |
 | "fixed", for an end whose port the user chose, in comments                                  | "pinned"                                                              | 8    |
 | "band", a field in `Coverage`, and "bands"                                                  | `extent`, `extents`                                                   | 8    |
 | "reach", for a hit radius in `picking.ts`                                                   | `hitRadius`                                                           | 8    |
