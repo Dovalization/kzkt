@@ -3,7 +3,7 @@ import { TrafficSegment } from "kzkt/simulation/workload";
 import { z } from "zod";
 
 import { Design, Edge, EdgeRoute, Group, LayoutHint, NodeInstance } from "../design";
-import { refuseNonFiniteNumbers, refuseSecretKeys } from "./checks";
+import { assertFiniteNumbers, assertNoSecretKeys } from "./checks";
 
 import type { RetryPolicy } from "../design";
 import type { WorkloadInput } from "kzkt/simulation/workload";
@@ -468,8 +468,8 @@ export function toDesignDocument(design: Design, workload?: WorkloadInput): Desi
         }),
   };
 
-  refuseNonFiniteNumbers(document);
-  refuseSecretKeys(document.nodes);
+  assertFiniteNumbers(document);
+  assertNoSecretKeys(document.nodes);
   return document;
 }
 

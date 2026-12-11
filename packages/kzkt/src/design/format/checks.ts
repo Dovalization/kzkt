@@ -26,20 +26,20 @@ import { FormatError } from "./errors";
  * also what makes FORMAT §4.5's "at parse and at write" one mechanism
  * rather than two that can disagree.
  */
-export const refuseNonFiniteNumbers = (value: unknown, path = ""): void => {
+export const assertFiniteNumbers = (value: unknown, path = ""): void => {
   if (typeof value === "number") {
     if (Number.isFinite(value)) return;
     throw new FormatError(path, `${String(value)} is not a finite number`);
   }
 
   if (Array.isArray(value)) {
-    value.forEach((each, index) => refuseNonFiniteNumbers(each, `${path}[${index}]`));
+    value.forEach((each, index) => assertFiniteNumbers(each, `${path}[${index}]`));
     return;
   }
 
   if (value !== null && typeof value === "object") {
     Object.entries(value).forEach(([key, each]) =>
-      refuseNonFiniteNumbers(each, path === "" ? key : `${path}.${key}`),
+      assertFiniteNumbers(each, path === "" ? key : `${path}.${key}`),
     );
   }
 };
@@ -103,7 +103,7 @@ interface NodeWithParams {
  * credential. Text params never reach the solver (invariant 10), so no field
  * here has a secret as its PURPOSE either.
  */
-export const refuseSecretKeys = (nodes: Readonly<Record<string, NodeWithParams>>): void => {
+export const assertNoSecretKeys = (nodes: Readonly<Record<string, NodeWithParams>>): void => {
   Object.entries(nodes).forEach(([nodeId, node]) => {
     Object.keys(node.params ?? {}).forEach((key) => {
       if (!isSecretShaped(key)) return;

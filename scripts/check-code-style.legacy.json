@@ -435,10 +435,6 @@
       "smallestClearingCapacity": 1,
       "upperBound": 1
     },
-    "packages/kzkt/src/design/format/checks.ts": {
-      "refuseNonFiniteNumbers": 1,
-      "refuseSecretKeys": 1
-    },
     "packages/kzkt/src/design/format/document.ts": {
       "breakerValue": 1,
       "byCodeUnit": 1,

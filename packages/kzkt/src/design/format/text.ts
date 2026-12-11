@@ -1,6 +1,6 @@
 import { Document, LineCounter, parseDocument, Scalar, visit } from "yaml";
 
-import { refuseNonFiniteNumbers, refuseSecretKeys } from "./checks";
+import { assertFiniteNumbers, assertNoSecretKeys } from "./checks";
 import { DesignDocument } from "./document";
 import { FormatError } from "./errors";
 import { DESIGN_SCHEMA, migrateToLatest } from "./migrate";
@@ -163,7 +163,7 @@ export const parseVersionedText = <T>(
   }
 
   const value: unknown = parsed.toJS();
-  refuseNonFiniteNumbers(value);
+  assertFiniteNumbers(value);
 
   const migrated = migrateToLatest(versioned, value);
 
@@ -184,6 +184,6 @@ export const parseVersionedText = <T>(
  */
 export const parseDesignText = (text: string): ParsedDocument<DesignDocument> => {
   const parsed = parseVersionedText(DesignDocument, DESIGN_SCHEMA, text);
-  refuseSecretKeys(parsed.document.nodes);
+  assertNoSecretKeys(parsed.document.nodes);
   return parsed;
 };

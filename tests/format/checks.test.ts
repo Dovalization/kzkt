@@ -1,4 +1,4 @@
-import { isSecretShaped, refuseSecretKeys } from "kzkt/design/format/checks";
+import { assertNoSecretKeys, isSecretShaped } from "kzkt/design/format/checks";
 import { toDesignDocument } from "kzkt/design/format/document";
 import { FormatError } from "kzkt/design/format/errors";
 import { parseDesignText, toDesignText } from "kzkt/design/format/text";
@@ -128,7 +128,7 @@ describe("where the check looks", () => {
   });
 
   it("names the node it found it on, not just the key", () => {
-    expect(() => refuseSecretKeys({ api: {}, worker: { params: { token: "x" } } })).toThrow(
+    expect(() => assertNoSecretKeys({ api: {}, worker: { params: { token: "x" } } })).toThrow(
       "nodes.worker.params.token",
     );
   });
