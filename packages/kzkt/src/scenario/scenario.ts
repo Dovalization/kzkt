@@ -48,23 +48,6 @@ export const Slo = z
   });
 export type Slo = z.infer<typeof Slo>;
 
-export const TeachingBeat = z.object({
-  id: z.string(),
-  /** Condition that triggers the beat, e.g. traffic ≥ 4x. Not a time — it was
-   *  called `at`, which read as a timestamp beside two fields that are one. */
-  trigger: z.object({
-    trafficFactor: z.number().optional(),
-    afterBeat: z.string().optional(),
-  }),
-  /** What the solver is expected to show. */
-  expect: z.string(),
-  /** The lesson. Shown after the fact in practice mode, never before. */
-  lesson: z.string(),
-  /** Component ids or rule ids that resolve it. */
-  resolvedBy: z.array(z.string()).optional(),
-});
-export type TeachingBeat = z.infer<typeof TeachingBeat>;
-
 /**
  * The system as it already stands, for a scenario handing over something that
  * runs rather than an empty board.
@@ -121,18 +104,6 @@ export const Scenario = SchemaFileBase.extend({
    * node alone and the user builds from nothing.
    */
   starter: ScenarioDesignStarter.optional(),
-
-  /**
-   * The guided path: what should break, in what order, and what fixes it.
-   * Lets a scenario teach without the engine hardcoding a curriculum —
-   * and gives practice mode something to grade against that isn't vibes.
-   */
-  beats: z.array(TeachingBeat).optional(),
-
-  /** Extra criteria for the language layer, beyond what rules can check. */
-  rubric: z
-    .array(z.object({ id: z.string(), weight: z.number(), criterion: z.string() }))
-    .optional(),
 })
   /**
    * Every segment has somewhere to enter.
