@@ -98,7 +98,7 @@ params:
     multiline: true
     placeholder: Engine, index strategy, replication topology...
 
-capacity:
+baseline:
   rpsPerReplica: 4000
   serviceTimeMs:
     p50: 6

@@ -77,7 +77,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
   const costTier = toTermSoftTier(component, "costUnits");
 
   // This component's own limits, the ones `node-state.ts` reads (A79).
-  const shedAbove = component.capacity.shedAbove ?? 1;
+  const shedAbove = component.baseline.shedAbove ?? 1;
   const busy = state ? formatBusy(state.utilisation, shedAbove) : "";
   const limitsCaption = stateLimits(shedAbove);
 
@@ -135,7 +135,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
             <Reading label={capitaliseLabel("shed")} value={formatErrorRate(shedFraction(state))} />
             {/* `backlog`, not `queued`, and the rename is what makes the row
               above legible. `NodeState.queueDepth` is in-flight work past
-              `concurrency` — the accept queue, which `DeclaredCapacity` calls
+              `concurrency` — the accept queue, which `Baseline` calls
               "bounded queue IN FRONT of the component". That is a different
               queue from the one a request waits in once admitted, and two
               adjacent rows both saying `queue` would have made the pair worse
@@ -191,7 +191,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         />
       )}
 
-      <BlastRadius node={node} hasCapacity={(component.capacity.rpsPerReplica ?? 0) > 0} />
+      <BlastRadius node={node} hasCapacity={(component.baseline.rpsPerReplica ?? 0) > 0} />
 
       {component.caveats && component.caveats.length > 0 && (
         <>

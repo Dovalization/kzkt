@@ -137,7 +137,7 @@ export interface SettledNode {
   servedRps: number;
   utilisation: number;
   /**
-   * Multiplied out across replicas here. `DeclaredCapacity` states it per replica
+   * Multiplied out across replicas here. `Baseline` states it per replica
    * — "All values are per replica. The solver multiplies by `replicas`" — and
    * used unmultiplied, a six-replica service looked six times more crowded
    * than it was.
@@ -338,7 +338,7 @@ const buildRequestClassStates = (
  * Work waiting rather than being done — in-flight beyond what the node can hold
  * concurrently, capped by the queue the component declares.
  *
- * `DeclaredCapacity.queueDepth` says "Bounded queue in front of the component.
+ * `Baseline.queueDepth` says "Bounded queue in front of the component.
  * Overflow → rejection, not infinite wait", and until now nothing read it: the
  * solver reported 57,344 waiting on a store declaring a 1,024-deep queue. A
  * bound nothing enforces is a bound that reads as a promise.

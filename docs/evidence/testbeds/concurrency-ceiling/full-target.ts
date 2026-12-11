@@ -30,12 +30,12 @@ interface Shape {
 const toComponent = (shape: Shape): ComponentDefinition => {
   const sigma = Math.sqrt(Math.log(1 + shape.cv ** 2));
   const p50 = shape.meanMs / Math.exp(sigma ** 2 / 2);
-  const { parallelServers: _derivedFromTheRate, ...capacity } = appServer.capacity;
+  const { parallelServers: _derivedFromTheRate, ...capacity } = appServer.baseline;
   return {
     ...appServer,
     id: shape.id,
     params: [],
-    capacity: {
+    baseline: {
       ...capacity,
       rpsPerReplica: shape.rpsPerReplica,
       serviceTimeMs: { p50, p99: p50 * Math.exp(STANDARD_NORMAL_P99 * sigma) },

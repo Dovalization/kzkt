@@ -63,7 +63,7 @@ export const toSoftTier = (
 ): { label: string; explains: string } | undefined => {
   if (value !== undefined) return undefined;
 
-  const cited = component.capacity.confidence;
+  const cited = component.baseline.confidence;
   if (!cited) return undefined;
 
   for (const field of spec.affects ?? []) {
@@ -94,7 +94,7 @@ export const toTermSoftTier = (
   );
   if (isStated) return undefined;
 
-  const tier = component.capacity.confidence?.[label]?.tier;
+  const tier = component.baseline.confidence?.[label]?.tier;
   return tier === undefined ? undefined : SOFT_TIER[tier];
 };
 

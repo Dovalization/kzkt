@@ -84,7 +84,7 @@ params:
     multiline: true
     placeholder: Provider, cache-control policy, invalidation strategy...
 
-capacity:
+baseline:
   rpsPerReplica: 200000
   serviceTimeMs:
     p50: 1

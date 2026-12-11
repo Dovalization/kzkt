@@ -204,7 +204,7 @@ export const Cited = z.object({
 export type Cited = z.infer<typeof Cited>;
 
 /** All values are per replica. The solver multiplies by `replicas`. */
-export const DeclaredCapacity = z.object({
+export const Baseline = z.object({
   /** Throughput ceiling. Omit for `client`. */
   rpsPerReplica: NumericValue.optional(),
   /** Latency when comfortably below saturation. Queueing is derived, not stated. */
@@ -328,7 +328,7 @@ export const DeclaredCapacity = z.object({
     })
     .optional(),
 });
-export type DeclaredCapacity = z.infer<typeof DeclaredCapacity>;
+export type Baseline = z.infer<typeof Baseline>;
 
 /**
  * Capacity fields that state a number a contributor could have got wrong, and
@@ -356,7 +356,7 @@ const CITED_CAPACITY_FIELDS = [
 ] as const;
 
 /**
- * Where each solver field's value sits on a `DeclaredCapacity`, for reading.
+ * Where each solver field's value sits on a `Baseline`, for reading.
  *
  * Checking a param's range against its field's domain guards one side of the
  * bridge. This guards the other: the capacity value that param overrides is
@@ -378,7 +378,7 @@ const CITED_CAPACITY_FIELDS = [
  */
 const capacityValuesByArchetype: Record<
   SolverField,
-  (capacity: DeclaredCapacity) => { path: string[]; value: number | undefined }[]
+  (capacity: Baseline) => { path: string[]; value: number | undefined }[]
 > = {
   rpsPerReplica: (capacity) => [{ path: ["rpsPerReplica"], value: capacity.rpsPerReplica }],
   /*
@@ -499,7 +499,7 @@ export const componentDefBase = SchemaFileBase.extend({
    */
   inboundEdgeMode: z.enum(["sync", "async"]).optional(),
   params: z.array(Param),
-  capacity: DeclaredCapacity,
+  baseline: Baseline,
 });
 
 /**
@@ -520,7 +520,7 @@ export const componentDefBase = SchemaFileBase.extend({
  */
 export const RegistrySnapshot = z.record(
   z.string(),
-  componentDefBase.pick({ id: true, name: true, archetype: true, capacity: true, params: true }),
+  componentDefBase.pick({ id: true, name: true, archetype: true, baseline: true, params: true }),
 );
 export type RegistrySnapshot = z.infer<typeof RegistrySnapshot>;
 
@@ -536,20 +536,20 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
     });
   }
 
-  const cited = component.capacity.confidence ?? {};
+  const cited = component.baseline.confidence ?? {};
 
   CITED_CAPACITY_FIELDS.filter(
-    (field) => component.capacity[field] !== undefined && cited[field] === undefined,
+    (field) => component.baseline[field] !== undefined && cited[field] === undefined,
   ).forEach((field) =>
     ctx.addIssue({
       code: "custom",
-      path: ["capacity", "confidence", field],
-      message: `capacity.${field} states a number but cites no confidence tier`,
+      path: ["baseline", "confidence", field],
+      message: `baseline.${field} states a number but cites no confidence tier`,
     }),
   );
 
   const statedCapacityFields = new Set(
-    Object.entries(component.capacity)
+    Object.entries(component.baseline)
       .filter(([key, value]) => key !== "confidence" && value !== undefined)
       .map(([key]) => key),
   );
@@ -559,8 +559,8 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
     .forEach((field) =>
       ctx.addIssue({
         code: "custom",
-        path: ["capacity", "confidence", field],
-        message: `cites a confidence tier for capacity.${field}, which this component does not set`,
+        path: ["baseline", "confidence", field],
+        message: `cites a confidence tier for baseline.${field}, which this component does not set`,
       }),
     );
 
@@ -571,8 +571,8 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
     .forEach(([field]) =>
       ctx.addIssue({
         code: "custom",
-        path: ["capacity", "confidence", field, "readOn"],
-        message: `cites a url for capacity.${field} without the day it was read`,
+        path: ["baseline", "confidence", field, "readOn"],
+        message: `cites a url for baseline.${field} without the day it was read`,
       }),
     );
 
@@ -583,11 +583,11 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
    * a design is always simulable (invariant 6); a COMPONENT is a file somebody
    * is editing, so it fails here where they can see it.
    */
-  const serviceTime = component.capacity.serviceTimeMs;
+  const serviceTime = component.baseline.serviceTimeMs;
   if (serviceTime && serviceTime.p99 < serviceTime.p50) {
     ctx.addIssue({
       code: "custom",
-      path: ["capacity", "serviceTimeMs", "p99"],
+      path: ["baseline", "serviceTimeMs", "p99"],
       message: `p99 is ${String(serviceTime.p99)}ms and p50 is ${String(serviceTime.p50)}ms — a tail cannot sit below its own median`,
     });
   }
@@ -610,10 +610,10 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
    * clears this with 2.1× to 129× to spare; what it defends against is the next
    * plausible-sounding number.
    */
-  const rate = component.capacity.rpsPerReplica;
-  const median = component.capacity.serviceTimeMs?.p50;
-  const tail = component.capacity.serviceTimeMs?.p99;
-  const slots = component.capacity.concurrency;
+  const rate = component.baseline.rpsPerReplica;
+  const median = component.baseline.serviceTimeMs?.p50;
+  const tail = component.baseline.serviceTimeMs?.p99;
+  const slots = component.baseline.concurrency;
   const meanMs =
     median !== undefined && tail !== undefined && median > 0 ? toMean(median, tail) : undefined;
   if (rate !== undefined && meanMs !== undefined && slots !== undefined) {
@@ -621,7 +621,7 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
     if (slots < needed) {
       ctx.addIssue({
         code: "custom",
-        path: ["capacity", "concurrency"],
+        path: ["baseline", "concurrency"],
         message: `${String(slots)} slots cannot sustain ${String(rate)} rps at a mean of ${meanMs.toFixed(1)}ms — Little's Law needs ${needed.toFixed(1)}. Either the throughput is too high for this concurrency, or the concurrency is too low for that throughput.`,
       });
     }
@@ -641,13 +641,13 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
    * absent means. This fires only on a component that declares the field and
    * gets it wrong upward.
    */
-  const servers = component.capacity.parallelServers;
+  const servers = component.baseline.parallelServers;
   if (rate !== undefined && meanMs !== undefined && servers !== undefined) {
     const inFlightAtCapacity = (rate * meanMs) / 1000;
     if (servers > inFlightAtCapacity) {
       ctx.addIssue({
         code: "custom",
-        path: ["capacity", "parallelServers"],
+        path: ["baseline", "parallelServers"],
         message: `${String(servers)} parallel servers cannot all be busy at ${String(rate)} rps and a mean of ${meanMs.toFixed(1)}ms — Little's Law holds ${inFlightAtCapacity.toFixed(1)} in flight at capacity, so this many servers cannot be saturated by this component's own throughput.`,
       });
     }
@@ -656,13 +656,13 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
   SolverField.options.forEach((field) => {
     const { min, max } = SOLVER_FIELD_DOMAIN[field];
 
-    capacityValuesByArchetype[field](component.capacity).forEach(({ path, value }) => {
+    capacityValuesByArchetype[field](component.baseline).forEach(({ path, value }) => {
       if (value === undefined || (value >= min && value <= max)) return;
 
       ctx.addIssue({
         code: "custom",
-        path: ["capacity", ...path],
-        message: `capacity.${path.join(".")} is ${String(value)}, outside the [${String(min)}, ${String(max)}] "${field}" is defined on — the solver clamps to its own domain, so this number is not the one that would be used`,
+        path: ["baseline", ...path],
+        message: `baseline.${path.join(".")} is ${String(value)}, outside the [${String(min)}, ${String(max)}] "${field}" is defined on — the solver clamps to its own domain, so this number is not the one that would be used`,
       });
     });
   });
@@ -685,7 +685,7 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
     if (spec.kind !== "number") return;
 
     affects.forEach((field) => {
-      const shipped = capacityValuesByArchetype[field](component.capacity)[0]?.value;
+      const shipped = capacityValuesByArchetype[field](component.baseline)[0]?.value;
       if (shipped === undefined || shipped === spec.default) return;
 
       ctx.addIssue({

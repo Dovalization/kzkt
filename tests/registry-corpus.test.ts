@@ -112,11 +112,11 @@ describe("registry/components", () => {
     // Coverage over anything that DOES state a ceiling is a corpus policy,
     // the same way archetype coverage is, not a schema-level requirement.
     const provisioned = [...registry.values()].filter(
-      (component) => component.capacity.rpsPerReplica !== undefined,
+      (component) => component.baseline.rpsPerReplica !== undefined,
     );
 
     expect(provisioned.length).toBeGreaterThan(0);
-    expect(provisioned.filter((component) => component.capacity.costUnits === undefined)).toEqual(
+    expect(provisioned.filter((component) => component.baseline.costUnits === undefined)).toEqual(
       [],
     );
   });
@@ -142,9 +142,9 @@ describe("registry/components", () => {
     const baseline = HOURLY["compute.app_server"];
 
     Object.entries(HOURLY).forEach(([id, hourly]) => {
-      const cited = registry.get(id)?.capacity.confidence?.costUnits;
+      const cited = registry.get(id)?.baseline.confidence?.costUnits;
 
-      expect(registry.get(id)?.capacity.costUnits).toBeCloseTo(hourly / baseline, 2);
+      expect(registry.get(id)?.baseline.costUnits).toBeCloseTo(hourly / baseline, 2);
       // Sourced, dated, and claiming the vendor rather than a practitioner.
       expect(cited?.tier).toBe("vendor_claim");
       expect(cited?.readOn).toBe("2026-09-03");
@@ -178,7 +178,7 @@ describe("a malformed component", () => {
 
   it("rejects a capacity number with no confidence tier", () => {
     expect(() => parseBroken("uncited-capacity.yaml")).toThrow(
-      /capacity\.confidence\.rpsPerReplica[\s\S]*cites no confidence tier/,
+      /baseline\.confidence\.rpsPerReplica[\s\S]*cites no confidence tier/,
     );
   });
 
@@ -187,7 +187,7 @@ describe("a malformed component", () => {
     // tell a price confirmed this week from one confirmed before the instance
     // class existed. `Cited.readOn`.
     expect(() => parseBroken("undated-citation.yaml")).toThrow(
-      /capacity\.confidence\.costUnits\.readOn[\s\S]*without the day it was read/,
+      /baseline\.confidence\.costUnits\.readOn[\s\S]*without the day it was read/,
     );
   });
 
@@ -195,7 +195,7 @@ describe("a malformed component", () => {
     // The direction the old test could not see: a citation for a field the
     // component never states reads as diligence and means nothing.
     expect(() => parseBroken("orphan-confidence.yaml")).toThrow(
-      /capacity\.confidence\.hitRate[\s\S]*does not set/,
+      /baseline\.confidence\.hitRate[\s\S]*does not set/,
     );
   });
 
@@ -213,7 +213,7 @@ describe("a malformed component", () => {
      * 129x; what the check defends against is the next plausible number.
      */
     expect(() => parseBroken("concurrency-below-littles-law.yaml")).toThrow(
-      /capacity\.concurrency[\s\S]*25 slots cannot sustain 2000 rps/,
+      /baseline\.concurrency[\s\S]*25 slots cannot sustain 2000 rps/,
     );
   });
 
@@ -238,7 +238,7 @@ describe("a malformed component", () => {
     // fail — `withSolverDefaults` silently clamps it — so the number the
     // registry states stops being the number the solver uses.
     expect(() => parseBroken("capacity-outside-domain.yaml")).toThrow(
-      /capacity\.hitRate[\s\S]*is 5, outside the \[0, 1\]/,
+      /baseline\.hitRate[\s\S]*is 5, outside the \[0, 1\]/,
     );
   });
 

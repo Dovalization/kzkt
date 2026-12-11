@@ -26,7 +26,7 @@ const store = (writeServiceTimeMs?: { p50: number; p99: number }): ComponentDefi
   summary: "Under test",
   params: [],
   ports: { in: [{ key: "q", label: "Queries", required: true }] },
-  capacity: {
+  baseline: {
     rpsPerReplica: 1000,
     serviceTimeMs: { p50: 10, p99: 40 },
     concurrency: 256,
@@ -45,7 +45,7 @@ const client: ComponentDefinition = {
   summary: "Under test",
   params: [],
   ports: { out: [{ key: "o", label: "Out" }] },
-  capacity: {},
+  baseline: {},
 };
 
 const registry = (writeServiceTimeMs?: { p50: number; p99: number }) =>

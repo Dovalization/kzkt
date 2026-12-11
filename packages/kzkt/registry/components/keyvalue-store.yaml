@@ -127,7 +127,7 @@ params:
 # cache's 0.8 for the reason `cache.yaml` gives for being cheap — it is "the
 # smaller instance of the two" — and a store holding the record is not sized to
 # be the smaller instance of anything.
-capacity:
+baseline:
   rpsPerReplica: 50000
   serviceTimeMs:
     p50: 1

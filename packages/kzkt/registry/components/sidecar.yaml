@@ -87,7 +87,7 @@ params:
     multiline: true
     placeholder: Envoy, Linkerd, mTLS, retry and outlier-ejection policy...
 
-capacity:
+baseline:
   rpsPerReplica: 25000
   serviceTimeMs:
     p50: 1

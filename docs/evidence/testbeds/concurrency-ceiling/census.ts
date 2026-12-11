@@ -60,7 +60,7 @@ console.log(
 );
 [...components.values()]
   .flatMap((component) => {
-    const { rpsPerReplica, serviceTimeMs, concurrency } = component.capacity ?? {};
+    const { rpsPerReplica, serviceTimeMs, concurrency } = component.baseline ?? {};
     if (!rpsPerReplica || !concurrency || !serviceTimeMs) return [];
     const meanWorkMs = toMean(serviceTimeMs.p50 ?? 0, serviceTimeMs.p99 ?? 0);
     const fillsAtMs = (concurrency / rpsPerReplica) * 1000;
@@ -229,7 +229,7 @@ REGIMES.forEach((regime) => {
   const entryService = regime.services[0];
   if (!entryService) return;
   const state = solveOnBoard(regime, "share")[entryService.id];
-  const capacity = eventSimulationComponents.get(toNode(entryService).component)?.capacity;
+  const capacity = eventSimulationComponents.get(toNode(entryService).component)?.baseline;
   if (!state || !capacity?.concurrency) return;
   const threads =
     (entryService.params?.["concurrency"] ?? capacity.concurrency) * entryService.replicas;
@@ -288,8 +288,8 @@ const backPressure = (rps: number): Regime => ({
   warmUpSeconds: 20,
 });
 
-const callerCapacity = components.get(CALLER.component)?.capacity;
-const calleeRps = components.get(CALLEE.component)?.capacity?.rpsPerReplica ?? 0;
+const callerCapacity = components.get(CALLER.component)?.baseline;
+const calleeRps = components.get(CALLEE.component)?.baseline?.rpsPerReplica ?? 0;
 const callerPlaces = (callerCapacity?.queueDepth ?? 0) + (callerCapacity?.concurrency ?? 0);
 
 console.log("\n4. api (1 App Server, 128 threads) -> index (1 Search Index, 2,000 rps).");
@@ -337,7 +337,7 @@ console.log(
   "   component             offered   event simulation: answers     p50     board: answers     p50     places: p50",
 );
 ["compute.app_server", "storage.sql", "storage.search", "storage.nosql"].forEach((componentId) => {
-  const capacity = components.get(componentId)?.capacity;
+  const capacity = components.get(componentId)?.baseline;
   if (!capacity?.rpsPerReplica) return;
   const rps = capacity.rpsPerReplica * 1.2;
   const regime: Regime = {

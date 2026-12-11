@@ -266,8 +266,8 @@ a component without them degrades the insertion menu to the full catalogue. But
 gates contradict the always-simulable principle. Let someone wire a cache to a load
 balancer, then have a Rule say it's odd.
 
-**Capacity numbers carry a confidence tier** — `benchmarked | vendor_claim |
-rule_of_thumb | estimate`, plus optional `url` and `note`. Scoped to `capacity` only;
+**Baseline numbers carry a confidence tier** — `benchmarked | vendor_claim |
+rule_of_thumb | estimate`, plus optional `url` and `note`. Scoped to `baseline` only;
 confidence is meaningless for an eviction policy. The real reason isn't user trust,
 it's **contribution review**: a PR containing `rpsPerReplica: 40000` is unreviewable on
 its own. Without a tier you either accept everything and the registry becomes

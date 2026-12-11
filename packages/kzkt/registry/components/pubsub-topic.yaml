@@ -75,7 +75,7 @@ params:
     multiline: true
     placeholder: Provider, delivery protocol, filter policies, DLQ...
 
-capacity:
+baseline:
   rpsPerReplica: 30000
   serviceTimeMs:
     p50: 10

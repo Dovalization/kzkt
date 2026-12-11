@@ -19,7 +19,7 @@ ports:
     - key: queries
       label: Queries
 params: []
-capacity:
+baseline:
   rpsPerReplica: 2000
   serviceTimeMs:
     p50: 15

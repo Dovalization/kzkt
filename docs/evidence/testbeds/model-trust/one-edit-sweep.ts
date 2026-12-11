@@ -105,7 +105,7 @@ const editsOf = (starter: Design, registry: Components): Edit[] => {
                 },
               ]
             : []),
-          ...(component && (component.capacity.queueDepth ?? 0) > SHORT_QUEUE_DEPTH
+          ...(component && (component.baseline.queueDepth ?? 0) > SHORT_QUEUE_DEPTH
             ? [
                 {
                   name: `${node.id} queue ${String(SHORT_QUEUE_DEPTH)}`,
@@ -117,7 +117,7 @@ const editsOf = (starter: Design, registry: Components): Edit[] => {
                       {
                         ...component,
                         id: shortQueueComponentId,
-                        capacity: { ...component.capacity, queueDepth: SHORT_QUEUE_DEPTH },
+                        baseline: { ...component.baseline, queueDepth: SHORT_QUEUE_DEPTH },
                       },
                     ],
                   ]),

@@ -90,7 +90,7 @@ const rows = shipped.flatMap(({ name, design, workload }) =>
       const component = components.get(node.component);
       const capacity = component ? resolveCapacity(node, component) : undefined;
       const replicas = state.replicas ?? node.replicas;
-      const shedAbove = component?.capacity.shedAbove ?? 1;
+      const shedAbove = component?.baseline.shedAbove ?? 1;
       const rateAdmits =
         capacity && !capacity.ceilingFromConcurrency
           ? capacity.rpsPerReplica * replicas * shedAbove

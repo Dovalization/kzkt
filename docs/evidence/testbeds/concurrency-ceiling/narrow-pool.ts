@@ -73,7 +73,7 @@ console.log("   load   p50     p99   congestion");
 const components = loadComponentRegistry();
 const appServer = components.get("compute.app_server");
 if (!appServer) throw new Error("no App Server in the registry");
-const noQueue = { ...appServer, capacity: { ...appServer.capacity, queueDepth: 0, shedAbove: 1 } };
+const noQueue = { ...appServer, baseline: { ...appServer.baseline, queueDepth: 0, shedAbove: 1 } };
 const parallelServers = (rpsPerReplica * serviceTimeP50Ms) / 1000;
 
 [0.5, 0.75, 0.9].forEach((load) => {

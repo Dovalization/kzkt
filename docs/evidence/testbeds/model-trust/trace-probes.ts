@@ -371,7 +371,7 @@ const components: ReadonlyMap<string, ComponentDefinition> = new Map([
   ...baseComponents,
   [
     "probe.dead",
-    { ...appServer, id: "probe.dead", capacity: { ...appServer.capacity, baseErrorRate: 1 } },
+    { ...appServer, id: "probe.dead", baseline: { ...appServer.baseline, baseErrorRate: 1 } },
   ],
 ]);
 

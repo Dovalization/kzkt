@@ -107,7 +107,7 @@ params:
     multiline: true
     placeholder: L4 or L7, health checks, sticky sessions, TLS termination...
 
-capacity:
+baseline:
   rpsPerReplica: 50000
   serviceTimeMs:
     p50: 2

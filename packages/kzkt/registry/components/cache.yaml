@@ -79,7 +79,7 @@ params:
     multiline: true
     placeholder: Engine, eviction policy, TTL...
 
-capacity:
+baseline:
   rpsPerReplica: 50000
   serviceTimeMs:
     p50: 1

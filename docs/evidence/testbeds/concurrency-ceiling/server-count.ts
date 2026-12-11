@@ -15,7 +15,7 @@ console.log(
   "component                declared   from the p50   from the mean   rate of the counted servers",
 );
 [...COMPONENT_REGISTRY.values()].forEach((component) => {
-  const { rpsPerReplica, serviceTimeMs, parallelServers } = component.capacity ?? {};
+  const { rpsPerReplica, serviceTimeMs, parallelServers } = component.baseline ?? {};
   if (rpsPerReplica === undefined || serviceTimeMs === undefined) return;
   const sigma =
     serviceTimeMs.p99 > serviceTimeMs.p50

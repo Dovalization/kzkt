@@ -360,7 +360,7 @@ export const Fix = z.object({
    * Present only when `field` names something absent rather than out of
    * range — a boolean presence check like `hasTimeout` has no boundary to
    * derive a replacement from. `downstreamServiceTime` reads the edge's `to`
-   * node's own DECLARED `capacity.serviceTimeMs`, never solved state: the
+   * node's own DECLARED `baseline.serviceTimeMs`, never solved state: the
    * solved p99 is exactly what a saturated downstream service inflates, so
    * deriving a protective timeout from it would set the bound to "however
    * slow it is while broken." The declared number is that service's healthy

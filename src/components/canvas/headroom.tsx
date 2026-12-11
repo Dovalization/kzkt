@@ -334,7 +334,7 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
    * `shared/lib/format.ts`, `formatUtilisation`.
    */
   const toShedThreshold = (nodeId: string): number | undefined =>
-    components.get(design.nodes.find((node) => node.id === nodeId)?.component ?? "")?.capacity
+    components.get(design.nodes.find((node) => node.id === nodeId)?.component ?? "")?.baseline
       .shedAbove;
 
   return (

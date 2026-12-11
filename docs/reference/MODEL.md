@@ -252,7 +252,7 @@ those milliseconds being its queue. It is a TIME rather than a count, because th
 model carries; a count would be Little's Law applied a second time.
 
 `backlog` is `NodeState.queueDepth`, in-flight work past `concurrency`, capped by the declared
-queue — the buffer `DeclaredCapacity` calls the queue in FRONT of the component. It was labelled
+queue — the buffer `Baseline` calls the queue in FRONT of the component. It was labelled
 `queued`, which is why the two could not be told apart.
 
 Little's Law on the **served** rate and the **mean** total wait, summed over segments: `L = Σ

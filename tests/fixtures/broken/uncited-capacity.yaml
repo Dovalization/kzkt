@@ -10,6 +10,6 @@ ports:
   in:
     - key: requests
       label: Requests
-capacity:
+baseline:
   rpsPerReplica: 40000
 params: []

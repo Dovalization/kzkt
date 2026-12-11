@@ -89,14 +89,14 @@ export const eventSimulationComponents: ReadonlyMap<string, ComponentDefinition>
   ...registryComponents,
   [
     DEAD_COMPONENT_ID,
-    { ...appServer, id: DEAD_COMPONENT_ID, capacity: { ...appServer.capacity, baseErrorRate: 1 } },
+    { ...appServer, id: DEAD_COMPONENT_ID, baseline: { ...appServer.baseline, baseErrorRate: 1 } },
   ],
   [
     NO_QUEUE_COMPONENT_ID,
     {
       ...appServer,
       id: NO_QUEUE_COMPONENT_ID,
-      capacity: { ...appServer.capacity, queueDepth: 0, shedAbove: 1 },
+      baseline: { ...appServer.baseline, queueDepth: 0, shedAbove: 1 },
     },
   ],
 ]);

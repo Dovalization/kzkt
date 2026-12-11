@@ -261,7 +261,7 @@ export const renderLabels = (
     const rows = bodyRows(
       state,
       renderable.component?.archetype,
-      renderable.component?.capacity.shedAbove,
+      renderable.component?.baseline.shedAbove,
       renderable.waitedOn && getNodeName(renderable.waitedOn),
     );
 

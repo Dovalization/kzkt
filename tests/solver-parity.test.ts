@@ -178,14 +178,14 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  *  - Little's Law now takes the SERVED rate. A request shed at admission is
  *    refused rather than held, so counting offered had the store at 8× holding
  *    48,000 when it was serving 12,000.
- *  - The depth is capped by the queue the component declares. `DeclaredCapacity`
+ *  - The depth is capped by the queue the component declares. `Baseline`
  *    has said "bounded queue, overflow → rejection" since Phase 0 and nothing
  *    read it, so a store declaring 1,024 reported 57,344 waiting.
  *
  * That `latencyMs`, `utilisation` and every `status` were untouched by those two
  * is the useful part: they reach occupancy and nothing else.
  *
- * `servedRps`, at the same audit. `shedAbove` is described by `DeclaredCapacity` as
+ * `servedRps`, at the same audit. `shedAbove` is described by `Baseline` as
  * the utilisation where a component "begins shedding rather than queueing", and
  * nothing behaved: a store declaring `0.9` reported `shedding` from 90% while
  * serving every request. A shedder refuses work BEFORE saturation on purpose,
@@ -847,7 +847,7 @@ describe("solver parity — a cache in front of the store", () => {
     summary: "A cache, for testing that only misses reach the origin.",
     ports: { in: [{ key: "reads", label: "Reads" }], out: [{ key: "misses", label: "Misses" }] },
     params: [],
-    capacity: {
+    baseline: {
       rpsPerReplica: 100000,
       hitRate: 0.9,
       confidence: {

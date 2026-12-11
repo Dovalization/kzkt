@@ -107,7 +107,7 @@ params:
     multiline: true
     placeholder: Runtime, framework, connection pool sizing...
 
-capacity:
+baseline:
   rpsPerReplica: 3000
   serviceTimeMs:
     p50: 12

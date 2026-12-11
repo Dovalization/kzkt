@@ -332,7 +332,7 @@ describe("what the gate does to the corpus as it stands", () => {
      * working: check the new figure and move it here deliberately.
      */
     const measured = [...loadComponentRegistry().values()].filter((component) => {
-      const serviceTimeMs = component.capacity?.serviceTimeMs;
+      const serviceTimeMs = component.baseline?.serviceTimeMs;
       if (!serviceTimeMs) return false;
       const measured = hasMeasuredServiceTime({}, component);
 

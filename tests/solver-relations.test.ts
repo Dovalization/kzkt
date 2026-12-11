@@ -272,8 +272,8 @@ const withShape = (
     ...appServer,
     id,
     params: [],
-    capacity: {
-      ...appServer.capacity,
+    baseline: {
+      ...appServer.baseline,
       rpsPerReplica: shape.rpsPerReplica,
       serviceTimeMs: { p50, p99: p50 * Math.exp(STANDARD_NORMAL_P99 * sigma) },
       queueDepth: shape.queueDepth,

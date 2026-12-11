@@ -98,7 +98,7 @@ params:
     multiline: true
     placeholder: Library, sticky routing, heartbeat interval, what happens on redeploy...
 
-capacity:
+baseline:
   # No `rpsPerReplica`. It is derived — `concurrency / lifetime` — because the
   # rate this sustains is not a fact anybody measures, it falls out of how many
   # it holds and for how long. See `withSolverDefaults`.

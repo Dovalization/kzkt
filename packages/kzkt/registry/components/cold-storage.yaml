@@ -81,7 +81,7 @@ params:
     multiline: true
     placeholder: Provider, retrieval tier, lifecycle policy, restore SLA...
 
-capacity:
+baseline:
   # No `rpsPerReplica`. It is DERIVED — `concurrency / serviceTimeMs` — for the
   # reason `compute.realtime` states: the rate an archive sustains is not a fact
   # anybody measures, it falls out of how many restores it will hold at once and

@@ -929,7 +929,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       return bodyRows(
         renderable.state,
         renderable.component?.archetype,
-        renderable.component?.capacity.shedAbove,
+        renderable.component?.baseline.shedAbove,
         renderable.waitedOn && getNodeName(renderable.waitedOn),
       ).flatMap((row, index) => {
         const slot = layout.rows[index];

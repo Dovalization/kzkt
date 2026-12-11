@@ -112,7 +112,7 @@ params:
     multiline: true
     placeholder: Delivery guarantee, visibility timeout, dead-letter policy...
 
-capacity:
+baseline:
   rpsPerReplica: 30000
   serviceTimeMs:
     p50: 3

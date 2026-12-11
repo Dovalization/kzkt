@@ -124,7 +124,7 @@ params:
     multiline: true
     placeholder: Retention, partition key, consumer group layout...
 
-capacity:
+baseline:
   rpsPerReplica: 40000
   serviceTimeMs:
     p50: 4

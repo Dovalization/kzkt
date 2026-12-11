@@ -451,7 +451,7 @@ const renderUtilisationBar = (
   nominalRps: number,
   scale: number,
 ): void => {
-  const shedAbove = component?.capacity.shedAbove;
+  const shedAbove = component?.baseline.shedAbove;
   if (nominalRps <= 0) return;
 
   const track = utilisationBarBounds(position);

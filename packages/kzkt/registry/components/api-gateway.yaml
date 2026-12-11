@@ -113,7 +113,7 @@ params:
     multiline: true
     placeholder: Auth scheme, rate-limit policy, request/response transforms...
 
-capacity:
+baseline:
   rpsPerReplica: 15000
   serviceTimeMs:
     p50: 6

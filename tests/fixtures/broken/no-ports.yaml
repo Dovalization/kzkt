@@ -7,5 +7,5 @@ archetype: service
 category: Compute
 summary: Declares no ports at all.
 ports: {}
-capacity: {}
+baseline: {}
 params: []

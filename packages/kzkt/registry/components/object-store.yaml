@@ -98,7 +98,7 @@ params:
     multiline: true
     placeholder: Provider, storage class, prefix layout, lifecycle rules...
 
-capacity:
+baseline:
   rpsPerReplica: 5500
   serviceTimeMs:
     p50: 90

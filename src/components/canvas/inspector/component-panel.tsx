@@ -14,7 +14,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * Every other panel here describes something in the document — a node, an edge,
  * a group. This one describes a catalogue entry, and it exists because the
  * palette needed somewhere to put a component's own words and this is already
- * that somewhere. `summary`, `caveats` and a cited `capacity` are in the
+ * that somewhere. `summary`, `caveats` and a cited `baseline` are in the
  * registry for all nineteen components and were readable in no surface at all.
  *
  * **The palette does not show them itself, and four attempts is why.** A strip
@@ -44,7 +44,7 @@ interface SoftTierProps {
 }
 
 export function ComponentPanel({ component }: ComponentPanelProps) {
-  const { capacity } = component;
+  const { baseline: capacity } = component;
   const productList = component.products === undefined ? undefined : component.products.join(", ");
 
   return (

@@ -14,7 +14,7 @@ ports:
     - key: reads
       label: Read by
 params: []
-capacity:
+baseline:
   rpsPerReplica: 100000
   hitRate: 5
   costUnits: 0.4

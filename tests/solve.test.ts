@@ -169,7 +169,7 @@ describe("saturation", () => {
       ],
       edges: [edge("client-first", "client", "first"), edge("first-second", "first", "second")],
     };
-    const shedAbove = REGISTRY.get("compute.app_server")?.capacity?.shedAbove;
+    const shedAbove = REGISTRY.get("compute.app_server")?.baseline?.shedAbove;
 
     expect(shedAbove).toBe(0.95);
 
@@ -200,7 +200,7 @@ describe("saturation", () => {
      */
     const shedding = solve(at(1.9), components).nodes.db;
     const atCapacity = solve(at(2), components).nodes.db;
-    const declaredP99 = REGISTRY.get("storage.nosql")?.capacity?.serviceTimeMs?.p99;
+    const declaredP99 = REGISTRY.get("storage.nosql")?.baseline?.serviceTimeMs?.p99;
 
     expect(declaredP99).toBe(18);
     // Shedding 600 of 11,400 and still on the congestion curve: 48 servers at
@@ -389,7 +389,7 @@ describe("saturation", () => {
       summary: "Sheds at 80% to keep its latency bounded, for testing that it does.",
       ports: { in: [{ key: "in", label: "In" }], out: [] },
       params: [],
-      capacity: {
+      baseline: {
         rpsPerReplica: 1000,
         serviceTimeMs: { p50: 10, p99: 100 },
         shedAbove: 0.8,
@@ -435,7 +435,7 @@ describe("saturation", () => {
       summary: "A deep queue and no shed threshold, for testing that the queue adds no capacity.",
       ports: { in: [{ key: "in", label: "In" }], out: [] },
       params: [],
-      capacity: {
+      baseline: {
         rpsPerReplica: 1000,
         serviceTimeMs: { p50: 10, p99: 100 },
         queueDepth: 100_000,
@@ -631,7 +631,7 @@ describe("backpressure", () => {
     // component declares, which is the only utilisation line that means
     // anything now that the status has no throughput branch.
     expect(api.utilisation).toBeLessThan(
-      REGISTRY.get("compute.app_server")?.capacity?.shedAbove ?? 1,
+      REGISTRY.get("compute.app_server")?.baseline?.shedAbove ?? 1,
     );
     // And queueing anyway, because of what it is waiting for.
     expect(api.status).toBe("queueing");
@@ -679,7 +679,7 @@ describe("backpressure", () => {
   });
 
   it("measures occupancy against replicas, not against one of them", () => {
-    // `concurrency` is per replica — `DeclaredCapacity` says so — and using it raw
+    // `concurrency` is per replica — `Baseline` says so — and using it raw
     // made a six-replica service look six times more crowded than it was.
     // Tightened to four slots so the single replica genuinely overflows and has
     // a queue to show: it was 64 while a caller's wait carried single-server
@@ -979,7 +979,7 @@ describe("the median of a node", () => {
       ...chain(),
       nodes: [...chain().nodes, { id: "spare", component: "compute.app_server", replicas: 1 }],
     };
-    const declared = REGISTRY.get("compute.app_server")?.capacity.serviceTimeMs;
+    const declared = REGISTRY.get("compute.app_server")?.baseline.serviceTimeMs;
     const spare = solve(at(1, idle), components).nodes["spare"];
 
     expect(spare?.latencyP50Ms).toBe(declared?.p50);
@@ -1295,7 +1295,7 @@ describe("a cache in front of the store", () => {
     summary: "A cache, for testing that only misses reach the origin.",
     ports: { in: [{ key: "reads", label: "Reads" }], out: [{ key: "misses", label: "Misses" }] },
     params: [],
-    capacity: {
+    baseline: {
       rpsPerReplica: 100000,
       hitRate: 0.9,
       confidence: {
@@ -1701,7 +1701,7 @@ describe("retries and timeouts", () => {
     const result = solve(at(8), components);
     const api = result.nodes.api;
     const apiDefault = REGISTRY.get("compute.app_server");
-    const baseErrorRate = apiDefault?.capacity.baseErrorRate ?? 0;
+    const baseErrorRate = apiDefault?.baseline.baseErrorRate ?? 0;
     if (!api) throw new Error("api should be in the result");
 
     // db is saturated at 8× (see "saturation" above) — api's error rate
@@ -1717,7 +1717,7 @@ describe("retries and timeouts", () => {
     const comfortable = solve(at(0.5), components).nodes.api?.errorRate ?? 0;
     const saturated = solve(at(8), components).nodes.api?.errorRate ?? 0;
     const apiDefault = REGISTRY.get("compute.app_server");
-    const baseErrorRate = apiDefault?.capacity.baseErrorRate ?? 0;
+    const baseErrorRate = apiDefault?.baseline.baseErrorRate ?? 0;
 
     expect(comfortable).toBeLessThan(saturated);
     expect(comfortable).toBeLessThan(baseErrorRate * 2);
@@ -2068,12 +2068,12 @@ describe("param overrides", () => {
 
     const registryEdited: ComponentDefinition = {
       ...dbDefault,
-      capacity: {
-        ...dbDefault.capacity,
+      baseline: {
+        ...dbDefault.baseline,
         sharding: {
           shardCount: 8,
           keySkew: 0.4,
-          strategy: dbDefault.capacity.sharding?.strategy ?? "hash",
+          strategy: dbDefault.baseline.sharding?.strategy ?? "hash",
         },
       },
     };
@@ -2096,7 +2096,7 @@ describe("param overrides", () => {
   it("scales p99 by the ratio the service-time param moves p50, leaving api's own capacity alone", () => {
     const apiDefault = REGISTRY.get("compute.app_server");
     if (!apiDefault) throw new Error("compute.app_server should be in the registry");
-    const defaultP50 = apiDefault.capacity.serviceTimeMs?.p50 ?? 0;
+    const defaultP50 = apiDefault.baseline.serviceTimeMs?.p50 ?? 0;
 
     // Fan-out 1, so api's wait is exactly db's latency and subtracting it
     // isolates api's own share — a fanned-out wait is the max of N calls,
@@ -2486,7 +2486,7 @@ describe("writes do not scale with read replicas", () => {
     const rising: string[] = [];
 
     [...REGISTRY.values()]
-      .filter((component) => component.capacity.rpsPerReplica)
+      .filter((component) => component.baseline.rpsPerReplica)
       .forEach((component) => {
         [0, 0.2, 0.5, 1].forEach((writeShare) => {
           [1, 2, 3, 4, 5, 8, 16, 32].reduce((previous, replicas) => {

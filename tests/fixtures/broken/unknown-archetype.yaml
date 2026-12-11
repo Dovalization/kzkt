@@ -11,5 +11,5 @@ ports:
     - key: requests
       label: Requests
       accepts: [service, worker]
-capacity: {}
+baseline: {}
 params: []

@@ -12,7 +12,7 @@ ports:
   in:
     - key: requests
       label: Requests
-capacity:
+baseline:
   costUnits: 1
   confidence:
     costUnits:

@@ -49,7 +49,7 @@ describe("the figures a card shows", () => {
     // `client.yaml` says both in its own words: no capacity ceiling, and it does not
     // appear in the latency budget as a hop. The card printed it a usage figure and a
     // `queued 48` anyway — and the 48 was not a queue. `toQueueDepth` is
-    // `inFlight − concurrencyLimit`, and a component declaring `capacity: {}` has no
+    // `inFlight − concurrencyLimit`, and a component declaring `baseline: {}` has no
     // concurrency to subtract, so the figure was its in-flight count wearing the word.
     const rows = labelsOf(state({ queueDepth: 48, utilisation: 0 }), "client");
 

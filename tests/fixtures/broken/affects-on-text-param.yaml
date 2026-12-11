@@ -16,7 +16,7 @@ params:
     label: Implementation notes
     kind: text
     affects: [serviceTimeP50Ms]
-capacity:
+baseline:
   rpsPerReplica: 40000
   confidence:
     rpsPerReplica:

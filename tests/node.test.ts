@@ -40,7 +40,7 @@ const allFields: ComponentDefinition = {
     numberParam("shardCount", ["shardCount"]),
     numberParam("keySkew", ["keySkew"]),
   ],
-  capacity: {
+  baseline: {
     rpsPerReplica: 1000,
     serviceTimeMs: { p50: 12, p99: 45 },
     concurrency: 128,
@@ -59,7 +59,7 @@ const allFields: ComponentDefinition = {
 const unsharded: ComponentDefinition = {
   ...allFields,
   id: "test.unsharded",
-  capacity: {
+  baseline: {
     rpsPerReplica: 1000,
     concurrency: 128,
   },
@@ -82,7 +82,7 @@ const connectionBound: ComponentDefinition = {
   ...allFields,
   id: "test.connection-bound",
   params: [numberParam("concurrency", ["concurrency"])],
-  capacity: {
+  baseline: {
     concurrency: 1000,
     // Half an hour, which is what makes this different from a request handler.
     serviceTimeMs: { p50: 1_800_000, p99: 1_800_000 },
@@ -111,7 +111,7 @@ describe("a ceiling stated in slots", () => {
   it("halves when the hold doubles", () => {
     const longer: ComponentDefinition = {
       ...connectionBound,
-      capacity: { ...connectionBound.capacity, serviceTimeMs: { p50: 3_600_000, p99: 3_600_000 } },
+      baseline: { ...connectionBound.baseline, serviceTimeMs: { p50: 3_600_000, p99: 3_600_000 } },
     };
 
     expect(rateOf(longer)).toBeCloseTo(rateOf(connectionBound) / 2, 10);
@@ -136,7 +136,7 @@ describe("a ceiling stated in slots", () => {
       ...allFields,
       id: "test.source",
       params: [],
-      capacity: { serviceTimeMs: { p50: 0, p99: 0 } },
+      baseline: { serviceTimeMs: { p50: 0, p99: 0 } },
     };
 
     expect(rateOf(client)).toBe(0);
@@ -146,7 +146,7 @@ describe("a ceiling stated in slots", () => {
   it("declines to derive from slots alone", () => {
     const noHold: ComponentDefinition = {
       ...connectionBound,
-      capacity: { concurrency: 1000 },
+      baseline: { concurrency: 1000 },
     };
 
     expect(rateOf(noHold)).toBe(0);

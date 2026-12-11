@@ -257,7 +257,7 @@ const getThroughputShare = (
   if (effectiveRps <= 0) return 0;
 
   // The operating ceiling, not the physical one. `shedAbove` is described by
-  // `DeclaredCapacity` as "utilisation at which it begins shedding rather than
+  // `Baseline` as "utilisation at which it begins shedding rather than
   // queueing" — a behavioural claim, and until now nothing behaved: a store
   // declaring `shedAbove: 0.9` reported `shedding` from 90% while serving
   // every request, so the word on the board meant nothing.

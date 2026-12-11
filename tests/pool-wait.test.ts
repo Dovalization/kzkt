@@ -320,7 +320,7 @@ describe("a full node with a shallow buffer", () => {
     const noQueue = {
       ...appServer,
       id: NO_QUEUE_COMPONENT_ID,
-      capacity: { ...appServer.capacity, queueDepth: 0, shedAbove: 1 },
+      baseline: { ...appServer.baseline, queueDepth: 0, shedAbove: 1 },
     };
 
     return solve(

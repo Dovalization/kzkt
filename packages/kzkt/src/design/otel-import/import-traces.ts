@@ -285,7 +285,7 @@ const getObservedTimings = (
 
   return buildObservedServiceTimes(spans).flatMap((observed) => {
     const node = nodeByLabel.get(observed.serviceName);
-    const assumed = node && components.get(node.component)?.capacity.serviceTimeMs;
+    const assumed = node && components.get(node.component)?.baseline.serviceTimeMs;
     if (!node || !assumed) return [];
 
     return [

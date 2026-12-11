@@ -316,7 +316,7 @@ export const StarredFromTheKeyboard: Story = {
 /**
  * The highlighted component's own words, in the inspector.
  *
- * `summary`, `caveats` and a cited `capacity` are in the registry for all
+ * `summary`, `caveats` and a cited `baseline` are in the registry for all
  * nineteen components and were readable in no surface at all before this.
  *
  * **The palette does not show them, and four attempts is why.** A strip at the

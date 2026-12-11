@@ -110,7 +110,7 @@ params:
     multiline: true
     placeholder: Runtime, job framework, retry/backoff policy...
 
-capacity:
+baseline:
   rpsPerReplica: 500
   serviceTimeMs:
     p50: 50

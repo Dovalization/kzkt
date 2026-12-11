@@ -21,7 +21,7 @@ params:
     max: 20
     default: 1
     affects: [keySkew]
-capacity:
+baseline:
   rpsPerReplica: 40000
   confidence:
     rpsPerReplica:

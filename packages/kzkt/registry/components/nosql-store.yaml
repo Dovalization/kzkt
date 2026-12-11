@@ -141,7 +141,7 @@ params:
     multiline: true
     placeholder: Engine, partition key, replication factor...
 
-capacity:
+baseline:
   rpsPerReplica: 12000
   serviceTimeMs:
     p50: 3

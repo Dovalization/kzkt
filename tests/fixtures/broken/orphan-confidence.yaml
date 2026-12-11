@@ -10,7 +10,7 @@ ports:
   in:
     - key: requests
       label: Requests
-capacity:
+baseline:
   confidence:
     hitRate:
       tier: rule_of_thumb

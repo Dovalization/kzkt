@@ -7,8 +7,8 @@ import { toMean, toSigma } from "./lognormal";
 import type { NodeInstance } from "kzkt/design/design";
 import type {
   Archetype,
+  Baseline,
   ComponentDefinition,
-  DeclaredCapacity,
   SolverField,
 } from "kzkt/registry/component";
 
@@ -35,7 +35,7 @@ import type {
  * The solver's view of a component: every field present, every default already
  * decided.
  *
- * `DeclaredCapacity` is what a contributor writes, so almost all of it is optional —
+ * `Baseline` is what a contributor writes, so almost all of it is optional —
  * a client states no throughput, a service states no hit rate. The solver then
  * spelled `?? 0` and `?? 1` at every read, which put a MODELLING DECISION at
  * each call site: "no `rpsPerReplica`" meaning "no ceiling" was restated in four
@@ -158,16 +158,13 @@ const buildDeclaredOverrides = (
   return overrides;
 };
 
-const buildDeclaredCapacity = (
-  node: NodeInstance,
-  component: ComponentDefinition,
-): DeclaredCapacity => {
+const buildDeclaredCapacity = (node: NodeInstance, component: ComponentDefinition): Baseline => {
   const overrides = buildDeclaredOverrides(node, component);
 
   return [...overrides].reduce(
     (capacity, [field, value]) =>
-      applyField(capacity, field, { value, overrides, registryDefault: component.capacity }),
-    component.capacity,
+      applyField(capacity, field, { value, overrides, registryDefault: component.baseline }),
+    component.baseline,
   );
 };
 
@@ -193,7 +190,7 @@ const clampToSolverFieldDomain = (field: SolverField, value: number): number => 
  * Slots with no hold derive nothing. Dividing by a zero wait is not a ceiling,
  * and a component that states neither is a traffic source.
  */
-const getRpsFromConcurrency = (capacity: DeclaredCapacity): number | undefined => {
+const getRpsFromConcurrency = (capacity: Baseline): number | undefined => {
   const holdMs = capacity.serviceTimeMs?.p50 ?? 0;
   if (!capacity.concurrency || holdMs <= 0) return undefined;
 
@@ -204,7 +201,7 @@ const getRpsFromConcurrency = (capacity: DeclaredCapacity): number | undefined =
  * The servers that a replica needs to serve its rate: `rate × mean service time`. A rate that
  * comes from the threads keeps the threads as its count.
  */
-const getServers = (capacity: DeclaredCapacity, derivedRps: number | undefined): number => {
+const getServers = (capacity: Baseline, derivedRps: number | undefined): number => {
   const { p50 = 0, p99 = 0 } = capacity.serviceTimeMs ?? {};
   if (capacity.rpsPerReplica === undefined) return ((derivedRps ?? 0) * p50) / 1000;
 
@@ -216,7 +213,7 @@ const getServers = (capacity: DeclaredCapacity, derivedRps: number | undefined):
  *
  * The clamps live here too, and they are the last line rather than the only
  * one: this is the single point both sources of a number pass through — the
- * registry's own `capacity`, and a user's `params` override merged over it by
+ * registry's own `baseline`, and a user's `params` override merged over it by
  * `overriddenCapacity` — so one clamp here defends against both.
  *
  * The bounds come from `SOLVER_FIELD_DOMAIN` rather than being spelled here.
@@ -229,7 +226,7 @@ const getServers = (capacity: DeclaredCapacity, derivedRps: number | undefined):
  * `shedAbove` and `costUnits` stay unclamped: no `SolverField` maps to either,
  * so no param can reach them and the registry is their only author.
  */
-const withSolverDefaults = (capacity: DeclaredCapacity): ResolvedCapacity => {
+const withSolverDefaults = (capacity: Baseline): ResolvedCapacity => {
   // Read once: the resolved rate and the flag saying where it came from are two
   // readings of one decision, and computing it twice invites them to disagree.
   const rpsFromConcurrency = getRpsFromConcurrency(capacity);
@@ -264,7 +261,7 @@ const withSolverDefaults = (capacity: DeclaredCapacity): ResolvedCapacity => {
 };
 
 /**
- * One `SolverField` landing on the `DeclaredCapacity` it actually feeds.
+ * One `SolverField` landing on the `Baseline` it actually feeds.
  *
  * Two are not a plain rename:
  *  - `errorRate` maps to `baseErrorRate`, the input a contributor tunes.
@@ -287,14 +284,14 @@ const withSolverDefaults = (capacity: DeclaredCapacity): ResolvedCapacity => {
  * would hide it instead of leaving it visibly inert.
  */
 function applyField(
-  capacity: DeclaredCapacity,
+  capacity: Baseline,
   field: SolverField,
   declared: {
     value: number;
     overrides: ReadonlyMap<SolverField, number>;
-    registryDefault: DeclaredCapacity;
+    registryDefault: Baseline;
   },
-): DeclaredCapacity {
+): Baseline {
   const { value, overrides, registryDefault } = declared;
 
   switch (field) {
@@ -364,7 +361,7 @@ function applyField(
  */
 function resolveServiceTime(
   overrides: ReadonlyMap<SolverField, number>,
-  registryDefault: DeclaredCapacity,
+  registryDefault: Baseline,
 ): { p50: number; p99: number } {
   const defaultP50 = registryDefault.serviceTimeMs?.p50 ?? 0;
   const defaultP99 = registryDefault.serviceTimeMs?.p99 ?? 0;
@@ -908,7 +905,7 @@ export const hasMeasuredServiceTime = (
   node: Pick<NodeInstance, "provenance">,
   component: ComponentDefinition | undefined,
 ): boolean => {
-  if (component?.capacity?.confidence?.serviceTimeMs?.tier === "benchmarked") return true;
+  if (component?.baseline?.confidence?.serviceTimeMs?.tier === "benchmarked") return true;
 
   const findParamKeyFor = (field: SolverField): string | undefined =>
     component?.params?.find((param) => param.affects?.includes(field))?.key;
