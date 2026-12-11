@@ -21,7 +21,7 @@ import {
 } from "@/shared/lib/colours";
 import { isFailing } from "@/shared/lib/format";
 
-import { PALETTE, themeColour } from "./theme";
+import { getThemeColour, PALETTE } from "./theme";
 
 import type { RenderableNode } from "./graph-layer";
 import type { DetailTier } from "@/board/detail-tier";
@@ -191,7 +191,7 @@ export const drawCard = (
       : state && isFailing(state)
         ? PALETTE.error
         : status && !isQuietStatus(status)
-          ? themeColour(STATUS_COLOUR[status])
+          ? getThemeColour(STATUS_COLOUR[status])
           : PALETTE.nodeStroke,
     width: Math.max(1, (selected ? 2.6 : 1.7) * scale),
   };
@@ -272,7 +272,7 @@ const drawCrest = (
 
   graphics
     .circle(centre.x, centre.y, radius)
-    .fill({ color: themeColour(CATEGORY_COLOUR[component.category]) });
+    .fill({ color: getThemeColour(CATEGORY_COLOUR[component.category]) });
 
   /*
    * Screen space, so `y` grows DOWNWARD and the crossings sit BELOW the centre.
@@ -395,7 +395,7 @@ const renderStatusBadges = (
     // ONE colour for the run, from the level rather than from each badge — that is
     // what makes three reds read as one claim about the node instead of three
     // badges that happen to match.
-    const colour = themeColour(BADGE_LEVEL_COLOUR[group.level]);
+    const colour = getThemeColour(BADGE_LEVEL_COLOUR[group.level]);
 
     /*
      * Drawn RIGHT to left, so the leftmost disc ends up on top.

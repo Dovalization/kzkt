@@ -42,7 +42,7 @@ import {
 import { highlightedNodeIds, renderGroups } from "./group-layer";
 import { type Held, HELD_CARD_ID, markHeld, toHeldCard } from "./held-card";
 import { getNodeName, type NodeLabels, renderLabels } from "./node-labels";
-import { themeColour, waitForTheme } from "./theme";
+import { getThemeColour, waitForTheme } from "./theme";
 import {
   asyncIcon,
   awaitedIcon,
@@ -285,7 +285,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   await app.init({
     resizeTo: host,
     antialias: true,
-    background: themeColour("canvas-field"),
+    background: getThemeColour("canvas-field"),
     resolution: Math.min(window.devicePixelRatio, 2),
     autoDensity: true,
     preference: "webgl",

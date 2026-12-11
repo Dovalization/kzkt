@@ -633,10 +633,6 @@
       "body": 1,
       "everyText": 1
     },
-    "src/render/theme.ts": {
-      "themeColour": 1,
-      "themeFont": 1
-    },
     "src/render/type-icons.ts": {
       "asyncIcon": 1,
       "awaitedIcon": 1,

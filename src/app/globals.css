@@ -53,7 +53,7 @@
  * were kept in step by a comment asking the next person to.
  *
  * So the names all survive -- `bg-secondary` still says something `bg-muted`
- * does not, and `themeColour` resolves an alias chain to the same integer -- but
+ * does not, and `getThemeColour` resolves an alias chain to the same integer -- but
  * there is one place to change each colour. What stayed distinct stayed on
  * purpose: the chrome's depth steps, and the two prose tiers.
  */

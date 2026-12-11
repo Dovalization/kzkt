@@ -1,4 +1,4 @@
-import { themeColour } from "@/render/theme";
+import { getThemeColour } from "@/render/theme";
 import {
   BACKGROUND_TONE,
   BADGE_LEVEL_COLOUR,
@@ -28,11 +28,11 @@ import type { Severity } from "kzkt/registry/rule";
  * both halves use rather than from a list typed out here, so it cannot drift
  * from what ships.
  *
- * The hex under each swatch is read through `themeColour` — the very function
+ * The hex under each swatch is read through `getThemeColour` — the very function
  * the board calls before it draws — so a token whose value changed in
  * `globals.css` changes here in the same reload, and a token that was DELETED
  * makes this page throw rather than quietly showing the wrong colour. That is
- * the same failure mode `themeColour` chose for the canvas, applied to its own
+ * the same failure mode `getThemeColour` chose for the canvas, applied to its own
  * reference page.
  *
  * Two families sit side by side here and are not interchangeable. The semantic
@@ -53,13 +53,13 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * `#rrggbb` again, from the integer `themeColour` returns.
+ * `#rrggbb` again, from the integer `getThemeColour` returns.
  *
  * Round-tripping rather than reading the custom property a second time: this is
  * the value Pixi will actually fill with, so a token the parser rejected could
  * not reach this page looking healthy.
  */
-const hexOf = (token: string): string => `#${themeColour(token).toString(16).padStart(6, "0")}`;
+const hexOf = (token: string): string => `#${getThemeColour(token).toString(16).padStart(6, "0")}`;
 
 /** A token that is only ever a fill — no class exists for it, so it is drawn as a raw swatch. */
 function ValueSwatch({ token }: { token: string }) {
@@ -229,7 +229,7 @@ export const Tokens: Story = {
 /**
  * Listed rather than derived, because `PALETTE`'s keys are the board's names for
  * these (`nodeFill`) and the tokens are the theme's (`canvas-node-fill`) — and
- * `themeColour` throws on any name this list gets wrong, which is the check that
+ * `getThemeColour` throws on any name this list gets wrong, which is the check that
  * keeps it honest without a second source to read from.
  */
 const CANVAS_TOKENS = [

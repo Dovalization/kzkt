@@ -31,7 +31,7 @@ import { type Container, Graphics } from "pixi.js";
 
 import { type TypeIconName, typeIconName } from "@/shared/lib/component-icons";
 
-import { themeColour } from "./theme";
+import { getThemeColour } from "./theme";
 
 import type { Point } from "@/board/projection";
 import type { EdgeSide } from "kzkt/design/design";
@@ -326,7 +326,7 @@ export const renderIcons = <TSubject extends { id: string }>(
 
     const built =
       pool.get(id)?.graphics ??
-      buildIcon(key, iconSvg(icon.name, icon.node, themeColour(icon.colour), strokeWidth));
+      buildIcon(key, iconSvg(icon.name, icon.node, getThemeColour(icon.colour), strokeWidth));
     if (!built) return;
 
     const entry = pool.get(id) ?? { key, graphics: built };

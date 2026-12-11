@@ -12,7 +12,7 @@ import { type Point, type Projector } from "@/board/projection";
 import { STATUS_COLOUR } from "@/shared/lib/colours";
 import { capitaliseLabel, formatRps } from "@/shared/lib/format";
 
-import { IDLE_ALPHA, PALETTE, TEXT_SIZE, themeColour, themeFont } from "./theme";
+import { getThemeColour, getThemeFont, IDLE_ALPHA, PALETTE, TEXT_SIZE } from "./theme";
 
 import type { RenderableNode } from "./graph-layer";
 import type { Container } from "pixi.js";
@@ -56,7 +56,7 @@ export interface NodeLabels {
 }
 
 const body = (fill: number, size: number) =>
-  new Text({ text: "", style: { fill, fontFamily: themeFont(), fontSize: size } });
+  new Text({ text: "", style: { fill, fontFamily: getThemeFont(), fontSize: size } });
 
 /** Padding around the name, in screen pixels, before the plate is drawn. */
 
@@ -78,14 +78,14 @@ const buildLabels = (): NodeLabels => {
       text: "",
       style: {
         fill: PALETTE.label,
-        fontFamily: themeFont(),
+        fontFamily: getThemeFont(),
         fontSize: TEXT_SIZE.nodeName,
         fontWeight: "700",
       },
     }),
     replicas: new Text({
       text: "",
-      style: { fill: PALETTE.labelDim, fontFamily: themeFont(), fontSize: TEXT_SIZE.nodeName },
+      style: { fill: PALETTE.labelDim, fontFamily: getThemeFont(), fontSize: TEXT_SIZE.nodeName },
     }),
     meter: body(PALETTE.label, TEXT_SIZE.nodeMeter),
     /*
@@ -106,7 +106,7 @@ const buildLabels = (): NodeLabels => {
               text: "",
               style: {
                 fill: PALETTE.label,
-                fontFamily: themeFont(),
+                fontFamily: getThemeFont(),
                 fontSize: TEXT_SIZE.nodeRow,
                 fontWeight: "700",
               },
@@ -312,7 +312,7 @@ export const renderLabels = (
        * node's backlog, which is the other half of the same idea. `buildBodyRows` decides
        * which row the status took; this draws that decision rather than re-deriving it.
        */
-      value.style.fill = row?.status ? themeColour(STATUS_COLOUR[row.status]) : PALETTE.label;
+      value.style.fill = row?.status ? getThemeColour(STATUS_COLOUR[row.status]) : PALETTE.label;
     });
   });
 };

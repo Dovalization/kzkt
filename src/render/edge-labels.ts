@@ -6,7 +6,7 @@ import { buildEdgeAnnotations } from "@/board/edge-badges";
 import { getEdgeApexPoint } from "@/board/edge-geometry";
 import { type Projector } from "@/board/projection";
 
-import { PALETTE, TEXT_SIZE, themeFont } from "./theme";
+import { getThemeFont, PALETTE, TEXT_SIZE } from "./theme";
 
 import type { RenderableNode } from "./graph-layer";
 import type { EdgeEndpoint } from "@/board/edge-geometry";
@@ -54,7 +54,7 @@ const build = (): EdgeLabel => ({
     text: "",
     style: {
       fill: PALETTE.labelDim,
-      fontFamily: themeFont(),
+      fontFamily: getThemeFont(),
       fontSize: TEXT_SIZE.nodeName,
     },
   }),

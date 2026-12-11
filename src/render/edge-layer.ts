@@ -17,7 +17,7 @@ import { type Point, type Projector } from "@/board/projection";
 import { MODE_COLOUR, SEVERITY_COLOUR, TRACK_COLOUR } from "@/shared/lib/colours";
 
 import { FLOW_SPEED_PX_PER_S, strokeFlowDashes } from "./flow-dashes";
-import { IDLE_ALPHA, PALETTE, themeColour } from "./theme";
+import { getThemeColour, IDLE_ALPHA, PALETTE } from "./theme";
 
 import type { RenderableNode } from "./graph-layer";
 import type { EdgeAttachment } from "@/board/edge-anchors";
@@ -207,7 +207,7 @@ export const trackLevel = (track: FlowTrack): keyof typeof TRACK_COLOUR => {
 const trackColour = (track: FlowTrack): number => {
   const level = trackLevel(track);
 
-  return level === "healthy" ? PALETTE.flow : themeColour(TRACK_COLOUR[level]);
+  return level === "healthy" ? PALETTE.flow : getThemeColour(TRACK_COLOUR[level]);
 };
 
 /** One dash track: what colour, how far off the curve, which weave, how fast. */
@@ -774,8 +774,8 @@ export const edgeBadges = (
       kind,
       colour:
         kind === "finding" && findingSeverity !== undefined
-          ? themeColour(SEVERITY_COLOUR[findingSeverity])
-          : themeColour(MODE_COLOUR),
+          ? getThemeColour(SEVERITY_COLOUR[findingSeverity])
+          : getThemeColour(MODE_COLOUR),
       // `exactOptionalPropertyTypes` refuses an explicit `undefined` — omitted rather than
       // set when this is not a finding badge, or the finding somehow carries no severity.
       ...(kind === "finding" && findingSeverity !== undefined ? { severity: findingSeverity } : {}),

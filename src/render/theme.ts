@@ -36,7 +36,7 @@ const resolved = new Map<string, number>();
  * Only the six-digit form, deliberately: every token in the theme is written
  * that way, and quietly accepting `#rgb` or `rgb()` would let a value through
  * that resolves to a colour nobody chose. A token that cannot be read is a
- * theme error, and `themeColour` says so rather than guessing.
+ * theme error, and `getThemeColour` says so rather than guessing.
  */
 const parseHex = (value: string): number | undefined =>
   /^#[0-9a-f]{6}$/i.test(value) ? Number.parseInt(value.slice(1), 16) : undefined;
@@ -49,7 +49,7 @@ const parseHex = (value: string): number | undefined =>
  * default over the whole canvas and leave the reason three layers away, where
  * the two-palettes problem lived for as long as it did.
  */
-export const themeColour = (token: string): number => {
+export const getThemeColour = (token: string): number => {
   const cached = resolved.get(token);
   if (cached !== undefined) return cached;
 
@@ -85,7 +85,7 @@ export const forgetThemeColours = (): void => {
  * Read once per call rather than cached: it is only asked for while building a
  * `Text`, and a stale answer here is the exact bug this file exists to avoid.
  */
-export const themeFont = (): string => {
+export const getThemeFont = (): string => {
   if (typeof document === "undefined") return FALLBACK;
 
   const loaded = getComputedStyle(document.documentElement)
@@ -173,72 +173,72 @@ export const IDLE_ALPHA = 0.65;
 
 export const PALETTE = {
   get field() {
-    return themeColour("canvas-field");
+    return getThemeColour("canvas-field");
   },
   get gridMajor() {
-    return themeColour("canvas-grid-major");
+    return getThemeColour("canvas-grid-major");
   },
   get gridMinor() {
-    return themeColour("canvas-grid-minor");
+    return getThemeColour("canvas-grid-minor");
   },
   get nodeFill() {
-    return themeColour("canvas-node-fill");
+    return getThemeColour("canvas-node-fill");
   },
   get nodeHeader() {
-    return themeColour("canvas-node-header");
+    return getThemeColour("canvas-node-header");
   },
   get nodeStroke() {
-    return themeColour("canvas-node-stroke");
+    return getThemeColour("canvas-node-stroke");
   },
   get nodeSelected() {
-    return themeColour("canvas-node-selected");
+    return getThemeColour("canvas-node-selected");
   },
   get groupFill() {
-    return themeColour("canvas-group-fill");
+    return getThemeColour("canvas-group-fill");
   },
   get groupStroke() {
-    return themeColour("canvas-group-stroke");
+    return getThemeColour("canvas-group-stroke");
   },
   get marquee() {
-    return themeColour("canvas-marquee");
+    return getThemeColour("canvas-marquee");
   },
   get stepperFill() {
-    return themeColour("canvas-stepper-fill");
+    return getThemeColour("canvas-stepper-fill");
   },
   get stepperMark() {
-    return themeColour("canvas-stepper-mark");
+    return getThemeColour("canvas-stepper-mark");
   },
   get portIn() {
-    return themeColour("canvas-port-in");
+    return getThemeColour("canvas-port-in");
   },
   get portOut() {
-    return themeColour("canvas-port-out");
+    return getThemeColour("canvas-port-out");
   },
   get edge() {
-    return themeColour("canvas-edge");
+    return getThemeColour("canvas-edge");
   },
   get edgeFixed() {
-    return themeColour("canvas-edge-fixed");
+    return getThemeColour("canvas-edge-fixed");
   },
   get flow() {
-    return themeColour("canvas-flow");
+    return getThemeColour("canvas-flow");
   },
   get label() {
-    return themeColour("canvas-label");
+    return getThemeColour("canvas-label");
   },
   get labelDim() {
-    return themeColour("canvas-label-dim");
+    return getThemeColour("canvas-label-dim");
   },
   get meterTrack() {
-    return themeColour("canvas-meter-track");
+    return getThemeColour("canvas-meter-track");
   },
   get gauge() {
-    return themeColour("canvas-gauge");
+    return getThemeColour("canvas-gauge");
   },
   get error() {
-    return themeColour("destructive");
+    return getThemeColour("destructive");
   },
   get errorGlyph() {
-    return themeColour("destructive-foreground");
+    return getThemeColour("destructive-foreground");
   },
 };
