@@ -125,12 +125,14 @@ export const solveBreakingPoints = (
   components: ReadonlyMap<string, ComponentDefinition>,
 ): BreakingPoint[] => refineBreakingPoints(memoiseSolve(input, components, "calm"));
 
+type TrafficSolve = (trafficFactor: number) => SolveResult;
+
 /** The solve of each traffic level, once each, from one start. */
 const memoiseSolve = (
   input: LadderInput,
   components: ReadonlyMap<string, ComponentDefinition>,
   from: SolveStart,
-): ((trafficFactor: number) => SolveResult) => {
+): TrafficSolve => {
   const solved = new Map<number, SolveResult>();
 
   return (trafficFactor) => {
