@@ -1,4 +1,4 @@
-import { dependencyMapping } from "./component-mapping";
+import { getDependencyMapping } from "./component-mapping";
 
 import type { OtelSpan } from "./trace";
 
@@ -57,7 +57,7 @@ const toCrossServiceParent = (
 };
 
 const namesKnownBroker = (span: OtelSpan): boolean => {
-  const mapping = dependencyMapping(span.attributes);
+  const mapping = getDependencyMapping(span.attributes);
   return mapping?.kind === "messaging" && mapping.componentId !== undefined;
 };
 

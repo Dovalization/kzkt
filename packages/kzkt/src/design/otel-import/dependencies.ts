@@ -1,4 +1,4 @@
-import { dependencyMapping, messagingOperation } from "./component-mapping";
+import { getDependencyMapping, getMessagingOperation } from "./component-mapping";
 import { spanInvocationCounts } from "./edges";
 
 import type { OtelSpan } from "./trace";
@@ -77,7 +77,7 @@ const DIRECTION_BY_OPERATION: Readonly<Record<string, MessageDirection>> = {
 };
 
 export const messageDirection = (span: OtelSpan): MessageDirection | undefined => {
-  const operation = messagingOperation(span.attributes);
+  const operation = getMessagingOperation(span.attributes);
 
   return (
     DIRECTION_BY_KIND[span.kind] ??
@@ -87,7 +87,7 @@ export const messageDirection = (span: OtelSpan): MessageDirection | undefined =
 
 /** The key of the dependency that a span names, when the import knows its system. */
 export const spanDependencyKey = (span: OtelSpan): string | undefined => {
-  const mapping = dependencyMapping(span.attributes);
+  const mapping = getDependencyMapping(span.attributes);
   return mapping?.componentId === undefined
     ? undefined
     : dependencyKey(mapping.system, spanTargetName(span.attributes));
@@ -130,7 +130,7 @@ export function inferDependencies(spans: readonly OtelSpan[]): InferDependencies
   const skipped = new Set<string>();
 
   spans.forEach((span) => {
-    const mapping = dependencyMapping(span.attributes);
+    const mapping = getDependencyMapping(span.attributes);
     if (!mapping) return;
 
     if (mapping.componentId === undefined) {

@@ -90,12 +90,12 @@ export interface DependencyMapping {
   componentId: string | undefined;
 }
 
-const componentIdForSystem = (
+const findComponentIdFor = (
   system: string,
   mappings: readonly SystemMapping[],
 ): string | undefined => mappings.find((mapping) => mapping.systems.includes(system))?.componentId;
 
-const firstPresentAttribute = (
+const findFirstPresentAttribute = (
   attributes: Readonly<Record<string, string>>,
   keys: readonly string[],
 ): string | undefined => keys.map((key) => attributes[key]).find((value) => value !== undefined);
@@ -106,15 +106,15 @@ const firstPresentAttribute = (
  * `undefined` is the reportable one: the span named a system, and this table
  * has nothing for it.
  */
-export function dependencyMapping(
+export function getDependencyMapping(
   attributes: Readonly<Record<string, string>>,
 ): DependencyMapping | undefined {
-  const dbSystem = firstPresentAttribute(attributes, DB_SYSTEM_ATTRIBUTES);
+  const dbSystem = findFirstPresentAttribute(attributes, DB_SYSTEM_ATTRIBUTES);
   if (dbSystem) {
     return {
       kind: "database",
       system: dbSystem,
-      componentId: componentIdForSystem(dbSystem, DB_SYSTEM_MAPPINGS),
+      componentId: findComponentIdFor(dbSystem, DB_SYSTEM_MAPPINGS),
     };
   }
 
@@ -123,7 +123,7 @@ export function dependencyMapping(
     return {
       kind: "messaging",
       system: messagingSystem,
-      componentId: componentIdForSystem(messagingSystem, MESSAGING_SYSTEM_MAPPINGS),
+      componentId: findComponentIdFor(messagingSystem, MESSAGING_SYSTEM_MAPPINGS),
     };
   }
 
@@ -134,6 +134,6 @@ export function dependencyMapping(
 const MESSAGING_OPERATION_ATTRIBUTES = ["messaging.operation.type", "messaging.operation"];
 
 /** What a messaging span did: `publish`, `receive`, `process`. Absent when the span does not say. */
-export const messagingOperation = (
+export const getMessagingOperation = (
   attributes: Readonly<Record<string, string>>,
-): string | undefined => firstPresentAttribute(attributes, MESSAGING_OPERATION_ATTRIBUTES);
+): string | undefined => findFirstPresentAttribute(attributes, MESSAGING_OPERATION_ATTRIBUTES);

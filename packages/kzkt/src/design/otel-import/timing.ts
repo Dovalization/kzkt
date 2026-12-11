@@ -1,4 +1,4 @@
-import { messagingOperation } from "./component-mapping";
+import { getMessagingOperation } from "./component-mapping";
 import { hasSameServiceParent, toSpanById } from "./edges";
 import { toTraceFigure } from "./figure";
 
@@ -33,7 +33,7 @@ import type { Skipped } from "kzkt/design/import-result";
  * belongs to the publisher's schedule and not to this service's work.
  */
 const isReceive = (span: OtelSpan): boolean =>
-  span.kind === "consumer" && messagingOperation(span.attributes) === "receive";
+  span.kind === "consumer" && getMessagingOperation(span.attributes) === "receive";
 
 /**
  * Where a request enters the work of a service: a server span, or a consumer
