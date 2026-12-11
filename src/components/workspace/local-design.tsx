@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import { toDesignPath } from "kzkt/design/format/discover";
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
@@ -72,7 +72,6 @@ export function LocalDesign({
    */
   const wanted = useSearchParams().get("branch");
   const router = useRouter();
-  const pathname = usePathname();
 
   useEffect(() => {
     const mounted = { isCurrent: true };
@@ -129,7 +128,9 @@ export function LocalDesign({
           title: `No branch ${branch}`,
           description: "Opened the default branch instead.",
         });
-        router.replace(pathname, { scroll: false });
+        // Read here and not from `usePathname`: a rename replaces the address in place, and a
+        // pathname in the effect's dependencies would open the design again at its old path.
+        router.replace(window.location.pathname, { scroll: false });
       }
 
       if (arrival === "dirty") {
@@ -178,7 +179,7 @@ export function LocalDesign({
     return () => {
       mounted.isCurrent = false;
     };
-  }, [workspaceId, repositoryId, design, author, wanted, router, pathname]);
+  }, [workspaceId, repositoryId, design, author, wanted, router]);
 
   if (opened.kind === "reading") return <BoardSkeleton label={design} />;
 

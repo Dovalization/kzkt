@@ -113,10 +113,19 @@ export interface RepositoryBinding extends RepositoryActions {
   ready: Promise<void>;
 }
 
+export interface BindOptions {
+  /**
+   * The store wins over the file on disk, where it otherwise loses. Only for a bind after a move
+   * of home: the move wrote the store's text, so a difference is an edit made while it ran.
+   */
+  keepsStore?: boolean;
+}
+
 export const bindRepository = (
   store: DesignStore,
   home: RepositoryHome,
   report: (snapshot: LocalRepositorySnapshot) => void,
+  { keepsStore = false }: BindOptions = {},
 ): RepositoryBinding => {
   const { workspaceId, author, designPath, repositoryId, remote } = home;
   /*
@@ -432,6 +441,12 @@ export const bindRepository = (
 
     const onDisk = await readFile(workspaceId, repositoryId, designPath);
     if (onDisk === designText()) {
+      await refresh();
+      return;
+    }
+
+    if (keepsStore) {
+      await writeFile(workspaceId, repositoryId, designPath, designText());
       await refresh();
       return;
     }

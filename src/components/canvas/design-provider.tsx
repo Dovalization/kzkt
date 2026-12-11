@@ -57,7 +57,34 @@ export interface BoundRepository extends RepositoryActions {
    * REPOSITORY rather than on the document — publishing one that has no remote.
    */
   home: RepositoryHome;
+  /**
+   * Move the design to another home, such as a new path for a rename, and keep the board.
+   *
+   * It holds the store, drains the binding, runs `moveFiles`, and binds the home that it gives.
+   * The store wins over the disk at that bind, so an edit made while `moveFiles` ran is kept. When
+   * `moveFiles` throws, the old home is bound again, the same way.
+   */
+  moveHome: (holder: string, moveFiles: HomeMove) => Promise<HomeMoveOutcome>;
 }
+
+/** Moves the files of a drained design, and gives the home they are in now. */
+export type HomeMove = (from: RepositoryHome) => Promise<RepositoryHome>;
+
+export type HomeMoveOutcome =
+  | { kind: "moved"; home: RepositoryHome }
+  | { kind: "held"; holder: string }
+  | { kind: "failed"; reason: string };
+
+/** The home the binding is on, and whether the store wins at the bind. See `BindOptions`. */
+interface BoundHome {
+  home: RepositoryHome | undefined;
+  keepsStore: boolean;
+}
+
+const toBoundHome = (scene: CanvasScene): BoundHome => ({
+  home: scene.name === "design" ? scene.design.repository : undefined,
+  keepsStore: false,
+});
 
 const BoundRepositoryContext = createContext<BoundRepository | null>(null);
 
@@ -133,7 +160,17 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
    * rendered inside this provider. A ref for the committer because it is not
    * render state — nothing about it changes what is drawn.
    */
-  const home = scene.name === "design" ? scene.design.repository : undefined;
+  /*
+   * The scene seeds the home, and a move of home replaces it without a new scene. A new scene,
+   * such as the one a refresh brings, seeds it again.
+   */
+  const [seededBy, setSeededBy] = useState(scene);
+  const [boundHome, setBoundHome] = useState(() => toBoundHome(scene));
+  if (seededBy !== scene) {
+    setSeededBy(scene);
+    setBoundHome(toBoundHome(scene));
+  }
+  const { home } = boundHome;
   const [repositoryAt, setRepositoryAt] = useState(() =>
     initialSnapshot(
       home?.remote?.headSha ?? "",
@@ -142,6 +179,8 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
     ),
   );
   const binding = useRef<RepositoryBinding | null>(null);
+  /** The home `binding` writes to, read when a move of home starts. */
+  const bindingHome = useRef<RepositoryHome | undefined>(undefined);
   /** Whether the last report said the branch had moved. See the bind below. */
   const wasBehind = useRef(false);
 
@@ -290,8 +329,8 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
     // ever call a Server Action that's going to reject it anyway.
     if (readOnly) return undefined;
 
-    if (scene.name === "design" && scene.design.repository) {
-      const running = bindRepository(store, scene.design.repository, (snapshot) => {
+    if (home) {
+      const handleSnapshot = (snapshot: LocalRepositorySnapshot) => {
         setRepositoryAt(snapshot);
 
         /*
@@ -307,8 +346,12 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
         const isBehind = snapshot.state === "behind";
         if (isBehind && !wasBehind.current) router.refresh();
         wasBehind.current = isBehind;
+      };
+      const running = bindRepository(store, home, handleSnapshot, {
+        keepsStore: boundHome.keepsStore,
       });
       binding.current = running;
+      bindingHome.current = home;
       return () => {
         binding.current = null;
         running.stop();
@@ -357,7 +400,7 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
     }
 
     return undefined;
-  }, [store, scene, readOnly, router]);
+  }, [store, scene, home, boundHome, readOnly, router]);
 
   /**
    * Turns a rejected read-only mutation into visible feedback. The store itself
@@ -404,6 +447,30 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
     };
   }, [store, shouldExposeStoreOnWindow]);
 
+  const moveHome = async (holder: string, moveFiles: HomeMove): Promise<HomeMoveOutcome> => {
+    const from = bindingHome.current;
+    if (from === undefined) {
+      return { kind: "failed", reason: "This design is not in a repository." };
+    }
+    const { takeHold, clearHold, hold } = store.getState();
+    if (!takeHold(holder)) return { kind: "held", holder: hold ?? holder };
+
+    // With no binding, every repository action answers that nothing landed while the files move.
+    const running = binding.current;
+    binding.current = null;
+    try {
+      await running?.drain();
+      const to = await moveFiles(from);
+      setBoundHome({ home: to, keepsStore: true });
+      return { kind: "moved", home: to };
+    } catch (error) {
+      setBoundHome({ home: from, keepsStore: true });
+      return { kind: "failed", reason: error instanceof Error ? error.message : String(error) };
+    } finally {
+      clearHold();
+    }
+  };
+
   const boundRepository: BoundRepository | null = home
     ? {
         snapshot: repositoryAt,
@@ -424,6 +491,7 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
         draftMessage: () =>
           binding.current?.draftMessage() ?? { subject: "Update design", body: "" },
         home,
+        moveHome,
         // No `branch` beside the snapshot's. It was `home.branch` — the one the
         // design was OPENED at — so a component reading it after a checkout
         // named the wrong branch, which is defect 1 wearing a second hat.

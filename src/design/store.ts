@@ -117,6 +117,16 @@ export interface DesignStoreState {
    * editing is unavailable, not that "scaled to 2" was the thing refused.
    */
   rejection: { occurrence: number } | null;
+  /**
+   * What holds the design while its home changes, such as a rename, or `null`.
+   *
+   * Edits still land under it. It stops a second move of home from starting, and it tells the
+   * controls that write to the repository that nothing is bound to write through.
+   */
+  hold: string | null;
+  /** `false`, and nothing changes, when the design is held already. */
+  takeHold: (holder: string) => boolean;
+  clearHold: () => void;
 
   dispatch: (command: Command, label: string, options?: DispatchOptions) => void;
   undo: () => void;
@@ -362,6 +372,17 @@ export function createDesignStore(
       locks: new Map(),
       selfConnectionId: null,
       rejection: null,
+      hold: null,
+
+      takeHold: (holder) => {
+        if (get().hold !== null) return false;
+        set({ hold: holder });
+        return true;
+      },
+
+      clearHold: () => {
+        set({ hold: null });
+      },
 
       dispatch: (command, label, options = {}) => {
         const state = get();
