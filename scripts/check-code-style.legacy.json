@@ -1427,9 +1427,6 @@
       "connectableGitProviders": 1,
       "endpoints": 1
     },
-    "src/git-provider/design-scan.ts": {
-      "safeParseDesign": 1
-    },
     "src/git-provider/git-proxy.ts": {
       "upstreamUrl": 1,
       "withinSizeCap": 1

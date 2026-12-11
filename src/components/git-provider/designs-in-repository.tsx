@@ -60,11 +60,11 @@ export function DesignsInRepository({ scan, repository }: DesignsInRepositoryPro
               href={sceneHref.repositoryDesign(
                 repository.host,
                 repository.projectPath,
-                design.name,
+                design.designName,
               )}
               icon={<DesignIcon aria-hidden className="size-4" />}
               title={<RowTitle>{design.title}</RowTitle>}
-              secondary={<RowSecondary>{design.name}</RowSecondary>}
+              secondary={<RowSecondary>{design.designName}</RowSecondary>}
             />
           ),
         )}

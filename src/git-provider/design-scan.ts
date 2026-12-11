@@ -14,7 +14,7 @@ import { parseDesignText } from "kzkt/design/format/text";
 export interface FoundDesign {
   designPath: string;
   /** Its identity, and what a link carries: the path without its extension. */
-  name: string;
+  designName: string;
   title: string;
   /** True when the file claims to be ours and then does not parse. */
   broken: boolean;
@@ -39,7 +39,7 @@ export interface RepositoryScan {
  * should exit non-zero and wrong for a page that should say which file is
  * broken. One boundary, converted once.
  */
-const safeParseDesign = (text: string) => {
+const tryParseDesign = (text: string) => {
   try {
     return parseDesignText(text);
   } catch {
@@ -67,11 +67,11 @@ export const scanDesigns = (
   return {
     complete,
     designs: discovered.map((design) => {
-      const parsed = safeParseDesign(textByPath.get(design.designPath) ?? "");
+      const parsed = tryParseDesign(textByPath.get(design.designPath) ?? "");
 
       return {
         designPath: design.designPath,
-        name: toDesignName(design.designPath),
+        designName: toDesignName(design.designPath),
         // The path is the fallback rather than "Untitled": a broken file still
         // has a location, and that is what somebody needs to go fix it.
         title: parsed?.document.title ?? design.designPath,

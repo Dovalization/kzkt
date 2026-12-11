@@ -48,13 +48,13 @@ const scan = (over: Partial<RepositoryScan> = {}): RepositoryScan => ({
   designs: [
     {
       designPath: "checkout-write-path.design.yaml",
-      name: "checkout-write-path",
+      designName: "checkout-write-path",
       title: "Checkout write path",
       broken: false,
     },
     {
       designPath: "systems/ingest.design.yaml",
-      name: "systems/ingest",
+      designName: "systems/ingest",
       title: "Ingest fan-out",
       broken: false,
     },
@@ -92,7 +92,7 @@ export const BrokenDesign: Story = {
         ...scan().designs,
         {
           designPath: "systems/legacy.design.yaml",
-          name: "systems/legacy",
+          designName: "systems/legacy",
           title: "systems/legacy.design.yaml",
           broken: true,
         },
