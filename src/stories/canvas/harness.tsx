@@ -4,7 +4,7 @@ import { toDesignDocument } from "kzkt/design/format/document";
 import { toDesignText } from "kzkt/design/format/text";
 import { createScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadScenarioRegistry } from "kzkt/registry/loader";
-import { ruleContext } from "kzkt/simulation/rules/context";
+import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 
@@ -143,7 +143,7 @@ export const findingsAt = (trafficFactor: number): Finding[] => {
 
   return collectFindings(
     rules,
-    ruleContext(scene.design.design, solveSeeded(trafficFactor), components, workload),
+    buildRuleContext(scene.design.design, solveSeeded(trafficFactor), components, workload),
   );
 };
 

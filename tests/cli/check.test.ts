@@ -2,7 +2,7 @@ import { checkDesign } from "kzkt/cli/check";
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES } from "kzkt/registry/loader";
-import { ruleContext } from "kzkt/simulation/rules/context";
+import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { readFileSync } from "node:fs";
@@ -56,7 +56,7 @@ const asTheAppWould = (name: string) => {
     { components: COMPONENT_REGISTRY },
   );
 
-  return collectFindings(RULES, ruleContext(design, solution, COMPONENT_REGISTRY, workload));
+  return collectFindings(RULES, buildRuleContext(design, solution, COMPONENT_REGISTRY, workload));
 };
 
 const checked = (name: string) =>

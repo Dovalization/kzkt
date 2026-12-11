@@ -3,7 +3,7 @@
 import { createContext, useContext, useMemo } from "react";
 
 import { shouldWithholdFindings } from "kzkt/scenario/findings-gate";
-import { ruleContext } from "kzkt/simulation/rules/context";
+import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 
 import { useAttempts } from "./attempt-provider";
@@ -85,7 +85,9 @@ export function FindingsProvider({ children }: FindingsProviderProps) {
 
   const findings = useMemo(
     () =>
-      isWithheld ? [] : collectFindings(rules, ruleContext(design, solution, components, workload)),
+      isWithheld
+        ? []
+        : collectFindings(rules, buildRuleContext(design, solution, components, workload)),
     [design, solution, workload, isWithheld],
   );
 

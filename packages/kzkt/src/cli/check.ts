@@ -3,7 +3,7 @@ import { UnsupportedVersionError } from "kzkt/design/format/errors";
 import { parseDesignText } from "kzkt/design/format/text";
 import { findIntegrityProblems } from "kzkt/design/integrity";
 import { REGISTRY_VERSION } from "kzkt/registry/loader";
-import { ruleContext } from "kzkt/simulation/rules/context";
+import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 
@@ -165,7 +165,7 @@ const getFindings = (
 ): readonly Finding[] =>
   collectFindings(
     rules,
-    ruleContext(design, solveAt(design, workload, components), components, workload),
+    buildRuleContext(design, solveAt(design, workload, components), components, workload),
   );
 
 /**

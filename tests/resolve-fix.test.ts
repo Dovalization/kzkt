@@ -1,7 +1,7 @@
 import { applyCommand } from "kzkt/design/commands";
 import { resolveFix, resolveFixForFinding } from "kzkt/design/fix";
 import { loadComponentRegistry, loadRuleRegistry } from "kzkt/registry/loader";
-import { ruleContext } from "kzkt/simulation/rules/context";
+import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
@@ -77,7 +77,7 @@ const solveDesign = (
 /** Findings for one rule against one design, at one traffic factor. */
 const findingsAt = (rule: Rule, design: Design, trafficFactor = 0): Finding[] => {
   const { input, solution } = solveDesign(design, trafficFactor);
-  return evaluateRules([rule], ruleContext(design, solution, COMPONENTS, input.workload));
+  return evaluateRules([rule], buildRuleContext(design, solution, COMPONENTS, input.workload));
 };
 
 /**

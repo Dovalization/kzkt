@@ -341,9 +341,6 @@
       "validateRule": 1,
       "validateScenario": 1
     },
-    "packages/kzkt/src/simulation/rules/context.ts": {
-      "ruleContext": 1
-    },
     "packages/kzkt/src/simulation/rules/findings-pipeline.ts": {
       "byRank": 1,
       "notSuppressed": 1,

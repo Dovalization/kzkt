@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { loadComponentRegistry, loadRuleRegistry } from "kzkt/registry/loader";
-import { ruleContext } from "kzkt/simulation/rules/context";
+import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 
@@ -61,6 +61,6 @@ design.nodes.forEach((node) => {
 
 const findings = collectFindings(
   loadRuleRegistry(),
-  ruleContext(design, solution, components, workload),
+  buildRuleContext(design, solution, components, workload),
 );
 console.log(`findings: ${findings.map((finding) => finding.ruleId).join(", ") || "none"}`);

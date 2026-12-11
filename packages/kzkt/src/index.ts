@@ -28,7 +28,7 @@ export {
 } from "./registry/loader";
 export type { Rule, Severity } from "./registry/rule";
 export type { Finding, FindingSubject, SolveInput, SolveResult } from "./simulation/output";
-export { ruleContext } from "./simulation/rules/context";
+export { buildRuleContext as ruleContext } from "./simulation/rules/context";
 export { collectFindings } from "./simulation/rules/findings-pipeline";
 export { solve } from "./simulation/solver";
 export { WorkloadInput } from "./simulation/workload";

@@ -66,7 +66,7 @@ export interface RuleContext {
   nodesWithDownstream: ReadonlySet<string>;
 }
 
-export const ruleContext = (
+export const buildRuleContext = (
   design: Design,
   solution: SolveResult,
   components: ReadonlyMap<string, ComponentDefinition>,

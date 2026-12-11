@@ -1,6 +1,6 @@
 import { createStarterDesign } from "kzkt/design/new-design";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES, SCENARIOS } from "kzkt/registry/loader";
-import { ruleContext } from "kzkt/simulation/rules/context";
+import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
@@ -58,7 +58,7 @@ const nonFiniteFigures = (result: SolveResult): string[] => [
 const namesTheValue = (testCase: Case, result: SolveResult): boolean =>
   collectFindings(
     RULES,
-    ruleContext(testCase.design, result, COMPONENT_REGISTRY, testCase.workload),
+    buildRuleContext(testCase.design, result, COMPONENT_REGISTRY, testCase.workload),
   ).some((finding) => {
     const text = `${finding.title} ${finding.message}`.toLowerCase();
     return (

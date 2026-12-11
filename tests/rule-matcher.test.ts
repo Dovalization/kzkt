@@ -1,5 +1,5 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
-import { ruleContext } from "kzkt/simulation/rules/context";
+import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { isEmpty, matchSubjects } from "kzkt/simulation/rules/matcher";
 import { solve } from "kzkt/simulation/solver";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
@@ -46,7 +46,7 @@ const DESIGN: Design = {
 
 const WORKLOAD = createDefaultWorkload("zeta-client");
 
-const CONTEXT = ruleContext(
+const CONTEXT = buildRuleContext(
   DESIGN,
   solve(
     { design: DESIGN, workload: WORKLOAD, registryVersion: "test", trafficFactor: 1 },

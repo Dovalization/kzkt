@@ -5,7 +5,7 @@ import { cloneElement, useState } from "react";
 import { applyCommand } from "kzkt/design/commands";
 import { FixUnreachable, resolveFixForFinding } from "kzkt/design/fix";
 import { getNode } from "kzkt/design/lookup";
-import { ruleContext } from "kzkt/simulation/rules/context";
+import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings, compareFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { compareSolves } from "kzkt/simulation/solve-diff";
 import { solve } from "kzkt/simulation/solver";
@@ -261,7 +261,7 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
       const after = solve({ ...input, design: candidate }, { components: components });
       const candidateFindings = collectFindings(
         rules,
-        ruleContext(candidate, after, components, input.workload),
+        buildRuleContext(candidate, after, components, input.workload),
       );
 
       setOutcome({

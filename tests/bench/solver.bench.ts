@@ -1,6 +1,6 @@
 import { toCanonicalDesignForm } from "kzkt/design/canonical-form";
 import { loadComponentRegistry, loadRuleRegistry } from "kzkt/registry/loader";
-import { ruleContext } from "kzkt/simulation/rules/context";
+import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { bench, describe } from "vitest";
@@ -56,7 +56,7 @@ for (const size of [50, 250]) {
   const retriedInput = { ...input, design: retriedTree(size) };
   const fullPoolInput = { ...input, design: fullPoolTree(size) };
   const solution = solve(input, { components });
-  const context = ruleContext(design, solution, components, benchWorkload);
+  const context = buildRuleContext(design, solution, components, benchWorkload);
 
   describe(`${design.nodes.length.toString()} nodes`, () => {
     bench(

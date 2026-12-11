@@ -1,6 +1,6 @@
 import { loadComponentRegistry, loadRuleRegistry } from "kzkt/registry/loader";
 import { findCriticalPathEdgeIds } from "kzkt/simulation/critical-path";
-import { ruleContext } from "kzkt/simulation/rules/context";
+import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings, worstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { toSourceNodeIds } from "kzkt/simulation/workload";
@@ -31,7 +31,10 @@ for (const size of [50, 250]) {
   const design = tree(size);
   const input = { design, workload: benchWorkload, registryVersion: "bench", trafficFactor: 1 };
   const solution = solve(input, { components });
-  const findings = collectFindings(rules, ruleContext(design, solution, components, benchWorkload));
+  const findings = collectFindings(
+    rules,
+    buildRuleContext(design, solution, components, benchWorkload),
+  );
   const edgeFindings = worstFindingBySubject(findings, "edge");
   const sources = toSourceNodeIds(benchWorkload);
 

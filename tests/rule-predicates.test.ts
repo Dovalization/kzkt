@@ -1,5 +1,5 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
-import { ruleContext } from "kzkt/simulation/rules/context";
+import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { matchesEdge, matchesNode, matchesPredicate } from "kzkt/simulation/rules/predicates";
 import { solve } from "kzkt/simulation/solver";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
@@ -41,7 +41,7 @@ const design = (nodes: Design["nodes"], edges: Edge[]): Design => ({
 const contextFor = (subject: Design, trafficFactor = 1, workload?: WorkloadInput) => {
   const fixed = workload ?? createDefaultWorkload(subject.nodes[0]?.id ?? "");
 
-  return ruleContext(
+  return buildRuleContext(
     subject,
     solve(
       { design: subject, workload: fixed, registryVersion: "test", trafficFactor },

@@ -1,7 +1,7 @@
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { loadComponentRegistry, loadRuleRegistry } from "kzkt/registry/loader";
-import { ruleContext } from "kzkt/simulation/rules/context";
+import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
@@ -55,7 +55,7 @@ const firedOn = (subject: Design, trafficFactor = 1, workload?: WorkloadInput): 
 
   return evaluateRules(
     RULES,
-    ruleContext(
+    buildRuleContext(
       subject,
       solve(
         { design: subject, workload: fixed, registryVersion: "test", trafficFactor },

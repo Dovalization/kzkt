@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { loadComponentRegistry, loadRuleRegistry } from "kzkt/registry/loader";
-import { ruleContext } from "kzkt/simulation/rules/context";
+import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { solveBreakingPoints } from "kzkt/simulation/traffic-sweep";
@@ -119,7 +119,7 @@ const firedRuleIds = (harness: Harness): string[] => {
   const solution = solveAt(harness);
   const findings = collectFindings(
     rules,
-    ruleContext(harness.design, solution, components, harness.workload),
+    buildRuleContext(harness.design, solution, components, harness.workload),
   );
   return [...new Set(findings.map((finding) => finding.ruleId))].sort();
 };

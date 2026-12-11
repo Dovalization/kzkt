@@ -1,6 +1,6 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { checkSupersession } from "kzkt/registry/validate";
-import { ruleContext } from "kzkt/simulation/rules/context";
+import { buildRuleContext } from "kzkt/simulation/rules/context";
 import {
   collectFindings,
   compareFindings,
@@ -49,7 +49,7 @@ const DESIGN: Design = {
 const contextFor = (subject: Design, trafficFactor: number) => {
   const workload = createDefaultWorkload("client");
 
-  return ruleContext(
+  return buildRuleContext(
     subject,
     solve(
       { design: subject, workload, registryVersion: "test", trafficFactor },

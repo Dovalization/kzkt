@@ -6,7 +6,7 @@ import {
   loadRuleRegistry,
   loadScenarioRegistry,
 } from "kzkt/registry/loader";
-import { ruleContext } from "kzkt/simulation/rules/context";
+import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { describe, expect, it } from "vitest";
@@ -55,7 +55,7 @@ describe("a fix that clears its finding and serves less", () => {
 
     const findings = collectFindings(
       rules,
-      ruleContext(design, solution, components, input.workload),
+      buildRuleContext(design, solution, components, input.workload),
     );
     const finding = findings.find((each) => each.ruleId === "sync.no-timeout-into-saturated");
     expect(finding, "the starter at 16x should be waiting on something saturated").toBeDefined();
