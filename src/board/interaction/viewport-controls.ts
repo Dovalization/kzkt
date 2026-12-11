@@ -421,8 +421,8 @@ export function attachViewportControls({
     if (!hit) {
       interaction.getState().setGesture({
         kind: "marquee",
-        fromScreen: point,
-        toScreen: point,
+        startScreenPoint: point,
+        currentScreenPoint: point,
         base: event.shiftKey ? interaction.getState().selection : EMPTY_SELECTION,
       });
       return;
@@ -452,7 +452,7 @@ export function attachViewportControls({
         end: hit.end,
         fixedEndNodeId: anchorNode,
         fixedEndSide: anchorSide,
-        toScreen: point,
+        currentScreenPoint: point,
         candidateNode: undefined,
       });
       return;
@@ -657,7 +657,7 @@ export function attachViewportControls({
     // The gestures that track a screen point. `placing` tracks a WORLD one and
     // is written where the projector is, and `idle` has nothing to update.
     if (gesture.kind === "marquee") {
-      setGesture({ ...gesture, toScreen: point });
+      setGesture({ ...gesture, currentScreenPoint: point });
       return;
     }
 
@@ -669,7 +669,7 @@ export function attachViewportControls({
 
     if (gesture.kind === "edgeEnd") {
       const candidateNode = holdCandidateNode(point, gesture.candidateNode, gesture.fixedEndNodeId);
-      setGesture({ ...gesture, toScreen: point, candidateNode });
+      setGesture({ ...gesture, currentScreenPoint: point, candidateNode });
       return;
     }
 
@@ -906,8 +906,8 @@ export function attachViewportControls({
     if (gesture.kind !== "marquee") return;
 
     const travelled = Math.hypot(
-      gesture.toScreen.x - gesture.fromScreen.x,
-      gesture.toScreen.y - gesture.fromScreen.y,
+      gesture.currentScreenPoint.x - gesture.startScreenPoint.x,
+      gesture.currentScreenPoint.y - gesture.startScreenPoint.y,
     );
 
     // A marquee that never moved is a click on empty canvas — which clears the
@@ -917,7 +917,7 @@ export function attachViewportControls({
         ? findNodesInScreenRect(
             design.getState().design,
             projector(),
-            toScreenRect(gesture.fromScreen, gesture.toScreen),
+            toScreenRect(gesture.startScreenPoint, gesture.currentScreenPoint),
           )
         : [];
 

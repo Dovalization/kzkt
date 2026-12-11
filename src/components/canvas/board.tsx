@@ -186,7 +186,9 @@ const heldEdge = (gesture: Gesture): string | undefined => {
 };
 
 const marqueeRect = (gesture: Gesture): ScreenRect | undefined =>
-  gesture.kind === "marquee" ? toScreenRect(gesture.fromScreen, gesture.toScreen) : undefined;
+  gesture.kind === "marquee"
+    ? toScreenRect(gesture.startScreenPoint, gesture.currentScreenPoint)
+    : undefined;
 
 /**
  * What the board draws while an end is in the air: the line, and the design it
@@ -329,7 +331,7 @@ const aimingState = (
             node: gesture.fixedEndNodeId,
             side: gesture.fixedEndSide,
             ...aimedAt(
-              gesture.toScreen,
+              gesture.currentScreenPoint,
               designDocument,
               projector,
               {

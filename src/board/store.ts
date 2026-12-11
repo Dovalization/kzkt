@@ -216,7 +216,7 @@ export type Gesture =
       /** The node the line stays anchored to, and the side it leaves by. */
       fixedEndNodeId: string;
       fixedEndSide: EdgeSide;
-      toScreen: Point;
+      currentScreenPoint: Point;
       /** The one node offering its ports, as on a new edge. */
       candidateNode: string | undefined;
     }
@@ -247,8 +247,8 @@ export type Gesture =
     }
   | {
       kind: "marquee";
-      fromScreen: Point;
-      toScreen: Point;
+      startScreenPoint: Point;
+      currentScreenPoint: Point;
       /**
        * The selection when the drag began. Held so shift-drag adds instead of
        * replacing, and so nothing is committed until the pointer comes up — a
