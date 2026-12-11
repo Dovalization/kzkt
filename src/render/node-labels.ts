@@ -55,7 +55,7 @@ export interface NodeLabels {
   rows: { label: Text; value: Text }[];
 }
 
-const body = (fill: number, size: number) =>
+const createText = (fill: number, size: number) =>
   new Text({ text: "", style: { fill, fontFamily: getThemeFont(), fontSize: size } });
 
 /** Padding around the name, in screen pixels, before the plate is drawn. */
@@ -87,7 +87,7 @@ const buildLabels = (): NodeLabels => {
       text: "",
       style: { fill: PALETTE.labelDim, fontFamily: getThemeFont(), fontSize: TEXT_SIZE.nodeName },
     }),
-    meter: body(PALETTE.label, TEXT_SIZE.nodeMeter),
+    meter: createText(PALETTE.label, TEXT_SIZE.nodeMeter),
     /*
      * Row zero's label is BOLD and full-strength, because that row is different in kind
      * from the four below it: `replicas` is the one value on the card you can change,
@@ -111,8 +111,8 @@ const buildLabels = (): NodeLabels => {
                 fontWeight: "700",
               },
             })
-          : body(PALETTE.labelDim, TEXT_SIZE.nodeRow),
-      value: body(PALETTE.label, TEXT_SIZE.nodeRow),
+          : createText(PALETTE.labelDim, TEXT_SIZE.nodeRow),
+      value: createText(PALETTE.label, TEXT_SIZE.nodeRow),
     })),
   };
 
@@ -156,7 +156,7 @@ export const renderLabels = (
     // No `removeChild` beside it: `destroy` detaches from the parent itself, and
     // the parent here is a stage that this node leaving has very likely already
     // taken with it.
-    everyText(labels).forEach((text) => {
+    getTexts(labels).forEach((text) => {
       text.destroy();
     });
     pool.delete(id);
@@ -173,7 +173,7 @@ export const renderLabels = (
     const labels = existing ?? buildLabels();
 
     if (!existing) {
-      container.addChild(...everyText(labels));
+      container.addChild(...getTexts(labels));
       pool.set(renderable.id, labels);
     }
 
@@ -208,7 +208,7 @@ export const renderLabels = (
      * zooming back in re-shows text already built and already correct.
      */
     if (!drawsFigures(tier)) {
-      everyText(labels).forEach((text) => {
+      getTexts(labels).forEach((text) => {
         text.visible = false;
       });
       place(labels.name, getNamePoint(position), getNodeName(renderable));
@@ -326,7 +326,7 @@ export const getNodeName = (node: Pick<RenderableNode, "id" | "label" | "compone
   node.label ?? node.component?.name ?? node.id;
 
 /** Every pooled `Text`, for adding and destroying them as one set. */
-const everyText = (labels: NodeLabels): Text[] => [
+const getTexts = (labels: NodeLabels): Text[] => [
   labels.name,
   labels.replicas,
   labels.meter,
