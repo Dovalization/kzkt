@@ -2,7 +2,7 @@ import { toCanonicalDesignForm } from "kzkt/design/canonical-form";
 import { applyCommands } from "kzkt/design/commands";
 import { normaliseParamCommand } from "kzkt/design/param-command";
 import { loadComponentRegistry } from "kzkt/registry/loader";
-import { buildDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload, readWriteSegmentsFrom } from "kzkt/simulation/workload";
 import { describe, expect, it, vi } from "vitest";
 
 import { canRedo, canUndo, createDesignStore, designAt, pendingHistory } from "@/design/store";
@@ -1329,5 +1329,42 @@ describe("an edit that stays off the undo stack", () => {
     });
 
     expect(canRedo(design.getState())).toBe(true);
+  });
+});
+
+describe("setWorkload keeps each edge's values when the classes change (A70)", () => {
+  const splitAt = (writeShare: number) => ({
+    ...buildDefaultWorkload("client"),
+    segments: readWriteSegmentsFrom("client", writeShare),
+  });
+
+  it("gives reads and writes the fan-out of the one class, in one undoable batch", () => {
+    const design = store({
+      ...chain(),
+      edges: [{ ...edge("client-api", "client", "api"), fanout: { bySegment: { default: 200 } } }],
+    });
+
+    design.getState().setWorkload(splitAt(0.11));
+
+    expect(design.getState().design.edges[0]?.fanout).toEqual({
+      bySegment: { read: 200, write: 200 },
+    });
+    expect(design.getState().history.at(-1)?.command).toMatchObject({
+      op: "batch",
+      label: "copied the edge settings of User traffic to Reads and Writes",
+    });
+
+    design.getState().undo();
+    expect(design.getState().design.edges[0]?.fanout).toEqual({ bySegment: { default: 200 } });
+  });
+
+  it("writes no command when only the mix moves", () => {
+    const design = store();
+    design.getState().setWorkload(splitAt(0.11));
+    const entries = design.getState().history.length;
+
+    design.getState().setWorkload(splitAt(0.3));
+
+    expect(design.getState().history).toHaveLength(entries);
   });
 });

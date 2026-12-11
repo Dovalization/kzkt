@@ -724,9 +724,6 @@
     "packages/kzkt/src/design/otel-import/trace.ts": {
       "toDurationMs": 1
     },
-    "packages/kzkt/src/design/segment-commands.ts": {
-      "withEntryRemoved": 1
-    },
     "packages/kzkt/src/registry/component.ts": {
       "(module)": 4
     },

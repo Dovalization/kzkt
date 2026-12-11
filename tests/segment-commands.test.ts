@@ -1,10 +1,16 @@
 import { applyCommands } from "kzkt/design/commands";
-import { planCopyRequestClass, planRemoveRequestClass } from "kzkt/design/segment-commands";
+import { planRequestClassChange, toRequestClassChange } from "kzkt/design/segment-commands";
 import { describe, expect, it } from "vitest";
 
 import type { Design, Edge } from "kzkt/design/design";
 
 /** A new request class starts on the paths of the first, and a removed one leaves each edge (A70). */
+
+const copy = (start: Design, from: string, to: string) =>
+  planRequestClassChange(start, { copiedFrom: from, added: [to], removed: [] });
+
+const remove = (start: Design, id: string) =>
+  planRequestClassChange(start, { copiedFrom: undefined, added: [], removed: [id] });
 
 const edge = (id: string, extra: Partial<Edge> = {}): Edge => ({
   id,
@@ -25,7 +31,7 @@ const design = (...edges: Edge[]): Design => ({
   edges,
 });
 
-const edgesAfter = (start: Design, commands: ReturnType<typeof planCopyRequestClass>): Edge[] =>
+const edgesAfter = (start: Design, commands: ReturnType<typeof planRequestClassChange>): Edge[] =>
   applyCommands(start, commands).design.edges;
 
 describe("a new class copies the first class's settings on each edge", () => {
@@ -39,7 +45,7 @@ describe("a new class copies the first class's settings on each edge", () => {
       }),
     );
 
-    expect(edgesAfter(start, planCopyRequestClass(start, "checkout", "segment-1"))).toEqual([
+    expect(edgesAfter(start, copy(start, "checkout", "segment-1"))).toEqual([
       edge("e", {
         carries: ["checkout", "segment-1"],
         fanout: { bySegment: { checkout: 3, status: 1, "segment-1": 3 }, default: 1 },
@@ -52,23 +58,23 @@ describe("a new class copies the first class's settings on each edge", () => {
   it("writes nothing where a value already holds for each class", () => {
     const start = design(edge("scalar", { fanout: 4, timeoutMs: 300 }), edge("open"));
 
-    expect(planCopyRequestClass(start, "checkout", "segment-1")).toEqual([]);
+    expect(copy(start, "checkout", "segment-1")).toEqual([]);
   });
 
   it("keeps the mark of an imported guess, because a copy states no figure", () => {
     const provenance = { fanout: { source: "assumed" as const } };
     const start = design(edge("e", { fanout: { bySegment: { checkout: 2 } }, provenance }));
 
-    expect(
-      edgesAfter(start, planCopyRequestClass(start, "checkout", "segment-1"))[0]?.provenance,
-    ).toEqual(provenance);
+    expect(edgesAfter(start, copy(start, "checkout", "segment-1"))[0]?.provenance).toEqual(
+      provenance,
+    );
   });
 
   it("goes back with one undo", () => {
     const start = design(
       edge("e", { carries: ["checkout"], fanout: { bySegment: { checkout: 3 } } }),
     );
-    const copied = applyCommands(start, planCopyRequestClass(start, "checkout", "segment-1"));
+    const copied = applyCommands(start, copy(start, "checkout", "segment-1"));
 
     expect(applyCommands(copied.design, [copied.inverse]).design).toEqual(start);
   });
@@ -83,12 +89,42 @@ describe("a removed class leaves each edge", () => {
       }),
     );
 
-    expect(edgesAfter(start, planRemoveRequestClass(start, "status"))).toEqual([
+    expect(edgesAfter(start, remove(start, "status"))).toEqual([
       edge("e", { carries: ["checkout"], fanout: { bySegment: { checkout: 3 } } }),
     ]);
   });
 
   it("writes nothing to an edge that never named it", () => {
-    expect(planRemoveRequestClass(design(edge("e", { fanout: 2 })), "status")).toEqual([]);
+    expect(remove(design(edge("e", { fanout: 2 })), "status")).toEqual([]);
+  });
+});
+
+describe("the read/write split keeps what the one class had (A70)", () => {
+  const split = toRequestClassChange(["default"], ["read", "write"]);
+
+  it("gives reads and writes the values of the class they replace, and drops it", () => {
+    const start = design(
+      edge("e", {
+        carries: ["default"],
+        fanout: { bySegment: { default: 200 } },
+        share: { bySegment: { default: 0.1 } },
+      }),
+    );
+
+    expect(edgesAfter(start, planRequestClassChange(start, split))).toEqual([
+      edge("e", {
+        carries: ["read", "write"],
+        fanout: { bySegment: { read: 200, write: 200 } },
+        share: { bySegment: { read: 0.1, write: 0.1 } },
+      }),
+    ]);
+  });
+
+  it("plans nothing when the classes stay the same", () => {
+    const start = design(edge("e", { fanout: { bySegment: { read: 3, write: 1 } } }));
+
+    expect(
+      planRequestClassChange(start, toRequestClassChange(["read", "write"], ["read", "write"])),
+    ).toEqual([]);
   });
 });

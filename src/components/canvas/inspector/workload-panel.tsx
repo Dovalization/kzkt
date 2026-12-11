@@ -1,7 +1,6 @@
 "use client";
 import { useId, useState } from "react";
 
-import { planCopyRequestClass, planRemoveRequestClass } from "kzkt/design/segment-commands";
 import {
   readWriteSegmentsFrom,
   toSimpleWorkload,
@@ -149,14 +148,7 @@ export function WorkloadPanel() {
   };
 
   const removeSegmentAt = (index: number) => {
-    const removed = workload.segments[index];
     commit({ ...workload, segments: workload.segments.filter((_, at) => at !== index) });
-    if (!removed) return;
-
-    const removals = planRemoveRequestClass(store.getState().design, removed.id);
-    if (removals.length === 0) return;
-    const label = `removed ${removed.label} from the edges`;
-    store.getState().dispatch({ op: "batch", label, commands: removals }, label);
   };
 
   const addSegment = () => {
@@ -168,19 +160,10 @@ export function WorkloadPanel() {
     if (!source) return;
 
     const id = mintSegmentId(workload.segments);
-    const label = "New segment";
-    commit(withSegmentAdded(workload, { id, label, source }));
+    commit(withSegmentAdded(workload, { id, label: "New segment", source }));
 
-    // The new class starts on the paths of the first, with its settings. The workload is outside
-    // undo (invariant 4), so the copy is one command of its own: undo takes the copy back and
-    // keeps the class.
     const first = workload.segments[0];
-    if (!first) return;
-    setCopiedFrom({ segmentId: id, label: first.label });
-    const copies = planCopyRequestClass(store.getState().design, first.id, id);
-    if (copies.length === 0) return;
-    const copyLabel = `copied the edge settings of ${first.label} to ${label}`;
-    store.getState().dispatch({ op: "batch", label: copyLabel, commands: copies }, copyLabel);
+    if (first) setCopiedFrom({ segmentId: id, label: first.label });
   };
 
   return (

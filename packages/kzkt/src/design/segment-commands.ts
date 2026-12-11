@@ -19,28 +19,24 @@ type FieldChange = <Value>(
 const isSegmentMap = <Value>(value: Value | SegmentMap<Value>): value is SegmentMap<Value> =>
   typeof value === "object" && value !== null && "bySegment" in value;
 
-const withEntryCopied = <Value>(
+/** Which classes a workload change adds and removes, and the class each added one copies. */
+export interface RequestClassChange {
+  copiedFrom: string | undefined;
+  added: readonly string[];
+  removed: readonly string[];
+}
+
+const withClassesChanged = <Value>(
   value: Value | SegmentMap<Value> | undefined,
-  fromSegmentId: string,
-  toSegmentId: string,
+  change: RequestClassChange,
 ): SegmentMap<Value> | undefined => {
   if (value === undefined || !isSegmentMap(value)) return undefined;
-  const entry = value.bySegment[fromSegmentId];
-  if (entry === undefined) return undefined;
-  return { ...value, bySegment: { ...value.bySegment, [toSegmentId]: entry } };
-};
-
-const withEntryRemoved = <Value>(
-  value: Value | SegmentMap<Value> | undefined,
-  segmentId: string,
-): SegmentMap<Value> | undefined => {
-  if (value === undefined || !isSegmentMap(value) || !(segmentId in value.bySegment)) {
-    return undefined;
-  }
-  const kept = Object.fromEntries(
-    Object.entries(value.bySegment).filter(([key]) => key !== segmentId),
-  );
-  return { ...value, bySegment: kept };
+  const kept = Object.entries(value.bySegment).filter(([key]) => !change.removed.includes(key));
+  const source = change.copiedFrom === undefined ? undefined : value.bySegment[change.copiedFrom];
+  const copies = source === undefined ? [] : change.added.map((id) => [id, source] as const);
+  const isUnchanged = copies.length === 0 && kept.length === Object.keys(value.bySegment).length;
+  if (isUnchanged) return undefined;
+  return { ...value, bySegment: Object.fromEntries([...kept, ...copies]) };
 };
 
 /**
@@ -67,29 +63,33 @@ const buildEachFieldPatch = (edge: Edge, change: FieldChange): EdgePatch => {
   };
 };
 
-/** Gives `toSegmentId` the settings that `fromSegmentId` has on each edge. */
-export const planCopyRequestClass = (
-  design: Design,
-  fromSegmentId: string,
-  toSegmentId: string,
-): Command[] =>
-  design.edges.flatMap((edge) => {
-    const fields = buildEachFieldPatch(edge, (value) =>
-      withEntryCopied(value, fromSegmentId, toSegmentId),
-    );
-    const isCarried =
-      edge.carries?.includes(fromSegmentId) === true && !edge.carries.includes(toSegmentId);
-    const carries = isCarried ? { carries: [...(edge.carries ?? []), toSegmentId] } : {};
-    return buildPatchCommands(edge, { ...fields, ...carries });
-  });
+const buildCarriesPatch = (edge: Edge, change: RequestClassChange): EdgePatch => {
+  if (edge.carries === undefined) return {};
+  const kept = edge.carries.filter((id) => !change.removed.includes(id));
+  const isCopied = change.copiedFrom !== undefined && edge.carries.includes(change.copiedFrom);
+  const copies = isCopied ? change.added.filter((id) => !kept.includes(id)) : [];
+  const carries = [...kept, ...copies];
+  const isUnchanged =
+    carries.length === edge.carries.length && carries.every((id, at) => id === edge.carries?.[at]);
+  return isUnchanged ? {} : { carries };
+};
 
-/** Takes `segmentId` out of each edge, so no edge names a class that the workload lost. */
-export const planRemoveRequestClass = (design: Design, segmentId: string): Command[] =>
+/**
+ * The class ids of two workloads, as a change. Each new class copies the first class of the old
+ * workload: that is how a read/write split keeps the values that the one class had (A70).
+ */
+export const toRequestClassChange = (
+  beforeIds: readonly string[],
+  afterIds: readonly string[],
+): RequestClassChange => ({
+  copiedFrom: beforeIds[0],
+  added: afterIds.filter((id) => !beforeIds.includes(id)),
+  removed: beforeIds.filter((id) => !afterIds.includes(id)),
+});
+
+/** Gives each added class the settings of `copiedFrom` on each edge, and takes each removed one out. */
+export const planRequestClassChange = (design: Design, change: RequestClassChange): Command[] =>
   design.edges.flatMap((edge) => {
-    const fields = buildEachFieldPatch(edge, (value) => withEntryRemoved(value, segmentId));
-    const isCarried = edge.carries?.includes(segmentId) === true;
-    const carries = isCarried
-      ? { carries: (edge.carries ?? []).filter((id) => id !== segmentId) }
-      : {};
-    return buildPatchCommands(edge, { ...fields, ...carries });
+    const fields = buildEachFieldPatch(edge, (value) => withClassesChanged(value, change));
+    return buildPatchCommands(edge, { ...fields, ...buildCarriesPatch(edge, change) });
   });

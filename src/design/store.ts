@@ -7,6 +7,11 @@ import {
 } from "kzkt/design/dirty-set";
 import { getNode } from "kzkt/design/lookup";
 import { normaliseParamCommand } from "kzkt/design/param-command";
+import {
+  planRequestClassChange,
+  type RequestClassChange,
+  toRequestClassChange,
+} from "kzkt/design/segment-commands";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
 import {
@@ -20,7 +25,7 @@ import {
 import type { Design } from "kzkt/design/design";
 import type { Command, HistoryEntry, LabelledCommand } from "kzkt/design/history";
 import type { ComponentDefinition } from "kzkt/registry/component";
-import type { WorkloadInput } from "kzkt/simulation/workload";
+import type { TrafficSegment, WorkloadInput } from "kzkt/simulation/workload";
 
 /**
  * The shape a persisted log answered with, kept as a type after the log went.
@@ -116,6 +121,10 @@ export interface DesignStoreState {
   dispatch: (command: Command, label: string, options?: DispatchOptions) => void;
   undo: () => void;
   redo: () => void;
+  /**
+   * Also dispatches one undoable batch when the classes change: each new class takes the first
+   * old class's settings on every edge, and each removed class leaves every edge (A70).
+   */
   setWorkload: (workload: WorkloadInput) => void;
   /**
    * Record what a save assigned. Monotonic. Takes the rows rather than a tip
@@ -428,7 +437,17 @@ export function createDesignStore(
           rejectReadOnly("change the traffic model");
           return;
         }
+        const before = get().workload.segments;
         set({ workload });
+
+        const change = toRequestClassChange(
+          before.map((segment) => segment.id),
+          workload.segments.map((segment) => segment.id),
+        );
+        const commands = planRequestClassChange(get().design, change);
+        if (commands.length === 0) return;
+        const label = toRequestClassLabel(change, [...before, ...workload.segments]);
+        get().dispatch({ op: "batch", label, commands }, label);
       },
 
       markPersisted: (rows) => {
@@ -512,3 +531,15 @@ export const canRedo = (state: DesignStoreState): boolean => state.redoable.leng
  */
 export const pendingHistory = (state: DesignStoreState): HistoryEntry[] =>
   state.history.filter((entry) => entry.logPosition > state.persistedThrough);
+
+const toRequestClassLabel = (
+  change: RequestClassChange,
+  segments: readonly TrafficSegment[],
+): string => {
+  const getClassLabel = (id: string) => segments.find((segment) => segment.id === id)?.label ?? id;
+  const added = change.added.map(getClassLabel).join(" and ");
+  if (change.copiedFrom !== undefined && added !== "") {
+    return `copied the edge settings of ${getClassLabel(change.copiedFrom)} to ${added}`;
+  }
+  return `removed ${change.removed.map(getClassLabel).join(" and ")} from the edges`;
+};
