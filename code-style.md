@@ -745,6 +745,22 @@ If a prop is chosen by state, compute it before JSX.
 const label = open ? "Hide the inspector" : "Show the inspector";
 ```
 
+### Name A Value Before A Prop Uses It
+
+Give a value its name on a line of its own, then pass the name. A JSX prop holds a name, a literal or an event handler. It does not call a function or calculate a value. The product owner made this binding on 2026-12-11.
+
+```tsx
+// ✗ The reader works out the value inside the markup.
+<a href={buildRepositoryUrl(repository)}>
+
+// ✓ The value has a name before the markup uses it.
+const triggerName = `Source of ${figure}: ${word}`;
+// …
+aria-label={triggerName}
+```
+
+`cn(…)` in `className` is the exception, because the class list is the value. Destructure the keys that you need, and do not pass the container on.
+
 ### Extract Complex List Items
 
 If a `.map()` body has multiple derived values, branching, handlers, or nested layout, extract a named local component or helper.
