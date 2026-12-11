@@ -27,7 +27,7 @@ their home did.
 | **Registry**     | `packages/kzkt/src/registry`   | Contributed YAML compiled to a typed module; the contributor contract                       |
 | **Board**        | `src/board`                    | The spatial model — projection, picking, geometry — and the gestures over it                |
 | **Render**       | `src/render`                   | Pixi. Draws a fully-resolved view state and nothing else                                    |
-| **Git provider** | `src/git-provider`             | The port onto GitHub and GitLab: identity, repositories, trees, commits                     |
+| **Git provider** | `src/git-provider`             | GitHub and GitLab: identity, connections, and the repositories that an installation grants  |
 | **Workspace**    | `src/workspace`                | Repositories on the user's own disk: the working tree, the history, the working copy        |
 
 `board/` looks like it belongs in the package and does not: it is pure and fenced, but it
@@ -44,8 +44,7 @@ Plus `shared/` (not a context — what contexts stand on), `components/` (all Re
 
 ### Render is a context, not an adapter of Board
 
-2,700 lines across eight files, and `BoardViewState` states the contract in its own
-comments: the registry is _"handed in, never loaded here"_; the renderer _"never calls
+`BoardViewState` states the contract in its own comments: the registry is _"handed in, never loaded here"_; the renderer _"never calls
 `solve()` itself, so a fixture can draw a saturated board without one"_; it _"must not hold
 a second opinion about which finding matters most — the layer that owns the document
 resolves it, the renderer draws what it is handed."_
@@ -58,16 +57,16 @@ the spatial _model_; Render is a different technology consuming a published lang
 
 A file belongs in one only if it passes that folder's test.
 
-| Folder         | Test                                           | Holds                                  |
-| -------------- | ---------------------------------------------- | -------------------------------------- |
-| `shared/lib`   | Carries _this app's_ vocabulary                | schema primitives, `format`, `palette` |
-| `shared/utils` | Could be lifted into another project unchanged | `result`, `cn`                         |
-| `shared/infra` | Talks to the outside world                     | `env`, `prisma`, `auth`, `auth.config` |
+| Folder         | Test                                           | Holds                                                        |
+| -------------- | ---------------------------------------------- | ------------------------------------------------------------ |
+| `shared/lib`   | Carries _this app's_ vocabulary                | `colours`, `component-icons`, `format`, `initials`, `motion` |
+| `shared/utils` | Could be lifted into another project unchanged | `result`, `cn`                                               |
+| `shared/infra` | Talks to the outside world                     | `env`, `auth`, `auth.config`, `sso`, `dev-sign-in`           |
 
 `lib` and `utils` are pure and importable from any context. `infra` is not, and the fence
 says so rather than a comment.
 
-`NodeStatus` lives in `shared/lib` and is the interesting case. It is solver output, so
+`NodeStatus` is the interesting case. It lives in the engine's shared kernel, `packages/kzkt/src/primitives.ts`. It is solver output, so
 Simulation looks like its home — but the rule language matches on it, and that language is
 Registry. A word two contexts must agree on is the definition of a shared kernel; putting
 it in either would make the other import a context it has no business knowing.
@@ -85,15 +84,15 @@ keeping the generic parts thin is the point of naming them.
   `Derivation` per node. Invariant 1 (purity) is what makes run history, design diff and the
   solve cache possible. _"Watch it saturate"_ is the product.
 - **The rule engine.** What turns numbers into claims — the matcher, the corpus, the
-  ranking. This is the "reasoning tool, not a sizing tool" half: a finding says a store is a
-  hot partition, which no amount of utilisation percentage does.
+  ranking. A finding says a store is a hot partition, which no amount of utilisation
+  percentage does.
 
 **Supporting — necessary, ours, not the edge:** Design (the document and its command
 history), Board (the spatial model), Render (bespoke enough not to be generic — square-on
 projection, depth carrying no information, two render modes), Scenario.
 
 **Generic — keep thin, do not over-model:** registry _loading_ (a YAML parse), persistence
-(Prisma, and a git repository), auth (Auth.js), `shared/utils`.
+(a git repository, in IndexedDB), auth (Auth.js), `shared/utils`.
 
 > The registry _schema_ is not generic — invariant 9 lives there, and it is why contributors
 > set numbers and never write behaviour. The registry _loader_ is. Keep the distinction:
@@ -137,7 +136,7 @@ functions over plain data. Resisting the urge to DDD everything is part of the d
 - **Customer–supplier.** Scenario is the customer of Simulation: it pins the workload and
   grades `SolveResult`; it never computes a number. `engine/slo.ts` became `scenario/slo.ts`
   for exactly this reason.
-- **Shared kernel.** `shared/lib` — four primitives plus `NodeStatus`.
+- **Shared kernel.** `kzkt/primitives` — `Unit`, `NodeStatus`, `NumericValue` and `SchemaFileBase`.
 - **One word, two contexts: `Repository`.** Git provider's is a remote ADDRESS —
   `{ gitProvider, host, projectPath }`, enough to ask a provider for something. Workspace's
   is a repository that EXISTS, on a disk, with objects and refs — `{ id, name, remote? }`.
@@ -187,7 +186,7 @@ so the old word is not reintroduced by someone reading older code.
 | **Working tree**    | The files of a repository as they are on disk. Never shortened to "tree": a **tree** in git is an object type, and this context talks about both.          |
 | **Working copy**    | A local repository standing in for a remote one. Invariant 12's word — "a working copy and its remote are ONE home, not two".                              |
 | **Change**          | One path that differs between the working tree and the last commit: added, modified or deleted. Never "diff", which means the design comparison.           |
-| **Home**            | Where a design lives: Postgres, or a git repository. Exactly one at a time (invariant 12). A working copy and its remote are one home, not two.            |
+| **Home**            | Where a design lives: its repository (invariant 12). A working copy and its remote are one home, not two.                                                  |
 
 ### Cross-boundary term alignment
 
