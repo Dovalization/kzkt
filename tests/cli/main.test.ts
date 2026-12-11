@@ -119,7 +119,7 @@ describe("kzkt check", () => {
 
   it("says that it found no designs, and exits as a tool error, when there are none", () => {
     expect(run(["check", "--format=human"], write)).toBe(TOOL_ERROR);
-    expect(written()).toBe("No designs found.\n");
+    expect(written()).toBe("kzkt: No designs found.\n");
   });
 
   it("writes byte-identical output on two runs of the same commit", () => {

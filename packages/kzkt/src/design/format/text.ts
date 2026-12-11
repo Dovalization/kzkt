@@ -5,7 +5,7 @@ import { DesignDocument } from "./document";
 import { FormatError } from "./errors";
 import { DESIGN_SCHEMA, migrateToLatest } from "./migrate";
 import { buildPositionsIn } from "./positions";
-import { readSdcNames, writeSdcNames } from "./sdc-renames";
+import { readSdcNames, writeSdcNames, writeSdcPath } from "./sdc-renames";
 
 import type { VersionedSchema } from "./migrate";
 import type { PositionMap } from "./positions";
@@ -125,11 +125,14 @@ const formatPath = (segments: readonly PropertyKey[]): string =>
  * can have a type that carries them when there is a consumer for it — inventing
  * one here would be a shape designed against no caller.
  */
-const toFormatError = (error: z.ZodError): FormatError => {
+const toFormatError = (
+  error: z.ZodError,
+  toFilePath: (path: readonly PropertyKey[]) => readonly PropertyKey[],
+): FormatError => {
   const [first, ...rest] = error.issues;
   const trailer = rest.length === 0 ? "" : ` (and ${rest.length} more)`;
   return new FormatError(
-    formatPath(first?.path ?? []),
+    formatPath(toFilePath(first?.path ?? [])),
     `${first?.message ?? "did not match the schema"}${trailer}`,
   );
 };
@@ -169,9 +172,12 @@ export const parseVersionedText = <T>(
 
   const migrated = migrateToLatest(versioned, value);
 
-  const modelValue = versioned.kind === "design" ? readSdcNames(migrated.value) : migrated.value;
+  const isDesign = versioned.kind === "design";
+  const modelValue = isDesign ? readSdcNames(migrated.value) : migrated.value;
   const result = zodSchema.safeParse(modelValue);
-  if (!result.success) throw toFormatError(result.error);
+  if (!result.success) {
+    throw toFormatError(result.error, (path) => (isDesign ? writeSdcPath(path) : path));
+  }
 
   return {
     document: result.data,

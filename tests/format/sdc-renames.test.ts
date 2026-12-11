@@ -1,5 +1,5 @@
 import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
-import { readSdcNames, writeSdcNames } from "kzkt/design/format/sdc-renames";
+import { readSdcNames, writeSdcNames, writeSdcPath } from "kzkt/design/format/sdc-renames";
 import { parseDesignText, toDesignText } from "kzkt/design/format/text";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -135,5 +135,49 @@ describe("with no rows, as shipped", () => {
 
     expect(readSdcNames(document)).toBe(document);
     expect(writeSdcNames(document)).toBe(document);
+  });
+});
+
+describe("a path into the model, named as the file spells it", () => {
+  const rows: readonly SdcRenameRow[] = [
+    { where: ["nodes", "*"], from: "component", to: "componentId" },
+    { where: ["nodes", "*"], from: "provenance", to: "sources" },
+    { where: ["nodes", "*", "sources"], from: "rps", to: "rate" },
+  ];
+
+  it("names a renamed key as the file holds it", () => {
+    expect(writeSdcPath(["nodes", "api", "componentId"], rows)).toEqual([
+      "nodes",
+      "api",
+      "component",
+    ]);
+  });
+
+  it("undoes a row whose `where` uses the names above it", () => {
+    expect(writeSdcPath(["nodes", "api", "sources", "rate"], rows)).toEqual([
+      "nodes",
+      "api",
+      "provenance",
+      "rps",
+    ]);
+  });
+
+  it("leaves a path with no renamed key as it is", () => {
+    expect(writeSdcPath(["nodes", "api", "replicas"], rows)).toEqual(["nodes", "api", "replicas"]);
+    expect(writeSdcPath(["edges", "e", "componentId"], rows)).toEqual([
+      "edges",
+      "e",
+      "componentId",
+    ]);
+    expect(writeSdcPath(["nodes", 0, "componentId"], rows)).toEqual(["nodes", 0, "componentId"]);
+  });
+
+  it("names the key of an unrenamed field in the error of a file", () => {
+    const text = readFileSync(join(GOLDEN, "checkout.fan-out.design.yaml"), "utf8").replace(
+      /^( {4}replicas: )\d+$/m,
+      "$1many",
+    );
+
+    expect(() => parseDesignText(text)).toThrow(/^nodes\.[^.]+\.replicas/);
   });
 });

@@ -113,3 +113,27 @@ export const writeSdcNames = (
         : applyValueRow(current, row, buildInvertedValues(row.values)),
     value,
   );
+
+const matchesPrefix = (path: readonly PropertyKey[], where: readonly string[]): boolean =>
+  where.every((step, index) => {
+    const segment = path[index];
+    return typeof segment === "string" && (step === "*" || step === segment);
+  });
+
+/**
+ * A path into the model, as a path into the file. A problem found in the model must name the key
+ * that the person's file holds, so the key rows are undone on the path, last row first.
+ */
+export const writeSdcPath = (
+  path: readonly PropertyKey[],
+  rows: readonly SdcRenameRow[] = SDC_RENAMES,
+): PropertyKey[] =>
+  rows.reduceRight<PropertyKey[]>(
+    (current, row) => {
+      const isKeyRowOnPath =
+        "from" in row && matchesPrefix(current, row.where) && current[row.where.length] === row.to;
+      if (!isKeyRowOnPath) return current;
+      return current.map((segment, index) => (index === row.where.length ? row.from : segment));
+    },
+    [...path],
+  );
