@@ -119,12 +119,12 @@ export interface EdgeAttachment extends EdgeSides {
  * which is a stub hugging the card it just left. It is the better shape and it
  * is not free: a vertical leg travels along the target's own ROW, which in a
  * columnar layout is the row other cards sit on, so it clips their labels and
- * badge rows. Measured at 336 units of band crossing on `checkout.fan-out` as
+ * badge rows. Measured at 336 units of extent crossing on `checkout.fan-out` as
  * authored against 0, and four of the five starters worse.
  *
  * The cost is structural rather than a tuning failure — the search has freedom
  * in a mixed pair and still cannot find clear ground, because the row IS
- * occupied. Lifting it needs the band to be only as wide as it is drawn, which
+ * occupied. Lifting it needs the extent to be only as wide as it is drawn, which
  * is the stability this file gave up on purpose: reserving per finding would
  * move every route the moment the traffic slider made a badge appear.
  *
@@ -150,9 +150,9 @@ export interface EdgeAttachment extends EdgeSides {
  * reaches-furthest rule breaks the tie — `left`/`right` still lead so an exact
  * diagonal takes a side rather than a corner.
  *
- * Worth the change on the numbers as well as the reading: it took band crossing
+ * Worth the change on the numbers as well as the reading: it took extent crossing
  * on the pipeline from 55 units to 0, and made every auto-laid starter in the
- * corpus clear of both cards and bands. The 55 had been written off twice as
+ * corpus clear of both cards and extents. The 55 had been written off twice as
  * stub length near the anchors that no spacing could remove — it was this.
  */
 const getFacingSide = (from: Point, towards: Point): EdgeSide => {
@@ -476,13 +476,13 @@ export function resolveEdgeAttachments(
   );
 
   /*
-   * Every band except the two an edge is attached to.
+   * Every extent except the two an edge is attached to.
    *
    * A stub leaving a card cannot avoid that card's own label or badge row —
    * they sit directly above and below it, so a vertical side is unreachable
    * without passing through one. Charging the edge for that is charging it for
    * being attached, and it made every one-bend route score worse than a
-   * two-bend one that hugged the card instead. Other nodes' bands still count.
+   * two-bend one that hugged the card instead. Other nodes' extents still count.
    */
   const buildExtentsAround = (edge: Edge): WorldRect[] =>
     [...extentByNode].flatMap(([nodeId, box]) =>
@@ -681,17 +681,17 @@ const MAX_CROSS_LANE_STEPS = 12;
  * written the other way round first. `card` is the face: a line through it
  * misreads the topology. `lane` is a segment another edge has already taken, and it
  * is the same kind of harm one step quieter — two edges drawn as one line, where
- * nothing on the board says there are two. `band` is the label above a node and
+ * nothing on the board says there are two. `extent` is the label above a node and
  * the marks below it: a line across those is untidy and costs nothing, because
  * the line and the label are both still there to read.
  *
- * Ranking `band` above `lane` put 288 units of an async edge exactly underneath
+ * Ranking `extent` above `lane` put 288 units of an async edge exactly underneath
  * a sync one on a nine-node board, and the only reason anyone could tell was
  * that the dashes reappeared at either end.
  */
 interface Coverage {
   card: number;
-  band: number;
+  extent: number;
   lane: number;
 }
 
@@ -700,7 +700,7 @@ const isBetterThan = (candidate: Coverage, winner: Coverage): boolean =>
     ? candidate.card < winner.card
     : candidate.lane !== winner.lane
       ? candidate.lane < winner.lane
-      : candidate.band < winner.band;
+      : candidate.extent < winner.extent;
 
 /**
  * The segments already committed, so the next edge can avoid drawing on top of them.
@@ -807,7 +807,7 @@ const getClearBends = (
   toSide: EdgeSide,
   stubs: { from: number; to: number },
   obstacles: readonly WorldRect[],
-  bands: readonly WorldRect[],
+  extents: readonly WorldRect[],
   lanes: Lanes,
 ): Point[] => {
   const leaving = buildOffsetPoint(from, fromSide, stubs.from);
@@ -830,11 +830,11 @@ const getClearBends = (
 
         return {
           card: total.card + sumOver(previous, point, nearCards),
-          band: total.band + sumOver(previous, point, nearExtents),
+          extent: total.extent + sumOver(previous, point, nearExtents),
           lane: total.lane + sumOver(previous, point, findLanesNear(lanes, previous, point)),
         };
       },
-      { card: 0, band: 0, lane: 0 },
+      { card: 0, extent: 0, lane: 0 },
     );
 
   // The expected shape first, so it wins whenever nothing is in the way and ties
@@ -917,7 +917,7 @@ const getClearBends = (
     box.minY <= bounds.maxY;
 
   const nearCards = obstacles.filter(overlapsBounds);
-  const nearExtents = bands.filter(overlapsBounds);
+  const nearExtents = extents.filter(overlapsBounds);
 
   const scored = routes.map((bends) => ({
     bends,
