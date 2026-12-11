@@ -9,7 +9,7 @@ import { Eye, Hourglass, Pencil, RotateCwFadingClock } from "lucide-react";
 
 import { type FlowTrack, getFlowTracks } from "@/board/edge-badges";
 import { buildEdgeDeclarationRows, type EdgeDeclarationRow } from "@/board/edge-declaration";
-import { trackLevel } from "@/render/edge-layer";
+import { getTrackLevel } from "@/render/edge-layer";
 import {
   MODE_COLOUR,
   SEVERITY_COLOUR,
@@ -38,7 +38,9 @@ interface EdgeOverlayPanelProps {
  * "fine," and a "keeping up" sentence under every healthy track was the whole
  * complaint the first version of this panel drew.
  */
-const LEVEL_DETAIL: Partial<Record<ReturnType<typeof trackLevel>, (track: FlowTrack) => string>> = {
+const LEVEL_DETAIL: Partial<
+  Record<ReturnType<typeof getTrackLevel>, (track: FlowTrack) => string>
+> = {
   degraded: (track) => `retrying, ${track.amplifying.toFixed(2)}×`,
   failing: (track) => `${formatErrorRate(track.losing)} lost`,
 };
@@ -143,8 +145,8 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
   // total rather than merely bounding it.
   const tracks = getFlowTracks(state, toWriteSegmentIds(workload));
 
-  const worst = tracks.reduce<ReturnType<typeof trackLevel>>(
-    (level, track) => worseTrack(level, trackLevel(track)),
+  const worst = tracks.reduce<ReturnType<typeof getTrackLevel>>(
+    (level, track) => worseTrack(level, getTrackLevel(track)),
     "healthy",
   );
 
@@ -228,10 +230,10 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
 
 /** Failing beats degraded beats healthy — the same ranking `trackColour` draws with. */
 const worseTrack = (
-  left: ReturnType<typeof trackLevel>,
-  right: ReturnType<typeof trackLevel>,
-): ReturnType<typeof trackLevel> => {
-  const rank: Record<ReturnType<typeof trackLevel>, number> = {
+  left: ReturnType<typeof getTrackLevel>,
+  right: ReturnType<typeof getTrackLevel>,
+): ReturnType<typeof getTrackLevel> => {
+  const rank: Record<ReturnType<typeof getTrackLevel>, number> = {
     healthy: 0,
     degraded: 1,
     failing: 2,
@@ -332,7 +334,7 @@ const worseTone = (left: Tone, right: Tone): Tone =>
   TONE_RANK[right] > TONE_RANK[left] ? right : left;
 
 function TrackRow({ track }: { track: FlowTrack }) {
-  const level = trackLevel(track);
+  const level = getTrackLevel(track);
   const colour = TEXT_TONE[TRACK_COLOUR[level]];
   const detail = LEVEL_DETAIL[level]?.(track);
 

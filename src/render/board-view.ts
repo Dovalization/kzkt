@@ -27,7 +27,7 @@ import { createDotFocus } from "./animation/dot-focus";
 import { easeOutBack } from "./animation/easing";
 import { renderBoard } from "./board-layer";
 import { type EdgeLabel, renderEdgeLabels } from "./edge-labels";
-import { edgeBadges, renderEdges } from "./edge-layer";
+import { buildEdgeBadges, renderEdges } from "./edge-layer";
 import {
   type AimedPort,
   type NodeStage,
@@ -821,14 +821,14 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     /*
      * The icon knocked out of each edge's finding or async disc.
      *
-     * `edgeBadges` is the same function `renderEdges` placed the discs from, so an
+     * `buildEdgeBadges` is the same function `renderEdges` placed the discs from, so an
      * icon cannot land beside a disc instead of inside it — the same guarantee
      * `buildStatusBadges` gives the badge row above. `badge.severity ?? "info"` is a
-     * defensive fallback, not a real case: `edgeBadges` only ever sets it
+     * defensive fallback, not a real case: `buildEdgeBadges` only ever sets it
      * alongside `kind === "finding"`, and this branch never runs otherwise.
      *
      * The slot IS the badge kind, which is what makes an edge carrying both keep
-     * two pooled `Graphics` instead of evicting one each frame. `edgeBadges`
+     * two pooled `Graphics` instead of evicting one each frame. `buildEdgeBadges`
      * emits one entry per badge, so the same edge id appears twice and the slot is
      * the half of the key that separates them.
      */
@@ -836,7 +836,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       () => edgeIcons,
       edgeBadgePool,
       loop.design && drawsFigures(tier)
-        ? edgeBadges(loop.design, byId, loop.edgeMarks, loop.edgeFindings)
+        ? buildEdgeBadges(loop.design, byId, loop.edgeMarks, loop.edgeFindings)
         : [],
       (badge) => [
         {

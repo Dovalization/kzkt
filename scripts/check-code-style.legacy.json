@@ -593,19 +593,6 @@
       "nodeStage": 1,
       "update": 1
     },
-    "src/render/edge-layer.ts": {
-      "amplificationRamp": 1,
-      "barb": 1,
-      "drawnTracks": 1,
-      "edgeAlpha": 1,
-      "edgeBadges": 1,
-      "edgeColour": 1,
-      "edgeWidth": 1,
-      "lookup": 2,
-      "roundedPath": 1,
-      "trackColour": 1,
-      "trackLevel": 1
-    },
     "src/render/graph-layer.ts": {
       "arrivingSide": 1,
       "dashSide": 1,
@@ -758,8 +745,8 @@
       "getCookieName(isSecure)": 1
     },
     "src/render/edge-layer.ts": {
-      "drawnTracks(isSelected)": 1,
-      "edgeColour(isSelected)": 1
+      "buildDrawnTracks(isSelected)": 1,
+      "getColour(isSelected)": 1
     }
   },
   "PR004": {

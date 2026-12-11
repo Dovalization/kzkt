@@ -91,7 +91,7 @@ const isIdle = (state: EdgeState | undefined): boolean => (state?.attemptedRps ?
  */
 const IDLE_WIDTH = 4;
 
-const edgeWidth = (state: EdgeState | undefined): number => {
+const getWidth = (state: EdgeState | undefined): number => {
   if (isIdle(state)) return IDLE_WIDTH;
 
   const rate = state?.attemptedRps ?? 0;
@@ -106,7 +106,7 @@ const edgeWidth = (state: EdgeState | undefined): number => {
  * One derived number driving both the hue and the line's opacity, so the two
  * cannot disagree about how amplified an edge is.
  */
-export const amplificationRamp = (state: EdgeState | undefined): number => {
+export const getAmplificationRamp = (state: EdgeState | undefined): number => {
   if (!state) return 0;
 
   const span = AMPLIFICATION.full - AMPLIFICATION.floor;
@@ -134,7 +134,7 @@ export const amplificationRamp = (state: EdgeState | undefined): number => {
  * least representative design in the corpus. Kind stays in the panel, where
  * `carries` is stated in words.
  */
-const edgeColour = (isSelected: boolean, state: EdgeState | undefined): number => {
+const getColour = (isSelected: boolean, state: EdgeState | undefined): number => {
   if (isSelected) return PALETTE.nodeSelected;
 
   /*
@@ -158,7 +158,7 @@ const edgeColour = (isSelected: boolean, state: EdgeState | undefined): number =
  * carried health. Hue carries KIND now, so opacity riding a health ramp would
  * be the one channel left saying something the colour beside it does not.
  */
-const edgeAlpha = (state: EdgeState | undefined): number => {
+const getAlpha = (state: EdgeState | undefined): number => {
   // Under a carrying edge's own line, so a dead branch recedes behind the live
   // one it hangs off rather than competing with it at equal weight.
   if (isIdle(state)) return IDLE_ALPHA;
@@ -175,7 +175,7 @@ const edgeAlpha = (state: EdgeState | undefined): number => {
  * tool, and "some of this is failing" is the claim it can support. The figures
  * are in the panel.
  */
-const TRACK = { losing: 0.01, amplifying: AMPLIFICATION.floor };
+const TRACK = { losingShare: 0.01, amplifying: AMPLIFICATION.floor };
 
 /**
  * Where a track sits on the health ramp, as the key rather than the colour.
@@ -185,8 +185,8 @@ const TRACK = { losing: 0.01, amplifying: AMPLIFICATION.floor };
  * this decides against. Two readers of one number is exactly the
  * `callerWaitMs` situation; the thresholds live here once.
  */
-export const trackLevel = (track: FlowTrack): keyof typeof TRACK_COLOUR => {
-  if (track.losing >= TRACK.losing) return "failing";
+export const getTrackLevel = (track: FlowTrack): keyof typeof TRACK_COLOUR => {
+  if (track.losing >= TRACK.losingShare) return "failing";
   if (track.amplifying >= TRACK.amplifying) return "degraded";
 
   return "healthy";
@@ -204,8 +204,8 @@ export const trackLevel = (track: FlowTrack): keyof typeof TRACK_COLOUR => {
  * line: **warm means something is wrong, and nothing else does.** Any amber or
  * red anywhere is worth walking toward, and a working board carries none.
  */
-const trackColour = (track: FlowTrack): number => {
-  const level = trackLevel(track);
+const getTrackColour = (track: FlowTrack): number => {
+  const level = getTrackLevel(track);
 
   return level === "healthy" ? PALETTE.flow : getThemeColour(TRACK_COLOUR[level]);
 };
@@ -226,7 +226,7 @@ interface DrawnTrack {
  * separating in time — and they could not be told apart by phase anyway now
  * that colour means health rather than segment.
  */
-const drawnTracks = (isSelected: boolean, tracks: readonly FlowTrack[]): DrawnTrack[] => {
+const buildDrawnTracks = (isSelected: boolean, tracks: readonly FlowTrack[]): DrawnTrack[] => {
   if (isSelected) return [{ colour: PALETTE.nodeSelected }];
   if (tracks.length === 0) return [];
 
@@ -252,14 +252,14 @@ const drawnTracks = (isSelected: boolean, tracks: readonly FlowTrack[]): DrawnTr
    * reads as troubled rather than reporting a blended average.
    */
   const worst = tracks.reduce((left, right) =>
-    LEVEL_RANK[trackLevel(right)] > LEVEL_RANK[trackLevel(left)] ? right : left,
+    LEVEL_RANK[getTrackLevel(right)] > LEVEL_RANK[getTrackLevel(left)] ? right : left,
   );
 
-  return [{ colour: trackColour(worst) }];
+  return [{ colour: getTrackColour(worst) }];
 };
 
 /** Failing beats degraded beats healthy — the ranking the whole board paints with. */
-const LEVEL_RANK: Record<ReturnType<typeof trackLevel>, number> = {
+const LEVEL_RANK: Record<ReturnType<typeof getTrackLevel>, number> = {
   healthy: 0,
   degraded: 1,
   failing: 2,
@@ -301,7 +301,7 @@ const CORNER_SAMPLES = 5;
  * A bow arrives here as 25 near-collinear samples where every corner is
  * effectively straight, so it comes back out as the curve it always was.
  */
-const roundedPath = (points: readonly Point[], radius: number): Point[] => {
+const getRoundedPath = (points: readonly Point[], radius: number): Point[] => {
   if (points.length < 3 || radius <= 0) return [...points];
 
   const first = points[0];
@@ -368,9 +368,9 @@ const renderSegmentHandles = (
   projector: Projector,
   design: Design,
   attachments: ReadonlyMap<string, EdgeAttachment>,
-  selected: ReadonlySet<string>,
+  selectedEdgeIds: ReadonlySet<string>,
 ): void => {
-  selected.forEach((edgeId) => {
+  selectedEdgeIds.forEach((edgeId) => {
     const attachment = attachments.get(edgeId);
     if (!attachment) return;
 
@@ -432,9 +432,9 @@ const renderEndHandles = (
   projector: Projector,
   design: Design,
   attachments: ReadonlyMap<string, EdgeAttachment>,
-  placing: ReadonlySet<string>,
+  selectedEdgeIds: ReadonlySet<string>,
 ): void => {
-  placing.forEach((edgeId) => {
+  selectedEdgeIds.forEach((edgeId) => {
     const attachment = attachments.get(edgeId);
     if (!attachment) return;
 
@@ -487,7 +487,7 @@ export const renderEdges = (
   projector: Projector,
   design: Design,
   byId: Map<string, RenderableNode>,
-  selected: ReadonlySet<string>,
+  selectedEdgeIds: ReadonlySet<string>,
   /** Segment ids whose `kind` is `write`. Empty is a read-only workload. */
   writeSegmentIds: ReadonlySet<string>,
   /** The marks each edge draws, in row order. The hit test is handed the same map. */
@@ -501,7 +501,7 @@ export const renderEdges = (
    * pending one has taken its place, and drawing both would show the old
    * connection beside the one being aimed.
    */
-  reconnecting: string | undefined,
+  heldEdgeId: string | undefined,
   /**
    * Whether edge controls are drawn at all.
    *
@@ -515,17 +515,17 @@ export const renderEdges = (
 ): void => {
   graphics.clear();
 
-  const lookup = (nodeId: string): EdgeEndpoint | undefined => {
+  const getEndpoint = (nodeId: string): EdgeEndpoint | undefined => {
     const renderable = byId.get(nodeId);
     return renderable
       ? { position: renderable.position, component: renderable.component }
       : undefined;
   };
 
-  const attachments = resolveEdgeAttachments(design, lookup);
+  const attachments = resolveEdgeAttachments(design, getEndpoint);
 
   design.edges.forEach((edge) => {
-    if (edge.id === reconnecting) return;
+    if (edge.id === heldEdgeId) return;
     /*
      * The pending edge is drawn as the pending LINE, and only there.
      *
@@ -550,17 +550,17 @@ export const renderEdges = (
     // `checkout.fan-out`'s `orders-ledger` marks 143 world units off their line.
     const bowPoint = getEdgeApexPoint(startAnchor, endAnchor, attachment);
 
-    const screenPath = roundedPath(
+    const screenPath = getRoundedPath(
       buildEdgePath(startAnchor, endAnchor, attachment).map((point) => projector.project(point)),
       CORNER_RADIUS * projector.getScaleAt(bowPoint),
     );
     const startScreen = screenPath[0] ?? projector.project(startAnchor);
     const endScreen = screenPath[screenPath.length - 1] ?? projector.project(endAnchor);
-    const isSelected = selected.has(edge.id);
+    const isSelected = selectedEdgeIds.has(edge.id);
     const state = solution?.edges[edge.id];
-    const width = Math.max(1, edgeWidth(state) * projector.getScaleAt(bowPoint));
-    const colour = edgeColour(isSelected, state);
-    const alpha = edgeAlpha(state);
+    const width = Math.max(1, getWidth(state) * projector.getScaleAt(bowPoint));
+    const colour = getColour(isSelected, state);
+    const alpha = getAlpha(state);
 
     /*
      * A HALO for the critical path, and for selection.
@@ -635,7 +635,7 @@ export const renderEdges = (
     // MUCH was here and left — `FLOW_SPEED_PX_PER_S` records the measurement that took it
     // out, and both node cards already print the figure.
     if (state && state.attemptedRps > 0) {
-      drawnTracks(isSelected, getFlowTracks(state, writeSegmentIds)).forEach((track) => {
+      buildDrawnTracks(isSelected, getFlowTracks(state, writeSegmentIds)).forEach((track) => {
         strokeFlowDashes(graphics, screenPath, {
           /*
            * NEGATIVE, so the dashes travel source → target.
@@ -652,7 +652,8 @@ export const renderEdges = (
           width: width * 1.35,
           // Clear of the arrowhead, which is drawn after this and is opaque.
           // `cos` because the barbs reach back along the shaft, not across it.
-          trimEnd: ARROWHEAD_SIZE * Math.cos(ARROWHEAD_SPREAD) * projector.getScaleAt(bowPoint),
+          trimEnd:
+            ARROWHEAD_SIZE * Math.cos(ARROWHEAD_SPREAD_RADIANS) * projector.getScaleAt(bowPoint),
         });
       });
     }
@@ -687,7 +688,7 @@ export const renderEdges = (
 
   // After every line, not inside the loop: one edge's disc must not end up under
   // the next edge's dashes where the two cross.
-  edgeBadges(design, byId, edgeMarks, findingByEdge).forEach(({ colour, anchor }) => {
+  buildEdgeBadges(design, byId, edgeMarks, findingByEdge).forEach(({ colour, anchor }) => {
     renderEdgeBadge(graphics, projector.project(anchor), colour, projector.getScaleAt(anchor));
   });
 
@@ -700,7 +701,7 @@ export const renderEdges = (
    * somewhere else entirely. Whatever is being dragged has one mark, which is
    * the pending line.
    */
-  const controlled = new Set([...selected].filter((edgeId) => edgeId !== reconnecting));
+  const controlled = new Set([...selectedEdgeIds].filter((edgeId) => edgeId !== heldEdgeId));
 
   // Bends first, so an end handle sitting near one is the mark on top — it is
   // the control with somewhere else to go, and the hit test prefers it too.
@@ -741,20 +742,20 @@ export interface EdgeBadge {
  * absent from it: an edge with no visible end draws nothing, so it carries no
  * badge either.
  */
-export const edgeBadges = (
+export const buildEdgeBadges = (
   design: Design,
   byId: Map<string, RenderableNode>,
   edgeMarks: ReadonlyMap<string, readonly EdgeBadgeKind[]>,
   findingByEdge: ReadonlyMap<string, Finding>,
 ): EdgeBadge[] => {
-  const lookup = (nodeId: string): EdgeEndpoint | undefined => {
+  const getEndpoint = (nodeId: string): EdgeEndpoint | undefined => {
     const renderable = byId.get(nodeId);
     return renderable
       ? { position: renderable.position, component: renderable.component }
       : undefined;
   };
 
-  const attachments = resolveEdgeAttachments(design, lookup);
+  const attachments = resolveEdgeAttachments(design, getEndpoint);
 
   return design.edges.flatMap((edge) => {
     const badgeKinds = edgeMarks.get(edge.id) ?? [];
@@ -843,7 +844,7 @@ const ARROWHEAD_SIZE = 15;
  * nobody had seen one. Insetting it made the shape visible and the shape was
  * wrong.
  */
-const ARROWHEAD_SPREAD = Math.PI / 6;
+const ARROWHEAD_SPREAD_RADIANS = Math.PI / 6;
 
 interface Arrowhead {
   tip: Point;
@@ -856,13 +857,13 @@ interface Arrowhead {
 /** Screen space, so it keeps its shape wherever on the plane the edge lands. */
 const renderArrowhead = (graphics: Graphics, { tip, towards, size, colour }: Arrowhead): void => {
   const angle = Math.atan2(tip.y - towards.y, tip.x - towards.x);
-  const barb = (spread: number): Point => ({
+  const getBarb = (spread: number): Point => ({
     x: tip.x - size * Math.cos(angle + spread),
     y: tip.y - size * Math.sin(angle + spread),
   });
 
-  const left = barb(-ARROWHEAD_SPREAD);
-  const right = barb(ARROWHEAD_SPREAD);
+  const left = getBarb(-ARROWHEAD_SPREAD_RADIANS);
+  const right = getBarb(ARROWHEAD_SPREAD_RADIANS);
 
   graphics
     .moveTo(tip.x, tip.y)
