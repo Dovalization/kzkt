@@ -458,7 +458,7 @@ const derivePoolCeiling = ({
  * declared, on the same field the audit just finished correcting for the
  * tail's width.
  */
-const inFlightAcrossSegments = (
+const getInFlight = (
   servedBySegment: SegmentRates,
   latencyP50BySegment: SegmentRates,
   latencyBySegment: SegmentRates,
@@ -505,11 +505,7 @@ export const toNodeState = (
   // The wait is the TOTAL one, not the node's own service time, because a
   // worker blocked on a synchronous call downstream is just as unavailable as
   // one doing work.
-  const inFlight = inFlightAcrossSegments(
-    settled.servedBySegment,
-    latencyP50BySegment,
-    latencyBySegment,
-  );
+  const inFlight = getInFlight(settled.servedBySegment, latencyP50BySegment, latencyBySegment);
   const isPoolBound = canCeilingBind
     ? isPoolAtLimit || (ceiling !== undefined && settled.servedRps >= ceiling.rps * (1 - 1e-6))
     : settled.concurrencyLimit > 0 && inFlight >= settled.concurrencyLimit;

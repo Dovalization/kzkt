@@ -135,7 +135,6 @@
     "packages/kzkt/src/simulation/solver/node-state.ts": {
       "breakdownBySegment": 1,
       "failureBreakdownBySegment": 1,
-      "inFlightAcrossSegments": 1,
       "latencyBySegment": 2,
       "latencyMs": 1,
       "latencyP50BySegment": 2,
@@ -492,9 +491,6 @@
     },
     "packages/kzkt/src/simulation/solver/lognormal.ts": {
       "upperCdf": 1
-    },
-    "packages/kzkt/src/simulation/solver/node-state.ts": {
-      "inFlightAcrossSegments": 1
     },
     "packages/kzkt/src/simulation/solver/node.ts": {
       "chargedForUtilisation": 1,
