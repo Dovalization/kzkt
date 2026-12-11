@@ -181,14 +181,14 @@ export const buildEdgeDeclarationRows = (
      * never writes one; the layout does, so a re-laid board read as hand-shaped.
      */
     {
-      label: "ends",
+      label: "ports",
       value:
         route?.from?.slot !== undefined || route?.to?.slot !== undefined ? "yours" : "automatic",
       isDeclared: route?.from?.slot !== undefined || route?.to?.slot !== undefined,
     },
     {
-      label: "bend",
-      value: hasDeclaredBends(route) ? "yes" : "none",
+      label: "bends",
+      value: hasDeclaredBends(route) ? String(route?.via?.length) : "none",
       isDeclared: hasDeclaredBends(route),
     },
   ];

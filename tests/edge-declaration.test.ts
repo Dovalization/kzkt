@@ -80,8 +80,8 @@ describe("buildEdgeDeclarationRows", () => {
       "retry",
       "network",
       "timeout",
-      "ends",
-      "bend",
+      "ports",
+      "bends",
     ]);
 
     const full = buildEdgeDeclarationRows(
@@ -159,23 +159,31 @@ describe("who shaped the line", () => {
   const rowsWith = (route: Parameters<typeof buildEdgeDeclarationRows>[1]) =>
     Object.fromEntries(buildEdgeDeclarationRows(edge(), route).map((row) => [row.label, row]));
 
-  it("calls the ends automatic when the board chose both", () => {
+  it("calls the ports automatic when the board chose both", () => {
     const rows = rowsWith({ from: { side: "right" }, to: { side: "left" } });
 
-    expect(rows["ends"]?.value).toBe("automatic");
-    expect(rows["ends"]?.isDeclared).toBe(false);
+    expect(rows["ports"]?.value).toBe("automatic");
+    expect(rows["ports"]?.isDeclared).toBe(false);
   });
 
-  it("calls the ends yours when either has a chosen port", () => {
+  it("calls the ports yours when either has a chosen port", () => {
     const rows = rowsWith({ from: { side: "right" }, to: { side: "left", slot: 1 } });
 
-    expect(rows["ends"]?.value).toBe("yours");
-    expect(rows["ends"]?.isDeclared).toBe(true);
+    expect(rows["ports"]?.value).toBe("yours");
+    expect(rows["ports"]?.isDeclared).toBe(true);
   });
 
-  it("says whether there is a bend, whoever wrote it", () => {
-    expect(rowsWith({ via: [{ x: 1, y: 2 }] })["bend"]?.value).toBe("yes");
-    expect(rowsWith({ from: { side: "right" } })["bend"]?.value).toBe("none");
-    expect(rowsWith(undefined)["bend"]?.isDeclared).toBe(false);
+  it("counts the bends, whoever wrote them", () => {
+    expect(rowsWith({ via: [{ x: 1, y: 2 }] })["bends"]?.value).toBe("1");
+    expect(
+      rowsWith({
+        via: [
+          { x: 1, y: 2 },
+          { x: 3, y: 2 },
+        ],
+      })["bends"]?.value,
+    ).toBe("2");
+    expect(rowsWith({ from: { side: "right" } })["bends"]?.value).toBe("none");
+    expect(rowsWith(undefined)["bends"]?.isDeclared).toBe(false);
   });
 });
