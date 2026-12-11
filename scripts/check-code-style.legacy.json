@@ -160,13 +160,11 @@
       "latencySplitByNodeSegment": 2,
       "meanHold": 1,
       "meanHoldMs": 1,
-      "meanHolds": 1,
       "poolWaitMs": 1,
       "resolveRoundFacts": 1,
       "resolveRoundFactsAfterChange": 1,
       "resolveRoundFactsAndHolds": 1,
       "round": 8,
-      "roundFacts": 1,
       "RoundFacts": 1,
       "RoundState": 1,
       "segmentId": 3,
@@ -464,13 +462,6 @@
       "computeContendedShareOfMean": 1,
       "knownStretchRatio": 1,
       "nodeStretchRatio": 1
-    },
-    "packages/kzkt/src/simulation/solver/round-facts.ts": {
-      "ceilingTerms": 1,
-      "fullQueueWaitMsIn": 1,
-      "meanHolds": 1,
-      "roundFacts": 1,
-      "stepWaitsIn": 1
     },
     "packages/kzkt/src/simulation/solver/round-terms.ts": {
       "nodeRoundTerms": 1

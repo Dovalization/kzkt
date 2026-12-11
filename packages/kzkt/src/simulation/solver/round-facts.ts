@@ -42,7 +42,7 @@ export interface RoundState {
   isTrial?: boolean;
 }
 
-const NO_STEP_WAITS: ReadonlyMap<string, number> = new Map();
+const EMPTY_STEP_WAITS: ReadonlyMap<string, number> = new Map();
 
 const toRoundWalk = (designIndex: DesignIndex, state: RoundState): RoundWalk => ({
   designIndex,
@@ -52,13 +52,13 @@ const toRoundWalk = (designIndex: DesignIndex, state: RoundState): RoundWalk => 
   downstream: new Map<string, Downstream>(),
   poolWaits: new Map<string, number>(),
   poolWaitP99ByNode: new Map<string, number>(),
-  stepWaits: state.stepWaits ?? NO_STEP_WAITS,
+  stepWaits: state.stepWaits ?? EMPTY_STEP_WAITS,
   isTrial: state.isTrial ?? false,
   fullPoolNodeIds: new Set<string>(),
 });
 
 /** The wait in a node's full queue, its drain time and the wait for a free thread, in a round the caller describes. */
-export const fullQueueWaitMsIn = (
+export const getFullQueueWaitMeanMs = (
   designIndex: DesignIndex,
   state: RoundState,
   nodeId: string,
@@ -83,7 +83,7 @@ export const buildClosedNetworks = (
 };
 
 /** The effective holding time of each of these nodes in one round, all read from one walk. */
-export const meanHolds = (
+export const listEffectiveHoldingTimeMeanMs = (
   designIndex: DesignIndex,
   state: RoundState,
   nodeIds: readonly string[],
@@ -102,7 +102,7 @@ export interface CeilingTerms {
 }
 
 /** The terms of each of these nodes' ceilings in one round, all read from one walk. */
-export const ceilingTerms = (
+export const getPoolCeilingTerms = (
   designIndex: DesignIndex,
   state: RoundState,
   nodeIds: readonly string[],
@@ -126,7 +126,10 @@ export const ceilingTerms = (
 };
 
 /** `RoundState.stepWaits` as a round at this state reads them. */
-export const stepWaitsIn = (designIndex: DesignIndex, state: RoundState): Map<string, number> => {
+export const getStepWaitMsByEdge = (
+  designIndex: DesignIndex,
+  state: RoundState,
+): Map<string, number> => {
   const round = toRoundWalk(designIndex, state);
   return new Map(
     designIndex.edges.flatMap((edge): [string, number][] => {
@@ -192,7 +195,7 @@ export function resolveRoundFacts(
   state: RoundState,
   segmentIds: readonly string[],
 ): RoundFacts {
-  return roundFacts(toRoundWalk(designIndex, state), segmentIds);
+  return buildIterationFacts(toRoundWalk(designIndex, state), segmentIds);
 }
 
 /** The facts of one round, and the mean hold of each of `nodeIds` read from the same walk. */
@@ -203,7 +206,7 @@ export function resolveRoundFactsAndHolds(
   nodeIds: readonly string[],
 ): { facts: RoundFacts; holds: number[]; walked: RoundWalk } {
   const round = toRoundWalk(designIndex, state);
-  const facts = roundFacts(round, segmentIds);
+  const facts = buildIterationFacts(round, segmentIds);
 
   return {
     facts,
@@ -255,10 +258,10 @@ export function resolveRoundFactsAfterChange(
     });
   });
 
-  return roundFacts(round, segmentIds);
+  return buildIterationFacts(round, segmentIds);
 }
 
-function roundFacts(round: RoundWalk, segmentIds: readonly string[]): RoundFacts {
+function buildIterationFacts(round: RoundWalk, segmentIds: readonly string[]): RoundFacts {
   const { designIndex } = round;
   const latencyByNodeSegment = new Map<string, Map<string, number>>();
   const latencySplitByNodeSegment = new Map<string, Map<string, LatencySplit>>();

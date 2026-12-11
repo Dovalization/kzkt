@@ -19,7 +19,7 @@ import { buildDesignIndex, entryRates, toSegmentIds } from "kzkt/simulation/solv
 import { propagate } from "kzkt/simulation/solver/graph";
 import { getScaledReplicas } from "kzkt/simulation/solver/node";
 import { solve } from "kzkt/simulation/solver/solve";
-import { meanHolds } from "kzkt/simulation/solver/round-facts";
+import { listEffectiveHoldingTimeMeanMs } from "kzkt/simulation/solver/round-facts";
 import { toWriteSegmentIds } from "kzkt/simulation/workload";
 
 import type { Design } from "kzkt/design/design";
@@ -102,7 +102,7 @@ TRAFFIC_LEVELS.filter((trafficFactor) => trafficFactor >= 5.5 && trafficFactor <
       (sum, rate) => sum + rate,
       0,
     );
-    const [holdMs = 0] = meanHolds(
+    const [holdMs = 0] = listEffectiveHoldingTimeMeanMs(
       index,
       { offered: flow.offered, served: flow.served, ceilings: flow.ceilings, previous: undefined },
       ["orders"],

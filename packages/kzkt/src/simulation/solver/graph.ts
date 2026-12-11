@@ -2,7 +2,7 @@ import { addSegmentRate, ratesAt, type SegmentRates, totalRate, totalRateAt } fr
 import { getEdgeAttemptedRps, getFirstAttemptLoads, getNextLoads, serveRound } from "./ceiling";
 import { capacityAt } from "./design-index";
 import { getScaledReplicas } from "./node";
-import { ceilingTerms, stepWaitsIn } from "./round-facts";
+import { getPoolCeilingTerms, getStepWaitMsByEdge } from "./round-facts";
 
 import type { CeilingSearchRoot } from "./ceiling-search";
 import type { DesignIndex } from "./design-index";
@@ -934,8 +934,8 @@ export function propagate(
     ...result,
     served,
     ceilings,
-    ceilingTerms: ceilingTerms(designIndex, settledState, [...ceilings.keys()]),
-    stepWaits: stepWaitsIn(designIndex, settledState),
+    ceilingTerms: getPoolCeilingTerms(designIndex, settledState, [...ceilings.keys()]),
+    stepWaits: getStepWaitMsByEdge(designIndex, settledState),
     latencyByNodeSegment,
     latencySplitByNodeSegment,
     latencyP50ByNodeSegment,

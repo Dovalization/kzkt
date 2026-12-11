@@ -25,7 +25,7 @@ import {
 } from "./edge";
 import { getNextScaleRps, getScaledReplicas } from "./node";
 import {
-  meanHolds,
+  listEffectiveHoldingTimeMeanMs,
   resolveRoundFacts,
   resolveRoundFactsAfterChange,
   resolveRoundFactsAndHolds,
@@ -483,7 +483,7 @@ function solveCeilings(
         ...request,
         ceilingBelow: getKnownPoolCeilingBelow,
       });
-      const [holdMs = 0, ...openHolds] = meanHolds(designIndex, open, [
+      const [holdMs = 0, ...openHolds] = listEffectiveHoldingTimeMeanMs(designIndex, open, [
         nodeId,
         ...open.pending.map((callee) => callee.nodeId),
       ]);
@@ -505,7 +505,7 @@ function solveCeilings(
           ceilingBelow: getKnownPoolCeilingBelow,
         });
         if (isNearSwitch(above.switches)) return false;
-        const holds = meanHolds(
+        const holds = listEffectiveHoldingTimeMeanMs(
           designIndex,
           above,
           above.pending.map((callee) => callee.nodeId),
@@ -544,7 +544,7 @@ function solveCeilings(
         ceilingBelow: findPoolCeilingBelow,
       });
 
-      const [exactHoldMs = 0] = meanHolds(designIndex, exact, [nodeId]);
+      const [exactHoldMs = 0] = listEffectiveHoldingTimeMeanMs(designIndex, exact, [nodeId]);
       return {
         trialRps: servedRps,
         excess: getPoolExcessRps(threads, exactHoldMs, servedRps),

@@ -2,7 +2,12 @@ import { addSegmentRate, ratesAt, scaledBy, type SegmentRates, totalRate } from 
 import { STEP_MARGIN } from "./ceiling-search";
 import { type ClosedNetwork, computeClosedNetworkRps } from "./closed-network";
 import { capacityAt, chargedLoad } from "./design-index";
-import { buildClosedNetworks, fullQueueWaitMsIn, meanHolds, type RoundState } from "./round-facts";
+import {
+  buildClosedNetworks,
+  getFullQueueWaitMeanMs,
+  listEffectiveHoldingTimeMeanMs,
+  type RoundState,
+} from "./round-facts";
 
 import type { DesignIndex } from "./design-index";
 import type { Edge } from "kzkt/design/design";
@@ -178,7 +183,7 @@ export const findSharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
     if (charged <= 0) return rates;
 
     const belowStep = buildStateBelowStep(pass, sharedId);
-    const holds = meanHolds(designIndex, belowStep, callerIds);
+    const holds = listEffectiveHoldingTimeMeanMs(designIndex, belowStep, callerIds);
     const networks = buildClosedNetworks(designIndex, belowStep, callerIds);
     const loads = callerIds.map((nodeId) => {
       const servedRates = settled.get(nodeId) ?? new Map<string, number>();
@@ -217,7 +222,11 @@ export const findSharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
       waitMs,
       rates: split,
       isNodeFull,
-    } = getSharedWaitSplit(callers, stepLoad, fullQueueWaitMsIn(designIndex, belowStep, sharedId));
+    } = getSharedWaitSplit(
+      callers,
+      stepLoad,
+      getFullQueueWaitMeanMs(designIndex, belowStep, sharedId),
+    );
     split.forEach((rps, nodeId) =>
       rates.set(nodeId, {
         rps,
