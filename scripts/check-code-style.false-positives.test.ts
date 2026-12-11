@@ -1020,6 +1020,7 @@ describe("CS018 — a verb starts each function", () => {
       [
         "export const getNodeBounds = (width: number): number => width * 2;",
         "export const placeItems = (count: number): number[] => [count];",
+        "export const scaleRates = (rates: number[], factor: number): number[] => rates.map((rate) => rate * factor);",
         "export const log1p = (value: number): number => Math.log1p(value);",
         "export const easeOutCubic = (progress: number): number => progress;",
         "export const withRoute = (route: string): string => route;",

@@ -867,8 +867,7 @@
       "depthAt": 1,
       "depthAtHeight": 1,
       "distanceForZoom": 1,
-      "roundTripError": 1,
-      "scaleAt": 1
+      "roundTripError": 1
     },
     "src/board/release-route.ts": {
       "provisional": 1,
