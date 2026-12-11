@@ -61,7 +61,7 @@ node per segment unless it says otherwise.
 
 ### 1.1 What the registry states and how a design overrides it
 
-The registry states capacity **per replica**: a throughput ceiling, a service-time pair (p50,
+The registry states capacity **per replica**: a request rate (`rpsPerReplica`), a service-time pair (p50,
 p99), an admission ceiling, a bounded queue, a shed threshold, a base error rate, a cost weight,
 and for the two archetypes that need them a hit rate and a sharding block. `component.ts`.
 
@@ -198,7 +198,7 @@ is 1.00 to 1.05, so the word promised a queue that was not there: a real board r
 beside `Queued 0` on a node whose tail was four tenths of a millisecond above its declared one.
 Two rules the codebase had already written settled it — `colours.ts` says a status colour means
 something is wrong, and `renderUtilisationBar` says length is how full while the icon is how bad.
-Throughput headroom is a fullness fact, and the gauge already draws it positionally with each
+Spare capacity is a fullness fact, and the gauge already draws it positionally with each
 component's own `shedAbove` ticked on the track. The badge's own copy had never described the
 branch either; it says "throughput still has room", which is the opposite of what it fired on.
 

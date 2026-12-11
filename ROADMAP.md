@@ -519,7 +519,7 @@ are not mistaken for oversights.
   `registry/components/app-server.yaml`, which is the right bound for a request handler and
   says nothing about any other component; `SOLVER_FIELD_DOMAIN` allows the field up to
   Infinity. And modelling the socket as a `sync` edge is what put a 30-minute hold on the
-  caller's latency budget — a browser holds a socket, it does not wait on one.
+  caller's latency objective — a browser holds a socket, it does not wait on one.
 
   Modelled as an `async` edge into a `service` whose `concurrency` is the socket ceiling and
   whose `serviceTimeMs` is the session length, the existing engine already gets it right:

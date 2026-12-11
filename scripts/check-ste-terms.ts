@@ -4,7 +4,7 @@ import process from "node:process";
 
 /**
  * The checks of `docs/reference/STE-TERMS.md` that a script can make without a word list:
- * its forbidden-synonyms table, the Latin abbreviations of rule KZ-5, and the heading word cap.
+ * the `Use` and `Do not use` table of the glossary, the Latin abbreviations of rule KZ-5, and the heading word cap.
  * With no file given it checks each tracked `.md` file outside `docs/adr`, `docs/roadmaps` and `docs/evidence`.
  * The full ASD-STE100 checker is the `simplifying-technical-english` skill, which a contributor
  * installs apart from this repository.
@@ -40,22 +40,36 @@ function unquote(term: string): string {
     .trim();
 }
 
-export function parseForbiddenSynonyms(termsMarkdown: string): ForbiddenSynonym[] {
-  const rows = termsMarkdown.split("\n").filter((line) => line.trim().startsWith("|"));
-  const headerIndex = rows.findIndex((row) => {
-    const [first, second] = tableCells(row);
-    return first?.toLowerCase() === "use" && second?.toLowerCase() === "do not use";
-  });
+function forbiddenTermsOf(cell: string): string[] {
+  const codeSpans = [...cell.matchAll(/`([^`]+)`/g)].map((match) => match[1] ?? "");
+  const terms = codeSpans.length > 0 ? codeSpans : cell.split(",");
+  return terms.map(unquote).filter((term) => term !== "");
+}
+
+const forbiddenTableHeading = "### Words to avoid in prose";
+
+/** Reads the table under the heading "Words to avoid in prose", by the names of its columns. */
+export function parseForbiddenSynonyms(markdown: string): ForbiddenSynonym[] {
+  const lines = markdown.split("\n");
+  const headingIndex = lines.findIndex((line) => line.trim() === forbiddenTableHeading);
+  if (headingIndex === -1) return [];
+
+  const afterHeading = lines.slice(headingIndex + 1);
+  const headerIndex = afterHeading.findIndex((line) => line.trim().startsWith("|"));
   if (headerIndex === -1) return [];
 
-  const bodyRows = rows.slice(headerIndex + 2);
+  const names = tableCells(afterHeading[headerIndex] ?? "").map((name) => name.toLowerCase());
+  const useColumn = names.indexOf("use");
+  const doNotUseColumn = names.indexOf("do not use");
+  if (useColumn === -1 || doNotUseColumn === -1) return [];
+
+  const afterSeparator = afterHeading.slice(headerIndex + 2);
+  const tableEnd = afterSeparator.findIndex((line) => !line.trim().startsWith("|"));
+  const bodyRows = tableEnd === -1 ? afterSeparator : afterSeparator.slice(0, tableEnd);
   return bodyRows.flatMap((row) => {
-    const [use = "", doNotUse = ""] = tableCells(row);
-    return doNotUse
-      .split(",")
-      .map(unquote)
-      .filter((forbidden) => forbidden !== "")
-      .map((forbidden) => ({ use: unquote(use), forbidden }));
+    const cells = tableCells(row);
+    const use = unquote(cells[useColumn] ?? "");
+    return forbiddenTermsOf(cells[doNotUseColumn] ?? "").map((forbidden) => ({ use, forbidden }));
   });
 }
 
@@ -133,17 +147,17 @@ function trackedFilesInDefaultScope(): string[] {
 }
 
 interface Options {
-  readonly termsPath: string;
+  readonly glossaryPath: string;
   readonly paths: readonly string[];
 }
 
 function parseArguments(argumentsList: readonly string[], options: Options): Options {
   const [argument, ...rest] = argumentsList;
   if (argument === undefined) return options;
-  if (argument === "--terms") {
-    const [termsPath, ...afterTerms] = rest;
-    if (termsPath === undefined) throw new Error("`--terms` needs a file.");
-    return parseArguments(afterTerms, { ...options, termsPath });
+  if (argument === "--glossary") {
+    const [glossaryPath, ...afterGlossary] = rest;
+    if (glossaryPath === undefined) throw new Error("`--glossary` needs a file.");
+    return parseArguments(afterGlossary, { ...options, glossaryPath });
   }
   if (argument.startsWith("-")) throw new Error(`Unknown option \`${argument}\`.`);
   return parseArguments(rest, { ...options, paths: [...options.paths, argument] });
@@ -151,13 +165,13 @@ function parseArguments(argumentsList: readonly string[], options: Options): Opt
 
 function main(): number {
   try {
-    const { termsPath, paths } = parseArguments(process.argv.slice(2), {
-      termsPath: "docs/reference/STE-TERMS.md",
+    const { glossaryPath, paths } = parseArguments(process.argv.slice(2), {
+      glossaryPath: "docs/reference/GLOSSARY.md",
       paths: [],
     });
     const filesToCheck = paths.length === 0 ? trackedFilesInDefaultScope() : paths;
 
-    const forbiddenSynonyms = parseForbiddenSynonyms(readFileSync(termsPath, "utf8"));
+    const forbiddenSynonyms = parseForbiddenSynonyms(readFileSync(glossaryPath, "utf8"));
     const lines = filesToCheck.flatMap((file) =>
       checkSte(readFileSync(file, "utf8"), forbiddenSynonyms).map(
         (finding) => `${file}:${finding.line}: ${finding.rule}: ${finding.message}`,

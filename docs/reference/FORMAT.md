@@ -711,7 +711,7 @@ engine MUST NOT read the mapping.
 It carried a `schema` line of its own through `@1`, when it was a file. It has none now:
 the file has one, and §8.3 no longer needs to say that two of them can differ.
 
-`rps` is the headline user-facing figure. A traffic multiplier scales share-based segments
+`rps` is the headline user-facing figure. A traffic factor scales share-based segments
 and leaves absolute ones alone.
 
 ### 7.1 `segments`

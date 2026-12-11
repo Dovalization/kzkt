@@ -9,8 +9,9 @@ Run the check of this repository on a file:
 pnpm check:ste <file>
 ```
 
-The check reports each word of the `Use` and `Do not use` table, each Latin abbreviation (KZ-5)
-and each heading of more than ten words. There is no `Use` and `Do not use` table yet.
+The check reports each phrase of the `Do not use` column in the table "Words to avoid in
+prose" of `docs/reference/GLOSSARY.md`. It also reports each Latin abbreviation (KZ-5) and each
+heading of more than ten words.
 
 The full ASD-STE100 checker is the `simplifying-technical-english` skill. You install it apart
 from this repository, and you run it with this file:
@@ -90,7 +91,7 @@ Terms specific to this project. Each has one meaning.
 | request type          | One kind of request in a workload, with its own share of the traffic or its own fixed rate. `MODEL.md` calls it a segment.                                         |
 | reviewer              | The persona who approves or rejects a change to a design in a pull request.                                                                                        |
 | route                 | The record that says how an edge is drawn: its two ends and its bends.                                                                                             |
-| rung                  | One traffic multiplier on the ladder that "What breaks first?" solves: 1, 1.5, 2, 3, 4, 6, 8, 12 and 16.                                                           |
+| rung                  | One traffic factor on the ladder that "What breaks first?" solves: 1, 1.5, 2, 3, 4, 6, 8, 12 and 16.                                                               |
 | sidecar               | A part of the design file that the solver does not read: `layout` and `routes`.                                                                                    |
 | splice                | The gesture that puts a new card on an existing edge and makes two edges of it. Noun and verb.                                                                     |
 | story                 | One thing that a user must be able to do, with the conditions that show it is done.                                                                                |
@@ -98,7 +99,7 @@ Terms specific to this project. Each has one meaning.
 | stub                  | The straight part of an edge between a port and its first corner.                                                                                                  |
 | subscriber            | A service that gets each message that a pub/sub topic publishes.                                                                                                   |
 | thread pool           | The fixed number of threads that a server uses to run requests at the same time.                                                                                   |
-| traffic multiplier    | The number that scales every request type that has a share. At 3×, those request types send three times the requests.                                              |
+| traffic factor        | The number that scales every request type that has a share. At 3×, those request types send three times the requests.                                              |
 | trust zone            | A group with the `trust_zone` tag. It marks a network boundary or a security boundary.                                                                             |
 | undo                  | The command that reverts the last edit. Noun only.                                                                                                                 |
 | user                  | A person who uses the board. Not a program, and not one named person.                                                                                              |
@@ -107,8 +108,8 @@ Terms specific to this project. Each has one meaning.
 
 **How to add a row.** Give the term, then one sentence that says what it means. If you
 cannot write that sentence, the term is not ready to use. If two terms would need the
-same sentence, keep one. Put the other in a `Forbidden synonyms` table, with the columns
-`Use` and `Do not use`.
+same sentence, keep one. Put the other in the table "Words to avoid in prose" of
+`docs/reference/GLOSSARY.md`, with the columns `Use` and `Do not use`.
 
 ## Extra rules
 

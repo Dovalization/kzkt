@@ -519,3 +519,19 @@ out.
 
 **The rule of kinds reaches the geometry of the board.** A position, a width and a zoom are
 numbers. The Board section decides the unit word for a world unit and for a pixel.
+
+### Words to avoid in prose
+
+`pnpm check:ste` reads this table. It reports each phrase of the `Do not use` column that it
+finds in the prose of a tracked Markdown file. It ignores code, quotations and the records of
+`docs/adr`, `docs/roadmaps` and `docs/evidence`. A word that is wrong in one place only does not
+go here, because the check cannot see the place.
+
+| Use               | Do not use            | Where the pair comes from                   |
+| ----------------- | --------------------- | ------------------------------------------- |
+| traffic factor    | `traffic multiplier`  | The Simulation section, "Names that change" |
+| spare capacity    | `throughput headroom` | The Simulation section, "Names that change" |
+| capacity          | `throughput ceiling`  | The Simulation section, "Names that change" |
+| shed threshold    | `operating ceiling`   | The Simulation section, "Names that change" |
+| stretch factor    | `queueing factor`     | The Simulation section, "Names that change" |
+| latency objective | `latency budget`      | The Simulation section, "Names that change" |

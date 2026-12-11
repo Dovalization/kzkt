@@ -152,7 +152,7 @@ through the system.**
 **D2.3. I add traffic that does not grow with users, for example a nightly batch at a fixed
 rate.**
 
-- The traffic multiplier does not scale it.
+- The traffic factor does not scale it.
 - The board shows it apart from the traffic that grows.
 
 **D2.4. I say how the traffic splits and multiplies at a node.**
@@ -174,7 +174,7 @@ rate.**
 Goal: for this option, the part that saturates first, the traffic at which it saturates, and the
 reason.
 
-**D3.1. I see the first node that saturates, and the traffic multiplier at which it saturates.**
+**D3.1. I see the first node that saturates, and the traffic factor at which it saturates.**
 
 - I do not increase the traffic step by step to find it.
 - The board marks the node, and gives the multiplier as a number.
@@ -212,7 +212,7 @@ reason.
 **D3.6. I give my targets, and the board says if the option meets them.**
 
 - A target is a p99 for a request type, or an availability for the whole design.
-- The board says the highest traffic multiplier at which the option still meets each target.
+- The board says the highest traffic factor at which the option still meets each target.
 
 **D3.7. I say which zone or region each node runs in, and a request that crosses a boundary pays
 the network time.**
@@ -237,7 +237,7 @@ costs.
 
 - A change to the workload applies to every option, or the board tells me that the workloads
   differ.
-- The options solve at the same traffic multiplier.
+- The options solve at the same traffic factor.
 
 **D4.3. I compare the results of the options side by side.**
 
@@ -310,7 +310,7 @@ Goal: the evidence for my choice, in a form that other engineers can check.
 
 **D6.2. A reviewer opens each option and sees what I saw.**
 
-- The reviewer opens the same design, at the same workload and the same traffic multiplier.
+- The reviewer opens the same design, at the same workload and the same traffic factor.
 - The reviewer does not rebuild anything.
 - The link opens the exact version that I measured, even after the design changes.
 
@@ -379,7 +379,7 @@ expensive to answer.
 **What they must leave with:**
 
 - The headroom at the traffic of the event.
-- The first thing that saturates, and at what traffic multiplier.
+- The first thing that saturates, and at what traffic factor.
 - The effect of the failure that they fear: a slow dependency, a retry storm, a lost replica, or a
   lost zone.
 - The cheapest change that holds the event.

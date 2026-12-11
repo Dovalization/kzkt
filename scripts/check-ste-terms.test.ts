@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { checkSte, isInDefaultScope, parseForbiddenSynonyms } from "./check-ste-terms";
@@ -6,6 +7,8 @@ const termsWithForbiddenTable = [
   "| Term | Meaning |",
   "| ---- | ------- |",
   "| bug  | A fault. |",
+  "",
+  "### Words to avoid in prose",
   "",
   "| Use          | Do not use         |",
   "| ------------ | ------------------ |",
@@ -41,10 +44,60 @@ describe("the forbidden-synonyms table", () => {
     ]);
   });
 
+  it("reads the columns by name, and only the table under its own heading", () => {
+    const otherTableFirst = [
+      "### Words to avoid",
+      "",
+      "| Concept | Use | Do not use |",
+      "| ------- | --- | ---------- |",
+      "| A thing | `Design` | `Document` |",
+      "",
+      termsWithForbiddenTable,
+    ].join("\n");
+
+    expect(parseForbiddenSynonyms(otherTableFirst)).toEqual(forbiddenSynonyms);
+  });
+
+  it("takes each backticked phrase of a cell, and keeps a phrase of two words whole", () => {
+    const withCodeSpans = termsWithForbiddenTable.replace(
+      '| Git provider | forge, "git host"  |',
+      "| Git provider | `forge` (retired), `git host` |",
+    );
+    expect(withCodeSpans).not.toBe(termsWithForbiddenTable);
+
+    expect(parseForbiddenSynonyms(withCodeSpans)).toEqual(forbiddenSynonyms);
+  });
+
   it("is empty when the terms file has no such table", () => {
     expect(
       parseForbiddenSynonyms("| Term | Meaning |\n| ---- | ------- |\n| bug | A fault. |"),
     ).toEqual([]);
+  });
+});
+
+describe("the glossary of this repository", () => {
+  const glossaryPairs = parseForbiddenSynonyms(readFileSync("docs/reference/GLOSSARY.md", "utf8"));
+
+  it("holds the six pairs that the product owner approved", () => {
+    expect(glossaryPairs).toEqual([
+      { use: "traffic factor", forbidden: "traffic multiplier" },
+      { use: "spare capacity", forbidden: "throughput headroom" },
+      { use: "capacity", forbidden: "throughput ceiling" },
+      { use: "shed threshold", forbidden: "operating ceiling" },
+      { use: "stretch factor", forbidden: "queueing factor" },
+      { use: "latency objective", forbidden: "latency budget" },
+    ]);
+  });
+
+  it("finds a planted phrase of the table in a sentence of prose", () => {
+    const sentence = "The traffic factor scales each request class.";
+    const planted = sentence.replace("traffic factor", "traffic multiplier");
+    expect(planted).not.toBe(sentence);
+
+    expect(checkSte(sentence, glossaryPairs)).toEqual([]);
+    expect(checkSte(planted, glossaryPairs).map((finding) => finding.message)).toEqual([
+      'Write "traffic factor", not "traffic multiplier".',
+    ]);
   });
 });
 
