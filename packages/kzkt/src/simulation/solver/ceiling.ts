@@ -17,10 +17,10 @@ import {
 } from "./ceiling-search";
 import { capacityAt, chargedLoad, servedAt, servedRates } from "./design-index";
 import {
-  edgeFailureRate,
   getAmplification,
   getEdgeAttempts,
   getEdgeBaseRps,
+  getEdgeErrorRate,
   getEdgeRetryBudgetShare,
 } from "./edge";
 import { nextScaleAt, scaledReplicas } from "./node";
@@ -260,7 +260,7 @@ const edgeAttemptMultiplier = (edge: Edge, segmentId: string, facts: RoundFacts)
   const target99 = facts.latencyByNodeSegment.get(edge.to.node)?.get(segmentId) ?? 0;
   const target50 = facts.latencyP50ByNodeSegment.get(edge.to.node)?.get(segmentId) ?? 0;
   const targetFailure = facts.failureByNodeSegment.get(edge.to.node)?.get(segmentId) ?? 0;
-  const failure = edgeFailureRate(
+  const failure = getEdgeErrorRate(
     edge,
     segmentId,
     { p50Ms: target50, p99Ms: target99 },

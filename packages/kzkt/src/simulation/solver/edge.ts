@@ -370,7 +370,7 @@ export const getEdgeTimeoutRate = (edge: Edge, segmentId: string, target: Latenc
 };
 
 /** At least one of "this edge timed out" or "the target had already failed". */
-export const edgeFailureRate = (
+export const getEdgeErrorRate = (
   edge: Edge,
   segmentId: string,
   target: LatencyPair,
@@ -606,7 +606,7 @@ const edgeSegmentLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): Edg
         p99Ms: (ratesAt(flow.latencyByNodeSegment, edge.to.node).get(segmentId) ?? 0) + stepWaitMs,
       };
       const targetFailure = ratesAt(flow.failureByNodeSegment, edge.to.node).get(segmentId) ?? 0;
-      const failure = edgeFailureRate(edge, segmentId, target, targetFailure);
+      const failure = getEdgeErrorRate(edge, segmentId, target, targetFailure);
 
       // A fanned-out edge waits for the slowest of its N parallel calls, so the
       // target's pair is requantiled at q^(1/N) before the timeout truncates

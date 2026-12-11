@@ -10,9 +10,9 @@ import { canCeilingBind } from "./design-index";
 import {
   attenuateResidual,
   combineFailures,
-  edgeFailureRate,
   getBreakerOpenShare,
   getEdgeAttempts,
+  getEdgeErrorRate,
   getEdgeReach,
   getEdgeRetryBudgetShare,
   getEdgeWaitMsByQuantile,
@@ -259,7 +259,7 @@ function walkDownstream(
         designIndex.writeSegmentIds.has(segmentId),
       ),
       result,
-      edgeFailure: edgeFailureRate(
+      edgeFailure: getEdgeErrorRate(
         edge,
         segmentId,
         { p50Ms: result.latencyP50Ms, p99Ms: result.latencyMs },
