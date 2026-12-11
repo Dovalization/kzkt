@@ -12,7 +12,7 @@ import { DOT_RADIUS } from "@/board/port-geometry";
 import { type Point, type Projector, type WorldRect } from "@/board/projection";
 
 import { easeOutBack, easeOutCubic } from "./animation/easing";
-import { drawCard, traceRect } from "./node-card";
+import { renderCard, traceRect } from "./node-card";
 import { PALETTE } from "./theme";
 
 import type { Design, EdgeSide } from "kzkt/design/design";
@@ -233,7 +233,7 @@ export const renderNodes = (
 
     const selected = selection.has(renderable.id);
 
-    drawCard(stage.card, projector, renderable, {
+    renderCard(stage.card, projector, renderable, {
       selected,
       // Selection counts as well as hover, because a touch pointer has no hover
       // at all and the plates would be unreachable on a tablet without it.

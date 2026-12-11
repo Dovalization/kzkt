@@ -37,7 +37,7 @@ import type { Graphics } from "pixi.js";
  * Split out of `graph-layer.ts` at Phase 50, on that file's line budget and on a seam
  * the phase itself drew. What is left over there is the node LAYER — which cards exist,
  * where they stack, their ports, the selection bracket, the replica ghosts — and this is
- * what one card says. The two meet at `drawCard`, which `renderNodes` calls once per
+ * what one card says. The two meet at `renderCard`, which `renderNodes` calls once per
  * node per frame.
  *
  * Reading order, top to bottom, which the geometry mirrors: the crest says what kind of
@@ -45,7 +45,7 @@ import type { Graphics } from "pixi.js";
  * says how close to its limit that is. `node-geometry.ts` owns every coordinate here.
  */
 /** A world rect as a closed screen path, or false if it cannot be projected. */
-type Segment = readonly [Point, Point];
+type Line = readonly [Point, Point];
 
 /** A world-space rectangle as a closed screen path. Every face part is one. */
 export const traceRect = (graphics: Graphics, projector: Projector, rect: WorldRect): boolean => {
@@ -95,7 +95,7 @@ interface CardContext {
  * resolves overlaps in — painting and picking read the same list, so they cannot
  * disagree about which of two stacked nodes is in front.
  */
-export const drawCard = (
+export const renderCard = (
   graphics: Graphics,
   projector: Projector,
   { position, component, state, nominalRps }: RenderableNode,
@@ -199,9 +199,9 @@ export const drawCard = (
   // The outline goes on LAST, so nothing filled inside the card eats its inner
   // half — which shows up as one node in the graph having a thinner edge.
   if (component) {
-    traceCardEdge(graphics, projector, position);
+    traceCardOutline(graphics, projector, position);
     graphics.stroke({ color: edge.colour, width: edge.width });
-    drawCrest(graphics, projector, position, component, edge);
+    renderCrest(graphics, projector, position, component, edge);
     return;
   }
 
@@ -216,13 +216,13 @@ export const drawCard = (
  * The card's outline with the top edge BROKEN where the crest crosses it.
  *
  * One open path rather than a closed rect, starting at the right-hand crossing and
- * running the long way round to the left-hand one. `drawCrest` then strokes the arc
+ * running the long way round to the left-hand one. `renderCrest` then strokes the arc
  * between those two points, so the two together are a single continuous outline that
  * detours over the crest — which is what "cresting" means and what the first pass did
  * not do: a full circle stroked on top of an unbroken rectangle draws its lower arc
  * across the card's own interior, and the disc reads as laid on rather than rising out.
  */
-const traceCardEdge = (graphics: Graphics, projector: Projector, position: Point): void => {
+const traceCardOutline = (graphics: Graphics, projector: Projector, position: Point): void => {
   const card = getCardBounds(position);
   const half = getCrestChordHalfWidth();
 
@@ -246,7 +246,7 @@ const traceCardEdge = (graphics: Graphics, projector: Projector, position: Point
  * The crest: a disc in the component's category hue, rising out of the title strip.
  *
  * **Filled whole and stroked only ABOVE the card's top edge**, which is the whole of the
- * knockout. `traceCardEdge` stops the outline at the two points the disc crosses that
+ * knockout. `traceCardOutline` stops the outline at the two points the disc crosses that
  * edge and this arc carries it over the top, so the card and the crest share one
  * continuous line. The first pass stroked the full circle over an unbroken rectangle,
  * and its lower arc cut across the card's interior — which is what made the disc read as
@@ -260,7 +260,7 @@ const traceCardEdge = (graphics: Graphics, projector: Projector, position: Point
  * The glyph is not here: `board-view` knocks it out of the disc from the icon pool, in
  * `canvas-field`, the same construction the badge row uses one size down.
  */
-const drawCrest = (
+const renderCrest = (
   graphics: Graphics,
   projector: Projector,
   position: Point,
@@ -321,7 +321,7 @@ const renderStepper = (
   projector: Projector,
   position: Point,
   scale: number,
-  isAddressed: boolean,
+  isStepperShown: boolean,
 ): void => {
   const stepper = buildStepperLayout(position);
 
@@ -345,7 +345,7 @@ const renderStepper = (
     )
     .fill({ color: PALETTE.stepperFill, alpha: 0.9 });
 
-  if (!isAddressed) return;
+  if (!isStepperShown) return;
 
   ([stepper.minus, stepper.plus] as const).forEach((bounds, index) => {
     if (!traceRect(graphics, projector, bounds)) return;
@@ -357,7 +357,7 @@ const renderStepper = (
     const centre = getRectCentre(bounds);
     const arm = (bounds.maxX - bounds.minX) * GLYPH_ARM_RATIO;
 
-    stepperGlyph(centre, arm, index === 0 ? -1 : 1).forEach(([from, to]) => {
+    getStepperGlyph(centre, arm, index === 0 ? -1 : 1).forEach(([from, to]) => {
       const start = projector.project(from);
       const end = projector.project(to);
 
@@ -502,14 +502,14 @@ const renderUtilisationBar = (
  * with the board, and a `Text` would hold a fixed pixel size over one that does
  * not. A plus is a minus with one more stroke, which is what this says.
  */
-const stepperGlyph = (centre: Point, arm: number, delta: -1 | 1): Segment[] => {
-  const horizontal: Segment = [
+const getStepperGlyph = (centre: Point, arm: number, delta: -1 | 1): Line[] => {
+  const horizontal: Line = [
     { x: centre.x - arm, y: centre.y },
     { x: centre.x + arm, y: centre.y },
   ];
   if (delta === -1) return [horizontal];
 
-  const vertical: Segment = [
+  const vertical: Line = [
     { x: centre.x, y: centre.y - arm },
     { x: centre.x, y: centre.y + arm },
   ];

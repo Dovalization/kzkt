@@ -619,9 +619,6 @@
       "dashSide": 1,
       "renderableNodes": 1
     },
-    "src/render/node-card.ts": {
-      "stepperGlyph": 1
-    },
     "src/render/type-icons.ts": {
       "asyncIcon": 1,
       "awaitedIcon": 1,
