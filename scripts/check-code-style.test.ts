@@ -944,6 +944,59 @@ describe("CS017 — an exported number with no unit or kind", () => {
     expect(new Set(flagged)).toEqual(new Set(["value", "results"]));
   });
 
+  it("passes a name that ends in a word of a unit row, in that context only", () => {
+    const boardSection = `## Board
+
+| Term       | In code                   | Unit  |
+| ---------- | ------------------------- | ----- |
+| world unit | \`X\`, \`Width\`, \`Gap\` | world |
+
+| Today     | Becomes   | Plan |
+| --------- | --------- | ---- |
+| \`oldName\` | \`newName\` | 8    |
+`;
+    const repoRoot = writeGlossaryRepo(`${SIMULATION_SECTION}\n${boardSection}`);
+    const source =
+      "export const ROW_GAP = 24;\nexport interface Rect { minX: number; width: number; depth: number }\n";
+    writeRepoFile(repoRoot, "src/board/a.ts", source);
+    writeRepoFile(repoRoot, "packages/kzkt/src/sim/a.ts", source);
+
+    const flagged = csFindings(repoRoot, "CS017").map((item) => `${item.path}:${item.legacyKey}`);
+
+    expect(new Set(flagged)).toEqual(
+      new Set([
+        "src/board/a.ts:depth",
+        "packages/kzkt/src/sim/a.ts:ROW_GAP",
+        "packages/kzkt/src/sim/a.ts:minX",
+        "packages/kzkt/src/sim/a.ts:width",
+        "packages/kzkt/src/sim/a.ts:depth",
+      ]),
+    );
+  });
+
+  it("passes a term that another section of the glossary writes", () => {
+    const boardSection = `## Board
+
+| Term | In code      |
+| ---- | ------------ |
+| zoom | \`zoomLevel\` |
+
+| Today     | Becomes   | Plan |
+| --------- | --------- | ---- |
+| \`oldName\` | \`newName\` | 8    |
+`;
+    const repoRoot = writeGlossaryRepo(`${SIMULATION_SECTION}\n${boardSection}`);
+    writeRepoFile(
+      repoRoot,
+      "src/board/a.ts",
+      "export interface Shown { requestClass: number; zoomLevel: number; spread: number }\n",
+    );
+
+    const flagged = csFindings(repoRoot, "CS017").map((item) => item.legacyKey);
+
+    expect(flagged).toEqual(["spread"]);
+  });
+
   it("checks only a context that has a glossary section", () => {
     const repoRoot = writeGlossaryRepo(SIMULATION_SECTION);
     writeRepoFile(repoRoot, "src/board/a.ts", "export const RATE_AGREEMENT = 0.05;\n");

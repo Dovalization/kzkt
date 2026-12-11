@@ -2134,6 +2134,12 @@ interface GlossaryContext {
   retiredNames: RetiredName[];
   /** Each name that a table of the section writes in backticks and does not retire. */
   currentNames: Set<string>;
+  /**
+   * The words that a row named "<something> unit" writes in its `In code` cell,
+   * as the Board's "world unit" writes `Width` and `Gap`. A number that ends in
+   * one of them states its unit.
+   */
+  unitWords: Set<string>;
 }
 
 interface GlossaryReading {
@@ -2273,7 +2279,15 @@ function glossaryContext(
     });
   });
 
-  return { name, home, retiredNames, currentNames };
+  const unitWords = new Set(
+    allTables
+      .flatMap(({ rows }) => rows)
+      .filter(({ cells }) => /^\S+ unit$/.test(cells[0] ?? ""))
+      .flatMap(({ header, cells }) => backtickedIdentifiers(cells[header.indexOf("In code")] ?? ""))
+      .map((word) => word.toLowerCase()),
+  );
+
+  return { name, home, retiredNames, currentNames, unitWords };
 }
 
 /*
@@ -2456,8 +2470,10 @@ function isExported(node: ts.Node): boolean {
   );
 }
 
-const endsInUnitOrKind = (name: string): boolean =>
-  UNIT_OR_KIND_WORDS.has(identifierWords(name).at(-1) ?? "");
+const endsInUnitOrKind = (name: string, unitWords: ReadonlySet<string> = new Set()): boolean => {
+  const lastWord = identifierWords(name).at(-1) ?? "";
+  return UNIT_OR_KIND_WORDS.has(lastWord) || unitWords.has(lastWord);
+};
 
 /**
  * A field whose unit another field of its record names: `value` beside `unit`,
@@ -2493,7 +2509,15 @@ function isExportedNumberField(node: ts.Node): node is ts.PropertySignature {
   );
 }
 
-function unitOrKindFindings(file: SourceFile, contexts: GlossaryContext[]): Finding[] {
+/**
+ * A term of any section passes, not only one of the file's own: the Board
+ * draws `trafficFactor` and `replicas`, which the Simulation section writes.
+ */
+function unitOrKindFindings(
+  file: SourceFile,
+  contexts: GlossaryContext[],
+  glossaryNames: ReadonlySet<string>,
+): Finding[] {
   const context = contextForFile(file, contexts);
   if (!context || isTestOrStoryFile(file)) return [];
 
@@ -2504,7 +2528,8 @@ function unitOrKindFindings(file: SourceFile, contexts: GlossaryContext[]): Find
     const isExempt = ts.isPropertySignature(node)
       ? UNIT_FROM_SIBLING_FIELDS.has(name)
       : isEpsilonName(name);
-    if (isExempt || endsInUnitOrKind(name) || context.currentNames.has(name)) return [];
+    const isGlossaryName = glossaryNames.has(name);
+    if (isExempt || endsInUnitOrKind(name, context.unitWords) || isGlossaryName) return [];
 
     return [
       finding({
@@ -3016,7 +3041,8 @@ const codeShapeRules: Rule[] = [
       "An exported number in a context with a glossary section ends in its unit or its kind, or is a glossary term.",
     run: ({ repoRoot, sourceFiles }) => {
       const { contexts } = readGlossary(repoRoot);
-      return sourceFiles.flatMap((file) => unitOrKindFindings(file, contexts));
+      const glossaryNames = new Set(contexts.flatMap(({ currentNames }) => [...currentNames]));
+      return sourceFiles.flatMap((file) => unitOrKindFindings(file, contexts, glossaryNames));
     },
   },
   {
