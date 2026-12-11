@@ -1125,3 +1125,38 @@ export async function LinkRow({ repository, designId }: LinkRowProps) {
     expect(findingsAt(repoRoot, "PR006").map((finding) => finding.line)).toEqual([2, 2]);
   });
 });
+
+describe("CS020 — a function that only wraps a lookup", () => {
+  it("leaves a lookup at its use, and a function that does more than look up", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/shared/lib/tone.ts",
+      `
+export const TEXT_TONE = { warning: "text-warning" } as const;
+export const toneClass = TEXT_TONE["warning"];
+export const getToneOrQuiet = (tone: Tone) => TEXT_TONE[tone] ?? "text-muted";
+export const getFirstTone = (tones: Tone[]) => TEXT_TONE[tones[0]];
+export const pickTone = (tone: Tone) => toneByKey[tone];
+`.trim(),
+    );
+
+    expect(findingsAt(repoRoot, "CS020")).toEqual([]);
+  });
+
+  it("finds an arrow and a declaration that only index a constant map", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/shared/lib/tone.ts",
+      `
+export const getToneClass = (tone: Tone) => TEXT_TONE[tone];
+export function getLevelColour(level: Level) {
+  return LEVEL_COLOUR[level];
+}
+`.trim(),
+    );
+
+    expect(findingsAt(repoRoot, "CS020").map((finding) => finding.line)).toEqual([1, 2]);
+  });
+});

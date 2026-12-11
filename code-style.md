@@ -68,7 +68,7 @@ A decision written in two places drifts, and the copy next to the code is the on
 Each layer is a thing that the next reader unwraps before they see what happens. The product owner made this binding on 2026-12-11. Do not write these four shapes:
 
 - **A name for a literal that one place uses.** Write the value where it is used. A name that says nothing more than the value is a layer.
-- **A function that only wraps a lookup.** Export the map and index it: `TEXT_TONE[tone]`, not `getToneClass(tone)`.
+- **A function that only wraps a lookup.** Export the map and index it: `TEXT_TONE[tone]`, not `getToneClass(tone)`. CS020 finds a function whose whole body indexes an upper-case map with its one parameter.
 - **Library machinery where a plain object works.** `cva` is for a variant component with a base class, defaults and more than one axis, as in `ui/button.tsx` and `ui/badge.tsx`. A map from one key to one class is a `Record<Tone, string>`, as `TEXT_TONE` in `src/shared/lib/colours.ts` is. The record is also stricter: a missing key does not compile.
 - **A primitive that stands in for a different thing.** A button that looks like a badge is a `Button` with the classes of a chip, not `Badge render={<button>}`. The component says what the thing is, and the classes say how it looks.
 
@@ -1564,22 +1564,23 @@ Do not imply a rule is automated when it is only a review preference.
 | A verb at the start of each function        | Test/script-enforced | `CS018`                            |
 | A unit or a kind on each number             | Test/script-enforced | `CS017`                            |
 | No boolean that switches a formula          | Test/script-enforced | `CS019`                            |
+| No function that only wraps a lookup        | Test/script-enforced | `CS020`                            |
 
 ### Code-Style Rule Catalog
 
 `pnpm check:style-rules` is the project-specific style checker. It covers rules that are too semantic for stock ESLint:
 
-| Family | Scope                                                                                                                 |
-| ------ | --------------------------------------------------------------------------------------------------------------------- |
-| `CS`   | assertions, exported helper signatures, Result shape, comments, literals, branch shape, size budgets, parameter lists |
-| `RC`   | exported component declarations, file order, form conventions                                                         |
-| `PR`   | callback prop names, boolean names, JSX condition shape, inline callback shape, calls in props                        |
-| `ST`   | Zustand selector shape, derived state, pending UI state, hook return shape                                            |
-| `NX`   | App Router search/params boundaries, Server Action naming, client mutation fetches                                    |
-| `ZD`   | raw JSON and static JSON boundary parsing                                                                             |
-| `AX`   | clickable semantics, image alt text, icon-button names                                                                |
-| `BD`   | the server/client boundary ESLint cannot see                                                                          |
-| `PU`   | the engine's purity — no clock, RNG, I/O or storage, at the call level ESLint's import fence cannot see               |
+| Family | Scope                                                                                                                                  |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `CS`   | assertions, exported helper signatures, Result shape, comments, literals, branch shape, size budgets, parameter lists, lookup wrappers |
+| `RC`   | exported component declarations, file order, form conventions                                                                          |
+| `PR`   | callback prop names, boolean names, JSX condition shape, inline callback shape, calls in props                                         |
+| `ST`   | Zustand selector shape, derived state, pending UI state, hook return shape                                                             |
+| `NX`   | App Router search/params boundaries, Server Action naming, client mutation fetches                                                     |
+| `ZD`   | raw JSON and static JSON boundary parsing                                                                                              |
+| `AX`   | clickable semantics, image alt text, icon-button names                                                                                 |
+| `BD`   | the server/client boundary ESLint cannot see                                                                                           |
+| `PU`   | the engine's purity — no clock, RNG, I/O or storage, at the call level ESLint's import fence cannot see                                |
 
 Use `pnpm check:style-rules --family RC` to run one family while iterating, and
 `--quiet` to print only failures — which is what the pre-commit hook does.

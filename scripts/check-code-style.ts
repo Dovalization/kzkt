@@ -2538,6 +2538,51 @@ function switchesOn(body: ts.Node, file: SourceFile, parameterName: string): boo
   });
 }
 
+/** The expression that a function returns, when its body is that expression and nothing else. */
+function soleReturnedExpression(
+  node: ts.ArrowFunction | ts.FunctionDeclaration | ts.FunctionExpression,
+): ts.Expression | undefined {
+  const { body } = node;
+  if (!body) return undefined;
+  if (!ts.isBlock(body)) return body;
+  const [statement] = body.statements;
+  return body.statements.length === 1 && statement && ts.isReturnStatement(statement)
+    ? statement.expression
+    : undefined;
+}
+
+/** `(tone) => TEXT_TONE[tone]`: the function adds a name and nothing else. */
+function lookupWrapperFindings(file: SourceFile): Finding[] {
+  if (isTestOrStoryFile(file)) return [];
+
+  return Array.from(walkAst(file)).flatMap((node) => {
+    const isFunction =
+      ts.isArrowFunction(node) || ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node);
+    if (!isFunction || node.parameters.length !== 1) return [];
+    const [parameter] = node.parameters;
+    const returned = soleReturnedExpression(node);
+    if (!parameter || !ts.isIdentifier(parameter.name) || !returned) return [];
+    if (!ts.isElementAccessExpression(returned)) return [];
+
+    const isIndexedByParameter =
+      ts.isIdentifier(returned.argumentExpression) &&
+      returned.argumentExpression.text === parameter.name.text;
+    const isConstantMap =
+      ts.isIdentifier(returned.expression) && /^[A-Z][A-Z0-9_]*$/.test(returned.expression.text);
+    if (!isIndexedByParameter || !isConstantMap) return [];
+
+    return [
+      finding({
+        ruleId: "CS020",
+        severity: "error",
+        path: file.path,
+        line: lineForNode(file, node),
+        message: `This function only looks up \`${returned.expression.text}\`. Export the map and index it where it is used.`,
+      }),
+    ];
+  });
+}
+
 function flagParameterFindings(file: SourceFile): Finding[] {
   if (isTestOrStoryFile(file)) return [];
 
@@ -2958,6 +3003,12 @@ const codeShapeRules: Rule[] = [
     family: "CS",
     description: "No boolean parameter switches a function between two formulas.",
     run: ({ sourceFiles }) => sourceFiles.flatMap(flagParameterFindings),
+  },
+  {
+    id: "CS020",
+    family: "CS",
+    description: "No function only wraps a lookup in a constant map.",
+    run: ({ sourceFiles }) => sourceFiles.flatMap(lookupWrapperFindings),
   },
 ];
 
