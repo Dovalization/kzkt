@@ -14,7 +14,6 @@ import {
   countUnpushed,
   createBranch,
   deleteBranch,
-  ensureOnBranch,
   listBranches,
   readCurrentBranch,
   readRemoteBase,
@@ -41,6 +40,7 @@ import {
 import { openWorkingCopy } from "@/workspace/storage/workspace";
 import { forgetRepository } from "@/workspace/storage/workspace";
 
+import { arriveAtBranch } from "./branch-arrival";
 import { describeChanges } from "./describe-changes";
 import {
   type DesignFile,
@@ -397,7 +397,13 @@ export const bindRepository = (
        * `openedAt`, so it silently did nothing as well.
        */
       if (!created) {
-        await arriveAt();
+        const notice = await arriveAtBranch({
+          workspaceId,
+          repositoryId,
+          openedAt,
+          unresolvedBranch: remote?.unresolvedBranch,
+        });
+        if (notice !== undefined) publish(notice);
         await reconcile();
       }
 
@@ -514,56 +520,6 @@ export const bindRepository = (
    * design that had been left on a branch; no test had it, because every test
    * starts on the branch the page names. Phase 33
    */
-  /**
-   * Put the working copy on the branch the address named.
-   *
-   * Three outcomes, and the first two are the whole point. **A branch this copy
-   * already has** is checked out. **A branch it does not have** is created here
-   * and given the remote's bytes as a snapshot commit — the same thing opening
-   * a fresh clone does, because it is the same fact: this is what the remote
-   * holds, and it is nobody's work.
-   *
-   * **A dirty tree keeps its branch**, and says so rather than being silently
-   * obeyed. `ensureOnBranch` refuses it because a checkout rewrites the files,
-   * and no address is worth discarding uncommitted work for — but the URL then
-   * names a branch the canvas is not on, which is a thing somebody has to be
-   * told rather than left to notice.
-   */
-  const arriveAt = async () => {
-    /*
-     * The address's branch, which is not always the seed's.
-     *
-     * `openedAt` is where the BYTES came from. When the address named a branch
-     * the provider does not have, the page fell back to the default to have
-     * something to seed with and passed the name through — and a branch made
-     * here and never pushed is exactly that case while being a real place to
-     * be. So this aims at what was asked for, and the working copy answers.
-     */
-    const wanted = remote?.unresolvedBranch ?? openedAt;
-    const arrival = await ensureOnBranch(workspaceId, repositoryId, wanted);
-    if (arrival === "moved" || arrival === "already") return;
-
-    if (arrival === "missing") {
-      /*
-       * Nothing has it. Creating it would invent a branch out of a typo, so
-       * this reports instead and the canvas stays on the branch it seeded from
-       * — except when the address never named one, where a missing `openedAt`
-       * IS a branch this copy has not made yet and the seed is what fills it.
-       */
-      if (remote?.unresolvedBranch !== undefined) {
-        publish({ unknownBranch: wanted });
-        return;
-      }
-
-      await createBranch(workspaceId, repositoryId, openedAt);
-      return;
-    }
-
-    publish({
-      failure: `This copy has uncommitted work on ${await readCurrentBranch(workspaceId, repositoryId)}, so it stayed there. Commit it to open ${openedAt}.`,
-    });
-  };
-
   const reconcile = async () => {
     if ((await readCurrentBranch(workspaceId, repositoryId)) !== openedAt) return;
 
