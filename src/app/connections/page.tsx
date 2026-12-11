@@ -13,7 +13,7 @@ import { PageHeading, PageShell } from "@/components/ui/page-shell";
 import { ConnectionListSkeleton } from "@/components/ui/skeletons";
 import { connectableGitProviders, GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { connectionKey, DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
-import { installUrl, toCapability } from "@/git-provider/install";
+import { buildInstallUrl, toCapability } from "@/git-provider/install";
 import { currentConnections } from "@/git-provider/storage/connections";
 import { gitProviderPort } from "@/git-provider/storage/provider-port";
 import { auth } from "@/shared/infra/auth";
@@ -76,7 +76,7 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
   const installUrls = Object.fromEntries(
     summaries
       .filter((connection) => connection.gitProvider === "github")
-      .map((connection) => [connection.key, installUrl(env, connection.host)])
+      .map((connection) => [connection.key, buildInstallUrl(env, connection.host)])
       .filter(([, url]) => url !== undefined),
   ) as Record<string, string>;
 

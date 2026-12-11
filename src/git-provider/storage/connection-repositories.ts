@@ -1,6 +1,6 @@
 import "server-only";
 
-import { installUrl, toCapability } from "@/git-provider/install";
+import { buildInstallUrl, toCapability } from "@/git-provider/install";
 import { gitProviderPort } from "@/git-provider/storage/provider-port";
 import { env } from "@/shared/infra/env";
 
@@ -53,6 +53,7 @@ export async function readConnectionRepositories(
     repositories,
     listing: listing.kind,
     capability: port ? toCapability(repositories) : connection.capability,
-    installUrl: connection.gitProvider === "github" ? installUrl(env, connection.host) : undefined,
+    installUrl:
+      connection.gitProvider === "github" ? buildInstallUrl(env, connection.host) : undefined,
   };
 }

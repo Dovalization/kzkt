@@ -1436,9 +1436,6 @@
       "refreshed": 1,
       "staleKeys": 1
     },
-    "src/git-provider/install.ts": {
-      "installUrl": 1
-    },
     "src/git-provider/propose.ts": {
       "proposalUrl": 1
     },

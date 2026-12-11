@@ -35,7 +35,10 @@ export interface InstallEnvironment {
  * reason `endpoints` takes a host. `github.com/apps/<slug>/installations/new`
  * is a default, not a fact about GitHub Apps.
  */
-export const installUrl = (environment: InstallEnvironment, host: string): string | undefined => {
+export const buildInstallUrl = (
+  environment: InstallEnvironment,
+  host: string,
+): string | undefined => {
   const slug = environment.AUTH_GITHUB_APP_SLUG;
   if (!slug) return undefined;
 
