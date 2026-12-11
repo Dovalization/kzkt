@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { FINEST_STEP, GRID_STEP, isSnapped, SNAP_STEPS } from "@/board/grid";
 import { dragTarget, nodeDragCommands } from "@/board/interaction/drag-nodes";
 import { bringNodesToFront, sendNodesToBack } from "@/board/interaction/layer-commands";
-import { moveTo } from "@/board/interaction/move-command";
+import { planMove } from "@/board/interaction/move-command";
 import { buildPlacedNodes } from "@/board/layout";
 import { buildNodeSelection } from "@/board/store";
 
@@ -238,7 +238,7 @@ describe("moveTo", () => {
 
   it("keeps the layer a node was already on", () => {
     const moved = applyCommands(placed, [
-      moveTo(placed, "second", { x: 36, y: 24 }, FINEST_STEP),
+      planMove(placed, "second", { x: 36, y: 24 }, FINEST_STEP),
     ]).design;
 
     expect(moved.layout?.second).toEqual({ x: 36, y: 24, layer: 7 });
@@ -248,7 +248,7 @@ describe("moveTo", () => {
     const withExtras = design({ ...FLAT, second: { x: 0, y: 0, collapsed: true } as LayoutHint });
 
     const moved = applyCommands(withExtras, [
-      moveTo(withExtras, "second", { x: 12, y: 24 }, FINEST_STEP),
+      planMove(withExtras, "second", { x: 12, y: 24 }, FINEST_STEP),
     ]).design;
 
     expect(moved.layout?.second).toMatchObject({ x: 12, y: 24, collapsed: true });
@@ -256,7 +256,7 @@ describe("moveTo", () => {
 
   it("sets a layer when asked, which is what a restack does", () => {
     const moved = applyCommands(placed, [
-      moveTo(placed, "second", { x: 12, y: 24 }, FINEST_STEP, 2),
+      planMove(placed, "second", { x: 12, y: 24 }, FINEST_STEP, 2),
     ]).design;
 
     expect(moved.layout?.second?.layer).toBe(2);
@@ -264,7 +264,7 @@ describe("moveTo", () => {
 
   it("adds no layer to a node that never had one", () => {
     const moved = applyCommands(placed, [
-      moveTo(placed, "third", { x: 12, y: 24 }, FINEST_STEP),
+      planMove(placed, "third", { x: 12, y: 24 }, FINEST_STEP),
     ]).design;
 
     expect(moved.layout?.third).toEqual({ x: 12, y: 24 });
@@ -274,7 +274,7 @@ describe("moveTo", () => {
   it("survives a whole drag, not just one frame", () => {
     const frames = [36, 84, 120].reduce(
       (document, x) =>
-        applyCommands(document, [moveTo(document, "second", { x, y: 24 }, FINEST_STEP)]).design,
+        applyCommands(document, [planMove(document, "second", { x, y: 24 }, FINEST_STEP)]).design,
       placed,
     );
 
@@ -298,7 +298,7 @@ describe("what a move does to a coordinate", () => {
     // `x: 128.34719`, and a coordinate should be a number somebody could have
     // chosen.
     const moved = applyCommands(placed, [
-      moveTo(placed, "second", { x: 128.34719, y: 61.5 }, GRID_STEP),
+      planMove(placed, "second", { x: 128.34719, y: 61.5 }, GRID_STEP),
     ]).design;
 
     // Derived from the step rather than written down: this test is about
@@ -315,7 +315,7 @@ describe("what a move does to a coordinate", () => {
     // change its layer. If that were not identity, changing what draws in front
     // would move things sideways.
     const onGrid = { x: GRID_STEP * 4, y: GRID_STEP * 2 };
-    const moved = applyCommands(placed, [moveTo(placed, "second", onGrid, GRID_STEP)]).design;
+    const moved = applyCommands(placed, [planMove(placed, "second", onGrid, GRID_STEP)]).design;
 
     expect(moved.layout?.second).toMatchObject(onGrid);
   });
@@ -325,7 +325,7 @@ describe("what a move does to a coordinate", () => {
     // coordinate at 12. A free numeric field would let 50 and 48 fight forever.
     SNAP_STEPS.forEach((step) => {
       const moved = applyCommands(placed, [
-        moveTo(placed, "second", { x: 517.3, y: -213.8 }, step),
+        planMove(placed, "second", { x: 517.3, y: -213.8 }, step),
       ]).design;
 
       const hint = moved.layout?.second;
@@ -338,7 +338,7 @@ describe("what a move does to a coordinate", () => {
     // that is not `0`. A node dragged just left of the origin would otherwise
     // write a coordinate that compares unequal to the one just right of it.
     const moved = applyCommands(placed, [
-      moveTo(placed, "second", { x: -5, y: -5 }, FINEST_STEP),
+      planMove(placed, "second", { x: -5, y: -5 }, FINEST_STEP),
     ]).design;
 
     expect(Object.is(moved.layout?.second?.x, 0)).toBe(true);
@@ -352,7 +352,7 @@ describe("what a move does to a coordinate", () => {
     // lands on the cell nearer zero.
     const halfway = -GRID_STEP * 2.5;
     const moved = applyCommands(placed, [
-      moveTo(placed, "second", { x: halfway, y: -GRID_STEP * 4 }, GRID_STEP),
+      planMove(placed, "second", { x: halfway, y: -GRID_STEP * 4 }, GRID_STEP),
     ]).design;
 
     expect(moved.layout?.second).toEqual({ x: -GRID_STEP * 2, y: -GRID_STEP * 4 });

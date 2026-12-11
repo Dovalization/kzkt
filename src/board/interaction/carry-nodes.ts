@@ -43,7 +43,7 @@ export interface Carry {
  * **The formula is `snapPoint(origin) + snappedDelta`** _(decided 2026-09-08)_,
  * where the delta is the GRABBED card's snapped travel. The grid is uniform, so
  * a snapped delta preserves every relative offset exactly; `snapPoint(origin)`
- * puts each card on the ladder once; and `moveTo` re-snaps idempotently rather
+ * puts each card on the ladder once; and `planMove` re-snaps idempotently rather
  * than converging anything.
  *
  * The alternative was writing off-ladder coordinates for the followers, which
@@ -147,7 +147,7 @@ export const carriedDesign = (
     layout: carried.reduce<Record<string, LayoutHint>>(
       (layout, { nodeId, at }, index) => ({
         ...layout,
-        // Snapped for the reason `moveTo` snaps: this is a preview of what the
+        // Snapped for the reason `planMove` snaps: this is a preview of what the
         // commit writes, and a preview off the ladder would jump on the drop.
         [nodeId]: { ...layout[nodeId], ...snapPoint(at, step), layer: top + 1 + index },
       }),

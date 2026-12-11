@@ -18,7 +18,7 @@ import type { Command } from "kzkt/design/history";
  * Idempotent, which is what lets the layer commands pass a position straight
  * back through: a point already on the grid snaps to itself.
  */
-export const moveTo = (
+export const planMove = (
   design: Pick<Design, "layout">,
   nodeId: string,
   at: Point,
@@ -49,7 +49,7 @@ export const moveTo = (
  * two implementations of "move these, snapped" is how one of them stops
  * snapping.
  */
-export const movesTo = (
+export const planMoves = (
   design: Pick<Design, "layout">,
   from: ReadonlyMap<string, Point>,
   to: ReadonlyMap<string, Point>,
@@ -61,5 +61,5 @@ export const movesTo = (
     const after = snapPoint(at, step);
     if (before && before.x === after.x && before.y === after.y) return [];
 
-    return [moveTo(design, nodeId, after, step)];
+    return [planMove(design, nodeId, after, step)];
   });

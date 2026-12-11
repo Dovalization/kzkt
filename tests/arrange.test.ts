@@ -110,7 +110,7 @@ describe("buildFlowArrangement", () => {
   });
 
   it("lands every node on the ladder, so the snap that follows moves nothing", () => {
-    // The whole of Phase 48.5 from the caller's side. `movesTo` snaps whatever it is
+    // The whole of Phase 48.5 from the caller's side. `planMoves` snaps whatever it is
     // handed; if this were off the ladder, each node would round on its own and two
     // rows a pitch apart would land on different lines whenever their phase differed.
     SNAP_STEPS.forEach((step) => {

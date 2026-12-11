@@ -404,9 +404,6 @@
       "countedAs": 1,
       "nodeLayer": 1
     },
-    "src/board/interaction/move-command.ts": {
-      "movesTo": 1
-    },
     "src/board/interaction/node-carrying.ts": {
       "nodeCarrying": 1,
       "projector": 1
@@ -933,7 +930,7 @@
       "onKeyDown": 4
     },
     "src/board/interaction/move-command.ts": {
-      "movesTo": 1
+      "planMoves": 1
     },
     "src/board/interaction/route-commands.ts": {
       "planRoute": 1

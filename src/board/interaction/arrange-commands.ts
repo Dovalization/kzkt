@@ -1,6 +1,6 @@
 import { buildFlowArrangement } from "@/board/arrange";
 import { buildEdgeAttachments } from "@/board/edge-anchors";
-import { movesTo } from "@/board/interaction/move-command";
+import { planMoves } from "@/board/interaction/move-command";
 import { isSameRoute } from "@/board/release-route";
 
 import type { SnapStep } from "@/board/grid";
@@ -33,7 +33,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  *
  * **An arranged board arranged again dispatches nothing.** The layout lands on the
  * ladder, so the second pass computes the positions and the sides the first applied,
- * and `movesTo` and `isSameRoute` skip what is already there.
+ * and `planMoves` and `isSameRoute` skip what is already there.
  */
 export const planArrange = (
   design: Design,
@@ -51,7 +51,7 @@ export const planArrange = (
 
   const within = new Set(nodeIds);
   const isArranged = (nodeId: string): boolean => within.has(nodeId);
-  const moves = movesTo(design, positions, moved, step);
+  const moves = planMoves(design, positions, moved, step);
 
   // What each edge keeps before the board chooses: an interior edge its corridor, a
   // crossing edge its outside end.

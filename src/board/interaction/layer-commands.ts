@@ -1,7 +1,7 @@
 import { FINEST_STEP } from "@/board/grid";
 import { buildPlacedNodes } from "@/board/layout";
 
-import { moveTo } from "./move-command";
+import { planMove } from "./move-command";
 
 import type { Design } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
@@ -82,7 +82,7 @@ const restack = (
       // node already has, and re-snapping a snapped point is identity. Passing
       // the user's step here would DRAG a node that is off-grid — an imported
       // design, say — sideways as a side effect of changing its layer.
-      moveTo(design, node.id, position, FINEST_STEP, base + index),
+      planMove(design, node.id, position, FINEST_STEP, base + index),
     ),
     label: `${toFront ? "brought" : "sent"} ${countedAs(moving.length)} to the ${
       toFront ? "front" : "back"

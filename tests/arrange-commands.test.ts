@@ -139,7 +139,7 @@ describe("a selection the arrange cannot lay out", () => {
 /**
  * The answer the layout computed is the answer that gets applied.
  *
- * It was not: `movesTo` snapped each node after the layout had fixed its corridors,
+ * It was not: `planMoves` snapped each node after the layout had fixed its corridors,
  * and a 223 pitch became 192 at step 48 or 96 whenever the phase rounded inward.
  * The layout lands on the ladder now, so the moves ARE its positions, and a second
  * arrange of an arranged board has nothing to say.

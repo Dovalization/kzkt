@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { GRID_STEP, isSnapped } from "@/board/grid";
-import { movesTo } from "@/board/interaction/move-command";
+import { planMoves } from "@/board/interaction/move-command";
 
 import type { Point } from "@/board/projection";
 import type { Design } from "kzkt/design/design";
@@ -9,7 +9,7 @@ import type { Design } from "kzkt/design/design";
 /**
  * The funnel every bulk position change goes through.
  *
- * `moveTo` already had the argument for existing — "a snap somebody has to
+ * `planMove` already had the argument for existing — "a snap somebody has to
  * remember is a snap somebody forgets" — and the arrange panel was the call
  * site that forgot, building its `move` by hand and writing whatever
  * `buildLayeredLayout` produced. Which is off the grid more often than not: a column
@@ -34,9 +34,9 @@ const from = new Map<string, Point>([
 ]);
 
 const moves = (to: Iterable<readonly [string, Point]>) =>
-  movesTo(design, from, new Map(to), GRID_STEP);
+  planMoves(design, from, new Map(to), GRID_STEP);
 
-describe("movesTo", () => {
+describe("planMoves", () => {
   it("puts every target on the grid", () => {
     // The half-step an even column produces, straight from `buildLayeredLayout`.
     const commands = moves([["api", { x: 100, y: -84 }]]);

@@ -56,7 +56,7 @@ import type { Design, Edge, EdgeRoute, LayoutHint } from "kzkt/design/design";
  * same reading `Edge.awaited` already gives the solver.
  *
  * **The output is on the ladder, at the step it was asked for.** An arrange is
- * applied through `movesTo`, which snaps — and it used to snap each node on its
+ * applied through `planMoves`, which snaps — and it used to snap each node on its
  * own, after this had fixed corridors for the unsnapped positions. Two rows 223
  * apart then landed 192 apart at step 48 or 96 whenever their phase rounded them
  * inward, seven units INTO each other's drawn extent, and every corridor

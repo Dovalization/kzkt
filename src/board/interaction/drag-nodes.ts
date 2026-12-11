@@ -1,6 +1,6 @@
 import { buildEdgeAttachments } from "@/board/edge-anchors";
 import { snapPoint } from "@/board/grid";
-import { moveTo } from "@/board/interaction/move-command";
+import { planMove } from "@/board/interaction/move-command";
 import { planRoute } from "@/board/interaction/route-commands";
 import { resolvePositions } from "@/board/layout";
 import { isSameRoute } from "@/board/release-route";
@@ -40,7 +40,7 @@ export interface DragTarget {
  *
  * **Every move of cards the document already has comes through here**: a drag, a
  * nudge, an align or a distribute, and the room a splice makes. Align and distribute
- * went straight to `movesTo` until Phase 52's browser check, so a card they moved kept
+ * went straight to `planMoves` until Phase 52's browser check, so a card they moved kept
  * the sides the board chose for where it had been.
  *
  * Returning nothing is therefore the common case mid-cell, and the caller
@@ -66,7 +66,7 @@ export function nodeDragCommands(
   );
   if (moving.size === 0) return [];
 
-  const moves = [...moving].map(([nodeId, to]) => moveTo(target.design, nodeId, to, step));
+  const moves = [...moving].map(([nodeId, to]) => planMove(target.design, nodeId, to, step));
   const landed: Design = {
     ...target.design,
     layout: {
