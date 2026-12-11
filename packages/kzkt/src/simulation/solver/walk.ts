@@ -205,7 +205,7 @@ export interface Downstream {
  * mean hold of a full node, which reads every segment before any one is done.
  */
 /** The call's step wait, where the walk does not already see its target's queue full. */
-export const stepWaitOn = (round: RoundWalk, edge: Edge): number => {
+export const getStepWaitMs = (round: RoundWalk, edge: Edge): number => {
   const waitMs = round.stepWaits.get(edge.id);
   return waitMs === undefined || getNodeIterationTerms(round, edge.to.node).isFull ? 0 : waitMs;
 };
@@ -240,7 +240,7 @@ function walkDownstream(
   const children = (designIndex.waitEligibleEdges.get(nodeId) ?? []).map((edge) => {
     const result = withStepWait(
       walkNode(round, edge.to.node, segmentId, seen),
-      stepWaitOn(round, edge),
+      getStepWaitMs(round, edge),
     );
     return {
       edge,
@@ -307,13 +307,16 @@ function walkDownstream(
       ),
     }));
 
-  const edgeWaitsAt = (q: number): { edge: Edge; waitMs: number }[] =>
+  const buildEdgeWaitsAt = (q: number): { edge: Edge; waitMs: number }[] =>
     waits
       .filter(({ reach }) => reach > 1 - q)
       .map(({ edge, waitMs }) => ({ edge, waitMs: waitMs(q) }));
-  const p99Waits = edgeWaitsAt(TRACKS.p99);
-  const p50Waits = edgeWaitsAt(TRACKS.p50);
-  const longest = (track: readonly { edge: Edge; waitMs: number }[], without?: Edge): number =>
+  const p99Waits = buildEdgeWaitsAt(TRACKS.p99);
+  const p50Waits = buildEdgeWaitsAt(TRACKS.p50);
+  const getLongestWaitMs = (
+    track: readonly { edge: Edge; waitMs: number }[],
+    without?: Edge,
+  ): number =>
     Math.max(0, ...track.filter(({ edge }) => edge !== without).map(({ waitMs }) => waitMs));
   const slowestEdge = p99Waits.reduce<{ edge: Edge; waitMs: number } | undefined>(
     (most, each) => (most && most.waitMs >= each.waitMs ? most : each),
@@ -322,13 +325,13 @@ function walkDownstream(
 
   const downstream: Downstream = {
     children,
-    callWaitP99Ms: longest(p99Waits),
-    callWaitP50Ms: longest(p50Waits),
+    callWaitP99Ms: getLongestWaitMs(p99Waits),
+    callWaitP50Ms: getLongestWaitMs(p50Waits),
     ...(slowestEdge && {
       slowest: {
         edge: slowestEdge,
-        othersMs: longest(p99Waits, slowestEdge),
-        othersP50Ms: longest(p50Waits, slowestEdge),
+        othersMs: getLongestWaitMs(p99Waits, slowestEdge),
+        othersP50Ms: getLongestWaitMs(p50Waits, slowestEdge),
       },
     }),
     enteredCycle: children.some(({ result }) => result.enteredCycle),
@@ -339,7 +342,7 @@ function walkDownstream(
 }
 
 /** The service time of one segment: the node's own, unless a write costs more. */
-const segmentServiceTime = (
+const getServiceTimeMs = (
   designIndex: DesignIndex,
   entry: DesignIndexEntry | undefined,
   segmentId: string,
@@ -361,11 +364,11 @@ export const computeHoldingTime = (
   const { designIndex } = round;
   const seen = new Set([nodeId]);
   const resolved = terms.entry?.resolved;
-  const segmentHold = (
+  const buildHoldingTimes = (
     segmentId: string,
   ): { holdingTimeMeanMs: number; bareHoldingTimeMeanMs: number; ownWorkMeanMs: number } => {
-    const serviceTime = segmentServiceTime(designIndex, terms.entry, segmentId);
-    const own = (serviceMs: number): number =>
+    const serviceTime = getServiceTimeMs(designIndex, terms.entry, segmentId);
+    const getOwnWorkMs = (serviceMs: number): number =>
       terms.isFull
         ? serviceMs
         : getNodeLatencyMs(serviceMs, terms.stretchFactor, terms.bufferDrainMs, false);
@@ -379,7 +382,7 @@ export const computeHoldingTime = (
       slowest && getEdgeAttempts(slowest.edge, segmentId) <= 1
         ? getNodeIterationTerms(round, slowest.edge.to.node).shedRate
         : 0;
-    const hold = (ownP50Ms: number, ownP99Ms: number): number => {
+    const toHoldingTimeMeanMs = (ownP50Ms: number, ownP99Ms: number): number => {
       const admittedMs = toMean(ownP50Ms + callWaitP50Ms, ownP99Ms + callWaitP99Ms);
       if (!slowest || refusedShare <= 0) return admittedMs;
       const refusedMs = toMean(ownP50Ms + slowest.othersP50Ms, ownP99Ms + slowest.othersMs);
@@ -389,8 +392,8 @@ export const computeHoldingTime = (
     const p99 = serviceTime?.p99 ?? 0;
 
     return {
-      holdingTimeMeanMs: hold(own(p50), own(p99)),
-      bareHoldingTimeMeanMs: hold(p50, p99),
+      holdingTimeMeanMs: toHoldingTimeMeanMs(getOwnWorkMs(p50), getOwnWorkMs(p99)),
+      bareHoldingTimeMeanMs: toHoldingTimeMeanMs(p50, p99),
       ownWorkMeanMs: toMean(p50, p99),
     };
   };
@@ -408,7 +411,7 @@ export const computeHoldingTime = (
         }
       : servedHere.reduce(
           (sum, [segmentId, rate]) => {
-            const segment = segmentHold(segmentId);
+            const segment = buildHoldingTimes(segmentId);
             const share = rate / servedTotal;
             return {
               holdingTimeMeanMs: sum.holdingTimeMeanMs + share * segment.holdingTimeMeanMs,
@@ -453,8 +456,11 @@ export const computeHoldingTime = (
  * Walked from the node itself, so the answer does not depend on which path
  * reached it.
  */
-export const meanHoldMs = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): number =>
-  computeHoldingTime(round, nodeId, terms).holdingTimeMeanMs;
+export const getHoldingTimeMeanMs = (
+  round: RoundWalk,
+  nodeId: string,
+  terms: NodeRoundTerms,
+): number => computeHoldingTime(round, nodeId, terms).holdingTimeMeanMs;
 
 export const computeEffectiveHoldingTimeMeanMs = (
   round: RoundWalk,
@@ -462,7 +468,7 @@ export const computeEffectiveHoldingTimeMeanMs = (
   terms: NodeRoundTerms,
 ): number => computeHoldingTime(round, nodeId, terms).effectiveHoldingTimeMeanMs;
 
-const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): number => {
+const getNodePoolWaitMeanMs = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): number => {
   const cached = round.poolWaits.get(nodeId);
   if (cached !== undefined) return cached;
 
@@ -474,7 +480,7 @@ const nodePoolWait = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): 
     const fullPoolWaitMeanMs = getPoolWaitMeanMs(
       terms.threads,
       terms.serviceRps,
-      meanHoldMs(round, nodeId, terms),
+      getHoldingTimeMeanMs(round, nodeId, terms),
     );
     round.poolWaits.set(nodeId, fullPoolWaitMeanMs);
     return fullPoolWaitMeanMs;
@@ -597,10 +603,10 @@ export function walkNode(
    * The extra work a write does is charged to CAPACITY separately, through
    * `writeServiceRatio` in `chargedLoad`.
    */
-  const serviceTime = segmentServiceTime(designIndex, entry, segmentId);
+  const serviceTime = getServiceTimeMs(designIndex, entry, segmentId);
   const serviceP99 = serviceTime?.p99 ?? 0;
   const serviceP50 = serviceTime?.p50 ?? 0;
-  const poolWait = nodePoolWait(round, nodeId, terms);
+  const poolWait = getNodePoolWaitMeanMs(round, nodeId, terms);
   const belowLimitPoolWait: PoolWait = isFull
     ? ZERO_POOL_WAIT
     : { meanMs: poolWait, p99Ms: round.poolWaitP99ByNode.get(nodeId) ?? poolWait };

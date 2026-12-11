@@ -212,15 +212,12 @@
       "downstream": 2,
       "inheritedRate": 1,
       "latencyMs": 2,
-      "meanHoldMs": 1,
       "openFraction": 1,
       "replicaServedRps": 1,
       "round": 8,
       "RoundWalk": 1,
       "segment": 1,
-      "segmentHold": 1,
       "segmentId": 4,
-      "segmentServiceTime": 1,
       "served": 1,
       "servedHere": 1,
       "servedTotal": 1
@@ -492,16 +489,7 @@
       "computeHoldingTime": 1,
       "computeLatencyWithPoolWait": 1,
       "computePoolWaitBelowLimit": 1,
-      "computePoolWaitP99Ms": 1,
-      "edgeWaitsAt": 1,
-      "hold": 1,
-      "longest": 1,
-      "meanHoldMs": 1,
-      "nodePoolWait": 1,
-      "own": 1,
-      "segmentHold": 1,
-      "segmentServiceTime": 1,
-      "stepWaitOn": 1
+      "computePoolWaitP99Ms": 1
     },
     "packages/kzkt/src/simulation/traffic-sweep.ts": {
       "breakingPoints": 1,

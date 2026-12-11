@@ -5,9 +5,9 @@ import {
   computeHoldingTime,
   type CycleSeed,
   type Downstream,
-  meanHoldMs,
+  getHoldingTimeMeanMs,
+  getStepWaitMs,
   type RoundWalk,
-  stepWaitOn,
   walkNode,
   type WalkResult,
 } from "./walk";
@@ -67,7 +67,7 @@ export const getFullQueueWaitMeanMs = (
   const terms = getNodeIterationTerms(round, nodeId);
   return (
     terms.drainMs +
-    getPoolWaitMeanMs(terms.threads, terms.serviceRps, meanHoldMs(round, nodeId, terms))
+    getPoolWaitMeanMs(terms.threads, terms.serviceRps, getHoldingTimeMeanMs(round, nodeId, terms))
   );
 };
 
@@ -113,7 +113,7 @@ export const getPoolCeilingTerms = (
   return new Map(
     nodeIds.map((nodeId) => {
       const terms = getNodeIterationTerms(round, nodeId);
-      const meanHold = meanHoldMs(round, nodeId, terms);
+      const meanHold = getHoldingTimeMeanMs(round, nodeId, terms);
       return [
         nodeId,
         {
@@ -134,7 +134,7 @@ export const getStepWaitMsByEdge = (
   const round = toRoundWalk(designIndex, state);
   return new Map(
     designIndex.edges.flatMap((edge): [string, number][] => {
-      const waitMs = stepWaitOn(round, edge);
+      const waitMs = getStepWaitMs(round, edge);
       return waitMs > 0 ? [[edge.id, waitMs]] : [];
     }),
   );
@@ -211,7 +211,9 @@ export function resolveRoundFactsAndHolds(
 
   return {
     facts,
-    holds: nodeIds.map((nodeId) => meanHoldMs(round, nodeId, getNodeIterationTerms(round, nodeId))),
+    holds: nodeIds.map((nodeId) =>
+      getHoldingTimeMeanMs(round, nodeId, getNodeIterationTerms(round, nodeId)),
+    ),
     walked: round,
   };
 }
