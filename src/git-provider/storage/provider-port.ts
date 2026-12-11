@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createGithubPort } from "@/git-provider/storage/github/adapter";
-import { gitlabPort } from "@/git-provider/storage/gitlab/adapter";
+import { createGitlabPort } from "@/git-provider/storage/gitlab/adapter";
 
 import type { GitProvider, GitProviderConnection } from "@/git-provider/identity";
 import type { GitProviderPort } from "@/git-provider/port";
@@ -25,7 +25,7 @@ import type { GitProviderPort } from "@/git-provider/port";
  */
 const ADAPTERS: Record<GitProvider, (connection: GitProviderConnection) => GitProviderPort> = {
   github: createGithubPort,
-  gitlab: gitlabPort,
+  gitlab: createGitlabPort,
 };
 
 export const gitProviderPort = (connection: GitProviderConnection): GitProviderPort | undefined => {
