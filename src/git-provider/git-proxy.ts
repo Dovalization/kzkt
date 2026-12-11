@@ -10,6 +10,8 @@
  * `fetch`. Phase 39.5, Step 0.
  */
 
+import { GitProviderHost } from "./identity";
+
 /** Why the proxy said no. Named, because three of these are not errors. */
 export type ProxyRefusal =
   "bad-path" | "not-connected" | "too-large" | "too-many-requests" | "not-git";
@@ -35,23 +37,33 @@ export const MAX_BODY_BYTES = 50 * 1024 * 1024;
  */
 const GIT_ENDPOINTS = ["info/refs", "git-upload-pack", "git-receive-pack"];
 
+/** Where the proxy forwards to, and the host as a connection names it, port included. */
+export interface Upstream {
+  url: URL;
+  host: string;
+}
+
 /**
- * The upstream URL, or `undefined` if the path is not one this may forward.
+ * The upstream, or `undefined` if the path is not one this may forward.
  *
  * **Every rejection here is a hole that would otherwise be open.** A segment of
  * `..` climbs out of the repository; a segment containing `/` or a scheme
  * smuggles a second URL past the host check; an endpoint that is not git's
  * turns this into a general-purpose authenticated proxy for the whole host.
  */
-export const buildUpstreamUrl = (segments: readonly string[], search: string): URL | undefined => {
+export const buildUpstream = (
+  segments: readonly string[],
+  search: string,
+): Upstream | undefined => {
   if (segments.length < 3) return undefined;
 
   const [host, ...rest] = segments;
   if (host === undefined) return undefined;
 
-  // A host is a hostname, not a URL and not a path. Anything else is somebody
-  // trying to make `https://${host}/…` mean something other than it reads.
-  if (!/^[a-z0-9.-]+$/i.test(host) || host.includes("..")) return undefined;
+  // A host is a hostname with an optional port, not a URL and not a path, and it is the shape a
+  // connection was stored under. A parse that changes more than case is refused, not trusted.
+  const parsedHost = GitProviderHost.safeParse(host);
+  if (!parsedHost.success || parsedHost.data !== host.toLowerCase()) return undefined;
 
   if (rest.some((segment) => segment === "." || segment === ".." || segment.includes("/"))) {
     return undefined;
@@ -78,9 +90,9 @@ export const buildUpstreamUrl = (segments: readonly string[], search: string): U
   const repositorySegments = rest.length - tail.split("/").length;
   if (repositorySegments < 2) return undefined;
 
-  const url = new URL(`https://${host}/${rest.join("/")}`);
+  const url = new URL(`https://${parsedHost.data}/${rest.join("/")}`);
   url.search = search;
-  return url;
+  return { url, host: parsedHost.data };
 };
 
 /**

@@ -3,7 +3,7 @@ import "server-only";
 import { z } from "zod";
 
 import {
-  buildUpstreamUrl,
+  buildUpstream,
   createRateLimiter,
   isWithinSizeCap,
   type ProxyRefusal,
@@ -69,15 +69,15 @@ const forward = async (request: Request, raw: unknown): Promise<Response> => {
   const hasBody = request.method === "POST";
   if (!isWithinSizeCap(request.headers.get("content-length"), hasBody)) return refuse("too-large");
 
-  const url = buildUpstreamUrl(parsed.data.path, new URL(request.url).search);
-  if (!url) return refuse("not-git");
+  const upstream = buildUpstream(parsed.data.path, new URL(request.url).search);
+  if (!upstream) return refuse("not-git");
 
   /*
    * The host allow-list, and it is not a list — it is the connections this
    * session actually holds. A host nobody has connected has no token to
    * forward, which makes the strongest version of the guard also the simplest.
    */
-  const connection = await getConnectionByHost(url.hostname);
+  const connection = await getConnectionByHost(upstream.host);
   if (connection?.credential.status !== "active") return refuse("not-connected");
 
   const credential = Buffer.from(`x-access-token:${connection.credential.accessToken}`).toString(
@@ -85,7 +85,7 @@ const forward = async (request: Request, raw: unknown): Promise<Response> => {
   );
 
   const contentType = request.headers.get("content-type");
-  const answer = await fetch(url, {
+  const answer = await fetch(upstream.url, {
     method: request.method,
     headers: {
       Authorization: `Basic ${credential}`,

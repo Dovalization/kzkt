@@ -45,6 +45,11 @@ export const DEFAULT_GIT_PROVIDER_HOST: Record<GitProvider, string> = {
   gitlab: "gitlab.com",
 };
 
+const hasPortInRange = (host: string): boolean => {
+  const port = host.split(":")[1];
+  return port === undefined || (Number(port) >= 1 && Number(port) <= 65_535);
+};
+
 /**
  * A bare host, normalised, because it is half of a key.
  *
@@ -64,7 +69,8 @@ export const GitProviderHost = z
       .regex(
         /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:\d{1,5})?$/,
         "A Git provider host is a hostname, with no scheme and no path",
-      ),
+      )
+      .refine(hasPortInRange, "A Git provider host's port is 1 to 65535"),
   );
 
 /**

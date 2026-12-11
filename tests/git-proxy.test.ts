@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  buildUpstreamUrl,
+  buildUpstream,
   createRateLimiter,
   isWithinSizeCap,
   MAX_BODY_BYTES,
@@ -15,7 +15,7 @@ import {
  * named in its own URL earns that. Phase 39.5, Step 0.
  */
 
-const refs = (host: string, ...rest: string[]) => buildUpstreamUrl([host, ...rest], "");
+const refs = (host: string, ...rest: string[]) => buildUpstream([host, ...rest], "")?.url;
 
 describe("what the proxy will forward", () => {
   it("builds the upstream URL for git's two endpoints", () => {
@@ -32,8 +32,8 @@ describe("what the proxy will forward", () => {
 
   it("carries the query, which is where the service name lives", () => {
     expect(
-      buildUpstreamUrl(["github.com", "o", "r.git", "info", "refs"], "?service=git-upload-pack")
-        ?.href,
+      buildUpstream(["github.com", "o", "r.git", "info", "refs"], "?service=git-upload-pack")?.url
+        .href,
     ).toBe("https://github.com/o/r.git/info/refs?service=git-upload-pack");
   });
 
@@ -71,9 +71,36 @@ describe("what the proxy will forward", () => {
     expect(refs("..", "o", "r.git", "info", "refs")).toBeUndefined();
   });
 
+  /*
+   * A self-hosted GitLab on a port. The host the connection is looked up by keeps the port, so a
+   * token for `gitlab.example.com` is never sent to `gitlab.example.com:8443`.
+   */
+  it("forwards to a host on a port, and names the connection by host and port", () => {
+    const upstream = buildUpstream(["gitlab.example.com:8443", "o", "r.git", "info", "refs"], "");
+
+    expect(upstream?.url.href).toBe("https://gitlab.example.com:8443/o/r.git/info/refs");
+    expect(upstream?.host).toBe("gitlab.example.com:8443");
+    expect(buildUpstream(["GitHub.com", "o", "r.git", "info", "refs"], "")?.host).toBe(
+      "github.com",
+    );
+  });
+
+  it("refuses what a Git provider host refuses, and a host that only a trim would pass", () => {
+    for (const host of [
+      "gitlab.example.com:0",
+      "gitlab.example.com:65536",
+      "gitlab.example.com:",
+      "github.com.",
+      "-github.com",
+      " github.com",
+    ]) {
+      expect(refs(host, "o", "r.git", "info", "refs"), host).toBeUndefined();
+    }
+  });
+
   it("refuses a path too short to name a repository", () => {
-    expect(buildUpstreamUrl(["github.com"], "")).toBeUndefined();
-    expect(buildUpstreamUrl([], "")).toBeUndefined();
+    expect(buildUpstream(["github.com"], "")).toBeUndefined();
+    expect(buildUpstream([], "")).toBeUndefined();
   });
 
   /*

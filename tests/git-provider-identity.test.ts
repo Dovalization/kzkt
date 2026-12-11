@@ -8,6 +8,7 @@ import {
   canDisconnect,
   findStaleKeys,
   GitProviderCredential,
+  GitProviderHost,
   needsRefresh,
   readConnections,
   REFRESH_WINDOW_MS,
@@ -176,6 +177,15 @@ const connection = (over: Partial<GitProviderConnection> = {}): GitProviderConne
 
 const setOf = (...connections: GitProviderConnection[]): GitProviderConnections =>
   connections.reduce(withConnection, {});
+
+describe("a Git provider host", () => {
+  it("takes a port from 1 to 65535, which is what a URL can be built from", () => {
+    expect(GitProviderHost.parse("gitlab.example.com:8443")).toBe("gitlab.example.com:8443");
+    expect(GitProviderHost.safeParse("gitlab.example.com:65535").success).toBe(true);
+    expect(GitProviderHost.safeParse("gitlab.example.com:0").success).toBe(false);
+    expect(GitProviderHost.safeParse("gitlab.example.com:99999").success).toBe(false);
+  });
+});
 
 describe("what a connection is keyed by", () => {
   it("includes the host, so two servers of one gitProvider are two connections", () => {
