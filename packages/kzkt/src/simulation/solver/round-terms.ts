@@ -2,7 +2,7 @@ import { getRatesAt, sumRpsAt } from "./by-segment";
 import { getCapacityAt, getChargedRpsAt, getQueuedServiceRatioAt } from "./design-index";
 import { combineFailures } from "./edge";
 import { getShallowBuffer } from "./finite-queue";
-import { getScaledReplicas, knownStretchRatio } from "./node";
+import { getCachedStretchFactor, getScaledReplicas } from "./node";
 
 import type { DesignIndexEntry } from "./design-index";
 import type { RoundWalk } from "./walk";
@@ -98,7 +98,7 @@ export const getNodeIterationTerms = (round: RoundWalk, nodeId: string): NodeRou
   // error on the same simulations ran **+96% to +1920%** — a factor of ten at
   // ρ = 0.9 on an app server. scope-queueing-discipline
   const stretchFactor = entry
-    ? knownStretchRatio(
+    ? getCachedStretchFactor(
         entry.stretchFactorByUtilisation,
         entry.resolved,
         utilisation,

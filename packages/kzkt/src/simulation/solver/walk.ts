@@ -20,7 +20,7 @@ import {
   getResidualErrorRate,
 } from "./edge";
 import { toMean, TRACKS } from "./lognormal";
-import { computeContendedShareOfMean, getNodeLatencyMs } from "./node";
+import { getContendedShareOfMean, getNodeLatencyMs } from "./node";
 import { getNodeIterationTerms, type NodeRoundTerms } from "./round-terms";
 
 import type { DesignIndex, DesignIndexEntry } from "./design-index";
@@ -431,7 +431,7 @@ export const computeHoldingTime = (
     return { holdingTimeMeanMs, effectiveHoldingTimeMeanMs: holdingTimeMeanMs };
   }
 
-  const serviceDemandMeanMs = ownWorkMeanMs * computeContendedShareOfMean(resolved);
+  const serviceDemandMeanMs = ownWorkMeanMs * getContendedShareOfMean(resolved);
   const network: ClosedNetwork = {
     threadCount: resolved.concurrency,
     serverCount: Math.max(1, resolved.parallelServers),

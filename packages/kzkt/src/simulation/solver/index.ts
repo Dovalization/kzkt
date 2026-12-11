@@ -12,7 +12,7 @@ export {
   DEFAULT_AUTOSCALE_TARGET,
   hasMeasuredServiceTime,
   getNodeLatencyMs as nodeLatencyMs,
-  nodeStretchRatio,
+  getNodeStretchFactor as nodeStretchRatio,
   getStretchFactor as parallelQueueingFactor,
   resolveCapacity,
   type ResolvedCapacity,

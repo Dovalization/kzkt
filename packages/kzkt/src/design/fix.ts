@@ -5,9 +5,9 @@ import { exceedance, toMean } from "kzkt/simulation/solver/lognormal";
 import {
   getChargedRps,
   getNodeLatencyMs,
+  getNodeStretchFactor,
   getQueuedServiceRatio,
   hasMeasuredServiceTime,
-  nodeStretchRatio,
   resolveCapacity,
   toCapacity,
   writeChargeMultiplier,
@@ -499,7 +499,7 @@ const capacityForTimeoutRate = (context: FixContext): CapacityFix => {
       shardCount: atShardCount,
     });
     const admittedRps = Math.min(charged, effectiveRps * resolved.shedAbove);
-    const stretchFactor = nodeStretchRatio(
+    const stretchFactor = getNodeStretchFactor(
       resolved,
       admittedRps / effectiveRps,
       hasMeasuredServiceTime(toNode, components.get(toNode.component)),

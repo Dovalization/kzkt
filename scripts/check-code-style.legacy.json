@@ -376,11 +376,6 @@
     "packages/kzkt/src/simulation/solver/edge.ts": {
       "unbudgetedMultiplier": 1
     },
-    "packages/kzkt/src/simulation/solver/node.ts": {
-      "computeContendedShareOfMean": 1,
-      "knownStretchRatio": 1,
-      "nodeStretchRatio": 1
-    },
     "packages/kzkt/src/simulation/solver/shared-wait.ts": {
       "threadsAt": 1
     },

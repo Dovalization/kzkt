@@ -783,7 +783,7 @@ const getContendedShare = (capacity: ResolvedCapacity): number => {
  * The share of the mean service time that a request spends on a server, where `contendedShare`
  * takes the share of the median. At this share the servers of a replica serve `rpsPerReplica`.
  */
-export const computeContendedShareOfMean = (capacity: ResolvedCapacity): number => {
+export const getContendedShareOfMean = (capacity: ResolvedCapacity): number => {
   const { p50, p99 } = capacity.serviceTimeMs;
   const inFlightAtCapacity = (capacity.rpsPerReplica * toMean(p50, p99)) / 1000;
   if (inFlightAtCapacity <= 0) return 1;
@@ -812,7 +812,7 @@ export const computeContendedShareOfMean = (capacity: ResolvedCapacity): number 
  * chain from here back to the model this replaces is three reductions, each
  * pinned by a test.
  */
-export const nodeStretchRatio = (
+export const getNodeStretchFactor = (
   capacity: ResolvedCapacity,
   utilisation: number,
   isMeasured: boolean,
@@ -837,7 +837,7 @@ export const nodeStretchRatio = (
  * node under a ceiling serves the same rate in each trial. `known` is that
  * node's answers, kept by the index of one solve.
  */
-export const knownStretchRatio = (
+export const getCachedStretchFactor = (
   known: Map<number, number>,
   capacity: ResolvedCapacity,
   utilisation: number,
@@ -847,7 +847,7 @@ export const knownStretchRatio = (
   const cached = known.get(loaded);
   if (cached !== undefined) return cached;
 
-  const stretchFactor = nodeStretchRatio(capacity, loaded, isMeasured);
+  const stretchFactor = getNodeStretchFactor(capacity, loaded, isMeasured);
   known.set(loaded, stretchFactor);
   return stretchFactor;
 };
