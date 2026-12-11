@@ -416,10 +416,6 @@
     "packages/kzkt/src/simulation/solver/shared-wait.ts": {
       "threadsAt": 1
     },
-    "packages/kzkt/src/simulation/solver/solve-key.ts": {
-      "solverVisibleDesign": 1,
-      "solverVisibleWorkload": 1
-    },
     "packages/kzkt/src/simulation/solver/solve.ts": {
       "message": 1,
       "subjects": 1,

@@ -55,7 +55,7 @@ const withoutTextParams = (
   return { ...node, params: Object.fromEntries(kept) };
 };
 
-const solverVisibleDesign = (
+const toSolverDesign = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): Design => {
@@ -74,7 +74,7 @@ const solverVisibleDesign = (
  * different fact and worth knowing if one ever appears.
  * scope-simulation-audit P5.
  */
-const solverVisibleWorkload = (workload: SolveInput["workload"]): unknown => ({
+const toSolverWorkload = (workload: SolveInput["workload"]): unknown => ({
   rps: workload.rps,
   segments: workload.segments.map((segment) => ({
     id: segment.id,
@@ -90,8 +90,8 @@ export function solveKey(
   components: ReadonlyMap<string, ComponentDefinition>,
 ): string {
   return JSON.stringify({
-    design: toCanonicalDesignForm(solverVisibleDesign(input.design, components)),
-    workload: solverVisibleWorkload(input.workload),
+    design: toCanonicalDesignForm(toSolverDesign(input.design, components)),
+    workload: toSolverWorkload(input.workload),
     registryVersion: input.registryVersion,
     // Included, unlike in `canonicalDesignForm`: the same topology under twice
     // the traffic is a different answer.
