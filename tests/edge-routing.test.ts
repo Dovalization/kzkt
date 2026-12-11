@@ -195,9 +195,9 @@ describe("a side that already emits", () => {
   };
 
   it("still receives, at a port of its own", () => {
-    const anchors = resolveEdgeAttachments(design, lookupIn(bothWantTop));
-    const leaving = anchors.get("b-above");
-    const arriving = anchors.get("source-b");
+    const attachments = resolveEdgeAttachments(design, lookupIn(bothWantTop));
+    const leaving = attachments.get("b-above");
+    const arriving = attachments.get("source-b");
 
     expect(leaving?.fromSide).toBe("top");
     expect(arriving?.toSide).toBe("top");
@@ -399,9 +399,9 @@ describe("where a slot sits on its side", () => {
         { id: "b-sink", from: { node: "b" }, to: { node: "sink" }, mode: "sync", fanout: 1 },
       ],
     };
-    const anchors = resolveEdgeAttachments(crowded, lookupIn(twoSources));
-    const first = anchors.get("a-sink")?.to.y ?? 0;
-    const second = anchors.get("b-sink")?.to.y ?? 0;
+    const attachments = resolveEdgeAttachments(crowded, lookupIn(twoSources));
+    const first = attachments.get("a-sink")?.to.y ?? 0;
+    const second = attachments.get("b-sink")?.to.y ?? 0;
 
     expect(Math.abs(first - second)).toBe(GRID_STEP);
   });
@@ -414,13 +414,13 @@ describe("where a slot sits on its side", () => {
    * turns first, so it takes the slot on the side it is heading for, and the
    * farther line leaves behind it rather than across it.
    */
-  const fromY = (anchors: Map<string, { from: Point }>, edgeId: string): number => {
-    const attachment = anchors.get(edgeId);
+  const fromY = (attachments: Map<string, { from: Point }>, edgeId: string): number => {
+    const attachment = attachments.get(edgeId);
     if (!attachment) throw new Error(`no attachment for ${edgeId}`);
     return attachment.from.y;
   };
-  const fromX = (anchors: Map<string, { from: Point }>, edgeId: string): number => {
-    const attachment = anchors.get(edgeId);
+  const fromX = (attachments: Map<string, { from: Point }>, edgeId: string): number => {
+    const attachment = attachments.get(edgeId);
     if (!attachment) throw new Error(`no attachment for ${edgeId}`);
     return attachment.from.x;
   };
@@ -444,12 +444,12 @@ describe("where a slot sits on its side", () => {
       [wire("near"), wire("far")],
       [wire("far"), wire("near")],
     ].forEach((edges) => {
-      const anchors = resolveEdgeAttachments(
+      const attachments = resolveEdgeAttachments(
         { ...design(belowRight), edges },
         lookupIn(belowRight),
       );
 
-      expect(fromY(anchors, "a-near")).toBeLessThan(fromY(anchors, "a-far"));
+      expect(fromY(attachments, "a-near")).toBeLessThan(fromY(attachments, "a-far"));
     });
   });
 
@@ -459,12 +459,12 @@ describe("where a slot sits on its side", () => {
       near: { x: 288, y: 240 },
       far: { x: 576, y: 240 },
     };
-    const anchors = resolveEdgeAttachments(
+    const attachments = resolveEdgeAttachments(
       { ...design(aboveRight), edges: [wire("far"), wire("near")] },
       lookupIn(aboveRight),
     );
 
-    expect(fromY(anchors, "a-near")).toBeGreaterThan(fromY(anchors, "a-far"));
+    expect(fromY(attachments, "a-near")).toBeGreaterThan(fromY(attachments, "a-far"));
   });
 
   it("does the same along a horizontal side", () => {
@@ -475,13 +475,13 @@ describe("where a slot sits on its side", () => {
       near: { x: -100, y: -400 },
       far: { x: -100, y: -800 },
     };
-    const anchors = resolveEdgeAttachments(
+    const attachments = resolveEdgeAttachments(
       { ...design(belowLeft), edges: [wire("far"), wire("near")] },
       lookupIn(belowLeft),
     );
 
-    expect(anchors.get("a-near")?.fromSide).toBe("bottom");
-    expect(fromX(anchors, "a-near")).toBeLessThan(fromX(anchors, "a-far"));
+    expect(attachments.get("a-near")?.fromSide).toBe("bottom");
+    expect(fromX(attachments, "a-near")).toBeLessThan(fromX(attachments, "a-far"));
   });
 
   it("keeps every slot on the side it belongs to", () => {
@@ -555,8 +555,8 @@ describe("a fan arriving on one side", () => {
   it("draws the line the standoff says", () => {
     // The attachment and the drawn path have to agree, which is the whole
     // reason this is not a constant inside `buildEdgePath`.
-    const anchors = resolveEdgeAttachments(fanIn, lookupIn(positions));
-    const drawn = [...anchors.values()].map((attachment) => {
+    const attachments = resolveEdgeAttachments(fanIn, lookupIn(positions));
+    const drawn = [...attachments.values()].map((attachment) => {
       const path = buildEdgePath(attachment.from, attachment.to, attachment);
       return Math.round(attachment.to.x - (path[path.length - 2]?.x ?? 0));
     });
@@ -761,9 +761,9 @@ describe("buildCandidatePortPoints", () => {
       ],
     };
     const positions = { ...fanned, d: { x: 600, y: 400 } };
-    const anchors = resolveEdgeAttachments(withFourth, lookupIn(positions));
+    const attachments = resolveEdgeAttachments(withFourth, lookupIn(positions));
     const landed = ["hub-a", "hub-b", "hub-c", "hub-d"]
-      .map((id) => anchors.get(id)?.from.y ?? 0)
+      .map((id) => attachments.get(id)?.from.y ?? 0)
       .sort((left, right) => left - right);
 
     const offered = rightSlots().map(({ point }) => point.y);

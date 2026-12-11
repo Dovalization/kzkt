@@ -96,10 +96,10 @@ const buildDeclaredRuns = (design: Design, components: ComponentMap): WorldRect[
   const bent = design.edges.filter((edge) => hasWaypoints(design.routes?.[edge.id]));
   if (bent.length === 0) return [];
 
-  const anchors = buildEdgeAttachments(design, components);
+  const attachments = buildEdgeAttachments(design, components);
 
   return bent.flatMap((edge) => {
-    const attachment = anchors.get(edge.id);
+    const attachment = attachments.get(edge.id);
     if (!attachment) return [];
 
     const path = buildEdgePath(attachment.from, attachment.to, attachment);

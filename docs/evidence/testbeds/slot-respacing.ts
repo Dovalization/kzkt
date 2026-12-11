@@ -72,10 +72,10 @@ interface Shape {
 
 /** Each edge's drawn line, split into the three things E5 distinguishes. */
 const shapes = (design: Design): Map<string, Shape> => {
-  const anchors = resolveEdgeAttachments(design, lookupIn(design));
+  const attachments = resolveEdgeAttachments(design, lookupIn(design));
 
   return design.edges.reduce<Map<string, Shape>>((byEdge, edge) => {
-    const attachment = anchors.get(edge.id);
+    const attachment = attachments.get(edge.id);
     if (!attachment) return byEdge;
 
     const points = corners(buildEdgePath(attachment.from, attachment.to, attachment));
@@ -198,12 +198,12 @@ for (const [move, n] of [...everyTurn].sort((a, b) => b[1] - a[1])) {
  * off-centre a fan sits, per busy side, in world units.
  */
 const offCentre = (design: Design): number[] => {
-  const anchors = resolveEdgeAttachments(design, lookupIn(design));
+  const attachments = resolveEdgeAttachments(design, lookupIn(design));
   const positions = resolvePositions(design);
   const bySide = new Map<string, number[]>();
 
   for (const edge of design.edges) {
-    const attachment = anchors.get(edge.id);
+    const attachment = attachments.get(edge.id);
     if (!attachment) continue;
 
     for (const [node, side, at] of [

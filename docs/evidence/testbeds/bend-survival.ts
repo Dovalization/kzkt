@@ -114,10 +114,10 @@ interface Report {
 
 const measure = (design: Design): Report => {
   const positions = resolvePositions(design);
-  const anchors = resolveEdgeAttachments(design, lookupIn(design));
+  const attachments = resolveEdgeAttachments(design, lookupIn(design));
   const paths = new Map(
     design.edges.flatMap((edge) => {
-      const attachment = anchors.get(edge.id);
+      const attachment = attachments.get(edge.id);
       return attachment
         ? [[edge.id, buildEdgePath(attachment.from, attachment.to, attachment)] as const]
         : [];

@@ -175,11 +175,11 @@ console.log(
 );
 
 const cardCut = (design: Design): number => {
-  const anchors = resolveEdgeAttachments(design, lookupIn(design));
+  const attachments = resolveEdgeAttachments(design, lookupIn(design));
   const cards = [...resolvePositions(design).values()].map((at) => getCardBounds(at));
 
   return design.edges.reduce((total, edge) => {
-    const attachment = anchors.get(edge.id);
+    const attachment = attachments.get(edge.id);
     if (!attachment) return total;
 
     const path = buildEdgePath(attachment.from, attachment.to, attachment);

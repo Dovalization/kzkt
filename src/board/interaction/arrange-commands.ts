@@ -83,11 +83,11 @@ export const planArrange = (
     },
     routes: { ...design.routes, ...Object.fromEntries(kept) },
   };
-  const anchors = buildEdgeAttachments(arranged, components);
+  const attachments = buildEdgeAttachments(arranged, components);
 
   const routeCommands = design.edges.flatMap<Command>((edge) => {
     const route = kept.get(edge.id);
-    const attachment = anchors.get(edge.id);
+    const attachment = attachments.get(edge.id);
     if (!route || !attachment) return [];
 
     const next: EdgeRoute = {

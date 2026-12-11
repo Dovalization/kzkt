@@ -34,7 +34,7 @@ const lookup = (d: Design) => {
     return at && n ? { position: at, component: components.get(n.component) } : undefined;
   };
 };
-const anchors = (d: Design) => resolveEdgeAttachments(d, lookup(d));
+const attachments = (d: Design) => resolveEdgeAttachments(d, lookup(d));
 const node = (id: string) => ({ id, component: "compute.app_server", replicas: 1 });
 const edge = (id: string, from: string, to: string) => ({
   id,
@@ -51,7 +51,7 @@ const base = (over: Partial<Design>): Design => ({
   ...over,
 });
 const sides = (d: Design, id: string) => {
-  const a = anchors(d).get(id)!;
+  const a = attachments(d).get(id)!;
   return `${a.fromSide}(${a.from.x},${a.from.y}) -> ${a.toSide}(${a.to.x},${a.to.y})`;
 };
 
@@ -85,7 +85,7 @@ console.log("\n== P2. preview vs release: new edge pulled from a NON-facing side
     anchor: { node: "a", port: "http" },
     onto: { node: "b", side: "left" },
   });
-  const previewed = anchors(pending).get(PENDING_EDGE)!;
+  const previewed = attachments(pending).get(PENDING_EDGE)!;
   const connection = {
     edgeId: "n1",
     from: { node: "a", port: "http" },
@@ -95,7 +95,7 @@ console.log("\n== P2. preview vs release: new edge pulled from a NON-facing side
   };
   const landed = applyCommands(d, planConnect(connection, d, components), "x").design;
   console.log(
-    `preview leaves by ${previewed.fromSide}; release leaves by ${anchors(landed).get("n1")!.fromSide}`,
+    `preview leaves by ${previewed.fromSide}; release leaves by ${attachments(landed).get("n1")!.fromSide}`,
   );
 }
 
@@ -175,9 +175,9 @@ console.log("\n== P6. splice keeps the split edge's via and overwrites the far e
     },
   });
   const path = buildEdgePath(
-    anchors(d).get("e")!.from,
-    anchors(d).get("e")!.to,
-    anchors(d).get("e"),
+    attachments(d).get("e")!.from,
+    attachments(d).get("e")!.to,
+    attachments(d).get("e"),
   );
   const through = getFlowThrough(path, { x: 300, y: 0 });
   const cmds = planSpliceNode({
@@ -206,7 +206,7 @@ console.log("\n== P7. an untouched edge's corner moves when a neighbour joins it
     layout: { a: { x: 0, y: 0 }, b: { x: 400, y: 120 }, c: { x: 400, y: -240 } },
     routes: { e1: { from: { side: "right" }, to: { side: "left" } } },
   });
-  const before = anchors(d).get("e1")!;
+  const before = attachments(d).get("e1")!;
   const d2 = {
     ...d,
     edges: [...d.edges, edge("e2", "a", "c")],
@@ -215,7 +215,7 @@ console.log("\n== P7. an untouched edge's corner moves when a neighbour joins it
       e2: { from: { side: "right" as const }, to: { side: "left" as const } },
     },
   };
-  const after = anchors(d2).get("e1")!;
+  const after = attachments(d2).get("e1")!;
   console.log(
     `e1 stub before ${before.fromStub} via ${JSON.stringify(before.bends)}\ne1 stub after  ${after.fromStub} via ${JSON.stringify(after.bends)}`,
   );
@@ -236,7 +236,7 @@ console.log("\n== P8. fixEdgeSide keeps a stale via when the side changes ==");
   })!;
   const after = applyCommand(d, { op: "setEdgeRoute", edgeId: "e", route }).design;
   console.log(
-    `route: ${JSON.stringify(after.routes?.e)}  drawn via: ${JSON.stringify(anchors(after).get("e")!.bends)}`,
+    `route: ${JSON.stringify(after.routes?.e)}  drawn via: ${JSON.stringify(attachments(after).get("e")!.bends)}`,
   );
 }
 
@@ -262,14 +262,14 @@ console.log("\n== P10. re-pointing an end: does the PREVIEW move the far end's p
     layout: { a: { x: 0, y: 0 }, b: { x: 400, y: 0 }, c: { x: 400, y: -300 } },
     routes: { e: { from: { side: "right", slot: 0 }, to: { side: "left" } } },
   });
-  const doc = anchors(d).get("e")!;
+  const doc = attachments(d).get("e")!;
   const pending = withPendingEnd(d, components, {
     edgeId: "e",
     end: "to",
     anchor: { node: "a", port: undefined },
     onto: { node: "c", side: "left" },
   });
-  const pre = anchors(pending).get("e")!;
+  const pre = attachments(pending).get("e")!;
   console.log(
     `document from-end at (${doc.from.x},${doc.from.y}); preview from-end at (${pre.from.x},${pre.from.y}); preview route=${JSON.stringify(pending.routes?.e)}`,
   );

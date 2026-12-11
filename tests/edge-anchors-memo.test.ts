@@ -85,7 +85,7 @@ describe("buildEdgeAttachments", () => {
 
   it("re-answers an edited design, because an edit is a new object", () => {
     const before = chain();
-    const anchors = buildEdgeAttachments(before, components);
+    const attachments = buildEdgeAttachments(before, components);
 
     // What a `Command` produces: the same content plus one edge, as a new value.
     const after: Design = {
@@ -96,7 +96,7 @@ describe("buildEdgeAttachments", () => {
       ],
     };
 
-    expect(buildEdgeAttachments(after, components)).not.toBe(anchors);
+    expect(buildEdgeAttachments(after, components)).not.toBe(attachments);
     expect(buildEdgeAttachments(after, components).has("db-client")).toBe(true);
   });
 });

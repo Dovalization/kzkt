@@ -45,13 +45,13 @@ const coverage = (design: Design) => {
     const node = design.nodes.find((candidate) => candidate.id === nodeId);
     return { position, component: node ? components.get(node.component) : undefined };
   };
-  const anchors = resolveEdgeAttachments(design, lookup);
+  const attachments = resolveEdgeAttachments(design, lookup);
   const cards = [...positions.values()].map((at) => getCardBounds(at));
   const fulls = [...positions.values()].map((at) => getExtentBounds(at));
 
   return design.edges.reduce(
     (total, edge) => {
-      const attachment = anchors.get(edge.id);
+      const attachment = attachments.get(edge.id);
       if (!attachment) return total;
       const path = buildEdgePath(attachment.from, attachment.to, attachment);
 
@@ -110,11 +110,11 @@ const perEdge = (design: Design) => {
     const node = design.nodes.find((candidate) => candidate.id === nodeId);
     return { position, component: node ? components.get(node.component) : undefined };
   };
-  const anchors = resolveEdgeAttachments(design, lookup);
+  const attachments = resolveEdgeAttachments(design, lookup);
   const cards = [...positions.values()].map((at) => getCardBounds(at));
 
   return design.edges.flatMap((edge) => {
-    const attachment = anchors.get(edge.id);
+    const attachment = attachments.get(edge.id);
     if (!attachment) return [];
     const path = buildEdgePath(attachment.from, attachment.to, attachment);
     const cut = path.reduce((total, point, index) => {

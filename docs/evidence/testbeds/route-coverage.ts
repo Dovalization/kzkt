@@ -97,10 +97,10 @@ const routed = (design: Design) => {
     const node = design.nodes.find((candidate) => candidate.id === nodeId);
     return { position, component: node ? components.get(node.component) : undefined };
   };
-  const anchors = resolveEdgeAttachments(design, lookup);
+  const attachments = resolveEdgeAttachments(design, lookup);
 
   const paths = design.edges.flatMap((edge) => {
-    const attachment = anchors.get(edge.id);
+    const attachment = attachments.get(edge.id);
     if (!attachment) return [];
     return [
       {

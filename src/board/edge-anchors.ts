@@ -956,7 +956,7 @@ const getClearBends = (
  */
 const attachmentsByDesign = new WeakMap<
   Design,
-  { components: ReadonlyMap<string, ComponentDefinition>; anchors: Map<string, EdgeAttachment> }
+  { components: ReadonlyMap<string, ComponentDefinition>; attachments: Map<string, EdgeAttachment> }
 >();
 
 export const buildEdgeAttachments = (
@@ -964,11 +964,11 @@ export const buildEdgeAttachments = (
   components: ReadonlyMap<string, ComponentDefinition>,
 ): Map<string, EdgeAttachment> => {
   const cached = attachmentsByDesign.get(design);
-  if (cached && cached.components === components) return cached.anchors;
+  if (cached && cached.components === components) return cached.attachments;
 
-  const anchors = resolveEdgeAttachments(design, buildEndpointLookup(design, components));
+  const attachments = resolveEdgeAttachments(design, buildEndpointLookup(design, components));
 
-  attachmentsByDesign.set(design, { components, anchors });
+  attachmentsByDesign.set(design, { components, attachments });
 
-  return anchors;
+  return attachments;
 };

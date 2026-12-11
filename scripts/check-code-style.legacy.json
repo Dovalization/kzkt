@@ -238,7 +238,6 @@
       "drawsFigures": 1
     },
     "src/board/edge-anchors.ts": {
-      "anchors": 2,
       "isHorizontal": 3
     },
     "src/board/edge-badges.ts": {
@@ -262,12 +261,6 @@
     "src/board/edge-slots.ts": {
       "offersPorts": 1
     },
-    "src/board/grow-node.ts": {
-      "anchors": 1
-    },
-    "src/board/interaction/arrange-commands.ts": {
-      "anchors": 1
-    },
     "src/board/interaction/click-target.ts": {
       "shiftKey": 2
     },
@@ -275,7 +268,6 @@
       "insideSelectionBounds": 1
     },
     "src/board/interaction/drag-nodes.ts": {
-      "anchors": 1,
       "buildDragTarget": 1,
       "DragTarget": 1,
       "planNodeDrag": 1

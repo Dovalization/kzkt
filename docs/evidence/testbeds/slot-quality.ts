@@ -62,7 +62,7 @@ const cutBy = (
 };
 
 const measure = (design: Design) => {
-  const anchors = resolveEdgeAttachments(design, lookupIn(design));
+  const attachments = resolveEdgeAttachments(design, lookupIn(design));
   const positions = resolvePositions(design);
   let length = 0;
   let turns = 0;
@@ -70,7 +70,7 @@ const measure = (design: Design) => {
   let straight = 0;
 
   for (const edge of design.edges) {
-    const attachment = anchors.get(edge.id);
+    const attachment = attachments.get(edge.id);
     if (!attachment) continue;
 
     const path = buildEdgePath(attachment.from, attachment.to, attachment);

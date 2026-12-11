@@ -155,7 +155,7 @@ const planMovedRoutes = (
       return ends.length === 0 ? [] : [[edge.id, ends] as const];
     }),
   );
-  const anchors =
+  const attachments =
     chosenAgain.size === 0
       ? undefined
       : buildEdgeAttachments(withReleasedEnds(landed, chosenAgain), components);
@@ -171,7 +171,7 @@ const planMovedRoutes = (
       next.via = route.via.map((point) => ({ x: point.x + shared.x, y: point.y + shared.y }));
     }
 
-    const attachment = anchors?.get(edge.id);
+    const attachment = attachments?.get(edge.id);
     (chosenAgain.get(edge.id) ?? []).forEach((end) => {
       if (attachment)
         next[end] = { side: end === "from" ? attachment.fromSide : attachment.toSide };

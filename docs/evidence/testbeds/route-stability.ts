@@ -42,10 +42,10 @@ const lookupIn = (design: Design): EndpointLookup => {
 
 /** Every edge's drawn polyline, as a comparable string, keyed by edge id. */
 const drawn = (design: Design): Map<string, string> => {
-  const anchors = resolveEdgeAttachments(design, lookupIn(design));
+  const attachments = resolveEdgeAttachments(design, lookupIn(design));
 
   return design.edges.reduce<Map<string, string>>((paths, edge) => {
-    const attachment = anchors.get(edge.id);
+    const attachment = attachments.get(edge.id);
     if (!attachment) return paths;
 
     const path = buildEdgePath(attachment.from, attachment.to, attachment)
@@ -58,10 +58,10 @@ const drawn = (design: Design): Map<string, string> => {
 
 /** Which SIDE each end took, ignoring the corridor between them. */
 const sides = (design: Design): Map<string, string> => {
-  const anchors = resolveEdgeAttachments(design, lookupIn(design));
+  const attachments = resolveEdgeAttachments(design, lookupIn(design));
 
   return design.edges.reduce<Map<string, string>>((taken, edge) => {
-    const attachment = anchors.get(edge.id);
+    const attachment = attachments.get(edge.id);
     return attachment ? taken.set(edge.id, `${attachment.fromSide}|${attachment.toSide}`) : taken;
   }, new Map());
 };
@@ -69,11 +69,11 @@ const sides = (design: Design): Map<string, string> => {
 /** How much card every edge on a board covers, in world units. */
 const cardCut = (design: Design): number => {
   const positions = resolvePositions(design);
-  const anchors = resolveEdgeAttachments(design, lookupIn(design));
+  const attachments = resolveEdgeAttachments(design, lookupIn(design));
   const cards = [...positions.values()].map((at) => getCardBounds(at));
 
   return design.edges.reduce((total, edge) => {
-    const attachment = anchors.get(edge.id);
+    const attachment = attachments.get(edge.id);
     if (!attachment) return total;
 
     const path = buildEdgePath(attachment.from, attachment.to, attachment);
@@ -523,7 +523,7 @@ console.log(
 );
 
 boards.forEach(({ id, laid }) => {
-  const anchors = resolveEdgeAttachments(laid, lookupIn(laid));
+  const attachments = resolveEdgeAttachments(laid, lookupIn(laid));
 
   // `connect` writes the source side on every edge somebody drags out, whether
   // or not they aimed anything — so `source` is what an ordinary hand-built
@@ -532,7 +532,7 @@ boards.forEach(({ id, laid }) => {
     ...laid,
     routes: Object.fromEntries(
       laid.edges.flatMap((edge) => {
-        const attachment = anchors.get(edge.id);
+        const attachment = attachments.get(edge.id);
         if (!attachment) return [];
 
         return [

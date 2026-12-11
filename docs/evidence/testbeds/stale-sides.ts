@@ -27,12 +27,12 @@ const lookup = (d: Design) => {
 
 /** Every edge fixed at the sides it currently takes — the state a board is now born in. */
 const asBorn = (d: Design): Design => {
-  const anchors = resolveEdgeAttachments(d, lookup(d));
+  const attachments = resolveEdgeAttachments(d, lookup(d));
   return {
     ...d,
     routes: Object.fromEntries(
       d.edges.flatMap((e) => {
-        const a = anchors.get(e.id);
+        const a = attachments.get(e.id);
         if (!a) return [];
         return [
           [e.id, { ...d.routes?.[e.id], from: { side: a.fromSide }, to: { side: a.toSide } }],
@@ -87,12 +87,12 @@ boards.push({
 
 /** How much card every edge covers, and how much line it takes to get there. */
 const drawing = (d: Design): { cut: number; length: number } => {
-  const anchors = resolveEdgeAttachments(d, lookup(d));
+  const attachments = resolveEdgeAttachments(d, lookup(d));
   const cards = [...resolvePositions(d).values()].map((at) => getCardBounds(at));
 
   return d.edges.reduce(
     (total, edge) => {
-      const a = anchors.get(edge.id);
+      const a = attachments.get(edge.id);
       if (!a) return total;
       const path = buildEdgePath(a.from, a.to, a);
 
@@ -269,13 +269,13 @@ for (const { id, design } of boards) {
    */
   const writeOwn = (d: Design, nodeId: string): Design => {
     const loose = releaseOwn(d, nodeId);
-    const anchors = resolveEdgeAttachments(loose, lookup(loose));
+    const attachments = resolveEdgeAttachments(loose, lookup(loose));
     return {
       ...loose,
       routes: Object.fromEntries(
         d.edges.flatMap((edge) => {
           const route = loose.routes?.[edge.id];
-          const a = anchors.get(edge.id);
+          const a = attachments.get(edge.id);
           if (!route || !a) return [];
           const next = { ...route };
           if (edge.from.node === nodeId) next.from = { side: a.fromSide };
