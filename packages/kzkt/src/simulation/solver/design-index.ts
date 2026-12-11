@@ -3,7 +3,7 @@ import { addSegmentRate, type SegmentRates, totalRate, writeRate } from "./by-se
 import { computeBurstDropShare } from "./finite-queue";
 import {
   type Capacity,
-  chargedForUtilisation,
+  getChargedRps,
   getScaledReplicas,
   hasMeasuredServiceTime,
   queuedServiceRatio,
@@ -332,7 +332,7 @@ export const chargedLoad = (
   writeSegmentIds: ReadonlySet<string>,
   offeredTotal: number,
 ): number =>
-  chargedForUtilisation(
+  getChargedRps(
     totalRate(rates),
     writeRate(rates, writeSegmentIds),
     writeChargeMultiplier(

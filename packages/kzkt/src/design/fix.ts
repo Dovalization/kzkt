@@ -3,7 +3,7 @@ import { poolWaitMs } from "kzkt/simulation/solver/closed-network";
 import { isWaitEligible } from "kzkt/simulation/solver/edge";
 import { exceedance, toMean } from "kzkt/simulation/solver/lognormal";
 import {
-  chargedForUtilisation,
+  getChargedRps,
   hasMeasuredServiceTime,
   nodeLatencyMs,
   nodeStretchRatio,
@@ -186,7 +186,7 @@ const chargedRate = (
   resolved: ResolvedCapacity,
   fleet: { replicas: number; shardCount: number },
 ): number =>
-  chargedForUtilisation(
+  getChargedRps(
     load.offeredRps,
     load.offeredRps * load.writeShare,
     writeChargeMultiplier(

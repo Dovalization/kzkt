@@ -12,7 +12,7 @@ import { buildEdgeStates } from "./edge";
 import { type Flow, propagate, type SolveStart, withScaleFloors } from "./graph";
 import { type BoundedValue, clampSolveInput } from "./input-bounds";
 import { interpolateP95, toMean } from "./lognormal";
-import { chargedForUtilisation, getScaledReplicas, writeChargeMultiplier } from "./node";
+import { getChargedRps, getScaledReplicas, writeChargeMultiplier } from "./node";
 import { findContributorsTo, type SettledNode, toNodeState } from "./node-state";
 
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -88,7 +88,7 @@ export function solve(
       const capacity = capacityAt(entry, offeredRps);
       const replicas = getScaledReplicas(entry.node, entry.resolved, offeredRps);
 
-      const chargedRps = chargedForUtilisation(
+      const chargedRps = getChargedRps(
         offeredRps,
         writeRps,
         writeChargeMultiplier(entry.component?.archetype, replicas, capacity, entry.resolved),

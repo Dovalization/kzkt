@@ -493,7 +493,6 @@
       "upperCdf": 1
     },
     "packages/kzkt/src/simulation/solver/node.ts": {
-      "chargedForUtilisation": 1,
       "computeContendedShareOfMean": 1,
       "contendedShare": 1,
       "knownStretchRatio": 1,

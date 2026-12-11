@@ -3,7 +3,7 @@ import { getEdgeBaseRps } from "./edge";
 import { toMean } from "./lognormal";
 import {
   type Capacity,
-  chargedForUtilisation,
+  getChargedRps,
   type ResolvedCapacity,
   writeChargeMultiplier,
   writeServiceRatio,
@@ -94,7 +94,7 @@ function deriveUtilisation(
     ],
     result:
       capacity.effectiveRps > 0
-        ? chargedForUtilisation(offeredRps, writeRps, writeCost) / capacity.effectiveRps
+        ? getChargedRps(offeredRps, writeRps, writeCost) / capacity.effectiveRps
         : 0,
     ...(contributors.length > 0 ? { contributors } : {}),
   };

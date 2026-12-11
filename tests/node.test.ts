@@ -1,5 +1,5 @@
 import {
-  chargedForUtilisation,
+  getChargedRps,
   getScaledReplicas,
   resolveCapacity,
   toCapacity,
@@ -403,7 +403,7 @@ describe("what the charged rate turns out to be", () => {
   const RPS_PER_REPLICA = 50_000;
 
   const modelled = (reads: number, writes: number, replicas: number): number =>
-    chargedForUtilisation(reads + writes, writes, replicas) / (replicas * RPS_PER_REPLICA);
+    getChargedRps(reads + writes, writes, replicas) / (replicas * RPS_PER_REPLICA);
 
   /** Every write, plus this box's 1/N share of the reads, over one box. */
   const busiestReplica = (reads: number, writes: number, replicas: number): number =>

@@ -654,11 +654,8 @@ export const writeChargeMultiplier = (
   resolved: ResolvedCapacity,
 ): number => writeCostMultiplier(archetype, replicas, capacity) * writeServiceRatio(resolved);
 
-export const chargedForUtilisation = (
-  offeredRps: number,
-  writeRps: number,
-  multiplier: number,
-): number => offeredRps + writeRps * (multiplier - 1);
+export const getChargedRps = (offeredRps: number, writeRps: number, multiplier: number): number =>
+  offeredRps + writeRps * (multiplier - 1);
 
 /**
  * How much longer than a read the average request in ONE machine's queue
@@ -688,12 +685,10 @@ export const queuedServiceRatio = ({
   replicationFactor: number;
   writeServiceRatio: number;
 }): number => {
-  const machineLoad = chargedForUtilisation(offeredRps, writeRps, replicationFactor);
+  const machineLoad = getChargedRps(offeredRps, writeRps, replicationFactor);
   if (machineLoad <= 0) return 1;
 
-  return (
-    chargedForUtilisation(offeredRps, writeRps, replicationFactor * writeServiceRatio) / machineLoad
-  );
+  return getChargedRps(offeredRps, writeRps, replicationFactor * writeServiceRatio) / machineLoad;
 };
 
 /**
