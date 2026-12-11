@@ -239,7 +239,7 @@ const EMPTY_CONNECTION = {
   gitProvider: "github",
   host: "github.com",
   capability: "identity",
-  origin: "connected",
+  source: "connect",
   credential: { status: "expired" },
 } as const;
 

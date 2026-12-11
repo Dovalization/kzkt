@@ -63,4 +63,4 @@ export const installUrl = (environment: InstallEnvironment, host: string): strin
  * thing.
  */
 export const toCapability = (repositories: readonly RepositorySnapshot[]): GitProviderCapability =>
-  repositories.length > 0 ? "repos" : "identity";
+  repositories.length > 0 ? "repositories" : "identity";

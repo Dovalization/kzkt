@@ -48,7 +48,7 @@ export async function signOutOfAccount(): Promise<void> {
  * would leave the update reachable regardless.
  *
  * It reads the refusal off the session's redacted summary rather than the
- * credential set, which is the whole reason the summary carries `origin`:
+ * credential set, which is the whole reason the summary carries `source`:
  * deciding this needs to know how a connection came to exist and nothing about
  * the token behind it.
  *
@@ -66,7 +66,7 @@ export async function disconnectGitProvider(key: string): Promise<Result<null>> 
   const connection = session.connections?.find((candidate) => candidate.key === key);
   if (!connection) return fail("That is not connected.", 404);
 
-  if (connection.origin === "sign-in") {
+  if (connection.source === "sign-in") {
     return fail("You signed in with this provider. Disconnecting it means signing out.", 409);
   }
 

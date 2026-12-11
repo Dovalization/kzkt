@@ -92,7 +92,7 @@ export function RepositoryList({
     return (
       <div className="flex flex-col items-start gap-3 py-6">
         <p className="text-sm leading-relaxed text-muted-foreground">
-          {capability === "repos"
+          {capability === "repositories"
             ? `Connected to ${providerName}, and no repositories came back.`
             : `Connected to ${providerName}. Choosing which repositories KZKT may read is a separate step — it is the second consent screen, and it has not happened yet.`}
         </p>

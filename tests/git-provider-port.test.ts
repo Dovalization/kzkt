@@ -76,7 +76,7 @@ describe("whether a connection can see a repository", () => {
   });
 
   it("is `repos` exactly when it can see one", () => {
-    expect(toCapability([repository("octocat/hello")])).toBe("repos");
+    expect(toCapability([repository("octocat/hello")])).toBe("repositories");
   });
 
   it("is `identity` when an installation granted access to nothing", () => {

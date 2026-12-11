@@ -64,7 +64,7 @@ export async function currentConnections(): Promise<GitProviderConnections> {
     secureCookie: isSecure,
   });
 
-  return readConnections(token?.["gitProviders"]);
+  return readConnections(token?.["connections"]);
 }
 
 /** One connection by key, or nothing. The key comes from a URL, so it is data. */

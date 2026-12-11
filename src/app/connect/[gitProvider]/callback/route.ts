@@ -65,7 +65,7 @@ export async function GET(
     connect: {
       ...intent,
       capability: GRANTED_CAPABILITY[intent.gitProvider],
-      origin: "connected",
+      source: "connect",
       credential,
     },
   });

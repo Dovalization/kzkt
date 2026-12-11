@@ -78,7 +78,7 @@ export const GitProviderHost = z
  * user that GitHub is not connected, which is false and sends them to the wrong
  * button.
  */
-export const GitProviderCapability = z.enum(["identity", "repos"]);
+export const GitProviderCapability = z.enum(["identity", "repositories"]);
 export type GitProviderCapability = z.infer<typeof GitProviderCapability>;
 
 /**
@@ -89,8 +89,8 @@ export type GitProviderCapability = z.infer<typeof GitProviderCapability>;
  * cross-reference can dangle, and a token whose `identityKey` names nothing
  * would have to be either repaired or thrown away on every read.
  */
-export const ConnectionOrigin = z.enum(["sign-in", "connected"]);
-export type ConnectionOrigin = z.infer<typeof ConnectionOrigin>;
+export const ConnectionSource = z.enum(["sign-in", "connect"]);
+export type ConnectionSource = z.infer<typeof ConnectionSource>;
 
 /**
  * A credential, or the reason there is not one.
@@ -117,7 +117,7 @@ export const GitProviderConnection = z.object({
   gitProvider: GitProvider,
   host: GitProviderHost,
   capability: GitProviderCapability,
-  origin: ConnectionOrigin,
+  source: ConnectionSource,
   credential: GitProviderCredential,
 });
 export type GitProviderConnection = z.infer<typeof GitProviderConnection>;
@@ -277,8 +277,8 @@ export const toCredential = (account: SignedInAccount): GitProviderCredential | 
  * to one question rather than a list of names to keep in step with the provider
  * list.
  *
- * `identity`, never `repos`: OAuth authorises, installation grants, and only
- * the first of those happened here. `origin: "sign-in"` is what later makes
+ * `identity`, never `repositories`: OAuth authorises, installation grants, and only
+ * the first of those happened here. `source: "sign-in"` is what later makes
  * this the one connection that cannot be disconnected.
  */
 export const signInConnection = (
@@ -295,7 +295,7 @@ export const signInConnection = (
     gitProvider: gitProvider.data,
     host: DEFAULT_GIT_PROVIDER_HOST[gitProvider.data],
     capability: "identity",
-    origin: "sign-in",
+    source: "sign-in",
     credential,
   };
 };
@@ -356,7 +356,7 @@ export const applyConnectionUpdate = (
 /**
  * The set with one connection added or replaced.
  *
- * **A replacement keeps the existing origin**, which is what makes reconnecting
+ * **A replacement keeps the existing source**, which is what makes reconnecting
  * the provider you signed in with a re-authorisation rather than a demotion. An
  * expired identity connection is reconnected through the ordinary connect flow,
  * and it must not come back as something you can then disconnect out from under
@@ -368,11 +368,11 @@ export const withConnection = (
 ): GitProviderConnections => {
   const host = normaliseHost(connection.host);
   const key = connectionKey(connection.gitProvider, host);
-  const origin = connections[key]?.origin === "sign-in" ? "sign-in" : connection.origin;
+  const source = connections[key]?.source === "sign-in" ? "sign-in" : connection.source;
 
   // The stored host is the normalised one too, so what a surface prints and
   // what the key says can never disagree.
-  return { ...connections, [key]: { ...connection, host, origin } };
+  return { ...connections, [key]: { ...connection, host, source } };
 };
 
 /**
@@ -388,7 +388,7 @@ export const withConnection = (
  * and the one every new user starts in.
  */
 export const canDisconnect = (connection: GitProviderConnection): boolean =>
-  connection.origin !== "sign-in";
+  connection.source !== "sign-in";
 
 /** The set with one connection removed. Removing an absent key is a no-op. */
 export const withoutConnection = (
@@ -431,7 +431,7 @@ export interface GitProviderConnectionSnapshot {
   gitProvider: GitProvider;
   host: string;
   capability: GitProviderCapability;
-  origin: ConnectionOrigin;
+  source: ConnectionSource;
   status: GitProviderCredential["status"];
 }
 
@@ -451,10 +451,10 @@ export const summariseConnections = (
       gitProvider: connection.gitProvider,
       host: connection.host,
       capability: connection.capability,
-      origin: connection.origin,
+      source: connection.source,
       status: connection.credential.status,
     }))
     .sort((left, right) => {
-      if (left.origin !== right.origin) return left.origin === "sign-in" ? -1 : 1;
+      if (left.source !== right.source) return left.source === "sign-in" ? -1 : 1;
       return left.key.localeCompare(right.key);
     });

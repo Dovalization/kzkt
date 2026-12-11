@@ -44,7 +44,7 @@ describe("what the app asks a user for", () => {
     // GitLab has no installation, so the OAuth grant is the whole of it and it
     // is account-wide. The consent screen a user sees differs accordingly.
     expect(GRANTED_CAPABILITY.github).toBe("identity");
-    expect(GRANTED_CAPABILITY.gitlab).toBe("repos");
+    expect(GRANTED_CAPABILITY.gitlab).toBe("repositories");
     expect(CONNECT_SCOPES.gitlab).toMatch(/write_repository/);
   });
 });

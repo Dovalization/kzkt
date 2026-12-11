@@ -160,7 +160,7 @@ describe("the credential a sign-in establishes", () => {
  *
  * Everything above describes ONE credential and still does — those rules did
  * not change, they just apply per connection now. What follows is the part that
- * is new: a key that has to include a host, an origin that makes exactly one
+ * is new: a key that has to include a host, a source that makes exactly one
  * connection undeletable, and a redaction step that is the only thing standing
  * between a token and a browser.
  */
@@ -169,7 +169,7 @@ const connection = (over: Partial<GitProviderConnection> = {}): GitProviderConne
   gitProvider: "github",
   host: "github.com",
   capability: "identity",
-  origin: "connected",
+  source: "connect",
   credential: active(),
   ...over,
 });
@@ -215,7 +215,7 @@ describe("the connection a sign-in establishes", () => {
       gitProvider: "github",
       host: "github.com",
       capability: "identity",
-      origin: "sign-in",
+      source: "sign-in",
       credential: { status: "active", accessToken: "gho_first" },
     });
   });
@@ -245,7 +245,7 @@ describe("which connection can be disconnected", () => {
   it("refuses the one you signed in with", () => {
     // Disconnecting it would leave a session whose identity provider it can no
     // longer talk to: signed in, and unable to prove to whom.
-    expect(canDisconnect(connection({ origin: "sign-in" }))).toBe(false);
+    expect(canDisconnect(connection({ source: "sign-in" }))).toBe(false);
   });
 
   it("allows one that was added afterwards", () => {
@@ -256,7 +256,7 @@ describe("which connection can be disconnected", () => {
     // The rule the UI states has to be true where the write happens — a hidden
     // button is not a defence, because a client is not a trust boundary.
     const connections = setOf(
-      connection({ origin: "sign-in" }),
+      connection({ source: "sign-in" }),
       connection({ gitProvider: "gitlab", host: "gitlab.com" }),
     );
 
@@ -279,18 +279,18 @@ describe("which connection can be disconnected", () => {
 describe("reconnecting the gitProvider you signed in with", () => {
   it("re-authorises it without making it removable", () => {
     // An expired identity connection is reconnected through the ordinary flow,
-    // which arrives as `origin: "connected"`. If that stuck, the next click
+    // which arrives as `source: "connect"`. If that stuck, the next click
     // would disconnect the session's own identity provider.
     const reconnected = withConnection(
-      setOf(connection({ origin: "sign-in", credential: { status: "expired" } })),
-      connection({ origin: "connected", credential: active({ accessToken: "gho_second" }) }),
+      setOf(connection({ source: "sign-in", credential: { status: "expired" } })),
+      connection({ source: "connect", credential: active({ accessToken: "gho_second" }) }),
     );
 
     expect(reconnected["github:github.com"]).toEqual({
       gitProvider: "github",
       host: "github.com",
       capability: "identity",
-      origin: "sign-in",
+      source: "sign-in",
       credential: active({ accessToken: "gho_second" }),
     });
   });
@@ -303,7 +303,7 @@ describe("when one gitProvider's credential dies", () => {
     // mirror's credential is dead.
     const connections = setOf(
       connection(),
-      connection({ gitProvider: "gitlab", host: "gitlab.com", capability: "repos" }),
+      connection({ gitProvider: "gitlab", host: "gitlab.com", capability: "repositories" }),
     );
 
     const after = withCredential(connections, "gitlab:gitlab.com", { status: "expired" });
@@ -353,13 +353,13 @@ describe("what crosses to a client", () => {
     // Connected-with-repositories, connected-without, and expired need three
     // different actions — a list that cannot distinguish them sends people to
     // the wrong button.
-    expect(summariseConnections(setOf(connection({ origin: "sign-in" })))).toEqual([
+    expect(summariseConnections(setOf(connection({ source: "sign-in" })))).toEqual([
       {
         key: "github:github.com",
         gitProvider: "github",
         host: "github.com",
         capability: "identity",
-        origin: "sign-in",
+        source: "sign-in",
         status: "active",
       },
     ]);
@@ -371,7 +371,7 @@ describe("what crosses to a client", () => {
     const connections = setOf(
       connection({ gitProvider: "gitlab", host: "gitlab.com" }),
       connection({ gitProvider: "gitlab", host: "git.acme.test" }),
-      connection({ origin: "sign-in" }),
+      connection({ source: "sign-in" }),
     );
 
     expect(summariseConnections(connections).map((summary) => summary.key)).toEqual([
@@ -399,6 +399,22 @@ describe("the set as it comes off a cookie", () => {
     expect(readConnections({ "github:github.com": { gitProvider: "bitbucket" } })).toEqual({});
     expect(readConnections(undefined)).toEqual({});
     expect(readConnections("not an object")).toEqual({});
+  });
+
+  it("reads an old-shaped cookie as an empty set, not an error", () => {
+    const oldConnection = {
+      gitProvider: "github",
+      host: "github.com",
+      capability: "repos",
+      origin: "connected",
+      credential: { status: "active", accessToken: "gho_old" },
+    };
+    const oldToken: Record<string, unknown> = {
+      gitProviders: { "github:github.com": oldConnection },
+    };
+
+    expect(readConnections(oldToken["connections"])).toEqual({});
+    expect(readConnections({ "github:github.com": oldConnection })).toEqual({});
   });
 
   it("refuses an update it cannot parse, rather than emptying the set", () => {

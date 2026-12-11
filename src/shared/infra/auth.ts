@@ -181,8 +181,8 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
       // added or removed after sign-in. What it may ask for, and what it is
       // refused, is `applyConnectionUpdate`.
       if (trigger === "update") {
-        token["gitProviders"] = applyConnectionUpdate(
-          readConnections(token["gitProviders"]),
+        token["connections"] = applyConnectionUpdate(
+          readConnections(token["connections"]),
           session,
         );
         return token;
@@ -196,14 +196,14 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
         // Absent for SSO and for the developer sign-in, neither of which is a
         // provider. Left absent rather than marked expired: there was never a
         // credential to expire.
-        if (connection) token["gitProviders"] = withConnection({}, connection);
+        if (connection) token["connections"] = withConnection({}, connection);
         return token;
       }
 
-      const connections = readConnections(token["gitProviders"]);
+      const connections = readConnections(token["connections"]);
       if (Object.keys(connections).length === 0) return token;
 
-      token["gitProviders"] = await refreshConnections(connections, Date.now());
+      token["connections"] = await refreshConnections(connections, Date.now());
       return token;
     },
     /**
@@ -222,7 +222,7 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
     session({ session, token }) {
       if (token.sub) session.user.id = token.sub;
 
-      session.connections = summariseConnections(readConnections(token["gitProviders"]));
+      session.connections = summariseConnections(readConnections(token["connections"]));
       return session;
     },
   },

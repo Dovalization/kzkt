@@ -74,7 +74,7 @@ function ConnectionRow({ connection, installUrl }: ConnectionRowProps) {
   const router = useRouter();
 
   const providerName = GIT_PROVIDER_NAME[connection.gitProvider];
-  const isSignInConnection = connection.origin === "sign-in";
+  const isSignInConnection = connection.source === "sign-in";
 
   const handleDisconnect = () => {
     startTransition(async () => {
@@ -176,7 +176,7 @@ const describe = (
   }
 
   const capability =
-    connection.capability === "repos"
+    connection.capability === "repositories"
       ? "Connected, with repository access."
       : "Connected. No repositories yet.";
 

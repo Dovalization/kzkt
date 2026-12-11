@@ -47,7 +47,7 @@ const SIGNED_IN_WITH: GitProviderConnectionSnapshot = {
   gitProvider: "github",
   host: "github.com",
   capability: "identity",
-  origin: "sign-in",
+  source: "sign-in",
   status: "active",
 };
 
@@ -56,8 +56,8 @@ const SECOND: GitProviderConnectionSnapshot = {
   key: "gitlab:gitlab.com",
   gitProvider: "gitlab",
   host: "gitlab.com",
-  capability: "repos",
-  origin: "connected",
+  capability: "repositories",
+  source: "connect",
   status: "active",
 };
 
@@ -87,8 +87,8 @@ export const SelfHosted: Story = {
         key: "github:ghe.acme.test",
         gitProvider: "github",
         host: "ghe.acme.test",
-        capability: "repos",
-        origin: "connected",
+        capability: "repositories",
+        source: "connect",
         status: "active",
       },
     ],

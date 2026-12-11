@@ -76,7 +76,7 @@ export const CONNECT_SCOPES: Record<GitProvider, string> = {
  */
 export const GRANTED_CAPABILITY: Record<GitProvider, GitProviderCapability> = {
   github: "identity",
-  gitlab: "repos",
+  gitlab: "repositories",
 };
 
 /** How each provider spells its own name. */
