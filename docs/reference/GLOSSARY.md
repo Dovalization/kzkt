@@ -190,6 +190,7 @@ drain and the pool wait.
 | `"growth-per-round"`, `growthPerRound`                                                                               | `"growth-per-iteration"`, `growthPerIteration`                                | 6    |
 | `Settled`, `SettledNode`                                                                                             | `LastIteration`, `LastIterationNode`                                          | 5    |
 | the field `outcome`                                                                                                  | `status`                                                                      | 6    |
+| `STORM_RATIO`                                                                                                        | `STORM_FACTOR`                                                                | 4    |
 | "loop", in the text of a finding                                                                                     | "cycle"                                                                       | 6    |
 | the key `segments`, and `segment`, `segmentId`, `bySegment`                                                          | `requestClasses`, `requestClass`, `requestClassId`, `byRequestClass`          | 6    |
 | "segment", in the workload panel                                                                                     | "request class"                                                               | 6    |
