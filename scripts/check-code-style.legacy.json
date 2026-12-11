@@ -1,30 +1,20 @@
 {
   "CS016": {
     "packages/kzkt/src/simulation/output.ts": {
-      "amplification": 1,
-      "availability": 1,
       "bySegment": 3,
       "ceilingTrace": 1,
       "downstreamMs": 1,
-      "errorRate": 3,
       "growthPerRound": 1,
-      "hitRate": 1,
       "inheritedRate": 1,
       "isSettled": 1,
-      "iterations": 1,
       "latencyBreakdownMs": 1,
       "latencyMs": 1,
       "nodeRate": 1,
       "outcome": 2,
       "queueDepth": 1,
-      "replicas": 1,
       "segmentId": 1,
       "servedRps": 2,
-      "skewPenalty": 1,
-      "timeoutRate": 2,
-      "trace": 1,
-      "trafficFactor": 1,
-      "utilisation": 2
+      "trace": 1
     },
     "packages/kzkt/src/simulation/rules/context.ts": {
       "segmentKinds": 1,
@@ -43,10 +33,6 @@
       "segmentId": 1,
       "segmentReach": 1,
       "SegmentReach": 1
-    },
-    "packages/kzkt/src/simulation/solve-diff.ts": {
-      "availability": 1,
-      "errorRate": 3
     },
     "packages/kzkt/src/simulation/solver/by-segment.ts": {
       "addSegmentRate": 1,
@@ -69,7 +55,6 @@
     "packages/kzkt/src/simulation/solver/ceiling.ts": {
       "bySegment": 1,
       "holdMs": 2,
-      "poolThreads": 1,
       "rateServed": 2,
       "rateServedHere": 1,
       "rateServedTotal": 3,
@@ -86,12 +71,8 @@
       "trialServed": 1
     },
     "packages/kzkt/src/simulation/solver/closed-network.ts": {
-      "busyThreads": 1,
       "meanHoldMs": 1,
       "poolWaitMs": 1
-    },
-    "packages/kzkt/src/simulation/solver/correctly-rounded.ts": {
-      "attempts": 1
     },
     "packages/kzkt/src/simulation/solver/design-index.ts": {
       "segment": 2,
@@ -104,18 +85,13 @@
     },
     "packages/kzkt/src/simulation/solver/edge.ts": {
       "attemptBudget": 2,
-      "attempts": 3,
-      "attemptWeightedTimeoutRate": 1,
       "budget": 1,
       "EdgeSegmentLoad": 1,
       "edgeSegmentLoads": 1,
-      "edgeTimeoutRate": 1,
-      "fanout": 2,
       "isWriteSegment": 3,
       "segmentId": 12,
       "segmentIds": 1,
-      "servedFromSource": 1,
-      "timeoutRate": 1
+      "servedFromSource": 1
     },
     "packages/kzkt/src/simulation/solver/finite-queue.ts": {
       "servedErlangs": 1,
@@ -132,16 +108,13 @@
       "failureByNodeSegment": 1,
       "hasSettled": 1,
       "hasSettledLoad": 1,
-      "iterations": 2,
       "latencyByNodeSegment": 1,
       "latencyHasSettled": 1,
       "latencyP50ByNodeSegment": 1,
       "latencySplitByNodeSegment": 1,
       "loadSettledLastRound": 1,
-      "MAX_ITERATIONS": 1,
       "movedThisRound": 1,
       "outcome": 2,
-      "replicas": 1,
       "round": 2,
       "segmentDeltas": 1,
       "segmentId": 6,
@@ -150,17 +123,13 @@
       "settled": 1,
       "Settled": 1,
       "settledState": 1,
-      "sourceServed": 1,
-      "utilisation": 1
+      "sourceServed": 1
     },
     "packages/kzkt/src/simulation/solver/input-bounds.ts": {
-      "attempts": 1,
       "budget": 1,
       "bySegment": 2,
       "BySegment": 1,
-      "fanout": 1,
       "mapBySegment": 1,
-      "replicas": 1,
       "segment": 1,
       "segments": 1
     },
@@ -173,29 +142,18 @@
       "latencyMs": 1,
       "latencyP50BySegment": 2,
       "offeredBySegment": 1,
-      "replicas": 1,
       "servedBySegment": 2,
       "servedRps": 1,
       "settled": 7,
       "SettledNode": 1,
-      "toQueueDepth": 1,
-      "utilisation": 1
+      "toQueueDepth": 1
     },
     "packages/kzkt/src/simulation/solver/node.ts": {
-      "concurrency": 1,
-      "hitRate": 1,
       "holdMs": 1,
-      "keySkew": 1,
       "nodeLatencyMs": 1,
       "oneShardCeiling": 1,
       "queueDepth": 1,
-      "replicas": 4,
-      "rpsPerReplica": 1,
-      "utilisation": 3
-    },
-    "packages/kzkt/src/simulation/solver/retry-wait.ts": {
-      "attempts": 4,
-      "iterations": 1
+      "rpsPerReplica": 1
     },
     "packages/kzkt/src/simulation/solver/round-facts.ts": {
       "downstream": 1,
@@ -225,8 +183,7 @@
       "nodeRoundTerms": 1,
       "NodeRoundTerms": 1,
       "round": 1,
-      "servedTotal": 1,
-      "utilisation": 1
+      "servedTotal": 1
     },
     "packages/kzkt/src/simulation/solver/shared-wait.ts": {
       "BISECTION_ROUNDS": 1,
@@ -235,8 +192,7 @@
       "servedAtWait": 1,
       "servedRates": 1,
       "servedRps": 1,
-      "settled": 1,
-      "threadsAt": 1
+      "settled": 1
     },
     "packages/kzkt/src/simulation/solver/solve-key.ts": {
       "segment": 1
@@ -244,7 +200,6 @@
     "packages/kzkt/src/simulation/solver/solve.ts": {
       "byNodeSegment": 3,
       "bySegment": 1,
-      "errorRate": 1,
       "failureByNodeSegment": 1,
       "latencyByNodeSegment": 3,
       "latencyMs": 1,
@@ -253,20 +208,17 @@
       "offeredBySegment": 1,
       "p50BySegment": 1,
       "p99BySegment": 1,
-      "replicas": 1,
       "segmentId": 5,
       "segmentIds": 1,
       "servedBySegment": 1,
       "settledNodes": 1,
       "slowestSegmentId": 1,
-      "threadsHeld": 1,
       "unreachedSegmentIds": 1,
       "worstSegmentP95": 1,
       "worstSegmentValue": 1
     },
     "packages/kzkt/src/simulation/solver/walk.ts": {
       "downstream": 2,
-      "fanout": 1,
       "inheritedRate": 1,
       "latencyMs": 2,
       "meanHoldMs": 1,
@@ -283,10 +235,7 @@
       "servedTotal": 1
     },
     "packages/kzkt/src/simulation/traffic-sweep.ts": {
-      "atTrafficFactor": 1,
-      "outcome": 1,
-      "trafficFactor": 11,
-      "utilisation": 2
+      "outcome": 1
     },
     "packages/kzkt/src/simulation/workload.ts": {
       "readWriteSegmentsFrom": 1,
@@ -298,7 +247,6 @@
       "toSegmentEntryRates": 1,
       "toSegmentKinds": 1,
       "toWriteSegmentIds": 1,
-      "trafficFactor": 1,
       "trafficSegment": 1,
       "TrafficSegment": 2,
       "TrafficSegmentKind": 1,
@@ -314,30 +262,16 @@
       "requests": 1
     },
     "packages/kzkt/src/simulation/output.ts": {
-      "amplification": 1,
-      "availability": 1,
       "breakerRejectedRate": 1,
-      "errorRate": 3,
       "evenlyDistributedUtilisation": 1,
       "growthPerRound": 1,
-      "hitRate": 1,
       "inheritedRate": 1,
-      "iterations": 1,
       "limit": 1,
       "nodeRate": 1,
       "p50": 2,
       "p95": 1,
       "p99": 2,
-      "queueDepth": 1,
-      "replicas": 1,
-      "skewPenalty": 1,
-      "timeoutRate": 2,
-      "trafficFactor": 1,
-      "utilisation": 2
-    },
-    "packages/kzkt/src/simulation/solve-diff.ts": {
-      "availability": 1,
-      "errorRate": 2
+      "queueDepth": 1
     },
     "packages/kzkt/src/simulation/solver/ceiling-search.ts": {
       "at": 1,
@@ -352,24 +286,16 @@
     "packages/kzkt/src/simulation/solver/finite-queue.ts": {
       "MAX_QUEUEING_SERVERS": 1
     },
-    "packages/kzkt/src/simulation/solver/graph.ts": {
-      "iterations": 1
-    },
     "packages/kzkt/src/simulation/solver/lognormal.ts": {
       "parallelCalls": 1,
       "quantile": 1
     },
     "packages/kzkt/src/simulation/solver/node-state.ts": {
-      "concurrencyLimit": 1,
-      "replicas": 1,
-      "utilisation": 1
+      "concurrencyLimit": 1
     },
     "packages/kzkt/src/simulation/solver/node.ts": {
       "baseErrorRate": 1,
-      "concurrency": 1,
       "DEFAULT_AUTOSCALE_TARGET": 1,
-      "hitRate": 1,
-      "keySkew": 1,
       "queueDepth": 1,
       "rpsPerReplica": 1
     },
@@ -385,9 +311,7 @@
     },
     "packages/kzkt/src/simulation/traffic-sweep.ts": {
       "atTrafficFactor": 1,
-      "TRAFFIC_STEP": 1,
-      "trafficFactor": 1,
-      "utilisation": 2
+      "TRAFFIC_STEP": 1
     }
   },
   "CS018": {
