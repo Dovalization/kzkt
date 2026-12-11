@@ -140,12 +140,13 @@ test.describe("a visitor", () => {
     await waitForBoard(page);
 
     // A workload with no segment list is malformed in a way that no form can produce, so the solve
-    // throws on it. It stands in for a throw that nobody has found yet.
+    // throws on it. It stands in for a throw that nobody has found yet. It goes into the state
+    // directly: setWorkload plans the class change from the segment list and would throw first.
     await page.evaluate(() => {
       const store = window.designStore;
       if (!store) throw new Error("The board has no design store");
-      const { workload, setWorkload } = store.getState();
-      setWorkload(JSON.parse(JSON.stringify({ ...workload, segments: null })));
+      const { workload } = store.getState();
+      store.setState({ workload: JSON.parse(JSON.stringify({ ...workload, segments: null })) });
     });
 
     await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible();
