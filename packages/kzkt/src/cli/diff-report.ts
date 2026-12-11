@@ -16,12 +16,12 @@ import type { NodeImpact, SolveComparison } from "kzkt/simulation/solve-diff";
 export type DiffFormat = "human" | "markdown";
 
 /** Signed, so a user never has to work out which way a number went. */
-const signed = (value: number, digits: number, unit: string): string =>
+const formatSigned = (value: number, digits: number, unit: string): string =>
   `${value > 0 ? "+" : ""}${value.toFixed(digits)}${unit}`;
 
-const nodeMovement = (impact: NodeImpact, paint: Paint): string =>
+const formatNodeMovement = (impact: NodeImpact, paint: Paint): string =>
   impact.status === undefined
-    ? `${impact.nodeId} errors ${signed(impact.errorRate * 100, 2, "%")}`
+    ? `${impact.nodeId} errors ${formatSigned(impact.errorRate * 100, 2, "%")}`
     : `${impact.nodeId} ${paint(impact.status.from, STATUS_TONE[impact.status.from])} → ${paint(impact.status.to, STATUS_TONE[impact.status.to])}`;
 
 /**
@@ -31,17 +31,19 @@ const nodeMovement = (impact: NodeImpact, paint: Paint): string =>
  * alternative — four rows, three of them zero — is the shape that trains people
  * to skim past a bot.
  */
-const movements = (comparison: SolveComparison, paint: Paint): string[] => [
-  ...(comparison.p99Ms === 0 ? [] : [`p99 ${signed(comparison.p99Ms, 1, "ms")}`]),
-  ...(comparison.errorRate === 0 ? [] : [`errors ${signed(comparison.errorRate * 100, 2, "%")}`]),
+const formatMovementLines = (comparison: SolveComparison, paint: Paint): string[] => [
+  ...(comparison.p99Ms === 0 ? [] : [`p99 ${formatSigned(comparison.p99Ms, 1, "ms")}`]),
+  ...(comparison.errorRate === 0
+    ? []
+    : [`errors ${formatSigned(comparison.errorRate * 100, 2, "%")}`]),
   // Availability mostly mirrors the error rate, and saying both is one change twice.
   ...(comparison.availability === 0 || comparison.errorRate !== 0
     ? []
-    : [`availability ${signed(comparison.availability * 100, 2, "%")}`]),
-  ...(comparison.totalRps === 0 ? [] : [`served ${signed(comparison.totalRps, 0, " rps")}`]),
+    : [`availability ${formatSigned(comparison.availability * 100, 2, "%")}`]),
+  ...(comparison.totalRps === 0 ? [] : [`served ${formatSigned(comparison.totalRps, 0, " rps")}`]),
   ...(comparison.appeared.length === 0 ? [] : [`added ${comparison.appeared.join(", ")}`]),
   ...(comparison.disappeared.length === 0 ? [] : [`removed ${comparison.disappeared.join(", ")}`]),
-  ...comparison.affected.map((impact) => nodeMovement(impact, paint)),
+  ...comparison.affected.map((impact) => formatNodeMovement(impact, paint)),
 ];
 
 /**
@@ -53,7 +55,7 @@ const movements = (comparison: SolveComparison, paint: Paint): string[] => [
  * same to a solver, rather than leaving the user to wonder whether the tool
  * looked.
  */
-const sentence = (entry: DesignComparison, paint: Paint): string => {
+const formatSentence = (entry: DesignComparison, paint: Paint): string => {
   switch (entry.kind) {
     case "added":
       return `${entry.path} — new here, so there is nothing to compare it against`;
@@ -66,7 +68,7 @@ const sentence = (entry: DesignComparison, paint: Paint): string => {
     case "unreadable":
       return `${entry.path} — cannot be compared: ${entry.reason}`;
     case "moved": {
-      const moved = movements(entry.comparison, paint).join(", ");
+      const moved = formatMovementLines(entry.comparison, paint).join(", ");
       const caveat = entry.workloadChanged
         ? " (the workload changed too, so this is not attributable to the design alone)"
         : "";
@@ -96,7 +98,7 @@ export const formatDiff = (
   }
 
   if (format === "human") {
-    return `${result.designs.map((entry) => wrap(sentence(entry, paint), "  ", "    ")).join("\n")}\n`;
+    return `${result.designs.map((entry) => wrap(formatSentence(entry, paint), "  ", "    ")).join("\n")}\n`;
   }
 
   /*
@@ -104,7 +106,7 @@ export const formatDiff = (
    * is already mostly prose, and the deltas are one line each — a table would
    * be scaffolding around three words.
    */
-  const body = result.designs.map((entry) => `- ${sentence(entry, plain)}`).join("\n");
+  const body = result.designs.map((entry) => `- ${formatSentence(entry, plain)}`).join("\n");
   const closing = isQuietResult(result)
     ? "\n\nNothing in this pull request changes what these designs do."
     : "";

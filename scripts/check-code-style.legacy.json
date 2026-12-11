@@ -396,12 +396,6 @@
       "findingsAt": 1,
       "refusalFor": 1
     },
-    "packages/kzkt/src/cli/diff-report.ts": {
-      "movements": 1,
-      "nodeMovement": 1,
-      "sentence": 1,
-      "signed": 1
-    },
     "packages/kzkt/src/cli/diff.ts": {
       "sameWorkload": 1
     },
