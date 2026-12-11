@@ -219,6 +219,11 @@ const withStepWait = (result: WalkResult, stepWaitMs: number): WalkResult =>
       }
     : result;
 
+interface EdgeWait {
+  edge: Edge;
+  waitMs: number;
+}
+
 function walkDownstream(
   round: RoundWalk,
   nodeId: string,
@@ -307,7 +312,7 @@ function walkDownstream(
       ),
     }));
 
-  const buildEdgeWaitsAt = (q: number): { edge: Edge; waitMs: number }[] =>
+  const buildEdgeWaitsAt = (q: number): EdgeWait[] =>
     waits
       .filter(({ reach }) => reach > 1 - q)
       .map(({ edge, waitMs }) => ({ edge, waitMs: waitMs(q) }));
