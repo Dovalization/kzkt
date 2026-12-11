@@ -184,7 +184,7 @@ export const buildBoardShowing = (
       ]),
     ),
     addressed,
-    edgeBadges: edgeBadges,
+    edgeBadges,
     isHolding: selection.isHolding === true,
     ...(selection.offersPorts === undefined ? {} : { offersPorts: selection.offersPorts }),
     /*

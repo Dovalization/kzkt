@@ -541,7 +541,7 @@ export function Board() {
 
   useEffect(() => {
     edgeBadgesRef.current = edgeBadges;
-    viewRef.current?.applyViewPatch({ edgeBadges: edgeBadges });
+    viewRef.current?.applyViewPatch({ edgeBadges });
   }, [edgeBadges]);
 
   useEffect(() => {
