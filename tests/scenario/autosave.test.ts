@@ -1,4 +1,4 @@
-import { createSeedDesign } from "kzkt/design/new-design";
+import { buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -22,7 +22,7 @@ import { type AutosaveDocument, startAutosave } from "@/scenario/storage/autosav
 
 const store = () =>
   createDesignStore(
-    createSeedDesign(() => crypto.randomUUID(), "A design"),
+    buildSeedDesign(() => crypto.randomUUID(), "A design"),
     buildDefaultWorkload("any"),
   );
 

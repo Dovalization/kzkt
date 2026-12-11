@@ -1,7 +1,7 @@
 import { toDesignPath } from "kzkt/design/format/discover";
 import { toDesignDocument } from "kzkt/design/format/document";
 import { toDesignText } from "kzkt/design/format/text";
-import { createSeedDesign } from "kzkt/design/new-design";
+import { buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
 import { type RepositoryId } from "@/workspace/repository";
@@ -76,7 +76,7 @@ export const createScratchDesign = async (
   scratch: ScratchDesign,
 ): Promise<CreatedDesign> => {
   const title = scratch.title.trim() || "Untitled design";
-  const design = createSeedDesign(scratch.id, title);
+  const design = buildSeedDesign(scratch.id, title);
 
   return await createScratchDesignFrom(workspaceId, {
     design,

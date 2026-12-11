@@ -3,7 +3,7 @@ import {
   DesignIntegrityError,
   findIntegrityProblems,
 } from "kzkt/design/integrity";
-import { createSeedDesign } from "kzkt/design/new-design";
+import { buildSeedDesign } from "kzkt/design/new-design";
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
@@ -36,7 +36,7 @@ describe("a design entering the system", () => {
     // The regression guard for the bug that motivated this module: the seed
     // design named `client`, the registry declares `traffic.client`, and every
     // test passed because nothing resolved component ids.
-    expect(problems(createSeedDesign(() => crypto.randomUUID()))).toEqual([]);
+    expect(problems(buildSeedDesign(() => crypto.randomUUID()))).toEqual([]);
   });
 
   it("accepts a well-formed design", () => {

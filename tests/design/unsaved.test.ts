@@ -1,4 +1,4 @@
-import { createSeedDesign } from "kzkt/design/new-design";
+import { buildSeedDesign } from "kzkt/design/new-design";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -49,7 +49,7 @@ const counter = (): (() => string) => {
 const WORKLOAD: WorkloadInput = { rps: 250, segments: [] };
 
 const brandNew = (title: string) => ({
-  design: createSeedDesign(counter(), title),
+  design: buildSeedDesign(counter(), title),
   workload: WORKLOAD,
 });
 

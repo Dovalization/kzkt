@@ -1,11 +1,11 @@
 import { toCanonicalDesignForm } from "kzkt/design/canonical-form";
-import { createSeedDesign } from "kzkt/design/new-design";
+import { buildSeedDesign } from "kzkt/design/new-design";
 import { describe, expect, it } from "vitest";
 
 import type { Design } from "kzkt/design/design";
 
 const designWith = (overrides: Partial<Design>): Design => ({
-  ...createSeedDesign(() => crypto.randomUUID(), "Fixed"),
+  ...buildSeedDesign(() => crypto.randomUUID(), "Fixed"),
   ...overrides,
 });
 
@@ -74,13 +74,13 @@ describe("a new design", () => {
     // to name a component that does not exist: the test copied the value out of
     // the code instead of out of the registry. `tests/design-integrity.test.ts`
     // is the one that checks it resolves.
-    const design = createSeedDesign(() => crypto.randomUUID());
+    const design = buildSeedDesign(() => crypto.randomUUID());
     expect(design.nodes).toHaveLength(1);
     expect(design.nodes[0]?.component).toBe("traffic.client");
   });
 
   it("leaves params absent rather than empty, because storage is sparse", () => {
-    expect(createSeedDesign(() => crypto.randomUUID()).nodes[0]).not.toHaveProperty("params");
+    expect(buildSeedDesign(() => crypto.randomUUID()).nodes[0]).not.toHaveProperty("params");
   });
 
   /**
@@ -90,8 +90,8 @@ describe("a new design", () => {
    * two designs built from the seed and then merged would otherwise collide.
    */
   it("mints a fresh node id each time", () => {
-    expect(createSeedDesign(() => crypto.randomUUID()).nodes[0]?.id).not.toBe(
-      createSeedDesign(() => crypto.randomUUID()).nodes[0]?.id,
+    expect(buildSeedDesign(() => crypto.randomUUID()).nodes[0]?.id).not.toBe(
+      buildSeedDesign(() => crypto.randomUUID()).nodes[0]?.id,
     );
   });
 });

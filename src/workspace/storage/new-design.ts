@@ -3,7 +3,7 @@ import "client-only";
 import { toDesignName } from "kzkt/design/format/discover";
 import { toDesignDocument } from "kzkt/design/format/document";
 import { toDesignText } from "kzkt/design/format/text";
-import { createSeedDesign } from "kzkt/design/new-design";
+import { buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
 import { type RepositoryOrigin, toRepositoryId } from "@/workspace/repository";
@@ -46,7 +46,7 @@ export const createDesignInRepository = async ({
   // Clones when this browser has never seen it, and does nothing when it has.
   await openWorkingCopy(workspaceId, repositoryId, origin, branch);
 
-  const design = createSeedDesign(() => crypto.randomUUID(), title.trim() || "Untitled design");
+  const design = buildSeedDesign(() => crypto.randomUUID(), title.trim() || "Untitled design");
   const workload = buildDefaultWorkload(design.nodes[0]?.id ?? "any");
 
   await writeFile(

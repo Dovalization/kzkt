@@ -2,7 +2,7 @@ import { toCanonicalDesignForm, toCanonicalJson } from "kzkt/design/canonical-fo
 import { Edge, NodeInstance } from "kzkt/design/design";
 import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { FormatError } from "kzkt/design/format/errors";
-import { createScenarioSeedDesign, createSeedDesign } from "kzkt/design/new-design";
+import { buildSeedDesign, createScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadScenarioRegistry } from "kzkt/registry/loader";
 import { WorkloadInput } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
@@ -32,7 +32,7 @@ import type { DesignDocument } from "kzkt/design/format/document";
 
 /** Every design the corpus can produce, plus one built to use every field. */
 const corpusDesigns = (): { name: string; design: Design }[] => [
-  { name: "a seed design", design: createSeedDesign(() => "seed-node") },
+  { name: "a seed design", design: buildSeedDesign(() => "seed-node") },
   ...[...loadScenarioRegistry().values()].map((scenario) => ({
     name: `the ${scenario.id} starter`,
     design: createScenarioSeedDesign(scenario),
@@ -184,7 +184,7 @@ describe("the document's shape", () => {
 
 describe("the layout section", () => {
   it("is absent when the design has no layout, which is invariant 5 as a key you can not-have", () => {
-    expect(toDesignDocument(createSeedDesign(() => "n"))).not.toHaveProperty("layout");
+    expect(toDesignDocument(buildSeedDesign(() => "n"))).not.toHaveProperty("layout");
   });
 
   it("keeps the renderer's own keys, sorted after the ones it declares", () => {

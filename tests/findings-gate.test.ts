@@ -1,4 +1,4 @@
-import { createScenarioSeedDesign, createSeedDesign } from "kzkt/design/new-design";
+import { buildSeedDesign, createScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadScenarioRegistry } from "kzkt/registry/loader";
 import { shouldWithholdFindings } from "kzkt/scenario/findings-gate";
 import { describe, expect, it } from "vitest";
@@ -34,7 +34,7 @@ describe("withholding findings", () => {
   it("says nothing about a draft", () => {
     expect(
       shouldWithholdFindings(
-        createSeedDesign(() => "id"),
+        buildSeedDesign(() => "id"),
         false,
       ),
     ).toBe(false);

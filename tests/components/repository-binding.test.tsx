@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 
 import { toDesignDocument } from "kzkt/design/format/document";
 import { toDesignText } from "kzkt/design/format/text";
-import { createSeedDesign } from "kzkt/design/new-design";
+import { buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -169,7 +169,7 @@ const remoteMovesTo = async (
  * rather than asserting it.
  */
 const bound = async () => {
-  const design = createSeedDesign(() => crypto.randomUUID());
+  const design = buildSeedDesign(() => crypto.randomUUID());
   const nodeId = design.nodes[0]?.id ?? "";
   const workload = buildDefaultWorkload(nodeId);
   const store = createDesignStore(design, workload);
@@ -373,7 +373,7 @@ describe("reopening a design that has uncommitted work", () => {
     first.binding.stop();
 
     const reopened = createDesignStore(
-      createSeedDesign(() => crypto.randomUUID()),
+      buildSeedDesign(() => crypto.randomUUID()),
       buildDefaultWorkload(nodeId),
     );
     const seen: LocalRepositorySnapshot[] = [];
@@ -662,7 +662,7 @@ describe("when the remote has moved", () => {
      * A dirty tree is the case that still refuses — see `ensureOnBranch`.
      */
     const reopened = createDesignStore(
-      createSeedDesign(() => crypto.randomUUID()),
+      buildSeedDesign(() => crypto.randomUUID()),
       buildDefaultWorkload(first.nodeId),
     );
     const seen: LocalRepositorySnapshot[] = [];
@@ -715,7 +715,7 @@ describe("when the remote has moved", () => {
     );
 
     const reopened = createDesignStore(
-      createSeedDesign(() => crypto.randomUUID()),
+      buildSeedDesign(() => crypto.randomUUID()),
       buildDefaultWorkload(first.nodeId),
     );
     const binding = bindRepository(

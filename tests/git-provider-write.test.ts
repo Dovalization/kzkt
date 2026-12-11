@@ -1,7 +1,7 @@
 import { isDesignPath, toDesignName, toDesignPath } from "kzkt/design/format/discover";
 import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText, toDesignText } from "kzkt/design/format/text";
-import { createSeedDesign } from "kzkt/design/new-design";
+import { buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
@@ -21,13 +21,13 @@ describe("what a design becomes on the way into a commit", () => {
 
   /**
    * A seed design has NO layout, which the first draft of this file got wrong
-   * and the test caught: `createSeedDesign` only carries one when a starter
+   * and the test caught: `buildSeedDesign` only carries one when a starter
    * states it, so nodes fall to a computed position and nothing is written
    * down. It is still a fixture worth having — a design with no layout is
    * complete (invariant 5), and the file it produces has to say so by omitting
    * the key rather than by writing an empty one.
    */
-  const seeded = createSeedDesign(() => "00000000-0000-4000-8000-000000000000", "A design");
+  const seeded = buildSeedDesign(() => "00000000-0000-4000-8000-000000000000", "A design");
   const design = {
     ...seeded,
     layout: Object.fromEntries(seeded.nodes.map((node) => [node.id, { x: 0, y: 0 }])),

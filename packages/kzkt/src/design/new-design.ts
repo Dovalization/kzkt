@@ -18,7 +18,7 @@ export { SCENARIO_ENTRY_NODE_ID };
  * `idFactory` is a parameter rather than a `crypto.randomUUID()` call in here,
  * because invariant 1 forbids unseeded randomness in this context.
  */
-export function createSeedDesign(idFactory: () => string, title = "Untitled design"): Design {
+export function buildSeedDesign(idFactory: () => string, title = "Untitled design"): Design {
   return {
     schema: "sdc/design@1",
     title,
@@ -37,7 +37,7 @@ export function createSeedDesign(idFactory: () => string, title = "Untitled desi
 
 /**
  * The lone entry node, for a scenario that states a problem and no system. Its
- * id is FIXED where `createSeedDesign`'s is minted, because a `Scenario`'s
+ * id is FIXED where `buildSeedDesign`'s is minted, because a `Scenario`'s
  * `workload.segments[].source` is written ahead of any design answering it.
  */
 const buildLoneEntryNode = (): Design["nodes"] => [
@@ -46,7 +46,7 @@ const buildLoneEntryNode = (): Design["nodes"] => [
 
 /**
  * A new design seeded from a `Scenario` rather than from nothing. Deliberately
- * a second function rather than `createSeedDesign` with a flag —
+ * a second function rather than `buildSeedDesign` with a flag —
  * Phase 4 has why.
  *
  * A scenario may ship a `starter`, and then the board opens on a system that
@@ -54,7 +54,7 @@ const buildLoneEntryNode = (): Design["nodes"] => [
  * `layout` rides along when the starter states it, and unpositioned nodes fall
  * back to a row.
  *
- * No `idFactory`, unlike `createSeedDesign` — every id in here is fixed. The
+ * No `idFactory`, unlike `buildSeedDesign` — every id in here is fixed. The
  * starter's node ids come from the scenario's own YAML and the lone entry
  * node's is `SCENARIO_ENTRY_NODE_ID`; the document's own id went with Phase 19.
  * So this function is a pure projection of the scenario, and two calls on one
@@ -126,7 +126,7 @@ export const buildNewDesignFrom = (
   request: NewDesign,
   idFactory: () => string,
 ): DesignAndWorkload => {
-  const design = createSeedDesign(idFactory, request.title.trim());
+  const design = buildSeedDesign(idFactory, request.title.trim());
 
   return {
     design,

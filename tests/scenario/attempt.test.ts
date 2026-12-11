@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 
-import { createSeedDesign } from "kzkt/design/new-design";
+import { buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
@@ -27,7 +27,7 @@ const SCENARIO = "checkout.fan-out";
 const freshAccount = (): string =>
   (expect.getState().currentTestName ?? "unnamed").replace(/[^a-z0-9]+/gi, "-");
 
-const seed = (title: string): Design => createSeedDesign(() => crypto.randomUUID(), title);
+const seed = (title: string): Design => buildSeedDesign(() => crypto.randomUUID(), title);
 
 const scaledTo = (design: Design, replicas: number): Design => ({
   ...design,

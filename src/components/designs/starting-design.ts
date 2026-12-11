@@ -1,4 +1,4 @@
-import { createSeedDesign, createStarterDesign } from "kzkt/design/new-design";
+import { buildSeedDesign, createStarterDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
 import { drawDesignName, freeName, titleFromName } from "@/design/design-name";
@@ -35,7 +35,7 @@ export const startingDesign = ({
 }: StartingDesignInput): StartingDesign => {
   if (starter === undefined) {
     const name = drawDesignName(drawRandom, isTaken);
-    const design = createSeedDesign(newId, titleFromName(name));
+    const design = buildSeedDesign(newId, titleFromName(name));
     return { name, design, workload: buildDefaultWorkload(design.nodes[0]?.id ?? "any") };
   }
 

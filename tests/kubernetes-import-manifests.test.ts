@@ -14,7 +14,7 @@ import type { Design, NodeInstance } from "kzkt/design/design";
 /**
  * `importManifests`, Phase 8 step 3. The property that matters most
  * throughout is invariant 6: whatever this produces has to run, without
- * edits, the same way `createSeedDesign`'s output always has — so most cases
+ * edits, the same way `buildSeedDesign`'s output always has — so most cases
  * here solve the result rather than only inspecting its shape.
  */
 

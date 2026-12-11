@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createSeedDesign } from "kzkt/design/new-design";
+import { buildSeedDesign } from "kzkt/design/new-design";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
@@ -99,7 +99,7 @@ describe("submitting a scenario", () => {
   it("says nothing about attempts on a plain design", () => {
     render(
       <CanvasProviders
-        scene={{ name: "design", design: { id: "x", design: createSeedDesign(() => "x") } }}
+        scene={{ name: "design", design: { id: "x", design: buildSeedDesign(() => "x") } }}
       >
         <ScenarioLog />
       </CanvasProviders>,

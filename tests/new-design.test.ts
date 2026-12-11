@@ -1,6 +1,6 @@
 import {
+  buildSeedDesign,
   createScenarioSeedDesign,
-  createSeedDesign,
   SCENARIO_ENTRY_NODE_ID,
 } from "kzkt/design/new-design";
 import { describe, expect, it } from "vitest";
@@ -36,9 +36,9 @@ const SCENARIO: Scenario = {
   slos: [{ metric: "p99", op: "<=", value: 200, unit: "ms" }],
 };
 
-describe("createSeedDesign", () => {
+describe("buildSeedDesign", () => {
   it("mints the entry node's id from the factory, and nothing else", () => {
-    const design = createSeedDesign(() => "node-id");
+    const design = buildSeedDesign(() => "node-id");
 
     expect(design.nodes).toHaveLength(1);
     expect(design.nodes[0]?.id).toBe("node-id");

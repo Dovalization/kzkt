@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
-import { createSeedDesign } from "kzkt/design/new-design";
+import { buildSeedDesign } from "kzkt/design/new-design";
 import { useStore } from "zustand";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
@@ -38,7 +38,7 @@ function TriggerDispatch({ nodeId }: { nodeId: string }) {
 }
 
 const mount = (readOnly: boolean) => {
-  const design = createSeedDesign(() => crypto.randomUUID());
+  const design = buildSeedDesign(() => crypto.randomUUID());
   const nodeId = design.nodes[0]?.id;
   if (!nodeId) throw new Error("the seed design should have a node");
 
@@ -94,7 +94,7 @@ describe("an unsaved design", () => {
   });
 
   const mountUnsaved = () => {
-    const design = createSeedDesign(() => crypto.randomUUID(), "Brave otter");
+    const design = buildSeedDesign(() => crypto.randomUUID(), "Brave otter");
     const nodeId = design.nodes[0]?.id;
     if (!nodeId) throw new Error("the seed design should have a node");
 
@@ -185,7 +185,7 @@ describe("a visitor's scenario attempt", () => {
   });
 
   it("opens where the tab left it", async () => {
-    const design = createSeedDesign(() => crypto.randomUUID(), "Where the tab left it");
+    const design = buildSeedDesign(() => crypto.randomUUID(), "Where the tab left it");
     writeUnsavedAttempt(window.sessionStorage, FIXTURE_SCENARIO_ID, {
       design,
       workload: undefined,
