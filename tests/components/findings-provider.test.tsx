@@ -51,7 +51,7 @@ const mount = (scene: CanvasScene) =>
 const firedFindings = () => screen.getByTestId("findings").textContent ?? "";
 
 describe("findings reaching a consumer", () => {
-  it.each<AttemptHome>([{ kind: "account", accountId: "test-account" }, { kind: "unsaved" }])(
+  it.each<AttemptHome>([{ kind: "account", accountId: "test-account" }, { kind: "visitor" }])(
     "says nothing while a scenario is unsubmitted, for an attempt kept by $kind",
     (attempt) => {
       mount({ name: "scenario", scenarioId: SCENARIO_ID, attempt });

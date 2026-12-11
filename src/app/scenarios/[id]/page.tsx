@@ -31,9 +31,9 @@ export async function generateMetadata({ params }: ScenarioPageProps): Promise<M
 /**
  * A scenario, opened as a canvas, for an account or a visitor (ADR-046).
  *
- * The session decides only where the attempt is kept: an account's in this browser, keyed by
- * account and scenario (`scenario/storage/attempt.ts`), and a visitor's in the tab. The
- * SUBMISSION does not persist: the gate closes again on reopen.
+ * Every attempt is kept in the store this browser shares (ADR-047). The session decides only
+ * whether an account's attempt from before then is copied there first
+ * (`scenario/storage/attempt.ts`). The SUBMISSION does not persist: the gate closes again on reopen.
  *
  * Only the id crosses to the client — the registry is bundled there too
  * (invariant 12), so `DesignProvider` looks the scenario up rather than having
@@ -46,7 +46,7 @@ export default async function ScenarioPage({ params }: ScenarioPageProps) {
   const { id } = parsed.data;
 
   const accountId = (await currentUser())?.id;
-  const attempt: AttemptHome = accountId ? { kind: "account", accountId } : { kind: "unsaved" };
+  const attempt: AttemptHome = accountId ? { kind: "account", accountId } : { kind: "visitor" };
 
   const exampleHref = sceneHref.newDesign(id);
   const actions = (

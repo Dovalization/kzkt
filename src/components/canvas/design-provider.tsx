@@ -10,9 +10,8 @@ import { useStore } from "zustand";
 import { toast } from "@/components/ui/toast";
 import { writeUnsavedDesign } from "@/design/storage/unsaved";
 import { createDesignStore, type DesignStore, type DesignStoreState } from "@/design/store";
-import { readAttempt, writeAttempt } from "@/scenario/storage/attempt";
+import { ensureAccountAttemptCopied, readAttempt, writeAttempt } from "@/scenario/storage/attempt";
 import { type AutosaveDocument, startAutosave } from "@/scenario/storage/autosave";
-import { readUnsavedAttempt, writeUnsavedAttempt } from "@/scenario/storage/unsaved-attempt";
 import { env } from "@/shared/infra/env";
 
 import { components, scenarios } from "./registry";
@@ -291,19 +290,19 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
   }, [store, scene]);
 
   /**
-   * Where somebody left this scenario, read once on mount: an account's from this browser, a
-   * visitor's from the tab. `"design"` scenes don't need this at all — the server already sent
-   * the document as `scene.design`.
+   * Where this browser left this scenario, read once on mount, after an account's attempt from
+   * before ADR-047 is copied to the shared store. `"design"` scenes don't need this at all.
    */
   useEffect(() => {
     if (scene.name !== "scenario") return;
 
     const { scenarioId, attempt: home } = scene;
     const active = { current: true };
-    const read =
+    const copied =
       home.kind === "account"
-        ? readAttempt(home.accountId, scenarioId)
-        : Promise.resolve(readUnsavedAttempt(window.sessionStorage, scenarioId));
+        ? ensureAccountAttemptCopied(home.accountId, scenarioId).catch(() => undefined)
+        : Promise.resolve();
+    const read = copied.then(() => readAttempt(scenarioId));
 
     void read.then((attempt) => {
       if (!active.current || attempt === undefined) return;
@@ -321,8 +320,8 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
    * Where a document goes as it changes.
    *
    * A `"design"` scene in a repository binds to it: edits land in a working tree and
-   * a commit happens when somebody asks, with no timer anywhere. A visitor's design or
-   * attempt writes to the tab, and an account's attempt to this browser, all debounced.
+   * a commit happens when somebody asks, with no timer anywhere. A design in the tab writes to the
+   * tab, and every attempt to the store this browser shares, both debounced.
    *
    * **There used to be a third**, and it was the reason `startAutosave` existed:
    * a named design in Postgres, saved on a debounce through a Server Action.
@@ -382,10 +381,7 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
       unsavedName !== undefined
         ? (document: AutosaveDocument) =>
             writeUnsavedDesign(window.sessionStorage, unsavedName, document)
-        : scene.name === "scenario" && scene.attempt.kind === "unsaved"
-          ? (document: AutosaveDocument) =>
-              writeUnsavedAttempt(window.sessionStorage, scene.scenarioId, document)
-          : undefined;
+        : undefined;
 
     if (writeToTab) {
       // A full tab refuses every write after the first, so it is said once, not twice a second.
@@ -400,9 +396,8 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
       });
     }
 
-    if (scene.name === "scenario" && scene.attempt.kind === "account") {
+    if (scene.name === "scenario") {
       const { scenarioId } = scene;
-      const { accountId } = scene.attempt;
       /*
        * No log: an attempt is scratch state, not a document with a record
        * (Phase 16). The debounce survives the move off Postgres
@@ -411,7 +406,7 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
        * a write per pointer frame wherever it lands.
        */
       return startAutosave(store, (document) =>
-        writeAttempt(accountId, scenarioId, {
+        writeAttempt(scenarioId, {
           design: document.design,
           workload: document.workload,
         }),

@@ -5,8 +5,8 @@ import { DESIGN_FILES, emptyWorkspace, expectEmptyWorkspace, waitForBoard } from
 import type { Page } from "@playwright/test";
 
 /**
- * A scenario and an import with no account. A visitor's attempt is kept in the tab (ADR-046), and
- * a visitor's import goes to the store this browser shares, as a visitor's design does (ADR-047).
+ * A scenario and an import with no account. A visitor's attempt and import go to the store this
+ * browser shares, as a visitor's design does (ADR-047).
  */
 
 const SCENARIO = "/scenarios/checkout.fan-out";
@@ -24,6 +24,14 @@ const addReplicas = (page: Page, count: number): Promise<void> =>
       .getState()
       .dispatch({ op: "setReplicas", nodeId: node.id, replicas: node.replicas + extra }, "scale");
   }, count);
+
+/** Whether the page would ask before it goes, which it does while a write is pending. */
+const isWritePending = (page: Page): Promise<boolean> =>
+  page.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
 
 const importDesignFile = async (page: Page): Promise<void> => {
   await page.goto("/designs/import");
@@ -53,7 +61,7 @@ test.describe("a visitor", () => {
     await expect(page.getByText("Issues are hidden in a scenario")).toBeVisible();
   });
 
-  test("keeps an attempt across a reload, and a new tab gets the starter", async ({
+  test("keeps an attempt across a reload once it is written, and another tab opens it", async ({
     page,
     context,
   }) => {
@@ -62,6 +70,8 @@ test.describe("a visitor", () => {
     const before = (await firstNodeReplicas(page)) ?? 0;
 
     await addReplicas(page, 2);
+    expect(await isWritePending(page)).toBe(true);
+    await expect.poll(() => isWritePending(page)).toBe(false);
     await page.reload();
     await waitForBoard(page);
     expect(await firstNodeReplicas(page)).toBe(before + 2);
@@ -69,7 +79,7 @@ test.describe("a visitor", () => {
     const other = await context.newPage();
     await other.goto(SCENARIO);
     await waitForBoard(other);
-    expect(await firstNodeReplicas(other)).toBe(before);
+    await expect.poll(() => firstNodeReplicas(other)).toBe(before + 2);
     await other.close();
   });
 

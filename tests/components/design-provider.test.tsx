@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
+import { toDesignDocument } from "kzkt/design/format/document";
+import { toDesignText } from "kzkt/design/format/text";
 import { buildSeedDesign } from "kzkt/design/new-design";
 import { useStore } from "zustand";
 
@@ -11,9 +13,11 @@ import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useDesignStore } from "@/components/canvas/design-provider";
 import { toast } from "@/components/ui/toast";
 import { readUnsavedDesign } from "@/design/storage/unsaved";
-import { readUnsavedAttempt, writeUnsavedAttempt } from "@/scenario/storage/unsaved-attempt";
+import { clearAttempt, readAttempt, writeAttempt } from "@/scenario/storage/attempt";
 
 import { FIXTURE_SCENARIO_ID } from "./scenario-fixture";
+
+import type { AttemptHome } from "@/app/scenes";
 
 /**
  * `dispatch`/`undo`/`redo`/`setWorkload` no-op on a read-only store — proven
@@ -145,10 +149,10 @@ describe("an unsaved design", () => {
   });
 });
 
-describe("a visitor's scenario attempt", () => {
-  beforeEach(() => {
+describe("a scenario attempt in the store this browser shares", () => {
+  beforeEach(async () => {
     vi.restoreAllMocks();
-    window.sessionStorage.clear();
+    await clearAttempt(FIXTURE_SCENARIO_ID);
   });
 
   function ScaleFirstNode() {
@@ -165,34 +169,56 @@ describe("a visitor's scenario attempt", () => {
     return <p>{title}</p>;
   }
 
-  const mountAttempt = () =>
+  const mountAttempt = (attempt: AttemptHome = { kind: "visitor" }) =>
     render(
-      <CanvasProviders
-        scene={{ name: "scenario", scenarioId: FIXTURE_SCENARIO_ID, attempt: { kind: "unsaved" } }}
-      >
+      <CanvasProviders scene={{ name: "scenario", scenarioId: FIXTURE_SCENARIO_ID, attempt }}>
         <ScaleFirstNode />
         <DesignTitle />
       </CanvasProviders>,
     );
 
-  it("keeps an edit in the tab, under the scenario", async () => {
+  it("keeps a visitor's edit, under the scenario", async () => {
     const { unmount } = mountAttempt();
 
     await userEvent.click(screen.getByRole("button", { name: "scale" }));
     unmount();
-    const attempt = readUnsavedAttempt(window.sessionStorage, FIXTURE_SCENARIO_ID);
-    expect(attempt?.design.nodes[0]?.replicas).toBe(7);
+
+    await waitFor(async () => {
+      expect((await readAttempt(FIXTURE_SCENARIO_ID))?.design.nodes[0]?.replicas).toBe(7);
+    });
   });
 
-  it("opens where the tab left it", async () => {
-    const design = buildSeedDesign(() => crypto.randomUUID(), "Where the tab left it");
-    writeUnsavedAttempt(window.sessionStorage, FIXTURE_SCENARIO_ID, {
-      design,
-      workload: undefined,
-    });
+  it("opens where this browser left it, for an account too", async () => {
+    const design = buildSeedDesign(() => crypto.randomUUID(), "Where this browser left it");
+    await writeAttempt(FIXTURE_SCENARIO_ID, { design, workload: undefined });
 
-    mountAttempt();
+    mountAttempt({ kind: "account", accountId: "provider-shared" });
 
-    expect(await screen.findByText("Where the tab left it")).toBeTruthy();
+    expect(await screen.findByText("Where this browser left it")).toBeTruthy();
+  });
+
+  it("opens an account's attempt from before ADR-047, copied once to the shared store", async () => {
+    const accountId = "provider-before-adr-047";
+    const design = buildSeedDesign(() => crypto.randomUUID(), "Kept by the account");
+    const { default: FS } = await import("@isomorphic-git/lightning-fs");
+    const accountFs = new FS(`kzkt-attempts-${accountId}`).promises;
+    await accountFs.writeFile(
+      `/${FIXTURE_SCENARIO_ID}.design.yaml`,
+      toDesignText(toDesignDocument(design, undefined)),
+      "utf8",
+    );
+    await accountFs.flush();
+
+    const { unmount } = mountAttempt({ kind: "account", accountId });
+    expect(await screen.findByText("Kept by the account")).toBeTruthy();
+    unmount();
+
+    // Cleared in the shared store, the attempt does not come back from the old one.
+    await clearAttempt(FIXTURE_SCENARIO_ID);
+    mountAttempt({ kind: "account", accountId });
+    // Long enough for the copy check and the read to land, which is all the mount does.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(screen.queryByText("Kept by the account")).toBeNull();
+    expect(await readAttempt(FIXTURE_SCENARIO_ID)).toBeUndefined();
   });
 });

@@ -11,27 +11,13 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 /**
  * Where somebody left a scenario, kept across a reload and nowhere else.
  *
- * **An attempt is scratch state, and this storage is what says so.** It was a
- * `Design` row keyed `(userId, scenarioId)` — Phase 26 put it there so
- * reopening a problem gave you back what you were drawing, and that is still
- * right. What went with the row is the pretence that an attempt is a document:
- * it has no commits, no branches, no remote, and no place in the workspace
- * list. The row it replaced was already described as "scratch state for a
- * scenario" by the query that excluded it from the designs list; this is the
- * storage agreeing with that sentence instead of contradicting it.
- * Phase 35
+ * **An attempt is scratch state, and this storage is what says so.** It has no
+ * commits, no branches, no remote, and no place in the workspace list. Phase 35
  *
- * **Invariant 12 permits it, on the invariant's own test** — *would this
- * storage let someone use the tool across a reload WITHOUT EVER HAVING AN
- * ACCOUNT?* `/scenarios/[id]` is behind `proxy.ts` like everything the app
- * does; the exemption it used to have went in Phase 26. So the answer is no,
- * which is the same answer the workspace got.
- *
- * **Keyed by account, not just by browser.** The decision only required that an
- * attempt not follow you to another machine, and this is narrower than that on
- * purpose: `workspaceFilesystem` is per account already, and two people sharing
- * one browser profile finding each other's practice work would be the one
- * browser store in this app that leaks across accounts.
+ * **Every attempt is in the store this browser shares** (ADR-047), for a visitor
+ * and for an account. Before ADR-047 an account kept its attempts in a store of
+ * its own. The first time an account opens a scenario, its old attempt is copied
+ * to the shared store, and the old copy stays where it was.
  */
 
 /** A design and the traffic it was being run under, as an attempt holds them. */
@@ -40,27 +26,33 @@ export interface Attempt {
   workload: WorkloadInput | undefined;
 }
 
+/** The attempts of everybody who uses this browser. */
+const SHARED_ATTEMPTS = "kzkt-shared-attempts";
+
+/** Where an account kept its attempts before ADR-047. */
+const toAccountAttempts = (accountId: string): string => `kzkt-attempts-${accountId}`;
+
 /**
- * One IndexedDB store per account, and the same one every time.
+ * One `LightningFS` per store, and the same one every time.
  *
  * `LightningFS` keys its store on the name, so two instances over one name are
  * two caches of one disk — mutually visible eventually and not predictably.
  * `workspaceFilesystem` memoises for exactly this reason and this is the same
  * hazard, not a copy of an optimisation.
  *
- * A store of its own rather than a directory inside the workspace's: a scenario
- * is not a repository, and the only thing keeping it out of the workspace list
+ * A store of its own rather than a directory inside a workspace: a scenario is
+ * not a repository, and the only thing keeping it out of the workspace list
  * would be `isRepository`'s `.git` check — which is a coincidence to depend on
  * rather than a boundary.
  */
 const filesystems = new Map<string, FS>();
 
-const attemptFilesystem = (accountId: string): FS => {
-  const existing = filesystems.get(accountId);
+const attemptFilesystem = (storeName: string): FS => {
+  const existing = filesystems.get(storeName);
   if (existing !== undefined) return existing;
 
-  const filesystem = new FS(`kzkt-attempts-${accountId}`);
-  filesystems.set(accountId, filesystem);
+  const filesystem = new FS(storeName);
+  filesystems.set(storeName, filesystem);
   return filesystem;
 };
 
@@ -73,12 +65,9 @@ const attemptFilesystem = (accountId: string): FS => {
  */
 const attemptPath = (scenarioId: string): string => `/${toDesignPath(scenarioId)}`;
 
-/** What this account left this scenario at, or nothing if they never saved one. */
-export const readAttempt = async (
-  accountId: string,
-  scenarioId: string,
-): Promise<Attempt | undefined> => {
-  const text = await attemptFilesystem(accountId)
+/** Where this browser left this scenario, or nothing if nobody saved one. */
+export const readAttempt = async (scenarioId: string): Promise<Attempt | undefined> => {
+  const text = await attemptFilesystem(SHARED_ATTEMPTS)
     .promises.readFile(attemptPath(scenarioId), "utf8")
     .catch(() => undefined);
   if (typeof text !== "string") return undefined;
@@ -94,22 +83,57 @@ export const readAttempt = async (
   }
 };
 
-/** Record where this account has got to. Overwrites; there is no history here. */
-export const writeAttempt = async (
-  accountId: string,
-  scenarioId: string,
-  attempt: Attempt,
-): Promise<void> => {
+/** Record where this browser has got to. Overwrites; there is no history here. */
+export const writeAttempt = async (scenarioId: string, attempt: Attempt): Promise<void> => {
   const text = toDesignText(toDesignDocument(attempt.design, attempt.workload));
-  const fs = attemptFilesystem(accountId).promises;
+  const fs = attemptFilesystem(SHARED_ATTEMPTS).promises;
   await fs.writeFile(attemptPath(scenarioId), text, "utf8");
   // The index goes to disk 500 ms after a write unless asked; `flushWorkspace` says why.
   await fs.flush();
 };
 
 /** Forget it, for somebody starting the problem again from its own starter. */
-export const clearAttempt = async (accountId: string, scenarioId: string): Promise<void> => {
-  const fs = attemptFilesystem(accountId).promises;
+export const clearAttempt = async (scenarioId: string): Promise<void> => {
+  const fs = attemptFilesystem(SHARED_ATTEMPTS).promises;
   await fs.unlink(attemptPath(scenarioId)).catch(() => undefined);
   await fs.flush();
+};
+
+const isPresent = (fs: FS["promises"], path: string): Promise<boolean> =>
+  fs.stat(path).then(
+    () => true,
+    () => false,
+  );
+
+/**
+ * Copy the attempt an account kept before ADR-047 to the shared store, once per scenario.
+ *
+ * The copy never writes over an attempt the shared store already has, and the old copy stays. A
+ * mark in the account's own store says that the copy happened, so an attempt that somebody clears
+ * later does not come back. An account with no old store gets no new one: `new FS` makes the
+ * database it names.
+ */
+export const ensureAccountAttemptCopied = async (
+  accountId: string,
+  scenarioId: string,
+): Promise<void> => {
+  const storeName = toAccountAttempts(accountId);
+  const databases = await indexedDB.databases();
+  if (!databases.some(({ name }) => name === storeName)) return;
+
+  const accountFs = attemptFilesystem(storeName).promises;
+  const copiedMark = `/${scenarioId}.copied`;
+  if (await isPresent(accountFs, copiedMark)) return;
+
+  const path = attemptPath(scenarioId);
+  const text = await accountFs.readFile(path, "utf8").catch(() => undefined);
+  if (typeof text !== "string") return;
+
+  const sharedFs = attemptFilesystem(SHARED_ATTEMPTS).promises;
+  if (!(await isPresent(sharedFs, path))) {
+    await sharedFs.writeFile(path, text, "utf8");
+    await sharedFs.flush();
+  }
+  await accountFs.writeFile(copiedMark, "", "utf8");
+  await accountFs.flush();
 };

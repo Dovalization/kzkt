@@ -167,10 +167,10 @@ export interface DesignHistorySeed {
  * bundled into the client too (invariant 12) — the provider looks it up rather
  * than having it serialised across the server boundary on every navigation.
  *
- * `attempt` says where the attempt is kept: for an account in this browser, keyed by the account
- * (`scenario/storage/attempt.ts` has why), or for a visitor in the tab (ADR-046).
+ * `attempt` says who opens it. Every attempt is in the store this browser shares (ADR-047), and an
+ * account's attempt from before then is copied there the first time (`scenario/storage/attempt.ts`).
  */
-export type AttemptHome = { kind: "account"; accountId: string } | { kind: "unsaved" };
+export type AttemptHome = { kind: "account"; accountId: string } | { kind: "visitor" };
 
 export type Scene =
   | { name: "menu" }
