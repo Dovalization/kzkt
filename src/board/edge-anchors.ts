@@ -530,17 +530,17 @@ export function resolveEdgeAttachments(
       (index) => declared[index] as Point,
     );
 
-    const walked = waypoints.reduce<{ at: Point; isHorizontal: boolean; turns: Point[] }>(
-      ({ at, isHorizontal, turns }, waypoint) => ({
+    const walked = waypoints.reduce<{ at: Point; isHorizontal: boolean; bends: Point[] }>(
+      ({ at, isHorizontal, bends }, waypoint) => ({
         at: waypoint,
         isHorizontal: !isHorizontal,
-        turns: [
-          ...turns,
+        bends: [
+          ...bends,
           isHorizontal ? { x: waypoint.x, y: at.y } : { x: at.x, y: waypoint.y },
           waypoint,
         ],
       }),
-      { at: leaving, isHorizontal: !isTopOrBottom(fromSide), turns: [] },
+      { at: leaving, isHorizontal: !isTopOrBottom(fromSide), bends: [] },
     );
 
     /*
@@ -554,7 +554,7 @@ export function resolveEdgeAttachments(
      * same corner the user drew and no spur. A bend outlives a side change now
      * (ADR-039), so the case is reachable from the board rather than only from a file.
      */
-    const corner = walked.turns.at(-2);
+    const corner = walked.bends.at(-2);
     const getAlongCoordinate = (point: Point): number => (walked.isHorizontal ? point.x : point.y);
     const isReversing =
       corner !== undefined &&
@@ -563,7 +563,7 @@ export function resolveEdgeAttachments(
     const isClosingOnFreeAxis = walked.isHorizontal !== isReversing;
 
     return [
-      ...walked.turns,
+      ...walked.bends,
       isClosingOnFreeAxis ? { x: arriving.x, y: walked.at.y } : { x: walked.at.x, y: arriving.y },
     ];
   };
@@ -819,11 +819,11 @@ const getClearBends = (
     boxes.reduce((total, box) => total + getOverlapAlong(from, to, box), 0);
 
   const buildCoverage = (
-    turns: Point[],
+    bends: Point[],
     nearCards: readonly WorldRect[],
     nearExtents: readonly WorldRect[],
   ): Coverage =>
-    [leaving, ...turns, arriving].reduce<Coverage>(
+    [leaving, ...bends, arriving].reduce<Coverage>(
       (total, point, index, path) => {
         const previous = path[index - 1];
         if (!previous) return total;
@@ -919,9 +919,9 @@ const getClearBends = (
   const nearCards = obstacles.filter(overlapsBounds);
   const nearExtents = bands.filter(overlapsBounds);
 
-  const scored = routes.map((turns) => ({
-    turns,
-    covered: buildCoverage(turns, nearCards, nearExtents),
+  const scored = routes.map((bends) => ({
+    bends,
+    covered: buildCoverage(bends, nearCards, nearExtents),
   }));
 
   // Strictly better, so a tie keeps the earlier candidate — which is what puts
@@ -930,7 +930,7 @@ const getClearBends = (
     isBetterThan(candidate.covered, winner.covered) ? candidate : winner,
   );
 
-  return best.turns;
+  return best.bends;
 };
 
 /**

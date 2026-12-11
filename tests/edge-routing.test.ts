@@ -152,10 +152,10 @@ describe("routing around the cards", () => {
      */
     const clear = { a: { x: 0, y: 0 }, b: { x: 600, y: 240 } };
     const path = pathBetween(clear);
-    const turns = path.slice(2, -2);
+    const bends = path.slice(2, -2);
 
-    expect(turns).toHaveLength(2);
-    expect(turns[0]?.x).toBe(turns[1]?.x);
+    expect(bends).toHaveLength(2);
+    expect(bends[0]?.x).toBe(bends[1]?.x);
   });
 });
 

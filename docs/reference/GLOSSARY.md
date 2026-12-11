@@ -701,7 +701,6 @@ The column "Plan" has the meaning that it has in the Registry section.
 | "fixed the edge", the undo label                                                            | "moved an edge end"                                                   | 7    |
 | "dissolved", the undo label                                                                 | "ungrouped"                                                           | 7    |
 | "shedAbove", in the text of the status "shedding"                                           | "shed threshold"                                                      | 7    |
-| "turns", for the bends of a path                                                            | `bends`                                                               | 8    |
 | `anchors`                                                                                   | `attachments`                                                         | 8    |
 | "anchor", in `PendingEnd`                                                                   | `fixedEnd`                                                            | 8    |
 | `anchorNode`, `anchorSide`                                                                  | `fixedEndNodeId`, `fixedEndSide`                                      | 8    |
