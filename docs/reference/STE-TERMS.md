@@ -53,24 +53,19 @@ Terms specific to this project. Each has one meaning.
 | board's (the board's) | An end whose side and port the board chose. The board can choose again when that card moves.                                                                       |
 | bug                   | A fault in the app or the CLI: it does not do what its text says. A known error of the solver model is a defect, as `docs/reference/MODEL.md` says.                |
 | carry                 | The gesture that moves a selection of cards as one. Noun and verb.                                                                                                 |
-| circuit breaker       | A switch on the caller that stops requests to a failing target for a time.                                                                                         |
-| component             | One kind of node that the registry defines, for example the SQL Store.                                                                                             |
 | consumer              | A service that reads messages from a queue or an event stream.                                                                                                     |
 | coverage matrix       | A table that says which audit design uses each component, rule and edge setting.                                                                                   |
 | decision maker        | The persona who chooses between two or more designs of their own system before the team builds one. Not the product owner.                                         |
 | decision pair         | Two designs of one system that differ only in the part under decision.                                                                                             |
-| derivation            | The record that says how the solver got one number: the equation, its terms and the edges that contributed.                                                        |
 | dot                   | The mark a card shows for one port while an edge is in the air.                                                                                                    |
 | end                   | One of the two attachment points of an edge: `from` or `to`.                                                                                                       |
 | event simulation      | A simulation with a clock that checks the solver on a small design. It is a test instrument, and it is not a part of the product. Do not shorten it to simulation. |
-| fallback              | What a caller returns when a request fails: a stale value, a default value, or nothing.                                                                            |
 | fan-out               | The number of downstream requests that one inbound request causes.                                                                                                 |
 | filler design         | The design file that uses each component, rule and edge setting that the other audit systems do not use.                                                           |
 | finding               | The result that a rule reports on a node or an edge. Not an observation of an audit.                                                                               |
 | fix preview           | The dialog that shows what the fix of a rule changes, and the figures that it moves, before the user applies it.                                                   |
 | floating              | The draw.io word for an end that the board places again after each change, with nothing stored. Adjective only.                                                    |
 | frame time            | The time between two images that the canvas draws.                                                                                                                 |
-| headroom              | How far the traffic can increase before the first node saturates, as a traffic multiplier.                                                                         |
 | journey               | One goal of one persona, from the first action to the result, written as a sequence of stories.                                                                    |
 | legend                | The panel behind the help button of the board. It explains the status colours and lists some shortcuts.                                                            |
 | managed service       | A service that a provider runs, for example S3 or SNS. The user does not choose its machines.                                                                      |
@@ -93,10 +88,8 @@ Terms specific to this project. Each has one meaning.
 | reader                | A program that parses a design file, as `FORMAT.md` defines it. Not the person at the board.                                                                       |
 | registry              | The components, rules and scenarios that the kzkt package ships as YAML files.                                                                                     |
 | request type          | One kind of request in a workload, with its own share of the traffic or its own fixed rate. `MODEL.md` calls it a segment.                                         |
-| retry budget          | The most extra load that retries can add, as a fraction of the load with no retries.                                                                               |
 | reviewer              | The persona who approves or rejects a change to a design in a pull request.                                                                                        |
 | route                 | The record that says how an edge is drawn: its two ends and its bends.                                                                                             |
-| rule                  | A check in the registry. It reports a finding on a node or an edge when its condition is true.                                                                     |
 | rung                  | One traffic multiplier on the ladder that "What breaks first?" solves: 1, 1.5, 2, 3, 4, 6, 8, 12 and 16.                                                           |
 | sidecar               | A part of the design file that the solver does not read: `layout` and `routes`.                                                                                    |
 | splice                | The gesture that puts a new card on an existing edge and makes two edges of it. Noun and verb.                                                                     |
@@ -110,7 +103,6 @@ Terms specific to this project. Each has one meaning.
 | undo                  | The command that reverts the last edit. Noun only.                                                                                                                 |
 | user                  | A person who uses the board. Not a program, and not one named person.                                                                                              |
 | waypoint              | One point in `via`. The drawn edge goes through it.                                                                                                                |
-| workload              | The traffic that a solve runs against. It is not part of the design.                                                                                               |
 | yours                 | An end whose port the user chose. The board does not choose it again.                                                                                              |
 
 **How to add a row.** Give the term, then one sentence that says what it means. If you
