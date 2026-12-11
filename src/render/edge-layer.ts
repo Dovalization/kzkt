@@ -787,6 +787,9 @@ export const buildEdgeBadges = (
   });
 };
 
+/** The opacity of a badge disc and of the ring around it. */
+const EDGE_BADGE_ALPHA = 0.95;
+
 /**
  * The disc that says a rule fired on this edge.
  *
@@ -821,11 +824,11 @@ const renderEdgeBadge = (
 ): void => {
   graphics
     .circle(centre.x, centre.y, Math.max(3.5, EDGE_BADGE_RADIUS * scale))
-    .fill({ color: colour, alpha: 0.95 })
+    .fill({ color: colour, alpha: EDGE_BADGE_ALPHA })
     // Ringed in the FIELD colour, not the edge's: the ring is what separates the
     // disc from the line running under it, and it is the same trick the status
     // badges use to sit in a row without reading as one blob.
-    .stroke({ color: PALETTE.field, width: Math.max(0.8, 1.6 * scale), alpha: 0.95 });
+    .stroke({ color: PALETTE.field, width: Math.max(0.8, 1.6 * scale), alpha: EDGE_BADGE_ALPHA });
 };
 
 /**
