@@ -377,25 +377,6 @@
       "computeClosedNetworkRps": 1,
       "computePoolWait": 1
     },
-    "packages/kzkt/src/simulation/solver/correctly-rounded.ts": {
-      "bitLength": 1,
-      "decided": 1,
-      "exactExp": 1,
-      "exactLog": 1,
-      "exactOrMidpointPower": 1,
-      "exactParts": 1,
-      "exactPow": 1,
-      "exactRoot": 1,
-      "integerPowerFast": 1,
-      "integerSquareRoot": 1,
-      "nearestDouble": 1,
-      "oddPart": 1,
-      "powerOfTwo": 1,
-      "powerOfTwoPower": 1,
-      "roundedIfCertain": 1,
-      "seriesSum": 1,
-      "signed": 1
-    },
     "packages/kzkt/src/simulation/solver/edge.ts": {
       "unbudgetedMultiplier": 1
     },
