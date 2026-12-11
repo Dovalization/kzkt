@@ -496,7 +496,6 @@
       "chargedForUtilisation": 1,
       "computeContendedShareOfMean": 1,
       "contendedShare": 1,
-      "declaredOverrides": 1,
       "knownStretchRatio": 1,
       "nextScaleAt": 1,
       "nodeLatencyMs": 1,

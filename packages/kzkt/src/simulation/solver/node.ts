@@ -144,7 +144,7 @@ export function resolveCapacity(
  * match the param's own kind — stale or malformed design data — is treated as
  * absent, not thrown; `solve()` doesn't get to refuse a design (invariant 6).
  */
-const declaredOverrides = (
+const buildDeclaredOverrides = (
   node: NodeInstance,
   component: ComponentDefinition,
 ): Map<SolverField, number> => {
@@ -166,7 +166,7 @@ const overriddenCapacity = (
   node: NodeInstance,
   component: ComponentDefinition,
 ): DeclaredCapacity => {
-  const overrides = declaredOverrides(node, component);
+  const overrides = buildDeclaredOverrides(node, component);
 
   return [...overrides].reduce(
     (capacity, [field, value]) =>
