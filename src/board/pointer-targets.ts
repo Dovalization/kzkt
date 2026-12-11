@@ -31,7 +31,7 @@ const asked = { scale: SHIPPED };
  * How much to multiply a target by. Called on the pointer path and per drawn mark, so it
  * is a bare read rather than anything that allocates.
  */
-export const targetScale = (): number => asked.scale;
+export const getTargetScale = (): number => asked.scale;
 
 /**
  * Turn the targets up, or back to the shipped size.

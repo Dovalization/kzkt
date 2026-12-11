@@ -10,7 +10,7 @@ import { groupBounds, placedNodes, resolvePositions } from "./layout";
 import { statusBadgeGroups } from "./node-badges";
 import { drawnNodeBounds, statusBadgeGroupBounds } from "./node-frame";
 import { containsPoint, stepperLayout } from "./node-geometry";
-import { targetScale } from "./pointer-targets";
+import { getTargetScale } from "./pointer-targets";
 import { outPortKey, PORT_RADIUS } from "./port-geometry";
 
 import type { EdgeEndpoint } from "./edge-geometry";
@@ -677,14 +677,14 @@ export const nearestCandidate = <T extends { side: EdgeSide; point: Point }>(
 const CANDIDATE_REACH = 11;
 
 export const candidateReach = (projector: Projector, world: Point): number =>
-  Math.max(PORT_RADIUS, CANDIDATE_REACH / projector.scaleAt(world)) * targetScale();
+  Math.max(PORT_RADIUS, CANDIDATE_REACH / projector.scaleAt(world)) * getTargetScale();
 
 /** Half the target of a dot that starts an edge, in screen pixels: a 32 px square. */
 const START_REACH = 16;
 
 /** How far from a dot a press still starts an edge, in world units at that point. */
 export const startReach = (projector: Projector, world: Point): number =>
-  Math.max(PORT_RADIUS, START_REACH / projector.scaleAt(world)) * targetScale();
+  Math.max(PORT_RADIUS, START_REACH / projector.scaleAt(world)) * getTargetScale();
 
 const candidateBounds = (point: Point, reach: number): WorldRect => ({
   minX: point.x - reach,
@@ -734,7 +734,7 @@ const edgeEndAt = (
 
   const near = (at: Point): boolean =>
     Math.hypot(at.x - world.x, at.y - world.y) <=
-    (END_HANDLE_REACH / projector.scaleAt(at)) * targetScale();
+    (END_HANDLE_REACH / projector.scaleAt(at)) * getTargetScale();
 
   return [...placing].reduce<Hit | undefined>((found, edgeId) => {
     if (found) return found;
@@ -769,7 +769,7 @@ const edgeBendAt = (
     const segment = handles.findIndex(
       ({ at }) =>
         Math.hypot(at.x - world.x, at.y - world.y) <=
-        (END_HANDLE_REACH / projector.scaleAt(at)) * targetScale(),
+        (END_HANDLE_REACH / projector.scaleAt(at)) * getTargetScale(),
     );
 
     const grabbed = handles[segment];

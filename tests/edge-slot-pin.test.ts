@@ -7,7 +7,7 @@ import { candidateSlots } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
 import { candidateReach, pickAt } from "@/board/picking";
-import { setTargetScale, targetScale } from "@/board/pointer-targets";
+import { getTargetScale, setTargetScale } from "@/board/pointer-targets";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { routeAfterRelease } from "@/board/release-route";
 import { alignedSlots } from "@/board/side-geometry";
@@ -272,7 +272,7 @@ describe("the targets a test can turn up", () => {
   const at = { x: 0, y: 0 };
 
   it("is the shipped size until something asks otherwise", () => {
-    expect(targetScale()).toBe(1);
+    expect(getTargetScale()).toBe(1);
   });
 
   it("grows the reach a drop is judged by", () => {
@@ -288,7 +288,7 @@ describe("the targets a test can turn up", () => {
     // like nothing had happened, which is the worst failure a debug knob can have.
     for (const asked of [0, -4, Number.NaN]) {
       setTargetScale(asked);
-      expect(targetScale()).toBe(1);
+      expect(getTargetScale()).toBe(1);
     }
   });
 });

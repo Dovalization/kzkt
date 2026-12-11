@@ -608,9 +608,6 @@
       "nearestEdge": 1,
       "nodesInScreenRect": 1
     },
-    "src/board/pointer-targets.ts": {
-      "targetScale": 1
-    },
     "src/board/port-geometry.ts": {
       "outPortKey": 1
     },

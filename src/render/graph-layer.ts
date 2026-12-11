@@ -7,7 +7,7 @@ import { edgePath } from "@/board/edge-geometry";
 import { placedNodes } from "@/board/layout";
 import { stackDepth, stackedCardBounds } from "@/board/node-geometry";
 import { type ScreenRect } from "@/board/picking";
-import { targetScale } from "@/board/pointer-targets";
+import { getTargetScale } from "@/board/pointer-targets";
 import { PORT_RADIUS } from "@/board/port-geometry";
 import { type Point, type Projector, type WorldRect } from "@/board/projection";
 
@@ -377,7 +377,7 @@ export const renderPortDots = (
           Math.max(
             1,
             PORT_RADIUS *
-              targetScale() *
+              getTargetScale() *
               scale *
               lerp(1, PORT_HOVER_GROWTH, easeOutBack(focus)) *
               arriving,
