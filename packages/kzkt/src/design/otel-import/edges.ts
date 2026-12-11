@@ -83,7 +83,7 @@ const startsOwnCall = (span: OtelSpan): boolean =>
  * A service that no request enters is the exception. Its own calls are all
  * that it does, so they are its count.
  */
-export function spanInvocationCounts(spans: readonly OtelSpan[]): ReadonlyMap<string, number> {
+export function buildInvocationsByService(spans: readonly OtelSpan[]): ReadonlyMap<string, number> {
   const spanById = toSpanById(spans);
   const entries = new Map<string, number>();
   const ownCalls = new Map<string, number>();
@@ -107,7 +107,7 @@ export function spanInvocationCounts(spans: readonly OtelSpan[]): ReadonlyMap<st
  * the call came from a service this batch captured, which is a real edge rather
  * than evidence of being the entry point.
  */
-export function entryServiceName(spans: readonly OtelSpan[]): string | undefined {
+export function findEntryServiceName(spans: readonly OtelSpan[]): string | undefined {
   const spanById = toSpanById(spans);
   const rootSpanCounts = new Map<string, number>();
 
@@ -150,7 +150,7 @@ export function entryServiceName(spans: readonly OtelSpan[]): string | undefined
  */
 export function inferEdges(spans: readonly OtelSpan[]): InferredServiceEdge[] {
   const spanById = toSpanById(spans);
-  const invocationCounts = spanInvocationCounts(spans);
+  const invocationCounts = buildInvocationsByService(spans);
   const callCounts = new Map<string, Omit<InferredServiceEdge, "fanout"> & { count: number }>();
 
   spans.forEach((span) => {

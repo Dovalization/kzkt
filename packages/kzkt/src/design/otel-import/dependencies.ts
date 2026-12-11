@@ -1,5 +1,5 @@
 import { getDependencyMapping, getMessagingOperation } from "./component-mapping";
-import { spanInvocationCounts } from "./edges";
+import { buildInvocationsByService } from "./edges";
 
 import type { OtelSpan } from "./trace";
 
@@ -123,7 +123,7 @@ interface DependencyTally {
  * edge.
  */
 export function inferDependencies(spans: readonly OtelSpan[]): InferDependenciesResult {
-  const invocationCounts = spanInvocationCounts(spans);
+  const invocationCounts = buildInvocationsByService(spans);
 
   const dependenciesByKey = new Map<string, InferredDependency>();
   const tallies = new Map<string, DependencyTally>();

@@ -1,5 +1,5 @@
 import { buildSpanDependencyKey, getMessageDirection } from "./dependencies";
-import { entryServiceName } from "./edges";
+import { findEntryServiceName } from "./edges";
 import { toTraceFigure } from "./figure";
 import { quantile, requestEntrySpans, TAIL_SAMPLE_FLOOR } from "./timing";
 
@@ -166,7 +166,7 @@ export interface MeasuredRate {
  * The form attached 2,000 rps to a trace of a system that took 1.72 (A59).
  */
 export const measuredRate = (spans: readonly OtelSpan[]): MeasuredRate | undefined => {
-  const entryService = entryServiceName(spans);
+  const entryService = findEntryServiceName(spans);
   const seconds = coveredSeconds(spans);
   if (entryService === undefined || seconds === undefined || seconds <= 0) return undefined;
 

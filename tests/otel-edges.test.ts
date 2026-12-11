@@ -1,4 +1,8 @@
-import { entryServiceName, inferEdges, spanInvocationCounts } from "kzkt/design/otel-import/edges";
+import {
+  buildInvocationsByService,
+  findEntryServiceName,
+  inferEdges,
+} from "kzkt/design/otel-import/edges";
 import { describe, expect, it } from "vitest";
 
 import type { OtelSpan } from "kzkt/design/otel-import/trace";
@@ -130,7 +134,7 @@ describe("spanInvocationCounts", () => {
       span("b", "inventory", "root"),
     ];
 
-    const counts = spanInvocationCounts(spans);
+    const counts = buildInvocationsByService(spans);
     expect(counts.get("checkout")).toBe(1);
     expect(counts.get("inventory")).toBe(2);
   });
@@ -138,7 +142,7 @@ describe("spanInvocationCounts", () => {
   it("does not count an internal, same-service span", () => {
     const spans = [span("root", "checkout"), span("internal", "checkout", "root")];
 
-    expect(spanInvocationCounts(spans).get("checkout")).toBe(1);
+    expect(buildInvocationsByService(spans).get("checkout")).toBe(1);
   });
 
   /** `cart` of the demo: four requests, and one call to `flagd` with no request above it. */
@@ -154,13 +158,13 @@ describe("spanInvocationCounts", () => {
   ];
 
   it("does not count a call that a service starts with no request above it", () => {
-    expect(spanInvocationCounts(CART).get("cart")).toBe(4);
+    expect(buildInvocationsByService(CART).get("cart")).toBe(4);
   });
 
   it("does not count a message that a service publishes with no request above it", () => {
     const spans = [span("serve", "cart"), span("publish", "cart", undefined, {}, "producer")];
 
-    expect(spanInvocationCounts(spans).get("cart")).toBe(1);
+    expect(buildInvocationsByService(spans).get("cart")).toBe(1);
   });
 
   it("counts the calls of a service that no request enters, because they are all that it does", () => {
@@ -171,7 +175,7 @@ describe("spanInvocationCounts", () => {
       span("serve-2", "frontend", "call-2"),
     ];
 
-    expect(spanInvocationCounts(spans).get("load-generator")).toBe(2);
+    expect(buildInvocationsByService(spans).get("load-generator")).toBe(2);
     expect(inferEdges(spans)).toEqual([
       { from: "load-generator", to: "frontend", fanout: 1, mode: "sync" },
     ]);
@@ -180,7 +184,7 @@ describe("spanInvocationCounts", () => {
   it("still counts a client span that a different service is above", () => {
     const spans = [span("root", "frontend"), span("relay", "cart", "root", {}, "client")];
 
-    expect(spanInvocationCounts(spans).get("cart")).toBe(1);
+    expect(buildInvocationsByService(spans).get("cart")).toBe(1);
   });
 
   it("divides the calls of a service by its requests, and not by its requests and own calls", () => {
@@ -201,7 +205,7 @@ describe("entryServiceName", () => {
       span("call", "inventory", "root-1"),
     ];
 
-    expect(entryServiceName(spans)).toBe("checkout");
+    expect(findEntryServiceName(spans)).toBe("checkout");
   });
 
   it("does not count a cross-service call as evidence of being the entry point", () => {
@@ -209,11 +213,11 @@ describe("entryServiceName", () => {
     // batch already captured, not a sign inventory is where traffic starts.
     const spans = [span("root", "checkout"), span("call", "inventory", "root")];
 
-    expect(entryServiceName(spans)).toBe("checkout");
+    expect(findEntryServiceName(spans)).toBe("checkout");
   });
 
   it("is undefined for an empty batch", () => {
-    expect(entryServiceName([])).toBeUndefined();
+    expect(findEntryServiceName([])).toBeUndefined();
   });
 });
 
@@ -271,6 +275,6 @@ describe("inferEdges and a message through a broker (A57)", () => {
       span("process", "accounting", "publish", ORDERS, "consumer"),
     ];
 
-    expect(spanInvocationCounts(spans).get("accounting")).toBe(1);
+    expect(buildInvocationsByService(spans).get("accounting")).toBe(1);
   });
 });

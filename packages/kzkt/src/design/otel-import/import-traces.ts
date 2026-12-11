@@ -2,7 +2,7 @@ import { createDefaultWorkload } from "kzkt/simulation/workload";
 
 import { DEFAULT_SERVICE_COMPONENT_ID } from "./component-mapping";
 import { inferDependencies } from "./dependencies";
-import { entryServiceName, inferEdges } from "./edges";
+import { findEntryServiceName, inferEdges } from "./edges";
 import { toTraceFigure } from "./figure";
 import { measuredRate, observedFigures } from "./observed";
 import { observedServiceTimes, TAIL_SAMPLE_FLOOR, untimedSpans } from "./timing";
@@ -149,7 +149,7 @@ export function importTraces(
   ];
 
   const clientNodeId = idFactory();
-  const entryService = entryServiceName(spans);
+  const entryService = findEntryServiceName(spans);
   const entryNodeId = entryService ? nodeIdByName.get(entryService) : undefined;
   const entryEdges: Edge[] = entryNodeId
     ? [passThroughEdge(idFactory, clientNodeId, entryNodeId)]
