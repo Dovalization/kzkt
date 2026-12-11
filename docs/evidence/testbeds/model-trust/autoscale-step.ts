@@ -15,8 +15,8 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import {
   buildDesignIndex,
-  capacityAt,
-  entryRates,
+  getCapacityAt,
+  getEntryRates,
   toSegmentIds,
 } from "kzkt/simulation/solver/design-index";
 import { advanceRound } from "kzkt/simulation/solver/graph";
@@ -76,7 +76,7 @@ console.log(noted.length > 0 ? noted.join("\n") : "   Each solve settles in the 
 const trafficFactor = 0.54;
 const input = { design, workload: benchWorkload, registryVersion: "probe", trafficFactor };
 const index = buildDesignIndex(design, components, toWriteSegmentIds(benchWorkload));
-const entries = entryRates(input, index);
+const entries = getEntryRates(input, index);
 const segmentIds = toSegmentIds(input);
 const nextRound = (offered: Map<string, SegmentRates>): Map<string, SegmentRates> =>
   new Map(advanceRound(offered, index, entries, segmentIds, undefined).offered);
@@ -103,6 +103,6 @@ Array.from({ length: 17 }, (_, index_) => 2700 + index_ * 12.5).forEach((load) =
   trial.set("db", new Map(dbShares.map(([segmentId, share]) => [segmentId, share * load])));
   const next = total(nextRound(trial).get("db"));
   console.log(
-    `   ${load.toFixed(1).padStart(6)} ${next.toFixed(1).padStart(8)}  ${next > load ? "above" : "below"}  ${String(capacityAt(db, load).nominalRps).padStart(6)}`,
+    `   ${load.toFixed(1).padStart(6)} ${next.toFixed(1).padStart(8)}  ${next > load ? "above" : "below"}  ${String(getCapacityAt(db, load).nominalRps).padStart(6)}`,
   );
 });

@@ -1,5 +1,5 @@
 import { ratesAt, totalRateAt } from "./by-segment";
-import { capacityAt, chargedLoad, queuedServiceRatioAt } from "./design-index";
+import { getCapacityAt, getChargedRpsAt, getQueuedServiceRatioAt } from "./design-index";
 import { combineFailures } from "./edge";
 import { computeShallowBuffer } from "./finite-queue";
 import { getScaledReplicas, knownStretchRatio } from "./node";
@@ -57,17 +57,17 @@ export const getNodeIterationTerms = (round: RoundWalk, nodeId: string): NodeRou
   // unless a policy grew it — sized against OFFERED load, then divided into by
   // SERVED, because a scaler answers what it is asked for and a queue is filled
   // by what gets in.
-  const running = entry ? capacityAt(entry, offeredTotal) : undefined;
+  const running = entry ? getCapacityAt(entry, offeredTotal) : undefined;
   // Charged, because `effectiveRps` counts read-equivalents and a write costs
   // several of them — the same conversion `servedFraction` and the face apply,
   // read from the one place that computes it. Uncharged, a store the board
   // showed at 300% queued as if it were at 75%.
   // scope-simulation-audit N1.
   const chargedServed = entry
-    ? chargedLoad(entry, ratesAt(served, nodeId), designIndex.writeSegmentIds, offeredTotal)
+    ? getChargedRpsAt(entry, ratesAt(served, nodeId), designIndex.writeSegmentIds, offeredTotal)
     : servedTotal;
   const chargedOffered = entry
-    ? chargedLoad(entry, ratesAt(offered, nodeId), designIndex.writeSegmentIds, offeredTotal)
+    ? getChargedRpsAt(entry, ratesAt(offered, nodeId), designIndex.writeSegmentIds, offeredTotal)
     : offeredTotal;
   const utilisation =
     running && running.effectiveRps > 0 ? chargedServed / running.effectiveRps : 0;
@@ -139,7 +139,7 @@ export const getNodeIterationTerms = (round: RoundWalk, nodeId: string): NodeRou
   const bufferSlots =
     shallowBuffer && replicasRunning > 0 ? shallowBuffer.bufferCount * replicasRunning : queueSlots;
   const queuedRatio = entry
-    ? queuedServiceRatioAt(
+    ? getQueuedServiceRatioAt(
         entry,
         ratesAt(served, nodeId),
         designIndex.writeSegmentIds,

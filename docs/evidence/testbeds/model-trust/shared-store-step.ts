@@ -18,7 +18,7 @@
 import { createScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
 import { serveRound } from "kzkt/simulation/solver/ceiling";
-import { buildDesignIndex, entryRates, toSegmentIds } from "kzkt/simulation/solver/design-index";
+import { buildDesignIndex, getEntryRates, toSegmentIds } from "kzkt/simulation/solver/design-index";
 import { advanceRound } from "kzkt/simulation/solver/graph";
 import { solve } from "kzkt/simulation/solver/solve";
 import { toWriteSegmentIds } from "kzkt/simulation/workload";
@@ -140,7 +140,7 @@ const input = {
   trafficFactor: 22,
 };
 const index = buildDesignIndex(plain, components, toWriteSegmentIds(scenario.workload));
-const entries = entryRates(input, index);
+const entries = getEntryRates(input, index);
 const segmentIds = toSegmentIds(input);
 const calm = new Map<string, SegmentRates>(
   [...index.nodes.keys()].map((nodeId) => [nodeId, new Map(entries.get(nodeId) ?? [])]),

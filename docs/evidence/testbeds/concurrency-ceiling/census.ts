@@ -17,10 +17,10 @@ import { createScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
 import {
   buildDesignIndex,
-  capacityAt,
-  chargedLoad,
-  entryRates,
-  queuedServiceRatioAt,
+  getCapacityAt,
+  getChargedRpsAt,
+  getEntryRates,
+  getQueuedServiceRatioAt,
   toSegmentIds,
 } from "kzkt/simulation/solver/design-index";
 import { propagate } from "kzkt/simulation/solver/graph";
@@ -116,7 +116,7 @@ interface Held {
 /** Each node of a solved design that has threads, with the count that it holds over its limit. */
 const heldByNode = (input: SolveInput): Held[] => {
   const index = buildDesignIndex(input.design, components, toWriteSegmentIds(input.workload));
-  const flow = propagate(index, entryRates(input, index), toSegmentIds(input));
+  const flow = propagate(index, getEntryRates(input, index), toSegmentIds(input));
 
   return [...index.nodes].flatMap(([nodeId, entry]) => {
     const { concurrency, rpsPerReplica, ceilingFromConcurrency } = entry.resolved;
@@ -130,10 +130,10 @@ const heldByNode = (input: SolveInput): Held[] => {
 
     // The wait in the queue in front of the node, as `walk.ts` computes it: a full queue that
     // drains at the rate of its machine. A request in that queue holds no thread.
-    const running = capacityAt(entry, offeredRps);
+    const running = getCapacityAt(entry, offeredRps);
     const isQueueFull =
-      chargedLoad(entry, offered, index.writeSegmentIds, offeredRps) >= running.effectiveRps;
-    const queuedRatio = queuedServiceRatioAt(entry, served, index.writeSegmentIds, offeredRps);
+      getChargedRpsAt(entry, offered, index.writeSegmentIds, offeredRps) >= running.effectiveRps;
+    const queuedRatio = getQueuedServiceRatioAt(entry, served, index.writeSegmentIds, offeredRps);
     const backlogMs =
       isQueueFull && Number.isFinite(entry.resolved.queueDepth) && running.nominalRps > 0
         ? ((entry.resolved.queueDepth * replicas * queuedRatio) / running.nominalRps) * 1000

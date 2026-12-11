@@ -74,11 +74,7 @@
     },
     "packages/kzkt/src/simulation/solver/design-index.ts": {
       "segment": 2,
-      "servedAt": 1,
-      "servedFraction": 1,
-      "servedRates": 1,
       "toSegmentIds": 1,
-      "unreachedSegmentIds": 1,
       "writeSegmentIds": 5
     },
     "packages/kzkt/src/simulation/solver/edge.ts": {
@@ -412,16 +408,6 @@
       "roundedIfCertain": 1,
       "seriesSum": 1,
       "signed": 1
-    },
-    "packages/kzkt/src/simulation/solver/design-index.ts": {
-      "capacityAt": 1,
-      "chargedLoad": 1,
-      "entryRates": 1,
-      "queuedServiceRatioAt": 1,
-      "servedAt": 1,
-      "servedFraction": 1,
-      "servedRates": 1,
-      "unreachedSegmentIds": 1
     },
     "packages/kzkt/src/simulation/solver/edge.ts": {
       "unbudgetedMultiplier": 1

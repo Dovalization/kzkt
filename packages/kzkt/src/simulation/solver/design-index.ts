@@ -245,7 +245,7 @@ export function buildDesignIndex(
  * `toStatus` — whether this thing has a throughput limit at all is a property
  * of the component, not of how many copies are running.
  */
-const servedFraction = (
+const getThroughputShare = (
   entry: DesignIndexEntry | undefined,
   rates: SegmentRates,
   writeSegmentIds: ReadonlySet<string>,
@@ -253,7 +253,7 @@ const servedFraction = (
   if (!entry || entry.resolved.rpsPerReplica <= 0) return 1;
 
   const offeredTotal = totalRate(rates);
-  const effectiveRps = capacityAt(entry, offeredTotal).effectiveRps;
+  const effectiveRps = getCapacityAt(entry, offeredTotal).effectiveRps;
   if (effectiveRps <= 0) return 0;
 
   // The operating ceiling, not the physical one. `shedAbove` is described by
@@ -301,7 +301,7 @@ const servedFraction = (
    * The FRACTION is what comes out, so it applies to the real rates: charging
    * the load says how much of it fits, not how much arrived.
    */
-  const chargedOffered = chargedLoad(entry, rates, writeSegmentIds, offeredTotal);
+  const chargedOffered = getChargedRpsAt(entry, rates, writeSegmentIds, offeredTotal);
 
   // Proportional: a node under pressure drops segments evenly rather than
   // choosing between them. Picking which segment to sacrifice is a real
@@ -326,7 +326,7 @@ const servedFraction = (
  * costs more than a read any more than it can see a hot partition
  * (`scaledReplicas`).
  */
-export const chargedLoad = (
+export const getChargedRpsAt = (
   entry: DesignIndexEntry,
   rates: SegmentRates,
   writeSegmentIds: ReadonlySet<string>,
@@ -338,7 +338,7 @@ export const chargedLoad = (
     writeChargeMultiplier(
       entry.component?.archetype,
       getScaledReplicas(entry.node, entry.resolved, offeredTotal),
-      capacityAt(entry, offeredTotal),
+      getCapacityAt(entry, offeredTotal),
       entry.resolved,
     ),
   );
@@ -349,7 +349,7 @@ export const chargedLoad = (
  * reads, so the drain and the charge cannot disagree about which requests are
  * writes or how many copies hold them.
  */
-export const queuedServiceRatioAt = (
+export const getQueuedServiceRatioAt = (
   entry: DesignIndexEntry,
   rates: SegmentRates,
   writeSegmentIds: ReadonlySet<string>,
@@ -361,7 +361,7 @@ export const queuedServiceRatioAt = (
     replicationFactor: writeCostMultiplier(
       entry.component?.archetype,
       getScaledReplicas(entry.node, entry.resolved, offeredTotal),
-      capacityAt(entry, offeredTotal),
+      getCapacityAt(entry, offeredTotal),
     ),
     writeServiceRatio: writeServiceRatio(entry.resolved),
   });
@@ -385,18 +385,18 @@ export const queuedServiceRatioAt = (
  * so each round moves less than the last, which is the condition the damped
  * Picard iteration in `graph.ts` was built for.
  */
-export const capacityAt = (entry: DesignIndexEntry, offeredRps: number): Capacity =>
+export const getCapacityAt = (entry: DesignIndexEntry, offeredRps: number): Capacity =>
   entry.node.autoscale === undefined
     ? entry.capacity
     : toCapacity(getScaledReplicas(entry.node, entry.resolved, offeredRps), entry.resolved);
 
 /** What one node serves of the rates it is offered, held by its rate alone. */
-export const servedAt = (
-  designIndex: DesignIndex,
+export const getThroughputAt = (
   nodeId: string,
+  designIndex: DesignIndex,
   rates: SegmentRates,
 ): SegmentRates => {
-  const fraction = servedFraction(
+  const fraction = getThroughputShare(
     designIndex.nodes.get(nodeId),
     rates,
     designIndex.writeSegmentIds,
@@ -405,13 +405,13 @@ export const servedAt = (
   return new Map([...rates].map(([id, rate]) => [id, rate * fraction]));
 };
 
-export const servedRates = (
+export const getThroughputByNode = (
   offered: ReadonlyMap<string, SegmentRates>,
   designIndex: DesignIndex,
 ): Map<string, SegmentRates> =>
   new Map(
     [...offered.entries()].map(
-      ([nodeId, rates]) => [nodeId, servedAt(designIndex, nodeId, rates)] as const,
+      ([nodeId, rates]) => [nodeId, getThroughputAt(nodeId, designIndex, rates)] as const,
     ),
   );
 
@@ -424,7 +424,7 @@ export const servedRates = (
  * `../workload` because the reading above the canvas quotes the same
  * numbers; this only groups them by the node they arrive at.
  */
-export const entryRates = (
+export const getEntryRates = (
   input: SolveInput,
   designIndex: DesignIndex,
 ): Map<string, SegmentRates> => {
@@ -457,7 +457,7 @@ export const entryRates = (
  * does on purpose, so this is the half that keeps it from being silent — the
  * traffic a user declared and the board never showed.
  */
-export const unreachedSegmentIds = (
+export const findUnreachedRequestClassIds = (
   input: SolveInput,
   designIndex: DesignIndex,
 ): readonly string[] =>

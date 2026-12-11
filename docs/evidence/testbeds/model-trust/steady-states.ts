@@ -13,7 +13,7 @@ import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { createScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
-import { buildDesignIndex, entryRates, toSegmentIds } from "kzkt/simulation/solver/design-index";
+import { buildDesignIndex, getEntryRates, toSegmentIds } from "kzkt/simulation/solver/design-index";
 import { advanceRound } from "kzkt/simulation/solver/graph";
 import { createDefaultWorkload, toWriteSegmentIds } from "kzkt/simulation/workload";
 
@@ -45,7 +45,7 @@ const total = (rates: ReadonlyMap<string, number> | undefined): number =>
 /** The iteration of the solve, with no damping, from the entry rates or from a storm. */
 const settleFrom = (input: SolveInput, start: "calm" | "storm"): Settled => {
   const index = buildDesignIndex(input.design, components, toWriteSegmentIds(input.workload));
-  const entries = entryRates(input, index);
+  const entries = getEntryRates(input, index);
   const segmentIds = toSegmentIds(input);
   const nodeIds = [...index.nodes.keys()];
   const entryTotal = [...entries.values()].reduce((sum, rates) => sum + total(rates), 0);

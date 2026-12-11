@@ -15,7 +15,12 @@ import {
   STEP_MARGIN,
   type Switch,
 } from "./ceiling-search";
-import { capacityAt, chargedLoad, servedAt, servedRates } from "./design-index";
+import {
+  getCapacityAt,
+  getChargedRpsAt,
+  getThroughputAt,
+  getThroughputByNode,
+} from "./design-index";
 import {
   getAmplification,
   getEdgeAttempts,
@@ -90,7 +95,7 @@ export function serveRound(
   previous: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>> | undefined,
   startAt: ReadonlyMap<string, CeilingSearchRoot> = EMPTY_STARTS,
 ): ServedRound {
-  const rateServed = servedRates(offered, designIndex);
+  const rateServed = getThroughputByNode(offered, designIndex);
   const rateState = {
     offered,
     served: rateServed,
@@ -215,8 +220,8 @@ const isEveryNodeClearOfSteps = (designIndex: DesignIndex, rateState: RateState)
   [...designIndex.nodes].every(([nodeId, entry]) => {
     const offeredHere = ratesAt(rateState.offered, nodeId);
     const offeredTotal = totalRate(offeredHere);
-    const rate = capacityAt(entry, offeredTotal).effectiveRps;
-    const load = chargedLoad(entry, offeredHere, designIndex.writeSegmentIds, offeredTotal);
+    const rate = getCapacityAt(entry, offeredTotal).effectiveRps;
+    const load = getChargedRpsAt(entry, offeredHere, designIndex.writeSegmentIds, offeredTotal);
 
     return rate <= 0 || load >= rate || load <= rate * (1 - 4 * STEP_MARGIN);
   });
@@ -329,7 +334,7 @@ const getOfferedLoads = (
     });
     offered.set(nodeId, offeredHere);
 
-    const rateServed = servedAt(designIndex, nodeId, offeredHere);
+    const rateServed = getThroughputAt(nodeId, designIndex, offeredHere);
     const rateServedTotal = totalRate(rateServed);
     const ceiling = ceilings.get(nodeId);
     served.set(
@@ -442,7 +447,7 @@ function solveCeilings(
           addSegmentRate(offeredHere, segmentId, base * getCachedAmplification(edge, segmentId));
       });
     });
-    const letThrough = servedAt(designIndex, nodeId, offeredHere);
+    const letThrough = getThroughputAt(nodeId, designIndex, offeredHere);
     const rateRates = ratesAt(rateState.served, nodeId);
     const servedUnderCallers =
       totalRate(letThrough) < totalRate(rateRates) ? letThrough : rateRates;
@@ -817,7 +822,7 @@ const buildTrialState = (
     });
     trialOffered.set(calleeId, offeredHere);
 
-    const rateServedHere = servedAt(designIndex, calleeId, offeredHere);
+    const rateServedHere = getThroughputAt(calleeId, designIndex, offeredHere);
     const rateServedTotal = totalRate(rateServedHere);
     const answer = ceilingBelow(rateServedTotal, calleeId);
     const ceiling = answer === UNKNOWN ? undefined : answer;
@@ -831,10 +836,10 @@ const buildTrialState = (
           entry.resolved.concurrency * getScaledReplicas(entry.node, entry.resolved, offeredTotal),
       });
     }
-    const rate = entry ? capacityAt(entry, offeredTotal).effectiveRps : 0;
+    const rate = entry ? getCapacityAt(entry, offeredTotal).effectiveRps : 0;
     if (entry && rate > 0) {
       switches.push({
-        load: chargedLoad(entry, offeredHere, designIndex.writeSegmentIds, offeredTotal),
+        load: getChargedRpsAt(entry, offeredHere, designIndex.writeSegmentIds, offeredTotal),
         at: rate,
         queueOf: calleeId,
       });

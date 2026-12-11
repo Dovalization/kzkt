@@ -15,7 +15,7 @@
 // hold. Where the solver serves more than that rate, the answer breaks the pool limit.
 import { createScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
-import { buildDesignIndex, entryRates, toSegmentIds } from "kzkt/simulation/solver/design-index";
+import { buildDesignIndex, getEntryRates, toSegmentIds } from "kzkt/simulation/solver/design-index";
 import { propagate } from "kzkt/simulation/solver/graph";
 import { getScaledReplicas } from "kzkt/simulation/solver/node";
 import { solve } from "kzkt/simulation/solver/solve";
@@ -93,7 +93,7 @@ TRAFFIC_LEVELS.filter((trafficFactor) => trafficFactor >= 5.5 && trafficFactor <
       registryVersion: "probe",
       trafficFactor,
     };
-    const flow = propagate(index, entryRates(input, index), toSegmentIds(input));
+    const flow = propagate(index, getEntryRates(input, index), toSegmentIds(input));
     const servedRps = [...(flow.served.get("orders")?.values() ?? [])].reduce(
       (sum, rate) => sum + rate,
       0,

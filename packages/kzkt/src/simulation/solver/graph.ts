@@ -1,6 +1,6 @@
 import { addSegmentRate, ratesAt, type SegmentRates, totalRate, totalRateAt } from "./by-segment";
 import { getEdgeAttemptedRps, getFirstAttemptLoads, getNextLoads, serveRound } from "./ceiling";
-import { capacityAt } from "./design-index";
+import { getCapacityAt } from "./design-index";
 import { getScaledReplicas } from "./node";
 import { getPoolCeilingTerms, getStepWaitMsByEdge } from "./round-facts";
 
@@ -581,7 +581,7 @@ export const divergenceAt = (
     // At the load it is actually carrying, so a node whose policy grew it is
     // not reported as the one that diverged when it was the only one keeping up.
     const offeredHere = totalRateAt(offered, nodeId);
-    const capacity = capacityAt(entry, offeredHere);
+    const capacity = getCapacityAt(entry, offeredHere);
     if (capacity.effectiveRps <= 0) return 0;
 
     // AT or past its ceiling, not merely on the way there. `highestScoring`

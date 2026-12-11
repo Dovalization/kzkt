@@ -3,10 +3,10 @@ import { ratesAt, type SegmentRates, totalRate, writeRate } from "./by-segment";
 import {
   buildDesignIndex,
   canCeilingBind,
-  capacityAt,
-  entryRates,
+  findUnreachedRequestClassIds,
+  getCapacityAt,
+  getEntryRates,
   toSegmentIds,
-  unreachedSegmentIds,
 } from "./design-index";
 import { buildEdgeStates } from "./edge";
 import { type Flow, propagate, type SolveStart, withScaleFloors } from "./graph";
@@ -61,8 +61,8 @@ export function solve(
     components,
     toWriteSegmentIds(input.workload),
   );
-  const entries = entryRates(input, declaredIndex);
-  const unreached = unreachedSegmentIds(input, declaredIndex);
+  const entries = getEntryRates(input, declaredIndex);
+  const unreached = findUnreachedRequestClassIds(input, declaredIndex);
   const segmentIds = toSegmentIds(input);
   const flow = propagate(declaredIndex, entries, segmentIds, from);
   const designIndex = withScaleFloors(declaredIndex, flow.scaleFloors);
@@ -85,7 +85,7 @@ export function solve(
       // machines this node ended up running, not the ones it was declared with.
       // `costUnits` rides on it too, which is the whole point — a fleet that
       // grew to answer the traffic is a bill that grew with it.
-      const capacity = capacityAt(entry, offeredRps);
+      const capacity = getCapacityAt(entry, offeredRps);
       const replicas = getScaledReplicas(entry.node, entry.resolved, offeredRps);
 
       const chargedRps = getChargedRps(
