@@ -41,7 +41,7 @@ const clamp = (value: number, min: number, max: number): number =>
   Math.min(Math.max(value, min), max);
 
 /** One press of a zoom button or key. */
-export const ZOOM_STEP_RATIO = 1.25;
+export const ZOOM_STEP_FACTOR = 1.25;
 
 export const clampZoom = (zoom: number): number => clamp(zoom, ZOOM_RANGE.min, ZOOM_RANGE.max);
 

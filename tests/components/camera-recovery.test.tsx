@@ -4,7 +4,7 @@ import { buildScenarioSeedDesign } from "kzkt/design/new-design";
 import { COMPONENT_REGISTRY, loadScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { ZOOM_STEP_RATIO } from "@/board/camera";
+import { ZOOM_STEP_FACTOR } from "@/board/camera";
 import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
 import { createInteractionStore } from "@/board/store";
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
@@ -163,7 +163,7 @@ describe("zoom from a button or a key (A76)", () => {
     const { interaction, detach } = attach();
 
     const event = press("=", { ctrlKey: true });
-    expect(interaction.getState().zoomRequest).toEqual({ ratio: ZOOM_STEP_RATIO, count: 1 });
+    expect(interaction.getState().zoomRequest).toEqual({ factor: ZOOM_STEP_FACTOR, count: 1 });
     expect(event.defaultPrevented).toBe(true);
 
     detach();
@@ -173,7 +173,7 @@ describe("zoom from a button or a key (A76)", () => {
     const { interaction, detach } = attach();
 
     press("-", { metaKey: true });
-    expect(interaction.getState().zoomRequest).toEqual({ ratio: 1 / ZOOM_STEP_RATIO, count: 1 });
+    expect(interaction.getState().zoomRequest).toEqual({ factor: 1 / ZOOM_STEP_FACTOR, count: 1 });
 
     detach();
   });
@@ -203,7 +203,7 @@ describe("zoom from a button or a key (A76)", () => {
 
     await user.click(screen.getByRole("button", { name: "Zoom in" }));
     await user.click(screen.getByRole("button", { name: "Zoom out" }));
-    expect(screen.getByLabelText("zoom")).toHaveTextContent(`${String(1 / ZOOM_STEP_RATIO)}:2`);
+    expect(screen.getByLabelText("zoom")).toHaveTextContent(`${String(1 / ZOOM_STEP_FACTOR)}:2`);
 
     await user.click(screen.getByRole("button", { name: "Add a component" }));
     expect(screen.getByLabelText("palette")).toHaveTextContent("open");
@@ -215,7 +215,7 @@ function ZoomProbe() {
   const isPaletteOpen = useInteraction((state) => state.isPaletteOpen);
   return (
     <>
-      <output aria-label="zoom">{`${String(zoomRequest.ratio)}:${String(zoomRequest.count)}`}</output>
+      <output aria-label="zoom">{`${String(zoomRequest.factor)}:${String(zoomRequest.count)}`}</output>
       <output aria-label="palette">{isPaletteOpen ? "open" : "closed"}</output>
     </>
   );

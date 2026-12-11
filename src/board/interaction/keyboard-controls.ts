@@ -1,4 +1,4 @@
-import { ZOOM_STEP_RATIO } from "@/board/camera";
+import { ZOOM_STEP_FACTOR } from "@/board/camera";
 import { snapPoint } from "@/board/grid";
 import { buildNudgedPositions } from "@/board/interaction/carry-nodes";
 import { buildDragTarget, planNodeDrag } from "@/board/interaction/drag-nodes";
@@ -509,7 +509,9 @@ export function attachKeyboardControls({
      */
     if (isAccel && (event.key === "=" || event.key === "+" || event.key === "-")) {
       event.preventDefault();
-      interaction.getState().requestZoom(event.key === "-" ? 1 / ZOOM_STEP_RATIO : ZOOM_STEP_RATIO);
+      interaction
+        .getState()
+        .requestZoom(event.key === "-" ? 1 / ZOOM_STEP_FACTOR : ZOOM_STEP_FACTOR);
       return;
     }
 

@@ -651,7 +651,7 @@ export function Board() {
     const size = { width: host.clientWidth, height: host.clientHeight };
     const middle = { x: size.width / 2, y: size.height / 2 };
     const { camera, setCamera } = interaction.getState();
-    setCamera(zoomCamera(camera, size, middle, zoomRequest.ratio));
+    setCamera(zoomCamera(camera, size, middle, zoomRequest.factor));
   }, [zoomRequest, interaction]);
 
   useEffect(() => {

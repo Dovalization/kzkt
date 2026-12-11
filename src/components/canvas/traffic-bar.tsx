@@ -3,7 +3,7 @@
 import { carriesItsTraffic } from "kzkt/scenario/slo";
 import { Frame, Pause, Play, Plus, Timer, X, ZoomIn, ZoomOut } from "lucide-react";
 
-import { ZOOM_STEP_RATIO } from "@/board/camera";
+import { ZOOM_STEP_FACTOR } from "@/board/camera";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
@@ -237,10 +237,10 @@ function PaletteControl() {
 function ZoomControl() {
   const interaction = useInteractionStore();
   const zoomIn = () => {
-    interaction.getState().requestZoom(ZOOM_STEP_RATIO);
+    interaction.getState().requestZoom(ZOOM_STEP_FACTOR);
   };
   const zoomOut = () => {
-    interaction.getState().requestZoom(1 / ZOOM_STEP_RATIO);
+    interaction.getState().requestZoom(1 / ZOOM_STEP_FACTOR);
   };
 
   return (

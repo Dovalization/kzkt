@@ -766,7 +766,6 @@ The column "Plan" has the meaning that it has in the Registry section.
 | "band", in comments, for a swimlane                                                         | "swimlane"                                                               | 8    |
 | `planRestack`                                                                               | `planReorder`                                                            | 8    |
 | `toFront`, a flag in `planReorder`                                                          | two functions, which `planBringToFront` and `planSendToBack` call        | 8    |
-| `ZOOM_STEP_RATIO`, and "ratio", the field of the zoom request                               | `ZOOM_STEP_FACTOR`, `factor`                                             | 8    |
 | "low" and "high", "floor" and "ceiling", and "from" and "to", for the ends of an interval   | `min`, `max`                                                             | 8    |
 | `costRate`, `setCostRate`                                                                   | `usdPerCostUnit`, `setUsdPerCostUnit`                                    | 8    |
 | `losing`, `amplifying`                                                                      | `timeoutRate`, `amplification`                                           | 8    |

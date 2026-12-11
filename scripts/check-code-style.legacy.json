@@ -257,8 +257,7 @@
       "via": 1
     },
     "src/board/camera.ts": {
-      "FIT_MARGIN": 1,
-      "ZOOM_STEP_RATIO": 1
+      "FIT_MARGIN": 1
     },
     "src/board/clearance.ts": {
       "MARGIN": 1
