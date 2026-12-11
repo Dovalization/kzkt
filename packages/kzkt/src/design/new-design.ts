@@ -1,5 +1,5 @@
 import { SCENARIO_ENTRY_NODE_ID } from "kzkt/scenario/scenario";
-import { createDefaultWorkload, type WorkloadInput } from "kzkt/simulation/workload";
+import { buildDefaultWorkload, type WorkloadInput } from "kzkt/simulation/workload";
 import { z } from "zod";
 
 import type { Design } from "./design";
@@ -130,6 +130,6 @@ export const buildNewDesignFrom = (
 
   return {
     design,
-    workload: { ...createDefaultWorkload(design.nodes[0]?.id ?? ""), rps: request.rps },
+    workload: { ...buildDefaultWorkload(design.nodes[0]?.id ?? ""), rps: request.rps },
   };
 };

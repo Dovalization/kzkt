@@ -2,7 +2,7 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { isEmpty, matchSubjects } from "kzkt/simulation/rules/matcher";
 import { solve } from "kzkt/simulation/solver";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import type { Design, Edge } from "kzkt/design/design";
@@ -44,7 +44,7 @@ const DESIGN: Design = {
   ],
 };
 
-const WORKLOAD = createDefaultWorkload("zeta-client");
+const WORKLOAD = buildDefaultWorkload("zeta-client");
 
 const CONTEXT = buildRuleContext(
   DESIGN,

@@ -206,28 +206,28 @@ const wait = poolWaitMs(threads, workRps, meanHoldMs);
 const poolWaitMeanMs = getPoolWaitMeanMs(threads, serviceRps, holdingTimeMeanMs);
 ```
 
-| Verb                         | Meaning                                                                                                 | Example                                       |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `get`                        | Answers a question about its arguments: a figure, a measure or a part. It changes nothing               | `getNodeLatencyMs(…)`                         |
-| `create`                     | A thing that lives on after the call: state that changes, a resource to release, or a record that lasts | `createBranch(…)`, `createDesignStore()`      |
-| `build`                      | Makes a new thing from its arguments. The same inputs give an equal value                               | `buildDesignIndex(…)`                         |
-| `find`                       | Searches among candidates, and can come back empty                                                      | `findIntegrityProblems(…)`                    |
-| `parse`                      | Serialised text to a typed value                                                                        | `parseDesignText(…)`                          |
-| `format`                     | One value to a string for the screen                                                                    | `formatRps(…)`                                |
-| `render`                     | Draws onto the board, in `render/` only                                                                 | `renderEdges(…)`                              |
-| `read`, `write`              | The app's own storage: IndexedDB, the working tree and `localStorage`                                   | `readAttempt(…)`, `writeDesignFile(…)`        |
-| `fetch`                      | The network                                                                                             | `fetchRemote(…)`                              |
-| `to`, `from`                 | A conversion: X becomes Y                                                                               | `toCapacity(spec)`, `fromDesignDocument(doc)` |
-| `is`, `has`, `can`, `should` | A predicate                                                                                             | `hasUnpushedCommits`                          |
-| `use`                        | A React hook                                                                                            | `useHeadroom()`                               |
-| `handle`                     | A local event adapter: it converts the value of a control, wraps a setter, or does two things           | `handleSignOut`                               |
-| `set`                        | Replaces one stored value and does nothing else: a `useState` setter, a store action, a command         | `setReplicas(…)`                              |
-| `remove`                     | Takes one thing out of a collection or the document                                                     | `removeNode(…)`                               |
-| `clear`                      | Empties a whole thing                                                                                   | `clearAttempt(…)`                             |
-| `unset`                      | Takes away a sparse value, the inverse of `set`                                                         | `unsetAutoscale(…)`                           |
-| `assert`                     | Throws when a condition fails, and returns nothing                                                      | `assertDesignIntegrity(…)`                    |
-| `require`                    | Returns the thing, or throws                                                                            | `requireEdge(…)`                              |
-| `ensure`                     | Makes a condition true, and does the work that it needs                                                 | `ensureOnBranch(…)`                           |
+| Verb                         | Meaning                                                                                                 | Example                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `get`                        | Answers a question about its arguments: a figure, a measure or a part. It changes nothing               | `getNodeLatencyMs(…)`                            |
+| `create`                     | A thing that lives on after the call: state that changes, a resource to release, or a record that lasts | `createBranch(…)`, `createDesignStore()`         |
+| `build`                      | Makes a new thing from its arguments. The same inputs give an equal value                               | `buildDesignIndex(…)`, `buildDefaultWorkload(…)` |
+| `find`                       | Searches among candidates, and can come back empty                                                      | `findIntegrityProblems(…)`                       |
+| `parse`                      | Serialised text to a typed value                                                                        | `parseDesignText(…)`                             |
+| `format`                     | One value to a string for the screen                                                                    | `formatRps(…)`                                   |
+| `render`                     | Draws onto the board, in `render/` only                                                                 | `renderEdges(…)`                                 |
+| `read`, `write`              | The app's own storage: IndexedDB, the working tree and `localStorage`                                   | `readAttempt(…)`, `writeDesignFile(…)`           |
+| `fetch`                      | The network                                                                                             | `fetchRemote(…)`                                 |
+| `to`, `from`                 | A conversion: X becomes Y                                                                               | `toCapacity(spec)`, `fromDesignDocument(doc)`    |
+| `is`, `has`, `can`, `should` | A predicate                                                                                             | `hasUnpushedCommits`                             |
+| `use`                        | A React hook                                                                                            | `useHeadroom()`                                  |
+| `handle`                     | A local event adapter: it converts the value of a control, wraps a setter, or does two things           | `handleSignOut`                                  |
+| `set`                        | Replaces one stored value and does nothing else: a `useState` setter, a store action, a command         | `setReplicas(…)`                                 |
+| `remove`                     | Takes one thing out of a collection or the document                                                     | `removeNode(…)`                                  |
+| `clear`                      | Empties a whole thing                                                                                   | `clearAttempt(…)`                                |
+| `unset`                      | Takes away a sparse value, the inverse of `set`                                                         | `unsetAutoscale(…)`                              |
+| `assert`                     | Throws when a condition fails, and returns nothing                                                      | `assertDesignIntegrity(…)`                       |
+| `require`                    | Returns the thing, or throws                                                                            | `requireEdge(…)`                                 |
+| `ensure`                     | Makes a condition true, and does the work that it needs                                                 | `ensureOnBranch(…)`                              |
 
 **`create` and `build` differ in what comes back.** Call the function twice with the same inputs. Two equal values mean `build`. Two separate things, such as two stores, two branches or two clients, mean `create`. So `create` makes a thing that lives on after the call: state that changes, a resource to release, or a record that lasts. The product owner decided this on 2026-12-07.
 

@@ -4,7 +4,7 @@ import { loadComponentRegistry, loadRuleRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -67,7 +67,7 @@ const solveDesign = (
 ): { input: SolveInput; solution: SolveResult } => {
   const input: SolveInput = {
     design,
-    workload: createDefaultWorkload(design.nodes[0]?.id ?? ""),
+    workload: buildDefaultWorkload(design.nodes[0]?.id ?? ""),
     registryVersion: "test",
     trafficFactor,
   };

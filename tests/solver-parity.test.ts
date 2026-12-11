@@ -1,7 +1,7 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { isSettled } from "kzkt/simulation/output";
 import { solve } from "kzkt/simulation/solver";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { benchWorkload, retriedTree } from "./bench/designs";
@@ -26,7 +26,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * A write is charged to every replica rather than spread across them, on
  * unsharded datastores only — `writeCostMultiplier`. Every figure below is
  * unchanged for three independent reasons, any one of which would have been
- * enough: this corpus holds no unsharded datastore, `createDefaultWorkload`
+ * enough: this corpus holds no unsharded datastore, `buildDefaultWorkload`
  * declares a single READ segment so there are no writes to charge, and every
  * case runs its store at one replica, where a write has nowhere else to be.
  *
@@ -114,7 +114,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * (2026-09-03), and nothing here moved.** `system.p50` and `system.p99` each
  * take their own maximum, so on a design where different segments own them a
  * single log-normal fitted to that pair described neither population. Every
- * case below declares one segment through `createDefaultWorkload`, where the
+ * case below declares one segment through `buildDefaultWorkload`, where the
  * two owners cannot differ and the fit is the same fit. In the registry corpus
  * it moves `system.p95` on eleven of 6,762 settled figures and nothing else —
  * `feed.read-path` by up to 16%, `checkout.fan-out` by up to 1% — and no
@@ -270,7 +270,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * (`chargedLoad`).
  *
  * Unchanged here for the reason the multiplier itself was: this corpus holds no
- * unsharded datastore, `createDefaultWorkload` declares a single READ segment
+ * unsharded datastore, `buildDefaultWorkload` declares a single READ segment
  * so there are no writes to charge, and every case runs its store at one
  * replica, where a write has nowhere else to be. Where the corpus DOES write,
  * it moves — `checkout.fan-out`'s `ledger` sheds from 6x rather than serving
@@ -322,7 +322,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * Nothing in this file moves, and that is the property worth fixing rather
  * than a symptom of the change being inert: `TrafficSegment.kind` is optional
  * and absent means read, so every workload authored before it — including
- * this file's `createDefaultWorkload` — is unaffected to the last digit. The
+ * this file's `buildDefaultWorkload` — is unaffected to the last digit. The
  * move is real and is exercised in `tests/solve.test.ts`, where a half-write
  * workload puts 1,150 rps on a store that a segment-blind cache left at 300.
  *
@@ -643,7 +643,7 @@ const chain = (replicas = { api: 6, db: 1 }): Design => ({
 
 const at = (trafficFactor: number, design: Design = chain()): SolveInput => ({
   design,
-  workload: createDefaultWorkload("client"),
+  workload: buildDefaultWorkload("client"),
   registryVersion: "test",
   trafficFactor,
 });

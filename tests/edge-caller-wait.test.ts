@@ -1,6 +1,6 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import type { Design, Edge } from "kzkt/design/design";
@@ -46,7 +46,7 @@ const designOf = (nodes: Design["nodes"], edges: Edge[]): Design => ({
 
 const at = (design: Design, trafficFactor: number): SolveInput => ({
   design,
-  workload: createDefaultWorkload("client"),
+  workload: buildDefaultWorkload("client"),
   registryVersion: "test",
   trafficFactor,
 });

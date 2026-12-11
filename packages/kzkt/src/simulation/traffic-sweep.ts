@@ -322,7 +322,7 @@ export const readLadder = (
 /**
  * The rates an import tries, highest first, when its input states none.
  *
- * It starts at the rate of `createDefaultWorkload`. Each step is approximately
+ * It starts at the rate of `buildDefaultWorkload`. Each step is approximately
  * half of the one before, so the rate that holds is never less than 40% of the
  * rate that the design can take.
  */

@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
@@ -23,7 +23,7 @@ const design: Design = {
 
 /** What a manifest import attaches: a rate that the design holds, with the mark. A50 */
 const assumed: WorkloadInput = {
-  ...createDefaultWorkload("client"),
+  ...buildDefaultWorkload("client"),
   rps: 200,
   provenance: { rps: { source: "assumed" } },
 };
@@ -62,7 +62,7 @@ describe("the rate that an import assumed, in the header (A50, ADR-040)", () => 
   });
 
   it("says nothing beside a rate that the design states", () => {
-    open(createDefaultWorkload("client"));
+    open(buildDefaultWorkload("client"));
 
     expect(trigger()).not.toHaveTextContent("assumed");
     expect(trigger()).not.toHaveAccessibleName(/assumed/);

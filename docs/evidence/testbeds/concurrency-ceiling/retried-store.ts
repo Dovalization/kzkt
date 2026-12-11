@@ -12,7 +12,7 @@
 // second. A timeout and a count of attempts as the next two words change the call.
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver/solve";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
 import { EVENT_SIMULATION_SEED, simulate } from "../../../../tests/event-simulation/simulate";
 
@@ -127,7 +127,7 @@ if (mode === "board") {
   const components = loadComponentRegistry();
   BOARD_LEVELS_RPS.forEach((rps) => {
     const result = solve(
-      { design, workload: { ...createDefaultWorkload("client"), rps }, registryVersion: "probe" },
+      { design, workload: { ...buildDefaultWorkload("client"), rps }, registryVersion: "probe" },
       { components },
     );
     const { api, db } = result.nodes;

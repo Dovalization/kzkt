@@ -5,7 +5,7 @@ import { assertDesignIntegrity } from "kzkt/design/integrity";
 import { importManifests } from "kzkt/design/kubernetes-import/import-manifests";
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -89,7 +89,7 @@ describe("importManifests", () => {
       assertDesignIntegrity(design, COMPONENTS);
     }).not.toThrow();
 
-    const workload = createDefaultWorkload(design.nodes[0]?.id ?? "");
+    const workload = buildDefaultWorkload(design.nodes[0]?.id ?? "");
     expect(() => {
       solve(
         { design, workload, registryVersion: "test", trafficFactor: 1 },
@@ -249,7 +249,7 @@ spec:
       assertDesignIntegrity(design, COMPONENTS);
     }).not.toThrow();
 
-    const workload = createDefaultWorkload(design.nodes[0]?.id ?? "");
+    const workload = buildDefaultWorkload(design.nodes[0]?.id ?? "");
     expect(() => {
       solve(
         { design, workload, registryVersion: "test", trafficFactor: 1 },
@@ -412,7 +412,7 @@ describe("importManifests marks each guess (A52, A53, ADR-040)", () => {
   it("declares the format version that holds an assumed source", () => {
     const { design } = importManifests(createIdFactory(), service("checkout"));
     const text = toDesignText(
-      toDesignDocument(design, createDefaultWorkload(design.nodes[0]?.id ?? "")),
+      toDesignDocument(design, buildDefaultWorkload(design.nodes[0]?.id ?? "")),
     );
 
     expect(text).toMatch(/^schema: sdc\/design@6$/m);
@@ -447,7 +447,7 @@ describe("importManifests on the manifests of the OpenTelemetry demo", () => {
       assertDesignIntegrity(design, COMPONENTS);
     }).not.toThrow();
 
-    const workload = createDefaultWorkload(design.nodes[0]?.id ?? "");
+    const workload = buildDefaultWorkload(design.nodes[0]?.id ?? "");
     const solution = solve(
       { design, workload, registryVersion: "test", trafficFactor: 1 },
       { components: COMPONENTS },

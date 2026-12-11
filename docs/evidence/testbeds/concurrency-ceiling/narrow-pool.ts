@@ -9,7 +9,7 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import { getStretchFactor } from "kzkt/simulation/solver/node";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
 import { solveOnBoard } from "../../../../tests/event-simulation/board";
 import { EVENT_SIMULATION_SEED, simulate } from "../../../../tests/event-simulation/simulate";
@@ -102,7 +102,7 @@ const parallelServers = (rpsPerReplica * serviceTimeP50Ms) / 1000;
   const result = solve(
     {
       design,
-      workload: { ...createDefaultWorkload("client"), rps: rpsPerReplica * load },
+      workload: { ...buildDefaultWorkload("client"), rps: rpsPerReplica * load },
       registryVersion: "narrow-pool",
     },
     { components: new Map([...components, ["compute.app_server", noQueue]]) },

@@ -4,7 +4,7 @@ import { loadComponentRegistry, loadRuleRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -51,7 +51,7 @@ const design = (nodes: Design["nodes"], edges: Edge[]): Design => ({
 
 /** Which rules fire on this design at this traffic level. */
 const firedOn = (subject: Design, trafficFactor = 1, workload?: WorkloadInput): string[] => {
-  const fixed = workload ?? createDefaultWorkload(subject.nodes[0]?.id ?? "");
+  const fixed = workload ?? buildDefaultWorkload(subject.nodes[0]?.id ?? "");
 
   return evaluateRules(
     RULES,

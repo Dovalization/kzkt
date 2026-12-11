@@ -8,7 +8,7 @@ import {
   evaluateRules,
 } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import type { Design, Edge } from "kzkt/design/design";
@@ -47,7 +47,7 @@ const DESIGN: Design = {
 };
 
 const contextFor = (subject: Design, trafficFactor: number) => {
-  const workload = createDefaultWorkload("client");
+  const workload = buildDefaultWorkload("client");
 
   return buildRuleContext(
     subject,

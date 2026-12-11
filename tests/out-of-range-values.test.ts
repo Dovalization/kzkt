@@ -3,7 +3,7 @@ import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES, SCENARIOS } from "kzkt/reg
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
@@ -131,7 +131,7 @@ const componentCases = (): Case[] =>
             ...node,
             params: { ...node.params, [param.key]: value },
           })),
-          workload: createDefaultWorkload("client"),
+          workload: buildDefaultWorkload("client"),
         })),
       );
   });

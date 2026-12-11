@@ -1,5 +1,5 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { createSolveCache } from "@/simulation/cache";
@@ -23,7 +23,7 @@ const CHAIN: Design = {
 
 const at = (trafficFactor: number, design: Design = CHAIN): SolveInput => ({
   design,
-  workload: createDefaultWorkload("client"),
+  workload: buildDefaultWorkload("client"),
   registryVersion: "test",
   trafficFactor,
 });

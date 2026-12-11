@@ -1,7 +1,7 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import {
-  createDefaultWorkload,
+  buildDefaultWorkload,
   readWriteSegmentsFrom,
   toActiveSegmentKinds,
   toSegmentEntryRates,
@@ -95,7 +95,7 @@ describe("segment entry rates", () => {
 
 describe("the default workload", () => {
   it("points its only segment at the node it was given", () => {
-    const workload = createDefaultWorkload("seed-node");
+    const workload = buildDefaultWorkload("seed-node");
     const [only] = toSegmentEntryRates(workload);
 
     expect(workload.segments).toHaveLength(1);
@@ -107,9 +107,9 @@ describe("the default workload", () => {
 describe("the read/write split", () => {
   it("reads the un-split default as 0% writes, without touching it", () => {
     // The point of the whole detection: a workload nobody has split yet stays
-    // exactly the one segment `createDefaultWorkload` wrote, and the panel can
+    // exactly the one segment `buildDefaultWorkload` wrote, and the panel can
     // still show it as a ratio.
-    const workload = createDefaultWorkload("client");
+    const workload = buildDefaultWorkload("client");
 
     expect(toSimpleWorkload(workload)).toEqual({ source: "client", writeShare: 0 });
     expect(workload.segments).toHaveLength(1);
@@ -273,13 +273,13 @@ describe("withSegmentAdded (A70)", () => {
 
 describe("withRps", () => {
   const assumed: WorkloadInput = {
-    ...createDefaultWorkload("client"),
+    ...buildDefaultWorkload("client"),
     rps: 200,
     provenance: { rps: { source: "assumed" } },
   };
 
   it("changes the rate, and removes the entry that says an import chose it (A50)", () => {
-    expect(withRps(assumed, 750)).toEqual({ ...createDefaultWorkload("client"), rps: 750 });
+    expect(withRps(assumed, 750)).toEqual({ ...buildDefaultWorkload("client"), rps: 750 });
   });
 
   it("keeps the entry when the rate does not change", () => {
@@ -287,23 +287,23 @@ describe("withRps", () => {
   });
 
   it("changes the rate of a workload that has no entry", () => {
-    expect(withRps(createDefaultWorkload("client"), 10).rps).toBe(10);
+    expect(withRps(buildDefaultWorkload("client"), 10).rps).toBe(10);
   });
 });
 
 describe("withoutRpsSource", () => {
   const assumed: WorkloadInput = {
-    ...createDefaultWorkload("client"),
+    ...buildDefaultWorkload("client"),
     rps: 200,
     provenance: { rps: { source: "assumed" } },
   };
 
   it("removes the entry and keeps the rate, for a user who confirms it", () => {
-    expect(withoutRpsSource(assumed)).toEqual({ ...createDefaultWorkload("client"), rps: 200 });
+    expect(withoutRpsSource(assumed)).toEqual({ ...buildDefaultWorkload("client"), rps: 200 });
   });
 
   it("is the same workload when the rate has no entry", () => {
-    const stated = createDefaultWorkload("client");
+    const stated = buildDefaultWorkload("client");
 
     expect(withoutRpsSource(stated)).toBe(stated);
   });

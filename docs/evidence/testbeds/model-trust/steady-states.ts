@@ -15,7 +15,7 @@ import { createScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
 import { buildDesignIndex, getEntryRates, toSegmentIds } from "kzkt/simulation/solver/design-index";
 import { advanceRound } from "kzkt/simulation/solver/graph";
-import { createDefaultWorkload, toWriteSegmentIds } from "kzkt/simulation/workload";
+import { buildDefaultWorkload, toWriteSegmentIds } from "kzkt/simulation/workload";
 
 import type { Design } from "kzkt/design/design";
 import type { SolveInput } from "kzkt/simulation/output";
@@ -163,7 +163,7 @@ console.log("   entry rps   no budget: calm     storm          budget 0.1: calm 
   const cells = [undefined, 0.1].map((retryBudget) => {
     const input: SolveInput = {
       design: small(retryBudget),
-      workload: { ...createDefaultWorkload("client"), rps },
+      workload: { ...buildDefaultWorkload("client"), rps },
       registryVersion: "probe",
     };
     const calm = settleFrom(input, "calm").offered.get("db") ?? 0;

@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { importManifests } from "kzkt/design/kubernetes-import/import-manifests";
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
 const [path] = process.argv.slice(2);
 if (!path) throw new Error("usage: import-manifest-file.ts <file>");
@@ -46,7 +46,7 @@ edges.forEach((edge) => {
 const [client] = nodes;
 if (!client) throw new Error(`${path} imported to no node`);
 
-const workload = createDefaultWorkload(client.id);
+const workload = buildDefaultWorkload(client.id);
 const solution = solve(
   { design, workload, registryVersion: "audit", trafficFactor: 1 },
   { components: loadComponentRegistry() },

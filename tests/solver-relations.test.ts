@@ -1,7 +1,7 @@
 import { createScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { benchWorkload, fullPoolTree, retriedTree, tree } from "./bench/designs";
@@ -331,7 +331,7 @@ const solveFullTarget = (rps: number): SolveResult =>
   solve(
     {
       design: callerOfFullTarget,
-      workload: { ...createDefaultWorkload("client"), rps },
+      workload: { ...buildDefaultWorkload("client"), rps },
       registryVersion: "relations",
     },
     { components: fullTargetComponents },

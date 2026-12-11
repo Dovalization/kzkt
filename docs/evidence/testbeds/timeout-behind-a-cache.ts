@@ -7,7 +7,7 @@
 // rest to an origin that serves 200 rps, so at 4,000 rps the origin is at 200% and its queue is
 // full. A miss that the origin serves then takes more than 2,000 ms, so each one times out.
 import { solve } from "kzkt/simulation/solver";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
 import { eventSimulationComponents } from "../../../tests/event-simulation/regimes";
 import { EVENT_SIMULATION_SEED, simulate } from "../../../tests/event-simulation/simulate";
@@ -65,7 +65,7 @@ const design: Design = {
 const result = solve(
   {
     design,
-    workload: { ...createDefaultWorkload("client"), rps: RPS },
+    workload: { ...buildDefaultWorkload("client"), rps: RPS },
     registryVersion: "timeout-behind-a-cache",
   },
   { components: eventSimulationComponents },

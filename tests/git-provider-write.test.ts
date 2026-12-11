@@ -2,7 +2,7 @@ import { isDesignPath, toDesignName, toDesignPath } from "kzkt/design/format/dis
 import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText, toDesignText } from "kzkt/design/format/text";
 import { createSeedDesign } from "kzkt/design/new-design";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { buildCommitMessage, buildDraftCommitMessage } from "@/git-provider/commit-message";
@@ -17,7 +17,7 @@ import { toDesignPathFromTitle, toFileName } from "@/git-provider/design-path";
  */
 
 describe("what a design becomes on the way into a commit", () => {
-  const workload = createDefaultWorkload("any");
+  const workload = buildDefaultWorkload("any");
 
   /**
    * A seed design has NO layout, which the first draft of this file got wrong

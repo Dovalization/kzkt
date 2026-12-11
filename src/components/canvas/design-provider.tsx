@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { createScenarioSeedDesign, createSeedDesign } from "kzkt/design/new-design";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { useStore } from "zustand";
 
 import { toast } from "@/components/ui/toast";
@@ -91,7 +91,7 @@ const initialDocument = (scene: CanvasScene, scenarios: ReadonlyMap<string, Scen
     // The workload names its source node, so it cannot be built before there is
     // a design to point at. A design that saved one brings it; a default is what
     // a design predating the column gets.
-    return { design, workload: workload ?? createDefaultWorkload(design.nodes[0]?.id ?? "") };
+    return { design, workload: workload ?? buildDefaultWorkload(design.nodes[0]?.id ?? "") };
   }
 
   const scenario = scenarios.get(scene.scenarioId);
@@ -100,7 +100,7 @@ const initialDocument = (scene: CanvasScene, scenarios: ReadonlyMap<string, Scen
   }
 
   const design = createSeedDesign(() => crypto.randomUUID());
-  return { design, workload: createDefaultWorkload(design.nodes[0]?.id ?? "") };
+  return { design, workload: buildDefaultWorkload(design.nodes[0]?.id ?? "") };
 };
 
 /**
@@ -223,7 +223,7 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
       .getState()
       .rebase(
         design,
-        workload ?? createDefaultWorkload(design.nodes[0]?.id ?? ""),
+        workload ?? buildDefaultWorkload(design.nodes[0]?.id ?? ""),
         history === undefined ? undefined : { ...history, history: history.entries },
       );
 
@@ -264,7 +264,7 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
       if (!active.current || attempt === undefined) return;
 
       const { design, workload } = attempt;
-      store.getState().load(design, workload ?? createDefaultWorkload(design.nodes[0]?.id ?? ""));
+      store.getState().load(design, workload ?? buildDefaultWorkload(design.nodes[0]?.id ?? ""));
     });
 
     return () => {

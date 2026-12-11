@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { loadComponentRegistry } from "kzkt/registry/loader";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
@@ -37,7 +37,7 @@ const scene = (start: Design): CanvasScene => ({
   design: {
     id: "design-id",
     design: start,
-    workload: { ...createDefaultWorkload("client"), rps: 100 },
+    workload: { ...buildDefaultWorkload("client"), rps: 100 },
   },
 });
 

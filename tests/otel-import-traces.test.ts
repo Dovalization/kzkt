@@ -3,7 +3,7 @@ import { importTraces } from "kzkt/design/otel-import/import-traces";
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import { resolveCapacity } from "kzkt/simulation/solver/node";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
@@ -71,7 +71,7 @@ describe("importTraces", () => {
       assertDesignIntegrity(design, COMPONENTS);
     }).not.toThrow();
 
-    const workload = createDefaultWorkload(design.nodes[0]?.id ?? "");
+    const workload = buildDefaultWorkload(design.nodes[0]?.id ?? "");
     expect(() => {
       solve(
         { design, workload, registryVersion: "test", trafficFactor: 1 },
@@ -170,7 +170,7 @@ describe("importTraces", () => {
       assertDesignIntegrity(design, COMPONENTS);
     }).not.toThrow();
 
-    const workload = createDefaultWorkload(design.nodes[0]?.id ?? "");
+    const workload = buildDefaultWorkload(design.nodes[0]?.id ?? "");
     expect(() => {
       solve(
         { design, workload, registryVersion: "test", trafficFactor: 1 },
@@ -200,7 +200,7 @@ describe("importTraces", () => {
       assertDesignIntegrity(design, COMPONENTS);
     }).not.toThrow();
 
-    const workload = createDefaultWorkload(design.nodes[0]?.id ?? "");
+    const workload = buildDefaultWorkload(design.nodes[0]?.id ?? "");
     expect(() => {
       solve(
         { design, workload, registryVersion: "test", trafficFactor: 1 },
@@ -348,7 +348,7 @@ describe("the measured pair, written onto the design", () => {
     expect(() => {
       assertDesignIntegrity(design, COMPONENTS);
     }).not.toThrow();
-    const workload = createDefaultWorkload(design.nodes[0]?.id ?? "");
+    const workload = buildDefaultWorkload(design.nodes[0]?.id ?? "");
     const solved = solve(
       { design, workload, registryVersion: "t", trafficFactor: 1 },
       { components: COMPONENTS },
@@ -452,7 +452,7 @@ describe("importTraces gives a message through a broker its direction (A57)", ()
 
   it("sends the traffic of the publisher to the consumer, and the design solves", () => {
     const { design } = importTraces(createIdFactory(), PUBLISHED);
-    const workload = createDefaultWorkload(design.nodes[0]?.id ?? "");
+    const workload = buildDefaultWorkload(design.nodes[0]?.id ?? "");
     const solution = solve(
       { design, workload, registryVersion: "test", trafficFactor: 1 },
       { components: COMPONENTS },

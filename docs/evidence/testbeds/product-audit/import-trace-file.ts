@@ -15,7 +15,7 @@ import { importTraces } from "kzkt/design/otel-import/import-traces";
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { listDeclaredValues } from "kzkt/simulation/solver/by-segment";
 import { solve } from "kzkt/simulation/solver";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
 const [path, lineLimitArgument, entryRpsArgument] = process.argv.slice(2);
 if (!path) throw new Error("usage: import-trace-file.ts <file> [lines|all] [entry rps]");
@@ -68,7 +68,7 @@ result.observed.forEach((timing) => {
 const [client] = nodes;
 if (!client) throw new Error(`${path} imported to no node`);
 
-const defaultWorkload = createDefaultWorkload(client.id);
+const defaultWorkload = buildDefaultWorkload(client.id);
 const workload = entryRpsArgument
   ? { ...defaultWorkload, rps: Number(entryRpsArgument) }
   : defaultWorkload;

@@ -2,7 +2,7 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { matchesEdge, matchesNode, matchesPredicate } from "kzkt/simulation/rules/predicates";
 import { solve } from "kzkt/simulation/solver";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
@@ -39,7 +39,7 @@ const design = (nodes: Design["nodes"], edges: Edge[]): Design => ({
 
 /** Solved for real, so `utilisation` is the number the board would show. */
 const contextFor = (subject: Design, trafficFactor = 1, workload?: WorkloadInput) => {
-  const fixed = workload ?? createDefaultWorkload(subject.nodes[0]?.id ?? "");
+  const fixed = workload ?? buildDefaultWorkload(subject.nodes[0]?.id ?? "");
 
   return buildRuleContext(
     subject,

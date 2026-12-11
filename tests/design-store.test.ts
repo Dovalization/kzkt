@@ -2,7 +2,7 @@ import { toCanonicalDesignForm } from "kzkt/design/canonical-form";
 import { applyCommands } from "kzkt/design/commands";
 import { normaliseParamCommand } from "kzkt/design/param-command";
 import { loadComponentRegistry } from "kzkt/registry/loader";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it, vi } from "vitest";
 
 import { canRedo, canUndo, createDesignStore, designAt, pendingHistory } from "@/design/store";
@@ -36,7 +36,7 @@ const chain = (): Design => ({
 
 /** A fixed clock: `HistoryEntry.createdAt` is the only non-determinism in here. */
 const store = (design: Design = chain()) =>
-  createDesignStore(design, createDefaultWorkload("client"), {
+  createDesignStore(design, buildDefaultWorkload("client"), {
     now: () => "2026-01-01T00:00:00.000Z",
   });
 
@@ -56,7 +56,7 @@ const scaleClient = (replicas: number): Command => ({
 const COMPONENTS = loadComponentRegistry();
 
 const normalisingStore = (design: Design = chain()) =>
-  createDesignStore(design, createDefaultWorkload("client"), {
+  createDesignStore(design, buildDefaultWorkload("client"), {
     now: () => "2026-01-01T00:00:00.000Z",
     components: COMPONENTS,
   });
@@ -225,7 +225,7 @@ describe("replay does not depend on the registry", () => {
    * WRITTEN, once, and the entry then means one thing for the life of the log.
    */
   it("records a different command when the default has already moved", () => {
-    const drifted = createDesignStore(chain(), createDefaultWorkload("client"), {
+    const drifted = createDesignStore(chain(), buildDefaultWorkload("client"), {
       now: () => "2026-01-01T00:00:00.000Z",
       components: withConcurrencyDefault(256),
     });
@@ -414,7 +414,7 @@ describe("a seeded window", () => {
         opened,
         entries.map((e) => e.command),
       ).design,
-      createDefaultWorkload("client"),
+      buildDefaultWorkload("client"),
       {
         now: () => "2026-01-01T00:00:00.000Z",
         seed: { base: opened, basePosition: from - 1, history: entries },
@@ -496,7 +496,7 @@ describe("a seeded window", () => {
 
       const outcome = local
         .getState()
-        .rebase(server.design, createDefaultWorkload("client"), server.seed);
+        .rebase(server.design, buildDefaultWorkload("client"), server.seed);
 
       expect(outcome.replayed).toEqual(["local 1"]);
       expect(outcome.dropped).toEqual([]);
@@ -510,7 +510,7 @@ describe("a seeded window", () => {
       const local = withUnsaved([scale(7), scale(8)]);
       const server = serverAhead();
 
-      local.getState().rebase(server.design, createDefaultWorkload("client"), server.seed);
+      local.getState().rebase(server.design, buildDefaultWorkload("client"), server.seed);
 
       const state = local.getState();
       expect(state.persistedThrough).toBe(1);
@@ -522,7 +522,7 @@ describe("a seeded window", () => {
       const local = withUnsaved([scale(7)]);
       const server = serverAhead();
 
-      local.getState().rebase(server.design, createDefaultWorkload("client"), server.seed);
+      local.getState().rebase(server.design, buildDefaultWorkload("client"), server.seed);
 
       expect(canUndo(local.getState())).toBe(true);
       local.getState().undo();
@@ -543,7 +543,7 @@ describe("a seeded window", () => {
       const removal: Command = { op: "removeNode", nodeId: "api" };
       const withoutApi = applyCommands(opened, [removal]).design;
 
-      const outcome = local.getState().rebase(withoutApi, createDefaultWorkload("client"), {
+      const outcome = local.getState().rebase(withoutApi, buildDefaultWorkload("client"), {
         base: opened,
         basePosition: 0,
         history: [
@@ -568,7 +568,7 @@ describe("a seeded window", () => {
 
       const outcome = local
         .getState()
-        .rebase(applyCommands(opened, [removal]).design, createDefaultWorkload("client"), {
+        .rebase(applyCommands(opened, [removal]).design, buildDefaultWorkload("client"), {
           base: opened,
           basePosition: 0,
           history: [
@@ -594,8 +594,8 @@ describe("a seeded window", () => {
 
       const outcome = viaRebase
         .getState()
-        .rebase(server.design, createDefaultWorkload("client"), server.seed);
-      viaReseed.getState().reseed(server.design, createDefaultWorkload("client"), server.seed);
+        .rebase(server.design, buildDefaultWorkload("client"), server.seed);
+      viaReseed.getState().reseed(server.design, buildDefaultWorkload("client"), server.seed);
 
       expect(outcome).toEqual({ patch: expect.anything(), replayed: [], dropped: [] });
       expect(viaRebase.getState().design).toEqual(viaReseed.getState().design);
@@ -619,7 +619,7 @@ describe("a seeded window", () => {
         entries.map((each) => each.command),
       ).design;
 
-      design.getState().reseed(current, createDefaultWorkload("client"), {
+      design.getState().reseed(current, buildDefaultWorkload("client"), {
         base: opened,
         basePosition: from - 1,
         history: entries,
@@ -658,7 +658,7 @@ describe("a seeded window", () => {
       design.getState().dispatch(scale(9), "scaled to 9");
       expect(canUndo(design.getState())).toBe(true);
 
-      design.getState().reseed(chain(), createDefaultWorkload("client"), {
+      design.getState().reseed(chain(), buildDefaultWorkload("client"), {
         base: chain(),
         basePosition: 900,
         history: [],
@@ -674,7 +674,7 @@ describe("a seeded window", () => {
     it("takes a document whose log starts here", () => {
       const design = seeded(801, 3);
 
-      design.getState().reseed(chain(), createDefaultWorkload("client"));
+      design.getState().reseed(chain(), buildDefaultWorkload("client"));
 
       const state = design.getState();
       expect(state.basePosition).toBe(0);
@@ -686,7 +686,7 @@ describe("a seeded window", () => {
     it("adopts the workload that came with it", () => {
       const design = seeded(801, 3);
 
-      design.getState().reseed(chain(), { ...createDefaultWorkload("client"), rps: 9999 });
+      design.getState().reseed(chain(), { ...buildDefaultWorkload("client"), rps: 9999 });
 
       expect(design.getState().workload.rps).toBe(9999);
     });
@@ -1207,7 +1207,7 @@ describe("load", () => {
 
 describe("readOnly", () => {
   const readOnlyStore = (design: Design = chain()) =>
-    createDesignStore(design, createDefaultWorkload("client"), {
+    createDesignStore(design, buildDefaultWorkload("client"), {
       now: () => "2026-01-01T00:00:00.000Z",
       readOnly: true,
     });
@@ -1237,7 +1237,7 @@ describe("readOnly", () => {
     const design = readOnlyStore();
     const before = design.getState().workload;
 
-    design.getState().setWorkload(createDefaultWorkload("api"));
+    design.getState().setWorkload(buildDefaultWorkload("api"));
 
     expect(design.getState().workload).toBe(before);
   });

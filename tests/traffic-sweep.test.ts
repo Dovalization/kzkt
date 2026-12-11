@@ -9,7 +9,7 @@ import {
   TRAFFIC_LADDER,
   TRAFFIC_STEP,
 } from "kzkt/simulation/traffic-sweep";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import type { Design, Edge } from "kzkt/design/design";
@@ -46,7 +46,7 @@ const sweep = (subject: Design) =>
       solution: solve(
         {
           design: subject,
-          workload: createDefaultWorkload("client"),
+          workload: buildDefaultWorkload("client"),
           registryVersion: "test",
           trafficFactor,
         },
@@ -203,7 +203,7 @@ describe("findBreakingPoints", () => {
         solution: solve(
           {
             design: CHAIN,
-            workload: createDefaultWorkload("client"),
+            workload: buildDefaultWorkload("client"),
             registryVersion: "test",
             trafficFactor,
           },
@@ -219,7 +219,7 @@ describe("findBreakingPoints", () => {
 describe("solveBreakingPoints", () => {
   const along = (subject: Design) =>
     solveBreakingPoints(
-      { design: subject, workload: createDefaultWorkload("client"), registryVersion: "test" },
+      { design: subject, workload: buildDefaultWorkload("client"), registryVersion: "test" },
       REGISTRY,
     );
 
@@ -273,7 +273,7 @@ describe("readLadder", () => {
     readLadder(
       {
         design: subject,
-        workload: { ...createDefaultWorkload("client"), rps: 1000 },
+        workload: { ...buildDefaultWorkload("client"), rps: 1000 },
         registryVersion: "test",
       },
       REGISTRY,
@@ -295,7 +295,7 @@ describe("readLadder", () => {
   it("gives the same breaking points as the ladder alone", () => {
     const input = {
       design: CHAIN,
-      workload: createDefaultWorkload("client"),
+      workload: buildDefaultWorkload("client"),
       registryVersion: "test",
     };
 
@@ -315,7 +315,7 @@ describe("findHighestHoldingRps", () => {
 
   const rateOf = (subject: Design) =>
     findHighestHoldingRps(
-      { design: subject, workload: createDefaultWorkload("client"), registryVersion: "test" },
+      { design: subject, workload: buildDefaultWorkload("client"), registryVersion: "test" },
       REGISTRY,
     );
 
@@ -323,7 +323,7 @@ describe("findHighestHoldingRps", () => {
     solve(
       {
         design: subject,
-        workload: { ...createDefaultWorkload("client"), rps },
+        workload: { ...buildDefaultWorkload("client"), rps },
         registryVersion: "test",
         trafficFactor: 1,
       },

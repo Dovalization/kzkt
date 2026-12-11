@@ -1,7 +1,7 @@
 import { createScenarioSeedDesign, SCENARIO_ENTRY_NODE_ID } from "kzkt/design/new-design";
 import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { scenarioById, workloadForSolve } from "@/components/canvas/solution-provider";
@@ -38,7 +38,7 @@ describe("scenarioById", () => {
 });
 
 describe("workloadForSolve", () => {
-  const storeWorkload = createDefaultWorkload("some-node");
+  const storeWorkload = buildDefaultWorkload("some-node");
 
   // Whether that `undefined` came from an absent `scenarioId` or one naming
   // nothing the registry has is `scenarioById`'s question, covered above —

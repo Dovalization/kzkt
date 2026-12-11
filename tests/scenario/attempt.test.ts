@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 
 import { createSeedDesign } from "kzkt/design/new-design";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { clearAttempt, readAttempt, writeAttempt } from "@/scenario/storage/attempt";
@@ -55,7 +55,7 @@ describe("an attempt that has been written", () => {
   it("carries the traffic it was being run under", async () => {
     const account = freshAccount();
     const design = seed("Checkout");
-    const workload = createDefaultWorkload(design.nodes[0]?.id ?? "any");
+    const workload = buildDefaultWorkload(design.nodes[0]?.id ?? "any");
 
     await writeAttempt(account, SCENARIO, { design, workload });
 

@@ -237,7 +237,7 @@ export const toWriteSegmentIds = (workload: WorkloadInput): ReadonlySet<string> 
 export const toSourceNodeIds = (workload: WorkloadInput): ReadonlySet<string> =>
   new Set(workload.segments.map((each) => each.source));
 
-export function createDefaultWorkload(sourceNodeId: string): WorkloadInput {
+export function buildDefaultWorkload(sourceNodeId: string): WorkloadInput {
   return {
     rps: 2000,
     segments: [
@@ -307,7 +307,7 @@ const FLOAT_TOLERANCE = 1e-6;
  * `segments` stays the one source of truth, so a workload authored by hand as
  * two segments is exactly as "simple" as one the ratio control itself wrote.
  *
- * Matches one segment at full share (the un-split default `createDefaultWorkload`
+ * Matches one segment at full share (the un-split default `buildDefaultWorkload`
  * still produces) or two — one read, one write, same entry point, sharing the
  * traffic slider and summing to the whole of it. Anything else — a third
  * segment, an absolute rate, two sources, two segments of the same kind — falls

@@ -2,7 +2,7 @@ import { toDesignPath } from "kzkt/design/format/discover";
 import { toDesignDocument } from "kzkt/design/format/document";
 import { toDesignText } from "kzkt/design/format/text";
 import { createSeedDesign } from "kzkt/design/new-design";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
 import { type RepositoryId } from "@/workspace/repository";
 import { commit, type CommitAuthor } from "@/workspace/storage/history";
@@ -80,7 +80,7 @@ export const createScratchDesign = async (
 
   return await createScratchDesignFrom(workspaceId, {
     design,
-    workload: createDefaultWorkload(design.nodes[0]?.id ?? "any"),
+    workload: buildDefaultWorkload(design.nodes[0]?.id ?? "any"),
     author: scratch.author,
     id: scratch.id,
   });

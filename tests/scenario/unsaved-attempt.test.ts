@@ -1,4 +1,4 @@
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { listUnsavedDesigns, writeUnsavedDesign } from "@/design/storage/unsaved";
@@ -33,7 +33,7 @@ const design: Design = {
   nodes: [{ id: "api", component: "compute.app_server", replicas: 3 }],
   edges: [],
 };
-const attempt = { design, workload: createDefaultWorkload("api") };
+const attempt = { design, workload: buildDefaultWorkload("api") };
 
 describe("a visitor's scenario attempt in the tab", () => {
   it("reads back what was written for the scenario", () => {

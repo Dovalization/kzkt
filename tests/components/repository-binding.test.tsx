@@ -3,7 +3,7 @@ import "fake-indexeddb/auto";
 import { toDesignDocument } from "kzkt/design/format/document";
 import { toDesignText } from "kzkt/design/format/text";
 import { createSeedDesign } from "kzkt/design/new-design";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createDesignStore } from "@/design/store";
@@ -171,7 +171,7 @@ const remoteMovesTo = async (
 const bound = async () => {
   const design = createSeedDesign(() => crypto.randomUUID());
   const nodeId = design.nodes[0]?.id ?? "";
-  const workload = createDefaultWorkload(nodeId);
+  const workload = buildDefaultWorkload(nodeId);
   const store = createDesignStore(design, workload);
   const seen: LocalRepositorySnapshot[] = [];
 
@@ -374,7 +374,7 @@ describe("reopening a design that has uncommitted work", () => {
 
     const reopened = createDesignStore(
       createSeedDesign(() => crypto.randomUUID()),
-      createDefaultWorkload(nodeId),
+      buildDefaultWorkload(nodeId),
     );
     const seen: LocalRepositorySnapshot[] = [];
     const binding = bindRepository(reopened, home, (snapshot) => seen.push({ ...snapshot }));
@@ -663,7 +663,7 @@ describe("when the remote has moved", () => {
      */
     const reopened = createDesignStore(
       createSeedDesign(() => crypto.randomUUID()),
-      createDefaultWorkload(first.nodeId),
+      buildDefaultWorkload(first.nodeId),
     );
     const seen: LocalRepositorySnapshot[] = [];
     const binding = bindRepository(
@@ -716,7 +716,7 @@ describe("when the remote has moved", () => {
 
     const reopened = createDesignStore(
       createSeedDesign(() => crypto.randomUUID()),
-      createDefaultWorkload(first.nodeId),
+      buildDefaultWorkload(first.nodeId),
     );
     const binding = bindRepository(
       reopened,

@@ -4,7 +4,7 @@ import { toDesignName } from "kzkt/design/format/discover";
 import { toDesignDocument } from "kzkt/design/format/document";
 import { toDesignText } from "kzkt/design/format/text";
 import { createSeedDesign } from "kzkt/design/new-design";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
 import { type RepositoryOrigin, toRepositoryId } from "@/workspace/repository";
 import { commit } from "@/workspace/storage/history";
@@ -47,7 +47,7 @@ export const createDesignInRepository = async ({
   await openWorkingCopy(workspaceId, repositoryId, origin, branch);
 
   const design = createSeedDesign(() => crypto.randomUUID(), title.trim() || "Untitled design");
-  const workload = createDefaultWorkload(design.nodes[0]?.id ?? "any");
+  const workload = buildDefaultWorkload(design.nodes[0]?.id ?? "any");
 
   await writeFile(
     workspaceId,

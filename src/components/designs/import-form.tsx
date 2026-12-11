@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { DESIGN_SCHEMA } from "kzkt/design/format/migrate";
 import { summariseAssumed } from "kzkt/design/import-result";
 import { TAIL_SAMPLE_FLOOR } from "kzkt/design/otel-import/timing";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
 import { sceneHref } from "@/app/scenes";
 import { buildLayeredLayout } from "@/board/auto-layout";
@@ -354,7 +354,7 @@ export function ImportForm({ home }: ImportFormProps) {
 
     startTransition(async () => {
       const entryNodeId = preview.design.nodes[0]?.id ?? "";
-      const workload = preview.workload ?? createDefaultWorkload(entryNodeId);
+      const workload = preview.workload ?? buildDefaultWorkload(entryNodeId);
 
       try {
         const workspaceId = home.kind === "workspace" ? home.workspaceId : undefined;

@@ -1,4 +1,4 @@
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
 import { DEFAULT_SERVICE_COMPONENT_ID } from "./component-mapping";
 import { inferDependencies } from "./dependencies";
@@ -184,7 +184,7 @@ export function importTraces(
       ? {}
       : {
           workload: {
-            ...createDefaultWorkload(clientNodeId),
+            ...buildDefaultWorkload(clientNodeId),
             rps: rate.rps,
             provenance: { rps: { source: "measured" as const } },
           },

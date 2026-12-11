@@ -12,7 +12,7 @@
  */
 import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
 import type { Design } from "kzkt/design/design";
 
@@ -48,7 +48,7 @@ const designWith = (retryBudget: number | undefined): Design => ({
 
 const solveAt = (design: Design, rps: number, from: "calm" | "storm") =>
   solve(
-    { design, workload: { ...createDefaultWorkload("client"), rps }, registryVersion: "patterns" },
+    { design, workload: { ...buildDefaultWorkload("client"), rps }, registryVersion: "patterns" },
     { components: COMPONENT_REGISTRY, from },
   );
 

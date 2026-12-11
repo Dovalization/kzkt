@@ -4,7 +4,7 @@ import { isSettled } from "kzkt/simulation/output";
 import { solve, toModelLimits } from "kzkt/simulation/solver";
 import { combineFailures } from "kzkt/simulation/solver/edge";
 import { solveKey } from "kzkt/simulation/solver/solve-key";
-import { createDefaultWorkload } from "kzkt/simulation/workload";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { benchWorkload } from "./bench/designs";
@@ -60,7 +60,7 @@ const chain = (
 
 const at = (trafficFactor: number, design: Design = chain()): SolveInput => ({
   design,
-  workload: createDefaultWorkload("client"),
+  workload: buildDefaultWorkload("client"),
   registryVersion: "test",
   trafficFactor,
 });
@@ -1575,7 +1575,7 @@ describe("the derivation of a ceiling", () => {
       ],
       edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
     }),
-    workload: { ...createDefaultWorkload("client"), rps },
+    workload: { ...buildDefaultWorkload("client"), rps },
   });
   const rebuilt = (node: NodeState | undefined): number => {
     const [threads = 0, meanHold = 0, poolWait = 0] = (node?.ceilingTrace?.terms ?? []).map(
@@ -2308,7 +2308,7 @@ describe("the latency breakdown", () => {
 });
 
 describe("the error breakdown", () => {
-  // `createDefaultWorkload` puts every request in one segment, so the
+  // `buildDefaultWorkload` puts every request in one segment, so the
   // offered weighting `errorBreakdown` combines across segments with is a
   // no-op here — there is only one segment to weight.
   // `combineFailures(own, inherited)` can therefore reconstruct `errorRate`
@@ -2651,7 +2651,7 @@ describe("occupancy, where the ceiling is slots", () => {
             },
           ],
         },
-        workload: createDefaultWorkload("client"),
+        workload: buildDefaultWorkload("client"),
         registryVersion: "test",
         trafficFactor: 1,
       },
@@ -2822,7 +2822,7 @@ describe("what the solver never reads", () => {
       ),
     };
     const workload: WorkloadInput = {
-      ...createDefaultWorkload("client"),
+      ...buildDefaultWorkload("client"),
       provenance: { rps: { source: "assumed" } },
     };
 
