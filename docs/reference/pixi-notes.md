@@ -24,6 +24,9 @@ so the visible board was an off-centre crop of the perspective fan. It rendered
 as a one-directional _shear_ — every grid line leaning the same way — rather
 than a symmetric fan converging on a single vanishing point.
 
+The camera is square-on now, so no grid converges. The trap still holds: the
+half-size centre now shows as a board that sits off-centre.
+
 **Why it was expensive:** both numbers are plausible, nothing throws, and the
 projection unit tests all passed because they take an explicit `ScreenSize` and
 never touch the renderer. Only looking at the render caught it.
@@ -62,7 +65,7 @@ quietly no-op, it throws `app.resize is not a function`.
 That is the same two-halves rule as the animation frame above: guard the call
 site _and_ mark the design destroyed. Guarding only one leaves the other path.
 
-The cause is usually upstream, though. `createScene` is async, and React's strict
+The cause is usually upstream, though. `createBoardView` is async, and React's strict
 double-mount runs the effect twice — so the _first_ run's promise can resolve
 after the second has taken over and park an already-destroyed design in the ref.
 Every later resize then calls into it. A cancellation flag captured per effect
