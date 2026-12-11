@@ -61,7 +61,7 @@ Terms specific to this project. Each has one meaning.
 | dot                   | The mark a card shows for one port while an edge is in the air.                                                                                                    |
 | end                   | One of the two attachment points of an edge: `from` or `to`.                                                                                                       |
 | event simulation      | A simulation with a clock that checks the solver on a small design. It is a test instrument, and it is not a part of the product. Do not shorten it to simulation. |
-| fan-out               | The number of downstream requests that one inbound request causes.                                                                                                 |
+| fan-out               | The number of calls to the next node that one request causes.                                                                                                      |
 | filler design         | The design file that uses each component, rule and edge setting that the other audit systems do not use.                                                           |
 | finding               | The result that a rule reports on a node or an edge. Not an observation of an audit.                                                                               |
 | fix preview           | The dialog that shows what the fix of a rule changes, and the figures that it moves, before the user applies it.                                                   |

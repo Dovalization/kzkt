@@ -246,6 +246,39 @@
       "TrafficSegment": 2,
       "TrafficSegmentKind": 1,
       "withSegmentAdded": 1
+    },
+    "src/git-provider/commit-message.ts": {
+      "DraftMessage": 1
+    },
+    "src/git-provider/identity.ts": {
+      "findStaleKeys": 1,
+      "GitProviderConnectionSnapshot": 1,
+      "isStale": 1,
+      "needsRefresh": 1,
+      "readConnections": 1,
+      "summariseConnections": 1
+    },
+    "src/git-provider/port.ts": {
+      "RepositorySnapshot": 1
+    },
+    "src/git-provider/storage/connection-repositories.ts": {
+      "readConnectionRepositories": 1
+    },
+    "src/git-provider/storage/connections.ts": {
+      "getConnectionByHost": 1,
+      "getConnectionByKey": 1
+    },
+    "src/git-provider/storage/github/adapter.ts": {
+      "createGithubPort": 1
+    },
+    "src/git-provider/storage/github/client.ts": {
+      "getAll": 2
+    },
+    "src/git-provider/storage/gitlab/adapter.ts": {
+      "createGitlabPort": 1
+    },
+    "src/git-provider/storage/gitlab/client.ts": {
+      "getAll": 2
     }
   },
   "CS017": {
