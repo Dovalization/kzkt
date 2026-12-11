@@ -480,9 +480,6 @@
     "src/render/node-labels.ts": {
       "getNodeName": 1
     },
-    "src/render/theme.ts": {
-      "edgeFixed": 1
-    },
     "src/render/type-icons.ts": {
       "FIGURE_ICON_SCALE": 1
     },
@@ -1066,7 +1063,7 @@
       "toExtent": 1
     },
     "src/board/edge-attachments.ts": {
-      "getPinnedPort": 1,
+      "getFixedPort": 1,
       "resolveEdgeAttachments": 1
     },
     "src/board/edge-bends.ts": {

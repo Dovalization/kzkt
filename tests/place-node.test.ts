@@ -80,7 +80,7 @@ describe("placing a carried component", () => {
   it("keeps the side the edge was pulled from", () => {
     /*
      * The half that shipped missing. An edge dropped on an EXISTING node gets
-     * this pin from `connectNodes`, so without it here the same gesture fixes
+     * this fixed port from `connectNodes`, so without it here the same gesture fixes
      * the port when it lands on something and forgets when it creates
      * something — an inconsistency with no reason a user could infer.
      */
@@ -368,7 +368,7 @@ describe("the sides a splice fixes", () => {
 /**
  * What the two hops keep of the route the split edge carried.
  *
- * `A`'s end and `B`'s end stay as they were — a pin on either is the user's, and
+ * `A`'s end and `B`'s end stay as they were — a fixed port on either is the user's, and
  * neither card moved. The bend does not: it shaped a corridor that ended at `B`, and the
  * near hop ends at `N`. The two ends at `N` are the board's. N3; P6 in
  * `scope-edge-model.md`; ADR-039.
@@ -417,7 +417,7 @@ describe("the route a splice keeps", () => {
     return { near: route("api-db"), far: route("onward") };
   };
 
-  it("keeps A's pin on the near hop and B's pin on the far hop", () => {
+  it("keeps A's fixed port on the near hop and B's fixed port on the far hop", () => {
     const { near, far } = routesAfter({ enters: "left", leaves: "right" });
 
     expect(near?.from).toEqual({ side: "right", slot: 1 });

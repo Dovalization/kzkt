@@ -14,7 +14,7 @@ import type { Command } from "kzkt/design/history";
  * What an arrange writes for the routes it touches.
  *
  * Every end on a card the arrange laid out gets the board's side for the new layout,
- * written down, and a pin or a bend on that edge goes. An end on a card outside the
+ * written down, and a fixed port or a bend on that edge goes. An end on a card outside the
  * selection keeps what it had, because the arrange never touched that card. The arrange
  * used to remove the entry, and an edge with no entry floats. F8 in the Phase 52 record.
  */
@@ -62,7 +62,7 @@ const bend = [{ x: 24, y: 48 }];
 const boardsSide = { side: expect.any(String) };
 
 describe("an edge with both ends in the selection", () => {
-  it("gets the board's sides for the new layout, and its pin and bend go", () => {
+  it("gets the board's sides for the new layout, and its fixed port and bend go", () => {
     const fixed = design({
       ab: { from: { side: "top", slot: 0 }, to: { side: "left" }, via: bend },
     });

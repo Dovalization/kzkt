@@ -16,7 +16,7 @@ import type { EndpointLookup } from "@/board/edge-attachments";
 import type { Design } from "kzkt/design/design";
 
 /**
- * A port somebody pinned, and the three things that have to be true about it.
+ * A port somebody fixed, and the three things that have to be true about it.
  *
  * A side offers a fixed row of ports that hold still when an edge joins or leaves, which
  * is what makes one worth naming: slot 1 is the same point on the card whatever else is
@@ -56,8 +56,8 @@ const anchorOf = (document: Design, end: "from" | "to") => {
   return attachment[end];
 };
 
-describe("a port somebody pinned", () => {
-  it("changes nothing at all when nobody has pinned one", () => {
+describe("a port somebody fixed", () => {
+  it("changes nothing at all when nobody has fixed one", () => {
     /*
      * The additive proof, and it is the test to write first: a mechanism declaring
      * nothing has to be provably free. `ROADMAP.md` records the rule after the corpus
@@ -73,13 +73,13 @@ describe("a port somebody pinned", () => {
     // Slot 0 is the topmost port on `left` and `right`. World y grows upward, so the
     // resolver counts the same side from the bottom and inverts once.
     const card = getCardBounds({ x: 0, y: 0 });
-    const pinned = design({ "api-db": { from: { side: "right", slot: 0 } } });
+    const fixedDesign = design({ "api-db": { from: { side: "right", slot: 0 } } });
 
-    expect(anchorOf(pinned, "from").y).toBeGreaterThan(0);
-    expect(anchorOf(pinned, "from").y).toBeLessThan(card.maxY);
+    expect(anchorOf(fixedDesign, "from").y).toBeGreaterThan(0);
+    expect(anchorOf(fixedDesign, "from").y).toBeLessThan(card.maxY);
     // The bottom port is the mirror of the top one.
     expect(anchorOf(design({ "api-db": { from: { side: "right", slot: 4 } } }), "from").y).toBe(
-      -anchorOf(pinned, "from").y,
+      -anchorOf(fixedDesign, "from").y,
     );
   });
 
@@ -100,9 +100,9 @@ describe("a port somebody pinned", () => {
     // Parsed on the way back rather than merely re-read, because the schema is what a
     // file coming from anywhere else goes through — `toRoundedRoute` spreads the end whole,
     // so a slot only survives if `EdgeRoute` declares it.
-    const pinned = design({ "api-db": { from: { side: "right", slot: 1 } } });
+    const fixedDesign = design({ "api-db": { from: { side: "right", slot: 1 } } });
     const parsed = DesignDocument.parse(
-      JSON.parse(JSON.stringify(toDesignDocument(pinned))) as unknown,
+      JSON.parse(JSON.stringify(toDesignDocument(fixedDesign))) as unknown,
     );
 
     expect(fromDesignDocument(parsed).routes?.["api-db"]?.from).toEqual({
@@ -113,15 +113,15 @@ describe("a port somebody pinned", () => {
 });
 
 /**
- * A pin is a fixed point, and the free claims fill the gaps around it.
+ * A fixed port is a fixed point, and the free claims fill the gaps around it.
  *
- * Until 2026-09-10 a pin went through the same two passes as a free claim, as a
- * preference — and the passes assume the asks arrive non-decreasing, which a pin breaks.
- * A free neighbour whose midpoint rounded to the pin's port took it and shoved the pin up
+ * Until 2026-09-10 a fixed port went through the same two passes as a free claim, as a
+ * preference — and the passes assume the asks arrive non-decreasing, which a fixed port breaks.
+ * A free neighbour whose midpoint rounded to the fixed port's port took it and shoved the fixed port up
  * one, with the document unchanged. That was the mechanism behind "the ports jump up and
  * down when cards are dragged". P1 in `scope-edge-model.md`; ADR-039.
  */
-describe("a pin against its free neighbours", () => {
+describe("a fixed port against its free neighbours", () => {
   // A 120-tall card's side, inset a step each end: five ports at -48, -24, 0, 24, 48.
   const span = { low: -60, high: 60 };
   const centre = [undefined, 0, undefined];
@@ -137,7 +137,7 @@ describe("a pin against its free neighbours", () => {
     }
   });
 
-  it("changes nothing when nobody has pinned", () => {
+  it("changes nothing when nobody has fixed", () => {
     for (const wanted of [
       [-30, 0, 30],
       [-10, 0, 10],
@@ -148,14 +148,14 @@ describe("a pin against its free neighbours", () => {
     }
   });
 
-  it("puts a free claim that asks for the pinned port into the nearest gap on its own side", () => {
+  it("puts a free claim that asks for the fixed port into the nearest gap on its own side", () => {
     // The first claim heads a little below the centre, the last a little above it.
     expect(buildAlignedOffsets(span, [-10, 0, 10], centre)).toEqual([-24, 0, 24]);
   });
 
-  it("keeps a free run inside its gap rather than crossing a pin", () => {
-    // Three claims all wanting the top half, with a pin at the second port: the gap
-    // above the pin holds one, so the run compresses there rather than crossing.
+  it("keeps a free run inside its gap rather than crossing a fixed port", () => {
+    // Three claims all wanting the top half, with a fixed port at the second port: the gap
+    // above the fixed port holds one, so the run compresses there rather than crossing.
     const placed = buildAlignedOffsets(span, [20, 30, 40, 0], [undefined, undefined, undefined, 1]);
 
     expect(placed[3]).toBe(24);
@@ -163,12 +163,12 @@ describe("a pin against its free neighbours", () => {
     expect(placed.slice(0, 3)).not.toContain(24);
   });
 
-  it("gives two pins on one port to the earlier claim, and steps the later one outward", () => {
+  it("gives two fixed ports on one port to the earlier claim, and steps the later one outward", () => {
     expect(buildAlignedOffsets(span, [0, 0], [1, 1])).toEqual([24, 48]);
     expect(buildAlignedOffsets(span, [0, 0], [-1, -1])).toEqual([-24, -48]);
   });
 
-  it("falls back to the compressed layout only when every port is pinned and more arrive", () => {
+  it("falls back to the compressed layout only when every port is fixed and more arrive", () => {
     const allPinned = buildAlignedOffsets(span, [0, 0, 0, 0, 0, 0], [-2, -1, 0, 1, 2, undefined]);
 
     expect(allPinned).toHaveLength(6);
@@ -190,7 +190,7 @@ describe("what a drop writes", () => {
 
   it("hands the end to the board when the drop landed on the face", () => {
     // A face means "you choose". The board chooses the side that faces `db`, which sits
-    // to the right, and the pin goes: a pin that survived a face drop would be a decision
+    // to the right, and the fixed port goes: a fixed port that survived a face drop would be a decision
     // nobody could take back with the gesture that made it.
     expect(routeAfter({})?.from).toEqual({ side: "right" });
   });
@@ -205,7 +205,7 @@ describe("the dots and the file agree about which port is which", () => {
     /*
      * The discipline the scope note asked for: drop on every dot a card draws and read
      * the same slot back. A dot that claimed to be slot 1 and resolved to a different
-     * port would pin something nobody aimed at.
+     * port would fixed port something nobody aimed at.
      */
     const document = design();
     const dots = buildCandidatePortPoints(lookupIn(document), "api").filter(
@@ -214,9 +214,9 @@ describe("the dots and the file agree about which port is which", () => {
 
     expect(dots.length).toBeGreaterThan(0);
     for (const dot of dots) {
-      const pinned = design({ "api-db": { from: { side: "right", slot: dot.slot } } });
+      const fixedDesign = design({ "api-db": { from: { side: "right", slot: dot.slot } } });
 
-      expect(anchorOf(pinned, "from").y).toBeCloseTo(dot.point.y, 6);
+      expect(anchorOf(fixedDesign, "from").y).toBeCloseTo(dot.point.y, 6);
     }
   });
 });

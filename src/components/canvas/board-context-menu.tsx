@@ -275,7 +275,7 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
           dropping an end on a dot chooses that port, sliding a run writes the
           bend. Neither can say "no opinion" about the whole line, which is an
           absence rather than a place. So it resets the whole entry — the board
-          chooses both ends again and writes them down, and the pins and the bend go — rather than offering a row per
+          chooses both ends again and writes them down, and the fixed ports and the bend go — rather than offering a row per
           part; ten radio rows for four sides twice over is what a menu looks
           like when it is doing a gesture's job. Since a bend outlives a move
           (ADR-039), this is also the one way to straighten a line whose cards

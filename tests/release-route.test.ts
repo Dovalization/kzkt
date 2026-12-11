@@ -78,12 +78,12 @@ describe("the end that was released", () => {
 });
 
 describe("everything else on the edge", () => {
-  const pinnedAndBent: Design["routes"] = {
+  const fixedAndBent: Design["routes"] = {
     e: { from: { side: "right", slot: 0 }, to: { side: "left" }, via: [{ x: 200, y: 150 }] },
   };
 
   it("keeps the other end's port exactly as the document has it", () => {
-    const route = getRouteAfterRelease(board(pinnedAndBent), REGISTRY, {
+    const route = getRouteAfterRelease(board(fixedAndBent), REGISTRY, {
       edge: edge(),
       end: "to",
       onto: { side: "top", slot: 2 },
@@ -93,7 +93,7 @@ describe("everything else on the edge", () => {
   });
 
   it("keeps the bend", () => {
-    const route = getRouteAfterRelease(board(pinnedAndBent), REGISTRY, {
+    const route = getRouteAfterRelease(board(fixedAndBent), REGISTRY, {
       edge: edge(),
       end: "to",
       onto: { side: "top", slot: 2 },
@@ -124,7 +124,7 @@ describe("a drop that changes nothing", () => {
     expect(route).toBeUndefined();
   });
 
-  it("hands a pinned end to the board when it is dropped on the face of its own card", () => {
+  it("hands a fixed end to the board when it is dropped on the face of its own card", () => {
     const route = getRouteAfterRelease(
       board({ e: { from: { side: "right" }, to: { side: "left", slot: 4 } } }),
       REGISTRY,

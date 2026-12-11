@@ -3,7 +3,7 @@ import { buildEdgeAttachments, buildEndpointLookup, type EdgeAttachment } from "
 import { type EdgeBadgeKind } from "./edge-badges";
 import { getSegmentHandles } from "./edge-bends";
 import { getDistanceToEdge, getEdgeBadgeBounds } from "./edge-geometry";
-import { buildCandidatePortPoints, buildCandidatePorts, collectPinnedPorts } from "./edge-slots";
+import { buildCandidatePortPoints, buildCandidatePorts, collectFixedPorts } from "./edge-slots";
 import { buildPlacedNodes, getGroupBounds } from "./layout";
 import { buildStatusBadgeGroups } from "./node-badges";
 import { getExtentBounds, getStatusBadgeGroupBounds } from "./node-frame";
@@ -86,9 +86,9 @@ export interface BoardShowing {
   /**
    * The edge whose end is in the air, while one is being re-pointed.
    *
-   * Its own pin on a card is still a dot it may land on — that is how an abandoned drag
-   * puts the end back. Every other edge's pin on the candidate card is withheld:
-   * `collectPinnedPorts`.
+   * Its own fixed port on a card is still a dot it may land on — that is how an abandoned drag
+   * puts the end back. Every other edge's fixed port on the candidate card is withheld:
+   * `collectFixedPorts`.
    */
   heldEdge?: string;
   /**
@@ -270,7 +270,7 @@ export type Hit =
        * Set only while an edge is in the air, because that is the only time a card draws
        * a dot per port. At rest it draws one per side meaning "this side, you choose",
        * and a drop there names no slot — which is what keeps an ordinary re-point from
-       * pinning something nobody asked to pin.
+       * fixing something nobody asked to fix.
        */
       slot?: number;
       /**
@@ -534,7 +534,7 @@ export function pickAt(
                 getEndpoint,
                 node.id,
                 world,
-                collectPinnedPorts(design, node.id, showing.heldEdge),
+                collectFixedPorts(design, node.id, showing.heldEdge),
               )
             : showing.addressed?.has(node.id) === true
               ? buildCandidatePorts(getEndpoint, node.id)

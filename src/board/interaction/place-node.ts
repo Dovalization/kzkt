@@ -79,7 +79,7 @@ export function planPlaceNode({
   sourceAt,
 }: Placement): Command[] {
   const inbound = component.ports.in?.[0]?.key;
-  const isPinned = from && sourceAt && !from.repoints && agreesWithPull(from.side, sourceAt, at);
+  const isFixed = from && sourceAt && !from.repoints && agreesWithPull(from.side, sourceAt, at);
 
   const added: Command = {
     op: "addNode",
@@ -124,7 +124,7 @@ export function planPlaceNode({
               fanout: 1,
             },
           },
-          ...(isPinned
+          ...(isFixed
             ? [{ op: "setEdgeRoute" as const, edgeId, route: { from: { side: from.side } } }]
             : []),
         ]
@@ -241,7 +241,7 @@ export function planSpliceNode({
    * The two hops' ends, from the one function every release asks.
    *
    * The near hop keeps `A`'s end and its bend goes: the corridor it shaped ended at `B`,
-   * and this hop ends at `N`. The far hop keeps `B`'s end verbatim — a pin there is the
+   * and this hop ends at `N`. The far hop keeps `B`'s end verbatim — a fixed port there is the
    * user's and `B` did not move. The two ends at `N` are the board's, at the sides the
    * wire was flowing through where it was dropped on, or chosen from the geometry when
    * the drop point said nothing. N3; ADR-039.

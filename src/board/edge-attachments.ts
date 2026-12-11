@@ -219,7 +219,7 @@ export const buildSideClaims = (design: Design, lookup: EndpointLookup): Claim[]
      * precisely for the cases the generator gets wrong. A fixed side that produces a
      * questionable shape is a rule's business, not this function's; invariant 7.
      */
-    const pinnedSide = design.routes?.[edge.id]?.[end]?.side;
+    const fixedSide = design.routes?.[edge.id]?.[end]?.side;
 
     // `towards` is the far node, bend or no bend: which face an edge leaves by is a
     // fact about the two cards, and where along that face is ordered by the same.
@@ -227,7 +227,7 @@ export const buildSideClaims = (design: Design, lookup: EndpointLookup): Claim[]
       edgeId: edge.id,
       end,
       nodeId,
-      side: pinnedSide ?? getFacingSide(at, towards),
+      side: fixedSide ?? getFacingSide(at, towards),
       towards,
     };
   };
@@ -388,21 +388,21 @@ export function resolveEdgeAttachments(
         : (getAlongSideCoordinate(centre) + getAlongSideCoordinate(claim.towards)) / 2;
 
     /*
-     * The port each end was PINNED to, where the user named one.
+     * The port each end was FIXED to, where the user named one.
      *
-     * Read off the route sidecar, and only where the pinned SIDE is the side this claim
+     * Read off the route sidecar, and only where the fixed SIDE is the side this claim
      * actually took — a slot on a side the edge no longer uses is an index into a list it
      * is not in. `design.ts` says a slot cannot be written without a side for the same
      * reason.
      */
-    const getPinnedPort = (claim: Claim): number | undefined => {
+    const getFixedPort = (claim: Claim): number | undefined => {
       const end = design.routes?.[claim.edgeId]?.[claim.end];
       if (!end || end.side !== claim.side || end.slot === undefined) return undefined;
 
       return getLatticeIndex(span, claim.side, end.slot);
     };
 
-    const slots = buildAlignedOffsets(span, ordered.map(midpoint), ordered.map(getPinnedPort));
+    const slots = buildAlignedOffsets(span, ordered.map(midpoint), ordered.map(getFixedPort));
 
     ordered.forEach((entry, index) => {
       const at = lookup(entry.nodeId)?.position;

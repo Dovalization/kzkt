@@ -1,7 +1,7 @@
 import {
   buildCandidatePortPoints,
   buildCandidatePorts,
-  collectPinnedPorts,
+  collectFixedPorts,
 } from "@/board/edge-slots";
 
 import type { BoardViewState } from "./board-view-state";
@@ -89,7 +89,7 @@ export const buildPortCandidates = (
     return nearest ? [nearest] : [];
   }
 
-  const withheld = collectPinnedPorts(design, nodeId, state.pending?.heldEdge);
+  const withheld = collectFixedPorts(design, nodeId, state.pending?.heldEdge);
   return state.isHoldingSomething && position && state.candidateNode === nodeId
     ? // The pointer, so only the side being aimed at offers its ports.
       buildCandidatePortPoints(getEndpoint, nodeId, state.phantom, withheld)

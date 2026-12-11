@@ -137,11 +137,11 @@ export const buildAlignedOffsets = (
   span: { low: number; high: number },
   wanted: readonly number[],
   /**
-   * The port each claim was PINNED to, in this module's own index, or undefined where the
-   * router chooses. A pin is a place the user named. It takes its port first, and the
-   * free claims fill the gaps between the pins.
+   * The port each claim was FIXED to, in this module's own index, or undefined where the
+   * router chooses. A fixed port is a place the user named. It takes its port first, and the
+   * free claims fill the gaps between the fixed ports.
    */
-  pinned: readonly (number | undefined)[] = [],
+  fixedPorts: readonly (number | undefined)[] = [],
 ): number[] => {
   if (wanted.length === 0) return [];
 
@@ -165,20 +165,20 @@ export const buildAlignedOffsets = (
   const clampToLattice = (index: number): number => clamp(index, -maxLatticeIndex, maxLatticeIndex);
 
   /*
-   * Pins first, as fixed points.
+   * Fixed ports first, as fixed points.
    *
    * They went through the same passes as the free claims until 2026-09-10, as
-   * preferences, and a free neighbour whose midpoint rounded to the pin's port took it
-   * and shoved the pin — the passes assume the asks arrive non-decreasing, and a pin
-   * breaks that. Two pins on one port: the earlier claim in reading order keeps it, the
+   * preferences, and a free neighbour whose midpoint rounded to the port that was fixed took it
+   * and shoved the fixed port — the passes assume the asks arrive non-decreasing, and a fixed port
+   * breaks that. Two fixed ports on one port: the earlier claim in reading order keeps it, the
    * later steps outward, away from the centre, to the next free port.
    */
   const taken = new Set<number>();
   const settled: (number | undefined)[] = wanted.map((_, index) => {
-    const pin = pinned[index];
-    if (pin === undefined) return undefined;
+    const fixedPort = fixedPorts[index];
+    if (fixedPort === undefined) return undefined;
 
-    const want = clampToLattice(pin);
+    const want = clampToLattice(fixedPort);
     const outward = want >= 0 ? 1 : -1;
     const free = [
       ...Array.from({ length: maxLatticeIndex * 2 + 1 }, (_, offset) => want + outward * offset),
@@ -193,16 +193,16 @@ export const buildAlignedOffsets = (
   });
 
   /*
-   * The free claims fill the gaps between the pins, in the order they arrived.
+   * The free claims fill the gaps between the fixed ports, in the order they arrived.
    *
-   * A gap is a run of free ports between two pins, or between a pin and the end of the
+   * A gap is a run of free ports between two fixed ports, or between a fixed port and the end of the
    * side. Each gap runs the two passes the whole side used to run: up from the gap's
    * floor taking each preference or the next index above the last taken, then down from
    * the gap's ceiling pulling anything that overran back inside. A gap that cannot hold
-   * its run compresses within the gap, never the whole side — the pins hold still.
+   * its run compresses within the gap, never the whole side — the fixed ports hold still.
    *
-   * A claim asking for a pinned port goes to the gap nearest its exact ask, so an edge
-   * heading a little below the pin goes below it.
+   * A claim asking for a fixed port goes to the gap nearest its exact ask, so an edge
+   * heading a little below the fixed port goes below it.
    */
   const gaps = Array.from(
     { length: maxLatticeIndex * 2 + 1 },

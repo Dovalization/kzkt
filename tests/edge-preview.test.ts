@@ -199,7 +199,7 @@ describe("what the preview shows is what the release writes", () => {
     expect(provisional.routes?.e).toEqual(released);
   });
 
-  it("leaves the far end's pinned port exactly where the document has it", () => {
+  it("leaves the far end's fixed port exactly where the document has it", () => {
     const document: Design = {
       ...sideBySide(),
       edges: [{ id: "e", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 }],

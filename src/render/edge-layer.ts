@@ -413,7 +413,7 @@ const renderSegmentHandles = (
  * behaviour.
  *
  * **Keyed on the slot, not the side.** It marked a held SIDE until 2026-09-10, and after
- * ADR-037 every end held one, so the mark marked everything. A pin is rare — one end in
+ * ADR-037 every end held one, so the mark marked everything. A fixed port is rare — one end in
  * seven on the hand-built board — which is what makes a mark for it worth looking for.
  *
  * **Borrowed from draw.io, which draws the same distinction on the same

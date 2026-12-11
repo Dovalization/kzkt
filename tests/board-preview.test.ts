@@ -6,7 +6,7 @@ import { findLandingUnder, PENDING_TARGET, withPendingEnd } from "@/board/edge-p
 import {
   buildCandidatePortPoints,
   buildCandidatePorts,
-  collectPinnedPorts,
+  collectFixedPorts,
   findCandidateNodeAt,
 } from "@/board/edge-slots";
 import { GRID_STEP } from "@/board/grid";
@@ -570,15 +570,15 @@ describe("the card offering its ports while a line is in the air", () => {
 });
 
 /**
- * A dot another edge pinned is not offered while a line is in the air.
+ * A dot another edge fixed is not offered while a line is in the air.
  *
- * A pin is the user's, and a drop on it would put two ends in one place. A port the
+ * A fixed port is the user's, and a drop on it would put two ends in one place. A port the
  * board gave some other edge IS offered — that edge is the board's and moves over. The
- * edge being re-pointed keeps its own pin as a target, so an abandoned drag can put the
+ * edge being re-pointed keeps its own fixed port as a target, so an abandoned drag can put the
  * end back where it came from. P9 in `scope-edge-model.md`; ADR-039.
  */
-describe("a dot another edge pinned", () => {
-  const pinned: Design = {
+describe("a dot another edge fixed", () => {
+  const fixedDesign: Design = {
     schema: "sdc/design@1",
     title: "Pinned",
     nodes: [
@@ -597,7 +597,7 @@ describe("a dot another edge pinned", () => {
     },
   };
   const lookup: EndpointLookup = (id) => {
-    const position = resolvePositions(pinned).get(id);
+    const position = resolvePositions(fixedDesign).get(id);
     return position ? { position, component: REGISTRY.get("compute.app_server") } : undefined;
   };
   const leftDots = (withheld: ReadonlySet<string>) =>
@@ -605,18 +605,18 @@ describe("a dot another edge pinned", () => {
       .filter(({ side }) => side === "left")
       .map(({ slot }) => slot);
 
-  it("names the pinned port and no other", () => {
-    expect([...collectPinnedPorts(pinned, "b")]).toEqual(["left:1"]);
-    // The board's own pick for `cb` is not a pin.
-    expect(collectPinnedPorts(pinned, "b").has("left:2")).toBe(false);
+  it("names the fixed port and no other", () => {
+    expect([...collectFixedPorts(fixedDesign, "b")]).toEqual(["left:1"]);
+    // The board's own pick for `cb` is not a fixed port.
+    expect(collectFixedPorts(fixedDesign, "b").has("left:2")).toBe(false);
   });
 
   it("is left out of the dots the card offers", () => {
-    expect(leftDots(collectPinnedPorts(pinned, "b"))).toEqual([0, 2, 3, 4]);
+    expect(leftDots(collectFixedPorts(fixedDesign, "b"))).toEqual([0, 2, 3, 4]);
   });
 
-  it("is offered again to the edge that pinned it, so a drag can put its end back", () => {
-    expect(leftDots(collectPinnedPorts(pinned, "b", "ab"))).toEqual([0, 1, 2, 3, 4]);
+  it("is offered again to the edge that fixed it, so a drag can put its end back", () => {
+    expect(leftDots(collectFixedPorts(fixedDesign, "b", "ab"))).toEqual([0, 1, 2, 3, 4]);
   });
 
   it("cannot be hit through the picker, while the port beside it can", () => {
@@ -624,7 +624,7 @@ describe("a dot another edge pinned", () => {
       buildCandidatePortPoints(lookup, "b").find((dot) => dot.side === "left" && dot.slot === slot)
         ?.point;
     const hit = (world: { x: number; y: number }, heldEdge?: string) =>
-      pickAt(pinned, REGISTRY, projector, projector.project(world), {
+      pickAt(fixedDesign, REGISTRY, projector, projector.project(world), {
         isHolding: true,
         candidateNode: "b",
         ...(heldEdge === undefined ? {} : { heldEdge }),

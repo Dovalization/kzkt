@@ -76,7 +76,7 @@ const pathBetween = (positions: Record<string, Point>): Point[] => {
 describe("routing around the cards", () => {
   /*
    * The configuration that failed on the board: a card dropped onto the middle
-   * of an already-good route. Neither side is wrong, so no side pin fixes it —
+   * of an already-good route. Neither side is wrong, so no fixed side fixes it —
    * only the run BETWEEN the sides can move.
    */
   it("moves the middle run off a card that sits in the way", () => {

@@ -29,7 +29,7 @@ export const planRoute = (edgeId: string, route: EdgeRoute): Command =>
 
 /**
  * Hand an edge back to the board, whole. The board chooses both sides for where the cards
- * are now and writes them down, as it does for a new edge. The pins and the bend go.
+ * are now and writes them down, as it does for a new edge. The fixed ports and the bend go.
  *
  * **The one thing dragging cannot say.** Every other route decision is made by
  * putting something somewhere: dropping an end on a dot chooses that port,

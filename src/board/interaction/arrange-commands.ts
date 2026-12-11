@@ -18,7 +18,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * waypoints point at where its nodes used to be.
  *
  * **Every end on a card the arrange laid out gets the board's side for the new layout,
- * written down.** A pin or a bend on such an edge was a decision about the layout this
+ * written down.** A fixed port or a bend on such an edge was a decision about the layout this
  * replaces, so it goes. The arrange used to remove the entry instead, and an edge with
  * no entry floats: the next move of either card chose its sides again, which E2 rules
  * out. F8 in the Phase 52 record.

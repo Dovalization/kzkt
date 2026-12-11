@@ -169,7 +169,7 @@ describe("which way an arrow points", () => {
 describe("what a move does to a route", () => {
   /*
    * ADR-039's sentence, for the one edit that triggers it: the board chooses again
-   * for its own ends on the card that moved, and nothing else changes. A pin stays, the
+   * for its own ends on the card that moved, and nothing else changes. A fixed port stays, the
    * far end stays, a bend stays — and moves with the pair when both cards move.
    */
   const routed = (route: NonNullable<Design["routes"]>[string]): Design => ({
@@ -208,9 +208,9 @@ describe("what a move does to a route", () => {
   });
 
   it("keeps a port the user chose on the card that moved", () => {
-    const pinned = routed({ from: { side: "right", slot: 0 }, to: { side: "left" } });
+    const fixedDesign = routed({ from: { side: "right", slot: 0 }, to: { side: "left" } });
 
-    expect(carry(["api"], { x: GRID, y: 0 }, pinned).map((command) => command.op)).toEqual([
+    expect(carry(["api"], { x: GRID, y: 0 }, fixedDesign).map((command) => command.op)).toEqual([
       "move",
     ]);
   });
