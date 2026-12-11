@@ -292,55 +292,6 @@ export interface PortDots {
  * What is offered here is what `buildCandidatePorts` decides and what `pickAt`
  * hit-tests, so the dots, the targets and the routes are one answer.
  */
-/**
- * A single dot, named by the card it is on and the side it sits.
- *
- * A side is enough to name one, because a card only offers this at REST — and
- * at rest it draws one dot per side. With a line in the air a side can carry
- * several slots and a side would name none of them in particular, which is one
- * of the reasons the treatment does not run then. `board-view`.
- */
-export interface AimedPort {
-  nodeId: string;
-  side: EdgeSide;
-}
-
-/** One card's worth of what `renderPortDots` needs — see `CardContext` for why. */
-export interface PortDots {
-  position: Point;
-  /** The sides it offers a drag from — see `buildCandidatePorts`. */
-  candidates: readonly { side: EdgeSide; point: Point }[];
-  /**
-   * How addressed each candidate is, 0 to 1, eased — keyed by its INDEX in
-   * `candidates`. Empty for a card with no dot addressed.
-   *
-   * By index rather than by side, because a side is not a dot. While an edge is
-   * in the air a card offers `buildCandidatePortPoints` — one per edge already on that
-   * side, plus one for the new one — so "left" can be two dots, and keying by
-   * side lit up both of them as though either would take the drop.
-   */
-  portFocus: ReadonlyMap<number, number>;
-  /** How far the dots have faded IN, 0 to 1 — see `PORT_APPEAR_MS`. */
-  appearance: number;
-}
-
-/**
- * Every card's port dots, in one pass ABOVE the cards.
- *
- * **They used to be drawn by the card itself, and the card's own text went over
- * them.** A node's figures are pooled `Text` objects added to the same stage
- * after its `Graphics`, so a dot on the bottom edge came out from under
- * "2.0k / 30k rps" looking half transparent — which is exactly what it was, and
- * no amount of alpha would have fixed it. Their own layer is the fix, and it is
- * the same one the grow chevron already needed for the same reason.
- *
- * FOUR sides, or however many the archetype offers — not the left-and-right pair
- * `portAnchors` used to draw. The affordance used to contradict the board: a
- * card offered two places to start a drag while its own edges left from four.
- * What is offered here is what `buildCandidatePorts` decides and what `pickAt`
- * hit-tests, so the dots, the targets and the routes are one answer.
- */
-
 export const renderPortDots = (
   graphics: Graphics,
   projector: Projector,
