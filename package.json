@@ -10,7 +10,7 @@
     "build-storybook": "storybook build -o public/storybook",
     "build:package": "tsx scripts/build-package.ts",
     "build:registry": "tsx scripts/build-registry.ts",
-    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm check:style-rules && pnpm build",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm check:style-rules && pnpm check:ste && pnpm build",
     "check:engines": "tsx scripts/same-figures/check.ts",
     "check:style-rules": "tsx scripts/check-code-style.ts",
     "check:ste": "tsx scripts/check-ste-terms.ts",

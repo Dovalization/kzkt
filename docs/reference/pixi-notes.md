@@ -35,7 +35,7 @@ never touch the renderer. Only looking at the render caught it.
 `Graphics` uses" is `app.screen`. Reach for `renderer.width` only when you
 genuinely want the backing buffer.
 
-## Cancel the scheduled frame on destroy, and guard the in-flight one
+## Cancel the scheduled frame on destroy, guard the in-flight one
 
 React StrictMode double-mounts in development — mount, unmount, mount. A frame
 scheduled by the first mount fires _after_ `app.destroy()`, at which point
@@ -92,7 +92,7 @@ site: `Application.destroy` is `destroy(rendererDestroyOptions?, options?)` in
 `{ removeView: true }`-first form from a later branch. Reading the installed
 types is what stops a correct call being "fixed" into a wrong one.
 
-## `arc` draws a line to where it starts, and after a `fill` that is the origin
+## After `fill`, `arc` draws a line from the origin
 
 `Graphics.arc(x, y, radius, from, to)` is a path operation, not a shape: like SVG's
 `A`, it connects the current point to the arc's first point before sweeping. `circle`

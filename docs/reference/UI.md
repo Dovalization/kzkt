@@ -313,7 +313,7 @@ Four things are worth recording per reference, because the entries that aged wel
 all four: what it is, the SPECIFIC thing to take, what deliberately not to take, and the
 licence position if anything more than direction might be borrowed.
 
-### Blender — modes, and the best keyboard grammar in any tool here
+### Blender — modes, and the best keyboard grammar here
 
 **Take: the shortcut grammar, which is the reason to look at Blender at all.** It is not a
 long list of bindings, it is a small grammar that composes, and every part of it applies to a
@@ -347,7 +347,7 @@ keyboard is the fast path, never the only path.
 
 **Licence:** GPL. Direction only; no code.
 
-### Blender's node editor — the closest thing to this board's edge model
+### Blender's node editor — the nearest match to our edge model
 
 Worth its own entry, because it is a node graph edited by direct manipulation and it has
 answered several of the questions this board has been asking.
@@ -411,7 +411,7 @@ nothing when there is nothing wrong.
 
 **Licence:** commercial. Direction only.
 
-### Factorio — flow you can read, and manual override of an automatic router
+### Factorio — readable flow, and manual override of a router
 
 **Take:** throughput legible from the drawing itself. Belts show their contents and their
 backpressure, so a bottleneck is visible before any number is read — the same instinct as
@@ -428,7 +428,7 @@ KZKT's have to be on the card.
 
 **Licence:** commercial. Direction only.
 
-### Upload Labs — a node graph whose subject is a running system
+### Upload Labs — a node graph of a running system
 
 _(Steam app 3606890.)_ A sci-fi management sim about building and optimising a computer's
 system: the player connects nodes output-to-input to control resource flow and data
@@ -478,7 +478,7 @@ watch what happens. The solve is pure and instant, so a design edited while the 
 answers immediately — pausing on the way in would take away the feedback that is the point of
 having a board at all.
 
-### An edge's controls come with selection, and there is no sub-mode
+### An edge's controls come with selection, with no sub-mode
 
 Click an edge and it offers everything at once: a disc on each end to grab that end, and a
 bar across every straight segment to slide it. One gesture, and the same one that shows the
@@ -518,7 +518,7 @@ Blender's dropdown does the same job.
 traversal; taking it breaks keyboard navigation, and the story suite runs axe at
 `test: "error"`. Blender is not in a browser and can afford it.
 
-### The palette is in both modes, and using it switches you to Layout
+### Both modes have the palette, and using it opens Layout
 
 A mode must not gate a capability — that is the same shape as the "configure before you can
 run" step this project rules out, and somebody in Edit who wants one more node should not

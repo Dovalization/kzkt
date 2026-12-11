@@ -83,7 +83,7 @@ provider synchronously, or through a queue?"
 
 **The audit tests these journeys** on the two decision pairs: the home feed and checkout.
 
-### D1. The first option: from nothing to a design that runs
+### D1. The first option: from nothing to a running design
 
 Goal: a design of the first option that runs, and that I trust enough to compare.
 
@@ -271,7 +271,7 @@ first.**
 - The board says if a realistic change to one default reverses the decision between the options.
 - When I measure that figure and give it, the result rests on one default fewer (U2).
 
-### D5. The risks: what the board sees and I did not
+### D5. The risks: what the board sees and I missed
 
 Goal: the risks of each option. Each risk has a reason and a way to remove it.
 
@@ -300,7 +300,7 @@ worse.**
 - A fallback shows the share of requests that it serves.
 - I see if a circuit breaker on the request opens at this traffic (ADR-018).
 
-### D6. The decision: the evidence for the reviewers of my design document
+### D6. The decision: the evidence that my reviewers need
 
 Goal: the evidence for my choice, in a form that other engineers can check.
 
@@ -396,7 +396,7 @@ of last Tuesday?"
 
 **The audit tests these journeys** on the OpenTelemetry demo.
 
-### O1. The import: my running system on the board, with no drawing by hand
+### O1. The import: my system on the board, without drawing
 
 Goal: the running system on the board, from its manifests and its traces, with nothing lost in
 silence.
@@ -470,7 +470,7 @@ differ.**
 - The board shows which nodes contribute most to the difference.
 - The derivation of that figure shows which of its terms are still defaults (U2, U3).
 
-### O3. Headroom: at the traffic of a named event, for each request type
+### O3. Headroom: at a named event's traffic, per request type
 
 Goal: the headroom for the event, for each request type, on my measured figures. D3.1 to D3.6
 apply here with no change. The stories below say only what is different for the operator.
@@ -518,7 +518,7 @@ Goal: the effect of one failure on each request type, and what limits that effec
 - The board says so at the place where it applies. It does not show a number that looks like an
   answer (U2).
 
-### O5. The cheapest fix: the change that holds the event at the lowest cost
+### O5. The cheapest fix: the change that holds the event
 
 Goal: the change that holds the event, at the lowest cost that I can find.
 
@@ -572,7 +572,7 @@ Goal: after the system changes, a board that still describes it.
 - When a new trace gives a new figure, I choose which figure to keep.
 - A correction that I made in O1.6 stays.
 
-### O8. The last incident: the board shows a failure that happened
+### O8. The last incident: the board shows a past failure
 
 Goal: the board shows an incident that happened, at the traffic when it happened. A past incident
 is the strongest test of the board's numbers, because the operator already knows the answer.
@@ -646,7 +646,7 @@ have.**
 - A link names the repository, the branch and the design. It opens the same design for each
   member of the team who can read the repository.
 
-### R2. Review: what a change does, in the pull request and on the board
+### R2. Review: what a change does, before it merges
 
 Goal: what a proposed change does to the design and to the numbers. I see it in the pull request
 itself, and the board is one click away.
@@ -710,7 +710,7 @@ run.**
 - When two versions differ only in where the cards sit, the board merges them and does not ask
   me.
 
-### R5. The CI gate: a check that rejects a change that breaks our targets
+### R5. CI gate: a change that breaks our targets fails
 
 Goal: a check in CI that rejects a change that breaks our targets, with a message that I can act
 on.
@@ -736,7 +736,7 @@ on.
 - The acceptance has a reason, and each reviewer sees it (D5.3).
 - An acceptance that has a mistake in its name fails the check. The check does not ignore it.
 
-### R6. Owners and past versions: who owns each part, and how it ran before
+### R6. Owners and history: each part's owner, and past runs
 
 Goal: who owns each part of the design, and how a past version compares with today.
 

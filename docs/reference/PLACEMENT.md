@@ -1,4 +1,4 @@
-# Placement — what the board should do when you put things on it
+# Placement — what the board should do when you place things
 
 _Written 2026-09-07, before the repairs in `docs/evidence/scope-edge-placement.md`._
 

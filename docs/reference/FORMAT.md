@@ -43,7 +43,7 @@ infra/checkout/
   other designs. Nothing groups a design with a directory.
 - Moving a design is moving the file. `git mv` carries the history.
 
-### The three sections, and the two that used to be files
+### The three sections, and the two former files
 
 The file holds the architecture, the traffic it is asked to carry, and where the nodes
 sit. Through `@1` those were three files, justified as "three invariants made physical" —
