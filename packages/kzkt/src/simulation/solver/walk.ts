@@ -561,6 +561,11 @@ const getPoolWaitBelowLimit = (
   };
 };
 
+interface LatencyQuantiles {
+  p50Ms: number;
+  p99Ms: number;
+}
+
 /**
  * A latency with a pool wait. The p50 gets the median of an exponential wait,
  * which is `ln 2 ×` its mean. The p99 is the larger of two sums: the p99 of one
@@ -570,7 +575,7 @@ const getLatencyWithPoolWait = (
   p50Ms: number,
   p99Ms: number,
   poolWait: PoolWait,
-): { p50Ms: number; p99Ms: number } =>
+): LatencyQuantiles =>
   poolWait.meanMs > 0
     ? {
         p50Ms: p50Ms + poolWait.meanMs * Math.LN2,
