@@ -2,9 +2,9 @@ import { getNode } from "kzkt/design/lookup";
 
 import { type DetailTier, drawsFigures } from "./detail-tier";
 import { documentEdgeAnchors, type EdgeAttachment } from "./edge-anchors";
+import { type EdgeBadgeKind } from "./edge-badges";
 import { segmentHandles } from "./edge-bends";
 import { EDGE_HIT_DISTANCE, getDistanceToEdge, getEdgeBadgeBounds } from "./edge-geometry";
-import { type EdgeMarkKind } from "./edge-marks";
 import { candidateAnchors, candidateSlots, pinnedPorts } from "./edge-slots";
 import { groupBounds, placedNodes, resolvePositions } from "./layout";
 import { statusBadgeGroups } from "./node-badges";
@@ -104,7 +104,7 @@ export interface BoardShowing {
    * which finding that is belongs to whoever renders the answer. Passing
    * `Finding` here would put a rules-layer type in the geometry.
    */
-  edgeMarks?: ReadonlyMap<string, readonly EdgeMarkKind[]>;
+  edgeMarks?: ReadonlyMap<string, readonly EdgeBadgeKind[]>;
   /**
    * The edges drawing HANDLES, which is every selected one.
    *
@@ -144,7 +144,7 @@ export const boardShowing = (
   hoveredNode: string | undefined,
   nodeStates: Readonly<Record<string, NodeState>>,
   nodeFindings: ReadonlyMap<string, Finding>,
-  edgeMarks: ReadonlyMap<string, readonly EdgeMarkKind[]>,
+  edgeMarks: ReadonlyMap<string, readonly EdgeBadgeKind[]>,
   /** How much the board is drawing, which decides how much is there to hit. */
   tier: DetailTier,
 ): BoardShowing => {
@@ -297,7 +297,7 @@ export type Hit =
    * marks sit at fixed points on the curve and each means one thing, so naming
    * them is both simpler and stable.
    */
-  | { kind: "edgeBadge"; edgeId: string; mark: EdgeMarkKind }
+  | { kind: "edgeBadge"; edgeId: string; mark: EdgeBadgeKind }
   | { kind: "edge"; edgeId: string }
   /**
    * One end of an edge in placement, which can be picked up and put on another
@@ -815,7 +815,7 @@ const toSpan = (attachment: EdgeAttachment | undefined): [Point, Point] | undefi
 const edgeMarkAt = (
   design: Design,
   world: Point,
-  edgeMarks: ReadonlyMap<string, readonly EdgeMarkKind[]> | undefined,
+  edgeMarks: ReadonlyMap<string, readonly EdgeBadgeKind[]> | undefined,
   attachments: Map<string, EdgeAttachment>,
 ): Hit | undefined => {
   if (!edgeMarks || edgeMarks.size === 0) return undefined;

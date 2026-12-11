@@ -418,12 +418,6 @@
       "stubEnds": 1,
       "viaWithSegmentAt": 1
     },
-    "src/board/edge-marks.ts": {
-      "edgeAnnotations": 1,
-      "edgeMarkList": 1,
-      "flowKinds": 1,
-      "flowTracks": 1
-    },
     "src/board/edge-slots.ts": {
       "candidateAnchors": 1,
       "candidateNodeAt": 1,
@@ -957,14 +951,14 @@
       "oriented(rightward)": 1,
       "oriented(upward)": 1
     },
+    "src/board/edge-badges.ts": {
+      "buildEdgeBadgeKinds(hasFinding)": 1
+    },
     "src/board/edge-bends.ts": {
       "across(isHorizontal)": 1
     },
     "src/board/edge-geometry.ts": {
       "buildZigZagPoints(vertical)": 1
-    },
-    "src/board/edge-marks.ts": {
-      "edgeMarkList(hasFinding)": 1
     },
     "src/board/interaction/click-target.ts": {
       "selectionAfterClick(shiftKey)": 1

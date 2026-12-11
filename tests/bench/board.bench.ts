@@ -9,7 +9,7 @@ import { solve } from "kzkt/simulation/solver";
 import { toSourceNodeIds } from "kzkt/simulation/workload";
 import { bench, describe } from "vitest";
 
-import { edgeMarkList } from "@/board/edge-marks";
+import { buildEdgeBadgeKinds } from "@/board/edge-badges";
 
 import { benchWorkload, tree } from "./designs";
 
@@ -60,9 +60,9 @@ for (const size of [50, 250]) {
     );
 
     bench(
-      "edgeMarkList over every edge",
+      "buildEdgeBadgeKinds over every edge",
       () => {
-        design.edges.map((edge) => [edge.id, edgeMarkList(edge, edgeFindings.has(edge.id))]);
+        design.edges.map((edge) => [edge.id, buildEdgeBadgeKinds(edge, edgeFindings.has(edge.id))]);
       },
       MIN_SAMPLES,
     );

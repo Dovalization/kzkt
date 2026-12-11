@@ -13,7 +13,7 @@ import type { EdgeState } from "kzkt/simulation/output";
  *
  * In `board/` rather than `render/` because every one of these is a fact about
  * the design, and three layers need the same answer — the discs, the glyphs
- * knocked out of them, and the hit test. `flowKinds` moved here with it: it
+ * knocked out of them, and the hit test. `getFlowKinds` moved here with it: it
  * reads an `EdgeState` and returns booleans, and there was never anything
  * renderer-specific about that.
  */
@@ -29,7 +29,7 @@ import type { EdgeState } from "kzkt/simulation/output";
  * same thing by showing the writes MOVING — and can then colour that track by
  * how the writes themselves are faring, which no point mark can do.
  */
-export type EdgeMarkKind = "finding" | "async" | "awaited";
+export type EdgeBadgeKind = "finding" | "async" | "awaited";
 
 /**
  * Which kinds of traffic are actually MOVING on an edge.
@@ -51,7 +51,7 @@ export interface FlowKinds {
   hasWrites: boolean;
 }
 
-export const flowKinds = (state: EdgeState, writeSegmentIds: ReadonlySet<string>): FlowKinds => {
+export const getFlowKinds = (state: EdgeState, writeSegmentIds: ReadonlySet<string>): FlowKinds => {
   // No breakdown is the single-segment case, which is a read unless told
   // otherwise — the same default `TrafficSegment.kind` itself takes.
   if (!state.bySegment) return { hasReads: true, hasWrites: false };
@@ -81,7 +81,7 @@ export const flowKinds = (state: EdgeState, writeSegmentIds: ReadonlySet<string>
  * headline uses across all of them. `amplifying` is the ratio the segment
  * breakdown already carries; no solver change was needed for it.
  *
- * `attemptedRps` is the same story: `flowTracks` already sums it per kind to
+ * `attemptedRps` is the same story: `getFlowTracks` already sums it per kind to
  * test `amplifying`'s denominator, and it used to end there — computed and
  * discarded, the way `callerWaitMs` was before `setsCallerWait`. Kept instead,
  * for the hover panel that names each track's own rate rather than the edge's
@@ -110,7 +110,10 @@ export interface FlowTrack {
  * and this follows the rates, so routing writes around a cache removes the
  * write track.
  */
-export const flowTracks = (state: EdgeState, writeSegmentIds: ReadonlySet<string>): FlowTrack[] => {
+export const getFlowTracks = (
+  state: EdgeState,
+  writeSegmentIds: ReadonlySet<string>,
+): FlowTrack[] => {
   // The single-segment case carries no breakdown, so the edge's own headline
   // IS the one track's health — there is nothing to average over.
   if (!state.bySegment) {
@@ -164,7 +167,7 @@ export const flowTracks = (state: EdgeState, writeSegmentIds: ReadonlySet<string
  * one — and the anchor is what keeps it small, since slot 0 sits exactly where a
  * lone mark sits and only the marks after it move.
  */
-export const edgeMarkList = (edge: Edge, hasFinding: boolean): EdgeMarkKind[] => [
+export const buildEdgeBadgeKinds = (edge: Edge, hasFinding: boolean): EdgeBadgeKind[] => [
   ...(hasFinding ? (["finding"] as const) : []),
   ...(edge.mode !== "async" ? [] : edge.awaited ? (["awaited"] as const) : (["async"] as const)),
 ];
@@ -210,7 +213,7 @@ export interface EdgeAnnotation {
   text: string;
 }
 
-export const edgeAnnotations = (edge: Edge): EdgeAnnotation[] => [
+export const buildEdgeAnnotations = (edge: Edge): EdgeAnnotation[] => [
   ...(edge.label === undefined ? [] : [{ key: "name" as const, text: edge.label }]),
   /*
    * `+`, because it is a cost ON TOP of whatever the far end takes — the one

@@ -2,8 +2,8 @@ import { Graphics, Text } from "pixi.js";
 
 import { type DetailTier, drawsFigures } from "@/board/detail-tier";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { buildEdgeAnnotations } from "@/board/edge-badges";
 import { getEdgeApexPoint } from "@/board/edge-geometry";
-import { edgeAnnotations } from "@/board/edge-marks";
 import { type Projector } from "@/board/projection";
 
 import { PALETTE, TEXT_SIZE, themeFont } from "./theme";
@@ -94,7 +94,7 @@ export const renderEdgeLabels = (
    */
   const drawn = new Map<string, { text: string; row: number; rows: number; edgeId: string }>(
     design.edges.flatMap((edge) => {
-      const stated = edgeAnnotations(edge);
+      const stated = buildEdgeAnnotations(edge);
 
       return stated.map(
         ({ key, text }, row) =>

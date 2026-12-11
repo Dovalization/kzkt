@@ -51,8 +51,8 @@ import {
   typeIconResolver,
 } from "./type-icons";
 
+import type { EdgeBadgeKind } from "@/board/edge-badges";
 import type { EdgeEndpoint } from "@/board/edge-geometry";
-import type { EdgeMarkKind } from "@/board/edge-marks";
 import type { EdgeSide } from "@/board/picking";
 import type { Point } from "@/board/projection";
 import type { BoardMode } from "@/board/store";
@@ -77,7 +77,7 @@ import type { Finding, SolveResult } from "kzkt/simulation/output";
 export { type PendingConnection } from "./graph-layer";
 
 /** Shared, because a fresh `Map` per frame would evict every pooled disc. */
-const EMPTY_EDGE_MARKS: ReadonlyMap<string, readonly EdgeMarkKind[]> = new Map();
+const EMPTY_EDGE_MARKS: ReadonlyMap<string, readonly EdgeBadgeKind[]> = new Map();
 
 /**
  * Everything the board draws from — pushed in, never read from a store. That
@@ -125,7 +125,7 @@ export interface BoardViewState {
    * Two lists would be two packings, and slot 2 only means the third mark if the
    * painter and the pointer agree about the first two.
    */
-  edgeMarks: ReadonlyMap<string, readonly EdgeMarkKind[]>;
+  edgeMarks: ReadonlyMap<string, readonly EdgeBadgeKind[]>;
   /**
    * The worst finding naming each NODE, for its badge row.
    *

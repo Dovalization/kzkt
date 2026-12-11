@@ -11,8 +11,8 @@ import { fitCamera, zoomCamera } from "@/board/camera";
 import { findCrowdings } from "@/board/clearance";
 import { documentEdgeAnchors, type EndpointLookup } from "@/board/edge-anchors";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { buildEdgeBadgeKinds } from "@/board/edge-badges";
 import { buildEdgePath, getFlowThrough } from "@/board/edge-geometry";
-import { edgeMarkList } from "@/board/edge-marks";
 import {
   findLandingUnder,
   getPreviewRoute,
@@ -467,7 +467,10 @@ export function Board() {
   const edgeMarks = useMemo(
     () =>
       new Map(
-        solvedDesign.edges.map((edge) => [edge.id, edgeMarkList(edge, edgeFindings.has(edge.id))]),
+        solvedDesign.edges.map((edge) => [
+          edge.id,
+          buildEdgeBadgeKinds(edge, edgeFindings.has(edge.id)),
+        ]),
       ),
     [solvedDesign, edgeFindings],
   );

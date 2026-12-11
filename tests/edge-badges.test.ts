@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { edgeAnnotations, edgeMarkList } from "@/board/edge-marks";
+import { buildEdgeAnnotations, buildEdgeBadgeKinds } from "@/board/edge-badges";
 
 import type { Edge } from "kzkt/design/design";
 
@@ -13,19 +13,19 @@ const edge = (extra: Partial<Edge> = {}): Edge => ({
   ...extra,
 });
 
-describe("edgeMarkList", () => {
+describe("buildEdgeBadgeKinds", () => {
   // A mark on every edge marks none of them; sync and unflagged is the norm.
   it("gives an ordinary edge no marks at all", () => {
-    expect(edgeMarkList(edge(), false)).toEqual([]);
+    expect(buildEdgeBadgeKinds(edge(), false)).toEqual([]);
   });
 
   it("puts a finding in slot 0, which is the slot that never moves", () => {
-    expect(edgeMarkList(edge(), true)).toEqual(["finding"]);
-    expect(edgeMarkList(edge({ mode: "async" }), true)).toEqual(["finding", "async"]);
+    expect(buildEdgeBadgeKinds(edge(), true)).toEqual(["finding"]);
+    expect(buildEdgeBadgeKinds(edge({ mode: "async" }), true)).toEqual(["finding", "async"]);
   });
 
   it("marks a fire-and-forget edge async", () => {
-    expect(edgeMarkList(edge({ mode: "async" }), false)).toEqual(["async"]);
+    expect(buildEdgeBadgeKinds(edge({ mode: "async" }), false)).toEqual(["async"]);
   });
 
   /*
@@ -35,8 +35,8 @@ describe("edgeMarkList", () => {
    * sat on it.
    */
   it("distinguishes an awaited async edge from a fire-and-forget one", () => {
-    expect(edgeMarkList(edge({ mode: "async", awaited: true }), false)).toEqual(["awaited"]);
-    expect(edgeMarkList(edge({ mode: "async", awaited: true }), true)).toEqual([
+    expect(buildEdgeBadgeKinds(edge({ mode: "async", awaited: true }), false)).toEqual(["awaited"]);
+    expect(buildEdgeBadgeKinds(edge({ mode: "async", awaited: true }), true)).toEqual([
       "finding",
       "awaited",
     ]);
@@ -44,7 +44,7 @@ describe("edgeMarkList", () => {
 
   // `awaited` is a no-op on a sync edge — it is already awaited by definition.
   it("says nothing about awaited when the edge is already synchronous", () => {
-    expect(edgeMarkList(edge({ awaited: true }), false)).toEqual([]);
+    expect(buildEdgeBadgeKinds(edge({ awaited: true }), false)).toEqual([]);
   });
 });
 
@@ -67,26 +67,28 @@ describe("what an edge says about itself", () => {
 
   it("says nothing about an edge nobody annotated", () => {
     // Which is most of them. The density control the dropped chip did not have.
-    expect(edgeAnnotations(edge())).toEqual([]);
+    expect(buildEdgeAnnotations(edge())).toEqual([]);
   });
 
   it("marks a network cost as an addition rather than a total", () => {
     // `+` is the whole difference between "this hop costs 70ms" and "this call
     // takes 70ms", and only one of those is true.
-    expect(edgeAnnotations(edge({ networkMs: 70 }))).toEqual([{ key: "network", text: "+70ms" }]);
+    expect(buildEdgeAnnotations(edge({ networkMs: 70 }))).toEqual([
+      { key: "network", text: "+70ms" },
+    ]);
   });
 
   it("does not draw a hop declared at zero", () => {
     // Zero says exactly what absent says, so a mark for it would put text on
     // the board for a statement with no content.
-    expect(edgeAnnotations(edge({ networkMs: 0 }))).toEqual([]);
+    expect(buildEdgeAnnotations(edge({ networkMs: 0 }))).toEqual([]);
   });
 
   it("gives the name the first row, so a cost never displaces it", () => {
     // Rows are counted per edge rather than per annotation kind, so a cost-only
     // edge sits where a name would rather than leaving a gap for one it has
     // not got — and an edge that gains a name does not shift its cost.
-    expect(edgeAnnotations(edge({ label: "charge card", networkMs: 70 }))).toEqual([
+    expect(buildEdgeAnnotations(edge({ label: "charge card", networkMs: 70 }))).toEqual([
       { key: "name", text: "charge card" },
       { key: "network", text: "+70ms" },
     ]);

@@ -1,6 +1,7 @@
 import { type Graphics } from "pixi.js";
 
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
+import { type EdgeBadgeKind, type FlowTrack, getFlowTracks } from "@/board/edge-badges";
 import { BEND_HANDLE_RADIUS, segmentHandles } from "@/board/edge-bends";
 import {
   buildEdgePath,
@@ -9,7 +10,6 @@ import {
   getEdgeApexPoint,
   getEdgeBadgeCentre,
 } from "@/board/edge-geometry";
-import { type EdgeMarkKind, type FlowTrack, flowTracks } from "@/board/edge-marks";
 import { PENDING_EDGE } from "@/board/edge-preview";
 import { getTargetScale } from "@/board/pointer-targets";
 import { DOT_RADIUS } from "@/board/port-geometry";
@@ -491,7 +491,7 @@ export const renderEdges = (
   /** Segment ids whose `kind` is `write`. Empty is a read-only workload. */
   writeSegmentIds: ReadonlySet<string>,
   /** The marks each edge draws, in row order. The hit test is handed the same map. */
-  edgeMarks: ReadonlyMap<string, readonly EdgeMarkKind[]>,
+  edgeMarks: ReadonlyMap<string, readonly EdgeBadgeKind[]>,
   /** The worst finding naming each edge, already ranked. Empty is a clean design. */
   findingByEdge: ReadonlyMap<string, Finding>,
   /** The chain the system's p99 waits on, walked from the workload's sources. */
@@ -635,7 +635,7 @@ export const renderEdges = (
     // MUCH was here and left — `FLOW_SPEED` records the measurement that took it
     // out, and both node cards already print the figure.
     if (state && state.attemptedRps > 0) {
-      drawnTracks(isSelected, flowTracks(state, writeSegmentIds)).forEach((track) => {
+      drawnTracks(isSelected, getFlowTracks(state, writeSegmentIds)).forEach((track) => {
         strokeFlowDashes(graphics, screenPath, {
           /*
            * NEGATIVE, so the dashes travel source → target.
@@ -714,7 +714,7 @@ export const renderEdges = (
 export interface EdgeBadge {
   /** The EDGE's id. Half the pool key for the icon, and what a hover reports. */
   id: string;
-  kind: EdgeMarkKind;
+  kind: EdgeBadgeKind;
   /** The disc's fill. The icon knocked out of it is always `errorGlyph`. */
   colour: number;
   /** Set only for a `"finding"` entry — `findingIcon` needs it to pick a shape. */
@@ -744,7 +744,7 @@ export interface EdgeBadge {
 export const edgeBadges = (
   design: Design,
   byId: Map<string, RenderableNode>,
-  edgeMarks: ReadonlyMap<string, readonly EdgeMarkKind[]>,
+  edgeMarks: ReadonlyMap<string, readonly EdgeBadgeKind[]>,
   findingByEdge: ReadonlyMap<string, Finding>,
 ): EdgeBadge[] => {
   const lookup = (nodeId: string): EdgeEndpoint | undefined => {

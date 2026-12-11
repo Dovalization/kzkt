@@ -37,7 +37,7 @@ import { segmentDragging } from "./segment-drag";
 import { cameraAfterWheel } from "./wheel-camera";
 
 import type { ClickTarget } from "./click-target";
-import type { EdgeMarkKind } from "@/board/edge-marks";
+import type { EdgeBadgeKind } from "@/board/edge-badges";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Finding, SolveResult } from "kzkt/simulation/output";
 
@@ -80,7 +80,7 @@ export interface ViewportControlsOptions {
    * was handed: the row is packed, so the pointer needs the painter's ORDER, not
    * just its contents, or slot 2 means two different marks on the two sides.
    */
-  edgeMarks: () => ReadonlyMap<string, readonly EdgeMarkKind[]>;
+  edgeMarks: () => ReadonlyMap<string, readonly EdgeBadgeKind[]>;
   /**
    * The worst finding naming each node, read lazily for the same reason.
    *

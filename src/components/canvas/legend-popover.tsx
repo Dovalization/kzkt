@@ -157,7 +157,7 @@ export function LegendPopover() {
  * A node's words, not an edge's. "retrying" names an attempt count that only
  * exists on a track, and forcing one wording to cover both would blur a
  * distinction the engine itself keeps apart — `node-badges.ts` and
- * `edge-marks.ts` are two modules for exactly that reason.
+ * `edge-badges.ts` are two modules for exactly that reason.
  */
 const STATUS_KEY: (keyof typeof STATUS_COLOUR)[] = [
   "healthy",

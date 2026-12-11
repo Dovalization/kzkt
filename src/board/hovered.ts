@@ -1,4 +1,4 @@
-import { type EdgeMarkKind } from "@/board/edge-marks";
+import { type EdgeBadgeKind } from "@/board/edge-badges";
 import { type EdgeSide, type ScreenRect } from "@/board/picking";
 
 /**
@@ -76,7 +76,7 @@ export type Hovered =
    * node's badge row is packed and only an index can say which fault the third
    * disc is.
    */
-  | { kind: "edgeBadge"; id: string; mark: EdgeMarkKind; screen: ScreenRect; side: EdgeSide };
+  | { kind: "edgeBadge"; id: string; mark: EdgeBadgeKind; screen: ScreenRect; side: EdgeSide };
 
 /**
  * Whether two hovers are the same THING, ignoring the geometry that came with it.
