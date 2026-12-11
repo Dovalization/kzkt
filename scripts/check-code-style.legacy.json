@@ -227,12 +227,6 @@
       "TrafficSegment": 2,
       "TrafficSegmentKind": 1,
       "withSegmentAdded": 1
-    },
-    "src/git-provider/storage/github/client.ts": {
-      "now": 2
-    },
-    "src/git-provider/storage/gitlab/client.ts": {
-      "now": 2
     }
   },
   "CS017": {

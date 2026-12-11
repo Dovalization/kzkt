@@ -57,7 +57,7 @@ export interface GitHubClient {
 export interface GitHubClientOptions {
   apiBaseUrl: string;
   accessToken: string;
-  now?: (() => number) | undefined;
+  getNowMs?: (() => number) | undefined;
 }
 
 /**
@@ -85,7 +85,7 @@ const toNextPage = (link: string | null): string | undefined => {
 };
 
 export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
-  const now = options.now ?? Date.now;
+  const getNowMs = options.getNowMs ?? Date.now;
   const base = options.apiBaseUrl.replace(/\/$/, "");
 
   return {
@@ -117,10 +117,10 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
         // Before any other reading of the response: a 403 is a permission
         // problem OR an exhausted budget, and treating the second as the first
         // tells somebody to fix their installation when they should wait.
-        if (isRateLimited(answer.status, answer.headers, now())) {
+        if (isRateLimited(answer.status, answer.headers, getNowMs())) {
           return {
             outcome: "rate-limited",
-            retryAfterMs: getRetryAfterMs(answer.headers, now()) ?? 0,
+            retryAfterMs: getRetryAfterMs(answer.headers, getNowMs()) ?? 0,
           };
         }
         if (!answer.ok) {

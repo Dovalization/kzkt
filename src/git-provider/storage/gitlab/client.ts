@@ -34,7 +34,7 @@ export interface GitLabClientOptions {
   /** Already resolved by `buildEndpoints` — `https://<host>/api/v4` on every instance. */
   apiBaseUrl: string;
   accessToken: string;
-  now?: (() => number) | undefined;
+  getNowMs?: (() => number) | undefined;
 }
 
 const toNextPage = (link: string | null): string | undefined => {
@@ -48,7 +48,7 @@ const toNextPage = (link: string | null): string | undefined => {
 };
 
 export function createGitLabClient(options: GitLabClientOptions): GitLabClient {
-  const now = options.now ?? Date.now;
+  const getNowMs = options.getNowMs ?? Date.now;
   const base = options.apiBaseUrl.replace(/\/$/, "");
 
   return {
@@ -79,10 +79,10 @@ export function createGitLabClient(options: GitLabClientOptions): GitLabClient {
          * through to `failed` — which is correct, and is what the adapter maps
          * to "the provider could not answer".
          */
-        if (isRateLimited(answer.status, answer.headers, now())) {
+        if (isRateLimited(answer.status, answer.headers, getNowMs())) {
           return {
             outcome: "rate-limited",
-            retryAfterMs: getRetryAfterMs(answer.headers, now()) ?? 0,
+            retryAfterMs: getRetryAfterMs(answer.headers, getNowMs()) ?? 0,
           };
         }
         if (!answer.ok) {
