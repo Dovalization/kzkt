@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { balancedCoordinates } from "@/board/brandes-koepf";
+import { buildBalancedCoordinates } from "@/board/brandes-koepf";
 
 import type { LayeredGraph } from "@/board/brandes-koepf";
 
@@ -36,10 +36,10 @@ const graphOf = (
   });
 
   return {
-    layers,
+    columns: layers,
     predecessors,
     successors,
-    isBend: (key) => key.startsWith("b"),
+    isDummyNode: (key) => key.startsWith("b"),
     separation: (first, second) => (extent(first) + extent(second)) / 2 + 4,
   };
 };
@@ -48,7 +48,7 @@ const graphOf = (
 const worstOverlap = (graph: LayeredGraph, placed: ReadonlyMap<string, number>): number =>
   Math.max(
     0,
-    ...graph.layers.flatMap((layer) =>
+    ...graph.columns.flatMap((layer) =>
       layer.map((item, index) => {
         const previous = layer[index - 1];
         if (!previous) return 0;
@@ -69,7 +69,7 @@ describe("separation", () => {
       ],
     });
 
-    expect(worstOverlap(graph, balancedCoordinates(graph))).toBe(0);
+    expect(worstOverlap(graph, buildBalancedCoordinates(graph))).toBe(0);
   });
 
   it("holds on a fan", () => {
@@ -83,7 +83,7 @@ describe("separation", () => {
       ],
     });
 
-    expect(worstOverlap(graph, balancedCoordinates(graph))).toBe(0);
+    expect(worstOverlap(graph, buildBalancedCoordinates(graph))).toBe(0);
   });
 
   it("holds when the items are different sizes", () => {
@@ -103,7 +103,7 @@ describe("separation", () => {
       (key) => (key.startsWith("b") ? 0 : 40),
     );
 
-    expect(worstOverlap(graph, balancedCoordinates(graph))).toBe(0);
+    expect(worstOverlap(graph, buildBalancedCoordinates(graph))).toBe(0);
   });
 
   it("holds on graphs nobody chose", () => {
@@ -140,7 +140,7 @@ describe("separation", () => {
       });
 
       const graph = graphOf({ layers, edges }, (key) => (Number(key.slice(-1)) % 2) * 30);
-      expect(worstOverlap(graph, balancedCoordinates(graph))).toBe(0);
+      expect(worstOverlap(graph, buildBalancedCoordinates(graph))).toBe(0);
     });
   });
 });
@@ -166,7 +166,7 @@ describe("straightness", () => {
         ["b1", "b2"],
       ],
     });
-    const placed = balancedCoordinates(graph);
+    const placed = buildBalancedCoordinates(graph);
 
     expect(placed.get("b1")).toBe(placed.get("b0"));
     expect(placed.get("b2")).toBe(placed.get("b0"));
@@ -180,7 +180,7 @@ describe("straightness", () => {
         ["b", "c"],
       ],
     });
-    const placed = balancedCoordinates(graph);
+    const placed = buildBalancedCoordinates(graph);
 
     expect(placed.get("b")).toBe(placed.get("a"));
     expect(placed.get("c")).toBe(placed.get("a"));
@@ -197,7 +197,7 @@ describe("straightness", () => {
         ["hub", "three"],
       ],
     });
-    const placed = balancedCoordinates(graph);
+    const placed = buildBalancedCoordinates(graph);
 
     expect(placed.get("hub")).toBe(placed.get("two"));
   });
@@ -221,12 +221,12 @@ describe("determinism", () => {
       ],
     };
 
-    expect([...balancedCoordinates(graphOf(chain))]).toEqual([
-      ...balancedCoordinates(graphOf(chain)),
+    expect([...buildBalancedCoordinates(graphOf(chain))]).toEqual([
+      ...buildBalancedCoordinates(graphOf(chain)),
     ]);
   });
 
   it("says nothing about nothing", () => {
-    expect(balancedCoordinates(graphOf({ layers: [], edges: [] })).size).toBe(0);
+    expect(buildBalancedCoordinates(graphOf({ layers: [], edges: [] })).size).toBe(0);
   });
 });

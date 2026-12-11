@@ -376,16 +376,6 @@
       "within": 1
     },
     "src/board/brandes-koepf.ts": {
-      "balancedCoordinates": 1,
-      "before": 1,
-      "downBlock": 1,
-      "innerUpper": 1,
-      "layerIndexIn": 1,
-      "markedSegments": 1,
-      "oriented": 1,
-      "positionsIn": 1,
-      "previousInLayer": 1,
-      "segmentKey": 1,
       "separation": 1
     },
     "src/board/edge-slots.ts": {
@@ -918,8 +908,8 @@
       "sweep(deepestFirst)": 1
     },
     "src/board/brandes-koepf.ts": {
-      "oriented(rightward)": 1,
-      "oriented(upward)": 1
+      "withReversedColumns(rightward)": 1,
+      "withReversedColumns(upward)": 1
     },
     "src/board/edge-badges.ts": {
       "buildEdgeBadgeKinds(hasFinding)": 1

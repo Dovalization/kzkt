@@ -1,5 +1,6 @@
 /**
- * Coordinates for a layered drawing, along the axis the layers run across.
+ * Coordinates for a layered drawing, along the axis the columns run across.
+ * The paper says "layer" where this file says "column".
  *
  * Brandes and Köpf, _Fast and Simple Horizontal Coordinate Assignment_ (GD
  * 2001), which is the standard final phase of Sugiyama's framework. Its idea in
@@ -42,31 +43,31 @@
 
 /** The input, entirely in keys: the caller owns what an item actually is. */
 export interface LayeredGraph {
-  /** Items by layer, in the order they sit within it. */
-  layers: readonly (readonly string[])[];
-  /** For each item, the items in the layer BEFORE it that connect to it. */
+  /** Items by column, in the order they sit within it. */
+  columns: readonly (readonly string[])[];
+  /** For each item, the items in the column BEFORE it that connect to it. */
   predecessors: ReadonlyMap<string, readonly string[]>;
-  /** For each item, the items in the layer AFTER it that connect to it. */
+  /** For each item, the items in the column AFTER it that connect to it. */
   successors: ReadonlyMap<string, readonly string[]>;
   /**
-   * Whether this item is a bend rather than a node.
+   * Whether this item is a dummy node rather than a node.
    *
    * A segment with a bend at BOTH ends is what the paper calls an inner
    * segment, and inner segments are the ones a conflict is resolved in favour
    * of — which is the whole mechanism by which long edges come out straight.
    */
-  isBend: (key: string) => boolean;
-  /** The least space allowed between two items adjacent in a layer. */
+  isDummyNode: (key: string) => boolean;
+  /** The least space allowed between two items adjacent in a column. */
   separation: (first: string, second: string) => number;
 }
 
-const positionsIn = (layers: readonly (readonly string[])[]): Map<string, number> =>
-  new Map(layers.flatMap((layer) => layer.map((key, index): [string, number] => [key, index])));
+const buildPositionsIn = (columns: readonly (readonly string[])[]): Map<string, number> =>
+  new Map(columns.flatMap((column) => column.map((key, index): [string, number] => [key, index])));
 
-const layerIndexIn = (layers: readonly (readonly string[])[]): Map<string, number> =>
-  new Map(layers.flatMap((layer, index) => layer.map((key): [string, number] => [key, index])));
+const buildColumnIndexIn = (columns: readonly (readonly string[])[]): Map<string, number> =>
+  new Map(columns.flatMap((column, index) => column.map((key): [string, number] => [key, index])));
 
-const segmentKey = (from: string, to: string): string => `${from} ${to}`;
+const buildSegmentKey = (from: string, to: string): string => `${from} ${to}`;
 
 /**
  * Segments that cross an inner one, which alignment must then refuse to follow.
@@ -76,35 +77,37 @@ const segmentKey = (from: string, to: string): string => `${from} ${to}`;
  * crossing one is marked, and the alignment pass skips a marked segment rather
  * than bending the long edge around it.
  */
-const markedSegments = (
+const findMarkedSegments = (
   graph: LayeredGraph,
   positions: ReadonlyMap<string, number>,
 ): Set<string> => {
   const marked = new Set<string>();
-  const before = (key: string): readonly string[] => graph.predecessors.get(key) ?? [];
+  const getPredecessors = (key: string): readonly string[] => graph.predecessors.get(key) ?? [];
 
-  /** The bend in the previous layer this item continues, if it is an inner segment. */
-  const innerUpper = (key: string): string | undefined =>
-    graph.isBend(key) ? before(key).find((other) => graph.isBend(other)) : undefined;
+  /** The dummy node in the previous column this item continues, if it is an inner segment. */
+  const getInnerUpperDummyNode = (key: string): string | undefined =>
+    graph.isDummyNode(key)
+      ? getPredecessors(key).find((other) => graph.isDummyNode(other))
+      : undefined;
 
-  graph.layers.forEach((layer, index) => {
-    const next = graph.layers[index + 1];
+  graph.columns.forEach((column, index) => {
+    const next = graph.columns[index + 1];
     if (!next || index === 0) return;
 
     next.reduce<{ k0: number; l: number }>(
       (state, item, l1) => {
-        const upper = innerUpper(item);
+        const upper = getInnerUpperDummyNode(item);
         const isLast = l1 === next.length - 1;
         if (!isLast && upper === undefined) return state;
 
-        const k1 = upper === undefined ? layer.length - 1 : (positions.get(upper) ?? 0);
+        const k1 = upper === undefined ? column.length - 1 : (positions.get(upper) ?? 0);
 
         Array.from({ length: l1 - state.l + 1 }, (_, offset) => state.l + offset).forEach((l) => {
           const w = next[l];
           if (!w) return;
-          before(w).forEach((u) => {
+          getPredecessors(w).forEach((u) => {
             const k = positions.get(u) ?? 0;
-            if (k < state.k0 || k > k1) marked.add(segmentKey(u, w));
+            if (k < state.k0 || k > k1) marked.add(buildSegmentKey(u, w));
           });
         });
 
@@ -136,14 +139,14 @@ const alignBlocks = (
   positions: ReadonlyMap<string, number>,
   marked: ReadonlySet<string>,
 ): Blocks => {
-  const keys = graph.layers.flat();
+  const keys = graph.columns.flat();
   const root = new Map(keys.map((key) => [key, key]));
   const align = new Map(keys.map((key) => [key, key]));
 
-  graph.layers.forEach((layer, index) => {
+  graph.columns.forEach((column, index) => {
     if (index === 0) return;
 
-    layer.reduce((lastMatched, item) => {
+    column.reduce((lastMatched, item) => {
       const neighbours = [...(graph.predecessors.get(item) ?? [])].sort(
         (left, right) => (positions.get(left) ?? 0) - (positions.get(right) ?? 0),
       );
@@ -154,7 +157,7 @@ const alignBlocks = (
 
       return medians.reduce((matched, candidate) => {
         if (!candidate || align.get(item) !== item) return matched;
-        if (marked.has(segmentKey(candidate, item))) return matched;
+        if (marked.has(buildSegmentKey(candidate, item))) return matched;
 
         const at = positions.get(candidate) ?? 0;
         if (matched >= at) return matched;
@@ -184,17 +187,17 @@ const compact = (
   positions: ReadonlyMap<string, number>,
   { root, align }: Blocks,
 ): Map<string, number> => {
-  const keys = graph.layers.flat();
-  const layerByKey = layerIndexIn(graph.layers);
+  const keys = graph.columns.flat();
+  const columnByKey = buildColumnIndexIn(graph.columns);
   const classLeader = new Map(keys.map((key) => [key, key]));
   const shift = new Map(keys.map((key) => [key, Number.POSITIVE_INFINITY]));
   const x = new Map<string, number>();
 
-  /** The item immediately before this one in its own layer. */
-  const previousInLayer = (key: string): string | undefined => {
-    const layer = graph.layers[layerByKey.get(key) ?? 0];
+  /** The item immediately before this one in its own column. */
+  const getPreviousInColumn = (key: string): string | undefined => {
+    const column = graph.columns[columnByKey.get(key) ?? 0];
     const at = positions.get(key) ?? 0;
-    return at > 0 ? layer?.[at - 1] : undefined;
+    return at > 0 ? column?.[at - 1] : undefined;
   };
 
   const placeBlock = (v: string): void => {
@@ -202,7 +205,7 @@ const compact = (
     x.set(v, 0);
 
     const walk = (w: string): void => {
-      const u = previousInLayer(w);
+      const u = getPreviousInColumn(w);
       if (u) {
         const uRoot = root.get(u) ?? u;
         placeBlock(uRoot);
@@ -239,14 +242,14 @@ const compact = (
    * HIGHER classLeader than the one before it. So classes stack diagonally, and walking
    * the layers in order visits each class after the ones it is measured against.
    */
-  graph.layers.forEach((layer) => {
-    const first = layer[0];
+  graph.columns.forEach((column) => {
+    const first = column[0];
     if (!first || classLeader.get(first) !== first) return;
     if (shift.get(first) === Number.POSITIVE_INFINITY) shift.set(first, 0);
 
     const walkClass = (from: string): void => {
-      const downBlock = (v: string): string => {
-        const u = previousInLayer(v);
+      const placeDownBlock = (v: string): string => {
+        const u = getPreviousInColumn(v);
         if (u) {
           const previousLeader = classLeader.get(u) ?? u;
           const known = shift.get(previousLeader) ?? Number.POSITIVE_INFINITY;
@@ -258,12 +261,12 @@ const compact = (
         }
 
         const next = align.get(v) ?? v;
-        return next === (root.get(v) ?? v) ? v : downBlock(next);
+        return next === (root.get(v) ?? v) ? v : placeDownBlock(next);
       };
 
-      const last = downBlock(from);
-      const inLayer = graph.layers[layerByKey.get(last) ?? 0];
-      const nextKey = inLayer?.[(positions.get(last) ?? 0) + 1];
+      const last = placeDownBlock(from);
+      const inColumn = graph.columns[columnByKey.get(last) ?? 0];
+      const nextKey = inColumn?.[(positions.get(last) ?? 0) + 1];
       if (nextKey && classLeader.get(nextKey) === classLeader.get(last)) walkClass(nextKey);
     };
     walkClass(first);
@@ -278,15 +281,19 @@ const compact = (
 };
 
 /** One of the four passes: layers reversed, or each layer's order reversed. */
-const oriented = (graph: LayeredGraph, upward: boolean, rightward: boolean): LayeredGraph => {
-  const layers = graph.layers.map((layer) => (rightward ? [...layer].reverse() : layer));
+const withReversedColumns = (
+  graph: LayeredGraph,
+  upward: boolean,
+  rightward: boolean,
+): LayeredGraph => {
+  const columns = graph.columns.map((column) => (rightward ? [...column].reverse() : column));
 
   return {
-    layers: upward ? [...layers].reverse() : layers,
+    columns: upward ? [...columns].reverse() : columns,
     // Reversing the layer sequence swaps which side is "before".
     predecessors: upward ? graph.successors : graph.predecessors,
     successors: upward ? graph.predecessors : graph.successors,
-    isBend: graph.isBend,
+    isDummyNode: graph.isDummyNode,
     separation: graph.separation,
   };
 };
@@ -300,8 +307,8 @@ const oriented = (graph: LayeredGraph, upward: boolean, rightward: boolean): Lay
  * compacted hard toward one end, and which end is an accident of how the input
  * happened to be ordered.
  */
-export const balancedCoordinates = (graph: LayeredGraph): Map<string, number> => {
-  const keys = graph.layers.flat();
+export const buildBalancedCoordinates = (graph: LayeredGraph): Map<string, number> => {
+  const keys = graph.columns.flat();
   if (keys.length === 0) return new Map();
 
   const passes = [
@@ -310,9 +317,9 @@ export const balancedCoordinates = (graph: LayeredGraph): Map<string, number> =>
     { upward: true, rightward: false },
     { upward: true, rightward: true },
   ].map(({ upward, rightward }) => {
-    const view = oriented(graph, upward, rightward);
-    const positions = positionsIn(view.layers);
-    const marked = markedSegments(view, positions);
+    const view = withReversedColumns(graph, upward, rightward);
+    const positions = buildPositionsIn(view.columns);
+    const marked = findMarkedSegments(view, positions);
     const placed = compact(view, positions, alignBlocks(view, positions, marked));
 
     // A rightward pass is measured from the other end, so it comes back mirrored.

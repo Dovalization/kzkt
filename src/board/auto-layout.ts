@@ -1,4 +1,4 @@
-import { balancedCoordinates } from "./brandes-koepf";
+import { buildBalancedCoordinates } from "./brandes-koepf";
 import { GRID_STEP, snapTo, snapUp } from "./grid";
 import { drawnNodeExtent } from "./node-frame";
 
@@ -383,11 +383,11 @@ const downTheBand = (
     ),
   );
 
-  const placed = balancedCoordinates({
-    layers: byDepth.map(([, column]) => column.map(itemKey)),
+  const placed = buildBalancedCoordinates({
+    columns: byDepth.map(([, column]) => column.map(itemKey)),
     predecessors: within(links.before),
     successors: within(links.after),
-    isBend: (key) => bends.has(key),
+    isDummyNode: (key) => bends.has(key),
     separation: (first, second) =>
       snapUp(
         ((extents.get(first) ?? 0) + (extents.get(second) ?? 0)) / 2 + options.rowGap,
