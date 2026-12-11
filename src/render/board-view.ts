@@ -3,29 +3,15 @@ import { Application, Container, Graphics } from "pixi.js";
 import { drawsFigures, toDetailTier } from "@/board/detail-tier";
 import { EDGE_BADGE_RADIUS } from "@/board/edge-geometry";
 import { PENDING_TARGET } from "@/board/edge-preview";
-import {
-  buildCandidatePortPoints,
-  buildCandidatePorts,
-  collectPinnedPorts,
-} from "@/board/edge-slots";
-import { getHoveredNodeId, type Hovered } from "@/board/hovered";
+import { getHoveredNodeId } from "@/board/hovered";
 import { getSelectionBounds } from "@/board/layout";
-import { buildStatusBadgeGroups } from "@/board/node-badges";
-import { buildBodyRows } from "@/board/node-figures";
-import {
-  getStatusBadgeCentre,
-  STATUS_BADGE_GLYPH_RATIO,
-  STATUS_BADGE_RADIUS,
-} from "@/board/node-frame";
-import { CREST, getCrestCentre } from "@/board/node-geometry";
-import { BODY_GLYPH_RADIUS, buildCardBodyLayout } from "@/board/node-geometry";
-import { type ScreenRect } from "@/board/picking";
 import { DOT_RADIUS } from "@/board/port-geometry";
-import { type Camera, createProjector, DEFAULT_CAMERA } from "@/board/projection";
+import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
 
 import { createDotFocus } from "./animation/dot-focus";
 import { easeOutBack } from "./animation/easing";
 import { renderBoard } from "./board-layer";
+import { renderCardIcons } from "./card-icons";
 import { type EdgeLabel, renderEdgeLabels } from "./edge-labels";
 import { buildEdgeBadges, renderEdges } from "./edge-layer";
 import {
@@ -33,7 +19,6 @@ import {
   buildRenderableNodes,
   DOT_HOVER_GROWTH,
   type NodeStage,
-  type PendingConnection,
   renderNodes,
   renderOverlay,
   renderPortDots,
@@ -41,27 +26,20 @@ import {
 } from "./graph-layer";
 import { collectHighlightedNodeIds, renderGroups } from "./group-layer";
 import { type Held, HELD_CARD_ID, markHeld, toHeldCard } from "./held-card";
-import { getNodeName, type NodeLabels, renderLabels } from "./node-labels";
+import { type NodeLabels, renderLabels } from "./node-labels";
+import { buildPortCandidates } from "./port-candidates";
 import { getThemeColour, waitForTheme } from "./theme";
 import {
   buildAsyncIcon,
   buildAwaitedIcon,
   buildGrowIcon,
-  buildTypeIconResolver,
   getFindingIcon,
-  getRowIcon,
-  getStatusBadgeIcon,
   type PooledIcon,
   renderIcons,
 } from "./type-icons";
 
+import type { BoardView, BoardViewState } from "./board-view-state";
 import type { EdgeBadgeKind } from "@/board/edge-badges";
-import type { EdgeEndpoint } from "@/board/edge-geometry";
-import type { Point } from "@/board/projection";
-import type { BoardMode } from "@/board/store";
-import type { Design, EdgeSide } from "kzkt/design/design";
-import type { ComponentDefinition } from "kzkt/registry/component";
-import type { Finding, SolveResult } from "kzkt/simulation/output";
 
 /**
  * The canvas lifecycle and the frame loop.
@@ -77,175 +55,8 @@ import type { Finding, SolveResult } from "kzkt/simulation/output";
  * import alias.
  */
 
-export { type PendingConnection } from "./graph-layer";
-
 /** Shared, because a fresh `Map` per frame would evict every pooled disc. */
 const EMPTY_EDGE_BADGES: ReadonlyMap<string, readonly EdgeBadgeKind[]> = new Map();
-
-/**
- * Everything the board draws from — pushed in, never read from a store. That
- * direction is what lets `render/` be driven from a fixture with no React, no
- * stores and no `solve()` call.
- *
- * One state object with one setter rather than a setter per field. Eleven
- * setters each assigning one property and scheduling a frame meant every new
- * piece of renderable state came with a method to write, a call to remember at
- * creation, and a subscription arm — and forgetting any of the three showed up
- * as a stale pixel rather than a type error.
- */
-export interface BoardViewState {
-  camera: Camera;
-  /** The document to draw. Absent until the first push. */
-  design: Design | undefined;
-  /**
-   * The solver's answer, for status colour, the utilisation bars and the flow
-   * rate on each edge. Absent before the first solve — the renderer never
-   * calls `solve()` itself, so a fixture can draw a saturated board without one.
-   */
-  solution: SolveResult | undefined;
-  /** The registry, for labels and port positions. Handed in, never loaded here. */
-  components: ReadonlyMap<string, ComponentDefinition>;
-  selectedNodeIds: ReadonlySet<string>;
-  /** Kept apart from `selectedNodeIds` because the inspector treats edges differently. */
-  selectedEdgeIds: ReadonlySet<string>;
-  /** Kept apart from `selectedNodeIds` for the same reason `selectedEdgeIds` is. */
-  selectedGroups: ReadonlySet<string>;
-  /**
-   * The worst finding naming each edge, keyed by edge id. Empty until the first
-   * solve, and empty for a design nothing fired on.
-   *
-   * Already reduced to one per edge, and already ranked, because `render/` must
-   * not hold a second opinion about which finding matters most — `compareByRank` is
-   * the only ordering, and it lives beside the rules that produced it. Same
-   * direction `writeSegmentIds` goes in: the layer that owns the document resolves
-   * it, the renderer draws what it is handed.
-   */
-  edgeFindings: ReadonlyMap<string, Finding>;
-  /**
-   * The marks each edge draws, in row order — the same map the hit test is given.
-   *
-   * Resolved before it crosses this seam, like `writeSegmentIds` and `edgeFindings`.
-   * Two lists would be two packings, and slot 2 only means the third mark if the
-   * painter and the pointer agree about the first two.
-   */
-  edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>;
-  /**
-   * The worst finding naming each NODE, for its badge row.
-   *
-   * The finding itself rather than a flag, because the badge carries its title
-   * and its message into the hover — `buildStatusBadges` folds it into the same
-   * `StatusBadge` shape the faults use, so the tooltip needed no branch at all.
-   */
-  nodeFindings: ReadonlyMap<string, Finding>;
-  /**
-   * The chain the system's p99 waits on, as edge ids.
-   *
-   * Walked from the workload's sources rather than read off `setsCallerWait`
-   * directly — that flag is per CALLER, so every node with a sync child carries
-   * one and the raw set is a spanning forest. `simulation/critical-path.ts` says why
-   * the distinction matters. Resolved before it crosses this seam, like
-   * `writeSegmentIds`: the renderer draws what it is handed.
-   */
-  criticalEdges: ReadonlySet<string>;
-  /**
-   * Which traffic segments are writes, for the colour of an edge's flow.
-   *
-   * The resolved set rather than the workload, so `render/` stays ignorant of
-   * what a `WorkloadInput` is — and so the mapping from `TrafficSegment.kind` to
-   * a set of ids is made once, in the layer that owns the document.
-   */
-  writeSegmentIds: ReadonlySet<string>;
-  /** What the pointer is over. Brings this node's ports up to full brightness. */
-  hovered: Hovered | undefined;
-  /** Screen-space, and absent when no marquee is being dragged. */
-  marquee: ScreenRect | undefined;
-  /** The rubber-band line while an edge is being pulled from a port. */
-  pending: PendingConnection | undefined;
-  /**
-   * The design as the drag would leave it, while an end is over an anchor.
-   *
-   * **Everything is drawn from this, not just the edge in hand.** An end leaving
-   * a side re-spaces what stays behind and an end arriving re-spaces what is
-   * already there — so a preview that moved only the dragged line showed cards
-   * whose other edges were still where they had been, and then moved them on
-   * release. Absent whenever the end is not over an anchor, where there is
-   * nothing to resolve against.
-   *
-   * Render-only: `edge-preview` builds it as a scratch copy and nothing
-   * dispatches it.
-   */
-  provisional: Design | undefined;
-  /**
-   * Whether an END is in the air, as opposed to a node being positioned.
-   *
-   * Separate from `pending`, which is also set while a chosen component follows
-   * the pointer — there the click PLACES the node, so offering a card's ports as
-   * targets would take that click. This is the question the ports are actually
-   * about: is something looking for a side to land on.
-   */
-  isHoldingEdgeEnd: boolean;
-  /**
-   * Where a loose end stands while it is over open board.
-   *
-   * `PENDING_TARGET` is looked up at this point, and nowhere else — it is added
-   * to the anchor lookup and never to `renderables`, so no card is painted for
-   * it. What it buys is the source card re-spacing from the first frame of a
-   * drag. `edge-preview.ts`.
-   */
-  phantom: Point | undefined;
-  /**
-   * The one node offering its ports while a line is in the air.
-   *
-   * Decided in `viewport-controls` and pushed, because it HOLDS — which node
-   * answered last is what decides whether it goes on answering, and that is
-   * state rather than a fact about this frame. `findCandidateNodeAt`.
-   */
-  candidateNode: string | undefined;
-  /** The edge whose end is being held, whose own line is not drawn. */
-  heldEdgeId: string | undefined;
-  /** Layout or Edit. In Edit the board is read-only as geometry — UI §6. */
-  mode: BoardMode;
-  /**
-   * A component being carried, drawn where it would land.
-   *
-   * The REAL face at reduced alpha rather than a placeholder: the card is
-   * 192×120 and carries five figures, and half the reason to position one by
-   * hand is to not overlap something. A name plate would be more work to draw
-   * and would say less about the footprint being committed to.
-   */
-  heldCard: { component: string; at: Point; isRefused: boolean } | undefined;
-  /**
-   * Cards the document already has, in hand and drawn where they would land.
-   *
-   * The POSITIONS arrive in `design`, not here — a carry is pushed as a
-   * provisional document, so edges, group panels, labels and highlights all
-   * follow it for free. What is left is the pair of things a position cannot
-   * say: which cards are in the air, and whether the spot under them will take
-   * them.
-   */
-  carry: { nodeIds: ReadonlySet<string>; isRefused: boolean } | undefined;
-  /**
-   * Governs the two render modes. While this returns false the loop runs
-   * strictly on demand with the ticker stopped; while it returns true the loop
-   * re-arms itself every frame. Editing is the former, a running simulation the
-   * latter. A predicate rather than a flag, so the loop asks once per frame and
-   * cannot fall out of step with the store the way a cached boolean could.
-   */
-  isAnimating: () => boolean;
-}
-
-export interface BoardView {
-  /** Applies a patch and schedules a frame. Absent keys are left alone. */
-  applyViewPatch: (patch: Partial<BoardViewState>) => void;
-  /**
-   * Schedules a frame without changing anything. Coalesces to one animation
-   * frame no matter how many times it is called, so a burst of commands costs
-   * a single render.
-   */
-  requestRender: () => void;
-  resize: () => void;
-  destroy: () => void;
-}
 
 /**
  * How much of the grown dot the plus fills.
@@ -488,88 +299,6 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     if (loop.design) renderGroups(groups, projector, loop.design, loop.selectedGroups);
     else groups.clear();
 
-    // Which sides each node offers a drag from. Lazy per node: only an
-    // addressed card draws them, and on a board of twenty nodes that is one.
-    const toCandidates = (nodeId: string): { side: EdgeSide; point: Point }[] => {
-      /*
-       * The design AS IT IS, never the one the drag would leave.
-       *
-       * `buildCandidatePortPoints` already models the arrangement after one more edge —
-       * one slot per edge on the side, plus one for the edge being added — so
-       * handing it `loop.provisional`, where the pending edge is already an edge,
-       * counts that edge twice. On a card with one edge on its left it drew
-       * three dots at −18 / 0 / +18 while the edges themselves attached at
-       * −12 / +12, so the highlighted dot sat between the two the line could
-       * actually land on and a third stood for an edge nobody was adding.
-       *
-       * The current design gives −12 / +12: the same points the provisional design's
-       * edges attach at, and the same point `pickAt` resolves. All four agree
-       * again — the dots, the drawn edges, the line's end, and the drop.
-       */
-      const design = loop.design;
-      if (!design) return [];
-
-      const getEndpoint = (id: string): EdgeEndpoint | undefined => {
-        const renderable = byId.get(id);
-        return renderable
-          ? { position: renderable.position, component: renderable.component }
-          : undefined;
-      };
-
-      /*
-       * The ports the card WOULD have while an edge is in the air — see
-       * `buildCandidatePortPoints`. `pickAt` reads the same condition, which is what keeps
-       * the dot the eye sees and the target the pointer takes one set.
-       */
-      const position = byId.get(nodeId)?.position;
-      /*
-       * The card the drag came OUT of always offers, however far the pointer
-       * has gone.
-       *
-       * `offersPorts` is a proximity gate and the right one for every other
-       * card — it is what stopped the board painting dots on all of them at
-       * once. The source is not another card: it is holding one end of the line
-       * on screen, and the dot that end left from vanishing the moment you drag
-       * clear of it leaves the line coming out of nothing.
-       */
-      const isSource = loop.pending?.fromNode === nodeId;
-
-      /*
-       * The SOURCE card draws the one port its line leaves from, and no others.
-       *
-       * It drew its whole row, which offered the user nineteen ports on a choice they
-       * had already made — the drag started at a port, and this gesture cannot move it.
-       * What the dot is for is that the line has something to come out of, which one dot
-       * does.
-       */
-      if (loop.isHoldingEdgeEnd && position && isSource) {
-        const from = loop.pending?.fixedEndPoint;
-        if (!from) return [];
-
-        // The nearest port to where the line actually leaves, rather than an exact match:
-        // `fixedEndPoint` is captured at the grab and the ports are computed, and asking for
-        // equality between the two would drop the dot on a rounding difference.
-        const nearest = buildCandidatePortPoints(getEndpoint, nodeId).reduce<
-          { side: EdgeSide; point: Point; slot: number } | undefined
-        >((closest, dot) => {
-          const getDistanceToPointer = (at: Point) => Math.hypot(at.x - from.x, at.y - from.y);
-          return closest && getDistanceToPointer(closest.point) <= getDistanceToPointer(dot.point)
-            ? closest
-            : dot;
-        }, undefined);
-
-        return nearest ? [nearest] : [];
-      }
-
-      const withheld = collectPinnedPorts(design, nodeId, loop.pending?.heldEdge);
-      return loop.isHoldingEdgeEnd && position && loop.candidateNode === nodeId
-        ? // The pointer, so only the side being aimed at offers its ports.
-          buildCandidatePortPoints(getEndpoint, nodeId, loop.phantom, withheld)
-        : loop.isHoldingEdgeEnd
-          ? []
-          : buildCandidatePorts(getEndpoint, nodeId);
-    };
-
     /*
      * The one dot of the four, and only ever at REST.
      *
@@ -626,15 +355,10 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         depth: 0,
       });
 
+    const toCandidates = (nodeId: string) => buildPortCandidates(loop, byId, nodeId);
+
     /*
      * The dots, in their own pass and their own layer — see `ports`.
-     *
-     * **After `byId`, which is not a style choice.** `toCandidates` closes over
-     * it, so stepping the ease any earlier reads it inside its own temporal dead
-     * zone — a `ReferenceError` thrown mid-frame, which kills the render loop
-     * and freezes everything the ticker was drawing. TypeScript cannot see it
-     * through the closure and no test renders a frame, so the only witness is
-     * the running board.
      *
      * The condition that decides which cards show them lives HERE rather than in
      * `renderNodes`, because the fade below has to step exactly the set that is
@@ -739,71 +463,14 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
 
     for (const [nodeId, stage] of nodeStages) markHeld(stage.container, getHeldState(nodeId));
 
-    /*
-     * The type glyph, knocked out of the crest `graph-layer` drew.
-     *
-     * `canvas-field` rather than a label tone: the disc is filled with the component's
-     * category hue and the glyph is the hole in it, which is the same construction the
-     * badge row uses one size down. Drawn at every tier, including `shape` — a crest is
-     * the one mark on a card that says what the node IS, and that is worth most at the
-     * distance where the figures are gone.
-     */
-    const typeIcon = buildTypeIconResolver("canvas-field");
-    renderIcons(getStage, iconPool, renderables, (renderable) => {
-      const icon = typeIcon(renderable);
-      return icon
-        ? [
-            {
-              slot: "type",
-              icon,
-              centre: projector.project(getCrestCentre(renderable.position)),
-              radius: Math.max(
-                4,
-                CREST.radius * CREST.glyphRatio * projector.getScaleAt(renderable.position),
-              ),
-            },
-          ]
-        : [];
-    });
-    /*
-     * The badges, knocked out of the discs `graph-layer` drew.
-     *
-     * One pool for the whole row rather than one per badge, keyed by index — a node with
-     * four badges and one with one share the pool and the eviction pass drops whichever
-     * slots stopped being wanted. `buildStatusBadges` is the same function the discs
-     * were placed from, so an icon cannot land on the wrong disc.
-     */
-    renderIcons(getStage, badgePool, renderables, (renderable) => {
-      if (!drawsFigures(tier)) return [];
-
-      const radius = Math.max(
-        2.5,
-        STATUS_BADGE_RADIUS * STATUS_BADGE_GLYPH_RATIO * projector.getScaleAt(renderable.position),
-      );
-
-      const groups = buildStatusBadgeGroups(renderable.state, loop.nodeFindings.get(renderable.id));
-      const sizes = groups.map((group) => group.badges.length);
-
-      // The icon stays PER BADGE even though the colour is per group: the run
-      // says how bad, and the shapes inside it say which three things.
-      return groups.flatMap((group, groupIndex) =>
-        group.badges.flatMap((badge, indexInGroup) => {
-          const icon = getStatusBadgeIcon(badge);
-          if (!icon) return [];
-
-          return [
-            {
-              slot: `badge${groupIndex.toString()}.${indexInGroup.toString()}`,
-              icon,
-              centre: projector.project(
-                getStatusBadgeCentre(renderable.position, sizes, groupIndex, indexInGroup),
-              ),
-              radius,
-            },
-          ];
-        }),
-      );
-    });
+    renderCardIcons(
+      getStage,
+      { type: iconPool, statusBadge: badgePool, bodyRow: rowIconPool },
+      projector,
+      renderables,
+      loop.nodeFindings,
+      tier,
+    );
 
     /*
      * The icon knocked out of each edge's finding or async disc.
@@ -890,35 +557,6 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       ],
     );
 
-    /*
-     * The icon beside each figure in a card's body.
-     *
-     * Its own pool, because a node draws up to five of these and the two pools above
-     * draw one each — a shared pool would evict a body icon whenever the type icon for
-     * the same node changed. The rows come from `buildBodyRows`, the same function the
-     * text is placed from, so an icon cannot end up beside the wrong word.
-     */
-    renderIcons(getStage, rowIconPool, renderables, (renderable) => {
-      if (!drawsFigures(tier)) return [];
-
-      const layout = buildCardBodyLayout(renderable.position);
-      const radius = Math.max(2.5, BODY_GLYPH_RADIUS * projector.getScaleAt(renderable.position));
-
-      return buildBodyRows(
-        renderable.state,
-        renderable.component?.archetype,
-        renderable.component?.baseline.shedAbove,
-        renderable.waitedOn && getNodeName(renderable.waitedOn),
-      ).flatMap((row, index) => {
-        const slot = layout.rows[index];
-        const icon = getRowIcon(row);
-        if (!slot || !icon) return [];
-
-        return [
-          { slot: `row${index.toString()}`, icon, centre: projector.project(slot.glyph), radius },
-        ];
-      });
-    });
     renderLabels(getStage, labelPool, projector, renderables, tier);
 
     if (loop.design) {

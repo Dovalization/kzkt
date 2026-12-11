@@ -860,14 +860,16 @@
       "toBudget": 1
     },
     "src/render/board-view.ts": {
-      "renderFrame": 3,
-      "toCandidates": 2
+      "renderFrame": 3
     },
     "src/render/flow-dashes.ts": {
       "getPointAtDistance": 1
     },
     "src/render/node-card.ts": {
       "renderUtilisationBar": 1
+    },
+    "src/render/port-candidates.ts": {
+      "buildPortCandidates": 2
     },
     "src/shared/infra/sso.ts": {
       "toSsoConfig": 1

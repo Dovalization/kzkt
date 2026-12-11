@@ -32,12 +32,9 @@ import { setTargetScale } from "@/board/pointer-targets";
 import { createProjector } from "@/board/projection";
 import { buildNodeSelection, getCandidateNode } from "@/board/store";
 import { toast } from "@/components/ui/toast";
-import {
-  type BoardView,
-  type BoardViewState,
-  createBoardView,
-  type PendingConnection,
-} from "@/render/board-view";
+import { createBoardView } from "@/render/board-view";
+import { type BoardView, type BoardViewState } from "@/render/board-view-state";
+import { type PendingConnection } from "@/render/graph-layer";
 
 import { BoardContextMenu } from "./board-context-menu";
 import { ComponentPalette } from "./component-palette";

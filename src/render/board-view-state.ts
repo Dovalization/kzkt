@@ -1,0 +1,174 @@
+import type { PendingConnection } from "./graph-layer";
+import type { EdgeBadgeKind } from "@/board/edge-badges";
+import type { Hovered } from "@/board/hovered";
+import type { ScreenRect } from "@/board/picking";
+import type { Camera, Point } from "@/board/projection";
+import type { BoardMode } from "@/board/store";
+import type { Design } from "kzkt/design/design";
+import type { ComponentDefinition } from "kzkt/registry/component";
+import type { Finding, SolveResult } from "kzkt/simulation/output";
+
+/**
+ * Everything the board draws from — pushed in, never read from a store. That
+ * direction is what lets `render/` be driven from a fixture with no React, no
+ * stores and no `solve()` call.
+ *
+ * One state object with one setter rather than a setter per field. Eleven
+ * setters each assigning one property and scheduling a frame meant every new
+ * piece of renderable state came with a method to write, a call to remember at
+ * creation, and a subscription arm — and forgetting any of the three showed up
+ * as a stale pixel rather than a type error.
+ */
+export interface BoardViewState {
+  camera: Camera;
+  /** The document to draw. Absent until the first push. */
+  design: Design | undefined;
+  /**
+   * The solver's answer, for status colour, the utilisation bars and the flow
+   * rate on each edge. Absent before the first solve — the renderer never
+   * calls `solve()` itself, so a fixture can draw a saturated board without one.
+   */
+  solution: SolveResult | undefined;
+  /** The registry, for labels and port positions. Handed in, never loaded here. */
+  components: ReadonlyMap<string, ComponentDefinition>;
+  selectedNodeIds: ReadonlySet<string>;
+  /** Kept apart from `selectedNodeIds` because the inspector treats edges differently. */
+  selectedEdgeIds: ReadonlySet<string>;
+  /** Kept apart from `selectedNodeIds` for the same reason `selectedEdgeIds` is. */
+  selectedGroups: ReadonlySet<string>;
+  /**
+   * The worst finding naming each edge, keyed by edge id. Empty until the first
+   * solve, and empty for a design nothing fired on.
+   *
+   * Already reduced to one per edge, and already ranked, because `render/` must
+   * not hold a second opinion about which finding matters most — `compareByRank` is
+   * the only ordering, and it lives beside the rules that produced it. Same
+   * direction `writeSegmentIds` goes in: the layer that owns the document resolves
+   * it, the renderer draws what it is handed.
+   */
+  edgeFindings: ReadonlyMap<string, Finding>;
+  /**
+   * The marks each edge draws, in row order — the same map the hit test is given.
+   *
+   * Resolved before it crosses this seam, like `writeSegmentIds` and `edgeFindings`.
+   * Two lists would be two packings, and slot 2 only means the third mark if the
+   * painter and the pointer agree about the first two.
+   */
+  edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>;
+  /**
+   * The worst finding naming each NODE, for its badge row.
+   *
+   * The finding itself rather than a flag, because the badge carries its title
+   * and its message into the hover — `buildStatusBadges` folds it into the same
+   * `StatusBadge` shape the faults use, so the tooltip needed no branch at all.
+   */
+  nodeFindings: ReadonlyMap<string, Finding>;
+  /**
+   * The chain the system's p99 waits on, as edge ids.
+   *
+   * Walked from the workload's sources rather than read off `setsCallerWait`
+   * directly — that flag is per CALLER, so every node with a sync child carries
+   * one and the raw set is a spanning forest. `simulation/critical-path.ts` says why
+   * the distinction matters. Resolved before it crosses this seam, like
+   * `writeSegmentIds`: the renderer draws what it is handed.
+   */
+  criticalEdges: ReadonlySet<string>;
+  /**
+   * Which traffic segments are writes, for the colour of an edge's flow.
+   *
+   * The resolved set rather than the workload, so `render/` stays ignorant of
+   * what a `WorkloadInput` is — and so the mapping from `TrafficSegment.kind` to
+   * a set of ids is made once, in the layer that owns the document.
+   */
+  writeSegmentIds: ReadonlySet<string>;
+  /** What the pointer is over. Brings this node's ports up to full brightness. */
+  hovered: Hovered | undefined;
+  /** Screen-space, and absent when no marquee is being dragged. */
+  marquee: ScreenRect | undefined;
+  /** The rubber-band line while an edge is being pulled from a port. */
+  pending: PendingConnection | undefined;
+  /**
+   * The design as the drag would leave it, while an end is over an anchor.
+   *
+   * **Everything is drawn from this, not just the edge in hand.** An end leaving
+   * a side re-spaces what stays behind and an end arriving re-spaces what is
+   * already there — so a preview that moved only the dragged line showed cards
+   * whose other edges were still where they had been, and then moved them on
+   * release. Absent whenever the end is not over an anchor, where there is
+   * nothing to resolve against.
+   *
+   * Render-only: `edge-preview` builds it as a scratch copy and nothing
+   * dispatches it.
+   */
+  provisional: Design | undefined;
+  /**
+   * Whether an END is in the air, as opposed to a node being positioned.
+   *
+   * Separate from `pending`, which is also set while a chosen component follows
+   * the pointer — there the click PLACES the node, so offering a card's ports as
+   * targets would take that click. This is the question the ports are actually
+   * about: is something looking for a side to land on.
+   */
+  isHoldingEdgeEnd: boolean;
+  /**
+   * Where a loose end stands while it is over open board.
+   *
+   * `PENDING_TARGET` is looked up at this point, and nowhere else — it is added
+   * to the anchor lookup and never to `renderables`, so no card is painted for
+   * it. What it buys is the source card re-spacing from the first frame of a
+   * drag. `edge-preview.ts`.
+   */
+  phantom: Point | undefined;
+  /**
+   * The one node offering its ports while a line is in the air.
+   *
+   * Decided in `viewport-controls` and pushed, because it HOLDS — which node
+   * answered last is what decides whether it goes on answering, and that is
+   * state rather than a fact about this frame. `findCandidateNodeAt`.
+   */
+  candidateNode: string | undefined;
+  /** The edge whose end is being held, whose own line is not drawn. */
+  heldEdgeId: string | undefined;
+  /** Layout or Edit. In Edit the board is read-only as geometry — UI §6. */
+  mode: BoardMode;
+  /**
+   * A component being carried, drawn where it would land.
+   *
+   * The REAL face at reduced alpha rather than a placeholder: the card is
+   * 192×120 and carries five figures, and half the reason to position one by
+   * hand is to not overlap something. A name plate would be more work to draw
+   * and would say less about the footprint being committed to.
+   */
+  heldCard: { component: string; at: Point; isRefused: boolean } | undefined;
+  /**
+   * Cards the document already has, in hand and drawn where they would land.
+   *
+   * The POSITIONS arrive in `design`, not here — a carry is pushed as a
+   * provisional document, so edges, group panels, labels and highlights all
+   * follow it for free. What is left is the pair of things a position cannot
+   * say: which cards are in the air, and whether the spot under them will take
+   * them.
+   */
+  carry: { nodeIds: ReadonlySet<string>; isRefused: boolean } | undefined;
+  /**
+   * Governs the two render modes. While this returns false the loop runs
+   * strictly on demand with the ticker stopped; while it returns true the loop
+   * re-arms itself every frame. Editing is the former, a running simulation the
+   * latter. A predicate rather than a flag, so the loop asks once per frame and
+   * cannot fall out of step with the store the way a cached boolean could.
+   */
+  isAnimating: () => boolean;
+}
+
+export interface BoardView {
+  /** Applies a patch and schedules a frame. Absent keys are left alone. */
+  applyViewPatch: (patch: Partial<BoardViewState>) => void;
+  /**
+   * Schedules a frame without changing anything. Coalesces to one animation
+   * frame no matter how many times it is called, so a burst of commands costs
+   * a single render.
+   */
+  requestRender: () => void;
+  resize: () => void;
+  destroy: () => void;
+}
