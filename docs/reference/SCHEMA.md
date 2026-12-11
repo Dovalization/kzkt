@@ -319,7 +319,7 @@ One accepted limit: node ids are part of the form, so regenerating ids changes w
 design compares as even when it is otherwise identical. Id-independent comparison is
 graph isomorphism.
 
-**Implemented** in `src/design/canonical-form.ts` as `toCanonicalDesignForm` (the whole
+**Implemented** in `packages/kzkt/src/design/canonical-form.ts` as `toCanonicalDesignForm` (the whole
 document, `layout` excluded) and `toCanonicalJson` (any value). Recursive key sort;
 non-finite numbers throw rather than compare inconsistently.
 
@@ -361,14 +361,14 @@ share/content-addressing: resolved — see above.)_
   contributor sees them before opening a PR rather than after.
 
   **A design's integrity checks go the other way, and the contrast is the point.**
-  `src/design/integrity.ts` is a function, not a schema, because every problem it finds is
+  `packages/kzkt/src/design/integrity.ts` is a function, not a schema, because every problem it finds is
   well-shaped: a node naming a component that does not exist is a perfectly good string, an
   edge pointing at a deleted node is a perfectly good reference, and Zod parses both happily.
   Resolving a component id also needs the registry, which arrives as an argument — and a
   schema has nowhere to put one. So the registry's rules live on its schema and a design's
   live beside it, for reasons that are about what each can see rather than about taste.
 
-- **Canonicalisation spec** — narrowed, not closed. `src/design/canonical-form.ts` pins
+- **Canonicalisation spec** — narrowed, not closed. `packages/kzkt/src/design/canonical-form.ts` pins
   key ordering (recursive sort), the `layout` exclusion, and float handling (non-finite
   values throw). What remains open is agreement across _independent_ implementations:
   nothing yet says a second implementation must produce the same bytes. Until that is

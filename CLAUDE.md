@@ -748,7 +748,7 @@ matches nothing enforces nothing, silently.
 - Do not let the LLM layer compute or adjust numbers. It explains and grades only
 - Do not hardcode components, rules or scenarios. Everything loads from the registry corpus
 - Do not put the engine or the registry behind a server round trip. Invariant 12
-- Do not build `proxy.ts` from `@/auth`. Use `@/auth.config`. The reason changed at
+- Do not build `proxy.ts` from `@/shared/infra/auth`. Use `@/shared/infra/auth.config`. The reason changed at
   Phase 36 and the rule did not: it was the Prisma adapter, which the edge runtime cannot
   run, and it is now the Git provider refresh and the developer sign-in — the first reaches
   the network on a schedule the edge instance must not, the second is an authentication
@@ -794,7 +794,7 @@ settled them. What is left below is what is genuinely still open.
   ambiguity stops being something a message can cover. Not on a schedule.
   `docs/evidence/scope-format-versions.md`
 
-- **Canonicalisation across independent implementations.** `src/design/canonical-form.ts`
+- **Canonicalisation across independent implementations.** `packages/kzkt/src/design/canonical-form.ts`
   settles it for the storage path: recursive key sort, `layout` excluded, non-finite numbers
   throw rather than compare inconsistently. What is open is agreement between the CLI and
   the app, which the git-native arc makes real — they are the two implementations, and the
