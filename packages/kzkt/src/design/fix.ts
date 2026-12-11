@@ -4,10 +4,10 @@ import { isWaitEligible } from "kzkt/simulation/solver/edge";
 import { exceedance, toMean } from "kzkt/simulation/solver/lognormal";
 import {
   getChargedRps,
+  getQueuedServiceRatio,
   hasMeasuredServiceTime,
   nodeLatencyMs,
   nodeStretchRatio,
-  queuedServiceRatio,
   resolveCapacity,
   toCapacity,
   writeChargeMultiplier,
@@ -208,7 +208,7 @@ const drainPlateauMs = (
   fleet: { replicas: number; shardCount: number },
 ): number => {
   const capacity = toCapacity(fleet.replicas, withShards(resolved, fleet.shardCount));
-  const queuedRatio = queuedServiceRatio({
+  const queuedRatio = getQueuedServiceRatio({
     offeredRps: load.offeredRps,
     writeRps: load.offeredRps * load.writeShare,
     replicationFactor: writeCostMultiplier("datastore", fleet.replicas, capacity),

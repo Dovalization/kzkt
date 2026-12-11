@@ -4,9 +4,9 @@ import { computeBurstDropShare } from "./finite-queue";
 import {
   type Capacity,
   getChargedRps,
+  getQueuedServiceRatio,
   getScaledReplicas,
   hasMeasuredServiceTime,
-  queuedServiceRatio,
   resolveCapacity,
   type ResolvedCapacity,
   toCapacity,
@@ -355,7 +355,7 @@ export const queuedServiceRatioAt = (
   writeSegmentIds: ReadonlySet<string>,
   offeredTotal: number,
 ): number =>
-  queuedServiceRatio({
+  getQueuedServiceRatio({
     offeredRps: totalRate(rates),
     writeRps: writeRate(rates, writeSegmentIds),
     replicationFactor: writeCostMultiplier(

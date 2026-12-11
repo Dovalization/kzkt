@@ -674,7 +674,7 @@ export const getChargedRps = (offeredRps: number, writeRps: number, multiplier: 
  * `checkout.fan-out`'s plateau on a two-replica store that declared no write
  * time at all. MODEL §2.4.
  */
-export const queuedServiceRatio = ({
+export const getQueuedServiceRatio = ({
   offeredRps,
   writeRps,
   replicationFactor,
