@@ -341,12 +341,6 @@
       "validateRule": 1,
       "validateScenario": 1
     },
-    "packages/kzkt/src/simulation/rules/predicates.ts": {
-      "declaredOutboundShare": 1,
-      "ifStated": 1,
-      "nearest": 1,
-      "resolvedParam": 1
-    },
     "packages/kzkt/src/simulation/rules/reach.ts": {
       "outgoingEdgesByNode": 1,
       "segmentReach": 1

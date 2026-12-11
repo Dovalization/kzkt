@@ -55,7 +55,7 @@ export const matchesPredicate = (
  * narrowing done by hand. This says the same thing once, and the callback only
  * runs on a value that is there.
  */
-const ifStated = <T>(clause: T | undefined, holds: (stated: T) => boolean): boolean =>
+const isClauseMet = <T>(clause: T | undefined, holds: (stated: T) => boolean): boolean =>
   clause === undefined || holds(clause);
 
 /** `T | T[]` in the schema, so every reader would otherwise branch on it. */
@@ -79,7 +79,7 @@ const matchesAny = <T>(actual: T | undefined, expected: T | T[]): boolean =>
  * Enum params are strings and match normally — "partitioning strategy is
  * `range`" is exactly the kind of thing a rule should be able to say.
  */
-const resolvedParam = (
+const resolveParam = (
   node: NodeInstance,
   component: ComponentDefinition | undefined,
   key: string,
@@ -96,7 +96,7 @@ const matchesParams = (
   expected: NonNullable<NodePredicate["node"]["params"]>,
 ): boolean =>
   Object.entries(expected).every(([key, want]) => {
-    const actual = resolvedParam(node, component, key);
+    const actual = resolveParam(node, component, key);
 
     if (typeof want === "string" || typeof want === "boolean") return actual === want;
     return typeof actual === "number" && matchesPredicate(actual, want);
@@ -119,18 +119,18 @@ const toGroup = (nodeId: string, tag: string, groups: Group[]): string | undefin
     const parentId = groups.find((group) => group.id === memberId)?.parent;
     return groups.filter((group) => group.children.includes(memberId) || group.id === parentId);
   };
-  const nearest = (memberIds: readonly string[]): string | undefined => {
+  const findNearestGroup = (memberIds: readonly string[]): string | undefined => {
     const holders = memberIds.flatMap(toHolders).filter((group) => !visited.has(group.id));
     if (holders.length === 0) return undefined;
 
     holders.forEach((group) => visited.add(group.id));
     return (
       holders.find((group) => group.tags.includes(tag))?.id ??
-      nearest(holders.map((group) => group.id))
+      findNearestGroup(holders.map((group) => group.id))
     );
   };
 
-  return nearest([nodeId]);
+  return findNearestGroup([nodeId]);
 };
 
 /**
@@ -138,7 +138,7 @@ const toGroup = (nodeId: string, tag: string, groups: Group[]): string | undefin
  * of the shares that its outgoing edges declare for one type. Absent when no type arrives, so it
  * matches nothing.
  */
-const declaredOutboundShare = (nodeId: string, context: RuleContext): number | undefined => {
+const getDeclaredOutboundShare = (nodeId: string, context: RuleContext): number | undefined => {
   const arriving = [...(context.segmentsArriving.get(nodeId) ?? [])];
   if (arriving.length === 0) return undefined;
 
@@ -165,43 +165,43 @@ export const matchesNode = (
   const state = context.solution.nodes[node.id];
 
   return (
-    ifStated(where.archetype, (want) => matchesAny(component?.archetype, want)) &&
-    ifStated(where.component, (want) => matchesAny(node.component, want)) &&
-    ifStated(where.replicas, (want) => matchesPredicate(node.replicas, want)) &&
-    ifStated(where.utilisation, (want) => matchesPredicate(state?.utilisation, want)) &&
-    ifStated(where.status, (want) => matchesAny(state?.status, want)) &&
-    ifStated(where.queueDepth, (want) => matchesPredicate(state?.queueDepth, want)) &&
-    ifStated(where.latencyMs, (want) => matchesPredicate(state?.latencyMs, want)) &&
-    ifStated(where.errorRate, (want) => matchesPredicate(state?.errorRate, want)) &&
-    ifStated(where.evenlyDistributedUtilisation, (want) =>
+    isClauseMet(where.archetype, (want) => matchesAny(component?.archetype, want)) &&
+    isClauseMet(where.component, (want) => matchesAny(node.component, want)) &&
+    isClauseMet(where.replicas, (want) => matchesPredicate(node.replicas, want)) &&
+    isClauseMet(where.utilisation, (want) => matchesPredicate(state?.utilisation, want)) &&
+    isClauseMet(where.status, (want) => matchesAny(state?.status, want)) &&
+    isClauseMet(where.queueDepth, (want) => matchesPredicate(state?.queueDepth, want)) &&
+    isClauseMet(where.latencyMs, (want) => matchesPredicate(state?.latencyMs, want)) &&
+    isClauseMet(where.errorRate, (want) => matchesPredicate(state?.errorRate, want)) &&
+    isClauseMet(where.evenlyDistributedUtilisation, (want) =>
       matchesPredicate(state?.evenlyDistributedUtilisation, want),
     ) &&
-    ifStated(where.skewPenalty, (want) => matchesPredicate(state?.skewPenalty, want)) &&
-    ifStated(where.hitRate, (want) => matchesPredicate(state?.hitRate, want)) &&
-    ifStated(where.params, (want) => matchesParams(node, component, want)) &&
-    ifStated(
+    isClauseMet(where.skewPenalty, (want) => matchesPredicate(state?.skewPenalty, want)) &&
+    isClauseMet(where.hitRate, (want) => matchesPredicate(state?.hitRate, want)) &&
+    isClauseMet(where.params, (want) => matchesParams(node, component, want)) &&
+    isClauseMet(
       where.inGroup,
       (want) => toGroup(node.id, want.tag, context.design.groups ?? []) !== undefined,
     ) &&
     // Topology rather than solved state, so an unreached node still answers
     // with the edges it was drawn with — see `NodePredicate.hasDownstream`.
-    ifStated(where.hasDownstream, (want) => context.nodesWithDownstream.has(node.id) === want) &&
+    isClauseMet(where.hasDownstream, (want) => context.nodesWithDownstream.has(node.id) === want) &&
     // The document's own answer, for the same reason: a policy to grow is
     // something a design states, not something a solve derives.
-    ifStated(where.autoscales, (want) => (node.autoscale !== undefined) === want) &&
-    ifStated(
+    isClauseMet(where.autoscales, (want) => (node.autoscale !== undefined) === want) &&
+    isClauseMet(
       where.receivesTraffic,
       (want) => (context.segmentsArriving.get(node.id)?.size ?? 0) > 0 === want,
     ) &&
-    ifStated(
+    isClauseMet(
       where.atAutoscaleCeiling,
       (want) =>
         (node.autoscale !== undefined &&
           state !== undefined &&
           state.replicas >= node.autoscale.maxReplicas) === want,
     ) &&
-    ifStated(where.declaredOutboundShare, (want) =>
-      matchesPredicate(declaredOutboundShare(node.id, context), want),
+    isClauseMet(where.declaredOutboundShare, (want) =>
+      matchesPredicate(getDeclaredOutboundShare(node.id, context), want),
     )
   );
 };
@@ -234,23 +234,23 @@ const matchesType = (
   where: EdgePredicate["edge"],
   segmentKinds: ReadonlyMap<string, TrafficSegmentKind>,
 ): boolean =>
-  ifStated(where.carries, (want) => (Array.isArray(want) ? want : [want]).includes(segmentId)) &&
-  ifStated(where.carriesKind, (want) => segmentKinds.get(segmentId) === want) &&
-  ifStated(where.fanout, (want) =>
+  isClauseMet(where.carries, (want) => (Array.isArray(want) ? want : [want]).includes(segmentId)) &&
+  isClauseMet(where.carriesKind, (want) => segmentKinds.get(segmentId) === want) &&
+  isClauseMet(where.fanout, (want) =>
     matchesPredicate(getRequestClassValue<number>(edge.fanout, segmentId), want),
   ) &&
-  ifStated(
+  isClauseMet(
     where.hasRetry,
     (want) => (getRequestClassValue(edge.retry, segmentId) !== undefined) === want,
   ) &&
-  ifStated(
+  isClauseMet(
     where.hasTimeout,
     (want) => (getRequestClassValue(edge.timeoutMs, segmentId) !== undefined) === want,
   ) &&
   // Read off the DOCUMENT rather than the solve, so it fires on a design
   // nobody has run — the arithmetic is `timeoutMs − networkMs` and needs no
   // fixed point to be true.
-  ifStated(where.timeoutHeadroomMs, (want) => {
+  isClauseMet(where.timeoutHeadroomMs, (want) => {
     const timeoutMs = getRequestClassValue<number>(edge.timeoutMs, segmentId);
     return timeoutMs !== undefined && matchesPredicate(timeoutMs - (edge.networkMs ?? 0), want);
   });
@@ -280,19 +280,19 @@ export const matchesEdge = (
   const reachingSegmentIds = [...(context.segmentsReaching.get(edge.id) ?? [])];
 
   return (
-    ifStated(where.mode, (want) => edge.mode === want) &&
+    isClauseMet(where.mode, (want) => edge.mode === want) &&
     (!asksAboutTypes(where) ||
       reachingSegmentIds.some((segmentId) =>
         matchesType(edge, segmentId, where, context.segmentKinds),
       )) &&
     // The solver's own predicate, not a second reading of the same two fields.
-    ifStated(where.onCallerBudget, (want) => isWaitEligible(edge) === want) &&
-    ifStated(where.hasCircuitBreaker, (want) => (edge.circuitBreaker !== undefined) === want) &&
-    ifStated(where.hasNetworkTime, (want) => (edge.networkMs !== undefined) === want) &&
-    ifStated(where.amplification, (want) => matchesPredicate(state?.amplification, want)) &&
-    ifStated(where.timeoutRate, (want) => matchesPredicate(state?.timeoutRate, want)) &&
-    ifStated(where.holdsCallerPool, (want) => state?.holdsCallerPool === want) &&
-    ifStated(
+    isClauseMet(where.onCallerBudget, (want) => isWaitEligible(edge) === want) &&
+    isClauseMet(where.hasCircuitBreaker, (want) => (edge.circuitBreaker !== undefined) === want) &&
+    isClauseMet(where.hasNetworkTime, (want) => (edge.networkMs !== undefined) === want) &&
+    isClauseMet(where.amplification, (want) => matchesPredicate(state?.amplification, want)) &&
+    isClauseMet(where.timeoutRate, (want) => matchesPredicate(state?.timeoutRate, want)) &&
+    isClauseMet(where.holdsCallerPool, (want) => state?.holdsCallerPool === want) &&
+    isClauseMet(
       where.crossesGroup,
       (tag) => toGroup(edge.from.node, tag, groups) !== toGroup(edge.to.node, tag, groups),
     ) &&
