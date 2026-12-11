@@ -128,7 +128,7 @@ export function resolveCapacity(
   node: NodeInstance,
   component: ComponentDefinition | undefined,
 ): ResolvedCapacity {
-  return withSolverDefaults(component ? overriddenCapacity(node, component) : {});
+  return withSolverDefaults(component ? buildDeclaredCapacity(node, component) : {});
 }
 
 /**
@@ -162,7 +162,7 @@ const buildDeclaredOverrides = (
   return overrides;
 };
 
-const overriddenCapacity = (
+const buildDeclaredCapacity = (
   node: NodeInstance,
   component: ComponentDefinition,
 ): DeclaredCapacity => {

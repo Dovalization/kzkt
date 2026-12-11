@@ -500,7 +500,6 @@
       "nextScaleAt": 1,
       "nodeLatencyMs": 1,
       "nodeStretchRatio": 1,
-      "overriddenCapacity": 1,
       "parallelQueueingFactor": 1,
       "paramKeyAffecting": 1,
       "queuedServiceRatio": 1,
