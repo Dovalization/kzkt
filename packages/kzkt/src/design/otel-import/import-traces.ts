@@ -5,7 +5,7 @@ import { inferDependencies } from "./dependencies";
 import { findEntryServiceName, inferEdges } from "./edges";
 import { toTraceFigure } from "./figure";
 import { getMeasuredRate, getObservedFigures } from "./observed";
-import { observedServiceTimes, TAIL_SAMPLE_FLOOR, untimedSpans } from "./timing";
+import { buildObservedServiceTimes, buildSkippedUntimedSpans, TAIL_SAMPLE_FLOOR } from "./timing";
 import { readTraces } from "./trace";
 
 import type { DependencyEdge, InferredDependency } from "./dependencies";
@@ -201,7 +201,7 @@ export function importTraces(
     ],
     observed,
     // A store or a broker has no spans of its own, so only a service is here.
-    untimed: untimedSpans(spans),
+    untimed: buildSkippedUntimedSpans(spans),
   };
 }
 
@@ -275,7 +275,7 @@ const withMeasuredServiceTimes = (
  * that reads as a defect in the measurement.
  */
 const getObservedTimings = (
-  spans: readonly Parameters<typeof observedServiceTimes>[0][number][],
+  spans: readonly Parameters<typeof buildObservedServiceTimes>[0][number][],
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition> | undefined,
 ): ObservedNodeTiming[] => {
@@ -283,7 +283,7 @@ const getObservedTimings = (
 
   const nodeByLabel = new Map(design.nodes.map((node) => [node.label ?? node.id, node]));
 
-  return observedServiceTimes(spans).flatMap((observed) => {
+  return buildObservedServiceTimes(spans).flatMap((observed) => {
     const node = nodeByLabel.get(observed.serviceName);
     const assumed = node && components.get(node.component)?.capacity.serviceTimeMs;
     if (!node || !assumed) return [];

@@ -1,7 +1,7 @@
 import { buildSpanDependencyKey, getMessageDirection } from "./dependencies";
 import { findEntryServiceName } from "./edges";
 import { toTraceFigure } from "./figure";
-import { quantile, requestEntrySpans, TAIL_SAMPLE_FLOOR } from "./timing";
+import { findRequestEntrySpans, quantile, TAIL_SAMPLE_FLOOR } from "./timing";
 
 import type { OtelSpan } from "./trace";
 import type { ObservedFigures } from "kzkt/design/design";
@@ -36,7 +36,7 @@ export const getCoveredSeconds = (spans: readonly OtelSpan[]): number | undefine
 /** The spans where a request enters each service, by service. */
 const buildEntrySpansByService = (spans: readonly OtelSpan[]): ReadonlyMap<string, OtelSpan[]> => {
   const byService = new Map<string, OtelSpan[]>();
-  requestEntrySpans(spans).forEach((span) => {
+  findRequestEntrySpans(spans).forEach((span) => {
     byService.set(span.serviceName, [...(byService.get(span.serviceName) ?? []), span]);
   });
 

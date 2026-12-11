@@ -61,7 +61,7 @@ const isRequestSpan = (span: OtelSpan): boolean =>
  * before the consumer waits for a message, so 950.7 ms of wait read as its
  * p50 when such spans counted (A56).
  */
-export const requestEntrySpans = (spans: readonly OtelSpan[]): OtelSpan[] => {
+export const findRequestEntrySpans = (spans: readonly OtelSpan[]): OtelSpan[] => {
   const spanById = toSpanById(spans);
   return spans.filter((span) => isRequestSpan(span) && !hasSameServiceParent(span, spanById));
 };
@@ -80,7 +80,7 @@ const isCall = (span: OtelSpan): boolean => span.kind === "client" || span.kind 
  * A span of another service below the entry is a call that the caller did not
  * time itself.
  */
-const callsBelow = (
+const findCallsBelow = (
   entry: OtelSpan,
   childrenByParent: ReadonlyMap<string, readonly OtelSpan[]>,
 ): OtelSpan[] => {
@@ -117,7 +117,7 @@ const toInterval = (span: OtelSpan): Interval | undefined =>
     : { startMs: span.startUnixMs, endMs: span.startUnixMs + span.durationMs };
 
 /** How long a set of intervals covers, with a time that two of them share counted once. */
-const coveredMs = (intervals: readonly Interval[]): number =>
+const getCoveredMs = (intervals: readonly Interval[]): number =>
   [...intervals]
     .sort((left, right) => left.startMs - right.startMs)
     .reduce(
@@ -141,7 +141,7 @@ const coveredMs = (intervals: readonly Interval[]): number =>
  * its duration is real, and it counts in full. So does a call that states no
  * start.
  */
-const waitedMs = (entry: OtelSpan, calls: readonly OtelSpan[]): number => {
+const getCallWaitMs = (entry: OtelSpan, calls: readonly OtelSpan[]): number => {
   const request = toInterval(entry);
   const placeInRequest = (call: OtelSpan): Interval | undefined => {
     const interval = toInterval(call);
@@ -152,7 +152,7 @@ const waitedMs = (entry: OtelSpan, calls: readonly OtelSpan[]): number => {
     };
   };
   const placed = calls.map((call) => ({ call, interval: placeInRequest(call) }));
-  const insideMs = coveredMs(
+  const insideMs = getCoveredMs(
     placed.flatMap(({ interval }) =>
       interval && interval.endMs > interval.startMs ? [interval] : [],
     ),
@@ -179,7 +179,7 @@ interface OwnWork {
  * component ITSELF. The raw duration also holds every downstream hop, which
  * `latencyMs` already walks and would count twice.
  */
-const ownWorkByService = (spans: readonly OtelSpan[]): Map<string, OwnWork[]> => {
+const buildOwnWorkByService = (spans: readonly OtelSpan[]): Map<string, OwnWork[]> => {
   const childrenByParent = new Map<string, OtelSpan[]>();
   spans.forEach((span) => {
     if (span.parentSpanId === undefined) return;
@@ -190,7 +190,7 @@ const ownWorkByService = (spans: readonly OtelSpan[]): Map<string, OwnWork[]> =>
   });
 
   const byService = new Map<string, OwnWork[]>();
-  requestEntrySpans(spans).forEach((entry) => {
+  findRequestEntrySpans(spans).forEach((entry) => {
     if (entry.durationMs === undefined) return;
 
     /*
@@ -200,7 +200,10 @@ const ownWorkByService = (spans: readonly OtelSpan[]): Map<string, OwnWork[]> =>
      * a corrupt export. Dropping those samples would bias the result toward
      * whichever services happen to share a clock with their callers.
      */
-    const ms = Math.max(0, entry.durationMs - waitedMs(entry, callsBelow(entry, childrenByParent)));
+    const ms = Math.max(
+      0,
+      entry.durationMs - getCallWaitMs(entry, findCallsBelow(entry, childrenByParent)),
+    );
     byService.set(entry.serviceName, [
       ...(byService.get(entry.serviceName) ?? []),
       { ms, operation: entry.name },
@@ -257,8 +260,8 @@ export interface ObservedServiceTime {
  * Services with no span that counts are absent rather than reported at zero,
  * and `untimedSpans` says why for each one.
  */
-export const observedServiceTimes = (spans: readonly OtelSpan[]): ObservedServiceTime[] =>
-  [...ownWorkByService(spans)]
+export const buildObservedServiceTimes = (spans: readonly OtelSpan[]): ObservedServiceTime[] =>
+  [...buildOwnWorkByService(spans)]
     .map(([serviceName, ownWork]) => {
       const sorted = [...ownWork].sort((left, right) => left.ms - right.ms);
       const tail = quantile(sorted, 0.99);
@@ -284,7 +287,7 @@ const UNTIMED = {
   spanWaits: "These spans wait for a message.",
 } as const;
 
-const countedByOperation = (
+const buildSkippedByOperation = (
   serviceName: string,
   spans: readonly OtelSpan[],
   reason: string,
@@ -302,8 +305,8 @@ const countedByOperation = (
  * did not count, with the reason. A call that a service made is not here: it
  * is on the board as an edge.
  */
-export const untimedSpans = (spans: readonly OtelSpan[]): Skipped[] => {
-  const entryIds = new Set(requestEntrySpans(spans).map((span) => span.spanId));
+export const buildSkippedUntimedSpans = (spans: readonly OtelSpan[]): Skipped[] => {
+  const entryIds = new Set(findRequestEntrySpans(spans).map((span) => span.spanId));
   const serviceNames = [...new Set(spans.map((span) => span.serviceName))];
 
   return serviceNames.flatMap((serviceName): Skipped[] => {
@@ -314,8 +317,8 @@ export const untimedSpans = (spans: readonly OtelSpan[]): Skipped[] => {
 
     if (counted.some((span) => span.durationMs !== undefined)) {
       return [
-        ...countedByOperation(serviceName, streams, UNTIMED.spanIsStream),
-        ...countedByOperation(serviceName, receives, UNTIMED.spanWaits),
+        ...buildSkippedByOperation(serviceName, streams, UNTIMED.spanIsStream),
+        ...buildSkippedByOperation(serviceName, receives, UNTIMED.spanWaits),
       ];
     }
 

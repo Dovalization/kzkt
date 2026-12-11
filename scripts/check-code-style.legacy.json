@@ -441,15 +441,6 @@
       "reachableWorkloads": 1,
       "skippedUnread": 1
     },
-    "packages/kzkt/src/design/otel-import/timing.ts": {
-      "callsBelow": 1,
-      "countedByOperation": 1,
-      "coveredMs": 1,
-      "observedServiceTimes": 1,
-      "ownWorkByService": 1,
-      "untimedSpans": 1,
-      "waitedMs": 1
-    },
     "packages/kzkt/src/design/otel-import/trace.ts": {
       "stringAttributes": 1
     },

@@ -1,4 +1,7 @@
-import { observedServiceTimes, untimedSpans } from "kzkt/design/otel-import/timing";
+import {
+  buildObservedServiceTimes,
+  buildSkippedUntimedSpans,
+} from "kzkt/design/otel-import/timing";
 import { parseTraces } from "kzkt/design/otel-import/trace";
 import { describe, expect, it } from "vitest";
 
@@ -158,7 +161,7 @@ describe("observedServiceTimes", () => {
       span("db", "records", "ord", 18),
     ];
 
-    expect(observedServiceTimes(spans)).toEqual([
+    expect(buildObservedServiceTimes(spans)).toEqual([
       { serviceName: "records", samples: 1, p50Ms: 18, p99Ms: 18, p99Operation: "" },
       { serviceName: "orders", samples: 1, p50Ms: 7, p99Ms: 7, p99Operation: "" },
       { serviceName: "gateway", samples: 1, p50Ms: 5, p99Ms: 5, p99Operation: "" },
@@ -184,7 +187,7 @@ describe("observedServiceTimes", () => {
       span("cache", "api", "root", 1, "client"),
     ];
 
-    const [api] = observedServiceTimes(spans);
+    const [api] = buildObservedServiceTimes(spans);
 
     // 30 less its two children, and nothing else. Were the client spans
     // counted, the three samples would be [1, 9, 20] and the median 9.
@@ -201,7 +204,7 @@ describe("observedServiceTimes", () => {
       span("db", "api", "root", 20, "client"),
     ];
 
-    expect(observedServiceTimes(spans)[0]?.p50Ms).toBe(10);
+    expect(buildObservedServiceTimes(spans)[0]?.p50Ms).toBe(10);
   });
 
   it("counts a consumer's work, which is its own, and not a producer's send", () => {
@@ -210,7 +213,7 @@ describe("observedServiceTimes", () => {
       span("publish", "worker", undefined, 5, "producer"),
     ];
 
-    const [worker] = observedServiceTimes(spans);
+    const [worker] = buildObservedServiceTimes(spans);
 
     expect(worker?.samples).toBe(1);
     expect(worker?.p50Ms).toBe(40);
@@ -222,7 +225,7 @@ describe("observedServiceTimes", () => {
     // mis-measurement it replaces.
     const spans = [span("a", "api", undefined, 12, "unspecified")];
 
-    expect(observedServiceTimes(spans)[0]?.samples).toBe(1);
+    expect(buildObservedServiceTimes(spans)[0]?.samples).toBe(1);
   });
 
   it("subtracts direct children only, never a grandchild twice", () => {
@@ -233,7 +236,9 @@ describe("observedServiceTimes", () => {
       span("b", "middle", "a", 80),
       span("c", "bottom", "b", 60),
     ];
-    const byName = new Map(observedServiceTimes(spans).map((each) => [each.serviceName, each]));
+    const byName = new Map(
+      buildObservedServiceTimes(spans).map((each) => [each.serviceName, each]),
+    );
 
     expect(byName.get("top")?.p50Ms).toBe(20);
     expect(byName.get("middle")?.p50Ms).toBe(20);
@@ -247,7 +252,9 @@ describe("observedServiceTimes", () => {
       span("c", "right", "a", 25),
     ];
 
-    expect(observedServiceTimes(spans).find((each) => each.serviceName === "api")?.p50Ms).toBe(5);
+    expect(buildObservedServiceTimes(spans).find((each) => each.serviceName === "api")?.p50Ms).toBe(
+      5,
+    );
   });
 
   it("clamps a child that outlasts its parent rather than dropping the sample", () => {
@@ -259,13 +266,15 @@ describe("observedServiceTimes", () => {
      */
     const spans = [span("a", "api", undefined, 10), span("b", "db", "a", 14)];
 
-    expect(observedServiceTimes(spans).find((each) => each.serviceName === "api")?.p50Ms).toBe(0);
+    expect(buildObservedServiceTimes(spans).find((each) => each.serviceName === "api")?.p50Ms).toBe(
+      0,
+    );
   });
 
   it("says nothing about a service whose spans carried no timings", () => {
     const spans = [span("a", "timed", undefined, 10), span("b", "untimed", undefined, undefined)];
 
-    expect(observedServiceTimes(spans).map((each) => each.serviceName)).toEqual(["timed"]);
+    expect(buildObservedServiceTimes(spans).map((each) => each.serviceName)).toEqual(["timed"]);
   });
 
   it("recovers a known pair from a synthetic fleet", () => {
@@ -287,7 +296,7 @@ describe("observedServiceTimes", () => {
       ];
     }).flat();
 
-    const gateway = observedServiceTimes(spans).find((each) => each.serviceName === "gateway");
+    const gateway = buildObservedServiceTimes(spans).find((each) => each.serviceName === "gateway");
 
     expect(gateway?.samples).toBe(400);
     expect(gateway?.p50Ms).toBe(5);
@@ -300,7 +309,7 @@ describe("service time from request work only (A56)", () => {
   const PROCESS = { attributes: { "messaging.system": "kafka", "messaging.operation": "process" } };
 
   const timeOf = (spans: OtelSpan[], serviceName: string) =>
-    observedServiceTimes(spans).find((observed) => observed.serviceName === serviceName);
+    buildObservedServiceTimes(spans).find((observed) => observed.serviceName === serviceName);
 
   it("does not count an internal span that no server span is above — the lag span", () => {
     // The accounting service of the demo: a loop that waits for a message, and
@@ -416,7 +425,7 @@ describe("a figure from a trace has three significant digits (A58)", () => {
       span("c", "flagd", undefined, 1042.2),
     ];
 
-    expect(observedServiceTimes(spans)).toEqual([
+    expect(buildObservedServiceTimes(spans)).toEqual([
       expect.objectContaining({ p50Ms: 2.7, p99Ms: 1040 }),
     ]);
   });
@@ -431,7 +440,7 @@ describe("untimedSpans", () => {
       span("receive", "accounting", "loop", 91.5, "consumer", RECEIVE),
     ];
 
-    expect(untimedSpans(spans)).toEqual([
+    expect(buildSkippedUntimedSpans(spans)).toEqual([
       { name: "accounting", reason: expect.stringMatching(/wait for a message/) },
     ]);
   });
@@ -442,7 +451,7 @@ describe("untimedSpans", () => {
       span("fetch", "frontend-web", undefined, 15, "client"),
     ];
 
-    expect(untimedSpans(spans)).toEqual([
+    expect(buildSkippedUntimedSpans(spans)).toEqual([
       { name: "frontend-web", reason: expect.stringMatching(/no span that handles a request/) },
     ]);
   });
@@ -450,7 +459,7 @@ describe("untimedSpans", () => {
   it("names a service whose server spans are all streams", () => {
     const spans = [span("stream", "events", undefined, 600_000, "server", { isStream: true })];
 
-    expect(untimedSpans(spans)).toEqual([
+    expect(buildSkippedUntimedSpans(spans)).toEqual([
       { name: "events", reason: expect.stringMatching(/stream/) },
     ]);
   });
@@ -458,7 +467,7 @@ describe("untimedSpans", () => {
   it("names a service whose request spans state no time", () => {
     const spans = [span("serve", "api", undefined, undefined, "server")];
 
-    expect(untimedSpans(spans)).toEqual([
+    expect(buildSkippedUntimedSpans(spans)).toEqual([
       { name: "api", reason: expect.stringMatching(/no time/) },
     ]);
   });
@@ -470,7 +479,7 @@ describe("untimedSpans", () => {
       span("unary", "flagd", undefined, 4, "server", { name: "ResolveBoolean" }),
     ];
 
-    expect(untimedSpans(spans)).toEqual([
+    expect(buildSkippedUntimedSpans(spans)).toEqual([
       { name: "flagd: EventStream, 2 spans", reason: expect.stringMatching(/stream/) },
     ]);
   });
@@ -484,13 +493,13 @@ describe("untimedSpans", () => {
       span("serve", "billing", undefined, 4, "server"),
     ];
 
-    expect(untimedSpans(spans)).toEqual([
+    expect(buildSkippedUntimedSpans(spans)).toEqual([
       { name: "billing: receive orders, 1 span", reason: expect.stringMatching(/wait/) },
     ]);
   });
 
   it("is empty when each service has a time and no span is left out", () => {
-    expect(untimedSpans([span("serve", "api", undefined, 4, "server")])).toEqual([]);
+    expect(buildSkippedUntimedSpans([span("serve", "api", undefined, 4, "server")])).toEqual([]);
   });
 });
 
@@ -530,7 +539,7 @@ describe("one sample for each request, less the time that its calls cover (T2)",
     });
 
   const ownWorkOf = (spans: ExportedSpan[]) =>
-    observedServiceTimes(parseTraces(exportOf(spans)))[0];
+    buildObservedServiceTimes(parseTraces(exportOf(spans)))[0];
 
   it("subtracts two calls in parallel once, as the time that they cover", () => {
     const spans: ExportedSpan[] = [
