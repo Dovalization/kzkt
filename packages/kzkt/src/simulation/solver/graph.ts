@@ -10,6 +10,13 @@ import type { CeilingTerms, RoundFacts } from "./round-facts";
 import type { CycleSeed } from "./walk";
 import type { Divergence, ErrorBreakdown, LatencySplit, SolveStatus } from "kzkt/simulation/output";
 
+export interface IterationResult {
+  offered: Map<string, SegmentRates>;
+  facts: RoundFacts;
+  ceilingSearchRoots: ReadonlyMap<string, CeilingSearchRoot>;
+  hasCallerHeldAtFullNode: boolean;
+}
+
 /**
  * Across rounds: the fixed point load settles to, and the walk that reads it.
  *
@@ -69,12 +76,7 @@ export function advanceRound(
   segmentIds: readonly string[],
   previousSeeds?: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>>,
   startAt?: ReadonlyMap<string, CeilingSearchRoot>,
-): {
-  offered: Map<string, SegmentRates>;
-  facts: RoundFacts;
-  ceilingSearchRoots: ReadonlyMap<string, CeilingSearchRoot>;
-  hasCallerHeldAtFullNode: boolean;
-} {
+): IterationResult {
   const {
     served,
     ceilings,
