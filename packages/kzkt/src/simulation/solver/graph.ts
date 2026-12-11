@@ -1,7 +1,7 @@
 import { addSegmentRate, ratesAt, type SegmentRates, totalRate, totalRateAt } from "./by-segment";
 import { edgeLoad, firstAttemptLoads, nextLoads, serveRound } from "./ceiling";
 import { capacityAt } from "./design-index";
-import { scaledReplicas } from "./node";
+import { getScaledReplicas } from "./node";
 import { ceilingTerms, stepWaitsIn } from "./round-facts";
 
 import type { CeilingSearchRoot } from "./ceiling-search";
@@ -272,7 +272,7 @@ const replicasAt = (
       .filter(([, entry]) => entry.node.autoscale !== undefined)
       .map(([nodeId, entry]) => [
         nodeId,
-        scaledReplicas(entry.node, entry.resolved, totalRateAt(offered, nodeId)),
+        getScaledReplicas(entry.node, entry.resolved, totalRateAt(offered, nodeId)),
       ]),
   );
 

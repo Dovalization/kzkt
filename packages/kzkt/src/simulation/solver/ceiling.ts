@@ -23,7 +23,7 @@ import {
   getEdgeErrorRate,
   getEdgeRetryBudgetShare,
 } from "./edge";
-import { nextScaleAt, scaledReplicas } from "./node";
+import { getScaledReplicas, nextScaleAt } from "./node";
 import {
   meanHolds,
   resolveRoundFacts,
@@ -196,7 +196,7 @@ const poolsWithRoom = (
       if (!entry || holdMs <= 0) return true;
       const threads =
         entry.resolved.concurrency *
-        scaledReplicas(entry.node, entry.resolved, totalRateAt(rateState.offered, nodeId));
+        getScaledReplicas(entry.node, entry.resolved, totalRateAt(rateState.offered, nodeId));
 
       return (
         (threads / (holdMs / 1000)) * (1 - CERTAINTY_MARGIN) >=
@@ -463,7 +463,7 @@ function solveCeilings(
     }
 
     const threads =
-      entry.resolved.concurrency * scaledReplicas(entry.node, entry.resolved, offeredTotal);
+      entry.resolved.concurrency * getScaledReplicas(entry.node, entry.resolved, offeredTotal);
     const waits: { on?: string[] } = {};
     const poolExcess = (poolThreads: number, holdMs: number, rps: number): number =>
       (holdMs > 0 ? poolThreads / (holdMs / 1000) : Infinity) - rps;
@@ -695,7 +695,7 @@ function solveCeilings(
         const entry = designIndex.nodes.get(nodeId);
         return entry
           ? entry.resolved.concurrency *
-              scaledReplicas(entry.node, entry.resolved, totalRateAt(rateState.offered, nodeId))
+              getScaledReplicas(entry.node, entry.resolved, totalRateAt(rateState.offered, nodeId))
           : 0;
       },
       getLoadOn: (edge, sourceRates) =>
@@ -817,7 +817,7 @@ const trialState = (
         nodeId: calleeId,
         ask: rateServedTotal,
         threads:
-          entry.resolved.concurrency * scaledReplicas(entry.node, entry.resolved, offeredTotal),
+          entry.resolved.concurrency * getScaledReplicas(entry.node, entry.resolved, offeredTotal),
       });
     }
     const rate = entry ? capacityAt(entry, offeredTotal).effectiveRps : 0;

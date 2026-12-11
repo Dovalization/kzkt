@@ -25,7 +25,7 @@ import {
 } from "kzkt/simulation/solver/design-index";
 import { propagate } from "kzkt/simulation/solver/graph";
 import { toMean } from "kzkt/simulation/solver/lognormal";
-import { scaledReplicas } from "kzkt/simulation/solver/node";
+import { getScaledReplicas } from "kzkt/simulation/solver/node";
 import { toWriteSegmentIds } from "kzkt/simulation/workload";
 
 import { solveOnBoard } from "../../../../tests/event-simulation/board";
@@ -126,7 +126,7 @@ const heldByNode = (input: SolveInput): Held[] => {
     const offeredRps = total(offered);
     const served = flow.served.get(nodeId) ?? new Map<string, number>();
     const servedRps = total(served);
-    const replicas = scaledReplicas(entry.node, entry.resolved, offeredRps);
+    const replicas = getScaledReplicas(entry.node, entry.resolved, offeredRps);
 
     // The wait in the queue in front of the node, as `walk.ts` computes it: a full queue that
     // drains at the rate of its machine. A request in that queue holds no thread.

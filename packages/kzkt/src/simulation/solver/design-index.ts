@@ -4,11 +4,11 @@ import { computeBurstDropShare } from "./finite-queue";
 import {
   type Capacity,
   chargedForUtilisation,
+  getScaledReplicas,
   hasMeasuredServiceTime,
   queuedServiceRatio,
   resolveCapacity,
   type ResolvedCapacity,
-  scaledReplicas,
   toCapacity,
   writeChargeMultiplier,
   writeCostMultiplier,
@@ -337,7 +337,7 @@ export const chargedLoad = (
     writeRate(rates, writeSegmentIds),
     writeChargeMultiplier(
       entry.component?.archetype,
-      scaledReplicas(entry.node, entry.resolved, offeredTotal),
+      getScaledReplicas(entry.node, entry.resolved, offeredTotal),
       capacityAt(entry, offeredTotal),
       entry.resolved,
     ),
@@ -360,7 +360,7 @@ export const queuedServiceRatioAt = (
     writeRps: writeRate(rates, writeSegmentIds),
     replicationFactor: writeCostMultiplier(
       entry.component?.archetype,
-      scaledReplicas(entry.node, entry.resolved, offeredTotal),
+      getScaledReplicas(entry.node, entry.resolved, offeredTotal),
       capacityAt(entry, offeredTotal),
     ),
     writeServiceRatio: writeServiceRatio(entry.resolved),
@@ -388,7 +388,7 @@ export const queuedServiceRatioAt = (
 export const capacityAt = (entry: DesignIndexEntry, offeredRps: number): Capacity =>
   entry.node.autoscale === undefined
     ? entry.capacity
-    : toCapacity(scaledReplicas(entry.node, entry.resolved, offeredRps), entry.resolved);
+    : toCapacity(getScaledReplicas(entry.node, entry.resolved, offeredRps), entry.resolved);
 
 /** What one node serves of the rates it is offered, held by its rate alone. */
 export const servedAt = (

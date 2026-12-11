@@ -12,7 +12,7 @@ import { buildEdgeStates } from "./edge";
 import { type Flow, propagate, type SolveStart, withScaleFloors } from "./graph";
 import { type BoundedValue, clampSolveInput } from "./input-bounds";
 import { interpolateP95, toMean } from "./lognormal";
-import { chargedForUtilisation, scaledReplicas, writeChargeMultiplier } from "./node";
+import { chargedForUtilisation, getScaledReplicas, writeChargeMultiplier } from "./node";
 import { findContributorsTo, type SettledNode, toNodeState } from "./node-state";
 
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -86,7 +86,7 @@ export function solve(
       // `costUnits` rides on it too, which is the whole point — a fleet that
       // grew to answer the traffic is a bill that grew with it.
       const capacity = capacityAt(entry, offeredRps);
-      const replicas = scaledReplicas(entry.node, entry.resolved, offeredRps);
+      const replicas = getScaledReplicas(entry.node, entry.resolved, offeredRps);
 
       const chargedRps = chargedForUtilisation(
         offeredRps,

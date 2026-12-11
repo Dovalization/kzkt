@@ -17,7 +17,7 @@ import { createScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
 import { buildDesignIndex, entryRates, toSegmentIds } from "kzkt/simulation/solver/design-index";
 import { propagate } from "kzkt/simulation/solver/graph";
-import { scaledReplicas } from "kzkt/simulation/solver/node";
+import { getScaledReplicas } from "kzkt/simulation/solver/node";
 import { solve } from "kzkt/simulation/solver/solve";
 import { meanHolds } from "kzkt/simulation/solver/round-facts";
 import { toWriteSegmentIds } from "kzkt/simulation/workload";
@@ -108,7 +108,7 @@ TRAFFIC_LEVELS.filter((trafficFactor) => trafficFactor >= 5.5 && trafficFactor <
       ["orders"],
     );
     const threads =
-      orders.resolved.concurrency * scaledReplicas(orders.node, orders.resolved, offeredRps);
+      orders.resolved.concurrency * getScaledReplicas(orders.node, orders.resolved, offeredRps);
     const letThrough = (threads * 1000) / holdMs;
     console.log(
       `   ${`${String(trafficFactor)}×`.padStart(5)}  ${flow.outcome.padEnd(8)} ${servedRps.toFixed(0).padStart(7)}  ${holdMs.toFixed(1).padStart(8)}  ${String(threads).padStart(7)}  ${letThrough.toFixed(0).padStart(8)}${servedRps > letThrough * 1.001 ? "  more than the pool lets through" : ""}`,

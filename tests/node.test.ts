@@ -1,7 +1,7 @@
 import {
   chargedForUtilisation,
+  getScaledReplicas,
   resolveCapacity,
-  scaledReplicas,
   toCapacity,
   writeCostMultiplier,
 } from "kzkt/simulation/solver/node";
@@ -455,40 +455,40 @@ describe("scaledReplicas", () => {
 
   it("is the declared count when no policy is declared, at any load", () => {
     // The identity every design written before this relies on.
-    expect(scaledReplicas(node(4), bounded, 0)).toBe(4);
-    expect(scaledReplicas(node(4), bounded, 1_000_000)).toBe(4);
+    expect(getScaledReplicas(node(4), bounded, 0)).toBe(4);
+    expect(getScaledReplicas(node(4), bounded, 1_000_000)).toBe(4);
   });
 
   it("sizes for the load against the target utilisation", () => {
     // 10,000 rps at 1,000 per replica and a 0.7 target needs ceil(10000/700)
     // = 15 machines, which is the arithmetic somebody does on a whiteboard.
-    expect(scaledReplicas(node(1, { maxReplicas: 100 }), bounded, 10_000)).toBe(15);
+    expect(getScaledReplicas(node(1, { maxReplicas: 100 }), bounded, 10_000)).toBe(15);
   });
 
   it("honours a stated target over the model's own comfortable point", () => {
     // At 0.5 the same load needs 20; a team that runs hotter needs fewer.
     expect(
-      scaledReplicas(node(1, { maxReplicas: 100, targetUtilisation: 0.5 }), bounded, 10_000),
+      getScaledReplicas(node(1, { maxReplicas: 100, targetUtilisation: 0.5 }), bounded, 10_000),
     ).toBe(20);
     expect(
-      scaledReplicas(node(1, { maxReplicas: 100, targetUtilisation: 1 }), bounded, 10_000),
+      getScaledReplicas(node(1, { maxReplicas: 100, targetUtilisation: 1 }), bounded, 10_000),
     ).toBe(10);
   });
 
   it("never drops below the declared count", () => {
     // `replicas` is the floor, not a starting guess: a policy adds machines to
     // what the design says it has and never takes them away.
-    expect(scaledReplicas(node(8, { maxReplicas: 100 }), bounded, 0)).toBe(8);
-    expect(scaledReplicas(node(8, { maxReplicas: 100 }), bounded, 700)).toBe(8);
+    expect(getScaledReplicas(node(8, { maxReplicas: 100 }), bounded, 0)).toBe(8);
+    expect(getScaledReplicas(node(8, { maxReplicas: 100 }), bounded, 700)).toBe(8);
   });
 
   it("stops at the ceiling, which is the finding rather than the failure", () => {
-    expect(scaledReplicas(node(1, { maxReplicas: 12 }), bounded, 10_000)).toBe(12);
+    expect(getScaledReplicas(node(1, { maxReplicas: 12 }), bounded, 10_000)).toBe(12);
   });
 
   it("keeps the floor when a ceiling is declared below it", () => {
     // A design somebody should fix, not a fleet that shrinks to obey it.
-    expect(scaledReplicas(node(10, { maxReplicas: 2 }), bounded, 10_000)).toBe(10);
+    expect(getScaledReplicas(node(10, { maxReplicas: 2 }), bounded, 10_000)).toBe(10);
   });
 
   it("is blind to the shard skew, which is why a hot partition survives it", () => {
@@ -503,7 +503,7 @@ describe("scaledReplicas", () => {
      */
     const skewed = { ...bounded, sharding: { shardCount: 4, keySkew: 0.85 } };
 
-    expect(scaledReplicas(node(1, { maxReplicas: 100 }), skewed, 10_000)).toBe(15);
+    expect(getScaledReplicas(node(1, { maxReplicas: 100 }), skewed, 10_000)).toBe(15);
     // The fleet it sized is nowhere near enough, and that is the point: the
     // shard penalty is still there, on 15 machines instead of 1.
     expect(toCapacity(15, skewed).effectiveRps).toBeLessThan(10_000);

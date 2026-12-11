@@ -2,7 +2,7 @@ import { ratesAt, totalRateAt } from "./by-segment";
 import { capacityAt, chargedLoad, queuedServiceRatioAt } from "./design-index";
 import { combineFailures } from "./edge";
 import { computeShallowBuffer } from "./finite-queue";
-import { knownStretchRatio, scaledReplicas } from "./node";
+import { getScaledReplicas, knownStretchRatio } from "./node";
 
 import type { DesignIndexEntry } from "./design-index";
 import type { RoundWalk } from "./walk";
@@ -133,7 +133,7 @@ export const nodeRoundTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms
   // the drain — the replication charge that `chargedServed` carries is about
   // how full the fleet is, and a wall clock on one machine does not run faster
   // or slower for the copies the other machines apply.
-  const replicasRunning = entry ? scaledReplicas(entry.node, entry.resolved, offeredTotal) : 0;
+  const replicasRunning = entry ? getScaledReplicas(entry.node, entry.resolved, offeredTotal) : 0;
   const shallowBuffer = entry ? computeShallowBuffer(entry.resolved) : undefined;
   const queueSlots = replicasRunning > 0 ? (entry?.resolved.queueDepth ?? 0) * replicasRunning : 0;
   const bufferSlots =

@@ -515,7 +515,7 @@ export function toCapacity(replicas: number, resolved: ResolvedCapacity): Capaci
  * shedding suppresses. Offered is also what an operator sees on the graph that
  * makes them add machines.
  */
-export function scaledReplicas(
+export function getScaledReplicas(
   node: NodeInstance,
   resolved: ResolvedCapacity,
   offeredRps: number,
@@ -541,7 +541,7 @@ export function nextScaleAt(
 ): number {
   const policy = node.autoscale;
   if (!policy) return Infinity;
-  const replicas = scaledReplicas(node, resolved, offeredRps);
+  const replicas = getScaledReplicas(node, resolved, offeredRps);
   if (replicas >= Math.max(policy.maxReplicas, node.replicas)) return Infinity;
 
   return replicas * resolved.rpsPerReplica * (policy.targetUtilisation ?? DEFAULT_AUTOSCALE_TARGET);
