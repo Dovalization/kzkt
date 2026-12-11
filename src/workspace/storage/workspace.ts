@@ -327,3 +327,78 @@ export const publishTo = async (
 
   return { branch };
 };
+
+export interface RepositoryCopy {
+  fromWorkspaceId: string;
+  toWorkspaceId: string;
+  id: RepositoryId;
+}
+
+/**
+ * Copy a repository with no remote into another store of this browser, `.git` included, under the
+ * same id. Two LightningFS databases cannot share a clone, so the files go one by one, and the
+ * target store encrypts them as it writes when it is an account's.
+ *
+ * It refuses when the target has the repository already, or a design with the name of one in it:
+ * a name is unique in a store. It reads every file back before it answers, so a caller that then
+ * forgets the source loses nothing.
+ */
+export const copyRepository = async ({
+  fromWorkspaceId,
+  toWorkspaceId,
+  id,
+}: RepositoryCopy): Promise<void> => {
+  if (fromWorkspaceId === toWorkspaceId)
+    throw new Error("copyRepository: it is in that store already");
+  if ((await readOrigin(fromWorkspaceId, id)) !== undefined) {
+    throw new Error("copyRepository: a repository with a remote is not copied between stores");
+  }
+  const target = workspaceFilesystem(toWorkspaceId).promises;
+  const root = repositoryRoot(id);
+  const isTaken = await target.readdir(root).then(
+    () => true,
+    () => false,
+  );
+  if (isTaken) throw new Error(`copyRepository: ${id} is in that store already`);
+
+  const designs = (await workingPaths(fromWorkspaceId, id)).filter(isDesignPath).map(toDesignName);
+  const taken = await Promise.all(designs.map((name) => findLocalDesign(toWorkspaceId, name)));
+  const takenName = designs.find((_, index) => taken[index] !== undefined);
+  if (takenName !== undefined) {
+    throw new Error(`There is already a design called ${takenName} in that store.`);
+  }
+
+  const source = workspaceFilesystem(fromWorkspaceId).promises;
+  const copied: { path: string; content: Uint8Array }[] = [];
+  // In order rather than at once: a folder has to exist before the files in it.
+  const copyFolder = async (folder: string): Promise<void> => {
+    await target.mkdir(folder);
+    for (const name of await source.readdir(folder)) {
+      const path = `${folder}/${name}`;
+      const stat = await source.lstat(path);
+      if (stat.isDirectory()) {
+        await copyFolder(path);
+      } else if (stat.isFile()) {
+        const content = await source.readFile(path);
+        await target.writeFile(path, content);
+        copied.push({ path, content });
+      }
+    }
+  };
+  const copyAndReadBack = async (): Promise<void> => {
+    await copyFolder(root);
+    await flushWorkspace(toWorkspaceId);
+    for (const { path, content } of copied) {
+      const readBack = await target.readFile(path);
+      const isSame =
+        readBack.length === content.length &&
+        readBack.every((byte, index) => byte === content[index]);
+      if (!isSame) throw new Error(`copyRepository: ${path} did not read back the same`);
+    }
+  };
+  // A copy that stops halfway goes, so the target never holds part of a repository.
+  await copyAndReadBack().catch(async (error: unknown) => {
+    await forgetRepository(toWorkspaceId, id);
+    throw error;
+  });
+};
