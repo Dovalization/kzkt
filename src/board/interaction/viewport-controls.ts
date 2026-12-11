@@ -859,8 +859,8 @@ export function attachViewportControls({
 
     if (host.hasPointerCapture(event.pointerId)) host.releasePointerCapture(event.pointerId);
 
-    // `connect` decides for itself whether the gesture is over: withReleasedEnds on a
-    // node it is, and withReleasedEnds on empty board it lives on while the palette
+    // `connect` decides for itself whether the gesture is over: released on a
+    // node it is, and released on empty board it lives on while the palette
     // answers what the edge should reach.
     if (gesture.kind === "newEdge") {
       finishNewEdge(gesture, localPoint(event));

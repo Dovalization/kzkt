@@ -28,17 +28,12 @@ describe("panCamera", () => {
     // screen delta passes near the centre and fails badly near the horizon,
     // so the sample points matter more than the assertion.
     const grabbed = { x: 300, y: 620 };
-    const withReleasedEnds = { x: 780, y: 430 };
+    const released = { x: 780, y: 430 };
 
-    const panned = panCamera(
-      DEFAULT_CAMERA,
-      projectorFor(DEFAULT_CAMERA),
-      grabbed,
-      withReleasedEnds,
-    );
+    const panned = panCamera(DEFAULT_CAMERA, projectorFor(DEFAULT_CAMERA), grabbed, released);
 
     const before = projectorFor(DEFAULT_CAMERA).unproject(grabbed);
-    const after = projectorFor(panned).unproject(withReleasedEnds);
+    const after = projectorFor(panned).unproject(released);
     if (!before || !after) throw new Error("both samples should be below the horizon");
 
     expect(Math.hypot(before.x - after.x, before.y - after.y)).toBeLessThan(1e-6);
@@ -50,14 +45,14 @@ describe("panCamera", () => {
     // failed near the horizon. Square-on there is no near-the-horizon, so zoom
     // is the only axis left that can break it.
     const grabbed = { x: 420, y: 700 };
-    const withReleasedEnds = { x: 640, y: 560 };
+    const released = { x: 640, y: 560 };
 
     [0.25, 1, 2.5, 4].forEach((zoom) => {
       const camera = { ...DEFAULT_CAMERA, zoom };
-      const panned = panCamera(camera, projectorFor(camera), grabbed, withReleasedEnds);
+      const panned = panCamera(camera, projectorFor(camera), grabbed, released);
 
       const before = projectorFor(camera).unproject(grabbed);
-      const after = projectorFor(panned).unproject(withReleasedEnds);
+      const after = projectorFor(panned).unproject(released);
       if (!before || !after) throw new Error(`no ground point at zoom ${zoom.toString()}`);
 
       expect(Math.hypot(before.x - after.x, before.y - after.y)).toBeLessThan(1e-6);

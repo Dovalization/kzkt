@@ -158,14 +158,14 @@ describe("what the preview shows is what the release writes", () => {
       anchor: { node: "a", port: undefined },
       onto: { node: "b" },
     });
-    const withReleasedEnds = getRouteForNewEdge(
+    const released = getRouteForNewEdge(
       document,
       REGISTRY,
       { id: PENDING_EDGE, from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 },
       {},
     );
 
-    expect(provisional.routes?.[PENDING_EDGE]).toEqual(withReleasedEnds);
+    expect(provisional.routes?.[PENDING_EDGE]).toEqual(released);
   });
 
   it("previews a re-pointed end dropped on a face as the route the release writes", () => {
@@ -189,14 +189,14 @@ describe("what the preview shows is what the release writes", () => {
       anchor: { node: "a", port: undefined },
       onto: { node: "c" },
     });
-    const withReleasedEnds = getRouteAfterRelease(document, REGISTRY, {
+    const released = getRouteAfterRelease(document, REGISTRY, {
       edge: { ...edge, to: { node: "c" } },
       end: "to",
       onto: {},
     });
 
-    expect(withReleasedEnds?.to).not.toEqual({ side: "left" });
-    expect(provisional.routes?.e).toEqual(withReleasedEnds);
+    expect(released?.to).not.toEqual({ side: "left" });
+    expect(provisional.routes?.e).toEqual(released);
   });
 
   it("leaves the far end's pinned port exactly where the document has it", () => {

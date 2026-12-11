@@ -21,7 +21,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 export interface Landing {
   /** The edge as it will exist once the drop lands — its nodes, not its route. */
   edge: Edge;
-  /** The end that was withReleasedEnds. */
+  /** The end that was released. */
   end: "from" | "to";
   /**
    * What the end landed on. A dot names both a side and a port; a face names neither,
@@ -101,7 +101,7 @@ export const getRouteAfterRelease = (
 };
 
 /**
- * The route a NEW edge is born with: the withReleasedEnds end first, then the source end.
+ * The route a NEW edge is born with: the released end first, then the source end.
  *
  * The end the drag started from is the board's — the side it was PULLED from is not a
  * decision, which 51.2 measured: a top or bottom pull loses its side on 80% of the drops

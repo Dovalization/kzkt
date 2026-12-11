@@ -286,7 +286,7 @@ function Seed({
 
     if (trafficFactor !== undefined) setTrafficFactor(trafficFactor);
     if (hovered !== undefined) setHovered(hovered);
-    // Ahead of the palette, because opening it is what a withReleasedEnds edge does and
+    // Ahead of the palette, because opening it is what a released edge does and
     // closing it is what abandons one — the order is the behaviour.
     if (connectingFrom) {
       interaction.getState().setGesture({
