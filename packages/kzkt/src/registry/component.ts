@@ -748,13 +748,8 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
 export type ComponentDefinition = z.infer<typeof ComponentDefinition>;
 
 /**
- * The param key that feeds a solver field on this component, or `undefined`.
- *
- * A `setParam` names a PARAM key, and `affects` is the only thing saying which
- * key feeds which solver field. A hardcoded `"shardCount"` is wrong for
- * `stream.log`, whose dial is `partitions`, and since `buildBaseline`
- * walks only declared keys it would write a param nobody reads — a fix that
- * reports success and changes nothing.
+ * The param key that feeds a solver field on this component, or `undefined`. `affects` is the
+ * only thing saying which key feeds which solver field.
  */
 export const findParamKeyFor = (
   component: ComponentDefinition | undefined,
