@@ -471,21 +471,6 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       loop.hoverFrameAt === undefined ? 0 : Math.min(timestamp - loop.hoverFrameAt, MAX_FRAME_MS);
     loop.hoverFrameAt = timestamp;
 
-    /*
-     * The one dot of the four, however it came to be the one.
-     *
-     * Two things can name it and they never overlap. At rest in Layout it is
-     * the dot under the pointer, which a click would grow a node from. With a
-     * line in the air it is the dot the release would land on — every card is
-     * offering ports then, and picking out the one that will actually take the
-     * drop is the whole reason to draw any of it.
-     *
-     * One value rather than two, because the treatment is one treatment: the
-     * addressed dot comes forward and the rest recede. Only the chevron differs,
-     * and it belongs to the click alone — a glyph saying "add a node this way"
-     * on a dot that is about to receive an edge would be answering the wrong
-     * question.
-     */
     // `app.screen` is the view rectangle in stage coordinates, which is what
     // Graphics draws in. `renderer.width` is device pixels and would put the
     // projection centre in the wrong place under autoDensity.
@@ -856,13 +841,6 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     );
 
     /*
-     * The plus inside the dot under the pointer, and never more than one.
-     *
-     * Gated on exactly what `renderNodes` grew the dot on, because the two are
-     * one mark: a plus drawn where no dot grew would sit outside it, and a dot
-     * grown with no plus in it is a bigger dot that says nothing.
-     */
-    /*
      * The plus in the dot that is coming forward, and never more than one.
      *
      * It rides the SAME eased value the dot's radius does, so the glyph grows
@@ -871,8 +849,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * a hair it is not drawn at all, which is what evicts the pooled `Graphics`
      * once the dot is home.
      */
-    // The chevron is the CLICK's, so it stays out of a drag entirely — see
-    // `addressedPort` for why the two share everything else.
+    // The plus offers a click, so no plus is drawn while an end is held — not even on
+    // a dot that is still fading back from an earlier hover.
     const grown = loop.isHoldingEdgeEnd ? undefined : portFocus.grownSlot();
     const grownDot =
       grown && focusedNode !== undefined && loop.design
