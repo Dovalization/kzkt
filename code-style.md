@@ -1057,8 +1057,8 @@ Server Actions are not public API contracts. Do not use them when another client
 Server Actions live near the feature that owns them:
 
 ```txt
-src/app/designs/actions.ts
-src/app/scenarios/actions.ts
+src/app/actions.ts         -> sign in, sign out, disconnect a Git provider
+src/app/designs/actions.ts -> list the places a design can be published
 ```
 
 ### Use Route Handlers For HTTP Endpoints
@@ -1077,15 +1077,19 @@ auth callbacks
 local tooling endpoints
 ```
 
-Examples:
+The Route Handlers in this app:
 
 ```txt
-/api/auth/[...nextauth] -> Route Handler because Auth.js owns the protocol
+/api/auth/[...nextauth]          -> Auth.js owns the protocol
+/api/git/[...path]               -> git's smart HTTP, proxied for the browser's clone
+/connect/[gitProvider]           -> the start of the connect flow, which is not Auth.js's
+/connect/[gitProvider]/callback  -> the OAuth callback that the Git provider calls
+/connect/[gitProvider]/installed -> where a GitHub App installation returns
 ```
 
-That is the only one so far, and it is not really a choice — an OAuth callback is an HTTP endpoint a third party calls.
+Each one is an HTTP endpoint that a third party or git itself calls, so none is a choice.
 
-Everything the app itself mutates goes through a Server Action: saving a design, renaming one, deleting one. Client-side `POST`, `PUT`, `PATCH`, and `DELETE` fetches are blocked outside explicit API surfaces.
+A design goes through neither. The browser writes it to its working copy (`src/workspace/storage/working-tree.ts`), and a push goes through the git proxy. The Server Actions change the session and the connections of a Git provider. `NX004` reports a client-side `POST`, `PUT`, `PATCH` or `DELETE` fetch outside an explicit API surface.
 
 ### Keep Route Handlers Thin
 
