@@ -480,7 +480,6 @@
       "edgeTimeoutRate": 1,
       "edgeWaitMs": 1,
       "keptByLevel": 1,
-      "knownRetriedWait": 1,
       "unbudgetedMultiplier": 1,
       "worstWaitAt": 1
     },

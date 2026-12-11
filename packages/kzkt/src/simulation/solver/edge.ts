@@ -454,7 +454,7 @@ export const getEdgeWaitMsByQuantile = (
   // mixture ONCE, here, and reads it at each level below.
   const retried =
     isRetried(attempts, failureRate) || hasShedFallback
-      ? knownRetriedWait(retriedWaits, { edgeId: edge.id, segmentId, target, failureRate }, () =>
+      ? getCachedFit(retriedWaits, { edgeId: edge.id, segmentId, target, failureRate }, () =>
           fitRetriedWait({
             target,
             networkMs,
@@ -525,7 +525,7 @@ const keptByLevel = (read: (level: number) => number): ((level: number) => numbe
  * the target's pair and the failure rate fix everything the fit reads. The numbers are keys as
  * they are, so a hit needs the same double, and a −0 is fitted fresh.
  */
-const knownRetriedWait = (
+const getCachedFit = (
   retriedWaits: RetriedWaits,
   call: { edgeId: string; segmentId: string; target: LatencyPair; failureRate: number },
   fit: () => (level: number) => number,
