@@ -1,5 +1,7 @@
 import { type EdgeBadgeKind } from "@/board/edge-badges";
-import { type EdgeSide, type ScreenRect } from "@/board/picking";
+import { type PanelSide, type ScreenRect } from "@/board/picking";
+
+import type { EdgeSide } from "kzkt/design/design";
 
 /**
  * What the pointer is over, and the two questions everything asks about it.
@@ -57,7 +59,7 @@ export type Hovered =
        * no projector and must never hold one — the cost that killed the HTML
        * overlay. `getEdgePanelSide` decides it where the geometry already lives.
        */
-      side: EdgeSide;
+      side: PanelSide;
     }
   /** A badge in a node's status badge row, and the box it occupies. */
   | { kind: "badge"; id: string; index: number; screen: ScreenRect }
@@ -76,7 +78,7 @@ export type Hovered =
    * node's badge row is packed and only an index can say which fault the third
    * disc is.
    */
-  | { kind: "edgeBadge"; id: string; mark: EdgeBadgeKind; screen: ScreenRect; side: EdgeSide };
+  | { kind: "edgeBadge"; id: string; mark: EdgeBadgeKind; screen: ScreenRect; side: PanelSide };
 
 /**
  * Whether two hovers are the same THING, ignoring the geometry that came with it.
@@ -115,7 +117,7 @@ export const isSameHovered = (left: Hovered | undefined, right: Hovered | undefi
  * addressed set and `renderNodes`, where a UUID matching no node fails silently.
  *
  * The `never` is what stops that happening a second time, and is the same guard
- * `hitNodeId` uses for the same question about a `Hit`: a fifth kind does not
+ * `getHitNodeId` uses for the same question about a `Hit`: a fifth kind does not
  * compile until somebody says which side it falls on.
  */
 export const getHoveredNodeId = (hovered: Hovered | undefined): string | undefined => {

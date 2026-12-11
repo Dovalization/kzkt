@@ -95,7 +95,7 @@ export const hoveredAt = (
    * you GRAB, and a panel about it would sit under the pointer that is about to
    * drag it.
    */
-  if (!hit || hit.kind === "group" || hit.kind === "edgeEnd" || hit.kind === "edgeBend")
+  if (!hit || hit.kind === "group" || hit.kind === "edgeEnd" || hit.kind === "edgeSegment")
     return undefined;
 
   return resolve(hit, design, components, projector, point, showing);
@@ -115,7 +115,7 @@ export const hoveredAt = (
  * control.
  */
 export const boardCursor = (hit: Hit | undefined): string => {
-  if (hit?.kind === "edgeBend") return hit.isHorizontal ? "row-resize" : "col-resize";
+  if (hit?.kind === "edgeSegment") return hit.isHorizontal ? "row-resize" : "col-resize";
   // An end is picked UP and put somewhere, which is a grab rather than a slide.
   if (hit?.kind === "edgeEnd") return "grab";
   if (hit?.kind === "port") return "crosshair";
@@ -125,7 +125,7 @@ export const boardCursor = (hit: Hit | undefined): string => {
 
 const resolve = (
   // Never a group or a handle — `hoveredAt` filters all three out first.
-  hit: Exclude<Hit, { kind: "group" } | { kind: "edgeEnd" } | { kind: "edgeBend" }>,
+  hit: Exclude<Hit, { kind: "group" } | { kind: "edgeEnd" } | { kind: "edgeSegment" }>,
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   projector: Projector,
@@ -179,7 +179,7 @@ const resolve = (
     const at = resolvePositions(design).get(hit.nodeId);
     // The whole run's box, so the tooltip sits under the group it names rather
     // than under whichever disc the pointer happened to enter.
-    const sizes = showing.marks?.get(hit.nodeId) ?? [];
+    const sizes = showing.badgeGroupSizes?.get(hit.nodeId) ?? [];
 
     return {
       kind: "badge",
@@ -200,7 +200,7 @@ const resolve = (
    * an in port falls through to the node, which is the same reading the click
    * handler gives it. `grow-node.ts` has why a dot needs announcing at all.
    */
-  if (hit.kind === "port") return { kind: "port", id: hit.nodeId, side: hit.anchorSide };
+  if (hit.kind === "port") return { kind: "port", id: hit.nodeId, side: hit.side };
 
   return { kind: "node", id: hit.nodeId };
 };

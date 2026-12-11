@@ -57,10 +57,9 @@ import {
 
 import type { EdgeBadgeKind } from "@/board/edge-badges";
 import type { EdgeEndpoint } from "@/board/edge-geometry";
-import type { EdgeSide } from "@/board/picking";
 import type { Point } from "@/board/projection";
 import type { BoardMode } from "@/board/store";
-import type { Design } from "kzkt/design/design";
+import type { Design, EdgeSide } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Finding, SolveResult } from "kzkt/simulation/output";
 

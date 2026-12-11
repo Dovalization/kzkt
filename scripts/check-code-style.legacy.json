@@ -443,25 +443,6 @@
     "src/board/node-figures.ts": {
       "description": 1
     },
-    "src/board/picking.ts": {
-      "away": 1,
-      "boardShowing": 1,
-      "candidateBounds": 1,
-      "candidateReach": 1,
-      "edgeBendAt": 1,
-      "edgeEndAt": 1,
-      "edgeMarkAt": 1,
-      "endpointLookup": 1,
-      "groundQuad": 1,
-      "groupAt": 1,
-      "hitNodeId": 1,
-      "hitWithin": 1,
-      "insideConvex": 1,
-      "near": 1,
-      "nearestCandidate": 1,
-      "nearestEdge": 1,
-      "nodesInScreenRect": 1
-    },
     "src/board/projection.ts": {
       "depthAt": 1
     },

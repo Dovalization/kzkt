@@ -11,10 +11,9 @@ import { getHoveredNodeId, isSameHovered } from "@/board/hovered";
 import { connectCommands } from "@/board/interaction/connect-edge";
 import { resolvePositions } from "@/board/layout";
 import {
-  boardShowing,
-  type EdgeSide,
-  hitNodeId,
-  nodesInScreenRect,
+  buildBoardShowing,
+  findNodesInScreenRect,
+  getHitNodeId,
   pickAt,
   toScreenRect,
 } from "@/board/picking";
@@ -38,6 +37,7 @@ import { cameraAfterWheel } from "./wheel-camera";
 
 import type { ClickTarget } from "./click-target";
 import type { EdgeBadgeKind } from "@/board/edge-badges";
+import type { EdgeSide } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Finding, SolveResult } from "kzkt/simulation/output";
 
@@ -177,7 +177,7 @@ export function attachViewportControls({
     // same thing, and a control the eye cannot see must never be a target.
     const controls = arrangesGeometry();
 
-    return boardShowing(
+    return buildBoardShowing(
       {
         ...selection,
         edges: controls ? placing : new Set<string>(),
@@ -190,7 +190,7 @@ export function attachViewportControls({
         })(),
         // `board-view` draws them on this exact reading — a dot the eye cannot
         // see must never be a target, and in Edit there is nothing to see.
-        offersPortDots: controls,
+        offersPorts: controls,
         ...(held === undefined ? {} : { heldEdge: held }),
       },
       getHoveredNodeId(hovered),
@@ -462,7 +462,7 @@ export function attachViewportControls({
      * A bend, picked up. Unlike an end, this writes as it moves — see the
      * gesture's own note for why a route cannot be previewed any other way.
      */
-    if (hit.kind === "edgeBend" && arrangesGeometry()) {
+    if (hit.kind === "edgeSegment" && arrangesGeometry()) {
       interaction.getState().setGesture({
         kind: "bend",
         edgeId: hit.edgeId,
@@ -491,8 +491,8 @@ export function attachViewportControls({
       interaction.getState().setGesture({
         kind: "newEdge",
         fromNode: hit.nodeId,
-        fromPort: hit.port,
-        fromSide: hit.anchorSide,
+        fromPort: hit.portName,
+        fromSide: hit.side,
         fromScreen: point,
         toScreen: point,
         candidateNode: undefined,
@@ -501,11 +501,11 @@ export function attachViewportControls({
     }
 
     // A node (or a badge/inward port, which address their node the same way
-    // `hitNodeId` already reads them) or a group: what either does to
+    // `getHitNodeId` already reads them) or a group: what either does to
     // selection and the drag that follows is worked out in `clickOutcome`,
     // since it is genuinely decision logic rather than a one-line dispatch
     // like every hit kind above it.
-    const nodeId = hitNodeId(hit);
+    const nodeId = getHitNodeId(hit);
     const target: ClickTarget | undefined =
       hit.kind === "group"
         ? { kind: "group", groupId: hit.groupId }
@@ -716,14 +716,14 @@ export function attachViewportControls({
     // Onto a node connects; onto empty board asks for a new one. That second
     // path is the primary way nodes get added, so it must not read as a failed
     // connection.
-    const targetNode = hitNodeId(target);
+    const targetNode = getHitNodeId(target);
     if (targetNode !== undefined && targetNode !== gesture.fromNode) {
       const anchor = target?.kind === "port" ? target : undefined;
       interaction.getState().setGesture({ kind: "idle" });
       connect(gesture, {
         node: targetNode,
-        port: anchor?.port,
-        side: anchor?.anchorSide,
+        port: anchor?.portName,
+        side: anchor?.side,
         slot: anchor?.slot,
       });
       return;
@@ -760,7 +760,7 @@ export function attachViewportControls({
   ) => {
     const document = design.getState().design;
     const target = pickAt(document, components, projector(), point, showing());
-    const targetNode = hitNodeId(target);
+    const targetNode = getHitNodeId(target);
 
     /*
      * Onto empty board the palette answers what it should reach, exactly as a
@@ -796,7 +796,7 @@ export function attachViewportControls({
      * a drawn dot fixed nothing on 104 of the 109 such dots across the corpus.
      * scope-slot-control §3.1.
      */
-    const side = target.kind === "port" ? target.anchorSide : undefined;
+    const side = target.kind === "port" ? target.side : undefined;
     /*
      * WHICH port, where the card was offering more than one.
      *
@@ -911,7 +911,7 @@ export function attachViewportControls({
     // selection, or preserves it under shift, both of which fall out of `base`.
     const inside =
       travelled > MOVE_THRESHOLD
-        ? nodesInScreenRect(
+        ? findNodesInScreenRect(
             design.getState().design,
             projector(),
             toScreenRect(gesture.fromScreen, gesture.toScreen),

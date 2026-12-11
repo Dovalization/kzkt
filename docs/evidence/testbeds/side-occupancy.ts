@@ -22,7 +22,7 @@ import { buildLayeredLayout } from "@/board/auto-layout";
 import { buildSideClaims } from "@/board/edge-anchors";
 import { buildCandidatePorts, buildCandidatePortPoints } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
-import { candidateReach, nearestCandidate } from "@/board/picking";
+import { getCandidateHitRadius, findNearestCandidate } from "@/board/picking";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { components } from "@/components/canvas/registry";
 
@@ -123,9 +123,9 @@ starters().forEach((design) => {
 
     dots.forEach((dot) => {
       const isCarrying = (perSide.get(dot.side) ?? 0) > 1;
-      const reach = candidateReach(projector, dot.point);
+      const reach = getCandidateHitRadius(projector, dot.point);
       const fixed =
-        nearestCandidate(buildCandidatePorts(lookup, node.id), dot.point, reach) !== undefined;
+        findNearestCandidate(buildCandidatePorts(lookup, node.id), dot.point, reach) !== undefined;
       tally.dots += 1;
       if (fixed) tally.fixed += 1;
       if (isCarrying) tally.dotsOnCarrying += 1;
@@ -136,7 +136,7 @@ starters().forEach((design) => {
 
 console.log();
 console.log(
-  `at scale ${String(projector.getScaleAt({ x: 0, y: 0 }))}, reach ${String(candidateReach(projector, { x: 0, y: 0 }))} world units`,
+  `at scale ${String(projector.getScaleAt({ x: 0, y: 0 }))}, reach ${String(getCandidateHitRadius(projector, { x: 0, y: 0 }))} world units`,
 );
 console.log(
   `sides ${String(tally.sides)}, of which ${String(tally.carrying)} already carry an edge`,

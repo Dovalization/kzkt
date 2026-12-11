@@ -105,7 +105,10 @@ describe("where a tooltip anchors", () => {
    */
   it("puts a badge hover on the run's box rather than under the pointer", () => {
     const design = board();
-    const showing: BoardShowing = { marks: new Map([["left", [2]]]), addressed: new Set() };
+    const showing: BoardShowing = {
+      badgeGroupSizes: new Map([["left", [2]]]),
+      addressed: new Set(),
+    };
     const position = resolvePositions(design).get("left");
     if (!position) throw new Error("fixture: no position");
 

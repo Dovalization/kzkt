@@ -12,7 +12,12 @@ import {
 import { GRID_STEP } from "@/board/grid";
 import { resolvePositions } from "@/board/layout";
 import { getCardBounds } from "@/board/node-geometry";
-import { boardShowing, candidateReach, nearestCandidate, pickAt } from "@/board/picking";
+import {
+  buildBoardShowing,
+  findNearestCandidate,
+  getCandidateHitRadius,
+  pickAt,
+} from "@/board/picking";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
 
 import type { EndpointLookup } from "@/board/edge-anchors";
@@ -82,7 +87,7 @@ const hitAt = (world: { x: number; y: number }) => {
 const target = (world: { x: number; y: number }): string | undefined => {
   const hit = hitAt(world);
 
-  return hit?.kind === "port" ? `${hit.nodeId}:${hit.anchorSide}` : undefined;
+  return hit?.kind === "port" ? `${hit.nodeId}:${hit.side}` : undefined;
 };
 
 /** The resolution `board.tsx` used to do for itself, kept here as the witness. */
@@ -92,12 +97,12 @@ const byAnchorsOnly = (world: { x: number; y: number }): string | undefined => {
     const position = positions.get(id);
     return position ? { position, component: REGISTRY.get("compute.app_server") } : undefined;
   };
-  const reach = candidateReach(projector, world);
+  const reach = getCandidateHitRadius(projector, world);
 
   return design.nodes.reduce<string | undefined>((found, node) => {
     if (found) return found;
 
-    const side = nearestCandidate(buildCandidatePorts(lookup, node.id), world, reach)?.side;
+    const side = findNearestCandidate(buildCandidatePorts(lookup, node.id), world, reach)?.side;
     return side ? `${node.id}:${side}` : undefined;
   }, undefined);
 };
@@ -315,7 +320,7 @@ describe("the dots on the card being aimed at", () => {
       expect(hit).toMatchObject({
         kind: "port",
         nodeId: "queue",
-        anchorSide: dot.side,
+        side: dot.side,
         at: dot.point,
       });
     });
@@ -324,8 +329,8 @@ describe("the dots on the card being aimed at", () => {
   it("offers those dots through the showing the board actually assembles", () => {
     /*
      * The test above builds a showing by hand and so could not see the defect this one
-     * exists for: `boardShowing` carried `candidateNode` on its `shape` return and
-     * DROPPED it on the return every other tier takes. `hitWithin` offers a card's ports
+     * exists for: `buildBoardShowing` carried `candidateNode` on its `shape` return and
+     * DROPPED it on the return every other tier takes. `pickInNode` offers a card's ports
      * only to the card named there, so no card anywhere offered one — while the renderer,
      * which reads the store straight, went on drawing them. The user let go on a dot,
      * the release resolved the card's face, and the router chose the side.
@@ -333,12 +338,12 @@ describe("the dots on the card being aimed at", () => {
      * Assembled the way `viewport-controls` assembles it, therefore, rather than written
      * out: what the pointer is told has to be what the board decided.
      */
-    const showing = boardShowing(
+    const showing = buildBoardShowing(
       {
         nodes: new Set<string>(),
         edges: new Set<string>(),
         isHolding: true,
-        offersPortDots: true,
+        offersPorts: true,
         candidateNode: "queue",
       },
       undefined,
@@ -353,7 +358,7 @@ describe("the dots on the card being aimed at", () => {
     buildCandidatePortPoints(lookupIn(receiving), "queue").forEach((dot) => {
       expect(
         pickAt(receiving, REGISTRY, projector, projector.project(dot.point), showing),
-      ).toMatchObject({ kind: "port", nodeId: "queue", anchorSide: dot.side, slot: dot.slot });
+      ).toMatchObject({ kind: "port", nodeId: "queue", side: dot.side, slot: dot.slot });
     });
   });
 
@@ -363,10 +368,10 @@ describe("the dots on the card being aimed at", () => {
       .filter(({ side }) => side === "left")
       .filter(
         ({ point }) =>
-          nearestCandidate(
+          findNearestCandidate(
             buildCandidatePorts(lookup, "queue"),
             point,
-            candidateReach(projector, point),
+            getCandidateHitRadius(projector, point),
           ) === undefined,
       );
 

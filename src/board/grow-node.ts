@@ -8,9 +8,8 @@ import { getExtentSize } from "@/board/node-frame";
 import { getCardBounds } from "@/board/node-geometry";
 
 import type { SnapStep } from "@/board/grid";
-import type { EdgeSide } from "@/board/picking";
 import type { Point, WorldRect } from "@/board/projection";
-import type { Design } from "kzkt/design/design";
+import type { Design, EdgeSide } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
 type ComponentMap = ReadonlyMap<string, ComponentDefinition>;

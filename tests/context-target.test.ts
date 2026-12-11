@@ -70,7 +70,7 @@ describe("selectionAfterRightClick", () => {
   });
 
   it("selects the node under a badge, a port and a stepper plate", () => {
-    // All three are drawn ON a node and address it, which `hitNodeId` already
+    // All three are drawn ON a node and address it, which `getHitNodeId` already
     // reads them as. The plate is the one worth fixing: stepping the replica
     // count stays a LEFT-click action, so a right-click there must select the
     // node rather than quietly change a number on the way to opening a menu.
@@ -79,8 +79,8 @@ describe("selectionAfterRightClick", () => {
       {
         kind: "port",
         nodeId: "api",
-        port: "out",
-        anchorSide: "right",
+        portName: "out",
+        side: "right",
         at: { x: 0, y: 0 },
       },
       { kind: "replicas", nodeId: "api", delta: 1 },

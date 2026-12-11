@@ -7,10 +7,9 @@ import { resolvePositions } from "@/board/layout";
 import { getRouteAfterRelease } from "@/board/release-route";
 
 import type { SnapStep } from "@/board/grid";
-import type { EdgeSide } from "@/board/picking";
 import type { Point } from "@/board/projection";
 import type { PlacementSource } from "@/board/store";
-import type { Design, Edge, EdgeRoute, EdgeSide as Side } from "kzkt/design/design";
+import type { Design, Edge, EdgeRoute, EdgeSide } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
@@ -180,7 +179,7 @@ export interface Splice {
    * where it was dropped on — see `getFlowThrough`. Absent leaves both to the
    * router, which is right when the drop point tells us nothing.
    */
-  through: { enters: Side; leaves: Side } | undefined;
+  through: { enters: EdgeSide; leaves: EdgeSide } | undefined;
 }
 
 export function spliceNodeCommands({

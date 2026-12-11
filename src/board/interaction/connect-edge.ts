@@ -1,7 +1,6 @@
 import { getRouteForNewEdge } from "@/board/release-route";
 
-import type { EdgeSide } from "@/board/picking";
-import type { Design, Edge } from "kzkt/design/design";
+import type { Design, Edge, EdgeSide } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
 import type { ComponentDefinition } from "kzkt/registry/component";
 

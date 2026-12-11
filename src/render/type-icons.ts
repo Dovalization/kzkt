@@ -33,8 +33,8 @@ import { type TypeIconName, typeIconName } from "@/shared/lib/component-icons";
 
 import { themeColour } from "./theme";
 
-import type { EdgeSide } from "@/board/picking";
 import type { Point } from "@/board/projection";
+import type { EdgeSide } from "kzkt/design/design";
 import type { NodeStatus } from "kzkt/primitives";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Severity } from "kzkt/registry/rule";

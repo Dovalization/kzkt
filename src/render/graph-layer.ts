@@ -15,8 +15,7 @@ import { easeOutBack, easeOutCubic } from "./animation/easing";
 import { drawCard, traceRect } from "./node-card";
 import { PALETTE } from "./theme";
 
-import type { EdgeSide } from "@/board/picking";
-import type { Design } from "kzkt/design/design";
+import type { Design, EdgeSide } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Finding, NodeState, SolveResult } from "kzkt/simulation/output";
 

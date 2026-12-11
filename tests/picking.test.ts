@@ -8,10 +8,10 @@ import { buildCandidatePorts, offersPorts } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
 import { buildStepperLayout, CARD_SIZE, getCardBounds } from "@/board/node-geometry";
 import {
-  boardShowing,
-  hitNodeId,
-  nearestCandidate,
-  nodesInScreenRect,
+  buildBoardShowing,
+  findNearestCandidate,
+  findNodesInScreenRect,
+  getHitNodeId,
   pickAt,
   toScreenRect,
 } from "@/board/picking";
@@ -25,7 +25,7 @@ const REGISTRY = loadComponentRegistry();
 
 /** The node under a point, ignoring edge hits — what these assertions are about. */
 const pickNodeAt = (design: Design, projector: Projector, point: { x: number; y: number }) =>
-  hitNodeId(pickAt(design, REGISTRY, projector, point));
+  getHitNodeId(pickAt(design, REGISTRY, projector, point));
 
 const node = (id: string) => ({ id, component: "compute.app_server", replicas: 1 });
 
@@ -185,7 +185,7 @@ describe("pickNodeAt", () => {
   });
 });
 
-describe("nodesInScreenRect", () => {
+describe("findNodesInScreenRect", () => {
   const rectAround = (camera: Camera, ids: string[], padding: number) => {
     const design = board();
     const projector = createProjector(camera, SCREEN);
@@ -214,7 +214,10 @@ describe("nodesInScreenRect", () => {
     CAMERAS.forEach(({ name, camera }) => {
       const { projector, rect } = rectAround(camera, ["left", "middle"], 4);
 
-      expect(nodesInScreenRect(board(), projector, rect).sort(), name).toEqual(["left", "middle"]);
+      expect(findNodesInScreenRect(board(), projector, rect).sort(), name).toEqual([
+        "left",
+        "middle",
+      ]);
     });
   });
 
@@ -222,7 +225,7 @@ describe("nodesInScreenRect", () => {
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
     const whole = { minX: 0, maxX: SCREEN.width, minY: 0, maxY: SCREEN.height };
 
-    expect(nodesInScreenRect(board(), projector, whole).sort()).toEqual([
+    expect(findNodesInScreenRect(board(), projector, whole).sort()).toEqual([
       "left",
       "middle",
       "right",
@@ -233,7 +236,7 @@ describe("nodesInScreenRect", () => {
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
     const empty = toScreenRect({ x: 10, y: 700 }, { x: 60, y: 760 });
 
-    expect(nodesInScreenRect(board(), projector, empty)).toEqual([]);
+    expect(findNodesInScreenRect(board(), projector, empty)).toEqual([]);
   });
 
   it("keeps working when dragged above the horizon instead of selecting nothing", () => {
@@ -243,7 +246,7 @@ describe("nodesInScreenRect", () => {
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
     const overTheTop = { minX: 0, maxX: SCREEN.width, minY: -400, maxY: SCREEN.height };
 
-    expect(nodesInScreenRect(board(), projector, overTheTop).length).toBeGreaterThan(0);
+    expect(findNodesInScreenRect(board(), projector, overTheTop).length).toBeGreaterThan(0);
   });
 });
 
@@ -329,11 +332,13 @@ describe("the finding disc on an edge", () => {
   });
 
   it("names an edge rather than a node", () => {
-    // `hitNodeId` used to be `kind !== "edge"`, which silently reported an edge
+    // `getHitNodeId` used to be `kind !== "edge"`, which silently reported an edge
     // id as a node's the moment a second edge-shaped hit existed.
-    expect(hitNodeId({ kind: "edgeBadge", edgeId: "left-right", mark: "finding" })).toBeUndefined();
-    expect(hitNodeId({ kind: "edge", edgeId: "left-right" })).toBeUndefined();
-    expect(hitNodeId({ kind: "node", nodeId: "left" })).toBe("left");
+    expect(
+      getHitNodeId({ kind: "edgeBadge", edgeId: "left-right", mark: "finding" }),
+    ).toBeUndefined();
+    expect(getHitNodeId({ kind: "edge", edgeId: "left-right" })).toBeUndefined();
+    expect(getHitNodeId({ kind: "node", nodeId: "left" })).toBe("left");
   });
 });
 
@@ -495,11 +500,11 @@ describe("an autoscaled node's count is a reading", () => {
  * pointer and the eye disagreeing about a mark — and neither is visible from
  * the code that draws it. The handle is drawn at a fixed SCREEN radius, so a
  * world-unit tolerance made the drawn disc bigger than its target at any zoom
- * below 1; and `boardShowing` returns almost nothing at `shape`, so a handle
+ * below 1; and `buildBoardShowing` returns almost nothing at `shape`, so a handle
  * that goes on drawing there had to be exempted by name.
  */
 describe("picking up an edge's end", () => {
-  /** `END_HANDLE_REACH`, which `picking.ts` keeps private. In screen pixels. */
+  /** `END_HANDLE_HIT_RADIUS_PX`, which `picking.ts` keeps private. In screen pixels. */
   const END_HANDLE_TEST_REACH = 9;
 
   const wired = (): Design => ({
@@ -566,13 +571,13 @@ describe("picking up an edge's end", () => {
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
     const hit = pickAt(design, REGISTRY, projector, endPixel(design, projector, "to"), placing);
 
-    expect(hitNodeId(hit)).toBeUndefined();
+    expect(getHitNodeId(hit)).toBeUndefined();
   });
 
   it("is still offered at a tier that draws no figures", () => {
-    // `boardShowing` returns almost nothing at `shape`, and a handle drawn there
+    // `buildBoardShowing` returns almost nothing at `shape`, and a handle drawn there
     // and not offered is a mark plainly on screen that cannot be picked up.
-    const showing = boardShowing(
+    const showing = buildBoardShowing(
       { nodes: new Set(), edges: new Set(["left-right"]) },
       undefined,
       {},
@@ -582,20 +587,20 @@ describe("picking up an edge's end", () => {
     );
 
     expect(showing.placingEdges).toEqual(new Set(["left-right"]));
-    expect(showing.marks).toBeUndefined();
+    expect(showing.badgeGroupSizes).toBeUndefined();
   });
 });
 
 /**
  * The anchor a drop landed on, which is the whole of the side-fixing gesture.
  *
- * Geometry with no port in it, deliberately: `hitWithin` pairs the same test
+ * Geometry with no port in it, deliberately: `pickInNode` pairs the same test
  * with an out port because starting a drag needs somewhere for traffic to
  * LEAVE, and a store has none — while its four anchors are still the four
  * places an edge can arrive. A drop that could not name a side on a database
  * would leave the commonest target on any board unaimable.
  */
-describe("nearestCandidate", () => {
+describe("findNearestCandidate", () => {
   const anchorsOn = (design: Design, nodeId: string) => {
     const positions = resolvePositions(design);
     return buildCandidatePorts((id) => {
@@ -609,7 +614,7 @@ describe("nearestCandidate", () => {
     const anchors = anchorsOn(design, "middle");
 
     anchors.forEach(({ side, point }) => {
-      expect(nearestCandidate(anchors, point, DOT_RADIUS)?.side, side).toBe(side);
+      expect(findNearestCandidate(anchors, point, DOT_RADIUS)?.side, side).toBe(side);
     });
   });
 
@@ -620,7 +625,7 @@ describe("nearestCandidate", () => {
     const at = resolvePositions(design).get("middle");
     if (!at) throw new Error("the fixture lost a node");
 
-    expect(nearestCandidate(anchorsOn(design, "middle"), at, DOT_RADIUS)).toBeUndefined();
+    expect(findNearestCandidate(anchorsOn(design, "middle"), at, DOT_RADIUS)).toBeUndefined();
   });
 
   it("offers a store's anchors, which have no out port behind them", () => {
@@ -632,9 +637,9 @@ describe("nearestCandidate", () => {
     const anchors = anchorsOn(store, "db");
 
     expect(anchors).toHaveLength(4);
-    expect(nearestCandidate(anchors, anchors[0]?.point ?? { x: 0, y: 0 }, DOT_RADIUS)?.side).toBe(
-      anchors[0]?.side,
-    );
+    expect(
+      findNearestCandidate(anchors, anchors[0]?.point ?? { x: 0, y: 0 }, DOT_RADIUS)?.side,
+    ).toBe(anchors[0]?.side);
   });
 
   it("takes the NEAREST of two whose reaches overlap, not the first declared", () => {
@@ -653,8 +658,8 @@ describe("nearestCandidate", () => {
 
     const everythingQualifies = 1000;
 
-    expect(nearestCandidate(anchors, last.point, everythingQualifies)?.side).toBe(last.side);
-    expect(nearestCandidate(anchors, last.point, everythingQualifies)?.side).not.toBe(
+    expect(findNearestCandidate(anchors, last.point, everythingQualifies)?.side).toBe(last.side);
+    expect(findNearestCandidate(anchors, last.point, everythingQualifies)?.side).not.toBe(
       anchors[0]?.side,
     );
   });
@@ -693,7 +698,7 @@ describe("candidate anchors while an edge is in the air", () => {
     ).toMatchObject({
       kind: "port",
       nodeId: "middle",
-      anchorSide: "top",
+      side: "top",
     });
   });
 
@@ -724,7 +729,7 @@ describe("candidate anchors while an edge is in the air", () => {
           candidateNode: "middle",
         },
       ),
-    ).toMatchObject({ kind: "port", anchorSide: "top" });
+    ).toMatchObject({ kind: "port", side: "top" });
   });
 });
 
@@ -734,7 +739,7 @@ describe("candidate anchors while an edge is in the air", () => {
  */
 describe("a dot reached from outside its card", () => {
   const projector = createProjector(DEFAULT_CAMERA, SCREEN);
-  const atRest = { addressed: new Set<string>(), offersPortDots: true };
+  const atRest = { addressed: new Set<string>(), offersPorts: true };
 
   const rightAnchor = (design: Design, nodeId: string) => {
     const positions = resolvePositions(design);
@@ -757,7 +762,7 @@ describe("a dot reached from outside its card", () => {
     expect(pickAt(design, REGISTRY, projector, outside(design, 6), atRest)).toMatchObject({
       kind: "port",
       nodeId: "middle",
-      anchorSide: "right",
+      side: "right",
     });
   });
 
@@ -768,9 +773,9 @@ describe("a dot reached from outside its card", () => {
   });
 
   it.each([
-    ["in Edit", { ...atRest, offersPortDots: false }],
+    ["in Edit", { ...atRest, offersPorts: false }],
     ["while a line is in the air", { ...atRest, isHolding: true }],
-    ["at a tier that draws no figures", { offersPortDots: true }],
+    ["at a tier that draws no figures", { offersPorts: true }],
   ])("offers no dot %s", (_, showing) => {
     const design = board();
 
@@ -904,7 +909,7 @@ describe("offering ports near the pointer", () => {
         isHolding: true,
         candidateNode: "right",
       }),
-    ).toMatchObject({ kind: "port", nodeId: "right", anchorSide: "top" });
+    ).toMatchObject({ kind: "port", nodeId: "right", side: "top" });
   });
 });
 
@@ -940,7 +945,7 @@ describe("segment handles on a selected edge", () => {
       pickAt(design, REGISTRY, projector, firstSegmentPixel(design), {
         placingEdges: new Set(["left-right"]),
       }),
-    ).toMatchObject({ kind: "edgeBend", edgeId: "left-right" });
+    ).toMatchObject({ kind: "edgeSegment", edgeId: "left-right" });
   });
 
   it("offers nothing on an edge nobody selected", () => {
@@ -950,7 +955,7 @@ describe("segment handles on a selected edge", () => {
       pickAt(design, REGISTRY, projector, firstSegmentPixel(design), {
         placingEdges: new Set(["somebody-else"]),
       }),
-    ).not.toMatchObject({ kind: "edgeBend" });
+    ).not.toMatchObject({ kind: "edgeSegment" });
   });
 
   it("names the edge the segment belongs to, not merely a selected one", () => {
@@ -962,7 +967,7 @@ describe("segment handles on a selected edge", () => {
       pickAt(design, REGISTRY, projector, firstSegmentPixel(design), {
         placingEdges: new Set(["somebody-else", "left-right"]),
       }),
-    ).toMatchObject({ kind: "edgeBend", edgeId: "left-right" });
+    ).toMatchObject({ kind: "edgeSegment", edgeId: "left-right" });
   });
 
   it("still offers the ends of a selected edge", () => {

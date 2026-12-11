@@ -4,7 +4,7 @@ import { GRID_STEP, type SnapStep } from "@/board/grid";
 import { type Hovered } from "@/board/hovered";
 import { type Camera, DEFAULT_CAMERA, type Point } from "@/board/projection";
 
-import type { EdgeSide } from "@/board/picking";
+import type { EdgeSide } from "kzkt/design/design";
 
 /**
  * Everything about how you are looking at the document, and nothing that is the

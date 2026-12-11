@@ -15,7 +15,7 @@ import { DOT_RADIUS, getOutPortName } from "./port-geometry";
 
 import type { EdgeEndpoint } from "./edge-geometry";
 import type { Point, Projector, WorldRect } from "./projection";
-import type { Design } from "kzkt/design/design";
+import type { Design, EdgeSide } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Finding, NodeState } from "kzkt/simulation/output";
 
@@ -39,7 +39,7 @@ import type { Finding, NodeState } from "kzkt/simulation/output";
  * `pickAt` is given a design. The caller has both, and keeping the dependency out of this
  * module is what stops a hit test needing to run the solver.
  *
- * `boardShowing` below ASSEMBLES one and lives here anyway, which does not walk that back:
+ * `buildBoardShowing` below ASSEMBLES one and lives here anyway, which does not walk that back:
  * it still takes the solve result as an argument rather than reaching for it, so the
  * dependency stays inverted and the type sits beside the one function that builds it.
  */
@@ -51,7 +51,7 @@ export interface BoardShowing {
    * has to know where each run starts and ends — the row is not evenly spaced —
    * so it takes the same sizes the renderer laid the discs out from.
    */
-  marks?: ReadonlyMap<string, readonly number[]>;
+  badgeGroupSizes?: ReadonlyMap<string, readonly number[]>;
   addressed?: ReadonlySet<string>;
   /**
    * Whether an edge is in the air, so every card offers its four sides.
@@ -74,7 +74,7 @@ export interface BoardShowing {
    * Separate from `addressed`, which also reveals the stepper plates — those go
    * on working in Edit, which is where somebody is tuning the numbers.
    */
-  offersPortDots?: boolean;
+  offersPorts?: boolean;
   /**
    * The one node offering its ports, while a line is in the air.
    *
@@ -129,13 +129,13 @@ export interface BoardShowing {
  * unreachable on a tablet. A mark hover addresses its node too, so crossing the
  * badge row does not make the node's own plates vanish under the pointer.
  */
-export const boardShowing = (
+export const buildBoardShowing = (
   selection: {
     nodes: ReadonlySet<string>;
     edges: ReadonlySet<string>;
     isHolding?: boolean;
-    /** Layout only — see `BoardShowing.offersPortDots`. */
-    offersPortDots?: boolean;
+    /** Layout only — see `BoardShowing.offersPorts`. */
+    offersPorts?: boolean;
     /** The one node offering its ports — see `BoardShowing.candidateNode`. */
     candidateNode?: string;
     /** The edge being re-pointed — see `BoardShowing.heldEdge`. */
@@ -167,9 +167,7 @@ export const boardShowing = (
     return {
       placingEdges: selection.edges,
       isHolding: selection.isHolding === true,
-      ...(selection.offersPortDots === undefined
-        ? {}
-        : { offersPortDots: selection.offersPortDots }),
+      ...(selection.offersPorts === undefined ? {} : { offersPorts: selection.offersPorts }),
       ...(selection.candidateNode === undefined ? {} : { candidateNode: selection.candidateNode }),
       ...(selection.heldEdge === undefined ? {} : { heldEdge: selection.heldEdge }),
     };
@@ -179,7 +177,7 @@ export const boardShowing = (
 
   return {
     placingEdges: selection.edges,
-    marks: new Map(
+    badgeGroupSizes: new Map(
       Object.entries(nodeStates).map(([id, state]) => [
         id,
         buildStatusBadgeGroups(state, nodeFindings.get(id)).map((group) => group.badges.length),
@@ -188,11 +186,11 @@ export const boardShowing = (
     addressed,
     edgeMarks,
     isHolding: selection.isHolding === true,
-    ...(selection.offersPortDots === undefined ? {} : { offersPortDots: selection.offersPortDots }),
+    ...(selection.offersPorts === undefined ? {} : { offersPorts: selection.offersPorts }),
     /*
      * The card offering its ports, which this return DROPPED and the one above kept.
      *
-     * `hitWithin` offers `buildCandidatePortPoints` on the one card named here and nothing on the
+     * `pickInNode` offers `buildCandidatePortPoints` on the one card named here and nothing on the
      * rest, so losing the name meant no card anywhere offered a port to the pointer —
      * at every tier that draws figures, which is every tier a person works at. The
      * renderer reads the store straight, so the dots were drawn the whole time: the
@@ -243,9 +241,9 @@ export type Hit =
   /**
    * A place an edge can be dragged FROM.
    *
-   * `port` is the semantic one the document names, `anchorSide` the geometry it
+   * `portName` is the semantic one the document names, `side` the geometry it
    * leaves by. Both, because they answer different questions and the second is
-   * new: every component declares at most one port per direction, so `port` can
+   * new: every component declares at most one port per direction, so `portName` can
    * only ever be "the out port", while the SIDE is a real choice the drag makes
    * and the route remembers.
    */
@@ -266,8 +264,8 @@ export type Hit =
        * do. What genuinely needs a name is starting a drag FROM a port, and that reads
        * this and checks it.
        */
-      port?: string;
-      anchorSide: EdgeSide;
+      portName?: string;
+      side: EdgeSide;
       /**
        * WHICH port on that side, where the card was offering more than one.
        *
@@ -323,7 +321,7 @@ export type Hit =
    * one with somewhere else to go.
    */
   | {
-      kind: "edgeBend";
+      kind: "edgeSegment";
       edgeId: string;
       segment: number;
       /**
@@ -356,7 +354,7 @@ export type Hit =
  * that one deliberately answers YES for a badge, because hovering a mark
  * addresses its node, and a hit on a mark is a click on the mark.
  */
-export const hitNodeId = (hit: Hit | undefined): string | undefined => {
+export const getHitNodeId = (hit: Hit | undefined): string | undefined => {
   if (!hit) return undefined;
 
   switch (hit.kind) {
@@ -368,7 +366,7 @@ export const hitNodeId = (hit: Hit | undefined): string | undefined => {
     case "edge":
     case "edgeBadge":
     case "edgeEnd":
-    case "edgeBend":
+    case "edgeSegment":
     case "group":
       return undefined;
     default: {
@@ -382,7 +380,7 @@ export const hitNodeId = (hit: Hit | undefined): string | undefined => {
  * Ports, then the body — the order they sit in on the face. The pointer has to
  * agree with the eye about what is on top.
  */
-const hitWithin = (
+const pickInNode = (
   nodeId: string,
   position: Point,
   component: ComponentDefinition | undefined,
@@ -412,13 +410,13 @@ const hitWithin = (
    * is the component's own vocabulary.
    */
   const port = getOutPortName(component);
-  const candidate = nearestCandidate(candidates, world, reach);
+  const candidate = findNearestCandidate(candidates, world, reach);
   if (candidate) {
     return {
       kind: "port",
       nodeId,
-      ...(port === undefined ? {} : { port }),
-      anchorSide: candidate.side,
+      ...(port === undefined ? {} : { portName: port }),
+      side: candidate.side,
       ...(candidate.slot === undefined ? {} : { slot: candidate.slot }),
       at: candidate.point,
     };
@@ -492,7 +490,7 @@ export function pickAt(
   const positions = resolvePositions(design);
   const attachments = buildEdgeAttachments(design, components);
 
-  const endpointLookup = (nodeId: string): EdgeEndpoint | undefined => {
+  const getEndpoint = (nodeId: string): EdgeEndpoint | undefined => {
     const position = positions.get(nodeId);
     if (!position) return undefined;
 
@@ -500,29 +498,37 @@ export function pickAt(
     return { position, component: node ? components.get(node.component) : undefined };
   };
 
-  const grabbedEnd = edgeEndAt(world, showing.placingEdges, attachments, projector);
+  const grabbedEnd = findEdgeEndAt(world, showing.placingEdges, attachments, projector);
   if (grabbedEnd) return grabbedEnd;
 
-  const grabbedBend = edgeBendAt(design, world, showing.placingEdges, attachments, projector);
-  if (grabbedBend) return grabbedBend;
+  const grabbedSegmentHandle = findSegmentHandleAt(
+    design,
+    world,
+    showing.placingEdges,
+    attachments,
+    projector,
+  );
+  if (grabbedSegmentHandle) return grabbedSegmentHandle;
 
   /*
    * Off every face, a dot that starts an edge takes the larger start target. On a face, the dot
    * keeps the reach it had, so a press by a card's rim still moves the card.
    */
-  const isOnAFace = buildPlacedNodes(design).some(({ position }) =>
+  const isOnCard = buildPlacedNodes(design).some(({ position }) =>
     containsPoint(getExtentBounds(position), world),
   );
-  const startDotReach = isOnAFace ? candidateReach(projector, world) : startReach(projector, world);
+  const portHitRadius = isOnCard
+    ? getCandidateHitRadius(projector, world)
+    : getPortHitRadius(projector, world);
 
   const nearestNode = buildPlacedNodes(design).reduce<{ hit: Hit; depth: number } | undefined>(
     (nearest, { node, position }) => {
-      const hit = hitWithin(
+      const hit = pickInNode(
         node.id,
         position,
         components.get(node.component),
         world,
-        showing.marks?.get(node.id) ?? [],
+        showing.badgeGroupSizes?.get(node.id) ?? [],
         (showing.addressed?.has(node.id) ?? false) && node.autoscale === undefined,
         /*
          * What `graph-layer` draws, on its own condition. While an edge is in
@@ -531,19 +537,19 @@ export function pickAt(
          * produces. Merely hovered, it offers one per side: the question then is
          * which side to pull FROM, and a side has one answer to that.
          */
-        showing.offersPortDots === false
+        showing.offersPorts === false
           ? []
           : showing.isHolding === true && showing.candidateNode === node.id
             ? buildCandidatePortPoints(
-                endpointLookup,
+                getEndpoint,
                 node.id,
                 world,
                 collectPinnedPorts(design, node.id, showing.heldEdge),
               )
             : showing.addressed?.has(node.id) === true
-              ? buildCandidatePorts(endpointLookup, node.id)
+              ? buildCandidatePorts(getEndpoint, node.id)
               : [],
-        showing.isHolding === true ? candidateReach(projector, world) : startDotReach,
+        showing.isHolding === true ? getCandidateHitRadius(projector, world) : portHitRadius,
       );
       if (!hit) return nearest;
 
@@ -562,9 +568,9 @@ export function pickAt(
   const approachedDot = findApproachedDot(
     design,
     components,
-    endpointLookup,
+    getEndpoint,
     world,
-    startReach(projector, world),
+    getPortHitRadius(projector, world),
     showing,
   );
   if (approachedDot) return approachedDot;
@@ -573,9 +579,9 @@ export function pickAt(
   // a mark would be unhoverable everywhere except its outer rim, since the
   // line's own tolerance is more than twice the disc's radius.
   return (
-    edgeMarkAt(design, world, showing.edgeMarks, attachments) ??
-    nearestEdge(design, world, attachments) ??
-    groupAt(design, world)
+    findEdgeBadgeAt(design, world, showing.edgeMarks, attachments) ??
+    findNearestEdge(design, world, attachments) ??
+    findGroupAt(design, world)
   );
 }
 
@@ -593,43 +599,43 @@ export function pickAt(
 const findApproachedDot = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
-  endpointLookup: (nodeId: string) => EdgeEndpoint | undefined,
+  getEndpoint: (nodeId: string) => EdgeEndpoint | undefined,
   world: Point,
   reach: number,
   showing: BoardShowing,
 ): Hit | undefined => {
   const { addressed } = showing;
   const isOfferingHoverDots =
-    addressed !== undefined && showing.offersPortDots !== false && showing.isHolding !== true;
+    addressed !== undefined && showing.offersPorts !== false && showing.isHolding !== true;
   if (!isOfferingHoverDots) return undefined;
 
   const dots = buildPlacedNodes(design)
     .filter(({ node }) => !addressed.has(node.id))
     .flatMap(({ node }) =>
-      buildCandidatePorts(endpointLookup, node.id).map((anchor) => ({ ...anchor, node })),
+      buildCandidatePorts(getEndpoint, node.id).map((anchor) => ({ ...anchor, node })),
     );
-  const dot = nearestCandidate(dots, world, reach);
+  const dot = findNearestCandidate(dots, world, reach);
   if (!dot) return undefined;
 
   const port = getOutPortName(components.get(dot.node.component));
   return {
     kind: "port",
     nodeId: dot.node.id,
-    ...(port === undefined ? {} : { port }),
-    anchorSide: dot.side,
+    ...(port === undefined ? {} : { portName: port }),
+    side: dot.side,
     at: dot.point,
   };
 };
 
-/** Which way a panel about an edge opens, and which side an edge attaches on. */
-export type EdgeSide = "top" | "bottom" | "left" | "right";
+/** Which way a panel about an edge opens. */
+export type PanelSide = "top" | "bottom" | "left" | "right";
 
 /** A candidate anchor's hit box. Generous, the way a port's always was. */
 /**
  * The candidate side a point is on, if any — geometry, with no port in it.
  *
  * Split out because a DROP asks a different question from a drag's start. To
- * begin a connection a node needs somewhere for traffic to leave, so `hitWithin`
+ * begin a connection a node needs somewhere for traffic to leave, so `pickInNode`
  * pairs this with an out port and offers nothing without one. To land an edge's
  * end on a side, the port is irrelevant: a store has no `out` and its four
  * anchors are still the four places an edge can arrive.
@@ -651,18 +657,20 @@ export type EdgeSide = "top" | "bottom" | "left" | "right";
  * writes that down — but only if it survives the walk that picks the nearest. Returning
  * the candidate itself rather than a rebuilt pair is what carries it.
  */
-export const nearestCandidate = <T extends { side: EdgeSide; point: Point }>(
+export const findNearestCandidate = <T extends { side: EdgeSide; point: Point }>(
   candidates: readonly T[],
   world: Point,
   reach: number,
 ): T | undefined =>
   candidates
-    .filter((anchor) => containsPoint(candidateBounds(anchor.point, reach), world))
+    .filter((anchor) => containsPoint(buildCandidateBounds(anchor.point, reach), world))
     .reduce<T | undefined>((nearest, anchor) => {
       if (!nearest) return anchor;
 
-      const away = (at: Point) => Math.hypot(at.x - world.x, at.y - world.y);
-      return away(anchor.point) < away(nearest.point) ? anchor : nearest;
+      const getDistanceToPointer = (at: Point) => Math.hypot(at.x - world.x, at.y - world.y);
+      return getDistanceToPointer(anchor.point) < getDistanceToPointer(nearest.point)
+        ? anchor
+        : nearest;
     }, undefined);
 
 /**
@@ -674,19 +682,19 @@ export const nearestCandidate = <T extends { side: EdgeSide; point: Point }>(
  * than a thing you hit. Floored at the drawn radius so nothing shrinks: this
  * only ever makes a small mark easier to land on, never a large one sloppier.
  */
-const CANDIDATE_REACH = 11;
+const CANDIDATE_HIT_RADIUS_PX = 11;
 
-export const candidateReach = (projector: Projector, world: Point): number =>
-  Math.max(DOT_RADIUS, CANDIDATE_REACH / projector.getScaleAt(world)) * getTargetScale();
+export const getCandidateHitRadius = (projector: Projector, world: Point): number =>
+  Math.max(DOT_RADIUS, CANDIDATE_HIT_RADIUS_PX / projector.getScaleAt(world)) * getTargetScale();
 
 /** Half the target of a dot that starts an edge, in screen pixels: a 32 px square. */
-const START_REACH = 16;
+const PORT_HIT_RADIUS_PX = 16;
 
 /** How far from a dot a press still starts an edge, in world units at that point. */
-export const startReach = (projector: Projector, world: Point): number =>
-  Math.max(DOT_RADIUS, START_REACH / projector.getScaleAt(world)) * getTargetScale();
+export const getPortHitRadius = (projector: Projector, world: Point): number =>
+  Math.max(DOT_RADIUS, PORT_HIT_RADIUS_PX / projector.getScaleAt(world)) * getTargetScale();
 
-const candidateBounds = (point: Point, reach: number): WorldRect => ({
+const buildCandidateBounds = (point: Point, reach: number): WorldRect => ({
   minX: point.x - reach,
   maxX: point.x + reach,
   minY: point.y - reach,
@@ -716,7 +724,7 @@ const candidateBounds = (point: Point, reach: number): WorldRect => ({
  * A little larger than the drawn radius, which is the usual courtesy for a
  * small round target.
  */
-const END_HANDLE_REACH = 10;
+const END_HANDLE_HIT_RADIUS_PX = 10;
 
 /**
  * One end of an edge in placement, if the pointer is on it.
@@ -724,7 +732,7 @@ const END_HANDLE_REACH = 10;
  * Only for edges DRAWING a handle, which is the rule the whole `BoardShowing`
  * type exists for: an unselected edge draws none, so none is hittable.
  */
-const edgeEndAt = (
+const findEdgeEndAt = (
   world: Point,
   placing: ReadonlySet<string> | undefined,
   attachments: ReadonlyMap<string, EdgeAttachment>,
@@ -732,17 +740,17 @@ const edgeEndAt = (
 ): Hit | undefined => {
   if (!placing || placing.size === 0) return undefined;
 
-  const near = (at: Point): boolean =>
+  const isNear = (at: Point): boolean =>
     Math.hypot(at.x - world.x, at.y - world.y) <=
-    (END_HANDLE_REACH / projector.getScaleAt(at)) * getTargetScale();
+    (END_HANDLE_HIT_RADIUS_PX / projector.getScaleAt(at)) * getTargetScale();
 
   return [...placing].reduce<Hit | undefined>((found, edgeId) => {
     if (found) return found;
 
     const attachment = attachments.get(edgeId);
     if (!attachment) return undefined;
-    if (near(attachment.from)) return { kind: "edgeEnd", edgeId, end: "from" };
-    if (near(attachment.to)) return { kind: "edgeEnd", edgeId, end: "to" };
+    if (isNear(attachment.from)) return { kind: "edgeEnd", edgeId, end: "from" };
+    if (isNear(attachment.to)) return { kind: "edgeEnd", edgeId, end: "to" };
     return undefined;
   }, undefined);
 };
@@ -754,7 +762,7 @@ const edgeEndAt = (
  * of it than the smaller mark is drawn at — this is the finer of the two
  * controls and gains the most from being forgiving.
  */
-const edgeBendAt = (
+const findSegmentHandleAt = (
   design: Design,
   world: Point,
   selected: ReadonlySet<string> | undefined,
@@ -769,17 +777,18 @@ const edgeBendAt = (
     const segment = handles.findIndex(
       ({ at }) =>
         Math.hypot(at.x - world.x, at.y - world.y) <=
-        (END_HANDLE_REACH / projector.getScaleAt(at)) * getTargetScale(),
+        (END_HANDLE_HIT_RADIUS_PX / projector.getScaleAt(at)) * getTargetScale(),
     );
 
     const grabbed = handles[segment];
-    if (grabbed) return { kind: "edgeBend", edgeId, segment, isHorizontal: grabbed.isHorizontal };
+    if (grabbed)
+      return { kind: "edgeSegment", edgeId, segment, isHorizontal: grabbed.isHorizontal };
   }
 
   return undefined;
 };
 
-const groupAt = (design: Design, world: Point): Hit | undefined => {
+const findGroupAt = (design: Design, world: Point): Hit | undefined => {
   const hit = (design.groups ?? []).find((group) => {
     const bounds = getGroupBounds(design, group);
     return bounds ? containsPoint(bounds, world) : false;
@@ -796,7 +805,7 @@ const groupAt = (design: Design, world: Point): Hit | undefined => {
  * side. Asked one edge at a time, every edge on a side would land on the same
  * point — see `resolveEdgeAttachments`.
  */
-const toSpan = (attachment: EdgeAttachment | undefined): [Point, Point] | undefined =>
+const toLine = (attachment: EdgeAttachment | undefined): [Point, Point] | undefined =>
   attachment ? [attachment.from, attachment.to] : undefined;
 
 /**
@@ -812,7 +821,7 @@ const toSpan = (attachment: EdgeAttachment | undefined): [Point, Point] | undefi
  * two modules each assembling that list from findings, `edge.mode` and traffic
  * would agree right up until one of them changed.
  */
-const edgeMarkAt = (
+const findEdgeBadgeAt = (
   design: Design,
   world: Point,
   edgeMarks: ReadonlyMap<string, readonly EdgeBadgeKind[]> | undefined,
@@ -826,7 +835,7 @@ const edgeMarkAt = (
     const kinds = edgeMarks.get(edge.id) ?? [];
     if (kinds.length === 0) return undefined;
 
-    const span = toSpan(attachments.get(edge.id));
+    const span = toLine(attachments.get(edge.id));
     if (!span) return undefined;
 
     const index = kinds.findIndex((_, slot) =>
@@ -845,14 +854,14 @@ const edgeMarkAt = (
  * someone to hit it exactly at the far end of the board is asking them to zoom
  * in first.
  */
-const nearestEdge = (
+const findNearestEdge = (
   design: Design,
   world: Point,
   attachments: Map<string, EdgeAttachment>,
 ): Hit | undefined => {
   const closest = design.edges.reduce<{ edgeId: string; distance: number } | undefined>(
     (nearest, edge) => {
-      const span = toSpan(attachments.get(edge.id));
+      const span = toLine(attachments.get(edge.id));
       if (!span) return nearest;
 
       // The ATTACHMENT, not two sides rebuilt from it: `via` is part of the
@@ -879,7 +888,7 @@ const nearestEdge = (
  * nothing. Square-on there is no vanishing line: every screen point maps to a
  * ground point, so the four corners go through unmodified.
  */
-const groundQuad = (projector: Projector, rect: ScreenRect): Point[] => {
+const buildWorldQuad = (projector: Projector, rect: ScreenRect): Point[] => {
   const corners: Point[] = [
     { x: rect.minX, y: rect.minY },
     { x: rect.maxX, y: rect.minY },
@@ -897,7 +906,7 @@ const groundQuad = (projector: Projector, rect: ScreenRect): Point[] => {
  * flips with pitch and yaw, so testing for one sign would select correctly
  * from one camera and select nothing from another.
  */
-const insideConvex = (polygon: readonly Point[], point: Point): boolean => {
+const isInsideConvex = (polygon: readonly Point[], point: Point): boolean => {
   const crosses = polygon.map((corner, index) => {
     const next = polygon[(index + 1) % polygon.length] ?? corner;
     return (next.x - corner.x) * (point.y - corner.y) - (next.y - corner.y) * (point.x - corner.x);
@@ -914,16 +923,16 @@ const insideConvex = (polygon: readonly Point[], point: Point): boolean => {
  * a node's edge does not select it — worth revisiting once there is something
  * on the board to have an opinion about.
  */
-export function nodesInScreenRect(
+export function findNodesInScreenRect(
   design: Design,
   projector: Projector,
   rect: ScreenRect,
 ): string[] {
-  const quad = groundQuad(projector, rect);
+  const quad = buildWorldQuad(projector, rect);
   if (quad.length !== 4) return [];
 
   return buildPlacedNodes(design)
-    .filter(({ position }) => insideConvex(quad, position))
+    .filter(({ position }) => isInsideConvex(quad, position))
     .map(({ node }) => node.id);
 }
 

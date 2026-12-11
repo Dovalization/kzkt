@@ -6,7 +6,7 @@ import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildCandidatePortPoints } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
 import { getCardBounds } from "@/board/node-geometry";
-import { candidateReach, pickAt } from "@/board/picking";
+import { getCandidateHitRadius, pickAt } from "@/board/picking";
 import { getTargetScale, setTargetScale } from "@/board/pointer-targets";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { getRouteAfterRelease } from "@/board/release-route";
@@ -248,7 +248,7 @@ describe("a card that declares no out port", () => {
       candidateNode: "db",
     });
 
-    expect(hit).toMatchObject({ kind: "port", nodeId: "db", anchorSide: "top", slot: dot.slot });
+    expect(hit).toMatchObject({ kind: "port", nodeId: "db", side: "top", slot: dot.slot });
   });
 
   it("names no port to leave by, so a drag cannot start there", () => {
@@ -265,7 +265,7 @@ describe("a card that declares no out port", () => {
       candidateNode: "db",
     });
 
-    expect(hit?.kind === "port" ? hit.port : "not a port").toBeUndefined();
+    expect(hit?.kind === "port" ? hit.portName : "not a port").toBeUndefined();
   });
 });
 
@@ -282,10 +282,10 @@ describe("the targets a test can turn up", () => {
   });
 
   it("grows the reach a drop is judged by", () => {
-    const shipped = candidateReach(PROJECTOR, at);
+    const shipped = getCandidateHitRadius(PROJECTOR, at);
     setTargetScale(3);
 
-    expect(candidateReach(PROJECTOR, at)).toBeCloseTo(shipped * 3, 6);
+    expect(getCandidateHitRadius(PROJECTOR, at)).toBeCloseTo(shipped * 3, 6);
     setTargetScale(1);
   });
 

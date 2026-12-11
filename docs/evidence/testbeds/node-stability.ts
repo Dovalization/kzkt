@@ -25,9 +25,8 @@ import { CARD_SIZE, getCardBounds } from "@/board/node-geometry";
 import { components } from "@/components/canvas/registry";
 
 import type { EndpointLookup } from "@/board/edge-anchors";
-import type { EdgeSide } from "@/board/picking";
 import type { WorldRect } from "@/board/projection";
-import type { Design } from "kzkt/design/design";
+import type { Design, EdgeSide } from "kzkt/design/design";
 
 const overlaps = (one: WorldRect, other: WorldRect): boolean =>
   one.minX < other.maxX && one.maxX > other.minX && one.minY < other.maxY && one.maxY > other.minY;

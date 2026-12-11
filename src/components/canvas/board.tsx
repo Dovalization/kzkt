@@ -27,7 +27,7 @@ import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
 import { placeNodeCommands, spliceNodeCommands } from "@/board/interaction/place-node";
 import { attachViewportControls } from "@/board/interaction/viewport-controls";
 import { getDesignBounds, resolvePositions } from "@/board/layout";
-import { type EdgeSide, type ScreenRect, toScreenRect } from "@/board/picking";
+import { type ScreenRect, toScreenRect } from "@/board/picking";
 import { setTargetScale } from "@/board/pointer-targets";
 import { createProjector } from "@/board/projection";
 import { getCandidateNode, selectNodes } from "@/board/store";
@@ -56,7 +56,7 @@ import type { Camera, Point, Projector } from "@/board/projection";
 import type { PlacementSource } from "@/board/store";
 import type { Gesture } from "@/board/store";
 import type { DesignStore } from "@/design/store";
-import type { Design } from "kzkt/design/design";
+import type { Design, EdgeSide } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**

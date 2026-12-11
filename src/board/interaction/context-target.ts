@@ -1,6 +1,6 @@
 import { getSelectionBounds } from "@/board/layout";
 import { containsPoint } from "@/board/node-geometry";
-import { hitNodeId } from "@/board/picking";
+import { getHitNodeId } from "@/board/picking";
 import { EMPTY_SELECTION, selectEdge } from "@/board/store";
 
 import { selectionAfterClick } from "./click-target";
@@ -89,14 +89,14 @@ export const selectionAfterRightClick = (
 
   /*
    * Everything left resolves to the node or group it is drawn on — a badge, a
-   * port and a stepper plate all address their node, which is what `hitNodeId`
+   * port and a stepper plate all address their node, which is what `getHitNodeId`
    * already reads them as.
    *
    * Stepping the replica count stays a LEFT-click action, deliberately: a
    * right-click on a plate selects the node under it rather than quietly
    * changing a number on the way to opening a menu.
    */
-  const nodeId = hitNodeId(hit);
+  const nodeId = getHitNodeId(hit);
   const target: ClickTarget | undefined =
     hit.kind === "group"
       ? { kind: "group", groupId: hit.groupId }

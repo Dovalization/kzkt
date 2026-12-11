@@ -1,6 +1,6 @@
-import type { EdgeSide } from "@/board/picking";
 import type { Point } from "@/board/projection";
 import type { AimedPort } from "@/render/graph-layer";
+import type { EdgeSide } from "kzkt/design/design";
 
 /**
  * The eased state behind a card's port dots — which one is addressed, and how

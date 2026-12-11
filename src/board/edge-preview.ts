@@ -1,6 +1,6 @@
 import { buildEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgePath } from "@/board/edge-geometry";
-import { hitNodeId, pickAt } from "@/board/picking";
+import { getHitNodeId, pickAt } from "@/board/picking";
 import { getRouteAfterRelease, getRouteForNewEdge } from "@/board/release-route";
 
 import type { Point, Projector } from "@/board/projection";
@@ -214,10 +214,10 @@ export const findLandingUnder = (
     return {
       node: hit.nodeId,
       point: hit.at,
-      side: hit.anchorSide,
+      side: hit.side,
       ...(hit.slot === undefined ? {} : { slot: hit.slot }),
     };
 
-  const node = hitNodeId(hit);
+  const node = getHitNodeId(hit);
   return node === undefined ? undefined : { node };
 };

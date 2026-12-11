@@ -15,7 +15,7 @@ import type { Design } from "kzkt/design/design";
  *
  * A resolved id pair rather than the raw `Hit`: a `badge` or an inward
  * `port` hit reaches this same logic today, addressing the node under it
- * exactly as a plain `node` hit would (`hitNodeId` is what the caller
+ * exactly as a plain `node` hit would (`getHitNodeId` is what the caller
  * already uses to resolve any of them to one id), and the fields the two
  * remaining `Hit` kinds carry beyond an id — `index`, `port`, `side` — are
  * not this function's to know about.
