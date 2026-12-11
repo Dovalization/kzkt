@@ -1,7 +1,7 @@
 import { findCrowdings } from "@/board/clearance";
 import { resolvePositions } from "@/board/layout";
 
-import { carriedTo } from "./carry-nodes";
+import { buildLandingPositions } from "./carry-nodes";
 import { dragTarget, nodeDragCommands } from "./drag-nodes";
 
 import type { Point, Projector } from "@/board/projection";
@@ -68,7 +68,7 @@ export const nodeCarrying = ({
   const settleCarry = (gesture: CarryGesture) => {
     const document = design.getState().design;
     const step = interaction.getState().snapStep;
-    const landing = carriedTo(gesture, gesture.travel, step);
+    const landing = buildLandingPositions(gesture, gesture.travel, step);
 
     if (landing.size > 0 && findCrowdings(resolvePositions(document), landing).length > 0) {
       const stillHeld =

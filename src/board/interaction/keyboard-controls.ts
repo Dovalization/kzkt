@@ -1,6 +1,6 @@
 import { ZOOM_STEP_RATIO } from "@/board/camera";
 import { snapPoint } from "@/board/grid";
-import { nudgedTo } from "@/board/interaction/carry-nodes";
+import { buildNudgedPositions } from "@/board/interaction/carry-nodes";
 import { dragTarget, nodeDragCommands } from "@/board/interaction/drag-nodes";
 import { collectGroupMemberNodeIds } from "@/board/layout";
 import {
@@ -323,7 +323,7 @@ export function attachKeyboardControls({
     );
     const moves = nodeDragCommands(
       target,
-      nudgedTo(settled, nodeIds, { x: step.x * snapStep, y: step.y * snapStep }),
+      buildNudgedPositions(settled, nodeIds, { x: step.x * snapStep, y: step.y * snapStep }),
       snapStep,
       components,
     );

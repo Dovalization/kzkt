@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { GRID_STEP, SNAP_STEPS, snapPoint } from "@/board/grid";
-import { carriedDesign, carriedTo } from "@/board/interaction/carry-nodes";
+import { buildLandingPositions, withCarriedNodes } from "@/board/interaction/carry-nodes";
 
 import type { Point } from "@/board/projection";
 import type { Design } from "kzkt/design/design";
@@ -37,7 +37,7 @@ describe("a carried selection keeps its shape", () => {
      * once each is on the ladder, and it does not change again.
      */
     const held = carry({ a: { x: 0, y: 0 }, b: { x: 37, y: 53 } }, "a");
-    const landed = carriedTo(held, { x: COARSE * 3, y: COARSE * 2 }, COARSE);
+    const landed = buildLandingPositions(held, { x: COARSE * 3, y: COARSE * 2 }, COARSE);
 
     expect(offsetIn(landed, "a", "b")).toEqual(snapPoint({ x: 37, y: 53 }, COARSE));
   });
@@ -45,7 +45,11 @@ describe("a carried selection keeps its shape", () => {
   it("keeps the offset constant across every frame of one gesture", () => {
     const held = carry({ a: { x: 0, y: 0 }, b: { x: 37, y: 53 } }, "a");
     const offsets = [1, 4, 9, 17].map((steps) => {
-      return offsetIn(carriedTo(held, { x: GRID_STEP * steps, y: 0 }, GRID_STEP), "a", "b").x;
+      return offsetIn(
+        buildLandingPositions(held, { x: GRID_STEP * steps, y: 0 }, GRID_STEP),
+        "a",
+        "b",
+      ).x;
     });
 
     expect(new Set(offsets).size).toBe(1);
@@ -53,7 +57,7 @@ describe("a carried selection keeps its shape", () => {
 
   it("puts every card on the ladder", () => {
     const held = carry({ a: { x: 7, y: 11 }, b: { x: 37, y: 53 } }, "a");
-    const landed = carriedTo(held, { x: GRID_STEP * 5, y: GRID_STEP }, GRID_STEP);
+    const landed = buildLandingPositions(held, { x: GRID_STEP * 5, y: GRID_STEP }, GRID_STEP);
 
     for (const point of landed.values()) {
       expect(point).toEqual(snapPoint(point, GRID_STEP));
@@ -77,23 +81,23 @@ describe("what a carry does not do", () => {
      */
     const held = carry({ a: { x: 7, y: 11 }, b: { x: 37, y: 53 } }, "a");
 
-    expect(carriedTo(held, { x: 0, y: 0 }, GRID_STEP).size).toBe(0);
-    expect(carriedTo(held, { x: 4, y: 0 }, GRID_STEP).size).toBe(0);
-    expect(carriedTo(held, { x: GRID_STEP, y: 0 }, GRID_STEP).size).toBe(2);
+    expect(buildLandingPositions(held, { x: 0, y: 0 }, GRID_STEP).size).toBe(0);
+    expect(buildLandingPositions(held, { x: 4, y: 0 }, GRID_STEP).size).toBe(0);
+    expect(buildLandingPositions(held, { x: GRID_STEP, y: 0 }, GRID_STEP).size).toBe(2);
   });
 
   it("says nothing when the grabbed card is not among the carried", () => {
-    expect(carriedTo(carry({ a: { x: 0, y: 0 } }, "ghost"), { x: 99, y: 0 }, GRID_STEP).size).toBe(
-      0,
-    );
+    expect(
+      buildLandingPositions(carry({ a: { x: 0, y: 0 } }, "ghost"), { x: 99, y: 0 }, GRID_STEP).size,
+    ).toBe(0);
   });
 
   it("measures travel from the GRAB, so re-asking the same travel is idempotent", () => {
     // The caller keeps its anchor at the grab rather than walking it forward,
     // which is what stops a slow drag losing steps to rounding.
     const held = carry({ a: { x: 0, y: 0 } }, "a");
-    const once = carriedTo(held, { x: GRID_STEP * 2, y: 0 }, GRID_STEP);
-    const again = carriedTo(held, { x: GRID_STEP * 2, y: 0 }, GRID_STEP);
+    const once = buildLandingPositions(held, { x: GRID_STEP * 2, y: 0 }, GRID_STEP);
+    const again = buildLandingPositions(held, { x: GRID_STEP * 2, y: 0 }, GRID_STEP);
 
     expect(once).toEqual(again);
   });
@@ -117,7 +121,7 @@ const design = (): Design => ({
 
 describe("the design a carry provisionally leaves", () => {
   it("moves the carried cards and leaves every other one alone", () => {
-    const shown = carriedDesign(design(), new Map([["api", { x: 96, y: 48 }]]), GRID_STEP);
+    const shown = withCarriedNodes(design(), new Map([["api", { x: 96, y: 48 }]]), GRID_STEP);
 
     expect(shown.layout?.api).toMatchObject({ x: 96, y: 48 });
     expect(shown.layout?.store).toEqual({ x: 480, y: 0 });
@@ -126,7 +130,7 @@ describe("the design a carry provisionally leaves", () => {
   });
 
   it("lifts the carried cards above everything, whatever layer the board is on", () => {
-    const shown = carriedDesign(design(), new Map([["api", { x: 96, y: 48 }]]), GRID_STEP);
+    const shown = withCarriedNodes(design(), new Map([["api", { x: 96, y: 48 }]]), GRID_STEP);
     const lifted = shown.layout?.api?.layer;
 
     // `cache` is on layer 4, so a carried card has to clear that and not merely
@@ -135,7 +139,7 @@ describe("the design a carry provisionally leaves", () => {
   });
 
   it("keeps a multi-card carry in the paint order it already had", () => {
-    const shown = carriedDesign(
+    const shown = withCarriedNodes(
       design(),
       new Map([
         ["cache", { x: 0, y: 600 }],
@@ -149,7 +153,7 @@ describe("the design a carry provisionally leaves", () => {
   });
 
   it("puts the landing on the ladder, so nothing jumps when the drop commits", () => {
-    const shown = carriedDesign(design(), new Map([["api", { x: 7, y: 19 }]]), GRID_STEP);
+    const shown = withCarriedNodes(design(), new Map([["api", { x: 7, y: 19 }]]), GRID_STEP);
 
     expect(shown.layout?.api).toMatchObject(snapPoint({ x: 7, y: 19 }, GRID_STEP));
   });
@@ -157,7 +161,9 @@ describe("the design a carry provisionally leaves", () => {
   it("hands back the design itself when nothing is carried", () => {
     const document = design();
 
-    expect(carriedDesign(document, new Map(), GRID_STEP)).toBe(document);
-    expect(carriedDesign(document, new Map([["gone", { x: 0, y: 0 }]]), GRID_STEP)).toBe(document);
+    expect(withCarriedNodes(document, new Map(), GRID_STEP)).toBe(document);
+    expect(withCarriedNodes(document, new Map([["gone", { x: 0, y: 0 }]]), GRID_STEP)).toBe(
+      document,
+    );
   });
 });

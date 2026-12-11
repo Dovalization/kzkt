@@ -22,7 +22,7 @@ import {
   withPendingEnd,
 } from "@/board/edge-preview";
 import { buildCandidatePorts } from "@/board/edge-slots";
-import { carriedDesign, carriedTo } from "@/board/interaction/carry-nodes";
+import { buildLandingPositions, withCarriedNodes } from "@/board/interaction/carry-nodes";
 import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
 import { placeNodeCommands, spliceNodeCommands } from "@/board/interaction/place-node";
 import { attachViewportControls } from "@/board/interaction/viewport-controls";
@@ -129,11 +129,11 @@ const carriedBoard = (
 ): Pick<BoardViewState, "design" | "carry"> => {
   if (gesture.kind !== "move") return { design: document, carry: undefined };
 
-  const landing = carriedTo(gesture, gesture.travel, step);
+  const landing = buildLandingPositions(gesture, gesture.travel, step);
   if (landing.size === 0) return { design: document, carry: undefined };
 
   return {
-    design: carriedDesign(document, landing, step),
+    design: withCarriedNodes(document, landing, step),
     carry: {
       nodeIds: new Set(landing.keys()),
       isRefused: findCrowdings(resolvePositions(document), landing).length > 0,

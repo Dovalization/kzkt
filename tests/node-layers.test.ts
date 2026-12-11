@@ -376,7 +376,7 @@ describe("what one frame of a drag produces", () => {
     new Map(Object.entries(entries));
 
   it("nothing at all for a card already where it is being put", () => {
-    // The common case mid-cell: `carriedTo` returns the same position it read,
+    // The common case mid-cell: `buildLandingPositions` returns the same position it read,
     // and a command that moves a node nowhere is an undo entry for nothing.
     expect(
       nodeDragCommands(
@@ -400,7 +400,7 @@ describe("what one frame of a drag produces", () => {
   });
 
   it("moves the whole selection together, or none of it", () => {
-    // `carriedTo` lands every card or none, so the rigidity is upstream — what
+    // `buildLandingPositions` lands every card or none, so the rigidity is upstream — what
     // this pins is that nothing here splits a landing back up.
     const both = dragTarget(
       design({ ...FLAT, second: { x: 0, y: 0 }, third: { x: GRID_STEP * 4, y: GRID_STEP * 2 } }),

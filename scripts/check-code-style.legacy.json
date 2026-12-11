@@ -363,11 +363,6 @@
     "src/board/brandes-koepf.ts": {
       "separation": 1
     },
-    "src/board/interaction/carry-nodes.ts": {
-      "carriedDesign": 1,
-      "carriedTo": 1,
-      "nudgedTo": 1
-    },
     "src/board/interaction/click-target.ts": {
       "clickOutcome": 1,
       "groupClickOutcome": 1,

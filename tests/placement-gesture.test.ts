@@ -3,7 +3,7 @@ import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { snapPoint } from "@/board/grid";
-import { carriedTo, nudgedTo } from "@/board/interaction/carry-nodes";
+import { buildLandingPositions, buildNudgedPositions } from "@/board/interaction/carry-nodes";
 import { dragTarget, nodeDragCommands } from "@/board/interaction/drag-nodes";
 import { NUDGE } from "@/board/interaction/keyboard-controls";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
@@ -48,7 +48,7 @@ const nudge = (nodeIds: string[], step: { x: number; y: number }, from = design(
 
   return nodeDragCommands(
     target,
-    nudgedTo(settled, nodeIds, { x: step.x * GRID, y: step.y * GRID }),
+    buildNudgedPositions(settled, nodeIds, { x: step.x * GRID, y: step.y * GRID }),
     GRID,
     COMPONENT_REGISTRY,
   );
@@ -67,7 +67,7 @@ const carry = (nodeIds: string[], travel: { x: number; y: number }, from = desig
 
   return nodeDragCommands(
     target,
-    carriedTo({ origins, grabbed }, travel, GRID),
+    buildLandingPositions({ origins, grabbed }, travel, GRID),
     GRID,
     COMPONENT_REGISTRY,
   );

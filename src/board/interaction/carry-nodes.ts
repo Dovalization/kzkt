@@ -62,7 +62,11 @@ export interface Carry {
  * already where they are, so it would dispatch. A carry normalises on its first
  * frame with a real delta, never on the grab.
  */
-export const carriedTo = (carry: Carry, travel: Point, step: SnapStep): Map<string, Point> => {
+export const buildLandingPositions = (
+  carry: Carry,
+  travel: Point,
+  step: SnapStep,
+): Map<string, Point> => {
   const held = carry.origins.get(carry.grabbed);
   if (!held) return new Map();
 
@@ -82,7 +86,7 @@ export const carriedTo = (carry: Carry, travel: Point, step: SnapStep): Map<stri
 /**
  * Where a nudged selection lands: on the ladder, then exactly one step over.
  *
- * A nudge is not a carry and must not borrow one. `carriedTo` derives its delta
+ * A nudge is not a carry and must not borrow one. `buildLandingPositions` derives its delta
  * from how far the grabbed card has travelled, which depends on where in its
  * cell that card started — right for a pointer, wrong for a key, where the
  * answer has to be one step every time whatever the phase.
@@ -91,7 +95,7 @@ export const carriedTo = (carry: Carry, travel: Point, step: SnapStep): Map<stri
  * selection normalises once and then keeps its shape for ever after, rather than
  * converging a little on every press.
  */
-export const nudgedTo = (
+export const buildNudgedPositions = (
   positions: ReadonlyMap<string, Point>,
   nodeIds: readonly string[],
   by: Point,
@@ -123,7 +127,7 @@ export const nudgedTo = (
  * Nothing here reaches a command: the commit is built against the REAL design,
  * so the lift lasts exactly as long as the gesture does.
  */
-export const carriedDesign = (
+export const withCarriedNodes = (
   design: Design,
   landing: ReadonlyMap<string, Point>,
   step: SnapStep,
