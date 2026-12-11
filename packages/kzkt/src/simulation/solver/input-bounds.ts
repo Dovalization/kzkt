@@ -231,6 +231,11 @@ const clampWorkload = (workload: WorkloadInput, record: (field: string) => Note)
   return { ...workload, rps, segments };
 };
 
+export interface ClampedInput {
+  input: SolveInput;
+  boundedValues: BoundedValue[];
+}
+
 /**
  * The design and workload as the solve reads them. A value that is not a finite number falls back
  * to its default, and a value outside the range the solve reads is held to the nearest end of it.
@@ -239,7 +244,7 @@ const clampWorkload = (workload: WorkloadInput, record: (field: string) => Note)
 export const clampSolveInput = (
   input: SolveInput,
   components: ReadonlyMap<string, ComponentDefinition>,
-): { input: SolveInput; boundedValues: BoundedValue[] } => {
+): ClampedInput => {
   const boundedValues: BoundedValue[] = [];
   const buildClampRecorder =
     (subject: FindingSubject | undefined) =>
