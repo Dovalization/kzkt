@@ -159,14 +159,14 @@ drain and the pool wait.
 
 ### Data
 
-| Term               | Standard term | Meaning                                                                                          | In code                           | On screen      | Unit  |
-| ------------------ | ------------- | ------------------------------------------------------------------------------------------------ | --------------------------------- | -------------- | ----- |
-| shard              | Same          | One part of the data of a store, with its own leader and copies                                  | `shardCount`, `hottestShardShare` | "Shards"       | count |
-| replication factor | Same          | The copies of each shard: replicas ÷ shards                                                      | `replicationFactor`               | —              | count |
-| key skew           | Same          | How uneven the keys of a store are, from 0 for even keys to 1                                    | the key `keySkew`                 | "Key skew"     | share |
-| skew penalty       | —             | How many times over an even key would out-serve this one                                         | `skewPenalty`                     | "skew penalty" | ratio |
-| hit rate           | Same          | The share of the reads that a cache answers                                                      | the key `hitRate`                 | "Hit rate"     | share |
-| partition          | Same          | One part of an event stream that one consumer reads in order. A store has shards, not partitions | the key `partitions`              | "Partitions"   | count |
+| Term               | Standard term | Meaning                                                                                          | In code                       | On screen      | Unit  |
+| ------------------ | ------------- | ------------------------------------------------------------------------------------------------ | ----------------------------- | -------------- | ----- |
+| shard              | Same          | One part of the data of a store, with its own leader and copies                                  | `shards`, `hottestShardShare` | "Shards"       | count |
+| replication factor | Same          | The copies of each shard: replicas ÷ shards                                                      | `replicationFactor`           | —              | count |
+| key skew           | Same          | How uneven the keys of a store are, from 0 for even keys to 1                                    | the key `keySkew`             | "Key skew"     | share |
+| skew penalty       | —             | How many times over an even key would out-serve this one                                         | `skewPenalty`                 | "skew penalty" | ratio |
+| hit rate           | Same          | The share of the reads that a cache answers                                                      | the key `hitRate`             | "Hit rate"     | share |
+| partition          | Same          | One part of an event stream that one consumer reads in order. A store has shards, not partitions | the key `partitions`          | "Partitions"   | count |
 
 ### Project terms, and why
 
@@ -250,7 +250,7 @@ each field of an exported type that has none, and the interview of step 4 names 
 
 ### Keys and rule ids that step 6 renames
 
-The product owner decided each one on 2026-12-07. On 2026-12-10, a key that is a term of the field kept its name. One format version renames the keys, and its
+The product owner decided each one on 2026-12-07. On 2026-12-10, a key that is a term of the field kept its name, and `shardCount` became `shards`, as `partitions` and `replicas` are. One format version renames the keys, and its
 migration reads the old keys. A key that only the registry uses changes with the code, and needs
 no migration, for example `shedAbove` and `baseErrorRate`.
 
@@ -261,12 +261,13 @@ no migration, for example `shedAbove` and `baseErrorRate`.
 | `queueDepth`                    | `queueCapacity`                    | A node's params           |
 | `budget`                        | `budgetShare`                      | The retry of an edge      |
 | `openFraction`                  | `openShare`                        | A circuit breaker         |
+| `shardCount`                    | `shards`                           | A node's params           |
 | `datastore.hot-partition`       | `datastore.hot-shard`              | A rule id                 |
 | `breaker.` and each id after it | `circuit-breaker.` and the same id | Rule ids                  |
 
 These keys follow the rules already: `replicas`, `concurrency`, `errorRate`, `hitRate`, `keySkew`,
 `partitions`, `fanout`, `attempts`, `halfOpenProbes`, `timeoutMs`, `networkMs`, `serviceTimeP50Ms`,
-`serviceTimeP99Ms`, `shardCount`, `openMs` and `payloadBytes`. The rule id
+`serviceTimeP99Ms`, `openMs` and `payloadBytes`. The rule id
 `solve.did-not-converge` agrees with the glossary now.
 
 ### What the glossary found

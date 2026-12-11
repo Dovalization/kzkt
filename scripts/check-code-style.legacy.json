@@ -149,7 +149,8 @@
       "holdMs": 1,
       "oneShardCeiling": 1,
       "queueDepth": 1,
-      "rpsPerReplica": 1
+      "rpsPerReplica": 1,
+      "shardCount": 2
     },
     "packages/kzkt/src/simulation/solver/round-facts.ts": {
       "downstream": 1,

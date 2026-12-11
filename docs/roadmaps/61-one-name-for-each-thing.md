@@ -205,6 +205,8 @@ starts each function", and "Two answers meet at one name". The text above stays 
 
 The other nine keys keep their names, because each one is a term of the field. The key `shardCount` keeps its name too.
 
+**Later on 2026-12-10, a sixth key changed.** The product owner renamed `shardCount` to `shards`, as `partitions` and `replicas` are.
+
 **Eight landed names change again.** `STORM_RATIO`, `threadCount`, `nodeErrorShare`,
 `inheritedErrorShare` and `stretchRatio` follow the rule of a term and a unit. `computeTrial`,
 `computeLoadAt` and `computeLoadOn` follow the retirement of `compute`. A rename moves no figure.
