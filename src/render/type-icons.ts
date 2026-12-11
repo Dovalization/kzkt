@@ -80,11 +80,11 @@ const DEFAULT_STROKE_WIDTH = 2;
 
 // A disc leaves far less room than a card face, and a single-weight stroke there read as
 // faint rather than as a shape — measured on `saturated`'s own triangle before it was
-// replaced, the real reason that kept happening. Badge resolvers (`statusBadgeIcon`,
-// `findingIcon`, `asyncIcon`) set this; card-face ones leave it at the default.
+// replaced, the real reason that kept happening. Badge resolvers (`getStatusBadgeIcon`,
+// `getFindingIcon`, `buildAsyncIcon`) set this; card-face ones leave it at the default.
 const BADGE_STROKE_WIDTH = 2.5;
 
-/** The plus in a grown port dot — see `growIcon` for why it is not a hairline. */
+/** The plus in a grown port dot — see `buildGrowIcon` for why it is not a hairline. */
 const GROW_STROKE_WIDTH = 2.75;
 
 export type IconNode = readonly (readonly [string, Record<string, string | number>])[];
@@ -102,7 +102,7 @@ export type IconNode = readonly (readonly [string, Record<string, string | numbe
  * `currentColor` means nothing outside a document either, so the colour is baked in —
  * which is why the cache is keyed on it, and now on stroke width too, as well as the name.
  */
-const paint = (colour: number, strokeWidth: number): string =>
+const buildStrokeAttributes = (colour: number, strokeWidth: number): string =>
   `fill="none" stroke="#${colour.toString(16).padStart(6, "0")}" stroke-width="${strokeWidth.toString()}" stroke-linecap="round" stroke-linejoin="round"`;
 
 const toSvg = (node: IconNode, colour: number, strokeWidth: number): string => {
@@ -113,7 +113,7 @@ const toSvg = (node: IconNode, colour: number, strokeWidth: number): string => {
         .filter(([name]) => name !== "key")
         .map(([name, value]) => `${name}="${String(value)}"`)
         .join(" ");
-      return `<${tag} ${written} ${paint(colour, strokeWidth)} />`;
+      return `<${tag} ${written} ${buildStrokeAttributes(colour, strokeWidth)} />`;
     })
     .join("");
 
@@ -127,7 +127,7 @@ const toSvg = (node: IconNode, colour: number, strokeWidth: number): string => {
 /** Cached so a node that leaves and returns does not reparse its markup. */
 const svgCache = new Map<string, string>();
 
-const iconSvg = (name: string, node: IconNode, colour: number, strokeWidth: number): string => {
+const buildSvg = (name: string, node: IconNode, colour: number, strokeWidth: number): string => {
   const key = `${name}:${colour.toString(16)}:${strokeWidth.toString()}`;
   const cached = svgCache.get(key);
   if (cached !== undefined) return cached;
@@ -227,7 +227,7 @@ export interface ResolvedIcon {
   name: string;
   node: IconNode;
   /**
-   * A theme token, not a resolved colour. `rowIcon` answers a question about
+   * A theme token, not a resolved colour. `getRowIcon` answers a question about
    * a figure -- which glyph, how big -- and that answer is the same with or
    * without a document; resolving here would make it need one, and a card's
    * figure list is decided in `board/`, tested headlessly, long before a
@@ -326,7 +326,7 @@ export const renderIcons = <TSubject extends { id: string }>(
 
     const built =
       pool.get(id)?.graphics ??
-      buildIcon(key, iconSvg(icon.name, icon.node, getThemeColour(icon.colour), strokeWidth));
+      buildIcon(key, buildSvg(icon.name, icon.node, getThemeColour(icon.colour), strokeWidth));
     if (!built) return;
 
     const entry = pool.get(id) ?? { key, graphics: built };
@@ -340,7 +340,7 @@ export const renderIcons = <TSubject extends { id: string }>(
     }
 
     entry.graphics.position.set(centre.x, centre.y);
-    entry.graphics.scale.set(iconScale(radius, icon));
+    entry.graphics.scale.set(getIconScale(radius, icon));
   });
 };
 
@@ -361,7 +361,7 @@ export interface RenderableLike {
  * This used to feed a single corner badge through `badgeIconFor`/`badgeColourFor`, which
  * chose ONE icon for a node by priority — a notable status outranking a bare failure rate.
  * The band is a row now, so nothing has to be chosen: every badge is drawn, and
- * `statusBadgeIcon` resolves one at a time. The priority those two encoded survives as
+ * `getStatusBadgeIcon` resolves one at a time. The priority those two encoded survives as
  * the ORDER `buildStatusBadges` returns, status first because it says why. Exported, see
  * `TYPE_ICON_GEOMETRY`.
  */
@@ -390,7 +390,7 @@ export const BY_STATUS: Partial<Record<NodeStatus, { name: string; node: IconNod
  * `colour` is closed over rather than taken per renderable: what a node IS does
  * not change with how it is doing, so the whole board draws these in one tint.
  */
-export const typeIconResolver =
+export const buildTypeIconResolver =
   (colour: string) =>
   (renderable: RenderableLike): ResolvedIcon | undefined => {
     const { component } = renderable;
@@ -440,7 +440,7 @@ export const FIGURE_ICON: Record<string, IconNode> = {
  *
  * Figures only. It used to resolve a status too, for the status ROW — and that row left for
  * the badge row under the card, so the branch was resolving something no caller could pass.
- * `statusBadgeIcon` is where a status becomes a shape now.
+ * `getStatusBadgeIcon` is where a status becomes a shape now.
  */
 /**
  * Size corrections, per figure.
@@ -464,7 +464,7 @@ const FIGURE_ICON_SCALE: Record<string, number> = { held: 1.15 };
  * the loop needs a live Pixi context to run at all — so inline it was the one
  * step of this that no test could reach.
  */
-export const iconScale = (radius: number, icon: ResolvedIcon): number =>
+export const getIconScale = (radius: number, icon: ResolvedIcon): number =>
   ((radius * 2) / LUCIDE_VIEWBOX) * (icon.scale ?? 1);
 
 /**
@@ -475,7 +475,10 @@ export const iconScale = (radius: number, icon: ResolvedIcon): number =>
  * That is also what keeps the row and the badge under the same card showing one shape
  * for one state: both read this map.
  */
-export const rowIcon = (row: { label: string; status?: NodeStatus }): ResolvedIcon | undefined => {
+export const getRowIcon = (row: {
+  label: string;
+  status?: NodeStatus;
+}): ResolvedIcon | undefined => {
   const taken = row.status === undefined ? undefined : BY_STATUS[row.status];
   if (taken) return { name: taken.name, node: taken.node, colour: "canvas-label-dim" };
 
@@ -493,7 +496,7 @@ export const rowIcon = (row: { label: string; status?: NodeStatus }): ResolvedIc
 
 // Every badge-context icon shares this colour and weight — the disc carries the
 // severity, the icon carries the kind, bolder because a disc needs it to stay legible.
-const badgeIcon = (name: string, node: IconNode): ResolvedIcon => ({
+const buildBadgeIcon = (name: string, node: IconNode): ResolvedIcon => ({
   name,
   node,
   colour: "destructive-foreground",
@@ -508,26 +511,26 @@ const badgeIcon = (name: string, node: IconNode): ResolvedIcon => ({
  * `FIGURE_ICON`, which is the same shape the figure had while it was still a body row —
  * so moving the faults out here changed where they are drawn and not what they look like.
  */
-export const statusBadgeIcon = (badge: {
+export const getStatusBadgeIcon = (badge: {
   label: string;
   status?: NodeStatus;
   isFailing?: boolean;
   severity?: Severity;
 }): ResolvedIcon | undefined => {
-  // The SAME icon an edge's finding disc wears for this severity — see `findingIcon`.
-  if (badge.severity) return findingIcon(badge.severity);
+  // The SAME icon an edge's finding disc wears for this severity — see `getFindingIcon`.
+  if (badge.severity) return getFindingIcon(badge.severity);
 
   if (badge.status) {
     const notable = BY_STATUS[badge.status];
-    if (notable) return badgeIcon(notable.name, notable.node);
+    if (notable) return buildBadgeIcon(notable.name, notable.node);
 
-    // The same icon `findingIcon` draws for `"warn"`: not a rule's graded claim, but still
-    // "something is flagged, no more specific shape for it" — see `findingIcon`.
-    return badge.isFailing ? badgeIcon("x", X as IconNode) : undefined;
+    // The same icon `getFindingIcon` draws for `"warn"`: not a rule's graded claim, but still
+    // "something is flagged, no more specific shape for it" — see `getFindingIcon`.
+    return badge.isFailing ? buildBadgeIcon("x", X as IconNode) : undefined;
   }
 
   const node = FIGURE_ICON[badge.label];
-  return node ? badgeIcon(badge.label, node) : undefined;
+  return node ? buildBadgeIcon(badge.label, node) : undefined;
 };
 
 /**
@@ -541,9 +544,10 @@ export const statusBadgeIcon = (badge: {
  * a flag rather than a fault, since a finding is a claim about the design and not a
  * live reading, which is also why it does not reuse `saturated`'s `ArrowBigDownDash`.
  */
-export const findingIcon = (severity: Severity): ResolvedIcon => {
-  if (severity === "info") return badgeIcon("flag-triangle-right", FlagTriangleRight as IconNode);
-  return badgeIcon("x", X as IconNode);
+export const getFindingIcon = (severity: Severity): ResolvedIcon => {
+  if (severity === "info")
+    return buildBadgeIcon("flag-triangle-right", FlagTriangleRight as IconNode);
+  return buildBadgeIcon("x", X as IconNode);
 };
 
 /**
@@ -558,8 +562,8 @@ export const findingIcon = (severity: Severity): ResolvedIcon => {
  * unwatched, which is closer to what async means than `TimerOff`'s stopped clock was —
  * the request is still running, just not on the caller's own clock.
  */
-export const asyncIcon = (): ResolvedIcon =>
-  badgeIcon("rotate-cw-fading-clock", RotateCwFadingClock as IconNode);
+export const buildAsyncIcon = (): ResolvedIcon =>
+  buildBadgeIcon("rotate-cw-fading-clock", RotateCwFadingClock as IconNode);
 
 /**
  * An async edge the caller WAITS on, which is a different fact from async.
@@ -569,7 +573,8 @@ export const asyncIcon = (): ResolvedIcon =>
  * is. The solver agrees — an awaited edge widens the latency walk exactly as a
  * synchronous one does and can sit on the critical path.
  */
-export const awaitedIcon = (): ResolvedIcon => badgeIcon("hourglass", Hourglass as IconNode);
+export const buildAwaitedIcon = (): ResolvedIcon =>
+  buildBadgeIcon("hourglass", Hourglass as IconNode);
 
 /** Which way each dot's chevron points: away from the card, at what it makes. */
 const GROW_CHEVRON: Record<EdgeSide, Pick<ResolvedIcon, "name" | "node">> = {
@@ -612,7 +617,7 @@ const GROW_CHEVRON: Record<EdgeSide, Pick<ResolvedIcon, "name" | "node">> = {
  * available (`background` is 11.52:1), because a near-black chevron reads as a
  * hole punched in the dot rather than a mark on it.
  */
-export const growIcon = (side: EdgeSide): ResolvedIcon => ({
+export const buildGrowIcon = (side: EdgeSide): ResolvedIcon => ({
   ...GROW_CHEVRON[side],
   colour: "canvas-grid-minor",
   // A shade heavier than a badge's, because this one is knocked OUT of its disc

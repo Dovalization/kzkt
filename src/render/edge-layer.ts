@@ -717,7 +717,7 @@ export interface EdgeBadge {
   kind: EdgeBadgeKind;
   /** The disc's fill. The icon knocked out of it is always `errorGlyph`. */
   colour: number;
-  /** Set only for a `"finding"` entry — `findingIcon` needs it to pick a shape. */
+  /** Set only for a `"finding"` entry — `getFindingIcon` needs it to pick a shape. */
   severity?: Severity;
   /** World space, on the curve. */
   anchor: Point;

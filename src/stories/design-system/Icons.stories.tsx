@@ -1,11 +1,11 @@
 import { Activity, CircleHelp, Eye, Pencil } from "lucide-react";
 
 import {
-  asyncIcon,
+  buildAsyncIcon,
   BY_STATUS,
   FIGURE_ICON,
-  findingIcon,
-  statusBadgeIcon,
+  getFindingIcon,
+  getStatusBadgeIcon,
   TYPE_ICON_GEOMETRY,
 } from "@/render/type-icons";
 import {
@@ -38,8 +38,8 @@ import type { ComponentType, JSX } from "react";
  * host, not a second implementation to keep in step.
  *
  * Pulled from the SAME exports the board itself resolves icons from
- * (`BY_ARCHETYPE`, `BY_STATUS`, `FIGURE_ICON`, `findingIcon`, `asyncIcon`,
- * `statusBadgeIcon`) rather than a hand-copied second list, so this page
+ * (`BY_ARCHETYPE`, `BY_STATUS`, `FIGURE_ICON`, `getFindingIcon`, `buildAsyncIcon`,
+ * `getStatusBadgeIcon`) rather than a hand-copied second list, so this page
  * cannot drift from what actually ships.
  *
  * Badge tiles reproduce the real two-layer look — a coloured disc with the
@@ -161,7 +161,7 @@ function FrameIconTile({
 
 export const AllIcons: Story = {
   render: () => {
-    const failingFallback = statusBadgeIcon({
+    const failingFallback = getStatusBadgeIcon({
       label: "failing",
       status: "healthy",
       isFailing: true,
@@ -194,7 +194,7 @@ export const AllIcons: Story = {
 
         <Section title="Status badges" hint="Knocked out of a disc coloured by STATUS_COLOUR.">
           {Object.keys(BY_STATUS).map((status) => {
-            const icon = statusBadgeIcon({ label: status, status: status as NodeStatus });
+            const icon = getStatusBadgeIcon({ label: status, status: status as NodeStatus });
             if (!icon) return null;
 
             return (
@@ -216,7 +216,7 @@ export const AllIcons: Story = {
             <BadgeTile
               key={severity}
               name={severity}
-              icon={findingIcon(severity)}
+              icon={getFindingIcon(severity)}
               tone={SEVERITY_COLOUR[severity]}
             />
           ))}
@@ -233,7 +233,7 @@ export const AllIcons: Story = {
           title="Edge mode"
           hint="Drawn only when the mode is async — MODE_COLOUR, off the severity ramp."
         >
-          <BadgeTile name="async" icon={asyncIcon()} tone={MODE_COLOUR} />
+          <BadgeTile name="async" icon={buildAsyncIcon()} tone={MODE_COLOUR} />
         </Section>
 
         <Section title="Frame only" hint="Real lucide-react components, never drawn on the canvas.">

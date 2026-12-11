@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { buildStatusBadgeGroups, buildStatusBadges } from "@/board/node-badges";
 import { buildBodyRows } from "@/board/node-figures";
-import { iconScale, rowIcon } from "@/render/type-icons";
+import { getIconScale, getRowIcon } from "@/render/type-icons";
 
 import type { Archetype } from "kzkt/registry/component";
 import type { Finding, NodeState } from "kzkt/simulation/output";
@@ -504,7 +504,7 @@ describe("every row a card can draw", () => {
   it("has an icon, on every archetype", () => {
     const missing = ARCHETYPES.flatMap((archetype) =>
       buildBodyRows(everything, archetype)
-        .filter((row) => rowIcon(row) === undefined)
+        .filter((row) => getRowIcon(row) === undefined)
         .map((row) => `${archetype}: ${row.label}`),
     );
 
@@ -515,7 +515,7 @@ describe("every row a card can draw", () => {
   it("has one for the figures the occupancy case hides", () => {
     const missing = ARCHETYPES.flatMap((archetype) =>
       buildBodyRows(state(), archetype)
-        .filter((row) => rowIcon(row) === undefined)
+        .filter((row) => getRowIcon(row) === undefined)
         .map((row) => `${archetype}: ${row.label}`),
     );
 
@@ -531,24 +531,24 @@ describe("icon sizing", () => {
    * every icon quietly inherits.
    */
   it("nudges held and nothing else", () => {
-    expect(rowIcon({ label: "held" })?.scale).toBeGreaterThan(1);
+    expect(getRowIcon({ label: "held" })?.scale).toBeGreaterThan(1);
 
     ["usage", "p99", "waiting", "replicas", "hit rate", "backlog", "errors", "skew"].forEach(
       (label) => {
-        expect(rowIcon({ label })?.scale).toBeUndefined();
+        expect(getRowIcon({ label })?.scale).toBeUndefined();
       },
     );
   });
 
   /** The correction has to survive the trip into the renderer, not just exist. */
   it("carries the nudge into the size the renderer applies", () => {
-    const held = rowIcon({ label: "held" });
-    const usage = rowIcon({ label: "usage" });
+    const held = getRowIcon({ label: "held" });
+    const usage = getRowIcon({ label: "usage" });
     if (!held || !usage) throw new Error("fixture: both figures have icons");
 
-    expect(iconScale(8, held)).toBeGreaterThan(iconScale(8, usage));
-    expect(iconScale(8, held)).toBeCloseTo(iconScale(8, usage) * 1.15, 10);
+    expect(getIconScale(8, held)).toBeGreaterThan(getIconScale(8, usage));
+    expect(getIconScale(8, held)).toBeCloseTo(getIconScale(8, usage) * 1.15, 10);
     // Radius still does the work; the correction only multiplies it.
-    expect(iconScale(16, usage)).toBeCloseTo(iconScale(8, usage) * 2, 10);
+    expect(getIconScale(16, usage)).toBeCloseTo(getIconScale(8, usage) * 2, 10);
   });
 });

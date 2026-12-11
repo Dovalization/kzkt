@@ -44,15 +44,15 @@ import { type Held, HELD_CARD_ID, markHeld, toHeldCard } from "./held-card";
 import { getNodeName, type NodeLabels, renderLabels } from "./node-labels";
 import { getThemeColour, waitForTheme } from "./theme";
 import {
-  asyncIcon,
-  awaitedIcon,
-  findingIcon,
-  growIcon,
+  buildAsyncIcon,
+  buildAwaitedIcon,
+  buildGrowIcon,
+  buildTypeIconResolver,
+  getFindingIcon,
+  getRowIcon,
+  getStatusBadgeIcon,
   type PooledIcon,
   renderIcons,
-  rowIcon,
-  statusBadgeIcon,
-  typeIconResolver,
 } from "./type-icons";
 
 import type { EdgeBadgeKind } from "@/board/edge-badges";
@@ -761,7 +761,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * the one mark on a card that says what the node IS, and that is worth most at the
      * distance where the figures are gone.
      */
-    const typeIcon = typeIconResolver("canvas-field");
+    const typeIcon = buildTypeIconResolver("canvas-field");
     renderIcons(nodeStage, iconPool, renderables, (renderable) => {
       const icon = typeIcon(renderable);
       return icon
@@ -801,7 +801,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       // says how bad, and the shapes inside it say which three things.
       return groups.flatMap((group, groupIndex) =>
         group.badges.flatMap((badge, indexInGroup) => {
-          const icon = statusBadgeIcon(badge);
+          const icon = getStatusBadgeIcon(badge);
           if (!icon) return [];
 
           return [
@@ -843,10 +843,10 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
           slot: badge.kind,
           icon:
             badge.kind === "finding"
-              ? findingIcon(badge.severity ?? "info")
+              ? getFindingIcon(badge.severity ?? "info")
               : badge.kind === "awaited"
-                ? awaitedIcon()
-                : asyncIcon(),
+                ? buildAwaitedIcon()
+                : buildAsyncIcon(),
           centre: projector.project(badge.anchor),
           radius: Math.max(2.5, EDGE_BADGE_RADIUS * 0.6 * projector.getScaleAt(badge.anchor)),
         },
@@ -887,7 +887,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       ({ at, focus, side }) => [
         {
           slot: "grow",
-          icon: growIcon(side),
+          icon: buildGrowIcon(side),
           centre: projector.project(at),
           /*
            * A fraction of the GROWN dot, on the same curve its radius takes —
@@ -931,7 +931,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         renderable.waitedOn && getNodeName(renderable.waitedOn),
       ).flatMap((row, index) => {
         const slot = layout.rows[index];
-        const icon = rowIcon(row);
+        const icon = getRowIcon(row);
         if (!slot || !icon) return [];
 
         return [

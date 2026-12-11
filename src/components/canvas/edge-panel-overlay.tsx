@@ -198,7 +198,7 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
       {modeMark !== undefined && edge.mode === "async" && (
         <Verdict
           tone={MODE_COLOUR}
-          // The same icons `asyncIcon` and `awaitedIcon` draw on the board.
+          // The same icons `buildAsyncIcon` and `buildAwaitedIcon` draw on the board.
           icon={
             modeMark === "awaited" ? (
               <Hourglass aria-hidden className="size-4" />

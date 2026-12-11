@@ -274,7 +274,7 @@ export interface CardRow {
   /**
    * Set on a row the status has taken; every other row resolves its mark from `label`.
    *
-   * It is what `rowIcon` keys on to draw the status glyph instead of the figure's, and
+   * It is what `getRowIcon` keys on to draw the status glyph instead of the figure's, and
    * what `node-labels` keys the value's colour on — so the word, the mark and the colour
    * are one decision rather than three predicates that have to agree.
    */

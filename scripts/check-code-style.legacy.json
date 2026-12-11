@@ -611,19 +611,6 @@
       "dashSide": 1,
       "renderableNodes": 1
     },
-    "src/render/type-icons.ts": {
-      "asyncIcon": 1,
-      "awaitedIcon": 1,
-      "badgeIcon": 1,
-      "findingIcon": 1,
-      "growIcon": 1,
-      "iconScale": 1,
-      "iconSvg": 1,
-      "paint": 1,
-      "rowIcon": 1,
-      "statusBadgeIcon": 1,
-      "typeIconResolver": 1
-    },
     "src/scenario/storage/attempt.ts": {
       "attemptFilesystem": 1,
       "attemptPath": 1

@@ -125,7 +125,7 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
  * The ICON is per badge even though the colour is per group, matching the discs: the run
  * says how bad, and the shapes inside it say which things. `badge`'s own fields — label,
  * status, isFailing, severity — are exactly what `StatusIcon` resolves a shape from, the same
- * fields `statusBadgeIcon` reads on the Pixi side; passed straight through rather than
+ * fields `getStatusBadgeIcon` reads on the Pixi side; passed straight through rather than
  * re-derived, so the panel cannot show a different shape from the disc that raised it.
  */
 function StackedBadge({ badge, tone }: StackedBadgeProps) {
