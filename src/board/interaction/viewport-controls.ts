@@ -19,7 +19,7 @@ import {
   toScreenRect,
 } from "@/board/picking";
 import { createProjector, type Point } from "@/board/projection";
-import { routeAfterRelease } from "@/board/release-route";
+import { getRouteAfterRelease } from "@/board/release-route";
 import {
   EMPTY_SELECTION,
   getCandidateNode,
@@ -814,7 +814,7 @@ export function attachViewportControls({
      * landed on — so nothing chosen for the old card survives a re-point. Dropped back
      * on the port it came from, the answer is nothing, and nothing is written.
      */
-    const route = routeAfterRelease(document, components, {
+    const route = getRouteAfterRelease(document, components, {
       edge: { ...edge, [gesture.end]: { node: targetNode } },
       end: gesture.end,
       onto: {

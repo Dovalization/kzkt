@@ -1,7 +1,7 @@
 import { arrangeByFlow } from "@/board/arrange";
 import { documentEdgeAnchors } from "@/board/edge-anchors";
 import { movesTo } from "@/board/interaction/move-command";
-import { sameRoute } from "@/board/release-route";
+import { isSameRoute } from "@/board/release-route";
 
 import type { SnapStep } from "@/board/grid";
 import type { Point } from "@/board/projection";
@@ -33,7 +33,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  *
  * **An arranged board arranged again dispatches nothing.** The layout lands on the
  * ladder, so the second pass computes the positions and the sides the first applied,
- * and `movesTo` and `sameRoute` skip what is already there.
+ * and `movesTo` and `isSameRoute` skip what is already there.
  */
 export const arrangeCommands = (
   design: Design,
@@ -92,7 +92,7 @@ export const arrangeCommands = (
       ...(inside(edge.to.node) ? { to: { side: attachment.toSide } } : {}),
     };
     const current = design.routes?.[edge.id];
-    return current && sameRoute(current, next)
+    return current && isSameRoute(current, next)
       ? []
       : [{ op: "setEdgeRoute", edgeId: edge.id, route: next }];
   });

@@ -1,7 +1,7 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { routeAfterRelease } from "@/board/release-route";
+import { getRouteAfterRelease } from "@/board/release-route";
 
 import type { Design, Edge } from "kzkt/design/design";
 
@@ -40,7 +40,7 @@ const edge = (to = "b"): Edge => ({
 
 describe("the end that was released", () => {
   it("is the user's when it landed on a dot", () => {
-    const route = routeAfterRelease(board(), REGISTRY, {
+    const route = getRouteAfterRelease(board(), REGISTRY, {
       edge: edge(),
       end: "to",
       onto: { side: "top", slot: 4 },
@@ -50,13 +50,13 @@ describe("the end that was released", () => {
   });
 
   it("is the board's when it landed on a face, at the side that faces the other card", () => {
-    const route = routeAfterRelease(board(), REGISTRY, { edge: edge(), end: "to", onto: {} });
+    const route = getRouteAfterRelease(board(), REGISTRY, { edge: edge(), end: "to", onto: {} });
 
     expect(route?.to).toEqual({ side: "left" });
   });
 
   it("is the board's at a stated side when the drop named a side and no port", () => {
-    const route = routeAfterRelease(board(), REGISTRY, {
+    const route = getRouteAfterRelease(board(), REGISTRY, {
       edge: edge(),
       end: "to",
       onto: { side: "bottom" },
@@ -67,7 +67,7 @@ describe("the end that was released", () => {
 
   it("forgets what was chosen for the old card when the end moves to a new one", () => {
     // `c` sits below `a`, so the board's pick for an end landing on its face is the top.
-    const route = routeAfterRelease(
+    const route = getRouteAfterRelease(
       board({ e: { from: { side: "right" }, to: { side: "left", slot: 0 } } }),
       REGISTRY,
       { edge: edge("c"), end: "to", onto: {} },
@@ -83,7 +83,7 @@ describe("everything else on the edge", () => {
   };
 
   it("keeps the other end's port exactly as the document has it", () => {
-    const route = routeAfterRelease(board(pinnedAndBent), REGISTRY, {
+    const route = getRouteAfterRelease(board(pinnedAndBent), REGISTRY, {
       edge: edge(),
       end: "to",
       onto: { side: "top", slot: 2 },
@@ -93,7 +93,7 @@ describe("everything else on the edge", () => {
   });
 
   it("keeps the bend", () => {
-    const route = routeAfterRelease(board(pinnedAndBent), REGISTRY, {
+    const route = getRouteAfterRelease(board(pinnedAndBent), REGISTRY, {
       edge: edge(),
       end: "to",
       onto: { side: "top", slot: 2 },
@@ -105,7 +105,7 @@ describe("everything else on the edge", () => {
 
 describe("a drop that changes nothing", () => {
   it("writes nothing when the end is put back on the port it came from", () => {
-    const route = routeAfterRelease(
+    const route = getRouteAfterRelease(
       board({ e: { from: { side: "right" }, to: { side: "left", slot: 1 } } }),
       REGISTRY,
       { edge: edge(), end: "to", onto: { side: "left", slot: 1 } },
@@ -115,7 +115,7 @@ describe("a drop that changes nothing", () => {
   });
 
   it("writes nothing when a board's end is dropped on the face of its own card", () => {
-    const route = routeAfterRelease(
+    const route = getRouteAfterRelease(
       board({ e: { from: { side: "right" }, to: { side: "left" } } }),
       REGISTRY,
       { edge: edge(), end: "to", onto: {} },
@@ -125,7 +125,7 @@ describe("a drop that changes nothing", () => {
   });
 
   it("hands a pinned end to the board when it is dropped on the face of its own card", () => {
-    const route = routeAfterRelease(
+    const route = getRouteAfterRelease(
       board({ e: { from: { side: "right" }, to: { side: "left", slot: 4 } } }),
       REGISTRY,
       { edge: edge(), end: "to", onto: {} },
@@ -144,7 +144,7 @@ describe("a new edge", () => {
       mode: "sync",
       fanout: 1,
     };
-    const route = routeAfterRelease(board(), REGISTRY, { edge: fresh, end: "from", onto: {} });
+    const route = getRouteAfterRelease(board(), REGISTRY, { edge: fresh, end: "from", onto: {} });
 
     expect(route?.from).toEqual({ side: "bottom" });
   });

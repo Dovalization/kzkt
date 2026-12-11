@@ -3,7 +3,7 @@ import { snapPoint } from "@/board/grid";
 import { moveTo } from "@/board/interaction/move-command";
 import { stored } from "@/board/interaction/route-commands";
 import { resolvePositions } from "@/board/layout";
-import { sameRoute } from "@/board/release-route";
+import { isSameRoute } from "@/board/release-route";
 
 import type { Point } from "@/board/projection";
 import type { Design, Edge, EdgeRoute } from "kzkt/design/design";
@@ -171,7 +171,7 @@ const movedRoutes = (
         next[end] = { side: end === "from" ? attachment.fromSide : attachment.toSide };
     });
 
-    return sameRoute(route, next) ? [] : [stored(edge.id, next)];
+    return isSameRoute(route, next) ? [] : [stored(edge.id, next)];
   });
 };
 

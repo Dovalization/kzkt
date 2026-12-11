@@ -617,14 +617,6 @@
       "distanceForZoom": 1,
       "roundTripError": 1
     },
-    "src/board/release-route.ts": {
-      "provisional": 1,
-      "routeAfterRelease": 1,
-      "routeForNewEdge": 1,
-      "sameEnd": 1,
-      "samePoints": 1,
-      "sameRoute": 1
-    },
     "src/board/side-geometry.ts": {
       "alignedSlots": 1,
       "away": 1,
@@ -1144,7 +1136,7 @@
       "statusWord": 1
     },
     "src/board/release-route.ts": {
-      "provisional": 1
+      "withProvisionalRoute": 1
     },
     "src/components/canvas/board-context-menu.tsx": {
       "BoardContextMenu": 1

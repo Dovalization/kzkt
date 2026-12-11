@@ -9,7 +9,7 @@ import { nodeBounds } from "@/board/node-geometry";
 import { candidateReach, pickAt } from "@/board/picking";
 import { getTargetScale, setTargetScale } from "@/board/pointer-targets";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
-import { routeAfterRelease } from "@/board/release-route";
+import { getRouteAfterRelease } from "@/board/release-route";
 import { alignedSlots } from "@/board/side-geometry";
 
 import type { EndpointLookup } from "@/board/edge-anchors";
@@ -181,7 +181,7 @@ describe("what a drop writes", () => {
     const edge = document.edges[0];
     if (!edge) throw new Error("the fixture lost its edge");
 
-    return routeAfterRelease(document, REGISTRY, { edge, end: "from", onto });
+    return getRouteAfterRelease(document, REGISTRY, { edge, end: "from", onto });
   };
 
   it("names the port when the drop landed on one", () => {

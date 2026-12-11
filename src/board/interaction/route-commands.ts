@@ -1,5 +1,5 @@
 import { documentEdgeAnchors } from "@/board/edge-anchors";
-import { sameRoute } from "@/board/release-route";
+import { isSameRoute } from "@/board/release-route";
 
 import type { Design, EdgeRoute } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
@@ -54,7 +54,7 @@ export const resetEdgeRoute = (
 
   const route: EdgeRoute = { from: { side: attachment.fromSide }, to: { side: attachment.toSide } };
   const current = design.routes?.[edgeId];
-  if (current && sameRoute(current, route)) return undefined;
+  if (current && isSameRoute(current, route)) return undefined;
 
   return { command: { op: "setEdgeRoute", edgeId, route }, label: "reset the route" };
 };

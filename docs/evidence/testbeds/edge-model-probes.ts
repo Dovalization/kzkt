@@ -20,7 +20,7 @@ import { alignedSlots } from "@/board/side-geometry";
 import { resolvePositions } from "@/board/layout";
 import { nodeDragCommands, dragTarget } from "@/board/interaction/drag-nodes";
 import { connectCommands } from "@/board/interaction/connect-edge";
-import { routeAfterRelease } from "@/board/release-route";
+import { getRouteAfterRelease } from "@/board/release-route";
 import { spliceNodeCommands } from "@/board/interaction/place-node";
 import { flowThrough } from "@/board/edge-geometry";
 import { components } from "@/components/canvas/registry";
@@ -115,7 +115,11 @@ console.log("\n== P3. re-point an end onto another card's FACE: old side/slot/vi
     edgeId: "e",
     patch: { to: { node: "c" } },
   }).design;
-  const route = routeAfterRelease(d, components, { edge: patched.edges[0]!, end: "to", onto: {} });
+  const route = getRouteAfterRelease(d, components, {
+    edge: patched.edges[0]!,
+    end: "to",
+    onto: {},
+  });
   const after = route
     ? applyCommand(patched, { op: "setEdgeRoute", edgeId: "e", route }).design
     : patched;
@@ -221,7 +225,7 @@ console.log("\n== P8. fixEdgeSide keeps a stale via when the side changes ==");
     layout: { a: { x: 0, y: 0 }, b: { x: 400, y: 0 } },
     routes: { e: { from: { side: "right" }, to: { side: "left" }, via: [{ x: 200, y: 150 }] } },
   });
-  const route = routeAfterRelease(d, components, {
+  const route = getRouteAfterRelease(d, components, {
     edge: d.edges[0]!,
     end: "to",
     onto: { side: "top", slot: 2 },

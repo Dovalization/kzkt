@@ -4,7 +4,7 @@ import { withSpliceRoom } from "@/board/clearance";
 import { handsOver, newEdgeMode } from "@/board/interaction/connect-edge";
 import { dragTarget, nodeDragCommands } from "@/board/interaction/drag-nodes";
 import { resolvePositions } from "@/board/layout";
-import { routeAfterRelease } from "@/board/release-route";
+import { getRouteAfterRelease } from "@/board/release-route";
 
 import type { SnapStep } from "@/board/grid";
 import type { EdgeSide } from "@/board/picking";
@@ -268,12 +268,12 @@ export function spliceNodeCommands({
 
     const nearRoute: EdgeRoute = { ...design.routes?.[edgeId] };
     delete nearRoute.via;
-    const near = routeAfterRelease(
+    const near = getRouteAfterRelease(
       { ...spliced, routes: { ...spliced.routes, [edgeId]: nearRoute } },
       components,
       { edge: nearEdge, end: "to", onto: through ? { side: through.enters } : {} },
     );
-    const far = routeAfterRelease(
+    const far = getRouteAfterRelease(
       {
         ...spliced,
         routes: {

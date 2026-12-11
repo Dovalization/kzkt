@@ -1,7 +1,7 @@
 import { documentEdgeAnchors } from "@/board/edge-anchors";
 import { edgePath } from "@/board/edge-geometry";
 import { hitNodeId, pickAt } from "@/board/picking";
-import { routeAfterRelease, routeForNewEdge } from "@/board/release-route";
+import { getRouteAfterRelease, getRouteForNewEdge } from "@/board/release-route";
 
 import type { Point, Projector } from "@/board/projection";
 import type { Design, Edge, EdgeRoute, EdgeSide } from "kzkt/design/design";
@@ -57,7 +57,7 @@ export interface PendingEnd {
    * the side the drag started from, and the release did not: a new edge pulled from a
    * top dot was previewed leaving by the top and landed leaving by the facing side, and
    * an end being re-pointed had its far end's port re-derived for the whole drag. The
-   * route comes from `routeAfterRelease` now, the same call the release makes.
+   * route comes from `getRouteAfterRelease` now, the same call the release makes.
    */
   anchor: { node: string; port: string | undefined };
   /**
@@ -111,7 +111,7 @@ export const designWithPendingEnd = (
   /*
    * The route the release will write, from the one function that decides it.
    *
-   * Over a card, that is `routeAfterRelease` with the dot or the face the end is over.
+   * Over a card, that is `getRouteAfterRelease` with the dot or the face the end is over.
    * Over open board there is no card to choose a side from, so the held end is simply
    * left to the router — its entry removed — and everything else on the edge, the far
    * end's port included, stays exactly as the document has it.
@@ -129,8 +129,8 @@ export const designWithPendingEnd = (
     landing === undefined
       ? floated
       : moved
-        ? (routeAfterRelease(design, components, { edge, end, onto: landing }) ?? current)
-        : (routeForNewEdge(design, components, edge, landing) ?? current);
+        ? (getRouteAfterRelease(design, components, { edge, end, onto: landing }) ?? current)
+        : (getRouteForNewEdge(design, components, edge, landing) ?? current);
   const routes = { ...design.routes };
   if (route.from === undefined && route.to === undefined && route.via === undefined) {
     delete routes[edge.id];

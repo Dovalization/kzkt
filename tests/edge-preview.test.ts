@@ -5,7 +5,7 @@ import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { designWithPendingEnd, PENDING_EDGE, previewRoute } from "@/board/edge-preview";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
-import { routeAfterRelease, routeForNewEdge } from "@/board/release-route";
+import { getRouteAfterRelease, getRouteForNewEdge } from "@/board/release-route";
 
 import type { EndpointLookup } from "@/board/edge-anchors";
 import type { Point } from "@/board/projection";
@@ -158,7 +158,7 @@ describe("what the preview shows is what the release writes", () => {
       anchor: { node: "a", port: undefined },
       onto: { node: "b" },
     });
-    const released = routeForNewEdge(
+    const released = getRouteForNewEdge(
       document,
       REGISTRY,
       { id: PENDING_EDGE, from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 },
@@ -189,7 +189,7 @@ describe("what the preview shows is what the release writes", () => {
       anchor: { node: "a", port: undefined },
       onto: { node: "c" },
     });
-    const released = routeAfterRelease(document, REGISTRY, {
+    const released = getRouteAfterRelease(document, REGISTRY, {
       edge: { ...edge, to: { node: "c" } },
       end: "to",
       onto: {},

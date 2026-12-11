@@ -1,4 +1,4 @@
-import { routeForNewEdge } from "@/board/release-route";
+import { getRouteForNewEdge } from "@/board/release-route";
 
 import type { EdgeSide } from "@/board/picking";
 import type { Design, Edge } from "kzkt/design/design";
@@ -80,7 +80,7 @@ export const connectedEdge = ({ edgeId, from, to, source, target }: Connection):
 /**
  * A new edge, and the route it is born with.
  *
- * ADR-039's sentence, applied to both ends through `routeAfterRelease`. The end that was
+ * ADR-039's sentence, applied to both ends through `getRouteAfterRelease`. The end that was
  * released is the user's when it landed on a dot and the board's when it landed on a
  * face. The end the drag started from is the board's — the side it was PULLED from is
  * not a decision, which 51.2 measured (a top or bottom pull loses its side on 80% of
@@ -99,7 +99,7 @@ export function connectCommands(
 ): Command[] {
   const { edgeId, to } = connection;
   const edge = connectedEdge(connection);
-  const route = routeForNewEdge(design, components, edge, {
+  const route = getRouteForNewEdge(design, components, edge, {
     ...(to.side === undefined ? {} : { side: to.side }),
     ...(to.slot === undefined ? {} : { slot: to.slot }),
   });

@@ -31,10 +31,10 @@ export interface Landing {
   onto: { side?: EdgeSide; slot?: number };
 }
 
-const sameEnd = (one: EdgeRoute["from"], other: EdgeRoute["from"]): boolean =>
+const isSameEnd = (one: EdgeRoute["from"], other: EdgeRoute["from"]): boolean =>
   one?.side === other?.side && one?.slot === other?.slot;
 
-const samePoints = (
+const isSamePoints = (
   one: readonly { x: number; y: number }[],
   other: readonly { x: number; y: number }[],
 ) =>
@@ -42,13 +42,13 @@ const samePoints = (
   one.every((point, index) => point.x === other[index]?.x && point.y === other[index]?.y);
 
 /** Whether two routes say the same thing: the same sides, the same ports, the same bends. */
-export const sameRoute = (one: EdgeRoute, other: EdgeRoute): boolean =>
-  sameEnd(one.from, other.from) &&
-  sameEnd(one.to, other.to) &&
-  samePoints(one.via ?? [], other.via ?? []);
+export const isSameRoute = (one: EdgeRoute, other: EdgeRoute): boolean =>
+  isSameEnd(one.from, other.from) &&
+  isSameEnd(one.to, other.to) &&
+  isSamePoints(one.via ?? [], other.via ?? []);
 
 /** The design with this edge in place and the landed end left to the router. */
-const provisional = (design: Design, edge: Edge, route: EdgeRoute): Design => {
+const withProvisionalRoute = (design: Design, edge: Edge, route: EdgeRoute): Design => {
   const isKnown = design.edges.some((each) => each.id === edge.id);
   const routes = { ...design.routes };
   if (route.from === undefined && route.to === undefined && route.via === undefined) {
@@ -72,7 +72,7 @@ const provisional = (design: Design, edge: Edge, route: EdgeRoute): Design => {
  * Nothing rather than the unchanged route, so an abandoned gesture writes nothing — an
  * end dropped back on the port it came from leaves the document as it found it.
  */
-export const routeAfterRelease = (
+export const getRouteAfterRelease = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   { edge, end, onto }: Landing,
@@ -86,9 +86,10 @@ export const routeAfterRelease = (
       return onto.slot === undefined ? { side: onto.side } : { side: onto.side, slot: onto.slot };
     }
 
-    const attachment = documentEdgeAnchors(provisional(design, edge, floated), components).get(
-      edge.id,
-    );
+    const attachment = documentEdgeAnchors(
+      withProvisionalRoute(design, edge, floated),
+      components,
+    ).get(edge.id);
     if (!attachment) return undefined;
 
     return { side: end === "from" ? attachment.fromSide : attachment.toSide };
@@ -96,7 +97,7 @@ export const routeAfterRelease = (
 
   const next: EdgeRoute = { ...floated, ...(landed ? { [end]: landed } : {}) };
 
-  return sameRoute(current, next) ? undefined : next;
+  return isSameRoute(current, next) ? undefined : next;
 };
 
 /**
@@ -107,18 +108,20 @@ export const routeAfterRelease = (
  * a hand can make. The board chooses it with the far end already settled, so the two
  * ends agree with each other. `connectCommands` writes this and the preview draws it.
  */
-export const routeForNewEdge = (
+export const getRouteForNewEdge = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   edge: Edge,
   onto: Landing["onto"],
 ): EdgeRoute | undefined => {
-  const arriving = routeAfterRelease(design, components, { edge, end: "to", onto });
+  const arriving = getRouteAfterRelease(design, components, { edge, end: "to", onto });
   const withArriving: Design = {
     ...design,
     edges: [...design.edges.filter((each) => each.id !== edge.id), edge],
     routes: { ...design.routes, [edge.id]: arriving ?? {} },
   };
 
-  return routeAfterRelease(withArriving, components, { edge, end: "from", onto: {} }) ?? arriving;
+  return (
+    getRouteAfterRelease(withArriving, components, { edge, end: "from", onto: {} }) ?? arriving
+  );
 };
