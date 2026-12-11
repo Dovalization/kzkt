@@ -73,7 +73,7 @@ export const evaluateRules = (rules: readonly Rule[], context: RuleContext): Fin
  * worked around here. A rule that stops firing is the harder failure to notice,
  * which is exactly why it fails at build.
  */
-const notSuppressed = (findings: readonly Finding[], rules: readonly Rule[]): Finding[] => {
+const findReportedFindings = (findings: readonly Finding[], rules: readonly Rule[]): Finding[] => {
   const fired = new Set(findings.map((finding) => finding.ruleId));
 
   const yieldsTo = new Map(
@@ -96,7 +96,7 @@ const notSuppressed = (findings: readonly Finding[], rules: readonly Rule[]): Fi
  * one naming a single edge more likely to be a detail of it. It is a heuristic,
  * not a truth, and it is the only ranking signal available that is not severity.
  */
-const byRank = (left: Finding, right: Finding): number =>
+const compareByRank = (left: Finding, right: Finding): number =>
   SEVERITY_RANK[right.severity] - SEVERITY_RANK[left.severity] ||
   right.subjects.length - left.subjects.length ||
   (left.ruleId < right.ruleId ? -1 : left.ruleId > right.ruleId ? 1 : 0);
@@ -111,9 +111,10 @@ const byRank = (left: Finding, right: Finding): number =>
  * and this project's lib is ES2022 on purpose.
  */
 export const collectFindings = (rules: readonly Rule[], context: RuleContext): Finding[] =>
-  notSuppressed([...context.solution.findings, ...evaluateRules(rules, context)], rules).sort(
-    byRank,
-  );
+  findReportedFindings(
+    [...context.solution.findings, ...evaluateRules(rules, context)],
+    rules,
+  ).sort(compareByRank);
 
 /**
  * The one finding to show on each subject, for a surface with room for one mark.
@@ -132,7 +133,7 @@ export const collectFindings = (rules: readonly Rule[], context: RuleContext): F
  * and was identical but for one string, which is the point at which a copy stops
  * being cheaper than an argument.
  */
-export const worstFindingBySubject = (
+export const buildWorstFindingBySubject = (
   ranked: readonly Finding[],
   kind: FindingSubject["kind"],
 ): ReadonlyMap<string, Finding> =>

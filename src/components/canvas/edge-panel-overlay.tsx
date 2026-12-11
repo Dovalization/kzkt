@@ -3,7 +3,7 @@
 import { type ReactNode, type RefObject } from "react";
 
 import { getEdge } from "kzkt/design/lookup";
-import { worstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
+import { buildWorstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 import { toWriteSegmentIds } from "kzkt/simulation/workload";
 import { Eye, Hourglass, Pencil, RotateCwFadingClock } from "lucide-react";
 
@@ -157,7 +157,7 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
    * the finding's severity for exactly that reason, so the merge had to keep
    * both halves rather than only the one this side already had.
    */
-  const finding = worstFindingBySubject(findings, "edge").get(subject.edgeId);
+  const finding = buildWorstFindingBySubject(findings, "edge").get(subject.edgeId);
   const tone =
     finding === undefined
       ? TRACK_COLOUR[worst]

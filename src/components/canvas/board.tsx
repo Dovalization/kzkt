@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 
 import { getEdge, getNode } from "kzkt/design/lookup";
 import { findCriticalPathEdgeIds } from "kzkt/simulation/critical-path";
-import { worstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
+import { buildWorstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 import { toSourceNodeIds, toWriteSegmentIds } from "kzkt/simulation/workload";
 
 import { fitCamera, zoomCamera } from "@/board/camera";
@@ -437,7 +437,7 @@ export function Board() {
    * its own idea of which finding is worst would be a second ranking, and the
    * panel's is the one that exists.
    */
-  const edgeFindings = useMemo(() => worstFindingBySubject(findings, "edge"), [findings]);
+  const edgeFindings = useMemo(() => buildWorstFindingBySubject(findings, "edge"), [findings]);
 
   /**
    * The worst finding naming each NODE, for the badge row under its card.
@@ -446,7 +446,7 @@ export function Board() {
    * its order is what makes a slot mean a mark, and the renderer, the pointer
    * and the tooltip all have to be reading one list.
    */
-  const nodeFindings = useMemo(() => worstFindingBySubject(findings, "node"), [findings]);
+  const nodeFindings = useMemo(() => buildWorstFindingBySubject(findings, "node"), [findings]);
 
   /**
    * The marks each edge draws, resolved ONCE and handed to both the renderer and

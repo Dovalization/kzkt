@@ -2,7 +2,7 @@
 
 import { type RefObject } from "react";
 
-import { worstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
+import { buildWorstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 
 import { type StatusBadge, statusBadgeGroups } from "@/board/node-badges";
 import { BADGE_LEVEL_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
@@ -79,7 +79,7 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
   const state = solution.nodes[hovered.id];
   // The same list the discs were drawn from, finding and all — the row is packed,
   // so an index means nothing unless both sides agree about what leads it.
-  const finding = worstFindingBySubject(findings, "node").get(hovered.id);
+  const finding = buildWorstFindingBySubject(findings, "node").get(hovered.id);
   const group = statusBadgeGroups(state, finding)[hovered.index];
 
   // The row is packed, so an index that resolved a moment ago can resolve to nothing

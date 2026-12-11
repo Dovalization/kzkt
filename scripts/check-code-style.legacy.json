@@ -341,11 +341,6 @@
       "validateRule": 1,
       "validateScenario": 1
     },
-    "packages/kzkt/src/simulation/rules/findings-pipeline.ts": {
-      "byRank": 1,
-      "notSuppressed": 1,
-      "worstFindingBySubject": 1
-    },
     "packages/kzkt/src/simulation/rules/matcher.ts": {
       "edgesWhere": 1,
       "nodesWhere": 1

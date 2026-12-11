@@ -2,10 +2,10 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 import { checkSupersession } from "kzkt/registry/validate";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import {
+  buildWorstFindingBySubject,
   collectFindings,
   compareFindings,
   evaluateRules,
-  worstFindingBySubject,
 } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
@@ -342,7 +342,7 @@ describe("worstFindingBySubject", () => {
   });
 
   it("keeps the first finding naming an edge, not the last", () => {
-    const byEdge = worstFindingBySubject(
+    const byEdge = buildWorstFindingBySubject(
       [finding("worst", "error", ["a"]), finding("milder", "warn", ["a"])],
       "edge",
     );
@@ -351,7 +351,7 @@ describe("worstFindingBySubject", () => {
   });
 
   it("puts one finding on every edge it names", () => {
-    const byEdge = worstFindingBySubject([finding("broad", "warn", ["a", "b", "c"])], "edge");
+    const byEdge = buildWorstFindingBySubject([finding("broad", "warn", ["a", "b", "c"])], "edge");
 
     expect([...byEdge.keys()].sort()).toEqual(["a", "b", "c"]);
   });
@@ -365,7 +365,7 @@ describe("worstFindingBySubject", () => {
       ],
     };
 
-    expect([...worstFindingBySubject([mixed], "edge").keys()]).toEqual(["a"]);
+    expect([...buildWorstFindingBySubject([mixed], "edge").keys()]).toEqual(["a"]);
   });
 
   it("agrees with the panel's own order", () => {
@@ -380,7 +380,7 @@ describe("worstFindingBySubject", () => {
       ],
       contextAt(1),
     );
-    const byEdge = worstFindingBySubject(ranked, "edge");
+    const byEdge = buildWorstFindingBySubject(ranked, "edge");
     expect(byEdge.size).toBeGreaterThan(0);
 
     byEdge.forEach((worst, edgeId) => {
