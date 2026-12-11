@@ -432,14 +432,6 @@
       "smallestClearingCapacity": 1,
       "upperBound": 1
     },
-    "packages/kzkt/src/design/kubernetes-import/edges.ts": {
-      "envValues": 1,
-      "hostPattern": 1,
-      "podLabels": 1,
-      "selectorMatches": 1,
-      "workloadsForService": 1,
-      "workloadsFrontedBy": 1
-    },
     "packages/kzkt/src/design/kubernetes-import/import-manifests.ts": {
       "directedEdges": 1,
       "exposedWorkloads": 1,

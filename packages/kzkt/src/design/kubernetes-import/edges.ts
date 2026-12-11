@@ -19,7 +19,7 @@ export interface InferredWorkloadEdge {
   to: K8sWorkloadResource;
 }
 
-const podLabels = (workload: K8sWorkloadResource): Record<string, string> =>
+const getPodLabels = (workload: K8sWorkloadResource): Record<string, string> =>
   workload.spec.template.metadata?.labels ?? {};
 
 /**
@@ -27,7 +27,7 @@ const podLabels = (workload: K8sWorkloadResource): Record<string, string> =>
  * An empty or absent selector matches NOTHING rather than everything by vacuous
  * truth — a headless Service with externally-managed endpoints, say.
  */
-const selectorMatches = (
+const isSelectorMatching = (
   selector: Record<string, string> | undefined,
   labels: Record<string, string>,
 ): boolean => {
@@ -35,18 +35,18 @@ const selectorMatches = (
   return entries.length > 0 && entries.every(([key, value]) => labels[key] === value);
 };
 
-const workloadsFrontedBy = (
+const findWorkloadsFrontedBy = (
   service: K8sServiceResource,
   workloads: readonly K8sWorkloadResource[],
 ): K8sWorkloadResource[] =>
-  workloads.filter((workload) => selectorMatches(service.spec.selector, podLabels(workload)));
+  workloads.filter((workload) => isSelectorMatching(service.spec.selector, getPodLabels(workload)));
 
 /**
  * The same resolution `inferEdges` uses, reachable by a Service's name — which
  * is what an `Ingress` rule's backend gives. A name matching no Service
  * resolves to nothing.
  */
-export const workloadsForService = (
+export const findWorkloadsFor = (
   serviceName: string,
   resources: readonly K8sResource[],
 ): K8sWorkloadResource[] => {
@@ -56,7 +56,7 @@ export const workloadsForService = (
   );
   if (!service) return [];
 
-  return workloadsFrontedBy(service, resources.filter(isK8sWorkload));
+  return findWorkloadsFrontedBy(service, resources.filter(isK8sWorkload));
 };
 
 /**
@@ -67,12 +67,12 @@ export const workloadsForService = (
  * follow `//`, `@`, `=` or a separator, and the value must end there or go on
  * with a port, a dot, a path or a separator. Phase 57, decision 11.
  */
-const hostPattern = (serviceName: string): RegExp => {
+const buildHostPattern = (serviceName: string): RegExp => {
   const literal = serviceName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`(?:^|//|[@=,;\\s])${literal}(?=$|[:./,;\\s])`);
 };
 
-const envValues = (workload: K8sWorkloadResource): string[] =>
+const getEnvValues = (workload: K8sWorkloadResource): string[] =>
   workload.spec.template.spec.containers.flatMap((container) =>
     (container.env ?? []).flatMap((variable) => (variable.value ? [variable.value] : [])),
   );
@@ -94,13 +94,13 @@ export const inferEdges = (resources: readonly K8sResource[]): InferredWorkloadE
   const edges: InferredWorkloadEdge[] = [];
 
   services.forEach((service) => {
-    const fronted = workloadsFrontedBy(service, workloads);
+    const fronted = findWorkloadsFrontedBy(service, workloads);
     if (fronted.length === 0) return;
 
-    const namesService = hostPattern(service.metadata.name);
+    const namesService = buildHostPattern(service.metadata.name);
 
     workloads.forEach((caller) => {
-      const hasServiceReference = envValues(caller).some((value) => namesService.test(value));
+      const hasServiceReference = getEnvValues(caller).some((value) => namesService.test(value));
       if (!hasServiceReference) return;
 
       fronted.forEach((toWorkload) => {

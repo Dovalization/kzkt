@@ -2,7 +2,7 @@ import { highestHoldingRate } from "kzkt/simulation/traffic-sweep";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 
 import { findWorkloadComponent } from "./component-mapping";
-import { inferEdges, workloadsForService } from "./edges";
+import { findWorkloadsFor, inferEdges } from "./edges";
 import { isK8sWorkload, readManifests } from "./manifest";
 
 import type { WorkloadComponent } from "./component-mapping";
@@ -71,7 +71,7 @@ const isExposedService = (resource: K8sResource): resource is K8sServiceResource
  */
 const exposedWorkloads = (resources: readonly K8sResource[]): K8sWorkloadResource[] => {
   const viaIngress = ingressBackendServiceNames(resources).flatMap((name) =>
-    workloadsForService(name, resources),
+    findWorkloadsFor(name, resources),
   );
   if (viaIngress.length > 0) return [...new Set(viaIngress)];
 
@@ -79,7 +79,7 @@ const exposedWorkloads = (resources: readonly K8sResource[]): K8sWorkloadResourc
     ...new Set(
       resources
         .filter(isExposedService)
-        .flatMap((service) => workloadsForService(service.metadata.name, resources)),
+        .flatMap((service) => findWorkloadsFor(service.metadata.name, resources)),
     ),
   ];
 };
