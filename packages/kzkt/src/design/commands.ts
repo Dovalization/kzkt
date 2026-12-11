@@ -55,7 +55,7 @@ const withGroups = (design: Design, groups: Group[]): Design => {
 const writeLayout = (design: Design, nodeId: string, hint: LayoutHint): Design =>
   withLayout(design, { ...design.layout, [nodeId]: hint });
 
-const eraseLayout = (design: Design, nodeId: string): Design =>
+const withoutLayoutHint = (design: Design, nodeId: string): Design =>
   withLayout(
     design,
     Object.fromEntries(Object.entries(design.layout ?? {}).filter(([key]) => key !== nodeId)),
@@ -130,7 +130,7 @@ const removeNode = (design: Design, command: CommandWithOp<"removeNode">): Comma
   ];
 
   return {
-    design: eraseLayout(eraseRoutes(withoutNode, orphanedIds), command.nodeId),
+    design: withoutLayoutHint(eraseRoutes(withoutNode, orphanedIds), command.nodeId),
     inverse: { op: "batch", label: `restored ${command.nodeId}`, commands: restore },
     dirty: dirtySet({
       // The nodes at the far end of each cascaded edge repaint too — their
@@ -577,7 +577,7 @@ const unsetLayout = (design: Design, command: CommandWithOp<"unsetLayout">): Com
   const previous = design.layout?.[command.nodeId];
 
   return {
-    design: eraseLayout(design, command.nodeId),
+    design: withoutLayoutHint(design, command.nodeId),
     dirty: dirtySet({ nodes: new Set([command.nodeId]) }),
     inverse: previous
       ? { op: "move", nodeId: command.nodeId, to: previous }

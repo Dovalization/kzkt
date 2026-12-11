@@ -406,9 +406,6 @@
       "ansi": 1,
       "plain": 1
     },
-    "packages/kzkt/src/design/commands.ts": {
-      "eraseLayout": 1
-    },
     "packages/kzkt/src/design/diff.ts": {
       "addedIds": 1,
       "byId": 1,
