@@ -33,7 +33,7 @@ import { insideSelectionBracket, selectionAfterRightClick } from "./context-targ
 import { boardCursor, hoveredAt } from "./hover-target";
 import { nodeCarrying } from "./node-carrying";
 import { segmentDragging } from "./segment-drag";
-import { cameraAfterWheel } from "./wheel-camera";
+import { buildCameraAfterWheel } from "./wheel-camera";
 
 import type { ClickTarget } from "./click-target";
 import type { EdgeBadgeKind } from "@/board/edge-badges";
@@ -953,7 +953,7 @@ export function attachViewportControls({
 
     const { camera, setCamera } = interaction.getState();
     setCamera(
-      cameraAfterWheel(camera, projector(), screenSize(), {
+      buildCameraAfterWheel(camera, projector(), screenSize(), {
         deltaX: event.deltaX,
         deltaY: event.deltaY,
         isZoom: event.ctrlKey || event.metaKey,

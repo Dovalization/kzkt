@@ -437,9 +437,6 @@
       "solution": 1,
       "stepReplicas": 1
     },
-    "src/board/interaction/wheel-camera.ts": {
-      "cameraAfterWheel": 1
-    },
     "src/board/node-figures.ts": {
       "description": 1
     },

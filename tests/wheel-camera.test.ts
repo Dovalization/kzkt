@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { getWheelZoomFactor } from "@/board/camera";
-import { cameraAfterWheel } from "@/board/interaction/wheel-camera";
+import { buildCameraAfterWheel } from "@/board/interaction/wheel-camera";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
 
 import type { WheelInput } from "@/board/interaction/wheel-camera";
@@ -20,7 +20,7 @@ const SCREEN = { width: 800, height: 600 };
 const CENTRE = { x: SCREEN.width / 2, y: SCREEN.height / 2 };
 
 const afterWheel = (wheel: Partial<WheelInput>, camera: Camera = DEFAULT_CAMERA): Camera =>
-  cameraAfterWheel(camera, createProjector(camera, SCREEN), SCREEN, {
+  buildCameraAfterWheel(camera, createProjector(camera, SCREEN), SCREEN, {
     deltaX: 0,
     deltaY: 0,
     isZoom: false,

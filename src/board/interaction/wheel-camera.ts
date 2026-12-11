@@ -23,7 +23,7 @@ export interface WheelInput {
   at: Point;
 }
 
-export const cameraAfterWheel = (
+export const buildCameraAfterWheel = (
   camera: Camera,
   projector: Projector,
   size: { width: number; height: number },
