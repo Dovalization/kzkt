@@ -23,7 +23,7 @@ import type { Point, WorldRect } from "./projection";
  * _(2026-09-08)_. The crest is a 58-unit disc centred on the card's top edge, rising 34
  * above it, where the label band sat at 8 to 26 — so they wanted the same space and the
  * crest won. The name moved INSIDE the card, below the crest's dip
- * (`node-geometry.ts`'s `getNamePoint`), and the type icon was simply deleted: the crest
+ * (`node-geometry.ts`'s `getLabelPoint`), and the type icon was simply deleted: the crest
  * says what kind of thing this is, and two type marks on one node is the restatement the
  * errors row came out of the body to avoid.
  *

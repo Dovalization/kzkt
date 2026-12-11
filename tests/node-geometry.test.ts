@@ -18,8 +18,8 @@ import {
   CREST_RISE,
   getCardBounds,
   getCrestCentre,
+  getLabelPoint,
   getMeterReadingPoint,
-  getNamePoint,
   getRectCentre,
   getStackCount,
   getUtilisationBarBounds,
@@ -85,9 +85,9 @@ describe("the card", () => {
     // the card grew 144 -> 168 to buy.
     const node = getCardBounds(AT);
 
-    expect(getNamePoint(AT).y).toBeLessThan(node.maxY);
-    expect(getNamePoint(AT).y).toBeLessThan(getCrestCentre(AT).y - CREST.radius / 2);
-    expect(getNamePoint(AT).x).toBeGreaterThan(node.minX);
+    expect(getLabelPoint(AT).y).toBeLessThan(node.maxY);
+    expect(getLabelPoint(AT).y).toBeLessThan(getCrestCentre(AT).y - CREST.radius / 2);
+    expect(getLabelPoint(AT).x).toBeGreaterThan(node.minX);
   });
 
   it("counts the crest as part of the node for picking", () => {

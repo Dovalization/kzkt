@@ -357,7 +357,6 @@
       "groupSizes": 3
     },
     "src/board/node-geometry.ts": {
-      "getNamePoint": 1,
       "NAME_WIDTH": 1
     },
     "src/board/picking.ts": {

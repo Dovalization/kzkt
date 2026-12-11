@@ -480,7 +480,7 @@ export const BODY_GLYPH_RADIUS = BODY.glyphRadius;
  * Below the dip by construction: the crest occupies `crestClearance` measured down from
  * the top edge, and this band starts where that one ends.
  */
-export const getNamePoint = (position: Point): Point => {
+export const getLabelPoint = (position: Point): Point => {
   const card = getCardBounds(position);
 
   return {

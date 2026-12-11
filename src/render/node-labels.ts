@@ -2,7 +2,7 @@ import { Text } from "pixi.js";
 
 import { type DetailTier, drawsFigures } from "@/board/detail-tier";
 import { buildBodyRows, ROWS } from "@/board/node-figures";
-import { getNamePoint } from "@/board/node-geometry";
+import { getLabelPoint } from "@/board/node-geometry";
 import {
   buildCardBodyLayout,
   buildStepperLayout,
@@ -211,14 +211,14 @@ export const renderLabels = (
       getTexts(labels).forEach((text) => {
         text.visible = false;
       });
-      place(labels.name, getNamePoint(position), getNodeName(renderable));
+      place(labels.name, getLabelPoint(position), getNodeName(renderable));
       return;
     }
 
     // Outside the card, so it has no width budget and needs no measuring — the
     // ellipsise machinery this replaced existed only because the name had to stop short
     // of the count, and the count is not up here any more.
-    place(labels.name, getNamePoint(position), getNodeName(renderable));
+    place(labels.name, getLabelPoint(position), getNodeName(renderable));
 
     // Between the plates, in row zero. Centred on a FIXED-width slot rather than fitted
     // to its text, so `×9` becoming `×10` does not shift the plate beside it.
