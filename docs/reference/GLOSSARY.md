@@ -218,7 +218,7 @@ drain and the pool wait.
 | "held", on the node face                                                                                             | "in flight"                                                                   | 6    |
 | "throughput headroom", in `MODEL.md`                                                                                 | "spare capacity"                                                              | 6    |
 | `copiesPerShard`                                                                                                     | `replicationFactor`                                                           | 4    |
-| `nodeFailureRate`, `inheritedFailureRate`                                                                            | `nodeErrorRate`, `inheritedErrorRate`                                         | 4    |
+| `nodeFailureRate`, `inheritedFailureRate`, `nodeErrorShare`, `inheritedErrorShare`                                   | `nodeErrorRate`, `inheritedErrorRate`                                         | 4    |
 | `failureBySegment`                                                                                                   | `errorRateByRequestClass`                                                     | 4    |
 | `nodeRate`, `inheritedRate`, in `ErrorBreakdown`                                                                     | `nodeErrorRate`, `inheritedErrorRate`                                         | 6    |
 | `attemptBudget`                                                                                                      | `attempts`                                                                    | 5    |

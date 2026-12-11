@@ -139,7 +139,7 @@ export interface WalkResult {
 export interface CycleSeed {
   callWaitP99Ms: number;
   callWaitP50Ms: number;
-  inheritedErrorShare: number;
+  inheritedErrorRate: number;
   breakerRejectedRate: number;
 }
 
@@ -585,7 +585,7 @@ export function walkNode(
   if (cached) return cached;
 
   const terms = nodeRoundTerms(round, nodeId);
-  const { entry, stretchRatio, drainMs, bufferDrainMs, isFull, nodeErrorShare } = terms;
+  const { entry, stretchRatio, drainMs, bufferDrainMs, isFull, nodeErrorRate } = terms;
 
   /*
    * The service time for THIS segment, which is the node's default unless the
@@ -616,7 +616,7 @@ export function walkNode(
     const seed = round.previous?.get(nodeId)?.get(segmentId);
     const callWaitP99Ms = seed?.callWaitP99Ms ?? 0;
     const callWaitP50Ms = seed?.callWaitP50Ms ?? 0;
-    const inheritedRate = seed?.inheritedErrorShare ?? 0;
+    const inheritedRate = seed?.inheritedErrorRate ?? 0;
     const latency = computeLatencyWithPoolWait(
       nodeP50 + callWaitP50Ms,
       nodeP99 + callWaitP99Ms,
@@ -632,9 +632,9 @@ export function walkNode(
       },
       latencyP50Ms: latency.p50Ms,
       callWaitP50Ms,
-      failureRate: combineFailures(nodeErrorShare, inheritedRate),
+      failureRate: combineFailures(nodeErrorRate, inheritedRate),
       failureBreakdown: {
-        nodeRate: nodeErrorShare,
+        nodeRate: nodeErrorRate,
         inheritedRate,
         breakerRejectedRate: seed?.breakerRejectedRate ?? 0,
       },
@@ -701,8 +701,8 @@ export function walkNode(
   });
 
   // Nested rather than spread directly, so `failureBreakdown` and `failureRate` cannot drift.
-  const inheritedErrorShare = combineFailures(...residuals);
-  const failureRate = combineFailures(nodeErrorShare, inheritedErrorShare);
+  const inheritedErrorRate = combineFailures(...residuals);
+  const failureRate = combineFailures(nodeErrorRate, inheritedErrorRate);
   const hasEnteredCycle = enteredCycle;
 
   const walkResult: WalkResult = {
@@ -716,8 +716,8 @@ export function walkNode(
     callWaitP50Ms,
     failureRate,
     failureBreakdown: {
-      nodeRate: nodeErrorShare,
-      inheritedRate: inheritedErrorShare,
+      nodeRate: nodeErrorRate,
+      inheritedRate: inheritedErrorRate,
       breakerRejectedRate: combineFailures(...breakerResiduals),
     },
     enteredCycle: hasEnteredCycle,
