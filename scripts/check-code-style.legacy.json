@@ -288,9 +288,6 @@
     "packages/kzkt/src/simulation/traffic-sweep.ts": {
       "atTrafficFactor": 1,
       "TRAFFIC_STEP": 1
-    },
-    "src/git-provider/provenance.ts": {
-      "migratedFrom": 1
     }
   },
   "CS018": {

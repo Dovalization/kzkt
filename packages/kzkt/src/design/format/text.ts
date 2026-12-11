@@ -36,12 +36,12 @@ export interface ParsedDocument<T> {
    * longer what was parsed. A line number that is sometimes wrong is worse than
    * none: a user who follows one to the wrong field stops trusting all of
    * them and has no way to tell which kind they are looking at. The two absences
-   * are correlated on purpose — this is missing exactly when `migratedFrom` is
+   * are correlated on purpose — this is missing exactly when `migratedFromSchemaVersion` is
    * present, which is how a report knows to annotate at file level and say so.
    */
   positions: PositionMap | undefined;
   /** The version the file declared, when that was not the current one. */
-  migratedFrom: number | undefined;
+  migratedFromSchemaVersion: number | undefined;
 }
 
 /** `lineWidth: 0` disables folding, which is a formatting decision a writer must not make. */
@@ -173,8 +173,10 @@ export const parseVersionedText = <T>(
   return {
     document: result.data,
     positions:
-      migrated.migratedFrom === undefined ? buildPositionsIn(parsed, lineCounter) : undefined,
-    migratedFrom: migrated.migratedFrom,
+      migrated.migratedFromSchemaVersion === undefined
+        ? buildPositionsIn(parsed, lineCounter)
+        : undefined,
+    migratedFromSchemaVersion: migrated.migratedFromSchemaVersion,
   };
 };
 

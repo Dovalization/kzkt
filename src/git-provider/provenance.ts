@@ -26,7 +26,7 @@ export interface Provenance {
    */
   writtenBy: string | undefined;
   /** The version the file declared, when this build had to migrate it. */
-  migratedFrom: number | undefined;
+  migratedFromSchemaVersion: number | undefined;
 }
 
 /** How this build identifies itself in a file it migrates. */
@@ -57,4 +57,5 @@ export const getForeignWriter = (writtenBy: string | undefined): string | undefi
  * file is unusual" has told nobody which.
  */
 export const isNoteworthy = (provenance: Provenance): boolean =>
-  getForeignWriter(provenance.writtenBy) !== undefined || provenance.migratedFrom !== undefined;
+  getForeignWriter(provenance.writtenBy) !== undefined ||
+  provenance.migratedFromSchemaVersion !== undefined;

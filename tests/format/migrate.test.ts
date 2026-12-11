@@ -105,7 +105,7 @@ describe("a document at an older version", () => {
   it("migrates, and says that it did", () => {
     const result = migrateToLatest(grewATitle, { schema: "sdc/design@1", nodes: {} });
 
-    expect(result.migratedFrom).toBe(1);
+    expect(result.migratedFromSchemaVersion).toBe(1);
     expect(result.value).toEqual({
       schema: "sdc/design@2",
       nodes: {},
@@ -118,14 +118,14 @@ describe("a document at an older version", () => {
 
     expect(result.value["stepped"]).toEqual(["one", "two"]);
     expect(result.value["schema"]).toBe("sdc/design@3");
-    expect(result.migratedFrom).toBe(1);
+    expect(result.migratedFromSchemaVersion).toBe(1);
   });
 
   it("is not touched, and reports nothing, when it is already current", () => {
     const input = { schema: "sdc/design@2", title: "Current" };
     const result = migrateToLatest(grewATitle, input);
 
-    expect(result.migratedFrom).toBeUndefined();
+    expect(result.migratedFromSchemaVersion).toBeUndefined();
     expect(result.value).toBe(input);
   });
 });
@@ -184,7 +184,7 @@ describe("what a migrated document loses", () => {
   it("keeps its positions when it was not migrated", () => {
     const parsed = parseDesignText(toDesignText(toDesignDocument(MAXIMAL)));
 
-    expect(parsed.migratedFrom).toBeUndefined();
+    expect(parsed.migratedFromSchemaVersion).toBeUndefined();
     expect(parsed.positions?.get("title")).toBeDefined();
   });
 
@@ -200,7 +200,7 @@ describe("what a migrated document loses", () => {
       ["schema: sdc/design@2", "title: Old but fine", "nodes: {}", "edges: {}", ""].join("\n"),
     );
 
-    expect(parsed.migratedFrom).toBeUndefined();
+    expect(parsed.migratedFromSchemaVersion).toBeUndefined();
     expect(parsed.positions?.get("title")).toEqual({ line: 2, column: 1 });
   });
 
@@ -211,7 +211,7 @@ describe("what a migrated document loses", () => {
   it("loses them the moment a migration rewrites what they described", () => {
     const parsed = readAtOne();
 
-    expect(parsed.migratedFrom).toBe(1);
+    expect(parsed.migratedFromSchemaVersion).toBe(1);
     expect(parsed.positions).toBeUndefined();
   });
 
@@ -252,7 +252,7 @@ describe("@3 → @4, the first step since @1 that moves something", () => {
       ),
     );
 
-    expect(parsed.migratedFrom).toBe(3);
+    expect(parsed.migratedFromSchemaVersion).toBe(3);
     expect(parsed.document.nodes["api"]?.params).toEqual({ serviceTimeP50Ms: 40 });
   });
 
@@ -312,7 +312,7 @@ describe("@3 → @4, the first step since @1 that moves something", () => {
       atThree(["    component: compute.app_server", "    replicas: 3"].join("\n")),
     );
 
-    expect(parsed.migratedFrom).toBeUndefined();
+    expect(parsed.migratedFromSchemaVersion).toBeUndefined();
     expect(parsed.positions?.get("title")).toEqual({ line: 2, column: 1 });
   });
 });

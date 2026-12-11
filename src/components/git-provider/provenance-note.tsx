@@ -44,8 +44,8 @@ export function ProvenanceNote({ provenance }: ProvenanceNoteProps) {
   return (
     <span className="flex items-center gap-2">
       {writer && <Badge variant="outline">Written by {writer}</Badge>}
-      {provenance.migratedFrom !== undefined && (
-        <Badge variant="outline">Migrated from v{provenance.migratedFrom}</Badge>
+      {provenance.migratedFromSchemaVersion !== undefined && (
+        <Badge variant="outline">Migrated from v{provenance.migratedFromSchemaVersion}</Badge>
       )}
     </span>
   );

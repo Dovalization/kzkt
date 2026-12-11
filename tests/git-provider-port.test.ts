@@ -192,7 +192,9 @@ describe("what a file says about where it came from", () => {
     // FORMAT §5.2 forbids stamping `writtenBy` on an ordinary write —
     // otherwise every design in a repository is dirtied on every upgrade. So
     // absence is normal and a badge on every design would be one nobody reads.
-    expect(isNoteworthy({ writtenBy: undefined, migratedFrom: undefined })).toBe(false);
+    expect(isNoteworthy({ writtenBy: undefined, migratedFromSchemaVersion: undefined })).toBe(
+      false,
+    );
   });
 
   it("does not call a previous version of ourselves foreign", () => {
@@ -207,15 +209,15 @@ describe("what a file says about where it came from", () => {
     // Which tool is the question a user actually has: it decides whether to
     // trust the file's conformance to FORMAT.
     expect(getForeignWriter("some-other-tool@2.0.0")).toBe("some-other-tool@2.0.0");
-    expect(isNoteworthy({ writtenBy: "some-other-tool@2.0.0", migratedFrom: undefined })).toBe(
-      true,
-    );
+    expect(
+      isNoteworthy({ writtenBy: "some-other-tool@2.0.0", migratedFromSchemaVersion: undefined }),
+    ).toBe(true);
   });
 
   it("keeps a migration separate from a foreign writer", () => {
     // Two different questions. Another tool having migrated it asks whether
     // that tool agrees with the spec; this build having migrated it asks
     // whether the repository is holding an old schema.
-    expect(isNoteworthy({ writtenBy: undefined, migratedFrom: 0 })).toBe(true);
+    expect(isNoteworthy({ writtenBy: undefined, migratedFromSchemaVersion: 0 })).toBe(true);
   });
 });

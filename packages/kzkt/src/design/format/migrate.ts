@@ -6,7 +6,7 @@ import { FormatError, UnsupportedVersionError } from "./errors";
  * Files in this format live in repositories that outlive the build that wrote
  * them, so FORMAT §8's four rules are the ones that keep an old file
  * readable and a new one from being read wrongly. Three of them are here; the
- * fourth — that a migration is never silent — is the `migratedFrom` this
+ * fourth — that a migration is never silent — is the `migratedFromSchemaVersion` this
  * returns, which the parser turns into a missing position map (§8.4) and an app
  * can turn into an offer to write the file back.
  *
@@ -176,7 +176,7 @@ export const getOldestReadableVersion = (schema: VersionedSchema): number =>
 export interface MigrationResult {
   value: Record<string, unknown>;
   /** The version the file declared, and absent when that was already current. */
-  migratedFrom: number | undefined;
+  migratedFromSchemaVersion: number | undefined;
 }
 
 const SCHEMA_LINE = /^sdc\/([a-z]+)@(0|[1-9][0-9]*)$/;
@@ -274,6 +274,6 @@ export function migrateToLatest(schema: VersionedSchema, input: unknown): Migrat
    */
   const hasMoved = value !== input;
   return from === schema.latest || !hasMoved
-    ? { value, migratedFrom: undefined }
-    : { value: { ...value, schema: here }, migratedFrom: from };
+    ? { value, migratedFromSchemaVersion: undefined }
+    : { value: { ...value, schema: here }, migratedFromSchemaVersion: from };
 }

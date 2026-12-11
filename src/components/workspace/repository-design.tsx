@@ -181,7 +181,7 @@ export function RepositoryDesign({
           <ProvenanceNote
             provenance={{
               writtenBy: parsed.document.meta?.writtenBy,
-              migratedFrom: parsed.migratedFrom,
+              migratedFromSchemaVersion: parsed.migratedFromSchemaVersion,
             }}
           />
         ),

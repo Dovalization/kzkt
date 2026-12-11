@@ -146,7 +146,12 @@ export const readSource = (
       };
     }
 
-    return { kind: "read", design, workload, migrated: parsed.migratedFrom !== undefined };
+    return {
+      kind: "read",
+      design,
+      workload,
+      migrated: parsed.migratedFromSchemaVersion !== undefined,
+    };
   } catch (error) {
     return toRefusal(error);
   }
