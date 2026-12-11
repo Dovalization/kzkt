@@ -66,8 +66,7 @@ export const fullQueueWaitMsIn = (
   const round = toRoundWalk(designIndex, state);
   const terms = nodeRoundTerms(round, nodeId);
   return (
-    terms.drainMs +
-    poolWaitMs(terms.threadCount, terms.serviceRps, meanHoldMs(round, nodeId, terms))
+    terms.drainMs + poolWaitMs(terms.threads, terms.serviceRps, meanHoldMs(round, nodeId, terms))
   );
 };
 
@@ -97,7 +96,7 @@ export const meanHolds = (
 
 /** What a request in a full node holds a thread for: its mean hold, and the wait for a thread. */
 export interface CeilingTerms {
-  threadCount: number;
+  threads: number;
   meanHoldMs: number;
   poolWaitMs: number;
 }
@@ -117,9 +116,9 @@ export const ceilingTerms = (
       return [
         nodeId,
         {
-          threadCount: terms.threadCount,
+          threads: terms.threads,
           meanHoldMs: meanHold,
-          poolWaitMs: poolWaitMs(terms.threadCount, terms.serviceRps, meanHold),
+          poolWaitMs: poolWaitMs(terms.threads, terms.serviceRps, meanHold),
         },
       ];
     }),

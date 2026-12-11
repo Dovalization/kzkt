@@ -194,12 +194,12 @@ const poolsWithRoom = (
       const entry = designIndex.nodes.get(nodeId);
       const holdMs = holds[index] ?? 0;
       if (!entry || holdMs <= 0) return true;
-      const threadCount =
+      const threads =
         entry.resolved.concurrency *
         scaledReplicas(entry.node, entry.resolved, totalRateAt(rateState.offered, nodeId));
 
       return (
-        (threadCount / (holdMs / 1000)) * (1 - CERTAINTY_MARGIN) >=
+        (threads / (holdMs / 1000)) * (1 - CERTAINTY_MARGIN) >=
         totalRateAt(rateState.served, nodeId)
       );
     }),
@@ -462,7 +462,7 @@ function solveCeilings(
       return undefined;
     }
 
-    const threadCount =
+    const threads =
       entry.resolved.concurrency * scaledReplicas(entry.node, entry.resolved, offeredTotal);
     const waits: { on?: string[] } = {};
     const poolExcess = (poolThreads: number, holdMs: number, rps: number): number =>
@@ -487,10 +487,10 @@ function solveCeilings(
         nodeId,
         ...open.pending.map((callee) => callee.nodeId),
       ]);
-      const excess = poolExcess(threadCount, holdMs, servedRps);
+      const excess = poolExcess(threads, holdMs, servedRps);
       const hasTightCallee = open.pending.some(
         (callee, index) =>
-          poolExcess(callee.threadCount, openHolds[index] ?? 0, callee.ask) <
+          poolExcess(callee.threads, openHolds[index] ?? 0, callee.ask) <
           VERIFY_MARGIN * callee.ask,
       );
       /**
@@ -522,7 +522,7 @@ function solveCeilings(
           return (
             here !== undefined &&
             here.ask >= (callee.ask / (1 - STEP_MARGIN)) * (1 - SAME_RATE) &&
-            poolExcess(here.threadCount, here.holdMs, here.ask) >= 0
+            poolExcess(here.threads, here.holdMs, here.ask) >= 0
           );
         });
       };
@@ -547,7 +547,7 @@ function solveCeilings(
       const [exactHoldMs = 0] = meanHolds(designIndex, exact, [nodeId]);
       return {
         trialRps: servedRps,
-        excess: poolExcess(threadCount, exactHoldMs, servedRps),
+        excess: poolExcess(threads, exactHoldMs, servedRps),
         switches: exact.switches,
       };
     };
@@ -766,7 +766,7 @@ const UNKNOWN = "unknown";
 interface OpenCallee {
   nodeId: string;
   ask: number;
-  threadCount: number;
+  threads: number;
 }
 
 interface TrialRequest {
@@ -816,7 +816,7 @@ const trialState = (
       pending.push({
         nodeId: calleeId,
         ask: rateServedTotal,
-        threadCount:
+        threads:
           entry.resolved.concurrency * scaledReplicas(entry.node, entry.resolved, offeredTotal),
       });
     }

@@ -431,7 +431,7 @@ const ceilingDerivation = ({
       ? "ceiling = threads ÷ (meanHold + poolWait)"
       : "ceiling = threads ÷ meanHold",
     terms: [
-      { label: "threads", value: terms.threadCount, unit: "count" },
+      { label: "threads", value: terms.threads, unit: "count" },
       { label: "meanHold", value: terms.meanHoldMs, unit: "ms" },
       ...(hasPoolWait
         ? [

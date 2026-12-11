@@ -10,7 +10,7 @@ import type { Edge } from "kzkt/design/design";
 /** A caller of a node held at its step, as one pass of the round left it. */
 export interface StepCaller {
   nodeId: string;
-  threadCount: number;
+  threads: number;
   /** Its mean hold with the node it shares just below the step. */
   holdMs: number;
   /** The calls it makes to the shared node for each request it serves. */
@@ -26,12 +26,12 @@ const BISECTION_ROUNDS = 100;
 const servedAtWait = (caller: StepCaller, waitMs: number): number => {
   const { network } = caller;
   const poolRps = network
-    ? (caller.threadCount / network.threadCount) *
+    ? (caller.threads / network.threadCount) *
       computeClosedNetworkRps({
         ...network,
         callWaitMeanMs: network.callWaitMeanMs + caller.callsPerRequest * waitMs,
       })
-    : (caller.threadCount * 1000) / (caller.holdMs + caller.callsPerRequest * waitMs);
+    : (caller.threads * 1000) / (caller.holdMs + caller.callsPerRequest * waitMs);
   return Math.min(caller.demandRps, poolRps);
 };
 
@@ -190,7 +190,7 @@ export const sharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
       return [
         {
           nodeId,
-          threadCount: pass.threadsAt(nodeId),
+          threads: pass.threadsAt(nodeId),
           holdMs: holds[index] ?? 0,
           callsPerRequest: (loads[index] ?? 0) / servedRps,
           demandRps,
