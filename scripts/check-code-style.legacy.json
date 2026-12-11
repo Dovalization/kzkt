@@ -471,7 +471,6 @@
     },
     "packages/kzkt/src/simulation/solver/edge.ts": {
       "attemptWeightedTimeoutRate": 1,
-      "breakerOpenFraction": 1,
       "criticalEdges": 1,
       "criticalKey": 1,
       "edgeContribution": 1,

@@ -205,7 +205,7 @@ export function attenuateResidual(residual: number, fallback: Edge["fallback"]):
 }
 
 /** `0` when no breaker is declared or no fraction was asserted on it. */
-export const breakerOpenFraction = (edge: Edge): number => edge.circuitBreaker?.openFraction ?? 0;
+export const getBreakerOpenShare = (edge: Edge): number => edge.circuitBreaker?.openFraction ?? 0;
 
 // ── What fraction of a source's load takes this edge ──────────────
 
@@ -297,7 +297,7 @@ export function edgeContribution(
   const fanout = forSegmentOr<number>(edge.fanout, segmentId, 1);
   const share = forSegmentOr<number>(edge.share, segmentId, 1);
 
-  return servedFromSource * forwarded * fanout * share * (1 - breakerOpenFraction(edge));
+  return servedFromSource * forwarded * fanout * share * (1 - getBreakerOpenShare(edge));
 }
 
 // ── What one call across this edge costs ───────────────────────────
@@ -437,7 +437,7 @@ export const edgeWaitByQuantile = (
   const timeoutMs = forSegment<number>(edge.timeoutMs, segmentId);
   const attempts = getEdgeAttempts(edge, segmentId);
   const networkMs = edgeNetworkMs(edge);
-  const rejected = breakerOpenFraction(edge);
+  const rejected = getBreakerOpenShare(edge);
   const parallel = Math.max(1, parallelCalls);
 
   const hasShedFallback = edge.fallback === "shed";

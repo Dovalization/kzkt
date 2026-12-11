@@ -9,10 +9,10 @@ import { log } from "./correctly-rounded";
 import { canCeilingBind } from "./design-index";
 import {
   attenuateResidual,
-  breakerOpenFraction,
   combineFailures,
   edgeFailureRate,
   edgeWaitByQuantile,
+  getBreakerOpenShare,
   getEdgeAttempts,
   getEdgeReach,
   getEdgeRetryBudgetShare,
@@ -671,7 +671,7 @@ export function walkNode(
     // the same expression either way, so this is not a coincidental reuse.
     const residual = attenuateResidual(
       combineFailures(
-        breakerOpenFraction(edge),
+        getBreakerOpenShare(edge),
         getResidualErrorRate(
           edgeFailure,
           getEdgeAttempts(edge, segmentId),
@@ -694,7 +694,7 @@ export function walkNode(
   // request was rejected does not compound with fan-out the way a genuine
   // per-call failure does.
   const breakerResiduals = children.map(({ edge, reach }) => {
-    const openFraction = breakerOpenFraction(edge);
+    const openFraction = getBreakerOpenShare(edge);
     if (reach <= 0 || openFraction <= 0) return 0;
 
     return reach * attenuateResidual(openFraction, edge.fallback);
