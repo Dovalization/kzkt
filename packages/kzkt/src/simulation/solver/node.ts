@@ -914,14 +914,14 @@ export const hasMeasuredServiceTime = (
 ): boolean => {
   if (component?.capacity?.confidence?.serviceTimeMs?.tier === "benchmarked") return true;
 
-  const paramKeyAffecting = (field: SolverField): string | undefined =>
+  const findParamKeyFor = (field: SolverField): string | undefined =>
     component?.params?.find((param) => param.affects?.includes(field))?.key;
   const isMeasured = (key: string | undefined): boolean =>
     key !== undefined && node.provenance?.[key]?.source === "measured";
 
   return (
-    isMeasured(paramKeyAffecting("serviceTimeP50Ms")) &&
-    isMeasured(paramKeyAffecting("serviceTimeP99Ms"))
+    isMeasured(findParamKeyFor("serviceTimeP50Ms")) &&
+    isMeasured(findParamKeyFor("serviceTimeP99Ms"))
   );
 };
 

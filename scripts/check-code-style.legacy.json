@@ -498,7 +498,6 @@
       "nodeLatencyMs": 1,
       "nodeStretchRatio": 1,
       "parallelQueueingFactor": 1,
-      "paramKeyAffecting": 1,
       "serviceTimeVariability": 1
     },
     "packages/kzkt/src/simulation/solver/retry-wait.ts": {
