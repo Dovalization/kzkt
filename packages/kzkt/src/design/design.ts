@@ -313,6 +313,15 @@ export type EdgeRoute = z.infer<typeof EdgeRoute>;
  */
 export const Design = SchemaFileBase.omit({ id: true }).extend({
   schema: z.literal("sdc/design@1"),
+  /** Free-form, for attribution. */
+  meta: z
+    .object({
+      title: z.string().optional(),
+      author: z.string().optional(),
+      license: z.string().optional(),
+      tags: z.array(z.string()).optional(),
+    })
+    .optional(),
   title: z.string(),
   nodes: z.array(NodeInstance),
   edges: z.array(Edge),

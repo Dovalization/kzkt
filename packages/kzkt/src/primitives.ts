@@ -79,13 +79,4 @@ export const SchemaFileBase = z.object({
   /** e.g. "sdc/component@1" — every file self-identifies for migration. */
   schema: z.string(),
   id: z.string(),
-  /** Free-form, for the palette and for attribution. */
-  meta: z
-    .object({
-      title: z.string().optional(),
-      author: z.string().optional(),
-      license: z.string().optional(),
-      tags: z.array(z.string()).optional(),
-    })
-    .optional(),
 });
