@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildCandidatePortPoints } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
-import { nodeBounds } from "@/board/node-geometry";
+import { getCardBounds } from "@/board/node-geometry";
 import { candidateReach, pickAt } from "@/board/picking";
 import { getTargetScale, setTargetScale } from "@/board/pointer-targets";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
@@ -72,7 +72,7 @@ describe("a port somebody pinned", () => {
   it("takes the port it names, counted from the TOP of a vertical side", () => {
     // Slot 0 is the topmost port on `left` and `right`. World y grows upward, so the
     // resolver counts the same side from the bottom and inverts once.
-    const card = nodeBounds({ x: 0, y: 0 });
+    const card = getCardBounds({ x: 0, y: 0 });
     const pinned = design({ "api-db": { from: { side: "right", slot: 0 } } });
 
     expect(anchorOf(pinned, "from").y).toBeGreaterThan(0);

@@ -97,7 +97,7 @@ export const LABEL_HEIGHT = 18;
  * `buildBodyRows` packs three, and `FIGURES` declares three for every archetype. So the
  * alignment is spent rather than the space, deliberately and on the record.
  */
-export const NODE_FOOTPRINT = { width: 192, height: 192 };
+export const CARD_SIZE = { width: 192, height: 192 };
 
 /**
  * The kind mark, cresting the card's top edge — the one thing on a node drawn
@@ -136,17 +136,17 @@ export const CREST = {
   glyphRatio: 0.5,
 };
 
-export const nodeBounds = (position: Point): WorldRect => ({
-  minX: position.x - NODE_FOOTPRINT.width / 2,
-  maxX: position.x + NODE_FOOTPRINT.width / 2,
-  minY: position.y - NODE_FOOTPRINT.height / 2,
-  maxY: position.y + NODE_FOOTPRINT.height / 2,
+export const getCardBounds = (position: Point): WorldRect => ({
+  minX: position.x - CARD_SIZE.width / 2,
+  maxX: position.x + CARD_SIZE.width / 2,
+  minY: position.y - CARD_SIZE.height / 2,
+  maxY: position.y + CARD_SIZE.height / 2,
 });
 
 export const containsPoint = (rect: WorldRect, point: Point): boolean =>
   point.x >= rect.minX && point.x <= rect.maxX && point.y >= rect.minY && point.y <= rect.maxY;
 
-export const rectCentre = (rect: WorldRect): Point => ({
+export const getRectCentre = (rect: WorldRect): Point => ({
   x: (rect.minX + rect.maxX) / 2,
   y: (rect.minY + rect.maxY) / 2,
 });
@@ -188,15 +188,15 @@ export const rectCentre = (rect: WorldRect): Point => ({
  */
 const METER = { height: 20 };
 
-export const utilisationBarBounds = (position: Point): WorldRect => {
-  const bounds = nodeBounds(position);
+export const getUtilisationBarBounds = (position: Point): WorldRect => {
+  const bounds = getCardBounds(position);
 
   return { ...bounds, maxY: bounds.minY + METER.height };
 };
 
 /** Where the meter's own reading sits: centred on it. */
-export const meterReadingAnchor = (position: Point): Point =>
-  rectCentre(utilisationBarBounds(position));
+export const getMeterReadingPoint = (position: Point): Point =>
+  getRectCentre(getUtilisationBarBounds(position));
 
 /**
  * The filled portion, clamped to the track.
@@ -205,8 +205,8 @@ export const meterReadingAnchor = (position: Point): Point =>
  * The reading on it says `58.0k / 18k rps`, which is the same fact stated in a form
  * that has no ceiling, and is the reason the clamp costs nothing here.
  */
-export const utilisationFillBounds = (position: Point, utilisation: number): WorldRect => {
-  const track = utilisationBarBounds(position);
+export const getUtilisationFillBounds = (position: Point, utilisation: number): WorldRect => {
+  const track = getUtilisationBarBounds(position);
   const filled = Math.min(1, Math.max(0, utilisation));
 
   return { ...track, maxX: track.minX + (track.maxX - track.minX) * filled };
@@ -225,11 +225,11 @@ export const utilisationFillBounds = (position: Point, utilisation: number): Wor
  */
 const STACK = { offset: 4, max: 3 };
 
-export const stackDepth = (replicas: number): number =>
+export const getStackCount = (replicas: number): number =>
   Math.min(Math.max(replicas - 1, 0), STACK.max);
 
-export const stackedCardBounds = (position: Point, index: number): WorldRect => {
-  const card = nodeBounds(position);
+export const getStackedCardBounds = (position: Point, index: number): WorldRect => {
+  const card = getCardBounds(position);
   const shift = STACK.offset * (index + 1);
 
   return {
@@ -292,13 +292,13 @@ export interface StepperLayout {
   count: Point;
 }
 
-export const stepperLayout = (position: Point): StepperLayout => {
-  const row = cardBodyLayout(position).rows[0];
-  const right = row?.value.x ?? nodeBounds(position).maxX;
-  const y = row?.value.y ?? rectCentre(nodeBounds(position)).y;
+export const buildStepperLayout = (position: Point): StepperLayout => {
+  const row = buildCardBodyLayout(position).rows[0];
+  const right = row?.value.x ?? getCardBounds(position).maxX;
+  const y = row?.value.y ?? getRectCentre(getCardBounds(position)).y;
   const half = STEPPER.plate / 2;
 
-  const plate = (maxX: number): WorldRect => ({
+  const getStepperPlate = (maxX: number): WorldRect => ({
     minX: maxX - STEPPER.plate,
     maxX,
     minY: y - half,
@@ -311,9 +311,14 @@ export const stepperLayout = (position: Point): StepperLayout => {
     minY: y - STEPPER.pillHeight / 2,
     maxY: y + STEPPER.pillHeight / 2,
   };
-  const plus = plate(pill.minX - STEPPER.pillGap);
+  const plus = getStepperPlate(pill.minX - STEPPER.pillGap);
 
-  return { plus, minus: plate(plus.minX - STEPPER.plateGap), pill, count: rectCentre(pill) };
+  return {
+    plus,
+    minus: getStepperPlate(plus.minX - STEPPER.plateGap),
+    pill,
+    count: getRectCentre(pill),
+  };
 };
 
 /**
@@ -350,7 +355,7 @@ export const stepperLayout = (position: Point): StepperLayout => {
  *
  * ── The height check ─────────────────────────────────────────
  *
- * `NODE_FOOTPRINT.height` is `METER.height + BODY.height`, and the throw below is
+ * `CARD_SIZE.height` is `METER.height + BODY.height`, and the throw below is
  * what keeps that true, because nothing else would notice. A sixth row without
  * growing the card pushes the last figure through the floor, and the only symptom is
  * text over the ground.
@@ -416,7 +421,7 @@ const BODY = {
    * and is what makes it read as two groups rather than four rows with a line through them.
    *
    * Paid for out of the padding and the row gaps rather than by growing the card: the body
-   * budget is fixed at `NODE_FOOTPRINT.height − METER.height`, and the throw below enforces
+   * budget is fixed at `CARD_SIZE.height − METER.height`, and the throw below enforces
    * it.
    */
   dividerGap: 6,
@@ -441,9 +446,9 @@ const BODY = {
   },
 };
 
-if (METER.height + BODY.height !== NODE_FOOTPRINT.height) {
+if (METER.height + BODY.height !== CARD_SIZE.height) {
   throw new Error(
-    `A node is ${NODE_FOOTPRINT.height.toString()} tall but its parts are ` +
+    `A node is ${CARD_SIZE.height.toString()} tall but its parts are ` +
       `${(METER.height + BODY.height).toString()} — the meter and the body must fill the card.`,
   );
 }
@@ -456,9 +461,9 @@ if (METER.height + BODY.height !== NODE_FOOTPRINT.height) {
  * land on the name. `BODY.crestClearance` is the number the card grew to buy, so the disc
  * is placed to fit it rather than the other way round.
  */
-export const crestCentre = (position: Point): Point => ({
+export const getCrestCentre = (position: Point): Point => ({
   x: position.x,
-  y: nodeBounds(position).maxY + (CREST.diameter - BODY.crestClearance) - CREST.radius,
+  y: getCardBounds(position).maxY + (CREST.diameter - BODY.crestClearance) - CREST.radius,
 });
 
 export const BODY_GLYPH_RADIUS = BODY.glyphRadius;
@@ -475,11 +480,11 @@ export const BODY_GLYPH_RADIUS = BODY.glyphRadius;
  * Below the dip by construction: the crest occupies `crestClearance` measured down from
  * the top edge, and this band starts where that one ends.
  */
-export const nameAnchor = (position: Point): Point => {
-  const card = nodeBounds(position);
+export const getNamePoint = (position: Point): Point => {
+  const card = getCardBounds(position);
 
   return {
-    x: rectCentre(card).x,
+    x: getRectCentre(card).x,
     y: card.maxY - (BODY.crestClearance + BODY.namePad + BODY.nameHeight / 2),
   };
 };
@@ -496,14 +501,14 @@ export const nameAnchor = (position: Point): Point => {
  * header row before the meter took that band, and this is the same idea returned to the
  * same place.
  */
-export const cardHeaderBounds = (position: Point): WorldRect => {
-  const card = nodeBounds(position);
+export const getCardHeaderBounds = (position: Point): WorldRect => {
+  const card = getCardBounds(position);
 
   return { ...card, minY: card.maxY - (BODY.crestClearance + BODY.namePad * 2 + BODY.nameHeight) };
 };
 
 /** How wide a name may be before it has to ellipsise: the body, inset both sides. */
-export const NAME_WIDTH = NODE_FOOTPRINT.width - BODY.inset * 2;
+export const NAME_WIDTH = CARD_SIZE.width - BODY.inset * 2;
 
 /**
  * How far the crest reaches above the card's top edge, which is what the drawn extent
@@ -520,7 +525,7 @@ export const CREST_RISE = CREST.diameter - BODY.crestClearance;
  * `radius - crestClearance` above the edge, so the chord is shorter than the diameter
  * and the arc that replaces it is more than a semicircle.
  */
-export const crestChordHalfWidth = (): number => {
+export const getCrestChordHalfWidth = (): number => {
   const above = CREST.radius - BODY.crestClearance;
 
   return Math.sqrt(CREST.radius * CREST.radius - above * above);
@@ -553,8 +558,8 @@ export interface CardBodyLayout {
   divider: { y: number; minX: number; maxX: number };
 }
 
-export const cardBodyLayout = (position: Point): CardBodyLayout => {
-  const card = nodeBounds(position);
+export const buildCardBodyLayout = (position: Point): CardBodyLayout => {
+  const card = getCardBounds(position);
   const glyphX = card.minX + BODY.inset + BODY.glyphRadius;
   const labelX = glyphX + BODY.glyphRadius + BODY.glyphGap;
   const valueX = card.maxX - BODY.inset;

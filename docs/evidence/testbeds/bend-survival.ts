@@ -22,7 +22,7 @@ import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { getExtentBounds } from "@/board/node-frame";
-import { nodeBounds } from "@/board/node-geometry";
+import { getCardBounds } from "@/board/node-geometry";
 
 import type { EndpointLookup } from "@/board/edge-anchors";
 import type { Point, WorldRect } from "@/board/projection";
@@ -178,7 +178,7 @@ const measure = (design: Design): Report => {
     ...counted,
     reversal,
     ...pairwise,
-    cardCut: cut(nodeBounds),
+    cardCut: cut(getCardBounds),
     extentCut: cut(getExtentBounds),
   };
 };

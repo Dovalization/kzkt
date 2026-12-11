@@ -5,7 +5,7 @@ import { buildEdgeAttachments } from "@/board/edge-anchors";
 import { findBendingViaPoints, getSegmentHandles, withMovedSegment } from "@/board/edge-bends";
 import { buildEdgePath, ORTHOGONAL_STUB } from "@/board/edge-geometry";
 import { boardCursor } from "@/board/interaction/hover-target";
-import { NODE_FOOTPRINT } from "@/board/node-geometry";
+import { CARD_SIZE } from "@/board/node-geometry";
 import { pickAt } from "@/board/picking";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
 
@@ -124,13 +124,13 @@ describe("the segments an edge offers", () => {
      */
     const straight: Design = {
       ...design(),
-      layout: { api: { x: 0, y: 0 }, db: { x: NODE_FOOTPRINT.width + 96, y: 0 } },
+      layout: { api: { x: 0, y: 0 }, db: { x: CARD_SIZE.width + 96, y: 0 } },
     };
     const handles = handlesIn(straight);
     const [anchor] = pathOf(straight);
 
     expect(handles).toHaveLength(1);
-    expect(handles[0]?.at).toEqual({ x: (NODE_FOOTPRINT.width + 96) / 2, y: 0 });
+    expect(handles[0]?.at).toEqual({ x: (CARD_SIZE.width + 96) / 2, y: 0 });
     expect(handles[0]?.at.x).not.toBe(anchor?.x);
   });
 
@@ -143,7 +143,7 @@ describe("the segments an edge offers", () => {
      */
     const straight: Design = {
       ...design(),
-      layout: { api: { x: 0, y: 0 }, db: { x: NODE_FOOTPRINT.width + 96, y: 0 } },
+      layout: { api: { x: 0, y: 0 }, db: { x: CARD_SIZE.width + 96, y: 0 } },
     };
     const handle = handlesIn(straight)[0];
     if (!handle) throw new Error("a straight edge offered nothing to slide");
@@ -312,7 +312,7 @@ describe("sliding a segment", () => {
 describe("a route with no room", () => {
   const apart = (gap: number): Design => ({
     ...design(),
-    layout: { api: { x: 0, y: 0 }, db: { x: NODE_FOOTPRINT.width + gap, y: 0 } },
+    layout: { api: { x: 0, y: 0 }, db: { x: CARD_SIZE.width + gap, y: 0 } },
   });
 
   it("still offers one handle, on the longest segment it has", () => {

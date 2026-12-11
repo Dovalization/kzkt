@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { getPreviewRoute, PENDING_EDGE, withPendingEnd } from "@/board/edge-preview";
 import { resolvePositions } from "@/board/layout";
-import { nodeBounds } from "@/board/node-geometry";
+import { getCardBounds } from "@/board/node-geometry";
 import { getRouteAfterRelease, getRouteForNewEdge } from "@/board/release-route";
 
 import type { EndpointLookup } from "@/board/edge-anchors";
@@ -81,7 +81,7 @@ describe("previewing where a pending edge would land", () => {
     // because avoiding one is something only the router does.
     const document = design();
     const path = ontoOccupiedSide(document) ?? [];
-    const box = nodeBounds(at.sink ?? { x: 0, y: 0 });
+    const box = getCardBounds(at.sink ?? { x: 0, y: 0 });
 
     const inside = (point: Point) =>
       point.x > box.minX && point.x < box.maxX && point.y > box.minY && point.y < box.maxY;

@@ -1,7 +1,7 @@
 import { buildLayeredLayout } from "./auto-layout";
 import { findCrowdings } from "./clearance";
 import { GRID_STEP, snapPoint } from "./grid";
-import { NODE_FOOTPRINT } from "./node-geometry";
+import { CARD_SIZE } from "./node-geometry";
 
 import type { SnapStep } from "./grid";
 import type { Point } from "./projection";
@@ -36,9 +36,7 @@ export type DistributeAxis = "horizontal" | "vertical";
  * was not.
  */
 const toExtent = (edge: AlignEdge): number =>
-  edge === "right" || edge === "left" || edge === "centreX"
-    ? NODE_FOOTPRINT.width
-    : NODE_FOOTPRINT.height;
+  edge === "right" || edge === "left" || edge === "centreX" ? CARD_SIZE.width : CARD_SIZE.height;
 
 const isHorizontal = (edge: AlignEdge): boolean =>
   edge === "left" || edge === "centreX" || edge === "right";
@@ -99,7 +97,7 @@ export function distributeNodes(
     );
   if (placed.length < 3) return new Map();
 
-  const extent = axis === "horizontal" ? NODE_FOOTPRINT.width : NODE_FOOTPRINT.height;
+  const extent = axis === "horizontal" ? CARD_SIZE.width : CARD_SIZE.height;
   const at = (entry: { at: Point }): number => (axis === "horizontal" ? entry.at.x : entry.at.y);
 
   const first = placed[0];

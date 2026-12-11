@@ -5,7 +5,7 @@ import { buildEdgePath } from "@/board/edge-geometry";
 import { snapUp } from "@/board/grid";
 import { resolvePositions } from "@/board/layout";
 import { getExtentSize } from "@/board/node-frame";
-import { nodeBounds } from "@/board/node-geometry";
+import { getCardBounds } from "@/board/node-geometry";
 
 import type { SnapStep } from "@/board/grid";
 import type { EdgeSide } from "@/board/picking";
@@ -187,7 +187,7 @@ export const getLandingSpot = (
    */
   const isCrowded = findCrowdings(positions, new Map([[GROWN, lands]])).length > 0;
   const isOverAFixedRun = buildDeclaredRuns(design, components).some((run) =>
-    overlaps(run, nodeBounds(lands)),
+    overlaps(run, getCardBounds(lands)),
   );
 
   return isCrowded || isOverAFixedRun ? undefined : lands;

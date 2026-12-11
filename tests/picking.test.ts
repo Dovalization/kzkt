@@ -6,7 +6,7 @@ import { getSegmentHandles } from "@/board/edge-bends";
 import { getEdgeApexPoint, getEdgeBadgeCentre } from "@/board/edge-geometry";
 import { buildCandidatePorts, offersPorts } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
-import { NODE_FOOTPRINT, nodeBounds, stepperLayout } from "@/board/node-geometry";
+import { buildStepperLayout, CARD_SIZE, getCardBounds } from "@/board/node-geometry";
 import {
   boardShowing,
   hitNodeId,
@@ -111,7 +111,7 @@ describe("pickNodeAt", () => {
     // A point just outside the footprint's world edge, checked while zoomed out
     // far enough that the whole node covers a handful of pixels.
     //
-    // Derived from `NODE_FOOTPRINT` rather than written as a number, and probed
+    // Derived from `CARD_SIZE` rather than written as a number, and probed
     // SIDEWAYS. Both vertical directions are extended on purpose — the label above
     // and the status badge below both belong to the node — so a point just past
     // `maxY` or `minY` is legitimately a hit and says nothing about the footprint.
@@ -119,7 +119,7 @@ describe("pickNodeAt", () => {
     const design = board();
     const camera = { ...DEFAULT_CAMERA, zoom: 0.3 };
     const projector = createProjector(camera, SCREEN);
-    const halfWidth = NODE_FOOTPRINT.width / 2;
+    const halfWidth = CARD_SIZE.width / 2;
 
     // Past the PORTS, whose hit areas reach `DOT_RADIUS * 1.8` beyond the edge on
     // purpose — a port is a small target and deliberately easier to hit than it
@@ -468,7 +468,7 @@ describe("an autoscaled node's count is a reading", () => {
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
     const position = resolvePositions(design).get("middle");
     if (!position) throw new Error("middle should be placed");
-    const { plus } = stepperLayout(position);
+    const { plus } = buildStepperLayout(position);
 
     return pickAt(
       design,
@@ -809,10 +809,10 @@ describe("a dot reached from outside its card", () => {
     const design: Design = {
       ...board(),
       nodes: [node("middle"), node("right")],
-      layout: { middle: { x: 0, y: 0 }, right: { x: NODE_FOOTPRINT.width + 24, y: 0 } },
+      layout: { middle: { x: 0, y: 0 }, right: { x: CARD_SIZE.width + 24, y: 0 } },
     };
     const half = createProjector({ ...DEFAULT_CAMERA, zoom: 0.5 }, SCREEN);
-    const onMiddle = half.project({ x: NODE_FOOTPRINT.width / 2 - 4, y: 0 });
+    const onMiddle = half.project({ x: CARD_SIZE.width / 2 - 4, y: 0 });
 
     expect(
       pickAt(design, REGISTRY, half, onMiddle, { ...atRest, addressed: new Set(["right"]) }),
@@ -855,7 +855,7 @@ describe("a dot reached from outside its card", () => {
 describe("offering ports near the pointer", () => {
   const projector = createProjector(DEFAULT_CAMERA, SCREEN);
   const at = { x: 0, y: 0 };
-  const box = nodeBounds(at);
+  const box = getCardBounds(at);
 
   it("offers a card the pointer is on", () => {
     expect(offersPorts(at, at, projector)).toBe(true);

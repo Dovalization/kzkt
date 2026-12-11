@@ -21,7 +21,7 @@ import { buildLayeredLayout } from "@/board/auto-layout";
 import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
-import { nodeBounds } from "@/board/node-geometry";
+import { getCardBounds } from "@/board/node-geometry";
 import { components } from "@/components/canvas/registry";
 
 import type { EndpointLookup } from "@/board/edge-anchors";
@@ -76,7 +76,7 @@ const measure = (design: Design) => {
     const path = buildEdgePath(attachment.from, attachment.to, attachment);
     const others = [...positions]
       .filter(([nodeId]) => nodeId !== edge.from.node && nodeId !== edge.to.node)
-      .map(([, at]) => nodeBounds(at));
+      .map(([, at]) => getCardBounds(at));
 
     turns += Math.max(0, path.length - 2);
     // One distinct coordinate across the run means no jog at all.

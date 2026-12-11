@@ -4,7 +4,7 @@ import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgePath, ORTHOGONAL_STUB } from "@/board/edge-geometry";
 import { buildCandidatePortPoints } from "@/board/edge-slots";
 import { GRID_STEP } from "@/board/grid";
-import { NODE_FOOTPRINT, nodeBounds } from "@/board/node-geometry";
+import { CARD_SIZE, getCardBounds } from "@/board/node-geometry";
 
 import type { EdgeEndpoint } from "@/board/edge-geometry";
 import type { Point } from "@/board/projection";
@@ -33,7 +33,7 @@ const lookupIn =
 
 /** How far into a card the drawn path reaches, in world units. */
 const intrusion = (path: readonly Point[], at: Point): number => {
-  const box = nodeBounds(at);
+  const box = getCardBounds(at);
 
   return path.reduce((deepest, point, index) => {
     const previous = path[index - 1];
@@ -94,7 +94,7 @@ describe("routing around the cards", () => {
 
     expect(middles.length).toBeGreaterThan(0);
     middles.forEach((x) => {
-      expect(Math.abs(x - 288)).toBeLessThan(NODE_FOOTPRINT.width);
+      expect(Math.abs(x - 288)).toBeLessThan(CARD_SIZE.width);
     });
   });
 
@@ -492,7 +492,7 @@ describe("where a slot sits on its side", () => {
       { ...design(distant), edges: oneEdge },
       lookupIn(distant),
     ).get("a-sink");
-    const box = nodeBounds({ x: 800, y: 0 });
+    const box = getCardBounds({ x: 800, y: 0 });
 
     expect(attachment?.to.y).toBeGreaterThanOrEqual(box.minY);
     expect(attachment?.to.y).toBeLessThanOrEqual(box.maxY);

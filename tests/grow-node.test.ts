@@ -4,7 +4,7 @@ import { buildLayeredLayout, COLUMN_GAP, ROW_GAP } from "@/board/auto-layout";
 import { GRID_STEP, SNAP_STEPS } from "@/board/grid";
 import { getLandingSpot } from "@/board/grow-node";
 import { getExtentBounds, getExtentSize } from "@/board/node-frame";
-import { NODE_FOOTPRINT } from "@/board/node-geometry";
+import { CARD_SIZE } from "@/board/node-geometry";
 import { components } from "@/components/canvas/registry";
 
 import type { Design } from "kzkt/design/design";
@@ -61,10 +61,10 @@ describe("where a grown node lands", () => {
      * quiet, and nothing else in the suite would notice.
      */
     expect(getLandingSpot(alone, components, "api", "right", GRID_STEP)?.x).toBeGreaterThan(
-      NODE_FOOTPRINT.width,
+      CARD_SIZE.width,
     );
     expect(getLandingSpot(alone, components, "api", "top", GRID_STEP)?.y).toBeGreaterThan(
-      NODE_FOOTPRINT.height,
+      CARD_SIZE.height,
     );
   });
 
@@ -101,7 +101,7 @@ describe("a direction with something already in it", () => {
     const lands = rightOf("api");
     const grazed = design({
       api: { x: 0, y: 0 },
-      db: { x: lands.x + NODE_FOOTPRINT.width / 2, y: lands.y },
+      db: { x: lands.x + CARD_SIZE.width / 2, y: lands.y },
     });
 
     expect(getLandingSpot(grazed, components, "api", "right", GRID_STEP)).toBeUndefined();
@@ -235,9 +235,7 @@ describe("a fixed edge is an occupant", () => {
     // between two rows by construction.
     const via = fixed.routes?.["a-b"]?.via ?? [];
     const landed = { x: 0, y: -240 };
-    expect(via.some((point) => Math.abs(point.y - landed.y) < NODE_FOOTPRINT.height / 2)).toBe(
-      false,
-    );
+    expect(via.some((point) => Math.abs(point.y - landed.y) < CARD_SIZE.height / 2)).toBe(false);
   });
 
   it("lets the same direction through once the fixed side is gone", () => {

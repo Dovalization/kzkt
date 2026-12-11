@@ -5,7 +5,7 @@ import { Container, Graphics } from "pixi.js";
 import { type DetailTier } from "@/board/detail-tier";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { buildPlacedNodes } from "@/board/layout";
-import { stackDepth, stackedCardBounds } from "@/board/node-geometry";
+import { getStackCount, getStackedCardBounds } from "@/board/node-geometry";
 import { type ScreenRect } from "@/board/picking";
 import { getTargetScale } from "@/board/pointer-targets";
 import { DOT_RADIUS } from "@/board/port-geometry";
@@ -679,7 +679,7 @@ export const renderOverlay = (
  * **Behind the edges, where the card in front of them is not.** Drawn with the
  * card, the stack covered any line that reached a node with more than one
  * replica — and it extends 12 world units past the card's own right and bottom
- * edges (`stackedCardBounds`), which is exactly where anchors now sit. An edge
+ * edges (`getStackedCardBounds`), which is exactly where anchors now sit. An edge
  * disappearing under a decoration that means "there are four of these" reads as
  * a broken edge.
  *
@@ -696,10 +696,10 @@ export const renderReplicaStacks = (
   renderables.forEach(({ position, replicas }) => {
     const scale = projector.getScaleAt(position);
 
-    Array.from({ length: stackDepth(replicas) }, (_, index) => index)
+    Array.from({ length: getStackCount(replicas) }, (_, index) => index)
       .reverse()
       .forEach((index) => {
-        if (!traceRect(graphics, projector, stackedCardBounds(position, index))) return;
+        if (!traceRect(graphics, projector, getStackedCardBounds(position, index))) return;
 
         graphics.fill({ color: PALETTE.nodeFill, alpha: 0.94 }).stroke({
           // Dimmer the further back, which is the only cue that says these are

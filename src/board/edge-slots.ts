@@ -1,5 +1,5 @@
 import { type EndpointLookup } from "@/board/edge-anchors";
-import { containsPoint, nodeBounds } from "@/board/node-geometry";
+import { containsPoint, getCardBounds } from "@/board/node-geometry";
 import {
   buildAlignedOffsets,
   getPointAtOffset,
@@ -36,7 +36,7 @@ const SIDES: EdgeSide[] = ["top", "right", "bottom", "left"];
  * not square in general and the diagonals would lie about a wide one.
  */
 const getNearestSide = (at: Point, near: Point): EdgeSide => {
-  const box = nodeBounds(at);
+  const box = getCardBounds(at);
   const away: Record<EdgeSide, number> = {
     left: Math.abs(near.x - box.minX),
     right: Math.abs(near.x - box.maxX),
@@ -49,7 +49,7 @@ const getNearestSide = (at: Point, near: Point): EdgeSide => {
 
 /** The stretch of one side that slots may sit on, inset from both corners. */
 const buildSideSpan = (position: Point, side: EdgeSide) => {
-  const box = nodeBounds(position);
+  const box = getCardBounds(position);
 
   return side === "left" || side === "right"
     ? { low: box.minY + PORT_INSET, high: box.maxY - PORT_INSET }
@@ -244,7 +244,7 @@ export const offersPorts = (
   projector: Projector,
   revealDistancePx: number = REVEAL_DISTANCE_PX,
 ): boolean => {
-  const box = nodeBounds(position);
+  const box = getCardBounds(position);
   const revealDistance = revealDistancePx / projector.getScaleAt(position);
 
   return (
@@ -305,7 +305,7 @@ export const findCandidateNodeAt = (
    * under the hand. Overlap is refused at the gesture, so at most one card covers
    * a point and there is no tie to break.
    */
-  const covering = offering.find(([, position]) => containsPoint(nodeBounds(position), pointer));
+  const covering = offering.find(([, position]) => containsPoint(getCardBounds(position), pointer));
   if (covering) return covering[0];
 
   const held = current === unreachable ? undefined : current;

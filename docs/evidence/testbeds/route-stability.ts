@@ -28,7 +28,7 @@ import {
 } from "@/board/edge-anchors";
 import { buildEdgePath, buildOffsetPoint } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
-import { nodeBounds } from "@/board/node-geometry";
+import { getCardBounds } from "@/board/node-geometry";
 import { components } from "@/components/canvas/registry";
 
 import type { EndpointLookup } from "@/board/edge-anchors";
@@ -74,7 +74,7 @@ const sides = (design: Design): Map<string, string> => {
 const cardCut = (design: Design): number => {
   const positions = resolvePositions(design);
   const anchors = resolveEdgeAttachments(design, lookupIn(design));
-  const cards = [...positions.values()].map((at) => nodeBounds(at));
+  const cards = [...positions.values()].map((at) => getCardBounds(at));
 
   return design.edges.reduce((total, edge) => {
     const attachment = anchors.get(edge.id);

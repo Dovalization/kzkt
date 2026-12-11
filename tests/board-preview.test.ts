@@ -11,7 +11,7 @@ import {
 } from "@/board/edge-slots";
 import { GRID_STEP } from "@/board/grid";
 import { resolvePositions } from "@/board/layout";
-import { nodeBounds } from "@/board/node-geometry";
+import { getCardBounds } from "@/board/node-geometry";
 import { boardShowing, candidateReach, nearestCandidate, pickAt } from "@/board/picking";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
 
@@ -141,7 +141,7 @@ describe("the line's target and the drop's target", () => {
       const at = positions.get(hit.nodeId);
       if (!at) throw new Error(`the hit named ${hit.nodeId}, which the design does not have`);
 
-      const box = nodeBounds(at);
+      const box = getCardBounds(at);
       const onEdge = 0.5;
       expect(hit.at.x).toBeGreaterThanOrEqual(box.minX - onEdge);
       expect(hit.at.x).toBeLessThanOrEqual(box.maxX + onEdge);
@@ -517,7 +517,7 @@ describe("the card offering its ports while a line is in the air", () => {
   ]);
 
   it("gives the ports up the moment the pointer reaches the card it is aimed at", () => {
-    const box = nodeBounds({ x: GAP, y: 0 });
+    const box = getCardBounds({ x: GAP, y: 0 });
     const onTheCard = dragAcross(facing, GAP, "source").filter(
       (_, step) => step * STEP >= box.minX,
     );
@@ -540,7 +540,7 @@ describe("the card offering its ports while a line is in the air", () => {
       ["middle", { x: 0, y: 0 }],
       ["far", { x: GAP, y: 0 }],
     ]);
-    const box = nodeBounds({ x: GAP, y: 0 });
+    const box = getCardBounds({ x: GAP, y: 0 });
 
     const onTheFarCard = dragAcross(passing, GAP, undefined, "middle").filter(
       (_, step) => step * STEP >= box.minX,

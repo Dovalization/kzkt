@@ -7,7 +7,7 @@ import {
 } from "./edge-geometry";
 import { resolvePositions } from "./layout";
 import { getExtentBounds, getExtentSize } from "./node-frame";
-import { nodeBounds } from "./node-geometry";
+import { getCardBounds } from "./node-geometry";
 import {
   buildAlignedOffsets,
   getLatticeIndex,
@@ -340,7 +340,7 @@ export function resolveEdgeAttachments(
       ? [...sharing].sort(buildPortOffsetComparator(side, centre))
       : [...sharing];
 
-    const box = centre ? nodeBounds(centre) : undefined;
+    const box = centre ? getCardBounds(centre) : undefined;
     const isLeftOrRight = side === "left" || side === "right";
     const span = box
       ? isLeftOrRight
@@ -434,7 +434,7 @@ export function resolveEdgeAttachments(
    */
   const cards = design.nodes.flatMap((node) => {
     const at = lookup(node.id)?.position;
-    return at ? [nodeBounds(at)] : [];
+    return at ? [getCardBounds(at)] : [];
   });
 
   /*

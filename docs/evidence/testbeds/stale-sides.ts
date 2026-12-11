@@ -12,7 +12,7 @@ import { buildLayeredLayout } from "@/board/auto-layout";
 import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
-import { nodeBounds } from "@/board/node-geometry";
+import { getCardBounds } from "@/board/node-geometry";
 import { components } from "@/components/canvas/registry";
 import type { Design } from "kzkt/design/design";
 
@@ -88,7 +88,7 @@ boards.push({
 /** How much card every edge covers, and how much line it takes to get there. */
 const drawing = (d: Design): { cut: number; length: number } => {
   const anchors = resolveEdgeAttachments(d, lookup(d));
-  const cards = [...resolvePositions(d).values()].map((at) => nodeBounds(at));
+  const cards = [...resolvePositions(d).values()].map((at) => getCardBounds(at));
 
   return d.edges.reduce(
     (total, edge) => {

@@ -344,7 +344,7 @@ export const buildBodyRows = (
   waitedOnName?: string,
 ): CardRow[] => {
   // `replicas` leads, always, and whether or not there is a solve result — it is a
-  // property of the document rather than of a run, and `stepperLayout` is pinned to row
+  // property of the document rather than of a run, and `buildStepperLayout` is pinned to row
   // zero so the plates can be hit before the solver has said anything.
   const replicas: CardRow = { label: "replicas" };
   if (!state) return [replicas];

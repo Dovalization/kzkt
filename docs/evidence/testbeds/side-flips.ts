@@ -26,7 +26,7 @@ import { buildLayeredLayout } from "@/board/auto-layout";
 import { GRID_STEP } from "@/board/grid";
 import { resolvePositions } from "@/board/layout";
 import { getExtentSize } from "@/board/node-frame";
-import { NODE_FOOTPRINT } from "@/board/node-geometry";
+import { CARD_SIZE } from "@/board/node-geometry";
 
 import type { Point } from "@/board/projection";
 import type { Design, EdgeSide } from "kzkt/design/design";
@@ -36,7 +36,7 @@ const facingToday = (from: Point, towards: Point): EdgeSide => {
   const dx = towards.x - from.x;
   const dy = towards.y - from.y;
   const isSideBySide = Math.abs(dy) < getExtentSize().height;
-  const isStacked = Math.abs(dx) < NODE_FOOTPRINT.width;
+  const isStacked = Math.abs(dx) < CARD_SIZE.width;
 
   if (!isStacked) return dx > 0 ? "right" : "left";
   if (!isSideBySide) return dy > 0 ? "top" : "bottom";
@@ -69,7 +69,7 @@ const facingDeadband =
   (from: Point, towards: Point): EdgeSide => {
     const dx = towards.x - from.x;
     const dy = towards.y - from.y;
-    const width = NODE_FOOTPRINT.width;
+    const width = CARD_SIZE.width;
     const height = getExtentSize().height;
 
     const clearlyBeside = Math.abs(dx) > width + band;

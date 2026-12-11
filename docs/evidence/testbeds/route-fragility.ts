@@ -19,7 +19,7 @@ import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { getExtentBounds } from "@/board/node-frame";
-import { nodeBounds } from "@/board/node-geometry";
+import { getCardBounds } from "@/board/node-geometry";
 import { components } from "@/components/canvas/registry";
 
 import type { Point, WorldRect } from "@/board/projection";
@@ -46,7 +46,7 @@ const coverage = (design: Design) => {
     return { position, component: node ? components.get(node.component) : undefined };
   };
   const anchors = resolveEdgeAttachments(design, lookup);
-  const cards = [...positions.values()].map((at) => nodeBounds(at));
+  const cards = [...positions.values()].map((at) => getCardBounds(at));
   const fulls = [...positions.values()].map((at) => getExtentBounds(at));
 
   return design.edges.reduce(
@@ -111,7 +111,7 @@ const perEdge = (design: Design) => {
     return { position, component: node ? components.get(node.component) : undefined };
   };
   const anchors = resolveEdgeAttachments(design, lookup);
-  const cards = [...positions.values()].map((at) => nodeBounds(at));
+  const cards = [...positions.values()].map((at) => getCardBounds(at));
 
   return design.edges.flatMap((edge) => {
     const attachment = anchors.get(edge.id);
@@ -162,7 +162,7 @@ if (checkout?.starter) {
    * failure is what the first version of this measurement did.
    */
   const tooTight = (design: Design): boolean => {
-    const boxes = [...resolvePositions(design).values()].map((at) => nodeBounds(at));
+    const boxes = [...resolvePositions(design).values()].map((at) => getCardBounds(at));
     const room = 48;
     return boxes.some((left, index) =>
       boxes

@@ -23,7 +23,7 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 import { buildEdgeAttachments } from "@/board/edge-anchors";
 import { GRID_STEP } from "@/board/grid";
 import { getLandingSpot } from "@/board/grow-node";
-import { NODE_FOOTPRINT } from "@/board/node-geometry";
+import { CARD_SIZE } from "@/board/node-geometry";
 
 import type { EdgeSide } from "kzkt/design/design";
 import type { Design } from "kzkt/design/design";
@@ -88,7 +88,7 @@ const drops: Point[] = [];
 for (let x = -REACH; x <= REACH; x += GRID_STEP * 2) {
   for (let y = -REACH; y <= REACH; y += GRID_STEP * 2) {
     // A drop inside the source card is not empty board.
-    if (Math.abs(x) < NODE_FOOTPRINT.width && Math.abs(y) < NODE_FOOTPRINT.height) continue;
+    if (Math.abs(x) < CARD_SIZE.width && Math.abs(y) < CARD_SIZE.height) continue;
     drops.push({ x, y });
   }
 }
@@ -128,7 +128,7 @@ console.log(`        ${[-576, -288, 0, 288, 576].map(column).join("")}`);
 for (let y = REACH; y >= -REACH; y -= GRID_STEP * 4) {
   const row = [];
   for (let x = -REACH; x <= REACH; x += GRID_STEP * 2) {
-    if (Math.abs(x) < NODE_FOOTPRINT.width && Math.abs(y) < NODE_FOOTPRINT.height) row.push(" ");
+    if (Math.abs(x) < CARD_SIZE.width && Math.abs(y) < CARD_SIZE.height) row.push(" ");
     else if (!agreesWithPull("right", source, { x, y })) row.push(".");
     else row.push(initial[automaticSide({ x, y }) ?? "—"] ?? "?");
   }

@@ -7,7 +7,7 @@ import {
   getSelectionBounds,
 } from "@/board/layout";
 import { getExtentBounds } from "@/board/node-frame";
-import { NODE_FOOTPRINT, nodeBounds } from "@/board/node-geometry";
+import { CARD_SIZE, getCardBounds } from "@/board/node-geometry";
 
 import type { Design, Group, NodeInstance } from "kzkt/design/design";
 
@@ -46,13 +46,13 @@ describe("getGroupBounds", () => {
     const bounds = getGroupBounds(twoNodes, zone);
     if (!bounds) throw new Error("expected bounds");
 
-    // left at x=0, right at x=400, each NODE_FOOTPRINT.width (192) wide.
-    const half = NODE_FOOTPRINT.width / 2;
+    // left at x=0, right at x=400, each CARD_SIZE.width (192) wide.
+    const half = CARD_SIZE.width / 2;
     expect(bounds.minX).toBeLessThan(0 - half);
     expect(bounds.maxX).toBeGreaterThan(400 + half);
     // Padding is positive on every side, not just the ends the nodes stretch.
-    expect(bounds.minY).toBeLessThan(0 - NODE_FOOTPRINT.height / 2);
-    expect(bounds.maxY).toBeGreaterThan(0 + NODE_FOOTPRINT.height / 2);
+    expect(bounds.minY).toBeLessThan(0 - CARD_SIZE.height / 2);
+    expect(bounds.maxY).toBeGreaterThan(0 + CARD_SIZE.height / 2);
   });
 
   it("encloses a nested group's whole padded region, not just its raw nodes", () => {
@@ -160,8 +160,8 @@ describe("getSelectionBounds", () => {
     const bounds = getSelectionBounds(twoNodes, new Set(["left", "right"]));
     if (!bounds) throw new Error("expected bounds");
 
-    const left = nodeBounds({ x: 0, y: 0 });
-    const right = nodeBounds({ x: 400, y: 0 });
+    const left = getCardBounds({ x: 0, y: 0 });
+    const right = getCardBounds({ x: 400, y: 0 });
 
     expect(bounds.minX).toBeLessThan(left.minX);
     expect(bounds.maxX).toBeGreaterThan(right.maxX);
@@ -208,11 +208,11 @@ describe("getDesignBounds", () => {
 
   it("reserves room ABOVE the card, where the name is", () => {
     // The witness for the bug: this was equal, because nothing was reserved there.
-    expect(getDesignBounds(one)?.maxY).toBeGreaterThan(nodeBounds(at).maxY);
+    expect(getDesignBounds(one)?.maxY).toBeGreaterThan(getCardBounds(at).maxY);
   });
 
   it("reserves room BELOW the card, where the marks are", () => {
-    expect(getDesignBounds(one)?.minY).toBeLessThan(nodeBounds(at).minY);
+    expect(getDesignBounds(one)?.minY).toBeLessThan(getCardBounds(at).minY);
   });
 
   it("reserves exactly what a node draws, on both sides", () => {

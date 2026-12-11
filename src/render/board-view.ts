@@ -17,8 +17,8 @@ import {
   STATUS_BADGE_GLYPH_RATIO,
   STATUS_BADGE_RADIUS,
 } from "@/board/node-frame";
-import { CREST, crestCentre } from "@/board/node-geometry";
-import { BODY_GLYPH_RADIUS, cardBodyLayout } from "@/board/node-geometry";
+import { CREST, getCrestCentre } from "@/board/node-geometry";
+import { BODY_GLYPH_RADIUS, buildCardBodyLayout } from "@/board/node-geometry";
 import { type ScreenRect } from "@/board/picking";
 import { DOT_RADIUS } from "@/board/port-geometry";
 import { type Camera, createProjector, DEFAULT_CAMERA } from "@/board/projection";
@@ -770,7 +770,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
             {
               slot: "type",
               icon,
-              centre: projector.project(crestCentre(renderable.position)),
+              centre: projector.project(getCrestCentre(renderable.position)),
               radius: Math.max(
                 4,
                 CREST.radius * CREST.glyphRatio * projector.getScaleAt(renderable.position),
@@ -922,7 +922,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     renderIcons(nodeStage, rowIconPool, renderables, (renderable) => {
       if (!drawsFigures(tier)) return [];
 
-      const layout = cardBodyLayout(renderable.position);
+      const layout = buildCardBodyLayout(renderable.position);
       const radius = Math.max(2.5, BODY_GLYPH_RADIUS * projector.getScaleAt(renderable.position));
 
       return buildBodyRows(

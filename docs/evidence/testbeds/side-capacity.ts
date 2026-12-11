@@ -23,7 +23,7 @@ import { parse } from "yaml";
 import { buildLayeredLayout } from "@/board/auto-layout";
 import { buildSideClaims } from "@/board/edge-anchors";
 import { resolvePositions } from "@/board/layout";
-import { nodeBounds } from "@/board/node-geometry";
+import { getCardBounds } from "@/board/node-geometry";
 import { DOT_RADIUS } from "@/board/port-geometry";
 import { PORT_INSET, buildOffsetsAlong } from "@/board/side-geometry";
 import { components } from "@/components/canvas/registry";
@@ -31,7 +31,7 @@ import { components } from "@/components/canvas/registry";
 import type { Design } from "kzkt/design/design";
 
 const SPAN = (() => {
-  const box = nodeBounds({ x: 0, y: 0 });
+  const box = getCardBounds({ x: 0, y: 0 });
   return { low: box.minY + PORT_INSET, high: box.maxY - PORT_INSET };
 })();
 

@@ -1,4 +1,4 @@
-import { CREST_RISE, nodeBounds } from "./node-geometry";
+import { CREST_RISE, getCardBounds } from "./node-geometry";
 
 import type { Point, WorldRect } from "./projection";
 
@@ -13,7 +13,7 @@ import type { Point, WorldRect } from "./projection";
  * `nodeHitBounds` lives here because it is the union of all three, and it is the frame
  * that decides how far past the card the pointer reaches.
  *
- * Derived from `nodeBounds`, which is the whole of the dependency and runs one way.
+ * Derived from `getCardBounds`, which is the whole of the dependency and runs one way.
  */
 
 /**
@@ -23,14 +23,14 @@ import type { Point, WorldRect } from "./projection";
  * _(2026-09-08)_. The crest is a 58-unit disc centred on the card's top edge, rising 34
  * above it, where the label band sat at 8 to 26 — so they wanted the same space and the
  * crest won. The name moved INSIDE the card, below the crest's dip
- * (`node-geometry.ts`'s `nameAnchor`), and the type icon was simply deleted: the crest
+ * (`node-geometry.ts`'s `getNamePoint`), and the type icon was simply deleted: the crest
  * says what kind of thing this is, and two type marks on one node is the restatement the
  * errors row came out of the body to avoid.
  *
  * What that cost is written where it is paid — a name has a width budget again, which is
  * the one thing moving the label outside the card had bought. `BODY.nameHeight` states it.
  *
- * Every earlier position of the replica count is recorded at `stepperLayout`, because
+ * Every earlier position of the replica count is recorded at `buildStepperLayout`, because
  * each failed for its own reason and rediscovering them would be expensive.
  */
 
@@ -180,7 +180,7 @@ export const getStatusBadgeCentre = (
   groupIndex: number,
   indexInGroup: number,
 ): Point => {
-  const card = nodeBounds(position);
+  const card = getCardBounds(position);
 
   return {
     x:
@@ -219,7 +219,7 @@ export const getStatusBadgeGroupBounds = (
 /**
  * What a node OCCUPIES: its card, its name above it, its marks below it.
  *
- * **The extent, as against the face.** `nodeBounds` is the thing a box gets drawn around;
+ * **The extent, as against the face.** `getCardBounds` is the thing a box gets drawn around;
  * this is the thing nothing else may be put on top of. Every question about keeping
  * things apart turns out to be about this one — what the pointer treats as the node, how
  * much room a row of cards needs, what a line crossing here would cross, and how far
@@ -238,7 +238,7 @@ export const getStatusBadgeGroupBounds = (
  * body row now.
  */
 export const getExtentBounds = (position: Point): WorldRect => {
-  const card = nodeBounds(position);
+  const card = getCardBounds(position);
 
   return {
     ...card,

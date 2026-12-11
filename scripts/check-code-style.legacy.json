@@ -443,22 +443,6 @@
     "src/board/node-figures.ts": {
       "description": 1
     },
-    "src/board/node-geometry.ts": {
-      "cardBodyLayout": 1,
-      "cardHeaderBounds": 1,
-      "crestCentre": 1,
-      "crestChordHalfWidth": 1,
-      "meterReadingAnchor": 1,
-      "nameAnchor": 1,
-      "nodeBounds": 1,
-      "plate": 1,
-      "rectCentre": 1,
-      "stackDepth": 1,
-      "stackedCardBounds": 1,
-      "stepperLayout": 1,
-      "utilisationBarBounds": 1,
-      "utilisationFillBounds": 1
-    },
     "src/board/picking.ts": {
       "away": 1,
       "boardShowing": 1,

@@ -21,7 +21,7 @@ import { GRID_STEP, SNAP_STEPS, snapPoint } from "@/board/grid";
 import { getLandingSpot } from "@/board/grow-node";
 import { resolvePositions } from "@/board/layout";
 import { getExtentBounds, getExtentSize } from "@/board/node-frame";
-import { NODE_FOOTPRINT, nodeBounds } from "@/board/node-geometry";
+import { CARD_SIZE, getCardBounds } from "@/board/node-geometry";
 import { components } from "@/components/canvas/registry";
 
 import type { EndpointLookup } from "@/board/edge-anchors";
@@ -69,8 +69,8 @@ const boards = starters();
 // rather than by which one the pointer is nearer.
 console.log("1. CLICK REGIONS — the card, plus the name above and the marks below\n");
 console.log(
-  `card ${String(NODE_FOOTPRINT.height)} tall, drawn extent ${String(getExtentSize().height)} — so ` +
-    `${String(getExtentSize().height - NODE_FOOTPRINT.height)} units of it are outside the card`,
+  `card ${String(CARD_SIZE.height)} tall, drawn extent ${String(getExtentSize().height)} — so ` +
+    `${String(getExtentSize().height - CARD_SIZE.height)} units of it are outside the card`,
 );
 
 // Read from `landingSpot` rather than restating its arithmetic, which is how the
@@ -102,7 +102,9 @@ boards.forEach(({ id, laid }) => {
     placed.slice(index + 1).map((other) => [one, other] as const),
   );
 
-  const faces = pairs.filter(([one, other]) => overlaps(nodeBounds(one), nodeBounds(other))).length;
+  const faces = pairs.filter(([one, other]) =>
+    overlaps(getCardBounds(one), getCardBounds(other)),
+  ).length;
   const regions = pairs.filter(([one, other]) =>
     overlaps(getExtentBounds(one), getExtentBounds(other)),
   ).length;
@@ -175,7 +177,7 @@ console.log(
 
 const cardCut = (design: Design): number => {
   const anchors = resolveEdgeAttachments(design, lookupIn(design));
-  const cards = [...resolvePositions(design).values()].map((at) => nodeBounds(at));
+  const cards = [...resolvePositions(design).values()].map((at) => getCardBounds(at));
 
   return design.edges.reduce((total, edge) => {
     const attachment = anchors.get(edge.id);
@@ -271,7 +273,7 @@ boards.forEach(({ id, authored, laid }) => {
   const count = (design: Design) => {
     const placed = [...resolvePositions(design).values()];
     return placed.flatMap((one, index) =>
-      placed.slice(index + 1).filter((other) => overlaps(nodeBounds(one), nodeBounds(other))),
+      placed.slice(index + 1).filter((other) => overlaps(getCardBounds(one), getCardBounds(other))),
     ).length;
   };
 
@@ -279,8 +281,8 @@ boards.forEach(({ id, authored, laid }) => {
   const closest = placed.reduce((nearest, one, index) => {
     return placed.slice(index + 1).reduce((best, other) => {
       const gap = Math.max(
-        Math.abs(one.x - other.x) - NODE_FOOTPRINT.width,
-        Math.abs(one.y - other.y) - NODE_FOOTPRINT.height,
+        Math.abs(one.x - other.x) - CARD_SIZE.width,
+        Math.abs(one.y - other.y) - CARD_SIZE.height,
       );
       return Math.min(best, gap);
     }, nearest);

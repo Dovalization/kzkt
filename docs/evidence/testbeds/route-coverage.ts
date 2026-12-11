@@ -19,7 +19,7 @@ import { buildLayeredLayout } from "@/board/auto-layout";
 import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { getExtentBounds } from "@/board/node-frame";
-import { nodeBounds } from "@/board/node-geometry";
+import { getCardBounds } from "@/board/node-geometry";
 
 import type { Point, WorldRect } from "@/board/projection";
 import type { Design, Edge } from "kzkt/design/design";
@@ -115,7 +115,7 @@ const routed = (design: Design) => {
 
 const coverage = (design: Design) => {
   const { positions, paths } = routed(design);
-  const cards = [...positions.values()].map((at) => nodeBounds(at));
+  const cards = [...positions.values()].map((at) => getCardBounds(at));
 
   /*
    * An edge's own two nodes' bands are excluded, because the router excludes
@@ -157,7 +157,7 @@ const svg = (design: Design): string => {
   const { positions, paths } = routed(design);
   const flip = (point: Point) => ({ x: point.x, y: -point.y });
   const boxes = [...positions.values()].map((at) => ({
-    card: nodeBounds(at),
+    card: getCardBounds(at),
     full: getExtentBounds(at),
   }));
 

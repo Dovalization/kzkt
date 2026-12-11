@@ -2,8 +2,12 @@ import { Text } from "pixi.js";
 
 import { type DetailTier, drawsFigures } from "@/board/detail-tier";
 import { buildBodyRows, ROWS } from "@/board/node-figures";
-import { nameAnchor } from "@/board/node-geometry";
-import { cardBodyLayout, meterReadingAnchor, stepperLayout } from "@/board/node-geometry";
+import { getNamePoint } from "@/board/node-geometry";
+import {
+  buildCardBodyLayout,
+  buildStepperLayout,
+  getMeterReadingPoint,
+} from "@/board/node-geometry";
 import { type Point, type Projector } from "@/board/projection";
 import { STATUS_COLOUR } from "@/shared/lib/colours";
 import { capitaliseLabel, formatRps } from "@/shared/lib/format";
@@ -91,7 +95,7 @@ const buildLabels = (): NodeLabels => {
      * visually; this says it in the label column, where the eye goes first.
      *
      * Set at BUILD time rather than per frame, which is only possible because row zero is
-     * always `replicas` — the same fixed-slot guarantee `stepperLayout` depends on for
+     * always `replicas` — the same fixed-slot guarantee `buildStepperLayout` depends on for
      * stable picking. If `buildBodyRows` ever packs something else into slot zero, this
      * bolds the wrong word and nothing will complain.
      */
@@ -207,21 +211,25 @@ export const renderLabels = (
       everyText(labels).forEach((text) => {
         text.visible = false;
       });
-      place(labels.name, nameAnchor(position), getNodeName(renderable));
+      place(labels.name, getNamePoint(position), getNodeName(renderable));
       return;
     }
 
     // Outside the card, so it has no width budget and needs no measuring — the
     // ellipsise machinery this replaced existed only because the name had to stop short
     // of the count, and the count is not up here any more.
-    place(labels.name, nameAnchor(position), getNodeName(renderable));
+    place(labels.name, getNamePoint(position), getNodeName(renderable));
 
     // Between the plates, in row zero. Centred on a FIXED-width slot rather than fitted
     // to its text, so `×9` becoming `×10` does not shift the plate beside it.
-    place(labels.replicas, stepperLayout(position).count, `×${renderable.replicas.toString()}`);
+    place(
+      labels.replicas,
+      buildStepperLayout(position).count,
+      `×${renderable.replicas.toString()}`,
+    );
 
     const { state } = renderable;
-    const layout = cardBodyLayout(position);
+    const layout = buildCardBodyLayout(position);
 
     /*
      * `used / total` on the meter, where `total` is the nominal capacity:
@@ -236,7 +244,7 @@ export const renderLabels = (
     const { nominalRps } = renderable;
     place(
       labels.meter,
-      meterReadingAnchor(position),
+      getMeterReadingPoint(position),
       state
         ? nominalRps > 0
           ? `${formatRps(state.offeredRps)} / ${formatRps(nominalRps)} rps`

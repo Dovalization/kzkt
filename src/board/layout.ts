@@ -1,6 +1,6 @@
 import { GRID_STEP } from "./grid";
 import { getExtentBounds } from "./node-frame";
-import { nodeBounds } from "./node-geometry";
+import { getCardBounds } from "./node-geometry";
 
 import type { Point, WorldRect } from "./projection";
 import type { Design, Group, NodeInstance } from "kzkt/design/design";
@@ -168,7 +168,7 @@ export function getGroupBounds(
 
   const childBounds = group.children.flatMap((childId) => {
     const position = positions.get(childId);
-    if (position) return [nodeBounds(position)];
+    if (position) return [getCardBounds(position)];
 
     const childGroup = groupsById.get(childId);
     const nested = childGroup ? getGroupBounds(design, childGroup, seen) : null;
@@ -222,7 +222,7 @@ export function getSelectionBounds(
   const selected = buildPlacedNodes(design).filter(({ node }) => nodeIds.has(node.id));
   if (selected.length < 2) return null;
 
-  const bounds = getBoundsUnion(selected.map(({ position }) => nodeBounds(position)));
+  const bounds = getBoundsUnion(selected.map(({ position }) => getCardBounds(position)));
   if (!bounds) return null;
 
   return {

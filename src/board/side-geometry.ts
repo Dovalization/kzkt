@@ -1,5 +1,5 @@
 import { GRID_STEP } from "@/board/grid";
-import { nodeBounds } from "@/board/node-geometry";
+import { getCardBounds } from "@/board/node-geometry";
 
 import type { Point } from "@/board/projection";
 import type { EdgeSide as Side } from "kzkt/design/design";
@@ -334,7 +334,7 @@ export const getPointOnSide = (position: Point, side: Side, along: number): Poin
    * moved: `renderReplicaStacks` draws the ghosts UNDER the edges, so a busy
    * node no longer swallows the lines reaching it.
    */
-  const box = nodeBounds(position);
+  const box = getCardBounds(position);
 
   switch (side) {
     case "top":
@@ -363,7 +363,7 @@ export const getPointOnSide = (position: Point, side: Side, along: number): Poin
  * is exactly how that stops being true.
  */
 export const getPointAtOffset = (position: Point, side: Side, offset: number): Point => {
-  const box = nodeBounds(position);
+  const box = getCardBounds(position);
   const isLeftOrRight = side === "left" || side === "right";
 
   return isLeftOrRight

@@ -9,7 +9,7 @@ import { buildCandidatePortPoints, buildCandidatePorts, collectPinnedPorts } fro
 import { buildPlacedNodes, getGroupBounds, resolvePositions } from "./layout";
 import { buildStatusBadgeGroups } from "./node-badges";
 import { getExtentBounds, getStatusBadgeGroupBounds } from "./node-frame";
-import { containsPoint, stepperLayout } from "./node-geometry";
+import { buildStepperLayout, containsPoint } from "./node-geometry";
 import { getTargetScale } from "./pointer-targets";
 import { DOT_RADIUS, getOutPortName } from "./port-geometry";
 
@@ -432,7 +432,7 @@ const hitWithin = (
    * where there is no hover at all — would step the count with no control in sight.
    */
   if (isStepperShown) {
-    const stepper = stepperLayout(position);
+    const stepper = buildStepperLayout(position);
     if (containsPoint(stepper.minus, world)) return { kind: "replicas", nodeId, delta: -1 };
     if (containsPoint(stepper.plus, world)) return { kind: "replicas", nodeId, delta: 1 };
   }

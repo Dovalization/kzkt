@@ -2,16 +2,16 @@ import { drawsFigures } from "@/board/detail-tier";
 import { buildStatusBadgeGroups } from "@/board/node-badges";
 import { getStatusBadgeCentre, STATUS_BADGE_RADIUS } from "@/board/node-frame";
 import {
-  cardBodyLayout,
-  cardHeaderBounds,
+  buildCardBodyLayout,
+  buildStepperLayout,
   CREST,
-  crestCentre,
-  crestChordHalfWidth,
-  nodeBounds,
-  rectCentre,
-  stepperLayout,
-  utilisationBarBounds,
-  utilisationFillBounds,
+  getCardBounds,
+  getCardHeaderBounds,
+  getCrestCentre,
+  getCrestChordHalfWidth,
+  getRectCentre,
+  getUtilisationBarBounds,
+  getUtilisationFillBounds,
 } from "@/board/node-geometry";
 import {
   BADGE_LEVEL_COLOUR,
@@ -106,7 +106,7 @@ export const drawCard = (
   const scale = projector.getScaleAt(position);
   const status = state?.status;
 
-  const card = nodeBounds(position);
+  const card = getCardBounds(position);
 
   // The replica stack is NOT drawn here. It belongs behind the edges — see
   // `renderReplicaStacks` — so a line entering a busy node passes over the
@@ -134,7 +134,7 @@ export const drawCard = (
    * Not gated on the tier. A card at `shape` draws no figures and still has an identity,
    * and the strip plus the crest is exactly what that identity is.
    */
-  if (traceRect(graphics, projector, cardHeaderBounds(position))) {
+  if (traceRect(graphics, projector, getCardHeaderBounds(position))) {
     graphics.fill({ color: PALETTE.nodeHeader, alpha: 1 });
   }
 
@@ -151,7 +151,7 @@ export const drawCard = (
    * Selection counts alongside hover because a touch pointer has no hover at all.
    */
   if (drawsFigures(tier)) {
-    const { divider } = cardBodyLayout(position);
+    const { divider } = buildCardBodyLayout(position);
     const toRule = projector.project({ x: divider.minX, y: divider.y });
     const ruleTo = projector.project({ x: divider.maxX, y: divider.y });
 
@@ -223,8 +223,8 @@ export const drawCard = (
  * across the card's own interior, and the disc reads as laid on rather than rising out.
  */
 const traceCardEdge = (graphics: Graphics, projector: Projector, position: Point): void => {
-  const card = nodeBounds(position);
-  const half = crestChordHalfWidth();
+  const card = getCardBounds(position);
+  const half = getCrestChordHalfWidth();
 
   const corners = [
     { x: position.x + half, y: card.maxY },
@@ -267,7 +267,7 @@ const drawCrest = (
   component: ComponentDefinition,
   edge: { colour: number; width: number },
 ): void => {
-  const centre = projector.project(crestCentre(position));
+  const centre = projector.project(getCrestCentre(position));
   const radius = CREST.radius * projector.getScaleAt(position);
 
   graphics
@@ -277,14 +277,14 @@ const drawCrest = (
   /*
    * Screen space, so `y` grows DOWNWARD and the crossings sit BELOW the centre.
    *
-   * The card's top edge is `crestCentre` minus the height the disc rises above it, and
+   * The card's top edge is `getCrestCentre` minus the height the disc rises above it, and
    * the arc wanted is the long way over the top — from the right-hand crossing,
    * anticlockwise, to the left-hand one.
    */
-  const crossing = projector.project({ x: position.x, y: nodeBounds(position).maxY });
+  const crossing = projector.project({ x: position.x, y: getCardBounds(position).maxY });
   const rightward = Math.atan2(
     crossing.y - centre.y,
-    crestChordHalfWidth() * projector.getScaleAt(position),
+    getCrestChordHalfWidth() * projector.getScaleAt(position),
   );
 
   /*
@@ -304,7 +304,7 @@ const drawCrest = (
  * The plates that step the replica count, in the first body row.
  *
  * Back in the canvas after a detour through HTML, and back INSIDE the card after a detour
- * through the left margin — `stepperLayout` lists all six placements and why each failed.
+ * through the left margin — `buildStepperLayout` lists all six placements and why each failed.
  *
  * Revealed rather than permanent, which is a reversal worth being explicit about: this
  * file used to argue the plates had to be always-drawn because "a control nobody can see
@@ -323,7 +323,7 @@ const renderStepper = (
   scale: number,
   isAddressed: boolean,
 ): void => {
-  const stepper = stepperLayout(position);
+  const stepper = buildStepperLayout(position);
 
   /*
    * The pill first, and always — the count is a reading, not a control, and it has to be
@@ -354,7 +354,7 @@ const renderStepper = (
     // than as two more pills that happen to be square.
     graphics.fill({ color: PALETTE.nodeHeader, alpha: 0.96 });
 
-    const centre = rectCentre(bounds);
+    const centre = getRectCentre(bounds);
     const arm = (bounds.maxX - bounds.minX) * GLYPH_ARM_RATIO;
 
     stepperGlyph(centre, arm, index === 0 ? -1 : 1).forEach(([from, to]) => {
@@ -454,7 +454,7 @@ const renderUtilisationBar = (
   const shedAbove = component?.baseline.shedAbove;
   if (nominalRps <= 0) return;
 
-  const track = utilisationBarBounds(position);
+  const track = getUtilisationBarBounds(position);
 
   // One track, no frame and no cells. The battery layout is recorded in
   // `node-geometry` along with why it came out: a chunky bar already carrying its
@@ -462,7 +462,7 @@ const renderUtilisationBar = (
   if (!traceRect(graphics, projector, track)) return;
   graphics.fill({ color: PALETTE.meterTrack, alpha: 1 });
 
-  const filled = utilisationFillBounds(position, state.utilisation);
+  const filled = getUtilisationFillBounds(position, state.utilisation);
 
   // Below about a unit the quad degenerates and Pixi draws a hairline at the left
   // edge, which reads as load on a node that has none.

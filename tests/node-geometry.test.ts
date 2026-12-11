@@ -11,19 +11,19 @@ import {
 } from "@/board/node-frame";
 import {
   BODY_GLYPH_RADIUS,
-  cardBodyLayout,
+  buildCardBodyLayout,
+  buildStepperLayout,
+  CARD_SIZE,
   CREST,
   CREST_RISE,
-  crestCentre,
-  meterReadingAnchor,
-  nameAnchor,
-  NODE_FOOTPRINT,
-  nodeBounds,
-  rectCentre,
-  stackDepth,
-  stepperLayout,
-  utilisationBarBounds,
-  utilisationFillBounds,
+  getCardBounds,
+  getCrestCentre,
+  getMeterReadingPoint,
+  getNamePoint,
+  getRectCentre,
+  getStackCount,
+  getUtilisationBarBounds,
+  getUtilisationFillBounds,
 } from "@/board/node-geometry";
 import { DOT_RADIUS } from "@/board/port-geometry";
 
@@ -42,8 +42,8 @@ describe("the card", () => {
   it("aligns to the grid", () => {
     // 48 is the minor grid step, 24 a half of one. The height went to 120 when the
     // body became a single column of figures, one row each.
-    expect(NODE_FOOTPRINT.width % 48).toBe(0);
-    expect(NODE_FOOTPRINT.height % 24).toBe(0);
+    expect(CARD_SIZE.width % 48).toBe(0);
+    expect(CARD_SIZE.height % 24).toBe(0);
   });
 
   it("is square, and what it draws is still portrait", () => {
@@ -61,7 +61,7 @@ describe("the card", () => {
      * portrait whatever the rectangle underneath is, which is what `UI.md` Section 2 meant
      * by the direction being portrait in the first place.
      */
-    expect(NODE_FOOTPRINT.width).toBe(NODE_FOOTPRINT.height);
+    expect(CARD_SIZE.width).toBe(CARD_SIZE.height);
     expect(getExtentSize().height).toBeGreaterThan(getExtentSize().width);
   });
 
@@ -76,40 +76,40 @@ describe("the card", () => {
     // tall, because opening it kept a control row that had gone empty. Dropping the
     // row is where 50 of those units went, so the always-open card is SHORTER than
     // the card a click used to get you.
-    expect(NODE_FOOTPRINT.width * NODE_FOOTPRINT.height).toBeGreaterThan(168 * 96);
-    expect(NODE_FOOTPRINT.height).toBeLessThan(200);
+    expect(CARD_SIZE.width * CARD_SIZE.height).toBeGreaterThan(168 * 96);
+    expect(CARD_SIZE.height).toBeLessThan(200);
   });
 
   it("puts the name INSIDE the card, clear of the crest's dip", () => {
     // It sat above the card until the crest took that band. Below the dip is what
     // the card grew 144 -> 168 to buy.
-    const node = nodeBounds(AT);
+    const node = getCardBounds(AT);
 
-    expect(nameAnchor(AT).y).toBeLessThan(node.maxY);
-    expect(nameAnchor(AT).y).toBeLessThan(crestCentre(AT).y - CREST.radius / 2);
-    expect(nameAnchor(AT).x).toBeGreaterThan(node.minX);
+    expect(getNamePoint(AT).y).toBeLessThan(node.maxY);
+    expect(getNamePoint(AT).y).toBeLessThan(getCrestCentre(AT).y - CREST.radius / 2);
+    expect(getNamePoint(AT).x).toBeGreaterThan(node.minX);
   });
 
   it("counts the crest as part of the node for picking", () => {
     // Painter and picker deliberately disagree here, one-directionally: clicking the
     // most obvious mark on a card and having nothing happen would be a wart.
-    expect(getExtentBounds(AT).maxY).toBeGreaterThan(nodeBounds(AT).maxY);
-    expect(getExtentBounds(AT).maxY).toBeCloseTo(crestCentre(AT).y + CREST.radius, 9);
+    expect(getExtentBounds(AT).maxY).toBeGreaterThan(getCardBounds(AT).maxY);
+    expect(getExtentBounds(AT).maxY).toBeCloseTo(getCrestCentre(AT).y + CREST.radius, 9);
   });
 });
 
 describe("replicas, said two ways", () => {
   it("stacks one edge per replica beyond the first, capped", () => {
-    expect(stackDepth(1)).toBe(0);
-    expect(stackDepth(2)).toBe(1);
-    expect(stackDepth(3)).toBe(2);
+    expect(getStackCount(1)).toBe(0);
+    expect(getStackCount(2)).toBe(1);
+    expect(getStackCount(3)).toBe(2);
     // Capped rather than growing into a smear. The count beside it stays exact.
-    expect(stackDepth(40)).toBe(stackDepth(4));
+    expect(getStackCount(40)).toBe(getStackCount(4));
   });
 
   it("puts the meter reading on the meter", () => {
-    const track = utilisationBarBounds(AT);
-    const reading = meterReadingAnchor(AT);
+    const track = getUtilisationBarBounds(AT);
+    const reading = getMeterReadingPoint(AT);
 
     expect(reading.y).toBeGreaterThan(track.minY);
     expect(reading.y).toBeLessThan(track.maxY);
@@ -123,8 +123,8 @@ describe("the body", () => {
     // 156.1 of the row's 168, leaving under twelve units for every gap on it. Two
     // attempts at moving the divide both collided, because the row was over budget at
     // any divide. One column gives every figure the whole width.
-    const node = nodeBounds(AT);
-    const { rows } = cardBodyLayout(AT);
+    const node = getCardBounds(AT);
+    const { rows } = buildCardBodyLayout(AT);
 
     rows.forEach((row) => {
       expect(row.glyph.x).toBeLessThan(row.label.x);
@@ -138,8 +138,8 @@ describe("the body", () => {
     // The property that makes the figures comparable without reading the labels — the
     // same reason the meter is full-bleed. Two nodes' values land on the same offset
     // from their own card, so a column of cards is a column of numbers.
-    const { rows } = cardBodyLayout(AT);
-    const elsewhere = cardBodyLayout({ x: 500, y: -300 });
+    const { rows } = buildCardBodyLayout(AT);
+    const elsewhere = buildCardBodyLayout({ x: 500, y: -300 });
 
     rows.forEach((row, index) => {
       expect(row.value.x).toBeCloseTo(rows[0]?.value.x ?? 0, 9);
@@ -154,9 +154,9 @@ describe("the body", () => {
     // The slack between the bands is single digits, so nudging one constant does not
     // make the next row look slightly off — it makes it overlap, or fall through the
     // floor with no symptom but text on the ground.
-    const node = nodeBounds(AT);
-    const meter = utilisationBarBounds(AT);
-    const { rows } = cardBodyLayout(AT);
+    const node = getCardBounds(AT);
+    const meter = getUtilisationBarBounds(AT);
+    const { rows } = buildCardBodyLayout(AT);
 
     // Under the card's head, because the meter is at the FOOT now, and clear of it.
     expect(rows[0]?.label.y).toBeLessThan(node.maxY);
@@ -170,7 +170,7 @@ describe("the body", () => {
   });
 
   it("keeps the glyph gutter clear of the labels, so the two never touch", () => {
-    const { rows } = cardBodyLayout(AT);
+    const { rows } = buildCardBodyLayout(AT);
 
     rows.forEach((row) => {
       expect(row.label.x).toBeGreaterThan(row.glyph.x + BODY_GLYPH_RADIUS);
@@ -181,7 +181,7 @@ describe("the body", () => {
     // `replicas` plus the three figures any archetype has to show. Every archetype's
     // declared list fits in that: `HELD` and `P99` are alternatives rather than additions,
     // so a fifth row would be empty on every card.
-    expect(cardBodyLayout(AT).rows).toHaveLength(4);
+    expect(buildCardBodyLayout(AT).rows).toHaveLength(4);
   });
 
   it("is 192 square, so every half lands on every rung of the ladder", () => {
@@ -200,9 +200,9 @@ describe("the body", () => {
      * the exposed one measured 231: the alignment cost six units of board rather than the
      * 24 it looked like it would.
      */
-    expect(NODE_FOOTPRINT.height).toBe(192);
-    expect((NODE_FOOTPRINT.height / 2) % GRID_STEP).toBe(0);
-    expect((NODE_FOOTPRINT.width / 2) % GRID_STEP).toBe(0);
+    expect(CARD_SIZE.height).toBe(192);
+    expect((CARD_SIZE.height / 2) % GRID_STEP).toBe(0);
+    expect((CARD_SIZE.width / 2) % GRID_STEP).toBe(0);
   });
 });
 
@@ -210,8 +210,8 @@ describe("the meter", () => {
   it("runs edge to edge across the foot", () => {
     // Full-bleed is the point: every node's meter starts and ends at the same
     // place, so two of them are directly comparable lengths.
-    const node = nodeBounds(AT);
-    const track = utilisationBarBounds(AT);
+    const node = getCardBounds(AT);
+    const track = getUtilisationBarBounds(AT);
 
     expect(track.minX).toBe(node.minX);
     expect(track.maxX).toBe(node.maxX);
@@ -223,14 +223,14 @@ describe("the meter", () => {
   });
 
   it("fills in proportion", () => {
-    const track = utilisationBarBounds(AT);
+    const track = getUtilisationBarBounds(AT);
 
-    expect(width(utilisationFillBounds(AT, 0.5))).toBeCloseTo(width(track) / 2, 6);
-    expect(width(utilisationFillBounds(AT, 1))).toBeCloseTo(width(track), 6);
+    expect(width(getUtilisationFillBounds(AT, 0.5))).toBeCloseTo(width(track) / 2, 6);
+    expect(width(getUtilisationFillBounds(AT, 1))).toBeCloseTo(width(track), 6);
   });
 
   it("is empty at zero, rather than a sliver", () => {
-    expect(width(utilisationFillBounds(AT, 0))).toBe(0);
+    expect(width(getUtilisationFillBounds(AT, 0))).toBe(0);
   });
 
   /**
@@ -239,20 +239,20 @@ describe("the meter", () => {
    * whatever is behind it. `used / total` on the meter carries the real figure.
    */
   it("clamps past saturation instead of overflowing the track", () => {
-    const track = utilisationBarBounds(AT);
-    const overloaded = utilisationFillBounds(AT, 3.2);
+    const track = getUtilisationBarBounds(AT);
+    const overloaded = getUtilisationFillBounds(AT, 3.2);
 
     expect(overloaded.maxX).toBeCloseTo(track.maxX, 6);
     expect(width(overloaded)).toBeCloseTo(width(track), 6);
   });
 
   it("clamps a negative utilisation to empty", () => {
-    expect(width(utilisationFillBounds(AT, -1))).toBe(0);
+    expect(width(getUtilisationFillBounds(AT, -1))).toBe(0);
   });
 
   it("tracks the node when it moves", () => {
-    const moved = utilisationBarBounds({ x: 500, y: -200 });
-    const origin = utilisationBarBounds(AT);
+    const moved = getUtilisationBarBounds({ x: 500, y: -200 });
+    const origin = getUtilisationBarBounds(AT);
 
     expect(moved.minX - origin.minX).toBeCloseTo(500, 6);
     expect(moved.minY - origin.minY).toBeCloseTo(-200, 6);
@@ -264,7 +264,7 @@ describe("the status badge row", () => {
     // Identity above, mechanism inside, CONSEQUENCES below — the reading order the rest
     // of the layout already has. From `minX` so a node with one badge and a node with four
     // both start at the same x, and the row grows rightward into empty board.
-    const node = nodeBounds(AT);
+    const node = getCardBounds(AT);
     const first = getStatusBadgeCentre(AT, [4], 0, 0);
 
     expect(first.y).toBeLessThan(node.minY);
@@ -339,7 +339,7 @@ describe("the status badge row", () => {
 
   it("no longer reaches left, because the count came inside the card", () => {
     // `getExtentBounds` used to extend past `minX` for the replica pill in the margin.
-    expect(getExtentBounds(AT).minX).toBe(nodeBounds(AT).minX);
+    expect(getExtentBounds(AT).minX).toBe(getCardBounds(AT).minX);
   });
 
   it("is the only status channel readable without reading", () => {
@@ -364,8 +364,8 @@ describe("the replicas row", () => {
     // The pill lines up with every other value on the card, which is the reason it is at
     // the edge rather than between the plates: the one editable value stays in the column
     // the readings line up in.
-    const row = cardBodyLayout(AT).rows[0];
-    const { minus, plus, pill } = stepperLayout(AT);
+    const row = buildCardBodyLayout(AT).rows[0];
+    const { minus, plus, pill } = buildStepperLayout(AT);
 
     expect(pill.maxX).toBeCloseTo(row?.value.x ?? 0, 9);
     expect(plus.maxX).toBeLessThan(pill.minX);
@@ -378,30 +378,30 @@ describe("the replicas row", () => {
     // `pickAt` has no solve result. Plates on a row whose index depended on which figures
     // a node currently shows would need simulation output to be located, so a node's
     // pickable geometry would change as traffic rose.
-    const rows = cardBodyLayout(AT).rows;
-    const { pill } = stepperLayout(AT);
+    const rows = buildCardBodyLayout(AT).rows;
+    const { pill } = buildStepperLayout(AT);
 
     expect(pill.minY).toBeGreaterThan(rows[1]?.value.y ?? 0);
-    expect(rectCentre(pill).y).toBeCloseTo(rows[0]?.value.y ?? 0, 9);
+    expect(getRectCentre(pill).y).toBeCloseTo(rows[0]?.value.y ?? 0, 9);
   });
 
   it("keeps the pill a fixed width, so pressing + does not shift the plate beside it", () => {
-    const { pill } = stepperLayout(AT);
+    const { pill } = buildStepperLayout(AT);
     expect(pill.maxX - pill.minX).toBeGreaterThanOrEqual(30);
   });
 
   it("fits the label, the plates and the pill on one row", () => {
     // Measured at 13px: `replicas` is about 55 units and the control group is 71, against
     // the 150 a row has after the glyph gutter. The whole reason one column works.
-    const row = cardBodyLayout(AT).rows[0];
-    const { minus } = stepperLayout(AT);
+    const row = buildCardBodyLayout(AT).rows[0];
+    const { minus } = buildStepperLayout(AT);
 
     expect(minus.minX).toBeGreaterThan((row?.label.x ?? 0) + 55);
   });
 
   it("keeps everything inside the card", () => {
-    const node = nodeBounds(AT);
-    const { minus, pill } = stepperLayout(AT);
+    const node = getCardBounds(AT);
+    const { minus, pill } = buildStepperLayout(AT);
 
     expect(minus.minX).toBeGreaterThan(node.minX);
     expect(pill.maxX).toBeLessThan(node.maxX);
@@ -422,7 +422,7 @@ describe("the ports", () => {
    * is where a side's slots are fixed now.
    */
   it("leaves room for two discs on one side of a card", () => {
-    const node = nodeBounds(AT);
+    const node = getCardBounds(AT);
     const side = node.maxY - node.minY;
 
     // Two edges on one side sit at 1/3 and 2/3 of it — `resolveEdgeAttachments`.
@@ -441,20 +441,20 @@ describe("the crest", () => {
      * with a buried crest costs the board the same as a shorter one with a crest hanging
      * off it. The DIP is what has to be exact either way, or the disc lands on the name.
      */
-    const card = nodeBounds(AT);
+    const card = getCardBounds(AT);
 
-    expect(crestCentre(AT).x).toBeCloseTo(AT.x, 9);
-    expect(card.maxY - (crestCentre(AT).y - CREST.radius)).toBeCloseTo(42, 9);
-    expect(crestCentre(AT).y + CREST.radius - card.maxY).toBeCloseTo(CREST_RISE, 9);
+    expect(getCrestCentre(AT).x).toBeCloseTo(AT.x, 9);
+    expect(card.maxY - (getCrestCentre(AT).y - CREST.radius)).toBeCloseTo(42, 9);
+    expect(getCrestCentre(AT).y + CREST.radius - card.maxY).toBeCloseTo(CREST_RISE, 9);
   });
 
   it("covers the top port anchor, which was accepted rather than worked around", () => {
     // UI Section 2, decided 2026-09-07: the crest wins and the top dots are decorative
     // under it. Pinned so nobody re-derives it as a defect.
-    const middleOfTheTopEdge = { x: AT.x, y: nodeBounds(AT).maxY };
+    const middleOfTheTopEdge = { x: AT.x, y: getCardBounds(AT).maxY };
     const reach = Math.hypot(
-      middleOfTheTopEdge.x - crestCentre(AT).x,
-      middleOfTheTopEdge.y - crestCentre(AT).y,
+      middleOfTheTopEdge.x - getCrestCentre(AT).x,
+      middleOfTheTopEdge.y - getCrestCentre(AT).y,
     );
 
     expect(reach).toBeLessThan(CREST.radius);

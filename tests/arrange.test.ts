@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { alignNodes, buildFlowArrangement, distributeNodes } from "@/board/arrange";
 import { findCrowdings } from "@/board/clearance";
 import { GRID_STEP, isSnapped, SNAP_STEPS, snapTo } from "@/board/grid";
-import { NODE_FOOTPRINT } from "@/board/node-geometry";
+import { CARD_SIZE } from "@/board/node-geometry";
 
 import type { Point } from "@/board/projection";
 import type { Design } from "kzkt/design/design";
@@ -27,9 +27,9 @@ describe("alignNodes", () => {
    */
   it("aligns right EDGES, not right positions", () => {
     const moved = alignNodes(positions, ids, "right");
-    const rightEdges = [...moved.values()].map((at) => at.x + NODE_FOOTPRINT.width);
+    const rightEdges = [...moved.values()].map((at) => at.x + CARD_SIZE.width);
     expect(new Set(rightEdges).size).toBe(1);
-    expect(rightEdges[0]).toBe(300 + NODE_FOOTPRINT.width);
+    expect(rightEdges[0]).toBe(300 + CARD_SIZE.width);
   });
 
   it("leaves the other axis alone", () => {
@@ -39,9 +39,9 @@ describe("alignNodes", () => {
 
   it("centres on the selection, not on whichever node came first", () => {
     const moved = alignNodes(positions, ids, "centreX");
-    const centre = 0 + (300 + NODE_FOOTPRINT.width - 0) / 2;
+    const centre = 0 + (300 + CARD_SIZE.width - 0) / 2;
     [...moved.values()].forEach((at) => {
-      expect(at.x + NODE_FOOTPRINT.width / 2).toBeCloseTo(centre);
+      expect(at.x + CARD_SIZE.width / 2).toBeCloseTo(centre);
     });
   });
 
@@ -54,7 +54,7 @@ describe("distributeNodes", () => {
   it("leaves equal GAPS between neighbours", () => {
     const moved = distributeNodes(positions, ids, "horizontal");
     const xs = ids.map((id) => moved.get(id)?.x ?? 0).sort((left, right) => left - right);
-    const gaps = xs.slice(1).map((x, index) => x - (xs[index] ?? 0) - NODE_FOOTPRINT.width);
+    const gaps = xs.slice(1).map((x, index) => x - (xs[index] ?? 0) - CARD_SIZE.width);
     expect(gaps[0]).toBeCloseTo(gaps[1] ?? 0);
   });
 
