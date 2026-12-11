@@ -6,6 +6,7 @@ import { z } from "zod";
 import { StartDesign } from "@/components/designs/start-design";
 import { auth } from "@/shared/infra/auth";
 import { toCommitAuthor } from "@/workspace/commit-author";
+import { toAccountWorkspaceId } from "@/workspace/workspace";
 
 import type { Metadata } from "next";
 
@@ -32,7 +33,9 @@ export default async function NewDesignPage({ searchParams }: NewDesignPageProps
   const session = await auth();
   const user = session?.user;
   const workspace =
-    user?.id === undefined ? undefined : { workspaceId: user.id, author: toCommitAuthor(user) };
+    user?.id === undefined
+      ? undefined
+      : { workspaceId: toAccountWorkspaceId(user.id), author: toCommitAuthor(user) };
 
   return <StartDesign starterId={starter} workspace={workspace} />;
 }

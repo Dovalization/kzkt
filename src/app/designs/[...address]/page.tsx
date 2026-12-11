@@ -27,6 +27,7 @@ import { createGitProviderPort } from "@/git-provider/storage/git-provider-port"
 import { auth } from "@/shared/infra/auth";
 import { toCommitAuthor } from "@/workspace/commit-author";
 import { toRepositoryId } from "@/workspace/repository";
+import { toAccountWorkspaceId } from "@/workspace/workspace";
 
 import type { GitProviderPort } from "@/git-provider/port";
 import type { Repository } from "@/git-provider/repository";
@@ -153,6 +154,7 @@ export async function generateMetadata({ params }: DesignAddressPageProps): Prom
 export default async function DesignAddressPage({ params }: DesignAddressPageProps) {
   const session = await auth();
   if (!session?.user?.id) redirect("/sign-in");
+  const workspaceId = toAccountWorkspaceId(session.user.id);
 
   const parsed = Params.safeParse(await params);
   if (!parsed.success) notFound();
@@ -164,7 +166,7 @@ export default async function DesignAddressPage({ params }: DesignAddressPagePro
     return (
       <PageShell account={<AccountPanel />}>
         <Suspense fallback={<HostPageSkeleton host={address.host} />}>
-          <HostView host={address.host} workspaceId={session.user.id} />
+          <HostView host={address.host} workspaceId={workspaceId} />
         </Suspense>
       </PageShell>
     );
@@ -193,7 +195,7 @@ export default async function DesignAddressPage({ params }: DesignAddressPagePro
           <RepositoryView
             host={address.host}
             projectPath={address.projectPath}
-            workspaceId={session.user.id}
+            workspaceId={workspaceId}
             author={author}
           />
         </Suspense>
@@ -207,7 +209,7 @@ export default async function DesignAddressPage({ params }: DesignAddressPagePro
         host={address.host}
         projectPath={address.projectPath}
         design={address.designName}
-        workspaceId={session.user.id}
+        workspaceId={workspaceId}
         author={author}
       />
     </Suspense>

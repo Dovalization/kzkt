@@ -11,6 +11,7 @@ import { AccountPanel } from "@/components/auth/account-panel";
 import { LocalDesign } from "@/components/workspace/local-design";
 import { auth } from "@/shared/infra/auth";
 import { toCommitAuthor } from "@/workspace/commit-author";
+import { toAccountWorkspaceId } from "@/workspace/workspace";
 
 import type { Metadata } from "next";
 
@@ -52,6 +53,7 @@ interface LocalDesignPageProps {
 export default async function LocalDesignPage({ params }: LocalDesignPageProps) {
   const session = await auth();
   if (!session?.user?.id) redirect("/sign-in");
+  const workspaceId = toAccountWorkspaceId(session.user.id);
 
   const parsed = Params.safeParse(await params);
   if (!parsed.success) notFound();
@@ -60,7 +62,7 @@ export default async function LocalDesignPage({ params }: LocalDesignPageProps) 
 
   return (
     <LocalDesign
-      workspaceId={session.user.id}
+      workspaceId={workspaceId}
       repositoryId={parsed.data.repositoryId}
       design={parsed.data.design.join("/")}
       author={author}

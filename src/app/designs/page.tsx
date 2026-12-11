@@ -16,6 +16,7 @@ import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
 import { readCurrentConnections } from "@/git-provider/storage/connections";
 import { auth } from "@/shared/infra/auth";
 import { toCommitAuthor } from "@/workspace/commit-author";
+import { toAccountWorkspaceId } from "@/workspace/workspace";
 
 import type { Metadata } from "next";
 
@@ -46,7 +47,7 @@ export default async function DesignsPage() {
   if (!session?.user?.id) redirect("/sign-in");
 
   // Captured, because the narrowing above does not survive into a callback.
-  const workspaceId = session.user.id;
+  const workspaceId = toAccountWorkspaceId(session.user.id);
   const author = toCommitAuthor(session.user);
 
   // The redacted summary would do here, but the full set is already what

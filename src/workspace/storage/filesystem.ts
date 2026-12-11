@@ -2,6 +2,8 @@ import "client-only";
 
 import FS from "@isomorphic-git/lightning-fs";
 
+import { SHARED_WORKSPACE_ID } from "@/workspace/workspace";
+
 /**
  * The disk a workspace's repositories live on.
  *
@@ -34,7 +36,8 @@ import FS from "@isomorphic-git/lightning-fs";
 const filesystems = new Map<string, FS>();
 
 /** Every workspace gets its own IndexedDB store, so deleting one deletes cleanly. */
-export const workspaceStoreName = (workspaceId: string): string => `kzkt-workspace-${workspaceId}`;
+export const workspaceStoreName = (workspaceId: string): string =>
+  workspaceId === SHARED_WORKSPACE_ID ? "kzkt-shared" : `kzkt-workspace-${workspaceId}`;
 
 export const workspaceFilesystem = (workspaceId: string): FS => {
   const existing = filesystems.get(workspaceId);

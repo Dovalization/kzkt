@@ -4,6 +4,7 @@ import { ImportForm, type ImportHome } from "@/components/designs/import-form";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
 import { currentUser } from "@/shared/infra/auth";
 import { toCommitAuthor } from "@/workspace/commit-author";
+import { toAccountWorkspaceId } from "@/workspace/workspace";
 
 import type { Metadata } from "next";
 
@@ -25,7 +26,11 @@ export const metadata: Metadata = {
 export default async function ImportPage() {
   const user = await currentUser();
   const home: ImportHome = user?.id
-    ? { kind: "workspace", workspaceId: user.id, author: toCommitAuthor(user) }
+    ? {
+        kind: "workspace",
+        workspaceId: toAccountWorkspaceId(user.id),
+        author: toCommitAuthor(user),
+      }
     : { kind: "unsaved" };
   const back = user?.id
     ? { href: sceneHref.designs(), label: "All designs" }

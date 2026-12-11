@@ -68,3 +68,14 @@ export interface WorkspaceRepository {
   /** Commits the remote has not seen. */
   unpushed: number;
 }
+
+/** The workspace of "Shared in this browser", which anybody with this browser profile opens. ADR-047 */
+export const SHARED_WORKSPACE_ID = "~shared";
+
+/**
+ * The workspace of an account's "My local designs". An account id keeps its own value, so each
+ * store made before ADR-047 keeps its name. An id that starts with `~` gets one more `~`, so no
+ * account id becomes the shared workspace.
+ */
+export const toAccountWorkspaceId = (accountId: string): string =>
+  accountId.startsWith("~") ? `~${accountId}` : accountId;

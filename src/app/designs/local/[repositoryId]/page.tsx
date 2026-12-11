@@ -7,6 +7,7 @@ import { AccountPanel } from "@/components/auth/account-panel";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
 import { LocalRepositoryDesigns } from "@/components/workspace/local-repository-designs";
 import { auth } from "@/shared/infra/auth";
+import { toAccountWorkspaceId } from "@/workspace/workspace";
 
 import type { Metadata } from "next";
 
@@ -37,6 +38,7 @@ interface LocalRepositoryPageProps {
 export default async function LocalRepositoryPage({ params }: LocalRepositoryPageProps) {
   const session = await auth();
   if (!session?.user?.id) redirect("/sign-in");
+  const workspaceId = toAccountWorkspaceId(session.user.id);
 
   const parsed = Params.safeParse(await params);
   if (!parsed.success) notFound();
@@ -50,10 +52,7 @@ export default async function LocalRepositoryPage({ params }: LocalRepositoryPag
         lede="In this browser, with no repository behind it."
       />
 
-      <LocalRepositoryDesigns
-        workspaceId={session.user.id}
-        repositoryId={parsed.data.repositoryId}
-      />
+      <LocalRepositoryDesigns workspaceId={workspaceId} repositoryId={parsed.data.repositoryId} />
     </PageShell>
   );
 }
