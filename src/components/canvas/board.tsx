@@ -463,7 +463,7 @@ export function Board() {
    * derivations would be two packings that agree until one of them changes.
    */
   const solvedDesign = useSolvedDesign();
-  const edgeMarks = useMemo(
+  const edgeBadges = useMemo(
     () =>
       new Map(
         solvedDesign.edges.map((edge) => [
@@ -511,7 +511,7 @@ export function Board() {
   const viewRef = useRef<BoardView | null>(null);
   const solutionRef = useRef(solution);
   const edgeFindingsRef = useRef(edgeFindings);
-  const edgeMarksRef = useRef(edgeMarks);
+  const edgeBadgesRef = useRef(edgeBadges);
   const nodeFindingsRef = useRef(nodeFindings);
   const criticalEdgesRef = useRef(criticalEdges);
   const writeSegmentIdsRef = useRef(writeSegmentIds);
@@ -544,9 +544,9 @@ export function Board() {
   }, [writeSegmentIds]);
 
   useEffect(() => {
-    edgeMarksRef.current = edgeMarks;
-    viewRef.current?.applyViewPatch({ edgeBadges: edgeMarks });
-  }, [edgeMarks]);
+    edgeBadgesRef.current = edgeBadges;
+    viewRef.current?.applyViewPatch({ edgeBadges: edgeBadges });
+  }, [edgeBadges]);
 
   useEffect(() => {
     nodeFindingsRef.current = nodeFindings;
@@ -717,7 +717,7 @@ export function Board() {
         selectedEdgeIds: selection.edges,
         selectedGroupIds: selection.groups,
         edgeFindings: edgeFindingsRef.current,
-        edgeBadges: edgeMarksRef.current,
+        edgeBadges: edgeBadgesRef.current,
         nodeFindings: nodeFindingsRef.current,
         criticalEdges: criticalEdgesRef.current,
         hovered,
@@ -814,7 +814,7 @@ export function Board() {
       solution: () => solutionRef.current,
       // Likewise: the discs the pointer can hit are exactly the ones being drawn,
       // in exactly the order they were drawn in.
-      edgeMarks: () => edgeMarksRef.current,
+      edgeMarks: () => edgeBadgesRef.current,
       // The badge row's length depends on it, and the pointer counts those marks.
       nodeFindings: () => nodeFindingsRef.current,
       onEdgeReleased: (at) => {

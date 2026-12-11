@@ -491,7 +491,7 @@ export const renderEdges = (
   /** Segment ids whose `kind` is `write`. Empty is a read-only workload. */
   writeSegmentIds: ReadonlySet<string>,
   /** The marks each edge draws, in row order. The hit test is handed the same map. */
-  edgeMarks: ReadonlyMap<string, readonly EdgeBadgeKind[]>,
+  edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>,
   /** The worst finding naming each edge, already ranked. Empty is a clean design. */
   findingByEdge: ReadonlyMap<string, Finding>,
   /** The chain the system's p99 waits on, walked from the workload's sources. */
@@ -688,7 +688,7 @@ export const renderEdges = (
 
   // After every line, not inside the loop: one edge's disc must not end up under
   // the next edge's dashes where the two cross.
-  buildEdgeBadges(design, byId, edgeMarks, findingByEdge).forEach(({ colour, anchor }) => {
+  buildEdgeBadges(design, byId, edgeBadges, findingByEdge).forEach(({ colour, anchor }) => {
     renderEdgeBadge(graphics, projector.project(anchor), colour, projector.getScaleAt(anchor));
   });
 
@@ -747,7 +747,7 @@ export interface EdgeBadge {
 export const buildEdgeBadges = (
   design: Design,
   byId: Map<string, RenderableNode>,
-  edgeMarks: ReadonlyMap<string, readonly EdgeBadgeKind[]>,
+  edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>,
   findingByEdge: ReadonlyMap<string, Finding>,
 ): EdgeBadge[] => {
   const getEndpoint = (nodeId: string): EdgeEndpoint | undefined => {
@@ -760,7 +760,7 @@ export const buildEdgeBadges = (
   const attachments = resolveEdgeAttachments(design, getEndpoint);
 
   return design.edges.flatMap((edge) => {
-    const badgeKinds = edgeMarks.get(edge.id) ?? [];
+    const badgeKinds = edgeBadges.get(edge.id) ?? [];
     if (badgeKinds.length === 0) return [];
 
     const attachment = attachments.get(edge.id);

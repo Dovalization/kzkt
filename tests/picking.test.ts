@@ -312,7 +312,7 @@ describe("the finding disc on an edge", () => {
     CAMERAS.forEach(({ name, camera }) => {
       const projector = buildProjector(camera, SCREEN);
       const hit = pickAt(design, REGISTRY, projector, discPixel(design, projector), {
-        edgeMarks: new Map([["left-right", ["finding"] as const]]),
+        edgeBadges: new Map([["left-right", ["finding"] as const]]),
       });
 
       expect(hit, name).toEqual({ kind: "edgeBadge", edgeId: "left-right", mark: "finding" });
@@ -403,7 +403,7 @@ describe("the mode disc on an edge", () => {
     const design = twoNodes("async");
     const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
 
-    const showing = { edgeMarks: new Map([["left-right", ["async"] as const]]) };
+    const showing = { edgeBadges: new Map([["left-right", ["async"] as const]]) };
 
     expect(pickAt(design, REGISTRY, projector, markPixel(design, projector, 0), showing)).toEqual({
       kind: "edgeBadge",
@@ -428,7 +428,7 @@ describe("the mode disc on an edge", () => {
     const design = twoNodes("async");
     const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
     // Packed: finding takes slot 0, async appends at slot 1.
-    const showing = { edgeMarks: new Map([["left-right", ["finding", "async"] as const]]) };
+    const showing = { edgeBadges: new Map([["left-right", ["finding", "async"] as const]]) };
 
     expect(
       pickAt(design, REGISTRY, projector, markPixel(design, projector, 0), showing),

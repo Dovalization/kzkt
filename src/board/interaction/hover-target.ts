@@ -157,7 +157,7 @@ const resolve = (
     const span = getEdgeAttachment(design, components, hit.edgeId);
     // The slot, from the same list the hit test indexed. Re-deriving the order
     // here would be the second assembly of a packed row that has to match.
-    const slot = (showing.edgeMarks?.get(hit.edgeId) ?? []).indexOf(hit.mark);
+    const slot = (showing.edgeBadges?.get(hit.edgeId) ?? []).indexOf(hit.mark);
 
     return {
       kind: "edgeBadge",

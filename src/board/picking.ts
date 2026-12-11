@@ -104,7 +104,7 @@ export interface BoardShowing {
    * which finding that is belongs to whoever renders the answer. Passing
    * `Finding` here would put a rules-layer type in the geometry.
    */
-  edgeMarks?: ReadonlyMap<string, readonly EdgeBadgeKind[]>;
+  edgeBadges?: ReadonlyMap<string, readonly EdgeBadgeKind[]>;
   /**
    * The edges drawing HANDLES, which is every selected one.
    *
@@ -144,7 +144,7 @@ export const buildBoardShowing = (
   hoveredNode: string | undefined,
   nodeStates: Readonly<Record<string, NodeState>>,
   nodeFindings: ReadonlyMap<string, Finding>,
-  edgeMarks: ReadonlyMap<string, readonly EdgeBadgeKind[]>,
+  edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>,
   /** How much the board is drawing, which decides how much is there to hit. */
   tier: DetailTier,
 ): BoardShowing => {
@@ -184,7 +184,7 @@ export const buildBoardShowing = (
       ]),
     ),
     addressed,
-    edgeMarks,
+    edgeBadges: edgeBadges,
     isHolding: selection.isHolding === true,
     ...(selection.offersPorts === undefined ? {} : { offersPorts: selection.offersPorts }),
     /*
@@ -579,7 +579,7 @@ export function pickAt(
   // a mark would be unhoverable everywhere except its outer rim, since the
   // line's own tolerance is more than twice the disc's radius.
   return (
-    findEdgeBadgeAt(design, world, showing.edgeMarks, attachments) ??
+    findEdgeBadgeAt(design, world, showing.edgeBadges, attachments) ??
     findNearestEdge(design, projector, world, attachments) ??
     findGroupAt(design, world)
   );
@@ -824,15 +824,15 @@ const toLine = (attachment: EdgeAttachment | undefined): [Point, Point] | undefi
 const findEdgeBadgeAt = (
   design: Design,
   world: Point,
-  edgeMarks: ReadonlyMap<string, readonly EdgeBadgeKind[]> | undefined,
+  edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]> | undefined,
   attachments: Map<string, EdgeAttachment>,
 ): Hit | undefined => {
-  if (!edgeMarks || edgeMarks.size === 0) return undefined;
+  if (!edgeBadges || edgeBadges.size === 0) return undefined;
 
   return design.edges.reduce<Hit | undefined>((found, edge) => {
     if (found) return found;
 
-    const kinds = edgeMarks.get(edge.id) ?? [];
+    const kinds = edgeBadges.get(edge.id) ?? [];
     if (kinds.length === 0) return undefined;
 
     const span = toLine(attachments.get(edge.id));
