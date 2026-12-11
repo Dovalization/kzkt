@@ -30,10 +30,10 @@ number against reality.
 
 ## The canvas
 
-![The ingest telemetry scenario swept from its own traffic to sixteen times it. The event store gives way first, at twice the load; by the top every node is over capacity, p99 has gone from 117ms to 885ms and 86% of writes are failing.](./docs/media/traffic-sweep.gif)
+![The ingest telemetry scenario swept from its own traffic to sixteen times it. The event store gives way first, at twice the load. At the top the board marks the event store and the telemetry firehose as saturated, and 86% of requests fail. p99 goes from 83 ms to 186 ms, with a peak of 533 ms at three times the load, where the ingest API queues.](./docs/media/traffic-sweep.gif)
 
 Turn the traffic up and the board answers. Outlines go amber and then red,
-utilisation climbs past each component's shedding threshold, and the headline p99
+utilisation climbs past a component's shedding threshold, and the headline p99
 and error rate move with them — one design at every multiple of its own load, in
 about five seconds. The sweep marks where each node gives way on the traffic
 slider itself, so the distance between where you are and where it breaks is a
