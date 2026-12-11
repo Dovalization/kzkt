@@ -1,5 +1,5 @@
 import { buildEdgeAttachments } from "@/board/edge-anchors";
-import { findBendingViaPoints, getSegmentHandles, withMovedSegment } from "@/board/edge-bends";
+import { findBendingWaypoints, getSegmentHandles, withMovedSegment } from "@/board/edge-bends";
 import { planRoute } from "@/board/interaction/route-commands";
 
 import type { Point, Projector } from "@/board/projection";
@@ -119,7 +119,7 @@ export const createSegmentDragging = ({
     const attachment = buildEdgeAttachments(document, components).get(gesture.edgeId);
     if (!attachment) return;
 
-    const via = findBendingViaPoints(attachment, declared);
+    const via = findBendingWaypoints(attachment, declared);
     if (via.length === declared.length) return;
 
     const settled: EdgeRoute = { ...route };

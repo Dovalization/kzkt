@@ -324,7 +324,7 @@ const isBendBetween = (before: Point, at: Point, after: Point): boolean => {
  * is left alone deliberately — `findKeptWaypoints` declines to draw it, but it is
  * still an instruction, and moving the node it hides behind brings it back.
  */
-export const findBendingViaPoints = (
+export const findBendingWaypoints = (
   attachment: EdgeAttachment,
   declared: readonly Point[],
 ): Point[] => {

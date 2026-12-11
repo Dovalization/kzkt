@@ -526,11 +526,11 @@ export function resolveEdgeAttachments(
     arriving: Point,
     toSide: EdgeSide,
   ): Point[] => {
-    const declaredBends = findKeptWaypoints(declared, leaving, fromSide, arriving, toSide).map(
+    const waypoints = findKeptWaypoints(declared, leaving, fromSide, arriving, toSide).map(
       (index) => declared[index] as Point,
     );
 
-    const walked = declaredBends.reduce<{ at: Point; isHorizontal: boolean; turns: Point[] }>(
+    const walked = waypoints.reduce<{ at: Point; isHorizontal: boolean; turns: Point[] }>(
       ({ at, isHorizontal, turns }, waypoint) => ({
         at: waypoint,
         isHorizontal: !isHorizontal,
@@ -602,10 +602,10 @@ export function resolveEdgeAttachments(
     const toStub = stubLengthByEnd.get(`${edge.id}:to`) ?? ORTHOGONAL_STUB;
     const leaving = buildOffsetPoint(from, fromSide, fromStub);
     const arriving = buildOffsetPoint(to, toSide, toStub);
-    const declaredBends = design.routes?.[edge.id]?.via;
+    const waypoints = design.routes?.[edge.id]?.via;
     const via =
-      declaredBends && declaredBends.length > 0
-        ? buildPathThrough(leaving, fromSide, declaredBends, arriving, toSide)
+      waypoints && waypoints.length > 0
+        ? buildPathThrough(leaving, fromSide, waypoints, arriving, toSide)
         : getClearBends(
             from,
             fromSide,

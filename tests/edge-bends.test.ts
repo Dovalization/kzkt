@@ -2,7 +2,7 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { buildEdgeAttachments } from "@/board/edge-anchors";
-import { findBendingViaPoints, getSegmentHandles, withMovedSegment } from "@/board/edge-bends";
+import { findBendingWaypoints, getSegmentHandles, withMovedSegment } from "@/board/edge-bends";
 import { buildEdgePath, ORTHOGONAL_STUB } from "@/board/edge-geometry";
 import { getBoardCursorName } from "@/board/interaction/hover-target";
 import { CARD_SIZE } from "@/board/node-geometry";
@@ -344,7 +344,7 @@ describe("a route with no room", () => {
  * only the stored document said they were there.
  */
 describe("settling a route once the segment is put down", () => {
-  const settledIn = (via: Point[]) => findBendingViaPoints(attachmentIn(design(via)), via);
+  const settledIn = (via: Point[]) => findBendingWaypoints(attachmentIn(design(via)), via);
 
   /**
    * The coordinate the stub leaves on, read rather than written down.

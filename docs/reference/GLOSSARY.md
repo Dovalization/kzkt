@@ -690,96 +690,95 @@ is in pixels, and its name ends in `Px`. "Card" is a word of the code only. The 
 
 The column "Plan" has the meaning that it has in the Registry section.
 
-| Today                                                                                       | Becomes                                                                  | Plan |
-| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ---- |
-| the key `via`, of a route                                                                   | the key `waypoints`, in format version 8, with a migration               | 7    |
-| "node", the key of an edge end                                                              | the key `nodeId`, in format version 8, with a migration                  | 7    |
-| "bends", the edge panel row                                                                 | "waypoints"                                                              | 7    |
-| "mode", the edge panel row                                                                  | "call"                                                                   | 7    |
-| "retry", the edge panel row                                                                 | "attempts"                                                               | 7    |
-| "card", in the refusals and in "still in your hand"                                         | "node", as "No room there — that node would sit on another"              | 7    |
-| "fixed the edge", the undo label                                                            | "moved an edge end"                                                      | 7    |
-| "dissolved", the undo label                                                                 | "ungrouped"                                                              | 7    |
-| "shedAbove", in the text of the status "shedding"                                           | "shed threshold"                                                         | 7    |
-| `declaredBends`, `hasDeclaredBends`, `findKeptDeclaredBends`, `findBendingViaPoints`        | `waypoints`, `hasWaypoints`, `findKeptWaypoints`, `findBendingWaypoints` | 8    |
-| "via", for the bends that the board calculates, in `EdgeSides`                              | `bends`                                                                  | 8    |
-| "ends", for the indices of the waypoints that a segment gesture holds                       | `waypointIndices`                                                        | 8    |
-| "turns", for the bends of a path                                                            | `bends`                                                                  | 8    |
-| `anchors`                                                                                   | `attachments`                                                            | 8    |
-| "anchor", in `PendingEnd`                                                                   | `fixedEnd`                                                               | 8    |
-| `anchorNode`, `anchorSide`                                                                  | `fixedEndNodeId`, `fixedEndSide`                                         | 8    |
-| "anchor", for a candidate port in `picking.ts`                                              | `candidatePort`                                                          | 8    |
-| "anchor", for the port that a release lands on in `viewport-controls.ts`                    | `landingPort`                                                            | 8    |
-| the file `edge-anchors.ts`                                                                  | `edge-attachments.ts`                                                    | 8    |
-| `findApproachedDot`, `findNearestCandidate`                                                 | `findApproachedPort`, `findNearestCandidatePort`                         | 8    |
-| `isFixed`                                                                                   | `isPinned`                                                               | 8    |
-| "fixed", for an end whose port the user chose, in comments                                  | "pinned"                                                                 | 8    |
-| "band", a field in `Coverage`, and "bands"                                                  | `extent`, `extents`                                                      | 8    |
-| "reach", for a hit radius in `picking.ts`                                                   | `hitRadius`                                                              | 8    |
-| "slot", for the place of a badge in `picking.ts`                                            | `badgeIndex`                                                             | 8    |
-| "slots", for world coordinates in `edge-anchors.ts`                                         | `offsets`                                                                | 8    |
-| "offset", for the shift of a point                                                          | `delta`                                                                  | 8    |
-| "offset", for a lattice index in `buildAlignedOffsets`                                      | `latticeIndex`                                                           | 8    |
-| `Side`, the alias in `side-geometry.ts`                                                     | `EdgeSide`                                                               | 8    |
-| "side", for the side of a hover panel in `Hovered`                                          | `panelSide`                                                              | 8    |
-| "side", an argument in `getSwimlaneBoundary`                                                | `boundary`                                                               | 8    |
-| `AlignEdge`, and "edge", its argument in `arrange.ts`                                       | `Alignment`, `alignment`                                                 | 8    |
-| `toExtent`, in `arrange.ts` and in `auto-layout.ts`                                         | `toCoordinate`, `getItemHeight`                                          | 8    |
-| `getPreviewRoute`                                                                           | `getPreviewPath`                                                         | 8    |
-| `corridors`                                                                                 | `routes`                                                                 | 8    |
-| "corridor", in comments                                                                     | "lane"                                                                   | 8    |
-| `grabbedWorld`, `lastScreen`                                                                | `grabbedPoint`, `lastScreenPoint`                                        | 8    |
-| `groundUnderPointer`, `snappedGround`                                                       | `getWorldPointUnder`, `getSnappedWorldPoint`                             | 8    |
-| `finishNewEdge`, `finishEdgeEnd`                                                            | `releaseNewEdge`, `releaseEdgeEnd`                                       | 8    |
-| "step", for the direction of a nudge in `keyboard-controls.ts`                              | `direction`                                                              | 8    |
-| "from", "to" and "step", fields in `TrafficSweepOptions`                                    | `fromTrafficFactor`, `toTrafficFactor`, `trafficFactorStep`              | 8    |
-| `BADGE_STEP`, `FALLBACK_SPACING`, `BADGE_SPACING`                                           | `BADGE_PITCH`, `FALLBACK_PITCH`, `BADGE_GAP`                             | 8    |
-| "spacing", the overlap of the badge row in `BADGE_ROW`                                      | `overlap`                                                                | 8    |
-| `MARGIN`, `FIT_MARGIN`                                                                      | `MIN_CLEARANCE`, `FIT_SHARE`                                             | 8    |
-| "gaps", for runs of free lattice indices in `side-geometry.ts`                              | `freeRuns`                                                               | 8    |
-| `getDesignBounds`                                                                           | `getDesignExtentBounds`                                                  | 8    |
-| `groupSizes`, `badgeGroupSizes`                                                             | `badgeGroupCounts`                                                       | 8    |
-| "size", for the screen size in `wheel-camera.ts`                                            | `screenSize`                                                             | 8    |
-| "name", the key of the label of an edge in `edge-badges.ts`                                 | `"label"`                                                                | 8    |
-| "mark", an argument in `getBadgeLevel`, and a field of an edge badge hit                    | `badge`                                                                  | 8    |
-| `edgeMarks`                                                                                 | `edgeBadges`                                                             | 8    |
-| "badge", the hit kind for a group of badges                                                 | `"badgeGroup"`                                                           | 8    |
-| `USAGE`, `HELD`, `WAITING`, the figures in `node-figures.ts`                                | `UTILISATION`, `IN_FLIGHT`, `CALL_WAIT`                                  | 8    |
-| `fromNode`, `candidateNode`, `hoveredNode`                                                  | `fromNodeId`, `candidateNodeId`, `hoveredNodeId`                         | 8    |
-| "id", for the node of a hovered node in `Hovered`, and "node", a field in `PlacementSource` | `nodeId`                                                                 | 8    |
-| `heldEdge`                                                                                  | `heldEdgeId`                                                             | 8    |
-| `isHolding`                                                                                 | `isHoldingSomething`                                                     | 8    |
-| "held", for a local that holds a gesture, the waypoints of a gesture or a start point       | a name for what it holds: `gesture`, `heldWaypoints`, `heldOrigin`       | 8    |
-| `placingEdges`, and "placing" and "selected", for the edges that draw handles               | `edgeIdsWithHandles`                                                     | 8    |
-| "node", the kind of the gesture that holds a new component                                  | `"placement"`                                                            | 8    |
-| `CarryGesture`, `dragNodes`, `releaseCarry`, `planNodeDrag`                                 | `MoveGesture`, `moveNodes`, `releaseMove`, `planNodeMove`                | 8    |
-| `DragTarget`, `buildDragTarget`                                                             | `MoveDesign`, `buildMoveDesign`                                          | 8    |
-| "carry", "carried" and "drag", in the other names and the files of the move gesture         | "move"                                                                   | 8    |
-| "target" and "source", for a component at an end of a new edge                              | `targetComponent`, `sourceComponent`                                     | 8    |
-| `paletteTarget`, `sourceAt`                                                                 | `palettePoint`, `sourcePoint`                                            | 8    |
-| `EdgeEndpoint`                                                                              | `EdgeEndNode`                                                            | 8    |
-| `writeSegmentIds`                                                                           | `writeRequestClassIds`                                                   | 8    |
-| "segment", the index of a segment in `picking.ts` and in `store.ts`                         | `segmentIndex`                                                           | 8    |
-| `depths`                                                                                    | `rankByNode`                                                             | 8    |
-| "band", in comments, for a swimlane                                                         | "swimlane"                                                               | 8    |
-| `toFront`, a flag in `planRestack`                                                          | `end`, of the type `StackEnd`, with the values `"front"` and `"back"`    | 8    |
-| "low" and "high", "floor" and "ceiling", and "from" and "to", for the ends of an interval   | `min`, `max`                                                             | 8    |
-| `costRate`, `setCostRate`                                                                   | `usdPerCostUnit`, `setUsdPerCostUnit`                                    | 8    |
-| `losing`, `amplifying`                                                                      | `timeoutRate`, `amplification`                                           | 8    |
-| `isZoom`                                                                                    | `kind`, with the values `"zoom"` and `"pan"`, and two functions          | 8    |
-| "vertical", `isHorizontal`                                                                  | `axis`                                                                   | 8    |
-| `shiftKey`                                                                                  | `shouldToggle`                                                           | 8    |
-| `drawsFigures`                                                                              | `showsFigures`                                                           | 8    |
-| `offersPorts`, a field in `BoardShowing`                                                    | `canOfferPorts`                                                          | 8    |
-| `offersPorts`, the function in `edge-slots.ts`                                              | `isWithinRevealDistance`                                                 | 8    |
-| `arrangesGeometry`                                                                          | `isLayoutMode`                                                           | 8    |
-| `isRunning`, `setRunning`                                                                   | `isAnimating`, `setAnimating`                                            | 8    |
-| "times", an argument in `setTargetScale`                                                    | `scale`                                                                  | 8    |
-| "ramp", in comments                                                                         | "sweep"                                                                  | 8    |
-| `insideSelectionBounds`                                                                     | `isInsideSelectionBounds`                                                | 8    |
-| "span", for a plain length                                                                  | `length`                                                                 | 8    |
-| "span", for a line or an edge attachment                                                    | `line`, `attachment`                                                     | 8    |
-| "along", for a position from 0 to 1 on a side or a segment                                  | `alongShare`                                                             | 8    |
+| Today                                                                                       | Becomes                                                               | Plan |
+| ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ---- |
+| the key `via`, of a route                                                                   | the key `waypoints`, in format version 8, with a migration            | 7    |
+| "node", the key of an edge end                                                              | the key `nodeId`, in format version 8, with a migration               | 7    |
+| "bends", the edge panel row                                                                 | "waypoints"                                                           | 7    |
+| "mode", the edge panel row                                                                  | "call"                                                                | 7    |
+| "retry", the edge panel row                                                                 | "attempts"                                                            | 7    |
+| "card", in the refusals and in "still in your hand"                                         | "node", as "No room there — that node would sit on another"           | 7    |
+| "fixed the edge", the undo label                                                            | "moved an edge end"                                                   | 7    |
+| "dissolved", the undo label                                                                 | "ungrouped"                                                           | 7    |
+| "shedAbove", in the text of the status "shedding"                                           | "shed threshold"                                                      | 7    |
+| "via", for the bends that the board calculates, in `EdgeSides`                              | `bends`                                                               | 8    |
+| "ends", for the indices of the waypoints that a segment gesture holds                       | `waypointIndices`                                                     | 8    |
+| "turns", for the bends of a path                                                            | `bends`                                                               | 8    |
+| `anchors`                                                                                   | `attachments`                                                         | 8    |
+| "anchor", in `PendingEnd`                                                                   | `fixedEnd`                                                            | 8    |
+| `anchorNode`, `anchorSide`                                                                  | `fixedEndNodeId`, `fixedEndSide`                                      | 8    |
+| "anchor", for a candidate port in `picking.ts`                                              | `candidatePort`                                                       | 8    |
+| "anchor", for the port that a release lands on in `viewport-controls.ts`                    | `landingPort`                                                         | 8    |
+| the file `edge-anchors.ts`                                                                  | `edge-attachments.ts`                                                 | 8    |
+| `findApproachedDot`, `findNearestCandidate`                                                 | `findApproachedPort`, `findNearestCandidatePort`                      | 8    |
+| `isFixed`                                                                                   | `isPinned`                                                            | 8    |
+| "fixed", for an end whose port the user chose, in comments                                  | "pinned"                                                              | 8    |
+| "band", a field in `Coverage`, and "bands"                                                  | `extent`, `extents`                                                   | 8    |
+| "reach", for a hit radius in `picking.ts`                                                   | `hitRadius`                                                           | 8    |
+| "slot", for the place of a badge in `picking.ts`                                            | `badgeIndex`                                                          | 8    |
+| "slots", for world coordinates in `edge-anchors.ts`                                         | `offsets`                                                             | 8    |
+| "offset", for the shift of a point                                                          | `delta`                                                               | 8    |
+| "offset", for a lattice index in `buildAlignedOffsets`                                      | `latticeIndex`                                                        | 8    |
+| `Side`, the alias in `side-geometry.ts`                                                     | `EdgeSide`                                                            | 8    |
+| "side", for the side of a hover panel in `Hovered`                                          | `panelSide`                                                           | 8    |
+| "side", an argument in `getSwimlaneBoundary`                                                | `boundary`                                                            | 8    |
+| `AlignEdge`, and "edge", its argument in `arrange.ts`                                       | `Alignment`, `alignment`                                              | 8    |
+| `toExtent`, in `arrange.ts` and in `auto-layout.ts`                                         | `toCoordinate`, `getItemHeight`                                       | 8    |
+| `getPreviewRoute`                                                                           | `getPreviewPath`                                                      | 8    |
+| `corridors`                                                                                 | `routes`                                                              | 8    |
+| "corridor", in comments                                                                     | "lane"                                                                | 8    |
+| `grabbedWorld`, `lastScreen`                                                                | `grabbedPoint`, `lastScreenPoint`                                     | 8    |
+| `groundUnderPointer`, `snappedGround`                                                       | `getWorldPointUnder`, `getSnappedWorldPoint`                          | 8    |
+| `finishNewEdge`, `finishEdgeEnd`                                                            | `releaseNewEdge`, `releaseEdgeEnd`                                    | 8    |
+| "step", for the direction of a nudge in `keyboard-controls.ts`                              | `direction`                                                           | 8    |
+| "from", "to" and "step", fields in `TrafficSweepOptions`                                    | `fromTrafficFactor`, `toTrafficFactor`, `trafficFactorStep`           | 8    |
+| `BADGE_STEP`, `FALLBACK_SPACING`, `BADGE_SPACING`                                           | `BADGE_PITCH`, `FALLBACK_PITCH`, `BADGE_GAP`                          | 8    |
+| "spacing", the overlap of the badge row in `BADGE_ROW`                                      | `overlap`                                                             | 8    |
+| `MARGIN`, `FIT_MARGIN`                                                                      | `MIN_CLEARANCE`, `FIT_SHARE`                                          | 8    |
+| "gaps", for runs of free lattice indices in `side-geometry.ts`                              | `freeRuns`                                                            | 8    |
+| `getDesignBounds`                                                                           | `getDesignExtentBounds`                                               | 8    |
+| `groupSizes`, `badgeGroupSizes`                                                             | `badgeGroupCounts`                                                    | 8    |
+| "size", for the screen size in `wheel-camera.ts`                                            | `screenSize`                                                          | 8    |
+| "name", the key of the label of an edge in `edge-badges.ts`                                 | `"label"`                                                             | 8    |
+| "mark", an argument in `getBadgeLevel`, and a field of an edge badge hit                    | `badge`                                                               | 8    |
+| `edgeMarks`                                                                                 | `edgeBadges`                                                          | 8    |
+| "badge", the hit kind for a group of badges                                                 | `"badgeGroup"`                                                        | 8    |
+| `USAGE`, `HELD`, `WAITING`, the figures in `node-figures.ts`                                | `UTILISATION`, `IN_FLIGHT`, `CALL_WAIT`                               | 8    |
+| `fromNode`, `candidateNode`, `hoveredNode`                                                  | `fromNodeId`, `candidateNodeId`, `hoveredNodeId`                      | 8    |
+| "id", for the node of a hovered node in `Hovered`, and "node", a field in `PlacementSource` | `nodeId`                                                              | 8    |
+| `heldEdge`                                                                                  | `heldEdgeId`                                                          | 8    |
+| `isHolding`                                                                                 | `isHoldingSomething`                                                  | 8    |
+| "held", for a local that holds a gesture, the waypoints of a gesture or a start point       | a name for what it holds: `gesture`, `heldWaypoints`, `heldOrigin`    | 8    |
+| `placingEdges`, and "placing" and "selected", for the edges that draw handles               | `edgeIdsWithHandles`                                                  | 8    |
+| "node", the kind of the gesture that holds a new component                                  | `"placement"`                                                         | 8    |
+| `CarryGesture`, `dragNodes`, `releaseCarry`, `planNodeDrag`                                 | `MoveGesture`, `moveNodes`, `releaseMove`, `planNodeMove`             | 8    |
+| `DragTarget`, `buildDragTarget`                                                             | `MoveDesign`, `buildMoveDesign`                                       | 8    |
+| "carry", "carried" and "drag", in the other names and the files of the move gesture         | "move"                                                                | 8    |
+| "target" and "source", for a component at an end of a new edge                              | `targetComponent`, `sourceComponent`                                  | 8    |
+| `paletteTarget`, `sourceAt`                                                                 | `palettePoint`, `sourcePoint`                                         | 8    |
+| `EdgeEndpoint`                                                                              | `EdgeEndNode`                                                         | 8    |
+| `writeSegmentIds`                                                                           | `writeRequestClassIds`                                                | 8    |
+| "segment", the index of a segment in `picking.ts` and in `store.ts`                         | `segmentIndex`                                                        | 8    |
+| `depths`                                                                                    | `rankByNode`                                                          | 8    |
+| "band", in comments, for a swimlane                                                         | "swimlane"                                                            | 8    |
+| `toFront`, a flag in `planRestack`                                                          | `end`, of the type `StackEnd`, with the values `"front"` and `"back"` | 8    |
+| "low" and "high", "floor" and "ceiling", and "from" and "to", for the ends of an interval   | `min`, `max`                                                          | 8    |
+| `costRate`, `setCostRate`                                                                   | `usdPerCostUnit`, `setUsdPerCostUnit`                                 | 8    |
+| `losing`, `amplifying`                                                                      | `timeoutRate`, `amplification`                                        | 8    |
+| `isZoom`                                                                                    | `kind`, with the values `"zoom"` and `"pan"`, and two functions       | 8    |
+| "vertical", `isHorizontal`                                                                  | `axis`                                                                | 8    |
+| `shiftKey`                                                                                  | `shouldToggle`                                                        | 8    |
+| `drawsFigures`                                                                              | `showsFigures`                                                        | 8    |
+| `offersPorts`, a field in `BoardShowing`                                                    | `canOfferPorts`                                                       | 8    |
+| `offersPorts`, the function in `edge-slots.ts`                                              | `isWithinRevealDistance`                                              | 8    |
+| `arrangesGeometry`                                                                          | `isLayoutMode`                                                        | 8    |
+| `isRunning`, `setRunning`                                                                   | `isAnimating`, `setAnimating`                                         | 8    |
+| "times", an argument in `setTargetScale`                                                    | `scale`                                                               | 8    |
+| "ramp", in comments                                                                         | "sweep"                                                               | 8    |
+| `insideSelectionBounds`                                                                     | `isInsideSelectionBounds`                                             | 8    |
+| "span", for a plain length                                                                  | `length`                                                              | 8    |
+| "span", for a line or an edge attachment                                                    | `line`, `attachment`                                                  | 8    |
+| "along", for a position from 0 to 1 on a side or a segment                                  | `alongShare`                                                          | 8    |
 
 A name in backticks in the column "Today" goes from each name in `src/board`. A word in quotes
 goes only where its row says, because the same word is right in other names. "Anchor" stays for
