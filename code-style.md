@@ -248,9 +248,11 @@ const poolWaitMeanMs = getPoolWaitMeanMs(threads, serviceRps, holdingTimeMeanMs)
 | `download`                   | Saves a file to the user's disk through the browser                                                     | —                                                |
 | `to`, `from`                 | A conversion: X becomes Y                                                                               | `toCapacity(spec)`, `fromDesignDocument(doc)`    |
 | `is`, `has`, `can`, `should` | A predicate                                                                                             | `hasUnpushedCommits`                             |
+| `with`, `without`            | Returns a copy of its first argument with one part changed, and changes nothing                         | `withShards(…)`                                  |
 | `use`                        | A React hook                                                                                            | `useHeadroom()`                                  |
 | `handle`                     | A local event adapter: it converts the value of a control, wraps a setter, or does two things           | `handleSignOut`                                  |
 | `set`                        | Replaces one stored value and does nothing else: a `useState` setter, a store action, a command         | `setReplicas(…)`                                 |
+| `add`                        | Puts one thing into a collection or the document, the inverse of `remove`                               | `addNode(…)`                                     |
 | `remove`                     | Takes one thing out of a collection or the document                                                     | `removeNode(…)`                                  |
 | `clear`                      | Empties a whole thing                                                                                   | `clearAttempt(…)`                                |
 | `unset`                      | Takes away a sparse value, the inverse of `set`                                                         | `unsetAutoscale(…)`                              |
@@ -301,7 +303,7 @@ const poolWaitMeanMs = getPoolWaitMeanMs(threads, serviceRps, holdingTimeMeanMs)
 | `src/app/`               | `generateMetadata`, `generateStaticParams`, `generateViewport` | Next.js             |
 | `cli/terminal.ts`        | `plain`, `ansi`: values of the type `Paint`, not actions       | The terminal output |
 
-**Three starts are not verbs, and are correct.** `with` or `without` starts a function that returns a changed copy. A predicate in the third person starts a function that returns a boolean, as `matchesNode` and `needsRefresh` do. A standard name from mathematics starts a function that computes it. CS018 takes these: `exp`, `pow`, `log`, `log1p`, `ln`, `sum`, `max`, `quantile`, `median`, `normal`, `erlang`, `exceedance`, `atanh`, `cn`, `fnv`, `midpoint`, `barycentre`, `lerp`, and the `ease` names. No other preposition starts a function name.
+**Two starts are not verbs, and are correct.** A predicate in the third person starts a function that returns a boolean, as `matchesNode` and `needsRefresh` do. A standard name from mathematics starts a function that computes it. CS018 takes these: `exp`, `pow`, `log`, `log1p`, `ln`, `sum`, `max`, `quantile`, `median`, `normal`, `erlang`, `exceedance`, `atanh`, `cn`, `fnv`, `midpoint`, `barycentre`, `lerp`, and the `ease` names. No other preposition starts a function name.
 
 **`compute` starts no function name.** The product owner retired it on 2026-12-10, and CS018 says so in its message. Use `get` for a function that answers a question about its arguments, and `build` for one that makes a new thing.
 
