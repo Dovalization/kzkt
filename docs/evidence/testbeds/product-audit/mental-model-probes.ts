@@ -15,7 +15,7 @@ import { loadComponentRegistry, loadRuleRegistry } from "kzkt/registry/loader";
 import { ruleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
-import { breakingPointsAlongLadder } from "kzkt/simulation/traffic-sweep";
+import { solveBreakingPoints } from "kzkt/simulation/traffic-sweep";
 
 import type { Design, Edge, Group, NodeInstance } from "kzkt/design/design";
 import type { SolveResult } from "kzkt/simulation/output";
@@ -79,7 +79,7 @@ const reading = (harness: Harness, targetId: string): string => {
   const target = solution.nodes[targetId];
   if (!target) return `no node ${targetId}`;
 
-  const ladder = breakingPointsAlongLadder(
+  const ladder = solveBreakingPoints(
     { design: harness.design, workload: harness.workload, registryVersion: "probe" },
     components,
   );

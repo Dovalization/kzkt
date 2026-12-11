@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
+  buildLadderKey,
   type LadderInput,
-  ladderKey,
   type LadderReading,
   type LadderSolve,
   planLadder,
@@ -137,7 +137,7 @@ export function useLadderPool(enabled: boolean): LadderPool {
 
         const isCurrent = answered !== undefined && answered.generation === pool.generation;
         if (isCurrent && event.data.kind === "rung") {
-          pool.known.set(ladderKey(answered.solve), event.data.summary);
+          pool.known.set(buildLadderKey(answered.solve), event.data.summary);
         }
         advance(pool);
       };

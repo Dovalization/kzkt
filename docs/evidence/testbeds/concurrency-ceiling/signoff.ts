@@ -18,7 +18,7 @@ import { parseDesignText } from "kzkt/design/format/text";
 import { createScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver/solve";
-import { breakingPointsAlongLadder } from "kzkt/simulation/traffic-sweep";
+import { solveBreakingPoints } from "kzkt/simulation/traffic-sweep";
 
 import { benchWorkload, retriedTree } from "../../../../tests/bench/designs";
 
@@ -126,7 +126,7 @@ const dump = (file: string): void => {
     }),
   );
   const firstBreaks: FirstBreak[] = shipped.flatMap(({ name, design, workload }) => {
-    const [first] = breakingPointsAlongLadder(
+    const [first] = solveBreakingPoints(
       { design, workload, registryVersion: "signoff" },
       components,
     );

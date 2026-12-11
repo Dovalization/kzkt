@@ -2,10 +2,10 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import {
   ASSUMED_RATE_LADDER,
-  breakingPoints,
-  breakingPointsAlongLadder,
-  highestHoldingRate,
+  findBreakingPoints,
+  findHighestHoldingRps,
   readLadder,
+  solveBreakingPoints,
   TRAFFIC_LADDER,
   TRAFFIC_STEP,
 } from "kzkt/simulation/traffic-sweep";
@@ -40,7 +40,7 @@ const design = (nodes: Design["nodes"], edges: Edge[]): Design => ({
 });
 
 const sweep = (subject: Design) =>
-  breakingPoints(
+  findBreakingPoints(
     TRAFFIC_LADDER.map((trafficFactor) => ({
       trafficFactor,
       solution: solve(
@@ -197,7 +197,7 @@ describe("breakingPoints", () => {
 
   it("does not depend on the order rungs are handed to it", () => {
     const forwards = sweep(CHAIN);
-    const shuffled = breakingPoints(
+    const shuffled = findBreakingPoints(
       [...TRAFFIC_LADDER].reverse().map((trafficFactor) => ({
         trafficFactor,
         solution: solve(
@@ -218,7 +218,7 @@ describe("breakingPoints", () => {
 
 describe("breakingPointsAlongLadder", () => {
   const along = (subject: Design) =>
-    breakingPointsAlongLadder(
+    solveBreakingPoints(
       { design: subject, workload: createDefaultWorkload("client"), registryVersion: "test" },
       REGISTRY,
     );
@@ -299,7 +299,7 @@ describe("readLadder", () => {
       registryVersion: "test",
     };
 
-    expect(readLadder(input, REGISTRY).points).toEqual(breakingPointsAlongLadder(input, REGISTRY));
+    expect(readLadder(input, REGISTRY).points).toEqual(solveBreakingPoints(input, REGISTRY));
   });
 });
 
@@ -314,7 +314,7 @@ describe("highestHoldingRate", () => {
     );
 
   const rateOf = (subject: Design) =>
-    highestHoldingRate(
+    findHighestHoldingRps(
       { design: subject, workload: createDefaultWorkload("client"), registryVersion: "test" },
       REGISTRY,
     );

@@ -1,4 +1,4 @@
-import { highestHoldingRate } from "kzkt/simulation/traffic-sweep";
+import { findHighestHoldingRps } from "kzkt/simulation/traffic-sweep";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 
 import { findWorkloadComponent } from "./component-mapping";
@@ -300,7 +300,7 @@ export function importManifests(
   // A manifest states no rate either. `registryVersion` pins a recorded run,
   // and this solve records none.
   const atClient = createDefaultWorkload(clientNodeId);
-  const rps = highestHoldingRate(
+  const rps = findHighestHoldingRps(
     { design, workload: atClient, registryVersion: "import" },
     components,
   );

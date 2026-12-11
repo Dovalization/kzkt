@@ -473,18 +473,6 @@
       "computePoolWaitBelowLimit": 1,
       "computePoolWaitP99Ms": 1
     },
-    "packages/kzkt/src/simulation/traffic-sweep.ts": {
-      "breakingPoints": 1,
-      "breakingPointsAlongLadder": 1,
-      "highestHoldingRate": 1,
-      "ladderKey": 1,
-      "missing": 1,
-      "next": 1,
-      "pointsAlong": 1,
-      "solvedAt": 1,
-      "stepsBetween": 1,
-      "summaryAt": 1
-    },
     "src/app/api/git/[...path]/route.ts": {
       "refuse": 1
     },

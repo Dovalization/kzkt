@@ -69,7 +69,7 @@ export interface BreakingPoint {
  * it is the symptom. Fullest-first puts the thing closest to its own ceiling at
  * the top, which is the likelier cause.
  */
-export const breakingPoints = (
+export const findBreakingPoints = (
   sweep: readonly { trafficFactor: number; solution: Pick<RungSummary, "nodes"> }[],
 ): BreakingPoint[] => {
   const rungs = [...sweep].sort((left, right) => left.trafficFactor - right.trafficFactor);
@@ -104,7 +104,7 @@ export const breakingPoints = (
 export type LadderInput = Omit<SolveInput, "trafficFactor">;
 
 /** The slider positions strictly between two rungs, one step apart. */
-const stepsBetween = (below: number, rung: number): number[] => {
+const listTrafficFactorsBetween = (below: number, rung: number): number[] => {
   const count = Math.max(0, Math.round((rung - below) / TRAFFIC_STEP) - 1);
   return [...Array(count).keys()].map((index) => below + (index + 1) * TRAFFIC_STEP);
 };
@@ -120,13 +120,13 @@ const stepsBetween = (below: number, rung: number): number[] => {
  * upper one — an upstream starting to shed can do that — stays invisible, as it was on the
  * rungs alone.
  */
-export const breakingPointsAlongLadder = (
+export const solveBreakingPoints = (
   input: LadderInput,
   components: ReadonlyMap<string, ComponentDefinition>,
-): BreakingPoint[] => pointsAlong(solvedAt(input, components, "calm"));
+): BreakingPoint[] => refineBreakingPoints(memoiseSolve(input, components, "calm"));
 
 /** The solve of each traffic level, once each, from one start. */
-const solvedAt = (
+const memoiseSolve = (
   input: LadderInput,
   components: ReadonlyMap<string, ComponentDefinition>,
   from: SolveStart,
@@ -142,17 +142,19 @@ const solvedAt = (
   };
 };
 
-const pointsAlong = (calmAt: (trafficFactor: number) => SolveResult): BreakingPoint[] => {
+const refineBreakingPoints = (calmAt: (trafficFactor: number) => SolveResult): BreakingPoint[] => {
   const solveAt = (trafficFactor: number) => ({ trafficFactor, solution: calmAt(trafficFactor) });
   const rungs = TRAFFIC_LADDER.map(solveAt);
   const rungsWhereSomethingBreaks = new Set(
-    breakingPoints(rungs).map((point) => point.atTrafficFactor),
+    findBreakingPoints(rungs).map((point) => point.atTrafficFactor),
   );
   const between = TRAFFIC_LADDER.flatMap((rung, index) =>
-    rungsWhereSomethingBreaks.has(rung) ? stepsBetween(TRAFFIC_LADDER[index - 1] ?? 0, rung) : [],
+    rungsWhereSomethingBreaks.has(rung)
+      ? listTrafficFactorsBetween(TRAFFIC_LADDER[index - 1] ?? 0, rung)
+      : [],
   ).map(solveAt);
 
-  return breakingPoints([...rungs, ...between]);
+  return findBreakingPoints([...rungs, ...between]);
 };
 
 /**
@@ -202,7 +204,7 @@ export interface LadderSolve {
   from: SolveStart;
 }
 
-export const ladderKey = ({ trafficFactor, from }: LadderSolve): string =>
+export const buildLadderKey = ({ trafficFactor, from }: LadderSolve): string =>
   `${from} ${trafficFactor.toString()}`;
 
 /** The next solves the ladder needs, or its reading once it has them all. */
@@ -223,44 +225,46 @@ export type LadderStep =
  * `readLadder` and the worker pool both follow this plan, so the two cannot answer differently.
  */
 export const planLadder = (known: ReadonlyMap<string, RungSummary>): LadderStep => {
-  const missing = (from: SolveStart, trafficFactors: readonly number[]): LadderSolve[] =>
+  const findPendingSolves = (from: SolveStart, trafficFactors: readonly number[]): LadderSolve[] =>
     trafficFactors
       .map((trafficFactor) => ({ trafficFactor, from }))
-      .filter((each) => !known.has(ladderKey(each)));
-  const summaryAt =
+      .filter((each) => !known.has(buildLadderKey(each)));
+  const buildRungSummaryReader =
     (from: SolveStart) =>
     (trafficFactor: number): RungSummary => {
-      const summary = known.get(ladderKey({ trafficFactor, from }));
+      const summary = known.get(buildLadderKey({ trafficFactor, from }));
       if (summary === undefined)
         throw new Error(`the ladder has no ${from} solve at ${trafficFactor.toString()}`);
       return summary;
     };
-  const calmAt = summaryAt("calm");
-  const stormAt = summaryAt("storm");
+  const calmAt = buildRungSummaryReader("calm");
+  const stormAt = buildRungSummaryReader("storm");
   const solveAt = (trafficFactor: number) => ({ trafficFactor, solution: calmAt(trafficFactor) });
 
-  const rungsMissing = missing("calm", TRAFFIC_LADDER);
-  if (rungsMissing.length > 0) return { kind: "solve", solves: rungsMissing };
+  const pendingRungs = findPendingSolves("calm", TRAFFIC_LADDER);
+  if (pendingRungs.length > 0) return { kind: "solve", solves: pendingRungs };
 
   const rungs = TRAFFIC_LADDER.map(solveAt);
   const rungsWhereSomethingBreaks = new Set(
-    breakingPoints(rungs).map((point) => point.atTrafficFactor),
+    findBreakingPoints(rungs).map((point) => point.atTrafficFactor),
   );
   const steps = TRAFFIC_LADDER.flatMap((rung, index) =>
-    rungsWhereSomethingBreaks.has(rung) ? stepsBetween(TRAFFIC_LADDER[index - 1] ?? 0, rung) : [],
+    rungsWhereSomethingBreaks.has(rung)
+      ? listTrafficFactorsBetween(TRAFFIC_LADDER[index - 1] ?? 0, rung)
+      : [],
   );
   const firstBrokenRung = TRAFFIC_LADDER.find((rung) => rungsWhereSomethingBreaks.has(rung));
-  const stepsMissing = missing("calm", steps);
-  if (stepsMissing.length > 0) {
+  const pendingSteps = findPendingSolves("calm", steps);
+  if (pendingSteps.length > 0) {
     const stormsBelow = TRAFFIC_LADDER.filter((rung) => rung < (firstBrokenRung ?? Infinity));
-    return { kind: "solve", solves: [...stepsMissing, ...missing("storm", stormsBelow)] };
+    return { kind: "solve", solves: [...pendingSteps, ...findPendingSolves("storm", stormsBelow)] };
   }
 
-  const points = breakingPoints([...rungs, ...steps.map(solveAt)]);
+  const points = findBreakingPoints([...rungs, ...steps.map(solveAt)]);
   const firstBreak = points[0]?.atTrafficFactor ?? Infinity;
   const rungsBelow = TRAFFIC_LADDER.filter((rung) => rung < firstBreak);
-  const stormsMissing = missing("storm", rungsBelow);
-  if (stormsMissing.length > 0) return { kind: "solve", solves: stormsMissing };
+  const pendingStorms = findPendingSolves("storm", rungsBelow);
+  if (pendingStorms.length > 0) return { kind: "solve", solves: pendingStorms };
 
   const recovers = (trafficFactor: number): boolean =>
     settlesOnCalm(calmAt(trafficFactor), stormAt(trafficFactor));
@@ -269,9 +273,12 @@ export const planLadder = (known: ReadonlyMap<string, RungSummary>): LadderStep 
     return { kind: "read", reading: { points, recoversUpTo: undefined } };
 
   const rungBelow = TRAFFIC_LADDER[TRAFFIC_LADDER.indexOf(failingRung) - 1] ?? 0;
-  const searched = stepsBetween(rungBelow, failingRung);
-  const searchMissing = [...missing("calm", searched), ...missing("storm", searched)];
-  if (searchMissing.length > 0) return { kind: "solve", solves: searchMissing };
+  const searched = listTrafficFactorsBetween(rungBelow, failingRung);
+  const pendingSearches = [
+    ...findPendingSolves("calm", searched),
+    ...findPendingSolves("storm", searched),
+  ];
+  if (pendingSearches.length > 0) return { kind: "solve", solves: pendingSearches };
 
   const firstFailing = searched.find((trafficFactor) => !recovers(trafficFactor)) ?? failingRung;
   return {
@@ -294,7 +301,7 @@ export const readLadder = (
   components: ReadonlyMap<string, ComponentDefinition>,
 ): LadderReading => {
   const known = new Map<string, RungSummary>();
-  const next = (): LadderReading => {
+  const advanceLadder = (): LadderReading => {
     const step = planLadder(known);
     if (step.kind === "read") return step.reading;
     step.solves.forEach((each) => {
@@ -302,12 +309,12 @@ export const readLadder = (
         { ...input, trafficFactor: each.trafficFactor },
         { components, from: each.from },
       );
-      known.set(ladderKey(each), summariseRung(solution));
+      known.set(buildLadderKey(each), summariseRung(solution));
     });
-    return next();
+    return advanceLadder();
   };
 
-  return next();
+  return advanceLadder();
 };
 
 /**
@@ -329,7 +336,7 @@ export const ASSUMED_RATE_LADDER: readonly number[] = [
  * rate. A rate that saturates the design makes a system that runs read as one
  * that fails (A50). "Keeps up" is the same test as the headroom: idle or healthy.
  */
-export const highestHoldingRate = (
+export const findHighestHoldingRps = (
   input: LadderInput,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): number => {

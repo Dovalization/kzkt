@@ -1,7 +1,7 @@
 import { createScenarioSeedDesign } from "kzkt/design/new-design";
 import { COMPONENT_REGISTRY, SCENARIOS } from "kzkt/registry/loader";
 import {
-  ladderKey,
+  buildLadderKey,
   planLadder,
   readLadder,
   type LadderInput,
@@ -58,7 +58,7 @@ const onPool = async (workers: Worker[], input: LadderInput) => {
               from: solve.from,
             });
           });
-          known.set(ladderKey(solve), summary);
+          known.set(buildLadderKey(solve), summary);
         }
       }),
     );
