@@ -258,12 +258,17 @@ const parseJsonBatches = (text: string): unknown[] => {
  */
 export const parseTraces = (traceJsonText: string): OtelSpan[] => readTraces(traceJsonText).spans;
 
+export interface TraceReading {
+  spans: OtelSpan[];
+  unnamedSpanCount: number;
+}
+
 /**
  * `parseTraces`, and how many spans it left out because their resource has no
  * `service.name`. Such a span has no node to go to, so the preview gives the
  * count and not a name (A51).
  */
-export function readTraces(traceJsonText: string): { spans: OtelSpan[]; unnamedSpanCount: number } {
+export function readTraces(traceJsonText: string): TraceReading {
   const resources = parseJsonBatches(traceJsonText).flatMap((value) => {
     const result = OtelTraceExport.safeParse(value);
     return result.success ? (result.data.resourceSpans ?? []) : [];
