@@ -1084,7 +1084,7 @@ The column "Step" has the meaning that it has in the Registry section.
 | the keys "op" and "value" of an objective                                      | `comparison`, `threshold`                                                                                   | 6    |
 | the metrics "p95", "p99" and "costMonthly" of an objective                     | "latencyP95Ms", "latencyP99Ms" and "costUsdPerMonth"                                                        | 6    |
 | the availability objective of a scenario, in "percent"                         | a share, with the unit `"share"`                                                                            | 6    |
-| the keys "beats" and "rubric" of a scenario file                               | nothing: no file sets them, and the keys go                                                                 | 6    |
+| the keys "beats" and "rubric" of a scenario file                               | nothing: no file set them, and the keys went                                                                | 6    |
 | "An SLO on", in the error for a scenario file                                  | "An objective on"                                                                                           | 6    |
 | "example" and "problem", for a scenario on the screen                          | "scenario"                                                                                                  | 6    |
 | "Attempt 2", the heading of a submission in the Objectives panel               | "Submission 2"                                                                                              | 6    |
