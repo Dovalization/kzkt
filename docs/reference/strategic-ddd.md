@@ -181,7 +181,7 @@ so the old word is not reintroduced by someone reading older code.
 | **Amplification**   | Attempted calls over base calls on an edge. `1` is a call tried once.                                                                                      |
 | **Skew penalty**    | How many times over an even key would out-serve this one. Pairs with `utilisation` to ask about the gap.                                                   |
 | **Model limit**     | Something the solver ignores on every design, forever. Printed where it is relevant, never in the findings list.                                           |
-| **Confidence tier** | `rule_of_thumb` / `estimate` / `measured` on a capacity number. Required — an uncited number fails the build.                                              |
+| **Confidence tier** | `rule-of-thumb` / `estimate` / `measured` on a capacity number. Required — an uncited number fails the build.                                              |
 | **Design path**     | A design's identity: its file path without `.design.yaml`. `systems/checkout.design.yaml` is the design `systems/checkout`. `docs/reference/FORMAT.md` §3. |
 | **Workspace**       | A set of repositories somebody works across — VS Code's sense of the word, not a screen. One filesystem, one directory per repository.                     |
 | **Working tree**    | The files of a repository as they are on disk. Never shortened to "tree": a **tree** in git is an object type, and this context talks about both.          |

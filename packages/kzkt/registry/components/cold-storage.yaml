@@ -99,7 +99,7 @@ baseline:
 
   confidence:
     serviceTimeMs:
-      tier: vendor_claim
+      tier: vendor-claim
       note: >-
         Glacier's EXPEDITED retrieval, documented at 1–5 minutes, taken because
         it is the only tier somebody might defensibly wire into a path. The
@@ -124,7 +124,7 @@ baseline:
         smaller than a broker's because nothing here is designed to absorb a
         flood — the drain takes minutes per item.
     costUnits:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         The lowest weight in the corpus, and the only one below `cache.cdn`'s
         0.2. Archive storage is priced roughly an order of magnitude under the

@@ -144,32 +144,32 @@ baseline:
     keySkew: 0
   confidence:
     rpsPerReplica:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         In-memory point lookups on a warm dataset, the same figure
         `cache.redis` carries and for the same reason.
     serviceTimeMs:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: In-memory lookup latency, network round trip included.
     queueDepth:
-      tier: vendor_claim
+      tier: vendor-claim
       note: >-
         The same engine asking the kernel for the same thing —
         Redis `tcp-backlog` 511. It moves with `cache.redis` because it IS
         `cache.redis`, differing in archetype rather than in deployment.
     concurrency:
-      tier: vendor_claim
+      tier: vendor-claim
       note: >-
         The cache's reasoning and the cache's engine: Redis allows
         10,000 clients and this stays at 4,096 for the same reason. It moves
         with `cache.redis` if that moves.
     costUnits:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         Memory-bound, and sized to hold a working set that cannot be evicted —
         so provisioned above the cache running the same engine.
     parallelServers:
-      tier: vendor_claim
+      tier: vendor-claim
       note: >-
         The same single thread, because it is the same engine — it moves with
         `cache.redis` for the reason `queueDepth` and `concurrency` do,

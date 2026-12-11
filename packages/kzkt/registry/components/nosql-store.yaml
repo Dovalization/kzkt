@@ -157,12 +157,12 @@ baseline:
   costUnits: 2.5
   confidence:
     rpsPerReplica:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         Single-digit-millisecond point reads on a warm working set. Generic
         across engines on purpose — this is a reasoning tool, not a sizing tool.
     serviceTimeMs:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: Point-read latency on a warm cache. Range scans are not modelled.
     queueDepth:
       tier: estimate
@@ -172,7 +172,7 @@ baseline:
         per box. No published default backs the figure; it is twice the socket
         backlog because a coordinator holds work for shards it is waiting on.
     concurrency:
-      tier: vendor_claim
+      tier: vendor-claim
       note: >-
         MongoDB's WiredTiger caps concurrent storage-engine
         transactions at 128 read tickets and 128 write tickets, so 256 is the
@@ -180,7 +180,7 @@ baseline:
         best-grounded concurrency figure here, and the one that shows the field
         is a ticket count rather than a connection count.
     costUnits:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         The most expensive unit in the corpus — a stateful, replicated store
         carries storage and durability the stateless components do not.

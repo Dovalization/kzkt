@@ -266,13 +266,13 @@ a component without them degrades the insertion menu to the full catalogue. But
 gates contradict the always-simulable principle. Let someone wire a cache to a load
 balancer, then have a Rule say it's odd.
 
-**Baseline numbers carry a confidence tier** — `benchmarked | vendor_claim |
-rule_of_thumb | estimate`, plus optional `url` and `note`. Scoped to `baseline` only;
+**Baseline numbers carry a confidence tier** — `benchmarked | vendor-claim |
+rule-of-thumb | estimate`, plus optional `url` and `note`. Scoped to `baseline` only;
 confidence is meaningless for an eviction policy. The real reason isn't user trust,
 it's **contribution review**: a PR containing `rpsPerReplica: 40000` is unreviewable on
 its own. Without a tier you either accept everything and the registry becomes
 unreliable, or accept nothing and the openness is theatre. A tier is also more honest
-than a bare citation — five years of running Redis justifies `rule_of_thumb` truthfully,
+than a bare citation — five years of running Redis justifies `rule-of-thumb` truthfully,
 and that beats a stale benchmark URL presented authoritatively. Surfaces on request in
 the derivation panel; hedging findings by tier can come later.
 

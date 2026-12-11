@@ -122,7 +122,7 @@ baseline:
   costUnits: 1.2
   confidence:
     rpsPerReplica:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         A single worker replica doing heavier, batch-shaped work than a
         request handler — deliberately conservative, and varies by job type
@@ -133,7 +133,7 @@ baseline:
         Placeholder until benchmarked, the same honest label
         `compute.app_server` carries for the same reason.
     queueDepth:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         Not a socket backlog at all: a worker pulls, so its queue is
         the prefetch it holds locally while working. Broker clients default in
@@ -141,7 +141,7 @@ baseline:
         practitioner guide says to set it — so this is a stand-in for a sensible
         one rather than a measured figure.
     concurrency:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         A consumer's prefetch — how many messages it holds while
         working. RabbitMQ leaves prefetch unbounded until it is set and every
@@ -150,7 +150,7 @@ baseline:
         flight, which is what makes a backed-up queue visible as a backlog
         rather than as a worker holding everything at once.
     costUnits:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         Slightly above the app server it otherwise resembles — background
         workers are often sized for occasional heavier jobs rather than the

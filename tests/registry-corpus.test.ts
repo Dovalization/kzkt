@@ -146,7 +146,7 @@ describe("registry/components", () => {
 
       expect(registry.get(id)?.baseline.costUnits).toBeCloseTo(hourly / baseline, 2);
       // Sourced, dated, and claiming the vendor rather than a practitioner.
-      expect(cited?.tier).toBe("vendor_claim");
+      expect(cited?.tier).toBe("vendor-claim");
       expect(cited?.readOn).toBe("2026-09-03");
       expect(cited?.url).toMatch(/^https:\/\/pricing\.us-east-1\.amazonaws\.com\//);
     });

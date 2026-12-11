@@ -91,9 +91,9 @@ export const PROVENANCE_ICON: Record<ProvenanceSource, LucideIcon> = {
  * The mark for a registry figure that rests on somebody's judgement.
  *
  * One icon rather than one per tier, because the user's question is whether
- * to trust the number and `rule_of_thumb` and `estimate` answer it the same
+ * to trust the number and `rule-of-thumb` and `estimate` answer it the same
  * way; which of the two it is belongs in the tooltip. `benchmarked` and
- * `vendor_claim` get no mark at all, so the mark carries information instead of
+ * `vendor-claim` get no mark at all, so the mark carries information instead of
  * decorating every field — see `confidence-mark.tsx` for why absence is the
  * safe reading here and not merely the quiet one.
  *

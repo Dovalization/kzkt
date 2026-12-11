@@ -13,6 +13,6 @@ ports:
 baseline:
   confidence:
     hitRate:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: For a field this component does not have.
 params: []

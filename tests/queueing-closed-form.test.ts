@@ -248,7 +248,7 @@ describe("the variability term, which is what Erlang-C alone gets wrong", () => 
      * The gate. `Cs² = 1` sits at a p99/p50 of about 6.93 and EVERY ratio in
      * the corpus is tighter, so taking them at face value would make the
      * variability term optimistic on all thirteen components at once — on
-     * numbers that are `rule_of_thumb` and `estimate`, with not one
+     * numbers that are `rule-of-thumb` and `estimate`, with not one
      * `serviceTimeMs` in the registry `benchmarked`. A guessed tail is the last
      * thing that should buy a model headroom.
      */

@@ -867,7 +867,7 @@ const EXPONENTIAL_VARIABILITY = 1;
  * `Cs² = 1` is exponential and sits at `p99 / p50 ≈ 6.93`; every ratio in the
  * registry is tighter than that, so taking each at face value would make the
  * variability term optimistic on all thirteen components at once. It would do
- * that on numbers that are `rule_of_thumb` and `estimate` — not one
+ * that on numbers that are `rule-of-thumb` and `estimate` — not one
  * `serviceTimeMs` in the corpus is `benchmarked` — and a guessed tail is the
  * last thing that should buy a model more headroom.
  *

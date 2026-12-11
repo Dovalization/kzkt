@@ -125,27 +125,27 @@ baseline:
   costUnits: 0.5
   confidence:
     rpsPerReplica:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         Well below `net.load_balancer`'s ceiling — auth and policy checks
         cost real CPU per request that pure L4/L7 forwarding never pays.
         Generic across vendors on purpose, this is a reasoning tool, not a
         sizing tool.
     serviceTimeMs:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         The policy-evaluation cost, not the hop — three times
         `net.load_balancer`'s default, reflecting real per-request work
         rather than forwarding alone.
     queueDepth:
-      tier: vendor_claim
+      tier: vendor-claim
       note: >-
         The socket accept queue. nginx asks the kernel for 511 and
         `net.core.somaxconn` caps a backlog at 4096, so a gateway replica —
         one process behind one address — cannot hold more. Was 8192, twice
         the cap.
     concurrency:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         An event-driven proxy holding connections rather than
         threads. nginx defaults `worker_connections` to 512 per worker and runs
@@ -153,7 +153,7 @@ baseline:
         is large because holding a connection is cheap; what it bounds is how
         many can be waiting on something upstream at once.
     costUnits:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         Priced above a plain load balancer — a managed API gateway is
         usually billed closer to a lightweight compute service than to a

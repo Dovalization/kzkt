@@ -113,17 +113,17 @@ baseline:
   costUnits: 1.85
   confidence:
     rpsPerReplica:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         Small, indexed OLTP transactions on modest hardware. Generic across
         engines on purpose — this is a reasoning tool, not a sizing tool.
     serviceTimeMs:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         A transaction's round trip, not a single point read — the join and
         commit cost storage.nosql's point-lookup latency does not carry.
     writeServiceTimeMs:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         Twice the read: a write commits and fsyncs on the primary where a read
         does not, and twice is the conservative end of that. It does NOT
@@ -131,14 +131,14 @@ baseline:
         charged as capacity, every replica applying every write, and charging
         it here as well would count it twice.
     queueDepth:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         A relational store admits a bounded number of connections and
         the rest wait in the listen backlog: Postgres ships `max_connections:
         100` with a socket queue behind it. 512 is that backlog rather than the
         connection limit, which `concurrency` states separately.
     concurrency:
-      tier: vendor_claim
+      tier: vendor-claim
       note: >-
         Postgres ships `max_connections: 100`, and the practitioner
         answer to raising it is a connection pooler rather than a bigger number.
@@ -146,7 +146,7 @@ baseline:
         is the clearest case of the field's meaning: a connection is held for
         the whole transaction, so slots run out long before capacity does.
     costUnits:
-      tier: vendor_claim
+      tier: vendor-claim
       url: https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/us-east-1/index.json
       readOn: "2026-09-03"
       note: >-

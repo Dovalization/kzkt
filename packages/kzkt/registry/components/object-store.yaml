@@ -114,7 +114,7 @@ baseline:
 
   confidence:
     rpsPerReplica:
-      tier: vendor_claim
+      tier: vendor-claim
       note: >-
         S3 documents 5,500 GET/HEAD per second per partitioned prefix, and 3,500
         for writes. The read figure is taken because the archetype models one
@@ -126,7 +126,7 @@ baseline:
         can actually change. Nobody provisions an object store; they spread the
         keyspace.
     serviceTimeMs:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         First byte on a small object. The commonly published band is 100–200ms
         for a standard storage class, and this sits at the fast end of it with a
@@ -145,7 +145,7 @@ baseline:
         which `rpsPerReplica` already states. Large enough to stay out of the
         way, and deliberately not a claim about a real limit.
     queueDepth:
-      tier: vendor_claim
+      tier: vendor-claim
       note: >-
         Zero, and it is the whole point of the component. S3 answers a request
         past its per-prefix ceiling with `503 SlowDown` rather than holding it,
@@ -156,7 +156,7 @@ baseline:
         the problem back, which is why a queue in front of it is the repair
         rather than a nicety.
     costUnits:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         The cheapest durable store here by a wide margin — priced per request
         and per byte at a scale no self-run store matches, and well below

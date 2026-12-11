@@ -140,7 +140,7 @@ baseline:
   costUnits: 1.2
   confidence:
     rpsPerReplica:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         One broker accepting batched appends. Streams are built to outrun their
         consumers, and the interesting failure is lag rather than saturation.
@@ -163,7 +163,7 @@ baseline:
         which is a per-connection limit, so this is a deployment-shaped guess
         rather than a documented default.
     costUnits:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         A broker holding a retained log rather than a bounded backlog — pricier
         than the queue it otherwise resembles, on the storage it keeps around.

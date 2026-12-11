@@ -19,8 +19,8 @@ import type { Cited, ComponentDefinition, Param } from "kzkt/registry/component"
  * they could not, because `confidence` was authored on 93 figures, checked by
  * the schema, and rendered nowhere.
  *
- * **Only the soft tiers are marked.** `benchmarked` and `vendor_claim` rest on
- * something outside this project; `rule_of_thumb` and `estimate` rest on
+ * **Only the soft tiers are marked.** `benchmarked` and `vendor-claim` rest on
+ * something outside this project; `rule-of-thumb` and `estimate` rest on
  * somebody's judgement, and that is the line a user cares about. Marking all
  * four would put a mark on almost every field, where a mark that is always
  * there says nothing — the same reasoning that keeps `writeSlowdown` out of a
@@ -32,7 +32,7 @@ import type { Cited, ComponentDefinition, Param } from "kzkt/registry/component"
  * said", which is what makes the sparse reading safe.
  */
 const SOFT_TIER: Partial<Record<Cited["tier"], { label: string; explains: string }>> = {
-  rule_of_thumb: {
+  "rule-of-thumb": {
     label: "rule of thumb",
     explains: "Practitioner experience. Good enough to reason with, not to size on.",
   },

@@ -97,14 +97,14 @@ baseline:
   costUnits: 0.2
   confidence:
     rpsPerReplica:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         One edge point of presence rather than one machine — a CDN's whole
         premise is aggregate capacity no single origin server could match.
         Generic across providers on purpose, this is a reasoning tool, not a
         sizing tool.
     serviceTimeMs:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         A hit served from the point of presence nearest the client. A miss's
         real cost is the origin hop, which is whatever this node's outbound
@@ -137,7 +137,7 @@ baseline:
         applies. Large enough that concurrency never binds, which is the honest
         model of a CDN: it is not the thing that runs out.
     costUnits:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         The cheapest unit in the corpus — CDN bandwidth is a commodity
         priced at massive scale, well below what running the compute

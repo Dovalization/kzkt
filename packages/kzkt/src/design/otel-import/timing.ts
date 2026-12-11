@@ -11,7 +11,7 @@ import type { Skipped } from "kzkt/design/import-result";
  *
  * **A trace carries the two numbers the model most guesses at**, and the
  * importer read neither until now: `serviceTimeMs.p50` and `.p99` are
- * `rule_of_thumb` figures for a generic component, and every span in an export
+ * `rule-of-thumb` figures for a generic component, and every span in an export
  * states what one really took. the evidence notes have the sizing argument; this is
  * the measurement half of it.
  *

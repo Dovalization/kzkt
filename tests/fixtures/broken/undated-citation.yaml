@@ -1,7 +1,7 @@
 # Cites a page and not the day it was read. A page is not a fixed thing — a
 # price is revised, an instance class is retired — so the link alone is a claim
 # nobody can audit, and a stale citation presented authoritatively is worse than
-# the honest `rule_of_thumb` it replaced.
+# the honest `rule-of-thumb` it replaced.
 schema: sdc/component@1
 id: broken.undated_citation
 name: Broken
@@ -16,7 +16,7 @@ baseline:
   costUnits: 1
   confidence:
     costUnits:
-      tier: vendor_claim
+      tier: vendor-claim
       url: https://example.invalid/pricing
       note: A price, with no day attached to it.
 params: []

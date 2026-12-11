@@ -112,7 +112,7 @@ baseline:
   costUnits: 1.0
   confidence:
     concurrency:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         A single event-driven process, memory-bound at 20–50 KB per connection.
         Published figures spread about 24× across the same question — roughly
@@ -130,7 +130,7 @@ baseline:
         Fifteen minutes is round on purpose. Replace it before reading anything
         into the join rate, which is entirely this number and the one above.
     queueDepth:
-      tier: vendor_claim
+      tier: vendor-claim
       note: >-
         Connections waiting to be ACCEPTED, not messages waiting to be served —
         which is the one component here where the distinction is the whole
@@ -142,7 +142,7 @@ baseline:
         first request and the congestion curve never runs.
         scope-alibaba-traces §5.
     costUnits:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         The same small general-purpose instance an app server is weighed as.
         Holding an idle connection is cheap; the cost here is memory and file

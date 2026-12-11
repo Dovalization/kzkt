@@ -136,21 +136,21 @@ baseline:
   costUnits: 3.5
   confidence:
     rpsPerReplica:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         A simple term-match query on a warm index. Scoring, aggregations and
         faceting all cost more than this and are not modelled separately —
         generic across engines on purpose, this is a reasoning tool, not a
         sizing tool.
     serviceTimeMs:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         Higher and far more variable than a point lookup — a search query
         does real scoring work `storage.nosql`'s `serviceTimeMs` never pays
         for, and p99 reflects how much a complex query can cost over a
         simple one.
     queueDepth:
-      tier: vendor_claim
+      tier: vendor-claim
       note: >-
         Elasticsearch's own `thread_pool.search.queue_size`, which was
         a flat 1000 through 8.x and scales with the pool from 9.0. This is the
@@ -158,7 +158,7 @@ baseline:
         queue rather than a socket backlog — it holds searches, not
         connections, so the kernel's `somaxconn` ceiling does not apply.
     concurrency:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         Room to spare over what the stated capacity requires. Little's Law puts the
         floor at `rpsPerReplica ×` the mean service time — 2000 × 20.2ms is 40
@@ -170,7 +170,7 @@ baseline:
         What the formula constrains is the MACHINE — 2000 rps wants more cores
         than sixteen, which is what `costUnits: 3.5` already says.
     costUnits:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         Priced above `storage.nosql` — an index this shape usually needs
         more memory and CPU per document held than a plain key-value store

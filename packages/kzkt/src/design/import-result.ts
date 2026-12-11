@@ -20,7 +20,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * What the source measured about a node, beside what the registry assumed.
  *
  * Both pairs, because the point is the comparison. A `serviceTimeMs` in the
- * registry is a `rule_of_thumb` for a generic component; a trace states what
+ * registry is a `rule-of-thumb` for a generic component; a trace states what
  * one instance of the real thing actually took, and the distance between them
  * is the only honest basis for a claim about somebody's own system.
  *

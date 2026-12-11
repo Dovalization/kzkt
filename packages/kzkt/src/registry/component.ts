@@ -166,13 +166,13 @@ export type Param = z.infer<typeof Param>;
  * unreliable, or accept nothing and the openness is theatre.
  *
  * A tier is also more honest than a citation alone — someone who has run Redis for
- * five years can tag `rule_of_thumb` truthfully without hunting for a link, and
+ * five years can tag `rule-of-thumb` truthfully without hunting for a link, and
  * that's worth more than a stale benchmark URL presented authoritatively.
  */
 export const ConfidenceTier = z.enum([
   "benchmarked", // measured, reproducible, ideally linked
-  "vendor_claim", // the vendor says so
-  "rule_of_thumb", // practitioner experience
+  "vendor-claim", // the vendor says so
+  "rule-of-thumb", // practitioner experience
   "estimate", // someone's best guess, honestly labelled
 ]);
 export type ConfidenceTier = z.infer<typeof ConfidenceTier>;
@@ -188,11 +188,11 @@ export const Cited = z.object({
    * a fixed thing: a price is revised, an instance class is retired, a default
    * is changed. Without the date the user cannot tell a figure confirmed this
    * week from one confirmed before the product existed, and a stale citation
-   * presented authoritatively is worse than the honest `rule_of_thumb` this
+   * presented authoritatively is worse than the honest `rule-of-thumb` this
    * type's own docblock says it would be replacing.
    *
    * Absent for the tiers that cite nothing, which is most of them — a
-   * practitioner tagging `rule_of_thumb` has no page to date, and demanding one
+   * practitioner tagging `rule-of-thumb` has no page to date, and demanding one
    * is exactly the friction that comment warns against.
    */
   readOn: z

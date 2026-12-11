@@ -124,7 +124,7 @@ baseline:
   costUnits: 0.6
   confidence:
     rpsPerReplica:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         A managed broker partition accepting small messages. Brokers are
         usually not the bottleneck; the consumer behind them is, which is the
@@ -147,7 +147,7 @@ baseline:
         broker defaults in a way worth quoting — RabbitMQ's `channel_max` is
         2047 per connection. A deployment-shaped figure, honestly labelled.
     costUnits:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         A managed broker partition — more than a thin proxy, less than a
         replicated store, since retention here is bounded rather than the log's.

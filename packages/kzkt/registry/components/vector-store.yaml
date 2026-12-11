@@ -139,14 +139,14 @@ baseline:
   costUnits: 4
   confidence:
     rpsPerReplica:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         A single approximate-nearest-neighbor query against a warm,
         moderately-sized index. Index type and dimensionality swing this by
         an order of magnitude in practice — generic across engines on
         purpose, this is a reasoning tool, not a sizing tool.
     serviceTimeMs:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         A graph or cluster walk, not a point lookup — costs more than
         `storage.search`'s term match and varies more, since query cost
@@ -167,7 +167,7 @@ baseline:
         Qdrant do not converge on one, which is the same reason this component
         has no `db.system.name` value to import by.
     costUnits:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         The most expensive datastore in the corpus — these indexes are
         typically memory-resident in full, which prices closer to RAM than

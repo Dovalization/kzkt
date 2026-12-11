@@ -90,7 +90,7 @@ baseline:
 
   confidence:
     rpsPerReplica:
-      tier: vendor_claim
+      tier: vendor-claim
       note: >-
         SNS documents 30,000 publishes per second for a standard topic in its
         largest regions, and less elsewhere. Generic across providers on purpose;
@@ -117,7 +117,7 @@ baseline:
         vendor default is worth quoting for a thing with no fixed fleet, so this
         is deployment-shaped and honestly labelled — it is not what runs out.
     costUnits:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         Below `stream.log`'s 1.2, which is priced for the retained log it holds.
         A topic stores nothing and is billed per message delivered, so the

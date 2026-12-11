@@ -119,7 +119,7 @@ baseline:
   costUnits: 1.0
   confidence:
     rpsPerReplica:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         A single modern app-server replica doing light work with a warm
         connection pool. Deliberately conservative; real numbers vary by an
@@ -128,7 +128,7 @@ baseline:
       tier: estimate
       note: Placeholder until benchmarked. Honest label beats a confident wrong number.
     queueDepth:
-      tier: vendor_claim
+      tier: vendor-claim
       note: >-
         The socket accept queue, which is what an app server actually queues in.
         nginx asks the kernel for 511 and Linux caps any backlog at
@@ -136,7 +136,7 @@ baseline:
         first of those, and it is the number a request waits in before a worker
         picks it up.
     concurrency:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         A worker pool. Tomcat ships `maxThreads: 200` and a tuned
         service is usually in that family; 128 is the conservative end of it.
@@ -144,7 +144,7 @@ baseline:
         count, because that is the thing a request occupies while it waits on
         something downstream — which is the whole reason this field exists.
     costUnits:
-      tier: vendor_claim
+      tier: vendor-claim
       url: https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json
       readOn: "2026-09-03"
       note: >-

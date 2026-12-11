@@ -184,7 +184,7 @@ export const WhereTheNumberCameFrom: Story = {
  *
  * The other half of the pair above, and the half that was missing: `confidence`
  * is authored on 93 figures across the corpus and was rendered nowhere, so
- * every number read as equally solid. Only `rule_of_thumb` and `estimate` are
+ * every number read as equally solid. Only `rule-of-thumb` and `estimate` are
  * marked — a mark on all four tiers would be on almost every field, and one
  * that is always there carries nothing.
  *

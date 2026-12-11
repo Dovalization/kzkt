@@ -119,7 +119,7 @@ baseline:
   costUnits: 0.3
   confidence:
     rpsPerReplica:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         A software load balancer doing L7 routing on a modern machine. An order
         of magnitude above the app servers behind it, which is the point: this
@@ -130,7 +130,7 @@ baseline:
         The hop, not the handling. Small enough that it only shows up in a
         latency budget once several are chained.
     queueDepth:
-      tier: vendor_claim
+      tier: vendor-claim
       note: >-
         The socket accept queue, and one replica is one nginx process:
         nginx asks the kernel for 511, and Linux caps any backlog at
@@ -138,14 +138,14 @@ baseline:
         Was 16384, which is four times what the kernel would grant and
         describes no configuration this component models.
     concurrency:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         Twice the gateway's, and for the reason a proxy that only
         forwards can hold more than one that also authenticates and rate-limits:
         nginx's `worker_connections` × cores, with the per-connection work small
         enough that the connection count is the only real bound.
     costUnits:
-      tier: rule_of_thumb
+      tier: rule-of-thumb
       note: >-
         The cheapest unit here — it forwards rather than does work, and a
         managed load balancer is usually priced closer to a thin proxy than
