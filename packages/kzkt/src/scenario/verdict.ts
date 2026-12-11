@@ -92,28 +92,3 @@ export function toVerdict(
       : {}),
   };
 }
-
-/**
- * How a metric moved between two attempts, as the number a user would say.
- *
- * `undefined` when either side could not be graded — a metric the solver does
- * not report has no delta, and rendering one as `0` would read as "no change"
- * rather than "no answer".
- */
-export const getSloDelta = (
-  metric: SloReading["slo"]["metric"],
-  verdict: Verdict,
-): number | undefined => {
-  // `SloReading` is a union and `actual` exists only on a graded arm, which is
-  // the type doing its job: an ungraded metric has no number to subtract.
-  const findActualValue = (readings: readonly SloReading[] | undefined): number | undefined => {
-    const reading = readings?.find((each) => each.slo.metric === metric);
-    return reading && reading.status !== "not-modelled" ? reading.actual : undefined;
-  };
-
-  const now = findActualValue(verdict.latest.readings);
-  const before = findActualValue(verdict.previous?.readings);
-  if (now === undefined || before === undefined) return undefined;
-
-  return now - before;
-};

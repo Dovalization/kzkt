@@ -1088,6 +1088,19 @@ describe("a fleet that answers the traffic", () => {
     expect(scaling.system.costUnits).toBeGreaterThan(fixed.system.costUnits);
   });
 
+  it("charges the checkout starter more at 8× than at 1×, because its load balancer, API tier and mailer autoscale", () => {
+    const scenario = loadScenarioRegistry().get("checkout.fan-out");
+    if (!scenario) throw new Error("the corpus no longer carries checkout.fan-out");
+    const design = buildScenarioSeedDesign(scenario);
+    const solveAt = (trafficFactor: number) =>
+      solve(
+        { design, workload: scenario.workload, registryVersion: "test", trafficFactor },
+        components,
+      );
+
+    expect(solveAt(8).system.costUnits).toBeGreaterThan(solveAt(1).system.costUnits);
+  });
+
   it("reports the fleet it ran, not the one that was declared", () => {
     // The board reads this. A card showing six while the solver charged for
     // thirty would be the UI implying something the model does not say.
