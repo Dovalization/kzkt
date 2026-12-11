@@ -13,7 +13,7 @@ import { NewDesign } from "@/components/workspace/new-design";
 import { RecentDesigns } from "@/components/workspace/recent-designs";
 import { WorkspaceList } from "@/components/workspace/workspace-list";
 import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
-import { currentConnections } from "@/git-provider/storage/connections";
+import { readCurrentConnections } from "@/git-provider/storage/connections";
 import { auth } from "@/shared/infra/auth";
 import { toCommitAuthor } from "@/workspace/commit-author";
 
@@ -50,8 +50,8 @@ export default async function DesignsPage() {
   const author = toCommitAuthor(session.user);
 
   // The redacted summary would do here, but the full set is already what
-  // `currentConnections` returns and nothing below it leaves the server.
-  const connections = Object.values(await currentConnections());
+  // `readCurrentConnections` returns and nothing below it leaves the server.
+  const connections = Object.values(await readCurrentConnections());
 
   return (
     <PageShell account={<AccountPanel />}>

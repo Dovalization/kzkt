@@ -48,10 +48,10 @@ export const hasSecureSessionCookie = (
     ? (requestHeaders.get("x-forwarded-proto") ?? "https") === "https"
     : new URL(authUrl).protocol === "https:";
 
-const cookieName = (isSecure: boolean): string =>
+const getCookieName = (isSecure: boolean): string =>
   isSecure ? "__Secure-authjs.session-token" : "authjs.session-token";
 
-export async function currentConnections(): Promise<GitProviderConnections> {
+export async function readCurrentConnections(): Promise<GitProviderConnections> {
   const requestHeaders = await headers();
   const isSecure = hasSecureSessionCookie(requestHeaders);
   const token = await getToken({
@@ -59,8 +59,8 @@ export async function currentConnections(): Promise<GitProviderConnections> {
     // Non-null through a fallback: `auth.config.ts` throws at import when it is
     // missing, and every server path that reaches here has imported it.
     secret: env.AUTH_SECRET ?? "",
-    salt: cookieName(isSecure),
-    cookieName: cookieName(isSecure),
+    salt: getCookieName(isSecure),
+    cookieName: getCookieName(isSecure),
     secureCookie: isSecure,
   });
 
@@ -68,8 +68,8 @@ export async function currentConnections(): Promise<GitProviderConnections> {
 }
 
 /** One connection by key, or nothing. The key comes from a URL, so it is data. */
-export async function connectionByKey(key: string): Promise<GitProviderConnection | undefined> {
-  return (await currentConnections())[key];
+export async function getConnectionByKey(key: string): Promise<GitProviderConnection | undefined> {
+  return (await readCurrentConnections())[key];
 }
 
 /**
@@ -88,7 +88,9 @@ export async function connectionByKey(key: string): Promise<GitProviderConnectio
  * normalised it in `parseRepositoryAddress`, and comparing normalised to
  * normalised is what stops `GitHub.com` missing a connection that exists.
  */
-export async function connectionByHost(host: string): Promise<GitProviderConnection | undefined> {
-  const connections = await currentConnections();
+export async function getConnectionByHost(
+  host: string,
+): Promise<GitProviderConnection | undefined> {
+  const connections = await readCurrentConnections();
   return Object.values(connections).find((connection) => connection.host === host);
 }

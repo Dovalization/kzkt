@@ -14,7 +14,7 @@ import { ConnectionListSkeleton } from "@/components/ui/skeletons";
 import { findConnectableGitProviders, GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { connectionKey, DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
 import { buildInstallUrl, toCapability } from "@/git-provider/install";
-import { currentConnections } from "@/git-provider/storage/connections";
+import { readCurrentConnections } from "@/git-provider/storage/connections";
 import { gitProviderPort } from "@/git-provider/storage/provider-port";
 import { auth } from "@/shared/infra/auth";
 import { env } from "@/shared/infra/env";
@@ -187,7 +187,7 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
 async function derivedCapabilities(
   summaries: GitProviderConnectionSnapshot[],
 ): Promise<GitProviderConnectionSnapshot[]> {
-  const connections = await currentConnections();
+  const connections = await readCurrentConnections();
 
   return Promise.all(
     summaries.map(async (summary) => {

@@ -1,6 +1,6 @@
 "use server";
 
-import { currentConnections } from "@/git-provider/storage/connections";
+import { readCurrentConnections } from "@/git-provider/storage/connections";
 import { gitProviderPort } from "@/git-provider/storage/provider-port";
 import { auth } from "@/shared/infra/auth";
 import { fail, succeed, unauthorized } from "@/shared/utils/result";
@@ -59,7 +59,7 @@ export async function listPublishTargets(): Promise<Result<PublishTargets>> {
   const session = await auth();
   if (!session?.user?.id) return unauthorized();
 
-  const connections = Object.values(await currentConnections());
+  const connections = Object.values(await readCurrentConnections());
   if (connections.length === 0) return fail("No Git provider is connected.", 400);
 
   const listings = await Promise.all(

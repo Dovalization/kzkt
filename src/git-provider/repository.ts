@@ -104,7 +104,7 @@ export const ADDRESS_SEPARATOR = "-";
  *
  * The provider is absent at every depth: it is derivable from the host, and
  * `github/github.com` was one fact written as two segments. Resolving it is
- * `connectionByHost`'s job, which is also where an unknown host becomes a 404.
+ * `getConnectionByHost`'s job, which is also where an unknown host becomes a 404.
  */
 export type DesignAddress =
   | { kind: "host"; host: string }

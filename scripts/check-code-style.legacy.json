@@ -1431,12 +1431,6 @@
     "src/git-provider/propose.ts": {
       "proposalUrl": 1
     },
-    "src/git-provider/storage/connections.ts": {
-      "connectionByHost": 1,
-      "connectionByKey": 1,
-      "cookieName": 1,
-      "currentConnections": 1
-    },
     "src/git-provider/storage/github/adapter.ts": {
       "githubPort": 1
     },
@@ -1660,7 +1654,7 @@
       "buildNewRepositoryUrl(isHosted)": 1
     },
     "src/git-provider/storage/connections.ts": {
-      "cookieName(isSecure)": 1
+      "getCookieName(isSecure)": 1
     },
     "src/render/edge-layer.ts": {
       "drawnTracks(isSelected)": 1,
