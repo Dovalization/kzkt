@@ -2,7 +2,7 @@ import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { createNodeCarrying } from "@/board/interaction/node-carrying";
-import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
+import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { type CarryGesture, createInteractionStore } from "@/board/store";
 import { createDesignStore } from "@/design/store";
 
@@ -46,7 +46,7 @@ const carrying = () => {
     ...createNodeCarrying({
       design,
       interaction,
-      projector: () => createProjector(DEFAULT_CAMERA, { width: 800, height: 600 }),
+      projector: () => buildProjector(DEFAULT_CAMERA, { width: 800, height: 600 }),
       onRefused: (reason) => refusals.push(reason),
       components: COMPONENT_REGISTRY,
     }),

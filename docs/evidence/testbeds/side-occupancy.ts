@@ -23,7 +23,7 @@ import { buildSideClaims } from "@/board/edge-anchors";
 import { buildCandidatePorts, buildCandidatePortPoints } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
 import { getCandidateHitRadius, findNearestCandidate } from "@/board/picking";
-import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
+import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { components } from "@/components/canvas/registry";
 
 import type { Design } from "kzkt/design/design";
@@ -109,7 +109,7 @@ starters().forEach((authored) => {
 });
 
 // ── Part two: which drawn dots the re-point release can pin ──────────
-const projector = createProjector(DEFAULT_CAMERA, { width: 1600, height: 1000 });
+const projector = buildProjector(DEFAULT_CAMERA, { width: 1600, height: 1000 });
 const tally = { sides: 0, carrying: 0, dots: 0, fixed: 0, dotsOnCarrying: 0, pinnedOnCarrying: 0 };
 
 starters().forEach((design) => {

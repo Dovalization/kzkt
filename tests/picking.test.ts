@@ -16,7 +16,7 @@ import {
   toScreenRect,
 } from "@/board/picking";
 import { DOT_RADIUS } from "@/board/port-geometry";
-import { type Camera, createProjector, DEFAULT_CAMERA, type Projector } from "@/board/projection";
+import { buildProjector, type Camera, DEFAULT_CAMERA, type Projector } from "@/board/projection";
 
 import type { Design } from "kzkt/design/design";
 
@@ -77,7 +77,7 @@ describe("pickNodeAt", () => {
     const positions = resolvePositions(design);
 
     CAMERAS.forEach(({ name, camera }) => {
-      const projector = createProjector(camera, SCREEN);
+      const projector = buildProjector(camera, SCREEN);
 
       design.nodes.forEach((each) => {
         const position = positions.get(each.id);
@@ -101,7 +101,7 @@ describe("pickNodeAt", () => {
     const gapPosition = { x: -160, y: 0 };
 
     CAMERAS.forEach(({ name, camera }) => {
-      const projector = createProjector(camera, SCREEN);
+      const projector = buildProjector(camera, SCREEN);
 
       expect(pickNodeAt(design, projector, projector.project(gapPosition)), name).toBeUndefined();
     });
@@ -118,7 +118,7 @@ describe("pickNodeAt", () => {
     // Written vertically, this test broke twice for reasons that were not bugs.
     const design = board();
     const camera = { ...DEFAULT_CAMERA, zoom: 0.3 };
-    const projector = createProjector(camera, SCREEN);
+    const projector = buildProjector(camera, SCREEN);
     const halfWidth = CARD_SIZE.width / 2;
 
     // Past the PORTS, whose hit areas reach `DOT_RADIUS * 1.8` beyond the edge on
@@ -135,7 +135,7 @@ describe("pickNodeAt", () => {
     // Was "finds nothing above the horizon". There is no horizon; what remains
     // worth asserting is that a point far outside the content still resolves to
     // a real ground position and picks nothing, rather than throwing.
-    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
 
     expect(pickNodeAt(board(), projector, { x: 600, y: -4000 })).toBeUndefined();
   });
@@ -150,7 +150,7 @@ describe("pickNodeAt", () => {
       nodes: [node("far"), node("near")],
       layout: { far: { x: 0, y: 300 }, near: { x: 0, y: 280 } },
     };
-    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
     const overlap = projector.project({ x: 0, y: 290 });
 
     expect(pickNodeAt(design, projector, overlap)).toBe("near");
@@ -166,7 +166,7 @@ describe("pickNodeAt", () => {
       nodes: [node("far"), node("near")],
       layout: { far: { x: 0, y: 300, layer: 1 }, near: { x: 0, y: 280 } },
     };
-    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
     const overlap = projector.project({ x: 0, y: 290 });
 
     expect(pickNodeAt(design, projector, overlap)).toBe("far");
@@ -177,7 +177,7 @@ describe("pickNodeAt", () => {
     // wherever the renderer puts it — the two share `resolvePositions` exactly
     // so they cannot disagree.
     const design: Design = { ...board(), layout: { left: { x: -320, y: 0 } } };
-    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
     const position = resolvePositions(design).get("middle");
     if (!position) throw new Error("every node should resolve to a position");
 
@@ -188,7 +188,7 @@ describe("pickNodeAt", () => {
 describe("findNodesInScreenRect", () => {
   const rectAround = (camera: Camera, ids: string[], padding: number) => {
     const design = board();
-    const projector = createProjector(camera, SCREEN);
+    const projector = buildProjector(camera, SCREEN);
     const positions = resolvePositions(design);
     const points = ids.map((id) => {
       const position = positions.get(id);
@@ -222,7 +222,7 @@ describe("findNodesInScreenRect", () => {
   });
 
   it("selects everything under a rectangle spanning the screen", () => {
-    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
     const whole = { minX: 0, maxX: SCREEN.width, minY: 0, maxY: SCREEN.height };
 
     expect(findNodesInScreenRect(board(), projector, whole).sort()).toEqual([
@@ -233,7 +233,7 @@ describe("findNodesInScreenRect", () => {
   });
 
   it("selects nothing from an empty patch of board", () => {
-    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
     const empty = toScreenRect({ x: 10, y: 700 }, { x: 60, y: 760 });
 
     expect(findNodesInScreenRect(board(), projector, empty)).toEqual([]);
@@ -243,7 +243,7 @@ describe("findNodesInScreenRect", () => {
     // A marquee flung to the top of the screen reaches where no ground point
     // exists. Clamping just below the vanishing line keeps the gesture meaning
     // "everything from here back", which is what the drag asked for.
-    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
     const overTheTop = { minX: 0, maxX: SCREEN.width, minY: -400, maxY: SCREEN.height };
 
     expect(findNodesInScreenRect(board(), projector, overTheTop).length).toBeGreaterThan(0);
@@ -310,7 +310,7 @@ describe("the finding disc on an edge", () => {
     const design = flagged();
 
     CAMERAS.forEach(({ name, camera }) => {
-      const projector = createProjector(camera, SCREEN);
+      const projector = buildProjector(camera, SCREEN);
       const hit = pickAt(design, REGISTRY, projector, discPixel(design, projector), {
         edgeMarks: new Map([["left-right", ["finding"] as const]]),
       });
@@ -321,7 +321,7 @@ describe("the finding disc on an edge", () => {
 
   it("is not there when the edge carries no finding", () => {
     const design = flagged();
-    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
 
     // Same pixel, no flag: the line underneath answers instead. Nothing is
     // drawn there, so nothing may be hit there.
@@ -366,7 +366,7 @@ describe("the hit width of an edge", () => {
 
   it.each([0.5, 2])("is 24 screen pixels from the line at zoom %s", (zoom) => {
     const design = joined();
-    const projector = createProjector({ ...DEFAULT_CAMERA, zoom }, SCREEN);
+    const projector = buildProjector({ ...DEFAULT_CAMERA, zoom }, SCREEN);
 
     expect(pickAt(design, REGISTRY, projector, pixelBesideApex(projector, design, 20))).toEqual({
       kind: "edge",
@@ -401,7 +401,7 @@ describe("the mode disc on an edge", () => {
 
   it("is there on an async edge, with nothing else told to the pointer", () => {
     const design = twoNodes("async");
-    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
 
     const showing = { edgeMarks: new Map([["left-right", ["async"] as const]]) };
 
@@ -414,7 +414,7 @@ describe("the mode disc on an edge", () => {
 
   it("is absent on a sync edge, where the line answers instead", () => {
     const design = twoNodes("sync");
-    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
 
     expect(pickAt(design, REGISTRY, projector, markPixel(design, projector, 0))).toEqual({
       kind: "edge",
@@ -426,7 +426,7 @@ describe("the mode disc on an edge", () => {
     // Both marks at once, each answering at its own point. If these ever
     // resolved to one another the two tooltips would swap.
     const design = twoNodes("async");
-    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
     // Packed: finding takes slot 0, async appends at slot 1.
     const showing = { edgeMarks: new Map([["left-right", ["finding", "async"] as const]]) };
 
@@ -447,7 +447,7 @@ describe("group hit-testing", () => {
 
   it("is the group, well inside its region but away from any node", () => {
     const design = grouped();
-    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
     // Between `left` (-320,0) and `middle` (0,0), clear of both footprints
     // (each 192 wide) — inside the group's padded bounds, on neither node.
     const between = { x: -160, y: -100 };
@@ -460,7 +460,7 @@ describe("group hit-testing", () => {
 
   it("prefers a node over the group behind it, same as it prefers a node over an edge", () => {
     const design = grouped();
-    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
     const positions = resolvePositions(design);
     const middle = positions.get("middle");
     if (!middle) throw new Error("the fixture lost `middle`");
@@ -470,7 +470,7 @@ describe("group hit-testing", () => {
 
   it("is nothing outside every group's region", () => {
     const design = grouped();
-    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
     // `right` (320,0) is not in `zone`'s children, and sits well clear of
     // `left`/`middle`'s padded bounds.
     const farAway = { x: 900, y: 900 };
@@ -480,7 +480,7 @@ describe("group hit-testing", () => {
 
   it("has no node id, unlike every other hit kind", () => {
     const design = grouped();
-    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
 
     expect(pickNodeAt(design, projector, projector.project({ x: -160, y: -100 }))).toBeUndefined();
   });
@@ -506,7 +506,7 @@ describe("an autoscaled node's count is a reading", () => {
   });
 
   const stepperHit = (design: Design) => {
-    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
     const position = resolvePositions(design).get("middle");
     if (!position) throw new Error("middle should be placed");
     const { plus } = buildStepperLayout(position);
@@ -558,7 +558,7 @@ describe("picking up an edge's end", () => {
   it("takes each end from its own drawn point, at every camera", () => {
     CAMERAS.forEach(({ name, camera }) => {
       const design = wired();
-      const projector = createProjector(camera, SCREEN);
+      const projector = buildProjector(camera, SCREEN);
 
       (["from", "to"] as const).forEach((end) => {
         expect(
@@ -571,7 +571,7 @@ describe("picking up an edge's end", () => {
 
   it("offers nothing on an edge that is drawing no handles", () => {
     const design = wired();
-    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
     const hit = pickAt(design, REGISTRY, projector, endPixel(design, projector, "to"), {});
 
     expect(hit).not.toMatchObject({ kind: "edgeEnd" });
@@ -586,7 +586,7 @@ describe("picking up an edge's end", () => {
 
     CAMERAS.forEach(({ name, camera }) => {
       const design = wired();
-      const projector = createProjector(camera, SCREEN);
+      const projector = buildProjector(camera, SCREEN);
       const at = endPixel(design, projector, "to");
       const hit = pickAt(
         design,
@@ -604,7 +604,7 @@ describe("picking up an edge's end", () => {
     // A handle is drawn on its node's own boundary, so the two overlap by
     // design. The node winning would make every handle on a card unreachable.
     const design = wired();
-    const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+    const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
     const hit = pickAt(design, REGISTRY, projector, endPixel(design, projector, "to"), placing);
 
     expect(getHitNodeId(hit)).toBeUndefined();
@@ -711,7 +711,7 @@ describe("findNearestCandidate", () => {
  */
 describe("candidate anchors while an edge is in the air", () => {
   const wired = (): Design => board();
-  const projectorAt = (zoom: number) => createProjector({ ...DEFAULT_CAMERA, zoom }, SCREEN);
+  const projectorAt = (zoom: number) => buildProjector({ ...DEFAULT_CAMERA, zoom }, SCREEN);
 
   const anchorPixel = (design: Design, projector: Projector, nodeId: string, side: string) => {
     const positions = resolvePositions(design);
@@ -774,7 +774,7 @@ describe("candidate anchors while an edge is in the air", () => {
  * the card counts as hovered: the dot shows, and a press starts an edge. Handles still win first.
  */
 describe("a dot reached from outside its card", () => {
-  const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+  const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
   const atRest = { addressed: new Set<string>(), offersPorts: true };
 
   const rightAnchor = (design: Design, nodeId: string) => {
@@ -852,7 +852,7 @@ describe("a dot reached from outside its card", () => {
       nodes: [node("middle"), node("right")],
       layout: { middle: { x: 0, y: 0 }, right: { x: CARD_SIZE.width + 24, y: 0 } },
     };
-    const half = createProjector({ ...DEFAULT_CAMERA, zoom: 0.5 }, SCREEN);
+    const half = buildProjector({ ...DEFAULT_CAMERA, zoom: 0.5 }, SCREEN);
     const onMiddle = half.project({ x: CARD_SIZE.width / 2 - 4, y: 0 });
 
     expect(
@@ -894,7 +894,7 @@ describe("a dot reached from outside its card", () => {
  * targets — so the reach is one exported function and this fixes its edges.
  */
 describe("offering ports near the pointer", () => {
-  const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+  const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
   const at = { x: 0, y: 0 };
   const box = getCardBounds(at);
 
@@ -918,7 +918,7 @@ describe("offering ports near the pointer", () => {
     const far = { x: box.maxX + 200, y: 0 };
 
     expect(offersPorts(at, far, projector)).toBe(false);
-    expect(offersPorts(at, far, createProjector({ ...DEFAULT_CAMERA, zoom: 0.2 }, SCREEN))).toBe(
+    expect(offersPorts(at, far, buildProjector({ ...DEFAULT_CAMERA, zoom: 0.2 }, SCREEN))).toBe(
       true,
     );
   });
@@ -965,7 +965,7 @@ describe("segment handles on a selected edge", () => {
     ],
   });
 
-  const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+  const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
 
   const firstSegmentPixel = (design: Design) => {
     const attachment = attachmentIn(design, "left-right");

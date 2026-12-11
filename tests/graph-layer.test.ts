@@ -1,7 +1,7 @@
 import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { createProjector } from "@/board/projection";
+import { buildProjector } from "@/board/projection";
 import { buildRenderableNodes } from "@/render/graph-layer";
 
 import type { Design, NodeInstance } from "kzkt/design/design";
@@ -12,7 +12,7 @@ import type { Design, NodeInstance } from "kzkt/design/design";
  * node's own figure drew.
  */
 
-const projector = createProjector({ focusX: 0, focusY: 0, zoom: 1 }, { width: 800, height: 600 });
+const projector = buildProjector({ focusX: 0, focusY: 0, zoom: 1 }, { width: 800, height: 600 });
 
 const designOf = (node: NodeInstance): Design => ({
   schema: "sdc/design@1",

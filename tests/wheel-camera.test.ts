@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { getWheelZoomFactor } from "@/board/camera";
 import { buildCameraAfterWheel } from "@/board/interaction/wheel-camera";
-import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
+import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
 
 import type { WheelInput } from "@/board/interaction/wheel-camera";
 import type { Camera } from "@/board/projection";
@@ -20,7 +20,7 @@ const SCREEN = { width: 800, height: 600 };
 const CENTRE = { x: SCREEN.width / 2, y: SCREEN.height / 2 };
 
 const afterWheel = (wheel: Partial<WheelInput>, camera: Camera = DEFAULT_CAMERA): Camera =>
-  buildCameraAfterWheel(camera, createProjector(camera, SCREEN), SCREEN, {
+  buildCameraAfterWheel(camera, buildProjector(camera, SCREEN), SCREEN, {
     deltaX: 0,
     deltaY: 0,
     isZoom: false,
@@ -117,10 +117,10 @@ describe("a zoom wheel", () => {
   it("holds the ground point under the pointer still", () => {
     const camera = DEFAULT_CAMERA;
     const pointer = { x: 200, y: 150 };
-    const before = createProjector(camera, SCREEN).unproject(pointer);
+    const before = buildProjector(camera, SCREEN).unproject(pointer);
 
     const zoomed = afterWheel({ deltaY: -200, isZoom: true, at: pointer }, camera);
-    const after = createProjector(zoomed, SCREEN).unproject(pointer);
+    const after = buildProjector(zoomed, SCREEN).unproject(pointer);
 
     expect(after?.x).toBeCloseTo(before?.x ?? Number.NaN, 6);
     expect(after?.y).toBeCloseTo(before?.y ?? Number.NaN, 6);

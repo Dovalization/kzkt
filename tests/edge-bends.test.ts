@@ -7,7 +7,7 @@ import { buildEdgePath, ORTHOGONAL_STUB } from "@/board/edge-geometry";
 import { getBoardCursorName } from "@/board/interaction/hover-target";
 import { CARD_SIZE } from "@/board/node-geometry";
 import { pickAt } from "@/board/picking";
-import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
+import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
 
 import type { Point } from "@/board/projection";
 import type { Design } from "kzkt/design/design";
@@ -25,7 +25,7 @@ import type { Design } from "kzkt/design/design";
 
 const REGISTRY = loadComponentRegistry();
 const SCREEN = { width: 1200, height: 800 };
-const projector = createProjector(DEFAULT_CAMERA, SCREEN);
+const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
 
 const design = (via?: Point[]): Design => ({
   schema: "sdc/design@1",

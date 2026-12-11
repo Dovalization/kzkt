@@ -8,7 +8,7 @@ import { buildHoverTarget } from "@/board/interaction/hover-target";
 import { resolvePositions } from "@/board/layout";
 import { getStatusBadgeGroupBounds } from "@/board/node-frame";
 import { pickAt } from "@/board/picking";
-import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
+import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
 
 import type { BoardShowing } from "@/board/picking";
 import type { Point } from "@/board/projection";
@@ -29,7 +29,7 @@ import type { Design } from "kzkt/design/design";
 
 const SCREEN = { width: 1200, height: 800 };
 const REGISTRY = loadComponentRegistry();
-const PROJECTOR = createProjector(DEFAULT_CAMERA, SCREEN);
+const PROJECTOR = buildProjector(DEFAULT_CAMERA, SCREEN);
 
 const node = (id: string) => ({ id, component: "compute.app_server", replicas: 1 });
 

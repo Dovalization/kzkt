@@ -8,11 +8,11 @@ import {
   ZOOM_RANGE,
   zoomCamera,
 } from "@/board/camera";
-import { type Camera, createProjector, DEFAULT_CAMERA } from "@/board/projection";
+import { buildProjector, type Camera, DEFAULT_CAMERA } from "@/board/projection";
 
 const SCREEN = { width: 1200, height: 800 };
 
-const projectorFor = (camera: Camera) => createProjector(camera, SCREEN);
+const projectorFor = (camera: Camera) => buildProjector(camera, SCREEN);
 
 /** How far the ground point under a screen pixel moved. Zero is the goal. */
 const groundDrift = (before: Camera, after: Camera, screenPoint: { x: number; y: number }) => {

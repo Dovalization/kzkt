@@ -6,7 +6,7 @@ import { PENDING_TARGET } from "@/board/edge-preview";
 import { getHoveredNodeId } from "@/board/hovered";
 import { getSelectionBounds } from "@/board/layout";
 import { DOT_RADIUS } from "@/board/port-geometry";
-import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
+import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
 
 import { createDotFocus } from "./animation/dot-focus";
 import { easeOutBack } from "./animation/easing";
@@ -286,7 +286,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     // Graphics draws in. `renderer.width` is device pixels and would put the
     // projection centre in the wrong place under autoDensity.
     const screen = { width: app.screen.width, height: app.screen.height };
-    const projector = createProjector(loop.camera, screen);
+    const projector = buildProjector(loop.camera, screen);
     /*
      * How much this frame is allowed to say. Derived here rather than pushed in
      * with the rest of the state: it is a pure function of the camera, which is

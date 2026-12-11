@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { GRID_STEP } from "@/board/grid";
-import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
+import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { getVisibleRect } from "@/render/board-layer";
 
 const SCREEN = { width: 1900, height: 940 };
@@ -26,7 +26,7 @@ describe("the visible rect", () => {
   ];
 
   it.each([0.25, 1, 4])("covers every screen corner at zoom %s", (zoom) => {
-    const projector = createProjector({ ...DEFAULT_CAMERA, zoom }, SCREEN);
+    const projector = buildProjector({ ...DEFAULT_CAMERA, zoom }, SCREEN);
     const rect = getVisibleRect(projector, SCREEN);
     expect(rect).not.toBeNull();
     if (!rect) return;
@@ -48,7 +48,7 @@ describe("the visible rect", () => {
     // square-on is simply off-centre. The falloff measures from the focus, so a
     // lopsided rect would put its bright point off the middle of the screen.
     const camera = { focusX: 300, focusY: -1200, zoom: 0.8 };
-    const rect = getVisibleRect(createProjector(camera, SCREEN), SCREEN);
+    const rect = getVisibleRect(buildProjector(camera, SCREEN), SCREEN);
     expect(rect).not.toBeNull();
     if (!rect) return;
 
@@ -58,7 +58,7 @@ describe("the visible rect", () => {
 
   it("grows as you zoom out, and by the ratio of the zoom", () => {
     const widthAt = (zoom: number) => {
-      const rect = getVisibleRect(createProjector({ ...DEFAULT_CAMERA, zoom }, SCREEN), SCREEN);
+      const rect = getVisibleRect(buildProjector({ ...DEFAULT_CAMERA, zoom }, SCREEN), SCREEN);
       return rect ? rect.maxX - rect.minX : 0;
     };
 

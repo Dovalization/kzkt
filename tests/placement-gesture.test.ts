@@ -6,7 +6,7 @@ import { snapPoint } from "@/board/grid";
 import { buildLandingPositions, buildNudgedPositions } from "@/board/interaction/carry-nodes";
 import { buildDragTarget, planNodeDrag } from "@/board/interaction/drag-nodes";
 import { NUDGE } from "@/board/interaction/keyboard-controls";
-import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
+import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { createInteractionStore } from "@/board/store";
 
 import type { Design } from "kzkt/design/design";
@@ -145,7 +145,7 @@ describe("which way an arrow points", () => {
    * true if the camera's convention ever changes — what is being fixed is that
    * pressing up moves the node up the screen, not that a number is positive.
    */
-  const projector = createProjector(DEFAULT_CAMERA, { width: 800, height: 600 });
+  const projector = buildProjector(DEFAULT_CAMERA, { width: 800, height: 600 });
   const screenY = (delta: { x: number; y: number }) =>
     projector.project({ x: delta.x * GRID, y: delta.y * GRID }).y;
 

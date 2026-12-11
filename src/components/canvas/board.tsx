@@ -29,7 +29,7 @@ import { attachViewportControls } from "@/board/interaction/viewport-controls";
 import { getDesignBounds, resolvePositions } from "@/board/layout";
 import { type ScreenRect, toScreenRect } from "@/board/picking";
 import { setTargetScale } from "@/board/pointer-targets";
-import { createProjector } from "@/board/projection";
+import { buildProjector } from "@/board/projection";
 import { buildNodeSelection, getCandidateNode } from "@/board/store";
 import { toast } from "@/components/ui/toast";
 import { createBoardView } from "@/render/board-view";
@@ -682,7 +682,7 @@ export function Board() {
 
     /** The camera as a projector, for the one line that needs to project. */
     const toProjector = (camera: Camera) =>
-      createProjector(camera, { width: host.clientWidth, height: host.clientHeight });
+      buildProjector(camera, { width: host.clientWidth, height: host.clientHeight });
     const requestRender = () => view.current?.requestRender();
 
     const pending = createBoardView(host).then((created) => {

@@ -18,7 +18,7 @@ import {
   getCandidateHitRadius,
   pickAt,
 } from "@/board/picking";
-import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
+import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
 
 import type { EndpointLookup } from "@/board/edge-anchors";
 import type { Design } from "kzkt/design/design";
@@ -43,7 +43,7 @@ import type { Design } from "kzkt/design/design";
  */
 
 const REGISTRY = loadComponentRegistry();
-const projector = createProjector(DEFAULT_CAMERA, { width: 1400, height: 900 });
+const projector = buildProjector(DEFAULT_CAMERA, { width: 1400, height: 900 });
 
 /**
  * Four cards close together, each already carrying edges.

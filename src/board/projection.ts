@@ -115,7 +115,7 @@ const toCameraDistance = (zoom: number): number => FOCAL_LENGTH / zoom;
  * with `height`, so the inverse still has to be told which plane to land on,
  * and it is still exact.
  */
-export const createProjector = (camera: Camera, screen: ScreenSize): Projector => {
+export const buildProjector = (camera: Camera, screen: ScreenSize): Projector => {
   const focal = FOCAL_LENGTH;
   const distance = toCameraDistance(camera.zoom);
   const centerX = screen.width / 2;

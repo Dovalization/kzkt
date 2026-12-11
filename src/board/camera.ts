@@ -1,6 +1,6 @@
 import {
+  buildProjector,
   type Camera,
-  createProjector,
   type Point,
   type Projector,
   type ScreenSize,
@@ -104,8 +104,8 @@ export function zoomCamera(
   if (zoom === camera.zoom) return camera;
 
   const zoomed: Camera = { ...camera, zoom };
-  const before = createProjector(camera, screen).unproject(cursorScreen);
-  const after = createProjector(zoomed, screen).unproject(cursorScreen);
+  const before = buildProjector(camera, screen).unproject(cursorScreen);
+  const after = buildProjector(zoomed, screen).unproject(cursorScreen);
   // Zoom still applies when the cursor is above the horizon; only the
   // hold-this-point-still part is unavailable.
   if (!before || !after) return zoomed;

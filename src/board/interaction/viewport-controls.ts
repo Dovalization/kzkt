@@ -17,7 +17,7 @@ import {
   pickAt,
   toScreenRect,
 } from "@/board/picking";
-import { createProjector, type Point } from "@/board/projection";
+import { buildProjector, type Point } from "@/board/projection";
 import { getRouteAfterRelease } from "@/board/release-route";
 import {
   buildEdgeSelection,
@@ -143,7 +143,7 @@ export function attachViewportControls({
 }: ViewportControlsOptions): () => void {
   const screenSize = () => ({ width: host.clientWidth, height: host.clientHeight });
 
-  const projector = () => createProjector(interaction.getState().camera, screenSize());
+  const projector = () => buildProjector(interaction.getState().camera, screenSize());
 
   /** What the board is drawing, which is what the pointer has to agree with. */
   const showing = () => {

@@ -8,7 +8,7 @@ import { resolvePositions } from "@/board/layout";
 import { getCardBounds } from "@/board/node-geometry";
 import { getCandidateHitRadius, pickAt } from "@/board/picking";
 import { getTargetScale, setTargetScale } from "@/board/pointer-targets";
-import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
+import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { getRouteAfterRelease } from "@/board/release-route";
 import { buildAlignedOffsets } from "@/board/side-geometry";
 
@@ -27,7 +27,7 @@ import type { Design } from "kzkt/design/design";
  */
 
 const REGISTRY = loadComponentRegistry();
-const PROJECTOR = createProjector(DEFAULT_CAMERA, { width: 1200, height: 800 });
+const PROJECTOR = buildProjector(DEFAULT_CAMERA, { width: 1200, height: 800 });
 
 const design = (routes?: Design["routes"]): Design => ({
   schema: "sdc/design@1",
