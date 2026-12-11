@@ -6,7 +6,6 @@ import {
 
 import type { BoardViewState } from "./board-view-state";
 import type { RenderableNode } from "./graph-layer";
-import type { EdgeEndpoint } from "@/board/edge-geometry";
 import type { Point } from "@/board/projection";
 import type { EdgeSide } from "kzkt/design/design";
 
@@ -43,12 +42,7 @@ export const buildPortCandidates = (
   const design = state.design;
   if (!design) return [];
 
-  const getEndpoint = (id: string): EdgeEndpoint | undefined => {
-    const renderable = byId.get(id);
-    return renderable
-      ? { position: renderable.position, component: renderable.component }
-      : undefined;
-  };
+  const getEndpoint = (id: string) => byId.get(id);
 
   /*
    * The ports the card WOULD have while an edge is in the air — see

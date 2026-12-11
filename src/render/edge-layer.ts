@@ -6,7 +6,6 @@ import { getSegmentHandles, SEGMENT_HANDLE_RADIUS } from "@/board/edge-bends";
 import {
   buildEdgePath,
   EDGE_BADGE_RADIUS,
-  type EdgeEndpoint,
   getEdgeApexPoint,
   getEdgeBadgeCentre,
 } from "@/board/edge-geometry";
@@ -515,12 +514,7 @@ export const renderEdges = (
 ): void => {
   graphics.clear();
 
-  const getEndpoint = (nodeId: string): EdgeEndpoint | undefined => {
-    const renderable = byId.get(nodeId);
-    return renderable
-      ? { position: renderable.position, component: renderable.component }
-      : undefined;
-  };
+  const getEndpoint = (nodeId: string) => byId.get(nodeId);
 
   const attachments = resolveEdgeAttachments(design, getEndpoint);
 
@@ -750,12 +744,7 @@ export const buildEdgeBadges = (
   edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>,
   findingByEdge: ReadonlyMap<string, Finding>,
 ): EdgeBadge[] => {
-  const getEndpoint = (nodeId: string): EdgeEndpoint | undefined => {
-    const renderable = byId.get(nodeId);
-    return renderable
-      ? { position: renderable.position, component: renderable.component }
-      : undefined;
-  };
+  const getEndpoint = (nodeId: string) => byId.get(nodeId);
 
   const attachments = resolveEdgeAttachments(design, getEndpoint);
 

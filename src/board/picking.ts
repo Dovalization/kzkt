@@ -1,12 +1,10 @@
-import { getNode } from "kzkt/design/lookup";
-
 import { type DetailTier, drawsFigures } from "./detail-tier";
-import { buildEdgeAttachments, type EdgeAttachment } from "./edge-anchors";
+import { buildEdgeAttachments, buildEndpointLookup, type EdgeAttachment } from "./edge-anchors";
 import { type EdgeBadgeKind } from "./edge-badges";
 import { getSegmentHandles } from "./edge-bends";
 import { getDistanceToEdge, getEdgeBadgeBounds } from "./edge-geometry";
 import { buildCandidatePortPoints, buildCandidatePorts, collectPinnedPorts } from "./edge-slots";
-import { buildPlacedNodes, getGroupBounds, resolvePositions } from "./layout";
+import { buildPlacedNodes, getGroupBounds } from "./layout";
 import { buildStatusBadgeGroups } from "./node-badges";
 import { getExtentBounds, getStatusBadgeGroupBounds } from "./node-frame";
 import { buildStepperLayout, containsPoint } from "./node-geometry";
@@ -487,16 +485,8 @@ export function pickAt(
    * and moving the first reader above it turned every `pointermove` into a
    * temporal-dead-zone throw.
    */
-  const positions = resolvePositions(design);
   const attachments = buildEdgeAttachments(design, components);
-
-  const getEndpoint = (nodeId: string): EdgeEndpoint | undefined => {
-    const position = positions.get(nodeId);
-    if (!position) return undefined;
-
-    const node = getNode(design, nodeId);
-    return { position, component: node ? components.get(node.component) : undefined };
-  };
+  const getEndpoint = buildEndpointLookup(design, components);
 
   const grabbedEnd = findEdgeEndAt(world, showing.placingEdges, attachments, projector);
   if (grabbedEnd) return grabbedEnd;

@@ -9,7 +9,7 @@ import { toSourceNodeIds, toWriteSegmentIds } from "kzkt/simulation/workload";
 
 import { fitCamera, zoomCamera } from "@/board/camera";
 import { findCrowdings } from "@/board/clearance";
-import { buildEdgeAttachments, type EndpointLookup } from "@/board/edge-anchors";
+import { buildEdgeAttachments, buildEndpointLookup } from "@/board/edge-anchors";
 import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgeBadgeKinds } from "@/board/edge-badges";
 import { buildEdgePath, getFlowThrough } from "@/board/edge-geometry";
@@ -287,13 +287,7 @@ const aimingState = (
   const designDocument = design.getState().design;
   const candidateNode = getCandidateNode(gesture);
   const positions = resolvePositions(designDocument);
-  const lookup: EndpointLookup = (id) => {
-    const position = positions.get(id);
-    if (!position) return undefined;
-
-    const node = getNode(designDocument, id);
-    return { position, component: node ? components.get(node.component) : undefined };
-  };
+  const lookup = buildEndpointLookup(designDocument, components);
 
   const from =
     gesture.kind === "newEdge"

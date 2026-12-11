@@ -1,3 +1,5 @@
+import { getNode } from "kzkt/design/lookup";
+
 import {
   buildBendCandidates,
   buildOffsetPoint,
@@ -22,6 +24,22 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 
 /** The same lookup `edgeAnchors` takes, so every caller already holds one. */
 export type EndpointLookup = (nodeId: string) => EdgeEndpoint | undefined;
+
+/** Where each node of a design sits and what it is, resolved once for every lookup. */
+export const buildEndpointLookup = (
+  design: Design,
+  components: ReadonlyMap<string, ComponentDefinition>,
+): EndpointLookup => {
+  const positions = resolvePositions(design);
+
+  return (nodeId) => {
+    const position = positions.get(nodeId);
+    if (!position) return undefined;
+
+    const node = getNode(design, nodeId);
+    return { position, component: node ? components.get(node.component) : undefined };
+  };
+};
 
 /**
  * Whether a route carries a bend — one predicate, where there were four spellings, one
@@ -948,14 +966,7 @@ export const buildEdgeAttachments = (
   const cached = attachmentsByDesign.get(design);
   if (cached && cached.components === components) return cached.anchors;
 
-  const positions = resolvePositions(design);
-  const anchors = resolveEdgeAttachments(design, (nodeId) => {
-    const position = positions.get(nodeId);
-    if (!position) return undefined;
-
-    const node = design.nodes.find((candidate) => candidate.id === nodeId);
-    return { position, component: node ? components.get(node.component) : undefined };
-  });
+  const anchors = resolveEdgeAttachments(design, buildEndpointLookup(design, components));
 
   attachmentsByDesign.set(design, { components, anchors });
 

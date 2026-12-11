@@ -9,7 +9,6 @@ import { type Projector } from "@/board/projection";
 import { getThemeFont, PALETTE, TEXT_SIZE } from "./theme";
 
 import type { RenderableNode } from "./graph-layer";
-import type { EdgeEndpoint } from "@/board/edge-geometry";
 import type { Design } from "kzkt/design/design";
 import type { Container } from "pixi.js";
 
@@ -118,12 +117,7 @@ export const renderEdgeLabels = (
     return;
   }
 
-  const getEndpoint = (nodeId: string): EdgeEndpoint | undefined => {
-    const renderable = byId.get(nodeId);
-    return renderable
-      ? { position: renderable.position, component: renderable.component }
-      : undefined;
-  };
+  const getEndpoint = (nodeId: string) => byId.get(nodeId);
 
   const attachments = resolveEdgeAttachments(design, getEndpoint);
 
