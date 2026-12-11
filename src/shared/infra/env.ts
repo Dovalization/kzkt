@@ -92,6 +92,14 @@ const schema = z.object({
    * install. `git-provider/install.ts` has the rest.
    */
   AUTH_GITHUB_APP_SLUG: z.string().min(1).optional(),
+  /**
+   * Derives the key that encrypts each account's "My local designs" (ADR-047). Its own secret,
+   * so a rotation of `AUTH_SECRET` after a leak cannot make those designs unreadable.
+   */
+  WORKSPACE_KEY_SECRET: z
+    .string()
+    .min(32, "WORKSPACE_KEY_SECRET must be at least 32 characters")
+    .optional(),
 });
 
 export type Env = z.infer<typeof schema>;
@@ -120,6 +128,7 @@ const parseEnv = (): Env => {
     AUTH_GITLAB_ID: process.env.AUTH_GITLAB_ID,
     AUTH_GITLAB_SECRET: process.env.AUTH_GITLAB_SECRET,
     AUTH_GITHUB_APP_SLUG: process.env.AUTH_GITHUB_APP_SLUG,
+    WORKSPACE_KEY_SECRET: process.env.WORKSPACE_KEY_SECRET,
     DEV_SIGN_IN: process.env.DEV_SIGN_IN,
     SSO_ISSUER: process.env.SSO_ISSUER,
     SSO_CLIENT_ID: process.env.SSO_CLIENT_ID,

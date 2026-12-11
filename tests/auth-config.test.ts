@@ -15,6 +15,7 @@ interface AuthEnvironment {
   AUTH_SECRET?: string;
   AUTH_GITHUB_ID?: string;
   AUTH_GITHUB_SECRET?: string;
+  WORKSPACE_KEY_SECRET?: string;
 }
 
 const loadAuthConfig = async (environment: AuthEnvironment): Promise<NextAuthConfig> => {
@@ -24,6 +25,7 @@ const loadAuthConfig = async (environment: AuthEnvironment): Promise<NextAuthCon
   vi.stubEnv("AUTH_SECRET", environment.AUTH_SECRET);
   vi.stubEnv("AUTH_GITHUB_ID", environment.AUTH_GITHUB_ID);
   vi.stubEnv("AUTH_GITHUB_SECRET", environment.AUTH_GITHUB_SECRET);
+  vi.stubEnv("WORKSPACE_KEY_SECRET", environment.WORKSPACE_KEY_SECRET);
   vi.stubEnv("SSO_ISSUER", undefined);
 
   const loaded = await import("@/shared/infra/auth.config");
@@ -83,5 +85,18 @@ describe("which auth configuration boots", () => {
         AUTH_GITHUB_SECRET: "client-secret",
       }),
     ).rejects.toThrow(/AUTH_SECRET/);
+  });
+
+  it("refuses to boot in production without the secret that derives the local designs' key", async () => {
+    const production = {
+      NODE_ENV: "production",
+      AUTH_SECRET: SECRET,
+      AUTH_GITHUB_ID: "client-id",
+      AUTH_GITHUB_SECRET: "client-secret",
+    } as const;
+
+    await expect(loadAuthConfig(production)).rejects.toThrow(/WORKSPACE_KEY_SECRET/);
+    const config = await loadAuthConfig({ ...production, WORKSPACE_KEY_SECRET: `${SECRET}-2` });
+    expect(providerIds(config)).toEqual(["github"]);
   });
 });

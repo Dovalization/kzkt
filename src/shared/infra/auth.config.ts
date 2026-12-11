@@ -43,6 +43,12 @@ if (!githubClient && !devSignInEnabled(env)) {
   );
 }
 
+if (!env.WORKSPACE_KEY_SECRET && !devSignInEnabled(env)) {
+  throw new Error(
+    "Set WORKSPACE_KEY_SECRET: it derives the key of each account's local designs. See .env.example.",
+  );
+}
+
 /**
  * A GitHub **App**'s client credentials, not an OAuth App's — same OAuth
  * endpoints, different consent model. An OAuth App that writes to a private

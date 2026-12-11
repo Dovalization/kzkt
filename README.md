@@ -184,7 +184,9 @@ waits for, and learns nothing from.
 Copy `.env.example` to `.env.local` and set `AUTH_SECRET`. With
 `DEV_SIGN_IN=1`, which the example already sets, that is enough to sign in
 locally as any address. A GitHub App is needed only to sign in with GitHub or
-push to a repository there, and a deployment always needs one.
+push to a repository there, and a deployment always needs one. A deployment
+also needs `WORKSPACE_KEY_SECRET`, which derives the key of each account's local
+designs. Keep that value: if it is lost, those designs cannot be read again.
 
 ```bash
 pnpm check               # format, lint, typecheck, test, style rules, build
