@@ -5,6 +5,7 @@ import { DesignDocument } from "./document";
 import { FormatError } from "./errors";
 import { DESIGN_SCHEMA, migrateToLatest } from "./migrate";
 import { buildPositionsIn } from "./positions";
+import { readSdcNames, writeSdcNames } from "./sdc-renames";
 
 import type { VersionedSchema } from "./migrate";
 import type { PositionMap } from "./positions";
@@ -106,7 +107,8 @@ const toYamlText = (value: unknown): string => {
   return document.toString(STRINGIFY);
 };
 
-export const toDesignText = (document: DesignDocument): string => toYamlText(document);
+export const toDesignText = (document: DesignDocument): string =>
+  toYamlText(writeSdcNames(document));
 
 /** `nodes.zeta.replicas`, `workload.profiles.peak.segments[0]` — a `FormatError`'s spelling. */
 const formatPath = (segments: readonly PropertyKey[]): string =>
@@ -167,7 +169,8 @@ export const parseVersionedText = <T>(
 
   const migrated = migrateToLatest(versioned, value);
 
-  const result = zodSchema.safeParse(migrated.value);
+  const modelValue = versioned.kind === "design" ? readSdcNames(migrated.value) : migrated.value;
+  const result = zodSchema.safeParse(modelValue);
   if (!result.success) throw toFormatError(result.error);
 
   return {

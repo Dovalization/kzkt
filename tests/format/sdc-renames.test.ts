@@ -1,0 +1,136 @@
+import { readSdcNames, writeSdcNames } from "kzkt/design/format/sdc-renames";
+import { parseDesignText, toDesignText } from "kzkt/design/format/text";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+import type { SdcRenameRow } from "kzkt/design/format/sdc-renames";
+
+/**
+ * The boundary between the names a design file keeps and the names the model uses.
+ *
+ * The shipped table has no rows yet, so the cases below drive the machinery with rows of their
+ * own. Each later piece adds its rows to the table and its cases here.
+ */
+
+const GOLDEN = join(import.meta.dirname, "golden");
+
+const goldenFiles = readdirSync(GOLDEN).filter((name) => name.endsWith(".design.yaml"));
+
+const KEY_ROWS: readonly SdcRenameRow[] = [
+  { where: ["nodes", "*"], from: "component", to: "componentId" },
+  { where: ["nodes", "*", "params"], from: "rpsPerReplica", to: "replicaCapacityRps" },
+];
+
+const VALUE_ROW: readonly SdcRenameRow[] = [
+  { where: ["edges", "*", "fallback"], key: "kind", values: { shed: "fail" } },
+  { where: ["groups", "*"], key: "tags", values: { trust_zone: "trust-zone" } },
+];
+
+describe("every golden design file", () => {
+  it("is not empty, so the cases below are not vacuous", () => {
+    expect(goldenFiles).toHaveLength(7);
+  });
+
+  for (const name of goldenFiles) {
+    it(`parses and writes back to the same bytes: ${name}`, () => {
+      const text = readFileSync(join(GOLDEN, name), "utf8");
+      const parsed = parseDesignText(text);
+
+      expect(toDesignText(parsed.document)).toBe(text);
+    });
+  }
+});
+
+describe("the read side", () => {
+  it("moves a key to its model name and leaves the key order alone", () => {
+    const file = { nodes: { api: { id: "api", component: "net.api", replicas: 2 } } };
+
+    const model = readSdcNames(file, KEY_ROWS);
+
+    expect(model).toEqual({ nodes: { api: { id: "api", componentId: "net.api", replicas: 2 } } });
+    expect(Object.keys((model as typeof file).nodes.api)).toEqual([
+      "id",
+      "componentId",
+      "replicas",
+    ]);
+  });
+
+  it("keeps the file's value when the file holds both keys", () => {
+    const file = { nodes: { api: { component: "from-the-file", componentId: "unknown-key" } } };
+
+    expect(readSdcNames(file, KEY_ROWS)).toEqual({
+      nodes: { api: { componentId: "from-the-file" } },
+    });
+  });
+
+  it("reaches every key of a mapping with *, and skips a holder that is not there", () => {
+    const file = { nodes: { a: { params: { rpsPerReplica: 5 } }, b: {}, c: { params: 7 } } };
+
+    expect(readSdcNames(file, KEY_ROWS)).toEqual({
+      nodes: { a: { params: { replicaCapacityRps: 5 } }, b: {}, c: { params: 7 } },
+    });
+  });
+
+  it("maps a string value and each string of an array", () => {
+    const file = {
+      edges: { e: { fallback: { kind: "shed" } } },
+      groups: { g: { tags: ["trust_zone", "ownership"] } },
+    };
+
+    expect(readSdcNames(file, VALUE_ROW)).toEqual({
+      edges: { e: { fallback: { kind: "fail" } } },
+      groups: { g: { tags: ["trust-zone", "ownership"] } },
+    });
+  });
+
+  it("does not change its input", () => {
+    const file = { nodes: { api: { component: "net.api" } } };
+
+    readSdcNames(file, KEY_ROWS);
+
+    expect(file).toEqual({ nodes: { api: { component: "net.api" } } });
+  });
+});
+
+describe("the write side", () => {
+  it("undoes the read side for keys and for values", () => {
+    const rows = [...KEY_ROWS, ...VALUE_ROW];
+    const file = {
+      nodes: { api: { id: "api", component: "net.api", params: { rpsPerReplica: 5 } } },
+      edges: { e: { fallback: { kind: "shed" } } },
+      groups: { g: { tags: ["trust_zone"] } },
+    };
+
+    expect(writeSdcNames(readSdcNames(file, rows), rows)).toEqual(file);
+  });
+
+  it("undoes rows in reverse order, so a row's `where` can use the names above it", () => {
+    const rows: readonly SdcRenameRow[] = [
+      { where: ["nodes", "*"], from: "provenance", to: "sources" },
+      { where: ["nodes", "*", "sources"], from: "rps", to: "rate" },
+    ];
+    const file = { nodes: { api: { provenance: { rps: 1 } } } };
+
+    const model = readSdcNames(file, rows);
+
+    expect(model).toEqual({ nodes: { api: { sources: { rate: 1 } } } });
+    expect(writeSdcNames(model, rows)).toEqual(file);
+  });
+
+  it("leaves a value that the row does not name as it is", () => {
+    const model = { edges: { e: { fallback: { kind: "stale-cache" } } } };
+
+    expect(writeSdcNames(model, VALUE_ROW)).toEqual(model);
+  });
+});
+
+describe("with no rows, as shipped", () => {
+  it("changes nothing in a design document", () => {
+    const text = readFileSync(join(GOLDEN, "maximal.design.yaml"), "utf8");
+    const { document } = parseDesignText(text);
+
+    expect(readSdcNames(document)).toBe(document);
+    expect(writeSdcNames(document)).toBe(document);
+  });
+});
