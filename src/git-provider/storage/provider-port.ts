@@ -1,6 +1,6 @@
 import "server-only";
 
-import { githubPort } from "@/git-provider/storage/github/adapter";
+import { createGithubPort } from "@/git-provider/storage/github/adapter";
 import { gitlabPort } from "@/git-provider/storage/gitlab/adapter";
 
 import type { GitProvider, GitProviderConnection } from "@/git-provider/identity";
@@ -24,7 +24,7 @@ import type { GitProviderPort } from "@/git-provider/port";
  * for the same reason.
  */
 const ADAPTERS: Record<GitProvider, (connection: GitProviderConnection) => GitProviderPort> = {
-  github: githubPort,
+  github: createGithubPort,
   gitlab: gitlabPort,
 };
 

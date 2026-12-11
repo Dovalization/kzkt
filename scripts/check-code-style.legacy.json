@@ -1431,9 +1431,6 @@
     "src/git-provider/propose.ts": {
       "proposalUrl": 1
     },
-    "src/git-provider/storage/github/adapter.ts": {
-      "githubPort": 1
-    },
     "src/git-provider/storage/gitlab/adapter.ts": {
       "gitlabPort": 1
     },
