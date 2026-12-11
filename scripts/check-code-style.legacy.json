@@ -475,7 +475,6 @@
       "edgeSegmentLoads": 1,
       "edgeStates": 1,
       "edgeWaitMs": 1,
-      "keptByLevel": 1,
       "unbudgetedMultiplier": 1,
       "worstWaitAt": 1
     },

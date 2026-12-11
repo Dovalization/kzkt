@@ -514,7 +514,7 @@ const readOrMakeChild = <Key, Value>(map: Map<Key, Value>, key: Key, make: () =>
 };
 
 /** `read`, with each level it is asked for kept. A map's key cannot tell −0 from 0, so −0 is read fresh. */
-const keptByLevel = (read: (level: number) => number): ((level: number) => number) => {
+const memoiseByLevel = (read: (level: number) => number): ((level: number) => number) => {
   const waitByLevel = new Map<number, number>();
   return (level) =>
     Object.is(level, -0) ? read(level) : readOrMakeChild(waitByLevel, level, () => read(level));
@@ -543,7 +543,7 @@ const getCachedFit = (
   );
   const byP99 = readOrMakeChild(byP50, target.p50Ms, () => new Map());
   const byFailure = readOrMakeChild(byP99, target.p99Ms, () => new Map());
-  return readOrMakeChild(byFailure, failureRate, () => keptByLevel(fit()));
+  return readOrMakeChild(byFailure, failureRate, () => memoiseByLevel(fit()));
 };
 
 /** `edgeWaitByQuantile` read at one level, for a caller that needs one. */
