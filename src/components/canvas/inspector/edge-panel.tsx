@@ -8,6 +8,7 @@ import {
   mergeBySegment,
   toModelLimits,
 } from "kzkt/simulation/solver";
+import { readWriteSegmentsFrom, toSimpleWorkload } from "kzkt/simulation/workload";
 import { ArrowLeftRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -139,6 +140,11 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
 
   const segments = workload.segments;
   const segmentIds = segments.map((each) => each.id);
+  const simpleWorkload = segments.length === 1 ? toSimpleWorkload(workload) : undefined;
+  const unsplitPair = simpleWorkload
+    ? readWriteSegmentsFrom(simpleWorkload.source, simpleWorkload.writeShare)
+    : undefined;
+  const carriesOptions = unsplitPair ?? (segments.length > 1 ? segments : []);
 
   const modeValue = edge.mode === "async" && edge.awaited === true ? "awaited" : edge.mode;
 
@@ -246,15 +252,23 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
    * tomorrow: an edge that named every segment explicitly would silently
    * stop carrying the next segment anyone declares, which is the opposite of
    * what ticking every box says.
+   *
+   * With one plain class the boxes are Reads and Writes (A71), and the first
+   * untick splits the class into the pair at its current mix. `setWorkload`
+   * copies the class's edge values to both, so the edge is read again after it.
    */
   const setCarries = (segmentId: string, isCarried: boolean) => {
-    const current = new Set(edge.carries ?? segments.map((each) => each.id));
-    if (isCarried) current.add(segmentId);
-    else current.delete(segmentId);
+    if (unsplitPair) store.getState().setWorkload({ ...workload, segments: unsplitPair });
 
-    const carried = segments.map((each) => each.id).filter((id) => current.has(id));
+    const carriedIds = carriesOptions.map((each) => each.id);
+    const current = store.getState().design.edges.find((each) => each.id === edge.id);
+    const ticked = new Set(current?.carries ?? carriedIds);
+    if (isCarried) ticked.add(segmentId);
+    else ticked.delete(segmentId);
+
+    const carried = carriedIds.filter((id) => ticked.has(id));
     patchEdge(
-      { carries: carried.length === segments.length ? undefined : carried },
+      { carries: carried.length === carriedIds.length ? undefined : carried },
       "changed which segments this edge carries",
     );
   };
@@ -408,15 +422,13 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         <EdgeNetworkField edge={edge} />
 
         {/*
-          Only worth showing when there is a choice to make. With one segment,
-          "carries: [x] User traffic" is a checkbox that can only be wrong —
-          unticking it stops all traffic through the edge, which the board
-          already says more clearly by going idle.
+          With one class that is not a plain read/write mix, there is no choice
+          to make: "carries: [x] User traffic" can only stop all traffic.
         */}
-        {segments.length > 1 && (
+        {carriesOptions.length > 0 && (
           <fieldset className="flex flex-col gap-1">
             <legend className="text-sm text-muted-foreground">Carries</legend>
-            {segments.map((trafficSegment) => (
+            {carriesOptions.map((trafficSegment) => (
               <label key={trafficSegment.id} className="flex items-center gap-2 text-sm">
                 <Checkbox
                   checked={edge.carries === undefined || edge.carries.includes(trafficSegment.id)}
