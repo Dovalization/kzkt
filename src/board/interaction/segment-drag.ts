@@ -131,5 +131,5 @@ export const createSegmentDragging = ({
     });
   };
 
-  return { dragSegment, releaseSegment: releaseSegment };
+  return { dragSegment, releaseSegment };
 };
