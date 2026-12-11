@@ -34,7 +34,7 @@ describe("proposalUrl", () => {
   /*
    * **The title is the provider's to write, and passing one made it worse.**
    *
-   * `draftCommitMessage` was passed here at first, on the reasoning that the
+   * `buildDraftCommitMessage` was passed here at first, on the reasoning that the
    * sentence somebody wrote about their work should travel with it. It cannot:
    * that describes UNCOMMITTED work and this button requires everything pushed,
    * so it is empty by construction — the form arrived saying `Update design`

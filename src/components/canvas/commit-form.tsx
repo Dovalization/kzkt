@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
-import { commitMessage } from "@/git-provider/commit-message";
+import { buildCommitMessage } from "@/git-provider/commit-message";
 
 import type { BoundRepository } from "./design-provider";
 import type { DraftMessage } from "@/git-provider/commit-message";
@@ -34,7 +34,7 @@ interface CommitFormProps {
 export function CommitForm({ repository, onCommitted }: CommitFormProps) {
   /*
    * The draft as its two parts, which is how it is edited and how it is
-   * displayed. `commitMessage` is the only thing that knows git joins them with
+   * displayed. `buildCommitMessage` is the only thing that knows git joins them with
    * a blank line, and it is called once, at the moment a commit needs one
    * string. Nobody typing into a box has to know that convention exists.
    */
@@ -47,7 +47,7 @@ export function CommitForm({ repository, onCommitted }: CommitFormProps) {
   const onCommit = () => {
     setIsCommitting(true);
     void repository
-      .commit(commitMessage(message))
+      .commit(buildCommitMessage(message))
       .then((reached) => {
         setDraft(null);
         onCommitted(reached);
@@ -92,7 +92,7 @@ export function CommitForm({ repository, onCommitted }: CommitFormProps) {
         Two fields, not one.
 
         A commit message is a subject and a body, and git joins them with a
-        blank line — a convention that belongs in `commitMessage` rather than in
+        blank line — a convention that belongs in `buildCommitMessage` rather than in
         a box somebody types into. The first build put the joined string in one
         control, where the blank line was invisible and one keystroke from gone:
         the draft rendered as "2 changes- moved node- scaled to 2".

@@ -5,7 +5,7 @@ import { createSeedDesign } from "kzkt/design/new-design";
 import { createDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
-import { commitMessage, draftCommitMessage } from "@/git-provider/commit-message";
+import { buildCommitMessage, buildDraftCommitMessage } from "@/git-provider/commit-message";
 import { designPathForTitle, toFileName } from "@/git-provider/design-path";
 
 /**
@@ -87,19 +87,19 @@ describe("what a design becomes on the way into a commit", () => {
 
   it("makes one change the subject, and starts it as a sentence", () => {
     // The lines are the commit log's, which are lower-case after a name.
-    expect(draftCommitMessage(["Payments ×2 → ×4"])).toEqual({
+    expect(buildDraftCommitMessage(["Payments ×2 → ×4"])).toEqual({
       subject: "Payments ×2 → ×4",
       body: "",
     });
-    expect(draftCommitMessage(["added cache"]).subject).toBe("Added cache");
+    expect(buildDraftCommitMessage(["added cache"]).subject).toBe("Added cache");
   });
 
   it("keeps the two parts apart, so no control has to encode a blank line", () => {
     // The first build returned one string with git's subject/body convention
     // baked in, and put it in one input — where the blank line was invisible
-    // and one keystroke from gone. Two fields edit two parts; `commitMessage`
+    // and one keystroke from gone. Two fields edit two parts; `buildCommitMessage`
     // is the only thing that knows how git joins them.
-    const draft = draftCommitMessage(["added cache", "DB ×3 → ×9"]);
+    const draft = buildDraftCommitMessage(["added cache", "DB ×3 → ×9"]);
 
     expect(draft.subject).toBe("2 changes");
     expect(draft.body).toContain("- added cache");
@@ -107,18 +107,20 @@ describe("what a design becomes on the way into a commit", () => {
   });
 
   it("joins them the way git does, at the one point that needs one string", () => {
-    expect(commitMessage({ subject: "Scaled DB to 9", body: "" })).toBe("Scaled DB to 9");
-    expect(commitMessage({ subject: "2 changes", body: "- a\n- b" })).toBe("2 changes\n\n- a\n- b");
+    expect(buildCommitMessage({ subject: "Scaled DB to 9", body: "" })).toBe("Scaled DB to 9");
+    expect(buildCommitMessage({ subject: "2 changes", body: "- a\n- b" })).toBe(
+      "2 changes\n\n- a\n- b",
+    );
   });
 
   it("falls back rather than committing an empty subject", () => {
     // Reachable: somebody clears the field and presses Commit. A commit with no
     // message is a commit nobody can read in a log.
-    expect(commitMessage({ subject: "   ", body: "" })).toBe("Update design");
+    expect(buildCommitMessage({ subject: "   ", body: "" })).toBe("Update design");
   });
 
   it("says something rather than nothing when the diff has no words for the change", () => {
     // Reachable: a repository with no commit yet has no HEAD to diff against.
-    expect(draftCommitMessage([])).toEqual({ subject: "Update design", body: "" });
+    expect(buildDraftCommitMessage([])).toEqual({ subject: "Update design", body: "" });
   });
 });

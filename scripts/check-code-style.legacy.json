@@ -1423,10 +1423,6 @@
       "rejectReadOnly": 1,
       "repointedWorkload": 1
     },
-    "src/git-provider/commit-message.ts": {
-      "capitalised": 1,
-      "draftCommitMessage": 1
-    },
     "src/git-provider/config.ts": {
       "connectableGitProviders": 1,
       "endpoints": 1

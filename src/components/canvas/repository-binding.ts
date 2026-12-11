@@ -4,7 +4,7 @@ import { diffDesigns } from "kzkt/design/diff";
 
 import { conflictAnswers, readMergeBase } from "@/components/canvas/conflict-resolution";
 import { pendingHistory } from "@/design/store";
-import { draftCommitMessage } from "@/git-provider/commit-message";
+import { buildDraftCommitMessage } from "@/git-provider/commit-message";
 import { type PushStatus, toLocalRepositoryState } from "@/workspace/local-repository-state";
 import { createBundle } from "@/workspace/storage/bundle";
 import { commit, commits, head } from "@/workspace/storage/history";
@@ -950,7 +950,7 @@ export const bindRepository = (
       return outcome.isGone;
     },
 
-    draftMessage: () => draftCommitMessage(draftLines()),
+    draftMessage: () => buildDraftCommitMessage(draftLines()),
 
     basedOn: () => at.basedOn,
 

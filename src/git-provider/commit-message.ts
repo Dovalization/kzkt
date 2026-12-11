@@ -22,7 +22,7 @@
  * git's, not a thing a person editing a message should have to know.** The
  * first build returned the joined string and put it in one control, where the
  * blank line was invisible and easy to destroy. Two fields say what the two
- * parts are; `commitMessage` puts them back together at the one point that
+ * parts are; `buildCommitMessage` puts them back together at the one point that
  * needs a single string.
  */
 export interface DraftMessage {
@@ -38,14 +38,14 @@ export interface DraftMessage {
  * a long run of edits goes, because a subject line that has to be truncated has
  * lost the information it was truncated for.
  */
-export const draftCommitMessage = (lines: readonly string[]): DraftMessage => {
+export const buildDraftCommitMessage = (lines: readonly string[]): DraftMessage => {
   const first = lines[0];
 
   if (first === undefined) return { subject: "Update design", body: "" };
-  if (lines.length === 1) return { subject: capitalised(first), body: "" };
+  if (lines.length === 1) return { subject: capitalise(first), body: "" };
 
   return {
-    subject: capitalised(`${lines.length} changes`),
+    subject: capitalise(`${lines.length} changes`),
     body: lines.map((line) => `- ${line}`).join("\n"),
   };
 };
@@ -56,7 +56,7 @@ export const draftCommitMessage = (lines: readonly string[]): DraftMessage => {
  * The blank line lives here and only here, which is the point of the split: one
  * place knows git's convention, and it is not a person typing into a box.
  */
-export const commitMessage = (draft: DraftMessage): string => {
+export const buildCommitMessage = (draft: DraftMessage): string => {
   const subject = draft.subject.trim() || "Update design";
   const body = draft.body.trim();
 
@@ -67,7 +67,7 @@ export const commitMessage = (draft: DraftMessage): string => {
  * Labels are written lower-case for the timeline, where they follow a name.
  * A commit subject starts a sentence.
  */
-const capitalised = (line: string): string => line.charAt(0).toUpperCase() + line.slice(1);
+const capitalise = (line: string): string => line.charAt(0).toUpperCase() + line.slice(1);
 
 /**
  * A branch name git will take, from whatever somebody typed.

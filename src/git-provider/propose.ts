@@ -50,7 +50,7 @@ export interface ProposedChange {
  * with an adapter per provider.
  *
  * **No title and no body, which is a deletion rather than an omission.** Both
- * were passed at first, from `draftCommitMessage` — the sentence the commit form
+ * were passed at first, from `buildDraftCommitMessage` — the sentence the commit form
  * shows — on the reasoning that what somebody wrote about their work should
  * travel with it. It cannot: that helper describes UNCOMMITTED work, and
  * `canPropose` requires everything committed and pushed, so the two are opposite
