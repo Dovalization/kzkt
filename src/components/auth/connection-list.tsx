@@ -73,14 +73,17 @@ function ConnectionRow({ connection, installUrl }: ConnectionRowProps) {
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
 
-  const providerName = GIT_PROVIDER_NAME[connection.gitProvider];
+  const gitProviderName = GIT_PROVIDER_NAME[connection.gitProvider];
   const isSignInConnection = connection.source === "sign-in";
 
   const handleDisconnect = () => {
     startTransition(async () => {
       const result = await disconnectGitProvider(connection.key);
       if (!result.success) {
-        toast.add({ title: `Could not disconnect ${providerName}`, description: result.message });
+        toast.add({
+          title: `Could not disconnect ${gitProviderName}`,
+          description: result.message,
+        });
         return;
       }
 
