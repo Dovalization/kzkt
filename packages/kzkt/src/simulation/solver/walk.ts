@@ -13,9 +13,9 @@ import {
   combineFailures,
   edgeAttempts,
   edgeFailureRate,
-  edgeReach,
   edgeRetryBudget,
   edgeWaitByQuantile,
+  getEdgeReach,
   getFanoutErrorRate,
   getResidualErrorRate,
 } from "./edge";
@@ -251,7 +251,7 @@ function walkDownstream(
       // because the wait a request might suffer and the failure it might
       // inherit are both conditional on the same event — the request actually
       // going down the edge.
-      reach: edgeReach(
+      reach: getEdgeReach(
         edge,
         segmentId,
         entry?.component,

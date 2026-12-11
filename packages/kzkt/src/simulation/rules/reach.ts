@@ -1,5 +1,5 @@
 import { buildDesignIndex } from "../solver/design-index";
-import { edgeReach } from "../solver/edge";
+import { getEdgeReach } from "../solver/edge";
 import { toActiveSegmentKinds, toWriteSegmentIds } from "../workload";
 
 import type { Design, Edge } from "kzkt/design/design";
@@ -63,7 +63,7 @@ export const segmentReach = (
         const source = designIndex.nodes.get(nodeId);
 
         (outgoingEdges.get(nodeId) ?? []).forEach((edge) => {
-          const reach = edgeReach(
+          const reach = getEdgeReach(
             edge,
             segment.id,
             source?.component,

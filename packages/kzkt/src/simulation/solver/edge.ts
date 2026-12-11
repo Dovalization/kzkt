@@ -254,7 +254,7 @@ export const getForwardedShare = (
  * share` and could move a settled number in its last bits. This function is
  * additive; it does not get to reorder anything that already ships.
  */
-export function edgeReach(
+export function getEdgeReach(
   edge: Edge,
   segmentId: string,
   sourceComponent: ComponentDefinition | undefined,
@@ -635,7 +635,7 @@ const edgeSegmentLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): Edg
           ),
         timeoutRate: edgeTimeoutRate(edge, segmentId, target),
         waitMs: { p50: waitAt(TRACKS.p50), p99: waitAt(TRACKS.p99) },
-        reach: edgeReach(
+        reach: getEdgeReach(
           edge,
           segmentId,
           sourceEntry?.component,

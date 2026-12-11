@@ -478,7 +478,6 @@
       "edgeContribution": 1,
       "edgeFailureRate": 1,
       "edgeNetworkMs": 1,
-      "edgeReach": 1,
       "edgeRetryBudget": 1,
       "edgeSegmentLoads": 1,
       "edgeStates": 1,
