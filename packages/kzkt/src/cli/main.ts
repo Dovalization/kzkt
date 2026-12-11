@@ -260,6 +260,10 @@ const runCheck = (
   }
 
   const sources = readDesignSources(root, args.paths);
+  if (sources.length === 0) {
+    write("No designs found.\n");
+    return TOOL_ERROR;
+  }
   const positions = new Map<string, PositionMap | undefined>();
 
   const outcomes = sources.map((source) => {

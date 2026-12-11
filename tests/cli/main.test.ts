@@ -117,8 +117,9 @@ describe("kzkt check", () => {
     ).toBe(FOUND);
   });
 
-  it("says nothing about a repository with no designs at all", () => {
-    expect(run(["check", "--format=human"], write)).toBe(OK);
+  it("says that it found no designs, and exits as a tool error, when there are none", () => {
+    expect(run(["check", "--format=human"], write)).toBe(TOOL_ERROR);
+    expect(written()).toBe("No designs found.\n");
   });
 
   it("writes byte-identical output on two runs of the same commit", () => {
