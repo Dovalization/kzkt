@@ -31,7 +31,6 @@
       "isWriteSegment": 1,
       "segment": 2,
       "segmentId": 1,
-      "segmentReach": 1,
       "SegmentReach": 1
     },
     "packages/kzkt/src/simulation/solver/by-segment.ts": {
@@ -340,10 +339,6 @@
       "validateComponent": 1,
       "validateRule": 1,
       "validateScenario": 1
-    },
-    "packages/kzkt/src/simulation/rules/reach.ts": {
-      "outgoingEdgesByNode": 1,
-      "segmentReach": 1
     },
     "packages/kzkt/src/simulation/solver/ceiling.ts": {
       "ceilingBelow": 1

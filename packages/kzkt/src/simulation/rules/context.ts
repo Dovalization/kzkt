@@ -1,5 +1,5 @@
 import { toActiveSegmentKinds } from "../workload";
-import { outgoingEdgesByNode, segmentReach } from "./reach";
+import { buildOutgoingEdgesByNode, buildRequestClassReach } from "./reach";
 
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -72,7 +72,7 @@ export const buildRuleContext = (
   components: ReadonlyMap<string, ComponentDefinition>,
   workload: WorkloadInput,
 ): RuleContext => {
-  const reach = segmentReach(design, components, workload);
+  const reach = buildRequestClassReach(design, components, workload);
 
   return {
     design,
@@ -82,7 +82,7 @@ export const buildRuleContext = (
     segmentKinds: toActiveSegmentKinds(workload),
     segmentsReaching: reach.byEdge,
     segmentsArriving: reach.byNode,
-    outgoingEdges: outgoingEdgesByNode(design),
+    outgoingEdges: buildOutgoingEdgesByNode(design),
     nodesWithDownstream: new Set(design.edges.map((edge) => edge.from.node)),
   };
 };

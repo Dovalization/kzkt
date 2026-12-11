@@ -7,7 +7,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /** Every edge, grouped by the node it leaves. */
-export const outgoingEdgesByNode = (design: Design): ReadonlyMap<string, readonly Edge[]> =>
+export const buildOutgoingEdgesByNode = (design: Design): ReadonlyMap<string, readonly Edge[]> =>
   design.edges.reduce<Map<string, Edge[]>>(
     (bySource, edge) =>
       bySource.set(edge.from.node, [...(bySource.get(edge.from.node) ?? []), edge]),
@@ -32,14 +32,14 @@ export interface SegmentReach {
  *
  * A type parked at a rate of zero reaches nothing, as `toActiveSegmentKinds` decides.
  */
-export const segmentReach = (
+export const buildRequestClassReach = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   workload: WorkloadInput,
 ): SegmentReach => {
   const designIndex = buildDesignIndex(design, components, toWriteSegmentIds(workload));
   const activeSegmentKinds = toActiveSegmentKinds(workload);
-  const outgoingEdges = outgoingEdgesByNode(design);
+  const outgoingEdges = buildOutgoingEdgesByNode(design);
   const byEdge = new Map<string, Set<string>>();
   const byNode = new Map<string, Set<string>>();
   const recordArrival = (
