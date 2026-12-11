@@ -113,7 +113,7 @@ import type { KeyboardEvent } from "react";
  * accessible name.
  */
 
-const STARRED = "Starred";
+const STARRED = "Favourites";
 
 /**
  * What a row is called in `cmdk`'s own index.
@@ -356,7 +356,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
   const searchPlaceholder = source
     ? `Search to follow ${source.component.name}`
     : isScoped
-      ? "Search starred"
+      ? "Search favourites"
       : "Search components";
 
   const groups: [string, ComponentDefinition[]][] = source
@@ -533,7 +533,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
           // two sit as one row rather than as a control floating beside a box.
           size="icon"
           aria-pressed={isScoped}
-          aria-label="Show starred only"
+          aria-label="Show favourites only"
           onClick={() => {
             setScoped(!isScoped);
           }}
@@ -556,7 +556,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
         <CommandList ref={listRef} className="max-h-none min-h-0 flex-1">
           <CommandEmpty>
             {isScoped && starredComponents.length === 0
-              ? "Nothing starred yet. ⇧⏎ on a component stars it."
+              ? "Nothing in favourites yet. ⇧⏎ on a component adds it."
               : "No component matches."}
           </CommandEmpty>
 
@@ -572,7 +572,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
                   // What the star says visually. A screen reader gets it here
                   // rather than from the mark, since the mark is decoration.
                   aria-label={
-                    starred.has(component.id) ? `${component.name}, starred` : component.name
+                    starred.has(component.id) ? `${component.name}, favourite` : component.name
                   }
                   onSelect={() => {
                     carry(component);
@@ -619,7 +619,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
           `py-2` is what keeps the keys off the edge, and `px-4` puts them in
           the same column as the row text above. */}
       <p className="-mx-1 -mb-1 flex shrink-0 items-center gap-1.5 border-t border-border px-4 py-2 text-sm text-muted-foreground">
-        <Kbd>⏎</Kbd> {landsAt ? "add" : "position"} <Kbd>⇧⏎</Kbd> star <Kbd>⌥S</Kbd>{" "}
+        <Kbd>⏎</Kbd> {landsAt ? "add" : "place"} <Kbd>⇧⏎</Kbd> favourite <Kbd>⌥S</Kbd>{" "}
         {STARRED.toLowerCase()}
       </p>
     </Command>

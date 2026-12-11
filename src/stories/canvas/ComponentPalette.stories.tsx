@@ -57,7 +57,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** The word the palette gives the starred list, as a title and as a heading. */
-const STARRED = "Starred";
+const STARRED = "Favourites";
 
 /**
  * Back to nothing starred, for a story that must not inherit the one before it.
@@ -234,7 +234,7 @@ export const Starred: Story = {
     // The row says so twice over: a drawn star, and its own accessible name.
     // The star is queried through the DOM because it is `aria-hidden` — a
     // listbox row may hold no control, so the mark is decoration.
-    const row = await screen.findByRole("option", { name: "Cache, starred" });
+    const row = await screen.findByRole("option", { name: "Cache, favourite" });
     await expect(row.querySelector(".lucide-star")).not.toBeNull();
     await expect(
       screen.getByRole("option", { name: "Object Store" }).querySelector(".lucide-star"),
@@ -250,7 +250,7 @@ export const Starred: Story = {
  * ⌥S scopes to the starred, and Backspace on an empty field pops back out.
  *
  * The star on the toggle is filled and accented while it is on, the placeholder
- * reads "Search starred", and the title names the list — three signals for
+ * reads "Search favourites", and the title names the list — three signals for
  * one mode, none of them a chip floating in the field.
  */
 export const Scoped: Story = {
@@ -259,12 +259,12 @@ export const Scoped: Story = {
 
     await userEvent.hover(await screen.findByRole("option", { name: "Cache" }));
     await userEvent.keyboard("{Shift>}{Enter}{/Shift}");
-    await screen.findByRole("option", { name: "Cache, starred" });
+    await screen.findByRole("option", { name: "Cache, favourite" });
 
     // Read BEFORE the key, and compared inside `waitFor`. The button carries
     // `transition-all`, so a colour sampled the instant the attribute flips is
     // a frame of the animation rather than either end of it.
-    const toggle = screen.getByRole("button", { name: "Show starred only" });
+    const toggle = screen.getByRole("button", { name: "Show favourites only" });
     const atRest = getComputedStyle(toggle).backgroundColor;
 
     await userEvent.keyboard("{Alt>}s{/Alt}");
@@ -301,7 +301,7 @@ export const StarredFromTheKeyboard: Story = {
 
     // A bare Enter would PLACE. Nothing is starred without the modifier.
     await userEvent.click(field);
-    await expect(screen.queryByRole("option", { name: /starred$/ })).toBeNull();
+    await expect(screen.queryByRole("option", { name: /favourite$/ })).toBeNull();
     // Down highlights a row without moving focus out of the field, which is
     // every state this dialog is ever in.
     await userEvent.keyboard("{ArrowDown}");
@@ -309,7 +309,7 @@ export const StarredFromTheKeyboard: Story = {
 
     // `findBy`, not `getBy`: the row is re-rendered by an external store the
     // key writes to, and the assertion can outrun that commit.
-    await expect(await screen.findByRole("option", { name: /, starred$/ })).toBeVisible();
+    await expect(await screen.findByRole("option", { name: /, favourite$/ })).toBeVisible();
   },
 };
 
