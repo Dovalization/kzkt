@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { alignNodes, arrangeByFlow, distributeNodes } from "@/board/arrange";
-import { crowdedBy } from "@/board/clearance";
+import { findCrowdings } from "@/board/clearance";
 import { GRID_STEP, isSnapped, SNAP_STEPS, snapTo } from "@/board/grid";
 import { NODE_FOOTPRINT } from "@/board/node-geometry";
 
@@ -188,7 +188,7 @@ describe("arrangeByFlow beside cards it does not arrange", () => {
     if (!aMoved || !bMoved) throw new Error("the pair did not move");
 
     expect(refused).toBe(false);
-    expect(crowdedBy(blockedAt, moved)).toEqual([]);
+    expect(findCrowdings(blockedAt, moved)).toEqual([]);
     // As a block: both cards moved by one offset from where they would have landed.
     expect({ x: aMoved.x - aFree.x, y: aMoved.y - aFree.y }).toEqual({
       x: bMoved.x - landing.x,

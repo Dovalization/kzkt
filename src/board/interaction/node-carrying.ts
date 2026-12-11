@@ -1,4 +1,4 @@
-import { crowdedBy } from "@/board/clearance";
+import { findCrowdings } from "@/board/clearance";
 import { resolvePositions } from "@/board/layout";
 
 import { carriedTo } from "./carry-nodes";
@@ -70,7 +70,7 @@ export const nodeCarrying = ({
     const step = interaction.getState().snapStep;
     const landing = carriedTo(gesture, gesture.travel, step);
 
-    if (landing.size > 0 && crowdedBy(resolvePositions(document), landing).length > 0) {
+    if (landing.size > 0 && findCrowdings(resolvePositions(document), landing).length > 0) {
       const stillHeld =
         landing.size > 1 ? "The cards are still in your hand." : "The card is still in your hand.";
       onRefused(

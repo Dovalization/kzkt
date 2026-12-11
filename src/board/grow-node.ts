@@ -1,5 +1,5 @@
 import { COLUMN_GAP, ROW_GAP } from "@/board/auto-layout";
-import { crowdedBy } from "@/board/clearance";
+import { findCrowdings } from "@/board/clearance";
 import { documentEdgeAnchors, hasBend } from "@/board/edge-anchors";
 import { edgePath } from "@/board/edge-geometry";
 import { snapUp } from "@/board/grid";
@@ -70,7 +70,7 @@ const reachAt = (step: SnapStep): { across: number; down: number } => {
   };
 };
 
-/** The id a grown card is judged under, before it has one. See `crowdedBy`. */
+/** The id a grown card is judged under, before it has one. See `findCrowdings`. */
 const GROWN = "__grown__";
 
 const overlaps = (one: WorldRect, other: WorldRect): boolean =>
@@ -175,7 +175,7 @@ export const landingSpot = (
    * The SAME rule the palette drop is judged by (49.6), rather than a second
    * opinion about what "occupied" means.
    *
-   * It used to test card against card here. `crowdedBy` tests the DRAWN extent
+   * It used to test card against card here. `findCrowdings` tests the DRAWN extent
    * and a margin, which is stricter — at the pitch this gesture uses, one card's
    * marks already sat on the card below. Two tests for one question is how they
    * drift, and this one had already drifted from the layout's: 48.3 measured
@@ -185,7 +185,7 @@ export const landingSpot = (
    * A grown card has no origin, so the rule judges it absolutely — nothing to
    * grandfather, because it has never occupied anything.
    */
-  const isCrowded = crowdedBy(positions, new Map([[GROWN, lands]])).length > 0;
+  const isCrowded = findCrowdings(positions, new Map([[GROWN, lands]])).length > 0;
   const isOverAFixedRun = fixedRuns(design, components).some((run) =>
     overlaps(run, nodeBounds(lands)),
   );

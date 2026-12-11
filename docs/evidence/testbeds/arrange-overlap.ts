@@ -12,7 +12,7 @@ import { parse } from "yaml";
 import { SCENARIOS } from "kzkt/registry/loader";
 import { arrangeByFlow } from "@/board/arrange";
 import { layeredLayout } from "@/board/auto-layout";
-import { clearanceBetween, MARGIN } from "@/board/clearance";
+import { getClearanceBetween, MARGIN } from "@/board/clearance";
 import { GRID_STEP, snapUp } from "@/board/grid";
 import { resolvePositions } from "@/board/layout";
 import type { Point } from "@/board/projection";
@@ -71,7 +71,7 @@ const edited = (design: Design): Design => {
       const delta = (Math.floor(next() * 3) + 1) * 144 * (next() < 0.5 ? -1 : 1);
       const to = next() < 0.5 ? { x: at.x + delta, y: at.y } : { x: at.x, y: at.y + delta };
       const clear = Object.entries(layout).every(
-        ([other, where]) => other === node.id || clearanceBetween(to, where) >= MARGIN,
+        ([other, where]) => other === node.id || getClearanceBetween(to, where) >= MARGIN,
       );
       if (!clear) continue;
       layout[node.id] = to;
@@ -121,7 +121,10 @@ const newlyCrowded = (
       const was = positions.get(id);
       const is = landed.get(id);
       return (
-        !!was && !!is && clearanceBetween(is, at) < MARGIN && clearanceBetween(was, at) >= MARGIN
+        !!was &&
+        !!is &&
+        getClearanceBetween(is, at) < MARGIN &&
+        getClearanceBetween(was, at) >= MARGIN
       );
     });
     return crowds ? [outside] : [];
@@ -162,8 +165,13 @@ const pushCost = (positions: Positions, landed: Positions, subset: readonly stri
         if (other === pusher || fixed.has(other)) return;
         const wasFrom = positions.get(pusher);
         const wasOther = positions.get(other);
-        const gap = clearanceBetween(from, where);
-        if (gap >= MARGIN || !wasFrom || !wasOther || clearanceBetween(wasFrom, wasOther) < MARGIN)
+        const gap = getClearanceBetween(from, where);
+        if (
+          gap >= MARGIN ||
+          !wasFrom ||
+          !wasOther ||
+          getClearanceBetween(wasFrom, wasOther) < MARGIN
+        )
           return;
         const shortfall = snapUp(MARGIN - gap, GRID_STEP);
         const [awayX, awayY] = [where.x - from.x, where.y - from.y];

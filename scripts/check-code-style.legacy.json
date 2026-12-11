@@ -391,10 +391,6 @@
       "segmentKey": 1,
       "separation": 1
     },
-    "src/board/clearance.ts": {
-      "clearanceBetween": 1,
-      "crowdedBy": 1
-    },
     "src/board/edge-anchors.ts": {
       "across": 2,
       "along": 3,

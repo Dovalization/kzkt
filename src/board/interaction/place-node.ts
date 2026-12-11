@@ -1,6 +1,6 @@
 import { applyCommands } from "kzkt/design/commands";
 
-import { spliceRoom } from "@/board/clearance";
+import { withSpliceRoom } from "@/board/clearance";
 import { handsOver, newEdgeMode } from "@/board/interaction/connect-edge";
 import { dragTarget, nodeDragCommands } from "@/board/interaction/drag-nodes";
 import { resolvePositions } from "@/board/layout";
@@ -213,7 +213,7 @@ export function spliceNodeCommands({
    * and the two hops below are routed for where the cards land.
    */
   const room = design
-    ? spliceRoom(resolvePositions(design), at, [edge.from.node, edge.to.node], step)
+    ? withSpliceRoom(resolvePositions(design), at, [edge.from.node, edge.to.node], step)
     : new Map<string, Point>();
   const madeRoom = design ? nodeDragCommands(dragTarget(design), room, step, components) : [];
 

@@ -1,5 +1,5 @@
 import { layeredLayout } from "./auto-layout";
-import { crowdedBy } from "./clearance";
+import { findCrowdings } from "./clearance";
 import { GRID_STEP, snapPoint } from "./grid";
 import { NODE_FOOTPRINT } from "./node-geometry";
 
@@ -177,7 +177,7 @@ const nearestClearOffset = (
     .flatMap((x) => ladder.map((y) => ({ x, y })))
     .sort((one, other) => Math.hypot(one.x, one.y) - Math.hypot(other.x, other.y));
 
-  return offsets.find((offset) => crowdedBy(positions, landedAt(offset)).length === 0);
+  return offsets.find((offset) => findCrowdings(positions, landedAt(offset)).length === 0);
 };
 
 export function arrangeByFlow(

@@ -8,7 +8,7 @@ import { buildWorstFindingBySubject } from "kzkt/simulation/rules/findings-pipel
 import { toSourceNodeIds, toWriteSegmentIds } from "kzkt/simulation/workload";
 
 import { fitCamera, zoomCamera } from "@/board/camera";
-import { crowdedBy } from "@/board/clearance";
+import { findCrowdings } from "@/board/clearance";
 import { documentEdgeAnchors, type EndpointLookup } from "@/board/edge-anchors";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { edgePath, flowThrough } from "@/board/edge-geometry";
@@ -78,7 +78,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * What the renderer draws as a ghost, or nothing while no component is carried.
  *
  * `isRefused` rides along because the ghost has to READ as unplaceable before
- * the click rather than after it (N4) — and the answer is the same `crowdedBy`
+ * the click rather than after it (N4) — and the answer is the same `findCrowdings`
  * the click itself will ask, so the mark and the refusal cannot disagree.
  */
 const heldComponent = (
@@ -89,7 +89,8 @@ const heldComponent = (
     ? {
         component: gesture.component,
         at: gesture.at,
-        isRefused: crowdedBy(resolvePositions(design), new Map([[GHOST, gesture.at]])).length > 0,
+        isRefused:
+          findCrowdings(resolvePositions(design), new Map([[GHOST, gesture.at]])).length > 0,
       }
     : undefined;
 
@@ -118,7 +119,7 @@ const readTargetScale = () => {
  * from a design — edges, group panels, edge labels, highlights — follow it
  * without knowing a gesture is running.
  *
- * `isRefused` is the same `crowdedBy` the release itself will ask, so the red
+ * `isRefused` is the same `findCrowdings` the release itself will ask, so the red
  * the user sees and the refusal they get cannot disagree.
  */
 const carriedBoard = (
@@ -135,7 +136,7 @@ const carriedBoard = (
     design: carriedDesign(document, landing, step),
     carry: {
       nodeIds: new Set(landing.keys()),
-      isRefused: crowdedBy(resolvePositions(document), landing).length > 0,
+      isRefused: findCrowdings(resolvePositions(document), landing).length > 0,
     },
   };
 };

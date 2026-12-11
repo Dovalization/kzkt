@@ -25,7 +25,7 @@ import type { Point } from "@/board/projection";
  * Two boxes clear each other when EITHER axis separates them, so the gap is the
  * LARGER of the two separations. Negative means they overlap.
  */
-export const clearanceBetween = (one: Point, other: Point): number => {
+export const getClearanceBetween = (one: Point, other: Point): number => {
   const [a, b] = [drawnNodeBounds(one), drawnNodeBounds(other)];
 
   return Math.max(
@@ -83,16 +83,16 @@ export interface Crowding {
 export const MARGIN = GRID_STEP;
 
 /**
- * The id a new card is judged under, before it has one. It is not a node, so `crowdedBy` judges
+ * The id a new card is judged under, before it has one. It is not a node, so `findCrowdings` judges
  * it absolutely rather than against a position it never had.
  */
 const NEW_CARD = "__new_card__";
 
 /** Whether a new card may land at `at`: the test a carry click passes or fails. */
 export const isClearSpot = (positions: ReadonlyMap<string, Point>, at: Point): boolean =>
-  crowdedBy(positions, new Map([[NEW_CARD, at]])).length === 0;
+  findCrowdings(positions, new Map([[NEW_CARD, at]])).length === 0;
 
-export const crowdedBy = (
+export const findCrowdings = (
   positions: ReadonlyMap<string, Point>,
   landing: ReadonlyMap<string, Point>,
 ): Crowding[] =>
@@ -102,12 +102,12 @@ export const crowdedBy = (
     return [...positions].flatMap<Crowding>(([blocking, at]) => {
       if (blocking === carried || landing.has(blocking)) return [];
 
-      const gap = clearanceBetween(to, at);
+      const gap = getClearanceBetween(to, at);
       if (gap >= MARGIN) return [];
 
       // A card that was already somewhere may return to a crowding it had; a new
       // one has never occupied anything, so there is nothing to grandfather.
-      return !from || gap < clearanceBetween(from, at) ? [{ carried, blocking, gap }] : [];
+      return !from || gap < getClearanceBetween(from, at) ? [{ carried, blocking, gap }] : [];
     });
   });
 
@@ -131,7 +131,7 @@ export const crowdedBy = (
  * neighbour already clear does not move: a splice on a long edge should not
  * shove a board about for nothing.
  */
-export const spliceRoom = (
+export const withSpliceRoom = (
   positions: ReadonlyMap<string, Point>,
   at: Point,
   nodeIds: readonly string[],
@@ -142,22 +142,22 @@ export const spliceRoom = (
       const from = positions.get(nodeId);
       if (!from) return [];
 
-      const gap = clearanceBetween(at, from);
+      const gap = getClearanceBetween(at, from);
       if (gap >= MARGIN) return [];
 
       const shortfall = snapUp(MARGIN - gap, step);
       const [awayX, awayY] = [from.x - at.x, from.y - at.y];
       // The axis that already separates them, so a card above moves further up
       // rather than sideways — which is the direction the user can predict.
-      const isVertical = Math.abs(awayY) >= Math.abs(awayX);
-      const sign = (value: number) => (value < 0 ? -1 : 1);
+      const isMostlyVertical = Math.abs(awayY) >= Math.abs(awayX);
+      const getSign = (value: number) => (value < 0 ? -1 : 1);
 
       return [
         [
           nodeId,
-          isVertical
-            ? { x: from.x, y: from.y + sign(awayY) * shortfall }
-            : { x: from.x + sign(awayX) * shortfall, y: from.y },
+          isMostlyVertical
+            ? { x: from.x, y: from.y + getSign(awayY) * shortfall }
+            : { x: from.x + getSign(awayX) * shortfall, y: from.y },
         ] as const,
       ];
     }),
