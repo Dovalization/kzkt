@@ -51,7 +51,7 @@ export const renderGroups = (
   ordered.forEach(({ group, bounds }) => {
     const topLeft = projector.project({ x: bounds.minX, y: bounds.maxY });
     const bottomRight = projector.project({ x: bounds.maxX, y: bounds.minY });
-    const scale = projector.scaleAt({
+    const scale = projector.getScaleAt({
       x: (bounds.minX + bounds.maxX) / 2,
       y: (bounds.minY + bounds.maxY) / 2,
     });

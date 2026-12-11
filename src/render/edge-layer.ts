@@ -552,13 +552,13 @@ export const renderEdges = (
 
     const screenPath = roundedPath(
       edgePath(startAnchor, endAnchor, attachment).map((point) => projector.project(point)),
-      CORNER_RADIUS * projector.scaleAt(bowPoint),
+      CORNER_RADIUS * projector.getScaleAt(bowPoint),
     );
     const startScreen = screenPath[0] ?? projector.project(startAnchor);
     const endScreen = screenPath[screenPath.length - 1] ?? projector.project(endAnchor);
     const isSelected = selected.has(edge.id);
     const state = solution?.edges[edge.id];
-    const width = Math.max(1, edgeWidth(state) * projector.scaleAt(bowPoint));
+    const width = Math.max(1, edgeWidth(state) * projector.getScaleAt(bowPoint));
     const colour = edgeColour(isSelected, state);
     const alpha = edgeAlpha(state);
 
@@ -574,7 +574,7 @@ export const renderEdges = (
       strokePath(graphics, screenPath);
       graphics.stroke({
         color: isSelected ? PALETTE.nodeSelected : PALETTE.edge,
-        width: width + Math.max(3, 5 * projector.scaleAt(bowPoint)),
+        width: width + Math.max(3, 5 * projector.getScaleAt(bowPoint)),
         alpha: isSelected ? 0.35 : 0.22,
         cap: "round",
         join: "round",
@@ -617,7 +617,11 @@ export const renderEdges = (
      * edge COULD go rather than where the existing ones went.
      */
     graphics
-      .circle(startScreen.x, startScreen.y, Math.max(2, PORT_RADIUS * projector.scaleAt(bowPoint)))
+      .circle(
+        startScreen.x,
+        startScreen.y,
+        Math.max(2, PORT_RADIUS * projector.getScaleAt(bowPoint)),
+      )
       .fill({
         color: isIdle(state) ? PALETTE.labelDim : PALETTE.portOut,
         alpha: isIdle(state) ? IDLE_ALPHA : 0.85,
@@ -648,7 +652,7 @@ export const renderEdges = (
           width: width * 1.35,
           // Clear of the arrowhead, which is drawn after this and is opaque.
           // `cos` because the barbs reach back along the shaft, not across it.
-          trimEnd: ARROWHEAD_SIZE * Math.cos(ARROWHEAD_SPREAD) * projector.scaleAt(bowPoint),
+          trimEnd: ARROWHEAD_SIZE * Math.cos(ARROWHEAD_SPREAD) * projector.getScaleAt(bowPoint),
         });
       });
     }
@@ -676,7 +680,7 @@ export const renderEdges = (
       tip: endScreen,
       // The path's final segment, which is its tangent at the tip for any shape.
       towards: approach,
-      size: ARROWHEAD_SIZE * projector.scaleAt(bowPoint),
+      size: ARROWHEAD_SIZE * projector.getScaleAt(bowPoint),
       colour,
     });
   });
@@ -684,7 +688,7 @@ export const renderEdges = (
   // After every line, not inside the loop: one edge's disc must not end up under
   // the next edge's dashes where the two cross.
   edgeBadges(design, byId, edgeMarks, findingByEdge).forEach(({ colour, anchor }) => {
-    renderEdgeBadge(graphics, projector.project(anchor), colour, projector.scaleAt(anchor));
+    renderEdgeBadge(graphics, projector.project(anchor), colour, projector.getScaleAt(anchor));
   });
 
   /*

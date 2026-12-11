@@ -176,7 +176,7 @@ export const renderLabels = (
     const { position } = renderable;
     // Floored, so text on a node at the far end of a zoomed-out board stays legible
     // rather than collapsing into a smear.
-    const scale = Math.max(0.35, projector.scaleAt(position));
+    const scale = Math.max(0.35, projector.getScaleAt(position));
 
     const place = (text: Text, anchor: Point, content?: string) => {
       if (content !== undefined && text.text !== content) text.text = content;

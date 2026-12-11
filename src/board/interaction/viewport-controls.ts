@@ -292,7 +292,7 @@ export function attachViewportControls({
    * same argument `nodeDragCommands` is shared for.
    */
   const snappedGround = (point: Point): Point | undefined => {
-    const world = projector().unprojectGround(point);
+    const world = projector().unproject(point);
     return world ? snapPoint(world, interaction.getState().snapStep) : undefined;
   };
 
@@ -520,7 +520,7 @@ export function attachViewportControls({
       design.getState().design,
       selection,
       event.shiftKey,
-      projector().unprojectGround(point),
+      projector().unproject(point),
     );
     setSelection(outcome.selection);
     /*
@@ -563,7 +563,7 @@ export function attachViewportControls({
     const next = selectionAfterRightClick(
       hit,
       selection,
-      insideSelectionBracket(currentDesign, selection.nodes, projector().unprojectGround(point)),
+      insideSelectionBracket(currentDesign, selection.nodes, projector().unproject(point)),
     );
     if (next) setSelection(next);
   };
@@ -575,7 +575,7 @@ export function attachViewportControls({
     /** The card at the gesture's OTHER end, which the release cannot land on. */
     unreachable: string,
   ): string | undefined => {
-    const world = projector().unprojectGround(point);
+    const world = projector().unproject(point);
     return world
       ? candidateNodeAt(
           resolvePositions(design.getState().design),

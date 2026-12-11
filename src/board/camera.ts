@@ -61,7 +61,7 @@ export const getWheelZoomFactor = (deltaY: number, sensitivity = 0.0015): number
  * Pan so the world point under `fromScreen` ends up under `toScreen`.
  *
  * Exact with one projector, which is worth stating because it looks like it
- * should need iteration. `unprojectGround` is `focus + f(screen)` — the focus
+ * should need iteration. `unproject` is `focus + f(screen)` — the focus
  * enters as a pure translation and nothing else — so the camera that satisfies
  * the constraint is `focus + f(from) − f(to)`, both terms measured against the
  * camera already in hand.
@@ -72,8 +72,8 @@ export function panCamera(
   fromScreen: Point,
   toScreen: Point,
 ): Camera {
-  const fromWorldPoint = projector.unprojectGround(fromScreen);
-  const toWorldPoint = projector.unprojectGround(toScreen);
+  const fromWorldPoint = projector.unproject(fromScreen);
+  const toWorldPoint = projector.unproject(toScreen);
   // Above the vanishing line there is no world point to hold on to.
   if (!fromWorldPoint || !toWorldPoint) return camera;
 
@@ -104,8 +104,8 @@ export function zoomCamera(
   if (zoom === camera.zoom) return camera;
 
   const zoomed: Camera = { ...camera, zoom };
-  const before = createProjector(camera, screen).unprojectGround(cursorScreen);
-  const after = createProjector(zoomed, screen).unprojectGround(cursorScreen);
+  const before = createProjector(camera, screen).unproject(cursorScreen);
+  const after = createProjector(zoomed, screen).unproject(cursorScreen);
   // Zoom still applies when the cursor is above the horizon; only the
   // hold-this-point-still part is unavailable.
   if (!before || !after) return zoomed;

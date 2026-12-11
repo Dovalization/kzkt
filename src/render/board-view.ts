@@ -774,7 +774,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
               centre: projector.project(crestCentre(renderable.position)),
               radius: Math.max(
                 4,
-                CREST.radius * CREST.glyphRatio * projector.scaleAt(renderable.position),
+                CREST.radius * CREST.glyphRatio * projector.getScaleAt(renderable.position),
               ),
             },
           ]
@@ -793,7 +793,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
 
       const radius = Math.max(
         2.5,
-        STATUS_BADGE_RADIUS * STATUS_BADGE_GLYPH_RATIO * projector.scaleAt(renderable.position),
+        STATUS_BADGE_RADIUS * STATUS_BADGE_GLYPH_RATIO * projector.getScaleAt(renderable.position),
       );
 
       const groups = statusBadgeGroups(renderable.state, loop.nodeFindings.get(renderable.id));
@@ -850,7 +850,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
                 ? awaitedIcon()
                 : asyncIcon(),
           centre: projector.project(badge.anchor),
-          radius: Math.max(2.5, EDGE_BADGE_RADIUS * 0.6 * projector.scaleAt(badge.anchor)),
+          radius: Math.max(2.5, EDGE_BADGE_RADIUS * 0.6 * projector.getScaleAt(badge.anchor)),
         },
       ],
     );
@@ -905,7 +905,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
             PORT_RADIUS *
               PORT_HOVER_GROWTH *
               GROW_GLYPH_FILL *
-              projector.scaleAt(at) *
+              projector.getScaleAt(at) *
               easeOutBack(focus),
           ),
         },
@@ -924,7 +924,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       if (!drawsFigures(tier)) return [];
 
       const layout = cardBodyLayout(renderable.position);
-      const radius = Math.max(2.5, BODY_GLYPH_RADIUS * projector.scaleAt(renderable.position));
+      const radius = Math.max(2.5, BODY_GLYPH_RADIUS * projector.getScaleAt(renderable.position));
 
       return bodyRows(
         renderable.state,

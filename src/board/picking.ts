@@ -479,7 +479,7 @@ export function pickAt(
   screenPoint: Point,
   showing: BoardShowing = {},
 ): Hit | undefined {
-  const world = projector.unprojectGround(screenPoint);
+  const world = projector.unproject(screenPoint);
   if (!world) return undefined;
 
   /*
@@ -677,14 +677,14 @@ export const nearestCandidate = <T extends { side: EdgeSide; point: Point }>(
 const CANDIDATE_REACH = 11;
 
 export const candidateReach = (projector: Projector, world: Point): number =>
-  Math.max(PORT_RADIUS, CANDIDATE_REACH / projector.scaleAt(world)) * getTargetScale();
+  Math.max(PORT_RADIUS, CANDIDATE_REACH / projector.getScaleAt(world)) * getTargetScale();
 
 /** Half the target of a dot that starts an edge, in screen pixels: a 32 px square. */
 const START_REACH = 16;
 
 /** How far from a dot a press still starts an edge, in world units at that point. */
 export const startReach = (projector: Projector, world: Point): number =>
-  Math.max(PORT_RADIUS, START_REACH / projector.scaleAt(world)) * getTargetScale();
+  Math.max(PORT_RADIUS, START_REACH / projector.getScaleAt(world)) * getTargetScale();
 
 const candidateBounds = (point: Point, reach: number): WorldRect => ({
   minX: point.x - reach,
@@ -734,7 +734,7 @@ const edgeEndAt = (
 
   const near = (at: Point): boolean =>
     Math.hypot(at.x - world.x, at.y - world.y) <=
-    (END_HANDLE_REACH / projector.scaleAt(at)) * getTargetScale();
+    (END_HANDLE_REACH / projector.getScaleAt(at)) * getTargetScale();
 
   return [...placing].reduce<Hit | undefined>((found, edgeId) => {
     if (found) return found;
@@ -769,7 +769,7 @@ const edgeBendAt = (
     const segment = handles.findIndex(
       ({ at }) =>
         Math.hypot(at.x - world.x, at.y - world.y) <=
-        (END_HANDLE_REACH / projector.scaleAt(at)) * getTargetScale(),
+        (END_HANDLE_REACH / projector.getScaleAt(at)) * getTargetScale(),
     );
 
     const grabbed = handles[segment];
@@ -886,7 +886,7 @@ const groundQuad = (projector: Projector, rect: ScreenRect): Point[] => {
   ];
 
   return corners
-    .map((corner) => projector.unprojectGround(corner))
+    .map((corner) => projector.unproject(corner))
     .filter((point): point is Point => point !== null);
 };
 

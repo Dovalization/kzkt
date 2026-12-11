@@ -103,7 +103,7 @@ export const drawCard = (
 ): void => {
   graphics.clear();
 
-  const scale = projector.scaleAt(position);
+  const scale = projector.getScaleAt(position);
   const status = state?.status;
 
   const card = nodeBounds(position);
@@ -268,7 +268,7 @@ const drawCrest = (
   edge: { colour: number; width: number },
 ): void => {
   const centre = projector.project(crestCentre(position));
-  const radius = CREST.radius * projector.scaleAt(position);
+  const radius = CREST.radius * projector.getScaleAt(position);
 
   graphics
     .circle(centre.x, centre.y, radius)
@@ -284,7 +284,7 @@ const drawCrest = (
   const crossing = projector.project({ x: position.x, y: nodeBounds(position).maxY });
   const rightward = Math.atan2(
     crossing.y - centre.y,
-    crestChordHalfWidth() * projector.scaleAt(position),
+    crestChordHalfWidth() * projector.getScaleAt(position),
   );
 
   /*

@@ -350,7 +350,7 @@ export const renderPortDots = (
   graphics.clear();
 
   cards.forEach(({ position, candidates, portFocus, appearance }) => {
-    const scale = projector.scaleAt(position);
+    const scale = projector.getScaleAt(position);
     /*
      * How far ANY dot has come forward, which is what the others recede against.
      *
@@ -658,7 +658,7 @@ export const renderOverlay = (
    * a live edge looks round because its dash train walks the corner in short
    * round-capped segments, and a solid line has to earn it geometrically.
    */
-  const width = Math.max(1.5, PENDING_EDGE_WIDTH * projector.scaleAt(pending.toWorld));
+  const width = Math.max(1.5, PENDING_EDGE_WIDTH * projector.getScaleAt(pending.toWorld));
 
   traceRounded(graphics, path, CORNER_RADIUS);
   graphics.stroke({
@@ -694,7 +694,7 @@ export const renderReplicaStacks = (
   graphics.clear();
 
   renderables.forEach(({ position, replicas }) => {
-    const scale = projector.scaleAt(position);
+    const scale = projector.getScaleAt(position);
 
     Array.from({ length: stackDepth(replicas) }, (_, index) => index)
       .reverse()

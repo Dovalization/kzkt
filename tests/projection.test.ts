@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { type Camera, createProjector, DEFAULT_CAMERA, roundTripError } from "@/board/projection";
+import {
+  type Camera,
+  createProjector,
+  DEFAULT_CAMERA,
+  getRoundTripError,
+} from "@/board/projection";
 
 const SCREEN = { width: 1280, height: 800 };
 
@@ -27,12 +32,12 @@ const SAMPLES = [
 describe("projection", () => {
   it("round-trips on the ground plane", () => {
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
-    expect(roundTripError(projector, SAMPLES)).toBeLessThan(1e-6);
+    expect(getRoundTripError(projector, SAMPLES)).toBeLessThan(1e-6);
   });
 
   it("round-trips at elevation", () => {
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
-    expect(roundTripError(projector, SAMPLES, 220)).toBeLessThan(1e-6);
+    expect(getRoundTripError(projector, SAMPLES, 220)).toBeLessThan(1e-6);
   });
 
   it.each([
@@ -41,7 +46,7 @@ describe("projection", () => {
     ["off-centre focus", { focusX: -320, focusY: 940 }],
   ] as [string, Partial<Camera>][])("round-trips when %s", (_label, overrides) => {
     const projector = createProjector({ ...DEFAULT_CAMERA, ...overrides }, SCREEN);
-    expect(roundTripError(projector, SAMPLES)).toBeLessThan(1e-6);
+    expect(getRoundTripError(projector, SAMPLES)).toBeLessThan(1e-6);
   });
 
   it("puts the focus point at the screen centre", () => {
@@ -53,7 +58,7 @@ describe("projection", () => {
 
   it("renders one world unit as one pixel at zoom 1", () => {
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
-    expect(projector.scaleAt({ x: 0, y: 0 })).toBeCloseTo(1, 9);
+    expect(projector.getScaleAt({ x: 0, y: 0 })).toBeCloseTo(1, 9);
   });
 
   it("scales every ground point alike — the board does not converge", () => {
@@ -61,7 +66,7 @@ describe("projection", () => {
     // sample drew smaller than the near one, so two identical nodes rendered at
     // two sizes depending where they sat.
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
-    const scales = SAMPLES.map((sample) => projector.scaleAt(sample));
+    const scales = SAMPLES.map((sample) => projector.getScaleAt(sample));
 
     scales.forEach((scale) => {
       expect(scale).toBeCloseTo(scales[0] as number, 12);
@@ -90,14 +95,14 @@ describe("projection", () => {
     const projector = createProjector(DEFAULT_CAMERA, SCREEN);
 
     [-4000, 0, SCREEN.height / 2, SCREEN.height + 4000].forEach((y) => {
-      expect(projector.unprojectGround({ x: 640, y })).not.toBeNull();
+      expect(projector.unproject({ x: 640, y })).not.toBeNull();
     });
   });
 
   it("reports zoom as the scale, at every zoom level", () => {
     [0.25, 1, 4].forEach((zoom) => {
       const projector = createProjector({ ...DEFAULT_CAMERA, zoom }, SCREEN);
-      expect(projector.scaleAt({ x: 0, y: 0 })).toBeCloseTo(zoom, 9);
+      expect(projector.getScaleAt({ x: 0, y: 0 })).toBeCloseTo(zoom, 9);
     });
   });
 
@@ -109,8 +114,8 @@ describe("projection", () => {
     const onGround = projector.project({ x: 300, y: 300 });
     const raised = projector.project({ x: 300, y: 300 }, 200);
 
-    expect(projector.scaleAt({ x: 0, y: 0 }, 200)).toBeGreaterThan(
-      projector.scaleAt({ x: 0, y: 0 }),
+    expect(projector.getScaleAt({ x: 0, y: 0 }, 200)).toBeGreaterThan(
+      projector.getScaleAt({ x: 0, y: 0 }),
     );
     // Farther from centre, on the ray through it — not displaced along it.
     expect(Math.abs(raised.x - SCREEN.width / 2)).toBeGreaterThan(

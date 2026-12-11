@@ -117,10 +117,10 @@ describe("a zoom wheel", () => {
   it("holds the ground point under the pointer still", () => {
     const camera = DEFAULT_CAMERA;
     const pointer = { x: 200, y: 150 };
-    const before = createProjector(camera, SCREEN).unprojectGround(pointer);
+    const before = createProjector(camera, SCREEN).unproject(pointer);
 
     const zoomed = afterWheel({ deltaY: -200, isZoom: true, at: pointer }, camera);
-    const after = createProjector(zoomed, SCREEN).unprojectGround(pointer);
+    const after = createProjector(zoomed, SCREEN).unproject(pointer);
 
     expect(after?.x).toBeCloseTo(before?.x ?? Number.NaN, 6);
     expect(after?.y).toBeCloseTo(before?.y ?? Number.NaN, 6);

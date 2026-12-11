@@ -143,7 +143,7 @@ export const renderEdgeLabels = (
 
     const anchor = edgeApexPoint(attachment.from, attachment.to, attachment);
     const screen = projector.project(anchor);
-    const scale = Math.max(0.35, projector.scaleAt(anchor));
+    const scale = Math.max(0.35, projector.getScaleAt(anchor));
 
     if (label.text.text !== text) label.text.text = text;
     label.text.visible = true;

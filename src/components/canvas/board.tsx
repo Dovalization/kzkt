@@ -226,7 +226,7 @@ const aimedAt = (
       phantom?: Point;
     }
   | undefined => {
-  const world = projector.unprojectGround(toScreen);
+  const world = projector.unproject(toScreen);
   if (!world) return undefined;
 
   const landing = findLandingUnder(

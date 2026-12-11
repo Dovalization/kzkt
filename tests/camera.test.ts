@@ -16,8 +16,8 @@ const projectorFor = (camera: Camera) => createProjector(camera, SCREEN);
 
 /** How far the ground point under a screen pixel moved. Zero is the goal. */
 const groundDrift = (before: Camera, after: Camera, screenPoint: { x: number; y: number }) => {
-  const from = projectorFor(before).unprojectGround(screenPoint);
-  const to = projectorFor(after).unprojectGround(screenPoint);
+  const from = projectorFor(before).unproject(screenPoint);
+  const to = projectorFor(after).unproject(screenPoint);
   if (!from || !to) throw new Error("both samples should be below the horizon");
   return Math.hypot(from.x - to.x, from.y - to.y);
 };
@@ -32,8 +32,8 @@ describe("panCamera", () => {
 
     const panned = panCamera(DEFAULT_CAMERA, projectorFor(DEFAULT_CAMERA), grabbed, released);
 
-    const before = projectorFor(DEFAULT_CAMERA).unprojectGround(grabbed);
-    const after = projectorFor(panned).unprojectGround(released);
+    const before = projectorFor(DEFAULT_CAMERA).unproject(grabbed);
+    const after = projectorFor(panned).unproject(released);
     if (!before || !after) throw new Error("both samples should be below the horizon");
 
     expect(Math.hypot(before.x - after.x, before.y - after.y)).toBeLessThan(1e-6);
@@ -51,8 +51,8 @@ describe("panCamera", () => {
       const camera = { ...DEFAULT_CAMERA, zoom };
       const panned = panCamera(camera, projectorFor(camera), grabbed, released);
 
-      const before = projectorFor(camera).unprojectGround(grabbed);
-      const after = projectorFor(panned).unprojectGround(released);
+      const before = projectorFor(camera).unproject(grabbed);
+      const after = projectorFor(panned).unproject(released);
       if (!before || !after) throw new Error(`no ground point at zoom ${zoom.toString()}`);
 
       expect(Math.hypot(before.x - after.x, before.y - after.y)).toBeLessThan(1e-6);

@@ -597,10 +597,7 @@
       "outPortKey": 1
     },
     "src/board/projection.ts": {
-      "depthAt": 1,
-      "depthAtHeight": 1,
-      "distanceForZoom": 1,
-      "roundTripError": 1
+      "depthAt": 1
     },
     "src/board/side-geometry.ts": {
       "alignedSlots": 1,

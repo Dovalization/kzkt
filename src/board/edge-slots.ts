@@ -235,7 +235,7 @@ export const offersPorts = (
   screenReach: number = REVEAL_REACH,
 ): boolean => {
   const box = nodeBounds(position);
-  const reach = screenReach / projector.scaleAt(position);
+  const reach = screenReach / projector.getScaleAt(position);
 
   return (
     pointer.x >= box.minX - reach &&

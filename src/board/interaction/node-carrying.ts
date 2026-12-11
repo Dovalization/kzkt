@@ -44,7 +44,7 @@ export const nodeCarrying = ({
    * formula, its price and the zero-delta trap; `settleCarry` is where it lands.
    */
   const dragNodes = (gesture: CarryGesture, point: Point) => {
-    const world = projector().unprojectGround(point);
+    const world = projector().unproject(point);
     if (!world) return;
 
     const travel = { x: world.x - gesture.grabbedWorld.x, y: world.y - gesture.grabbedWorld.y };

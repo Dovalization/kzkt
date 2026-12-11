@@ -32,7 +32,7 @@ describe("the visible rect", () => {
     if (!rect) return;
 
     cornersOf(SCREEN).forEach((corner) => {
-      const world = projector.unprojectGround(corner);
+      const world = projector.unproject(corner);
       expect(world).not.toBeNull();
       if (!world) return;
 

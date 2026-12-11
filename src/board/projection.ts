@@ -1,5 +1,5 @@
 /**
- * Pinhole projection of a ground plane, viewed square on from directly above.
+ * Pinhole projection of a board plane, viewed square on from directly above.
  *
  * Board data stays flat `(x, y)`. This module reinterprets that plane as z = 0
  * in a 3D world and projects it through a camera on the axis perpendicular to
@@ -42,7 +42,7 @@ const EPSILON = 1e-9;
 const FOCAL_LENGTH = 1400;
 
 /**
- * An axis-aligned rectangle on the ground plane.
+ * An axis-aligned rectangle on the board plane.
  *
  * Here rather than in `node-geometry` because a rectangle is not a node's idea:
  * the camera fits one, the grid draws inside one, and edges and ports both read
@@ -61,7 +61,7 @@ export interface WorldRect {
 }
 
 export interface Camera {
-  /** Ground point the camera orbits and looks at. */
+  /** World point the camera orbits and looks at. */
   focusX: number;
   focusY: number;
   /** Screen pixels per world unit. Uniform, under a square-on camera. */
@@ -83,15 +83,15 @@ export interface Projector {
   /** Distance along the view axis. Larger is farther away. */
   depthAt: (world: Point, height?: number) => number;
   /** Screen pixels per world unit at that point — for line widths and hit radii. */
-  scaleAt: (world: Point, height?: number) => number;
+  getScaleAt: (world: Point, height?: number) => number;
   /**
    * Null only when the plane is behind the camera, which needs a `height` past
    * the camera's own distance. Under the pitched camera this was also null for
    * anything above the vanishing line; square-on there is no vanishing line, so
-   * every screen point maps to a ground point and the whole plane is reachable.
+   * every screen point maps to a world point and the whole plane is reachable.
    */
   unprojectAt: (screen: Point, height: number) => Point | null;
-  unprojectGround: (screen: Point) => Point | null;
+  unproject: (screen: Point) => Point | null;
 }
 
 export const DEFAULT_CAMERA: Camera = {
@@ -101,11 +101,11 @@ export const DEFAULT_CAMERA: Camera = {
 };
 
 /** Camera distance for a zoom level. */
-const distanceForZoom = (zoom: number): number => FOCAL_LENGTH / zoom;
+const toCameraDistance = (zoom: number): number => FOCAL_LENGTH / zoom;
 
 /**
  * Pitch is π/2 and yaw no longer exists, so the general pinhole reduces. At
- * π/2 the ground plane sits at uniform depth, so scale is constant across it
+ * π/2 the board plane sits at uniform depth, so scale is constant across it
  * and the grid does not converge — which is what square-on means.
  * Written out reduced rather than left multiplying by `sin(π/2)` and
  * `cos(π/2)`: the second of those is 6.1e-17 rather than 0, which is not zero
@@ -117,15 +117,15 @@ const distanceForZoom = (zoom: number): number => FOCAL_LENGTH / zoom;
  */
 export const createProjector = (camera: Camera, screen: ScreenSize): Projector => {
   const focal = FOCAL_LENGTH;
-  const distance = distanceForZoom(camera.zoom);
+  const distance = toCameraDistance(camera.zoom);
   const centerX = screen.width / 2;
   const centerY = screen.height / 2;
 
   /** Every point on a plane at `height` shares one depth. That IS square-on. */
-  const depthAtHeight = (height: number) => distance - height;
+  const getDepthAt = (height: number) => distance - height;
 
   const project = (world: Point, height = 0): Point => {
-    const depth = depthAtHeight(height);
+    const depth = getDepthAt(height);
 
     return {
       x: centerX + (focal * (world.x - camera.focusX)) / depth,
@@ -134,7 +134,7 @@ export const createProjector = (camera: Camera, screen: ScreenSize): Projector =
   };
 
   const unprojectAt = (screenPoint: Point, height: number): Point | null => {
-    const depth = depthAtHeight(height);
+    const depth = getDepthAt(height);
     if (depth <= EPSILON) return null;
 
     return {
@@ -145,10 +145,10 @@ export const createProjector = (camera: Camera, screen: ScreenSize): Projector =
 
   return {
     project,
-    depthAt: (_world, height = 0) => depthAtHeight(height),
-    scaleAt: (_world, height = 0) => focal / depthAtHeight(height),
+    depthAt: (_world, height = 0) => getDepthAt(height),
+    getScaleAt: (_world, height = 0) => focal / getDepthAt(height),
     unprojectAt,
-    unprojectGround: (screenPoint) => unprojectAt(screenPoint, 0),
+    unproject: (screenPoint) => unprojectAt(screenPoint, 0),
   };
 };
 
@@ -158,7 +158,7 @@ export const createProjector = (camera: Camera, screen: ScreenSize): Projector =
  * `project` then `unprojectAt` must be the identity. Cameras, hit-testing and
  * the grid all assume it, so it is asserted rather than believed.
  */
-export const roundTripError = (
+export const getRoundTripError = (
   projector: Projector,
   samples: readonly Point[],
   height = 0,

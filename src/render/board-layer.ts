@@ -97,8 +97,8 @@ interface GridLine {
  * other thing the reduction bought.
  */
 export const visibleRect = (projector: Projector, screen: ScreenSize): WorldRect | null => {
-  const topLeft = projector.unprojectGround({ x: 0, y: 0 });
-  const bottomRight = projector.unprojectGround({ x: screen.width, y: screen.height });
+  const topLeft = projector.unproject({ x: 0, y: 0 });
+  const bottomRight = projector.unproject({ x: screen.width, y: screen.height });
   if (!topLeft || !bottomRight) return null;
 
   // A step of margin, so a line arrives already at full width instead of
@@ -173,7 +173,7 @@ export const renderBoard = (
   board.closePath().fill(PALETTE.field);
 
   // Uniform across the plane, so it is asked once rather than per line.
-  const scale = projector.scaleAt({ x: camera.focusX, y: camera.focusY });
+  const scale = projector.getScaleAt({ x: camera.focusX, y: camera.focusY });
   const minorStrength = ramp(GRID_MINOR_STEP * scale, MINOR_SPACING.hidden, MINOR_SPACING.full);
 
   const lines = [

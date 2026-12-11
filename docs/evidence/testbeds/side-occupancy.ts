@@ -136,7 +136,7 @@ starters().forEach((design) => {
 
 console.log();
 console.log(
-  `at scale ${String(projector.scaleAt({ x: 0, y: 0 }))}, reach ${String(candidateReach(projector, { x: 0, y: 0 }))} world units`,
+  `at scale ${String(projector.getScaleAt({ x: 0, y: 0 }))}, reach ${String(candidateReach(projector, { x: 0, y: 0 }))} world units`,
 );
 console.log(
   `sides ${String(tally.sides)}, of which ${String(tally.carrying)} already carry an edge`,
