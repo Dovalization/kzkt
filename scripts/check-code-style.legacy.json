@@ -271,7 +271,6 @@
       "anchors": 2,
       "declaredBends": 2,
       "findKeptDeclaredBends": 1,
-      "hasDeclaredBends": 1,
       "isHorizontal": 3,
       "via": 2
     },

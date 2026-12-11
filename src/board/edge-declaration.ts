@@ -1,6 +1,6 @@
 import { listDeclaredValues } from "kzkt/simulation/solver";
 
-import { hasDeclaredBends } from "@/board/edge-anchors";
+import { hasWaypoints } from "@/board/edge-anchors";
 
 import type { Edge, EdgeRoute, RetryPolicy } from "kzkt/design/design";
 
@@ -190,7 +190,7 @@ export const buildEdgeDeclarationRows = (
     {
       label: "bends",
       value: bendCount > 0 ? String(bendCount) : "none",
-      isDeclared: hasDeclaredBends(route),
+      isDeclared: hasWaypoints(route),
     },
   ];
 };

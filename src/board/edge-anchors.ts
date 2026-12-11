@@ -45,7 +45,7 @@ export const buildEndpointLookup = (
  * Whether a route carries a bend — one predicate, where there were four spellings, one
  * of them `isFixed`, the word ADR-037 had given to an END.
  */
-export const hasDeclaredBends = (route: EdgeRoute | undefined): boolean =>
+export const hasWaypoints = (route: EdgeRoute | undefined): boolean =>
   (route?.via?.length ?? 0) > 0;
 
 /**
@@ -429,7 +429,7 @@ export function resolveEdgeAttachments(
        */
       stubLengthByEnd.set(
         `${entry.edgeId}:${entry.end}`,
-        hasDeclaredBends(design.routes?.[entry.edgeId])
+        hasWaypoints(design.routes?.[entry.edgeId])
           ? ORTHOGONAL_STUB
           : ORTHOGONAL_STUB + index * STUB_PITCH,
       );
@@ -568,7 +568,7 @@ export function resolveEdgeAttachments(
     ];
   };
 
-  const isBent = (edge: Edge): boolean => hasDeclaredBends(design.routes?.[edge.id]);
+  const isBent = (edge: Edge): boolean => hasWaypoints(design.routes?.[edge.id]);
 
   /*
    * The edges with nowhere else to go, FIRST.
