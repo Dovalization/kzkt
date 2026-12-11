@@ -474,7 +474,7 @@ are not mistaken for oversights.
 
 - ~~**`Provenance` puts a wall-clock timestamp inside the canonical form.**~~ — **fixed
   2026-08-19 by deleting `createdAt`.** Both importers stamped the import's own clock,
-  `canonicalDesignForm` excludes only `layout`, and `solveKey` is built from it — so one
+  `toCanonicalDesignForm` excludes only `layout`, and `solveKey` is built from it — so one
   manifest set imported twice produced two designs that compared as different and missed
   the solve cache, for a reason that was not semantic.
 
