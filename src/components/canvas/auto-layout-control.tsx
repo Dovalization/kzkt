@@ -2,7 +2,7 @@
 
 import { Workflow } from "lucide-react";
 
-import { arrangeCommands } from "@/board/interaction/arrange-commands";
+import { planArrange } from "@/board/interaction/arrange-commands";
 import { resolvePositions } from "@/board/layout";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -49,7 +49,7 @@ export function AutoLayoutControl() {
 
   const layOut = () => {
     const { design, dispatch } = store.getState();
-    const { commands } = arrangeCommands(
+    const { commands } = planArrange(
       design,
       resolvePositions(design),
       design.nodes.map((node) => node.id),

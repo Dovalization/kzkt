@@ -363,10 +363,6 @@
     "src/board/brandes-koepf.ts": {
       "separation": 1
     },
-    "src/board/interaction/arrange-commands.ts": {
-      "arrangeCommands": 1,
-      "inside": 1
-    },
     "src/board/interaction/carry-nodes.ts": {
       "carriedDesign": 1,
       "carriedTo": 1,

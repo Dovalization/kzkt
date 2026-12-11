@@ -35,7 +35,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * ladder, so the second pass computes the positions and the sides the first applied,
  * and `movesTo` and `isSameRoute` skip what is already there.
  */
-export const arrangeCommands = (
+export const planArrange = (
   design: Design,
   positions: ReadonlyMap<string, Point>,
   nodeIds: readonly string[],
@@ -50,15 +50,15 @@ export const arrangeCommands = (
   if (moved.size === 0) return { commands: [], refused };
 
   const within = new Set(nodeIds);
-  const inside = (nodeId: string): boolean => within.has(nodeId);
+  const isArranged = (nodeId: string): boolean => within.has(nodeId);
   const moves = movesTo(design, positions, moved, step);
 
   // What each edge keeps before the board chooses: an interior edge its corridor, a
   // crossing edge its outside end.
   const kept = new Map(
     design.edges.flatMap((edge) => {
-      const isFromInside = inside(edge.from.node);
-      const isToInside = inside(edge.to.node);
+      const isFromInside = isArranged(edge.from.node);
+      const isToInside = isArranged(edge.to.node);
       if (!isFromInside && !isToInside) return [];
       if (isFromInside && isToInside) return [[edge.id, { ...corridors.get(edge.id) }] as const];
 
@@ -92,8 +92,8 @@ export const arrangeCommands = (
 
     const next: EdgeRoute = {
       ...route,
-      ...(inside(edge.from.node) ? { from: { side: attachment.fromSide } } : {}),
-      ...(inside(edge.to.node) ? { to: { side: attachment.toSide } } : {}),
+      ...(isArranged(edge.from.node) ? { from: { side: attachment.fromSide } } : {}),
+      ...(isArranged(edge.to.node) ? { to: { side: attachment.toSide } } : {}),
     };
     const current = design.routes?.[edge.id];
     return current && isSameRoute(current, next)

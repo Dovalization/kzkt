@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 
 import { type AlignEdge, alignNodes, type DistributeAxis, distributeNodes } from "@/board/arrange";
-import { arrangeCommands } from "@/board/interaction/arrange-commands";
+import { planArrange } from "@/board/interaction/arrange-commands";
 import { nodeDragCommands } from "@/board/interaction/drag-nodes";
 import { resolvePositions } from "@/board/layout";
 import { Button } from "@/components/ui/button";
@@ -118,7 +118,7 @@ export function ArrangePanel() {
   const arrange = (): void => {
     const { design } = store.getState();
     const label = "arranged by flow";
-    const { commands, refused } = arrangeCommands(
+    const { commands, refused } = planArrange(
       design,
       resolvePositions(design),
       nodeIds,
