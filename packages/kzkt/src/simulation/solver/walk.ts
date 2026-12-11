@@ -356,7 +356,7 @@ const getServiceTimeMs = (
  * The effective holding time is `threads ÷` the most that closed network
  * serves, which counts the wait for a server inside the threads.
  */
-export const computeHoldingTime = (
+export const getHoldingTime = (
   round: RoundWalk,
   nodeId: string,
   terms: NodeRoundTerms,
@@ -460,13 +460,13 @@ export const getHoldingTimeMeanMs = (
   round: RoundWalk,
   nodeId: string,
   terms: NodeRoundTerms,
-): number => computeHoldingTime(round, nodeId, terms).holdingTimeMeanMs;
+): number => getHoldingTime(round, nodeId, terms).holdingTimeMeanMs;
 
-export const computeEffectiveHoldingTimeMeanMs = (
+export const getEffectiveHoldingTimeMeanMs = (
   round: RoundWalk,
   nodeId: string,
   terms: NodeRoundTerms,
-): number => computeHoldingTime(round, nodeId, terms).effectiveHoldingTimeMeanMs;
+): number => getHoldingTime(round, nodeId, terms).effectiveHoldingTimeMeanMs;
 
 const getNodePoolWaitMeanMs = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): number => {
   const cached = round.poolWaits.get(nodeId);
@@ -485,7 +485,7 @@ const getNodePoolWaitMeanMs = (round: RoundWalk, nodeId: string, terms: NodeRoun
     round.poolWaits.set(nodeId, fullPoolWaitMeanMs);
     return fullPoolWaitMeanMs;
   }
-  const poolWait = computePoolWaitBelowLimit(round, nodeId, terms);
+  const poolWait = getPoolWaitBelowLimit(round, nodeId, terms);
   round.poolWaits.set(nodeId, poolWait.meanMs);
   round.poolWaitP99ByNode.set(nodeId, poolWait.p99Ms);
   return poolWait.meanMs;
@@ -505,7 +505,7 @@ const ZERO_POOL_WAIT: PoolWait = { meanMs: 0, p99Ms: 0 };
  * not above the wait of a full queue. Without that upper limit, a pool just
  * below its limit has a longer p99 than the full pool.
  */
-const computePoolWaitP99Ms = (
+const getPoolWaitP99Ms = (
   meanMs: number,
   poolWaitShare: number,
   fullQueueWaitMs: number,
@@ -526,7 +526,7 @@ const computePoolWaitP99Ms = (
  * arrivals above the limit of its pool. Where its rate comes from its threads,
  * the threads are its servers and the congestion factor charges the whole wait.
  */
-const computePoolWaitBelowLimit = (
+const getPoolWaitBelowLimit = (
   round: RoundWalk,
   nodeId: string,
   terms: NodeRoundTerms,
@@ -534,7 +534,7 @@ const computePoolWaitBelowLimit = (
   const resolved = terms.entry?.resolved;
   if (!resolved || resolved.concurrency <= 0 || terms.threads <= 0) return ZERO_POOL_WAIT;
   if (!canCeilingBind(round.designIndex, nodeId)) return ZERO_POOL_WAIT;
-  const { network } = computeHoldingTime(round, nodeId, terms);
+  const { network } = getHoldingTime(round, nodeId, terms);
   if (!network) return ZERO_POOL_WAIT;
   const replicaCount = terms.threads / resolved.concurrency;
   const replicaServedRps = sumRpsAt(nodeId, round.served) / replicaCount;
@@ -557,7 +557,7 @@ const computePoolWaitBelowLimit = (
   );
   return {
     meanMs,
-    p99Ms: computePoolWaitP99Ms(meanMs, closedNetworkWait.poolWaitShare, fullQueueWaitMs),
+    p99Ms: getPoolWaitP99Ms(meanMs, closedNetworkWait.poolWaitShare, fullQueueWaitMs),
   };
 };
 
@@ -566,7 +566,7 @@ const computePoolWaitBelowLimit = (
  * which is `ln 2 ×` its mean. The p99 is the larger of two sums: the p99 of one
  * part with the mean of the other.
  */
-const computeLatencyWithPoolWait = (
+const getLatencyWithPoolWait = (
   p50Ms: number,
   p99Ms: number,
   poolWait: PoolWait,
@@ -623,7 +623,7 @@ export function walkNode(
     const callWaitP99Ms = seed?.callWaitP99Ms ?? 0;
     const callWaitP50Ms = seed?.callWaitP50Ms ?? 0;
     const inheritedRate = seed?.inheritedErrorRate ?? 0;
-    const latency = computeLatencyWithPoolWait(
+    const latency = getLatencyWithPoolWait(
       nodeP50 + callWaitP50Ms,
       nodeP99 + callWaitP99Ms,
       belowLimitPoolWait,
@@ -657,7 +657,7 @@ export function walkNode(
     segmentId,
     seen,
   );
-  const latency = computeLatencyWithPoolWait(
+  const latency = getLatencyWithPoolWait(
     nodeP50 + callWaitP50Ms,
     nodeP99 + callWaitP99Ms,
     belowLimitPoolWait,

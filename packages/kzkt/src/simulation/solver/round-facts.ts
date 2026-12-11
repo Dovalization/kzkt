@@ -1,10 +1,10 @@
 import { type ClosedNetwork, getPoolWaitMeanMs } from "./closed-network";
 import { getNodeIterationTerms, type NodeRoundTerms } from "./round-terms";
 import {
-  computeEffectiveHoldingTimeMeanMs,
-  computeHoldingTime,
   type CycleSeed,
   type Downstream,
+  getEffectiveHoldingTimeMeanMs,
+  getHoldingTime,
   getHoldingTimeMeanMs,
   getStepWaitMs,
   type RoundWalk,
@@ -79,7 +79,7 @@ export const buildClosedNetworks = (
 ): (ClosedNetwork | undefined)[] => {
   const round = toRoundWalk(designIndex, state);
   return nodeIds.map(
-    (nodeId) => computeHoldingTime(round, nodeId, getNodeIterationTerms(round, nodeId)).network,
+    (nodeId) => getHoldingTime(round, nodeId, getNodeIterationTerms(round, nodeId)).network,
   );
 };
 
@@ -91,7 +91,7 @@ export const listEffectiveHoldingTimeMeanMs = (
 ): number[] => {
   const round = toRoundWalk(designIndex, state);
   return nodeIds.map((nodeId) =>
-    computeEffectiveHoldingTimeMeanMs(round, nodeId, getNodeIterationTerms(round, nodeId)),
+    getEffectiveHoldingTimeMeanMs(round, nodeId, getNodeIterationTerms(round, nodeId)),
   );
 };
 

@@ -384,13 +384,6 @@
       "subjects": 1,
       "when": 1
     },
-    "packages/kzkt/src/simulation/solver/walk.ts": {
-      "computeEffectiveHoldingTimeMeanMs": 1,
-      "computeHoldingTime": 1,
-      "computeLatencyWithPoolWait": 1,
-      "computePoolWaitBelowLimit": 1,
-      "computePoolWaitP99Ms": 1
-    },
     "src/app/api/git/[...path]/route.ts": {
       "refuse": 1
     },
@@ -1172,8 +1165,8 @@
       "solveLevel": 1
     },
     "packages/kzkt/src/simulation/solver/walk.ts": {
-      "computeHoldingTime": 1,
-      "computePoolWaitBelowLimit": 2
+      "getHoldingTime": 1,
+      "getPoolWaitBelowLimit": 2
     },
     "src/board/arrange.ts": {
       "toExtent": 1
