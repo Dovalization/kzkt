@@ -17,11 +17,11 @@ import {
 } from "./ceiling-search";
 import { capacityAt, chargedLoad, servedAt, servedRates } from "./design-index";
 import {
-  edgeAttempts,
   edgeContribution,
   edgeFailureRate,
   edgeRetryBudget,
   getAmplification,
+  getEdgeAttempts,
 } from "./edge";
 import { nextScaleAt, scaledReplicas } from "./node";
 import {
@@ -267,7 +267,11 @@ const edgeAttemptMultiplier = (edge: Edge, segmentId: string, facts: RoundFacts)
     targetFailure,
   );
 
-  return getAmplification(failure, edgeAttempts(edge, segmentId), edgeRetryBudget(edge, segmentId));
+  return getAmplification(
+    failure,
+    getEdgeAttempts(edge, segmentId),
+    edgeRetryBudget(edge, segmentId),
+  );
 };
 
 /** A component with a thread pool of its own, apart from a rate that comes from it. */

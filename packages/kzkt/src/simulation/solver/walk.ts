@@ -11,10 +11,10 @@ import {
   attenuateResidual,
   breakerOpenFraction,
   combineFailures,
-  edgeAttempts,
   edgeFailureRate,
   edgeRetryBudget,
   edgeWaitByQuantile,
+  getEdgeAttempts,
   getEdgeReach,
   getFanoutErrorRate,
   getResidualErrorRate,
@@ -376,7 +376,7 @@ export const computeHoldingTime = (
       seen,
     );
     const refusedShare =
-      slowest && edgeAttempts(slowest.edge, segmentId) <= 1
+      slowest && getEdgeAttempts(slowest.edge, segmentId) <= 1
         ? nodeRoundTerms(round, slowest.edge.to.node).shedRate
         : 0;
     const hold = (ownP50Ms: number, ownP99Ms: number): number => {
@@ -674,7 +674,7 @@ export function walkNode(
         breakerOpenFraction(edge),
         getResidualErrorRate(
           edgeFailure,
-          edgeAttempts(edge, segmentId),
+          getEdgeAttempts(edge, segmentId),
           edgeRetryBudget(edge, segmentId),
         ),
       ),

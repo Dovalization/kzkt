@@ -302,7 +302,7 @@ export function edgeContribution(
 
 // ── What one call across this edge costs ───────────────────────────
 
-export const edgeAttempts = (edge: Edge, segmentId: string): number =>
+export const getEdgeAttempts = (edge: Edge, segmentId: string): number =>
   forSegment<RetryPolicy>(edge.retry, segmentId)?.attempts ?? 1;
 
 /**
@@ -435,7 +435,7 @@ export const edgeWaitByQuantile = (
 ): ((quantile: number) => number) => {
   const { target, failureRate, parallelCalls } = call;
   const timeoutMs = forSegment<number>(edge.timeoutMs, segmentId);
-  const attempts = edgeAttempts(edge, segmentId);
+  const attempts = getEdgeAttempts(edge, segmentId);
   const networkMs = edgeNetworkMs(edge);
   const rejected = breakerOpenFraction(edge);
   const parallel = Math.max(1, parallelCalls);
@@ -630,7 +630,7 @@ const edgeSegmentLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): Edg
           baseRps *
           getAmplification(
             failure,
-            edgeAttempts(edge, segmentId),
+            getEdgeAttempts(edge, segmentId),
             edgeRetryBudget(edge, segmentId),
           ),
         timeoutRate: edgeTimeoutRate(edge, segmentId, target),
