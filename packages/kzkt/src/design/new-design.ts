@@ -110,6 +110,11 @@ export const NewDesign = z.object({
 });
 export type NewDesign = z.infer<typeof NewDesign>;
 
+export interface DesignAndWorkload {
+  design: Design;
+  workload: WorkloadInput;
+}
+
 /**
  * The document AND the workload a new design starts as.
  *
@@ -120,7 +125,7 @@ export type NewDesign = z.infer<typeof NewDesign>;
 export const buildNewDesignFrom = (
   request: NewDesign,
   idFactory: () => string,
-): { design: Design; workload: WorkloadInput } => {
+): DesignAndWorkload => {
   const design = createSeedDesign(idFactory, request.title.trim());
 
   return {
