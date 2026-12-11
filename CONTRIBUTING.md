@@ -39,6 +39,17 @@ pnpm test:stories   # each story in Chromium, with axe
 pnpm test:journeys  # the user journeys in Playwright, against the dev server
 ```
 
+## The hooks
+
+The hooks install with `pnpm install`.
+
+- **Before a commit:** lint-staged, the typecheck and the style check. Then the tests that import
+  a staged `.ts` or `.tsx` file. A commit of Markdown files runs no tests. A commit that changes
+  or deletes any other file runs the whole suite. A registry file, a manifest or a config reaches
+  its tests through no import.
+- **Before a push:** the whole test suite, then the story suite in Chromium. The story suite needs
+  a Playwright browser: `pnpm exec playwright install chromium`.
+
 ## What to read first
 
 - `CLAUDE.md`: the invariants, the layout, and what not to do.

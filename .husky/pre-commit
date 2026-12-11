@@ -1,9 +1,18 @@
-# Fast enough to run every time (~3s total), which is the only way a hook stays
-# on. The full gate — including the build — is `pnpm check`.
+# The checks that a commit can break in a file it does not touch, and the tests related to what
+# it changes. It takes about 30 s, most of it the typecheck. The whole test suite runs before a
+# push, and the full gate, with the build, is `pnpm check`.
 #
 # lint-staged first: it rewrites staged files with eslint --fix and prettier, so
 # the checks below run against what is actually about to be committed.
 pnpm exec lint-staged
+
+# Read here, while git's variables still name the real index. A file that is not code or prose
+# (registry YAML, JSON, the manifest, the lockfile, a config) reaches its tests through no
+# import, and neither does a deleted file, so either one runs the whole suite.
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+deleted=$(git diff --cached --name-only --diff-filter=D)
+staged_code=$(printf '%s\n' "$staged" | grep -E '\.tsx?$' || true)
+staged_other=$(printf '%s\n' "$staged" | grep -vE '\.(tsx?|md)$' | grep -v '^$' || true)
 
 # Whole-project, not per-file. A type error and a broken layer fence are both
 # things a staged file can cause in a file it does not touch.
@@ -13,4 +22,11 @@ pnpm exec lint-staged
 # them. lint-staged above needs them, because it works on the real index.
 env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE pnpm typecheck
 env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE pnpm check:style-rules --quiet
-env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE pnpm test
+
+if [ -n "$staged_other" ] || [ -n "$deleted" ]; then
+  env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE pnpm test
+elif [ -n "$staged_code" ]; then
+  # shellcheck disable=SC2086 # one path per word; no path in this repository has a space
+  env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE pnpm exec vitest related --run \
+    --passWithNoTests --project node --project dom $staged_code
+fi
