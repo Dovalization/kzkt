@@ -43,10 +43,10 @@ export interface EdgeLabel {
 }
 
 /** Padding around the text, in screen pixels, before the plate is drawn. */
-const PLATE_PADDING = { x: 5, y: 2 };
+const PLATE_PADDING_PX = { x: 5, y: 2 };
 
 /** One annotation to the next, in unscaled screen pixels. Clears the plate. */
-const ROW_HEIGHT = TEXT_SIZE.nodeName + PLATE_PADDING.y * 2 + 2;
+const ROW_HEIGHT_PX = TEXT_SIZE.nodeName + PLATE_PADDING_PX.y * 2 + 2;
 
 const build = (): EdgeLabel => ({
   plate: new Graphics(),
@@ -60,7 +60,7 @@ const build = (): EdgeLabel => ({
   }),
 });
 
-const discard = (label: EdgeLabel): void => {
+const destroyEdgeLabel = (label: EdgeLabel): void => {
   // `destroy` detaches from the parent itself, so no `removeChild` beside it.
   label.text.destroy();
   label.plate.destroy();
@@ -106,7 +106,7 @@ export const renderEdgeLabels = (
   [...pool.entries()].forEach(([id, label]) => {
     if (drawn.has(id)) return;
 
-    discard(label);
+    destroyEdgeLabel(label);
     pool.delete(id);
   });
 
@@ -118,14 +118,14 @@ export const renderEdgeLabels = (
     return;
   }
 
-  const lookup = (nodeId: string): EdgeEndpoint | undefined => {
+  const getEndpoint = (nodeId: string): EdgeEndpoint | undefined => {
     const renderable = byId.get(nodeId);
     return renderable
       ? { position: renderable.position, component: renderable.component }
       : undefined;
   };
 
-  const attachments = resolveEdgeAttachments(design, lookup);
+  const attachments = resolveEdgeAttachments(design, getEndpoint);
 
   drawn.forEach(({ text, row, rows, edgeId }, id) => {
     const attachment = attachments.get(edgeId);
@@ -167,17 +167,17 @@ export const renderEdgeLabels = (
      * A stack of two is centred on the apex rather than hung below it, so one
      * annotation and two sit in the same place on the line.
      */
-    const stack = (row - (rows - 1) / 2) * ROW_HEIGHT * scale;
+    const stack = (row - (rows - 1) / 2) * ROW_HEIGHT_PX * scale;
 
     label.text.position.set(screen.x, screen.y + stack);
 
     label.plate
       .clear()
       .roundRect(
-        label.text.x - label.text.width / 2 - PLATE_PADDING.x,
-        label.text.y - label.text.height / 2 - PLATE_PADDING.y,
-        label.text.width + PLATE_PADDING.x * 2,
-        label.text.height + PLATE_PADDING.y * 2,
+        label.text.x - label.text.width / 2 - PLATE_PADDING_PX.x,
+        label.text.y - label.text.height / 2 - PLATE_PADDING_PX.y,
+        label.text.width + PLATE_PADDING_PX.x * 2,
+        label.text.height + PLATE_PADDING_PX.y * 2,
         3,
       )
       .fill({ color: PALETTE.field, alpha: 0.85 });

@@ -601,10 +601,6 @@
       "nodeStage": 1,
       "update": 1
     },
-    "src/render/edge-labels.ts": {
-      "discard": 1,
-      "lookup": 1
-    },
     "src/render/edge-layer.ts": {
       "amplificationRamp": 1,
       "barb": 1,
