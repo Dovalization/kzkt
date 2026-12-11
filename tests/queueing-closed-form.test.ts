@@ -1,10 +1,10 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import {
+  getNodeStretchFactor,
+  getServiceVariability,
+  getStretchFactor,
   hasMeasuredServiceTime,
-  nodeStretchRatio,
-  parallelQueueingFactor,
   resolveCapacity,
-  serviceTimeVariability,
 } from "kzkt/simulation/solver";
 import { describe, expect, it } from "vitest";
 
@@ -105,26 +105,21 @@ describe("the closed form generalises the one it replaces", () => {
      * current model gets right.
      */
     [0, 0.25, 0.5, 0.7, 0.9, 0.95].forEach((utilisation) => {
-      expect(parallelQueueingFactor(1, utilisation, EXPONENTIAL)).toBeCloseTo(
-        1 / (1 - utilisation),
-        10,
-      );
+      expect(getStretchFactor(1, utilisation, EXPONENTIAL)).toBeCloseTo(1 / (1 - utilisation), 10);
     });
   });
 
   it("clamps at the same ceiling, so neither model draws an infinity", () => {
-    expect(parallelQueueingFactor(1, 1, EXPONENTIAL)).toBeCloseTo(1 / (1 - 0.985), 6);
-    expect(parallelQueueingFactor(1, 50, EXPONENTIAL)).toBe(
-      parallelQueueingFactor(1, 1, EXPONENTIAL),
-    );
+    expect(getStretchFactor(1, 1, EXPONENTIAL)).toBeCloseTo(1 / (1 - 0.985), 6);
+    expect(getStretchFactor(1, 50, EXPONENTIAL)).toBe(getStretchFactor(1, 1, EXPONENTIAL));
   });
 
   it("survives a parallelism the registry actually declares", () => {
     // `cache.cdn` implies 200. The textbook Erlang-C divides by `200!`, which
     // is `Infinity` in a double and makes the whole expression `NaN` — so this
     // is a real component's number, not a boundary probe.
-    expect(parallelQueueingFactor(200, 0.9, EXPONENTIAL)).toBeGreaterThan(1);
-    expect(parallelQueueingFactor(200, 0.9, EXPONENTIAL)).toBeLessThan(1.05);
+    expect(getStretchFactor(200, 0.9, EXPONENTIAL)).toBeGreaterThan(1);
+    expect(getStretchFactor(200, 0.9, EXPONENTIAL)).toBeLessThan(1.05);
   });
 });
 
@@ -167,7 +162,7 @@ describe("the closed form against a queue that ran", () => {
         random,
         requests,
       );
-      const predicted = parallelQueueingFactor(parallelServers, utilisation, EXPONENTIAL);
+      const predicted = getStretchFactor(parallelServers, utilisation, EXPONENTIAL);
 
       expect(Math.abs(simulated / predicted - 1)).toBeLessThan(tolerance);
     });
@@ -183,9 +178,7 @@ describe("the closed form against a queue that ran", () => {
     const random = seededRandom(99);
     const simulated = simulatedInflation(36, 0.9, exponentialService(random), random, 150_000);
 
-    expect(Math.abs(simulated / parallelQueueingFactor(36, 0.9, EXPONENTIAL) - 1)).toBeLessThan(
-      0.12,
-    );
+    expect(Math.abs(simulated / getStretchFactor(36, 0.9, EXPONENTIAL) - 1)).toBeLessThan(0.12);
     expect(Math.abs(simulated / (1 / (1 - 0.9)) - 1)).toBeGreaterThan(0.8);
   });
 });
@@ -198,17 +191,17 @@ describe("what this changes, stated as a test rather than as prose", () => {
      * agreed everywhere would be a no-op. This one agrees exactly at c=1 and
      * diverges by roughly ten times at the parallelism the registry implies.
      */
-    expect(parallelQueueingFactor(1, 0.9, EXPONENTIAL)).toBeCloseTo(10, 6);
-    expect(parallelQueueingFactor(36, 0.9, EXPONENTIAL)).toBeLessThan(1.2);
-    expect(parallelQueueingFactor(15, 0.9, EXPONENTIAL)).toBeLessThan(1.5);
+    expect(getStretchFactor(1, 0.9, EXPONENTIAL)).toBeCloseTo(10, 6);
+    expect(getStretchFactor(36, 0.9, EXPONENTIAL)).toBeLessThan(1.2);
+    expect(getStretchFactor(15, 0.9, EXPONENTIAL)).toBeLessThan(1.5);
   });
 
   it("is monotonic in load and decreasing in parallelism", () => {
     // Neither is guaranteed by the algebra at a glance, and both are what makes
     // the number legible on a board: more traffic never helps, more servers
     // never hurt.
-    const rising = [0.3, 0.5, 0.7, 0.9].map((each) => parallelQueueingFactor(8, each, EXPONENTIAL));
-    const falling = [1, 4, 16, 64].map((each) => parallelQueueingFactor(each, 0.8, EXPONENTIAL));
+    const rising = [0.3, 0.5, 0.7, 0.9].map((each) => getStretchFactor(8, each, EXPONENTIAL));
+    const falling = [1, 4, 16, 64].map((each) => getStretchFactor(each, 0.8, EXPONENTIAL));
 
     expect(rising).toEqual([...rising].sort((left, right) => left - right));
     expect(falling).toEqual([...falling].sort((left, right) => right - left));
@@ -238,9 +231,9 @@ describe("the variability term, which is what Erlang-C alone gets wrong", () => 
   it("derives `Cs²` from the pair the registry declares, once it is measured", () => {
     // An app server states p50 1.6 / p99 6 — a ratio of 3.75, which is LESS
     // variable than exponential, not more.
-    expect(serviceTimeVariability({ p50: 1.6, p99: 6 }, MEASURED)).toBeCloseTo(0.381, 3);
+    expect(getServiceVariability({ p50: 1.6, p99: 6 }, MEASURED)).toBeCloseTo(0.381, 3);
     // Deterministic service: no spread, no variability, and M/D/1 falls out.
-    expect(serviceTimeVariability({ p50: 10, p99: 10 }, MEASURED)).toBe(0);
+    expect(getServiceVariability({ p50: 10, p99: 10 }, MEASURED)).toBe(0);
   });
 
   it("refuses to go below exponential on a tail nobody measured", () => {
@@ -254,8 +247,8 @@ describe("the variability term, which is what Erlang-C alone gets wrong", () => 
      */
     const tight = { p50: 1.6, p99: 6 };
 
-    expect(serviceTimeVariability(tight, ASSUMED)).toBe(1);
-    expect(serviceTimeVariability(tight, MEASURED)).toBeLessThan(1);
+    expect(getServiceVariability(tight, ASSUMED)).toBe(1);
+    expect(getServiceVariability(tight, MEASURED)).toBeLessThan(1);
   });
 
   it("never gates the pessimistic direction, whatever the tier", () => {
@@ -264,8 +257,8 @@ describe("the variability term, which is what Erlang-C alone gets wrong", () => 
     // that is the direction this project accepts being wrong in.
     const fat = { p50: 1, p99: 20 };
 
-    expect(serviceTimeVariability(fat, ASSUMED)).toBeGreaterThan(2);
-    expect(serviceTimeVariability(fat, ASSUMED)).toBe(serviceTimeVariability(fat, MEASURED));
+    expect(getServiceVariability(fat, ASSUMED)).toBeGreaterThan(2);
+    expect(getServiceVariability(fat, ASSUMED)).toBe(getServiceVariability(fat, MEASURED));
   });
 
   it("reduces to M/D/1 when service does not vary", () => {
@@ -275,9 +268,9 @@ describe("the variability term, which is what Erlang-C alone gets wrong", () => 
      * makes the formula worth having over Erlang-C, and it is exact.
      */
     [0.5, 0.7, 0.9].forEach((utilisation) => {
-      const exponential = parallelQueueingFactor(1, utilisation, 1) - 1;
+      const exponential = getStretchFactor(1, utilisation, 1) - 1;
 
-      expect(parallelQueueingFactor(1, utilisation, 0) - 1).toBeCloseTo(exponential / 2, 10);
+      expect(getStretchFactor(1, utilisation, 0) - 1).toBeCloseTo(exponential / 2, 10);
     });
   });
 
@@ -285,9 +278,9 @@ describe("the variability term, which is what Erlang-C alone gets wrong", () => 
     const random = seededRandom(11);
     const simulated = simulatedInflation(1, 0.9, () => MEAN_SERVICE_MS, random, 400_000);
 
-    expect(Math.abs(simulated / parallelQueueingFactor(1, 0.9, 0) - 1)).toBeLessThan(0.05);
+    expect(Math.abs(simulated / getStretchFactor(1, 0.9, 0) - 1)).toBeLessThan(0.05);
     // The mutation guard: Erlang-C alone cannot pass this row.
-    expect(simulated / parallelQueueingFactor(1, 0.9, EXPONENTIAL)).toBeLessThan(0.7);
+    expect(simulated / getStretchFactor(1, 0.9, EXPONENTIAL)).toBeLessThan(0.7);
   });
 
   it("predicts a heavy tail, where Erlang-C is 56% LOW", () => {
@@ -300,10 +293,10 @@ describe("the variability term, which is what Erlang-C alone gets wrong", () => 
     const service = lognormalService(20, random);
     const simulated = simulatedInflation(1, 0.9, service.draw, random, 400_000);
 
-    expect(
-      Math.abs(simulated / parallelQueueingFactor(1, 0.9, service.variability) - 1),
-    ).toBeLessThan(0.15);
-    expect(simulated / parallelQueueingFactor(1, 0.9, EXPONENTIAL)).toBeGreaterThan(1.8);
+    expect(Math.abs(simulated / getStretchFactor(1, 0.9, service.variability) - 1)).toBeLessThan(
+      0.15,
+    );
+    expect(simulated / getStretchFactor(1, 0.9, EXPONENTIAL)).toBeGreaterThan(1.8);
   });
 
   it("predicts a realistic app server at the parallelism it implies", () => {
@@ -312,9 +305,9 @@ describe("the variability term, which is what Erlang-C alone gets wrong", () => 
     const service = lognormalService(3.75, random);
     const simulated = simulatedInflation(36, 0.9, service.draw, random, 200_000);
 
-    expect(
-      Math.abs(simulated / parallelQueueingFactor(36, 0.9, service.variability) - 1),
-    ).toBeLessThan(0.06);
+    expect(Math.abs(simulated / getStretchFactor(36, 0.9, service.variability) - 1)).toBeLessThan(
+      0.06,
+    );
   });
 });
 
@@ -336,7 +329,7 @@ describe("what the gate does to the corpus as it stands", () => {
       if (!serviceTimeMs) return false;
       const measured = hasMeasuredServiceTime({}, component);
 
-      return serviceTimeVariability(serviceTimeMs, measured) !== 1;
+      return getServiceVariability(serviceTimeMs, measured) !== 1;
     });
 
     expect(measured).toEqual([]);
@@ -413,13 +406,13 @@ describe("the share of service time that actually queues", () => {
 
     undamped.forEach((componentId) => {
       const capacity = capacityOf(componentId);
-      const direct = parallelQueueingFactor(
+      const direct = getStretchFactor(
         capacity.parallelServers,
         0.9,
-        serviceTimeVariability(capacity.serviceTimeMs, false),
+        getServiceVariability(capacity.serviceTimeMs, false),
       );
 
-      expect(nodeStretchRatio(capacity, 0.9, false)).toBeCloseTo(direct, 10);
+      expect(getNodeStretchFactor(capacity, 0.9, false)).toBeCloseTo(direct, 10);
     });
   });
 
@@ -433,16 +426,16 @@ describe("the share of service time that actually queues", () => {
      * own: treating the whole millisecond as single-server says 10×, treating
      * it as 50-way parallel says it never queues.
      */
-    const redis = nodeStretchRatio(capacityOf("cache.redis"), 0.9, false);
+    const redis = getNodeStretchFactor(capacityOf("cache.redis"), 0.9, false);
 
     expect(redis).toBeCloseTo(1.18, 2);
-    expect(redis).toBeGreaterThan(parallelQueueingFactor(50, 0.9, 1));
+    expect(redis).toBeGreaterThan(getStretchFactor(50, 0.9, 1));
     expect(redis).toBeLessThan(1 / (1 - 0.9));
   });
 
   it("moves the key-value store with the cache, because it is the same engine", () => {
-    expect(nodeStretchRatio(capacityOf("storage.keyvalue"), 0.9, false)).toBeCloseTo(
-      nodeStretchRatio(capacityOf("cache.redis"), 0.9, false),
+    expect(getNodeStretchFactor(capacityOf("storage.keyvalue"), 0.9, false)).toBeCloseTo(
+      getNodeStretchFactor(capacityOf("cache.redis"), 0.9, false),
       10,
     );
   });
@@ -464,15 +457,15 @@ describe("the share of service time that actually queues", () => {
       serviceTimeMs: { p50: 1, p99: 4 },
       parallelServers: 1,
     };
-    const singleServer = parallelQueueingFactor(
+    const singleServer = getStretchFactor(
       1,
       0.9,
-      serviceTimeVariability(undercut.serviceTimeMs, false),
+      getServiceVariability(undercut.serviceTimeMs, false),
     );
 
     // 0.1 in flight against 1 declared server: the share is 10 before clamping.
-    expect(nodeStretchRatio(undercut, 0.9, false)).toBeCloseTo(singleServer, 10);
-    expect(nodeStretchRatio(undercut, 0.9, false)).toBeLessThanOrEqual(singleServer);
+    expect(getNodeStretchFactor(undercut, 0.9, false)).toBeCloseTo(singleServer, 10);
+    expect(getNodeStretchFactor(undercut, 0.9, false)).toBeLessThanOrEqual(singleServer);
   });
 
   it("matches a queue that ran, with the uncontended part added back", () => {
@@ -506,6 +499,6 @@ describe("the share of service time that actually queues", () => {
       parallelServers: 1,
     };
 
-    expect(Math.abs(nodeStretchRatio(capacity, 0.9, false) / composite - 1)).toBeLessThan(0.12);
+    expect(Math.abs(getNodeStretchFactor(capacity, 0.9, false) / composite - 1)).toBeLessThan(0.12);
   });
 });

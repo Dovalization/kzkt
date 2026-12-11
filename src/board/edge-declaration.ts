@@ -1,4 +1,4 @@
-import { declaredValues } from "kzkt/simulation/solver";
+import { listDeclaredValues } from "kzkt/simulation/solver";
 
 import { hasBend } from "@/board/edge-anchors";
 
@@ -97,10 +97,10 @@ export const edgeDeclarationRows = (
   edge: Edge,
   route: EdgeRoute | undefined,
 ): EdgeDeclarationRow[] => {
-  const fanout = declaredValues<number>(edge.fanout);
-  const share = declaredValues<number>(edge.share);
-  const attempts = declaredValues<RetryPolicy>(edge.retry).map((policy) => policy.attempts);
-  const timeouts = declaredValues<number>(edge.timeoutMs);
+  const fanout = listDeclaredValues<number>(edge.fanout);
+  const share = listDeclaredValues<number>(edge.share);
+  const attempts = listDeclaredValues<RetryPolicy>(edge.retry).map((policy) => policy.attempts);
+  const timeouts = listDeclaredValues<number>(edge.timeoutMs);
   const breaker = edge.circuitBreaker;
   const hasRetries = attempts.some((value) => value > 1);
   const hasFanOut = fanout.some((value) => value !== 1);

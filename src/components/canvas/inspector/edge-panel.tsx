@@ -2,7 +2,12 @@
 
 import { clampToBounds, EDGE_BOUNDS } from "kzkt/design/edge-bounds";
 import { withoutEntries } from "kzkt/design/provenance";
-import { forSegment, forSegmentOr, mergeBySegment, toModelLimits } from "kzkt/simulation/solver";
+import {
+  getRequestClassValue,
+  getRequestClassValueOr,
+  mergeBySegment,
+  toModelLimits,
+} from "kzkt/simulation/solver";
 import { ArrowLeftRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -193,7 +198,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   };
 
   const setAttempts = (segmentId: string, attempts: number) => {
-    const current = forSegment<RetryPolicy>(edge.retry, segmentId);
+    const current = getRequestClassValue<RetryPolicy>(edge.retry, segmentId);
     const retry = mergeBySegment<RetryPolicy>(
       edge.retry,
       segmentId,
@@ -211,7 +216,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
    * the day a second caller appears.
    */
   const setRetryBudget = (segmentId: string, percentOfBaseLoad: number | undefined) => {
-    const current = forSegment<RetryPolicy>(edge.retry, segmentId);
+    const current = getRequestClassValue<RetryPolicy>(edge.retry, segmentId);
     const attempts = current?.attempts ?? 1;
     const policy: RetryPolicy =
       percentOfBaseLoad === undefined
@@ -270,7 +275,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       min: EDGE_BOUNDS.fanout.min,
       max: EDGE_BOUNDS.fanout.max,
       hint: "Downstream calls per inbound request. 1 is pass-through.",
-      read: (segmentId) => forSegmentOr<number>(edge.fanout, segmentId, 1),
+      read: (segmentId) => getRequestClassValueOr<number>(edge.fanout, segmentId, 1),
       onValueChange: (segmentId, raw) => {
         const fanout = clampToBounds(Number(raw), EDGE_BOUNDS.fanout);
         if (fanout !== undefined) setFanout(segmentId, fanout);
@@ -295,7 +300,8 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       min: 0,
       step: 0.01,
       hint: "Fraction of the caller's traffic taking this path. 100 is all of it.",
-      read: (segmentId) => Math.round(forSegmentOr<number>(edge.share, segmentId, 1) * 10000) / 100,
+      read: (segmentId) =>
+        Math.round(getRequestClassValueOr<number>(edge.share, segmentId, 1) * 10000) / 100,
       onValueChange: (segmentId, raw) => {
         setShare(segmentId, Number(raw));
       },
@@ -306,7 +312,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       max: EDGE_BOUNDS.attempts.max,
       hint: "1 is no retry. Bounds how far a failure can amplify load.",
       read: (segmentId) =>
-        forSegmentOr<RetryPolicy>(edge.retry, segmentId, { attempts: 1 }).attempts,
+        getRequestClassValueOr<RetryPolicy>(edge.retry, segmentId, { attempts: 1 }).attempts,
       onValueChange: (segmentId, raw) => {
         const attempts = clampToBounds(Number(raw), EDGE_BOUNDS.attempts);
         if (attempts !== undefined) setAttempts(segmentId, attempts);
@@ -331,7 +337,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       placeholder: "none",
       hint: "The most extra load retries may add. 10 means this edge never carries more than 1.1× what it would with none.",
       read: (segmentId) => {
-        const budget = forSegment<RetryPolicy>(edge.retry, segmentId)?.budget;
+        const budget = getRequestClassValue<RetryPolicy>(edge.retry, segmentId)?.budget;
         return budget === undefined ? "" : Math.round(budget * 10000) / 100;
       },
       onValueChange: (segmentId, raw) => {
@@ -343,7 +349,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       min: 0,
       placeholder: "none",
       hint: "Empty means the caller waits forever. Lowers p99, raises error rate.",
-      read: (segmentId) => forSegment<number>(edge.timeoutMs, segmentId) ?? "",
+      read: (segmentId) => getRequestClassValue<number>(edge.timeoutMs, segmentId) ?? "",
       onValueChange: (segmentId, raw) => {
         setTimeoutMs(segmentId, parseTimeoutMs(raw));
       },
