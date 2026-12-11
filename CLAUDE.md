@@ -263,8 +263,8 @@ disagreement, it's rework.
     the OAuth round trip — and Phase 26 had already deleted it, in the commit called
     _an attempt dies with the tab_. A scenario attempt is a file in a scratch
     repository now (`src/scenario/storage/attempt.ts`). `sessionStorage` came back at
-    Phase 70 for a visitor's work (`src/design/storage/unsaved.ts`, ADR-046), under the test
-    below rather than as an exception to it, and goes again at Phase 72 (ADR-047).
+    Phase 70 for a visitor's work (ADR-046), under the test below rather than as an
+    exception to it, and went again at Phase 72 (ADR-047).
 
     The carve-out stays written down because the TEST is what matters, not its
     examples — and non-Design UI state still uses it freely: which panel is open, the
@@ -467,7 +467,6 @@ src/                                               ← the app
   board/         projection camera picking layout *-geometry node-* edge-marks
                  interaction/  store.ts            ← impure: DOM, zustand
   design/        store.ts reconcile.ts             ← impure: zustand — the document's client state
-                 storage/     unsaved               ← impure: a visitor's designs in the tab's sessionStorage
   simulation/    cache.ts                          ← impure: memoises solves
   git-provider/  the port — identity config port repository rate-limit
                  install provenance starter design-path commit-message
