@@ -47,7 +47,6 @@ params:
     min: 100
     max: 500000
     step: 100
-    sliderScale: log
     default: 50000
     affects: [concurrency]
     help: How many connections one replica holds at once. Usually bound by memory, at 20–50 KB each.
@@ -59,7 +58,6 @@ params:
     min: 1000
     max: 86400000
     step: 1000
-    sliderScale: log
     default: 900000
     affects: [serviceTimeP50Ms]
     help: How long a connection stays open. With the ceiling above, this is what sets the join rate.
@@ -71,7 +69,6 @@ params:
     min: 1000
     max: 86400000
     step: 1000
-    sliderScale: log
     default: 900000
     affects: [serviceTimeP99Ms]
     help: >-

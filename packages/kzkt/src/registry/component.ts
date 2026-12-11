@@ -128,8 +128,6 @@ export const Param = z.discriminatedUnion("kind", [
     min: z.number(),
     max: z.number(),
     step: z.number().optional(),
-    /** Log scale for things like shard count that span orders of magnitude. */
-    sliderScale: z.enum(["linear", "log"]).optional(),
     default: z.number(),
   }),
   z.object({

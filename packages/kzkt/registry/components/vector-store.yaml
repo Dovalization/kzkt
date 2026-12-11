@@ -40,7 +40,6 @@ params:
     min: 1
     max: 1024
     step: 1
-    sliderScale: log
     default: 4
     affects: [shardCount]
     help: >-
@@ -69,7 +68,6 @@ params:
     min: 1
     max: 10000000
     step: 1
-    sliderScale: log
     default: 1500
     affects: [rpsPerReplica]
     help: >-
