@@ -6,6 +6,7 @@ import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { buildCommitMessage, buildDraftCommitMessage } from "@/git-provider/commit-message";
+import { toBranchName } from "@/git-provider/commit-message";
 import { toDesignPathFromTitle, toFileName } from "@/git-provider/design-path";
 
 /**
@@ -73,6 +74,14 @@ describe("what a design becomes on the way into a commit", () => {
     expect(toFileName("決済")).toBe("design");
     expect(toFileName("")).toBe("design");
     expect(toFileName("---")).toBe("design");
+  });
+
+  /* The cut came after the trim, so a separator at character 60 stayed on the end. */
+  it("never ends a name in a hyphen when the title is cut", () => {
+    const longTitle = `${"a".repeat(59)} b`;
+
+    expect(toFileName(longTitle)).toBe("a".repeat(59));
+    expect(toBranchName(longTitle)).toBe("a".repeat(59));
   });
 
   it("round-trips a name through a path, which is what lets a URL carry one", () => {
