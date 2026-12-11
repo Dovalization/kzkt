@@ -35,16 +35,18 @@ export type DistributeAxis = "horizontal" | "vertical";
  * every card here is, so it would have gone unnoticed until the first time one
  * was not.
  */
-const toExtent = (edge: Alignment): number =>
-  edge === "right" || edge === "left" || edge === "centreX" ? CARD_SIZE.width : CARD_SIZE.height;
+const toExtent = (alignment: Alignment): number =>
+  alignment === "right" || alignment === "left" || alignment === "centreX"
+    ? CARD_SIZE.width
+    : CARD_SIZE.height;
 
-const isHorizontal = (edge: Alignment): boolean =>
-  edge === "left" || edge === "centreX" || edge === "right";
+const isHorizontal = (alignment: Alignment): boolean =>
+  alignment === "left" || alignment === "centreX" || alignment === "right";
 
 export function alignNodes(
   positions: ReadonlyMap<string, Point>,
   nodeIds: readonly string[],
-  edge: Alignment,
+  alignment: Alignment,
 ): Map<string, Point> {
   const placed = nodeIds.flatMap((id) => {
     const at = positions.get(id);
@@ -52,14 +54,14 @@ export function alignNodes(
   });
   if (placed.length < 2) return new Map();
 
-  const extent = toExtent(edge);
-  const getAlongCoordinate = (at: Point): number => (isHorizontal(edge) ? at.x : at.y);
+  const extent = toExtent(alignment);
+  const getAlongCoordinate = (at: Point): number => (isHorizontal(alignment) ? at.x : at.y);
   const values = placed.map(({ at }) => getAlongCoordinate(at));
 
   const target =
-    edge === "left" || edge === "top"
+    alignment === "left" || alignment === "top"
       ? Math.min(...values)
-      : edge === "right" || edge === "bottom"
+      : alignment === "right" || alignment === "bottom"
         ? Math.max(...values.map((value) => value + extent)) - extent
         : // The centreline of the whole selection, so nothing drifts toward
           // whichever node happened to be first.
@@ -69,7 +71,7 @@ export function alignNodes(
   return new Map(
     placed.map(({ id, at }) => [
       id,
-      isHorizontal(edge) ? { x: target, y: at.y } : { x: at.x, y: target },
+      isHorizontal(alignment) ? { x: target, y: at.y } : { x: at.x, y: target },
     ]),
   );
 }
@@ -197,7 +199,9 @@ export function buildFlowArrangement(
   const subgraph: Design = {
     ...design,
     nodes: design.nodes.filter((node) => within.has(node.id)),
-    edges: design.edges.filter((edge) => within.has(edge.from.node) && within.has(edge.to.node)),
+    edges: design.edges.filter(
+      (alignment) => within.has(alignment.from.node) && within.has(alignment.to.node),
+    ),
   };
 
   const laid = buildLayeredLayout(subgraph, { step });
