@@ -1880,26 +1880,7 @@ function commentPathFindings(
 }
 
 /**
- * Prepositions that dangle when they TRAIL a name.
- *
- * Leading, a preposition announces a conversion and reads as an idiom every
- * TypeScript codebase knows: `toDesignDocument`, `fromDesignDocument`. Trailing,
- * it promises a noun that never arrives — `toCapacity` what, `reasonFor` what
- * — so the reader has to open the signature to finish the sentence, which is
- * the thing a name is supposed to save them. `code-style.md`, "Finish The Name".
- *
- * **Only three, and the omissions were measured rather than guessed.** `In`, `By`
- * and `To` trail phrasal VERBS far more often than they dangle — `signIn`,
- * `writableBy`, `yieldsTo`. `At` was in the list for one run and came out: it
- * trails the universal timestamp convention (`updatedAt`, `resetAt`,
- * `lastFrameAt`) and spatial queries that read perfectly well (`depthAt(point)`,
- * `unprojectAt`), so it was 15 findings of pure noise. A rule that cries wolf is
- * a rule nobody keeps.
- */
-const TRAILING_PREPOSITIONS = ["Of", "For", "From"] as const;
-
-/**
- * The same words standing alone — a preposition with no head noun at all.
+ * A preposition standing alone, with no head noun at all.
  *
  * Only these two. `from`/`to` name an edge's endpoints, an email's recipient and
  * a gradient's stops; `at` names a point. All are correct English and none is a
@@ -1907,14 +1888,11 @@ const TRAILING_PREPOSITIONS = ["Of", "For", "From"] as const;
  */
 const BARE_PREPOSITIONS = new Set(["of", "for"]);
 
-/** Heads that make a trailing preposition part of a sentence rather than a promise. */
-const LEADING_VERBS = ["create", "new", "make", "build", "read", "write", "add", "remove"];
-
 /**
  * Abbreviations this codebase does not use, and a regression guard rather than a
- * backlog: every one is at zero occurrences today. `Props`, `Ref` and `Config`
- * are deliberately absent — settled as blessed, being either React's own
- * vocabulary or near-universal.
+ * backlog: every one is at zero occurrences today. `Props`, `Ref`, `Config` and
+ * `Pct` are deliberately absent — settled as blessed, being either React's own
+ * vocabulary or near-universal, and `Pct` for a percent on 2026-12-10.
  */
 const BANNED_ABBREVIATIONS = [
   "Repo",
@@ -1997,7 +1975,7 @@ function namingFindings(file: SourceFile): Finding[] {
           ruleId: "CS014",
           severity: "error" as const,
           ...at,
-          message: `\`${name}\` abbreviates \`${abbreviation}\`. This codebase spells words out — only HTTP, API, URL, id, Props, Ref and Config are taken as universal.`,
+          message: `\`${name}\` abbreviates \`${abbreviation}\`. This codebase spells words out — only HTTP, API, URL, id, Props, Ref, Config and Pct are taken as universal.`,
           context: { name, abbreviation },
         }),
       ];
@@ -2024,34 +2002,6 @@ function namingFindings(file: SourceFile): Finding[] {
           ...at,
           message: `\`${name}\` is a preposition with no head noun at all. Nothing can complete it.`,
           context: { name },
-        }),
-      ];
-    }
-
-    /*
-     * A VERB-led name is a sentence, not a dangle.
-     *
-     * `createDesignFrom(manifests)` reads "create a design from these" — the
-     * preposition trails a verb phrase and the phrase is complete. Same reason
-     * `In`, `By` and `To` are outside the list entirely: they trail phrasal
-     * verbs far more often than they dangle. A NOUN head is what makes a
-     * trailing preposition promise something, which is why `capacityFrom` was
-     * caught and this is not.
-     */
-    if (LEADING_VERBS.some((verb) => name.startsWith(verb))) return [];
-
-    const trailing = TRAILING_PREPOSITIONS.find((each) =>
-      new RegExp(`[a-z0-9]${each}$`).test(name),
-    );
-    if (trailing !== undefined) {
-      const head = name.replace(new RegExp(`${trailing}$`), "");
-      return [
-        finding({
-          ruleId: "CS014",
-          severity: "warn" as const,
-          ...at,
-          message: `\`${name}\` trails a preposition, so it promises a noun it never names. A preposition may LEAD — \`to${head[0]?.toUpperCase()}${head.slice(1)}\` for a conversion — never trail.`,
-          context: { name, preposition: trailing },
         }),
       ];
     }
@@ -2953,8 +2903,7 @@ const codeShapeRules: Rule[] = [
   {
     id: "CS014",
     family: "CS",
-    description:
-      "Names finish themselves: no trailing prepositions, abbreviations or mechanism words.",
+    description: "Names finish themselves: no bare preposition, abbreviation or mechanism word.",
     run: ({ sourceFiles }) => sourceFiles.flatMap(namingFindings),
   },
   {

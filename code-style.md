@@ -169,19 +169,24 @@ So a conversion leads with `to` or `from`, and each other function leads with a 
 are React's own vocabulary or near-universal. `Pct` is a percent, from 2026-12-10. Everything else is spelled
 out.
 
-**CS014 enforces the mechanical half, and the backlog is cleared.** Trailing `Of`/`For`/`From`
-and bare `of`/`for` at **warn** — 133 findings when the rule landed, zero now; banned abbreviations and
-mechanism words at **error**, because both are at zero and the rule is a regression guard
-rather than a backlog. `In`, `By`, `To` and `At` are deliberately outside it: they trail
-phrasal verbs (`signIn`, `writableBy`), the universal timestamp convention (`updatedAt`,
-`resetAt`) and spatial queries that read perfectly (`depthAt(point)`). `At` was in for one
-run and produced fifteen findings of pure noise.
+**CS014 enforces the mechanical half, and the backlog is cleared.** A bare `of` or `for` is a
+**warn**. Banned abbreviations and mechanism words are an **error**, because both are at zero and
+the rule is a regression guard rather than a backlog.
+
+From 2026-08-25 to 2026-12-10, CS014 also warned on a trailing `Of`, `For` or `From`. It had 133
+findings when it landed, and zero when the product owner removed it. A function name that does
+not lead with a verb now fails CS018. What is left is a review question: is the noun of the
+preposition the first argument?
+
+The warning left out `In`, `By`, `To` and `At`. They trail phrasal
+verbs (`signIn`, `writableBy`), the timestamp convention (`updatedAt`, `resetAt`) and spatial
+queries (`depthAt(point)`). `At` was in for one run and produced fifteen findings of pure noise.
 
 **Three more exemptions, each measured rather than assumed.** A DATA field is exempt and a
 field holding a FUNCTION is not — `migratedFrom: number` shows its type where it is
 declared, while `Figure.of` was a call in a field's clothing and the worst name the rule
 found. A VERB-led head makes a sentence rather than a promise, which is why
-`createDesignFrom(manifests)` survives and `capacityFrom(spec)` did not. An earlier version
+`createDesignFrom(manifests)` survived and `capacityFrom(spec)` did not. That exemption is now the rule. An earlier version
 keyed the first on "-ed" and let `servedFrom` through, which is what keying on grammar
 instead of on the thing itself buys you. **A rule that cries wolf is a rule nobody
 keeps**, which is why the omissions were measured rather than guessed.

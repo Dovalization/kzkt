@@ -647,10 +647,13 @@ export interface CliConfig {
 export function repositories(): string[] {
   return [];
 }
+export function formatPct(share: number): string {
+  return String(share);
+}
 `,
     );
 
-    // `Props`, `Ref` and `Config` are settled as universal. `repositories`
+    // `Props`, `Ref`, `Config` and `Pct` are settled as universal. `repositories`
     // contains no `Repo` segment — the boundary is what stops that firing.
     expect(findingsAt(repoRoot, "CS014")).toEqual([]);
   });
@@ -661,12 +664,9 @@ export function repositories(): string[] {
       repoRoot,
       "src/design/bad.ts",
       `
-// Deliberately a bad name. A repo-wide rename swept this fixture once, which
+// Deliberately bad names. A repo-wide rename swept this fixture once, which
 // is its own small lesson: the file that proves a rule catches something has
 // to contain the thing being caught.
-export function capacityFrom(spec: string): string {
-  return spec;
-}
 export interface Holder {
   of: (state: string) => string;
 }
@@ -678,9 +678,26 @@ export function materialiseDesign(): void {}
     );
 
     const ids = findingsAt(repoRoot, "CS014").map((each) => each.context?.name);
-    expect(ids).toEqual(
-      expect.arrayContaining(["capacityFrom", "of", "RepoSummary", "materialiseDesign"]),
+    expect(ids).toEqual(expect.arrayContaining(["of", "RepoSummary", "materialiseDesign"]));
+  });
+
+  it("leaves a trailing preposition to CS018 and to review", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/design/capacity.ts",
+      `
+export function capacityFrom(spec: string): string {
+  return spec;
+}
+export function getCapacityFrom(spec: string): string {
+  return spec;
+}
+`,
     );
+
+    expect(findingsAt(repoRoot, "CS014")).toEqual([]);
+    expect(findingsAt(repoRoot, "CS018").map((each) => each.legacyKey)).toEqual(["capacityFrom"]);
   });
 });
 
