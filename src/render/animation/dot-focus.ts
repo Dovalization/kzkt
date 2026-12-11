@@ -51,6 +51,9 @@ const APPEAR_MS = 90;
  */
 const MAX_FOCUSED_DOTS = 20;
 
+/** Below this a dot has not yet grown enough to carry the glyph, or has receded past it. */
+const VISIBLE_FOCUS = 0.01;
+
 /** No card but the addressed one has a dot focused, and they all share this. */
 export const EMPTY_DOT_FOCUS: ReadonlyMap<number, number> = new Map();
 
@@ -104,7 +107,11 @@ export const createDotFocus = () => {
    * Dropping it with the pointer would leave the fade-out with no card to draw
    * on — a dot that had grown would blink away at full size instead of receding.
    */
-  const held: { node: string | undefined } = { node: undefined };
+  const held: { node: string | undefined; addressedSlot: number } = {
+    node: undefined,
+    // The slot the pointer addresses now, or -1 — kept so the glyph can follow it.
+    addressedSlot: -1,
+  };
 
   return {
     step: ({
@@ -117,6 +124,7 @@ export const createDotFocus = () => {
       const wanted = hoveredPort
         ? findAddressedIndex(hoveredPort, toCandidates(hoveredPort.nodeId))
         : -1;
+      held.addressedSlot = wanted;
 
       const isStillEasing = [...focus.values()].some((at) => at > 0);
       if (hoveredPort) held.node = hoveredPort.nodeId;
@@ -160,11 +168,28 @@ export const createDotFocus = () => {
       };
     },
 
-    /** The addressed dot's own eased value, for the glyph that rides it. */
-    grownSlot: (): { slot: number; focus: number } | undefined =>
-      Array.from({ length: MAX_FOCUSED_DOTS }, (_, slot) => ({
+    /**
+     * The dot the glyph rides, and its eased value.
+     *
+     * The addressed dot once it has started to come forward, so the glyph follows
+     * the pointer when it crosses from one dot to the next. Before that, and once
+     * the pointer has left, the dot that is still receding — the highest one, not
+     * the lowest index, so two dots mid-cross-fade never hand the glyph to the
+     * one that is almost gone.
+     */
+    grownSlot: (): { slot: number; focus: number } | undefined => {
+      const visible = Array.from({ length: MAX_FOCUSED_DOTS }, (_, slot) => ({
         slot,
         focus: focus.get(slot) ?? 0,
-      })).find(({ focus: at }) => at > 0.01),
+      })).filter(({ focus: at }) => at > VISIBLE_FOCUS);
+
+      return (
+        visible.find(({ slot }) => slot === held.addressedSlot) ??
+        visible.reduce<{ slot: number; focus: number } | undefined>(
+          (strongest, dot) => (strongest && strongest.focus >= dot.focus ? strongest : dot),
+          undefined,
+        )
+      );
+    },
   };
 };
