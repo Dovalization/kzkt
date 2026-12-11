@@ -53,12 +53,6 @@ const toParamChanges = (before: NodeInstance, after: NodeInstance): DesignDiff["
     }));
 };
 
-/**
- * The minimal patch that turns `before` into `after`, with a cleared field
- * present as `undefined` — which is the reason this is a patch rather than the
- * new edge. Dropping cleared keys would describe an edit that cannot be
- * replayed: removing a timeout would read as changing nothing.
- */
 const toProvenanceChanges = (
   before: NodeInstance,
   after: NodeInstance,
@@ -78,6 +72,12 @@ const toProvenanceChanges = (
     .filter(({ from, to }) => from !== to);
 };
 
+/**
+ * The minimal patch that turns `before` into `after`, with a cleared field
+ * present as `undefined` — which is the reason this is a patch rather than the
+ * new edge. Dropping cleared keys would describe an edit that cannot be
+ * replayed: removing a timeout would read as changing nothing.
+ */
 const toEdgePatch = (before: Edge, after: Edge): EdgePatch => {
   const keys = new Set([...Object.keys(before), ...Object.keys(after)]) as Set<keyof Edge>;
 

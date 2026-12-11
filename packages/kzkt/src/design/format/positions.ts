@@ -5,13 +5,11 @@ import type { Document, LineCounter } from "yaml";
 /**
  * Where each value sat in the file it was parsed from.
  *
- * Nothing in Phase 19 reads this, which is the whole reason to build it now.
- * The CI gate wants an annotation that points at `checkout.design.yaml:47`
+ * The CI gate reads this to point an annotation at `checkout.design.yaml:47`
  * rather than at the file, and that is most of the difference between a gate a team
- * leaves on and one they mute — but retaining positions is cheap while the
- * parser is being written and expensive once the parse path has consumers.
- * Phase 19 has the argument; `tests/format/text.test.ts` is what
- * stops an unread field rotting.
+ * leaves on and one they mute. Retaining positions was cheap while the parser
+ * was being written and would have been expensive once the parse path had
+ * consumers. Phase 19 has the argument.
  *
  * A migrated document has no position map at all rather than an approximate
  * one (FORMAT §8.4): a line number that is sometimes wrong is worse

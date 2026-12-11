@@ -247,36 +247,10 @@ export const Group = z.object({
 });
 export type Group = z.infer<typeof Group>;
 
-/**
- * Seeded with a single `client` node, which the schema implies rather than
- * merely preferring: contextual insertion cannot place the first node, and
- * `TrafficSegment.source` must name one.
- *
- * The workload deliberately does NOT live here — invariant 4.
- *
- * **No `id`, which is why the base is omitted from rather than extended.** A
- * design is identified by where it lives — the Postgres row today, the
- * directory path once designs are files (FORMAT §3). It carried one
- * anyway until Phase 19, written by `buildSeedDesign` and read essentially
- * nowhere: every route, link, history entry and permission check keys on the
- * row id, and `DesignSnapshot.id` is the row id too. Keeping it would have meant
- * promoting a dead field to load-bearing and inheriting its failure mode —
- * copy a design and two documents claim to be one design, which nothing
- * notices. `SchemaFileBase` still requires `id` for the registry documents,
- * where ids are genuinely referenced.
- */
 /** Which side of a card an edge leaves or arrives on. */
 export const EdgeSide = z.enum(["top", "right", "bottom", "left"]);
 export type EdgeSide = z.infer<typeof EdgeSide>;
 
-/**
- * One edge's drawn shape, every part of it optional.
- *
- * Absent means generated: no `from` and the side is chosen from where the other
- * node sits, no `via` and the elbow is computed. That is what makes this
- * shippable against every design that already exists — none of them has a
- * `routes` key, and all of them draw.
- */
 /**
  * Which of a side's ports an end holds, counted in READING order — top to bottom on
  * `left` and `right`, left to right on `top` and `bottom`.
@@ -296,6 +270,14 @@ export type EdgeSide = z.infer<typeof EdgeSide>;
  */
 const EdgeSlot = z.number().int().min(0);
 
+/**
+ * One edge's drawn shape, every part of it optional.
+ *
+ * Absent means generated: no `from` and the side is chosen from where the other
+ * node sits, no `via` and the elbow is computed. That is what makes this
+ * shippable against every design that already exists — none of them has a
+ * `routes` key, and all of them draw.
+ */
 export const EdgeRoute = z.object({
   from: z.object({ side: EdgeSide, slot: EdgeSlot.optional() }).optional(),
   to: z.object({ side: EdgeSide, slot: EdgeSlot.optional() }).optional(),
@@ -311,6 +293,24 @@ export const EdgeRoute = z.object({
 });
 export type EdgeRoute = z.infer<typeof EdgeRoute>;
 
+/**
+ * Seeded with a single `client` node, which the schema implies rather than
+ * merely preferring: contextual insertion cannot place the first node, and
+ * `TrafficSegment.source` must name one.
+ *
+ * The workload deliberately does NOT live here — invariant 4.
+ *
+ * **No `id`, which is why the base is omitted from rather than extended.** A
+ * design is identified by where it lives — the Postgres row today, the
+ * directory path once designs are files (FORMAT §3). It carried one
+ * anyway until Phase 19, written by `buildSeedDesign` and read essentially
+ * nowhere: every route, link, history entry and permission check keys on the
+ * row id, and `DesignSnapshot.id` is the row id too. Keeping it would have meant
+ * promoting a dead field to load-bearing and inheriting its failure mode —
+ * copy a design and two documents claim to be one design, which nothing
+ * notices. `SchemaFileBase` still requires `id` for the registry documents,
+ * where ids are genuinely referenced.
+ */
 export const Design = SchemaFileBase.omit({ id: true }).extend({
   schema: z.literal("sdc/design@1"),
   title: z.string(),

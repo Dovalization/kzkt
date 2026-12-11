@@ -475,14 +475,6 @@ const setGroup = (design: Design, command: CommandWithOp<"setGroup">): CommandRe
 };
 
 /**
- * Deleting a group deletes nothing else — its children stay in the design,
- * only ungrouped. Organisational rather than structural, so unlike a removed
- * node's edges there is no invalid state to cascade away from.
- *
- * A group can reference another as a `children` entry or by naming it
- * `parent`, and both need clearing here.
- */
-/**
  * Rename the document.
  *
  * Trimmed, and blank is refused. The header draws the title beside the wordmark
@@ -504,6 +496,14 @@ const setTitle = (design: Design, command: CommandWithOp<"setTitle">): CommandRe
   };
 };
 
+/**
+ * Deleting a group deletes nothing else — its children stay in the design,
+ * only ungrouped. Organisational rather than structural, so unlike a removed
+ * node's edges there is no invalid state to cascade away from.
+ *
+ * A group can reference another as a `children` entry or by naming it
+ * `parent`, and both need clearing here.
+ */
 const removeGroup = (design: Design, command: CommandWithOp<"removeGroup">): CommandResult => {
   const removed = requireGroup(design, "removeGroup", command.groupId);
   const groups = design.groups ?? [];

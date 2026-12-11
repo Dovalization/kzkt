@@ -105,16 +105,16 @@ const getLowestSchemaLine = (document: {
     Object.values(document.edges).some((edge) => isAssumed(edge.provenance));
   if (isUsingAnAdditionOfSix) return "sdc/design@6";
 
+  if (nodes.some((node) => node.autoscale !== undefined)) {
+    return "sdc/design@5";
+  }
+
   /*
    * `@4` renamed a param key rather than adding a field, so what it looks for
    * is a NAME in an open map — `params` is keyed by registry references (§5.3)
    * and the format does not enumerate them. A design that states no service
    * time is untouched by the rename and keeps whatever version it had.
    */
-  if (nodes.some((node) => node.autoscale !== undefined)) {
-    return "sdc/design@5";
-  }
-
   const isNamingTheTail = nodes.some((node) =>
     SERVICE_TIME_KEYS.some(
       (key) => node.params?.[key] !== undefined || node.provenance?.[key] !== undefined,
@@ -156,8 +156,8 @@ const WorkloadSection = z.object({
 type WorkloadSection = z.infer<typeof WorkloadSection>;
 
 /**
- * `Design`'s `meta`, plus the two fields a migration writes and nothing else
- * does (§5.2).
+ * `Design`'s `meta`, plus the two fields that describe the file and not the
+ * design (§5.2).
  *
  * They live on the FILE rather than on the document, and so do not survive
  * `fromDesignDocument`: a design loaded, edited and saved is a fresh write of

@@ -80,6 +80,21 @@ export const DESIGN_SCHEMA: VersionedSchema = {
     2: (document) => document,
 
     /*
+     * `autoscale` on a node — an optional field, so identity, and every `@4`
+     * document already is a valid `@5` one. See the note on `2` above for why
+     * an identity step still has to exist and still has to return its argument.
+     */
+    4: (document) => document,
+
+    // `@6`: `observed` on a node, the `assumed` source, and `provenance` on the workload.
+    // Each is optional, so the step is identity, as `2` is.
+    5: (document) => document,
+
+    // `@7`: a circuit breaker may leave out `errorThreshold` and `openMs`. Every `@6`
+    // document already is a valid `@7` one, so the step is identity, as `2` is.
+    6: (document) => document,
+
+    /*
      * **The first step since `@1 → @2` that actually moves something**, and it
      * is a registry rename reaching into the document format — which is worth
      * naming, because the format does not otherwise enumerate param keys (§5.3
@@ -98,21 +113,6 @@ export const DESIGN_SCHEMA: VersionedSchema = {
      * is the one thing worse than losing the claim: it would report a
      * measurement for a number the registry supplied.
      */
-    /*
-     * `autoscale` on a node — an optional field, so identity, and every `@4`
-     * document already is a valid `@5` one. See the note on `2` above for why
-     * an identity step still has to exist and still has to return its argument.
-     */
-    4: (document) => document,
-
-    // `@6`: `observed` on a node, the `assumed` source, and `provenance` on the workload.
-    // Each is optional, so the step is identity, as `2` is.
-    5: (document) => document,
-
-    // `@7`: a circuit breaker may leave out `errorThreshold` and `openMs`. Every `@6`
-    // document already is a valid `@7` one, so the step is identity, as `2` is.
-    6: (document) => document,
-
     3: (document) => {
       const nodes = document["nodes"];
       if (typeof nodes !== "object" || nodes === null) return document;
