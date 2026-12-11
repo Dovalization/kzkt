@@ -20,6 +20,8 @@
  * sends them to add it.
  */
 
+import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
+
 /**
  * The template this points at, which has to EXIST for any of it to work.
  *
@@ -60,7 +62,8 @@ export const SUGGESTED_REPOSITORY_NAME = "kzkt-designs";
  * deployment gets the plain form and no template, rather than a link that
  * fails.
  */
-export const buildNewRepositoryUrl = (host: string, isHosted: boolean): string => {
+export const buildNewRepositoryUrl = (host: string): string => {
+  const isHosted = host === DEFAULT_GIT_PROVIDER_HOST.github;
   const parameters = new URLSearchParams({
     name: SUGGESTED_REPOSITORY_NAME,
     description: "System designs, as files. Checked by kzkt in CI.",

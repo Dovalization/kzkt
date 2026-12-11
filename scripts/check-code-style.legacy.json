@@ -710,9 +710,6 @@
     "src/components/canvas/headroom.tsx": {
       "useLadderReading(enabled)": 1
     },
-    "src/git-provider/starter.ts": {
-      "buildNewRepositoryUrl(isHosted)": 1
-    },
     "src/git-provider/storage/connections.ts": {
       "getCookieName(isSecure)": 1
     },

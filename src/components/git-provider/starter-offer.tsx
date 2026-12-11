@@ -30,7 +30,7 @@ interface StarterOfferProps {
 export function StarterOffer({ gitProvider, host }: StarterOfferProps) {
   const starter =
     gitProvider === "github" && host === DEFAULT_GIT_PROVIDER_HOST.github
-      ? buildNewRepositoryUrl(host, true)
+      ? buildNewRepositoryUrl(host)
       : undefined;
 
   if (!starter) return null;
