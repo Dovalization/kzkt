@@ -395,19 +395,19 @@ export function attachViewportControls({
      */
     if (hit.kind === "edgeEnd" && arrangesGeometry()) {
       const edge = design.getState().design.edges.find((each) => each.id === hit.edgeId);
-      const fixedEndNodeId = edge && (hit.end === "from" ? edge.to.node : edge.from.node);
+      const pinnedEndNodeId = edge && (hit.end === "from" ? edge.to.node : edge.from.node);
       // The side the edge already leaves the OTHER end by, so the line being
       // dragged starts exactly where the drawn one did.
       const attachment = buildEdgeAttachments(design.getState().design, components).get(hit.edgeId);
-      const fixedEndSide = hit.end === "from" ? attachment?.toSide : attachment?.fromSide;
-      if (!fixedEndNodeId || !fixedEndSide) return;
+      const pinnedEndSide = hit.end === "from" ? attachment?.toSide : attachment?.fromSide;
+      if (!pinnedEndNodeId || !pinnedEndSide) return;
 
       interaction.getState().setGesture({
         kind: "edgeEnd",
         edgeId: hit.edgeId,
         end: hit.end,
-        fixedEndNodeId,
-        fixedEndSide,
+        pinnedEndNodeId,
+        pinnedEndSide,
         currentScreenPoint: point,
         candidateNode: undefined,
       });
@@ -647,7 +647,11 @@ export function attachViewportControls({
     }
 
     if (gesture.kind === "edgeEnd") {
-      const candidateNode = holdCandidateNode(point, gesture.candidateNode, gesture.fixedEndNodeId);
+      const candidateNode = holdCandidateNode(
+        point,
+        gesture.candidateNode,
+        gesture.pinnedEndNodeId,
+      );
       setGesture({ ...gesture, currentScreenPoint: point, candidateNode });
       return;
     }

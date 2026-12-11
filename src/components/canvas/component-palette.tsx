@@ -289,9 +289,9 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
     if (!anchored) return undefined;
 
     return {
-      node: heldEnd.fixedEndNodeId,
+      node: heldEnd.pinnedEndNodeId,
       ...(anchored.port ? { port: anchored.port } : {}),
-      side: heldEnd.fixedEndSide,
+      side: heldEnd.pinnedEndSide,
       repoints: { edgeId: heldEnd.edgeId, end: heldEnd.end },
     };
   })();

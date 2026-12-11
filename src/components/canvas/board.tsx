@@ -303,7 +303,7 @@ const aimingState = (
             {
               edgeId: undefined,
               end: "to",
-              fixedEnd: {
+              pinnedEnd: {
                 node: gesture.fromNode,
                 port: gesture.fromPortName,
               },
@@ -315,8 +315,8 @@ const aimingState = (
         // that stayed put — the third gesture to share this shape.
         gesture.kind === "edgeEnd"
         ? {
-            node: gesture.fixedEndNodeId,
-            side: gesture.fixedEndSide,
+            node: gesture.pinnedEndNodeId,
+            side: gesture.pinnedEndSide,
             ...aimedAt(
               gesture.currentScreenPoint,
               designDocument,
@@ -324,8 +324,8 @@ const aimingState = (
               {
                 edgeId: gesture.edgeId,
                 end: gesture.end,
-                fixedEnd: {
-                  node: gesture.fixedEndNodeId,
+                pinnedEnd: {
+                  node: gesture.pinnedEndNodeId,
                   port: undefined,
                 },
               },
@@ -376,7 +376,7 @@ const aimingState = (
   return {
     pending: {
       fromNode: from.node,
-      fixedEndPoint: anchor?.point ?? position,
+      pinnedEndPoint: anchor?.point ?? position,
       fromSide: from.side,
       heldEndPoint: from.toWorld,
       ...(gesture.kind === "edgeEnd" ? { heldEdge: gesture.edgeId } : {}),

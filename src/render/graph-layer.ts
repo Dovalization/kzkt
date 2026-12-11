@@ -30,7 +30,7 @@ import type { Finding, NodeState, SolveResult } from "kzkt/simulation/output";
 export interface PendingConnection {
   /** The card the drag came out of, which goes on offering its dots. */
   fromNode: string;
-  fixedEndPoint: Point;
+  pinnedEndPoint: Point;
   /** The side it was pulled from, which the finished edge will fix. */
   fromSide: EdgeSide;
   /** The edge being re-pointed, when one is. Its own fixed port stays a dot; other fixed ports are withheld. */
@@ -565,9 +565,9 @@ export const renderOverlay = (
    */
   const path = (
     pending.path ??
-    buildEdgePath(pending.fixedEndPoint, pending.heldEndPoint, {
+    buildEdgePath(pending.pinnedEndPoint, pending.heldEndPoint, {
       fromSide: pending.fromSide,
-      toSide: pending.toSide ?? getArrivingSide(pending.fixedEndPoint, pending.heldEndPoint),
+      toSide: pending.toSide ?? getArrivingSide(pending.pinnedEndPoint, pending.heldEndPoint),
     })
   ).map((point) => projector.project(point));
 

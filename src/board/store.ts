@@ -214,8 +214,8 @@ export type Gesture =
       /** The end being moved. The other stays where it is. */
       end: "from" | "to";
       /** The node the line stays anchored to, and the side it leaves by. */
-      fixedEndNodeId: string;
-      fixedEndSide: EdgeSide;
+      pinnedEndNodeId: string;
+      pinnedEndSide: EdgeSide;
       currentScreenPoint: Point;
       /** The one node offering its ports, as on a new edge. */
       candidateNode: string | undefined;

@@ -194,7 +194,7 @@ export const createEdgeRelease = ({
 
     // Onto the node at the OTHER end, which would be a self-loop. Abandoning is
     // doing nothing, because nothing was written.
-    if (targetNode === undefined || targetNode === gesture.fixedEndNodeId) return;
+    if (targetNode === undefined || targetNode === gesture.pinnedEndNodeId) return;
 
     const edge = document.edges.find((each) => each.id === gesture.edgeId);
     if (!edge) return;

@@ -71,11 +71,11 @@ export const buildPortCandidates = (
    * does.
    */
   if (state.isHoldingSomething && position && isSource) {
-    const from = state.pending?.fixedEndPoint;
+    const from = state.pending?.pinnedEndPoint;
     if (!from) return [];
 
     // The nearest port to where the line actually leaves, rather than an exact match:
-    // `fixedEndPoint` is captured at the grab and the ports are computed, and asking for
+    // `pinnedEndPoint` is captured at the grab and the ports are computed, and asking for
     // equality between the two would drop the dot on a rounding difference.
     const nearest = buildCandidatePortPoints(getEndpoint, nodeId).reduce<
       { side: EdgeSide; point: Point; slot: number } | undefined

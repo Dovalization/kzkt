@@ -205,7 +205,7 @@ describe("the dots on the card being aimed at", () => {
   const landed = {
     edgeId: undefined,
     end: "to" as const,
-    fixedEnd: { node: "api", port: "calls" },
+    pinnedEnd: { node: "api", port: "calls" },
     onto: { node: "queue", side: "left" as const },
   };
 
@@ -413,7 +413,7 @@ describe("the card a drag started from", () => {
   const dragging = withPendingEnd(pulling, REGISTRY, {
     edgeId: undefined,
     end: "to",
-    fixedEnd: { node: "client", port: "calls" },
+    pinnedEnd: { node: "client", port: "calls" },
   });
 
   /** The lookup the renderer uses, which answers for the loose end's place. */
