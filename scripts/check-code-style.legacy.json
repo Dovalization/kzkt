@@ -565,7 +565,6 @@
     },
     "packages/kzkt/src/simulation/solver/shared-wait.ts": {
       "callerEdges": 1,
-      "computeLoadOn": 1,
       "heldBelowStep": 1,
       "servedAtWait": 1,
       "sharedWaits": 1,
