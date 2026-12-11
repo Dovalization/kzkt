@@ -1,5 +1,5 @@
 import { GRID_STEP, snapUp } from "@/board/grid";
-import { drawnNodeBounds } from "@/board/node-frame";
+import { getExtentBounds } from "@/board/node-frame";
 
 import type { SnapStep } from "@/board/grid";
 import type { Point } from "@/board/projection";
@@ -26,7 +26,7 @@ import type { Point } from "@/board/projection";
  * LARGER of the two separations. Negative means they overlap.
  */
 export const getClearanceBetween = (one: Point, other: Point): number => {
-  const [a, b] = [drawnNodeBounds(one), drawnNodeBounds(other)];
+  const [a, b] = [getExtentBounds(one), getExtentBounds(other)];
 
   return Math.max(
     Math.max(a.minX - b.maxX, b.minX - a.maxX),

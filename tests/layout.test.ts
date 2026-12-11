@@ -6,7 +6,7 @@ import {
   getGroupBounds,
   getSelectionBounds,
 } from "@/board/layout";
-import { drawnNodeBounds } from "@/board/node-frame";
+import { getExtentBounds } from "@/board/node-frame";
 import { NODE_FOOTPRINT, nodeBounds } from "@/board/node-geometry";
 
 import type { Design, Group, NodeInstance } from "kzkt/design/design";
@@ -218,14 +218,14 @@ describe("getDesignBounds", () => {
   it("reserves exactly what a node draws, on both sides", () => {
     // Not a number of its own: the frame and the pointer read one extent, so a
     // change to what a node occupies moves both or neither.
-    expect(getDesignBounds(one)).toEqual(drawnNodeBounds(at));
+    expect(getDesignBounds(one)).toEqual(getExtentBounds(at));
   });
 
   it("unions every node, so an off-centre one is still framed", () => {
     const two = design([node("left"), node("right")], []);
     const bounds = getDesignBounds(two);
 
-    expect(bounds?.minX).toBe(drawnNodeBounds(at).minX);
-    expect(bounds?.maxX).toBe(drawnNodeBounds({ x: 400, y: 0 }).maxX);
+    expect(bounds?.minX).toBe(getExtentBounds(at).minX);
+    expect(bounds?.maxX).toBe(getExtentBounds({ x: 400, y: 0 }).maxX);
   });
 });

@@ -3,7 +3,7 @@ import { getEdge } from "kzkt/design/lookup";
 import { buildEdgeAttachments, type EdgeAttachment } from "@/board/edge-anchors";
 import { getEdgeApexPoint, getEdgeBadgeBounds, getEdgePanelSide } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
-import { statusBadgeGroupBounds } from "@/board/node-frame";
+import { getStatusBadgeGroupBounds } from "@/board/node-frame";
 import { type BoardShowing, type Hit, toScreenRect } from "@/board/picking";
 import { type Point, type Projector, type WorldRect } from "@/board/projection";
 
@@ -185,7 +185,11 @@ const resolve = (
       kind: "badge",
       id: hit.nodeId,
       index: hit.index,
-      screen: projectedRect(projector, at && statusBadgeGroupBounds(at, sizes, hit.index), point),
+      screen: projectedRect(
+        projector,
+        at && getStatusBadgeGroupBounds(at, sizes, hit.index),
+        point,
+      ),
     };
   }
 

@@ -6,7 +6,7 @@ import {
   ORTHOGONAL_STUB,
 } from "./edge-geometry";
 import { resolvePositions } from "./layout";
-import { drawnNodeBounds, drawnNodeExtent } from "./node-frame";
+import { getExtentBounds, getExtentSize } from "./node-frame";
 import { nodeBounds } from "./node-geometry";
 import {
   buildAlignedOffsets,
@@ -142,7 +142,7 @@ const getFacingSide = (from: Point, towards: Point): EdgeSide => {
   // World y grows toward the top of the screen, so a target with greater y is
   // above and wants the `top` side.
   const dy = towards.y - from.y;
-  const extent = drawnNodeExtent();
+  const extent = getExtentSize();
   const isSideBySide = Math.abs(dy) < extent.height;
   const isStacked = Math.abs(dx) < extent.width;
 
@@ -441,7 +441,7 @@ export function resolveEdgeAttachments(
    * What each node occupies BEYOND its face — the label above it and the badge
    * row below.
    *
-   * `drawnNodeBounds` is already the pointer's answer to "how big is this node",
+   * `getExtentBounds` is already the pointer's answer to "how big is this node",
    * and the router knowing a smaller one is the drift `edge-geometry.ts` warns
    * about for the curve itself: two modules deriving the same thing differently,
    * caught by nothing but a mouse. 55 units of height, all of it drawn.
@@ -453,7 +453,7 @@ export function resolveEdgeAttachments(
   const extentByNode = new Map(
     design.nodes.flatMap((node) => {
       const at = lookup(node.id)?.position;
-      return at ? [[node.id, drawnNodeBounds(at)] as const] : [];
+      return at ? [[node.id, getExtentBounds(at)] as const] : [];
     }),
   );
 

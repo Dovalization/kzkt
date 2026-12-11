@@ -21,7 +21,7 @@ import { buildLayeredLayout } from "@/board/auto-layout";
 import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
-import { drawnNodeBounds } from "@/board/node-frame";
+import { getExtentBounds } from "@/board/node-frame";
 import { nodeBounds } from "@/board/node-geometry";
 
 import type { EndpointLookup } from "@/board/edge-anchors";
@@ -179,7 +179,7 @@ const measure = (design: Design): Report => {
     reversal,
     ...pairwise,
     cardCut: cut(nodeBounds),
-    extentCut: cut(drawnNodeBounds),
+    extentCut: cut(getExtentBounds),
   };
 };
 

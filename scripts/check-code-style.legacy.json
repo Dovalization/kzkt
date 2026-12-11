@@ -443,14 +443,6 @@
     "src/board/node-figures.ts": {
       "description": 1
     },
-    "src/board/node-frame.ts": {
-      "drawnNodeBounds": 1,
-      "drawnNodeExtent": 1,
-      "groupOffset": 1,
-      "groupWidth": 1,
-      "statusBadgeCentre": 1,
-      "statusBadgeGroupBounds": 1
-    },
     "src/board/node-geometry.ts": {
       "cardBodyLayout": 1,
       "cardHeaderBounds": 1,

@@ -4,7 +4,7 @@ import { buildEdgeAttachments, hasDeclaredBends } from "@/board/edge-anchors";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { snapUp } from "@/board/grid";
 import { resolvePositions } from "@/board/layout";
-import { drawnNodeExtent } from "@/board/node-frame";
+import { getExtentSize } from "@/board/node-frame";
 import { nodeBounds } from "@/board/node-geometry";
 
 import type { SnapStep } from "@/board/grid";
@@ -62,7 +62,7 @@ type ComponentMap = ReadonlyMap<string, ComponentDefinition>;
  * formula, so the next drift shows up as a failing test rather than a docstring.
  */
 const getPitchAt = (step: SnapStep): { across: number; down: number } => {
-  const extent = drawnNodeExtent();
+  const extent = getExtentSize();
 
   return {
     across: snapUp(extent.width + COLUMN_GAP, step),

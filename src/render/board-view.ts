@@ -13,9 +13,9 @@ import { getSelectionBounds } from "@/board/layout";
 import { buildStatusBadgeGroups } from "@/board/node-badges";
 import { buildBodyRows } from "@/board/node-figures";
 import {
+  getStatusBadgeCentre,
   STATUS_BADGE_GLYPH_RATIO,
   STATUS_BADGE_RADIUS,
-  statusBadgeCentre,
 } from "@/board/node-frame";
 import { CREST, crestCentre } from "@/board/node-geometry";
 import { BODY_GLYPH_RADIUS, cardBodyLayout } from "@/board/node-geometry";
@@ -810,7 +810,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
               slot: `badge${groupIndex.toString()}.${indexInGroup.toString()}`,
               icon,
               centre: projector.project(
-                statusBadgeCentre(renderable.position, sizes, groupIndex, indexInGroup),
+                getStatusBadgeCentre(renderable.position, sizes, groupIndex, indexInGroup),
               ),
               radius,
             },

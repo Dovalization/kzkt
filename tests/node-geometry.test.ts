@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { GRID_STEP } from "@/board/grid";
 import {
-  drawnNodeBounds,
-  drawnNodeExtent,
+  getExtentBounds,
+  getExtentSize,
+  getStatusBadgeCentre,
+  getStatusBadgeGroupBounds,
   STATUS_BADGE_GLYPH_RATIO,
   STATUS_BADGE_RADIUS,
-  statusBadgeCentre,
-  statusBadgeGroupBounds,
 } from "@/board/node-frame";
 import {
   BODY_GLYPH_RADIUS,
@@ -62,7 +62,7 @@ describe("the card", () => {
      * by the direction being portrait in the first place.
      */
     expect(NODE_FOOTPRINT.width).toBe(NODE_FOOTPRINT.height);
-    expect(drawnNodeExtent().height).toBeGreaterThan(drawnNodeExtent().width);
+    expect(getExtentSize().height).toBeGreaterThan(getExtentSize().width);
   });
 
   it("costs less board than the card you used to have to open", () => {
@@ -93,8 +93,8 @@ describe("the card", () => {
   it("counts the crest as part of the node for picking", () => {
     // Painter and picker deliberately disagree here, one-directionally: clicking the
     // most obvious mark on a card and having nothing happen would be a wart.
-    expect(drawnNodeBounds(AT).maxY).toBeGreaterThan(nodeBounds(AT).maxY);
-    expect(drawnNodeBounds(AT).maxY).toBeCloseTo(crestCentre(AT).y + CREST.radius, 9);
+    expect(getExtentBounds(AT).maxY).toBeGreaterThan(nodeBounds(AT).maxY);
+    expect(getExtentBounds(AT).maxY).toBeCloseTo(crestCentre(AT).y + CREST.radius, 9);
   });
 });
 
@@ -265,7 +265,7 @@ describe("the status badge row", () => {
     // of the layout already has. From `minX` so a node with one badge and a node with four
     // both start at the same x, and the row grows rightward into empty board.
     const node = nodeBounds(AT);
-    const first = statusBadgeCentre(AT, [4], 0, 0);
+    const first = getStatusBadgeCentre(AT, [4], 0, 0);
 
     expect(first.y).toBeLessThan(node.minY);
     expect(first.x - STATUS_BADGE_RADIUS).toBeCloseTo(node.minX, 9);
@@ -282,7 +282,7 @@ describe("the status badge row", () => {
      * about a third buries the glyphs, which are `radius * 0.62` and centred, and
      * the run stops being countable.
      */
-    const marks = [0, 1, 2, 3].map((index) => statusBadgeCentre(AT, [4], 0, index));
+    const marks = [0, 1, 2, 3].map((index) => getStatusBadgeCentre(AT, [4], 0, index));
 
     marks.forEach((mark, index) => {
       if (index === 0) return;
@@ -300,9 +300,10 @@ describe("the status badge row", () => {
     // else are three marks that share a colour; closed up, with air before the
     // amber one, they read as a run — and a run is what the hover targets.
     const sizes = [2, 1];
-    const withinGroup = statusBadgeCentre(AT, sizes, 0, 1).x - statusBadgeCentre(AT, sizes, 0, 0).x;
+    const withinGroup =
+      getStatusBadgeCentre(AT, sizes, 0, 1).x - getStatusBadgeCentre(AT, sizes, 0, 0).x;
     const betweenGroups =
-      statusBadgeCentre(AT, sizes, 1, 0).x - statusBadgeCentre(AT, sizes, 0, 1).x;
+      getStatusBadgeCentre(AT, sizes, 1, 0).x - getStatusBadgeCentre(AT, sizes, 0, 1).x;
 
     expect(betweenGroups).toBeGreaterThan(withinGroup);
   });
@@ -311,10 +312,10 @@ describe("the status badge row", () => {
     // The hover target is the run, not the disc: three reds are one claim, so
     // pointing at any of them has to answer for all three.
     const sizes = [3, 1];
-    const bounds = statusBadgeGroupBounds(AT, sizes, 0);
+    const bounds = getStatusBadgeGroupBounds(AT, sizes, 0);
 
     [0, 1, 2].forEach((indexInGroup) => {
-      const centre = statusBadgeCentre(AT, sizes, 0, indexInGroup);
+      const centre = getStatusBadgeCentre(AT, sizes, 0, indexInGroup);
       expect(centre.x - STATUS_BADGE_RADIUS).toBeGreaterThanOrEqual(bounds.minX - 1e-9);
       expect(centre.x + STATUS_BADGE_RADIUS).toBeLessThanOrEqual(bounds.maxX + 1e-9);
     });
@@ -323,22 +324,22 @@ describe("the status badge row", () => {
   it("leaves no overlap between one group's box and the next", () => {
     const sizes = [2, 2];
 
-    expect(statusBadgeGroupBounds(AT, sizes, 0).maxX).toBeLessThan(
-      statusBadgeGroupBounds(AT, sizes, 1).minX,
+    expect(getStatusBadgeGroupBounds(AT, sizes, 0).maxX).toBeLessThan(
+      getStatusBadgeGroupBounds(AT, sizes, 1).minX,
     );
   });
 
   it("puts every badge inside the node's hit area, so clicking one selects the node", () => {
     // And so hovering one can raise a tooltip without the pointer leaving the node.
     [0, 1].forEach((groupIndex) => {
-      const bounds = statusBadgeGroupBounds(AT, [2, 2], groupIndex);
-      expect(drawnNodeBounds(AT).minY).toBeLessThanOrEqual(bounds.minY);
+      const bounds = getStatusBadgeGroupBounds(AT, [2, 2], groupIndex);
+      expect(getExtentBounds(AT).minY).toBeLessThanOrEqual(bounds.minY);
     });
   });
 
   it("no longer reaches left, because the count came inside the card", () => {
-    // `drawnNodeBounds` used to extend past `minX` for the replica pill in the margin.
-    expect(drawnNodeBounds(AT).minX).toBe(nodeBounds(AT).minX);
+    // `getExtentBounds` used to extend past `minX` for the replica pill in the margin.
+    expect(getExtentBounds(AT).minX).toBe(nodeBounds(AT).minX);
   });
 
   it("is the only status channel readable without reading", () => {
@@ -350,8 +351,8 @@ describe("the status badge row", () => {
   });
 
   it("tracks the node when it moves", () => {
-    const moved = statusBadgeCentre({ x: 500, y: -200 }, [1], 0, 0);
-    const origin = statusBadgeCentre(AT, [1], 0, 0);
+    const moved = getStatusBadgeCentre({ x: 500, y: -200 }, [1], 0, 0);
+    const origin = getStatusBadgeCentre(AT, [1], 0, 0);
 
     expect(moved.x - origin.x).toBeCloseTo(500, 6);
     expect(moved.y - origin.y).toBeCloseTo(-200, 6);

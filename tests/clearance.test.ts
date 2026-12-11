@@ -10,7 +10,7 @@ import {
 } from "@/board/clearance";
 import { GRID_STEP } from "@/board/grid";
 import { resolvePositions } from "@/board/layout";
-import { drawnNodeExtent } from "@/board/node-frame";
+import { getExtentSize } from "@/board/node-frame";
 
 import type { Point } from "@/board/projection";
 import type { Design } from "kzkt/design/design";
@@ -45,7 +45,7 @@ describe("the gap between two cards", () => {
     // A card is 144 tall and its extent is 175 — the name above and the marks
     // below. Two cards 160 apart do not overlap as CARDS and do as extents,
     // which is the case the rule exists for.
-    const extent = drawnNodeExtent();
+    const extent = getExtentSize();
     expect(getClearanceBetween(at(0, 0), at(0, 160))).toBeLessThan(0);
     expect(160).toBeLessThan(extent.height);
   });
@@ -74,7 +74,7 @@ describe("what a landing is refused for", () => {
      * one step of clearance and the grow gesture lands at exactly one step, so
      * a strict test refuses the board's own arrange.
      */
-    const extent = drawnNodeExtent();
+    const extent = getExtentSize();
     const exactly = extent.width + GRID_STEP;
 
     expect(getClearanceBetween(at(0, 0), at(exactly, 0))).toBe(GRID_STEP);
@@ -151,7 +151,7 @@ describe("the room a splice makes", () => {
      * the one gesture allowed to move something the user did not.
      */
     const arranged = getClearanceBetween(at(0, 0), at(0, 240));
-    const needed = drawnNodeExtent().height + MARGIN * 2;
+    const needed = getExtentSize().height + MARGIN * 2;
 
     expect(arranged).toBeLessThan(needed);
     expect(needed).toBeGreaterThan(200);
@@ -200,7 +200,7 @@ describe("the room a splice makes", () => {
  * them.
  *
  * The AUTO-LAYOUT is not the subject and needs no test — `auto-layout.ts` reserves
- * `drawnNodeExtent()`, so its pitch moves with the extent by construction. The authored
+ * `getExtentSize()`, so its pitch moves with the extent by construction. The authored
  * layouts are hand-written numbers, which is precisely what goes stale.
  */
 describe("the starters the corpus ships", () => {

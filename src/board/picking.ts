@@ -8,7 +8,7 @@ import { EDGE_HIT_DISTANCE, getDistanceToEdge, getEdgeBadgeBounds } from "./edge
 import { buildCandidatePortPoints, buildCandidatePorts, collectPinnedPorts } from "./edge-slots";
 import { buildPlacedNodes, getGroupBounds, resolvePositions } from "./layout";
 import { buildStatusBadgeGroups } from "./node-badges";
-import { drawnNodeBounds, statusBadgeGroupBounds } from "./node-frame";
+import { getExtentBounds, getStatusBadgeGroupBounds } from "./node-frame";
 import { containsPoint, stepperLayout } from "./node-geometry";
 import { getTargetScale } from "./pointer-targets";
 import { DOT_RADIUS, getOutPortName } from "./port-geometry";
@@ -440,13 +440,13 @@ const hitWithin = (
   // The GROUP is the target, not the disc. Three reds are one claim about the
   // node, so pointing at any of them answers for all three.
   const group = groupSizes.findIndex((_, index) =>
-    containsPoint(statusBadgeGroupBounds(position, groupSizes, index), world),
+    containsPoint(getStatusBadgeGroupBounds(position, groupSizes, index), world),
   );
   if (group !== -1) return { kind: "badge", nodeId, index: group };
 
   // The label counts as the node, so clicking a name selects it rather than falling
   // through to the board.
-  if (containsPoint(drawnNodeBounds(position), world)) return { kind: "node", nodeId };
+  if (containsPoint(getExtentBounds(position), world)) return { kind: "node", nodeId };
 
   return undefined;
 };
@@ -511,7 +511,7 @@ export function pickAt(
    * keeps the reach it had, so a press by a card's rim still moves the card.
    */
   const isOnAFace = buildPlacedNodes(design).some(({ position }) =>
-    containsPoint(drawnNodeBounds(position), world),
+    containsPoint(getExtentBounds(position), world),
   );
   const startDotReach = isOnAFace ? candidateReach(projector, world) : startReach(projector, world);
 

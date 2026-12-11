@@ -18,7 +18,7 @@ import { createDesignStore } from "@/design/store";
  * held, which is a gesture that outlives its pointer-up and needs a pointer.
  */
 
-/** Two cards, a clear board apart. `drawnNodeExtent` is 192×199, so 480 is room. */
+/** Two cards, a clear board apart. `getExtentSize` is 192×199, so 480 is room. */
 const board = () =>
   createDesignStore(
     {

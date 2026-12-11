@@ -18,7 +18,7 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 import { buildLayeredLayout } from "@/board/auto-layout";
 import { resolveEdgeAttachments } from "@/board/edge-anchors";
 import { buildEdgePath } from "@/board/edge-geometry";
-import { drawnNodeBounds } from "@/board/node-frame";
+import { getExtentBounds } from "@/board/node-frame";
 import { nodeBounds } from "@/board/node-geometry";
 
 import type { Point, WorldRect } from "@/board/projection";
@@ -123,7 +123,7 @@ const coverage = (design: Design) => {
    * against it. What is left is band an edge crossed that it could have gone
    * around, which is the only part that means anything.
    */
-  const bandOf = new Map([...positions].map(([id, at]) => [id, drawnNodeBounds(at)] as const));
+  const bandOf = new Map([...positions].map(([id, at]) => [id, getExtentBounds(at)] as const));
 
   let throughCard = 0;
   let throughFull = 0;
@@ -158,7 +158,7 @@ const svg = (design: Design): string => {
   const flip = (point: Point) => ({ x: point.x, y: -point.y });
   const boxes = [...positions.values()].map((at) => ({
     card: nodeBounds(at),
-    full: drawnNodeBounds(at),
+    full: getExtentBounds(at),
   }));
 
   const corners = boxes.flatMap(({ full }) => [

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { buildLayeredLayout, ROW_GAP } from "@/board/auto-layout";
 import { GRID_STEP, isSnapped, SNAP_STEPS, snapTo, snapUp } from "@/board/grid";
-import { drawnNodeBounds, drawnNodeExtent } from "@/board/node-frame";
+import { getExtentBounds, getExtentSize } from "@/board/node-frame";
 
 import type { SnapStep } from "@/board/grid";
 import type { Design, Edge } from "kzkt/design/design";
@@ -196,10 +196,10 @@ describe("properness", () => {
 });
 
 describe("separation", () => {
-  // Derived rather than fixed: what a node reserves is `drawnNodeExtent`, and a test that
+  // Derived rather than fixed: what a node reserves is `getExtentSize`, and a test that
   // restates it is a test that has to be edited whenever the card changes rather than one
   // that says what the layout owes.
-  const NODE_HEIGHT = drawnNodeExtent().height;
+  const NODE_HEIGHT = getExtentSize().height;
   const GAP = ROW_GAP;
 
   it("spaces two nodes by what they draw plus the gap, rounded up to the step", () => {
@@ -244,7 +244,7 @@ describe("separation", () => {
  * three things that has to mean.
  */
 describe("on the ladder", () => {
-  const NODE_HEIGHT = drawnNodeExtent().height;
+  const NODE_HEIGHT = getExtentSize().height;
 
   /** One column of four, which is where Brandes–Köpf's half-steps appear. */
   const fan = (step: SnapStep) =>
@@ -310,7 +310,7 @@ describe("over the corpus", () => {
     SNAP_STEPS.forEach((step) => {
       starters.forEach((starter) => {
         const boxes = Object.values(buildLayeredLayout(starter, { step }).layout).map(
-          drawnNodeBounds,
+          getExtentBounds,
         );
 
         boxes.forEach((one, index) => {

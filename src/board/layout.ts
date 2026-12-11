@@ -1,5 +1,5 @@
 import { GRID_STEP } from "./grid";
-import { drawnNodeBounds } from "./node-frame";
+import { getExtentBounds } from "./node-frame";
 import { nodeBounds } from "./node-geometry";
 
 import type { Point, WorldRect } from "./projection";
@@ -85,7 +85,7 @@ export function resolvePositions(design: Design): Map<string, Point> {
  * needs this: it grows a node at a time under a camera the user put where they
  * wanted it, and refitting on every insertion would take that away.
  *
- * **`drawnNodeBounds`, because what gets clipped is what is drawn.** A private
+ * **`getExtentBounds`, because what gets clipped is what is drawn.** A private
  * `labelledBounds` stood here and had the label on the wrong side: world y grows
  * upward and the name sits at `maxY`, so subtracting from `minY` reserved room
  * under the card, where the badges are, and none above, where the label it was
@@ -98,7 +98,7 @@ export function getDesignBounds(design: Pick<Design, "nodes" | "layout">): World
   if (!first) return null;
 
   return rest.reduce<WorldRect>((bounds, { position }) => {
-    const node = drawnNodeBounds(position);
+    const node = getExtentBounds(position);
 
     return {
       minX: Math.min(bounds.minX, node.minX),
@@ -106,7 +106,7 @@ export function getDesignBounds(design: Pick<Design, "nodes" | "layout">): World
       minY: Math.min(bounds.minY, node.minY),
       maxY: Math.max(bounds.maxY, node.maxY),
     };
-  }, drawnNodeBounds(first.position));
+  }, getExtentBounds(first.position));
 }
 
 const getBoundsUnion = (bounds: readonly WorldRect[]): WorldRect | null => {

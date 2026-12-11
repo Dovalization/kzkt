@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildLayeredLayout, COLUMN_GAP, ROW_GAP } from "@/board/auto-layout";
 import { GRID_STEP, SNAP_STEPS } from "@/board/grid";
 import { getLandingSpot } from "@/board/grow-node";
-import { drawnNodeBounds, drawnNodeExtent } from "@/board/node-frame";
+import { getExtentBounds, getExtentSize } from "@/board/node-frame";
 import { NODE_FOOTPRINT } from "@/board/node-geometry";
 import { components } from "@/components/canvas/registry";
 
@@ -134,7 +134,7 @@ describe("landing where an arrange would put it", () => {
   const source = { x: 0, y: 0 };
 
   it("separates two nodes by what they draw, on both axes", () => {
-    const extent = drawnNodeExtent();
+    const extent = getExtentSize();
 
     // Rounded UP to the ladder, so the check is a floor rather than an equality.
     expect(getLandingSpot(alone, components, "api", "right", GRID_STEP)?.x).toBeGreaterThanOrEqual(
@@ -151,7 +151,7 @@ describe("landing where an arrange would put it", () => {
     const above = getLandingSpot(alone, components, "api", "top", GRID_STEP);
     if (!above) throw new Error("nothing is in the way, so there is a landing spot");
 
-    expect(drawnNodeBounds(above).minY).toBeGreaterThan(drawnNodeBounds(source).maxY);
+    expect(getExtentBounds(above).minY).toBeGreaterThan(getExtentBounds(source).maxY);
   });
 
   it("is the layout's own pitch, asked of the layout rather than restated", () => {

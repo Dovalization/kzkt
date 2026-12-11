@@ -76,7 +76,7 @@ import type { Point, WorldRect } from "./projection";
  * The band is the full width of the card rather than a corner, which is what makes
  * it a place a row of marks can go.
  */
-const BAND = {
+const BADGE_ROW = {
   radius: 11,
   gap: 7,
   /**
@@ -113,7 +113,7 @@ const BAND = {
   groupGap: 9,
 };
 
-export const STATUS_BADGE_RADIUS = BAND.radius;
+export const STATUS_BADGE_RADIUS = BADGE_ROW.radius;
 
 /**
  * How much of a disc its glyph takes up, DERIVED from how far the discs overlap.
@@ -127,7 +127,10 @@ export const STATUS_BADGE_RADIUS = BAND.radius;
  * left by the overlap. Capped at 0.55 so a row with no overlap at all does not
  * grow a glyph bigger than the mark it sits in.
  */
-export const STATUS_BADGE_GLYPH_RATIO = Math.min(0.55, (BAND.radius + BAND.spacing) / BAND.radius);
+export const STATUS_BADGE_GLYPH_RATIO = Math.min(
+  0.55,
+  (BADGE_ROW.radius + BADGE_ROW.spacing) / BADGE_ROW.radius,
+);
 
 /**
  * The status badge row: a row of badges under the card, GROUPED by how bad they are.
@@ -144,7 +147,7 @@ export const STATUS_BADGE_GLYPH_RATIO = Math.min(0.55, (BAND.radius + BAND.spaci
  * Left to right from the card's own left edge, so the row grows rightward into empty
  * board and a node with one mark starts at the same x as a node with four.
  */
-const BADGE_STEP = BAND.radius * 2 + BAND.spacing;
+const BADGE_STEP = BADGE_ROW.radius * 2 + BADGE_ROW.spacing;
 
 /**
  * How wide a run of `size` discs actually is.
@@ -154,13 +157,13 @@ const BADGE_STEP = BAND.radius * 2 + BAND.spacing;
  * single disc is `2r` across, not one step, and with a negative spacing the
  * shorthand under-measures every group and slid the next one on top of it.
  */
-const groupWidth = (size: number): number => (size - 1) * BADGE_STEP + BAND.radius * 2;
+const getGroupWidth = (size: number): number => (size - 1) * BADGE_STEP + BADGE_ROW.radius * 2;
 
 /** How far into the row a group starts, in world units from the card's left edge. */
-const groupOffset = (groupSizes: readonly number[], groupIndex: number): number =>
+const getGroupOffset = (groupSizes: readonly number[], groupIndex: number): number =>
   groupSizes
     .slice(0, groupIndex)
-    .reduce((offset, size) => offset + groupWidth(size) + BAND.groupGap, 0);
+    .reduce((offset, size) => offset + getGroupWidth(size) + BADGE_ROW.groupGap, 0);
 
 /**
  * Where one mark sits, given the shape of the row it belongs to.
@@ -171,7 +174,7 @@ const groupOffset = (groupSizes: readonly number[], groupIndex: number): number 
  * express that, and two callers each deriving the offsets would put the discs
  * and their glyphs in different places.
  */
-export const statusBadgeCentre = (
+export const getStatusBadgeCentre = (
   position: Point,
   groupSizes: readonly number[],
   groupIndex: number,
@@ -180,8 +183,12 @@ export const statusBadgeCentre = (
   const card = nodeBounds(position);
 
   return {
-    x: card.minX + BAND.radius + groupOffset(groupSizes, groupIndex) + indexInGroup * BADGE_STEP,
-    y: card.minY - (BAND.gap + BAND.radius),
+    x:
+      card.minX +
+      BADGE_ROW.radius +
+      getGroupOffset(groupSizes, groupIndex) +
+      indexInGroup * BADGE_STEP,
+    y: card.minY - (BADGE_ROW.gap + BADGE_ROW.radius),
   };
 };
 
@@ -193,19 +200,19 @@ export const statusBadgeCentre = (
  * one claim about the node, so pointing at any of them should answer for all
  * three rather than making you hover each in turn.
  */
-export const statusBadgeGroupBounds = (
+export const getStatusBadgeGroupBounds = (
   position: Point,
   groupSizes: readonly number[],
   groupIndex: number,
 ): WorldRect => {
-  const first = statusBadgeCentre(position, groupSizes, groupIndex, 0);
+  const first = getStatusBadgeCentre(position, groupSizes, groupIndex, 0);
   const size = groupSizes[groupIndex] ?? 1;
 
   return {
-    minX: first.x - BAND.radius,
-    maxX: first.x + BAND.radius + (size - 1) * BADGE_STEP,
-    minY: first.y - BAND.radius,
-    maxY: first.y + BAND.radius,
+    minX: first.x - BADGE_ROW.radius,
+    maxX: first.x + BADGE_ROW.radius + (size - 1) * BADGE_STEP,
+    minY: first.y - BADGE_ROW.radius,
+    maxY: first.y + BADGE_ROW.radius,
   };
 };
 
@@ -230,25 +237,25 @@ export const statusBadgeGroupBounds = (
  * It does not reach LEFT. It did, for the replica pill in the margin, and the count is a
  * body row now.
  */
-export const drawnNodeBounds = (position: Point): WorldRect => {
+export const getExtentBounds = (position: Point): WorldRect => {
   const card = nodeBounds(position);
 
   return {
     ...card,
     maxY: card.maxY + CREST_RISE,
-    minY: card.minY - (BAND.gap + BAND.radius * 2),
+    minY: card.minY - (BADGE_ROW.gap + BADGE_ROW.radius * 2),
   };
 };
 
 /**
  * The same extent as a SIZE, for the callers that have no position to measure from.
  *
- * Derived from `drawnNodeBounds` rather than added up a second time, so there is one
+ * Derived from `getExtentBounds` rather than added up a second time, so there is one
  * derivation — the thing that decides where a node goes cannot drift from the thing that
  * decides what it covers.
  */
-export const drawnNodeExtent = (): { width: number; height: number } => {
-  const bounds = drawnNodeBounds({ x: 0, y: 0 });
+export const getExtentSize = (): { width: number; height: number } => {
+  const bounds = getExtentBounds({ x: 0, y: 0 });
 
   return { width: bounds.maxX - bounds.minX, height: bounds.maxY - bounds.minY };
 };

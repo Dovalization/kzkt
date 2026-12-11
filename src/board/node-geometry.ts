@@ -489,7 +489,7 @@ export const nameAnchor = (position: Point): Point => {
  *
  * Full width and flush to the card's top edge, running down past the crest's dip to the
  * bottom of the name. It is what stops the crest reading as a badge laid on a flat face:
- * a disc cresting a BAND is one shape leaving another, where a disc on plain fill is two
+ * a disc cresting the BADGE_ROW is one shape leaving another, where a disc on plain fill is two
  * shapes that happen to touch.
  *
  * `--canvas-node-header` is its fill, and the token predates it — the face carried a

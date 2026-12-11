@@ -319,7 +319,7 @@ export const getPointOnSide = (position: Point, side: Side, along: number): Poin
   /*
    * The CARD, not the wider box the hit test uses.
    *
-   * `drawnNodeBounds` adds the name above and the badge band below, and anchoring
+   * `getExtentBounds` adds the name above and the badge band below, and anchoring
    * there was tried: it keeps a top-side edge off the node's own label, and it
    * leaves both endpoints floating in empty space — the line stops short of the
    * card at both ends and reads as disconnected, which is a worse bug than the

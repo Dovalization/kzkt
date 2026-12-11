@@ -6,7 +6,7 @@ import { getEdgeApexPoint } from "@/board/edge-geometry";
 import { buildCandidatePorts } from "@/board/edge-slots";
 import { hoveredAt } from "@/board/interaction/hover-target";
 import { resolvePositions } from "@/board/layout";
-import { statusBadgeGroupBounds } from "@/board/node-frame";
+import { getStatusBadgeGroupBounds } from "@/board/node-frame";
 import { pickAt } from "@/board/picking";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
 
@@ -109,7 +109,7 @@ describe("where a tooltip anchors", () => {
     const position = resolvePositions(design).get("left");
     if (!position) throw new Error("fixture: no position");
 
-    const bounds = statusBadgeGroupBounds(position, [2], 0);
+    const bounds = getStatusBadgeGroupBounds(position, [2], 0);
     const hovered = hoverAt(
       design,
       PROJECTOR.project({ x: bounds.minX + 1, y: bounds.minY + 1 }),

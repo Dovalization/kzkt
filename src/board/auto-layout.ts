@@ -1,6 +1,6 @@
 import { buildBalancedCoordinates } from "./brandes-koepf";
 import { GRID_STEP, snapTo, snapUp } from "./grid";
-import { drawnNodeExtent } from "./node-frame";
+import { getExtentSize } from "./node-frame";
 
 import type { SnapStep } from "./grid";
 import type { Design, Edge, EdgeRoute, LayoutHint } from "kzkt/design/design";
@@ -81,10 +81,10 @@ export const COLUMN_GAP = 96;
  * A node's drawn extent, which is not its card: a name sits above it and a row of status
  * marks below, and a layout that reserved only the card would overlap both.
  *
- * `drawnNodeExtent` rather than a second sum of the same parts — this file spelled it out
+ * `getExtentSize` rather than a second sum of the same parts — this file spelled it out
  * again, which is how `getLandingSpot` came to disagree with it about the same number.
  */
-const nodeSize = drawnNodeExtent;
+const nodeSize = getExtentSize;
 
 /** The request path, and the swimlane under it. */
 const REQUEST_PATH = 0;

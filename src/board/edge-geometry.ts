@@ -256,7 +256,7 @@ const BADGE_SPACING = 3;
  * Where the marks sit: a row starting AT the apex, running along the curve.
  *
  * Anchored rather than centred, which is the whole reason a row is safe here.
- * `statusBadgeCentre` made the same choice for the node band and gave the same
+ * `getStatusBadgeCentre` made the same choice for the node band and gave the same
  * reason — "a node with one mark starts at the same x as a node with four" — so
  * slot 0 sits exactly where a lone disc sat before there was a row, and adding a
  * mark appends rather than shuffling. Centring would have moved the finding disc
@@ -311,7 +311,7 @@ export const getEdgePanelSide = (
  *
  * Derived from the same point the disc is drawn at, so painter and picker
  * cannot put a mark in two places — the one-way dependency `statusBadgeBounds`
- * has on `statusBadgeCentre`.
+ * has on `getStatusBadgeCentre`.
  */
 export const getEdgeBadgeBounds = (
   start: Point,

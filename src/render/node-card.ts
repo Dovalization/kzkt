@@ -1,6 +1,6 @@
 import { drawsFigures } from "@/board/detail-tier";
 import { buildStatusBadgeGroups } from "@/board/node-badges";
-import { STATUS_BADGE_RADIUS, statusBadgeCentre } from "@/board/node-frame";
+import { getStatusBadgeCentre, STATUS_BADGE_RADIUS } from "@/board/node-frame";
 import {
   cardBodyLayout,
   cardHeaderBounds,
@@ -412,7 +412,7 @@ const renderStatusBadges = (
     group.badges.forEach((_, offset) => {
       const indexInGroup = group.badges.length - 1 - offset;
       const centre = projector.project(
-        statusBadgeCentre(position, sizes, groupIndex, indexInGroup),
+        getStatusBadgeCentre(position, sizes, groupIndex, indexInGroup),
       );
 
       graphics
