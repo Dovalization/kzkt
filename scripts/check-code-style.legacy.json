@@ -364,7 +364,6 @@
       "separation": 1
     },
     "src/board/interaction/node-carrying.ts": {
-      "nodeCarrying": 1,
       "projector": 1
     },
     "src/board/interaction/segment-drag.ts": {

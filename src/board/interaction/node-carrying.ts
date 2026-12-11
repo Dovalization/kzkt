@@ -21,7 +21,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * A factory over the stores rather than free functions taking them, because both
  * need the same set and the caller holds them once.
  */
-export const nodeCarrying = ({
+export const createNodeCarrying = ({
   design,
   interaction,
   projector,
@@ -41,7 +41,7 @@ export const nodeCarrying = ({
    * The travel is measured from the GRAB, and the anchor never walks forward: by
    * a world delta rather than snapping each card's centre to the cursor, so a
    * card grabbed by its corner keeps that grip. `carry-nodes.ts` has the
-   * formula, its price and the zero-delta trap; `settleCarry` is where it lands.
+   * formula, its price and the zero-delta trap; `releaseCarry` is where it lands.
    */
   const dragNodes = (gesture: CarryGesture, point: Point) => {
     const world = projector().unproject(point);
@@ -65,7 +65,7 @@ export const nodeCarrying = ({
    * A carry that never left its own cell lands nothing and simply ends, which is
    * what a plain click on a card is.
    */
-  const settleCarry = (gesture: CarryGesture) => {
+  const releaseCarry = (gesture: CarryGesture) => {
     const document = design.getState().design;
     const step = interaction.getState().snapStep;
     const landing = buildLandingPositions(gesture, gesture.travel, step);
@@ -88,5 +88,5 @@ export const nodeCarrying = ({
     design.getState().dispatch({ op: "batch", label, commands: moves }, label);
   };
 
-  return { dragNodes, settleCarry };
+  return { dragNodes, releaseCarry: releaseCarry };
 };

@@ -31,7 +31,7 @@ import { type DesignStore } from "@/design/store";
 import { buildClickOutcome } from "./click-target";
 import { getRightClickSelection, isInsideSelectionBounds } from "./context-target";
 import { buildHoverTarget, getBoardCursorName } from "./hover-target";
-import { nodeCarrying } from "./node-carrying";
+import { createNodeCarrying } from "./node-carrying";
 import { createSegmentDragging } from "./segment-drag";
 import { buildCameraAfterWheel } from "./wheel-camera";
 
@@ -322,7 +322,7 @@ export function attachViewportControls({
      */
     if (held.kind === "move") {
       event.preventDefault();
-      settleCarry(held);
+      releaseCarry(held);
       return;
     }
 
@@ -896,7 +896,7 @@ export function attachViewportControls({
      * undoes.
      */
     if (gesture.kind === "move") {
-      settleCarry(gesture);
+      releaseCarry(gesture);
       return;
     }
 
@@ -929,7 +929,7 @@ export function attachViewportControls({
     });
   };
 
-  const { dragNodes, settleCarry } = nodeCarrying({
+  const { dragNodes, releaseCarry } = createNodeCarrying({
     design,
     interaction,
     projector,

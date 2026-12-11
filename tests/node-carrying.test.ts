@@ -1,7 +1,7 @@
 import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { nodeCarrying } from "@/board/interaction/node-carrying";
+import { createNodeCarrying } from "@/board/interaction/node-carrying";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { type CarryGesture, createInteractionStore } from "@/board/store";
 import { createDesignStore } from "@/design/store";
@@ -43,7 +43,7 @@ const carrying = () => {
     design,
     interaction,
     refusals,
-    ...nodeCarrying({
+    ...createNodeCarrying({
       design,
       interaction,
       projector: () => createProjector(DEFAULT_CAMERA, { width: 800, height: 600 }),
@@ -65,11 +65,11 @@ const held = (travel: { x: number; y: number }): CarryGesture => ({
 
 describe("settling a carry", () => {
   it("commits the landing once and ends the gesture", () => {
-    const { design, interaction, settleCarry, refusals } = carrying();
+    const { design, interaction, releaseCarry, refusals } = carrying();
     const gesture = held({ x: 96, y: 48 });
     interaction.getState().setGesture(gesture);
 
-    settleCarry(gesture);
+    releaseCarry(gesture);
 
     expect(design.getState().design.layout?.api).toMatchObject({ x: 96, y: 48 });
     expect(interaction.getState().gesture).toEqual({ kind: "idle" });
@@ -79,13 +79,13 @@ describe("settling a carry", () => {
   });
 
   it("refuses a landing on another card, writes nothing, and keeps the cards in hand", () => {
-    const { design, interaction, settleCarry, refusals } = carrying();
+    const { design, interaction, releaseCarry, refusals } = carrying();
     const before = design.getState().design;
     // Onto `store`, which sits at 480 — inside the 24-unit margin of its extent.
     const gesture = held({ x: 480, y: 0 });
     interaction.getState().setGesture(gesture);
 
-    settleCarry(gesture);
+    releaseCarry(gesture);
 
     expect(design.getState().design).toBe(before);
     expect(interaction.getState().gesture).toBe(gesture);
@@ -93,9 +93,9 @@ describe("settling a carry", () => {
   });
 
   it("says the card is still in hand, and how to put it down", () => {
-    const { settleCarry, refusals } = carrying();
+    const { releaseCarry, refusals } = carrying();
 
-    settleCarry(held({ x: 480, y: 0 }));
+    releaseCarry(held({ x: 480, y: 0 }));
 
     expect(refusals).toEqual([
       "No room there — that would land on another card. The card is still in your hand. Click a clear spot, or press Esc.",
@@ -103,20 +103,20 @@ describe("settling a carry", () => {
   });
 
   it("lands the same cards on the next try, which is what outliving the release buys", () => {
-    const { design, interaction, settleCarry } = carrying();
-    settleCarry(held({ x: 480, y: 0 }));
-    settleCarry(held({ x: 96, y: 48 }));
+    const { design, interaction, releaseCarry } = carrying();
+    releaseCarry(held({ x: 480, y: 0 }));
+    releaseCarry(held({ x: 96, y: 48 }));
 
     expect(design.getState().design.layout?.api).toMatchObject({ x: 96, y: 48 });
     expect(interaction.getState().gesture).toEqual({ kind: "idle" });
   });
 
   it("ends a carry that never left its own cell without writing anything", () => {
-    const { design, interaction, settleCarry } = carrying();
+    const { design, interaction, releaseCarry } = carrying();
     const before = design.getState().design;
     interaction.getState().setGesture(held({ x: 0, y: 0 }));
 
-    settleCarry(held({ x: 0, y: 0 }));
+    releaseCarry(held({ x: 0, y: 0 }));
 
     expect(design.getState().design).toBe(before);
     expect(interaction.getState().gesture).toEqual({ kind: "idle" });
