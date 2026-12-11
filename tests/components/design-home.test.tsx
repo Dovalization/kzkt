@@ -26,6 +26,7 @@ import {
   useDesignStore,
   useRepositoryBinding,
 } from "@/components/canvas/design-provider";
+import { workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { initRepository, moveFile, readFile, writeFile } from "@/workspace/storage/working-tree";
 
 import type { RepositoryHome } from "@/app/scenes";
@@ -232,5 +233,25 @@ describe("a move of home", () => {
       expect(store.getState().design.nodes[0]?.replicas).toBe(7);
     });
     expect(await fileAt(RENAMED_PATH)).toContain("replicas: 7");
+  });
+
+  it("clears the hold when the bind after a move fails", async () => {
+    const { store, repository, home } = await mountInRepository();
+    const disk = workspaceFilesystem(home.workspaceId).promises;
+    const refusal = vi.spyOn(disk, "writeFile").mockRejectedValue(new Error("The disk is full."));
+
+    // A home with no file yet, so the bind has to write the store's text there, and cannot.
+    const outcome = await act(() =>
+      repository.moveHome("rename", (from) =>
+        Promise.resolve({ ...from, designPath: RENAMED_PATH }),
+      ),
+    );
+
+    expect(outcome).toMatchObject({ kind: "moved" });
+    await waitFor(() => {
+      expect(held.repository?.snapshot.failure).toMatch(/The disk is full/);
+    });
+    expect(store.getState().hold).toBeNull();
+    refusal.mockRestore();
   });
 });

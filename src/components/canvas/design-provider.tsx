@@ -368,7 +368,7 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
       const running = bindRepository(store, home, handleSnapshot, { keepsStore: move.isOpen });
       binding.current = running;
       bindingHome.current = home;
-      void running.ready.then(finishMove);
+      void running.ready.then(finishMove, finishMove);
       return () => {
         binding.current = null;
         running.stop();
