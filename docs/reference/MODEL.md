@@ -1370,18 +1370,18 @@ checks is not exact. A relation that holds says nothing about the size of the fi
 
 ### 10.2 The strongest check of each figure
 
-| Figure                                              | Strongest check today                                                                      | Known error                                                                                                                                     | Where                  |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| The served rate at a full thread pool               | Exact, for two full pools that share one store                                             | −0.07%                                                                                                                                          | §9.4                   |
-| The answered rate, elsewhere                        | The event simulation                                                                       | −10% at a node at its rate, from the shed threshold (assumption 5 of §9.1)                                                                      | §9.2                   |
-| The error share                                     | The event simulation                                                                       | Up to 10 points high at a node at its rate. Item 26 of §8                                                                                       | §9.2                   |
-| The congestion of one node                          | Exact, for exponential service: M/M/c                                                      | With the true count of servers: p99 up to 26% high, p50 up to 14% low, at ρ ≥ 0.9. The board reads fewer servers, and its p99 is up to 41% high | §2.3, §9.5             |
-| The congestion of one node, with log-normal service | The event simulation                                                                       | p99 7% high at ρ = 0.9                                                                                                                          | §9.2, the control rows |
-| The p50 and the p99 of a path                       | The event simulation                                                                       | Up to +51% on the p99 of a chain (T6), and −48% on the p50 of calls in sequence (T5)                                                            | §9.2                   |
-| The break point of the headroom panel               | None of its own. It reads the answered rate and the error share, so it has their error     | —                                                                                                                                               | §4                     |
-| The recovery figure                                 | The event simulation, on one design                                                        | It assumes clients that do not wait for an answer. A small population of such clients recovers where it says "does not" (§9.6)                  | §4, §9.2 `stall`       |
-| Utilisation and status                              | Arithmetic on the stated rate. Its error is the error of that rate                         | —                                                                                                                                               | §1.4, §1.5             |
-| `costUnits`                                         | Arithmetic. Three weights are a published price, and nothing compares a figure with a bill | —                                                                                                                                               | §5.1                   |
+| Figure                                              | Strongest check today                                                                      | Known error                                                                                                                                                             | Where                  |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| The served rate at a full thread pool               | Exact, for two full pools that share one store                                             | −0.07%                                                                                                                                                                  | §9.4                   |
+| The answered rate, elsewhere                        | The event simulation                                                                       | −10% at a node at its rate, from the shed threshold (assumption 5 of §9.1)                                                                                              | §9.2                   |
+| The error share                                     | The event simulation                                                                       | Up to 10 points high at a node at its rate. Item 26 of §8                                                                                                               | §9.2                   |
+| The congestion of one node                          | Exact, for exponential service: M/M/c                                                      | With the true count of servers: p99 up to 26% high, p50 up to 14% low, at ρ ≥ 0.9. The board's figures are within 3 points of the formula's at 16 and 64 servers (§9.5) | §2.3, §9.5             |
+| The congestion of one node, with log-normal service | The event simulation                                                                       | p99 7% high at ρ = 0.9                                                                                                                                                  | §9.2, the control rows |
+| The p50 and the p99 of a path                       | The event simulation                                                                       | Up to +51% on the p99 of a chain (T6), and −48% on the p50 of calls in sequence (T5)                                                                                    | §9.2                   |
+| The break point of the headroom panel               | None of its own. It reads the answered rate and the error share, so it has their error     | —                                                                                                                                                                       | §4                     |
+| The recovery figure                                 | The event simulation, on one design                                                        | It assumes clients that do not wait for an answer. A small population of such clients recovers where it says "does not" (§9.6)                                          | §4, §9.2 `stall`       |
+| Utilisation and status                              | Arithmetic on the stated rate. Its error is the error of that rate                         | —                                                                                                                                                                       | §1.4, §1.5             |
+| `costUnits`                                         | Arithmetic. Three weights are a published price, and nothing compares a figure with a bill | —                                                                                                                                                                       | §5.1                   |
 
 The product form of §9.4 assumes exponential service and one queue in order of arrival at each
 station. The event simulation agrees with it within 0.2%, and within 0.3% for log-normal service.
@@ -1406,14 +1406,9 @@ Three relations are not in the file, because a real system breaks them too:
 - More traffic can lower the answered rate, through work that a later refusal wastes, and through
   retries.
 
-Item 24 of §8 breaks both relations of traffic. Take one App Server with 4 threads:
-
-|            Load | Refused |      p50 |
-| --------------: | ------: | -------: |
-| 0.9 of its rate |   24.7% | 5,707 ms |
-|        Its rate |    5.1% | 3,866 ms |
-
-The two tests are expected failures, so the suite tells the day that the repair lands.
+Item 24 of §8 broke both relations of traffic until `da49b116` repaired it on 2026-12-09. One
+App Server with 4 threads refused 24.7% of its requests at 0.9 of its rate, and 5.1% at its rate.
+The two tests of item 24 were expected failures until the repair. They pass now.
 
 ### 10.4 What the claim of a single-digit error rests on
 
