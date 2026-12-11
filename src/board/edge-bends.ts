@@ -32,7 +32,7 @@ export const SEGMENT_HANDLE_RADIUS_PX = 4.5;
  * nothing, and the marks then pile into each other as the board zooms out.
  * Eight radii is enough that two adjacent handles never touch.
  */
-const HANDLE_CLEARANCE = SEGMENT_HANDLE_RADIUS_PX * 8;
+const HANDLE_CLEARANCE_PX = SEGMENT_HANDLE_RADIUS_PX * 8;
 
 /** What one corner of a slid segment becomes, in the edge's declared `via`. */
 export interface BendEnd {
@@ -207,7 +207,7 @@ export const getSegmentHandles = (
    * A cap also had a cost worth stating: on a route with more segments than the
    * budget, some segments simply could not be moved, and nothing said so.
    */
-  const roomy = segments.filter(({ onScreen }) => onScreen >= HANDLE_CLEARANCE);
+  const roomy = segments.filter(({ onScreen }) => onScreen >= HANDLE_CLEARANCE_PX);
   if (roomy.length > 0) return roomy.map(({ handle }) => handle);
 
   const longest = segments.reduce<(typeof segments)[number] | undefined>(
