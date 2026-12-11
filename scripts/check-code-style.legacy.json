@@ -239,8 +239,7 @@
     },
     "src/board/edge-anchors.ts": {
       "anchors": 2,
-      "isHorizontal": 3,
-      "via": 2
+      "isHorizontal": 3
     },
     "src/board/edge-badges.ts": {
       "amplifying": 1,

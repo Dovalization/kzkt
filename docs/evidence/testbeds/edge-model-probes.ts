@@ -217,7 +217,7 @@ console.log("\n== P7. an untouched edge's corner moves when a neighbour joins it
   };
   const after = anchors(d2).get("e1")!;
   console.log(
-    `e1 stub before ${before.fromStub} via ${JSON.stringify(before.via)}\ne1 stub after  ${after.fromStub} via ${JSON.stringify(after.via)}`,
+    `e1 stub before ${before.fromStub} via ${JSON.stringify(before.bends)}\ne1 stub after  ${after.fromStub} via ${JSON.stringify(after.bends)}`,
   );
 }
 
@@ -236,7 +236,7 @@ console.log("\n== P8. fixEdgeSide keeps a stale via when the side changes ==");
   })!;
   const after = applyCommand(d, { op: "setEdgeRoute", edgeId: "e", route }).design;
   console.log(
-    `route: ${JSON.stringify(after.routes?.e)}  drawn via: ${JSON.stringify(anchors(after).get("e")!.via)}`,
+    `route: ${JSON.stringify(after.routes?.e)}  drawn via: ${JSON.stringify(anchors(after).get("e")!.bends)}`,
   );
 }
 

@@ -482,7 +482,7 @@ const withNeighbour: Design = {
 ].forEach(({ name, design }) => {
   const attachment = resolveEdgeAttachments(design, lookupIn(design)).get("api-db");
   const declared = design.routes?.["api-db"]?.via ?? [];
-  const walked = attachment?.via ?? [];
+  const walked = attachment?.bends ?? [];
 
   console.log(
     [

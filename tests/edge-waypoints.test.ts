@@ -240,6 +240,6 @@ describe("a bend past the stub it now arrives at", () => {
   it("still walks through the bend", () => {
     const attachment = buildEdgeAttachments(document, REGISTRY).get("e");
 
-    expect(attachment?.via).toContainEqual({ x: 200, y: 150 });
+    expect(attachment?.bends).toContainEqual({ x: 200, y: 150 });
   });
 });

@@ -102,7 +102,7 @@ export const getSegmentHandles = (
    * would have removed are zero-length segments here, and the runs below absorb
    * them rather than cutting on them.
    */
-  const drawn = [attachment.from, leaving, ...(attachment.via ?? []), arriving, attachment.to];
+  const drawn = [attachment.from, leaving, ...(attachment.bends ?? []), arriving, attachment.to];
 
   const surviving = findKeptWaypoints(
     declared,

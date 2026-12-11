@@ -70,7 +70,7 @@ export interface EdgeSides {
    * also what keeps the drawn line, the flow, the apex and the hit test on one
    * answer: they all read the attachment.
    */
-  via?: Point[];
+  bends?: Point[];
   /**
    * How far each end stands off its card before turning, when it is not the
    * plain `ORTHOGONAL_STUB`.
@@ -603,7 +603,7 @@ export function resolveEdgeAttachments(
     const leaving = buildOffsetPoint(from, fromSide, fromStub);
     const arriving = buildOffsetPoint(to, toSide, toStub);
     const waypoints = design.routes?.[edge.id]?.via;
-    const via =
+    const bends =
       waypoints && waypoints.length > 0
         ? buildPathThrough(leaving, fromSide, waypoints, arriving, toSide)
         : getClearBends(
@@ -617,13 +617,13 @@ export function resolveEdgeAttachments(
             lanes,
           );
 
-    const drawn = [leaving, ...via, arriving];
+    const drawn = [leaving, ...bends, arriving];
     drawn.forEach((point, index) => {
       const previous = drawn[index - 1];
       if (previous) claimLane(lanes, previous, point);
     });
 
-    return attachments.set(edge.id, { from, fromSide, to, toSide, via, fromStub, toStub });
+    return attachments.set(edge.id, { from, fromSide, to, toSide, bends, fromStub, toStub });
   }, new Map());
 }
 

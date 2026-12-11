@@ -701,7 +701,6 @@ The column "Plan" has the meaning that it has in the Registry section.
 | "fixed the edge", the undo label                                                            | "moved an edge end"                                                   | 7    |
 | "dissolved", the undo label                                                                 | "ungrouped"                                                           | 7    |
 | "shedAbove", in the text of the status "shedding"                                           | "shed threshold"                                                      | 7    |
-| "via", for the bends that the board calculates, in `EdgeSides`                              | `bends`                                                               | 8    |
 | "ends", for the indices of the waypoints that a segment gesture holds                       | `waypointIndices`                                                     | 8    |
 | "turns", for the bends of a path                                                            | `bends`                                                               | 8    |
 | `anchors`                                                                                   | `attachments`                                                         | 8    |

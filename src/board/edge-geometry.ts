@@ -70,7 +70,7 @@ export const buildEdgePath = (start: Point, end: Point, sides?: EdgeSides): Poin
    * it falls back to the obvious turns, which are right whenever nothing is in
    * the way.
    */
-  const turns = sides?.via ?? buildPathBetween(leaving, from, arriving, to);
+  const turns = sides?.bends ?? buildPathBetween(leaving, from, arriving, to);
 
   return dedupe([start, leaving, ...turns, arriving, end]);
 };

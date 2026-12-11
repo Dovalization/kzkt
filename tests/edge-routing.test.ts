@@ -282,7 +282,7 @@ describe("two edges over the same ground", () => {
   /** The coordinate each edge's middle run sits on — the one free number. */
   const corridors = (document: Design): number[] =>
     [...resolveEdgeAttachments(document, lookupIn(positions)).values()].flatMap((attachment) => {
-      const [turn] = attachment.via ?? [];
+      const [turn] = attachment?.bends ?? [];
       return turn ? [turn.x] : [];
     });
 
@@ -608,7 +608,7 @@ describe("what cannot move is routed first", () => {
 
   const verticalSegmentOf = (document: Design, edgeId: string): number | undefined => {
     const attachment = resolveEdgeAttachments(document, lookupIn(positions)).get(edgeId);
-    return attachment?.via?.[0]?.x;
+    return attachment?.bends?.[0]?.x;
   };
 
   it("leaves the free edge off the corridor a fixed one declared", () => {
@@ -641,7 +641,7 @@ describe("declared waypoints", () => {
     return buildEdgePath(attachment.from, attachment.to, {
       fromSide: attachment.fromSide,
       toSide: attachment.toSide,
-      ...(attachment.via ? { via: attachment.via } : {}),
+      ...(attachment.bends ? { bends: attachment.bends } : {}),
     });
   };
 
