@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { FINEST_STEP, GRID_STEP, isSnapped, SNAP_STEPS } from "@/board/grid";
 import { dragTarget, nodeDragCommands } from "@/board/interaction/drag-nodes";
-import { bringNodesToFront, sendNodesToBack } from "@/board/interaction/layer-commands";
+import { planBringToFront, planSendToBack } from "@/board/interaction/layer-commands";
 import { planMove } from "@/board/interaction/move-command";
 import { buildPlacedNodes } from "@/board/layout";
 import { buildNodeSelection } from "@/board/store";
@@ -74,10 +74,10 @@ describe("buildPlacedNodes — paint order", () => {
   });
 });
 
-describe("bringNodesToFront", () => {
+describe("planBringToFront", () => {
   it("puts the selection in front of everything else", () => {
     const document = design(FLAT);
-    const after = dispatched(document, bringNodesToFront(document, buildNodeSelection(["first"])));
+    const after = dispatched(document, planBringToFront(document, buildNodeSelection(["first"])));
 
     expect(painted(after)).toEqual(["second", "third", "first"]);
   });
@@ -86,7 +86,7 @@ describe("bringNodesToFront", () => {
     const document = design(FLAT);
     const after = dispatched(
       document,
-      bringNodesToFront(document, buildNodeSelection(["first", "second"])),
+      planBringToFront(document, buildNodeSelection(["first", "second"])),
     );
 
     expect(painted(after)).toEqual(["third", "first", "second"]);
@@ -95,7 +95,7 @@ describe("bringNodesToFront", () => {
   it("does nothing to a selection already in front", () => {
     const document = design({ ...FLAT, third: { x: 80, y: 0, layer: 2 } });
 
-    expect(bringNodesToFront(document, buildNodeSelection(["third"]))).toBeUndefined();
+    expect(planBringToFront(document, buildNodeSelection(["third"]))).toBeUndefined();
   });
 
   it("does nothing to the last node of a flat board, which is already in front", () => {
@@ -104,7 +104,7 @@ describe("bringNodesToFront", () => {
     // the layers would call it "not yet in front" and write a no-op edit.
     const document = design(FLAT);
 
-    expect(bringNodesToFront(document, buildNodeSelection(["third"]))).toBeUndefined();
+    expect(planBringToFront(document, buildNodeSelection(["third"]))).toBeUndefined();
   });
 
   it("moves a front-most node that another node is not behind", () => {
@@ -113,7 +113,7 @@ describe("bringNodesToFront", () => {
     const document = design(FLAT);
     const after = dispatched(
       document,
-      bringNodesToFront(document, buildNodeSelection(["first", "third"])),
+      planBringToFront(document, buildNodeSelection(["first", "third"])),
     );
 
     expect(painted(after)).toEqual(["second", "first", "third"]);
@@ -123,30 +123,30 @@ describe("bringNodesToFront", () => {
     const document = design(FLAT);
 
     expect(
-      bringNodesToFront(document, buildNodeSelection(["first", "second", "third"])),
+      planBringToFront(document, buildNodeSelection(["first", "second", "third"])),
     ).toBeUndefined();
   });
 
   it("does nothing for an empty selection", () => {
-    expect(bringNodesToFront(design(FLAT), buildNodeSelection([]))).toBeUndefined();
+    expect(planBringToFront(design(FLAT), buildNodeSelection([]))).toBeUndefined();
   });
 
   it("names what it did, for the history entry", () => {
     const document = design(FLAT);
 
-    expect(bringNodesToFront(document, buildNodeSelection(["first"]))?.label).toBe(
+    expect(planBringToFront(document, buildNodeSelection(["first"]))?.label).toBe(
       "brought a node to the front",
     );
-    expect(bringNodesToFront(document, buildNodeSelection(["first", "second"]))?.label).toBe(
+    expect(planBringToFront(document, buildNodeSelection(["first", "second"]))?.label).toBe(
       "brought 2 nodes to the front",
     );
   });
 });
 
-describe("sendNodesToBack", () => {
+describe("planSendToBack", () => {
   it("puts the selection behind everything else", () => {
     const document = design(FLAT);
-    const after = dispatched(document, sendNodesToBack(document, buildNodeSelection(["third"])));
+    const after = dispatched(document, planSendToBack(document, buildNodeSelection(["third"])));
 
     expect(painted(after)).toEqual(["third", "first", "second"]);
   });
@@ -155,7 +155,7 @@ describe("sendNodesToBack", () => {
     const document = design(FLAT);
     const after = dispatched(
       document,
-      sendNodesToBack(document, buildNodeSelection(["second", "third"])),
+      planSendToBack(document, buildNodeSelection(["second", "third"])),
     );
 
     expect(painted(after)).toEqual(["second", "third", "first"]);
@@ -164,11 +164,11 @@ describe("sendNodesToBack", () => {
   it("does nothing to a selection already at the back", () => {
     const document = design(FLAT);
 
-    expect(sendNodesToBack(document, buildNodeSelection(["first"]))).toBeUndefined();
+    expect(planSendToBack(document, buildNodeSelection(["first"]))).toBeUndefined();
   });
 
   it("names what it did, for the history entry", () => {
-    expect(sendNodesToBack(design(FLAT), buildNodeSelection(["third"]))?.label).toBe(
+    expect(planSendToBack(design(FLAT), buildNodeSelection(["third"]))?.label).toBe(
       "sent a node to the back",
     );
   });
@@ -177,7 +177,7 @@ describe("sendNodesToBack", () => {
 describe("a restack as a document edit", () => {
   it("moves the node without moving it — the position is untouched", () => {
     const document = design(FLAT);
-    const after = dispatched(document, bringNodesToFront(document, buildNodeSelection(["first"])));
+    const after = dispatched(document, planBringToFront(document, buildNodeSelection(["first"])));
 
     expect(after.layout?.first).toMatchObject({ x: 0, y: 0 });
   });
@@ -186,7 +186,7 @@ describe("a restack as a document edit", () => {
     // `LayoutHint` is a loose object on purpose — a second renderer's own keys
     // must survive an edit made by this one.
     const document = design({ ...FLAT, first: { x: 0, y: 0, gridCell: "A1" } });
-    const after = dispatched(document, bringNodesToFront(document, buildNodeSelection(["first"])));
+    const after = dispatched(document, planBringToFront(document, buildNodeSelection(["first"])));
 
     expect(after.layout?.first).toMatchObject({ gridCell: "A1" });
   });
@@ -197,7 +197,7 @@ describe("a restack as a document edit", () => {
     // right answer for where.
     const document: Design = { ...design(FLAT), layout: { third: { x: 80, y: 0 } } };
     const placedFirst = buildPlacedNodes(document).find(({ node: each }) => each.id === "first");
-    const after = dispatched(document, bringNodesToFront(document, buildNodeSelection(["first"])));
+    const after = dispatched(document, planBringToFront(document, buildNodeSelection(["first"])));
 
     expect(after.layout?.first).toMatchObject({ ...placedFirst?.position });
   });
@@ -206,14 +206,14 @@ describe("a restack as a document edit", () => {
     // Layout, not semantics — invariant 5. The same property a drag has, and the
     // reason restacking needs no new command: it is a `move`.
     const document = design(FLAT);
-    const after = dispatched(document, bringNodesToFront(document, buildNodeSelection(["first"])));
+    const after = dispatched(document, planBringToFront(document, buildNodeSelection(["first"])));
 
     expect(toCanonicalDesignForm(after)).toBe(toCanonicalDesignForm(document));
   });
 
   it("is undone exactly, back to the order it started in", () => {
     const document = design({ ...FLAT, first: { x: 0, y: 0, layer: 5 } });
-    const plan = bringNodesToFront(document, buildNodeSelection(["second", "third"]));
+    const plan = planBringToFront(document, buildNodeSelection(["second", "third"]));
     if (!plan) throw new Error("expected a restack");
 
     const applied = applyCommands(document, plan.commands);
@@ -226,14 +226,14 @@ describe("a restack as a document edit", () => {
 
 /**
  * `move` replaces the whole `LayoutHint`, so a caller that builds one from a
- * position alone silently drops `layer`. Both callers go through `moveTo` for
+ * position alone silently drops `layer`. Both callers go through `planMove` for
  * that reason.
  *
  * Found by a clarity review of `src/design/`, not by a test — dragging a node
  * that had been brought to front dropped it behind everything again, and
  * nothing here noticed.
  */
-describe("moveTo", () => {
+describe("planMove", () => {
   const placed = design({ ...FLAT, second: { x: 10, y: 20, layer: 7 } });
 
   it("keeps the layer a node was already on", () => {
@@ -285,7 +285,7 @@ describe("moveTo", () => {
 /**
  * Snapping, in the one funnel every position change goes through.
  *
- * `moveTo` is where it happens rather than at the two call sites, because a
+ * `planMove` is where it happens rather than at the two call sites, because a
  * snap somebody has to remember is a snap somebody forgets — and the point of
  * quantised coordinates is that there is no way to write an unquantised one.
  * Phase 31.5.

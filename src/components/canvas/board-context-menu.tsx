@@ -19,7 +19,7 @@ import {
   groupNodes,
   ungroupSelection,
 } from "@/board/interaction/keyboard-controls";
-import { bringNodesToFront, sendNodesToBack } from "@/board/interaction/layer-commands";
+import { planBringToFront, planSendToBack } from "@/board/interaction/layer-commands";
 import { planResetEdgeRoute } from "@/board/interaction/route-commands";
 import { resolvePositions } from "@/board/layout";
 import { buildGroupSelection, buildNodeSelection } from "@/board/store";
@@ -184,11 +184,11 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
   };
 
   const bringToFront = () => {
-    restack(bringNodesToFront(design.getState().design, interaction.getState().selection));
+    restack(planBringToFront(design.getState().design, interaction.getState().selection));
   };
 
   const sendToBack = () => {
-    restack(sendNodesToBack(design.getState().design, interaction.getState().selection));
+    restack(planSendToBack(design.getState().design, interaction.getState().selection));
   };
 
   const group = () => {

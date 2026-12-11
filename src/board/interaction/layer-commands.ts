@@ -29,14 +29,15 @@ import type { Command } from "kzkt/design/history";
  */
 
 /** Higher paints in front. Absent is zero, which is what an untouched board is. */
-const nodeLayer = (design: Design, nodeId: string): number => design.layout?.[nodeId]?.layer ?? 0;
+const getLayer = (design: Design, nodeId: string): number => design.layout?.[nodeId]?.layer ?? 0;
 
 interface Restack {
   commands: Command[];
   label: string;
 }
 
-const countedAs = (count: number): string => (count === 1 ? "a node" : `${String(count)} nodes`);
+const formatNodeCount = (count: number): string =>
+  count === 1 ? "a node" : `${String(count)} nodes`;
 
 /**
  * The moves that put `selection` at one end of the stack, or nothing if it is
@@ -54,7 +55,7 @@ const countedAs = (count: number): string => (count === 1 ? "a node" : `${String
  * order decides which of them is in front, so `layer` alone would call the
  * front-most node "not yet in front" and hand back a move that changes nothing.
  */
-const restack = (
+const planRestack = (
   design: Design,
   selection: { nodes: ReadonlySet<string> },
   toFront: boolean,
@@ -70,7 +71,7 @@ const restack = (
 
   const stayingLayers = placed
     .filter(({ node }) => !selection.nodes.has(node.id))
-    .map(({ node }) => nodeLayer(design, node.id));
+    .map(({ node }) => getLayer(design, node.id));
 
   const base = toFront
     ? Math.max(...stayingLayers) + 1
@@ -84,20 +85,20 @@ const restack = (
       // design, say — sideways as a side effect of changing its layer.
       planMove(design, node.id, position, FINEST_STEP, base + index),
     ),
-    label: `${toFront ? "brought" : "sent"} ${countedAs(moving.length)} to the ${
+    label: `${toFront ? "brought" : "sent"} ${formatNodeCount(moving.length)} to the ${
       toFront ? "front" : "back"
     }`,
   };
 };
 
 /** In front of everything else, keeping the selection's own order. */
-export const bringNodesToFront = (
+export const planBringToFront = (
   design: Design,
   selection: { nodes: ReadonlySet<string> },
-): Restack | undefined => restack(design, selection, true);
+): Restack | undefined => planRestack(design, selection, true);
 
 /** Behind everything else, keeping the selection's own order. */
-export const sendNodesToBack = (
+export const planSendToBack = (
   design: Design,
   selection: { nodes: ReadonlySet<string> },
-): Restack | undefined => restack(design, selection, false);
+): Restack | undefined => planRestack(design, selection, false);

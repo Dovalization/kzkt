@@ -400,10 +400,6 @@
       "deletionLabel": 1,
       "groupNodes": 1
     },
-    "src/board/interaction/layer-commands.ts": {
-      "countedAs": 1,
-      "nodeLayer": 1
-    },
     "src/board/interaction/node-carrying.ts": {
       "nodeCarrying": 1,
       "projector": 1
@@ -826,7 +822,7 @@
       "selectionAfterRightClick(insideSelectionBounds)": 1
     },
     "src/board/interaction/layer-commands.ts": {
-      "restack(toFront)": 1
+      "planRestack(toFront)": 1
     },
     "src/board/node-badges.ts": {
       "buildStatusRows(isNodeFailing)": 1

@@ -118,7 +118,7 @@ export const nudgedTo = (
  * already sorts by it for the painter and the picker at once, so lifting the
  * carry above the highest layer in the design is a sidecar edit like the
  * position beside it. They keep their own relative order rather than collapsing
- * onto one layer, which is the same care `bringNodesToFront` takes.
+ * onto one layer, which is the same care `planBringToFront` takes.
  *
  * Nothing here reaches a command: the commit is built against the REAL design,
  * so the lift lasts exactly as long as the gesture does.
