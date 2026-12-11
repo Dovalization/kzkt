@@ -348,6 +348,11 @@
     "src/board/brandes-koepf.ts": {
       "separation": 1
     },
+    "src/board/interaction/edge-release.ts": {
+      "projector": 1,
+      "showing": 1,
+      "snappedGround": 1
+    },
     "src/board/interaction/node-carrying.ts": {
       "projector": 1
     },

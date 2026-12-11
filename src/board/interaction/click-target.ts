@@ -22,6 +22,9 @@ import type { Design } from "kzkt/design/design";
  */
 export type ClickTarget = { kind: "node"; nodeId: string } | { kind: "group"; groupId: string };
 
+/** Below this a drag is a click. Without it every click runs a zero-area marquee. */
+export const MOVE_THRESHOLD = 4;
+
 export interface ClickOutcome {
   selection: Selection;
   /**
