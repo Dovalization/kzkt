@@ -40,6 +40,12 @@ const getThroughputRpsAt = (waitMs: number, caller: StepCaller): number => {
   return Math.min(caller.demandRps, poolRps);
 };
 
+export interface SharedWaitSplit {
+  waitMs: number;
+  rates: Map<string, number>;
+  isNodeFull: boolean;
+}
+
 /**
  * Each caller's rate where each call to the node they share waits the same
  * time, and together they put no more than `stepLoad` on it.
@@ -53,7 +59,7 @@ export const getSharedWaitSplit = (
   callers: readonly StepCaller[],
   stepLoad: number,
   maxWaitMs: number,
-): { waitMs: number; rates: Map<string, number>; isNodeFull: boolean } => {
+): SharedWaitSplit => {
   const getLoadAt = (waitMs: number): number =>
     callers.reduce(
       (sum, caller) => sum + caller.callsPerRequest * getThroughputRpsAt(waitMs, caller),
