@@ -19,10 +19,10 @@ export interface HeaderLike {
 }
 
 export interface RateBudget {
-  limit: number;
-  remaining: number;
+  requestLimit: number;
+  requestsRemaining: number;
   /** Epoch milliseconds. GitHub sends seconds; the conversion happens here. */
-  resetAt: number;
+  resetAtMs: number;
 }
 
 const toNumber = (headers: HeaderLike, name: string): number | undefined => {
@@ -39,12 +39,13 @@ const toNumber = (headers: HeaderLike, name: string): number | undefined => {
  * All three or none: a partial budget is one somebody would do arithmetic on.
  */
 export const toBudget = (headers: HeaderLike): RateBudget | undefined => {
-  const limit = toNumber(headers, "x-ratelimit-limit");
-  const remaining = toNumber(headers, "x-ratelimit-remaining");
+  const requestLimit = toNumber(headers, "x-ratelimit-limit");
+  const requestsRemaining = toNumber(headers, "x-ratelimit-remaining");
   const reset = toNumber(headers, "x-ratelimit-reset");
 
-  if (limit === undefined || remaining === undefined || reset === undefined) return undefined;
-  return { limit, remaining, resetAt: reset * 1000 };
+  if (requestLimit === undefined || requestsRemaining === undefined || reset === undefined)
+    return undefined;
+  return { requestLimit, requestsRemaining, resetAtMs: reset * 1000 };
 };
 
 /**
@@ -53,20 +54,20 @@ export const toBudget = (headers: HeaderLike): RateBudget | undefined => {
  * Two headers say it and they are not interchangeable. `retry-after` is the
  * SECONDARY limit — the one that catches a burst of writes — and is a duration
  * in seconds. `x-ratelimit-reset` is the primary window and is a timestamp;
- * it only means "wait" when `remaining` has actually reached zero, which is why
+ * it only means "wait" when `requestsRemaining` has actually reached zero, which is why
  * a bare reset time is not enough to act on.
  *
  * Never negative: a clock that disagrees with the provider's should produce no
  * wait rather than a negative one that a caller might pass to `setTimeout`.
  */
-export const retryAfterMs = (headers: HeaderLike, now: number): number | undefined => {
+export const getRetryAfterMs = (headers: HeaderLike, nowMs: number): number | undefined => {
   const retryAfter = toNumber(headers, "retry-after");
   if (retryAfter !== undefined) return Math.max(0, retryAfter * 1000);
 
   const budget = toBudget(headers);
-  if (!budget || budget.remaining > 0) return undefined;
+  if (!budget || budget.requestsRemaining > 0) return undefined;
 
-  return Math.max(0, budget.resetAt - now);
+  return Math.max(0, budget.resetAtMs - nowMs);
 };
 
 /**
@@ -77,5 +78,5 @@ export const retryAfterMs = (headers: HeaderLike, now: number): number | undefin
  * should wait ninety seconds. The two are told apart by whether the response
  * says anything about waiting.
  */
-export const isRateLimited = (status: number, headers: HeaderLike, now: number): boolean =>
-  (status === 403 || status === 429) && retryAfterMs(headers, now) !== undefined;
+export const isRateLimited = (status: number, headers: HeaderLike, nowMs: number): boolean =>
+  (status === 403 || status === 429) && getRetryAfterMs(headers, nowMs) !== undefined;

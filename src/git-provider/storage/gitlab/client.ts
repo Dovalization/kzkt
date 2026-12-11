@@ -1,6 +1,6 @@
 import "server-only";
 
-import { isRateLimited, retryAfterMs } from "@/git-provider/rate-limit";
+import { getRetryAfterMs, isRateLimited } from "@/git-provider/rate-limit";
 
 /**
  * GitLab's REST API, over HTTP, for the one thing the port asks of it.
@@ -72,7 +72,7 @@ export function createGitLabClient(options: GitLabClientOptions): GitLabClient {
          * different header. `toBudget` reads `x-ratelimit-*`, which is GitHub's
          * spelling — GitLab uses the un-prefixed `RateLimit-*` draft names, so
          * that path finds nothing. What it does send on a 429 is `Retry-After`,
-         * which `retryAfterMs` reads first and which is the more actionable of
+         * which `getRetryAfterMs` reads first and which is the more actionable of
          * the two anyway.
          *
          * A GitLab 403 is a scope problem rather than a quota one, and falls
@@ -82,7 +82,7 @@ export function createGitLabClient(options: GitLabClientOptions): GitLabClient {
         if (isRateLimited(answer.status, answer.headers, now())) {
           return {
             outcome: "rate-limited",
-            retryAfterMs: retryAfterMs(answer.headers, now()) ?? 0,
+            retryAfterMs: getRetryAfterMs(answer.headers, now()) ?? 0,
           };
         }
         if (!answer.ok) {

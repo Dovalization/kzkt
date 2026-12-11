@@ -1,6 +1,6 @@
 import "server-only";
 
-import { isRateLimited, retryAfterMs } from "@/git-provider/rate-limit";
+import { getRetryAfterMs, isRateLimited } from "@/git-provider/rate-limit";
 
 /**
  * The first outbound HTTP client in this codebase, and it is the first for a
@@ -120,7 +120,7 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
         if (isRateLimited(answer.status, answer.headers, now())) {
           return {
             outcome: "rate-limited",
-            retryAfterMs: retryAfterMs(answer.headers, now()) ?? 0,
+            retryAfterMs: getRetryAfterMs(answer.headers, now()) ?? 0,
           };
         }
         if (!answer.ok) {

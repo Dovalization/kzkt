@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { buildInstallUrl, toCapability } from "@/git-provider/install";
 import { getForeignWriter, isNoteworthy } from "@/git-provider/provenance";
-import { isRateLimited, retryAfterMs, toBudget } from "@/git-provider/rate-limit";
+import { getRetryAfterMs, isRateLimited, toBudget } from "@/git-provider/rate-limit";
 import {
   ProjectPath,
   Repository,
@@ -113,7 +113,7 @@ describe("what is left of the rate-limit budget", () => {
           "x-ratelimit-reset": "1700000060",
         }),
       ),
-    ).toEqual({ limit: 5000, remaining: 4999, resetAt: 1_700_000_060_000 });
+    ).toEqual({ requestLimit: 5000, requestsRemaining: 4999, resetAtMs: 1_700_000_060_000 });
 
     expect(toBudget(headers({ "x-ratelimit-remaining": "4999" }))).toBeUndefined();
   });
@@ -122,12 +122,12 @@ describe("what is left of the rate-limit budget", () => {
     // The two headers are not interchangeable: `retry-after` is seconds to
     // wait, `x-ratelimit-reset` is a timestamp. Reading one as the other is off
     // by fifty years.
-    expect(retryAfterMs(headers({ "retry-after": "60" }), NOW)).toBe(60_000);
+    expect(getRetryAfterMs(headers({ "retry-after": "60" }), NOW)).toBe(60_000);
   });
 
   it("says nothing about waiting while the budget still has room", () => {
     expect(
-      retryAfterMs(
+      getRetryAfterMs(
         headers({
           "x-ratelimit-limit": "5000",
           "x-ratelimit-remaining": "10",
@@ -140,7 +140,7 @@ describe("what is left of the rate-limit budget", () => {
 
   it("waits out the window once the budget is actually gone", () => {
     expect(
-      retryAfterMs(
+      getRetryAfterMs(
         headers({
           "x-ratelimit-limit": "5000",
           "x-ratelimit-remaining": "0",
@@ -161,12 +161,12 @@ describe("what is left of the rate-limit budget", () => {
    * than a crash and therefore the kind nobody notices.
    */
   it("never returns a negative wait from an absurd `retry-after`", () => {
-    expect(retryAfterMs(headers({ "retry-after": "-60" }), NOW)).toBe(0);
+    expect(getRetryAfterMs(headers({ "retry-after": "-60" }), NOW)).toBe(0);
   });
 
   it("never returns a negative wait, however wrong the local clock is", () => {
     expect(
-      retryAfterMs(
+      getRetryAfterMs(
         headers({
           "x-ratelimit-limit": "5000",
           "x-ratelimit-remaining": "0",
