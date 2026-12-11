@@ -162,6 +162,11 @@ const K8sObjectHeader = z.object({
   metadata: z.object({ name: z.string().optional() }).optional(),
 });
 
+export interface ManifestReading {
+  resources: K8sResource[];
+  unread: UnreadObject[];
+}
+
 /**
  * `parseManifests`, and each object that it left out.
  *
@@ -170,9 +175,7 @@ const K8sObjectHeader = z.object({
  * (A51). Only an object with a `kind` is named. A document that is not valid
  * YAML, or not an object of Kubernetes, stays absent, for the reason above.
  */
-export const readManifests = (
-  yamlText: string,
-): { resources: K8sResource[]; unread: UnreadObject[] } => {
+export const readManifests = (yamlText: string): ManifestReading => {
   const objects = parseAllDocuments(yamlText).flatMap((document): unknown[] => {
     if (document.errors.length > 0) return [];
 
