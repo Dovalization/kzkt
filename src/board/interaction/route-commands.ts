@@ -1,4 +1,4 @@
-import { buildEdgeAttachments } from "@/board/edge-anchors";
+import { buildEdgeAttachments } from "@/board/edge-attachments";
 import { isSameRoute } from "@/board/release-route";
 
 import type { Design, EdgeRoute } from "kzkt/design/design";

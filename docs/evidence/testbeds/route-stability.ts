@@ -3,7 +3,7 @@
 // `route-fragility.ts` asks whether a route is GOOD — how much card it cuts.
 // This one asks whether it is STABLE: after an edit, how much of the board that
 // the edit was not about has been redrawn. Four measurements, each isolating one
-// mechanism in `edge-anchors.ts`.
+// mechanism in `edge-attachments.ts`.
 //
 //   pnpm exec tsx docs/evidence/testbeds/route-stability.ts
 //
@@ -21,13 +21,17 @@ import { SCENARIOS } from "kzkt/registry/loader";
 import { tree } from "../../../tests/bench/designs";
 
 import { buildLayeredLayout } from "@/board/auto-layout";
-import { buildSideClaims, findKeptWaypoints, resolveEdgeAttachments } from "@/board/edge-anchors";
+import {
+  buildSideClaims,
+  findKeptWaypoints,
+  resolveEdgeAttachments,
+} from "@/board/edge-attachments";
 import { buildEdgePath, buildOffsetPoint } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { getCardBounds } from "@/board/node-geometry";
 import { components } from "@/components/canvas/registry";
 
-import type { EndpointLookup } from "@/board/edge-anchors";
+import type { EndpointLookup } from "@/board/edge-attachments";
 import type { Design } from "kzkt/design/design";
 
 const lookupIn = (design: Design): EndpointLookup => {

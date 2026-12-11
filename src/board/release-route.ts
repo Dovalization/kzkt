@@ -1,4 +1,4 @@
-import { buildEdgeAttachments } from "@/board/edge-anchors";
+import { buildEdgeAttachments } from "@/board/edge-attachments";
 
 import type { Design, Edge, EdgeRoute, EdgeSide } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";

@@ -18,13 +18,13 @@ import { buildScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadComponentRegistry, SCENARIOS } from "kzkt/registry/loader";
 
 import { buildLayeredLayout } from "@/board/auto-layout";
-import { resolveEdgeAttachments } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-attachments";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { getExtentBounds } from "@/board/node-frame";
 import { getCardBounds } from "@/board/node-geometry";
 
-import type { EndpointLookup } from "@/board/edge-anchors";
+import type { EndpointLookup } from "@/board/edge-attachments";
 import type { Point, WorldRect } from "@/board/projection";
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
 

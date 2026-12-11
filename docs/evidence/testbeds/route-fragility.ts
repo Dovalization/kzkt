@@ -15,7 +15,7 @@
 import { SCENARIOS } from "kzkt/registry/loader";
 
 import { buildLayeredLayout } from "@/board/auto-layout";
-import { resolveEdgeAttachments } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-attachments";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { getExtentBounds } from "@/board/node-frame";

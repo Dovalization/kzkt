@@ -1,6 +1,6 @@
 import { type Graphics } from "pixi.js";
 
-import { resolveEdgeAttachments } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-attachments";
 import { type EdgeBadgeKind, type FlowTrack, getFlowTracks } from "@/board/edge-badges";
 import { getSegmentHandles, SEGMENT_HANDLE_RADIUS_PX } from "@/board/edge-bends";
 import {
@@ -19,7 +19,7 @@ import { FLOW_SPEED_PX_PER_S, strokeFlowDashes } from "./flow-dashes";
 import { getThemeColour, IDLE_ALPHA, PALETTE } from "./theme";
 
 import type { RenderableNode } from "./graph-layer";
-import type { EdgeAttachment } from "@/board/edge-anchors";
+import type { EdgeAttachment } from "@/board/edge-attachments";
 import type { Design } from "kzkt/design/design";
 import type { Severity } from "kzkt/registry/rule";
 import type { EdgeState, Finding, SolveResult } from "kzkt/simulation/output";

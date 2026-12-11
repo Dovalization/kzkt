@@ -21,7 +21,7 @@ import { SCENARIOS } from "kzkt/registry/loader";
 import { parse } from "yaml";
 
 import { buildLayeredLayout } from "@/board/auto-layout";
-import { buildSideClaims } from "@/board/edge-anchors";
+import { buildSideClaims } from "@/board/edge-attachments";
 import { resolvePositions } from "@/board/layout";
 import { getCardBounds } from "@/board/node-geometry";
 import { DOT_RADIUS } from "@/board/port-geometry";

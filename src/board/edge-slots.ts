@@ -1,4 +1,4 @@
-import { type EndpointLookup } from "@/board/edge-anchors";
+import { type EndpointLookup } from "@/board/edge-attachments";
 import { containsPoint, getCardBounds } from "@/board/node-geometry";
 import {
   buildAlignedOffsets,
@@ -15,7 +15,7 @@ import type { Design, EdgeSide } from "kzkt/design/design";
 /**
  * The ports a card offers, and where they sit.
  *
- * Split from `edge-anchors` on the seam the file-size budget asked for and on
+ * Split from `edge-attachments` on the seam the file-size budget asked for and on
  * its own merits: that module ROUTES — it decides which side each edge takes and
  * finds a corridor between them — while this one answers a smaller question that
  * only the affordance needs. What ports would this card have, and where.

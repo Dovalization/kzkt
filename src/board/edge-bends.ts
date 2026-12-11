@@ -1,7 +1,7 @@
-import { findKeptWaypoints } from "@/board/edge-anchors";
+import { findKeptWaypoints } from "@/board/edge-attachments";
 import { buildOffsetPoint, ORTHOGONAL_STUB } from "@/board/edge-geometry";
 
-import type { EdgeAttachment } from "@/board/edge-anchors";
+import type { EdgeAttachment } from "@/board/edge-attachments";
 import type { Point, Projector } from "@/board/projection";
 
 /**

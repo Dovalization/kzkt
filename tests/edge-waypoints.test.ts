@@ -1,7 +1,7 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { buildEdgeAttachments, findKeptWaypoints } from "@/board/edge-anchors";
+import { buildEdgeAttachments, findKeptWaypoints } from "@/board/edge-attachments";
 import { buildEdgePath, buildOffsetPoint, ORTHOGONAL_STUB } from "@/board/edge-geometry";
 
 import type { Point } from "@/board/projection";

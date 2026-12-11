@@ -9,8 +9,8 @@ import { toSourceNodeIds, toWriteSegmentIds } from "kzkt/simulation/workload";
 
 import { fitCamera, zoomCamera } from "@/board/camera";
 import { findCrowdings } from "@/board/clearance";
-import { buildEdgeAttachments, buildEndpointLookup } from "@/board/edge-anchors";
-import { resolveEdgeAttachments } from "@/board/edge-anchors";
+import { buildEdgeAttachments, buildEndpointLookup } from "@/board/edge-attachments";
+import { resolveEdgeAttachments } from "@/board/edge-attachments";
 import { buildEdgeBadgeKinds } from "@/board/edge-badges";
 import { buildEdgePath, getFlowThrough } from "@/board/edge-geometry";
 import {

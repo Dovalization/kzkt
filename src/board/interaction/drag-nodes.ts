@@ -1,4 +1,4 @@
-import { buildEdgeAttachments } from "@/board/edge-anchors";
+import { buildEdgeAttachments } from "@/board/edge-attachments";
 import { snapPoint } from "@/board/grid";
 import { planMove } from "@/board/interaction/move-command";
 import { planRoute } from "@/board/interaction/route-commands";

@@ -16,7 +16,7 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 
 import { buildLayeredLayout } from "@/board/auto-layout";
-import { resolveEdgeAttachments } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-attachments";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { getExtentBounds } from "@/board/node-frame";
 import { getCardBounds } from "@/board/node-geometry";
@@ -71,7 +71,7 @@ const atRowSpacing = (rowGap: number): Design => {
   return { ...BASE, ...laid };
 };
 
-/** `edge-anchors.ts`'s own overlap measure, copied so this reads one number. */
+/** `edge-attachments.ts`'s own overlap measure, copied so this reads one number. */
 const overlapAlong = (from: Point, to: Point, box: WorldRect): number => {
   const isHorizontal = Math.abs(to.x - from.x) >= Math.abs(to.y - from.y);
   const along = isHorizontal ? [from.x, to.x] : [from.y, to.y];

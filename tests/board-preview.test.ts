@@ -1,7 +1,7 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { resolveEdgeAttachments } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-attachments";
 import { findLandingUnder, PENDING_TARGET, withPendingEnd } from "@/board/edge-preview";
 import {
   buildCandidatePortPoints,
@@ -20,7 +20,7 @@ import {
 } from "@/board/picking";
 import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
 
-import type { EndpointLookup } from "@/board/edge-anchors";
+import type { EndpointLookup } from "@/board/edge-attachments";
 import type { Design } from "kzkt/design/design";
 
 /**

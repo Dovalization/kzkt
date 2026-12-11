@@ -1,6 +1,6 @@
 import { getEdge } from "kzkt/design/lookup";
 
-import { buildEdgeAttachments, type EdgeAttachment } from "@/board/edge-anchors";
+import { buildEdgeAttachments, type EdgeAttachment } from "@/board/edge-attachments";
 import { getEdgeApexPoint, getEdgeBadgeBounds, getEdgePanelSide } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { getStatusBadgeGroupBounds } from "@/board/node-frame";

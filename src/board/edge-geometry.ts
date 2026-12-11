@@ -1,4 +1,4 @@
-import type { EdgeSides } from "./edge-anchors";
+import type { EdgeSides } from "./edge-attachments";
 import type { Point, WorldRect } from "./projection";
 import type { EdgeSide } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";

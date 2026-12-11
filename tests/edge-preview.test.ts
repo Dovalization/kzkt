@@ -1,13 +1,13 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { resolveEdgeAttachments } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-attachments";
 import { getPreviewRoute, PENDING_EDGE, withPendingEnd } from "@/board/edge-preview";
 import { resolvePositions } from "@/board/layout";
 import { getCardBounds } from "@/board/node-geometry";
 import { getRouteAfterRelease, getRouteForNewEdge } from "@/board/release-route";
 
-import type { EndpointLookup } from "@/board/edge-anchors";
+import type { EndpointLookup } from "@/board/edge-attachments";
 import type { Point } from "@/board/projection";
 import type { Design } from "kzkt/design/design";
 

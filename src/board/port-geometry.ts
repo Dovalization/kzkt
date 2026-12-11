@@ -13,7 +13,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * it at Phase 45.
  *
  * What is left is the two things about a port that are still true. Where one
- * SITS is `buildCandidatePorts`' answer now, in `edge-anchors`, alongside every
+ * SITS is `buildCandidatePorts`' answer now, in `edge-attachments`, alongside every
  * other question about which side an edge meets a card on.
  */
 

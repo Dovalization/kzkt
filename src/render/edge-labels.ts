@@ -1,7 +1,7 @@
 import { Graphics, Text } from "pixi.js";
 
 import { type DetailTier, drawsFigures } from "@/board/detail-tier";
-import { resolveEdgeAttachments } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-attachments";
 import { buildEdgeAnnotations } from "@/board/edge-badges";
 import { getEdgeApexPoint } from "@/board/edge-geometry";
 import { type Projector } from "@/board/projection";

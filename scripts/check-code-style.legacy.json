@@ -237,7 +237,7 @@
     "src/board/detail-tier.ts": {
       "drawsFigures": 1
     },
-    "src/board/edge-anchors.ts": {
+    "src/board/edge-attachments.ts": {
       "isHorizontal": 3
     },
     "src/board/edge-badges.ts": {
@@ -953,7 +953,7 @@
     "src/board/arrange.ts": {
       "toExtent": 1
     },
-    "src/board/edge-anchors.ts": {
+    "src/board/edge-attachments.ts": {
       "getPinnedPort": 1,
       "resolveEdgeAttachments": 1
     },

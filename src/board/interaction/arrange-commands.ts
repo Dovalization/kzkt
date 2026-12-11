@@ -1,5 +1,5 @@
 import { buildFlowArrangement } from "@/board/arrange";
-import { buildEdgeAttachments } from "@/board/edge-anchors";
+import { buildEdgeAttachments } from "@/board/edge-attachments";
 import { planMoves } from "@/board/interaction/move-command";
 import { isSameRoute } from "@/board/release-route";
 

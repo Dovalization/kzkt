@@ -1,5 +1,5 @@
 import { type DetailTier, drawsFigures } from "./detail-tier";
-import { buildEdgeAttachments, buildEndpointLookup, type EdgeAttachment } from "./edge-anchors";
+import { buildEdgeAttachments, buildEndpointLookup, type EdgeAttachment } from "./edge-attachments";
 import { type EdgeBadgeKind } from "./edge-badges";
 import { getSegmentHandles } from "./edge-bends";
 import { getDistanceToEdge, getEdgeBadgeBounds } from "./edge-geometry";

@@ -1,7 +1,7 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { resolveEdgeAttachments } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-attachments";
 import { getEdgeApexPoint } from "@/board/edge-geometry";
 import { buildCandidatePorts } from "@/board/edge-slots";
 import { buildHoverTarget } from "@/board/interaction/hover-target";

@@ -20,7 +20,7 @@
 
 import { loadComponentRegistry } from "kzkt/registry/loader";
 
-import { buildEdgeAttachments } from "@/board/edge-anchors";
+import { buildEdgeAttachments } from "@/board/edge-attachments";
 import { GRID_STEP } from "@/board/grid";
 import { getLandingSpot } from "@/board/grow-node";
 import { CARD_SIZE } from "@/board/node-geometry";

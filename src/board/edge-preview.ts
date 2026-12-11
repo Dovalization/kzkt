@@ -1,4 +1,4 @@
-import { buildEdgeAttachments } from "@/board/edge-anchors";
+import { buildEdgeAttachments } from "@/board/edge-attachments";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { getHitNodeId, pickAt } from "@/board/picking";
 import { getRouteAfterRelease, getRouteForNewEdge } from "@/board/release-route";

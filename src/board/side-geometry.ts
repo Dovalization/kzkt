@@ -9,9 +9,9 @@ import type { EdgeSide as Side } from "kzkt/design/design";
 /**
  * Where things sit ALONG one side of a card.
  *
- * Split out of `edge-anchors.ts` on that file's line budget, and the seam is a real one:
+ * Split out of `edge-attachments.ts` on that file's line budget, and the seam is a real one:
  * everything here answers "given a side, where on it" with no notion of an edge, a claim
- * or a document. `edge-anchors` decides WHICH side each end takes and how many share it;
+ * or a document. `edge-attachments` decides WHICH side each end takes and how many share it;
  * this decides where they land once that is settled.
  *
  * It is also what `edge-slots.ts` needs and nothing else from over there, so the
@@ -286,7 +286,7 @@ export const buildOffsetsAlong = (span: { low: number; high: number }, count: nu
    * `PORT_PITCH` is a grid step, which is the same argument `LANE_PITCH` and
    * `STUB_PITCH` already make: two things a step apart read as two. Spelled as
    * `GRID_STEP` rather than borrowed from `LANE_PITCH` — the step is what all three
-   * are, and reaching back into `edge-anchors` for it would make the two files
+   * are, and reaching back into `edge-attachments` for it would make the two files
    * import each other. The span
    * only sets a CEILING now — a side with more edges than fit compresses to
    * share what room there is, which is the case that has to give way somewhere.

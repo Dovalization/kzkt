@@ -1,6 +1,6 @@
 import { COLUMN_GAP, ROW_GAP } from "@/board/auto-layout";
 import { findCrowdings } from "@/board/clearance";
-import { buildEdgeAttachments, hasWaypoints } from "@/board/edge-anchors";
+import { buildEdgeAttachments, hasWaypoints } from "@/board/edge-attachments";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { snapUp } from "@/board/grid";
 import { resolvePositions } from "@/board/layout";
@@ -82,7 +82,7 @@ const overlaps = (one: WorldRect, other: WorldRect): boolean =>
  * promised to keep, where a corridor the router chose is one it will choose
  * again the moment the board changes — so letting a generated corridor refuse a
  * card would be an automatic answer vetoing a human one. `isFixed` in
- * `edge-anchors.ts` is the same partition the router itself claims lanes in:
+ * `edge-attachments.ts` is the same partition the router itself claims lanes in:
  * declared waypoints, or nothing.
  *
  * **The whole drawn path, not just the declared points.** The waypoints are the

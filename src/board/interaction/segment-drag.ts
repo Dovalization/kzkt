@@ -1,4 +1,4 @@
-import { buildEdgeAttachments } from "@/board/edge-anchors";
+import { buildEdgeAttachments } from "@/board/edge-attachments";
 import { findBendingWaypoints, getSegmentHandles, withMovedSegment } from "@/board/edge-bends";
 import { planRoute } from "@/board/interaction/route-commands";
 

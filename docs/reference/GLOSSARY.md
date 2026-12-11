@@ -701,14 +701,13 @@ The column "Plan" has the meaning that it has in the Registry section.
 | "fixed the edge", the undo label                                                            | "moved an edge end"                                                   | 7    |
 | "dissolved", the undo label                                                                 | "ungrouped"                                                           | 7    |
 | "shedAbove", in the text of the status "shedding"                                           | "shed threshold"                                                      | 7    |
-| the file `edge-anchors.ts`                                                                  | `edge-attachments.ts`                                                 | 8    |
 | `findApproachedDot`, `findNearestCandidate`                                                 | `findApproachedPort`, `findNearestCandidatePort`                      | 8    |
 | `isFixed`                                                                                   | `isPinned`                                                            | 8    |
 | "fixed", for an end whose port the user chose, in comments                                  | "pinned"                                                              | 8    |
 | "band", a field in `Coverage`, and "bands"                                                  | `extent`, `extents`                                                   | 8    |
 | "reach", for a hit radius in `picking.ts`                                                   | `hitRadius`                                                           | 8    |
 | "slot", for the place of a badge in `picking.ts`                                            | `badgeIndex`                                                          | 8    |
-| "slots", for world coordinates in `edge-anchors.ts`                                         | `offsets`                                                             | 8    |
+| "slots", for world coordinates in `edge-attachments.ts`                                     | `offsets`                                                             | 8    |
 | "offset", for the shift of a point                                                          | `delta`                                                               | 8    |
 | "offset", for a lattice index in `buildAlignedOffsets`                                      | `latticeIndex`                                                        | 8    |
 | `Side`, the alias in `side-geometry.ts`                                                     | `EdgeSide`                                                            | 8    |

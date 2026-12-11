@@ -13,7 +13,7 @@
 // joining a side; P8 re-fixing a side over a bend; P9 two pins on one port; P10 the far end
 // in a re-point preview.
 import { applyCommand, applyCommands } from "kzkt/design/commands";
-import { resolveEdgeAttachments } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-attachments";
 import { withPendingEnd, PENDING_EDGE } from "@/board/edge-preview";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { buildAlignedOffsets } from "@/board/side-geometry";

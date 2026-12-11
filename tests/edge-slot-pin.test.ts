@@ -2,7 +2,7 @@ import { DesignDocument, fromDesignDocument, toDesignDocument } from "kzkt/desig
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { resolveEdgeAttachments } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-attachments";
 import { buildCandidatePortPoints } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
 import { getCardBounds } from "@/board/node-geometry";
@@ -12,7 +12,7 @@ import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { getRouteAfterRelease } from "@/board/release-route";
 import { buildAlignedOffsets } from "@/board/side-geometry";
 
-import type { EndpointLookup } from "@/board/edge-anchors";
+import type { EndpointLookup } from "@/board/edge-attachments";
 import type { Design } from "kzkt/design/design";
 
 /**

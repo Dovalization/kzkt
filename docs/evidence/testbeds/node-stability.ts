@@ -15,7 +15,7 @@ import { SCENARIOS } from "kzkt/registry/loader";
 
 import { buildFlowArrangement } from "@/board/arrange";
 import { buildLayeredLayout } from "@/board/auto-layout";
-import { resolveEdgeAttachments } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-attachments";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { GRID_STEP, SNAP_STEPS, snapPoint } from "@/board/grid";
 import { getLandingSpot } from "@/board/grow-node";
@@ -24,7 +24,7 @@ import { getExtentBounds, getExtentSize } from "@/board/node-frame";
 import { CARD_SIZE, getCardBounds } from "@/board/node-geometry";
 import { components } from "@/components/canvas/registry";
 
-import type { EndpointLookup } from "@/board/edge-anchors";
+import type { EndpointLookup } from "@/board/edge-attachments";
 import type { WorldRect } from "@/board/projection";
 import type { Design, EdgeSide } from "kzkt/design/design";
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveEdgeAttachments } from "@/board/edge-anchors";
+import { resolveEdgeAttachments } from "@/board/edge-attachments";
 import { buildEdgePath, ORTHOGONAL_STUB } from "@/board/edge-geometry";
 import { buildCandidatePortPoints } from "@/board/edge-slots";
 import { GRID_STEP } from "@/board/grid";

@@ -1,7 +1,7 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { buildEndpointLookup } from "@/board/edge-anchors";
+import { buildEndpointLookup } from "@/board/edge-attachments";
 
 import type { Design } from "kzkt/design/design";
 

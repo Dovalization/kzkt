@@ -3,7 +3,7 @@ import { getNode } from "kzkt/design/lookup";
 import { panCamera } from "@/board/camera";
 import { isClearSpot } from "@/board/clearance";
 import { toDetailTier } from "@/board/detail-tier";
-import { buildEdgeAttachments } from "@/board/edge-anchors";
+import { buildEdgeAttachments } from "@/board/edge-attachments";
 import { findCandidateNodeAt } from "@/board/edge-slots";
 import { snapPoint } from "@/board/grid";
 import { getHoveredNodeId, isSameHovered } from "@/board/hovered";

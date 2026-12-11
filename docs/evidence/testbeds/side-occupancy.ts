@@ -19,7 +19,7 @@
 import { SCENARIOS } from "kzkt/registry/loader";
 
 import { buildLayeredLayout } from "@/board/auto-layout";
-import { buildSideClaims } from "@/board/edge-anchors";
+import { buildSideClaims } from "@/board/edge-attachments";
 import { buildCandidatePorts, buildCandidatePortPoints } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
 import { getCandidateHitRadius, findNearestCandidatePort } from "@/board/picking";

@@ -1,6 +1,6 @@
 import { listDeclaredValues } from "kzkt/simulation/solver";
 
-import { hasWaypoints } from "@/board/edge-anchors";
+import { hasWaypoints } from "@/board/edge-attachments";
 
 import type { Edge, EdgeRoute, RetryPolicy } from "kzkt/design/design";
 
