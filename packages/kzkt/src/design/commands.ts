@@ -9,12 +9,12 @@ import {
 import { buildDirtySet, buildEmptyDirtySet, type DirtySet, mergeDirty } from "./dirty-set";
 import {
   addEdge,
-  eraseRoutes,
   patchEdge,
   removeEdge,
   reverseEdge,
   setEdgeRoute,
   unsetEdgeRoute,
+  withoutRoutes,
 } from "./edge-commands";
 import { getGroup } from "./lookup";
 import { withoutFieldProvenance, withProvenanceRestore } from "./provenance";
@@ -130,7 +130,7 @@ const removeNode = (design: Design, command: CommandWithOp<"removeNode">): Comma
   ];
 
   return {
-    design: withoutLayoutHint(eraseRoutes(withoutNode, orphanedIds), command.nodeId),
+    design: withoutLayoutHint(withoutRoutes(withoutNode, orphanedIds), command.nodeId),
     inverse: { op: "batch", label: `restored ${command.nodeId}`, commands: restore },
     dirty: buildDirtySet({
       // The nodes at the far end of each cascaded edge repaint too — their

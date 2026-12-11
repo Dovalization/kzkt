@@ -404,9 +404,9 @@ const withoutStrayRoutes = (design: Design): Design => {
   );
   if (Object.keys(routes).length > 0) return { ...design, routes };
 
-  const withoutRoutes = { ...design };
-  delete withoutRoutes.routes;
-  return withoutRoutes;
+  const designWithoutRoutes = { ...design };
+  delete designWithoutRoutes.routes;
+  return designWithoutRoutes;
 };
 
 const runFmt = (root: string, args: Args, write: (text: string) => void): number => {

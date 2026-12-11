@@ -402,9 +402,6 @@
       "ansi": 1,
       "plain": 1
     },
-    "packages/kzkt/src/design/edge-commands.ts": {
-      "eraseRoutes": 1
-    },
     "packages/kzkt/src/design/fix.ts": {
       "capacityForTimeoutRate": 1,
       "capacityForUtilisation": 1,

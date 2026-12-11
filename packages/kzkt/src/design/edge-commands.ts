@@ -17,15 +17,15 @@ import type { Command } from "./history";
  * an empty `routes: {}` is a section that says nothing, and the format writes no key
  * for no routes.
  */
-export const eraseRoutes = (design: Design, edgeIds: ReadonlySet<string>): Design => {
+export const withoutRoutes = (design: Design, edgeIds: ReadonlySet<string>): Design => {
   const routes = Object.fromEntries(
     Object.entries(design.routes ?? {}).filter(([edgeId]) => !edgeIds.has(edgeId)),
   );
   if (Object.keys(routes).length > 0) return { ...design, routes };
 
-  const withoutRoutes = { ...design };
-  delete withoutRoutes.routes;
-  return withoutRoutes;
+  const designWithoutRoutes = { ...design };
+  delete designWithoutRoutes.routes;
+  return designWithoutRoutes;
 };
 
 export const addEdge = (design: Design, command: CommandWithOp<"addEdge">): CommandResult => {
@@ -57,7 +57,7 @@ export const removeEdge = (design: Design, command: CommandWithOp<"removeEdge">)
   };
 
   return {
-    design: eraseRoutes(
+    design: withoutRoutes(
       { ...design, edges: design.edges.filter((candidate) => candidate.id !== command.edgeId) },
       new Set([command.edgeId]),
     ),
@@ -178,7 +178,7 @@ export const unsetEdgeRoute = (
   const previous = design.routes?.[command.edgeId];
 
   return {
-    design: eraseRoutes(design, new Set([command.edgeId])),
+    design: withoutRoutes(design, new Set([command.edgeId])),
     dirty: buildDirtySet({ edges: new Set([command.edgeId]) }),
     inverse: previous
       ? { op: "setEdgeRoute", edgeId: command.edgeId, route: previous }
