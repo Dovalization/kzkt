@@ -422,7 +422,7 @@ export const edgeFailureRate = (
  * is the mass itself — if six calls in ten are refused outright, the median
  * caller waits nothing, which the old form could not say at any input.
  */
-export const edgeWaitByQuantile = (
+export const getEdgeWaitMsByQuantile = (
   edge: Edge,
   segmentId: string,
   call: {
@@ -556,7 +556,7 @@ export const edgeWaitMs = (
     quantile: number;
     parallelCalls: number;
   },
-): number => edgeWaitByQuantile(edge, segmentId, call, new Map())(call.quantile);
+): number => getEdgeWaitMsByQuantile(edge, segmentId, call, new Map())(call.quantile);
 
 // ── Shaping the public EdgeState ────────────────────────────────────
 
@@ -612,7 +612,7 @@ const edgeSegmentLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): Edg
       // target's pair is requantiled at q^(1/N) before the timeout truncates
       // it. The same call `waitOn` makes, read at the same two levels — that is
       // what makes the reconstruction exact rather than approximate.
-      const waitAt = edgeWaitByQuantile(
+      const waitAt = getEdgeWaitMsByQuantile(
         edge,
         segmentId,
         {

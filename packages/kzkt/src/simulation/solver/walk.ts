@@ -11,11 +11,11 @@ import {
   attenuateResidual,
   combineFailures,
   edgeFailureRate,
-  edgeWaitByQuantile,
   getBreakerOpenShare,
   getEdgeAttempts,
   getEdgeReach,
   getEdgeRetryBudgetShare,
+  getEdgeWaitMsByQuantile,
   getFanoutErrorRate,
   getResidualErrorRate,
 } from "./edge";
@@ -295,7 +295,7 @@ function walkDownstream(
     .map(({ edge, reach, result, edgeFailure }) => ({
       edge,
       reach,
-      waitMs: edgeWaitByQuantile(
+      waitMs: getEdgeWaitMsByQuantile(
         edge,
         segmentId,
         {

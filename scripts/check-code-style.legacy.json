@@ -478,7 +478,6 @@
       "edgeSegmentLoads": 1,
       "edgeStates": 1,
       "edgeTimeoutRate": 1,
-      "edgeWaitByQuantile": 1,
       "edgeWaitMs": 1,
       "keptByLevel": 1,
       "knownRetriedWait": 1,
