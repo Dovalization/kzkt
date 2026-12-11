@@ -586,13 +586,6 @@
     "src/render/animation/dot-focus.ts": {
       "appearance": 1
     },
-    "src/render/board-view.ts": {
-      "away": 1,
-      "heldCard": 1,
-      "lookup": 1,
-      "nodeStage": 1,
-      "update": 1
-    },
     "src/scenario/storage/attempt.ts": {
       "attemptFilesystem": 1,
       "attemptPath": 1

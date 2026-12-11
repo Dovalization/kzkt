@@ -80,7 +80,7 @@ import type { Finding, SolveResult } from "kzkt/simulation/output";
 export { type PendingConnection } from "./graph-layer";
 
 /** Shared, because a fresh `Map` per frame would evict every pooled disc. */
-const EMPTY_EDGE_MARKS: ReadonlyMap<string, readonly EdgeBadgeKind[]> = new Map();
+const EMPTY_EDGE_BADGES: ReadonlyMap<string, readonly EdgeBadgeKind[]> = new Map();
 
 /**
  * Everything the board draws from — pushed in, never read from a store. That
@@ -105,10 +105,10 @@ export interface BoardViewState {
   solution: SolveResult | undefined;
   /** The registry, for labels and port positions. Handed in, never loaded here. */
   components: ReadonlyMap<string, ComponentDefinition>;
-  selection: ReadonlySet<string>;
-  /** Kept apart from `selection` because the inspector treats edges differently. */
-  selectedEdges: ReadonlySet<string>;
-  /** Kept apart from `selection` for the same reason `selectedEdges` is. */
+  selectedNodeIds: ReadonlySet<string>;
+  /** Kept apart from `selectedNodeIds` because the inspector treats edges differently. */
+  selectedEdgeIds: ReadonlySet<string>;
+  /** Kept apart from `selectedNodeIds` for the same reason `selectedEdgeIds` is. */
   selectedGroups: ReadonlySet<string>;
   /**
    * The worst finding naming each edge, keyed by edge id. Empty until the first
@@ -128,7 +128,7 @@ export interface BoardViewState {
    * Two lists would be two packings, and slot 2 only means the third mark if the
    * painter and the pointer agree about the first two.
    */
-  edgeMarks: ReadonlyMap<string, readonly EdgeBadgeKind[]>;
+  edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>;
   /**
    * The worst finding naming each NODE, for its badge row.
    *
@@ -183,7 +183,7 @@ export interface BoardViewState {
    * targets would take that click. This is the question the ports are actually
    * about: is something looking for a side to land on.
    */
-  isHolding: boolean;
+  isHoldingEdgeEnd: boolean;
   /**
    * Where a loose end stands while it is over open board.
    *
@@ -202,7 +202,7 @@ export interface BoardViewState {
    */
   candidateNode: string | undefined;
   /** The edge whose end is being held, whose own line is not drawn. */
-  reconnecting: string | undefined;
+  heldEdgeId: string | undefined;
   /** Layout or Edit. In Edit the board is read-only as geometry — UI §6. */
   mode: BoardMode;
   /**
@@ -213,7 +213,7 @@ export interface BoardViewState {
    * hand is to not overlap something. A name plate would be more work to draw
    * and would say less about the footprint being committed to.
    */
-  placing: { component: string; at: Point; isRefused: boolean } | undefined;
+  heldCard: { component: string; at: Point; isRefused: boolean } | undefined;
   /**
    * Cards the document already has, in hand and drawn where they would land.
    *
@@ -236,7 +236,7 @@ export interface BoardViewState {
 
 export interface BoardView {
   /** Applies a patch and schedules a frame. Absent keys are left alone. */
-  update: (patch: Partial<BoardViewState>) => void;
+  applyViewPatch: (patch: Partial<BoardViewState>) => void;
   /**
    * Schedules a frame without changing anything. Coalesces to one animation
    * frame no matter how many times it is called, so a burst of commands costs
@@ -264,7 +264,7 @@ interface LoopState extends BoardViewState {
   frame: number;
   destroyed: boolean;
   /** Animation time in seconds — scaled, so it is not wall-clock elapsed. */
-  elapsed: number;
+  elapsedSeconds: number;
   /**
    * Wall clock of the previous frame of ANY kind, which is what the hover ease
    * advances on.
@@ -401,7 +401,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
    * Undefined only for a node with no stage yet, which `renderNodes` running
    * first rules out; the pools guard on it rather than assume it.
    */
-  const nodeStage = (nodeId: string): Container | undefined => nodeStages.get(nodeId)?.container;
+  const getStage = (nodeId: string): Container | undefined => nodeStages.get(nodeId)?.container;
 
   const loop: LoopState = {
     frame: 0,
@@ -412,25 +412,25 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     components: new Map(),
     pending: undefined,
     provisional: undefined,
-    isHolding: false,
+    isHoldingEdgeEnd: false,
     phantom: undefined,
     candidateNode: undefined,
-    reconnecting: undefined,
+    heldEdgeId: undefined,
     mode: "layout",
-    placing: undefined,
+    heldCard: undefined,
     carry: undefined,
-    selection: new Set(),
-    selectedEdges: new Set(),
+    selectedNodeIds: new Set(),
+    selectedEdgeIds: new Set(),
     selectedGroups: new Set(),
     edgeFindings: new Map(),
-    edgeMarks: new Map(),
+    edgeBadges: new Map(),
     nodeFindings: new Map(),
     criticalEdges: new Set(),
     writeSegmentIds: new Set(),
     hovered: undefined,
     marquee: undefined,
     isAnimating: () => false,
-    elapsed: 0,
+    elapsedSeconds: 0,
     hoverFrameAt: undefined,
     lastFrameAt: undefined,
   };
@@ -451,9 +451,9 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       // Clamped, because a backgrounded tab suspends rAF entirely and the first
       // frame back would otherwise carry the whole hidden interval. The dash
       // pattern is periodic, so today that jump is invisible — this is here so
-      // the next thing driven off `elapsed` does not have to discover it.
-      const delta = Math.min(timestamp - loop.lastFrameAt, MAX_FRAME_MS);
-      loop.elapsed += delta / 1000;
+      // the next thing driven off `elapsedSeconds` does not have to discover it.
+      const deltaMs = Math.min(timestamp - loop.lastFrameAt, MAX_FRAME_MS);
+      loop.elapsedSeconds += deltaMs / 1000;
     }
     loop.lastFrameAt = isAnimating ? timestamp : undefined;
 
@@ -461,13 +461,13 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * The port dots ease on their OWN clock, which runs whether or not the
      * simulation does.
      *
-     * `elapsed` above is the flow clock and stops when the flow stops — a
+     * `elapsedSeconds` above is the flow clock and stops when the flow stops — a
      * deliberate thing, and the wrong thing here: arranging a board is exactly
      * when the ticker is off and exactly when these dots are being pointed at.
      * So this measures wall time between frames of any kind, clamped for the
      * same backgrounded-tab reason.
      */
-    const hoverDelta =
+    const hoverDeltaMs =
       loop.hoverFrameAt === undefined ? 0 : Math.min(timestamp - loop.hoverFrameAt, MAX_FRAME_MS);
     loop.hoverFrameAt = timestamp;
 
@@ -524,7 +524,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       const design = loop.design;
       if (!design) return [];
 
-      const lookup = (id: string): EdgeEndpoint | undefined => {
+      const getEndpoint = (id: string): EdgeEndpoint | undefined => {
         const renderable = byId.get(id);
         return renderable
           ? { position: renderable.position, component: renderable.component }
@@ -557,30 +557,32 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
        * What the dot is for is that the line has something to come out of, which one dot
        * does.
        */
-      if (loop.isHolding && position && isSource) {
+      if (loop.isHoldingEdgeEnd && position && isSource) {
         const from = loop.pending?.fixedEndPoint;
         if (!from) return [];
 
         // The nearest port to where the line actually leaves, rather than an exact match:
         // `fixedEndPoint` is captured at the grab and the ports are computed, and asking for
         // equality between the two would drop the dot on a rounding difference.
-        const nearest = buildCandidatePortPoints(lookup, nodeId).reduce<
+        const nearest = buildCandidatePortPoints(getEndpoint, nodeId).reduce<
           { side: EdgeSide; point: Point; slot: number } | undefined
         >((closest, dot) => {
-          const away = (at: Point) => Math.hypot(at.x - from.x, at.y - from.y);
-          return closest && away(closest.point) <= away(dot.point) ? closest : dot;
+          const getDistanceToPointer = (at: Point) => Math.hypot(at.x - from.x, at.y - from.y);
+          return closest && getDistanceToPointer(closest.point) <= getDistanceToPointer(dot.point)
+            ? closest
+            : dot;
         }, undefined);
 
         return nearest ? [nearest] : [];
       }
 
       const withheld = collectPinnedPorts(design, nodeId, loop.pending?.heldEdge);
-      return loop.isHolding && position && loop.candidateNode === nodeId
+      return loop.isHoldingEdgeEnd && position && loop.candidateNode === nodeId
         ? // The pointer, so only the side being aimed at offers its ports.
-          buildCandidatePortPoints(lookup, nodeId, loop.phantom, withheld)
-        : loop.isHolding
+          buildCandidatePortPoints(getEndpoint, nodeId, loop.phantom, withheld)
+        : loop.isHoldingEdgeEnd
           ? []
-          : buildCandidatePorts(lookup, nodeId);
+          : buildCandidatePorts(getEndpoint, nodeId);
     };
 
     /*
@@ -596,7 +598,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * would take, which says the same thing with a mark that is already there.
      */
     const addressedPort: AimedPort | undefined =
-      !loop.isHolding && loop.hovered?.kind === "port" && loop.mode === "layout"
+      !loop.isHoldingEdgeEnd && loop.hovered?.kind === "port" && loop.mode === "layout"
         ? { nodeId: loop.hovered.id, side: loop.hovered.side }
         : undefined;
     /*
@@ -619,7 +621,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * because nothing has been solved for a node that does not exist — so it
      * draws the way any unsolved node draws.
      */
-    const renderableHeldCard = toHeldCard(loop.placing, loop.components, projector);
+    const renderableHeldCard = toHeldCard(loop.heldCard, loop.components, projector);
     const renderables = renderableHeldCard ? [...placed, renderableHeldCard] : placed;
 
     const byId = new Map(renderables.map((renderable) => [renderable.id, renderable]));
@@ -655,8 +657,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * fading in on a card that is not drawing one.
      */
     const highlighted = loop.design
-      ? collectHighlightedNodeIds(loop.design, loop.selection, loop.selectedGroups)
-      : loop.selection;
+      ? collectHighlightedNodeIds(loop.design, loop.selectedNodeIds, loop.selectedGroups)
+      : loop.selectedNodeIds;
     const hoveredCard = getHoveredNodeId(loop.hovered);
     /*
      * Layout only. A dot in Edit is a control that does nothing — the board is
@@ -667,13 +669,13 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     const offering = new Set(
       loop.mode === "layout"
         ? renderables
-            .filter(({ id }) => highlighted.has(id) || hoveredCard === id || loop.isHolding)
+            .filter(({ id }) => highlighted.has(id) || hoveredCard === id || loop.isHoldingEdgeEnd)
             .map(({ id }) => id)
         : [],
     );
 
     const eased = portFocus.step({
-      deltaMs: hoverDelta,
+      deltaMs: hoverDeltaMs,
       aimedPort: addressedPort,
       toCandidates: toCandidates,
       offering,
@@ -691,18 +693,18 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         // the release would produce — see `LoopState.provisional`.
         loop.provisional ?? loop.design,
         byId,
-        loop.selectedEdges,
+        loop.selectedEdgeIds,
         loop.writeSegmentIds,
         // An empty row rather than a gated painter: `renderEdges` places the
         // discs from this map, so emptying it is how "no marks" is said without
         // the layer needing to know a tier exists.
-        drawsFigures(tier) ? loop.edgeMarks : EMPTY_EDGE_MARKS,
+        drawsFigures(tier) ? loop.edgeBadges : EMPTY_EDGE_BADGES,
         loop.edgeFindings,
         loop.criticalEdges,
-        loop.reconnecting,
+        loop.heldEdgeId,
         loop.mode === "layout",
         loop.solution,
-        loop.elapsed,
+        loop.elapsedSeconds,
       );
     } else edges.clear();
     renderNodes(
@@ -711,8 +713,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       projector,
       renderables,
       loop.design
-        ? collectHighlightedNodeIds(loop.design, loop.selection, loop.selectedGroups)
-        : loop.selection,
+        ? collectHighlightedNodeIds(loop.design, loop.selectedNodeIds, loop.selectedGroups)
+        : loop.selectedNodeIds,
       getHoveredNodeId(loop.hovered),
       loop.nodeFindings,
       tier,
@@ -745,12 +747,12 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * the whole of it, card and glyphs together.
      */
     /** What this frame holds: the palette's held card, or a selection off the board. */
-    const heldCard = (nodeId: string): Held | undefined => {
-      if (nodeId === HELD_CARD_ID) return { isRefused: loop.placing?.isRefused === true };
+    const getHeldState = (nodeId: string): Held | undefined => {
+      if (nodeId === HELD_CARD_ID) return { isRefused: loop.heldCard?.isRefused === true };
       return loop.carry?.nodeIds.has(nodeId) ? { isRefused: loop.carry.isRefused } : undefined;
     };
 
-    for (const [nodeId, stage] of nodeStages) markHeld(stage.container, heldCard(nodeId));
+    for (const [nodeId, stage] of nodeStages) markHeld(stage.container, getHeldState(nodeId));
 
     /*
      * The type glyph, knocked out of the crest `graph-layer` drew.
@@ -762,7 +764,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * distance where the figures are gone.
      */
     const typeIcon = buildTypeIconResolver("canvas-field");
-    renderIcons(nodeStage, iconPool, renderables, (renderable) => {
+    renderIcons(getStage, iconPool, renderables, (renderable) => {
       const icon = typeIcon(renderable);
       return icon
         ? [
@@ -786,7 +788,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * slots stopped being wanted. `buildStatusBadges` is the same function the discs
      * were placed from, so an icon cannot land on the wrong disc.
      */
-    renderIcons(nodeStage, badgePool, renderables, (renderable) => {
+    renderIcons(getStage, badgePool, renderables, (renderable) => {
       if (!drawsFigures(tier)) return [];
 
       const radius = Math.max(
@@ -836,7 +838,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       () => edgeIcons,
       edgeBadgePool,
       loop.design && drawsFigures(tier)
-        ? buildEdgeBadges(loop.design, byId, loop.edgeMarks, loop.edgeFindings)
+        ? buildEdgeBadges(loop.design, byId, loop.edgeBadges, loop.edgeFindings)
         : [],
       (badge) => [
         {
@@ -871,7 +873,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      */
     // The chevron is the CLICK's, so it stays out of a drag entirely — see
     // `addressedPort` for why the two share everything else.
-    const grown = loop.isHolding ? undefined : portFocus.grownSlot();
+    const grown = loop.isHoldingEdgeEnd ? undefined : portFocus.grownSlot();
     const grownDot =
       grown && focusedNode !== undefined && loop.design
         ? toCandidates(focusedNode)[grown.slot]
@@ -918,7 +920,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * the same node changed. The rows come from `buildBodyRows`, the same function the
      * text is placed from, so an icon cannot end up beside the wrong word.
      */
-    renderIcons(nodeStage, rowIconPool, renderables, (renderable) => {
+    renderIcons(getStage, rowIconPool, renderables, (renderable) => {
       if (!drawsFigures(tier)) return [];
 
       const layout = buildCardBodyLayout(renderable.position);
@@ -939,7 +941,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         ];
       });
     });
-    renderLabels(nodeStage, labelPool, projector, renderables, tier);
+    renderLabels(getStage, labelPool, projector, renderables, tier);
 
     if (loop.design) {
       renderEdgeLabels(edgeLabels, edgeLabelPool, projector, loop.design, byId, tier);
@@ -952,7 +954,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       // Derived here rather than pushed in, like `renderGroups`' own bounds: it is
       // a function of the design AND the selection, and pushing it would mean
       // recomputing it in both subscriptions plus on every frame of a drag.
-      loop.design ? getSelectionBounds(loop.design, loop.selection) : null,
+      loop.design ? getSelectionBounds(loop.design, loop.selectedNodeIds) : null,
     );
     app.render();
 
@@ -970,7 +972,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
 
   return {
     requestRender,
-    update: (patch) => {
+    applyViewPatch: (patch) => {
       Object.assign(loop, patch);
       requestRender();
     },

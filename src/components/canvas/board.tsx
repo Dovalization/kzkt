@@ -524,7 +524,7 @@ export function Board() {
 
   useEffect(() => {
     solutionRef.current = solution;
-    viewRef.current?.update({ solution });
+    viewRef.current?.applyViewPatch({ solution });
   }, [solution]);
 
   // Its own arm, like every subscription below: one pushed value per effect, so
@@ -533,27 +533,27 @@ export function Board() {
   // nests inside the solution provider precisely to say so.
   useEffect(() => {
     edgeFindingsRef.current = edgeFindings;
-    viewRef.current?.update({ edgeFindings });
+    viewRef.current?.applyViewPatch({ edgeFindings });
   }, [edgeFindings]);
 
   useEffect(() => {
     criticalEdgesRef.current = criticalEdges;
-    viewRef.current?.update({ criticalEdges });
+    viewRef.current?.applyViewPatch({ criticalEdges });
   }, [criticalEdges]);
 
   useEffect(() => {
     writeSegmentIdsRef.current = writeSegmentIds;
-    viewRef.current?.update({ writeSegmentIds });
+    viewRef.current?.applyViewPatch({ writeSegmentIds });
   }, [writeSegmentIds]);
 
   useEffect(() => {
     edgeMarksRef.current = edgeMarks;
-    viewRef.current?.update({ edgeMarks });
+    viewRef.current?.applyViewPatch({ edgeBadges: edgeMarks });
   }, [edgeMarks]);
 
   useEffect(() => {
     nodeFindingsRef.current = nodeFindings;
-    viewRef.current?.update({ nodeFindings });
+    viewRef.current?.applyViewPatch({ nodeFindings });
   }, [nodeFindings]);
 
   /**
@@ -681,7 +681,7 @@ export function Board() {
     // The view exists only once its async creation resolves, and subscriptions
     // start firing before that. Both are no-ops until it does, so the checks
     // live here rather than at each of the six call sites below.
-    const update = (patch: Partial<BoardViewState>) => view.current?.update(patch);
+    const update = (patch: Partial<BoardViewState>) => view.current?.applyViewPatch(patch);
 
     /** The camera as a projector, for the one line that needs to project. */
     const toProjector = (camera: Camera) =>
@@ -711,27 +711,27 @@ export function Board() {
 
       const opening = framed ?? camera;
 
-      created.update({
+      created.applyViewPatch({
         components: components,
         design: openingDesign,
         solution: solutionRef.current,
         camera: opening,
-        selection: selection.nodes,
-        selectedEdges: selection.edges,
+        selectedNodeIds: selection.nodes,
+        selectedEdgeIds: selection.edges,
         selectedGroups: selection.groups,
         edgeFindings: edgeFindingsRef.current,
-        edgeMarks: edgeMarksRef.current,
+        edgeBadges: edgeMarksRef.current,
         nodeFindings: nodeFindingsRef.current,
         criticalEdges: criticalEdgesRef.current,
         hovered,
         writeSegmentIds: writeSegmentIdsRef.current,
         marquee: marqueeRect(gesture),
         ...aimingState(gesture, designStore, components, toProjector(opening)),
-        isHolding: isHolding(gesture),
-        reconnecting: heldEdge(gesture),
+        isHoldingEdgeEnd: isHolding(gesture),
+        heldEdgeId: heldEdge(gesture),
         mode: interaction.getState().mode,
         candidateNode: getCandidateNode(gesture),
-        placing: heldComponent(gesture, designStore.getState().design),
+        heldCard: heldComponent(gesture, designStore.getState().design),
         carry: undefined,
         // Read lazily rather than pushed on change: the loop asks once per
         // frame, so a predicate over the store cannot fall out of step with it
@@ -772,8 +772,8 @@ export function Board() {
       if (state.camera !== previous.camera) update({ camera: state.camera });
       if (state.selection !== previous.selection) {
         update({
-          selection: state.selection.nodes,
-          selectedEdges: state.selection.edges,
+          selectedNodeIds: state.selection.nodes,
+          selectedEdgeIds: state.selection.edges,
           selectedGroups: state.selection.groups,
         });
       }
@@ -799,10 +799,10 @@ export function Board() {
       update({
         marquee: marqueeRect(state.gesture),
         ...aimingState(state.gesture, designStore, components, projector),
-        isHolding: isHolding(state.gesture),
-        reconnecting: heldEdge(state.gesture),
+        isHoldingEdgeEnd: isHolding(state.gesture),
+        heldEdgeId: heldEdge(state.gesture),
         candidateNode: getCandidateNode(state.gesture),
-        placing: heldComponent(state.gesture, designStore.getState().design),
+        heldCard: heldComponent(state.gesture, designStore.getState().design),
         ...showing(),
       });
     });
