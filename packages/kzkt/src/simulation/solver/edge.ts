@@ -6,7 +6,7 @@ import {
 } from "./by-segment";
 import { pow } from "./correctly-rounded";
 import { clampRate, EPSILON, exceedance, maxOfN, type Track, TRACKS } from "./lognormal";
-import { fitRetriedWait, isRetried } from "./retry-wait";
+import { fitRetriedWait, isRetried, type QuantileFunction } from "./retry-wait";
 
 import type { DesignIndex, RetriedWaits } from "./design-index";
 import type { Flow } from "./graph";
@@ -437,7 +437,7 @@ export const getEdgeWaitMsByQuantile = (
     parallelCalls: number;
   },
   retriedWaits: RetriedWaits,
-): ((quantile: number) => number) => {
+): QuantileFunction => {
   const { target, failureRate, parallelCalls } = call;
   const timeoutMs = getRequestClassValue<number>(edge.timeoutMs, segmentId);
   const attempts = getEdgeAttempts(edge, segmentId);
@@ -519,7 +519,7 @@ const readOrMakeChild = <Key, Value>(map: Map<Key, Value>, key: Key, make: () =>
 };
 
 /** `read`, with each level it is asked for kept. A map's key cannot tell −0 from 0, so −0 is read fresh. */
-const memoiseByLevel = (read: (level: number) => number): ((level: number) => number) => {
+const memoiseByLevel = (read: (level: number) => number): QuantileFunction => {
   const waitByLevel = new Map<number, number>();
   return (level) =>
     Object.is(level, -0) ? read(level) : readOrMakeChild(waitByLevel, level, () => read(level));
@@ -534,7 +534,7 @@ const getCachedFit = (
   retriedWaits: RetriedWaits,
   call: { edgeId: string; segmentId: string; target: LatencyPair; failureRate: number },
   fit: () => (level: number) => number,
-): ((level: number) => number) => {
+): QuantileFunction => {
   const { target, failureRate } = call;
   const hasNegativeZero = [target.p50Ms, target.p99Ms, failureRate].some((value) =>
     Object.is(value, -0),

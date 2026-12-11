@@ -364,6 +364,8 @@ const solveLevel = (
  */
 const BISECTION_STEPS = 20;
 
+export type QuantileFunction = (quantile: number) => number;
+
 /**
  * The total wait across every attempt this policy makes, as a function of the
  * level asked for.
@@ -389,7 +391,7 @@ export const fitRetriedWait = (call: {
   permitted: number;
   /** `fallback: "shed"`: the doomed final attempt fails fast instead of waiting. */
   hasShedFallback: boolean;
-}): ((quantile: number) => number) => {
+}): QuantileFunction => {
   const { target, networkMs, timeoutMs, failureRate, attempts } = call;
   const { mean, variance } = getAttemptMoments({ ...target, networkMs, timeoutMs });
   if (mean <= 0) return () => 0;
