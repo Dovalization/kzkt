@@ -6,7 +6,7 @@ import { sceneHref } from "@/app/scenes";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { List, ListRow, RowMeta, RowTitle } from "@/components/ui/list-row";
 import { RepositoryRow } from "@/components/workspace/workspace-list";
-import { repositoryName, repositoryOwner } from "@/git-provider/repository";
+import { getRepositoryName, getRepositoryOwner } from "@/git-provider/repository";
 import { toRepositoryId } from "@/workspace/repository";
 import { forgetRecent } from "@/workspace/storage/recent";
 import { forgetRepository, readRepositories } from "@/workspace/storage/workspace";
@@ -96,9 +96,9 @@ export function RemoteRepositoryRows({ workspaceId, repositories }: RemoteReposi
             title={
               <RowTitle isAddress>
                 <span className="text-muted-foreground">
-                  {repositoryOwner(summary.repository)}/
+                  {getRepositoryOwner(summary.repository)}/
                 </span>
-                {repositoryName(summary.repository)}
+                {getRepositoryName(summary.repository)}
               </RowTitle>
             }
             badges={

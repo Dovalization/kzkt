@@ -1431,13 +1431,6 @@
     "src/git-provider/propose.ts": {
       "proposalUrl": 1
     },
-    "src/git-provider/repository.ts": {
-      "designAddressSegments": 1,
-      "repositoryKey": 1,
-      "repositoryName": 1,
-      "repositoryOwner": 1,
-      "repositoryUrl": 1
-    },
     "src/git-provider/storage/connections.ts": {
       "connectionByHost": 1,
       "connectionByKey": 1,

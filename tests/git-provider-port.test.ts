@@ -4,12 +4,12 @@ import { buildInstallUrl, toCapability } from "@/git-provider/install";
 import { getForeignWriter, isNoteworthy } from "@/git-provider/provenance";
 import { getRetryAfterMs, isRateLimited, toBudget } from "@/git-provider/rate-limit";
 import {
+  buildRepositoryKey,
+  buildRepositoryUrl,
+  getRepositoryName,
+  getRepositoryOwner,
   ProjectPath,
   Repository,
-  repositoryKey,
-  repositoryName,
-  repositoryOwner,
-  repositoryUrl,
 } from "@/git-provider/repository";
 
 import type { RepositorySnapshot } from "@/git-provider/port";
@@ -41,8 +41,8 @@ describe("a repository as a value", () => {
     });
 
     expect(nested.projectPath).toBe("acme/platform/infra/topology");
-    expect(repositoryName(nested)).toBe("topology");
-    expect(repositoryOwner(nested)).toBe("acme/platform/infra");
+    expect(getRepositoryName(nested)).toBe("topology");
+    expect(getRepositoryOwner(nested)).toBe("acme/platform/infra");
   });
 
   it("carries the host, because no provider host is a constant", () => {
@@ -55,8 +55,8 @@ describe("a repository as a value", () => {
       projectPath: "platform/topology",
     });
 
-    expect(repositoryKey(enterprise)).toBe("github:ghe.acme.test:platform/topology");
-    expect(repositoryUrl(enterprise)).toBe("https://ghe.acme.test/platform/topology");
+    expect(buildRepositoryKey(enterprise)).toBe("github:ghe.acme.test:platform/topology");
+    expect(buildRepositoryUrl(enterprise)).toBe("https://ghe.acme.test/platform/topology");
   });
 
   it("refuses a path that is a URL, or a single segment, or has a stray slash", () => {

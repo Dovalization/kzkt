@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildDesignAddressSegments,
   type DesignAddress,
-  designAddressSegments,
   parseDesignAddress,
 } from "@/git-provider/repository";
 
@@ -15,7 +15,8 @@ import {
  * says so. Phase 38
  */
 
-const roundTrips = (address: DesignAddress) => parseDesignAddress(designAddressSegments(address));
+const roundTrips = (address: DesignAddress) =>
+  parseDesignAddress(buildDesignAddressSegments(address));
 
 describe("an address survives the round trip", () => {
   it("carries a repository with no design", () => {
@@ -25,7 +26,7 @@ describe("an address survives the round trip", () => {
       projectPath: "acme/designs",
     } as const;
 
-    expect(designAddressSegments(address)).toEqual(["github.com", "acme", "designs"]);
+    expect(buildDesignAddressSegments(address)).toEqual(["github.com", "acme", "designs"]);
     expect(roundTrips(address)).toEqual(address);
   });
 
@@ -34,10 +35,10 @@ describe("an address survives the round trip", () => {
       kind: "design",
       host: "github.com",
       projectPath: "acme/designs",
-      design: "systems/checkout",
+      designName: "systems/checkout",
     } as const;
 
-    expect(designAddressSegments(address)).toEqual([
+    expect(buildDesignAddressSegments(address)).toEqual([
       "github.com",
       "acme",
       "designs",
@@ -55,7 +56,7 @@ describe("an address survives the round trip", () => {
       kind: "design",
       host: "gitlab.com",
       projectPath: "acme/platform/billing",
-      design: "edge/cache",
+      designName: "edge/cache",
     } as const;
 
     expect(roundTrips(address)).toEqual(address);
@@ -76,7 +77,7 @@ describe("an address survives the round trip", () => {
       kind: "design",
       host: "github.com",
       projectPath: "a/b",
-      design: "orders-write-path",
+      designName: "orders-write-path",
     } as const;
 
     expect(roundTrips(address)).toEqual(address);
@@ -89,7 +90,7 @@ describe("a host on its own is the third depth, not a truncation", () => {
     // gives the repository, dropping the project path gives this.
     const address = { kind: "host", host: "github.com" } as const;
 
-    expect(designAddressSegments(address)).toEqual(["github.com"]);
+    expect(buildDesignAddressSegments(address)).toEqual(["github.com"]);
     expect(roundTrips(address)).toEqual(address);
   });
 
@@ -143,7 +144,7 @@ describe("the first separator wins, which is GitLab's rule", () => {
       kind: "design",
       host: "gitlab.com",
       projectPath: "acme/platform",
-      design: "edge/-/cache",
+      designName: "edge/-/cache",
     });
   });
 

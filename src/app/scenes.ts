@@ -1,4 +1,4 @@
-import { designAddressSegments } from "@/git-provider/repository";
+import { buildDesignAddressSegments } from "@/git-provider/repository";
 
 import type { Design } from "kzkt/design/design";
 import type { HistoryEntry } from "kzkt/design/history";
@@ -234,7 +234,7 @@ export const sceneHref = {
    * segment sitting in the middle of all of them. Phase 38
    */
   host: (host: string) =>
-    `${sceneHref.designs()}/${encode(designAddressSegments({ kind: "host", host }))}`,
+    `${sceneHref.designs()}/${encode(buildDesignAddressSegments({ kind: "host", host }))}`,
   /** A repository with no remote, and the designs in it. */
   localRepository: (repositoryId: string) => `/designs/local/${encode(repositoryId)}`,
   /**
@@ -247,7 +247,7 @@ export const sceneHref = {
   localDesign: (repositoryId: string, name: string) =>
     `/designs/local/${encode(repositoryId)}/${encode(name)}`,
   repository: (host: string, projectPath: string) =>
-    `${sceneHref.designs()}/${encode(designAddressSegments({ kind: "repository", host, projectPath }))}`,
+    `${sceneHref.designs()}/${encode(buildDesignAddressSegments({ kind: "repository", host, projectPath }))}`,
   /**
    * A design in somebody's repository, at the repository's own address.
    *
@@ -264,7 +264,7 @@ export const sceneHref = {
    * identity anyway.
    */
   repositoryDesign: (host: string, projectPath: string, name: string) =>
-    `${sceneHref.designs()}/${encode(designAddressSegments({ kind: "design", host, projectPath, design: name }))}`,
+    `${sceneHref.designs()}/${encode(buildDesignAddressSegments({ kind: "design", host, projectPath, designName: name }))}`,
   connect: (gitProvider: string, host?: string) =>
     host === undefined
       ? `/connect/${gitProvider}`

@@ -47,15 +47,15 @@ export type Repository = z.infer<typeof Repository>;
  * One string for a set key or a cache key, and never for a URL.
  *
  * A colon is safe here and would need escaping in a path segment, which is why
- * a URL spells the parts out instead — `designAddressSegments` below, and the
+ * a URL spells the parts out instead — `buildDesignAddressSegments` below, and the
  * route that consumes it. Same shape as `connectionKey`, deliberately: two
  * identifiers in one system that read differently are two things to learn.
  */
-export const repositoryKey = (repository: Repository): string =>
+export const buildRepositoryKey = (repository: Repository): string =>
   `${repository.gitProvider}:${repository.host}:${repository.projectPath}`;
 
 /** Where a human goes to see it. Not an API URL — see `config.ts` for those. */
-export const repositoryUrl = (repository: Repository): string =>
+export const buildRepositoryUrl = (repository: Repository): string =>
   `https://${repository.host}/${repository.projectPath}`;
 
 /**
@@ -66,11 +66,11 @@ export const repositoryUrl = (repository: Repository): string =>
  * writing it costs one line where proving it to the compiler costs an
  * assertion this codebase does not use.
  */
-export const repositoryName = (repository: Repository): string =>
+export const getRepositoryName = (repository: Repository): string =>
   repository.projectPath.split("/").at(-1) ?? repository.projectPath;
 
 /** The path with the last segment removed — the owner, or the group chain. */
-export const repositoryOwner = (repository: Repository): string =>
+export const getRepositoryOwner = (repository: Repository): string =>
   repository.projectPath.split("/").slice(0, -1).join("/");
 
 /**
@@ -109,7 +109,7 @@ export const ADDRESS_SEPARATOR = "-";
 export type DesignAddress =
   | { kind: "host"; host: string }
   | { kind: "repository"; host: string; projectPath: string }
-  | { kind: "design"; host: string; projectPath: string; design: string };
+  | { kind: "design"; host: string; projectPath: string; designName: string };
 
 /**
  * The inverse of `parseDesignAddress`, in segments rather than a string.
@@ -119,11 +119,11 @@ export type DesignAddress =
  * — because a parser is handed segments Next has already decoded, and a pair
  * that encodes on one side and not the other cannot be round-tripped.
  */
-export const designAddressSegments = (address: DesignAddress): string[] => {
+export const buildDesignAddressSegments = (address: DesignAddress): string[] => {
   if (address.kind === "host") return [address.host];
   const repository = [address.host, ...address.projectPath.split("/")];
   if (address.kind === "repository") return repository;
-  return [...repository, ADDRESS_SEPARATOR, ...address.design.split("/")];
+  return [...repository, ADDRESS_SEPARATOR, ...address.designName.split("/")];
 };
 
 /**
@@ -167,6 +167,6 @@ export const parseDesignAddress = (segments: readonly string[]): DesignAddress |
     kind: "design",
     host: host.data,
     projectPath: projectPath.data,
-    design: designSegments.join("/"),
+    designName: designSegments.join("/"),
   };
 };

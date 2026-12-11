@@ -21,7 +21,7 @@ import { BoardSkeleton, HostPageSkeleton, RepositoryPageSkeleton } from "@/compo
 import { RepositoryDesign } from "@/components/workspace/repository-design";
 import { RepositoryDesigns } from "@/components/workspace/repository-designs";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
-import { parseDesignAddress, repositoryUrl } from "@/git-provider/repository";
+import { buildRepositoryUrl, parseDesignAddress } from "@/git-provider/repository";
 import { connectionByHost } from "@/git-provider/storage/connections";
 import { gitProviderPort } from "@/git-provider/storage/provider-port";
 import { auth } from "@/shared/infra/auth";
@@ -58,7 +58,7 @@ import type { Metadata } from "next";
  * **The provider is absent from the path** because the host implies it —
  * `github/github.com` was one fact written as two segments. What the address
  * reads as now is the repository's own URL minus the scheme, which
- * `repositoryUrl` already computes.
+ * `buildRepositoryUrl` already computes.
  *
  * `local` and `import` are the only reserved words this creates, and Next
  * resolves a static segment ahead of a catch-all, so both win on their own. A
@@ -145,7 +145,7 @@ export async function generateMetadata({ params }: DesignAddressPageProps): Prom
   const parsed = Params.safeParse(await params);
   const address = parsed.success ? parseDesignAddress(parsed.data.address) : undefined;
   if (!address) return { title: "Designs" };
-  if (address.kind === "design") return { title: address.design };
+  if (address.kind === "design") return { title: address.designName };
   if (address.kind === "repository") return { title: address.projectPath };
   return { title: address.host };
 }
@@ -202,11 +202,11 @@ export default async function DesignAddressPage({ params }: DesignAddressPagePro
   }
 
   return (
-    <Suspense fallback={<BoardSkeleton label={address.design} />}>
+    <Suspense fallback={<BoardSkeleton label={address.designName} />}>
       <DesignView
         host={address.host}
         projectPath={address.projectPath}
-        design={address.design}
+        design={address.designName}
         workspaceId={session.user.id}
         author={author}
       />
@@ -363,7 +363,7 @@ async function RepositoryView({ host, projectPath, workspaceId, author }: Reposi
               className="size-5 shrink-0 text-muted-foreground"
             />
             <a
-              href={repositoryUrl(repository)}
+              href={buildRepositoryUrl(repository)}
               className="truncate underline-offset-4 hover:underline"
             >
               {repository.projectPath}
