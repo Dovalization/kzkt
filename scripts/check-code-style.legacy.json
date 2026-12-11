@@ -441,14 +441,6 @@
       "reachableWorkloads": 1,
       "skippedUnread": 1
     },
-    "packages/kzkt/src/design/otel-import/import-traces.ts": {
-      "dependencyNode": 1,
-      "observedTimings": 1,
-      "passThroughEdge": 1,
-      "resolvedEdge": 1,
-      "serviceNode": 1,
-      "skippedSpans": 1
-    },
     "packages/kzkt/src/design/otel-import/observed.ts": {
       "callSpansByDependency": 1,
       "coveredSeconds": 1,

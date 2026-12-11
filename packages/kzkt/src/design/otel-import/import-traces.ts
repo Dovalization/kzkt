@@ -23,7 +23,7 @@ const NOT_PLACED = {
   unnamedResource: "These have no service name, so the import has no node for them.",
 } as const;
 
-const skippedSpans = (unnamedSpanCount: number): Skipped[] =>
+const buildSkippedSpans = (unnamedSpanCount: number): Skipped[] =>
   unnamedSpanCount === 0
     ? []
     : [
@@ -36,7 +36,11 @@ const skippedSpans = (unnamedSpanCount: number): Skipped[] =>
 const PASS_THROUGH_FANOUT = { bySegment: { default: 1 } };
 const ASSUMED = { source: "assumed" } as const;
 
-const passThroughEdge = (idFactory: () => string, fromNodeId: string, toNodeId: string): Edge => ({
+const buildPassThroughEdge = (
+  idFactory: () => string,
+  fromNodeId: string,
+  toNodeId: string,
+): Edge => ({
   id: idFactory(),
   from: { node: fromNodeId },
   to: { node: toNodeId },
@@ -48,7 +52,7 @@ const passThroughEdge = (idFactory: () => string, fromNodeId: string, toNodeId: 
 const withObserved = (node: NodeInstance, observed: ObservedFigures | undefined): NodeInstance =>
   observed === undefined || Object.keys(observed).length === 0 ? node : { ...node, observed };
 
-const serviceNode = (idFactory: () => string, serviceName: string): NodeInstance => ({
+const buildServiceNode = (idFactory: () => string, serviceName: string): NodeInstance => ({
   id: idFactory(),
   component: DEFAULT_SERVICE_COMPONENT_ID,
   // No signal in a trace says how many replicas serve a request, where
@@ -57,7 +61,10 @@ const serviceNode = (idFactory: () => string, serviceName: string): NodeInstance
   label: serviceName,
 });
 
-const dependencyNode = (idFactory: () => string, dependency: InferredDependency): NodeInstance => ({
+const buildDependencyNode = (
+  idFactory: () => string,
+  dependency: InferredDependency,
+): NodeInstance => ({
   id: idFactory(),
   component: dependency.componentId,
   replicas: 1,
@@ -69,7 +76,7 @@ const dependencyNode = (idFactory: () => string, dependency: InferredDependency)
  * ones. A fanout that the spans gave is `measured`. A delivery from a broker
  * has none, and passes each message through.
  */
-const resolvedEdge = (
+const buildResolvedEdges = (
   idFactory: () => string,
   nodeIdByName: ReadonlyMap<string, string>,
   inferred: InferredServiceEdge | DependencyEdge,
@@ -127,7 +134,10 @@ export function importTraces(
 
   const nodeIdByName = new Map<string, string>();
   const nodes: NodeInstance[] = serviceNames.map((serviceName) => {
-    const node = withObserved(serviceNode(idFactory, serviceName), figuresByName.get(serviceName));
+    const node = withObserved(
+      buildServiceNode(idFactory, serviceName),
+      figuresByName.get(serviceName),
+    );
     nodeIdByName.set(serviceName, node.id);
     return node;
   });
@@ -135,7 +145,7 @@ export function importTraces(
   const { dependencies, edges: dependencyEdges, skipped } = inferDependencies(spans);
   dependencies.forEach((dependency) => {
     const node = withObserved(
-      dependencyNode(idFactory, dependency),
+      buildDependencyNode(idFactory, dependency),
       figuresByName.get(dependency.key),
     );
     nodeIdByName.set(dependency.key, node.id);
@@ -144,15 +154,15 @@ export function importTraces(
 
   const serviceEdges = inferEdges(spans);
   const edges: Edge[] = [
-    ...serviceEdges.flatMap((inferred) => resolvedEdge(idFactory, nodeIdByName, inferred)),
-    ...dependencyEdges.flatMap((inferred) => resolvedEdge(idFactory, nodeIdByName, inferred)),
+    ...serviceEdges.flatMap((inferred) => buildResolvedEdges(idFactory, nodeIdByName, inferred)),
+    ...dependencyEdges.flatMap((inferred) => buildResolvedEdges(idFactory, nodeIdByName, inferred)),
   ];
 
   const clientNodeId = idFactory();
   const entryService = findEntryServiceName(spans);
   const entryNodeId = entryService ? nodeIdByName.get(entryService) : undefined;
   const entryEdges: Edge[] = entryNodeId
-    ? [passThroughEdge(idFactory, clientNodeId, entryNodeId)]
+    ? [buildPassThroughEdge(idFactory, clientNodeId, entryNodeId)]
     : [];
 
   const placed: Design = {
@@ -164,7 +174,7 @@ export function importTraces(
 
   // No `layout`, deliberately — see `kubernetes-import/import-manifests.ts`.
   const design: Design = placed;
-  const observed = observedTimings(spans, design, components);
+  const observed = getObservedTimings(spans, design, components);
   const rate = measuredRate(spans);
 
   return {
@@ -187,7 +197,7 @@ export function importTraces(
         }),
     skipped: [
       ...skipped.map((system) => ({ name: system, reason: NOT_PLACED.unknownSystem })),
-      ...skippedSpans(unnamedSpanCount),
+      ...buildSkippedSpans(unnamedSpanCount),
     ],
     observed,
     // A store or a broker has no spans of its own, so only a service is here.
@@ -264,7 +274,7 @@ const withMeasuredServiceTimes = (
  * comparison to draw, and a row showing a measurement against a blank is a row
  * that reads as a defect in the measurement.
  */
-const observedTimings = (
+const getObservedTimings = (
   spans: readonly Parameters<typeof observedServiceTimes>[0][number][],
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition> | undefined,
