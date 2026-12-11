@@ -57,7 +57,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** The word the palette gives the starred list, as a title and as a heading. */
-const STARRED = "Favourites";
+const FAVOURITES = "Favourites";
 
 /**
  * Back to nothing starred, for a story that must not inherit the one before it.
@@ -107,7 +107,7 @@ export const Grouped: Story = {
 
     // Nothing is starred, so the group above the categories is not there — an
     // empty Starred title is a promise with nothing under it.
-    await expect(screen.queryByText(STARRED)).toBeNull();
+    await expect(screen.queryByText(FAVOURITES)).toBeNull();
   },
 };
 
@@ -224,7 +224,7 @@ export const Armed: Story = {
  * Enter on its root without checking `shiftKey`, so an unstopped ⇧⏎ would star
  * a component AND place it.
  */
-export const Starred: Story = {
+export const Favourites: Story = {
   play: async ({ userEvent }) => {
     clearStarred();
 
@@ -242,7 +242,7 @@ export const Starred: Story = {
 
     // Once, under Storage. Nothing is copied to the top of the list.
     await expect(screen.getAllByRole("option", { name: /^Cache/ })).toHaveLength(1);
-    await expect(screen.queryByText(STARRED)).toBeNull();
+    await expect(screen.queryByText(FAVOURITES)).toBeNull();
   },
 };
 
@@ -293,7 +293,7 @@ export const Scoped: Story = {
  * The list is walked without focus ever leaving the search field, which is
  * every state this dialog is ever in — so the keys are bound there.
  */
-export const StarredFromTheKeyboard: Story = {
+export const FavouriteFromTheKeyboard: Story = {
   play: async ({ userEvent }) => {
     clearStarred();
 

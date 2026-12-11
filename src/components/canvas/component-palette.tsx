@@ -113,7 +113,7 @@ import type { KeyboardEvent } from "react";
  * accessible name.
  */
 
-const STARRED = "Favourites";
+const FAVOURITES = "Favourites";
 
 /**
  * What a row is called in `cmdk`'s own index.
@@ -362,7 +362,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
   const groups: [string, ComponentDefinition[]][] = source
     ? suggested.filter(([, list]) => list.length > 0)
     : isScoped
-      ? [[STARRED, starredComponents]]
+      ? [[FAVOURITES, starredComponents]]
       : byCategory(all);
 
   /**
@@ -620,7 +620,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
           the same column as the row text above. */}
       <p className="-mx-1 -mb-1 flex shrink-0 items-center gap-1.5 border-t border-border px-4 py-2 text-sm text-muted-foreground">
         <Kbd>⏎</Kbd> {landsAt ? "add" : "place"} <Kbd>⇧⏎</Kbd> favourite <Kbd>⌥S</Kbd>{" "}
-        {STARRED.toLowerCase()}
+        {FAVOURITES.toLowerCase()}
       </p>
     </Command>
   );
