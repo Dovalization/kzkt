@@ -48,7 +48,7 @@ export const SEVERITY_TONE: Record<Severity, Tone> = {
 const ESCAPE_CODE = /\u001b\[\d+m/g;
 
 /** The width a reader sees: colour codes take no column. */
-const visibleLength = (text: string): number => [...text.replaceAll(ESCAPE_CODE, "")].length;
+const getVisibleLength = (text: string): number => [...text.replaceAll(ESCAPE_CODE, "")].length;
 
 /**
  * Words filled to the width: the first line after one prefix, the rest after
@@ -61,7 +61,7 @@ export const wrap = (text: string, firstPrefix: string, restPrefix = firstPrefix
     .reduce<string[]>((lines, word) => {
       const last = lines.at(-1);
       if (last === undefined) return [`${firstPrefix}${word}`];
-      if (visibleLength(`${last} ${word}`) > WIDTH) return [...lines, `${restPrefix}${word}`];
+      if (getVisibleLength(`${last} ${word}`) > WIDTH) return [...lines, `${restPrefix}${word}`];
       return [...lines.slice(0, -1), `${last} ${word}`];
     }, [])
     .join("\n");

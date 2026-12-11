@@ -404,8 +404,7 @@
     },
     "packages/kzkt/src/cli/terminal.ts": {
       "ansi": 1,
-      "plain": 1,
-      "visibleLength": 1
+      "plain": 1
     },
     "packages/kzkt/src/design/canonical-form.ts": {
       "canonicalDesignForm": 1,
