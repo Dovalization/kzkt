@@ -151,6 +151,21 @@ models met. Alias at the one call site that holds both, and record the pair in
 because it is read almost entirely in `components/` where the other `Repository` is also
 in scope.
 
+### Choose The Clearer Name, Not The Shorter One
+
+A name is long enough when it answers "of what?" and "for what?". The product owner made this binding on 2026-12-11. It goes further than the ban on cut-down words: a full word can still be too short.
+
+```ts
+// ✗ Each name gives only the type of the value.
+seq;
+sequenceNumber;
+
+// ✓ The name says what the number is a position in.
+logPosition;
+```
+
+`sequenceNumber` is longer than `seq` and says no more, so length is not the test. When two fields share a name and mean different things, each gets its own name. The history's position became `logPosition`, and the counter that tells one refusal from the next became `occurrence`.
+
 ### Where a preposition goes
 
 **A name that leads with a verb may end in a preposition when the noun of that preposition is the first argument.** The product owner decided this on 2026-12-10. It reverses "a preposition may lead, never trail", settled on 2026-08-25, for a name that leads with a verb. The argument finishes the phrase, so the name does not repeat it:
