@@ -292,7 +292,7 @@ const getWeightedErrorRate = (
  * `errorRate`'s own segment mix, not a reconstruction of it. Each half is
  * still an honest offered-weighted reading of what it names.
  */
-const offeredWeightedBreakdown = (
+const getWeightedBreakdown = (
   settled: SettledNode,
   breakdownBySegment: ReadonlyMap<string, ErrorBreakdown>,
 ): ErrorBreakdown => {
@@ -542,7 +542,7 @@ export const toNodeState = (
     latencyP50Ms,
     ...(latencySplit ? { latencyBreakdownMs: latencySplit } : {}),
     errorRate: getWeightedErrorRate(settled, errorShareByRequestClass),
-    errorBreakdown: offeredWeightedBreakdown(settled, failureBreakdownBySegment),
+    errorBreakdown: getWeightedBreakdown(settled, failureBreakdownBySegment),
     status: toStatus(settled, isPoolBound),
     // On the archetype, not on the number being non-zero: a cache configured to miss
     // everything still HAS a hit rate, and `hitRate: 0` is the most interesting
