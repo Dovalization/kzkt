@@ -52,7 +52,7 @@ export async function readConnectionRepositories(
     connection,
     repositories,
     listing: listing.kind,
-    capability: port ? toCapability(repositories) : connection.capability,
+    capability: toCapability(listing, connection.capability),
     installUrl:
       connection.gitProvider === "github" ? buildInstallUrl(env, connection.host) : undefined,
   };

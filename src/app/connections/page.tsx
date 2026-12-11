@@ -195,14 +195,8 @@ async function derivedCapabilities(
       if (!port) return summary;
 
       const listing = await port.listRepositories();
-      // A listing that failed says nothing about what the credential may reach,
-      // so the connection's own last-known capability stands rather than being
-      // overwritten with "identity" by a network error.
-      return {
-        ...summary,
-        capability:
-          listing.kind === "listed" ? toCapability(listing.repositories) : summary.capability,
-      };
+      const capability = toCapability(listing, summary.capability);
+      return { ...summary, capability };
     }),
   );
 }

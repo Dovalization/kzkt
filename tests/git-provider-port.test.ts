@@ -75,15 +75,26 @@ describe("whether a connection can see a repository", () => {
     isPrivate: false,
   });
 
+  const listed = (repositories: RepositorySnapshot[]) =>
+    ({ kind: "listed", repositories }) as const;
+
   it("is `repos` exactly when it can see one", () => {
-    expect(toCapability([repository("octocat/hello")])).toBe("repositories");
+    expect(toCapability(listed([repository("octocat/hello")]), "identity")).toBe("repositories");
   });
 
   it("is `identity` when an installation granted access to nothing", () => {
     // The case a recorded flag would get wrong. Somebody who completes the
     // install and picks no repositories has authorised an app that can read
     // nothing, and telling them they are done is telling them the wrong thing.
-    expect(toCapability([])).toBe("identity");
+    expect(toCapability(listed([]), "repositories")).toBe("identity");
+  });
+
+  it("keeps the capability that the connection holds when the listing failed", () => {
+    // A rate limit or an outage is not evidence that access went away. Before
+    // this, the host page read a failed listing as zero repositories and
+    // showed a connection with access as one that needs the install again.
+    expect(toCapability({ kind: "unavailable" }, "repositories")).toBe("repositories");
+    expect(toCapability({ kind: "unauthorized" }, "repositories")).toBe("repositories");
   });
 });
 

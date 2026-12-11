@@ -1,5 +1,5 @@
 import type { GitProviderCapability } from "@/git-provider/identity";
-import type { RepositorySnapshot } from "@/git-provider/port";
+import type { RepositoryListing } from "@/git-provider/port";
 
 /**
  * The second consent, and the fact that decides whether it happened.
@@ -64,6 +64,14 @@ export const buildInstallUrl = (
  * install and grants access to nothing has authorised an App that can read
  * nothing, and telling them they are done would be telling them the wrong
  * thing.
+ *
+ * A listing that failed says nothing about what the credential may reach, so
+ * the capability that the connection already holds stands.
  */
-export const toCapability = (repositories: readonly RepositorySnapshot[]): GitProviderCapability =>
-  repositories.length > 0 ? "repositories" : "identity";
+export const toCapability = (
+  listing: RepositoryListing,
+  heldCapability: GitProviderCapability,
+): GitProviderCapability => {
+  if (listing.kind !== "listed") return heldCapability;
+  return listing.repositories.length > 0 ? "repositories" : "identity";
+};
