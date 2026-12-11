@@ -185,7 +185,6 @@
       "BISECTION_ROUNDS": 1,
       "holdMs": 1,
       "segmentId": 1,
-      "servedAtWait": 1,
       "servedRates": 1,
       "servedRps": 1,
       "settled": 1
@@ -493,12 +492,7 @@
       "nodeRoundTerms": 1
     },
     "packages/kzkt/src/simulation/solver/shared-wait.ts": {
-      "callerEdges": 1,
-      "heldBelowStep": 1,
-      "servedAtWait": 1,
-      "sharedWaits": 1,
-      "threadsAt": 1,
-      "upperWait": 1
+      "threadsAt": 1
     },
     "packages/kzkt/src/simulation/solver/solve-key.ts": {
       "solverVisibleDesign": 1,

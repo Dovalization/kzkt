@@ -1,4 +1,4 @@
-import { splitAtSharedWait } from "kzkt/simulation/solver/shared-wait";
+import { getSharedWaitSplit } from "kzkt/simulation/solver/shared-wait";
 import { describe, expect, it } from "vitest";
 
 import { solveOnBoard } from "./event-simulation/board";
@@ -33,7 +33,7 @@ const loadOf = (callers: readonly StepCaller[], rates: ReadonlyMap<string, numbe
 
 describe("splitAtSharedWait", () => {
   it("gives each caller what it asks, and no wait, where the callers fit below the step", () => {
-    const { waitMs, rates } = splitAtSharedWait([wide, narrow], 5000, NO_WAIT_CAP);
+    const { waitMs, rates } = getSharedWaitSplit([wide, narrow], 5000, NO_WAIT_CAP);
 
     expect(waitMs).toBe(0);
     expect(rates).toEqual(
@@ -45,7 +45,7 @@ describe("splitAtSharedWait", () => {
   });
 
   it("puts the step's load on the node, with each call waiting the same time", () => {
-    const { waitMs, rates, isNodeFull } = splitAtSharedWait([wide, narrow], 2000, NO_WAIT_CAP);
+    const { waitMs, rates, isNodeFull } = getSharedWaitSplit([wide, narrow], 2000, NO_WAIT_CAP);
 
     expect(isNodeFull).toBe(false);
     expect(loadOf([wide, narrow], rates)).toBeCloseTo(2000, 6);
@@ -61,13 +61,13 @@ describe("splitAtSharedWait", () => {
   });
 
   it("gives the same answer in either order of the callers", () => {
-    expect(splitAtSharedWait([narrow, wide], 2000, NO_WAIT_CAP)).toEqual(
-      splitAtSharedWait([wide, narrow], 2000, NO_WAIT_CAP),
+    expect(getSharedWaitSplit([narrow, wide], 2000, NO_WAIT_CAP)).toEqual(
+      getSharedWaitSplit([wide, narrow], 2000, NO_WAIT_CAP),
     );
   });
 
   it("stops the wait at the most that the node's queue holds, and says the node is full", () => {
-    const { waitMs, rates, isNodeFull } = splitAtSharedWait([wide, narrow], 200, 50);
+    const { waitMs, rates, isNodeFull } = getSharedWaitSplit([wide, narrow], 200, 50);
 
     expect(waitMs).toBe(50);
     expect(isNodeFull).toBe(true);

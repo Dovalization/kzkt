@@ -23,7 +23,7 @@ export interface StepCaller {
 
 const BISECTION_ROUNDS = 100;
 
-const servedAtWait = (caller: StepCaller, waitMs: number): number => {
+const getThroughputRpsAt = (waitMs: number, caller: StepCaller): number => {
   const { network } = caller;
   const poolRps = network
     ? (caller.threads / network.threadCount) *
@@ -44,18 +44,21 @@ const servedAtWait = (caller: StepCaller, waitMs: number): number => {
  * once for each call it makes. The wait is zero where the callers fit below
  * the step, and no more than `maxWaitMs`, the most the node's queue holds.
  */
-export const splitAtSharedWait = (
+export const getSharedWaitSplit = (
   callers: readonly StepCaller[],
   stepLoad: number,
   maxWaitMs: number,
 ): { waitMs: number; rates: Map<string, number>; isNodeFull: boolean } => {
   const getLoadAt = (waitMs: number): number =>
-    callers.reduce((sum, caller) => sum + caller.callsPerRequest * servedAtWait(caller, waitMs), 0);
+    callers.reduce(
+      (sum, caller) => sum + caller.callsPerRequest * getThroughputRpsAt(waitMs, caller),
+      0,
+    );
   const target = Math.max(0, stepLoad);
-  const upperWait = (waitMs: number): number =>
+  const findUpperWaitMs = (waitMs: number): number =>
     getLoadAt(waitMs) <= target || waitMs > Number.MAX_SAFE_INTEGER
       ? waitMs
-      : upperWait(waitMs * 2);
+      : findUpperWaitMs(waitMs * 2);
   const [low, high] =
     getLoadAt(0) <= target
       ? [0, 0]
@@ -64,13 +67,13 @@ export const splitAtSharedWait = (
             const middle = (below + above) / 2;
             return getLoadAt(middle) > target ? [middle, above] : [below, middle];
           },
-          [0, upperWait(1)],
+          [0, findUpperWaitMs(1)],
         );
   const waitMs = Math.min((low + high) / 2, maxWaitMs);
 
   return {
     waitMs,
-    rates: new Map(callers.map((caller) => [caller.nodeId, servedAtWait(caller, waitMs)])),
+    rates: new Map(callers.map((caller) => [caller.nodeId, getThroughputRpsAt(waitMs, caller)])),
     isNodeFull: getLoadAt(maxWaitMs) > target,
   };
 };
@@ -93,7 +96,7 @@ export interface CeilingPass {
   /** What each node serves under the ceilings the pass set. */
   settled: ReadonlyMap<string, SegmentRates>;
   /** The most each node serves with no ceiling of its own, for each node with a thread pool to share. */
-  askAt: (nodeId: string) => number | undefined;
+  getDemandRpsAt: (nodeId: string) => number | undefined;
   threadsAt: (nodeId: string) => number;
   getLoadOn: (edge: Edge, sourceRates: SegmentRates) => number;
   /** The round's walk under the ceilings the pass set. */
@@ -104,7 +107,7 @@ export interface CeilingPass {
  * The round's walk with this node held below its step, where its queue is not
  * yet full: the shared wait stands for that queue.
  */
-const heldBelowStep = (pass: CeilingPass, nodeId: string): RoundState => {
+const buildStateBelowStep = (pass: CeilingPass, nodeId: string): RoundState => {
   const { designIndex, walked } = pass;
   const entry = designIndex.nodes.get(nodeId);
   const offeredHere = ratesAt(walked.offered, nodeId);
@@ -129,7 +132,7 @@ const heldBelowStep = (pass: CeilingPass, nodeId: string): RoundState => {
  * and the next gets what is left, or the first gives up what the next does not
  * take. One shared wait at the node removes the order.
  */
-export const sharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
+export const findSharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
   const { designIndex, settled } = pass;
   const offeredUnderCallers = new Map(
     [...settled.keys()].map((nodeId): [string, SegmentRates] => {
@@ -145,24 +148,24 @@ export const sharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
       return [nodeId, offered];
     }),
   );
-  const callerEdges = (nodeId: string): Edge[] =>
+  const findCallerEdges = (nodeId: string): Edge[] =>
     (designIndex.incomingEdges.get(nodeId) ?? []).filter(
       (edge) =>
         (designIndex.waitEligibleEdges.get(edge.from.node) ?? []).includes(edge) &&
-        pass.askAt(edge.from.node) !== undefined,
+        pass.getDemandRpsAt(edge.from.node) !== undefined,
     );
   const sharedNodeIds = [
     ...new Set(
       pass.steps
         .filter(({ callerId, stepNodeId }) =>
-          callerEdges(stepNodeId).some((edge) => edge.from.node === callerId),
+          findCallerEdges(stepNodeId).some((edge) => edge.from.node === callerId),
         )
         .map(({ stepNodeId }) => stepNodeId),
     ),
-  ].filter((nodeId) => new Set(callerEdges(nodeId).map((edge) => edge.from.node)).size > 1);
+  ].filter((nodeId) => new Set(findCallerEdges(nodeId).map((edge) => edge.from.node)).size > 1);
 
   return sharedNodeIds.reduce((rates, sharedId) => {
-    const edges = callerEdges(sharedId).filter((edge) => !rates.has(edge.from.node));
+    const edges = findCallerEdges(sharedId).filter((edge) => !rates.has(edge.from.node));
     const callerIds = [...new Set(edges.map((edge) => edge.from.node))];
     if (callerIds.length < 2) return rates;
 
@@ -174,7 +177,7 @@ export const sharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
     const rate = capacityAt(entry, offeredTotal).effectiveRps;
     if (charged <= 0) return rates;
 
-    const belowStep = heldBelowStep(pass, sharedId);
+    const belowStep = buildStateBelowStep(pass, sharedId);
     const holds = meanHolds(designIndex, belowStep, callerIds);
     const networks = buildClosedNetworks(designIndex, belowStep, callerIds);
     const loads = callerIds.map((nodeId) => {
@@ -185,7 +188,7 @@ export const sharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
     });
     const callers = callerIds.flatMap((nodeId, index): StepCaller[] => {
       const servedRps = totalRate(settled.get(nodeId) ?? new Map<string, number>());
-      const demandRps = pass.askAt(nodeId);
+      const demandRps = pass.getDemandRpsAt(nodeId);
       if (demandRps === undefined || servedRps <= 0) return [];
       return [
         {
@@ -214,7 +217,7 @@ export const sharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
       waitMs,
       rates: split,
       isNodeFull,
-    } = splitAtSharedWait(callers, stepLoad, fullQueueWaitMsIn(designIndex, belowStep, sharedId));
+    } = getSharedWaitSplit(callers, stepLoad, fullQueueWaitMsIn(designIndex, belowStep, sharedId));
     split.forEach((rps, nodeId) =>
       rates.set(nodeId, {
         rps,

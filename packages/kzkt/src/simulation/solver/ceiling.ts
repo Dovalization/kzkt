@@ -31,7 +31,7 @@ import {
   resolveRoundFactsAndHolds,
   type RoundFacts,
 } from "./round-facts";
-import { sharedWaits } from "./shared-wait";
+import { findSharedWaits } from "./shared-wait";
 import { type CycleSeed } from "./walk";
 
 import type { DesignIndex } from "./design-index";
@@ -679,13 +679,13 @@ function solveCeilings(
       setCeiling(nodeId, demandRps > 0 ? findPoolCeilingBelow(demandRps, nodeId) : undefined);
       reached.clear();
     });
-    const askAt = (nodeId: string): number | undefined => {
+    const getDemandRpsAt = (nodeId: string): number | undefined => {
       const known = asked.get(nodeId);
       return known && hasPoolToCheck(nodeId)
         ? Math.min(totalRate(known.rateRates), totalRate(known.servedUnderCallers))
         : undefined;
     };
-    sharedWaits({
+    findSharedWaits({
       designIndex,
       entries,
       steps: [...ceilings.keys()].flatMap((callerId) => {
@@ -693,7 +693,7 @@ function solveCeilings(
         return stepNodeId === undefined ? [] : [{ callerId, stepNodeId }];
       }),
       settled,
-      askAt,
+      getDemandRpsAt,
       threadsAt: (nodeId) => {
         const entry = designIndex.nodes.get(nodeId);
         return entry
@@ -711,7 +711,7 @@ function solveCeilings(
         ),
       walked: { offered: rateState.offered, served, ceilings, previous: rateState.previous },
     }).forEach(({ rps, waitMs, edges, isNodeFull }, nodeId) => {
-      const isBound = rps < (askAt(nodeId) ?? 0) * (1 - SAME_RATE);
+      const isBound = rps < (getDemandRpsAt(nodeId) ?? 0) * (1 - SAME_RATE);
       if (isBound && isNodeFull) {
         callerIdsHeldAtFullNode.add(nodeId);
         if (designIndex.shouldKeepSearchCeilingAtFullNode) return;
