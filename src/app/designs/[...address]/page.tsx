@@ -275,7 +275,7 @@ async function HostView({ host, workspaceId }: HostViewProps) {
   const connection = await getConnectionByHost(host);
   if (!connection) notFound();
 
-  const providerName = GIT_PROVIDER_NAME[connection.gitProvider];
+  const gitProviderName = GIT_PROVIDER_NAME[connection.gitProvider];
 
   return (
     <>
@@ -291,7 +291,7 @@ async function HostView({ host, workspaceId }: HostViewProps) {
             {connection.host}
           </>
         }
-        lede={`${providerName} — designs that live in a repository, read from it and committed back to it.`}
+        lede={`${gitProviderName} — designs that live in a repository, read from it and committed back to it.`}
       />
 
       {/* The same component `/designs` renders per connection, so a repository
