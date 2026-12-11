@@ -37,7 +37,7 @@ export async function HostRepositories({ workspaceId, connection }: HostReposito
       capability={entry.capability}
       listing={entry.listing}
       installUrl={entry.installUrl}
-      providerName={GIT_PROVIDER_NAME[connection.gitProvider]}
+      gitProviderName={GIT_PROVIDER_NAME[connection.gitProvider]}
     />
   );
 }

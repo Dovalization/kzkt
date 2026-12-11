@@ -43,7 +43,7 @@ interface RepositoryListProps {
   listing: RepositoryListing["kind"];
   /** Absent when there is nothing to install — GitLab, or an OAuth App. */
   installUrl: string | undefined;
-  providerName: string;
+  gitProviderName: string;
 }
 
 export function RepositoryList({
@@ -52,7 +52,7 @@ export function RepositoryList({
   capability,
   listing,
   installUrl,
-  providerName,
+  gitProviderName,
 }: RepositoryListProps) {
   /*
    * A rejected credential is answered FIRST, and with a different remedy.
@@ -68,9 +68,9 @@ export function RepositoryList({
     return (
       <div className="flex flex-col items-start gap-3 py-6">
         <p className="text-sm leading-relaxed text-muted-foreground">
-          {providerName} rejected this connection, so KZKT cannot read anything with it. Signing in
-          again replaces it — granting repository access will not help while the connection itself
-          is refused.
+          {gitProviderName} rejected this connection, so KZKT cannot read anything with it. Signing
+          in again replaces it — granting repository access will not help while the connection
+          itself is refused.
         </p>
         <a href="/sign-in" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
           Sign in again
@@ -82,8 +82,8 @@ export function RepositoryList({
   if (listing === "unavailable") {
     return (
       <p className="py-6 text-sm leading-relaxed text-muted-foreground">
-        {providerName} could not be reached just now, so this list is not what it holds. Nothing is
-        wrong with the connection — try again in a moment.
+        {gitProviderName} could not be reached just now, so this list is not what it holds. Nothing
+        is wrong with the connection — try again in a moment.
       </p>
     );
   }
@@ -93,14 +93,14 @@ export function RepositoryList({
       <div className="flex flex-col items-start gap-3 py-6">
         <p className="text-sm leading-relaxed text-muted-foreground">
           {capability === "repositories"
-            ? `Connected to ${providerName}, and no repositories came back.`
-            : `Connected to ${providerName}. Choosing which repositories KZKT may read is a separate step — it is the second consent screen, and it has not happened yet.`}
+            ? `Connected to ${gitProviderName}, and no repositories came back.`
+            : `Connected to ${gitProviderName}. Choosing which repositories KZKT may read is a separate step — it is the second consent screen, and it has not happened yet.`}
         </p>
         {installUrl && (
           // A plain anchor rather than `Link`: this leaves the app entirely,
           // and prefetching somebody's provider is not a thing to do quietly.
           <a href={installUrl} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-            Choose repositories on {providerName}
+            Choose repositories on {gitProviderName}
           </a>
         )}
       </div>
