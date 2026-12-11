@@ -92,7 +92,7 @@ for (const size of [50, 250]) {
     );
 
     bench(
-      "canonicalDesignForm",
+      "toCanonicalDesignForm",
       () => {
         toCanonicalDesignForm(design);
       },
