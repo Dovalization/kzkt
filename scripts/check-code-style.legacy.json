@@ -503,7 +503,6 @@
       "parallelQueueingFactor": 1,
       "paramKeyAffecting": 1,
       "queuedServiceRatio": 1,
-      "rateFromConcurrency": 1,
       "scaledReplicas": 1,
       "serversAtRate": 1,
       "serviceTimeVariability": 1

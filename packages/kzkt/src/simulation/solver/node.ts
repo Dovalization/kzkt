@@ -197,7 +197,7 @@ const clampToSolverFieldDomain = (field: SolverField, value: number): number => 
  * Slots with no hold derive nothing. Dividing by a zero wait is not a ceiling,
  * and a component that states neither is a traffic source.
  */
-const rateFromConcurrency = (capacity: DeclaredCapacity): number | undefined => {
+const getRpsFromConcurrency = (capacity: DeclaredCapacity): number | undefined => {
   const holdMs = capacity.serviceTimeMs?.p50 ?? 0;
   if (!capacity.concurrency || holdMs <= 0) return undefined;
 
@@ -236,14 +236,15 @@ const serversAtRate = (capacity: DeclaredCapacity, derivedRate: number | undefin
 const withSolverDefaults = (capacity: DeclaredCapacity): ResolvedCapacity => {
   // Read once: the resolved rate and the flag saying where it came from are two
   // readings of one decision, and computing it twice invites them to disagree.
-  const derivedRate = rateFromConcurrency(capacity);
+  const rpsFromConcurrency = getRpsFromConcurrency(capacity);
 
   return {
     rpsPerReplica: clampToSolverFieldDomain(
       "rpsPerReplica",
-      capacity.rpsPerReplica ?? derivedRate ?? 0,
+      capacity.rpsPerReplica ?? rpsFromConcurrency ?? 0,
     ),
-    ceilingFromConcurrency: capacity.rpsPerReplica === undefined && derivedRate !== undefined,
+    ceilingFromConcurrency:
+      capacity.rpsPerReplica === undefined && rpsFromConcurrency !== undefined,
     serviceTimeMs: {
       p50: clampToSolverFieldDomain("serviceTimeP50Ms", capacity.serviceTimeMs?.p50 ?? 0),
       p99: clampToSolverFieldDomain("serviceTimeP99Ms", capacity.serviceTimeMs?.p99 ?? 0),
@@ -253,7 +254,7 @@ const withSolverDefaults = (capacity: DeclaredCapacity): ResolvedCapacity => {
       p99: clampToSolverFieldDomain("serviceTimeP99Ms", capacity.writeServiceTimeMs.p99),
     },
     concurrency: clampToSolverFieldDomain("concurrency", capacity.concurrency ?? 0),
-    parallelServers: capacity.parallelServers ?? serversAtRate(capacity, derivedRate),
+    parallelServers: capacity.parallelServers ?? serversAtRate(capacity, rpsFromConcurrency),
     queueDepth: clampToSolverFieldDomain("queueDepth", capacity.queueDepth ?? Infinity),
     shedAbove: capacity.shedAbove ?? 1,
     baseErrorRate: clampToSolverFieldDomain("errorRate", capacity.baseErrorRate ?? 0),
