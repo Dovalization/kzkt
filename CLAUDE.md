@@ -6,9 +6,8 @@ A canvas where you assemble a system from typed blocks — app servers, caches, 
 queues, proxies — connect them, and then **run it**. Turn traffic up and watch what
 saturates, what queues, what cascades.
 
-It is a tool for **real systems**, not interview practice. That wedge is occupied by a
-free competitor. Copy, defaults and examples should read like a tool for a team that
-runs something, not a study aid.
+It is a tool for **real systems**, not interview practice. Copy, defaults and examples
+should read like a tool for a team that runs something, not a study aid.
 
 **It sizes to the accuracy of the numbers it is given.** On registry defaults it reasons —
 ratios, orderings, what gives way first — and none of those need an accurate absolute. Supply
