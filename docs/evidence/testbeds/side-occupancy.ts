@@ -22,7 +22,7 @@ import { buildLayeredLayout } from "@/board/auto-layout";
 import { buildSideClaims } from "@/board/edge-anchors";
 import { buildCandidatePorts, buildCandidatePortPoints } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
-import { getCandidateHitRadius, findNearestCandidate } from "@/board/picking";
+import { getCandidateHitRadius, findNearestCandidatePort } from "@/board/picking";
 import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { components } from "@/components/canvas/registry";
 
@@ -125,7 +125,8 @@ starters().forEach((design) => {
       const isCarrying = (perSide.get(dot.side) ?? 0) > 1;
       const reach = getCandidateHitRadius(projector, dot.point);
       const fixed =
-        findNearestCandidate(buildCandidatePorts(lookup, node.id), dot.point, reach) !== undefined;
+        findNearestCandidatePort(buildCandidatePorts(lookup, node.id), dot.point, reach) !==
+        undefined;
       tally.dots += 1;
       if (fixed) tally.fixed += 1;
       if (isCarrying) tally.dotsOnCarrying += 1;

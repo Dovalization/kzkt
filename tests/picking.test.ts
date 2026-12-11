@@ -9,7 +9,7 @@ import { resolvePositions } from "@/board/layout";
 import { buildStepperLayout, CARD_SIZE, getCardBounds } from "@/board/node-geometry";
 import {
   buildBoardShowing,
-  findNearestCandidate,
+  findNearestCandidatePort,
   findNodesInScreenRect,
   getHitNodeId,
   pickAt,
@@ -635,7 +635,7 @@ describe("picking up an edge's end", () => {
  * places an edge can arrive. A drop that could not name a side on a database
  * would leave the commonest target on any board unaimable.
  */
-describe("findNearestCandidate", () => {
+describe("findNearestCandidatePort", () => {
   const anchorsOn = (design: Design, nodeId: string) => {
     const positions = resolvePositions(design);
     return buildCandidatePorts((id) => {
@@ -649,7 +649,7 @@ describe("findNearestCandidate", () => {
     const anchors = anchorsOn(design, "middle");
 
     anchors.forEach(({ side, point }) => {
-      expect(findNearestCandidate(anchors, point, DOT_RADIUS)?.side, side).toBe(side);
+      expect(findNearestCandidatePort(anchors, point, DOT_RADIUS)?.side, side).toBe(side);
     });
   });
 
@@ -660,7 +660,7 @@ describe("findNearestCandidate", () => {
     const at = resolvePositions(design).get("middle");
     if (!at) throw new Error("the fixture lost a node");
 
-    expect(findNearestCandidate(anchorsOn(design, "middle"), at, DOT_RADIUS)).toBeUndefined();
+    expect(findNearestCandidatePort(anchorsOn(design, "middle"), at, DOT_RADIUS)).toBeUndefined();
   });
 
   it("offers a store's anchors, which have no out port behind them", () => {
@@ -673,7 +673,7 @@ describe("findNearestCandidate", () => {
 
     expect(anchors).toHaveLength(4);
     expect(
-      findNearestCandidate(anchors, anchors[0]?.point ?? { x: 0, y: 0 }, DOT_RADIUS)?.side,
+      findNearestCandidatePort(anchors, anchors[0]?.point ?? { x: 0, y: 0 }, DOT_RADIUS)?.side,
     ).toBe(anchors[0]?.side);
   });
 
@@ -693,8 +693,10 @@ describe("findNearestCandidate", () => {
 
     const everythingQualifies = 1000;
 
-    expect(findNearestCandidate(anchors, last.point, everythingQualifies)?.side).toBe(last.side);
-    expect(findNearestCandidate(anchors, last.point, everythingQualifies)?.side).not.toBe(
+    expect(findNearestCandidatePort(anchors, last.point, everythingQualifies)?.side).toBe(
+      last.side,
+    );
+    expect(findNearestCandidatePort(anchors, last.point, everythingQualifies)?.side).not.toBe(
       anchors[0]?.side,
     );
   });

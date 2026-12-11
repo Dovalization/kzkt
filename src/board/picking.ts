@@ -408,7 +408,7 @@ const pickInNode = (
    * is the component's own vocabulary.
    */
   const port = getOutPortName(component);
-  const candidate = findNearestCandidate(candidates, world, reach);
+  const candidate = findNearestCandidatePort(candidates, world, reach);
   if (candidate) {
     return {
       kind: "port",
@@ -599,7 +599,7 @@ const findApproachedPort = (
     .flatMap(({ node }) =>
       buildCandidatePorts(getEndpoint, node.id).map((anchor) => ({ ...anchor, node })),
     );
-  const dot = findNearestCandidate(dots, world, reach);
+  const dot = findNearestCandidatePort(dots, world, reach);
   if (!dot) return undefined;
 
   const port = getOutPortName(components.get(dot.node.component));
@@ -642,7 +642,7 @@ export type PanelSide = "top" | "bottom" | "left" | "right";
  * writes that down — but only if it survives the walk that picks the nearest. Returning
  * the candidate itself rather than a rebuilt pair is what carries it.
  */
-export const findNearestCandidate = <T extends { side: EdgeSide; point: Point }>(
+export const findNearestCandidatePort = <T extends { side: EdgeSide; point: Point }>(
   candidates: readonly T[],
   world: Point,
   reach: number,

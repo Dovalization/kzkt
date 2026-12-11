@@ -14,7 +14,7 @@ import { resolvePositions } from "@/board/layout";
 import { getCardBounds } from "@/board/node-geometry";
 import {
   buildBoardShowing,
-  findNearestCandidate,
+  findNearestCandidatePort,
   getCandidateHitRadius,
   pickAt,
 } from "@/board/picking";
@@ -102,7 +102,7 @@ const byAnchorsOnly = (world: { x: number; y: number }): string | undefined => {
   return design.nodes.reduce<string | undefined>((found, node) => {
     if (found) return found;
 
-    const side = findNearestCandidate(buildCandidatePorts(lookup, node.id), world, reach)?.side;
+    const side = findNearestCandidatePort(buildCandidatePorts(lookup, node.id), world, reach)?.side;
     return side ? `${node.id}:${side}` : undefined;
   }, undefined);
 };
@@ -368,7 +368,7 @@ describe("the dots on the card being aimed at", () => {
       .filter(({ side }) => side === "left")
       .filter(
         ({ point }) =>
-          findNearestCandidate(
+          findNearestCandidatePort(
             buildCandidatePorts(lookup, "queue"),
             point,
             getCandidateHitRadius(projector, point),
