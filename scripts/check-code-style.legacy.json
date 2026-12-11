@@ -346,10 +346,8 @@
       "getDesignBounds": 1
     },
     "src/board/node-figures.ts": {
-      "formatWaitedOnName": 1,
       "HELD": 1,
       "USAGE": 1,
-      "waitedOnName": 1,
       "WAITING": 1
     },
     "src/board/node-frame.ts": {

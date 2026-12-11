@@ -120,10 +120,10 @@ const WAITING: Figure = {
 /** What fits beside "waits on" in a body row at the row's type size, measured on the board. */
 const MAX_WAITED_ON_CHARACTER_COUNT = 10;
 
-const formatWaitedOnName = (name: string): string =>
-  name.length > MAX_WAITED_ON_CHARACTER_COUNT
-    ? `${name.slice(0, MAX_WAITED_ON_CHARACTER_COUNT - 1).trimEnd()}…`
-    : name;
+const formatWaitedOnLabel = (label: string): string =>
+  label.length > MAX_WAITED_ON_CHARACTER_COUNT
+    ? `${label.slice(0, MAX_WAITED_ON_CHARACTER_COUNT - 1).trimEnd()}…`
+    : label;
 
 /**
  * The marks under the card: what is wrong here, one mark each.
@@ -340,8 +340,8 @@ export const buildBodyRows = (
   state: NodeState | undefined,
   archetype: Archetype | undefined,
   shedAbove?: number,
-  /** The name of the node a full pool waits on, which takes the `waiting` row. */
-  waitedOnName?: string,
+  /** The label of the node a full pool waits on, which takes the `waiting` row. */
+  waitedOnLabel?: string,
 ): CardRow[] => {
   // `replicas` leads, always, and whether or not there is a solve result — it is a
   // property of the document rather than of a run, and `buildStepperLayout` is pinned to row
@@ -352,8 +352,8 @@ export const buildBodyRows = (
   const shared = STATUS_SHARES[state.status];
 
   const figures = (archetype ? FIGURES[archetype] : FIGURES.service).flatMap<CardRow>((figure) => {
-    if (figure === WAITING && waitedOnName !== undefined)
-      return [{ label: "waits on", value: formatWaitedOnName(waitedOnName) }];
+    if (figure === WAITING && waitedOnLabel !== undefined)
+      return [{ label: "waits on", value: formatWaitedOnLabel(waitedOnLabel) }];
 
     const value = figure.read(state, shedAbove);
     if (value === undefined) return [];
