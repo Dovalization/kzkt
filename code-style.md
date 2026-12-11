@@ -111,10 +111,10 @@ does not contain it, it is not there.
 `portFor(target)` returned `{ port, repository }` after an auth check and a database
 lookup. It was not a port and it was not a lookup.
 
-**Mechanism words where domain words exist.** `materialise` for opening a working copy,
+**Mechanism words where domain words exist.** CS014 reports `materialise`, `sink`, `hydrate`, `dehydrate` and `marshal`. `materialise` for opening a working copy,
 `sink` for the thing that binds a document to its repository. Both named the plumbing
 shape rather than the thing, and both survived precisely because plumbing words sound
-technical. If the word does not appear in `docs/reference/strategic-ddd.md`'s glossary and is not
+technical. If the word does not appear in `docs/reference/GLOSSARY.md` and is not
 a candidate for it, it is probably a mechanism word.
 
 **A word the architecture is defined against.** `SyncState` named the mirroring design
@@ -217,6 +217,7 @@ const poolWaitMeanMs = getPoolWaitMeanMs(threads, serviceRps, holdingTimeMeanMs)
 | `render`                     | Draws onto the board, in `render/` only                                                                 | `renderEdges(…)`                                 |
 | `read`, `write`              | The app's own storage: IndexedDB, the working tree and `localStorage`                                   | `readAttempt(…)`, `writeDesignFile(…)`           |
 | `fetch`                      | The network                                                                                             | `fetchRemote(…)`                                 |
+| `download`                   | Saves a file to the user's disk through the browser                                                     | —                                                |
 | `to`, `from`                 | A conversion: X becomes Y                                                                               | `toCapacity(spec)`, `fromDesignDocument(doc)`    |
 | `is`, `has`, `can`, `should` | A predicate                                                                                             | `hasUnpushedCommits`                             |
 | `use`                        | A React hook                                                                                            | `useHeadroom()`                                  |
@@ -272,7 +273,9 @@ const poolWaitMeanMs = getPoolWaitMeanMs(threads, serviceRps, holdingTimeMeanMs)
 | `src/app/`               | `generateMetadata`, `generateStaticParams`, `generateViewport` | Next.js             |
 | `cli/terminal.ts`        | `plain`, `ansi`: values of the type `Paint`, not actions       | The terminal output |
 
-**Three starts are not verbs, and are correct.** `with` or `without` starts a function that returns a changed copy. A predicate in the third person starts a function that returns a boolean, as `matchesNode` and `needsRefresh` do. A standard name from mathematics starts a function that computes it: `exp`, `pow`, `log`, `log1p`, `sum`, `quantile`, `median`, `lerp`, and the `ease` names. No other preposition starts a function name.
+**Three starts are not verbs, and are correct.** `with` or `without` starts a function that returns a changed copy. A predicate in the third person starts a function that returns a boolean, as `matchesNode` and `needsRefresh` do. A standard name from mathematics starts a function that computes it. CS018 takes these: `exp`, `pow`, `log`, `log1p`, `ln`, `sum`, `max`, `quantile`, `median`, `normal`, `erlang`, `exceedance`, `atanh`, `cn`, `fnv`, `midpoint`, `barycentre`, `lerp`, and the `ease` names. No other preposition starts a function name.
+
+**`compute` starts no function name.** The product owner retired it on 2026-12-10, and CS018 says so in its message. Use `get` for a function that answers a question about its arguments, and `build` for one that makes a new thing.
 
 **Three standard algorithms keep their names:** `twoSum`, `fastTwoSum` and `twoProduct`. The literature on exact floating-point arithmetic uses these names, and CS018 lets them pass as whole names in each file (the product owner, 2026-12-10).
 
