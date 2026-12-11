@@ -25,20 +25,20 @@ import { claimSides } from "@/board/edge-anchors";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
 import { DOT_RADIUS } from "@/board/port-geometry";
-import { SLOT_INSET, slotsAlong } from "@/board/side-geometry";
+import { PORT_INSET, buildOffsetsAlong } from "@/board/side-geometry";
 import { components } from "@/components/canvas/registry";
 
 import type { Design } from "kzkt/design/design";
 
 const SPAN = (() => {
   const box = nodeBounds({ x: 0, y: 0 });
-  return { low: box.minY + SLOT_INSET, high: box.maxY - SLOT_INSET };
+  return { low: box.minY + PORT_INSET, high: box.maxY - PORT_INSET };
 })();
 
 /** The pitch `count` edges on one side actually get. One edge sits alone at any pitch. */
 const pitchFor = (count: number): number => {
   if (count < 2) return Infinity;
-  const slots = slotsAlong(SPAN, count);
+  const slots = buildOffsetsAlong(SPAN, count);
   return (slots[1] ?? 0) - (slots[0] ?? 0);
 };
 

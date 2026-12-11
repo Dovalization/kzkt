@@ -1,12 +1,12 @@
 import { type EndpointLookup } from "@/board/edge-anchors";
 import { containsPoint, nodeBounds } from "@/board/node-geometry";
 import {
-  alignedSlots,
-  pointAtSlot,
-  pointOnSide,
-  portCoordinate,
-  portsPerSide,
-  SLOT_INSET,
+  buildAlignedOffsets,
+  getPointAtOffset,
+  getPointOnSide,
+  getPortOffset,
+  getPortsPerSide,
+  PORT_INSET,
 } from "@/board/side-geometry";
 
 import type { Point, Projector } from "@/board/projection";
@@ -21,8 +21,8 @@ import type { Design, EdgeSide as Side } from "kzkt/design/design";
  * only the affordance needs. What ports would this card have, and where.
  *
  * It reaches back for the machinery rather than reimplementing it, which is the
- * whole point: a previewed port and a real one go through the same `slotsAlong`
- * and the same `pointOnSide`, so they cannot land in different places.
+ * whole point: a previewed port and a real one go through the same `buildOffsetsAlong`
+ * and the same `getPointOnSide`, so they cannot land in different places.
  */
 
 const SIDES: Side[] = ["top", "right", "bottom", "left"];
@@ -52,24 +52,26 @@ const sideSpan = (position: Point, side: Side) => {
   const box = nodeBounds(position);
 
   return side === "left" || side === "right"
-    ? { low: box.minY + SLOT_INSET, high: box.maxY - SLOT_INSET }
-    : { low: box.minX + SLOT_INSET, high: box.maxX - SLOT_INSET };
+    ? { low: box.minY + PORT_INSET, high: box.maxY - PORT_INSET }
+    : { low: box.minX + PORT_INSET, high: box.maxX - PORT_INSET };
 };
 
 /**
  * Where edges reaching for `wanted` would sit on one side of a card.
  *
- * The same span, the same `alignedSlots` and the same `pointAtSlot` a committed
+ * The same span, the same `buildAlignedOffsets` and the same `getPointAtOffset` a committed
  * edge goes through, so a previewed port and a real one cannot land in
  * different places — which is the only thing that makes showing them together
  * worth doing.
  *
  * It takes the far ends rather than a COUNT as of 2026-09-09, because that is what
- * `alignedSlots` needs: a port is chosen by where the edge is going, so a preview built
+ * `buildAlignedOffsets` needs: a port is chosen by where the edge is going, so a preview built
  * from a count alone would draw its dots somewhere the drop does not put the line.
  */
 export const sideSlots = (position: Point, side: Side, wanted: readonly number[]): Point[] =>
-  alignedSlots(sideSpan(position, side), wanted).map((slot) => pointAtSlot(position, side, slot));
+  buildAlignedOffsets(sideSpan(position, side), wanted).map((slot) =>
+    getPointAtOffset(position, side, slot),
+  );
 
 /**
  * Every port a card offers while an edge is in the air.
@@ -95,7 +97,7 @@ export const sideSlots = (position: Point, side: Side, wanted: readonly number[]
  * A pin is the user's, and a drop on it would put two ends in one place — the file can
  * say that and the board would have to shove one. So a pinned dot is not offered while an
  * edge is in the air. A port the board gave some other edge IS offered: that edge is the
- * board's, and it moves over. `alignedSlots` places the pins first, which is what makes
+ * board's, and it moves over. `buildAlignedOffsets` places the pins first, which is what makes
  * that true.
  *
  * `except` is the edge being re-pointed. Its own pin on this card is the dot it left
@@ -153,9 +155,9 @@ export const candidateSlots = (
      */
     const span = sideSpan(at, side);
 
-    return Array.from({ length: portsPerSide(span) }, (_, slot) => ({
+    return Array.from({ length: getPortsPerSide(span) }, (_, slot) => ({
       side,
-      point: pointAtSlot(at, side, portCoordinate(span, side, slot)),
+      point: getPointAtOffset(at, side, getPortOffset(span, side, slot)),
       slot,
     })).filter(({ slot }) => !withheld.has(`${side}:${String(slot)}`));
   });
@@ -190,7 +192,7 @@ export const candidateAnchors = (
 
   return (["top", "right", "bottom", "left"] as Side[]).map((side) => ({
     side,
-    point: pointOnSide(here.position, side, 0.5),
+    point: getPointOnSide(here.position, side, 0.5),
   }));
 };
 

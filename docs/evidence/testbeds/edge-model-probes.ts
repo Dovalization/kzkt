@@ -16,7 +16,7 @@ import { applyCommand, applyCommands } from "kzkt/design/commands";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { withPendingEnd, PENDING_EDGE } from "@/board/edge-preview";
 import { edgePath } from "@/board/edge-geometry";
-import { alignedSlots } from "@/board/side-geometry";
+import { buildAlignedOffsets } from "@/board/side-geometry";
 import { resolvePositions } from "@/board/layout";
 import { nodeDragCommands, dragTarget } from "@/board/interaction/drag-nodes";
 import { connectCommands } from "@/board/interaction/connect-edge";
@@ -65,8 +65,8 @@ for (const wanted of [
   [10, 20, 30],
 ]) {
   const pinnedMiddle = [undefined, 0, undefined]; // middle claim pinned to port index 0 (centre)
-  const free = alignedSlots(span, wanted);
-  const withPin = alignedSlots(span, wanted, pinnedMiddle);
+  const free = buildAlignedOffsets(span, wanted);
+  const withPin = buildAlignedOffsets(span, wanted, pinnedMiddle);
   console.log(
     `wanted ${JSON.stringify(wanted)} free -> ${JSON.stringify(free)} | pin centre -> ${JSON.stringify(withPin)} | pin honoured: ${withPin[1] === 0}`,
   );

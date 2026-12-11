@@ -596,18 +596,6 @@
     "src/board/projection.ts": {
       "depthAt": 1
     },
-    "src/board/side-geometry.ts": {
-      "alignedSlots": 1,
-      "away": 1,
-      "nearestGap": 1,
-      "pointAtSlot": 1,
-      "pointOnSide": 1,
-      "portAt": 1,
-      "portCoordinate": 1,
-      "portsPerSide": 1,
-      "slotAt": 1,
-      "slotsAlong": 1
-    },
     "src/board/store.ts": {
       "frame": 1,
       "toggledNode": 1

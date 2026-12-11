@@ -2,7 +2,12 @@ import { isVertical, ORTHOGONAL_STUB, step, turnCandidates, zigZag } from "./edg
 import { resolvePositions } from "./layout";
 import { drawnNodeBounds, drawnNodeExtent } from "./node-frame";
 import { nodeBounds } from "./node-geometry";
-import { alignedSlots, pointAtSlot, portAt, SLOT_INSET } from "./side-geometry";
+import {
+  buildAlignedOffsets,
+  getLatticeIndex,
+  getPointAtOffset,
+  PORT_INSET,
+} from "./side-geometry";
 
 import type { EdgeEndpoint } from "./edge-geometry";
 import type { Point, WorldRect } from "./projection";
@@ -331,8 +336,8 @@ export function resolveEdgeAnchors(
     const isVerticalSide = side === "left" || side === "right";
     const span = box
       ? isVerticalSide
-        ? { low: box.minY + SLOT_INSET, high: box.maxY - SLOT_INSET }
-        : { low: box.minX + SLOT_INSET, high: box.maxX - SLOT_INSET }
+        ? { low: box.minY + PORT_INSET, high: box.maxY - PORT_INSET }
+        : { low: box.minX + PORT_INSET, high: box.maxX - PORT_INSET }
       : { low: 0, high: 0 };
 
     /*
@@ -347,7 +352,7 @@ export function resolveEdgeAnchors(
      *
      * What is new is the quantising. The old rule took the raw coordinate and separated
      * the answers only as much as it had to, which is what let two edges bunch at one end
-     * of a side; `alignedSlots` rounds the ask onto a fixed lattice instead, so the ports
+     * of a side; `buildAlignedOffsets` rounds the ask onto a fixed lattice instead, so the ports
      * stay a grid step apart and hold still when a neighbour arrives.
      */
     const alongSide = (point: Point): number => (isVerticalSide ? point.y : point.x);
@@ -368,17 +373,17 @@ export function resolveEdgeAnchors(
       const end = design.routes?.[claim.edgeId]?.[claim.end];
       if (!end || end.side !== claim.side || end.slot === undefined) return undefined;
 
-      return portAt(span, claim.side, end.slot);
+      return getLatticeIndex(span, claim.side, end.slot);
     };
 
-    const slots = alignedSlots(span, ordered.map(midpoint), ordered.map(pinnedPort));
+    const slots = buildAlignedOffsets(span, ordered.map(midpoint), ordered.map(pinnedPort));
 
     ordered.forEach((entry, index) => {
       const at = lookup(entry.nodeId)?.position;
       const slot = slots[index];
       if (!at || slot === undefined) return;
 
-      placed.set(`${entry.edgeId}:${entry.end}`, pointAtSlot(at, side, slot));
+      placed.set(`${entry.edgeId}:${entry.end}`, getPointAtOffset(at, side, slot));
       /*
        * Nested outward in the order the slots already run, so the approaches do
        * not cross each other on their way in — the same ordering the slots use,

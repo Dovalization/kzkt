@@ -10,7 +10,7 @@ import { candidateReach, pickAt } from "@/board/picking";
 import { getTargetScale, setTargetScale } from "@/board/pointer-targets";
 import { createProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { getRouteAfterRelease } from "@/board/release-route";
-import { alignedSlots } from "@/board/side-geometry";
+import { buildAlignedOffsets } from "@/board/side-geometry";
 
 import type { EndpointLookup } from "@/board/edge-anchors";
 import type { Design } from "kzkt/design/design";
@@ -133,7 +133,7 @@ describe("a pin against its free neighbours", () => {
       [0, 10, 20],
       [10, 20, 30],
     ]) {
-      expect(alignedSlots(span, wanted, centre)[1]).toBe(0);
+      expect(buildAlignedOffsets(span, wanted, centre)[1]).toBe(0);
     }
   });
 
@@ -144,19 +144,19 @@ describe("a pin against its free neighbours", () => {
       [0, 10, 20],
       [0, 0, 0, 0, 0],
     ]) {
-      expect(alignedSlots(span, wanted, [])).toEqual(alignedSlots(span, wanted));
+      expect(buildAlignedOffsets(span, wanted, [])).toEqual(buildAlignedOffsets(span, wanted));
     }
   });
 
   it("puts a free claim that asks for the pinned port into the nearest gap on its own side", () => {
     // The first claim heads a little below the centre, the last a little above it.
-    expect(alignedSlots(span, [-10, 0, 10], centre)).toEqual([-24, 0, 24]);
+    expect(buildAlignedOffsets(span, [-10, 0, 10], centre)).toEqual([-24, 0, 24]);
   });
 
   it("keeps a free run inside its gap rather than crossing a pin", () => {
     // Three claims all wanting the top half, with a pin at the second port: the gap
     // above the pin holds one, so the run compresses there rather than crossing.
-    const placed = alignedSlots(span, [20, 30, 40, 0], [undefined, undefined, undefined, 1]);
+    const placed = buildAlignedOffsets(span, [20, 30, 40, 0], [undefined, undefined, undefined, 1]);
 
     expect(placed[3]).toBe(24);
     expect(placed.slice(0, 3).every((at) => at > 24 || at < 24)).toBe(true);
@@ -164,12 +164,12 @@ describe("a pin against its free neighbours", () => {
   });
 
   it("gives two pins on one port to the earlier claim, and steps the later one outward", () => {
-    expect(alignedSlots(span, [0, 0], [1, 1])).toEqual([24, 48]);
-    expect(alignedSlots(span, [0, 0], [-1, -1])).toEqual([-24, -48]);
+    expect(buildAlignedOffsets(span, [0, 0], [1, 1])).toEqual([24, 48]);
+    expect(buildAlignedOffsets(span, [0, 0], [-1, -1])).toEqual([-24, -48]);
   });
 
   it("falls back to the compressed layout only when every port is pinned and more arrive", () => {
-    const allPinned = alignedSlots(span, [0, 0, 0, 0, 0, 0], [-2, -1, 0, 1, 2, undefined]);
+    const allPinned = buildAlignedOffsets(span, [0, 0, 0, 0, 0, 0], [-2, -1, 0, 1, 2, undefined]);
 
     expect(allPinned).toHaveLength(6);
   });

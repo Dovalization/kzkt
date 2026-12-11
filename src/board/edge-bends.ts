@@ -269,7 +269,7 @@ export const viaWithSegmentAt = (
 /**
  * How close two coordinates count as lying on one line, in world units.
  *
- * A dragged segment snaps to the grid while an anchor sits wherever `slotsAlong`
+ * A dragged segment snaps to the grid while an anchor sits wherever `buildOffsetsAlong`
  * put it, so a waypoint laid flush against a stub is flush to within a rounding
  * rather than exactly. draw.io rounds to whole pixels at the same three places
  * and for the same reason.

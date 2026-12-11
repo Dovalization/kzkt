@@ -44,13 +44,13 @@ import type { EdgeSide as Side } from "kzkt/design/design";
  *
  * **The third option, against a dilemma that recorded two** _(2026-09-09)_. Slots used to
  * ASK for the coordinate their far end sat at, which kept a lone edge straight and let two
- * edges bunch at one end of a side; `slotsAlong` below replaced that on 2026-09-05 with a
+ * edges bunch at one end of a side; `buildOffsetsAlong` below replaced that on 2026-09-05 with a
  * fixed pitch about the centre, which spaces evenly and moves every existing edge by half a
  * pitch whenever the count changes. Measured, that is one defect and not a class: **2,466 of
  * 2,467 shape changes are a straight line gaining a jog**, because the half-pitch slide
  * breaks the alignment that made it straight. `testbeds/slot-respacing.ts`.
  *
- * This keeps `slotsAlong`'s LATTICE and changes only which point each edge takes. An edge
+ * This keeps `buildOffsetsAlong`'s LATTICE and changes only which point each edge takes. An edge
  * whose far end lines up with a lattice point asks for that point, so the alignment survives
  * a neighbour arriving — the index depends on the far end rather than on how many edges
  * share the side.
@@ -64,14 +64,13 @@ import type { EdgeSide as Side } from "kzkt/design/design";
  * **It gives up centring, which is the cost.** A card's fan sits where its far ends pull it
  * rather than symmetric about the side. A run that overflows the side slides back down as a
  * whole; if it then overflows the other end the side is over capacity, alignment is hopeless,
- * and `slotsAlong`'s centred layout is what it falls back to.
+ * and `buildOffsetsAlong`'s centred layout is what it falls back to.
  */
 /**
  * How far apart two ports sit, and it MUST divide the grid cards are placed on.
  *
  * A port sits at its card's centre plus a multiple of this, and cards sit on `GRID_STEP`.
- * So it is spelled as that step rather than borrowed from `SLOT_PITCH` below, which is the
- * same number for a different reason. Two cards' port lattices coincide only where the
+ * So it is spelled as that step. Two cards' port lattices coincide only where the
  * pitch divides the placement step — and a
  * line is straight only when both of its ends can reach one coordinate. At a pitch of 16
  * two cards a grid step apart get lattices 8 out of phase, and no edge between them can
@@ -96,11 +95,11 @@ const PORT_PITCH = GRID_STEP;
  *
  * Five is where a side stops running out and the fan stays near the middle of the face.
  */
-const PORT_REACH = 2;
+const MAX_LATTICE_INDEX = 2;
 
 /** How many ports a side offers, so a reading-order slot can be turned into a lattice one. */
-export const portsPerSide = (span: { low: number; high: number }): number =>
-  Math.min(PORT_REACH, Math.floor((span.high - span.low) / 2 / PORT_PITCH)) * 2 + 1;
+export const getPortsPerSide = (span: { low: number; high: number }): number =>
+  Math.min(MAX_LATTICE_INDEX, Math.floor((span.high - span.low) / 2 / PORT_PITCH)) * 2 + 1;
 
 /**
  * A slot as the FILE spells it, turned into the index this module counts in.
@@ -110,43 +109,45 @@ export const portsPerSide = (span: { low: number; high: number }): number =>
  * a vertical side is the same list backwards. `design.ts` records why the file does not
  * simply use the resolver's order.
  */
-export const portAt = (
+export const getLatticeIndex = (
   span: { low: number; high: number },
   side: "top" | "right" | "bottom" | "left",
   slot: number,
 ): number => {
-  const reach = (portsPerSide(span) - 1) / 2;
-  const inRange = Math.max(0, Math.min(reach * 2, slot));
+  const maxLatticeIndex = (getPortsPerSide(span) - 1) / 2;
+  const inRange = Math.max(0, Math.min(maxLatticeIndex * 2, slot));
 
-  return side === "left" || side === "right" ? reach - inRange : inRange - reach;
+  return side === "left" || side === "right"
+    ? maxLatticeIndex - inRange
+    : inRange - maxLatticeIndex;
 };
 
 /**
- * The inverse of `portAt`: a coordinate on a side, back to the slot a FILE would name.
+ * The inverse of `getLatticeIndex`: a coordinate on a side, back to the slot a FILE would name.
  *
  * Used where a dot has to say which port it is — the preview draws points and the release
  * has to write down which one the user dropped on.
  */
-export const slotAt = (
+export const getSlotAtOffset = (
   span: { low: number; high: number },
   side: "top" | "right" | "bottom" | "left",
-  coordinate: number,
+  offset: number,
 ): number => {
-  const reach = (portsPerSide(span) - 1) / 2;
+  const maxLatticeIndex = (getPortsPerSide(span) - 1) / 2;
   const middle = (span.low + span.high) / 2;
-  const index = Math.round((coordinate - middle) / PORT_PITCH);
+  const index = Math.round((offset - middle) / PORT_PITCH);
 
-  return side === "left" || side === "right" ? reach - index : index + reach;
+  return side === "left" || side === "right" ? maxLatticeIndex - index : index + maxLatticeIndex;
 };
 
 /** Where one port sits along its side, in world units, from the slot a file names it by. */
-export const portCoordinate = (
+export const getPortOffset = (
   span: { low: number; high: number },
   side: "top" | "right" | "bottom" | "left",
   slot: number,
-): number => (span.low + span.high) / 2 + portAt(span, side, slot) * PORT_PITCH;
+): number => (span.low + span.high) / 2 + getLatticeIndex(span, side, slot) * PORT_PITCH;
 
-export const alignedSlots = (
+export const buildAlignedOffsets = (
   span: { low: number; high: number },
   wanted: readonly number[],
   /**
@@ -169,13 +170,14 @@ export const alignedSlots = (
    */
   const pitch = PORT_PITCH;
   /** The furthest port index that still lands inside the side. */
-  const reach = Math.min(PORT_REACH, Math.floor(room / 2 / pitch));
+  const maxLatticeIndex = Math.min(MAX_LATTICE_INDEX, Math.floor(room / 2 / pitch));
 
   // More edges than the side has ports: alignment is hopeless and something has to give,
-  // so `slotsAlong`'s compressed layout is what answers.
-  if (wanted.length > reach * 2 + 1) return slotsAlong(span, wanted.length);
+  // so `buildOffsetsAlong`'s compressed layout is what answers.
+  if (wanted.length > maxLatticeIndex * 2 + 1) return buildOffsetsAlong(span, wanted.length);
 
-  const clamp = (index: number): number => Math.max(-reach, Math.min(reach, index));
+  const clamp = (index: number): number =>
+    Math.max(-maxLatticeIndex, Math.min(maxLatticeIndex, index));
 
   /*
    * Pins first, as fixed points.
@@ -194,8 +196,8 @@ export const alignedSlots = (
     const want = clamp(pin);
     const outward = want >= 0 ? 1 : -1;
     const free = [
-      ...Array.from({ length: reach * 2 + 1 }, (_, offset) => want + outward * offset),
-      ...Array.from({ length: reach * 2 + 1 }, (_, offset) => want - outward * offset),
+      ...Array.from({ length: maxLatticeIndex * 2 + 1 }, (_, offset) => want + outward * offset),
+      ...Array.from({ length: maxLatticeIndex * 2 + 1 }, (_, offset) => want - outward * offset),
     ]
       .map(clamp)
       .find((candidate) => !taken.has(candidate));
@@ -217,7 +219,10 @@ export const alignedSlots = (
    * A claim asking for a pinned port goes to the gap nearest its exact ask, so an edge
    * heading a little below the pin goes below it.
    */
-  const gaps = Array.from({ length: reach * 2 + 1 }, (_, offset) => offset - reach)
+  const gaps = Array.from(
+    { length: maxLatticeIndex * 2 + 1 },
+    (_, offset) => offset - maxLatticeIndex,
+  )
     .filter((index) => !taken.has(index))
     .reduce<{ floor: number; ceiling: number }[]>((runs, index) => {
       const last = runs.at(-1);
@@ -225,14 +230,14 @@ export const alignedSlots = (
         ? [...runs.slice(0, -1), { floor: last.floor, ceiling: index }]
         : [...runs, { floor: index, ceiling: index }];
     }, []);
-  if (gaps.length === 0) return slotsAlong(span, wanted.length);
+  if (gaps.length === 0) return buildOffsetsAlong(span, wanted.length);
 
-  const nearestGap = (want: number, exact: number): { floor: number; ceiling: number } =>
+  const findNearestGap = (want: number, exact: number): { floor: number; ceiling: number } =>
     gaps.find((gap) => want >= gap.floor && want <= gap.ceiling) ??
     gaps.reduce((nearest, gap) => {
-      const away = (each: { floor: number; ceiling: number }): number =>
+      const getGapDistance = (each: { floor: number; ceiling: number }): number =>
         Math.min(Math.abs(each.floor - exact), Math.abs(each.ceiling - exact));
-      return away(gap) < away(nearest) ? gap : nearest;
+      return getGapDistance(gap) < getGapDistance(nearest) ? gap : nearest;
     });
 
   const freeClaims = wanted.flatMap((at, index) =>
@@ -242,7 +247,7 @@ export const alignedSlots = (
   );
   const byGap = freeClaims.reduce<Map<number, { index: number; want: number }[]>>(
     (grouped, claim) => {
-      const { floor } = nearestGap(claim.want, claim.exact);
+      const { floor } = findNearestGap(claim.want, claim.exact);
       return grouped.set(floor, [...(grouped.get(floor) ?? []), claim]);
     },
     new Map(),
@@ -277,7 +282,7 @@ export const alignedSlots = (
   return settled.map((index) => middle + (index ?? 0) * pitch);
 };
 
-export const slotsAlong = (span: { low: number; high: number }, count: number): number[] => {
+export const buildOffsetsAlong = (span: { low: number; high: number }, count: number): number[] => {
   /*
    * A fixed pitch, centred — not the span cut into `count + 1`.
    *
@@ -287,7 +292,7 @@ export const slotsAlong = (span: { low: number; high: number }, count: number): 
    * air reads as one lumpy mark rather than three, and the one under the pointer
    * grows into both its neighbours.
    *
-   * `SLOT_PITCH` is a grid step, which is the same argument `LANE_PITCH` and
+   * `PORT_PITCH` is a grid step, which is the same argument `LANE_PITCH` and
    * `STUB_PITCH` already make: two things a step apart read as two. Spelled as
    * `GRID_STEP` rather than borrowed from `LANE_PITCH` — the step is what all three
    * are, and reaching back into `edge-anchors` for it would make the two files
@@ -296,7 +301,7 @@ export const slotsAlong = (span: { low: number; high: number }, count: number): 
    * share what room there is, which is the case that has to give way somewhere.
    */
   const room = span.high - span.low;
-  const pitch = Math.min(SLOT_PITCH, room / Math.max(1, count - 1));
+  const pitch = Math.min(PORT_PITCH, room / Math.max(1, count - 1));
   const middle = (span.low + span.high) / 2;
   const first = middle - (pitch * (count - 1)) / 2;
 
@@ -310,7 +315,7 @@ export const slotsAlong = (span: { low: number; high: number }, count: number): 
  * horizontal sides, bottom to top on the vertical ones — so a slot is a
  * fraction rather than an index and a side never runs out.
  */
-export const pointOnSide = (position: Point, side: Side, along: number): Point => {
+export const getPointOnSide = (position: Point, side: Side, along: number): Point => {
   /*
    * The CARD, not the wider box the hit test uses.
    *
@@ -346,8 +351,8 @@ export const pointOnSide = (position: Point, side: Side, along: number): Point =
 /**
  * Where a slot lands on a card's side, from the COORDINATE rather than a fraction.
  *
- * `pointOnSide` above takes a fraction, which is right for a caller that has one — the
- * midpoint of a side, say. A slot is not one: `slotsAlong` already returns a world
+ * `getPointOnSide` above takes a fraction, which is right for a caller that has one — the
+ * midpoint of a side, say. A slot is not one: `buildOffsetsAlong` already returns a world
  * coordinate on the node's own axis, so normalising it against that node's box and
  * multiplying it back is a no-op in exact arithmetic and lossy in floating point. At a
  * 144-tall card it round-tripped exactly and hid; at 168 the fraction is 108/168 and a
@@ -357,24 +362,14 @@ export const pointOnSide = (position: Point, side: Side, along: number): Point =
  * agreement was a comment saying they call the same function, and one of them changing
  * is exactly how that stops being true.
  */
-export const pointAtSlot = (position: Point, side: Side, slot: number): Point => {
+export const getPointAtOffset = (position: Point, side: Side, offset: number): Point => {
   const box = nodeBounds(position);
-  const isVerticalSide = side === "left" || side === "right";
+  const isLeftOrRight = side === "left" || side === "right";
 
-  return isVerticalSide
-    ? { x: side === "right" ? box.maxX : box.minX, y: slot }
-    : { x: slot, y: side === "top" ? box.maxY : box.minY };
+  return isLeftOrRight
+    ? { x: side === "right" ? box.maxX : box.minX, y: offset }
+    : { x: offset, y: side === "top" ? box.maxY : box.minY };
 };
 
-/** How far a slot stays clear of a side's own corners. */
-export const SLOT_INSET = GRID_STEP;
-
-/**
- * How far apart two slots on one side sit, before the side runs out of room.
- *
- * The same step as `LANE_PITCH` and `STUB_PITCH`, and the same argument: two
- * marks a grid step apart read as two. It has to clear `DOT_RADIUS * 2` with
- * air to spare, and it does — a dot is sixteen units across, and the one under
- * the pointer doubles.
- */
-const SLOT_PITCH = GRID_STEP;
+/** How far a port stays clear of a side's own corners. */
+export const PORT_INSET = GRID_STEP;
