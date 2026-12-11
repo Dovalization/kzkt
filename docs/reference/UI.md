@@ -23,14 +23,14 @@ viewed along the axis perpendicular to it, so scale is uniform and the grid does
 converge. `Camera` is `{ focusX, focusY, zoom }` — pitch and yaw are gone rather than
 pinned, because a field nobody can change is state that misleads.
 
-> **This reverses `docs/evidence/design-doc.md` §6, which still says the opposite.** That section is dated
-> 30 Jul and reads "DECIDED: pitched, not flat top-down", with three consequences described
+> **This reverses `docs/evidence/design-doc.md` §6, which now says that its camera decision is dead.** That section is dated
+> 30 Jul and read "DECIDED: pitched, not flat top-down", with three consequences described
 > as "all now live": a grid converging to a vanishing point, tilted group planes as literal
 > elevated floors, and zoom as a dolly at constant focal length. The pitched camera went on
 > 2026-08-03 — ADR-002 — and none of the three survives.
-> The section was never updated, so the one document a newcomer would open for the visual
+> The section was not updated at first, so the one document a newcomer would open for the visual
 > direction described a camera the code had not had for a month. Corrected here; that
-> section now points at this file.
+> section now points at this file and marks its camera decision as dead.
 
 Two consequences worth knowing before proposing board work, both from `CLAUDE.md`:
 
@@ -98,10 +98,10 @@ mostly inside, with the tip breaking the edge, it reads as part of the card — 
 **The 24 the card gained at Phase 48 went to the NAME**, which moved inside the card when
 the crest took the band above it. See the title strip below.
 
-All five starters were re-laid at 264 between rows, against a node that draws 237 tall,
-which leaves 27. They were at 240 for the 199-tall node before the face landed, and every
+Four of the five starters were re-laid at 264 between rows, against a node that draws 237 tall,
+which leaves 27. The fifth, `region-split`, has its two rows at 288, which leaves 51. They were at 240 for the 199-tall node before the face landed, and every
 one of them fell to 9 — under the margin — the moment the card grew. `auto-layout` reserves
-`drawnNodeExtent()` and re-spaced itself; the authored YAML is hand-written and did not, and
+`getExtentSize()` and re-spaced itself; the authored YAML is hand-written and did not, and
 `tests/clearance.test.ts` now pins the shipped corpus against the rule so the next extent
 change cannot do that silently.
 
@@ -133,14 +133,14 @@ board behind it now.
 bought and this gives back. That is the price of the crest, stated rather than discovered.
 
 `ROWS = 4` with row zero reserved for replicas, which `node-labels.ts` calls a fixed-slot
-guarantee because `stepperLayout` pins its plates there. **That row stays**, now that the
+guarantee because `buildStepperLayout` pins its plates there. **That row stays**, now that the
 crest has room of its own — three figures and the count, which is what the card already
 shows and what every archetype actually declares.
 
 **The count stays in row zero** _(decided 2026-09-07, after being moved and then unmoved the
 same day)_. It went to the label line because the crest needed the body row it occupied; the
 taller card gives the crest its own 24, so the move stopped being forced, and a move that
-buys nothing is a move not to make. Row zero works, is tested, and gives `stepperLayout` the
+buys nothing is a move not to make. Row zero works, is tested, and gives `buildStepperLayout` the
 fixed slot that keeps the plates hit-testable without a solve — and the row it would free is
 one no archetype has a figure for.
 
@@ -151,7 +151,7 @@ Kept because it is the seventh placement the count has had, and because knowing 
 closed is worth more than not knowing it was there.
 
 **The count on the LABEL LINE, in the slot the type icon vacates.** This is a swap rather than an addition — `[icon] [name]` becomes
-`[×6] [name]` — and it is the seventh placement the count has had. `stepperLayout` records
+`[×6] [name]` — and it is the seventh placement the count has had. `buildStepperLayout` records
 the six that failed, and the crest is what changes the verdict on the closest one: leading
 the label line was called "correct, but it made the line three things long", and with the
 icon on the card's edge the line is two things. It keeps every property the label line was
@@ -184,23 +184,30 @@ about a queueing node's backlog.
 Only one of the six statuses has a partner figure: `saturated` pairs with usage. `queueing`
 paired with the backlog until Phase 56 step 3. A full pool refuses requests now, so its badge
 shows the share refused, as the badge of `shedding` does. The backlog stays in the inspector.
-`shedding`, `failing`, `down` and `idle` have nothing to pair with — and pairing `failing` with
-errors would reverse a decision that deliberately moved errors out of the body. **Those four are
-left to the badge row** _(decided 2026-09-07)_, which is where `down` and `failing` already
-draw, so the face keeps three figures on every card in every state. The cost is that the
+`shedding`, `down`, `idle` and `healthy` have nothing to pair with — and pairing an error rate
+with a status would reverse a decision that deliberately moved errors out of the body. **Those
+four are left to the badge row** _(decided 2026-09-07)_, which is where `down` and the `errors`
+mark already draw, so the face keeps three figures on every card in every state. The cost is that the
 card's own words go quiet exactly when the node is in the worst trouble, and the marks below
 it are what speak instead.
 
-**The figures, by kind.** A figure that resolves to nothing draws no row, which `bodyRows`
-already does, so an unsharded store shows two figures rather than a dash.
+**The figures, by kind.** A figure that resolves to nothing draws no row, which `buildBodyRows`
+already does, so an unsharded store shows two figures rather than a dash. The card shows the
+count of replicas, then the first three figures of its kind that resolve
+(`src/board/node-figures.ts`, `FIGURES`).
 
-| Kind           | Figures                                             |
-| -------------- | --------------------------------------------------- |
-| service, proxy | usage · p99 · waiting, or waits on at a full pool   |
-| cache          | hit rate · usage · p99                              |
-| datastore      | usage · p99 · skew, and skew only when sharded      |
-| queue, stream  | backlog · drain · p99; a stream swaps drain for lag |
-| client         | p99, and room to spare — no capacity, so no meter   |
+| Kind          | Figures, in order                                        |
+| ------------- | -------------------------------------------------------- |
+| service       | usage · held · p99 · waiting, or waits on at a full pool |
+| proxy         | usage · p99 · waiting                                    |
+| cache         | hit rate · usage · p99                                   |
+| datastore     | skew, only when sharded and uneven · usage · held · p99  |
+| queue, stream | usage · backlog · p99                                    |
+| client        | p99 only — no capacity, so no meter                      |
+
+`held` and `p99` of a service never show together: `held` takes the place of `p99` for a
+component whose ceiling is slots. A datastore keeps its `p99` beside `held`, because its caller
+waits that time. `skew` leads when it shows, because adding replicas does not fix it.
 
 **At a full pool, "waits on" takes the place of "waiting"** _(Phase 56 step 3, 2026-12-07)_. It
 names the node at the end of the waited-on call, which holds the most threads. The time is in
@@ -224,11 +231,11 @@ broken in a second, accidental way that masked the defect it exists to test.
 
 **What the crest costs the renderer**, all three named rather than discovered:
 
-- **Picking.** The crest is drawn ink outside `nodeBounds`, and a 58-unit mark is the most
+- **Picking.** The crest is drawn ink outside `getCardBounds`, and a 58-unit mark is the most
   obvious thing on the card to aim at — so it has to be hittable. It does NOT need a union
   hit area: one rectangle grown upward covers it, because a crest needs no `Hovered` kind of
   its own. What it does do is **cover the top port anchor**, which sits at the middle of the
-  top edge; with two edges on that side the slots at ±12 are still under it, and the picker
+  top edge; with two edges on that side the slots at ±24 are still under it, and the picker
   checks ports first. **Accepted: the crest wins and the top dots are decorative under it**
   _(decided 2026-09-07)_, against moving the crest off centre or pushing the top slots
   outside it. The honest cost is the one `CLAUDE.md`'s arrowhead entry names — a target the
@@ -236,7 +243,7 @@ broken in a second, accidental way that masked the defect it exists to test.
   than the other three.
 - **Framing.** `fitToDesign` unions node bounds, so a top-row node would sit closer to the
   viewport edge than it looks. One term in the bounds, not a new mechanism.
-- **Row spacing.** `layeredLayout` already reserves the DRAWN extent rather than the card, so
+- **Row spacing.** `buildLayeredLayout` already reserves the DRAWN extent rather than the card, so
   it re-spaced itself when the extent grew. The AUTHORED starter layouts are hand-written
   numbers and did not — see above.
 - **`facing`.** Recorded here and in `scope-board-ux.md` as a real cost, and measured as
@@ -343,9 +350,10 @@ That is what a loose end dropped on empty board does here. Landing on the same a
 different direction is the best evidence available that it is the right one.
 
 **Take: a node dropped onto a link splices into it.** Drag a component over an existing
-connection and it is inserted, with the link rewired through it. This board has no such
-gesture and the case is common — putting a cache between a service and its store is an
-edit somebody makes constantly, and today it is delete, add, connect, connect.
+connection and it is inserted, with the link rewired through it. This board has the gesture
+now: `planSpliceNode` (`src/board/interaction/place-node.ts`) turns `A → B` into `A → N → B`
+in one undo, and `PLACEMENT.md` N3 holds the story. The case is common — putting a cache between
+a service and its store is an edit somebody makes constantly.
 
 **Take: cutting links as a gesture.** A knife drag across several links severs them. Deleting
 edges one at a time is the current answer and it is worse for exactly the case that matters —
@@ -370,7 +378,7 @@ takeable; the refusal is not.
 
 **Take:** the frame is largely this already, and deliberately. A bottom panel with tabs
 (Problems / Output ↔ Issues / History), a status bar carrying the branch and the error and
-warning counts, a command palette on `Cmd+Shift+P`. The Problems panel's grouping by subject
+warning counts, a palette on `Cmd+Shift+P`, which lists components. The Problems panel's grouping by subject
 with a severity glyph and a jump to the source is exactly what the findings list does.
 
 **Take next:** the way a panel is a _place_ rather than a mode — you can leave Problems open
@@ -478,7 +486,7 @@ gesture was undiscoverable, and a user who clicks an edge and sees two discs has
 learn that a second click means more. A control nobody finds is worth less than a busy line.
 
 **The noise is accepted rather than solved.** A long route shows a bar per segment once selected.
-It is one edge at a time — selecting another deselects the first — and `segmentHandles` already
+It is one edge at a time — selecting another deselects the first — and `getSegmentHandles` already
 drops the segments with no room for a bar, so the count tracks what there is space to draw.
 
 The naming hazard this section used to guard against goes with it: there is now one thing
@@ -553,5 +561,6 @@ arranging and a replica count is a value rather than a position.
   does not: every field the inspector shows is editable in both, and only geometry is gated.
   The asymmetry may be right — a number is a smaller commitment than a position — but it has
   not been argued.
-- Whether a mode belongs to the user or the document. It is per-browser today, like the
-  panel states, on the reading that it is a way of working rather than a property of a design.
+- Whether a mode belongs to the user or the document. It is stored nowhere today: the board
+  opens in Layout on each load, and only the two panel states persist (`localStorage`). The
+  reading is that a mode is a way of working rather than a property of a design.
