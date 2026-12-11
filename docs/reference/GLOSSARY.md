@@ -286,9 +286,104 @@ These keys follow the rules already: `replicas`, `concurrency`, `errorRate`, `hi
   is the offered rate over the rate of the fleet. The solver divides the charged rate by the
   capacity.
 
+## Registry
+
+Three tables, one for each subject. A term is in one table, and the other tables use it.
+
+### Files and ids
+
+| Term             | Standard term | Meaning                                                                                        | In code                                       | On screen                    | Unit |
+| ---------------- | ------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------- | ---------------------------- | ---- |
+| component        | —             | One kind of node that the registry defines in one YAML file, for example the SQL Store         | `ComponentDefinition`, `COMPONENT_REGISTRY`   | "Components", in the palette | —    |
+| component id     | —             | The name of the file of a component with no extension, in kebab case, which a design file uses | the field `id`, the key `component` of a node | —                            | —    |
+| archetype        | —             | One of the seven behaviours that a component takes its formulas from                           | `Archetype`                                   | —                            | —    |
+| category         | —             | The group of a component in the palette, as a string that no formula reads                     | `category`                                    | "Storage", "Traffic & Edge"  | —    |
+| rule             | —             | A check in the registry that reports a finding when its condition is true                      | `Rule`, `RULES`                               | —                            | —    |
+| scenario         | —             | A problem that a user can load: a brief, a starter design, a workload and objectives           | `Scenario`, `SCENARIOS`                       | —                            | —    |
+| registry version | FNV-1a hash   | A hash of the component files, which changes when one of the files changes                     | `REGISTRY_VERSION`, `RULES_VERSION`, `fnv1a`  | —                            | —    |
+| index by id      | —             | A map from each id to its item, which stops with an error on a duplicate id                    | `buildIndexById`                              | —                            | —    |
+
+### Declared figures and params
+
+| Term            | Standard term | Meaning                                                                                                      | In code                                                                              | On screen                               | Unit |
+| --------------- | ------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | --------------------------------------- | ---- |
+| baseline        | —             | The figures that a component declares for its own work: service time, concurrency, errors, cost and sharding | `Baseline`, the key `baseline`, `baselineReadersByField`                             | —                                       | —    |
+| capacity        | Same, c·μ     | A request rate, and nothing else, in the text and the labels of the registry                                 | the key `replicaCapacityRps`                                                         | "Capacity per replica"                  | rps  |
+| solver field    | —             | A figure of a component that the solver reads and that a param can change                                    | `SolverField`, `CONFIDENCE_KEY`, `SOLVER_FIELD_DOMAIN`                               | —                                       | —    |
+| confidence tier | —             | How the registry knows a default figure: from a benchmark, a vendor claim, a rule of thumb or an estimate    | `ConfidenceTier`, `"benchmarked"`, `"vendor-claim"`, `"rule-of-thumb"`, `"estimate"` | —                                       | —    |
+| citation        | —             | The source of a figure: its confidence tier, a link and the date when someone read the link                  | `Cited`, `url`, `readOn`                                                             | —                                       | —    |
+| param           | parameter     | A setting of a node that a user can change in the inspector                                                  | `Param`                                                                              | the label of the param                  | —    |
+| label           | —             | The words of a param: the word of the component, then the term of the key in parentheses                     | `label`                                                                              | "Connections per replica (concurrency)" | —    |
+| slider scale    | —             | How the slider of a number param moves: linear or logarithmic                                                | `sliderScale`, `"linear"`, `"log"`                                                   | —                                       | —    |
+| unit            | Same          | The unit of a number param or of an objective                                                                | `Unit`, `"share"`, `"usd-per-month"`                                                 | —                                       | —    |
+| port            | Same          | An input or an output that a component declares by name, which an edge end can name                          | `Port`, the key `ports`                                                              | —                                       | —    |
+
+### Rules and scenarios
+
+| Term                     | Standard term           | Meaning                                                                                  | In code                                    | On screen | Unit  |
+| ------------------------ | ----------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------ | --------- | ----- |
+| fix                      | —                       | A change that a rule can apply: the field that it sets, and how it calculates the value  | `Fix`, `valueFrom`                         | —         | —     |
+| replicas for utilisation | —                       | The kind of fix that gives the replicas at which a node meets its target utilisation     | `replicasForUtilisation`                   | —         | count |
+| ceiling                  | —                       | In the text of the registry, the pool ceiling or the max replicas, and nothing else      | —                                          | —         | —     |
+| limit                    | Same                    | In the text of the registry, each other bound                                            | —                                          | —         | —     |
+| objective                | service level objective | A limit that a scenario grades a design against                                          | `metric`, `op`, `value`, `unit`            | —         | —     |
+| error rate objective     | —                       | An objective on the error rate, as a share from 0 to 1, as each other error rate is      | the metric `errorRate`, the unit `"share"` | a percent | share |
+| trust zone               | —                       | A group with the tag `trust-zone`, which marks a network boundary or a security boundary | the tag `trust-zone`                       | —         | —     |
+
+### Names that change
+
+| Today                                                                             | Becomes                                                                                         | Step |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---- |
+| `DeclaredCapacity`, and the key `capacity` of a component file                    | `Baseline`, and the key `baseline`                                                              | 4    |
+| `capacityValuesByArchetype`                                                       | `baselineReadersByField`                                                                        | 4    |
+| `capacityForUtilisation`, the kind of fix                                         | `replicasForUtilisation`                                                                        | 4    |
+| `indexById`                                                                       | `buildIndexById`                                                                                | 4    |
+| `scale`, the field of a number param                                              | `sliderScale`                                                                                   | 4    |
+| the confidence tiers "rule_of_thumb" and "vendor_claim"                           | "rule-of-thumb" and "vendor-claim"                                                              | 4    |
+| "ceiling", in the text of the registry, for each other bound                      | "limit"                                                                                         | 5    |
+| the labels of one key, as "Connections per replica" and "Concurrency per replica" | the word of the component, then the term of the key, as "Connections per replica (concurrency)" | 6    |
+| the component ids, as "net.api_gateway"                                           | the name of the file in kebab case, as "api-gateway"                                            | 6    |
+| the unit "usd_month"                                                              | `"usd-per-month"`                                                                               | 6    |
+| the group tag "trust_zone"                                                        | "trust-zone"                                                                                    | 6    |
+| the error rate objective of a scenario, in `"percent"`                            | a share, with a new unit `"share"`                                                              | 6    |
+
+The component ids that step 6 renames. One format version renames them, and its migration reads
+the old ids.
+
+| Today                | Becomes           |
+| -------------------- | ----------------- |
+| "net.api_gateway"    | "api-gateway"     |
+| "compute.app_server" | "app-server"      |
+| "cache.redis"        | "cache"           |
+| "cache.cdn"          | "cdn"             |
+| "traffic.client"     | "client"          |
+| "storage.archive"    | "cold-storage"    |
+| "stream.log"         | "event-stream"    |
+| "storage.keyvalue"   | "keyvalue-store"  |
+| "net.load_balancer"  | "load-balancer"   |
+| "storage.nosql"      | "nosql-store"     |
+| "storage.object"     | "object-store"    |
+| "stream.topic"       | "pubsub-topic"    |
+| "queue.broker"       | "queue"           |
+| "compute.realtime"   | "realtime-server" |
+| "storage.search"     | "search-index"    |
+| "net.sidecar"        | "sidecar"         |
+| "storage.sql"        | "sql-store"       |
+| "storage.vector"     | "vector-store"    |
+| "compute.worker"     | "worker"          |
+
+### What the glossary found
+
+- **A scenario wrote its error rate objective in percent.** Each other error rate is a share from
+  0 to 1. The objective becomes a share, and the panel still shows a percent.
+- **The `capacity:` block of a component held more than capacity.** It held service time, errors,
+  cost and sharding. The block becomes `baseline:`, and capacity means only a request rate.
+- **"Ceiling" had six meanings in the registry.** The text used it for a rate, a concurrency, a
+  shard count and a quota. Only the pool ceiling and the max replicas keep the word.
+
 ## The other contexts
 
-Design, Scenario, Registry, Board, Render, Git provider and Workspace have no section yet. Each
+Design, Scenario, Board, Render, Git provider and Workspace have no section yet. Each
 section starts with a scout pass of its context, and a check of each claim in the code.
 
 **The rule of kinds reaches the geometry of the board.** A position, a width and a zoom are
