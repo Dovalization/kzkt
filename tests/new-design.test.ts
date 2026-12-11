@@ -1,6 +1,6 @@
 import {
+  buildScenarioSeedDesign,
   buildSeedDesign,
-  createScenarioSeedDesign,
   SCENARIO_ENTRY_NODE_ID,
 } from "kzkt/design/new-design";
 import { describe, expect, it } from "vitest";
@@ -45,8 +45,8 @@ describe("buildSeedDesign", () => {
   });
 });
 
-describe("createScenarioSeedDesign", () => {
-  const design = createScenarioSeedDesign(SCENARIO);
+describe("buildScenarioSeedDesign", () => {
+  const design = buildScenarioSeedDesign(SCENARIO);
 
   /**
    * It takes no `idFactory` at all, which the type enforces — so what is worth
@@ -55,7 +55,7 @@ describe("createScenarioSeedDesign", () => {
    * made every call different.
    */
   it("mints nothing, so seeding the same scenario twice agrees", () => {
-    expect(createScenarioSeedDesign(SCENARIO)).toEqual(design);
+    expect(buildScenarioSeedDesign(SCENARIO)).toEqual(design);
   });
 
   it("gives the entry node the fixed id every scenario's workload names", () => {

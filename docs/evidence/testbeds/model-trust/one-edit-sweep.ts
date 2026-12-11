@@ -15,7 +15,7 @@
 // the others. It compares the designs that the two dumps share. `MODEL.md` §8 item 31.
 import { readFileSync, writeFileSync } from "node:fs";
 
-import { createScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
 import { resolveCapacity } from "kzkt/simulation/solver";
 import { solve } from "kzkt/simulation/solver/solve";
@@ -133,7 +133,7 @@ const dump = (): Solve[] => {
   const registry = loadComponentRegistry();
 
   return [...loadScenarioRegistry()].flatMap(([scenarioId, scenario]) =>
-    editsOf(createScenarioSeedDesign(scenario), registry).flatMap(({ name, design, components }) =>
+    editsOf(buildScenarioSeedDesign(scenario), registry).flatMap(({ name, design, components }) =>
       TRAFFIC_LEVELS.map((trafficFactor) => {
         const result = solve(
           { design, workload: scenario.workload, registryVersion: "probe", trafficFactor },

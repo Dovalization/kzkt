@@ -1,4 +1,4 @@
-import { createScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import {
@@ -125,7 +125,7 @@ describe("a caller of a store that declares its servers", () => {
   it("does not serve less as traffic rises past the rate of the store", () => {
     const scenario = loadScenarioRegistry().get("timeline.fan-out");
     if (!scenario) throw new Error("the registry has no timeline.fan-out");
-    const starter = createScenarioSeedDesign(scenario);
+    const starter = buildScenarioSeedDesign(scenario);
     const design = {
       ...starter,
       nodes: starter.nodes.map((node) =>

@@ -1,4 +1,4 @@
-import { createScenarioSeedDesign, SCENARIO_ENTRY_NODE_ID } from "kzkt/design/new-design";
+import { buildScenarioSeedDesign, SCENARIO_ENTRY_NODE_ID } from "kzkt/design/new-design";
 import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
 import { gradeSlos } from "kzkt/scenario/slo";
 import { isSettled } from "kzkt/simulation/output";
@@ -29,7 +29,7 @@ const scenarioOrThrow = (id: string) => {
 
 describe("solving the feed scenario", () => {
   const scenario = scenarioOrThrow("feed.read-path");
-  const design = createScenarioSeedDesign(scenario);
+  const design = buildScenarioSeedDesign(scenario);
 
   it("injects the scenario's own load, not a default", () => {
     const result = solve(
@@ -134,7 +134,7 @@ describe("solving the feed scenario", () => {
 
 const solveStarter = (id: string, trafficFactor: number) => {
   const scenario = scenarioOrThrow(id);
-  const design = createScenarioSeedDesign(scenario);
+  const design = buildScenarioSeedDesign(scenario);
   const result = solve(
     { design, workload: scenario.workload, registryVersion: "test", trafficFactor },
     { components: COMPONENTS },
@@ -165,7 +165,7 @@ describe.each([
   const scenario = scenarioOrThrow(id);
 
   it("enters at the node its starter actually contains", () => {
-    const design = createScenarioSeedDesign(scenario);
+    const design = buildScenarioSeedDesign(scenario);
     const entries = toSegmentEntryRates(scenario.workload, 1);
 
     expect(entries.every((entry) => entry.source === SCENARIO_ENTRY_NODE_ID)).toBe(true);
@@ -191,7 +191,7 @@ describe("the scenario that starts from nothing", () => {
   const scenario = scenarioOrThrow("collab.live-room");
 
   it("opens on the entry node alone", () => {
-    const design = createScenarioSeedDesign(scenario);
+    const design = buildScenarioSeedDesign(scenario);
 
     expect(design.nodes.map((node) => node.id)).toEqual([SCENARIO_ENTRY_NODE_ID]);
     expect(design.edges).toEqual([]);
@@ -285,7 +285,7 @@ describe("the ingest scenario's starter", () => {
      * cannot tell the user which of the two is honest.
      */
     const scenario = scenarioOrThrow("ingest.write-path");
-    const design = createScenarioSeedDesign(scenario);
+    const design = buildScenarioSeedDesign(scenario);
     const withStore = (replicas: number) => ({
       ...design,
       nodes: design.nodes.map((node) => (node.id === "events" ? { ...node, replicas } : node)),
@@ -486,7 +486,7 @@ describe("the region scenario's starter", () => {
 
   it("runs out of threads at 3x, because each call holds one for the hop", () => {
     const scenario = scenarioOrThrow("region.split");
-    const design = createScenarioSeedDesign(scenario);
+    const design = buildScenarioSeedDesign(scenario);
     const inOneRegion = {
       ...design,
       edges: design.edges.map((edge) =>
@@ -516,7 +516,7 @@ describe("the region scenario's starter", () => {
      * it was — and the measured note beside the starter has those figures.
      */
     const scenario = scenarioOrThrow("region.split");
-    const design = createScenarioSeedDesign(scenario);
+    const design = buildScenarioSeedDesign(scenario);
     const inOneRegion = {
       ...design,
       edges: design.edges.map((edge) =>
@@ -551,7 +551,7 @@ describe("every starter the corpus ships", () => {
       (_, index) => (index + 1) * TRAFFIC_STEP,
     );
     const unsettled = [...loadScenarioRegistry().values()].flatMap((scenario) => {
-      const design = createScenarioSeedDesign(scenario);
+      const design = buildScenarioSeedDesign(scenario);
 
       return positions
         .filter((trafficFactor) => {

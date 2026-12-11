@@ -1,6 +1,6 @@
 import { applyCommand } from "kzkt/design/commands";
 import { resolveFixForFinding } from "kzkt/design/fix";
-import { createScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioSeedDesign } from "kzkt/design/new-design";
 import {
   loadComponentRegistry,
   loadRuleRegistry,
@@ -38,7 +38,7 @@ const saturatedCheckout = () => {
   const scenario = loadScenarioRegistry().get("checkout.fan-out");
   if (!scenario) throw new Error("the corpus should carry `checkout.fan-out`");
 
-  const design = createScenarioSeedDesign(scenario);
+  const design = buildScenarioSeedDesign(scenario);
   const input = {
     design,
     workload: scenario.workload,

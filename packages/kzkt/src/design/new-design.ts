@@ -60,7 +60,7 @@ const buildLoneEntryNode = (): Design["nodes"] => [
  * So this function is a pure projection of the scenario, and two calls on one
  * scenario produce the same design, which is what makes it a seed.
  */
-export function createScenarioSeedDesign(scenario: Scenario): Design {
+export function buildScenarioSeedDesign(scenario: Scenario): Design {
   return { ...createStarterDesign(scenario), scenarioId: scenario.id };
 }
 

@@ -2,7 +2,7 @@ import { toCanonicalDesignForm } from "kzkt/design/canonical-form";
 import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { FormatError } from "kzkt/design/format/errors";
 import { parseDesignText, toDesignText } from "kzkt/design/format/text";
-import { buildSeedDesign, createScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioSeedDesign, buildSeedDesign } from "kzkt/design/new-design";
 import { loadScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
@@ -24,7 +24,7 @@ const corpusDesigns = (): { name: string; design: Design }[] => [
   { name: "a seed design", design: buildSeedDesign(() => "seed-node") },
   ...[...loadScenarioRegistry().values()].map((scenario) => ({
     name: `the ${scenario.id} starter`,
-    design: createScenarioSeedDesign(scenario),
+    design: buildScenarioSeedDesign(scenario),
   })),
   { name: "the maximal design", design: MAXIMAL },
 ];

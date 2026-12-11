@@ -1,4 +1,4 @@
-import { createScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
@@ -368,7 +368,7 @@ describe("with no target that refuses, a refused call changes no figure", () => 
       ? [
           {
             id: scenario.id,
-            design: createScenarioSeedDesign(scenario),
+            design: buildScenarioSeedDesign(scenario),
             workload: scenario.workload,
           },
         ]

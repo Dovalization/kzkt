@@ -1,4 +1,4 @@
-import { buildSeedDesign, createScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioSeedDesign, buildSeedDesign } from "kzkt/design/new-design";
 import { loadScenarioRegistry } from "kzkt/registry/loader";
 import { shouldWithholdFindings } from "kzkt/scenario/findings-gate";
 import { describe, expect, it } from "vitest";
@@ -20,14 +20,14 @@ describe("withholding findings", () => {
     const scenario = loadScenarioRegistry().get("checkout.fan-out");
     if (!scenario) throw new Error("the corpus should carry `checkout.fan-out`");
 
-    expect(shouldWithholdFindings(createScenarioSeedDesign(scenario), false)).toBe(true);
+    expect(shouldWithholdFindings(buildScenarioSeedDesign(scenario), false)).toBe(true);
   });
 
   it("withholds from every scenario in the corpus, since practice is not a mode", () => {
     // The decision recorded at the phase gate: one route, one behaviour. A
     // scenario that opted out would make the exercise a setting.
     [...loadScenarioRegistry().values()].forEach((scenario) =>
-      expect(shouldWithholdFindings(createScenarioSeedDesign(scenario), false)).toBe(true),
+      expect(shouldWithholdFindings(buildScenarioSeedDesign(scenario), false)).toBe(true),
     );
   });
 
@@ -47,7 +47,7 @@ describe("withholding findings", () => {
     const scenario = loadScenarioRegistry().get("checkout.fan-out");
     if (!scenario) throw new Error("the corpus should carry `checkout.fan-out`");
 
-    const asScenario = createScenarioSeedDesign(scenario);
+    const asScenario = buildScenarioSeedDesign(scenario);
     const asDraft: Design = { ...asScenario, scenarioId: undefined };
 
     expect(shouldWithholdFindings(asScenario, false)).toBe(true);

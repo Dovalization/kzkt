@@ -1,4 +1,4 @@
-import { createScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioSeedDesign } from "kzkt/design/new-design";
 import { COMPONENT_REGISTRY, SCENARIOS } from "kzkt/registry/loader";
 import {
   buildLadderKey,
@@ -12,7 +12,7 @@ import { benchWorkload, fullPoolTree, retriedTree } from "../../../../tests/benc
 const checkout = SCENARIOS.get("checkout.fan-out")!;
 const inputs: Record<string, LadderInput> = {
   "checkout.fan-out": {
-    design: createScenarioSeedDesign(checkout),
+    design: buildScenarioSeedDesign(checkout),
     workload: checkout.workload,
     registryVersion: "bench",
   },

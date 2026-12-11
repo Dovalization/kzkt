@@ -1,6 +1,6 @@
 import { toDesignDocument } from "kzkt/design/format/document";
 import { toDesignText } from "kzkt/design/format/text";
-import { createScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadScenarioRegistry } from "kzkt/registry/loader";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -51,7 +51,7 @@ interface GoldenDesign {
 const cases = (): GoldenDesign[] => [
   ...[...loadScenarioRegistry().values()].map((scenario) => ({
     name: scenario.id,
-    design: createScenarioSeedDesign(scenario),
+    design: buildScenarioSeedDesign(scenario),
     workload: scenario.workload,
   })),
   // Not from the registry, and the most valuable file here: it is the only one

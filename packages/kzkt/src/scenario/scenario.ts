@@ -22,7 +22,7 @@ const SLO_UNIT = {
  * The id a scenario's entry node has, and the value a workload's `source`
  * points at to reach it.
  *
- * Here rather than beside `createScenarioSeedDesign` because it is this
+ * Here rather than beside `buildScenarioSeedDesign` because it is this
  * context's word, not the factory's: a `TrafficSegment.source` naming a node
  * no starter contains injects no traffic, and the solver reports a serene,
  * entirely wrong zero. The check that catches it is the `superRefine` below.

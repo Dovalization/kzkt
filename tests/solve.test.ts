@@ -1,4 +1,4 @@
-import { createScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
 import { isSettled } from "kzkt/simulation/output";
 import { solve, toModelLimits } from "kzkt/simulation/solver";
@@ -1176,7 +1176,7 @@ describe("a fleet that answers the traffic", () => {
   const solveCheckout = (edit: { nodeId: string; replicas: number; trafficFactor: number }) => {
     const scenario = loadScenarioRegistry().get("checkout.fan-out");
     if (!scenario) throw new Error("the corpus no longer carries checkout.fan-out");
-    const seed = createScenarioSeedDesign(scenario);
+    const seed = buildScenarioSeedDesign(scenario);
 
     return solve(
       {
@@ -1240,7 +1240,7 @@ describe("a fleet that answers the traffic", () => {
      */
     const scenario = loadScenarioRegistry().get("checkout.fan-out");
     if (!scenario) throw new Error("the corpus no longer carries checkout.fan-out");
-    const seed = createScenarioSeedDesign(scenario);
+    const seed = buildScenarioSeedDesign(scenario);
     const withOrders = (orders: (node: Design["nodes"][number]) => Design["nodes"][number]) =>
       solve(
         {

@@ -13,7 +13,7 @@
 // Part 2 gives `orders` with no scaler, where each solve settles. It reads the mean hold of
 // `orders` from the settled round, and it gives the rate that the threads let through at that
 // hold. Where the solver serves more than that rate, the answer breaks the pool limit.
-import { createScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
 import { buildDesignIndex, getEntryRates, toSegmentIds } from "kzkt/simulation/solver/design-index";
 import { propagate } from "kzkt/simulation/solver/graph";
@@ -31,7 +31,7 @@ const TRAFFIC_LEVELS = [
 const components = loadComponentRegistry();
 const scenario = loadScenarioRegistry().get("checkout.fan-out");
 if (!scenario) throw new Error("the corpus no longer carries checkout.fan-out");
-const starter = createScenarioSeedDesign(scenario);
+const starter = buildScenarioSeedDesign(scenario);
 const edited: Design = {
   ...starter,
   nodes: starter.nodes.map((node) => (node.id === "orders" ? { ...node, replicas: 16 } : node)),

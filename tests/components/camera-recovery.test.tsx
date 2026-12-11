@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioSeedDesign } from "kzkt/design/new-design";
 import { COMPONENT_REGISTRY, loadScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
@@ -34,7 +34,7 @@ const scene = (): CanvasScene => {
     name: "design",
     design: {
       id: "design-id",
-      design: { ...createScenarioSeedDesign(scenario), scenarioId: undefined },
+      design: { ...buildScenarioSeedDesign(scenario), scenarioId: undefined },
       workload: scenario.workload,
     },
   };

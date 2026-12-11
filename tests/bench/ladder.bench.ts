@@ -1,4 +1,4 @@
-import { createScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadComponentRegistry, SCENARIOS } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import { readLadder } from "kzkt/simulation/traffic-sweep";
@@ -27,7 +27,7 @@ const ladderInputs: [string, LadderInput][] = [
   [
     "checkout.fan-out",
     {
-      design: createScenarioSeedDesign(checkout),
+      design: buildScenarioSeedDesign(checkout),
       workload: checkout.workload,
       registryVersion: "bench",
     },
