@@ -40,6 +40,17 @@ import tseslint from "typescript-eslint";
  */
 const reactHooksPlugin = reactHooks as unknown as ESLint.Plugin;
 
+/** The bounded contexts under `src/`, each with its own seams. */
+const CONTEXTS = [
+  "board",
+  "design",
+  "git-provider",
+  "scenario",
+  "shared",
+  "simulation",
+  "workspace",
+];
+
 const layerPatterns = (layers: string[]) =>
   layers.flatMap((layer) => [`@/${layer}`, `@/${layer}/*`, `**/${layer}/*`]);
 
@@ -349,6 +360,44 @@ export default defineConfig([
       },
       "render/ is told what to draw and never asks. It takes a resolved `BoardViewState` — no store, no solve, no registry load, and no second opinion about anything already decided upstream.",
     ),
+  },
+  {
+    /**
+     * The three directions that `no-restricted-imports` cannot see, because a seam is a file or a
+     * folder INSIDE a context (`board/store.ts`, `design/storage/`), not a top-level layer.
+     *
+     * A rule of its own rather than more patterns in the fences above: two configs that both set
+     * `no-restricted-imports` for one file do not merge, and the later one silently replaces the
+     * fence. What breaks today is in `eslint-suppressions.json`, with its count.
+     */
+    files: ["src/**/*.ts", "src/**/*.tsx"],
+    rules: {
+      "import/no-restricted-paths": [
+        "error",
+        {
+          zones: [
+            {
+              target: "./src/render",
+              from: CONTEXTS.map((context) => `./src/${context}/store.ts`),
+              message: "render/ is told what to draw and never asks: it reads no store.",
+            },
+            {
+              target: CONTEXTS.map((context) => `./src/${context}/store.ts`),
+              from: "./src/render",
+              message: "A store stays renderer-agnostic: it imports nothing from render/.",
+            },
+            ...CONTEXTS.map((context) => ({
+              target: `./src/${context}`,
+              from: CONTEXTS.filter((other) => other !== context).map(
+                (other) => `./src/${other}/storage`,
+              ),
+              message:
+                "A context does not reach into another context's storage/: the owning context offers what it needs.",
+            })),
+          ],
+        },
+      ],
+    },
   },
   {
     // No `any` where the numbers live.
