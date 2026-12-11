@@ -496,7 +496,6 @@
     },
     "packages/kzkt/src/simulation/solver/node-state.ts": {
       "bySegmentStates": 1,
-      "contributorsTo": 1,
       "inFlightAcrossSegments": 1,
       "offeredWeightedBreakdown": 1,
       "offeredWeightedFailure": 1

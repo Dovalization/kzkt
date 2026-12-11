@@ -206,7 +206,7 @@ export const toStatus = (settled: SettledNode, isPoolBound: boolean): NodeState[
  * the forwarded fraction, so an edge leaving a cache reported ten times the
  * load that actually arrived.
  */
-export const contributorsTo = (
+export const findContributorsTo = (
   nodeId: string,
   designIndex: DesignIndex,
   flow: Flow,

@@ -13,7 +13,7 @@ import { type Flow, propagate, type SolveStart, withScaleFloors } from "./graph"
 import { type BoundedValue, clampSolveInput } from "./input-bounds";
 import { interpolateP95, toMean } from "./lognormal";
 import { chargedForUtilisation, scaledReplicas, writeChargeMultiplier } from "./node";
-import { contributorsTo, type SettledNode, toNodeState } from "./node-state";
+import { findContributorsTo, type SettledNode, toNodeState } from "./node-state";
 
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Severity } from "kzkt/registry/rule";
@@ -183,7 +183,7 @@ export function solve(
         failureBreakdownBySegment: flow.failureBreakdownByNodeSegment.get(nodeId) ?? new Map(),
         latencyBySegment: ratesAt(latencyByNodeSegment, nodeId),
         latencyP50BySegment: ratesAt(latencyP50ByNodeSegment, nodeId),
-        contributors: contributorsTo(nodeId, designIndex, flow),
+        contributors: findContributorsTo(nodeId, designIndex, flow),
         canCeilingBind: canCeilingBind(designIndex, nodeId),
         isPoolAtLimit: flow.fullPoolNodeIds.includes(nodeId),
         ...nodeCeiling(nodeId),
