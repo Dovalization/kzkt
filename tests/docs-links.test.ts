@@ -125,12 +125,69 @@ const deadLinks = allLinks.filter((link) => {
   return !trackedFileSet.has(resolvedPath) && !trackedDirectorySet.has(resolvedPath);
 });
 
-const deadAnchors = allLinks.filter((link) => {
+function isDeadAnchor(link: Link, anchors: ReadonlyMap<string, Set<string>>): boolean {
   const { resolvedPath, anchor } = resolveTarget(link);
   if (anchor === undefined || !resolvedPath.endsWith(".md") || !trackedFileSet.has(resolvedPath))
     return false;
-  return !anchorsByFile.get(resolvedPath)?.has(decodeURIComponent(anchor).toLowerCase());
-});
+  return !anchors.get(resolvedPath)?.has(decodeURIComponent(anchor).toLowerCase());
+}
+
+const deadAnchors = allLinks.filter((link) => isDeadAnchor(link, anchorsByFile));
+
+interface PathMention {
+  readonly file: string;
+  readonly line: number;
+  readonly mention: string;
+}
+
+/**
+ * Paths of the repository that a sentence names in backticks, such as `src/board/picking.ts`.
+ * A name with no slash, a glob, a placeholder or a route is not a path of the tree, so it is left out.
+ */
+function pathMentionsOf(file: string, markdown: string): PathMention[] {
+  return linesOutsideCodeFences(markdown).flatMap(({ line, text }) =>
+    [...text.matchAll(/`([^`\n]+)`/g)].flatMap((span) => {
+      const mention = span[1]?.trim() ?? "";
+      const bare = mention.replace(/[:#]\d+(-\d+)?$/, "").replace(/#.*$/, "");
+      if (/[\s*<>{}|$()]|^https?:|\.\.\.|…/.test(bare) || !bare.includes("/")) return [];
+      return [{ file, line, mention: bare.replace(/^\.\//, "") }];
+    }),
+  );
+}
+
+function pathExists(mention: string): boolean {
+  const [first = ""] = mention.split("/");
+  const aliased =
+    first === "@"
+      ? `src/${mention.slice(2)}`
+      : first === "kzkt"
+        ? `packages/kzkt/src/${mention.slice(5)}`
+        : mention;
+  const root = aliased.replace(/\/$/, "");
+  return (
+    trackedDirectorySet.has(root) ||
+    ["", ".ts", ".tsx", ".json", ".css", "/index.ts"].some((ending) =>
+      trackedFileSet.has(root + ending),
+    )
+  );
+}
+
+const topFolders = new Set(trackedFiles.map((file) => file.split("/")[0]));
+const missingPaths = markdownFiles.flatMap((file) =>
+  pathMentionsOf(file, readFileSync(path.join(repositoryRoot, file), "utf8")).filter(
+    ({ mention }) =>
+      (topFolders.has(mention.split("/")[0]) || /^(@|kzkt)\//.test(mention)) &&
+      !pathExists(mention),
+  ),
+);
+
+const knownMissingPaths: readonly string[] = JSON.parse(
+  readFileSync(path.join(import.meta.dirname, "docs-links.known-paths.json"), "utf8"),
+);
+
+function describePath(entry: PathMention): string {
+  return `${entry.file}: ${entry.mention}`;
+}
 
 describe("relative links in tracked markdown files", () => {
   it("reads every markdown file and finds links in them", () => {
@@ -152,6 +209,20 @@ describe("relative links in tracked markdown files", () => {
       .filter((entry) => !knownUnresolvedLinks.includes(entry));
 
     expect(unexpected).toEqual([]);
+  });
+
+  it("names only paths that exist in prose, apart from the records on the known list", () => {
+    const unexpected = missingPaths
+      .map(describePath)
+      .filter((entry) => !knownMissingPaths.includes(entry));
+
+    expect(unexpected).toEqual([]);
+  });
+
+  it("keeps no entry on the known path list that now exists or is no longer written", () => {
+    const stillMissing = new Set(missingPaths.map(describePath));
+
+    expect(knownMissingPaths.filter((entry) => !stillMissing.has(entry))).toEqual([]);
   });
 
   it("keeps no entry on the known list that now resolves", () => {
@@ -191,6 +262,27 @@ describe("the link checker itself", () => {
     const link = { file: "docs/adr/001.md", line: 1, target: "../reference/MODEL.md#a" };
 
     expect(resolveTarget(link)).toEqual({ resolvedPath: "docs/reference/MODEL.md", anchor: "a" });
+  });
+
+  it("reports an anchor that no heading has, and the plant is in the sample", () => {
+    const anchors = new Map([["README.md", anchorsOf("# Real heading")]]);
+    const planted = { file: "README.md", line: 1, target: "#no-such-heading" };
+    const control = { file: "README.md", line: 1, target: "#real-heading" };
+
+    expect(planted.target).toBe("#no-such-heading");
+    expect(isDeadAnchor(planted, anchors)).toBe(true);
+    expect(isDeadAnchor(control, anchors)).toBe(false);
+  });
+
+  it("reads a path out of a backtick span, and skips a glob, a placeholder and a bare name", () => {
+    const markdown =
+      "See `src/board/picking.ts:12`, `src/*/storage/**`, `src/<name>.ts` and `picking.ts`.";
+
+    expect(pathMentionsOf("a.md", markdown).map((entry) => entry.mention)).toEqual([
+      "src/board/picking.ts",
+    ]);
+    expect(pathExists("src/board/picking.ts")).toBe(true);
+    expect(pathExists("src/board/no-such-file.ts")).toBe(false);
   });
 
   it("reports a link whose file is missing", () => {
