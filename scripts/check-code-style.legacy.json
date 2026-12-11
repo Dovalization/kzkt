@@ -665,9 +665,6 @@
       "validateRule": 1,
       "validateScenario": 1
     },
-    "packages/kzkt/src/scenario/slo.ts": {
-      "reportedValue": 1
-    },
     "packages/kzkt/src/scenario/verdict.ts": {
       "reported": 1,
       "sloDelta": 1

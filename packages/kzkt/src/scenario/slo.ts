@@ -29,7 +29,7 @@ export type SloReading =
  * way an unmodelled metric would, which `gradeSlo` below turns into
  * `not-modelled` without needing to know why.
  */
-const reportedValue = (
+const getMetricValue = (
   slo: Slo,
   system: SolveResult["system"],
   costRate: number | undefined,
@@ -53,7 +53,7 @@ export const gradeSlo = (
   system: SolveResult["system"],
   costRate?: number,
 ): SloReading => {
-  const actual = reportedValue(slo, system, costRate);
+  const actual = getMetricValue(slo, system, costRate);
   if (actual === undefined) return { slo, status: "not-modelled" };
 
   const holds = slo.op === "<=" ? actual <= slo.value : actual >= slo.value;
