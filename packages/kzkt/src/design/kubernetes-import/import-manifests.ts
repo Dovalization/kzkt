@@ -108,6 +108,11 @@ const countReachable = (
   edges: readonly InferredWorkloadEdge[],
 ): number => collectReachableWorkloads([start], new Set([start]), edges).size - 1;
 
+interface FrontDoor {
+  workloads: K8sWorkloadResource[];
+  isAssumed: boolean;
+}
+
 /**
  * Where the client enters, and whether that is a guess.
  *
@@ -122,7 +127,7 @@ const findFrontDoor = (
   resources: readonly K8sResource[],
   edges: readonly InferredWorkloadEdge[],
   placed: readonly K8sWorkloadResource[],
-): { workloads: K8sWorkloadResource[]; isAssumed: boolean } => {
+): FrontDoor => {
   const stated = findExposedWorkloads(resources).filter((workload) => placed.includes(workload));
   if (stated.length > 0) return { workloads: stated, isAssumed: false };
 
