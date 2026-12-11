@@ -35,7 +35,12 @@ import type { ResolvedCapacity } from "kzkt/simulation/solver/node";
  */
 export class FixUnreachable extends Error {}
 
-const parseFieldPath = (field: string): { endpoint?: "from" | "to"; bareField: string } => {
+interface FieldPath {
+  endpoint?: "from" | "to";
+  bareField: string;
+}
+
+const parseFieldPath = (field: string): FieldPath => {
   if (field.startsWith("from."))
     return { endpoint: "from", bareField: field.slice("from.".length) };
   if (field.startsWith("to.")) return { endpoint: "to", bareField: field.slice("to.".length) };
