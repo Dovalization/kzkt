@@ -1,8 +1,8 @@
 import { getRatesAt, getRequestClassValueOr, type SegmentRates, sumRpsAt } from "./by-segment";
 import {
   type ClosedNetwork,
-  computeClosedNetworkRps,
-  computePoolWait,
+  getClosedNetworkRps,
+  getPoolWait,
   getPoolWaitMeanMs,
 } from "./closed-network";
 import { log } from "./correctly-rounded";
@@ -439,7 +439,7 @@ export const computeHoldingTime = (
     callWaitMeanMs: Math.max(0, bareHoldingTimeMeanMs - serviceDemandMeanMs),
     ownWorkMeanMs,
   };
-  const replicaCeilingRps = computeClosedNetworkRps(network);
+  const replicaCeilingRps = getClosedNetworkRps(network);
   return {
     holdingTimeMeanMs,
     effectiveHoldingTimeMeanMs: (resolved.concurrency / replicaCeilingRps) * 1000,
@@ -538,7 +538,7 @@ const computePoolWaitBelowLimit = (
   if (!network) return ZERO_POOL_WAIT;
   const replicaCount = terms.threads / resolved.concurrency;
   const replicaServedRps = sumRpsAt(nodeId, round.served) / replicaCount;
-  const replicaCeilingRps = computeClosedNetworkRps(network);
+  const replicaCeilingRps = getClosedNetworkRps(network);
   const fullQueueWaitMs =
     Number.isFinite(resolved.queueDepth) && replicaCeilingRps > 0
       ? (resolved.queueDepth / replicaCeilingRps) * 1000
@@ -547,7 +547,7 @@ const computePoolWaitBelowLimit = (
     round.fullPoolNodeIds.add(nodeId);
     return { meanMs: fullQueueWaitMs, p99Ms: fullQueueWaitMs };
   }
-  const closedNetworkWait = computePoolWait(network, {
+  const closedNetworkWait = getPoolWait(network, {
     offeredRps: replicaServedRps,
     queueCapacityCount: resolved.queueDepth,
   });

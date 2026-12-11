@@ -1,6 +1,6 @@
 import { addSegmentRate, getRatesAt, scaleRates, type SegmentRates, sumRps } from "./by-segment";
 import { STEP_MARGIN } from "./ceiling-search";
-import { type ClosedNetwork, computeClosedNetworkRps } from "./closed-network";
+import { type ClosedNetwork, getClosedNetworkRps } from "./closed-network";
 import { getCapacityAt, getChargedRpsAt } from "./design-index";
 import {
   buildClosedNetworks,
@@ -32,7 +32,7 @@ const getThroughputRpsAt = (waitMs: number, caller: StepCaller): number => {
   const { network } = caller;
   const poolRps = network
     ? (caller.threads / network.threadCount) *
-      computeClosedNetworkRps({
+      getClosedNetworkRps({
         ...network,
         callWaitMeanMs: network.callWaitMeanMs + caller.callsPerRequest * waitMs,
       })

@@ -3,8 +3,8 @@ import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loade
 import { solve } from "kzkt/simulation/solver";
 import {
   type ClosedNetwork,
-  computeClosedNetworkRps,
-  computePoolWait,
+  getClosedNetworkRps,
+  getPoolWait,
 } from "kzkt/simulation/solver/closed-network";
 import { describe, expect, it } from "vitest";
 
@@ -48,8 +48,8 @@ const POOLS: Pool[] = THREAD_COUNTS.flatMap((threadCount) =>
 
 const poolWaitsAt = (pool: Pool, sharesOfLimit: readonly number[]) =>
   sharesOfLimit.map((share) =>
-    computePoolWait(pool.network, {
-      offeredRps: computeClosedNetworkRps(pool.network) * share,
+    getPoolWait(pool.network, {
+      offeredRps: getClosedNetworkRps(pool.network) * share,
       queueCapacityCount: pool.queueCapacityCount,
     }),
   );

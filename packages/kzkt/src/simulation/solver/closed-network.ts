@@ -28,7 +28,7 @@ export interface PoolLoad {
  * `n − 1`, and the sums are divided down when they grow too large to hold.
  * One step for each thread: `solve()` bounds the thread count first, and no other caller does.
  */
-export const computeClosedNetworkRps = ({
+export const getClosedNetworkRps = ({
   threadCount,
   serverCount,
   serviceDemandMeanMs,
@@ -85,7 +85,7 @@ const ZERO_POOL_WAIT = { poolWaitMeanMs: 0, poolWaitShare: 0 };
  * wait in the queue. No wait where the offered rate reaches the most the pool
  * serves, which the full branch of the walk answers.
  */
-export const computePoolWait = (
+export const getPoolWait = (
   network: ClosedNetwork,
   { offeredRps, queueCapacityCount }: PoolLoad,
 ): { poolWaitMeanMs: number; poolWaitShare: number } => {
@@ -105,7 +105,7 @@ export const computePoolWait = (
   const sums = { held: 0, weight: 1, total: 1, present: 0, isTailNegligible: false };
   while (sums.held < threadCount && !sums.isTailNegligible) {
     sums.held += 1;
-    const poolRps = computeClosedNetworkRps({ ...network, threadCount: sums.held });
+    const poolRps = getClosedNetworkRps({ ...network, threadCount: sums.held });
     sums.weight *= offeredRps / poolRps;
     sums.total += sums.weight;
     sums.present += sums.held * sums.weight;
@@ -118,7 +118,7 @@ export const computePoolWait = (
   }
   const answered = { servedRps: offeredRps, poolWaitShare: 0 };
   if (!sums.isTailNegligible) {
-    const ratio = offeredRps / computeClosedNetworkRps(network);
+    const ratio = offeredRps / getClosedNetworkRps(network);
     if (ratio >= 1) return ZERO_POOL_WAIT;
     if (Number.isFinite(queueCapacityCount)) {
       const places = { place: 0, weight: sums.weight, waiting: 0 };

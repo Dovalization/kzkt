@@ -373,10 +373,6 @@
     "packages/kzkt/src/simulation/solver/ceiling.ts": {
       "ceilingBelow": 1
     },
-    "packages/kzkt/src/simulation/solver/closed-network.ts": {
-      "computeClosedNetworkRps": 1,
-      "computePoolWait": 1
-    },
     "packages/kzkt/src/simulation/solver/edge.ts": {
       "unbudgetedMultiplier": 1
     },
@@ -1177,7 +1173,7 @@
       "serveRound": 1
     },
     "packages/kzkt/src/simulation/solver/closed-network.ts": {
-      "computePoolWait": 1
+      "getPoolWait": 1
     },
     "packages/kzkt/src/simulation/solver/correctly-rounded.ts": {
       "pow": 1,
