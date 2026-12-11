@@ -77,6 +77,57 @@ export const writeFile = async (
 };
 
 /**
+ * Take a file out of the working tree and out of the index.
+ *
+ * The unlink is what `changes` sees, because it compares HEAD with the disk.
+ * The `remove` stages the deletion, so the index agrees with the disk before a
+ * commit. A file that is already gone from the disk is not an error.
+ */
+const removeFile = async (workspaceId: string, id: RepositoryId, path: string): Promise<void> => {
+  const { remove } = await git();
+  const fs = workspaceFilesystem(workspaceId);
+
+  await fs.promises.unlink(pathIn(id, path)).catch((error: unknown) => {
+    if ((error as { code?: string }).code !== "ENOENT") throw error;
+  });
+  await remove({ fs, dir: repositoryRoot(id), filepath: path });
+  await flushWorkspace(workspaceId);
+};
+
+/** A file's old path, its new path, and the text to write there. */
+export interface FileMove {
+  from: string;
+  to: string;
+  text: string;
+}
+
+/**
+ * Move a design to a new path: the text at `to`, and `from` gone.
+ *
+ * **The text is the caller's**, not the bytes at `from`: a rename writes what
+ * the store holds after the binding has drained. The write comes first, so a
+ * failure between the two leaves two files rather than none.
+ *
+ * **It commits nothing.** Whether a move is a commit belongs to the caller.
+ *
+ * It refuses a move onto its own path, which would write the file and then
+ * remove it, and a move onto a file that exists, which would overwrite it.
+ */
+export const moveFile = async (
+  workspaceId: string,
+  id: RepositoryId,
+  { from, to, text }: FileMove,
+): Promise<void> => {
+  if (from === to) throw new Error(`moveFile: ${from} is already where it is`);
+  if ((await readFile(workspaceId, id, to)) !== undefined) {
+    throw new Error(`moveFile: ${to} exists already`);
+  }
+
+  await writeFile(workspaceId, id, to, text);
+  await removeFile(workspaceId, id, from);
+};
+
+/**
  * What a file currently says in the working tree, or nothing when it is not
  * there.
  *
