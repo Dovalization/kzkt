@@ -369,7 +369,7 @@ export const Fix = z.object({
    * The other three kinds all clear a conjunct that IS solved state, by
    * inverting the closed-form arithmetic behind it rather than by
    * guessing — Phase 13 has the derivations.
-   * `replicasForUtilisation` and `capacityForTimeoutRate` still need no
+   * `replicasForUtilisation` and `replicasForTimeoutRate` still need no
    * `solve()` beyond the one already sitting in `context.solution`;
    * `capacitySearch` is the one kind that calls `solve()` again, because
    * what it inverts — retry amplification — is a fixed-point output with
@@ -398,7 +398,7 @@ export const Fix = z.object({
        * capacity arithmetic, for the minimum `replicas` on an edge's `to`
        * node that clears the edge's own stated `timeoutRate` boundary.
        */
-      z.object({ kind: z.literal("capacityForTimeoutRate") }),
+      z.object({ kind: z.literal("replicasForTimeoutRate") }),
       /**
        * The one kind that calls `solve()` more than once: bisects
        * `replicas` (and `shardCount`, past the leader bound) on an edge's

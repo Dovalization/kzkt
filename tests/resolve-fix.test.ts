@@ -747,7 +747,7 @@ describe("resolveFix", () => {
   it("names the value source when one that needs an edge is given a node", () => {
     const rule: Rule = {
       ...ruleFor("spof.single-instance-store"),
-      fix: { field: "replicas", valueFrom: { kind: "capacityForTimeoutRate" } },
+      fix: { field: "replicas", valueFrom: { kind: "replicasForTimeoutRate" } },
     };
     const design: Design = {
       schema: "sdc/design@1",
@@ -762,7 +762,7 @@ describe("resolveFix", () => {
 
     expect(() =>
       resolveFix(rule, { kind: "node", id: "db" }, design, COMPONENTS, solution, input),
-    ).toThrow(/capacityForTimeoutRate value source needs an edge subject/);
+    ).toThrow(/replicasForTimeoutRate value source needs an edge subject/);
   });
 
   it("retry.storm: bumps replicas alone, no downstream dependency", () => {

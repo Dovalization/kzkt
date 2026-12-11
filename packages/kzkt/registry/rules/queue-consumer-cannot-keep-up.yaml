@@ -53,7 +53,7 @@ supersededBy:
   - solve.sync-cycle-latency-unbounded
 # No `fix`, deliberately. The repair is consumer capacity and the three
 # capacity value sources cannot prove it here: `replicasForUtilisation` needs a
-# NODE subject and this names an edge, while `capacityForTimeoutRate` and
+# NODE subject and this names an edge, while `replicasForTimeoutRate` and
 # `capacitySearch` invert a numeric boundary this rule does not state — it
 # matches on `status`, which is a word. A rule that named a number it could not
 # prove would be worse than one that says what to do in a sentence.

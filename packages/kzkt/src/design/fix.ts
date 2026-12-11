@@ -458,10 +458,10 @@ const getReplicasForUtilisation = (context: FixContext): CapacityFix => {
  * The three guards below all protect one assumption — that the solved
  * `offeredRps` stays true across every candidate searched.
  */
-const getCapacityForTimeoutRate = (context: FixContext): CapacityFix => {
+const getReplicasForTimeoutRate = (context: FixContext): CapacityFix => {
   const { rule, subject, design, components, solution } = context;
 
-  const { edge, toNode } = requireEdgeSubject(context, "capacityForTimeoutRate");
+  const { edge, toNode } = requireEdgeSubject(context, "replicasForTimeoutRate");
 
   if (edge.retry !== undefined) {
     throw new Error(
@@ -652,8 +652,8 @@ const getFixedCapacity = (
   switch (valueFrom.kind) {
     case "replicasForUtilisation":
       return getReplicasForUtilisation(context);
-    case "capacityForTimeoutRate":
-      return getCapacityForTimeoutRate(context);
+    case "replicasForTimeoutRate":
+      return getReplicasForTimeoutRate(context);
     case "capacitySearch":
       return findCapacityBySearch(context);
     default:

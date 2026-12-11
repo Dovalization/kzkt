@@ -52,4 +52,4 @@ supersededBy:
 # rather than guess. Phase 13.
 fix:
   field: to.replicas
-  valueFrom: { kind: capacityForTimeoutRate }
+  valueFrom: { kind: replicasForTimeoutRate }
