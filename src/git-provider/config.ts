@@ -24,7 +24,7 @@ export interface GitProviderEndpoints {
   apiBaseUrl: string;
 }
 
-export const endpoints = (gitProvider: GitProvider, host: string): GitProviderEndpoints =>
+export const buildEndpoints = (gitProvider: GitProvider, host: string): GitProviderEndpoints =>
   gitProvider === "github"
     ? {
         authorizeUrl: `https://${host}/login/oauth/authorize`,
@@ -127,7 +127,7 @@ export const toGitProviderClient = (
 };
 
 /** Which providers this deployment can offer at all. */
-export const connectableGitProviders = (environment: GitProviderEnvironment): GitProvider[] =>
+export const findConnectableGitProviders = (environment: GitProviderEnvironment): GitProvider[] =>
   (["github", "gitlab"] as const).filter((gitProvider) =>
     toGitProviderClient(environment, gitProvider),
   );

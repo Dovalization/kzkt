@@ -31,7 +31,7 @@ export interface GitLabClient {
 }
 
 export interface GitLabClientOptions {
-  /** Already resolved by `endpoints` — `https://<host>/api/v4` on every instance. */
+  /** Already resolved by `buildEndpoints` — `https://<host>/api/v4` on every instance. */
   apiBaseUrl: string;
   accessToken: string;
   now?: (() => number) | undefined;
@@ -62,7 +62,7 @@ export function createGitLabClient(options: GitLabClientOptions): GitLabClient {
 
         const answer = await fetch(url, {
           // No API-version header and no vendor `Accept`: GitLab versions its
-          // API in the path, which `endpoints` already put there as `/api/v4`.
+          // API in the path, which `buildEndpoints` already put there as `/api/v4`.
           headers: { Authorization: `Bearer ${options.accessToken}` },
           cache: "no-store",
         });

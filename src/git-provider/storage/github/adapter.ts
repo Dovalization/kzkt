@@ -2,7 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
-import { endpoints } from "@/git-provider/config";
+import { buildEndpoints } from "@/git-provider/config";
 import { createGitHubClient } from "@/git-provider/storage/github/client";
 
 import type { GitProviderConnection } from "@/git-provider/identity";
@@ -48,7 +48,7 @@ export function githubPort(connection: GitProviderConnection): GitProviderPort {
   }
 
   const client = createGitHubClient({
-    apiBaseUrl: endpoints(connection.gitProvider, connection.host).apiBaseUrl,
+    apiBaseUrl: buildEndpoints(connection.gitProvider, connection.host).apiBaseUrl,
     accessToken: connection.credential.accessToken,
   });
 

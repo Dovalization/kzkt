@@ -50,7 +50,7 @@ export interface GitHubClient {
 /**
  * Everything the API needs to answer as somebody.
  *
- * `apiBaseUrl` rather than a host, because `endpoints` already resolved
+ * `apiBaseUrl` rather than a host, because `buildEndpoints` already resolved
  * GitHub's one asymmetry: the hosted service puts its API on `api.github.com`
  * and every Enterprise Server puts it on `/api/v3`.
  */

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { endpoints, toGitProviderClient } from "@/git-provider/config";
+import { buildEndpoints, toGitProviderClient } from "@/git-provider/config";
 import {
   needsRefresh,
   refreshed,
@@ -49,12 +49,15 @@ export async function refreshCredential(
   // prompts, which is the right end to fail towards.
   if (!client) return { status: "expired" };
 
-  const parsed = await postForToken(endpoints(connection.gitProvider, connection.host).tokenUrl, {
-    client_id: client.clientId,
-    client_secret: client.clientSecret,
-    grant_type: "refresh_token",
-    refresh_token: credential.refreshToken,
-  });
+  const parsed = await postForToken(
+    buildEndpoints(connection.gitProvider, connection.host).tokenUrl,
+    {
+      client_id: client.clientId,
+      client_secret: client.clientSecret,
+      grant_type: "refresh_token",
+      refresh_token: credential.refreshToken,
+    },
+  );
 
   return parsed ? refreshed(credential, parsed, now) : { status: "expired" };
 }
@@ -105,7 +108,7 @@ export async function exchangeCode(
   const client = toGitProviderClient(env, intent.gitProvider);
   if (!client) return undefined;
 
-  const parsed = await postForToken(endpoints(intent.gitProvider, intent.host).tokenUrl, {
+  const parsed = await postForToken(buildEndpoints(intent.gitProvider, intent.host).tokenUrl, {
     client_id: client.clientId,
     client_secret: client.clientSecret,
     grant_type: "authorization_code",

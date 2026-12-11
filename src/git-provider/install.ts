@@ -32,7 +32,7 @@ export interface InstallEnvironment {
  *
  * Built from the CONNECTION's host rather than a constant, because a
  * self-hosted Enterprise Server serves this path on its own domain — the same
- * reason `endpoints` takes a host. `github.com/apps/<slug>/installations/new`
+ * reason `buildEndpoints` takes a host. `github.com/apps/<slug>/installations/new`
  * is a default, not a fact about GitHub Apps.
  */
 export const buildInstallUrl = (

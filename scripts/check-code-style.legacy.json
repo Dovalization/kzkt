@@ -1423,10 +1423,6 @@
       "rejectReadOnly": 1,
       "repointedWorkload": 1
     },
-    "src/git-provider/config.ts": {
-      "connectableGitProviders": 1,
-      "endpoints": 1
-    },
     "src/git-provider/git-proxy.ts": {
       "upstreamUrl": 1,
       "withinSizeCap": 1

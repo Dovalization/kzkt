@@ -90,7 +90,7 @@ describe("whether a connection can see a repository", () => {
 describe("where to send somebody to grant repository access", () => {
   it("is built from the connection's host, not from github.com", () => {
     // A self-hosted Enterprise Server serves this path on its own domain, the
-    // same reason `endpoints` takes a host.
+    // same reason `buildEndpoints` takes a host.
     expect(buildInstallUrl({ AUTH_GITHUB_APP_SLUG: "kzkt" }, "ghe.acme.test")).toBe(
       "https://ghe.acme.test/apps/kzkt/installations/new",
     );

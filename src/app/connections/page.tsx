@@ -11,7 +11,7 @@ import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { Input } from "@/components/ui/input";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
 import { ConnectionListSkeleton } from "@/components/ui/skeletons";
-import { connectableGitProviders, GIT_PROVIDER_NAME } from "@/git-provider/config";
+import { findConnectableGitProviders, GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { connectionKey, DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
 import { buildInstallUrl, toCapability } from "@/git-provider/install";
 import { currentConnections } from "@/git-provider/storage/connections";
@@ -62,7 +62,7 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
    */
   const summaries = session.connections ?? [];
   const connected = new Set(summaries.map((connection) => connection.key));
-  const gitProviders = connectableGitProviders(env);
+  const gitProviders = findConnectableGitProviders(env);
   const addable = gitProviders.filter(
     (gitProvider) =>
       !connected.has(connectionKey(gitProvider, DEFAULT_GIT_PROVIDER_HOST[gitProvider])),
