@@ -406,15 +406,6 @@
       "ansi": 1,
       "plain": 1
     },
-    "packages/kzkt/src/design/diff.ts": {
-      "addedIds": 1,
-      "byId": 1,
-      "changedPairs": 1,
-      "commonPairs": 1,
-      "removedIds": 1,
-      "sameAutoscale": 1,
-      "sameObserved": 1
-    },
     "packages/kzkt/src/design/dirty-set.ts": {
       "dirtySet": 1,
       "edgeDirty": 1,

@@ -23,15 +23,17 @@ import type { ProvenanceSource } from "kzkt/primitives";
 const differs = (before: unknown, after: unknown): boolean =>
   toCanonicalJson(before) !== toCanonicalJson(after);
 
-const byId = <T extends { id: string }>(items: readonly T[]): ReadonlyMap<string, T> =>
+const buildById = <T extends { id: string }>(items: readonly T[]): ReadonlyMap<string, T> =>
   new Map(items.map((item) => [item.id, item]));
 
 /** Ids in `after` and not in `before`. */
-const addedIds = (before: ReadonlyMap<string, unknown>, after: ReadonlyMap<string, unknown>) =>
+const findAddedIds = (before: ReadonlyMap<string, unknown>, after: ReadonlyMap<string, unknown>) =>
   [...after.keys()].filter((id) => !before.has(id));
 
-const removedIds = (before: ReadonlyMap<string, unknown>, after: ReadonlyMap<string, unknown>) =>
-  [...before.keys()].filter((id) => !after.has(id));
+const findRemovedIds = (
+  before: ReadonlyMap<string, unknown>,
+  after: ReadonlyMap<string, unknown>,
+) => [...before.keys()].filter((id) => !after.has(id));
 
 /**
  * Every key EITHER side states: params are sparse, so absence means the
@@ -91,7 +93,7 @@ const toEdgePatch = (before: Edge, after: Edge): EdgePatch => {
  * Items present on BOTH sides, paired — so "this one is in both" is a fact the
  * compiler holds rather than a non-null assertion at each call site.
  */
-const commonPairs = <T extends { id: string }>(
+const findCommonPairs = <T extends { id: string }>(
   before: ReadonlyMap<string, T>,
   after: ReadonlyMap<string, T>,
 ): { previous: T; current: T }[] =>
@@ -100,11 +102,11 @@ const commonPairs = <T extends { id: string }>(
     return previous ? [{ previous, current }] : [];
   });
 
-const changedPairs = <T extends { id: string }>(
+const findChangedPairs = <T extends { id: string }>(
   before: ReadonlyMap<string, T>,
   after: ReadonlyMap<string, T>,
 ): { previous: T; current: T }[] =>
-  commonPairs(before, after).filter(({ previous, current }) => differs(previous, current));
+  findCommonPairs(before, after).filter(({ previous, current }) => differs(previous, current));
 
 /**
  * Complete with respect to `canonicalDesignForm`, and tested as a property
@@ -180,7 +182,7 @@ export interface DesignDiff {
  * would make a real edit invisible, which is the failure this whole record
  * exists to prevent.
  */
-const sameAutoscale = (
+const isSameAutoscale = (
   previous: AutoscalePolicy | undefined,
   current: AutoscalePolicy | undefined,
 ): boolean => {
@@ -192,7 +194,7 @@ const sameAutoscale = (
   );
 };
 
-const sameObserved = (
+const isSameObserved = (
   previous: ObservedFigures | undefined,
   current: ObservedFigures | undefined,
 ): boolean =>
@@ -201,23 +203,23 @@ const sameObserved = (
   previous?.p99Ms === current?.p99Ms;
 
 export function diffDesigns(before: Design, after: Design): DesignDiff {
-  const beforeNodes = byId(before.nodes);
-  const afterNodes = byId(after.nodes);
-  const beforeEdges = byId(before.edges);
-  const afterEdges = byId(after.edges);
-  const beforeGroups = byId<Group>(before.groups ?? []);
-  const afterGroups = byId<Group>(after.groups ?? []);
+  const beforeNodes = buildById(before.nodes);
+  const afterNodes = buildById(after.nodes);
+  const beforeEdges = buildById(before.edges);
+  const afterEdges = buildById(after.edges);
+  const beforeGroups = buildById<Group>(before.groups ?? []);
+  const afterGroups = buildById<Group>(after.groups ?? []);
 
   // Present on both sides, so a change is a change rather than an addition
   // wearing one.
-  const commonNodes = commonPairs(beforeNodes, afterNodes);
+  const commonNodes = findCommonPairs(beforeNodes, afterNodes);
 
   return {
     titleChanged:
       before.title === after.title ? undefined : { from: before.title, to: after.title },
 
-    nodesAdded: addedIds(beforeNodes, afterNodes),
-    nodesRemoved: removedIds(beforeNodes, afterNodes),
+    nodesAdded: findAddedIds(beforeNodes, afterNodes),
+    nodesRemoved: findRemovedIds(beforeNodes, afterNodes),
 
     componentsChanged: commonNodes
       .filter(({ previous, current }) => previous.component !== current.component)
@@ -247,7 +249,7 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
       })),
 
     autoscaleChanged: commonNodes
-      .filter(({ previous, current }) => !sameAutoscale(previous.autoscale, current.autoscale))
+      .filter(({ previous, current }) => !isSameAutoscale(previous.autoscale, current.autoscale))
       .map(({ previous, current }) => ({
         nodeId: current.id,
         from: previous.autoscale,
@@ -255,7 +257,7 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
       })),
 
     observedChanged: commonNodes
-      .filter(({ previous, current }) => !sameObserved(previous.observed, current.observed))
+      .filter(({ previous, current }) => !isSameObserved(previous.observed, current.observed))
       .map(({ previous, current }) => ({
         nodeId: current.id,
         from: previous.observed,
@@ -266,16 +268,16 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
       toProvenanceChanges(previous, current),
     ),
 
-    edgesAdded: addedIds(beforeEdges, afterEdges),
-    edgesRemoved: removedIds(beforeEdges, afterEdges),
-    edgesChanged: changedPairs(beforeEdges, afterEdges).map(({ previous, current }) => ({
+    edgesAdded: findAddedIds(beforeEdges, afterEdges),
+    edgesRemoved: findRemovedIds(beforeEdges, afterEdges),
+    edgesChanged: findChangedPairs(beforeEdges, afterEdges).map(({ previous, current }) => ({
       edgeId: current.id,
       patch: toEdgePatch(previous, current),
     })),
 
-    groupsAdded: addedIds(beforeGroups, afterGroups),
-    groupsRemoved: removedIds(beforeGroups, afterGroups),
-    groupsChanged: changedPairs(beforeGroups, afterGroups).map(({ current }) => current.id),
+    groupsAdded: findAddedIds(beforeGroups, afterGroups),
+    groupsRemoved: findRemovedIds(beforeGroups, afterGroups),
+    groupsChanged: findChangedPairs(beforeGroups, afterGroups).map(({ current }) => current.id),
   };
 }
 
