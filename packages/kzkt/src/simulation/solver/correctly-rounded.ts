@@ -491,8 +491,13 @@ const findCertainResult = (
   return Object.is(low, high) ? low : findCertainResult(approximate, attempts, attempt + 1);
 };
 
+interface FloatParts {
+  mantissa: bigint;
+  exponent: number;
+}
+
 /** `x` as an integer times a power of two, both exact. */
-const splitDouble = (x: number): { mantissa: bigint; exponent: number } => {
+const splitDouble = (x: number): FloatParts => {
   words.setFloat64(0, x);
   const bits = words.getBigUint64(0);
   const biased = Number((bits >> 52n) & 0x7ffn);
