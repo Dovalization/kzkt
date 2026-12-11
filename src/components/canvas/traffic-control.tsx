@@ -8,7 +8,7 @@ import {
   toSegmentEntryRates,
   toSimpleWorkload,
 } from "kzkt/simulation/workload";
-import { Activity, Eye, Pencil } from "lucide-react";
+import { Activity } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { PROVENANCE_ICON } from "@/components/ui/icons";
@@ -18,6 +18,7 @@ import { cn } from "@/shared/utils/cn";
 
 import { useDesignStore } from "./design-provider";
 import { HeadroomMarks, HeadroomPanel, useHeadroom } from "./headroom";
+import { SegmentKindTag } from "./inspector/segment-kind-tag";
 import { ASSUMED_RATE_NOTE, WorkloadPanel } from "./inspector/workload-panel";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { LiveFigure } from "./live-figure";
@@ -49,7 +50,7 @@ interface EntryRatesProps {
  * side were two openings of one subject.
  *
  * `Activity` is the glyph this app already uses for a rate, on a node's own
- * figure row. Eye and pencil carry the kind, which is why the labels went.
+ * figure row. R and W carry the kind, which is why the labels went.
  */
 export function TrafficControl() {
   const store = useDesignStore();
@@ -174,7 +175,7 @@ export function TrafficControl() {
                 </span>
               </span>
               <span className="flex items-center gap-2">
-                <Eye aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+                <SegmentKindTag kind="read" className="text-muted-foreground" />
                 <input
                   type="range"
                   min={0}
@@ -193,7 +194,7 @@ export function TrafficControl() {
                   }}
                   className="h-1 flex-1 cursor-pointer appearance-none rounded-full bg-border accent-primary disabled:cursor-not-allowed disabled:opacity-50"
                 />
-                <Pencil aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+                <SegmentKindTag kind="write" className="text-muted-foreground" />
               </span>
             </label>
           )}
@@ -223,7 +224,6 @@ function EntryRates({ entries, writePercent }: EntryRatesProps) {
   return (
     <>
       {entries.map((entry) => {
-        const Icon = entry.kind === "write" ? Pencil : Eye;
         const percent =
           writePercent === undefined
             ? undefined
@@ -233,7 +233,7 @@ function EntryRates({ entries, writePercent }: EntryRatesProps) {
 
         return (
           <span key={entry.segmentId} title={entry.label} className="flex items-center gap-1.5">
-            <Icon aria-hidden className="size-3.5 shrink-0" />
+            <SegmentKindTag kind={entry.kind} />
             {/* Before its own figure, where it cannot read as the next one's (A25). */}
             {!entry.scalesWithTraffic && <span className="text-xs">fixed</span>}
             <span className="font-mono text-foreground">

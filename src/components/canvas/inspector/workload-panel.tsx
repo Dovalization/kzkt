@@ -24,7 +24,7 @@ import { useTextBuffer } from "../use-text-buffer";
 import { FieldSelect } from "./field-select";
 import { FigureSourceMenu } from "./figure-source";
 import { ScenarioWorkloadPanel } from "./scenario-workload-panel";
-import { SegmentKindIcon } from "./segment-kind-icon";
+import { SegmentKindTag } from "./segment-kind-tag";
 
 import type { TrafficSegment, WorkloadInput } from "kzkt/simulation/workload";
 import type { SimpleWorkload } from "kzkt/simulation/workload";
@@ -398,13 +398,13 @@ function SegmentRow({ trafficSegment, index, sourceOptions, onChange, onRemove }
           same cyan: the old key implied a granularity the board never had.
           That map is deleted.
 
-          An ICON, not a weave. A swatch used to sample the real dash pattern at
+          A TAG, not a weave. A swatch used to sample the real dash pattern at
           its real size, which was true while reads and writes drew two
           different weaves; one track carries whatever an edge carries now, so
-          every swatch would be identical and say nothing. The eye and the
-          pencil are the same shorthand the edge panel uses.
+          every swatch would be identical and say nothing. The R and the W are
+          the same tags the edge panel uses.
         */}
-        <SegmentKindIcon kind={trafficSegment.kind ?? "read"} />
+        <SegmentKindTag kind={trafficSegment.kind ?? "read"} className="text-muted-foreground" />
         <Input
           type="text"
           aria-label="Segment name"

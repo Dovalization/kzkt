@@ -5,7 +5,7 @@ import { type ReactNode, type RefObject } from "react";
 import { getEdge } from "kzkt/design/lookup";
 import { buildWorstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 import { toWriteSegmentIds } from "kzkt/simulation/workload";
-import { Eye, Hourglass, Pencil, RotateCwFadingClock } from "lucide-react";
+import { Hourglass, RotateCwFadingClock } from "lucide-react";
 
 import { type FlowTrack, getFlowTracks } from "@/board/edge-badges";
 import { buildEdgeDeclarationRows, type EdgeDeclarationRow } from "@/board/edge-declaration";
@@ -22,6 +22,7 @@ import { cn } from "@/shared/utils/cn";
 
 import { useFindings } from "./findings-provider";
 import { MarkTooltip } from "./hover-panel";
+import { SegmentKindTag } from "./inspector/segment-kind-tag";
 import { useInteraction } from "./interaction-provider";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { StatusIcon } from "./status-icon";
@@ -338,15 +339,13 @@ function TrackRow({ track }: { track: FlowTrack }) {
   const colour = TEXT_TONE[TRACK_COLOUR[level]];
   const detail = LEVEL_DETAIL[level]?.(track);
 
-  // Eye for a read, pencil for a write — the same shorthand a file browser
-  // uses for view versus edit, and faster to place than the weave the curve
+  // R for a read, W for a write: faster to place than the weave the curve
   // itself draws. The word right next to it is what disambiguates on the
-  // canvas; here the icon only has to repeat what the word already says.
-  const Icon = track.kind === "write" ? Pencil : Eye;
+  // canvas; here the tag only has to repeat what the word already says.
 
   return (
     <span className="flex items-center gap-2 px-3 py-1.5 text-sm">
-      <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+      <SegmentKindTag kind={track.kind} className="text-muted-foreground" />
       <span className="font-medium capitalize">{track.kind === "write" ? "Writes" : "Reads"}</span>
       {detail && <span className="text-xs text-muted-foreground">{detail}</span>}
       <span className={cn("ml-auto font-mono", colour)}>{formatRps(track.attemptedRps)} rps</span>
