@@ -4,7 +4,7 @@ import { callbackUrl, connectionsWith } from "@/app/connect/redirects";
 import { sceneHref } from "@/app/scenes";
 import { GRANTED_CAPABILITY } from "@/git-provider/config";
 import { GitProvider } from "@/git-provider/identity";
-import { CONNECT_COOKIE, verifyConnectState } from "@/git-provider/storage/connect-state";
+import { CONNECT_COOKIE, parseConnectState } from "@/git-provider/storage/connect-state";
 import { exchangeCode } from "@/git-provider/storage/session";
 import { auth, unstable_update } from "@/shared/infra/auth";
 import { env } from "@/shared/infra/env";
@@ -32,14 +32,14 @@ export async function GET(
   const session = await auth();
   if (!session?.user) return NextResponse.redirect(new URL("/sign-in", request.nextUrl.origin));
 
-  // Parsed rather than passed through, even though `verifyConnectState` only
+  // Parsed rather than passed through, even though `parseConnectState` only
   // compares it: a segment that is not a provider we know cannot match any
   // cookie we minted, so refusing it here says what happened instead of
   // reporting a state mismatch that did not occur.
   const fromPath = GitProvider.safeParse((await params).gitProvider);
   if (!fromPath.success) return spent(connectionsWith(request, "unknown-provider"));
 
-  const intent = verifyConnectState({
+  const intent = parseConnectState({
     cookie: request.cookies.get(CONNECT_COOKIE)?.value,
     state: request.nextUrl.searchParams.get("state"),
     gitProvider: fromPath.data,

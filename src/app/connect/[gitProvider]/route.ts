@@ -6,9 +6,9 @@ import { callbackUrl, connectionsWith } from "@/app/connect/redirects";
 import { CONNECT_SCOPES, endpoints, toGitProviderClient } from "@/git-provider/config";
 import { DEFAULT_GIT_PROVIDER_HOST, GitProvider, GitProviderHost } from "@/git-provider/identity";
 import {
+  buildConnectState,
   CONNECT_COOKIE,
   CONNECT_STATE_MAX_AGE_SECONDS,
-  mintConnectState,
 } from "@/git-provider/storage/connect-state";
 import { auth } from "@/shared/infra/auth";
 import { env } from "@/shared/infra/env";
@@ -49,7 +49,7 @@ export async function GET(
   // arriving here means a hand-typed URL rather than a user going wrong.
   if (!client) return connectionsWith(request, "unknown-provider");
 
-  const { nonce, cookie } = mintConnectState(
+  const { nonce, cookie } = buildConnectState(
     { gitProvider: gitProvider.data, host: host.data },
     randomUUID(),
     // Non-null: `auth.config.ts` throws at import when it is missing, and both

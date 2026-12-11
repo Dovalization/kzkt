@@ -75,7 +75,7 @@ export interface MintedConnectState {
  * function pure and therefore testable against a state a test can name. The
  * route supplies `randomUUID()`; nothing else should supply anything else.
  */
-export const mintConnectState = (
+export const buildConnectState = (
   intent: ConnectIntent,
   nonce: string,
   secret: string,
@@ -96,7 +96,7 @@ export const mintConnectState = (
  * callback cannot be replayed onto a different provider's route with a state
  * minted for this one.
  */
-export const verifyConnectState = ({
+export const parseConnectState = ({
   cookie,
   state,
   gitProvider,
