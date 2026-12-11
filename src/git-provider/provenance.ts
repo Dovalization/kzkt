@@ -40,7 +40,7 @@ export const WRITER_NAME = "kzkt";
  * upgrade, and calling it foreign would put a banner on every file in a
  * repository that had been touched by a previous release.
  */
-export const foreignWriter = (writtenBy: string | undefined): string | undefined => {
+export const getForeignWriter = (writtenBy: string | undefined): string | undefined => {
   if (writtenBy === undefined) return undefined;
 
   const tool = writtenBy.split("@")[0];
@@ -57,4 +57,4 @@ export const foreignWriter = (writtenBy: string | undefined): string | undefined
  * file is unusual" has told nobody which.
  */
 export const isNoteworthy = (provenance: Provenance): boolean =>
-  foreignWriter(provenance.writtenBy) !== undefined || provenance.migratedFrom !== undefined;
+  getForeignWriter(provenance.writtenBy) !== undefined || provenance.migratedFrom !== undefined;

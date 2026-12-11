@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { installUrl, toCapability } from "@/git-provider/install";
-import { foreignWriter, isNoteworthy } from "@/git-provider/provenance";
+import { getForeignWriter, isNoteworthy } from "@/git-provider/provenance";
 import { isRateLimited, retryAfterMs, toBudget } from "@/git-provider/rate-limit";
 import {
   ProjectPath,
@@ -199,14 +199,14 @@ describe("what a file says about where it came from", () => {
     // A version is not a different tool. `kzkt@1.3.0` writing a file this build
     // reads is an upgrade, and marking it would put a banner on every file in a
     // repository that a previous release had touched.
-    expect(foreignWriter("kzkt@1.3.0")).toBeUndefined();
-    expect(foreignWriter("kzkt")).toBeUndefined();
+    expect(getForeignWriter("kzkt@1.3.0")).toBeUndefined();
+    expect(getForeignWriter("kzkt")).toBeUndefined();
   });
 
   it("names another tool, rather than only flagging one", () => {
     // Which tool is the question a user actually has: it decides whether to
     // trust the file's conformance to FORMAT.
-    expect(foreignWriter("some-other-tool@2.0.0")).toBe("some-other-tool@2.0.0");
+    expect(getForeignWriter("some-other-tool@2.0.0")).toBe("some-other-tool@2.0.0");
     expect(isNoteworthy({ writtenBy: "some-other-tool@2.0.0", migratedFrom: undefined })).toBe(
       true,
     );

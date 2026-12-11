@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui/badge";
-import { foreignWriter, isNoteworthy } from "@/git-provider/provenance";
+import { getForeignWriter, isNoteworthy } from "@/git-provider/provenance";
 
 import type { Provenance } from "@/git-provider/provenance";
 
@@ -39,7 +39,7 @@ interface ProvenanceNoteProps {
 export function ProvenanceNote({ provenance }: ProvenanceNoteProps) {
   if (!isNoteworthy(provenance)) return null;
 
-  const writer = foreignWriter(provenance.writtenBy);
+  const writer = getForeignWriter(provenance.writtenBy);
 
   return (
     <span className="flex items-center gap-2">

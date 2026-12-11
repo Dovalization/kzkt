@@ -1442,9 +1442,6 @@
     "src/git-provider/propose.ts": {
       "proposalUrl": 1
     },
-    "src/git-provider/provenance.ts": {
-      "foreignWriter": 1
-    },
     "src/git-provider/rate-limit.ts": {
       "retryAfterMs": 1
     },
