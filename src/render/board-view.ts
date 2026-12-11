@@ -188,7 +188,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
    * Everything else drawn here is handed over by `board.tsx`; these two ease per
    * frame off a wall clock, so they are held beside the loop rather than in it.
    */
-  const portFocus = createDotFocus();
+  const dotFocusEase = createDotFocus();
   const growIcons = new Container();
   const growPool = new Map<string, PooledIcon>();
   world.addChild(
@@ -383,7 +383,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         : [],
     );
 
-    const eased = portFocus.step({
+    const eased = dotFocusEase.step({
       deltaMs: hoverDeltaMs,
       hoveredPort,
       toCandidates: toCandidates,
@@ -443,7 +443,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
             // The card whose dots are eased, and how far each has come.
             // `focusedSide` above decides WHICH dot; this hands the whole card
             // its four values, so the three receding recede on the same frame.
-            portFocus: eased.buildDotFocus(renderable.id),
+            dotFocus: eased.buildDotFocus(renderable.id),
             appearance,
           },
         ];
@@ -518,7 +518,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      */
     // The plus offers a click, so no plus is drawn while an end is held — not even on
     // a dot that is still fading back from an earlier hover.
-    const grown = loop.isHoldingEdgeEnd ? undefined : portFocus.grownSlot();
+    const grown = loop.isHoldingEdgeEnd ? undefined : dotFocusEase.grownSlot();
     const grownDot =
       grown && focusedNode !== undefined && loop.design
         ? toCandidates(focusedNode)[grown.slot]

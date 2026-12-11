@@ -271,7 +271,7 @@ export interface PortDots {
    * side, plus one for the new one — so "left" can be two dots, and keying by
    * side lit up both of them as though either would take the drop.
    */
-  portFocus: ReadonlyMap<number, number>;
+  dotFocus: ReadonlyMap<number, number>;
   /** How far the dots have faded IN, 0 to 1 — see `PORT_APPEAR_MS`. */
   appearance: number;
 }
@@ -299,7 +299,7 @@ export const renderPortDots = (
 ): void => {
   graphics.clear();
 
-  cards.forEach(({ position, candidates, portFocus, appearance }) => {
+  cards.forEach(({ position, candidates, dotFocus, appearance }) => {
     const scale = projector.getScaleAt(position);
     /*
      * How far ANY dot has come forward, which is what the others recede against.
@@ -309,12 +309,12 @@ export const renderPortDots = (
      * against its own focus would leave them arriving at the back one after
      * another.
      */
-    const attention = Math.max(0, ...candidates.map((_, index) => portFocus.get(index) ?? 0));
+    const attention = Math.max(0, ...candidates.map((_, index) => dotFocus.get(index) ?? 0));
     const arriving = easeOutCubic(appearance);
 
     candidates.forEach((candidate, index) => {
       const centre = projector.project(candidate.point);
-      const focus = portFocus.get(index) ?? 0;
+      const focus = dotFocus.get(index) ?? 0;
       const lerp = (from: number, to: number, at: number) => from + (to - from) * at;
 
       graphics
