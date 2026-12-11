@@ -258,7 +258,7 @@ no migration, for example `shedAbove` and `baseErrorRate`.
 | ------------------------------- | ---------------------------------- | ------------------------- |
 | `segments`                      | `requestClasses`                   | The workload and profiles |
 | `rpsPerReplica`                 | `replicaCapacityRps`               | A node's params           |
-| `queueDepth`                    | `queueCapacityCount`               | A node's params           |
+| `queueDepth`                    | `queueCapacity`                    | A node's params           |
 | `budget`                        | `budgetShare`                      | The retry of an edge      |
 | `openFraction`                  | `openShare`                        | A circuit breaker         |
 | `datastore.hot-partition`       | `datastore.hot-shard`              | A rule id                 |
