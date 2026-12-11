@@ -1,3 +1,4 @@
+import { findParamKeyFor } from "kzkt/registry/component";
 import { solve } from "kzkt/simulation/solver";
 import { getPoolWaitMeanMs } from "kzkt/simulation/solver/closed-network";
 import { isWaitEligible } from "kzkt/simulation/solver/edge";
@@ -21,7 +22,7 @@ import { getEdge, getNode } from "./lookup";
 
 import type { Design, Edge, NodeInstance } from "./design";
 import type { Command } from "./history";
-import type { ComponentDefinition, SolverField } from "kzkt/registry/component";
+import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Fix, NumericPredicate, Rule } from "kzkt/registry/rule";
 import type { Finding, FindingSubject, SolveInput, SolveResult } from "kzkt/simulation/output";
 import type { ResolvedCapacity } from "kzkt/simulation/solver/node";
@@ -279,22 +280,6 @@ interface CapacityFix {
   replicas: number;
   shard?: { paramKey: string; count: number };
 }
-
-/**
- * The param key that feeds a solver field on this component, or `undefined`.
- *
- * A `setParam` names a PARAM key, and `affects` is the only thing saying which
- * key feeds which solver field. A hardcoded `"shardCount"` is wrong for
- * `stream.log`, whose dial is `partitions`, and since `buildBaseline`
- * walks only declared keys it would write a param nobody reads — a fix that
- * reports success and changes nothing.
- */
-const findParamKeyFor = (
-  component: ComponentDefinition | undefined,
-  field: SolverField,
-): string | undefined =>
-  component?.params.find((spec) => spec.kind === "number" && (spec.affects ?? []).includes(field))
-    ?.key;
 
 /**
  * The smallest capacity that clears, in the shape every capacity-based fix here

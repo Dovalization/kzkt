@@ -1,5 +1,5 @@
 import { clamp } from "kzkt/clamp";
-import { SOLVER_FIELD_DOMAIN } from "kzkt/registry/component";
+import { findParamKeyFor, SOLVER_FIELD_DOMAIN } from "kzkt/registry/component";
 
 import { exp, pow } from "./correctly-rounded";
 import { findShallowBufferWaitRatio, getShallowBuffer, MAX_QUEUEING_SERVERS } from "./finite-queue";
@@ -907,14 +907,12 @@ export const hasMeasuredServiceTime = (
 ): boolean => {
   if (component?.baseline?.confidence?.serviceTimeMs?.tier === "benchmarked") return true;
 
-  const findParamKeyFor = (field: SolverField): string | undefined =>
-    component?.params?.find((param) => param.affects?.includes(field))?.key;
   const isMeasured = (key: string | undefined): boolean =>
     key !== undefined && node.provenance?.[key]?.source === "measured";
 
   return (
-    isMeasured(findParamKeyFor("serviceTimeP50Ms")) &&
-    isMeasured(findParamKeyFor("serviceTimeP99Ms"))
+    isMeasured(findParamKeyFor(component, "serviceTimeP50Ms")) &&
+    isMeasured(findParamKeyFor(component, "serviceTimeP99Ms"))
   );
 };
 
