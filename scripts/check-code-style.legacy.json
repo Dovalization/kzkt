@@ -397,14 +397,7 @@
       "refusalFor": 1
     },
     "packages/kzkt/src/cli/reporters.ts": {
-      "annotations": 1,
-      "at": 1,
-      "githubReport": 1,
-      "humanFinding": 1,
-      "humanReport": 1,
-      "lineNumber": 1,
-      "reportOnlyNote": 1,
-      "sarifReport": 1
+      "annotations": 1
     },
     "packages/kzkt/src/cli/solve-report.ts": {
       "bar": 1,

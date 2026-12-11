@@ -63,7 +63,7 @@ export interface Report {
  * was migrated — the positions described a file that no longer exists in that
  * form, and §8.4 drops them rather than carrying them approximately.
  */
-const lineNumber = (
+const getLineNumber = (
   subject: FindingSubject,
   positions: PositionMap | undefined,
 ): number | undefined =>
@@ -90,43 +90,46 @@ export const annotations = (
 
   if (finding.subjects.length === 0) return [{ ...shared, line: undefined }];
 
-  return finding.subjects.map((subject) => ({ ...shared, line: lineNumber(subject, positions) }));
+  return finding.subjects.map((subject) => ({
+    ...shared,
+    line: getLineNumber(subject, positions),
+  }));
 };
 
 /**
  * What a finding from a rule new in this version says after its message, in every format — so a
  * green build that reports a warning explains itself.
  */
-const reportOnlyNote = (report: Report, ruleId: string): string =>
+const formatReportOnlyNote = (report: Report, ruleId: string): string =>
   (report.reportOnly ?? []).includes(ruleId)
     ? ` — new in kzkt ${report.versions.engine}, reported and not blocking`
     : "";
 
 // ── human ──
 
-const at = (annotation: Annotation): string =>
+const formatPlace = (annotation: Annotation): string =>
   annotation.line === undefined ? annotation.file : `${annotation.file}:${annotation.line}`;
 
 /** The severity and the place on one line, the claim wrapped under it. */
-const humanFinding = (report: Report, annotation: Annotation, paint: Paint): string => {
+const formatHumanFinding = (report: Report, annotation: Annotation, paint: Paint): string => {
   const severity = annotation.severity.padEnd(5);
   const indent = " ".repeat(2 + severity.length + 2);
   const claim =
     `${annotation.message} ${paint(`(${annotation.ruleId})`, "dim")}` +
-    reportOnlyNote(report, annotation.ruleId) +
+    formatReportOnlyNote(report, annotation.ruleId) +
     (annotation.profile === undefined ? "" : ` [${annotation.profile}]`);
   return [
-    `  ${paint(severity, SEVERITY_TONE[annotation.severity])}  ${at(annotation)}`,
+    `  ${paint(severity, SEVERITY_TONE[annotation.severity])}  ${formatPlace(annotation)}`,
     wrap(claim, indent),
   ].join("\n");
 };
 
-export const humanReport = (report: Report, paint: Paint = plain): string => {
+export const formatHumanReport = (report: Report, paint: Paint = plain): string => {
   const lines = [
     ...report.rejected.map((each) =>
       wrap(`${paint(each.file, "red")}: ${each.reason}`, "  ", "    "),
     ),
-    ...report.annotations.map((each) => humanFinding(report, each, paint)),
+    ...report.annotations.map((each) => formatHumanFinding(report, each, paint)),
   ];
 
   const counted =
@@ -155,7 +158,7 @@ const GITHUB_LEVEL: Record<Severity, string> = {
 };
 
 /** `::error file=…,line=…::message` — what Actions turns into an annotation. */
-export const githubReport = (report: Report): string =>
+export const formatGithubReport = (report: Report): string =>
   [
     ...report.rejected.map((each) => `::error file=${each.file}::${each.reason}`),
     ...report.annotations.map((each) => {
@@ -166,7 +169,7 @@ export const githubReport = (report: Report): string =>
       ].join(",");
       const body =
         `${each.message} (${each.ruleId})` +
-        reportOnlyNote(report, each.ruleId) +
+        formatReportOnlyNote(report, each.ruleId) +
         (each.profile === undefined ? "" : ` [profile: ${each.profile}]`);
       // Actions treats a raw newline as the end of the command.
       return `::${GITHUB_LEVEL[each.severity]} ${where}::${body.replaceAll("\n", "%0A")}`;
@@ -187,7 +190,7 @@ const SARIF_LEVEL: Record<Severity, string> = {
  * what the spec wants for a file-level result — a `startLine: 0` would be
  * invalid and a `startLine: 1` would be a lie.
  */
-export const sarifReport = (report: Report): string => {
+export const formatSarifReport = (report: Report): string => {
   const ruleIds = [...new Set(report.annotations.map((each) => each.ruleId))].sort();
   const titleById = new Map(report.annotations.map((each) => [each.ruleId, each.title]));
 
@@ -228,7 +231,7 @@ export const sarifReport = (report: Report): string => {
             message: {
               text:
                 each.message +
-                reportOnlyNote(report, each.ruleId) +
+                formatReportOnlyNote(report, each.ruleId) +
                 (each.profile === undefined ? "" : ` [profile: ${each.profile}]`),
             },
             locations: [
@@ -256,9 +259,9 @@ export const formatReport = (
   format: ReportFormat,
   paint: Paint = plain,
 ): string => {
-  if (format === "sarif") return sarifReport(report);
-  if (format === "github") return githubReport(report);
-  return humanReport(report, paint);
+  if (format === "sarif") return formatSarifReport(report);
+  if (format === "github") return formatGithubReport(report);
+  return formatHumanReport(report, paint);
 };
 
 /** What the outcome of a whole run is, before a threshold is applied. */
