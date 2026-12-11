@@ -1,7 +1,7 @@
 "use client";
 import { useId, useState } from "react";
 
-import { copySegmentOnEdges, removeSegmentFromEdges } from "kzkt/design/segment-commands";
+import { planCopyRequestClass, planRemoveRequestClass } from "kzkt/design/segment-commands";
 import {
   readWriteSegmentsFrom,
   toSimpleWorkload,
@@ -153,7 +153,7 @@ export function WorkloadPanel() {
     commit({ ...workload, segments: workload.segments.filter((_, at) => at !== index) });
     if (!removed) return;
 
-    const removals = removeSegmentFromEdges(store.getState().design, removed.id);
+    const removals = planRemoveRequestClass(store.getState().design, removed.id);
     if (removals.length === 0) return;
     const label = `removed ${removed.label} from the edges`;
     store.getState().dispatch({ op: "batch", label, commands: removals }, label);
@@ -177,7 +177,7 @@ export function WorkloadPanel() {
     const first = workload.segments[0];
     if (!first) return;
     setCopiedFrom({ segmentId: id, label: first.label });
-    const copies = copySegmentOnEdges(store.getState().design, first.id, id);
+    const copies = planCopyRequestClass(store.getState().design, first.id, id);
     if (copies.length === 0) return;
     const copyLabel = `copied the edge settings of ${first.label} to ${label}`;
     store.getState().dispatch({ op: "batch", label: copyLabel, commands: copies }, copyLabel);

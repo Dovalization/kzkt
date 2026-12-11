@@ -1,5 +1,5 @@
 import { applyCommands } from "kzkt/design/commands";
-import { copySegmentOnEdges, removeSegmentFromEdges } from "kzkt/design/segment-commands";
+import { planCopyRequestClass, planRemoveRequestClass } from "kzkt/design/segment-commands";
 import { describe, expect, it } from "vitest";
 
 import type { Design, Edge } from "kzkt/design/design";
@@ -25,7 +25,7 @@ const design = (...edges: Edge[]): Design => ({
   edges,
 });
 
-const edgesAfter = (start: Design, commands: ReturnType<typeof copySegmentOnEdges>): Edge[] =>
+const edgesAfter = (start: Design, commands: ReturnType<typeof planCopyRequestClass>): Edge[] =>
   applyCommands(start, commands).design.edges;
 
 describe("a new class copies the first class's settings on each edge", () => {
@@ -39,7 +39,7 @@ describe("a new class copies the first class's settings on each edge", () => {
       }),
     );
 
-    expect(edgesAfter(start, copySegmentOnEdges(start, "checkout", "segment-1"))).toEqual([
+    expect(edgesAfter(start, planCopyRequestClass(start, "checkout", "segment-1"))).toEqual([
       edge("e", {
         carries: ["checkout", "segment-1"],
         fanout: { bySegment: { checkout: 3, status: 1, "segment-1": 3 }, default: 1 },
@@ -52,7 +52,7 @@ describe("a new class copies the first class's settings on each edge", () => {
   it("writes nothing where a value already holds for each class", () => {
     const start = design(edge("scalar", { fanout: 4, timeoutMs: 300 }), edge("open"));
 
-    expect(copySegmentOnEdges(start, "checkout", "segment-1")).toEqual([]);
+    expect(planCopyRequestClass(start, "checkout", "segment-1")).toEqual([]);
   });
 
   it("keeps the mark of an imported guess, because a copy states no figure", () => {
@@ -60,7 +60,7 @@ describe("a new class copies the first class's settings on each edge", () => {
     const start = design(edge("e", { fanout: { bySegment: { checkout: 2 } }, provenance }));
 
     expect(
-      edgesAfter(start, copySegmentOnEdges(start, "checkout", "segment-1"))[0]?.provenance,
+      edgesAfter(start, planCopyRequestClass(start, "checkout", "segment-1"))[0]?.provenance,
     ).toEqual(provenance);
   });
 
@@ -68,7 +68,7 @@ describe("a new class copies the first class's settings on each edge", () => {
     const start = design(
       edge("e", { carries: ["checkout"], fanout: { bySegment: { checkout: 3 } } }),
     );
-    const copied = applyCommands(start, copySegmentOnEdges(start, "checkout", "segment-1"));
+    const copied = applyCommands(start, planCopyRequestClass(start, "checkout", "segment-1"));
 
     expect(applyCommands(copied.design, [copied.inverse]).design).toEqual(start);
   });
@@ -83,12 +83,12 @@ describe("a removed class leaves each edge", () => {
       }),
     );
 
-    expect(edgesAfter(start, removeSegmentFromEdges(start, "status"))).toEqual([
+    expect(edgesAfter(start, planRemoveRequestClass(start, "status"))).toEqual([
       edge("e", { carries: ["checkout"], fanout: { bySegment: { checkout: 3 } } }),
     ]);
   });
 
   it("writes nothing to an edge that never named it", () => {
-    expect(removeSegmentFromEdges(design(edge("e", { fanout: 2 })), "status")).toEqual([]);
+    expect(planRemoveRequestClass(design(edge("e", { fanout: 2 })), "status")).toEqual([]);
   });
 });

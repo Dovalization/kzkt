@@ -441,9 +441,6 @@
       "reachableWorkloads": 1,
       "skippedUnread": 1
     },
-    "packages/kzkt/src/design/segment-commands.ts": {
-      "asCommand": 1
-    },
     "packages/kzkt/src/primitives.ts": {
       "bySegment": 1
     },

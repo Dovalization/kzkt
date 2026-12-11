@@ -47,14 +47,14 @@ const withEntryRemoved = <Value>(
  * A patch that copies a class's settings keeps the edge's provenance: a copy is not a figure
  * that the user stated, so it must not clear the mark of an imported guess.
  */
-const asCommand = (edge: Edge, patch: EdgePatch): Command[] => {
+const buildPatchCommands = (edge: Edge, patch: EdgePatch): Command[] => {
   if (Object.keys(patch).length === 0) return [];
   const kept = edge.provenance === undefined ? patch : { ...patch, provenance: edge.provenance };
   return [{ op: "patchEdge", edgeId: edge.id, patch: kept }];
 };
 
 /** The patch of each `bySegment` field that `change` changes. */
-const patchEachField = (edge: Edge, change: FieldChange): EdgePatch => {
+const buildEachFieldPatch = (edge: Edge, change: FieldChange): EdgePatch => {
   const fanout = change(edge.fanout);
   const share = change(edge.share);
   const timeoutMs = change(edge.timeoutMs);
@@ -68,28 +68,28 @@ const patchEachField = (edge: Edge, change: FieldChange): EdgePatch => {
 };
 
 /** Gives `toSegmentId` the settings that `fromSegmentId` has on each edge. */
-export const copySegmentOnEdges = (
+export const planCopyRequestClass = (
   design: Design,
   fromSegmentId: string,
   toSegmentId: string,
 ): Command[] =>
   design.edges.flatMap((edge) => {
-    const fields = patchEachField(edge, (value) =>
+    const fields = buildEachFieldPatch(edge, (value) =>
       withEntryCopied(value, fromSegmentId, toSegmentId),
     );
     const isCarried =
       edge.carries?.includes(fromSegmentId) === true && !edge.carries.includes(toSegmentId);
     const carries = isCarried ? { carries: [...(edge.carries ?? []), toSegmentId] } : {};
-    return asCommand(edge, { ...fields, ...carries });
+    return buildPatchCommands(edge, { ...fields, ...carries });
   });
 
 /** Takes `segmentId` out of each edge, so no edge names a class that the workload lost. */
-export const removeSegmentFromEdges = (design: Design, segmentId: string): Command[] =>
+export const planRemoveRequestClass = (design: Design, segmentId: string): Command[] =>
   design.edges.flatMap((edge) => {
-    const fields = patchEachField(edge, (value) => withEntryRemoved(value, segmentId));
+    const fields = buildEachFieldPatch(edge, (value) => withEntryRemoved(value, segmentId));
     const isCarried = edge.carries?.includes(segmentId) === true;
     const carries = isCarried
       ? { carries: (edge.carries ?? []).filter((id) => id !== segmentId) }
       : {};
-    return asCommand(edge, { ...fields, ...carries });
+    return buildPatchCommands(edge, { ...fields, ...carries });
   });
