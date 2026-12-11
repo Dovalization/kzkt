@@ -268,7 +268,7 @@ const toEvenlyDistributedUtilisation = (capacity: Capacity, offeredRps: number):
  * unweighted mean would let a trickle of failing batch traffic read as though
  * the whole node were failing.
  */
-const offeredWeightedFailure = (
+const getWeightedErrorRate = (
   settled: SettledNode,
   errorShareByRequestClass: SegmentRates,
 ): number => {
@@ -541,7 +541,7 @@ export const toNodeState = (
     latencyMs,
     latencyP50Ms,
     ...(latencySplit ? { latencyBreakdownMs: latencySplit } : {}),
-    errorRate: offeredWeightedFailure(settled, errorShareByRequestClass),
+    errorRate: getWeightedErrorRate(settled, errorShareByRequestClass),
     errorBreakdown: offeredWeightedBreakdown(settled, failureBreakdownBySegment),
     status: toStatus(settled, isPoolBound),
     // On the archetype, not on the number being non-zero: a cache configured to miss
