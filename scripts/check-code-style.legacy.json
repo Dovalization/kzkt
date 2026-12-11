@@ -396,12 +396,6 @@
       "findingsAt": 1,
       "refusalFor": 1
     },
-    "packages/kzkt/src/cli/main.ts": {
-      "candidatePaths": 1,
-      "configKeys": 1,
-      "designSources": 1,
-      "sourcesUnder": 1
-    },
     "packages/kzkt/src/cli/reporters.ts": {
       "annotations": 1,
       "at": 1,

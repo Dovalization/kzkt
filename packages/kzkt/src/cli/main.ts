@@ -118,13 +118,13 @@ const parseArgs = (argv: readonly string[]): Args => {
 const IGNORED_DIRECTORIES = new Set(["node_modules", ".git", ".next", "dist", "build"]);
 
 /** Every `*.design.yaml` under a root, as paths relative to it. */
-const candidatePaths = (root: string, within = ""): string[] => {
+const readCandidatePaths = (root: string, within = ""): string[] => {
   const here = join(root, within);
   return readdirSync(here, { withFileTypes: true }).flatMap((entry) => {
     if (entry.isDirectory()) {
       return IGNORED_DIRECTORIES.has(entry.name)
         ? []
-        : candidatePaths(root, join(within, entry.name));
+        : readCandidatePaths(root, join(within, entry.name));
     }
     return isDesignPath(entry.name) ? [join(within, entry.name)] : [];
   });
@@ -138,8 +138,8 @@ const readIfPresent = (path: string): string | undefined => {
   }
 };
 
-const sourcesUnder = (root: string): DesignSource[] => {
-  const candidates = candidatePaths(root).map((path) => ({
+const readSourcesUnder = (root: string): DesignSource[] => {
+  const candidates = readCandidatePaths(root).map((path) => ({
     path,
     text: readFileSync(join(root, path), "utf8"),
   }));
@@ -155,13 +155,13 @@ const sourcesUnder = (root: string): DesignSource[] => {
  * CI step actually writes, and refusing the second would make the tool awkward
  * in exactly the case somebody is debugging one file.
  */
-const designSources = (root: string, paths: readonly string[]): DesignSource[] => {
-  if (paths.length === 0) return sourcesUnder(root);
+const readDesignSources = (root: string, paths: readonly string[]): DesignSource[] => {
+  if (paths.length === 0) return readSourcesUnder(root);
 
   return paths.flatMap((each) => {
     const absolute = resolve(root, each);
     if (statSync(absolute).isDirectory()) {
-      return sourcesUnder(absolute).map((source) => ({
+      return readSourcesUnder(absolute).map((source) => ({
         ...source,
         design: {
           ...source.design,
@@ -179,7 +179,7 @@ const designSources = (root: string, paths: readonly string[]): DesignSource[] =
 };
 
 /** Every key this build reads, so a refusal can name the alternatives. */
-const configKeys = (): string => Object.keys(CliConfig.shape).sort().join("`, `");
+const formatConfigKeys = (): string => Object.keys(CliConfig.shape).sort().join("`, `");
 
 const loadConfig = (root: string): CliConfig => {
   const text = readIfPresent(join(root, CONFIG_FILE));
@@ -200,7 +200,7 @@ const loadConfig = (root: string): CliConfig => {
   if (unknown.length > 0) {
     throw new UsageError(
       `${CONFIG_FILE} sets \`${unknown.join("`, `")}\`, which this build does not read. ` +
-        `It reads \`${configKeys()}\` — an unknown key is a typo, or one that needs a newer kzkt.`,
+        `It reads \`${formatConfigKeys()}\` — an unknown key is a typo, or one that needs a newer kzkt.`,
     );
   }
 
@@ -258,7 +258,7 @@ const runCheck = (
     );
   }
 
-  const sources = designSources(root, args.paths);
+  const sources = readDesignSources(root, args.paths);
   const positions = new Map<string, PositionMap | undefined>();
 
   const outcomes = sources.map((source) => {
@@ -344,7 +344,7 @@ const runDiff = (root: string, args: Args, write: (text: string) => void, paint:
   // designs under `kzkt` with the ones at the same places over there".
   write(
     formatDiff(
-      diffDesigns(designSources(base, paths), designSources(root, paths), options),
+      diffDesigns(readDesignSources(base, paths), readDesignSources(root, paths), options),
       format,
       paint,
     ),
@@ -366,7 +366,7 @@ const runSolve = (
   write: (text: string) => void,
   paint: Paint,
 ): number => {
-  const sources = designSources(root, args.paths);
+  const sources = readDesignSources(root, args.paths);
   if (sources.length === 0) {
     write("No designs found.\n");
     return OK;
@@ -411,7 +411,7 @@ const withoutStrayRoutes = (design: Design): Design => {
 
 const runFmt = (root: string, args: Args, write: (text: string) => void): number => {
   const isCheckOnly = args.flags.get("check") === true || args.flags.get("check") === "true";
-  const sources = designSources(root, args.paths);
+  const sources = readDesignSources(root, args.paths);
   const changed: string[] = [];
 
   sources.forEach((source) => {
