@@ -1,3 +1,4 @@
+import { withoutRoutes } from "kzkt/design/edge-commands";
 import { claimsToBeADesign, discoverDesigns, isDesignPath } from "kzkt/design/format/discover";
 import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { FormatError } from "kzkt/design/format/errors";
@@ -399,14 +400,8 @@ const runSolve = (
  */
 const withoutStrayRoutes = (design: Design): Design => {
   const edgeIds = new Set(design.edges.map((edge) => edge.id));
-  const routes = Object.fromEntries(
-    Object.entries(design.routes ?? {}).filter(([edgeId]) => edgeIds.has(edgeId)),
-  );
-  if (Object.keys(routes).length > 0) return { ...design, routes };
-
-  const designWithoutRoutes = { ...design };
-  delete designWithoutRoutes.routes;
-  return designWithoutRoutes;
+  const strayEdgeIds = Object.keys(design.routes ?? {}).filter((edgeId) => !edgeIds.has(edgeId));
+  return withoutRoutes(design, new Set(strayEdgeIds));
 };
 
 const runFmt = (root: string, args: Args, write: (text: string) => void): number => {
