@@ -79,7 +79,7 @@ export interface DiffResult {
 }
 
 /** The workload as `compareSolves` treats it: an input, compared as declared. */
-const sameWorkload = (before: unknown, after: unknown): boolean =>
+const isSameWorkload = (before: unknown, after: unknown): boolean =>
   JSON.stringify(before) === JSON.stringify(after);
 
 /**
@@ -125,7 +125,7 @@ export const diffDesigns = (
           kind: "moved",
           path,
           comparison,
-          workloadChanged: !sameWorkload(previous.workload, after.workload),
+          workloadChanged: !isSameWorkload(previous.workload, after.workload),
         };
   });
 

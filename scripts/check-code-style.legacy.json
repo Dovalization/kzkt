@@ -396,9 +396,6 @@
       "findingsAt": 1,
       "refusalFor": 1
     },
-    "packages/kzkt/src/cli/diff.ts": {
-      "sameWorkload": 1
-    },
     "packages/kzkt/src/cli/explain.ts": {
       "heading": 1,
       "line": 1,
