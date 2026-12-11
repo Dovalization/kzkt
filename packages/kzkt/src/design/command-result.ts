@@ -55,5 +55,5 @@ export const requireGroup = (design: Design, op: Command["op"], groupId: string)
  * back to `fallbackPosition(index)` for an unpositioned node. An inverse that
  * restored presence without position would reshuffle the board.
  */
-export const insertedAt = <T>(items: readonly T[], item: T, index: number | undefined): T[] =>
+export const withInserted = <T>(items: readonly T[], item: T, index: number | undefined): T[] =>
   index === undefined ? [...items, item] : [...items.slice(0, index), item, ...items.slice(index)];

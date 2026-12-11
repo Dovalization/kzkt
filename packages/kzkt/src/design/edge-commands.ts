@@ -2,9 +2,9 @@ import {
   CommandError,
   type CommandResult,
   type CommandWithOp,
-  insertedAt,
   requireEdge,
   requireNode,
+  withInserted,
 } from "./command-result";
 import { type Design, Edge, type EdgePatch, type EdgeRoute } from "./design";
 import { dirtySet, edgeDirty } from "./dirty-set";
@@ -37,7 +37,7 @@ export const addEdge = (design: Design, command: CommandWithOp<"addEdge">): Comm
   requireNode(design, "addEdge", command.edge.to.node);
 
   return {
-    design: { ...design, edges: insertedAt(design.edges, command.edge, command.index) },
+    design: { ...design, edges: withInserted(design.edges, command.edge, command.index) },
     dirty: edgeDirty(command.edge),
     inverse: { op: "removeEdge", edgeId: command.edge.id },
   };

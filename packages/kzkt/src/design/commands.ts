@@ -2,9 +2,9 @@ import {
   CommandError,
   type CommandResult,
   type CommandWithOp,
-  insertedAt,
   requireGroup,
   requireNode,
+  withInserted,
 } from "./command-result";
 import { type DirtySet, dirtySet, emptyDirty, mergeDirty } from "./dirty-set";
 import {
@@ -68,7 +68,7 @@ const addNode = (design: Design, command: CommandWithOp<"addNode">): CommandResu
 
   const withNode: Design = {
     ...design,
-    nodes: insertedAt(design.nodes, command.node, command.index),
+    nodes: withInserted(design.nodes, command.node, command.index),
   };
 
   return {
@@ -460,7 +460,7 @@ const setGroup = (design: Design, command: CommandWithOp<"setGroup">): CommandRe
       ...design,
       groups: existing
         ? groups.map((candidate) => (candidate.id === group.id ? group : candidate))
-        : insertedAt(groups, group, command.index),
+        : withInserted(groups, group, command.index),
     },
     dirty: dirtySet({
       nodes: new Set(moved.filter(isNode)),
