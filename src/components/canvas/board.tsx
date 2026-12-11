@@ -14,12 +14,12 @@ import { resolveEdgeAnchors } from "@/board/edge-anchors";
 import { edgePath, flowThrough } from "@/board/edge-geometry";
 import { edgeMarkList } from "@/board/edge-marks";
 import {
-  designWithPendingEnd,
-  landingUnder,
+  findLandingUnder,
+  getPreviewRoute,
   PENDING_EDGE,
   PENDING_TARGET,
   type PendingEnd,
-  previewRoute,
+  withPendingEnd,
 } from "@/board/edge-preview";
 import { candidateAnchors } from "@/board/edge-slots";
 import { carriedDesign, carriedTo } from "@/board/interaction/carry-nodes";
@@ -229,7 +229,14 @@ const aimedAt = (
   const world = projector.unprojectGround(toScreen);
   if (!world) return undefined;
 
-  const landing = landingUnder(world, design, components, projector, candidateNode, pending.edgeId);
+  const landing = findLandingUnder(
+    world,
+    design,
+    components,
+    projector,
+    candidateNode,
+    pending.edgeId,
+  );
   /*
    * Over open board there is no route to preview and no side to arrive by — but
    * the SOURCE still re-spaces, because the edge being pulled is one more edge
@@ -239,7 +246,7 @@ const aimedAt = (
   if (!landing)
     return {
       toWorld: world,
-      provisional: designWithPendingEnd(design, components, pending),
+      provisional: withPendingEnd(design, components, pending),
       phantom: world,
     };
 
@@ -253,7 +260,7 @@ const aimedAt = (
       ...(landing.slot === undefined ? {} : { slot: landing.slot }),
     },
   };
-  const path = previewRoute(design, components, landed);
+  const path = getPreviewRoute(design, components, landed);
   const arrival = pending.end === "to" ? path?.at(-1) : path?.[0];
 
   return {
@@ -262,7 +269,7 @@ const aimedAt = (
     ...(path ? { path } : {}),
     // The board draws from this while it exists, so every edge on the two cards
     // either side of the drag moves to the slot the release will give it.
-    ...(path ? { provisional: designWithPendingEnd(design, components, landed) } : {}),
+    ...(path ? { provisional: withPendingEnd(design, components, landed) } : {}),
   };
 };
 
@@ -359,7 +366,7 @@ const aimingState = (
    * The provisional design already knows: it is the one the source re-spaced
    * IN, and the pending edge is an ordinary claim there. Asking it is what
    * keeps the line, the dots and the re-spaced neighbours one answer — and it
-   * is the same reason `landingUnder` stopped doing its own walk.
+   * is the same reason `findLandingUnder` stopped doing its own walk.
    */
   const provisional = "provisional" in from ? (from.provisional as Design | undefined) : undefined;
   const pulled = provisional

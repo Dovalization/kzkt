@@ -2,7 +2,7 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
-import { designWithPendingEnd, landingUnder, PENDING_TARGET } from "@/board/edge-preview";
+import { findLandingUnder, PENDING_TARGET, withPendingEnd } from "@/board/edge-preview";
 import { candidateAnchors, candidateNodeAt, candidateSlots, pinnedPorts } from "@/board/edge-slots";
 import { GRID_STEP } from "@/board/grid";
 import { resolvePositions } from "@/board/layout";
@@ -26,7 +26,7 @@ import type { Design } from "kzkt/design/design";
  * Never on WHICH card, which is the only reason it was survivable rather than
  * obviously broken — the line never pointed at one node and landed on another.
  *
- * `landingUnder` calls `pickAt` now, so agreement is by construction and this
+ * `findLandingUnder` calls `pickAt` now, so agreement is by construction and this
  * fixes it there. It is a grid rather than a handful of points because the defect
  * was a difference in REACH: any single position either lands in the gap or
  * does not, and picking one by hand is picking the answer.
@@ -148,7 +148,7 @@ describe("the line's target and the drop's target", () => {
   it("differs from the anchors-only walk it replaced, which is why it replaced it", () => {
     /*
      * The witness for the change. If this ever stops differing, the two sets have
-     * converged and `landingUnder` doing its own walk would have been harmless —
+     * converged and `findLandingUnder` doing its own walk would have been harmless —
      * at which point this file is measuring nothing and should say so.
      */
     const disagreements = grid().filter((world) => byAnchorsOnly(world) !== target(world));
@@ -217,7 +217,7 @@ describe("the dots on the card being aimed at", () => {
      * produced — and it is containment now, because the card offers ports the drop did
      * not happen to take.
      */
-    const provisional = designWithPendingEnd(receiving, REGISTRY, landed);
+    const provisional = withPendingEnd(receiving, REGISTRY, landed);
     const arriving = [...resolveEdgeAnchors(provisional, lookupIn(provisional)).values()]
       .filter((attachment) => attachment.toSide === "left")
       .map((attachment) => attachment.to.y);
@@ -237,17 +237,17 @@ describe("the dots on the card being aimed at", () => {
      * which is what the witness was there to catch and what now cannot happen.
      */
     expect(leftSlots(receiving)).toHaveLength(5);
-    expect(leftSlots(designWithPendingEnd(receiving, REGISTRY, landed))).toHaveLength(5);
+    expect(leftSlots(withPendingEnd(receiving, REGISTRY, landed))).toHaveLength(5);
   });
 
   it("routes the preview to every dot the release resolves", () => {
     /*
      * The preview's own resolver, called rather than reimplemented.
      *
-     * `landingUnder` passed a showing naming no candidate node, and once one card
+     * `findLandingUnder` passed a showing naming no candidate node, and once one card
      * decides — `BoardShowing.candidateNode` — a showing that names none offers
      * no dots on ANY card. So it resolved a card's face on every dot the board
-     * drew, `previewRoute` never ran, and no drag anywhere showed an attached
+     * drew, `getPreviewRoute` never ran, and no drag anywhere showed an attached
      * line for seven commits. The test below could not see it: it builds its own
      * showing and hands over the candidate the caller was not handing over.
      */
@@ -256,7 +256,7 @@ describe("the dots on the card being aimed at", () => {
     candidateSlots(lookupIn(receiving), "queue").forEach((dot) => {
       const held = candidateNodeAt(positions, dot.point, projector, undefined);
 
-      expect(landingUnder(dot.point, receiving, REGISTRY, projector, held)).toMatchObject({
+      expect(findLandingUnder(dot.point, receiving, REGISTRY, projector, held)).toMatchObject({
         node: "queue",
         side: dot.side,
       });
@@ -268,7 +268,7 @@ describe("the dots on the card being aimed at", () => {
     // the dots are drawn, and not one of them resolves to a port.
     candidateSlots(lookupIn(receiving), "queue").forEach((dot) => {
       expect(
-        landingUnder(dot.point, receiving, REGISTRY, projector, undefined)?.side,
+        findLandingUnder(dot.point, receiving, REGISTRY, projector, undefined)?.side,
       ).toBeUndefined();
     });
   });
@@ -284,7 +284,9 @@ describe("the dots on the card being aimed at", () => {
     if (!centre) throw new Error("the fixture has no queue");
     const held = candidateNodeAt(positions, centre, projector, undefined);
 
-    expect(landingUnder(centre, receiving, REGISTRY, projector, held)).toEqual({ node: "queue" });
+    expect(findLandingUnder(centre, receiving, REGISTRY, projector, held)).toEqual({
+      node: "queue",
+    });
   });
 
   it("resolves a drop on every dot it draws to that dot, side and all", () => {
@@ -398,7 +400,7 @@ describe("the card a drag started from", () => {
     layout: { client: { x: 0, y: 0 }, lb: { x: 500, y: 120 }, cdn: { x: 500, y: -120 } },
   };
 
-  const dragging = designWithPendingEnd(pulling, REGISTRY, {
+  const dragging = withPendingEnd(pulling, REGISTRY, {
     edgeId: undefined,
     end: "to",
     anchor: { node: "client", port: "calls" },

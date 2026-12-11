@@ -81,7 +81,7 @@ export interface PendingEnd {
  * comes back untouched: a preview that could change the document it previews is
  * one nobody can trust.
  */
-export const designWithPendingEnd = (
+export const withPendingEnd = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   pending: PendingEnd,
@@ -147,7 +147,7 @@ export const designWithPendingEnd = (
   };
 };
 
-export const previewRoute = (
+export const getPreviewRoute = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   pending: PendingEnd,
@@ -157,7 +157,7 @@ export const previewRoute = (
   // target to compare, and no route to draw either — the elbow takes over.
   if (!pending.onto || pending.onto.node === pending.anchor.node) return undefined;
 
-  const provisional = designWithPendingEnd(design, components, pending);
+  const provisional = withPendingEnd(design, components, pending);
   const id = pending.edgeId ?? PENDING_EDGE;
   const attachment = documentEdgeAnchors(provisional, components).get(id);
 
@@ -195,7 +195,7 @@ export const previewRoute = (
  * keeps one card's ports while the pointer wanders, and the preview would
  * disagree with the release exactly at the margins the hysteresis exists for.
  */
-export const landingUnder = (
+export const findLandingUnder = (
   world: Point,
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,

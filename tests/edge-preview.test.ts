@@ -2,7 +2,7 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
-import { designWithPendingEnd, PENDING_EDGE, previewRoute } from "@/board/edge-preview";
+import { getPreviewRoute, PENDING_EDGE, withPendingEnd } from "@/board/edge-preview";
 import { resolvePositions } from "@/board/layout";
 import { nodeBounds } from "@/board/node-geometry";
 import { getRouteAfterRelease, getRouteForNewEdge } from "@/board/release-route";
@@ -55,7 +55,7 @@ const lookupIn = (document: Design): EndpointLookup => {
 
 /** A new edge from `b`, offered at the sink's left — the side `a` already uses. */
 const ontoOccupiedSide = (document: Design) =>
-  previewRoute(document, REGISTRY, {
+  getPreviewRoute(document, REGISTRY, {
     edgeId: undefined,
     end: "to",
     anchor: { node: "b", port: undefined },
@@ -94,7 +94,7 @@ describe("previewing where a pending edge would land", () => {
     const document = design();
 
     expect(
-      previewRoute(document, REGISTRY, {
+      getPreviewRoute(document, REGISTRY, {
         edgeId: "a-sink",
         end: "to",
         anchor: { node: "a", port: undefined },
@@ -117,11 +117,11 @@ describe("previewing where a pending edge would land", () => {
 /**
  * The preview and the release are one answer.
  *
- * Both came from `designWithPendingEnd` fixing the anchored end at the side the drag
+ * Both came from `withPendingEnd` fixing the anchored end at the side the drag
  * started from, which the release never did. A new edge pulled from a card's TOP dot was
  * previewed leaving by the top and landed leaving by the facing side; and picking up one
  * end re-derived the OTHER end's port for the whole drag. P2 and P10 in
- * `scope-edge-model.md`; the route comes from `routeAfterRelease` now, on both paths.
+ * `scope-edge-model.md`; the route comes from `getRouteAfterRelease` now, on both paths.
  */
 describe("what the preview shows is what the release writes", () => {
   const sideBySide = (): Design => ({
@@ -139,7 +139,7 @@ describe("what the preview shows is what the release writes", () => {
   it("leaves a new edge by the facing side whichever dot it was pulled from", () => {
     // The pull came from `a`'s top dot; `b` is to the right, so the line leaves by the right.
     const document = sideBySide();
-    const provisional = designWithPendingEnd(document, REGISTRY, {
+    const provisional = withPendingEnd(document, REGISTRY, {
       edgeId: undefined,
       end: "to",
       anchor: { node: "a", port: undefined },
@@ -152,7 +152,7 @@ describe("what the preview shows is what the release writes", () => {
   it("previews a new edge dropped on a face as the route the release writes", () => {
     // A face names no side, so the board chooses, and the preview asks the same function.
     const document = sideBySide();
-    const provisional = designWithPendingEnd(document, REGISTRY, {
+    const provisional = withPendingEnd(document, REGISTRY, {
       edgeId: undefined,
       end: "to",
       anchor: { node: "a", port: undefined },
@@ -183,7 +183,7 @@ describe("what the preview shows is what the release writes", () => {
       edges: [edge],
       routes: { e: { from: { side: "right" }, to: { side: "left" } } },
     };
-    const provisional = designWithPendingEnd(document, REGISTRY, {
+    const provisional = withPendingEnd(document, REGISTRY, {
       edgeId: "e",
       end: "to",
       anchor: { node: "a", port: undefined },
@@ -205,7 +205,7 @@ describe("what the preview shows is what the release writes", () => {
       edges: [{ id: "e", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 }],
       routes: { e: { from: { side: "right", slot: 0 }, to: { side: "left" } } },
     };
-    const provisional = designWithPendingEnd(document, REGISTRY, {
+    const provisional = withPendingEnd(document, REGISTRY, {
       edgeId: "e",
       end: "to",
       anchor: { node: "a", port: undefined },

@@ -444,10 +444,6 @@
       "flowKinds": 1,
       "flowTracks": 1
     },
-    "src/board/edge-preview.ts": {
-      "designWithPendingEnd": 1,
-      "landingUnder": 1
-    },
     "src/board/edge-slots.ts": {
       "candidateAnchors": 1,
       "candidateNodeAt": 1,
@@ -1111,7 +1107,7 @@
       "buildEdgeDeclarationRows": 1
     },
     "src/board/edge-preview.ts": {
-      "designWithPendingEnd": 1
+      "withPendingEnd": 1
     },
     "src/board/interaction/drag-nodes.ts": {
       "movedAsOne": 1

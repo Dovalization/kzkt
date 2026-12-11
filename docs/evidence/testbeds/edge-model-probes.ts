@@ -14,7 +14,7 @@
 // in a re-point preview.
 import { applyCommand, applyCommands } from "kzkt/design/commands";
 import { resolveEdgeAnchors } from "@/board/edge-anchors";
-import { designWithPendingEnd, PENDING_EDGE } from "@/board/edge-preview";
+import { withPendingEnd, PENDING_EDGE } from "@/board/edge-preview";
 import { edgePath } from "@/board/edge-geometry";
 import { alignedSlots } from "@/board/side-geometry";
 import { resolvePositions } from "@/board/layout";
@@ -79,7 +79,7 @@ console.log("\n== P2. preview vs release: new edge pulled from a NON-facing side
     layout: { a: { x: 0, y: 0 }, b: { x: 400, y: 0 } },
   });
   // Pull from a's TOP dot, drop on b's face.
-  const pending = designWithPendingEnd(d, components, {
+  const pending = withPendingEnd(d, components, {
     edgeId: undefined,
     end: "to",
     anchor: { node: "a", port: "http" },
@@ -259,7 +259,7 @@ console.log("\n== P10. re-pointing an end: does the PREVIEW move the far end's p
     routes: { e: { from: { side: "right", slot: 0 }, to: { side: "left" } } },
   });
   const doc = anchors(d).get("e")!;
-  const pending = designWithPendingEnd(d, components, {
+  const pending = withPendingEnd(d, components, {
     edgeId: "e",
     end: "to",
     anchor: { node: "a", port: undefined },
