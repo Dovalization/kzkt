@@ -130,13 +130,13 @@ export const createEdgeRelease = ({
     // connection.
     const targetNode = getHitNodeId(target);
     if (targetNode !== undefined && targetNode !== gesture.fromNode) {
-      const anchor = target?.kind === "port" ? target : undefined;
+      const landingPort = target?.kind === "port" ? target : undefined;
       interaction.getState().setGesture({ kind: "idle" });
       connect(gesture, {
         node: targetNode,
-        port: anchor?.portName,
-        side: anchor?.side,
-        slot: anchor?.slot,
+        port: landingPort?.portName,
+        side: landingPort?.side,
+        slot: landingPort?.slot,
       });
       return;
     }

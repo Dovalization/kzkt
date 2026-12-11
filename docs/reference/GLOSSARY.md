@@ -701,7 +701,6 @@ The column "Plan" has the meaning that it has in the Registry section.
 | "fixed the edge", the undo label                                                            | "moved an edge end"                                                   | 7    |
 | "dissolved", the undo label                                                                 | "ungrouped"                                                           | 7    |
 | "shedAbove", in the text of the status "shedding"                                           | "shed threshold"                                                      | 7    |
-| "anchor", for the port that a release lands on in `viewport-controls.ts`                    | `landingPort`                                                         | 8    |
 | the file `edge-anchors.ts`                                                                  | `edge-attachments.ts`                                                 | 8    |
 | `findApproachedDot`, `findNearestCandidate`                                                 | `findApproachedPort`, `findNearestCandidatePort`                      | 8    |
 | `isFixed`                                                                                   | `isPinned`                                                            | 8    |
