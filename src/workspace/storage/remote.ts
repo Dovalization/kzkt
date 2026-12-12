@@ -1,10 +1,10 @@
 import "client-only";
 
 import {
-  originUrl,
   type RepositoryId,
   type RepositoryOrigin,
-  repositoryRoot,
+  toRemoteUrl,
+  toRepositoryRoot,
 } from "@/workspace/repository";
 import { flushWorkspace, workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { git } from "@/workspace/storage/working-tree";
@@ -74,8 +74,8 @@ export const cloneRepository = async (
   await clone({
     fs: workspaceFilesystem(workspaceId),
     http: await webHttp(),
-    dir: repositoryRoot(id),
-    url: originUrl(origin),
+    dir: toRepositoryRoot(id),
+    url: toRemoteUrl(origin),
     corsProxy: GIT_PROXY,
     ref: branch,
     singleBranch: false,
@@ -97,7 +97,7 @@ export const fetchRemote = async (workspaceId: string, id: RepositoryId): Promis
   await fetchRefs({
     fs: workspaceFilesystem(workspaceId),
     http: await webHttp(),
-    dir: repositoryRoot(id),
+    dir: toRepositoryRoot(id),
     corsProxy: GIT_PROXY,
     singleBranch: false,
     prune: true,
@@ -135,7 +135,7 @@ export const isPreMigration = async (workspaceId: string, id: RepositoryId): Pro
 
   const refs = await listRefs({
     fs: workspaceFilesystem(workspaceId),
-    dir: repositoryRoot(id),
+    dir: toRepositoryRoot(id),
     filepath: FICTION_NAMESPACE,
   }).catch(() => []);
 
@@ -166,7 +166,7 @@ export const pushBranch = async (
   await push({
     fs: workspaceFilesystem(workspaceId),
     http: await webHttp(),
-    dir: repositoryRoot(id),
+    dir: toRepositoryRoot(id),
     corsProxy: GIT_PROXY,
     ref: branch,
     remoteRef: `refs/heads/${branch}`,
@@ -192,7 +192,7 @@ export const deleteRemoteBranch = async (
   await push({
     fs: workspaceFilesystem(workspaceId),
     http: await webHttp(),
-    dir: repositoryRoot(id),
+    dir: toRepositoryRoot(id),
     corsProxy: GIT_PROXY,
     ref: branch,
     remoteRef: `refs/heads/${branch}`,
@@ -233,9 +233,9 @@ export const writeOrigin = async (
   origin: RepositoryOrigin,
 ): Promise<void> => {
   const { setConfig } = await import("isomorphic-git");
-  const at = { fs: workspaceFilesystem(workspaceId), dir: repositoryRoot(id) };
+  const at = { fs: workspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
 
-  await setConfig({ ...at, path: "remote.origin.url", value: originUrl(origin) });
+  await setConfig({ ...at, path: "remote.origin.url", value: toRemoteUrl(origin) });
   await setConfig({ ...at, path: GIT_PROVIDER_KEY, value: origin.gitProvider });
   await flushWorkspace(workspaceId);
 };
@@ -253,7 +253,7 @@ export const readOrigin = async (
   id: RepositoryId,
 ): Promise<RepositoryOrigin | undefined> => {
   const { getConfig } = await import("isomorphic-git");
-  const at = { fs: workspaceFilesystem(workspaceId), dir: repositoryRoot(id) };
+  const at = { fs: workspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
 
   const [url, gitProvider] = await Promise.all([
     getConfig({ ...at, path: "remote.origin.url" }).catch(() => undefined),
@@ -261,7 +261,7 @@ export const readOrigin = async (
   ]);
   if (typeof url !== "string" || typeof gitProvider !== "string") return undefined;
 
-  // The inverse of `originUrl`, and deliberately narrow: anything this did not
+  // The inverse of `toRemoteUrl`, and deliberately narrow: anything this did not
   // write is not something this can read back, and guessing at a shape it does
   // not recognise would put a wrong link on the workspace page.
   const parsed = /^https:\/\/([^/]+)\/(.+?)(?:\.git)?$/.exec(url);

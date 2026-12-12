@@ -4,7 +4,7 @@ import {
   type LocalRepository,
   type RepositoryId,
   type RepositoryOrigin,
-  repositoryRoot,
+  toRepositoryRoot,
 } from "@/workspace/repository";
 import { flushWorkspace, workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { readHeadOid, readLog } from "@/workspace/storage/history";
@@ -25,7 +25,7 @@ import {
 import { listWorkingPaths, readChanges } from "@/workspace/storage/working-tree";
 import {
   EMPTY_WORKSPACE,
-  repositoriesIn,
+  listRepositories,
   withRepository,
   type Workspace,
   type WorkspaceRepository,
@@ -64,7 +64,7 @@ import {
 const isRepository = async (workspaceId: string, id: RepositoryId): Promise<boolean> => {
   const fs = workspaceFilesystem(workspaceId).promises;
   return await fs
-    .stat(`${repositoryRoot(id)}/.git`)
+    .stat(`${toRepositoryRoot(id)}/.git`)
     .then((stats) => stats.isDirectory())
     .catch(() => false);
 };
@@ -105,7 +105,7 @@ export const readWorkspace = async (workspaceId: string): Promise<Workspace> => 
  * an unchanged workspace — the same property `toChanges` sorts for.
  */
 export const readRepositories = async (workspaceId: string): Promise<WorkspaceRepository[]> => {
-  const repositories = repositoriesIn(await readWorkspace(workspaceId));
+  const repositories = listRepositories(await readWorkspace(workspaceId));
 
   return await Promise.all(
     repositories.map(async (repository): Promise<WorkspaceRepository> => {
@@ -146,7 +146,7 @@ export const findLocalDesign = async (
 ): Promise<RepositoryId | undefined> => {
   const designPath = toDesignPath(name);
 
-  for (const repository of repositoriesIn(await readWorkspace(workspaceId))) {
+  for (const repository of listRepositories(await readWorkspace(workspaceId))) {
     const [origin, paths] = await Promise.all([
       readOrigin(workspaceId, repository.id),
       listWorkingPaths(workspaceId, repository.id),
@@ -185,7 +185,7 @@ export const findLocalDesign = async (
  * failed.
  */
 export const forgetRepository = async (workspaceId: string, id: RepositoryId): Promise<boolean> => {
-  const path = repositoryRoot(id);
+  const path = toRepositoryRoot(id);
   await removeTree(workspaceId, path);
   await flushWorkspace(workspaceId);
 
@@ -354,7 +354,7 @@ export const copyRepository = async ({
     throw new Error("copyRepository: a repository with a remote is not copied between stores");
   }
   const target = workspaceFilesystem(toWorkspaceId).promises;
-  const root = repositoryRoot(id);
+  const root = toRepositoryRoot(id);
   const isTaken = await target.readdir(root).then(
     () => true,
     () => false,

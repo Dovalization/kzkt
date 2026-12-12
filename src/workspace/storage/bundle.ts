@@ -1,4 +1,4 @@
-import { type RepositoryId, repositoryRoot } from "@/workspace/repository";
+import { type RepositoryId, toRepositoryRoot } from "@/workspace/repository";
 import { workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { git } from "@/workspace/storage/working-tree";
 
@@ -42,7 +42,7 @@ const reachableObjects = async (
 ): Promise<string[]> => {
   const { TREE, walk } = await git();
   const fs = workspaceFilesystem(workspaceId);
-  const dir = repositoryRoot(id);
+  const dir = toRepositoryRoot(id);
 
   const perCommit = await Promise.all(
     from.map(async (oid) => {
@@ -82,7 +82,7 @@ export const createBundle = async (
 ): Promise<Uint8Array | undefined> => {
   const { listBranches, packObjects, resolveRef } = await git();
   const fs = workspaceFilesystem(workspaceId);
-  const dir = repositoryRoot(id);
+  const dir = toRepositoryRoot(id);
 
   const branches = await listBranches({ fs, dir });
   const refs = (

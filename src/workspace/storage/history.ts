@@ -1,4 +1,4 @@
-import { type RepositoryId, repositoryRoot } from "@/workspace/repository";
+import { type RepositoryId, toRepositoryRoot } from "@/workspace/repository";
 import { flushWorkspace, workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { git, readChanges } from "@/workspace/storage/working-tree";
 
@@ -55,7 +55,7 @@ export const commit = async (
 ): Promise<string | undefined> => {
   const { add, commit: writeCommit, remove } = await git();
   const fs = workspaceFilesystem(workspaceId);
-  const dir = repositoryRoot(id);
+  const dir = toRepositoryRoot(id);
 
   const changes = await readChanges(workspaceId, id);
   if (changes.length === 0) return undefined;
@@ -101,7 +101,7 @@ export const readLog = async (
   const { log } = await git();
   const entries = await log({
     fs: workspaceFilesystem(workspaceId),
-    dir: repositoryRoot(id),
+    dir: toRepositoryRoot(id),
     ...(depth === undefined ? {} : { depth }),
   }).catch(() => []);
 
@@ -126,7 +126,7 @@ export const readHeadOid = async (
   const { resolveRef } = await git();
   return await resolveRef({
     fs: workspaceFilesystem(workspaceId),
-    dir: repositoryRoot(id),
+    dir: toRepositoryRoot(id),
     ref: "HEAD",
   }).catch(() => undefined);
 };
@@ -158,7 +158,7 @@ export const mergeBase = async (
 
   const bases = await findMergeBase({
     fs: workspaceFilesystem(workspaceId),
-    dir: repositoryRoot(id),
+    dir: toRepositoryRoot(id),
     oids: [...oids],
   }).catch(() => []);
 

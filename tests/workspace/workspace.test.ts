@@ -6,7 +6,7 @@ import { commit } from "@/workspace/storage/history";
 import { writeOrigin } from "@/workspace/storage/remote";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 import { forgetRepository, readRepositories, readWorkspace } from "@/workspace/storage/workspace";
-import { repositoriesIn } from "@/workspace/workspace";
+import { listRepositories } from "@/workspace/workspace";
 
 import { asCloned } from "./as-cloned";
 
@@ -40,7 +40,7 @@ describe("the repositories this browser holds", () => {
     await opened(workspace, "acme-platform");
     await opened(workspace, "acme-checkout", { ...ORIGIN, projectPath: "acme/checkout" });
 
-    const found = repositoriesIn(await readWorkspace(workspace));
+    const found = listRepositories(await readWorkspace(workspace));
 
     // `workspace.ts` has had a `Map` since Phase 32 with nothing building one.
     expect(found.map((each) => each.id).sort()).toEqual(["acme-checkout", "acme-platform"]);
@@ -50,7 +50,7 @@ describe("the repositories this browser holds", () => {
     const workspace = freshWorkspace();
     await opened(workspace, "acme-platform");
 
-    const [found] = repositoriesIn(await readWorkspace(workspace));
+    const [found] = listRepositories(await readWorkspace(workspace));
 
     expect(found?.name).toBe("acme/platform");
   });
@@ -76,7 +76,7 @@ describe("the repositories this browser holds", () => {
     const { workspaceFilesystem } = await import("@/workspace/storage/filesystem");
     await workspaceFilesystem(workspace).promises.mkdir("/not-a-repo");
 
-    expect(repositoriesIn(await readWorkspace(workspace)).map((each) => each.id)).toEqual([
+    expect(listRepositories(await readWorkspace(workspace)).map((each) => each.id)).toEqual([
       "acme-platform",
     ]);
   });
@@ -137,7 +137,7 @@ describe("taking a repository out of this browser", () => {
     // The only way anything leaves a workspace. Without one it accumulates
     // whatever is ever put in it, which is how a directory named after an
     // absent value ended up in one with nothing that could remove it.
-    expect(repositoriesIn(await readWorkspace(workspace)).map((each) => each.id)).toEqual([
+    expect(listRepositories(await readWorkspace(workspace)).map((each) => each.id)).toEqual([
       "acme-checkout",
     ]);
   });
@@ -153,7 +153,7 @@ describe("taking a repository out of this browser", () => {
     await opened(workspace, "acme-platform");
 
     await expect(forgetRepository(workspace, "never-existed")).resolves.toBe(true);
-    expect(repositoriesIn(await readWorkspace(workspace))).toHaveLength(1);
+    expect(listRepositories(await readWorkspace(workspace))).toHaveLength(1);
   });
 
   it("reports a repository it actually removed", async () => {
@@ -161,6 +161,6 @@ describe("taking a repository out of this browser", () => {
     await opened(workspace, "acme-platform");
 
     await expect(forgetRepository(workspace, "acme-platform")).resolves.toBe(true);
-    expect(repositoriesIn(await readWorkspace(workspace))).toHaveLength(0);
+    expect(listRepositories(await readWorkspace(workspace))).toHaveLength(0);
   });
 });

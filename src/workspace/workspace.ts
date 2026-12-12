@@ -34,7 +34,7 @@ export const withoutRepository = (workspace: Workspace, id: RepositoryId): Works
 };
 
 /** In insertion order, which is the order they were added and so stable. */
-export const repositoriesIn = (workspace: Workspace): LocalRepository[] => [
+export const listRepositories = (workspace: Workspace): LocalRepository[] => [
   ...workspace.repositories.values(),
 ];
 

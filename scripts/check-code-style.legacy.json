@@ -493,11 +493,6 @@
       "FORMAT_VERSION": 1,
       "PREFIX_BYTES": 1
     },
-    "src/workspace/repository.ts": {
-      "originUrl": 1,
-      "pathIn": 1,
-      "repositoryRoot": 1
-    },
     "src/workspace/storage/bundle.ts": {
       "createBundle": 1,
       "reachableObjects": 1
@@ -531,9 +526,6 @@
       "openWorkingCopy": 1,
       "RemoteUpdate": 1,
       "updateFromRemote": 1
-    },
-    "src/workspace/workspace.ts": {
-      "repositoriesIn": 1
     }
   },
   "CS017": {
@@ -952,11 +944,6 @@
     "src/simulation/cache.ts": {
       "stats": 1
     },
-    "src/workspace/repository.ts": {
-      "originUrl": 1,
-      "pathIn": 1,
-      "repositoryRoot": 1
-    },
     "src/workspace/storage/bundle.ts": {
       "reachableObjects": 1
     },
@@ -971,9 +958,6 @@
     },
     "src/workspace/storage/workspace.ts": {
       "updateFromRemote": 1
-    },
-    "src/workspace/workspace.ts": {
-      "repositoriesIn": 1
     }
   },
   "CS019": {

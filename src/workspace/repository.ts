@@ -28,11 +28,11 @@ export interface LocalRepository {
  * split costs nothing here and saves opening N IndexedDB databases to show a
  * list of N repositories.
  */
-export const repositoryRoot = (id: RepositoryId): string => `/${id}`;
+export const toRepositoryRoot = (id: RepositoryId): string => `/${id}`;
 
 /** A path inside a repository, from a path relative to its root. */
-export const pathIn = (id: RepositoryId, path: string): string =>
-  `${repositoryRoot(id)}/${path.replace(/^\/+/, "")}`;
+export const toWorkspacePath = (id: RepositoryId, path: string): string =>
+  `${toRepositoryRoot(id)}/${path.replace(/^\/+/, "")}`;
 
 /**
  * Where a repository lives, in the three parts the app addresses it by.
@@ -51,7 +51,7 @@ export interface RepositoryOrigin {
 }
 
 /** The address as git spells one, so `git remote -v` in a clone reads normally. */
-export const originUrl = (origin: RepositoryOrigin): string =>
+export const toRemoteUrl = (origin: RepositoryOrigin): string =>
   `https://${origin.host}/${origin.projectPath}.git`;
 
 /**

@@ -1,4 +1,4 @@
-import { pathIn, type RepositoryId, repositoryRoot } from "@/workspace/repository";
+import { type RepositoryId, toRepositoryRoot, toWorkspacePath } from "@/workspace/repository";
 import { type FileChange, type FileVersions, toChanges } from "@/workspace/status";
 import { flushWorkspace, workspaceFilesystem } from "@/workspace/storage/filesystem";
 
@@ -39,7 +39,7 @@ export const initRepository = async (workspaceId: string, id: RepositoryId): Pro
   const { init } = await git();
   await init({
     fs: workspaceFilesystem(workspaceId),
-    dir: repositoryRoot(id),
+    dir: toRepositoryRoot(id),
     defaultBranch: "main",
   });
   await flushWorkspace(workspaceId);
@@ -59,7 +59,7 @@ export const writeFile = async (
   text: string,
 ): Promise<void> => {
   const fs = workspaceFilesystem(workspaceId).promises;
-  const full = pathIn(id, path);
+  const full = toWorkspacePath(id, path);
 
   const segments = full.split("/").slice(1, -1);
   await segments.reduce(async (made, segment) => {
@@ -87,10 +87,10 @@ const removeFile = async (workspaceId: string, id: RepositoryId, path: string): 
   const { remove } = await git();
   const fs = workspaceFilesystem(workspaceId);
 
-  await fs.promises.unlink(pathIn(id, path)).catch((error: unknown) => {
+  await fs.promises.unlink(toWorkspacePath(id, path)).catch((error: unknown) => {
     if ((error as { code?: string }).code !== "ENOENT") throw error;
   });
-  await remove({ fs, dir: repositoryRoot(id), filepath: path });
+  await remove({ fs, dir: toRepositoryRoot(id), filepath: path });
   await flushWorkspace(workspaceId);
 };
 
@@ -145,7 +145,7 @@ export const readFile = async (
   path: string,
 ): Promise<string | undefined> => {
   const contents = await workspaceFilesystem(workspaceId)
-    .promises.readFile(pathIn(id, path), "utf8")
+    .promises.readFile(toWorkspacePath(id, path), "utf8")
     .catch(() => undefined);
   if (contents === undefined) return undefined;
 
@@ -190,7 +190,7 @@ export const readFileAt = async (
   const { readBlob } = await git();
   const found = await readBlob({
     fs: workspaceFilesystem(workspaceId),
-    dir: repositoryRoot(id),
+    dir: toRepositoryRoot(id),
     oid,
     filepath: path,
   }).catch(() => undefined);
@@ -223,7 +223,7 @@ const readBlobsAt = async (
 
   const entries = (await walk({
     fs: workspaceFilesystem(workspaceId),
-    dir: repositoryRoot(id),
+    dir: toRepositoryRoot(id),
     trees: [TREE({ ref })],
     map: async (path, nodes) => {
       const [entry = null] = nodes ?? [];
@@ -256,13 +256,15 @@ export const listWorkingPaths = async (
   const fs = workspaceFilesystem(workspaceId).promises;
 
   const listFilesUnder = async (prefix: string): Promise<string[]> => {
-    const names = await fs.readdir(prefix === "" ? repositoryRoot(id) : pathIn(id, prefix));
+    const names = await fs.readdir(
+      prefix === "" ? toRepositoryRoot(id) : toWorkspacePath(id, prefix),
+    );
     const nested = await Promise.all(
       names.map(async (name) => {
         const relative = prefix === "" ? name : `${prefix}/${name}`;
         // The repository's own storage is not part of its working tree.
         if (relative === ".git") return [];
-        const stats = await fs.stat(pathIn(id, relative));
+        const stats = await fs.stat(toWorkspacePath(id, relative));
         return stats.isDirectory() ? await listFilesUnder(relative) : [relative];
       }),
     );
@@ -283,7 +285,7 @@ const readWorkingBlobs = async (
   const paths = await listWorkingPaths(workspaceId, id);
   const hashed = await Promise.all(
     paths.map(async (path) => {
-      const contents = await fs.readFile(pathIn(id, path));
+      const contents = await fs.readFile(toWorkspacePath(id, path));
       return [path, (await hashBlob({ object: contents })).oid] as const;
     }),
   );
