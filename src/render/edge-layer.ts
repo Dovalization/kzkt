@@ -185,8 +185,8 @@ const TRACK = { losingShare: 0.01, amplifying: AMPLIFICATION.floor };
  * `callerWaitMs` situation; the thresholds live here once.
  */
 export const getTrackLevel = (track: FlowTrack): keyof typeof TRACK_COLOUR => {
-  if (track.losing >= TRACK.losingShare) return "failing";
-  if (track.amplifying >= TRACK.amplifying) return "degraded";
+  if (track.timeoutRate >= TRACK.losingShare) return "failing";
+  if (track.amplification >= TRACK.amplifying) return "degraded";
 
   return "healthy";
 };

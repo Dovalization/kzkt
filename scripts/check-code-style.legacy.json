@@ -275,10 +275,6 @@
     "src/board/edge-attachments.ts": {
       "isHorizontal": 3
     },
-    "src/board/edge-badges.ts": {
-      "amplifying": 1,
-      "losing": 1
-    },
     "src/board/edge-bends.ts": {
       "isHorizontal": 2,
       "via": 2
@@ -521,10 +517,6 @@
     "packages/kzkt/src/simulation/traffic-sweep.ts": {
       "atTrafficFactor": 1,
       "TRAFFIC_STEP": 1
-    },
-    "src/board/edge-badges.ts": {
-      "amplifying": 1,
-      "losing": 1
     },
     "src/board/grid.ts": {
       "GRID_MAJOR_EVERY": 1

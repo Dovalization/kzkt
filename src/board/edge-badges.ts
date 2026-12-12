@@ -80,12 +80,12 @@ export const getFlowKinds = (
  * reads sail through reports a single blended number and cannot say which
  * half is which.
  *
- * `losing` is attempt-weighted within the kind, the same weighting the
- * headline uses across all of them. `amplifying` is the ratio the segment
+ * `timeoutRate` is attempt-weighted within the kind, the same weighting the
+ * headline uses across all of them. `amplification` is the ratio the segment
  * breakdown already carries; no solver change was needed for it.
  *
  * `attemptedRps` is the same story: `getFlowTracks` already sums it per kind to
- * test `amplifying`'s denominator, and it used to end there — computed and
+ * test `amplification`'s denominator, and it used to end there — computed and
  * discarded, the way `callerWaitMs` was before `setsCallerWait`. Kept instead,
  * for the hover panel that names each track's own rate rather than the edge's
  * blended one.
@@ -93,10 +93,10 @@ export const getFlowKinds = (
 export interface FlowTrack {
   kind: "read" | "write";
   /** Fraction of this kind's attempts that time out, 0 to 1. */
-  losing: number;
+  timeoutRate: number;
   /** Attempted over base for this kind. 1 is a call tried once. */
-  amplifying: number;
-  /** This kind's own attempted rate, retries included — matches `losing`'s weighting. */
+  amplification: number;
+  /** This kind's own attempted rate, retries included — matches `timeoutRate`'s weighting. */
   attemptedRps: number;
 }
 
@@ -123,8 +123,8 @@ export const getFlowTracks = (
     return [
       {
         kind: "read",
-        losing: state.timeoutRate,
-        amplifying: state.amplification,
+        timeoutRate: state.timeoutRate,
+        amplification: state.amplification,
         attemptedRps: state.attemptedRps,
       },
     ];
@@ -145,10 +145,10 @@ export const getFlowTracks = (
     return [
       {
         kind,
-        losing:
+        timeoutRate:
           ofKind.reduce((sum, [, rates]) => sum + rates.timeoutRate * rates.attemptedRps, 0) /
           attempted,
-        amplifying: base > 0 ? attempted / base : 1,
+        amplification: base > 0 ? attempted / base : 1,
         attemptedRps: attempted,
       },
     ];

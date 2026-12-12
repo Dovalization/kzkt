@@ -42,8 +42,8 @@ interface EdgeOverlayPanelProps {
 const LEVEL_DETAIL: Partial<
   Record<ReturnType<typeof getTrackLevel>, (track: FlowTrack) => string>
 > = {
-  degraded: (track) => `retrying, ${track.amplifying.toFixed(2)}×`,
-  failing: (track) => `${formatErrorRate(track.losing)} lost`,
+  degraded: (track) => `retrying, ${track.amplification.toFixed(2)}×`,
+  failing: (track) => `${formatErrorRate(track.timeoutRate)} lost`,
 };
 
 /**

@@ -121,7 +121,9 @@ describe("the tracks an edge draws", () => {
       WRITES,
     );
 
-    expect(tracks).toEqual([{ kind: "read", losing: 0.4, amplifying: 1.25, attemptedRps: 100 }]);
+    expect(tracks).toEqual([
+      { kind: "read", timeoutRate: 0.4, amplification: 1.25, attemptedRps: 100 },
+    ]);
   });
 
   it("keeps one kind's losses off the other's track", () => {
@@ -142,8 +144,8 @@ describe("the tracks an edge draws", () => {
       },
     };
 
-    expect(trackFor(withLosses, "read")?.losing).toBe(0);
-    expect(trackFor(withLosses, "write")?.losing).toBeCloseTo(0.4, 9);
+    expect(trackFor(withLosses, "read")?.timeoutRate).toBe(0);
+    expect(trackFor(withLosses, "write")?.timeoutRate).toBeCloseTo(0.4, 9);
   });
 
   it("weights within a kind rather than across all segments", () => {
@@ -163,7 +165,7 @@ describe("the tracks an edge draws", () => {
     };
 
     // (0.2·750 + 0.6·250) / 1000 = 0.3
-    expect(trackFor(state, "read")?.losing).toBeCloseTo(0.3, 9);
+    expect(trackFor(state, "read")?.timeoutRate).toBeCloseTo(0.3, 9);
   });
 
   it("amplifies per kind, from rates the breakdown already carried", () => {
@@ -179,8 +181,8 @@ describe("the tracks an edge draws", () => {
       },
     };
 
-    expect(trackFor(state, "read")?.amplifying).toBe(1);
-    expect(trackFor(state, "write")?.amplifying).toBeCloseTo(1.8, 9);
+    expect(trackFor(state, "read")?.amplification).toBe(1);
+    expect(trackFor(state, "write")?.amplification).toBeCloseTo(1.8, 9);
   });
 
   it("draws no track for a kind that is declared but not moving", () => {
