@@ -489,10 +489,10 @@ falling when shedding starts, which no shipped component reaches.
 | A breaker's `openFraction` removes load before retries and is asserted, never derived       | a rejected call never attempts; deriving it needs a clock (invariant 1)                              | `design.ts`, `edge.ts`                    |
 | `share` absent is 1, not an even split                                                      | every order writes the ledger and calls payments; a split would be a claim nobody made               | `docs/roadmaps/45-an-edge-you-can-aim.md` |
 
-**Every edge leaving a cache carries misses only.** There is no port on `Edge.from`, so an
-async edge from a cache to a metrics stream sees `1 − hitRate` of the traffic — 300 rps of
-2,000 in the audit's reproduction. `cdn.yaml`'s note about a `misses` port describes a field
-the schema does not have. Unstated until now.
+**Every edge leaving a cache carries misses only.** `Edge.from` can name a port, and
+`cdn.yaml` declares an out port `misses`, but the solver does not read the port
+(`getForwardedShare`). So an async edge from a cache to a metrics stream sees `1 − hitRate` of
+the traffic — 300 rps of 2,000 in the audit's reproduction.
 
 ### 3.2 Failure
 
