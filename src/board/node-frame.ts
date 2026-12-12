@@ -97,7 +97,7 @@ const BADGE_ROW = {
    * anything further. Past about -6 here the icon starts spilling onto the
    * neighbouring disc — see the ratio's own derivation just below.
    */
-  spacing: -4,
+  overlap: -4,
   /**
    * Between two GROUPS, against 3 within one.
    *
@@ -119,17 +119,17 @@ export const STATUS_BADGE_RADIUS = BADGE_ROW.radius;
  * How much of a disc its glyph takes up, DERIVED from how far the discs overlap.
  *
  * Two numbers in two files could each look reasonable and together produce a
- * smear, which is exactly what happened: the spacing tightened, the ratio stayed
+ * smear, which is exactly what happened: the overlap tightened, the ratio stayed
  * where it was, and every glyph began spilling over the disc to its right.
  *
- * `radius + spacing` is the exposed width of a covered disc measured from its
+ * `radius + overlap` is the exposed width of a covered disc measured from its
  * centre — the leftmost mark is drawn last, so each one is eaten into from the
  * left by the overlap. Capped at 0.55 so a row with no overlap at all does not
  * grow a glyph bigger than the mark it sits in.
  */
 export const STATUS_BADGE_GLYPH_RATIO = Math.min(
   0.55,
-  (BADGE_ROW.radius + BADGE_ROW.spacing) / BADGE_ROW.radius,
+  (BADGE_ROW.radius + BADGE_ROW.overlap) / BADGE_ROW.radius,
 );
 
 /**
@@ -147,7 +147,7 @@ export const STATUS_BADGE_GLYPH_RATIO = Math.min(
  * Left to right from the card's own left edge, so the row grows rightward into empty
  * board and a node with one mark starts at the same x as a node with four.
  */
-const BADGE_PITCH = BADGE_ROW.radius * 2 + BADGE_ROW.spacing;
+const BADGE_PITCH = BADGE_ROW.radius * 2 + BADGE_ROW.overlap;
 
 /**
  * How wide a run of `size` discs actually is.
