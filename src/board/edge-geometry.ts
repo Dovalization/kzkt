@@ -13,7 +13,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  */
 
 /** One end of an edge: where its node sits, and what kind of node it is. */
-export interface EdgeEndpoint {
+export interface EdgeEndNode {
   position: Point;
   component: ComponentDefinition | undefined;
 }

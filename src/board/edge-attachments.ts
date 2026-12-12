@@ -17,13 +17,13 @@ import {
   PORT_INSET,
 } from "./side-geometry";
 
-import type { EdgeEndpoint } from "./edge-geometry";
+import type { EdgeEndNode as EdgeEndNode } from "./edge-geometry";
 import type { Point, WorldRect } from "./projection";
 import type { Design, Edge, EdgeRoute, EdgeSide } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
 /** The same lookup `edgeAnchors` takes, so every caller already holds one. */
-export type EndpointLookup = (nodeId: string) => EdgeEndpoint | undefined;
+export type EndpointLookup = (nodeId: string) => EdgeEndNode | undefined;
 
 /** Where each node of a design sits and what it is, resolved once for every lookup. */
 export const buildEndpointLookup = (

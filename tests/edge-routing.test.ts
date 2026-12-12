@@ -6,7 +6,7 @@ import { buildCandidatePortPoints } from "@/board/edge-slots";
 import { GRID_STEP } from "@/board/grid";
 import { CARD_SIZE, getCardBounds } from "@/board/node-geometry";
 
-import type { EdgeEndpoint } from "@/board/edge-geometry";
+import type { EdgeEndNode } from "@/board/edge-geometry";
 import type { Point } from "@/board/projection";
 import type { Design } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -26,7 +26,7 @@ const design = (positions: Record<string, Point>): Design => ({
 
 const lookupIn =
   (positions: Record<string, Point>) =>
-  (nodeId: string): EdgeEndpoint | undefined => {
+  (nodeId: string): EdgeEndNode | undefined => {
     const position = positions[nodeId];
     return position ? { position, component: service } : undefined;
   };

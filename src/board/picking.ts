@@ -11,7 +11,7 @@ import { buildStepperLayout, containsPoint } from "./node-geometry";
 import { getTargetScale } from "./pointer-targets";
 import { DOT_RADIUS, getOutPortName } from "./port-geometry";
 
-import type { EdgeEndpoint } from "./edge-geometry";
+import type { EdgeEndNode } from "./edge-geometry";
 import type { Point, Projector, WorldRect } from "./projection";
 import type { Design, EdgeSide } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -588,7 +588,7 @@ export function pickAt(
 const findApproachedPort = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
-  getEndpoint: (nodeId: string) => EdgeEndpoint | undefined,
+  getEndpoint: (nodeId: string) => EdgeEndNode | undefined,
   world: Point,
   hitRadius: number,
   showing: BoardShowing,
