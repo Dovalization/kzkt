@@ -7,7 +7,7 @@ import { List, ListRow, RowSecondary, RowTitle } from "@/components/ui/list-row"
 import { PageSection } from "@/components/ui/page-shell";
 import { DesignListSkeleton } from "@/components/ui/skeletons";
 import { useDesignHref } from "@/components/workspace/design-href";
-import { recallRecent } from "@/workspace/storage/recent";
+import { readRecentDesigns } from "@/workspace/storage/recent";
 import { readRepositories } from "@/workspace/storage/workspace";
 
 import type { LocalStore } from "@/workspace/local-store";
@@ -26,7 +26,7 @@ import type { WorkspaceRepository } from "@/workspace/workspace";
  * **The order comes from `localStorage` and the design from the workspace.** A
  * design named in the history whose repository has left this browser simply
  * does not render — no stale row, and nothing to prune beyond what
- * `forgetRecent` already does.
+ * `removeRecentDesigns` already does.
  *
  * Renders nothing until something has been opened. A heading over an empty rule
  * is a promise the page has not kept yet.
@@ -63,7 +63,7 @@ export function RecentDesigns({ store, count = 5 }: RecentDesignsProps) {
         if (!mounted.isCurrent) return;
 
         const byId = new Map(held.map((each) => [each.repository.id, each]));
-        const designs = recallRecent(workspaceId, count)
+        const designs = readRecentDesigns(workspaceId, count)
           .map((entry) => {
             const repository = byId.get(entry.repositoryId);
             // Still listed as a design of that repository, rather than trusted:

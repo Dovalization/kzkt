@@ -17,7 +17,7 @@ import { WorkspaceListSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
 import { useDesignHref } from "@/components/workspace/design-href";
 import { TEXT_TONE } from "@/shared/lib/colours";
-import { forgetRecent } from "@/workspace/storage/recent";
+import { removeRecentDesigns } from "@/workspace/storage/recent";
 import { readFile } from "@/workspace/storage/working-tree";
 import { forgetRepository, readRepositories } from "@/workspace/storage/workspace";
 
@@ -120,7 +120,7 @@ export function WorkspaceList({ store }: WorkspaceListProps) {
         // Its history goes with it: a repository that has left this browser is
         // not somewhere anybody was recently, and leaving the entry would put a
         // dead row at the top of the page.
-        forgetRecent(workspaceId, id);
+        removeRecentDesigns(workspaceId, id);
 
         setListing({
           kind: "read",

@@ -10,7 +10,7 @@ import { Workspace } from "@/components/canvas/workspace";
 import { ProvenanceNote } from "@/components/git-provider/provenance-note";
 import { BoardSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
-import { rememberOpen } from "@/workspace/storage/recent";
+import { writeRecentDesign } from "@/workspace/storage/recent";
 import { ensureOnBranch, readRemoteTrackingOid } from "@/workspace/storage/refs";
 import { readFile } from "@/workspace/storage/working-tree";
 import { openWorkingCopy, updateFromRemote } from "@/workspace/storage/workspace";
@@ -172,7 +172,7 @@ export function RepositoryDesign({
       // Recorded only once the design is genuinely open — a link that 404s or a
       // repository that will not clone should not enter the history as a place
       // somebody was.
-      rememberOpen(workspaceId, repositoryId, design, Date.now());
+      writeRecentDesign(workspaceId, repositoryId, design, Date.now());
 
       setOpened({
         kind: "opened",
@@ -206,7 +206,7 @@ export function RepositoryDesign({
     // `design` alongside `designPath`, and not because they cannot disagree:
     // they are derived from each other, so today one never changes without the
     // other. Leaning on that would make the history this records depend on a
-    // coupling nothing enforces — `rememberOpen` takes the name, so the name is
+    // coupling nothing enforces — `writeRecentDesign` takes the name, so the name is
     // a dependency.
   }, [
     workspaceId,

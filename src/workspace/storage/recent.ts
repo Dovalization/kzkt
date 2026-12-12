@@ -77,7 +77,7 @@ const read = (workspaceId: string): Opened[] => {
  * The timestamp comes from the caller rather than from `Date.now()` here, so a
  * test can say when without a clock — and so nothing in this module is impure.
  */
-export const rememberOpen = (
+export const writeRecentDesign = (
   workspaceId: string,
   repositoryId: string,
   design: string,
@@ -115,14 +115,14 @@ export const rememberOpen = (
  * unique across repositories and a row that did not say where it lived would be
  * ambiguous the first time two of them shared a name.
  */
-export const recallRecent = (workspaceId: string, maxCount: number): RecentDesign[] =>
+export const readRecentDesigns = (workspaceId: string, maxCount: number): RecentDesign[] =>
   [...read(workspaceId)]
     .sort((a, b) => b.openedAtMs - a.openedAtMs)
     .slice(0, maxCount)
     .map(({ repositoryId, design }) => ({ repositoryId, design }));
 
 /** Drop a repository's opens — for one that has left this browser. */
-export const forgetRecent = (workspaceId: string, repositoryId: string): void => {
+export const removeRecentDesigns = (workspaceId: string, repositoryId: string): void => {
   try {
     localStorage.setItem(
       key(workspaceId),

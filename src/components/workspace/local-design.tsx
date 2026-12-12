@@ -11,7 +11,7 @@ import { DesignLocationProvider } from "@/components/canvas/design-location";
 import { Workspace } from "@/components/canvas/workspace";
 import { BoardSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
-import { rememberOpen } from "@/workspace/storage/recent";
+import { writeRecentDesign } from "@/workspace/storage/recent";
 import { ensureOnBranch } from "@/workspace/storage/refs";
 import { readFile } from "@/workspace/storage/working-tree";
 import { findLocalDesign } from "@/workspace/storage/workspace";
@@ -176,7 +176,7 @@ export function LocalDesign({
           repository: { repositoryId, workspaceId, designPath, author },
         },
       };
-      rememberOpen(workspaceId, repositoryId, design, Date.now());
+      writeRecentDesign(workspaceId, repositoryId, design, Date.now());
       setOpened({ kind: "opened", scene });
     };
 

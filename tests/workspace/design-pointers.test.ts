@@ -6,7 +6,7 @@ import {
   recallBranch,
   rememberBranch,
 } from "@/workspace/storage/last-branch";
-import { recallRecent, rememberOpen, renameRecent } from "@/workspace/storage/recent";
+import { readRecentDesigns, renameRecent, writeRecentDesign } from "@/workspace/storage/recent";
 
 /**
  * The two pointers that name a design, after a rename. Plan 4, step 1.
@@ -39,35 +39,35 @@ beforeEach(() => {
 
 describe("the recent designs, after a rename", () => {
   it("lists the design under its new name, in its old place", () => {
-    rememberOpen(WORKSPACE, REPOSITORY, "checkout", 1);
-    rememberOpen(WORKSPACE, REPOSITORY, "payments", 2);
+    writeRecentDesign(WORKSPACE, REPOSITORY, "checkout", 1);
+    writeRecentDesign(WORKSPACE, REPOSITORY, "payments", 2);
 
     renameRecent(WORKSPACE, REPOSITORY, { from: "checkout", to: "checkout-v2" });
 
-    expect(recallRecent(WORKSPACE, 5)).toEqual([
+    expect(readRecentDesigns(WORKSPACE, 5)).toEqual([
       { repositoryId: REPOSITORY, design: "payments" },
       { repositoryId: REPOSITORY, design: "checkout-v2" },
     ]);
   });
 
   it("drops an older open of a design that had the new name", () => {
-    rememberOpen(WORKSPACE, REPOSITORY, "checkout-v2", 1);
-    rememberOpen(WORKSPACE, REPOSITORY, "checkout", 2);
+    writeRecentDesign(WORKSPACE, REPOSITORY, "checkout-v2", 1);
+    writeRecentDesign(WORKSPACE, REPOSITORY, "checkout", 2);
 
     renameRecent(WORKSPACE, REPOSITORY, { from: "checkout", to: "checkout-v2" });
 
-    expect(recallRecent(WORKSPACE, 5)).toEqual([
+    expect(readRecentDesigns(WORKSPACE, 5)).toEqual([
       { repositoryId: REPOSITORY, design: "checkout-v2" },
     ]);
   });
 
   it("leaves the same name in another repository alone", () => {
-    rememberOpen(WORKSPACE, "github.com/acme/other", "checkout", 1);
-    rememberOpen(WORKSPACE, REPOSITORY, "checkout", 2);
+    writeRecentDesign(WORKSPACE, "github.com/acme/other", "checkout", 1);
+    writeRecentDesign(WORKSPACE, REPOSITORY, "checkout", 2);
 
     renameRecent(WORKSPACE, REPOSITORY, { from: "checkout", to: "checkout-v2" });
 
-    expect(recallRecent(WORKSPACE, 5)).toEqual([
+    expect(readRecentDesigns(WORKSPACE, 5)).toEqual([
       { repositoryId: REPOSITORY, design: "checkout-v2" },
       { repositoryId: "github.com/acme/other", design: "checkout" },
     ]);

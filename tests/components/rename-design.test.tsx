@@ -33,7 +33,7 @@ import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { writeDesignFile } from "@/components/canvas/design-file";
 import { type RenameOutcome, useRenameDesign } from "@/components/canvas/rename-design";
-import { recallRecent, rememberOpen } from "@/workspace/storage/recent";
+import { readRecentDesigns, writeRecentDesign } from "@/workspace/storage/recent";
 import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
 
 import type { RepositoryHome } from "@/app/scenes";
@@ -99,7 +99,7 @@ beforeEach(() => {
 describe("the rename of a design in this browser", () => {
   it("moves the title, the file and the address together, and the opens follow", async () => {
     const { home, fileAt, rename } = await mountDesign();
-    rememberOpen(home.workspaceId, home.repositoryId, "checkout", 1);
+    writeRecentDesign(home.workspaceId, home.repositoryId, "checkout", 1);
 
     const outcome = await rename("Payments Flow");
 
@@ -110,7 +110,9 @@ describe("the rename of a design in this browser", () => {
       expect(await fileAt("payments-flow.design.yaml")).toContain("title: Payments Flow");
     });
     expect(await fileAt("checkout.design.yaml")).toBeUndefined();
-    expect(recallRecent(home.workspaceId, 5).map((open) => open.design)).toEqual(["payments-flow"]);
+    expect(readRecentDesigns(home.workspaceId, 5).map((open) => open.design)).toEqual([
+      "payments-flow",
+    ]);
   });
 
   it("refuses a name that another design in the same store has, and changes nothing", async () => {

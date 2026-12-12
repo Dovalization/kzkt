@@ -6,7 +6,7 @@ import { sceneHref } from "@/app/scenes";
 import { writeDesignFile } from "@/components/canvas/design-file";
 import { useDesignStore, useRepositoryBinding } from "@/components/canvas/design-provider";
 import { moveRememberedBranch } from "@/workspace/storage/last-branch";
-import { forgetRecent, rememberOpen } from "@/workspace/storage/recent";
+import { removeRecentDesigns, writeRecentDesign } from "@/workspace/storage/recent";
 import { writeFile } from "@/workspace/storage/working-tree";
 import { copyRepository, forgetRepository } from "@/workspace/storage/workspace";
 
@@ -60,7 +60,7 @@ export const useChangeDesignStore = (): ((
       });
       const { design, workload } = store.getState();
       await writeFile(to.workspaceId, repositoryId, designPath, writeDesignFile(design, workload));
-      rememberOpen(to.workspaceId, repositoryId, name, Date.now());
+      writeRecentDesign(to.workspaceId, repositoryId, name, Date.now());
       if (change === "copy") return from;
 
       moveRememberedBranch(
@@ -69,7 +69,7 @@ export const useChangeDesignStore = (): ((
       );
       window.history.replaceState(null, "", `${address}${window.location.search}`);
       moved.isSourceKept = !(await forgetRepository(workspaceId, repositoryId));
-      if (!moved.isSourceKept) forgetRecent(workspaceId, repositoryId);
+      if (!moved.isSourceKept) removeRecentDesigns(workspaceId, repositoryId);
       return { ...from, workspaceId: to.workspaceId };
     });
 

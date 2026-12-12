@@ -520,11 +520,6 @@
       "recallBranch": 1,
       "rememberBranch": 1
     },
-    "src/workspace/storage/recent.ts": {
-      "forgetRecent": 1,
-      "recallRecent": 1,
-      "rememberOpen": 1
-    },
     "src/workspace/storage/refs.ts": {
       "keepBranchAt": 1
     },
@@ -980,9 +975,7 @@
       "rememberBranch": 1
     },
     "src/workspace/storage/recent.ts": {
-      "key": 1,
-      "recallRecent": 1,
-      "rememberOpen": 1
+      "key": 1
     },
     "src/workspace/storage/remote.ts": {
       "webHttp": 1

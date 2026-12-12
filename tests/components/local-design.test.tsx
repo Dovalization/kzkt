@@ -17,9 +17,9 @@ vi.mock("@/components/canvas/workspace", () => ({
   ),
 }));
 
-const rememberOpen = vi.fn();
+const writeRecentDesign = vi.fn();
 vi.mock("@/workspace/storage/recent", () => ({
-  rememberOpen: (...args: unknown[]) => rememberOpen(...args),
+  writeRecentDesign: (...args: unknown[]) => writeRecentDesign(...args),
 }));
 
 import { buildSeedDesign } from "kzkt/design/new-design";
@@ -62,7 +62,7 @@ describe("a local design", () => {
     rerender(page());
     await new Promise((resolve) => setTimeout(resolve, 50));
 
-    expect(rememberOpen).toHaveBeenCalledTimes(1);
+    expect(writeRecentDesign).toHaveBeenCalledTimes(1);
     expect(screen.getByText("board for checkout.design.yaml")).toBeInTheDocument();
   });
   it("finds the repository that holds the design by its name", async () => {
@@ -89,7 +89,7 @@ describe("a local design", () => {
     );
 
     expect(await screen.findByText("board for checkout.design.yaml")).toBeInTheDocument();
-    expect(rememberOpen).toHaveBeenLastCalledWith(
+    expect(writeRecentDesign).toHaveBeenLastCalledWith(
       workspaceId,
       "local-second",
       "checkout",
