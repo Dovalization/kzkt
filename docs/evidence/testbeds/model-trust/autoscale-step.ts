@@ -19,7 +19,7 @@ import {
   getEntryRates,
   toSegmentIds,
 } from "kzkt/simulation/solver/design-index";
-import { advanceRound } from "kzkt/simulation/solver/graph";
+import { advanceIteration } from "kzkt/simulation/solver/graph";
 import { solve } from "kzkt/simulation/solver/solve";
 import { toWriteSegmentIds } from "kzkt/simulation/workload";
 
@@ -78,7 +78,7 @@ const index = buildDesignIndex(design, components, toWriteSegmentIds(benchWorklo
 const entries = getEntryRates(input, index);
 const segmentIds = toSegmentIds(input);
 const nextRound = (offered: Map<string, SegmentRates>): Map<string, SegmentRates> =>
-  new Map(advanceRound(offered, index, entries, segmentIds, undefined).offered);
+  new Map(advanceIteration(offered, index, entries, segmentIds, undefined).offered);
 const db = index.nodes.get("db");
 if (!db) throw new Error("no db");
 

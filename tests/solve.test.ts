@@ -2721,7 +2721,7 @@ describe("occupancy, where the ceiling is slots", () => {
 describe("traffic the design cannot carry", () => {
   it("does not count a segment whose source is not in the design", () => {
     /*
-     * `advanceRound` has always dropped such a segment — the node it names is
+     * `advanceIteration` has always dropped such a segment — the node it names is
      * not in the map it builds — but `entryRates` still injected it, and
      * `systemMetrics` divides by the entry rates. So a phantom half of the
      * traffic diluted availability to 0.95 on a design where every real

@@ -19,7 +19,7 @@ import { buildDesignIndex, getEntryRates, toSegmentIds } from "kzkt/simulation/s
 import { propagate } from "kzkt/simulation/solver/graph";
 import { getScaledReplicas } from "kzkt/simulation/solver/node";
 import { solve } from "kzkt/simulation/solver/solve";
-import { listEffectiveHoldingTimeMeanMs } from "kzkt/simulation/solver/round-facts";
+import { listEffectiveHoldingTimeMeanMs } from "kzkt/simulation/solver/iteration-facts";
 import { toWriteSegmentIds } from "kzkt/simulation/workload";
 
 import type { Design } from "kzkt/design/design";

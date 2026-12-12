@@ -14,7 +14,7 @@ import { parseDesignText } from "kzkt/design/format/text";
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
 import { buildDesignIndex, getEntryRates, toSegmentIds } from "kzkt/simulation/solver/design-index";
-import { advanceRound } from "kzkt/simulation/solver/graph";
+import { advanceIteration } from "kzkt/simulation/solver/graph";
 import { buildDefaultWorkload, toWriteSegmentIds } from "kzkt/simulation/workload";
 
 import type { Design } from "kzkt/design/design";
@@ -61,7 +61,7 @@ const settleFrom = (input: SolveInput, start: "calm" | "storm"): Settled => {
 
   const state: {
     offered: Map<string, Map<string, number>>;
-    seeds: Parameters<typeof advanceRound>[4];
+    seeds: Parameters<typeof advanceIteration>[4];
     hasSettled: boolean;
   } = {
     offered: first,
@@ -72,7 +72,7 @@ const settleFrom = (input: SolveInput, start: "calm" | "storm"): Settled => {
     new Map(nodeIds.map((nodeId) => [nodeId, total(state.offered.get(nodeId))]));
   const halfway = { offered: totals() };
   for (let round = 0; round < MOST_ROUNDS && !state.hasSettled; round += 1) {
-    const { offered: next, facts } = advanceRound(
+    const { offered: next, facts } = advanceIteration(
       state.offered,
       index,
       entries,

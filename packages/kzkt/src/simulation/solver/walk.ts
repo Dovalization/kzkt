@@ -19,9 +19,9 @@ import {
   getFanoutErrorRate,
   getResidualErrorRate,
 } from "./edge";
+import { getNodeIterationTerms, type NodeIterationTerms } from "./iteration-terms";
 import { toMean, TRACKS } from "./lognormal";
 import { getContendedShareOfMean, getNodeLatencyMs, type ServiceTimeMs } from "./node";
-import { getNodeIterationTerms, type NodeRoundTerms } from "./round-terms";
 
 import type { DesignIndex, DesignIndexEntry } from "./design-index";
 import type { Edge } from "kzkt/design/design";
@@ -71,7 +71,7 @@ import type { ErrorBreakdown, LatencySplit } from "kzkt/simulation/output";
  * depend on which path reached a node first, rather than being the same
  * regardless of path.
  *
- * Everything fixed for the whole round travels in `RoundWalk`, so the recursive
+ * Everything fixed for the whole round travels in `IterationWalk`, so the recursive
  * call carries only what actually varies down the graph: which node, which
  * segment, and what is already on the stack.
  */
@@ -143,7 +143,7 @@ export interface CycleSeed {
   breakerRejectedRate: number;
 }
 
-export interface RoundWalk {
+export interface IterationWalk {
   designIndex: DesignIndex;
   offered: ReadonlyMap<string, SegmentRates>;
   served: ReadonlyMap<string, SegmentRates>;
@@ -168,7 +168,7 @@ export interface RoundWalk {
   /** Shared across every node and segment in the round; see the note above. */
   memo: Map<string, WalkResult>;
   /** One node's own terms, derived once per round and read by every segment's walk. */
-  nodeTerms: Map<string, NodeRoundTerms>;
+  nodeTerms: Map<string, NodeIterationTerms>;
   /** What a node's callers wait for beyond it, per segment — see `walkDownstream`. */
   downstream: Map<string, Downstream>;
   /** The wait in a full node for a thread beyond the mean hold, once per node. */
@@ -205,7 +205,7 @@ export interface Downstream {
  * mean hold of a full node, which reads every segment before any one is done.
  */
 /** The call's step wait, where the walk does not already see its target's queue full. */
-export const getStepWaitMs = (round: RoundWalk, edge: Edge): number => {
+export const getStepWaitMs = (round: IterationWalk, edge: Edge): number => {
   const waitMs = round.stepWaits.get(edge.id);
   return waitMs === undefined || getNodeIterationTerms(round, edge.to.nodeId).isFull ? 0 : waitMs;
 };
@@ -225,7 +225,7 @@ interface EdgeWait {
 }
 
 function walkDownstream(
-  round: RoundWalk,
+  round: IterationWalk,
   nodeId: string,
   segmentId: string,
   seen: ReadonlySet<string>,
@@ -374,9 +374,9 @@ export interface HoldingTimeParts {
  * serves, which counts the wait for a server inside the threads.
  */
 export const getHoldingTime = (
-  round: RoundWalk,
+  round: IterationWalk,
   nodeId: string,
-  terms: NodeRoundTerms,
+  terms: NodeIterationTerms,
 ): HoldingTime => {
   const { designIndex } = round;
   const seen = new Set([nodeId]);
@@ -472,18 +472,22 @@ export const getHoldingTime = (
  * reached it.
  */
 export const getHoldingTimeMeanMs = (
-  round: RoundWalk,
+  round: IterationWalk,
   nodeId: string,
-  terms: NodeRoundTerms,
+  terms: NodeIterationTerms,
 ): number => getHoldingTime(round, nodeId, terms).holdingTimeMeanMs;
 
 export const getEffectiveHoldingTimeMeanMs = (
-  round: RoundWalk,
+  round: IterationWalk,
   nodeId: string,
-  terms: NodeRoundTerms,
+  terms: NodeIterationTerms,
 ): number => getHoldingTime(round, nodeId, terms).effectiveHoldingTimeMeanMs;
 
-const getNodePoolWaitMeanMs = (round: RoundWalk, nodeId: string, terms: NodeRoundTerms): number => {
+const getNodePoolWaitMeanMs = (
+  round: IterationWalk,
+  nodeId: string,
+  terms: NodeIterationTerms,
+): number => {
   const cached = round.poolWaits.get(nodeId);
   if (cached !== undefined) return cached;
 
@@ -542,9 +546,9 @@ const getPoolWaitP99Ms = (
  * the threads are its servers and the congestion factor charges the whole wait.
  */
 const getPoolWaitBelowLimit = (
-  round: RoundWalk,
+  round: IterationWalk,
   nodeId: string,
-  terms: NodeRoundTerms,
+  terms: NodeIterationTerms,
 ): PoolWait => {
   const resolved = terms.entry?.resolved;
   if (!resolved || resolved.concurrency <= 0 || terms.threads <= 0) return ZERO_POOL_WAIT;
@@ -599,7 +603,7 @@ const getLatencyWithPoolWait = (
     : { p50Ms, p99Ms };
 
 export function walkNode(
-  round: RoundWalk,
+  round: IterationWalk,
   nodeId: string,
   segmentId: string,
   visiting: ReadonlySet<string>,
@@ -637,7 +641,7 @@ export function walkNode(
   if (visiting.has(nodeId)) {
     // The guard still stops the recursion — walking on would not terminate —
     // but the wait beyond this node is no longer invented as zero. It is what
-    // the last round found, which is the same relationship `advanceRound` has
+    // the last round found, which is the same relationship `advanceIteration` has
     // to load: this round's answer is a function of the last one's.
     const seed = round.previous?.get(nodeId)?.get(segmentId);
     const callWaitP99Ms = seed?.callWaitP99Ms ?? 0;

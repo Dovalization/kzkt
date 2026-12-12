@@ -71,7 +71,7 @@ export interface DesignIndex {
    * eligible to set the CALLER's wait — every `sync` edge, plus an `async`
    * edge whose `awaited` is set. Named for what it feeds: `walkNode`'s own
    * local `waitOn` reads its children from exactly this set. Load never
-   * reads it; `advanceRound` walks `edges` directly.
+   * reads it; `advanceIteration` walks `edges` directly.
    */
   waitEligibleEdges: ReadonlyMap<string, readonly Edge[]>;
   /**
@@ -431,7 +431,7 @@ export const getEntryRates = (
   const entries = new Map<string, SegmentRates>();
 
   toSegmentEntryRates(input.workload, input.trafficFactor ?? 1)
-    // A segment whose `source` names no node injects nothing — `advanceRound`
+    // A segment whose `source` names no node injects nothing — `advanceIteration`
     // has always dropped it, because the target is not in the map it builds.
     // Keeping it HERE was the defect: `buildSystemMetrics` divides by the entry
     // rates, so a phantom half of the traffic diluted availability to 0.95 on

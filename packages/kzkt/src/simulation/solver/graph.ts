@@ -1,18 +1,18 @@
 import { addSegmentRate, getRatesAt, type SegmentRates, sumRps, sumRpsAt } from "./by-segment";
-import { getEdgeAttemptedRps, getFirstAttemptLoads, getNextLoads, serveRound } from "./ceiling";
+import { getEdgeAttemptedRps, getFirstAttemptLoads, getNextLoads, serveIteration } from "./ceiling";
 import { getCapacityAt } from "./design-index";
+import { getPoolCeilingTerms, getStepWaitMsByEdge } from "./iteration-facts";
 import { getScaledReplicas } from "./node";
-import { getPoolCeilingTerms, getStepWaitMsByEdge } from "./round-facts";
 
 import type { CeilingSearchRoot } from "./ceiling-search";
 import type { DesignIndex } from "./design-index";
-import type { CeilingTerms, RoundFacts } from "./round-facts";
+import type { CeilingTerms, IterationFacts } from "./iteration-facts";
 import type { CycleSeed } from "./walk";
 import type { Divergence, ErrorBreakdown, LatencySplit, SolveStatus } from "kzkt/simulation/output";
 
 export interface IterationResult {
   offered: Map<string, SegmentRates>;
-  facts: RoundFacts;
+  facts: IterationFacts;
   ceilingSearchRoots: ReadonlyMap<string, CeilingSearchRoot>;
   hasCallerHeldAtFullNode: boolean;
 }
@@ -20,8 +20,8 @@ export interface IterationResult {
 /**
  * Across rounds: the fixed point load settles to, and the walk that reads it.
  *
- * One round is `walk.ts` and the resolved graph is `design-index.ts`; this is
- * the iteration over them — `advanceRound` is `F(offered)`, `settle` applies it
+ * One iteration is `walk.ts` and the resolved graph is `design-index.ts`; this is
+ * the iteration over them — `advanceIteration` is `F(offered)`, `settle` applies it
  * until nothing moves, and `propagate` walks the answer one last time. What one
  * edge does to a single call lives in `edge.ts`, what one node is lives in
  * `node.ts`, and `solve.ts` takes the `Flow` this produces and shapes it into
@@ -30,7 +30,7 @@ export interface IterationResult {
  * **Two fixed points, not one, since latency joined the iteration.** Load is
  * the outer question and always was. A synchronous cycle makes the WAIT
  * self-referential too — a caller waits for a callee waiting for the caller —
- * so `walk.ts` reads last round's downstream terms on re-entry and this file
+ * so `walk.ts` reads last iteration's downstream terms on re-entry and this file
  * asks, separately, whether those stopped moving. `hasLatencyConverged` is that
  * question, and it is asked only where a cycle exists, because everywhere else
  * latency is a pure function of load and the load test already answers it.
@@ -39,12 +39,12 @@ export interface IterationResult {
 /**
  * One fixed-point step, `F(offered)`. Everything downstream of `offered` —
  * served, latency, failure and timeout rates, attempt multipliers — is
- * derived fresh within the round rather than carried from the last one, so
+ * derived fresh within the iteration rather than carried from the last one, so
  * the fixed point stays well-defined over `offered` alone.
  *
  * The seam retries actually circulate through: each edge's contribution is
  * multiplied by `getAmplification`, sourced from the TARGET's derived
- * failure rate this round. `attempts: 1` (the default when no `retry` is
+ * failure rate this iteration. `attempts: 1` (the default when no `retry` is
  * set — invariant 3/6, never resolved from a registry default) makes the
  * multiplier exactly `1` for any failure rate, so a design with no retries
  * anywhere reproduces today's plain fan-out × share forwarding bit for bit.
@@ -56,12 +56,12 @@ export interface IterationResult {
  * "I tried, it didn't land, I try again." Because a shedding node's own
  * failure rate feeds every caller's edge failure rate and therefore that
  * caller's own multiplier, a saturated node's rejections cause MORE retried
- * load to land back on it next round — the loop that makes cascading
+ * load to land back on it next iteration — the loop that makes cascading
  * failure and retry storms emergent rather than scripted.
  *
  * No branch on `edge.mode` here. Async edges get exactly the same
  * `getAmplification` treatment as sync ones — a producer retrying a failed
- * publish is real load — sourced from `resolveRoundFacts`, which computes a
+ * publish is real load — sourced from `resolveIterationFacts`, which computes a
  * result for every node regardless of how (or whether) it's walk-reachable.
  * What keeps an UNAWAITED async edge out of the caller's latency and failure
  * rate is `DesignIndex.waitEligibleEdges` excluding it from the walk's own
@@ -69,7 +69,7 @@ export interface IterationResult {
  * see `Edge.awaited` — and this function needs no change to honour that,
  * because it was never looking at `mode` to begin with.
  */
-export function advanceRound(
+export function advanceIteration(
   offered: ReadonlyMap<string, SegmentRates>,
   designIndex: DesignIndex,
   entries: ReadonlyMap<string, SegmentRates>,
@@ -84,7 +84,7 @@ export function advanceRound(
     ceilingSearchRoots,
     hasCallerHeldAtFullNode,
     next: known,
-  } = serveRound(designIndex, offered, entries, segmentIds, previousSeeds, startAt);
+  } = serveIteration(designIndex, offered, entries, segmentIds, previousSeeds, startAt);
 
   const swept = known ?? getNextLoads(designIndex, entries, ceilings, facts);
   if (swept) return { offered: swept, facts, ceilingSearchRoots, hasCallerHeldAtFullNode };
@@ -131,7 +131,7 @@ const MAX_ITERATIONS = 64;
  * to check. The floor exists only so the check stays finite near zero
  * traffic; at this magnitude it never binds inside the fixture range.
  *
- * Tested against the UNDAMPED next round — the residual `F(x) − x` — never
+ * Tested against the UNDAMPED next iteration — the residual `F(x) − x` — never
  * the damped step. A damped step is the residual times α, so testing it
  * quietly loosens ε by 1/α exactly when damping is active: at the 0.125
  * floor, a solve could declare itself settled while still 8ε from the fixed
@@ -175,8 +175,8 @@ const hasConverged = (
  * invented here.
  */
 const hasLatencyConverged = (
-  previous: RoundFacts | undefined,
-  current: RoundFacts,
+  previous: IterationFacts | undefined,
+  current: IterationFacts,
   cycleNodeIds: readonly string[],
 ): boolean => {
   if (cycleNodeIds.length === 0) return true;
@@ -202,8 +202,8 @@ const hasLatencyConverged = (
  * Damping state, threaded through the recursion so detection history and the
  * current factor ride along without growing `settle`'s parameter list.
  *
- * Each node has its own α. It starts at 1 (no damping), halves on a round
- * where that node flips, and doubles back after a calm round. A node that
+ * Each node has its own α. It starts at 1 (no damping), halves on a iteration
+ * where that node flips, and doubles back after a calm iteration. A node that
  * never flips takes the undamped value exactly, so a flip at one end of a
  * large design no longer slows the rest of it. Every feedback signal in this model is a function of node totals and every stage
  * is non-decreasing, so started from the minimum state a design that never
@@ -223,16 +223,16 @@ interface SettleState {
   readonly alphaByNode: ReadonlyMap<string, number>;
   readonly previousDelta: ReadonlyMap<string, SegmentRates> | undefined;
   /**
-   * The last round's walked answer, which the next round's cycle re-entries
+   * The last iteration's walked answer, which the next iteration's cycle re-entries
    * read and which its latency-convergence test compares against.
    *
-   * `undefined` on the first round, which is what makes that round — and every
-   * round of every acyclic design, where no re-entry ever happens — identical
+   * `undefined` on the first iteration, which is what makes that iteration — and every
+   * iteration of every acyclic design, where no re-entry ever happens — identical
    * to the pre-iteration behaviour.
    */
-  readonly previousFacts: RoundFacts | undefined;
+  readonly previousFacts: IterationFacts | undefined;
   /**
-   * Whether the LOAD test passed on the round just finished.
+   * Whether the LOAD test passed on the iteration just finished.
    *
    * Read only at the cap, and it is what tells the two ways of running out
    * apart. Load still moving is `growing`/`oscillating`/`unfinished` and
@@ -240,16 +240,16 @@ interface SettleState {
    * a different fact with a different repair, and reporting it as "still
    * settling" would understate a cycle that never ends.
    */
-  readonly loadSettledLastRound: boolean;
+  readonly loadConvergedLastIteration: boolean;
   /** Each node's rounds in a row with no sign flip, toward the next time its damping eases. */
-  readonly calmRoundsByNode: ReadonlyMap<string, number>;
-  /** Whether any round flipped, which is what the cap reads as oscillation. */
+  readonly calmIterationsByNode: ReadonlyMap<string, number>;
+  /** Whether any iteration flipped, which is what the cap reads as oscillation. */
   readonly hasOscillated: boolean;
-  /** The roots of the last round's ceiling searches, where this round's searches start. */
+  /** The roots of the last iteration's ceiling searches, where this iteration's searches start. */
   readonly previousCeilingSearchRoots: ReadonlyMap<string, CeilingSearchRoot>;
-  /** Each autoscaled node's replicas in each round so far, oldest first. */
+  /** Each autoscaled node's replicas in each iteration so far, oldest first. */
   readonly replicaHistory: readonly ReadonlyMap<string, number>[];
-  /** Whether a full node that callers share held one of them back in any round. */
+  /** Whether a full node that callers share held one of them back in any iteration. */
   readonly hasCallerHeldAtFullNode: boolean;
 }
 
@@ -257,8 +257,8 @@ const INITIAL_SETTLE_STATE: SettleState = {
   alphaByNode: new Map(),
   previousDelta: undefined,
   previousFacts: undefined,
-  loadSettledLastRound: false,
-  calmRoundsByNode: new Map(),
+  loadConvergedLastIteration: false,
+  calmIterationsByNode: new Map(),
   hasOscillated: false,
   previousCeilingSearchRoots: new Map(),
   replicaHistory: [],
@@ -290,11 +290,11 @@ const getReplicaFloors = (history: readonly ReadonlyMap<string, number>[]): Map<
       const lastHalf = history.slice(Math.floor(history.length / 2));
       const counts = lastHalf.map((replicas) => replicas.get(nodeId) ?? 0);
       const firstRise = counts.findIndex(
-        (count, round) => round > 0 && count > (counts[round - 1] ?? count),
+        (count, iteration) => iteration > 0 && count > (counts[iteration - 1] ?? count),
       );
       const afterRise = firstRise < 0 ? [] : counts.slice(firstRise - 1);
       const hasFallen = afterRise.some(
-        (count, round) => round > 0 && count < (afterRise[round - 1] ?? count),
+        (count, iteration) => iteration > 0 && count < (afterRise[iteration - 1] ?? count),
       );
       return hasFallen ? [[nodeId, Math.max(...afterRise)] as const] : [];
     }),
@@ -364,7 +364,7 @@ export const withScaleFloors = (
       };
 
 /**
- * A sign flip in any node's, for any segment's, round-over-round delta.
+ * A sign flip in any node's, for any segment's, iteration-over-iteration delta.
  *
  * Per segment rather than on node totals, because the model's one
  * oscillation source IS per-segment — share/`carries`/fan-out against
@@ -416,16 +416,16 @@ const buildFlippedNodeIds = (
   );
 };
 
-/** The share of the round's largest residual below which a sign flip does not damp. */
+/** The share of the iteration's largest residual below which a sign flip does not damp. */
 const FLIP_SHARE = 0.1;
 
 const getNextDampingFactor = (
   current: number,
   oscillating: boolean,
-  calmRounds: number,
+  calmIterations: number,
 ): number => {
   if (oscillating) return Math.max(0.125, current === 1 ? 0.5 : current / 2);
-  return calmRounds >= CALM_ROUNDS_TO_EASE ? Math.min(1, current * 2) : current;
+  return calmIterations >= CALM_ROUNDS_TO_EASE ? Math.min(1, current * 2) : current;
 };
 
 /**
@@ -435,7 +435,7 @@ const getNextDampingFactor = (
  * load downstream means less served upstream, so the first rounds flip while
  * the ceilings appear. Without easing, α stays at its floor for the rest of the
  * solve, and a tail that would close in a few rounds closes by an eighth of the
- * gap each round.
+ * gap each iteration.
  */
 const CALM_ROUNDS_TO_EASE = 1;
 
@@ -509,7 +509,7 @@ const applyDamping = (
   );
 
 /**
- * How much the total offered load is still moving, round over round, as a
+ * How much the total offered load is still moving, iteration over iteration, as a
  * fraction of the total itself — the signal that tells a stalled iteration
  * apart from a merely slow one.
  */
@@ -518,10 +518,10 @@ const GROWTH_THRESHOLD_RATIO = 0.01;
 /**
  * Which of the three ways an iteration can fail to settle within budget.
  *
- * A flip first: an iteration that flipped at any round is `oscillating`,
+ * A flip first: an iteration that flipped at any iteration is `oscillating`,
  * whether or not it also trends in one direction. Damping eases back after a
- * calm round, so whether it is still on at the cap no longer says whether the
- * iteration flipped. Otherwise, compare the final round's movement against the
+ * calm iteration, so whether it is still on at the cap no longer says whether the
+ * iteration flipped. Otherwise, compare the final iteration's movement against the
  * current total — still growing by more than `GROWTH_THRESHOLD_RATIO` is
  * `growing`; anything smaller is `unfinished`, a design that is basically flat
  * but has not yet crossed the (deliberately strict) relative-epsilon threshold.
@@ -620,12 +620,12 @@ export const getDivergence = (
 
   // `busiest.score` is its offered total, positive by construction — so this
   // needs no divide-by-zero guard.
-  const movedThisRound = previousDelta ? Math.abs(sumRpsAt(busiest.nodeId, previousDelta)) : 0;
+  const movedThisIteration = previousDelta ? Math.abs(sumRpsAt(busiest.nodeId, previousDelta)) : 0;
 
   return {
     kind: "growth-per-iteration",
     nodeId: busiest.nodeId,
-    growthPerIteration: movedThisRound / busiest.score,
+    growthPerIteration: movedThisIteration / busiest.score,
   };
 };
 
@@ -662,7 +662,7 @@ export interface Flow extends Settled {
   ceilings: ReadonlyMap<string, number>;
   /** What each node in `ceilings` holds a thread for, read from the settled walk. */
   ceilingTerms: ReadonlyMap<string, CeilingTerms>;
-  /** `RoundState.stepWaits`, as the settled round set them. */
+  /** `IterationState.stepWaits`, as the settled iteration set them. */
   stepWaits: ReadonlyMap<string, number>;
   latencyByNodeSegment: Map<string, Map<string, number>>;
   latencySplitByNodeSegment: Map<string, Map<string, LatencySplit>>;
@@ -688,7 +688,7 @@ interface SettleResult {
   settled: Settled;
   /** At the cap of an `oscillating` solve, the floors of the scalers that rose and then fell. */
   straddledFloors: ReadonlyMap<string, number>;
-  /** At that cap, whether a full node that callers share held one of them back in any round. */
+  /** At that cap, whether a full node that callers share held one of them back in any iteration. */
   hasCallerHeldAtFullNode: boolean;
   seeds: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>> | undefined;
   ceilingSearchRoots: ReadonlyMap<string, CeilingSearchRoot>;
@@ -721,7 +721,7 @@ const settle = (
         // Only when the LOAD half was already settled. Otherwise `outcome` and
         // `getDivergence` are already reporting why this ran out, and naming the
         // cycle again would put two findings on one fact.
-        unsettledCycleNodeIds: state.loadSettledLastRound
+        unsettledCycleNodeIds: state.loadConvergedLastIteration
           ? (state.previousFacts?.cycleNodeIds ?? [])
           : [],
         ...(divergence ? { divergence } : {}),
@@ -740,7 +740,7 @@ const settle = (
     facts,
     ceilingSearchRoots,
     hasCallerHeldAtFullNode,
-  } = advanceRound(
+  } = advanceIteration(
     offered,
     designIndex,
     entries,
@@ -756,16 +756,16 @@ const settle = (
       getNextDampingFactor(
         state.alphaByNode.get(nodeId) ?? 1,
         flipped.has(nodeId),
-        state.calmRoundsByNode.get(nodeId) ?? 0,
+        state.calmIterationsByNode.get(nodeId) ?? 0,
       ),
     ]),
   );
-  const calmRoundsByNode = new Map(
+  const calmIterationsByNode = new Map(
     nodeIds.map((nodeId) => {
-      const calmRounds = state.calmRoundsByNode.get(nodeId) ?? 0;
+      const calmIterations = state.calmIterationsByNode.get(nodeId) ?? 0;
       return [
         nodeId,
-        flipped.has(nodeId) || calmRounds >= CALM_ROUNDS_TO_EASE ? 0 : calmRounds + 1,
+        flipped.has(nodeId) || calmIterations >= CALM_ROUNDS_TO_EASE ? 0 : calmIterations + 1,
       ];
     }),
   );
@@ -800,8 +800,8 @@ const settle = (
         alphaByNode,
         previousDelta: undampedDelta,
         previousFacts: facts,
-        loadSettledLastRound: hasSettledLoad,
-        calmRoundsByNode,
+        loadConvergedLastIteration: hasSettledLoad,
+        calmIterationsByNode,
         hasOscillated: state.hasOscillated || flipped.size > 0,
         previousCeilingSearchRoots: ceilingSearchRoots,
         replicaHistory: [...state.replicaHistory, getReplicasAt(offered, designIndex)],
@@ -938,9 +938,16 @@ export function propagate(
     // The settled seeds, so a re-entry in this last walk reads what the
     // iteration converged on rather than the zero it started from — UNLESS it
     // never converged, in which case the seeds are a multiple of the iteration
-    // cap rather than an answer, and one trip round the loop is the honest
+    // cap rather than an answer, and one trip iteration the loop is the honest
     // floor to report beside a finding that says the wait is unbounded.
-  } = serveRound(designIndex, result.offered, entries, segmentIds, previous, ceilingSearchRoots);
+  } = serveIteration(
+    designIndex,
+    result.offered,
+    entries,
+    segmentIds,
+    previous,
+    ceilingSearchRoots,
+  );
 
   const settledState = { offered: result.offered, served, ceilings, previous, stepWaits };
 

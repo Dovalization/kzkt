@@ -17,9 +17,9 @@
 // that shares the ledger.
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
-import { serveRound } from "kzkt/simulation/solver/ceiling";
+import { serveIteration } from "kzkt/simulation/solver/ceiling";
 import { buildDesignIndex, getEntryRates, toSegmentIds } from "kzkt/simulation/solver/design-index";
-import { advanceRound } from "kzkt/simulation/solver/graph";
+import { advanceIteration } from "kzkt/simulation/solver/graph";
 import { solve } from "kzkt/simulation/solver/solve";
 import { toWriteSegmentIds } from "kzkt/simulation/workload";
 
@@ -150,11 +150,11 @@ console.log("2. The edge at 4, with no retry and no scaler on the mailer, at 22Ã
 console.log("   round  load of records  the search closes at  ceiling of orders");
 Array.from({ length: 8 }).reduce<{
   offered: Map<string, SegmentRates>;
-  roots: Parameters<typeof serveRound>[5];
+  roots: Parameters<typeof serveIteration>[5];
 }>(
   ({ offered, roots }, _, round) => {
-    const served = serveRound(index, offered, entries, segmentIds, undefined, roots);
-    const next = advanceRound(offered, index, entries, segmentIds, undefined, roots);
+    const served = serveIteration(index, offered, entries, segmentIds, undefined, roots);
+    const next = advanceIteration(offered, index, entries, segmentIds, undefined, roots);
     console.log(
       `   ${String(round + 1).padStart(5)}  ${total(offered.get("records")).toFixed(0).padStart(15)}  ${(served.ceilingSearchRoots.get("orders")?.rps.toFixed(0) ?? "none").padStart(20)}  ${(served.ceilings.get("orders")?.toFixed(0) ?? "none").padStart(17)}`,
     );

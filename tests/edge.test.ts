@@ -832,7 +832,7 @@ describe("getEdgeWaitMs", () => {
   it("retries each of a fan-out's calls, not the batch", () => {
     /*
      * Load and failure have always retried the N calls independently —
-     * `advanceRound` multiplies the edge's contribution, `fanoutAmplifiedFailure`
+     * `advanceIteration` multiplies the edge's contribution, `fanoutAmplifiedFailure`
      * compounds the residual per call. The WAIT was the one axis modelling
      * something else: it widened the target pair to the slowest of N first and
      * retried THAT, so one attempt was a whole batch. Measured against a

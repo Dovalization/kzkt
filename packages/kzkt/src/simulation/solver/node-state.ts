@@ -11,7 +11,7 @@ import {
 
 import type { DesignIndex } from "./design-index";
 import type { Flow } from "./graph";
-import type { CeilingTerms } from "./round-facts";
+import type { CeilingTerms } from "./iteration-facts";
 import type { NodeInstance } from "kzkt/design/design";
 import type { Archetype } from "kzkt/registry/component";
 import type { Derivation, ErrorBreakdown, LatencySplit, NodeState } from "kzkt/simulation/output";
@@ -200,7 +200,7 @@ export const toStatus = (settled: SettledNode, isPoolBound: boolean): NodeState[
 /**
  * Which edges fed a node its load, largest first — the working behind
  * `Derivation.contributors`. Goes through `edgeContribution` for the same
- * reason `advanceRound` and `edgeStates` do: before that extraction this omitted
+ * reason `advanceIteration` and `edgeStates` do: before that extraction this omitted
  * the forwarded fraction, so an edge leaving a cache reported ten times the
  * load that actually arrived.
  */

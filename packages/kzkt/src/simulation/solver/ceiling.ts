@@ -28,14 +28,14 @@ import {
   getEdgeErrorRate,
   getEdgeRetryBudgetShare,
 } from "./edge";
-import { getNextScaleRps, getScaledReplicas } from "./node";
 import {
+  type IterationFacts,
   listEffectiveHoldingTimeMeanMs,
-  resolveRoundFacts,
-  resolveRoundFactsAfterChange,
-  resolveRoundFactsAndHolds,
-  type RoundFacts,
-} from "./round-facts";
+  resolveIterationFacts,
+  resolveIterationFactsAfterChange,
+  resolveIterationFactsAndHolds,
+} from "./iteration-facts";
+import { getNextScaleRps, getScaledReplicas } from "./node";
 import { findSharedWaits } from "./shared-wait";
 import { type CycleSeed } from "./walk";
 
@@ -72,13 +72,13 @@ const SAME_LOAD = 1e-3;
 
 const EMPTY_STARTS: ReadonlyMap<string, CeilingSearchRoot> = new Map();
 
-export interface ServedRound {
+export interface ServedIteration {
   served: Map<string, SegmentRates>;
   /** The nodes whose thread pool binds, at the rate each one lets through. */
   ceilings: ReadonlyMap<string, number>;
-  /** `RoundState.stepWaits`, as the round set them. */
+  /** `IterationState.stepWaits`, as the round set them. */
   stepWaits: ReadonlyMap<string, number>;
-  facts: RoundFacts;
+  facts: IterationFacts;
   /** Each root the round searched, binding or not: where the next round starts each search. */
   ceilingSearchRoots: ReadonlyMap<string, CeilingSearchRoot>;
   /** A node that two or more callers share was full, and it held one of them back. */
@@ -87,14 +87,14 @@ export interface ServedRound {
   next?: Map<string, SegmentRates>;
 }
 
-export function serveRound(
+export function serveIteration(
   designIndex: DesignIndex,
   offered: ReadonlyMap<string, SegmentRates>,
   entries: ReadonlyMap<string, SegmentRates>,
   segmentIds: readonly string[],
   previous: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>> | undefined,
   startAt: ReadonlyMap<string, CeilingSearchRoot> = EMPTY_STARTS,
-): ServedRound {
+): ServedIteration {
   const rateServed = getThroughputByNode(offered, designIndex);
   const rateState = {
     offered,
@@ -111,7 +111,7 @@ export function serveRound(
     facts: rateFacts,
     holds,
     walked,
-  } = resolveRoundFactsAndHolds(designIndex, rateState, segmentIds, pooled);
+  } = resolveIterationFactsAndHolds(designIndex, rateState, segmentIds, pooled);
   const next = designIndex.callersFirst
     ? getNextLoads(designIndex, entries, EMPTY_POOL_CEILINGS, rateFacts)
     : undefined;
@@ -158,8 +158,8 @@ export function serveRound(
     stepWaits,
     hasCallerHeldAtFullNode,
     facts: designIndex.callersFirst
-      ? resolveRoundFactsAfterChange(walked, ceilingState, segmentIds, changedNodeIds)
-      : resolveRoundFacts(designIndex, ceilingState, segmentIds),
+      ? resolveIterationFactsAfterChange(walked, ceilingState, segmentIds, changedNodeIds)
+      : resolveIterationFacts(designIndex, ceilingState, segmentIds),
   };
 }
 
@@ -234,7 +234,7 @@ export const getEdgeAttemptedRps = (
   segmentId: string,
   sourceRate: number,
   designIndex: DesignIndex,
-  facts: RoundFacts,
+  facts: IterationFacts,
 ): number => {
   const base = getBaseRps(edge, segmentId, sourceRate, designIndex);
 
@@ -260,7 +260,7 @@ const getBaseRps = (
 };
 
 /** The attempts one request on this edge becomes, from the failures of this round. */
-const getEdgeAmplification = (edge: Edge, segmentId: string, facts: RoundFacts): number => {
+const getEdgeAmplification = (edge: Edge, segmentId: string, facts: IterationFacts): number => {
   const target99 = facts.latencyByNodeSegment.get(edge.to.nodeId)?.get(segmentId) ?? 0;
   const target50 = facts.latencyP50ByNodeSegment.get(edge.to.nodeId)?.get(segmentId) ?? 0;
   const targetFailure = facts.failureByNodeSegment.get(edge.to.nodeId)?.get(segmentId) ?? 0;
@@ -361,7 +361,7 @@ export const getNextLoads = (
   designIndex: DesignIndex,
   entries: ReadonlyMap<string, SegmentRates>,
   ceilings: ReadonlyMap<string, number>,
-  facts: RoundFacts,
+  facts: IterationFacts,
 ): Map<string, SegmentRates> | undefined =>
   getOfferedLoads(designIndex, entries, ceilings, (edge, segmentId, sourceRate) =>
     getEdgeAttemptedRps(edge, segmentId, sourceRate, designIndex, facts),
@@ -399,7 +399,7 @@ function solveCeilings(
   designIndex: DesignIndex,
   entries: ReadonlyMap<string, SegmentRates>,
   rateState: RateState,
-  rateFacts: RoundFacts,
+  rateFacts: IterationFacts,
   startAt: ReadonlyMap<string, CeilingSearchRoot>,
 ): PoolCeilingSolution {
   const ceilings = new Map<string, number>();

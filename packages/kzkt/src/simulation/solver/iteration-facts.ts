@@ -1,5 +1,5 @@
 import { type ClosedNetwork, getPoolWaitMeanMs } from "./closed-network";
-import { getNodeIterationTerms, type NodeRoundTerms } from "./round-terms";
+import { getNodeIterationTerms, type NodeIterationTerms } from "./iteration-terms";
 import {
   type CycleSeed,
   type Downstream,
@@ -7,7 +7,7 @@ import {
   getHoldingTime,
   getHoldingTimeMeanMs,
   getStepWaitMs,
-  type RoundWalk,
+  type IterationWalk,
   walkNode,
   type WalkResult,
 } from "./walk";
@@ -17,14 +17,14 @@ import type { DesignIndex } from "./design-index";
 import type { ErrorBreakdown, LatencySplit } from "kzkt/simulation/output";
 
 /**
- * The ways into one round's walk: the state a round is walked at, and what the
+ * The ways into one iteration's walk: the state a iteration is walked at, and what the
  * rest of the solver reads from it.
  */
 /**
- * The load a round is walked at: what each node is offered and serves, which
- * thread pools bind, and last round's answer for a cycle to re-enter.
+ * The load a iteration is walked at: what each node is offered and serves, which
+ * thread pools bind, and last iteration's answer for a cycle to re-enter.
  */
-export interface RoundState {
+export interface IterationState {
   offered: ReadonlyMap<string, SegmentRates>;
   served: ReadonlyMap<string, SegmentRates>;
   ceilings: ReadonlyMap<string, number>;
@@ -44,11 +44,11 @@ export interface RoundState {
 
 const EMPTY_STEP_WAITS: ReadonlyMap<string, number> = new Map();
 
-const toRoundWalk = (designIndex: DesignIndex, state: RoundState): RoundWalk => ({
+const toIterationWalk = (designIndex: DesignIndex, state: IterationState): IterationWalk => ({
   designIndex,
   ...state,
   memo: new Map<string, WalkResult>(),
-  nodeTerms: new Map<string, NodeRoundTerms>(),
+  nodeTerms: new Map<string, NodeIterationTerms>(),
   downstream: new Map<string, Downstream>(),
   poolWaits: new Map<string, number>(),
   poolWaitP99ByNode: new Map<string, number>(),
@@ -57,41 +57,45 @@ const toRoundWalk = (designIndex: DesignIndex, state: RoundState): RoundWalk => 
   fullPoolNodeIds: new Set<string>(),
 });
 
-/** The wait in a node's full queue, its drain time and the wait for a free thread, in a round the caller describes. */
+/** The wait in a node's full queue, its drain time and the wait for a free thread, in a iteration the caller describes. */
 export const getFullQueueWaitMeanMs = (
   designIndex: DesignIndex,
-  state: RoundState,
+  state: IterationState,
   nodeId: string,
 ): number => {
-  const round = toRoundWalk(designIndex, state);
-  const terms = getNodeIterationTerms(round, nodeId);
+  const iteration = toIterationWalk(designIndex, state);
+  const terms = getNodeIterationTerms(iteration, nodeId);
   return (
     terms.drainMs +
-    getPoolWaitMeanMs(terms.threads, terms.serviceRps, getHoldingTimeMeanMs(round, nodeId, terms))
+    getPoolWaitMeanMs(
+      terms.threads,
+      terms.serviceRps,
+      getHoldingTimeMeanMs(iteration, nodeId, terms),
+    )
   );
 };
 
-/** The closed network of each of these nodes' pools in one round, all read from one walk. */
+/** The closed network of each of these nodes' pools in one iteration, all read from one walk. */
 export const buildClosedNetworks = (
   designIndex: DesignIndex,
-  state: RoundState,
+  state: IterationState,
   nodeIds: readonly string[],
 ): (ClosedNetwork | undefined)[] => {
-  const round = toRoundWalk(designIndex, state);
+  const iteration = toIterationWalk(designIndex, state);
   return nodeIds.map(
-    (nodeId) => getHoldingTime(round, nodeId, getNodeIterationTerms(round, nodeId)).network,
+    (nodeId) => getHoldingTime(iteration, nodeId, getNodeIterationTerms(iteration, nodeId)).network,
   );
 };
 
-/** The effective holding time of each of these nodes in one round, all read from one walk. */
+/** The effective holding time of each of these nodes in one iteration, all read from one walk. */
 export const listEffectiveHoldingTimeMeanMs = (
   designIndex: DesignIndex,
-  state: RoundState,
+  state: IterationState,
   nodeIds: readonly string[],
 ): number[] => {
-  const round = toRoundWalk(designIndex, state);
+  const iteration = toIterationWalk(designIndex, state);
   return nodeIds.map((nodeId) =>
-    getEffectiveHoldingTimeMeanMs(round, nodeId, getNodeIterationTerms(round, nodeId)),
+    getEffectiveHoldingTimeMeanMs(iteration, nodeId, getNodeIterationTerms(iteration, nodeId)),
   );
 };
 
@@ -102,18 +106,18 @@ export interface CeilingTerms {
   poolWaitMs: number;
 }
 
-/** The terms of each of these nodes' ceilings in one round, all read from one walk. */
+/** The terms of each of these nodes' ceilings in one iteration, all read from one walk. */
 export const getPoolCeilingTerms = (
   designIndex: DesignIndex,
-  state: RoundState,
+  state: IterationState,
   nodeIds: readonly string[],
 ): Map<string, CeilingTerms> => {
-  const round = toRoundWalk(designIndex, state);
+  const iteration = toIterationWalk(designIndex, state);
 
   return new Map(
     nodeIds.map((nodeId) => {
-      const terms = getNodeIterationTerms(round, nodeId);
-      const meanHold = getHoldingTimeMeanMs(round, nodeId, terms);
+      const terms = getNodeIterationTerms(iteration, nodeId);
+      const meanHold = getHoldingTimeMeanMs(iteration, nodeId, terms);
       return [
         nodeId,
         {
@@ -126,21 +130,21 @@ export const getPoolCeilingTerms = (
   );
 };
 
-/** `RoundState.stepWaits` as a round at this state reads them. */
+/** `IterationState.stepWaits` as a iteration at this state reads them. */
 export const getStepWaitMsByEdge = (
   designIndex: DesignIndex,
-  state: RoundState,
+  state: IterationState,
 ): Map<string, number> => {
-  const round = toRoundWalk(designIndex, state);
+  const iteration = toIterationWalk(designIndex, state);
   return new Map(
     designIndex.edges.flatMap((edge): [string, number][] => {
-      const waitMs = getStepWaitMs(round, edge);
+      const waitMs = getStepWaitMs(iteration, edge);
       return waitMs > 0 ? [[edge.id, waitMs]] : [];
     }),
   );
 };
 
-export interface RoundFacts {
+export interface IterationFacts {
   latencyByNodeSegment: Map<string, Map<string, number>>;
   /**
    * Per node per segment, so the split shown beside a node's `latencyMs`
@@ -155,7 +159,7 @@ export interface RoundFacts {
   /** Per node per segment, same reasoning as `latencySplitByNodeSegment`. */
   failureBreakdownByNodeSegment: Map<string, Map<string, ErrorBreakdown>>;
   /**
-   * Nodes whose walk, this round, re-entered a node already on the stack — the
+   * Nodes whose walk, this iteration, re-entered a node already on the stack — the
    * signature of a genuine synchronous cycle.
    *
    * A fact about the TOPOLOGY, not a defect in the answer. It used to be both:
@@ -165,10 +169,10 @@ export interface RoundFacts {
    * answer.
    */
   cycleNodeIds: readonly string[];
-  /** The nodes with no ceiling whose pool is at its limit in this round. */
+  /** The nodes with no ceiling whose pool is at its limit in this iteration. */
   fullPoolNodeIds: readonly string[];
   /**
-   * What the NEXT round's re-entries read: the downstream half of each node's
+   * What the NEXT iteration's re-entries read: the downstream half of each node's
    * answer, per segment.
    *
    * Recorded for every node rather than only for those on a cycle, because a
@@ -190,57 +194,57 @@ const record = <T>(
   table.set(nodeId, forNode);
 };
 
-/** Every node, every segment, walked once — the derived facts one round produces. */
-export function resolveRoundFacts(
+/** Every node, every segment, walked once — the derived facts one iteration produces. */
+export function resolveIterationFacts(
   designIndex: DesignIndex,
-  state: RoundState,
+  state: IterationState,
   segmentIds: readonly string[],
-): RoundFacts {
-  return buildIterationFacts(toRoundWalk(designIndex, state), segmentIds);
+): IterationFacts {
+  return buildIterationFacts(toIterationWalk(designIndex, state), segmentIds);
 }
 
 export interface IterationFactsAndHolds {
-  facts: RoundFacts;
+  facts: IterationFacts;
   holds: number[];
-  walked: RoundWalk;
+  walked: IterationWalk;
 }
 
-/** The facts of one round, and the mean hold of each of `nodeIds` read from the same walk. */
-export function resolveRoundFactsAndHolds(
+/** The facts of one iteration, and the mean hold of each of `nodeIds` read from the same walk. */
+export function resolveIterationFactsAndHolds(
   designIndex: DesignIndex,
-  state: RoundState,
+  state: IterationState,
   segmentIds: readonly string[],
   nodeIds: readonly string[],
 ): IterationFactsAndHolds {
-  const round = toRoundWalk(designIndex, state);
-  const facts = buildIterationFacts(round, segmentIds);
+  const iteration = toIterationWalk(designIndex, state);
+  const facts = buildIterationFacts(iteration, segmentIds);
 
   return {
     facts,
     holds: nodeIds.map((nodeId) =>
-      getHoldingTimeMeanMs(round, nodeId, getNodeIterationTerms(round, nodeId)),
+      getHoldingTimeMeanMs(iteration, nodeId, getNodeIterationTerms(iteration, nodeId)),
     ),
-    walked: round,
+    walked: iteration,
   };
 }
 
 /**
- * The facts of a round that differs from a walked one at `changedNodeIds` only,
+ * The facts of a iteration that differs from a walked one at `changedNodeIds` only,
  * in what those nodes serve and in their ceilings.
  *
  * A node's answer reads its own load and the answers of the nodes it waits on,
  * so the change reaches each changed node and each node that waits on one, and
- * no other. Each other node keeps the answer of the walked round. Only for a
- * design with no cycle: a node on a cycle also reads the round before.
+ * no other. Each other node keeps the answer of the walked iteration. Only for a
+ * design with no cycle: a node on a cycle also reads the iteration before.
  */
-export function resolveRoundFactsAfterChange(
-  walked: RoundWalk,
-  state: RoundState,
+export function resolveIterationFactsAfterChange(
+  walked: IterationWalk,
+  state: IterationState,
   segmentIds: readonly string[],
   changedNodeIds: ReadonlySet<string>,
-): RoundFacts {
+): IterationFacts {
   const { designIndex } = walked;
-  const round = toRoundWalk(designIndex, state);
+  const iteration = toIterationWalk(designIndex, state);
   const reached = new Set<string>();
   designIndex.calleesFirst.forEach((nodeId) => {
     const isReached =
@@ -252,26 +256,29 @@ export function resolveRoundFactsAfterChange(
     }
 
     const terms = walked.nodeTerms.get(nodeId);
-    if (terms) round.nodeTerms.set(nodeId, terms);
+    if (terms) iteration.nodeTerms.set(nodeId, terms);
     const poolWait = walked.poolWaits.get(nodeId);
-    if (poolWait !== undefined) round.poolWaits.set(nodeId, poolWait);
+    if (poolWait !== undefined) iteration.poolWaits.set(nodeId, poolWait);
     const poolWaitP99Ms = walked.poolWaitP99ByNode.get(nodeId);
-    if (poolWaitP99Ms !== undefined) round.poolWaitP99ByNode.set(nodeId, poolWaitP99Ms);
-    if (walked.fullPoolNodeIds.has(nodeId)) round.fullPoolNodeIds.add(nodeId);
+    if (poolWaitP99Ms !== undefined) iteration.poolWaitP99ByNode.set(nodeId, poolWaitP99Ms);
+    if (walked.fullPoolNodeIds.has(nodeId)) iteration.fullPoolNodeIds.add(nodeId);
     segmentIds.forEach((segmentId) => {
       const memoKey = `${nodeId} ${segmentId}`;
       const result = walked.memo.get(memoKey);
-      if (result) round.memo.set(memoKey, result);
+      if (result) iteration.memo.set(memoKey, result);
       const downstream = walked.downstream.get(memoKey);
-      if (downstream) round.downstream.set(memoKey, downstream);
+      if (downstream) iteration.downstream.set(memoKey, downstream);
     });
   });
 
-  return buildIterationFacts(round, segmentIds);
+  return buildIterationFacts(iteration, segmentIds);
 }
 
-function buildIterationFacts(round: RoundWalk, segmentIds: readonly string[]): RoundFacts {
-  const { designIndex } = round;
+function buildIterationFacts(
+  iteration: IterationWalk,
+  segmentIds: readonly string[],
+): IterationFacts {
+  const { designIndex } = iteration;
   const latencyByNodeSegment = new Map<string, Map<string, number>>();
   const latencySplitByNodeSegment = new Map<string, Map<string, LatencySplit>>();
   const latencyP50ByNodeSegment = new Map<string, Map<string, number>>();
@@ -282,7 +289,7 @@ function buildIterationFacts(round: RoundWalk, segmentIds: readonly string[]): R
 
   designIndex.nodes.forEach((_entry, nodeId) => {
     segmentIds.forEach((segmentId) => {
-      const result = walkNode(round, nodeId, segmentId, new Set());
+      const result = walkNode(iteration, nodeId, segmentId, new Set());
       if (result.enteredCycle) cycleNodeIds.add(nodeId);
 
       record(latencyByNodeSegment, nodeId, segmentId, result.latencyMs);
@@ -306,7 +313,7 @@ function buildIterationFacts(round: RoundWalk, segmentIds: readonly string[]): R
     failureByNodeSegment,
     failureBreakdownByNodeSegment,
     cycleNodeIds: [...cycleNodeIds],
-    fullPoolNodeIds: [...round.fullPoolNodeIds],
+    fullPoolNodeIds: [...iteration.fullPoolNodeIds],
     cycleSeeds,
   };
 }

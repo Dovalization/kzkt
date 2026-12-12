@@ -5,10 +5,10 @@ import { getShallowBuffer } from "./finite-queue";
 import { getCachedStretchFactor, getScaledReplicas } from "./node";
 
 import type { DesignIndexEntry } from "./design-index";
-import type { RoundWalk } from "./walk";
+import type { IterationWalk } from "./walk";
 
 /**
- * What a node is this round, before any segment is asked about: how congested
+ * What a node is this iteration, before any segment is asked about: how congested
  * its queue is, how long that queue takes to drain, whether it is full, and
  * what share of arrivals it fails on its own account.
  *
@@ -18,7 +18,7 @@ import type { RoundWalk } from "./walk";
  * same work once per segment, which was a quarter of the solve on a two-segment
  * workload. scope-solver-performance
  */
-export interface NodeRoundTerms {
+export interface NodeIterationTerms {
   entry: DesignIndexEntry | undefined;
   stretchFactor: number;
   drainMs: number;
@@ -35,11 +35,14 @@ export interface NodeRoundTerms {
   nodeErrorRate: number;
 }
 
-export const getNodeIterationTerms = (round: RoundWalk, nodeId: string): NodeRoundTerms => {
-  const cached = round.nodeTerms.get(nodeId);
+export const getNodeIterationTerms = (
+  iteration: IterationWalk,
+  nodeId: string,
+): NodeIterationTerms => {
+  const cached = iteration.nodeTerms.get(nodeId);
   if (cached) return cached;
 
-  const { designIndex, offered, served } = round;
+  const { designIndex, offered, served } = iteration;
   const entry = designIndex.nodes.get(nodeId);
   const offeredTotal = sumRpsAt(nodeId, offered);
   const servedTotal = sumRpsAt(nodeId, served);
@@ -147,7 +150,7 @@ export const getNodeIterationTerms = (round: RoundWalk, nodeId: string): NodeRou
         offeredTotal,
       )
     : 1;
-  const ceiling = round.ceilings.get(nodeId);
+  const ceiling = iteration.ceilings.get(nodeId);
   const serviceRps = Math.min(running?.nominalRps ?? 0, ceiling ?? Infinity);
   const drainMs = serviceRps > 0 ? ((queueSlots * queuedRatio) / serviceRps) * 1000 : Infinity;
   const bufferDrainMs =
@@ -191,7 +194,7 @@ export const getNodeIterationTerms = (round: RoundWalk, nodeId: string): NodeRou
   const shedRate = offeredTotal > 0 ? Math.max(0, offeredTotal - servedTotal) / offeredTotal : 0;
   const nodeErrorRate = combineFailures(entry?.resolved.baseErrorRate ?? 0, shedRate);
 
-  const terms: NodeRoundTerms = {
+  const terms: NodeIterationTerms = {
     entry,
     stretchFactor,
     drainMs,
@@ -202,6 +205,6 @@ export const getNodeIterationTerms = (round: RoundWalk, nodeId: string): NodeRou
     shedRate,
     nodeErrorRate,
   };
-  round.nodeTerms.set(nodeId, terms);
+  iteration.nodeTerms.set(nodeId, terms);
   return terms;
 };

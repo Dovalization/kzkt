@@ -491,7 +491,7 @@ export const getEdgeWaitMsByQuantile = (
      * Fan-out used to be applied by widening the target PAIR before this function
      * saw it, which retried the BATCH: one attempt was a max of N, and that whole
      * thing was retried. Load and failure have always retried each of the N calls
-     * independently (`advanceRound`, `getFanoutErrorRate`), so the wait was
+     * independently (`advanceIteration`, `getFanoutErrorRate`), so the wait was
      * the one axis modelling something else. Measured against a simulation of the
      * per-call process, the batch reading ran p50 −14% and p99 +12%.
      * scope-simulation-audit E3.

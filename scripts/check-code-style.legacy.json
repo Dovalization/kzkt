@@ -97,8 +97,6 @@
       "holdMs": 2,
       "segmentId": 11,
       "segmentIds": 1,
-      "ServedRound": 1,
-      "serveRound": 1,
       "settled": 1
     },
     "packages/kzkt/src/simulation/solver/closed-network.ts": {
@@ -119,10 +117,7 @@
       "segmentIds": 1
     },
     "packages/kzkt/src/simulation/solver/graph.ts": {
-      "advanceRound": 1,
       "CALM_ROUNDS_TO_EASE": 1,
-      "calmRounds": 2,
-      "calmRoundsByNode": 2,
       "classifyStalledOutcome": 1,
       "failureBreakdownByNodeSegment": 1,
       "failureByNodeSegment": 1,
@@ -131,10 +126,7 @@
       "latencyByNodeSegment": 1,
       "latencyP50ByNodeSegment": 1,
       "latencySplitByNodeSegment": 1,
-      "loadSettledLastRound": 1,
-      "movedThisRound": 1,
       "outcome": 2,
-      "round": 2,
       "segmentId": 6,
       "segmentIds": 6,
       "settled": 1,
@@ -147,6 +139,19 @@
       "mapBySegment": 1,
       "segment": 1,
       "segments": 1
+    },
+    "packages/kzkt/src/simulation/solver/iteration-facts.ts": {
+      "downstream": 1,
+      "failureBreakdownByNodeSegment": 2,
+      "failureByNodeSegment": 2,
+      "latencyByNodeSegment": 2,
+      "latencyP50ByNodeSegment": 2,
+      "latencySplitByNodeSegment": 2,
+      "meanHold": 1,
+      "meanHoldMs": 1,
+      "poolWaitMs": 1,
+      "segmentId": 3,
+      "segmentIds": 4
     },
     "packages/kzkt/src/simulation/solver/node-state.ts": {
       "breakdownBySegment": 1,
@@ -163,30 +168,6 @@
     "packages/kzkt/src/simulation/solver/node.ts": {
       "holdMs": 1,
       "oneShardCeiling": 1
-    },
-    "packages/kzkt/src/simulation/solver/round-facts.ts": {
-      "downstream": 1,
-      "failureBreakdownByNodeSegment": 2,
-      "failureByNodeSegment": 2,
-      "latencyByNodeSegment": 2,
-      "latencyP50ByNodeSegment": 2,
-      "latencySplitByNodeSegment": 2,
-      "meanHold": 1,
-      "meanHoldMs": 1,
-      "poolWaitMs": 1,
-      "resolveRoundFacts": 1,
-      "resolveRoundFactsAfterChange": 1,
-      "resolveRoundFactsAndHolds": 1,
-      "round": 8,
-      "RoundFacts": 1,
-      "RoundState": 1,
-      "segmentId": 3,
-      "segmentIds": 4,
-      "toRoundWalk": 1
-    },
-    "packages/kzkt/src/simulation/solver/round-terms.ts": {
-      "NodeRoundTerms": 1,
-      "round": 1
     },
     "packages/kzkt/src/simulation/solver/shared-wait.ts": {
       "BISECTION_ROUNDS": 1,
@@ -219,7 +200,6 @@
       "inheritedRate": 1,
       "latencyMs": 2,
       "round": 8,
-      "RoundWalk": 1,
       "segment": 1,
       "segmentId": 4
     },
@@ -399,6 +379,9 @@
     "packages/kzkt/src/simulation/solver/finite-queue.ts": {
       "MAX_QUEUEING_SERVERS": 1
     },
+    "packages/kzkt/src/simulation/solver/iteration-terms.ts": {
+      "shedRate": 1
+    },
     "packages/kzkt/src/simulation/solver/lognormal.ts": {
       "parallelCalls": 1,
       "quantile": 1
@@ -409,9 +392,6 @@
     "packages/kzkt/src/simulation/solver/node.ts": {
       "baseErrorRate": 1,
       "DEFAULT_AUTOSCALE_TARGET": 1
-    },
-    "packages/kzkt/src/simulation/solver/round-terms.ts": {
-      "shedRate": 1
     },
     "packages/kzkt/src/simulation/solver/shared-wait.ts": {
       "callsPerRequest": 1
@@ -839,7 +819,7 @@
     },
     "packages/kzkt/src/simulation/solver/ceiling.ts": {
       "buildTrial": 1,
-      "serveRound": 1
+      "serveIteration": 1
     },
     "packages/kzkt/src/simulation/solver/closed-network.ts": {
       "getPoolWait": 1

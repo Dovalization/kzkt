@@ -5,9 +5,9 @@ import { getCapacityAt, getChargedRpsAt } from "./design-index";
 import {
   buildClosedNetworks,
   getFullQueueWaitMeanMs,
+  type IterationState,
   listEffectiveHoldingTimeMeanMs,
-  type RoundState,
-} from "./round-facts";
+} from "./iteration-facts";
 
 import type { DesignIndex } from "./design-index";
 import type { Edge } from "kzkt/design/design";
@@ -111,14 +111,14 @@ export interface CeilingPass {
   threadsAt: (nodeId: string) => number;
   getLoadOn: (edge: Edge, sourceRates: SegmentRates) => number;
   /** The round's walk under the ceilings the pass set. */
-  walked: RoundState;
+  walked: IterationState;
 }
 
 /**
  * The round's walk with this node held below its step, where its queue is not
  * yet full: the shared wait stands for that queue.
  */
-const buildStateBelowStep = (pass: CeilingPass, nodeId: string): RoundState => {
+const buildStateBelowStep = (pass: CeilingPass, nodeId: string): IterationState => {
   const { designIndex, walked } = pass;
   const entry = designIndex.nodes.get(nodeId);
   const offeredHere = getRatesAt(nodeId, walked.offered);
