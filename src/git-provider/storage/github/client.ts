@@ -34,7 +34,7 @@ import { getRetryAfterMs, isRateLimited } from "@/git-provider/rate-limit";
  */
 export type GitHubResult<T> =
   | { outcome: "ok"; data: T }
-  | { outcome: "rate-limited"; retryAfterMs: number }
+  | { outcome: "too-many-requests"; retryAfterMs: number }
   | { outcome: "failed"; httpStatusCode: number; message: string }
   /** A page answered, and its body did not match the schema of `itemsOf`. */
   | { outcome: "unreadable" };
@@ -127,7 +127,7 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
         // tells somebody to fix their installation when they should wait.
         if (isRateLimited(answer.status, answer.headers, getNowMs())) {
           return {
-            outcome: "rate-limited",
+            outcome: "too-many-requests",
             retryAfterMs: getRetryAfterMs(answer.headers, getNowMs()) ?? 0,
           };
         }

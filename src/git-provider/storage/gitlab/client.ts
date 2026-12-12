@@ -22,7 +22,7 @@ import { getRetryAfterMs, isRateLimited } from "@/git-provider/rate-limit";
 /** The same three GitHub's client answers with, for the same reasons. */
 export type GitLabResult<T> =
   | { outcome: "ok"; data: T }
-  | { outcome: "rate-limited"; retryAfterMs: number }
+  | { outcome: "too-many-requests"; retryAfterMs: number }
   | { outcome: "failed"; httpStatusCode: number; message: string }
   /** A page answered, and its body did not match the schema of `itemsOf`. */
   | { outcome: "unreadable" };
@@ -89,7 +89,7 @@ export function createGitLabClient(options: GitLabClientOptions): GitLabClient {
          */
         if (isRateLimited(answer.status, answer.headers, getNowMs())) {
           return {
-            outcome: "rate-limited",
+            outcome: "too-many-requests",
             retryAfterMs: getRetryAfterMs(answer.headers, getNowMs()) ?? 0,
           };
         }
