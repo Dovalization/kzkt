@@ -79,7 +79,7 @@ Each layer is a thing that the next reader unwraps before they see what happens.
 Use the product terms consistently:
 
 ```txt
-component       the definition of a block, from registry/components/*.yaml
+component       the definition of a block, from packages/kzkt/registry/components/*.yaml
 archetype       one of the seven behaviours the solver simulates
 node            an instance of a component on a board
 edge            a connection, and where the failure model lives
@@ -124,7 +124,7 @@ does not contain it, it is not there.
 `portFor(target)` returned `{ port, repository }` after an auth check and a database
 lookup. It was not a port and it was not a lookup.
 
-**Mechanism words where domain words exist.** CS014 reports `materialise`, `sink`, `hydrate`, `dehydrate` and `marshal`. `materialise` for opening a working copy,
+**Mechanism words where domain words exist.** CS014 reports `materialise` and `materialize`, `sink`, `hydrate`, `dehydrate` and `marshal`. `materialise` for opening a working copy,
 `sink` for the thing that binds a document to its repository. Both named the plumbing
 shape rather than the thing, and both survived precisely because plumbing words sound
 technical. If the word does not appear in `docs/reference/GLOSSARY.md` and is not
@@ -1119,11 +1119,14 @@ The Route Handlers in this app:
 /connect/[gitProvider]           -> the start of the connect flow, which is not Auth.js's
 /connect/[gitProvider]/callback  -> the OAuth callback that the Git provider calls
 /connect/[gitProvider]/installed -> where a GitHub App installation returns
+/api/workspace-key               -> the key of the signed-in account's local designs
 ```
 
-Each one is an HTTP endpoint that a third party or git itself calls, so none is a choice.
+Each one but the last is an HTTP endpoint that a third party or git itself calls, so none of them is a choice.
+`/api/workspace-key` is the exception: this app's own client calls it. It returns the key of "My
+local designs" for the session, and `SECURITY.md` says how it is guarded.
 
-A design goes through neither. The browser writes it to its working copy (`src/workspace/storage/working-tree.ts`), and a push goes through the git proxy. The Server Actions change the session and the connections of a Git provider. `NX004` reports a client-side `POST`, `PUT`, `PATCH` or `DELETE` fetch outside an explicit API surface.
+A design goes through neither. The browser writes it to its working copy (`src/workspace/storage/working-tree.ts`), and a push goes through the git proxy. The Server Actions change the session and the connections of a Git provider. `NX004` reports each client-side `POST`, `PUT`, `PATCH` or `DELETE` fetch in a `"use client"` file. It has no exemption: a client mutation goes through a Server Action.
 
 ### Keep Route Handlers Thin
 
@@ -1255,7 +1258,7 @@ Disabled state should not be the only way the user learns why an action is unava
 
 Name domain rules, thresholds, timers, delays, cache durations, retry counts, and external limits as constants.
 
-Unit-bearing constants must include the unit. Each other number, constants included, ends in its kind: `docs/reference/GLOSSARY.md`, "A number states its unit or its kind".
+Unit-bearing constants must include the unit. Each other number, constants included, ends in its kind: `docs/reference/GLOSSARY.md`, "A number states its unit, its term or its kind".
 
 ```txt
 AUTO_DISMISS_MS
@@ -1456,9 +1459,9 @@ LLMs belong in authoring and build-time workflows by default.
 
 Generated content is a candidate, not trusted app state. It must pass generator-side validation, app-side Zod validation, and human approval before publishing.
 
-Registry content lives in `registry/*.yaml` and is compiled into a typed module at build time by `scripts/build-registry.ts`.
+Registry content lives in `packages/kzkt/registry/*.yaml` and is compiled into a typed module at build time by `scripts/build-registry.ts`.
 
-Build-time scripts can use local filesystem access. Runtime code cannot — `registry/` sits outside the bundle graph, and reaching it at request time would put the engine behind a server round trip, which invariant 12 forbids.
+Build-time scripts can use local filesystem access. Runtime code cannot — `packages/kzkt/registry/` sits outside the bundle graph, and reaching it at request time would put the engine behind a server round trip, which invariant 12 forbids.
 
 Authoring schemas may be shaped for LLM or tool constraints. Runtime schemas should be shaped for app correctness.
 
@@ -1468,7 +1471,7 @@ Keep authoring imports out of runtime modules and enforce this with import-bound
 
 ### Test Pure Logic Near The Code
 
-Pure logic in `engine`, `store`, and `lib` gets focused Vitest coverage near the code.
+Pure logic in the engine (`packages/kzkt/src`) and in each context of `src/` gets focused Vitest coverage near the code.
 
 Route Handlers get tests when they parse inputs, branch on status codes, stream, or touch filesystem/auth.
 
@@ -1660,7 +1663,7 @@ Use tests and scripts for behavior and repo-specific contracts:
 registry files parse and satisfy the schema
 the projection round-trips
 authorization: one user cannot read another's design
-the generated registry matches registry/*.yaml
+the generated registry matches packages/kzkt/registry/*.yaml
 ```
 
 Prefer small custom scripts for repo contracts that generic ESLint cannot express cleanly.
