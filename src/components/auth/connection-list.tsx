@@ -111,7 +111,7 @@ function ConnectionRow({ connection, installUrl }: ConnectionRowProps) {
         </span>
       }
       action={
-        connection.status === "expired" ? (
+        connection.credentialStatus === "expired" ? (
           /*
            * An anchor wearing `buttonVariants`, rather than a `Button` rendering
            * as one. Both look identical and only one is honest: `Button` with
@@ -171,7 +171,7 @@ const connectHref = (connection: PublicConnection): string =>
  * would mean rather than offering a button that half-works.
  */
 const describe = (connection: PublicConnection, isSignInConnection: boolean): string => {
-  if (connection.status === "expired") {
+  if (connection.credentialStatus === "expired") {
     return "The credential expired or was revoked. Reconnect to use it again.";
   }
 

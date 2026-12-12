@@ -372,7 +372,7 @@ describe("what crosses to a client", () => {
         host: "github.com",
         capability: "identity",
         source: "sign-in",
-        status: "active",
+        credentialStatus: "active",
       },
     ]);
   });

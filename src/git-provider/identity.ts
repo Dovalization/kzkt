@@ -452,7 +452,7 @@ export interface PublicConnection {
   host: string;
   capability: GitProviderCapability;
   source: ConnectionSource;
-  status: GitProviderCredential["status"];
+  credentialStatus: GitProviderCredential["status"];
 }
 
 /**
@@ -470,7 +470,7 @@ export const buildPublicConnections = (connections: GitProviderConnections): Pub
       host: connection.host,
       capability: connection.capability,
       source: connection.source,
-      status: connection.credential.status,
+      credentialStatus: connection.credential.status,
     }))
     .sort((left, right) => {
       if (left.source !== right.source) return left.source === "sign-in" ? -1 : 1;

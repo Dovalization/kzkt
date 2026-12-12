@@ -48,7 +48,7 @@ const SIGNED_IN_WITH: PublicConnection = {
   host: "github.com",
   capability: "identity",
   source: "sign-in",
-  status: "active",
+  credentialStatus: "active",
 };
 
 /** A second, added for its repositories. GitLab grants those by OAuth scope. */
@@ -58,7 +58,7 @@ const SECOND: PublicConnection = {
   host: "gitlab.com",
   capability: "repositories",
   source: "connect",
-  status: "active",
+  credentialStatus: "active",
 };
 
 export const Default: Story = { args: { connections: [SIGNED_IN_WITH, SECOND] } };
@@ -89,7 +89,7 @@ export const SelfHosted: Story = {
         host: "ghe.acme.test",
         capability: "repositories",
         source: "connect",
-        status: "active",
+        credentialStatus: "active",
       },
     ],
   },
@@ -102,7 +102,7 @@ export const SelfHosted: Story = {
  */
 export const Expired: Story = {
   args: {
-    connections: [SIGNED_IN_WITH, { ...SECOND, status: "expired" }],
+    connections: [SIGNED_IN_WITH, { ...SECOND, credentialStatus: "expired" }],
   },
   play: async ({ canvas }) => {
     // A dead credential offers Reconnect and NOT Disconnect — there is nothing
