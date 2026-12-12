@@ -749,7 +749,9 @@ The column "Step" has the meaning that it has in the Registry section.
 | "node", the kind of the gesture that holds a new component                                  | `"placement"`                                                         | 4    |
 | `CarryGesture`, `dragNodes`, `releaseCarry`, `planNodeDrag`                                 | `MoveGesture`, `moveNodes`, `releaseMove`, `planNodeMove`             | 4    |
 | `DragTarget`, `buildDragTarget`                                                             | `MoveDesign`, `buildMoveDesign`                                       | 4    |
-| "carry", "carried" and "drag", in the other names and the files of the move gesture         | "move"                                                                | 4    |
+| the files `carry-nodes.ts`, `drag-nodes.ts` and `node-carrying.ts`                          | `move-landing.ts`, `move-nodes.ts` and `move-controls.ts`             | 4    |
+| `Carry`, `withCarriedNodes`, `createNodeCarrying`, `Crowding.carried`                       | `MoveGrab`, `withMovedNodes`, `createMoveControls`, `moving`          | 4    |
+| "carry", for a card from the palette, and `carry-escape.test.tsx`                           | "placement", and `placement-escape.test.tsx`                          | 4    |
 | "target" and "source", for a component at an end of a new edge                              | `targetComponent`, `sourceComponent`                                  | 4    |
 | `paletteTarget`, `sourceAt`                                                                 | `palettePoint`, `sourcePoint`                                         | 4    |
 | `EdgeEndpoint`                                                                              | `EdgeEndNode`                                                         | 4    |
