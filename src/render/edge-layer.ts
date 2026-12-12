@@ -682,8 +682,8 @@ export const renderEdges = (
 
   // After every line, not inside the loop: one edge's disc must not end up under
   // the next edge's dashes where the two cross.
-  buildEdgeBadges(design, byId, edgeBadges, findingByEdge).forEach(({ colour, anchor }) => {
-    renderEdgeBadge(graphics, projector.project(anchor), colour, projector.getScaleAt(anchor));
+  buildEdgeBadges(design, byId, edgeBadges, findingByEdge).forEach(({ colour, centre }) => {
+    renderEdgeBadge(graphics, projector.project(centre), colour, projector.getScaleAt(centre));
   });
 
   /*
@@ -717,7 +717,7 @@ export interface EdgeBadge {
   /** Set only for a `"finding"` entry — `getFindingIcon` needs it to pick a shape. */
   severity?: Severity;
   /** World space, on the curve. */
-  anchor: Point;
+  centre: Point;
 }
 
 /**
@@ -771,7 +771,7 @@ export const buildEdgeBadges = (
       // `exactOptionalPropertyTypes` refuses an explicit `undefined` — omitted rather than
       // set when this is not a finding badge, or the finding somehow carries no severity.
       ...(kind === "finding" && findingSeverity !== undefined ? { severity: findingSeverity } : {}),
-      anchor: getEdgeBadgeCentre(startAnchor, endAnchor, index, attachment),
+      centre: getEdgeBadgeCentre(startAnchor, endAnchor, index, attachment),
     }));
   });
 };

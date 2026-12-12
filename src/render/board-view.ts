@@ -500,8 +500,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
               : badge.kind === "awaited"
                 ? buildAwaitedIcon()
                 : buildAsyncIcon(),
-          centre: projector.project(badge.anchor),
-          radiusPx: Math.max(2.5, EDGE_BADGE_RADIUS * 0.6 * projector.getScaleAt(badge.anchor)),
+          centre: projector.project(badge.centre),
+          radiusPx: Math.max(2.5, EDGE_BADGE_RADIUS * 0.6 * projector.getScaleAt(badge.centre)),
         },
       ],
     );
