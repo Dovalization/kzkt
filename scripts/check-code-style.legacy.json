@@ -568,9 +568,6 @@
       "RemoteUpdate": 1,
       "updateFromRemote": 1
     },
-    "src/workspace/tar-archive.ts": {
-      "PREFIX_BYTES": 1
-    },
     "src/workspace/workspace.ts": {
       "repositoriesIn": 1,
       "uncommitted": 1,
