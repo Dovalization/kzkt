@@ -12,7 +12,7 @@ import { initRepository, writeFile } from "@/workspace/storage/working-tree";
  * **Seeded rather than stubbed, and that is why there is no third entry in
  * `.storybook/stubs/`.** Opening a design clones, and a clone needs the proxy
  * route — which Storybook does not serve. The way out is not to intercept the
- * clone but to make it unnecessary: `openWorkingCopy` returns early when the
+ * clone but to make it unnecessary: `ensureClone` returns early when the
  * repository already has a commit, so a story that seeds one first exercises
  * exactly the path a returning visitor takes, with no module replaced.
  *

@@ -19,7 +19,7 @@ import { initRepository, writeFile } from "@/workspace/storage/working-tree";
  * branch moved, whether this copy is behind — is answered from it, so a fixture
  * that sets it is a fixture that behaves like a clone for every one of them.
  *
- * **It replaces `openWorkingCopy(…, REMOTE)` as the suite's seed**, which used
+ * **It replaces `ensureClone(…, REMOTE)` as the suite's seed**, which used
  * to be both the fixture and one of the things under test. That worked while
  * opening MEANT writing a snapshot commit; opening means cloning now, so a test
  * that called it would be asserting against the network.

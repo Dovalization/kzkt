@@ -418,8 +418,7 @@
     },
     "src/workspace/storage/workspace.ts": {
       "findLocalDesign": 1,
-      "forgetRepository": 1,
-      "openWorkingCopy": 1
+      "forgetRepository": 1
     }
   },
   "CS017": {

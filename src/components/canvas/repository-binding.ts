@@ -38,7 +38,7 @@ import {
   readFileAt,
   writeFile,
 } from "@/workspace/storage/working-tree";
-import { openWorkingCopy } from "@/workspace/storage/workspace";
+import { ensureClone } from "@/workspace/storage/workspace";
 import { forgetRepository } from "@/workspace/storage/workspace";
 
 import { arriveAtBranch } from "./branch-arrival";
@@ -352,7 +352,7 @@ export const bindRepository = (
    * step 0), and surviving means the tree is what you get back. So the file is
    * read first and the store adopts it whenever it differs. The remote's bytes
    * only ever seed a tree that does not exist yet, which is what
-   * `openWorkingCopy` already did and the only thing it was ever for.
+   * `ensureClone` already did and the only thing it was ever for.
    */
   /**
    * Where this working copy came from, when it came from anywhere.
@@ -389,7 +389,7 @@ export const bindRepository = (
        */
       if (await isPreMigration(workspaceId, repositoryId)) await migrate(from);
 
-      const { created } = await openWorkingCopy(workspaceId, repositoryId, from, openedAt);
+      const { isCloned } = await ensureClone(workspaceId, repositoryId, from, openedAt);
 
       /*
        * Where this copy came from, written where git keeps it. On every open
@@ -412,14 +412,14 @@ export const bindRepository = (
        * here with no extra request at all.
        *
        * **The branch has to be settled first**, and this was the defect that
-       * hid behind `openWorkingCopy` returning early: a clone with commits in
+       * hid behind `ensureClone` returning early: a clone with commits in
        * it stayed on whatever branch it was last left on, whatever the address
        * said. The design still rendered consistently — the tree's own file is
        * adopted below — so the bar and the canvas agreed with each other and
        * BOTH disagreed with the URL. `reconcile` is gated on being on
        * `openedAt`, so it silently did nothing as well.
        */
-      if (!created) {
+      if (!isCloned) {
         const notice = await arriveAtBranch({
           workspaceId,
           repositoryId,

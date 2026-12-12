@@ -11,7 +11,7 @@ import { DesignListSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
 import { scanDesigns } from "@/git-provider/design-scan";
 import { listWorkingPaths, readFile } from "@/workspace/storage/working-tree";
-import { openWorkingCopy, pullBranch } from "@/workspace/storage/workspace";
+import { ensureClone, pullBranch } from "@/workspace/storage/workspace";
 
 import type { RepositoryScan } from "@/git-provider/design-scan";
 import type { Repository } from "@/git-provider/repository";
@@ -97,7 +97,7 @@ export function RepositoryDesigns({
     const mounted = { isCurrent: true };
 
     const list = async (): Promise<void> => {
-      await openWorkingCopy(workspaceId, repositoryId, origin, defaultBranch);
+      await ensureClone(workspaceId, repositoryId, origin, defaultBranch);
 
       const paths = (await listWorkingPaths(workspaceId, repositoryId)).filter(isDesignPath);
       const files = await Promise.all(

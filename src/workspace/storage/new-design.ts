@@ -10,7 +10,7 @@ import { type RepositoryOrigin, toRepositoryId } from "@/workspace/repository";
 import { commit } from "@/workspace/storage/history";
 import { pushBranch } from "@/workspace/storage/remote";
 import { writeFile } from "@/workspace/storage/working-tree";
-import { openWorkingCopy } from "@/workspace/storage/workspace";
+import { ensureClone } from "@/workspace/storage/workspace";
 
 /**
  * Starting a design in a repository that has a remote.
@@ -44,7 +44,7 @@ export const createDesignInRepository = async ({
   const repositoryId = toRepositoryId(origin);
 
   // Clones when this browser has never seen it, and does nothing when it has.
-  await openWorkingCopy(workspaceId, repositoryId, origin, branch);
+  await ensureClone(workspaceId, repositoryId, origin, branch);
 
   const design = buildSeedDesign(() => crypto.randomUUID(), title.trim() || "Untitled design");
   const workload = buildDefaultWorkload(design.nodes[0]?.id ?? "any");

@@ -35,7 +35,7 @@ import {
  * The repositories in a workspace, and their whole life: opened, listed,
  * published, forgotten.
  *
- * **It gained the lifecycle when the substrate changed.** `openWorkingCopy`
+ * **It gained the lifecycle when the substrate changed.** `ensureClone`
  * lived in a working-copy module that was mostly a snapshot commit and the
  * machinery beneath it; once opening meant cloning, what was left was one
  * function about whether a repository is here yet — which is this module's
@@ -214,8 +214,8 @@ const removeTree = async (workspaceId: string, path: string): Promise<void> => {
 };
 
 export interface OpenedWorkingCopy {
-  /** Whether this call created the repository, or found one already there. */
-  created: boolean;
+  /** Whether this call cloned the repository, or found one already there. */
+  isCloned: boolean;
 }
 
 /**
@@ -237,16 +237,16 @@ export interface OpenedWorkingCopy {
  * own, so the page's reading is no longer a seed — leaving the caller free to
  * treat it as what it actually is, an observation of where the branch was.
  */
-export const openWorkingCopy = async (
+export const ensureClone = async (
   workspaceId: string,
   id: RepositoryId,
   origin: RepositoryOrigin,
   branch: string,
 ): Promise<OpenedWorkingCopy> => {
-  if ((await readLog(workspaceId, id, 1)).length > 0) return { created: false };
+  if ((await readLog(workspaceId, id, 1)).length > 0) return { isCloned: false };
 
   await cloneRepository(workspaceId, id, origin, branch);
-  return { created: true };
+  return { isCloned: true };
 };
 
 /**

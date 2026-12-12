@@ -118,7 +118,7 @@ const FICTION_NAMESPACE = "refs/kzkt";
 /**
  * Whether this working copy predates the clone, and so has to be replaced.
  *
- * **The marker is the fiction itself.** A copy built by the old `openWorkingCopy`
+ * **The marker is the fiction itself.** A copy built by the old `ensureClone`
  * has `refs/kzkt/remote/<branch>` written at creation, always, because the
  * snapshot commit and the remote's sha were recorded as one act. A clone never
  * writes that namespace and a scratch repository never had a remote to record,

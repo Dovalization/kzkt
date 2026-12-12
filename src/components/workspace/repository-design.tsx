@@ -13,7 +13,7 @@ import { toast } from "@/components/ui/toast";
 import { writeRecentDesign } from "@/workspace/storage/recent";
 import { ensureOnBranch, readRemoteTrackingOid } from "@/workspace/storage/refs";
 import { readFile } from "@/workspace/storage/working-tree";
-import { openWorkingCopy, pullBranch } from "@/workspace/storage/workspace";
+import { ensureClone, pullBranch } from "@/workspace/storage/workspace";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { RepositoryOrigin } from "@/workspace/repository";
@@ -95,7 +95,7 @@ export function RepositoryDesign({
        * conflict dialog, which needs the board this function has not mounted
        * yet. `repository-binding.ts` does it once the store exists.
        */
-      await openWorkingCopy(workspaceId, repositoryId, origin, branch);
+      await ensureClone(workspaceId, repositoryId, origin, branch);
 
       const arrival = await ensureOnBranch(workspaceId, repositoryId, branch).catch(
         () => "missing" as const,

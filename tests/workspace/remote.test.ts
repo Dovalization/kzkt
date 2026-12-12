@@ -6,7 +6,7 @@ import { readLog } from "@/workspace/storage/history";
 import { readRemoteTrackingOid } from "@/workspace/storage/refs";
 import { readOrigin, writeOrigin } from "@/workspace/storage/remote";
 import { readFile, writeFile } from "@/workspace/storage/working-tree";
-import { openWorkingCopy } from "@/workspace/storage/workspace";
+import { ensureClone } from "@/workspace/storage/workspace";
 
 import { asCloned, ORIGIN } from "./as-cloned";
 
@@ -50,9 +50,9 @@ describe("opening a working copy of a remote design", () => {
     const workspace = freshWorkspace();
     cloneRepository.mockReset();
 
-    const { created } = await openWorkingCopy(workspace, "designs", ORIGIN, BRANCH);
+    const { isCloned } = await ensureClone(workspace, "designs", ORIGIN, BRANCH);
 
-    expect(created).toBe(true);
+    expect(isCloned).toBe(true);
     expect(cloneRepository).toHaveBeenCalledWith(workspace, "designs", ORIGIN, BRANCH);
   });
 
@@ -69,9 +69,9 @@ describe("opening a working copy of a remote design", () => {
     await writeFile(workspace, "designs", DESIGN, "edited by hand\n");
     cloneRepository.mockReset();
 
-    const { created } = await openWorkingCopy(workspace, "designs", ORIGIN, BRANCH);
+    const { isCloned } = await ensureClone(workspace, "designs", ORIGIN, BRANCH);
 
-    expect(created).toBe(false);
+    expect(isCloned).toBe(false);
     expect(cloneRepository).not.toHaveBeenCalled();
     expect(await readFile(workspace, "designs", DESIGN)).toBe("edited by hand\n");
   });
@@ -80,7 +80,7 @@ describe("opening a working copy of a remote design", () => {
     const workspace = freshWorkspace();
     await asCloned(workspace, "designs", BRANCH, [{ path: DESIGN, text: TEXT }]);
 
-    await openWorkingCopy(workspace, "designs", ORIGIN, BRANCH);
+    await ensureClone(workspace, "designs", ORIGIN, BRANCH);
 
     expect((await readLog(workspace, "designs")).length).toBe(1);
   });
