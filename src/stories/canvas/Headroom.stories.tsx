@@ -6,6 +6,8 @@ import { useInteraction } from "@/components/canvas/interaction-provider";
 import { canvasHarness, designScene } from "./harness";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import type { Design } from "kzkt/design/design";
+import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
  * How much more traffic this design has in it, and what runs out first.
@@ -178,5 +180,80 @@ export const ALongDetailWraps: Story = {
     await expect(longDetail.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       label.getBoundingClientRect().bottom - 1,
     );
+  },
+};
+
+const WRITE_BOUND_DESIGN: Design = {
+  title: "Sessions in one store",
+  nodes: [
+    { id: "client", componentId: "client", replicas: 1 },
+    { id: "api", componentId: "app-server", replicas: 8 },
+    {
+      id: "sessions",
+      componentId: "keyvalue-store",
+      replicas: 2,
+      params: { replicaCapacityRps: 4000 },
+    },
+  ],
+  edges: [
+    {
+      id: "client-api",
+      from: { nodeId: "client" },
+      to: { nodeId: "api" },
+      mode: "sync",
+      fanout: 1,
+    },
+    {
+      id: "api-sessions",
+      from: { nodeId: "api" },
+      to: { nodeId: "sessions" },
+      mode: "sync",
+      fanout: 1,
+    },
+  ],
+  groups: [],
+};
+
+const WRITE_BOUND_WORKLOAD: WorkloadInput = {
+  rps: 2000,
+  requestClasses: [
+    { id: "reads", label: "Reads", entryNodeId: "client", kind: "read", traffic: { share: 0.5 } },
+    {
+      id: "writes",
+      label: "Writes",
+      entryNodeId: "client",
+      kind: "write",
+      traffic: { share: 0.5 },
+    },
+  ],
+};
+
+/**
+ * A key-value store with two replicas of 4,000 requests a second each, half of them writes, so it
+ * gives way first. Its row says that replicas spread only its reads, and quotes the store's own
+ * help for its shards, which is what moves a write break.
+ */
+export const AWriteBoundStore: Story = {
+  decorators: [
+    canvasHarness({
+      scene: {
+        name: "design",
+        design: {
+          id: "story-write-bound",
+          design: WRITE_BOUND_DESIGN,
+          workload: WRITE_BOUND_WORKLOAD,
+        },
+      },
+      className: "w-96 border border-border bg-card p-4",
+    }),
+  ],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /what breaks first/i }));
+
+    await expect(
+      await canvas.findByText(/^Replicas spread its reads, not its writes/, undefined, {
+        timeout: LADDER_TIMEOUT_MS,
+      }),
+    ).toHaveTextContent(/Shards: How many shards the keyspace is split across/);
   },
 };

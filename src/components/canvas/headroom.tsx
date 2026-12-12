@@ -9,6 +9,7 @@ import {
   readLadder,
   TRAFFIC_LADDER,
 } from "kzkt/simulation/traffic-sweep";
+import { toWriteSegmentIds } from "kzkt/simulation/workload";
 
 import { Button } from "@/components/ui/button";
 import { BACKGROUND_TONE, BORDER_TONE, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
@@ -20,8 +21,9 @@ import { formatBusy, STATUS_VERB } from "./inspector/status";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { nodeLabel } from "./node-label";
 import { components } from "./registry";
-import { useSolveInput } from "./solution-provider";
+import { useSolution, useSolveInput } from "./solution-provider";
 import { useLadderPool } from "./use-ladder-pool";
+import { findWriteLimitNote } from "./write-limit";
 
 /**
  * How much more traffic this design has in it, and what runs out first.
@@ -113,6 +115,8 @@ interface HeadroomBarProps {
   isQuiet?: boolean;
   /** Moves the traffic slider to where the row gives way (A78). Absent on a row that holds. */
   onSelect?: () => void;
+  /** What does not move this break, in the row's own words. */
+  note?: string | undefined;
 }
 
 /**
@@ -261,7 +265,9 @@ export function HeadroomMarks({ points, recoversUpTo, max }: HeadroomMarksProps)
  * engine is unchanged; only the drawing is.
  */
 export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelProps) {
-  const { design } = useSolveInput();
+  const { design, workload } = useSolveInput();
+  const solution = useSolution();
+  const writeSegmentIds = useMemo(() => toWriteSegmentIds(workload), [workload]);
   const interaction = useInteractionStore();
   const isSweeping = useInteraction((state) => state.sweep !== undefined);
   const { points, recoversUpTo } = headroom;
@@ -356,6 +362,13 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
             point.status === "shedding" && shedAbove !== undefined
               ? `starts shedding above ${formatUtilisation(shedAbove)} · ${busy}`
               : `${STATUS_VERB[point.status]} · ${busy}`;
+          const writeLimitNote = findWriteLimitNote(
+            point.nodeId,
+            design,
+            solution,
+            writeSegmentIds,
+            components,
+          );
 
           return (
             <HeadroomBar
@@ -365,6 +378,7 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
               fraction={point.atTrafficFactor / ceiling}
               tone={STATUS_COLOUR[point.status]}
               value={formatFactor(point.atTrafficFactor)}
+              note={writeLimitNote}
               onSelect={() => {
                 interaction.getState().setTrafficFactor(point.atTrafficFactor);
               }}
@@ -403,6 +417,7 @@ function HeadroomBar({
   value,
   isQuiet = false,
   onSelect,
+  note,
 }: HeadroomBarProps) {
   const content = (
     <>
@@ -432,6 +447,8 @@ function HeadroomBar({
           style={{ width: `${(Math.min(1, fraction) * 100).toString()}%` }}
         />
       </div>
+
+      {note !== undefined && <p className="text-xs text-muted-foreground-subtle">{note}</p>}
     </>
   );
 
