@@ -26,8 +26,9 @@ The first public release. These are the changes since 0.2.0.
   `requestClasses`, and the component id `compute.app_server` is `app-server`. FORMAT §8.5
   lists each change.
 - **The group tag `ownership` is now `owners` on the group.** Where a group had the tag, give
-  it `owners` with the name of the team. The rule `ownership.crosses-into-datastore` reads
-  `owners` and no longer reads the tag.
+  it `owners` with the name of the team. The `owners` of a group must be spelled exactly as the
+  `owners` of its nodes are: the rule `ownership.crosses-into-datastore` reads `owners` and no
+  longer reads the tag, and it takes two different spellings for two different teams.
 - **A circuit breaker can leave out `errorRateThreshold` and `openMs`.** The solver reads
   `openShare` and no other key of the breaker, so a solve is the same with or without the two.
 - **`observed` on a node.** It holds `rps`, `latencyP50Ms` and `latencyP99Ms`: what production
@@ -301,15 +302,17 @@ figures for each change.
   `latencyP99Ms`. No number moves.
 
 The rule findings were compared on 18 designs: the 6 scenarios, 8 design files and 4 generated
-trees. At the declared traffic and at half of it, no finding changes. At 2×, 4× and 8× of it, 131
-findings and solve outcomes change:
+trees. A finding is a rule with the node or edge that it names. At the declared traffic and at half
+of it, no finding changes. At 2×, 4× and 8× of it, 103 findings go, 24 are new, and 4 solves change
+their outcome: 131 changes. Two causes make them:
 
-- **127 come from the solver.** 115 findings go, 8 are new, and 4 solves change their outcome.
+- **The solver makes 127.** 115 findings go, 8 are new, and 4 solves change their outcome.
   `sync.without-timeout-into-saturated` loses 52 and `scale.fixed-fleet-saturated` loses 35.
-- **28 come from the rule change in "Rules".** Each one is a new finding of
+- **The rule change in "Rules" makes 28.** Each one is a new finding of
   `sync.without-timeout-into-saturated`.
-- **12 findings are in both counts.** The solver removes them and the rule change adds them
-  again, so in all they do not change.
+- **12 findings are in both counts.** The solver removes each one and the rule change adds it
+  back, so these 12 do not change in all. They count twice in the two lists and not at all in the
+  total: 127 + 28 − 2 × 12 = 131.
 
 ### The commands
 
