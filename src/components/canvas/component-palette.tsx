@@ -54,7 +54,7 @@ export interface ComponentPaletteProps {
   /**
    * Where a chosen component actually gets written.
    *
-   * Only a clicked port dot calls it. Every other route ARMS a carry and the
+   * Only a clicked port dot calls it. Every other route ARMS a placement and the
    * board's own click commits it, which is why this took no prop until now — a
    * clicked dot has already decided where, so there is no click left to wait for.
    */
@@ -316,7 +316,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
 
   /*
    * The point the opening named: the end of a pull, a double-click, or "Add node". The card lands
-   * there when a carry click there would land it, and a carry starts there when it would not.
+   * there when a placement click there would land it, and a placement starts there when it would not.
    * ADR-044.
    */
   const pointedAt = useInteraction((state) => state.palettePoint);

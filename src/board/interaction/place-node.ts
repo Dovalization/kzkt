@@ -14,7 +14,7 @@ import type { Command } from "kzkt/design/history";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
- * Putting a carried component down, and the edge that asked for it.
+ * Putting a held component down, and the edge that asked for it.
  *
  * A plain function over its inputs for the reason `move-nodes` is one: what
  * matters is which commands an insertion produces, and that is answerable

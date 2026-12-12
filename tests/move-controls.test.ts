@@ -7,10 +7,10 @@ import { createInteractionStore, type MoveGesture } from "@/board/store";
 import { createDesignStore } from "@/design/store";
 
 /**
- * A carry lands, or is refused and stays in hand (N4, 49.1).
+ * A move lands, or is refused and stays in hand (N4, 49.1).
  *
  * The half a unit test can reach, and it is the half that matters: what the
- * DOCUMENT holds after a release. Nothing is written while a carry runs — the
+ * DOCUMENT holds after a release. Nothing is written while a move runs — the
  * board draws the arrangement the drop would leave from a provisional design —
  * so a refusal costs exactly one toast and no edit, and that is the claim below.
  *
@@ -22,7 +22,7 @@ import { createDesignStore } from "@/design/store";
 const board = () =>
   createDesignStore(
     {
-      title: "Carrying",
+      title: "Moving",
       nodes: [
         { id: "api", componentId: "app-server", replicas: 1 },
         { id: "store", componentId: "sql-store", replicas: 1 },
@@ -110,7 +110,7 @@ describe("settling a move", () => {
     expect(interaction.getState().gesture).toEqual({ kind: "idle" });
   });
 
-  it("ends a carry that never left its own cell without writing anything", () => {
+  it("ends a move that never left its own cell without writing anything", () => {
     const { design, interaction, releaseMove } = buildMoveFixture();
     const before = design.getState().design;
     interaction.getState().setGesture(held({ x: 0, y: 0 }));

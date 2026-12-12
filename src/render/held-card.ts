@@ -15,7 +15,7 @@ import type { Container } from "pixi.js";
  */
 
 /**
- * The id a carried component draws under.
+ * The id a held component draws under.
  *
  * Reserved rather than generated: nothing in a `Design` can collide with it,
  * every id there is a uuid, and a stable id is what lets the stage pool keep one
@@ -79,7 +79,7 @@ const HELD_ALPHA = 0.7;
  * longer in hand by somebody — and a sweep that always states both values cannot
  * leave one behind the way a pair of set-it-and-clear-it calls can.
  *
- * The palette's held card and a carried card get the SAME treatment, deliberately:
+ * The palette's held card and a moved card get the SAME treatment, deliberately:
  * a drag refused halfway across a board and a component refused out of the
  * palette are one gesture arrived at from two directions, and Phase 49 is the
  * phase that makes them one.

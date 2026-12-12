@@ -90,9 +90,9 @@ export function planNodeMove(
  * its own ends on the card that moved, and nothing else changes.** A port the user
  * chose stays — they chose it, the board did not. The far end keeps its side and its
  * port, because that card did not move. A bend stays where it was put, and when both
- * cards move together it moves with them, so a carried pair keeps its shape.
+ * cards move together it moves with them, so a moved pair keeps its shape.
  *
- * **Together means by the same amount.** A carried selection moves every card by one
+ * **Together means by the same amount.** A moved selection moves every card by one
  * offset, so the pair keeps its sides and its bend moves with it. An align, a distribute
  * or the room a splice makes moves two cards by different amounts: the board chooses its
  * ends on both cards again, and the bend stays where it was put, as it does when one
@@ -114,7 +114,7 @@ export function planNodeMove(
  * edits and removes every such flip. `docs/evidence/testbeds/stale-sides.ts`, F2.
  *
  * What went, and why. The whole route used to be cleared when both cards moved, so a
- * carried pair came back straight; a bend went on every move, on the reading that a
+ * moved pair came back straight; a bend went on every move, on the reading that a
  * coordinate describes where the cards were — draw.io keeps its waypoints through a move
  * and the user straightens them, and that is the rule now; and a chosen port went
  * with the side, undoing the one thing the user did on purpose. P5 in

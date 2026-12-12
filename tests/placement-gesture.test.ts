@@ -53,7 +53,7 @@ const nudge = (nodeIds: string[], step: { x: number; y: number }, from = design(
   );
 };
 
-/** A carry, assembled exactly as `viewport-controls` assembles one. */
+/** A move, assembled exactly as `viewport-controls` assembles one. */
 const planMoveBy = (nodeIds: string[], travel: { x: number; y: number }, from = design()) => {
   const target = buildMoveDesign(from);
   const origins = new Map(

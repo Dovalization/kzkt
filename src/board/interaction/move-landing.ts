@@ -9,19 +9,19 @@ import type { Design, LayoutHint } from "kzkt/design/design";
  * A card in hand, and where it would land.
  *
  * **Beside `move-nodes.ts` rather than inside `viewport-controls.ts`**, on that
- * file's own precedent: what matters is where a carried selection goes, and
+ * file's own precedent: what matters is where a moved selection goes, and
  * that is answerable without a canvas, a store or a pointer.
  */
 
 export interface MoveGrab {
-  /** Where each carried card was when the gesture began, not last frame. */
+  /** Where each moved card was when the gesture began, not last frame. */
   origins: ReadonlyMap<string, Point>;
   /** The card under the pointer at the grab. Its travel is what the rest follow. */
   grabbed: string;
 }
 
 /**
- * Where every carried card lands, for a travel measured from the GRAB.
+ * Where every moved card lands, for a travel measured from the GRAB.
  *
  * **Cumulative from the grab, not from last frame — and that is NOT what makes a
  * selection rigid, which is worth stating because it was the reason given.**
@@ -59,7 +59,7 @@ export interface MoveGrab {
  * **Nothing at a zero delta, and that is the trap this rule leaves.** At zero the
  * formula still reads `snapPoint(origin)`, so a nudge under half a step would
  * normalise a selection without moving it — and the caller skips only cards
- * already where they are, so it would dispatch. A carry normalises on its first
+ * already where they are, so it would dispatch. A move normalises on its first
  * frame with a real delta, never on the grab.
  */
 export const buildLandingPositions = (
@@ -86,7 +86,7 @@ export const buildLandingPositions = (
 /**
  * Where a nudged selection lands: on the ladder, then exactly one step over.
  *
- * A nudge is not a carry and must not borrow one. `buildLandingPositions` derives its delta
+ * A nudge is not a move and must not borrow one. `buildLandingPositions` derives its delta
  * from how far the grabbed card has travelled, which depends on where in its
  * cell that card started — right for a pointer, wrong for a key, where the
  * answer has to be one step every time whatever the phase.
@@ -108,19 +108,19 @@ export const buildNudgedPositions = (
   );
 
 /**
- * The document as a carry would leave it, for the renderer to draw.
+ * The document as a move would leave it, for the renderer to draw.
  *
- * **A whole `Design` rather than an overlay**, because a carried card's
+ * **A whole `Design` rather than an overlay**, because a moved card's
  * provisional change IS a position, and eight readers take positions from the
  * design they are handed — edges, group panels, edge labels, highlights. Push
  * the positions and every one of them follows for nothing. An overlay carrying
- * only the carried ids would leave each edge attached to where its card used to
+ * only the moved ids would leave each edge attached to where its card used to
  * be while the card itself floated away.
  *
- * **The carried cards paint in front, which is free rather than a second
+ * **The moved cards paint in front, which is free rather than a second
  * mechanism.** `LayoutHint.layer` already decides paint order and `buildPlacedNodes`
  * already sorts by it for the painter and the picker at once, so lifting the
- * carry above the highest layer in the design is a sidecar edit like the
+ * move above the highest layer in the design is a sidecar edit like the
  * position beside it. They keep their own relative order rather than collapsing
  * onto one layer, which is the same care `planBringToFront` takes.
  *
@@ -132,7 +132,7 @@ export const withMovedNodes = (
   landing: ReadonlyMap<string, Point>,
   step: SnapStep,
 ): Design => {
-  // In paint order, so a carry of several cards keeps the order it already had
+  // In paint order, so a move of several cards keeps the order it already had
   // rather than being re-sorted by whatever the map iterates in.
   const placed = buildPlacedNodes(design);
   const movedNodes = placed.flatMap(({ node }) => {

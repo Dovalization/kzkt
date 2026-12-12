@@ -125,7 +125,7 @@ export interface BoardViewState {
   /** Layout or Edit. In Edit the board is read-only as geometry — UI §6. */
   mode: BoardMode;
   /**
-   * A component being carried, drawn where it would land.
+   * A component being held, drawn where it would land.
    *
    * The REAL face at reduced alpha rather than a placeholder: the card is
    * 192×120 and carries five figures, and half the reason to position one by
@@ -136,7 +136,7 @@ export interface BoardViewState {
   /**
    * Cards the document already has, in hand and drawn where they would land.
    *
-   * The POSITIONS arrive in `design`, not here — a carry is pushed as a
+   * The POSITIONS arrive in `design`, not here — a move is pushed as a
    * provisional document, so edges, group panels, labels and highlights all
    * follow it for free. What is left is the pair of things a position cannot
    * say: which cards are in the air, and whether the spot under them will take

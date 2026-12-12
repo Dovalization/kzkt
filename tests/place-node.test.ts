@@ -47,7 +47,7 @@ const place = (
     sourcePoint: from ? SOURCE_AT : undefined,
   });
 
-describe("placing a carried component", () => {
+describe("placing a held component", () => {
   it("adds the node where the click was", () => {
     expect(place("load-balancer", undefined)).toEqual([
       {

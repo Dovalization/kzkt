@@ -26,7 +26,7 @@ import type { EdgeSide } from "kzkt/design/design";
  * the existing ones.
  */
 /**
- * The port a carried component was chosen FOR.
+ * The port a held component was chosen FOR.
  *
  * `side` rides along because it is the only part of a port drag that is a
  * DECISION rather than a gesture — without it the router would pick a side from
@@ -72,12 +72,12 @@ export type Gesture =
   | { kind: "idle" }
   | { kind: "pan"; lastScreenPoint: Point }
   /**
-   * Carrying one or more cards. World rather than screen, because the whole
+   * Moving one or more cards. World rather than screen, because the whole
    * point is that the cards follow the ground under the cursor — the same
    * reason `panCamera` is written as a world constraint.
    *
    * `nodeIds`, not a single id: grabbing a card already part of a
-   * multi-selection carries the whole selection rather than the one under the
+   * multi-selection moves the whole selection rather than the one under the
    * pointer.
    *
    * **Everything here is measured from the GRAB, not from last frame**
@@ -88,16 +88,16 @@ export type Gesture =
    * travel is measured against. `move-landing.ts` has the formula and its price.
    *
    * **Nothing is written until it lands** _(2026-09-08)_, which is the rule the
-   * palette's carry and a held edge end already follow. It used to dispatch a
+   * palette's placement and a held edge end already follow. It used to dispatch a
    * coalesced batch every frame, and a document that already holds the overlap
    * cannot refuse it: N4 asks the GESTURE, so the board draws the arrangement
-   * the drop would leave and commits it once. A carry outlives its pointer-up
+   * the drop would leave and commits it once. A held card outlives its pointer-up
    * when the landing is refused — see `viewport-controls`.
    */
   | {
       kind: "move";
       nodeIds: readonly string[];
-      /** Where each carried card was at the grab. Rigid needs the start, not the last step. */
+      /** Where each moved card was at the grab. Rigid needs the start, not the last step. */
       origins: ReadonlyMap<string, Point>;
       /** The card under the pointer at the grab; its travel is the one the rest follow. */
       grabbed: string;
@@ -158,7 +158,7 @@ export type Gesture =
        * Where the new node goes, when the gesture already knows.
        *
        * A DRAG does not: the answer is wherever the pointer is let go, and the
-       * palette then arms a carry so the node follows the pointer until a click
+       * palette then arms a placement so the node follows the pointer until a click
        * commits it. A CLICK on a port dot does — the side it was on is the
        * direction — so the palette places straight into this instead of arming,
        * and the dot plus a component is the whole interaction. `grow-node.ts`.
@@ -258,7 +258,7 @@ export type Gesture =
     };
 
 /**
- * The carry on its own.
+ * The move on its own.
  *
  * Named because four handlers take one — the drag, the settle, the ghost and
  * the provisional design — and each was spelling the same `Extract` by hand.
@@ -335,7 +335,7 @@ export interface InteractionState {
   zoomRequest: { factor: number; count: number };
   /**
    * The snapped board point the open palette was asked for: the end of a pull, a double-click,
-   * or "Add node". The chosen card lands there when there is room, and a carry starts there
+   * or "Add node". The chosen card lands there when there is room, and a placement starts there
    * when there is not (ADR-044). Absent when the palette opened from the keyboard or the toolbar.
    */
   palettePoint: Point | undefined;

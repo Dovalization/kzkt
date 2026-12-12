@@ -236,7 +236,7 @@ export function attachViewportControls({
    * Where the pointer is on the board, on the grid.
    *
    * The one answer both halves of a placement take — the ghost follows it while
-   * carrying, and the node lands on it when the click arrives — so a ghost that
+   * held, and the node lands on it when the click arrives — so a ghost that
    * looks right and a node that lands elsewhere is not expressible. Two
    * implementations of "unproject, then snap" is how they stop agreeing, the
    * same argument `planNodeMove` is shared for.
@@ -269,11 +269,11 @@ export function attachViewportControls({
     const held = interaction.getState().gesture;
 
     /*
-     * A click while a REFUSED carry is still in hand tries to land it again.
+     * A click while a REFUSED landing is still in hand tries to land it again.
      *
      * Ahead of the hit test for the reason a held component is: this click is
      * about the cards already in hand, not about whatever they are hovering
-     * over. A carry only reaches a pointer-down at all after a release refused
+     * over. A card in hand only reaches a pointer-down at all after a release refused
      * it, since the one that started it holds the button down.
      */
     if (held.kind === "move") {
@@ -303,7 +303,7 @@ export function attachViewportControls({
       const onto = landed?.kind === "edge" && !held.from ? landed.edgeId : undefined;
 
       /*
-       * N4, on the gesture that already carries.
+       * N4, on the gestures that already hold a card.
        *
        * A splice is exempt and is the only exception (N4d): fitting a third
        * drawn extent between two arranged cards needs 223 units against 24, so a
@@ -494,11 +494,11 @@ export function attachViewportControls({
     if (!onBoardSurface(event)) return;
 
     /*
-     * While carrying, a right-click abandons and the menu does not open.
+     * While a card is in hand, a right-click abandons and the menu does not open.
      *
      * Clicking empty board MEANS something now, so the usual "click away to
      * cancel" is gone and Escape would be the only way out. This is the
-     * convention every CAD tool has, and a context menu mid-carry has nothing
+     * convention every CAD tool has, and a context menu mid-gesture has nothing
      * to offer anyway.
      */
     const gestureKind = interaction.getState().gesture.kind;
@@ -681,7 +681,7 @@ export function attachViewportControls({
     /*
      * A card being placed OUTLIVES the pointer, so a pointer-up is not its end.
      *
-     * It is the one gesture with no button held: armed from the palette, carried
+     * It is the one gesture with no button held: armed from the palette, held
      * across pans, committed by a click and abandoned by Escape. This branch was
      * unreachable while a click always committed — the commit set `idle` itself
      * on pointer-DOWN, so clearing it again here changed nothing. N4's refusal
@@ -691,11 +691,11 @@ export function attachViewportControls({
     if (gesture.kind === "placement") return;
 
     /*
-     * A carried selection lands here, and a refused one stays in hand.
+     * A moved selection lands here, and a refused one stays in hand.
      *
      * The release is where a drag COMMITS, so it is also the first moment N4
      * can be asked about a landing the user has settled on. Refusing turns a
-     * button-held drag into a button-free carry — the palette's gesture, arrived
+     * button-held drag into a button-free placement — the palette's gesture, arrived
      * at from the other direction — which is what makes "you cannot drop that
      * there" a sentence the board can finish rather than an edit it silently
      * undoes.

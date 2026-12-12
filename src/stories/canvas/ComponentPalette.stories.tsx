@@ -48,7 +48,7 @@ const meta = {
   component: ComponentPalette,
   tags: ["autodocs"],
   decorators: [boardHost(), canvasHarness({ paletteOpen: true })],
-  // Only a clicked port dot calls it — every story here arms a carry instead,
+  // Only a clicked port dot calls it — every story here arms a placement instead,
   // which goes through the gesture and needs nothing passed in.
   args: { onPlace: () => undefined },
 } satisfies Meta<typeof ComponentPalette>;
@@ -208,7 +208,7 @@ export const Armed: Story = {
     });
     await expect(placed).toHaveTextContent(before ?? "");
 
-    // And the inspector holds on the component being carried, so the panel does
+    // And the inspector holds on the component being held, so the panel does
     // not blink out between choosing a thing and putting it down.
     await expect(screen.getByText(/Takes work now and hands it over later/)).toBeVisible();
   },
@@ -492,7 +492,7 @@ function HeldAt() {
   return <p data-testid="held-at">{heldAt}</p>;
 }
 
-/** A point with room: the chosen card lands there, with no carry (ADR-044). */
+/** A point with room: the chosen card lands there, with no card in hand (ADR-044). */
 export const LandsWherePointed: Story = {
   decorators: [boardHost(), canvasHarness()],
   args: { onPlace: fn() },
@@ -517,7 +517,7 @@ export const LandsWherePointed: Story = {
   },
 };
 
-/** A point with no room: the carry starts there, and the next click places the card. */
+/** A point with no room: the placement starts there, and the next click places the card. */
 export const PlacementStartsFromAPointWithNoRoom: Story = {
   decorators: [boardHost(), canvasHarness()],
   args: { onPlace: fn() },

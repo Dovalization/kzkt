@@ -71,7 +71,7 @@ export const buildSelectionAfterClick = (
  * multi-node `move` gesture a marquee selection already drives.
  */
 /**
- * What a carry has to remember at the grab, so a selection stays rigid.
+ * What a move has to remember at the grab, so a selection stays rigid.
  *
  * Rigid needs each card's START, not its last frame — a per-frame snapped delta
  * rounds each card to its own cell and converges them. `move-landing.ts` has the

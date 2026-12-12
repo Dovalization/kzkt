@@ -36,7 +36,7 @@ describe("buildClickOutcome — node target", () => {
     expect(outcome.selection).toEqual(buildNodeSelection(["left"]));
     /*
      * `origins` and `grabbed` rather than a running anchor, as of 2026-09-08:
-     * a carry measures its travel from the GRAB so the selection stays rigid.
+     * a move measures its travel from the GRAB so the selection stays rigid.
      * `move-landing.ts` has why a per-frame delta converged two cards.
      */
     expect(outcome.gesture).toEqual({

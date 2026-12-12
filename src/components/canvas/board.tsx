@@ -72,7 +72,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  */
 
 /**
- * What the renderer draws as a held card, or nothing while no component is carried.
+ * What the renderer draws as a held card, or nothing while no component is held.
  *
  * `isRefused` rides along because the held card has to READ as unplaceable before
  * the click rather than after it (N4) — and the answer is the same `findCrowdings`
@@ -107,11 +107,11 @@ const readTargetScale = () => {
 };
 
 /**
- * What the board SHOWS while a selection is carried, which is not what the
+ * What the board SHOWS while a selection is moved, which is not what the
  * document says.
  *
- * A carry writes nothing until it lands, so the arrangement the drop would leave
- * exists only here: the design is rebuilt with the carried cards at their
+ * A move writes nothing until it lands, so the arrangement the drop would leave
+ * exists only here: the design is rebuilt with the moved cards at their
  * landing and lifted above everything, and the eight readers that take positions
  * from a design — edges, group panels, edge labels, highlights — follow it
  * without knowing a gesture is running.
@@ -544,7 +544,7 @@ export function Board() {
   }, [nodeFindings]);
 
   /**
-   * A carried component becomes a node, where it was put down.
+   * A held component becomes a node, where it was put down.
    *
    * Selected on arrival, which turns the inspector's component preview into the
    * node's own panel: same panel, same place, more detail, so committing reads
@@ -735,13 +735,13 @@ export function Board() {
     // other pushed value already took, rather than a second resolution this
     // subscription had to keep in step with theirs by hand.
     /*
-     * The document as the board should draw it, which mid-carry is not the
+     * The document as the board should draw it, which mid-move is not the
      * document.
      *
      * Composed on the way out rather than at either end, and that is the one
-     * thing this arrangement has to get right: a carry writes nothing until it
+     * thing this arrangement has to get right: a move writes nothing until it
      * lands, so anything that pushes the raw design while a gesture is running —
-     * an autosave settling, an undo, a solve arriving — would snap the carried
+     * an autosave settling, an undo, a solve arriving — would snap the moved
      * cards back to their origins for a frame.
      */
     const showing = () =>

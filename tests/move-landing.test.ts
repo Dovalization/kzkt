@@ -7,7 +7,7 @@ import type { Point } from "@/board/projection";
 import type { Design } from "kzkt/design/design";
 
 /**
- * Where a carried selection lands.
+ * Where a moved selection lands.
  *
  * The property under test is that a selection keeps its SHAPE, which is what a
  * per-frame snapped delta destroyed: two cards at different phases converged,
@@ -86,7 +86,7 @@ describe("what a move does not do", () => {
     expect(buildLandingPositions(held, { x: GRID_STEP, y: 0 }, GRID_STEP).size).toBe(2);
   });
 
-  it("says nothing when the grabbed card is not among the carried", () => {
+  it("says nothing when the grabbed card is not among the moved", () => {
     expect(
       buildLandingPositions(buildGrab({ a: { x: 0, y: 0 } }, "ghost"), { x: 99, y: 0 }, GRID_STEP)
         .size,
@@ -105,11 +105,11 @@ describe("what a move does not do", () => {
 });
 
 /**
- * The document as a carry would leave it — which is what the renderer draws,
- * since a carry writes nothing until it lands.
+ * The document as a move would leave it — which is what the renderer draws,
+ * since a move writes nothing until it lands.
  */
 const design = (): Design => ({
-  title: "Carrying",
+  title: "Moving",
   nodes: [
     { id: "api", componentId: "app-server", replicas: 1 },
     { id: "store", componentId: "sql-store", replicas: 1 },
@@ -120,7 +120,7 @@ const design = (): Design => ({
 });
 
 describe("the design a move provisionally leaves", () => {
-  it("moves the carried cards and leaves every other one alone", () => {
+  it("moves the named cards and leaves every other one alone", () => {
     const shown = withMovedNodes(design(), new Map([["api", { x: 96, y: 48 }]]), GRID_STEP);
 
     expect(shown.layout?.api).toMatchObject({ x: 96, y: 48 });
@@ -129,16 +129,16 @@ describe("the design a move provisionally leaves", () => {
     expect(design().layout?.api).toEqual({ x: 0, y: 0 });
   });
 
-  it("lifts the carried cards above everything, whatever layer the board is on", () => {
+  it("lifts the moved cards above everything, whatever layer the board is on", () => {
     const shown = withMovedNodes(design(), new Map([["api", { x: 96, y: 48 }]]), GRID_STEP);
     const lifted = shown.layout?.api?.layer;
 
-    // `cache` is on layer 4, so a carried card has to clear that and not merely
+    // `cache` is on layer 4, so a moved card has to clear that and not merely
     // clear zero.
     expect(lifted).toBeGreaterThan(4);
   });
 
-  it("keeps a multi-card carry in the paint order it already had", () => {
+  it("keeps a multi-card move in the paint order it already had", () => {
     const shown = withMovedNodes(
       design(),
       new Map([
@@ -158,7 +158,7 @@ describe("the design a move provisionally leaves", () => {
     expect(shown.layout?.api).toMatchObject(snapPoint({ x: 7, y: 19 }, GRID_STEP));
   });
 
-  it("hands back the design itself when nothing is carried", () => {
+  it("hands back the design itself when nothing is moved", () => {
     const document = design();
 
     expect(withMovedNodes(document, new Map(), GRID_STEP)).toBe(document);

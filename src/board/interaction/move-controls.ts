@@ -10,7 +10,7 @@ import type { DesignStore } from "@/design/store";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
- * Carrying cards the document already has, from the grab to the settle.
+ * Moving cards the document already has, from the grab to the settle.
  *
  * Its own module for the reason `segment-drag.ts` is one: a self-contained
  * gesture over two steps — what each frame changes, and what a release decides —
@@ -36,7 +36,7 @@ export const createMoveControls = ({
   components: ReadonlyMap<string, ComponentDefinition>;
 }) => {
   /**
-   * A carry follows the ground under the cursor, and writes nothing.
+   * A move follows the ground under the cursor, and writes nothing.
    *
    * The travel is measured from the GRAB, and the anchor never walks forward: by
    * a world delta rather than snapping each card's centre to the cursor, so a
@@ -54,15 +54,15 @@ export const createMoveControls = ({
   };
 
   /**
-   * Putting a carried selection down, or refusing to.
+   * Putting a moved selection down, or refusing to.
    *
    * **N4 asked of the gesture rather than of the document.** Nothing has moved
    * yet — the board has been drawing the arrangement this drop WOULD leave — so
    * a refusal is the cheapest thing there is: say why, and leave the cards in
-   * hand. The carry then outlives the pointer that started it, exactly as a
-   * component carried from the palette does, and the next click tries again.
+   * hand. The move then outlives the pointer that started it, exactly as a
+   * component placed from the palette does, and the next click tries again.
    *
-   * A carry that never left its own cell lands nothing and simply ends, which is
+   * A move that never left its own cell lands nothing and simply ends, which is
    * what a plain click on a card is.
    */
   const releaseMove = (gesture: MoveGesture) => {

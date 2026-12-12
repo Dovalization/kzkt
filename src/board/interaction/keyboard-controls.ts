@@ -363,11 +363,11 @@ export function attachKeyboardControls({
     }
 
     /*
-     * Carrying a component takes the arrows and Escape, ahead of everything.
+     * A held component takes the arrows and Escape, ahead of everything.
      *
      * Above the typing guard because nothing in the palette has focus by then —
      * it closed when the component was taken — and above the accel keys because
-     * a carry is a mode, and a mode's own keys win while it is on.
+     * a placement is a mode, and a mode's own keys win while it is on.
      */
     const gesture = interaction.getState().gesture;
 
@@ -416,9 +416,9 @@ export function attachKeyboardControls({
     }
 
     /*
-     * A carried selection takes Escape, and putting it back is doing nothing.
+     * A moved selection takes Escape, and putting it back is doing nothing.
      *
-     * The same rule a held edge end follows above: a carry writes nothing until
+     * The same rule a held edge end follows above: a move writes nothing until
      * it lands, so abandoning one leaves the document saying what it always
      * said. It reaches a key at all because a refused release keeps the cards in
      * hand — at which point Escape is the ONLY way out, since the pointer that
@@ -462,7 +462,7 @@ export function attachKeyboardControls({
      * The only way out was clicking empty board, which the inspector makes
      * awkward: selecting opens it over a third of the canvas, and the empty
      * board left to click may be under the panel that opened. Below the typing
-     * guard so it never fights a field, and below the carry branch above, which
+     * guard so it never fights a field, and below the placement and move branches above, which
      * claims Escape first because a mode's own keys win while it is on.
      */
     if (event.key === "Escape") {

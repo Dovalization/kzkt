@@ -5,7 +5,7 @@ import type { SnapStep } from "@/board/grid";
 import type { Point } from "@/board/projection";
 
 /**
- * Whether a card may be put down where it is being carried.
+ * Whether a card may be put down where it is being moved or placed.
  *
  * **N4 forbids overlap at the GESTURE rather than tidying up afterwards**, which
  * is the half that makes this a predicate and not a repair: nothing moves to
@@ -34,7 +34,7 @@ export const getClearanceBetween = (one: Point, other: Point): number => {
   );
 };
 
-/** A carried card, and the one it would land too close to. */
+/** A moving card, and the one it would land too close to. */
 export interface Crowding {
   moving: string;
   blocking: string;
@@ -56,7 +56,7 @@ export interface Crowding {
  * a card open a brand-new overlap with B as long as an old one with A happened
  * to ease, which permits exactly the thing this rule exists to prevent.
  *
- * **Carried against NON-carried only.** A selection moves rigidly, so the gaps
+ * **Moving against NON-moving only.** A selection moves rigidly, so the gaps
  * inside it are the same at the landing as at the origin — testing them would
  * refuse a move that changed nothing about them.
  *
@@ -88,7 +88,7 @@ export const MIN_CLEARANCE = GRID_STEP;
  */
 const NEW_CARD = "__new_card__";
 
-/** Whether a new card may land at `at`: the test a carry click passes or fails. */
+/** Whether a new card may land at `at`: the test a placement click passes or fails. */
 export const isClearSpot = (positions: ReadonlyMap<string, Point>, at: Point): boolean =>
   findCrowdings(positions, new Map([[NEW_CARD, at]])).length === 0;
 

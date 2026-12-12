@@ -106,7 +106,7 @@ describe("what a landing is refused for", () => {
     expect(crowded.map((each) => each.blocking)).toEqual(["c"]);
   });
 
-  it("ignores the gaps INSIDE a carried selection", () => {
+  it("ignores the gaps INSIDE a moved selection", () => {
     // A selection moves rigidly, so the gaps within it are the same at the
     // landing as at the origin. Testing them would refuse a move that changed
     // nothing about them — which is every move of an internally tight group.
@@ -132,7 +132,7 @@ describe("a card that has never been anywhere", () => {
     expect(findCrowdings(board, new Map([["fresh", at(580, 0)]]))).toHaveLength(1);
     expect(findCrowdings(board, new Map([["fresh", at(0, 0)]]))).toEqual([]);
   });
-  it("has room where a carry click would land it, which is what a pointed opening asks", () => {
+  it("has room where a placement click would land it, which is what a pointed opening asks", () => {
     const board = positions({ b: at(600, 0) });
 
     expect(isClearSpot(board, at(580, 0))).toBe(false);
