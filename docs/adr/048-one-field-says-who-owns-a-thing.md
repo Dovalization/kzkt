@@ -44,6 +44,8 @@ moves each tag into the `owners` of its group. The
 rule `ownership.crosses-into-datastore` reads `owners`: an edge crosses an ownership
 boundary when the owners of its two ends are different.
 
+Clarified 2026-12-11: _different_ means that the two ends share no owner. Two ends with no owners do not cross.
+
 ## Consequences
 
 - **One answer to "who owns this".** The rule and the inspector read the same field, so a
