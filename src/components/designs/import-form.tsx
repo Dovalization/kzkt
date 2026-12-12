@@ -507,12 +507,12 @@ const assumedLines = (summary: AssumedSummary, design: Design): string[] => {
   );
 
   return [
-    ...(summary.components > 0
-      ? [`the component of ${plural(summary.components, "node", "nodes")}`]
+    ...(summary.componentCount > 0
+      ? [`the component of ${plural(summary.componentCount, "node", "nodes")}`]
       : []),
-    ...(summary.modes > 0 ? [`the mode of ${plural(summary.modes, "edge", "edges")}`] : []),
-    ...(summary.directions > 0
-      ? [`the direction of ${plural(summary.directions, "edge", "edges")}`]
+    ...(summary.modeCount > 0 ? [`the mode of ${plural(summary.modeCount, "edge", "edges")}`] : []),
+    ...(summary.directionCount > 0
+      ? [`the direction of ${plural(summary.directionCount, "edge", "edges")}`]
       : []),
     ...(entryNames.length > 0 ? [`the front door of the client: ${entryNames.join(", ")}`] : []),
     ...(summary.rps === undefined

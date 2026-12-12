@@ -37,10 +37,10 @@ export interface ObservedNodeTiming {
  * inspector. ADR-040
  */
 export interface AssumedSummary {
-  components: number;
-  modes: number;
+  componentCount: number;
+  modeCount: number;
   /** An edge with a mark on its `from`: a broker edge has one on each end. */
-  directions: number;
+  directionCount: number;
   /** The nodes where the import chose to let the client enter. */
   entryNodeIds: string[];
   /** The rate, when the import chose it. */
@@ -52,9 +52,9 @@ export const summariseAssumed = (design: Design, workload?: WorkloadInput): Assu
     provenance?.[field]?.source === "assumed";
 
   return {
-    components: design.nodes.filter((node) => isAssumed(node.provenance, "componentId")).length,
-    modes: design.edges.filter((edge) => isAssumed(edge.provenance, "mode")).length,
-    directions: design.edges.filter((edge) => isAssumed(edge.provenance, "from")).length,
+    componentCount: design.nodes.filter((node) => isAssumed(node.provenance, "componentId")).length,
+    modeCount: design.edges.filter((edge) => isAssumed(edge.provenance, "mode")).length,
+    directionCount: design.edges.filter((edge) => isAssumed(edge.provenance, "from")).length,
     entryNodeIds: design.edges
       .filter((edge) => isAssumed(edge.provenance, "to") && !isAssumed(edge.provenance, "from"))
       .map((edge) => edge.to.nodeId),

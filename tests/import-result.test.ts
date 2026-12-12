@@ -53,9 +53,9 @@ const design: Design = {
 describe("summariseAssumed", () => {
   it("counts each kind of guess that an import wrote on a design", () => {
     expect(summariseAssumed(design)).toEqual({
-      components: 2,
-      modes: 1,
-      directions: 1,
+      componentCount: 2,
+      modeCount: 1,
+      directionCount: 1,
       entryNodeIds: [],
     });
   });
@@ -69,7 +69,7 @@ describe("summariseAssumed", () => {
     };
 
     expect(summariseAssumed(guessedEntry)).toMatchObject({
-      directions: 1,
+      directionCount: 1,
       entryNodeIds: ["checkout"],
     });
   });
@@ -96,9 +96,9 @@ describe("summariseAssumed", () => {
     };
 
     expect(summariseAssumed(stated)).toEqual({
-      components: 0,
-      modes: 0,
-      directions: 0,
+      componentCount: 0,
+      modeCount: 0,
+      directionCount: 0,
       entryNodeIds: [],
     });
   });
