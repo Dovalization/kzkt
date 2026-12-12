@@ -503,39 +503,40 @@ product owner decided the names of this section in an interview on 2026-12-11.
 
 The column "Step" has the meaning that it has in the Registry section.
 
-| Today                                                                              | Becomes                                       | Step |
-| ---------------------------------------------------------------------------------- | --------------------------------------------- | ---- |
-| "outcome", the tag of a client result, and "status", the tag of a credential       | `kind`                                        | 4    |
-| "stale", for a credential in its refresh window                                    | `"refresh-due"`                               | 4    |
-| "expired", for a refusal or a network error                                        | `"revoked"` or `"unavailable"`                | 4    |
-| `isStale`, `findStaleKeys`                                                         | `isRefreshDue`, `findRefreshDueKeys`          | 4    |
-| `needsRefresh`                                                                     | `shouldRefresh`                               | 4    |
-| "renew", in prose                                                                  | "refresh"                                     | 4    |
-| "allow", the method of a rate limiter                                              | `tryAcquire`                                  | 4    |
-| "limit" and "until", in the rate limiter of the git proxy                          | `requestLimit`, `windowEndsAtMs`              | 4    |
-| the outcome `"rate-limited"`                                                       | `"too-many-requests"`                         | 4    |
-| the refusal `"not-connected"` of the git proxy, for a request with no session      | `"not-signed-in"`                             | 6    |
-| `RepositorySnapshot`                                                               | `ProviderRepository`                          | 4    |
-| `GitProviderConnectionSnapshot`, `summariseConnections`                            | `PublicConnection`, `buildPublicConnections`  | 4    |
-| `createGithubPort`, `createGitlabPort`                                             | `createGitHubPort`, `createGitLabPort`        | 4    |
-| "hostname", on the screen, and the aria-label "GitProvider hostname"               | "host", and "Git provider host"               | 6    |
-| a bare "provider", on the screen                                                   | "Git provider"                                | 6    |
-| `getAll`, and its argument "path"                                                  | `fetchAllPages`, `apiPath`                    | 4    |
-| `readConnectionRepositories`                                                       | `fetchConnectionRepositories`                 | 4    |
-| `readConnections`, which parses a value                                            | `parseConnections`                            | 4    |
-| `getConnectionByHost`, `getConnectionByKey`                                        | `findConnectionByHost`, `findConnectionByKey` | 4    |
-| "state", in the connect flow                                                       | `stateNonce`                                  | 4    |
-| "key", for the key of a connection                                                 | `connectionKey`                               | 4    |
-| "status", for an HTTP status code                                                  | `httpStatusCode`                              | 4    |
-| "status", the field of a public connection that holds the status of its credential | `credentialStatus`                            | 4    |
-| "base", in a proposed change                                                       | `baseBranch`                                  | 4    |
-| `DraftMessage`                                                                     | `DraftCommitMessage`                          | 4    |
-| the slug length `60`                                                               | `MAX_SLUG_LENGTH`                             | 4    |
-| the file `storage/session.ts`                                                      | `storage/credential-exchange.ts`              | 4    |
-| `RepositoryOrigin`, in the Workspace context                                       | `Repository`                                  | 4    |
-| `now`, for the current time                                                        | `nowMs`                                       | 4    |
-| `unpushed`                                                                         | `commitsAhead`                                | 4    |
-| the name of a found design, and the design of a design address                     | `designName`                                  | 4    |
+| Today                                                                              | Becomes                                                                               | Step |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ---- |
+| "outcome", the tag of a client result                                              | `kind`                                                                                | 4    |
+| "status", the tag of a credential                                                  | `kind`, which waits on the user (stored in the session token)                         | —    |
+| "stale", for a credential in its refresh window                                    | `isRefreshDue`, `refreshDueKeys`, and "due for a refresh" in comments                 | 4    |
+| "expired", for a refusal or a network error                                        | `"revoked"` or `"unavailable"`, which waits on the user (stored in the session token) | —    |
+| `isStale`, `findStaleKeys`                                                         | `isRefreshDue`, `findRefreshDueKeys`                                                  | 4    |
+| `needsRefresh`                                                                     | `shouldRefresh`                                                                       | 4    |
+| "renew", in prose                                                                  | "refresh"                                                                             | 4    |
+| "allow", the method of a rate limiter                                              | `tryAcquire`                                                                          | 4    |
+| "limit" and "until", in the rate limiter of the git proxy                          | `requestLimit`, `windowEndsAtMs`                                                      | 4    |
+| the outcome `"rate-limited"`                                                       | `"too-many-requests"`                                                                 | 4    |
+| the refusal `"not-connected"` of the git proxy, for a request with no session      | `"not-signed-in"`                                                                     | 6    |
+| `RepositorySnapshot`                                                               | `ProviderRepository`                                                                  | 4    |
+| `GitProviderConnectionSnapshot`, `summariseConnections`                            | `PublicConnection`, `buildPublicConnections`                                          | 4    |
+| `createGithubPort`, `createGitlabPort`                                             | `createGitHubPort`, `createGitLabPort`                                                | 4    |
+| "hostname", on the screen, and the aria-label "GitProvider hostname"               | "host", and "Git provider host"                                                       | 6    |
+| a bare "provider", on the screen                                                   | "Git provider"                                                                        | 6    |
+| `getAll`, and its argument "path"                                                  | `fetchAllPages`, `apiPath`                                                            | 4    |
+| `readConnectionRepositories`                                                       | `fetchConnectionRepositories`                                                         | 4    |
+| `readConnections`, which parses a value                                            | `parseConnections`                                                                    | 4    |
+| `getConnectionByHost`, `getConnectionByKey`                                        | `findConnectionByHost`, `findConnectionByKey`                                         | 4    |
+| "state", in the connect flow                                                       | `stateNonce`                                                                          | 4    |
+| "key", for the key of a connection                                                 | `connectionKey`                                                                       | 4    |
+| "status", for an HTTP status code                                                  | `httpStatusCode`                                                                      | 4    |
+| "status", the field of a public connection that holds the status of its credential | `credentialStatus`                                                                    | 4    |
+| "base", in a proposed change                                                       | `baseBranch`                                                                          | 4    |
+| `DraftMessage`                                                                     | `DraftCommitMessage`                                                                  | 4    |
+| the slug length `60`                                                               | `MAX_SLUG_LENGTH`                                                                     | 4    |
+| the file `storage/session.ts`                                                      | `storage/credential-exchange.ts`                                                      | 4    |
+| `RepositoryOrigin`, in the Workspace context                                       | `Repository`                                                                          | 4    |
+| `now`, for the current time                                                        | `nowMs`                                                                               | 4    |
+| `unpushed`                                                                         | `commitsAhead`                                                                        | 4    |
+| the name of a found design, and the design of a design address                     | `designName`                                                                          | 4    |
 
 ### What the glossary found
 
@@ -1211,7 +1212,7 @@ The column "Step" has the meaning that it has in the Registry section.
 | `keepBranchAt`                                                                                        | `ensureBranchAt`                                                                                              | 4    |
 | `ScratchDesign.id` and `ScratchDocument.id`, the fields that hold a function                          | `createId`                                                                                                    | 4    |
 | `toDesignName` in `scratch.ts`, which makes a slug from a title, and its bare `60`                    | `toSlug`, `MAX_SLUG_LENGTH`                                                                                   | 4    |
-| `PREFIX_BYTES` and the bare `16` in `encrypted-file.ts`; `FORMAT_VERSION`                             | `ENCRYPTED_PREFIX_BYTES`, `GCM_TAG_BYTES`, `ENCRYPTED_FILE_VERSION`                                           | 4    |
+| `PREFIX_BYTES` and `FORMAT_VERSION` in `encrypted-file.ts`                                            | `ENCRYPTED_PREFIX_BYTES`, `ENCRYPTED_FILE_VERSION`                                                            | 4    |
 | the bare offsets of a ustar header in `tar-archive.ts`                                                | one named constant for each field                                                                             | 4    |
 | `toCommitAuthor`, which returns its own shape                                                         | the same name, which returns `CommitAuthor`                                                                   | 4    |
 | `fastForwardBranch`, `revertCommit`, `hasChanges`, `ENCRYPTION_OVERHEAD_BYTES`: only tests use them   | nothing: they go, with their tests. `toAuthoredMessage` is not exported                                       | 4    |
@@ -1245,9 +1246,9 @@ The column "Step" has the meaning that it has in the Registry section.
   name. Only the local stores keep the word.
 - **"Local" had two meanings.** A design in this browser, and a design with no remote. The
   account store is "My local designs", and its repositories can have a remote.
-- **Two slug functions disagree.** `scratch.ts` trims and then cuts at 60, so its slug can end
-  in "-". `git-provider/design-path.ts` cuts and then trims. The fence keeps two copies, so they
-  must agree by a test.
+- **Two slug functions disagree.** `design-without-remote.ts` trims and then cuts at 60, so its
+  slug can end in "-". `git-provider/design-path.ts` cuts and then trims. The fence keeps two
+  copies, so they must agree by a test.
 - **The publish dialog describes the old replay.** "Every commit here is sent, in order" was true
   before Phase 39.5. A push is one packfile now. Step 6 of Phase 72 replaces the dialog.
 - **An error names a file by its inode.** Two errors of the encryption reach the screen with an
