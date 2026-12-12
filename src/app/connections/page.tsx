@@ -61,7 +61,7 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
    * connection's CAPABILITY, and that is deferred to `Connections` below.
    */
   const summaries = session.connections ?? [];
-  const connected = new Set(summaries.map((connection) => connection.key));
+  const connected = new Set(summaries.map((connection) => connection.connectionKey));
   const gitProviders = findConnectableGitProviders(env);
   const addable = gitProviders.filter(
     (gitProvider) =>
@@ -76,7 +76,7 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
   const installUrls = Object.fromEntries(
     summaries
       .filter((connection) => connection.gitProvider === "github")
-      .map((connection) => [connection.key, buildInstallUrl(env, connection.host)])
+      .map((connection) => [connection.connectionKey, buildInstallUrl(env, connection.host)])
       .filter(([, url]) => url !== undefined),
   ) as Record<string, string>;
 
@@ -189,7 +189,7 @@ async function derivedCapabilities(summaries: PublicConnection[]): Promise<Publi
 
   return Promise.all(
     summaries.map(async (summary) => {
-      const port = createGitProviderPort(connections[summary.key] ?? EMPTY_CONNECTION);
+      const port = createGitProviderPort(connections[summary.connectionKey] ?? EMPTY_CONNECTION);
       if (!port) return summary;
 
       const listing = await port.listRepositories();

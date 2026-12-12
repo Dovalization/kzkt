@@ -68,8 +68,10 @@ export async function readCurrentConnections(): Promise<GitProviderConnections> 
 }
 
 /** One connection by key, or nothing. The key comes from a URL, so it is data. */
-export async function findConnectionByKey(key: string): Promise<GitProviderConnection | undefined> {
-  return (await readCurrentConnections())[key];
+export async function findConnectionByKey(
+  connectionKey: string,
+): Promise<GitProviderConnection | undefined> {
+  return (await readCurrentConnections())[connectionKey];
 }
 
 /**

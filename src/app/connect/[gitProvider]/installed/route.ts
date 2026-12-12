@@ -43,8 +43,8 @@ export async function GET(
   // back from today — an Enterprise Server App is registered on that server and
   // sets its own Setup URL, which is a Phase 43 concern rather than a guess to
   // encode here.
-  const key = buildConnectionKey(gitProvider.data, "github.com");
-  const connection = await findConnectionByKey(key);
+  const connectionKey = buildConnectionKey(gitProvider.data, "github.com");
+  const connection = await findConnectionByKey(connectionKey);
   if (!connection) return connectionsWith(request, "unknown-provider");
 
   const port = createGitProviderPort(connection);

@@ -43,7 +43,7 @@ type Story = StoryObj<typeof meta>;
 
 /** The one you signed in with. Cannot be disconnected — that is signing out. */
 const SIGNED_IN_WITH: PublicConnection = {
-  key: "github:github.com",
+  connectionKey: "github:github.com",
   gitProvider: "github",
   host: "github.com",
   capability: "identity",
@@ -53,7 +53,7 @@ const SIGNED_IN_WITH: PublicConnection = {
 
 /** A second, added for its repositories. GitLab grants those by OAuth scope. */
 const SECOND: PublicConnection = {
-  key: "gitlab:gitlab.com",
+  connectionKey: "gitlab:gitlab.com",
   gitProvider: "gitlab",
   host: "gitlab.com",
   capability: "repositories",
@@ -82,9 +82,9 @@ export const SelfHosted: Story = {
   args: {
     connections: [
       SIGNED_IN_WITH,
-      { ...SECOND, key: "gitlab:git.acme.test", host: "git.acme.test" },
+      { ...SECOND, connectionKey: "gitlab:git.acme.test", host: "git.acme.test" },
       {
-        key: "github:ghe.acme.test",
+        connectionKey: "github:ghe.acme.test",
         gitProvider: "github",
         host: "ghe.acme.test",
         capability: "repositories",

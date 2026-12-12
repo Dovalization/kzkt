@@ -59,18 +59,20 @@ export async function signOutOfAccount(): Promise<void> {
  * read as a click that missed. The caller refreshes after the response instead,
  * which is the first moment the new cookie exists.
  */
-export async function disconnectGitProvider(key: string): Promise<Result<null>> {
+export async function disconnectGitProvider(connectionKey: string): Promise<Result<null>> {
   const session = await auth();
   if (!session?.user) return fail("You need to be signed in to do that.", 401);
 
-  const connection = session.connections?.find((candidate) => candidate.key === key);
+  const connection = session.connections?.find(
+    (candidate) => candidate.connectionKey === connectionKey,
+  );
   if (!connection) return fail("That is not connected.", 404);
 
   if (connection.source === "sign-in") {
     return fail("You signed in with this Git provider. Disconnecting it means signing out.", 409);
   }
 
-  await unstable_update({ disconnect: key });
+  await unstable_update({ disconnect: connectionKey });
   return succeed(null);
 }
 

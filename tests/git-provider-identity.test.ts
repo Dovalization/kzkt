@@ -367,7 +367,7 @@ describe("what crosses to a client", () => {
     // the wrong button.
     expect(buildPublicConnections(setOf(connection({ source: "sign-in" })))).toEqual([
       {
-        key: "github:github.com",
+        connectionKey: "github:github.com",
         gitProvider: "github",
         host: "github.com",
         capability: "identity",
@@ -386,7 +386,7 @@ describe("what crosses to a client", () => {
       connection({ source: "sign-in" }),
     );
 
-    expect(buildPublicConnections(connections).map((summary) => summary.key)).toEqual([
+    expect(buildPublicConnections(connections).map((summary) => summary.connectionKey)).toEqual([
       "github:github.com",
       "gitlab:git.acme.test",
       "gitlab:gitlab.com",

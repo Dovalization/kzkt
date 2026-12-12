@@ -364,13 +364,13 @@ export const applyConnectionUpdate = (
     ? withConnection(connections, parsed.data.connect)
     : connections;
 
-  const key = parsed.data.disconnect;
-  if (key === undefined) return connected;
+  const connectionKey = parsed.data.disconnect;
+  if (connectionKey === undefined) return connected;
 
-  const target = connected[key];
+  const target = connected[connectionKey];
   if (target === undefined || !canDisconnect(target)) return connected;
 
-  return withoutConnection(connected, key);
+  return withoutConnection(connected, connectionKey);
 };
 
 /**
@@ -387,12 +387,12 @@ export const withConnection = (
   connection: GitProviderConnection,
 ): GitProviderConnections => {
   const host = normaliseHost(connection.host);
-  const key = buildConnectionKey(connection.gitProvider, host);
-  const source = connections[key]?.source === "sign-in" ? "sign-in" : connection.source;
+  const connectionKey = buildConnectionKey(connection.gitProvider, host);
+  const source = connections[connectionKey]?.source === "sign-in" ? "sign-in" : connection.source;
 
   // The stored host is the normalised one too, so what a surface prints and
   // what the key says can never disagree.
-  return { ...connections, [key]: { ...connection, host, source } };
+  return { ...connections, [connectionKey]: { ...connection, host, source } };
 };
 
 /**
@@ -413,29 +413,29 @@ export const canDisconnect = (connection: GitProviderConnection): boolean =>
 /** The set with one connection removed. Removing an absent key is a no-op. */
 export const withoutConnection = (
   connections: GitProviderConnections,
-  key: string,
+  connectionKey: string,
 ): GitProviderConnections => {
-  const { [key]: _removed, ...rest } = connections;
+  const { [connectionKey]: _removed, ...rest } = connections;
   return rest;
 };
 
 /** The set with one connection's credential replaced, the rest untouched. */
 export const withCredential = (
   connections: GitProviderConnections,
-  key: string,
+  connectionKey: string,
   credential: GitProviderCredential,
 ): GitProviderConnections => {
-  const existing = connections[key];
+  const existing = connections[connectionKey];
   if (existing === undefined) return connections;
 
-  return { ...connections, [key]: { ...existing, credential } };
+  return { ...connections, [connectionKey]: { ...existing, credential } };
 };
 
 /** Which connections are due a refresh, so the caller fetches only those. */
 export const findRefreshDueKeys = (connections: GitProviderConnections, nowMs: number): string[] =>
   Object.entries(connections)
     .filter(([, connection]) => shouldRefresh(connection.credential, nowMs))
-    .map(([key]) => key);
+    .map(([connectionKey]) => connectionKey);
 
 /**
  * What a connection looks like with the credential taken out.
@@ -447,7 +447,7 @@ export const findRefreshDueKeys = (connections: GitProviderConnections, nowMs: n
  * server-only module with a redaction step somebody has to remember.
  */
 export interface PublicConnection {
-  key: string;
+  connectionKey: string;
   gitProvider: GitProvider;
   host: string;
   capability: GitProviderCapability;
@@ -464,8 +464,8 @@ export interface PublicConnection {
  */
 export const buildPublicConnections = (connections: GitProviderConnections): PublicConnection[] =>
   Object.entries(connections)
-    .map(([key, connection]) => ({
-      key,
+    .map(([connectionKey, connection]) => ({
+      connectionKey,
       gitProvider: connection.gitProvider,
       host: connection.host,
       capability: connection.capability,
@@ -474,5 +474,5 @@ export const buildPublicConnections = (connections: GitProviderConnections): Pub
     }))
     .sort((left, right) => {
       if (left.source !== right.source) return left.source === "sign-in" ? -1 : 1;
-      return left.key.localeCompare(right.key);
+      return left.connectionKey.localeCompare(right.connectionKey);
     });

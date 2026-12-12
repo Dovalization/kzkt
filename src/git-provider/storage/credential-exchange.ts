@@ -91,12 +91,12 @@ export async function refreshConnections(
   const refreshDueKeys = findRefreshDueKeys(connections, nowMs);
   if (refreshDueKeys.length === 0) return connections;
 
-  return refreshDueKeys.reduce(async (pending, key) => {
+  return refreshDueKeys.reduce(async (pending, connectionKey) => {
     const soFar = await pending;
-    const connection = soFar[key];
+    const connection = soFar[connectionKey];
     if (!connection) return soFar;
 
-    return withCredential(soFar, key, await refreshCredential(connection, nowMs));
+    return withCredential(soFar, connectionKey, await refreshCredential(connection, nowMs));
   }, Promise.resolve(connections));
 }
 

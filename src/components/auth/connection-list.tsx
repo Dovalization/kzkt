@@ -60,9 +60,9 @@ export function ConnectionList({ connections, installUrls }: ConnectionListProps
     <List>
       {connections.map((connection) => (
         <ConnectionRow
-          key={connection.key}
+          key={connection.connectionKey}
           connection={connection}
-          installUrl={installUrls?.[connection.key]}
+          installUrl={installUrls?.[connection.connectionKey]}
         />
       ))}
     </List>
@@ -78,7 +78,7 @@ function ConnectionRow({ connection, installUrl }: ConnectionRowProps) {
 
   const handleDisconnect = () => {
     startTransition(async () => {
-      const result = await disconnectGitProvider(connection.key);
+      const result = await disconnectGitProvider(connection.connectionKey);
       if (!result.success) {
         toast.add({
           title: `Could not disconnect ${gitProviderName}`,
