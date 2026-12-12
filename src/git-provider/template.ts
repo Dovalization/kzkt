@@ -39,8 +39,8 @@ import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
  * and the cost of deferring is close to zero: this handle appears only in
  * GitHub's "generated from" attribution, so moving later is one line here plus
  * a repository transfer, and redirects survive it. What carries the product is
- * the npm name a stranger types in CI — `npx kzkt check`, unscoped, and
- * independent of where the repository lives.
+ * the command a stranger types in CI, `kzkt check`, which a release file
+ * installs. Nothing goes to the npm registry, so no npm name carries it.
  *
  * The window is open while the repository is private and unreferenced, and
  * narrows once it is public. That is the thing to watch, not the calendar.
