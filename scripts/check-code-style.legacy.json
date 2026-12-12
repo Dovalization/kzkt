@@ -269,12 +269,10 @@
       "SessionHome": 1
     },
     "src/board/arrange.ts": {
-      "isHorizontal": 1,
-      "toExtent": 1
+      "isHorizontal": 1
     },
     "src/board/auto-layout.ts": {
       "depths": 4,
-      "toExtent": 1,
       "via": 1
     },
     "src/board/camera.ts": {
@@ -1060,7 +1058,7 @@
       "getPoolWaitBelowLimit": 2
     },
     "src/board/arrange.ts": {
-      "toExtent": 1
+      "toCoordinate": 1
     },
     "src/board/edge-attachments.ts": {
       "getFixedPort": 1,

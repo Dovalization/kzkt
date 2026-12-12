@@ -100,7 +100,7 @@ const buildKey = (item: Item): string =>
   item.kind === "node" ? `n:${item.id}` : `b:${item.edgeId}:${String(item.index)}`;
 
 /** A bend is a line, so it reserves a line. */
-const toExtent = (item: Item, options: LayoutMetrics): number =>
+const getItemHeight = (item: Item, options: LayoutMetrics): number =>
   item.kind === "node" ? options.nodeSize.height : 0;
 
 /**
@@ -394,7 +394,7 @@ const buildItemRowsIn = (
 
   const extents = new Map(
     byDepth.flatMap(([, column]) =>
-      column.map((item) => [buildKey(item), toExtent(item, options)]),
+      column.map((item) => [buildKey(item), getItemHeight(item, options)]),
     ),
   );
   const dummyNodes = new Set(
@@ -490,7 +490,7 @@ export const buildLayeredLayout = (
       .flatMap(([, column]) =>
         column.map((item) => {
           const at = down.get(buildKey(item)) ?? 0;
-          const half = toExtent(item, options) / 2;
+          const half = getItemHeight(item, options) / 2;
           return side === "top" ? at - half : at + half;
         }),
       );
