@@ -947,14 +947,8 @@
     "src/workspace/storage/bundle.ts": {
       "reachableObjects": 1
     },
-    "src/workspace/storage/remote.ts": {
-      "webHttp": 1
-    },
     "src/workspace/storage/scratch.ts": {
       "id": 2
-    },
-    "src/workspace/storage/working-tree.ts": {
-      "git": 1
     },
     "src/workspace/storage/workspace.ts": {
       "updateFromRemote": 1

@@ -7,7 +7,7 @@ import {
   toRepositoryRoot,
 } from "@/workspace/repository";
 import { flushWorkspace, workspaceFilesystem } from "@/workspace/storage/filesystem";
-import { git } from "@/workspace/storage/working-tree";
+import { loadGit } from "@/workspace/storage/working-tree";
 
 /**
  * Everything this repository does over the wire.
@@ -44,8 +44,8 @@ import { git } from "@/workspace/storage/working-tree";
  */
 export const GIT_PROXY = "/api/git";
 
-/** The web `HttpClient`, lazily, for the same reason `git()` is lazy. */
-const webHttp = async () => (await import("isomorphic-git/http/web")).default;
+/** The web `HttpClient`, lazily, for the same reason `loadGit()` is lazy. */
+const loadWebHttp = async () => (await import("isomorphic-git/http/web")).default;
 
 /**
  * Clone a repository into the workspace.
@@ -69,11 +69,11 @@ export const cloneRepository = async (
   origin: RepositoryOrigin,
   branch: string,
 ): Promise<void> => {
-  const { clone } = await git();
+  const { clone } = await loadGit();
 
   await clone({
     fs: workspaceFilesystem(workspaceId),
-    http: await webHttp(),
+    http: await loadWebHttp(),
     dir: toRepositoryRoot(id),
     url: toRemoteUrl(origin),
     corsProxy: GIT_PROXY,
@@ -92,11 +92,11 @@ export const cloneRepository = async (
  * `refs/remotes/origin/*`, so it is safe to call over uncommitted work.
  */
 export const fetchRemote = async (workspaceId: string, id: RepositoryId): Promise<void> => {
-  const { fetch: fetchRefs } = await git();
+  const { fetch: fetchRefs } = await loadGit();
 
   await fetchRefs({
     fs: workspaceFilesystem(workspaceId),
-    http: await webHttp(),
+    http: await loadWebHttp(),
     dir: toRepositoryRoot(id),
     corsProxy: GIT_PROXY,
     singleBranch: false,
@@ -131,7 +131,7 @@ const FICTION_NAMESPACE = "refs/kzkt";
  * directory listing.
  */
 export const isPreMigration = async (workspaceId: string, id: RepositoryId): Promise<boolean> => {
-  const { listRefs } = await git();
+  const { listRefs } = await loadGit();
 
   const refs = await listRefs({
     fs: workspaceFilesystem(workspaceId),
@@ -161,11 +161,11 @@ export const pushBranch = async (
   id: RepositoryId,
   branch: string,
 ): Promise<void> => {
-  const { push } = await git();
+  const { push } = await loadGit();
 
   await push({
     fs: workspaceFilesystem(workspaceId),
-    http: await webHttp(),
+    http: await loadWebHttp(),
     dir: toRepositoryRoot(id),
     corsProxy: GIT_PROXY,
     ref: branch,
@@ -187,11 +187,11 @@ export const deleteRemoteBranch = async (
   id: RepositoryId,
   branch: string,
 ): Promise<void> => {
-  const { push } = await git();
+  const { push } = await loadGit();
 
   await push({
     fs: workspaceFilesystem(workspaceId),
-    http: await webHttp(),
+    http: await loadWebHttp(),
     dir: toRepositoryRoot(id),
     corsProxy: GIT_PROXY,
     ref: branch,

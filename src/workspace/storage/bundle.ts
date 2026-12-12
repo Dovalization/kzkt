@@ -1,6 +1,6 @@
 import { type RepositoryId, toRepositoryRoot } from "@/workspace/repository";
 import { workspaceFilesystem } from "@/workspace/storage/filesystem";
-import { git } from "@/workspace/storage/working-tree";
+import { loadGit } from "@/workspace/storage/working-tree";
 
 /**
  * The way work leaves without a remote.
@@ -40,7 +40,7 @@ const reachableObjects = async (
   id: RepositoryId,
   from: readonly string[],
 ): Promise<string[]> => {
-  const { TREE, walk } = await git();
+  const { TREE, walk } = await loadGit();
   const fs = workspaceFilesystem(workspaceId);
   const dir = toRepositoryRoot(id);
 
@@ -80,7 +80,7 @@ export const createBundle = async (
   workspaceId: string,
   id: RepositoryId,
 ): Promise<Uint8Array | undefined> => {
-  const { listBranches, packObjects, resolveRef } = await git();
+  const { listBranches, packObjects, resolveRef } = await loadGit();
   const fs = workspaceFilesystem(workspaceId);
   const dir = toRepositoryRoot(id);
 
@@ -111,7 +111,7 @@ export const createBundle = async (
 
   // Every commit each ref reaches, not just the tip: a bundle carrying one
   // commit clones a repository with one commit in it.
-  const { log } = await git();
+  const { log } = await loadGit();
   const reachableCommits = await Promise.all(
     refs.map(async (ref) => {
       const entries = await log({ fs, dir, ref: ref.oid }).catch(() => []);

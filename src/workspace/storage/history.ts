@@ -1,6 +1,6 @@
 import { type RepositoryId, toRepositoryRoot } from "@/workspace/repository";
 import { flushWorkspace, workspaceFilesystem } from "@/workspace/storage/filesystem";
-import { git, readChanges } from "@/workspace/storage/working-tree";
+import { loadGit, readChanges } from "@/workspace/storage/working-tree";
 
 /**
  * A repository's history: making commits, and reading them back.
@@ -53,7 +53,7 @@ export const commit = async (
   message: string,
   author: CommitAuthor,
 ): Promise<string | undefined> => {
-  const { add, commit: writeCommit, remove } = await git();
+  const { add, commit: writeCommit, remove } = await loadGit();
   const fs = workspaceFilesystem(workspaceId);
   const dir = toRepositoryRoot(id);
 
@@ -98,7 +98,7 @@ export const readLog = async (
   id: RepositoryId,
   depth?: number,
 ): Promise<Commit[]> => {
-  const { log } = await git();
+  const { log } = await loadGit();
   const entries = await log({
     fs: workspaceFilesystem(workspaceId),
     dir: toRepositoryRoot(id),
@@ -123,7 +123,7 @@ export const readHeadOid = async (
   workspaceId: string,
   id: RepositoryId,
 ): Promise<string | undefined> => {
-  const { resolveRef } = await git();
+  const { resolveRef } = await loadGit();
   return await resolveRef({
     fs: workspaceFilesystem(workspaceId),
     dir: toRepositoryRoot(id),
@@ -154,7 +154,7 @@ export const mergeBase = async (
   id: RepositoryId,
   oids: readonly string[],
 ): Promise<string | undefined> => {
-  const { findMergeBase } = await git();
+  const { findMergeBase } = await loadGit();
 
   const bases = await findMergeBase({
     fs: workspaceFilesystem(workspaceId),

@@ -22,7 +22,7 @@ import { flushWorkspace, workspaceFilesystem } from "@/workspace/storage/filesys
  * path needs it — a design parses, solves and draws without git ever loading.
  * The module cache means the cost is paid once.
  */
-export const git = async () => await import("isomorphic-git");
+export const loadGit = async () => await import("isomorphic-git");
 
 /**
  * A repository, on disk, that git would recognise.
@@ -36,7 +36,7 @@ export const git = async () => await import("isomorphic-git");
  * is a papercut somebody hits once and blames on us.
  */
 export const initRepository = async (workspaceId: string, id: RepositoryId): Promise<void> => {
-  const { init } = await git();
+  const { init } = await loadGit();
   await init({
     fs: workspaceFilesystem(workspaceId),
     dir: toRepositoryRoot(id),
@@ -84,7 +84,7 @@ export const writeFile = async (
  * commit. A file that is already gone from the disk is not an error.
  */
 const removeFile = async (workspaceId: string, id: RepositoryId, path: string): Promise<void> => {
-  const { remove } = await git();
+  const { remove } = await loadGit();
   const fs = workspaceFilesystem(workspaceId);
 
   await fs.promises.unlink(toWorkspacePath(id, path)).catch((error: unknown) => {
@@ -187,7 +187,7 @@ export const readFileAt = async (
   oid: string,
   path: string,
 ): Promise<string | undefined> => {
-  const { readBlob } = await git();
+  const { readBlob } = await loadGit();
   const found = await readBlob({
     fs: workspaceFilesystem(workspaceId),
     dir: toRepositoryRoot(id),
@@ -219,7 +219,7 @@ const readBlobsAt = async (
   id: RepositoryId,
   ref: string,
 ): Promise<Map<string, string>> => {
-  const { TREE, walk } = await git();
+  const { TREE, walk } = await loadGit();
 
   const entries = (await walk({
     fs: workspaceFilesystem(workspaceId),
@@ -279,7 +279,7 @@ const readWorkingBlobs = async (
   workspaceId: string,
   id: RepositoryId,
 ): Promise<Map<string, string>> => {
-  const { hashBlob } = await git();
+  const { hashBlob } = await loadGit();
   const fs = workspaceFilesystem(workspaceId).promises;
 
   const paths = await listWorkingPaths(workspaceId, id);
