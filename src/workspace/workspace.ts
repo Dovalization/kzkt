@@ -1,4 +1,8 @@
-import { type Repository, type RepositoryId, type RepositoryOrigin } from "@/workspace/repository";
+import {
+  type LocalRepository,
+  type RepositoryId,
+  type RepositoryOrigin,
+} from "@/workspace/repository";
 
 /**
  * The set of repositories somebody is working across.
@@ -12,13 +16,13 @@ import { type Repository, type RepositoryId, type RepositoryOrigin } from "@/wor
  * go through, which is the opposite of designs living next to their code.
  */
 export interface Workspace {
-  repositories: ReadonlyMap<RepositoryId, Repository>;
+  repositories: ReadonlyMap<RepositoryId, LocalRepository>;
 }
 
 export const EMPTY_WORKSPACE: Workspace = { repositories: new Map() };
 
 /** Add or replace, by id. */
-export const withRepository = (workspace: Workspace, repository: Repository): Workspace => ({
+export const withRepository = (workspace: Workspace, repository: LocalRepository): Workspace => ({
   repositories: new Map(workspace.repositories).set(repository.id, repository),
 });
 
@@ -30,7 +34,7 @@ export const withoutRepository = (workspace: Workspace, id: RepositoryId): Works
 };
 
 /** In insertion order, which is the order they were added and so stable. */
-export const repositoriesIn = (workspace: Workspace): Repository[] => [
+export const repositoriesIn = (workspace: Workspace): LocalRepository[] => [
   ...workspace.repositories.values(),
 ];
 
@@ -38,7 +42,7 @@ export const repositoriesIn = (workspace: Workspace): Repository[] => [
  * A repository as the workspace surface shows it: the value, plus what is in it
  * and how it stands.
  *
- * **Separate from `Repository` on purpose.** That one is deliberately thin
+ * **Separate from `LocalRepository` on purpose.** That one is deliberately thin
  * because everything durable about a repository is IN the repository; this is a
  * READING of one, taken at a moment, and putting a file count on the value
  * would make it a thing that goes stale. `repository.ts` has the argument.
@@ -49,7 +53,7 @@ export const repositoriesIn = (workspace: Workspace): Repository[] => [
  * pick one to show. A row that says `main*` and `↑2` says both.
  */
 export interface WorkspaceRepository {
-  repository: Repository;
+  repository: LocalRepository;
   /**
    * Where it came from, parsed once by the thing that read it.
    *

@@ -1,7 +1,7 @@
 import { isDesignPath, toDesignName, toDesignPath } from "kzkt/design/format/discover";
 
 import {
-  type Repository,
+  type LocalRepository,
   type RepositoryId,
   type RepositoryOrigin,
   repositoryRoot,
@@ -82,7 +82,7 @@ export const readWorkspace = async (workspaceId: string): Promise<Workspace> => 
   const names = await fs.readdir("/").catch(() => []);
 
   const found = await Promise.all(
-    names.map(async (id): Promise<Repository | undefined> => {
+    names.map(async (id): Promise<LocalRepository | undefined> => {
       if (!(await isRepository(workspaceId, id))) return undefined;
 
       const origin = await readOrigin(workspaceId, id);

@@ -9,12 +9,6 @@
  * "is not a sync process somebody has to write, it is what git is". A type named
  * for two stores being reconciled describes the thing that was NOT built.
  *
- * **`Local` is here and deliberately absent from `Repository` itself.** Inside
- * this context a repository is local and the qualifier would be noise; this type
- * is read almost entirely in `components/`, which is the one place where a
- * `Repository` from Git provider — a remote address — is also in scope. The
- * qualifier earns its keep where the type travels rather than where it lives.
- *
  * **One state changed meaning rather than the list merely growing.** Phase 31
  * had no disk: the only way to make work durable was to commit it, so `dirty`
  * meant "this exists in one tab and nowhere else" — a warning, on a

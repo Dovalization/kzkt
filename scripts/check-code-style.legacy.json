@@ -496,7 +496,6 @@
     "src/workspace/repository.ts": {
       "originUrl": 1,
       "pathIn": 1,
-      "Repository": 1,
       "repositoryRoot": 1
     },
     "src/workspace/storage/bundle.ts": {
