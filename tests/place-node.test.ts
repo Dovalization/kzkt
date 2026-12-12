@@ -431,7 +431,7 @@ describe("the route a splice keeps", () => {
     expect(far?.from).toEqual({ side: "right" });
   });
 
-  it("drops the bend, whose corridor ended at the far card", () => {
+  it("drops the bend, whose lane ended at the far card", () => {
     expect(routesAfter({ enters: "left", leaves: "right" }).near?.via).toBeUndefined();
   });
 

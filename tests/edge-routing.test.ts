@@ -280,14 +280,14 @@ describe("two edges over the same ground", () => {
   };
 
   /** The coordinate each edge's middle run sits on — the one free number. */
-  const corridors = (document: Design): number[] =>
+  const lanes = (document: Design): number[] =>
     [...resolveEdgeAttachments(document, lookupIn(positions)).values()].flatMap((attachment) => {
       const [turn] = attachment?.bends ?? [];
       return turn ? [turn.x] : [];
     });
 
-  it("gives the second edge a corridor of its own", () => {
-    const [first, second] = corridors(drops);
+  it("gives the second edge a lane of its own", () => {
+    const [first, second] = lanes(drops);
 
     expect(first).toBeDefined();
     expect(second).not.toBe(first);
@@ -305,7 +305,7 @@ describe("two edges over the same ground", () => {
     const alone: Design = { ...drops, edges: [drops.edges[0]] } as Design;
     const halfway = ((positions.a?.x ?? 0) + (positions.b?.x ?? 0)) / 2;
 
-    expect(corridors(alone)[0]).toBe(halfway);
+    expect(lanes(alone)[0]).toBe(halfway);
   });
 });
 
@@ -611,11 +611,11 @@ describe("what cannot move is routed first", () => {
     return attachment?.bends?.[0]?.x;
   };
 
-  it("leaves the free edge off the corridor a fixed one declared", () => {
+  it("leaves the free edge off the lane a fixed one declared", () => {
     expect(verticalSegmentOf(bothWays, "free")).not.toBe(300);
   });
 
-  it("keeps the fixed edge on the corridor it was given", () => {
+  it("keeps the fixed edge on the lane it was given", () => {
     expect(verticalSegmentOf(bothWays, "fixed")).toBe(300);
   });
 });

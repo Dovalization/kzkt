@@ -88,13 +88,13 @@ describe("a route fixed off a vertical port", () => {
   };
 
   it("walks through the bend it was given", () => {
-    const corridor = [
+    const lane = [
       { x: 0, y: -120 },
       { x: 576, y: -120 },
     ];
-    const path = drawn({ from: { side: "bottom" }, to: { side: "top" }, via: corridor });
+    const path = drawn({ from: { side: "bottom" }, to: { side: "top" }, via: lane });
 
-    corridor.forEach((point) => {
+    lane.forEach((point) => {
       expect(path).toContainEqual(point);
     });
   });
