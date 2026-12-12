@@ -208,6 +208,12 @@ describe("a file the parser refuses", () => {
     ).toThrow('nodes.a — the key "replicas" appears twice, at line 5');
   });
 
+  it("names the item of a list when a key appears twice inside it", () => {
+    expect(() =>
+      parseDesignText("schema: kzkt/design@1\nlist:\n  - id: a\n  - id: b\n    id: c\n"),
+    ).toThrow('list[1] — the key "id" appears twice, at line 5');
+  });
+
   it("names the path and the reason when the shape is wrong", () => {
     const broken = design.replace("replicas: 3", "replicas: three");
 
