@@ -79,7 +79,7 @@ export function createGitHubPort(connection: GitProviderConnection): GitProvider
       // is a lot — and it is one line here versus a bug that only appears for
       // somebody in many organisations, which is exactly the person whose
       // repositories are hardest to debug remotely.
-      const installations = await client.getAll(
+      const installations = await client.fetchAllPages(
         "/user/installations?per_page=100",
         (body) => InstallationsResponse.safeParse(body).data?.installations,
       );
@@ -98,7 +98,7 @@ export function createGitHubPort(connection: GitProviderConnection): GitProvider
 
       const perInstallation = await Promise.all(
         installations.data.map(async (installation) => {
-          const answer = await client.getAll(
+          const answer = await client.fetchAllPages(
             `/user/installations/${installation.id}/repositories?per_page=100`,
             (body) => InstallationRepositories.safeParse(body).data?.repositories,
           );

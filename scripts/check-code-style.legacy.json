@@ -325,12 +325,6 @@
     "src/components/git-provider/starter-offer.tsx": {
       "StarterOffer": 1
     },
-    "src/git-provider/storage/github/client.ts": {
-      "getAll": 2
-    },
-    "src/git-provider/storage/gitlab/client.ts": {
-      "getAll": 2
-    },
     "src/render/animation/dot-focus.ts": {
       "appearance": 1,
       "focusedNode": 1

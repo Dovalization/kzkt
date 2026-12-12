@@ -93,7 +93,7 @@ export function createGitLabPort(connection: GitProviderConnection): GitProvider
 
   return {
     async listRepositories() {
-      const projects = await client.getAll(
+      const projects = await client.fetchAllPages(
         PROJECTS_PATH,
         (body) => z.array(ProjectResponse).safeParse(body).data,
       );

@@ -29,7 +29,10 @@ export type GitLabResult<T> =
 
 export interface GitLabClient {
   /** Follows `Link: rel="next"` to the end. Every page is a fresh request. */
-  getAll<T>(path: string, itemsOf: (body: unknown) => T[] | undefined): Promise<GitLabResult<T[]>>;
+  fetchAllPages<T>(
+    apiPath: string,
+    itemsOf: (body: unknown) => T[] | undefined,
+  ): Promise<GitLabResult<T[]>>;
 }
 
 export interface GitLabClientOptions {
@@ -54,8 +57,8 @@ export function createGitLabClient(options: GitLabClientOptions): GitLabClient {
   const base = options.apiBaseUrl.replace(/\/$/, "");
 
   return {
-    async getAll<T>(
-      path: string,
+    async fetchAllPages<T>(
+      apiPath: string,
       itemsOf: (body: unknown) => T[] | undefined,
     ): Promise<GitLabResult<T[]>> {
       const collected: T[] = [];
@@ -102,7 +105,7 @@ export function createGitLabClient(options: GitLabClientOptions): GitLabClient {
         return next ? walk(next) : { outcome: "ok", data: collected };
       };
 
-      return walk(path.startsWith("http") ? path : `${base}${path}`);
+      return walk(apiPath.startsWith("http") ? apiPath : `${base}${apiPath}`);
     },
   };
 }

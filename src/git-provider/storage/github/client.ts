@@ -46,7 +46,10 @@ export interface GitHubClient {
    * `itemsOf` is required rather than optional, and that is the parse: a
    * default of `body as T[]` would be one page of unvalidated data per call.
    */
-  getAll<T>(path: string, itemsOf: (body: unknown) => T[] | undefined): Promise<GitHubResult<T[]>>;
+  fetchAllPages<T>(
+    apiPath: string,
+    itemsOf: (body: unknown) => T[] | undefined,
+  ): Promise<GitHubResult<T[]>>;
 }
 
 /**
@@ -91,8 +94,8 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
   const base = options.apiBaseUrl.replace(/\/$/, "");
 
   return {
-    async getAll<T>(
-      path: string,
+    async fetchAllPages<T>(
+      apiPath: string,
       itemsOf: (body: unknown) => T[] | undefined,
     ): Promise<GitHubResult<T[]>> {
       const collected: T[] = [];
@@ -140,7 +143,7 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
         return next ? walk(next) : { outcome: "ok", data: collected };
       };
 
-      return walk(path.startsWith("http") ? path : `${base}${path}`);
+      return walk(apiPath.startsWith("http") ? apiPath : `${base}${apiPath}`);
     },
   };
 }
