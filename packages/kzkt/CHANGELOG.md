@@ -124,6 +124,9 @@ moves, and a design file does not change.
   caller waits on", not "Held connection on the latency budget". `spof.single-instance-store` is
   "One replica holding state", not "One instance holding state". The titles reach
   `--format sarif`. No rule id changed, so a `kzkt.config.yaml` needs no change.
+- **`sync.no-timeout-into-saturated` also fires where the call holds each thread of its
+  caller.** The target is then just below its rate, and the caller refuses before the target
+  does. The message says "at or past capacity", not "past capacity".
 
 ### The text for people
 
@@ -183,7 +186,7 @@ red with no change to the design.
 - `scale.autoscaler-at-ceiling`
 - `traffic.shares-over-100`
 
-No rule is new in 0.3.0, and no rule fires on more or on less.
+No rule is new in 0.3.0. One rule fires on more, and "Rules" names it.
 
 ### The solve
 
@@ -216,6 +219,17 @@ figures for each change.
   target refuses returns at once.
 - **`NodeState.latencyP50Ms` is new.** It is the median of the request type that sets
   `latencyP99Ms`. No number moves.
+
+The rule findings were compared on 18 designs: the 6 scenarios, 8 design files and 4 generated
+trees. At the declared traffic and at half of it, no finding changes. At 2×, 4× and 8× of it, 131
+findings and solve outcomes change:
+
+- **127 come from the solver.** 115 findings go, 8 are new, and 4 solves change their outcome.
+  `sync.no-timeout-into-saturated` loses 52 and `scale.fixed-fleet-saturated` loses 35.
+- **28 come from the rule change in "Rules".** Each one is a new finding of
+  `sync.no-timeout-into-saturated`.
+- **12 findings are in both counts.** The solver removes them and the rule change adds them
+  again, so in all they do not change.
 
 ### The commands
 
