@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EncryptLocalDesigns } from "@/components/workspace/encrypt-local-designs";
 import { readEncryptionState } from "@/workspace/storage/encryption-migration";
-import { getWorkspaceDatabaseName,getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
+import { getWorkspaceDatabaseName, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 
 const saveAsFile = vi.hoisted(() => vi.fn());
 vi.mock("@/components/designs/save-as-file", () => ({ saveAsFile }));
