@@ -33,8 +33,8 @@ export interface Commit {
   oid: string;
   message: string;
   author: CommitAuthor;
-  /** Seconds since the epoch, which is what git stores. */
-  timestamp: number;
+  /** Git stores seconds, and `readLog` converts them. */
+  authoredAtMs: number;
 }
 
 /**
@@ -109,7 +109,7 @@ export const readLog = async (
     oid: entry.oid,
     message: toAuthoredMessage(entry.commit.message),
     author: { name: entry.commit.author.name, email: entry.commit.author.email },
-    timestamp: entry.commit.author.timestamp,
+    authoredAtMs: entry.commit.author.timestamp * 1000,
   }));
 };
 

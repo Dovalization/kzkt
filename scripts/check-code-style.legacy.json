@@ -677,9 +677,6 @@
     },
     "src/workspace/local-repository-state.ts": {
       "droppedOnRebase": 1
-    },
-    "src/workspace/storage/history.ts": {
-      "timestamp": 1
     }
   },
   "CS018": {

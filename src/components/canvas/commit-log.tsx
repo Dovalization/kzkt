@@ -75,13 +75,13 @@ type Reading =
   | { kind: "unreadable" };
 
 /**
- * Git's own timestamp is seconds; a user wants "3 minutes ago".
+ * A user wants "3 minutes ago", not a time.
  *
  * Coarse on purpose. A commit list is scanned for order and recency, and a
  * précis to the second reads as data nobody asked for.
  */
-const sinceThen = (timestamp: number, now: number): string => {
-  const seconds = Math.max(0, Math.round(now / 1000 - timestamp));
+const sinceThen = (authoredAtMs: number, nowMs: number): string => {
+  const seconds = Math.max(0, Math.round((nowMs - authoredAtMs) / 1000));
   if (seconds < 60) return "just now";
 
   const minutes = Math.round(seconds / 60);
@@ -271,7 +271,7 @@ export function CommitLog() {
               <span className="shrink-0 text-xs text-muted-foreground">{entry.author.name}</span>
 
               <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                {sinceThen(entry.timestamp, log.readAt)}
+                {sinceThen(entry.authoredAtMs, log.readAt)}
               </span>
 
               {/* The sha, which is the remote's sha as well now. Dim until the
