@@ -1,4 +1,4 @@
-import { type DetailTier, drawsFigures } from "./detail-tier";
+import { type DetailTier, showsFigures } from "./detail-tier";
 import { buildEdgeAttachments, buildEndpointLookup, type EdgeAttachment } from "./edge-attachments";
 import { type EdgeBadgeKind } from "./edge-badges";
 import { getSegmentHandles } from "./edge-bends";
@@ -161,7 +161,7 @@ export const buildBoardShowing = (
    * made the pointer disagree with the eye in the other direction — a mark
    * plainly on screen that could not be picked up.
    */
-  if (!drawsFigures(tier))
+  if (!showsFigures(tier))
     return {
       placingEdges: selection.edges,
       isHolding: selection.isHolding === true,

@@ -1,6 +1,6 @@
 import { Graphics, Text } from "pixi.js";
 
-import { type DetailTier, drawsFigures } from "@/board/detail-tier";
+import { type DetailTier, showsFigures } from "@/board/detail-tier";
 import { resolveEdgeAttachments } from "@/board/edge-attachments";
 import { buildEdgeAnnotations } from "@/board/edge-badges";
 import { getEdgeApexPoint } from "@/board/edge-geometry";
@@ -109,7 +109,7 @@ export const renderEdgeLabels = (
     pool.delete(id);
   });
 
-  if (!drawsFigures(tier)) {
+  if (!showsFigures(tier)) {
     pool.forEach((label) => {
       label.text.visible = false;
       label.plate.clear();

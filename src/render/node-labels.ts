@@ -1,6 +1,6 @@
 import { Text } from "pixi.js";
 
-import { type DetailTier, drawsFigures } from "@/board/detail-tier";
+import { type DetailTier, showsFigures } from "@/board/detail-tier";
 import { buildBodyRows, ROWS } from "@/board/node-figures";
 import { getLabelPoint } from "@/board/node-geometry";
 import {
@@ -207,7 +207,7 @@ export const renderLabels = (
      * before `place` could decide it was invisible. The pool is left intact so
      * zooming back in re-shows text already built and already correct.
      */
-    if (!drawsFigures(tier)) {
+    if (!showsFigures(tier)) {
       getTexts(labels).forEach((text) => {
         text.visible = false;
       });

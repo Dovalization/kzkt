@@ -1,4 +1,4 @@
-import { drawsFigures } from "@/board/detail-tier";
+import { showsFigures } from "@/board/detail-tier";
 import { buildStatusBadgeGroups } from "@/board/node-badges";
 import { getStatusBadgeCentre, STATUS_BADGE_RADIUS } from "@/board/node-frame";
 import {
@@ -150,7 +150,7 @@ export const renderCard = (
    *
    * Selection counts alongside hover because a touch pointer has no hover at all.
    */
-  if (drawsFigures(tier)) {
+  if (showsFigures(tier)) {
     const { divider } = buildCardBodyLayout(position);
     const toRule = projector.project({ x: divider.minX, y: divider.y });
     const ruleTo = projector.project({ x: divider.maxX, y: divider.y });
@@ -165,7 +165,7 @@ export const renderCard = (
 
   if (state) {
     renderUtilisationBar(graphics, projector, position, state, component, nominalRps, scale);
-    if (drawsFigures(tier)) {
+    if (showsFigures(tier)) {
       renderStatusBadges(graphics, projector, position, state, scale, finding);
     }
   }
@@ -253,7 +253,7 @@ const traceCardOutline = (graphics: Graphics, projector: Projector, position: Po
  * a badge laid on the card rather than as part of it.
  *
  * At EVERY tier, `shape` included. Everything else on the card is gated on
- * `drawsFigures` because it has to be read; a crest is a shape and a hue, and both
+ * `showsFigures` because it has to be read; a crest is a shape and a hue, and both
  * survive being small — which makes it the one thing a zoomed-out board still says
  * about what its nodes are.
  *

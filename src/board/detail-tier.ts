@@ -58,7 +58,7 @@ export const toDetailTier = (zoom: number): DetailTier =>
  * rather than as a set of the other two so a fourth tier is legible by default
  * rather than silently blank.
  */
-export const drawsFigures = (tier: DetailTier): boolean => tier !== "shape";
+export const showsFigures = (tier: DetailTier): boolean => tier !== "shape";
 
 /**
  * The zoom band `shape` actually occupies, which is narrower than it looks.

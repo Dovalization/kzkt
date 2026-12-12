@@ -1,6 +1,6 @@
 import { type Container } from "pixi.js";
 
-import { type DetailTier, drawsFigures } from "@/board/detail-tier";
+import { type DetailTier, showsFigures } from "@/board/detail-tier";
 import { buildStatusBadgeGroups } from "@/board/node-badges";
 import { buildBodyRows } from "@/board/node-figures";
 import {
@@ -79,7 +79,7 @@ export const renderCardIcons = (
    * were placed from, so an icon cannot land on the wrong disc.
    */
   renderIcons(getStage, pools.statusBadge, renderables, (renderable) => {
-    if (!drawsFigures(tier)) return [];
+    if (!showsFigures(tier)) return [];
 
     const radius = Math.max(
       2.5,
@@ -119,7 +119,7 @@ export const renderCardIcons = (
    * text is placed from, so an icon cannot end up beside the wrong word.
    */
   renderIcons(getStage, pools.bodyRow, renderables, (renderable) => {
-    if (!drawsFigures(tier)) return [];
+    if (!showsFigures(tier)) return [];
 
     const layout = buildCardBodyLayout(renderable.position);
     const radius = Math.max(2.5, BODY_GLYPH_RADIUS * projector.getScaleAt(renderable.position));

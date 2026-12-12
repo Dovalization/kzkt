@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { ZOOM_RANGE } from "@/board/camera";
 import {
   DETAIL_TIER_ZOOM,
-  drawsFigures,
   SHAPE_TIER_ZOOM_RANGE,
+  showsFigures,
   toDetailTier,
 } from "@/board/detail-tier";
 
@@ -53,9 +53,9 @@ describe("toDetailTier", () => {
   });
 
   it("reads figures in every tier but shape", () => {
-    expect(drawsFigures("shape")).toBe(false);
-    expect(drawsFigures("reading")).toBe(true);
-    expect(drawsFigures("detail")).toBe(true);
+    expect(showsFigures("shape")).toBe(false);
+    expect(showsFigures("reading")).toBe(true);
+    expect(showsFigures("detail")).toBe(true);
   });
 
   /*

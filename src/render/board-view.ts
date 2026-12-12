@@ -1,6 +1,6 @@
 import { Application, Container, Graphics } from "pixi.js";
 
-import { drawsFigures, toDetailTier } from "@/board/detail-tier";
+import { showsFigures, toDetailTier } from "@/board/detail-tier";
 import { EDGE_BADGE_RADIUS } from "@/board/edge-geometry";
 import { PENDING_TARGET } from "@/board/edge-preview";
 import { getHoveredNodeId } from "@/board/hovered";
@@ -408,7 +408,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         // An empty row rather than a gated painter: `renderEdges` places the
         // discs from this map, so emptying it is how "no marks" is said without
         // the layer needing to know a tier exists.
-        drawsFigures(tier) ? loop.edgeBadges : EMPTY_EDGE_BADGES,
+        showsFigures(tier) ? loop.edgeBadges : EMPTY_EDGE_BADGES,
         loop.edgeFindings,
         loop.criticalEdges,
         loop.heldEdgeId,
@@ -488,7 +488,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     renderIcons(
       () => edgeIcons,
       edgeBadgePool,
-      loop.design && drawsFigures(tier)
+      loop.design && showsFigures(tier)
         ? buildEdgeBadges(loop.design, byId, loop.edgeBadges, loop.edgeFindings)
         : [],
       (badge) => [
