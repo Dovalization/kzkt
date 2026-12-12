@@ -122,7 +122,7 @@ describe("a port somebody fixed", () => {
  */
 describe("a fixed port against its free neighbours", () => {
   // A 120-tall card's side, inset a step each end: five ports at -48, -24, 0, 24, 48.
-  const span = { low: -60, high: 60 };
+  const span = { min: -60, max: 60 };
   const centre = [undefined, 0, undefined];
 
   it("keeps its port whatever the neighbours ask for", () => {

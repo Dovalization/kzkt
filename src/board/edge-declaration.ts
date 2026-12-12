@@ -57,10 +57,10 @@ const format = (value: number): string =>
  * of the same data does not.
  */
 const describeMultiplier = (values: readonly number[]): string => {
-  const low = Math.min(...values);
-  const high = Math.max(...values);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
 
-  return low === high ? `×${format(low)}` : `×${format(low)}–${format(high)}`;
+  return min === max ? `×${format(min)}` : `×${format(min)}–${format(max)}`;
 };
 
 /**
@@ -71,10 +71,10 @@ const describeMultiplier = (values: readonly number[]): string => {
  * load and a different p99. Phase 44
  */
 const describeShare = (values: readonly number[]): string => {
-  const low = Math.min(...values) * 100;
-  const high = Math.max(...values) * 100;
+  const min = Math.min(...values) * 100;
+  const max = Math.max(...values) * 100;
 
-  return low === high ? `${format(low)}%` : `${format(low)}–${format(high)}%`;
+  return min === max ? `${format(min)}%` : `${format(min)}–${format(max)}%`;
 };
 
 /**

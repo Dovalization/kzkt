@@ -102,8 +102,8 @@ const PORT_PITCH = GRID_STEP;
 const MAX_LATTICE_INDEX = 2;
 
 /** How many ports a side offers, so a reading-order slot can be turned into a lattice one. */
-export const getPortsPerSide = (span: { low: number; high: number }): number =>
-  Math.min(MAX_LATTICE_INDEX, Math.floor((span.high - span.low) / 2 / PORT_PITCH)) * 2 + 1;
+export const getPortsPerSide = (span: { min: number; max: number }): number =>
+  Math.min(MAX_LATTICE_INDEX, Math.floor((span.max - span.min) / 2 / PORT_PITCH)) * 2 + 1;
 
 /**
  * A slot as the FILE spells it, turned into the index this module counts in.
@@ -114,7 +114,7 @@ export const getPortsPerSide = (span: { low: number; high: number }): number =>
  * simply use the resolver's order.
  */
 export const getLatticeIndex = (
-  span: { low: number; high: number },
+  span: { min: number; max: number },
   side: "top" | "right" | "bottom" | "left",
   slot: number,
 ): number => {
@@ -128,13 +128,13 @@ export const getLatticeIndex = (
 
 /** Where one port sits along its side, in world units, from the slot a file names it by. */
 export const getPortOffset = (
-  span: { low: number; high: number },
+  span: { min: number; max: number },
   side: "top" | "right" | "bottom" | "left",
   slot: number,
-): number => (span.low + span.high) / 2 + getLatticeIndex(span, side, slot) * PORT_PITCH;
+): number => (span.min + span.max) / 2 + getLatticeIndex(span, side, slot) * PORT_PITCH;
 
 export const buildAlignedOffsets = (
-  span: { low: number; high: number },
+  span: { min: number; max: number },
   wanted: readonly number[],
   /**
    * The port each claim was FIXED to, in this module's own index, or undefined where the
@@ -145,8 +145,8 @@ export const buildAlignedOffsets = (
 ): number[] => {
   if (wanted.length === 0) return [];
 
-  const room = span.high - span.low;
-  const middle = (span.low + span.high) / 2;
+  const room = span.max - span.min;
+  const middle = (span.min + span.max) / 2;
   /*
    * The pitch does NOT depend on the count, which is the whole of the repair.
    *
@@ -203,8 +203,8 @@ export const buildAlignedOffsets = (
    *
    * A gap is a run of free ports between two fixed ports, or between a fixed port and the end of the
    * side. Each gap runs the two passes the whole side used to run: up from the gap's
-   * floor taking each preference or the next index above the last taken, then down from
-   * the gap's ceiling pulling anything that overran back inside. A gap that cannot hold
+   * min taking each preference or the next index above the last taken, then down from
+   * the gap's max pulling anything that overran back inside. A gap that cannot hold
    * its run compresses within the gap, never the whole side — the fixed ports hold still.
    *
    * A claim asking for a fixed port goes to the gap nearest its exact ask, so an edge
@@ -215,19 +215,19 @@ export const buildAlignedOffsets = (
     (_, latticeIndex) => latticeIndex - maxLatticeIndex,
   )
     .filter((index) => !taken.has(index))
-    .reduce<{ floor: number; ceiling: number }[]>((runs, index) => {
+    .reduce<{ min: number; max: number }[]>((runs, index) => {
       const last = runs.at(-1);
-      return last && last.ceiling === index - 1
-        ? [...runs.slice(0, -1), { floor: last.floor, ceiling: index }]
-        : [...runs, { floor: index, ceiling: index }];
+      return last && last.max === index - 1
+        ? [...runs.slice(0, -1), { min: last.min, max: index }]
+        : [...runs, { min: index, max: index }];
     }, []);
   if (freeRuns.length === 0) return buildOffsetsAlong(span, wanted.length);
 
-  const findNearestGap = (want: number, exact: number): { floor: number; ceiling: number } =>
-    freeRuns.find((gap) => want >= gap.floor && want <= gap.ceiling) ??
+  const findNearestGap = (want: number, exact: number): { min: number; max: number } =>
+    freeRuns.find((gap) => want >= gap.min && want <= gap.max) ??
     freeRuns.reduce((nearest, gap) => {
-      const getGapDistance = (each: { floor: number; ceiling: number }): number =>
-        Math.min(Math.abs(each.floor - exact), Math.abs(each.ceiling - exact));
+      const getGapDistance = (each: { min: number; max: number }): number =>
+        Math.min(Math.abs(each.min - exact), Math.abs(each.max - exact));
       return getGapDistance(gap) < getGapDistance(nearest) ? gap : nearest;
     });
 
@@ -244,15 +244,15 @@ export const buildAlignedOffsets = (
   );
   const byGap = freeClaims.reduce<Map<number, { index: number; want: number }[]>>(
     (grouped, claim) => {
-      const { floor } = findNearestGap(claim.want, claim.exact);
-      return grouped.set(floor, [...(grouped.get(floor) ?? []), claim]);
+      const { min } = findNearestGap(claim.want, claim.exact);
+      return grouped.set(min, [...(grouped.get(min) ?? []), claim]);
     },
     new Map(),
   );
 
-  byGap.forEach((claims, floor) => {
-    const ceiling = freeRuns.find((gap) => gap.floor === floor)?.ceiling ?? floor;
-    const wants = claims.map((claim) => Math.max(floor, Math.min(ceiling, claim.want)));
+  byGap.forEach((claims, min) => {
+    const max = freeRuns.find((gap) => gap.min === min)?.max ?? min;
+    const wants = claims.map((claim) => Math.max(min, Math.min(max, claim.want)));
 
     const rising = wants.reduce<number[]>((run, want) => {
       const last = run.at(-1);
@@ -260,16 +260,14 @@ export const buildAlignedOffsets = (
     }, []);
     const lowered = rising.reduceRight<number[]>((run, index) => {
       const above = run[0];
-      return [above === undefined ? Math.min(index, ceiling) : Math.min(index, above - 1), ...run];
+      return [above === undefined ? Math.min(index, max) : Math.min(index, above - 1), ...run];
     }, []);
 
-    // The gap is out of ports: compress the run to fit between its floor and ceiling.
-    const isWithinGap = (lowered[0] ?? floor) >= floor;
+    // The gap is out of ports: compress the run to fit between its min and max.
+    const isWithinGap = (lowered[0] ?? min) >= min;
     const placed = isWithinGap
       ? lowered
-      : claims.map(
-          (_, order) => floor + ((ceiling - floor) * order) / Math.max(1, claims.length - 1),
-        );
+      : claims.map((_, order) => min + ((max - min) * order) / Math.max(1, claims.length - 1));
 
     claims.forEach((claim, order) => {
       settled[claim.index] = placed[order];
@@ -279,7 +277,7 @@ export const buildAlignedOffsets = (
   return settled.map((index) => middle + (index ?? 0) * pitch);
 };
 
-export const buildOffsetsAlong = (span: { low: number; high: number }, count: number): number[] => {
+export const buildOffsetsAlong = (span: { min: number; max: number }, count: number): number[] => {
   /*
    * A fixed pitch, centred — not the span cut into `count + 1`.
    *
@@ -297,9 +295,9 @@ export const buildOffsetsAlong = (span: { low: number; high: number }, count: nu
    * only sets a CEILING now — a side with more edges than fit compresses to
    * share what room there is, which is the case that has to give way somewhere.
    */
-  const room = span.high - span.low;
+  const room = span.max - span.min;
   const pitch = Math.min(PORT_PITCH, room / Math.max(1, count - 1));
-  const middle = (span.low + span.high) / 2;
+  const middle = (span.min + span.max) / 2;
   const first = middle - (pitch * (count - 1)) / 2;
 
   return Array.from({ length: count }, (_, index) => first + index * pitch);

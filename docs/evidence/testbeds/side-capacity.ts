@@ -32,7 +32,7 @@ import type { Design } from "kzkt/design/design";
 
 const SPAN = (() => {
   const box = getCardBounds({ x: 0, y: 0 });
-  return { low: box.minY + PORT_INSET, high: box.maxY - PORT_INSET };
+  return { min: box.minY + PORT_INSET, max: box.maxY - PORT_INSET };
 })();
 
 /** The pitch `count` edges on one side actually get. One edge sits alone at any pitch. */
@@ -105,7 +105,7 @@ const boards = (): { id: string; design: Design }[] => {
   return [...starters, { id: "hand-built board", design: hand }];
 };
 
-console.log(`A side spans ${(SPAN.high - SPAN.low).toString()} units. What fits:\n`);
+console.log(`A side spans ${(SPAN.max - SPAN.min).toString()} units. What fits:\n`);
 console.log("edges  pitch  state");
 for (let count = 2; count <= 12; count++) {
   console.log(

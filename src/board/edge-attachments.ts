@@ -362,9 +362,9 @@ export function resolveEdgeAttachments(
     const isLeftOrRight = side === "left" || side === "right";
     const span = box
       ? isLeftOrRight
-        ? { low: box.minY + PORT_INSET, high: box.maxY - PORT_INSET }
-        : { low: box.minX + PORT_INSET, high: box.maxX - PORT_INSET }
-      : { low: 0, high: 0 };
+        ? { min: box.minY + PORT_INSET, max: box.maxY - PORT_INSET }
+        : { min: box.minX + PORT_INSET, max: box.maxX - PORT_INSET }
+      : { min: 0, max: 0 };
 
     /*
      * Each claim asks for the lattice point nearest the MIDPOINT between its two cards.
@@ -637,10 +637,10 @@ const getOverlapAlong = (from: Point, to: Point, box: WorldRect): number => {
 
   if (across < (acrossSpan[0] ?? 0) || across > (acrossSpan[1] ?? 0)) return 0;
 
-  const low = Math.max(Math.min(...along), alongSpan[0] ?? 0);
-  const high = Math.min(Math.max(...along), alongSpan[1] ?? 0);
+  const min = Math.max(Math.min(...along), alongSpan[0] ?? 0);
+  const max = Math.min(Math.max(...along), alongSpan[1] ?? 0);
 
-  return Math.max(0, high - low);
+  return Math.max(0, max - min);
 };
 
 /**

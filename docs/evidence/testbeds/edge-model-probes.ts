@@ -56,7 +56,7 @@ const sides = (d: Design, id: string) => {
 
 console.log("\n== P1. alignedSlots: a pin against free neighbours ==");
 // span of a 120-tall card inset 24: [-36, 36], 5 ports at -24..24 (reach 2)
-const span = { low: -48, high: 48 };
+const span = { min: -48, max: 48 };
 for (const wanted of [
   [-30, 0, 30],
   [-10, 0, 10],

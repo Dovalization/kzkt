@@ -52,8 +52,8 @@ const buildSideSpan = (position: Point, side: EdgeSide) => {
   const box = getCardBounds(position);
 
   return side === "left" || side === "right"
-    ? { low: box.minY + PORT_INSET, high: box.maxY - PORT_INSET }
-    : { low: box.minX + PORT_INSET, high: box.maxX - PORT_INSET };
+    ? { min: box.minY + PORT_INSET, max: box.maxY - PORT_INSET }
+    : { min: box.minX + PORT_INSET, max: box.maxX - PORT_INSET };
 };
 
 /**
