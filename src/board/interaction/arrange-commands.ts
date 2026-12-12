@@ -42,11 +42,7 @@ export const planArrange = (
   step: SnapStep,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): { commands: Command[]; refused: boolean } => {
-  const {
-    moved,
-    routes: corridors,
-    refused,
-  } = buildFlowArrangement(design, positions, nodeIds, step);
+  const { moved, routes, refused } = buildFlowArrangement(design, positions, nodeIds, step);
   if (moved.size === 0) return { commands: [], refused };
 
   const within = new Set(nodeIds);
@@ -60,7 +56,7 @@ export const planArrange = (
       const isFromInside = isArranged(edge.from.node);
       const isToInside = isArranged(edge.to.node);
       if (!isFromInside && !isToInside) return [];
-      if (isFromInside && isToInside) return [[edge.id, { ...corridors.get(edge.id) }] as const];
+      if (isFromInside && isToInside) return [[edge.id, { ...routes.get(edge.id) }] as const];
 
       const route = design.routes?.[edge.id];
       const outside: EdgeRoute = isFromInside
