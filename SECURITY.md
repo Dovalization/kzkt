@@ -27,8 +27,9 @@ them:
 
 **The key route is the second exception.** `src/app/api/workspace-key/` gives the signed-in
 account the key of its "My local designs" (ADR-047). It derives the key with HKDF from
-`WORKSPACE_KEY_SECRET` and the account id, so it stores no key and no design. With no session it
-answers 404, and each answer has `Cache-Control: no-store`. `tests/workspace-key-route.test.ts`
+`WORKSPACE_KEY_SECRET` and the account id, so it stores no key and no design. With no session,
+`proxy.ts` answers 401 before the route runs. With a session that has no account id, the route
+answers 404. The answer that holds the key has `Cache-Control: no-store`. `tests/workspace-key-route.test.ts`
 tests it. A defect here can give an account the key of another account.
 
 The encryption protects the private store from a reader of the profile who has no valid session.
@@ -45,6 +46,9 @@ A report about the proxy, the sign-in, or a route that needs no account is the m
 - `/designs/local/public`, the shared store in this browser, and one name below it.
 - `/designs/unsaved`, and one name below it. These old addresses go to the shared store.
 - `/scenarios`, and one scenario id below it.
+
+No route under `/api/` is on the list. With no session, `proxy.ts` answers a request to the git
+proxy or to the key route with 401, and it does not redirect to the sign-in page.
 
 ## Out of scope
 
