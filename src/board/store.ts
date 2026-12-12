@@ -153,7 +153,7 @@ export type Gesture =
        * which node answered last decides whether it goes on answering, and
        * `findCandidateNodeAt` has the two thresholds and why there are two.
        */
-      candidateNode: string | undefined;
+      candidateNodeId: string | undefined;
       /**
        * Where the new node goes, when the gesture already knows.
        *
@@ -218,7 +218,7 @@ export type Gesture =
       pinnedEndSide: EdgeSide;
       currentScreenPoint: Point;
       /** The one node offering its ports, as on a new edge. */
-      candidateNode: string | undefined;
+      candidateNodeId: string | undefined;
     }
   /**
    * A straight segment of an edge, being slid sideways.
@@ -631,7 +631,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
 
 /** The node offering its ports, which only a line in the air has. */
 export const getCandidateNode = (gesture: Gesture): string | undefined =>
-  gesture.kind === "newEdge" || gesture.kind === "edgeEnd" ? gesture.candidateNode : undefined;
+  gesture.kind === "newEdge" || gesture.kind === "edgeEnd" ? gesture.candidateNodeId : undefined;
 
 /** Shift-click semantics, kept here so the controls do not reimplement it. */
 export const withToggledNode = (selection: Selection, id: string): Selection => {

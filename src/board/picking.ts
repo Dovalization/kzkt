@@ -82,7 +82,7 @@ export interface BoardShowing {
    * and it HOLDS: `findCandidateNodeAt` has the two thresholds and why there are
    * two. `board-view` draws on this same field.
    */
-  candidateNode?: string;
+  candidateNodeId?: string;
   /**
    * The edge whose end is in the air, while one is being re-pointed.
    *
@@ -134,8 +134,8 @@ export const buildBoardShowing = (
     isHolding?: boolean;
     /** Layout only — see `BoardShowing.offersPorts`. */
     offersPorts?: boolean;
-    /** The one node offering its ports — see `BoardShowing.candidateNode`. */
-    candidateNode?: string;
+    /** The one node offering its ports — see `BoardShowing.candidateNodeId`. */
+    candidateNodeId?: string;
     /** The edge being re-pointed — see `BoardShowing.heldEdgeId`. */
     heldEdgeId?: string;
   },
@@ -166,7 +166,9 @@ export const buildBoardShowing = (
       placingEdges: selection.edges,
       isHolding: selection.isHolding === true,
       ...(selection.offersPorts === undefined ? {} : { offersPorts: selection.offersPorts }),
-      ...(selection.candidateNode === undefined ? {} : { candidateNode: selection.candidateNode }),
+      ...(selection.candidateNodeId === undefined
+        ? {}
+        : { candidateNodeId: selection.candidateNodeId }),
       ...(selection.heldEdgeId === undefined ? {} : { heldEdgeId: selection.heldEdgeId }),
     };
 
@@ -195,7 +197,9 @@ export const buildBoardShowing = (
      * user let go on one, the release resolved the card's FACE, and the router chose
      * the side. Reported as "it doesn't land where I hover, they only go straight".
      */
-    ...(selection.candidateNode === undefined ? {} : { candidateNode: selection.candidateNode }),
+    ...(selection.candidateNodeId === undefined
+      ? {}
+      : { candidateNodeId: selection.candidateNodeId }),
     ...(selection.heldEdgeId === undefined ? {} : { heldEdgeId: selection.heldEdgeId }),
   };
 };
@@ -529,7 +533,7 @@ export function pickAt(
          */
         showing.offersPorts === false
           ? []
-          : showing.isHolding === true && showing.candidateNode === node.id
+          : showing.isHolding === true && showing.candidateNodeId === node.id
             ? buildCandidatePortPoints(
                 getEndpoint,
                 node.id,

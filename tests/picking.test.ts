@@ -731,7 +731,7 @@ describe("candidate anchors while an edge is in the air", () => {
     const at = anchorPixel(design, projector, "middle", "top");
 
     expect(
-      pickAt(design, REGISTRY, projector, at, { isHolding: true, candidateNode: "middle" }),
+      pickAt(design, REGISTRY, projector, at, { isHolding: true, candidateNodeId: "middle" }),
     ).toMatchObject({
       kind: "port",
       nodeId: "middle",
@@ -763,7 +763,7 @@ describe("candidate anchors while an edge is in the air", () => {
         { x: at.x + 8, y: at.y },
         {
           isHolding: true,
-          candidateNode: "middle",
+          candidateNodeId: "middle",
         },
       ),
     ).toMatchObject({ kind: "port", side: "top" });
@@ -944,7 +944,7 @@ describe("offering ports near the pointer", () => {
     expect(
       pickAt(design, REGISTRY, projector, projector.project(top.point), {
         isHolding: true,
-        candidateNode: "right",
+        candidateNodeId: "right",
       }),
     ).toMatchObject({ kind: "port", nodeId: "right", side: "top" });
   });

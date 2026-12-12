@@ -290,7 +290,6 @@
       "EdgeEndpoint": 1
     },
     "src/board/edge-preview.ts": {
-      "candidateNode": 1,
       "getPreviewRoute": 1
     },
     "src/board/edge-slots.ts": {
@@ -314,7 +313,6 @@
     },
     "src/board/interaction/viewport-controls.ts": {
       "arrangesGeometry": 1,
-      "candidateNode": 3,
       "isHolding": 1
     },
     "src/board/interaction/wheel-camera.ts": {
@@ -328,7 +326,6 @@
       "groupSizes": 3
     },
     "src/board/picking.ts": {
-      "candidateNode": 2,
       "groupSizes": 1,
       "isHolding": 2,
       "isHorizontal": 1,
@@ -336,7 +333,6 @@
       "placingEdges": 1
     },
     "src/board/store.ts": {
-      "candidateNode": 2,
       "CarryGesture": 1,
       "costRate": 1,
       "fromNode": 1,
@@ -417,7 +413,6 @@
       "focusedNode": 1
     },
     "src/render/board-view-state.ts": {
-      "candidateNode": 1,
       "carry": 1
     },
     "src/render/board-view.ts": {

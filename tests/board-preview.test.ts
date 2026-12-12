@@ -76,11 +76,16 @@ const design: Design = {
  * `viewport-controls` has: one node offers its ports and `pickAt` is told which.
  */
 const hitAt = (world: { x: number; y: number }) => {
-  const candidateNode = findCandidateNodeAt(resolvePositions(design), world, projector, undefined);
+  const candidateNodeId = findCandidateNodeAt(
+    resolvePositions(design),
+    world,
+    projector,
+    undefined,
+  );
 
   return pickAt(design, REGISTRY, projector, projector.project(world), {
     isHolding: true,
-    ...(candidateNode === undefined ? {} : { candidateNode }),
+    ...(candidateNodeId === undefined ? {} : { candidateNodeId }),
   });
 };
 
@@ -259,7 +264,7 @@ describe("the dots on the card being aimed at", () => {
      * The preview's own resolver, called rather than reimplemented.
      *
      * `findLandingUnder` passed a showing naming no candidate node, and once one card
-     * decides — `BoardShowing.candidateNode` — a showing that names none offers
+     * decides — `BoardShowing.candidateNodeId` — a showing that names none offers
      * no dots on ANY card. So it resolved a card's face on every dot the board
      * drew, `getPreviewRoute` never ran, and no drag anywhere showed an attached
      * line for seven commits. The test below could not see it: it builds its own
@@ -318,7 +323,7 @@ describe("the dots on the card being aimed at", () => {
     dots.forEach((dot) => {
       const hit = pickAt(receiving, REGISTRY, projector, projector.project(dot.point), {
         isHolding: true,
-        candidateNode: "queue",
+        candidateNodeId: "queue",
       });
 
       expect(hit).toMatchObject({
@@ -333,7 +338,7 @@ describe("the dots on the card being aimed at", () => {
   it("offers those dots through the showing the board actually assembles", () => {
     /*
      * The test above builds a showing by hand and so could not see the defect this one
-     * exists for: `buildBoardShowing` carried `candidateNode` on its `shape` return and
+     * exists for: `buildBoardShowing` carried `candidateNodeId` on its `shape` return and
      * DROPPED it on the return every other tier takes. `pickInNode` offers a card's ports
      * only to the card named there, so no card anywhere offered one — while the renderer,
      * which reads the store straight, went on drawing them. The user let go on a dot,
@@ -348,7 +353,7 @@ describe("the dots on the card being aimed at", () => {
         edges: new Set<string>(),
         isHolding: true,
         offersPorts: true,
-        candidateNode: "queue",
+        candidateNodeId: "queue",
       },
       undefined,
       {},
@@ -357,7 +362,7 @@ describe("the dots on the card being aimed at", () => {
       "detail",
     );
 
-    expect(showing.candidateNode).toBe("queue");
+    expect(showing.candidateNodeId).toBe("queue");
 
     buildCandidatePortPoints(lookupIn(receiving), "queue").forEach((dot) => {
       expect(
@@ -630,7 +635,7 @@ describe("a dot another edge fixed", () => {
     const hit = (world: { x: number; y: number }, heldEdgeId?: string) =>
       pickAt(fixedDesign, REGISTRY, projector, projector.project(world), {
         isHolding: true,
-        candidateNode: "b",
+        candidateNodeId: "b",
         ...(heldEdgeId === undefined ? {} : { heldEdgeId }),
       });
 

@@ -210,7 +210,7 @@ const aimedAt = (
   design: Design,
   projector: Projector,
   pending: Omit<PendingEnd, "onto">,
-  candidateNode: string | undefined,
+  candidateNodeId: string | undefined,
 ):
   | {
       toWorld: Point;
@@ -229,7 +229,7 @@ const aimedAt = (
     design,
     components,
     projector,
-    candidateNode,
+    candidateNodeId,
     pending.edgeId,
   );
   /*
@@ -285,7 +285,7 @@ const aimingState = (
    * with its loose end tied to a held card.
    */
   const designDocument = design.getState().design;
-  const candidateNode = getCandidateNode(gesture);
+  const candidateNodeId = getCandidateNode(gesture);
   const positions = resolvePositions(designDocument);
   const lookup = buildEndpointLookup(designDocument, components);
 
@@ -308,7 +308,7 @@ const aimingState = (
                 port: gesture.fromPortName,
               },
             },
-            candidateNode,
+            candidateNodeId,
           ),
         }
       : // An end picked up off an existing edge draws the same line from the end
@@ -329,7 +329,7 @@ const aimingState = (
                   port: undefined,
                 },
               },
-              candidateNode,
+              candidateNodeId,
             ),
           }
         : gesture.kind === "node" && gesture.from
@@ -717,7 +717,7 @@ export function Board() {
         isHoldingSomething: isHoldingSomething(gesture),
         heldEdgeId: heldEdgeId(gesture),
         mode: interaction.getState().mode,
-        candidateNode: getCandidateNode(gesture),
+        candidateNodeId: getCandidateNode(gesture),
         heldCard: heldComponent(gesture, designStore.getState().design),
         carry: undefined,
         // Read lazily rather than pushed on change: the loop asks once per
@@ -788,7 +788,7 @@ export function Board() {
         ...aimingState(state.gesture, designStore, components, projector),
         isHoldingSomething: isHoldingSomething(state.gesture),
         heldEdgeId: heldEdgeId(state.gesture),
-        candidateNode: getCandidateNode(state.gesture),
+        candidateNodeId: getCandidateNode(state.gesture),
         heldCard: heldComponent(state.gesture, designStore.getState().design),
         ...showing(),
       });

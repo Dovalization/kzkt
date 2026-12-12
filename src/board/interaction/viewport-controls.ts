@@ -179,8 +179,8 @@ export function attachViewportControls({
         // The one node offering its ports, decided once rather than by each
         // node for itself — `findCandidateNodeAt`.
         ...(() => {
-          const candidateNode = getCandidateNode(interaction.getState().gesture);
-          return candidateNode === undefined ? {} : { candidateNode };
+          const candidateNodeId = getCandidateNode(interaction.getState().gesture);
+          return candidateNodeId === undefined ? {} : { candidateNodeId };
         })(),
         // `board-view` draws them on this exact reading — a dot the eye cannot
         // see must never be a target, and in Edit there is nothing to see.
@@ -409,7 +409,7 @@ export function attachViewportControls({
         pinnedEndNodeId,
         pinnedEndSide,
         currentScreenPoint: point,
-        candidateNode: undefined,
+        candidateNodeId: undefined,
       });
       return;
     }
@@ -451,7 +451,7 @@ export function attachViewportControls({
         fromSide: hit.side,
         startScreenPoint: point,
         currentScreenPoint: point,
-        candidateNode: undefined,
+        candidateNodeId: undefined,
       });
       return;
     }
@@ -641,18 +641,18 @@ export function attachViewportControls({
     }
 
     if (gesture.kind === "newEdge") {
-      const candidateNode = holdCandidateNode(point, gesture.candidateNode, gesture.fromNode);
-      setGesture({ ...gesture, currentScreenPoint: point, candidateNode });
+      const candidateNodeId = holdCandidateNode(point, gesture.candidateNodeId, gesture.fromNode);
+      setGesture({ ...gesture, currentScreenPoint: point, candidateNodeId });
       return;
     }
 
     if (gesture.kind === "edgeEnd") {
-      const candidateNode = holdCandidateNode(
+      const candidateNodeId = holdCandidateNode(
         point,
-        gesture.candidateNode,
+        gesture.candidateNodeId,
         gesture.pinnedEndNodeId,
       );
-      setGesture({ ...gesture, currentScreenPoint: point, candidateNode });
+      setGesture({ ...gesture, currentScreenPoint: point, candidateNodeId });
       return;
     }
 

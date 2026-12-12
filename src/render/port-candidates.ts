@@ -12,7 +12,7 @@ import type { EdgeSide } from "kzkt/design/design";
 /** What the candidate ports read from the frame's state. */
 export type PortCandidateState = Pick<
   BoardViewState,
-  "design" | "pending" | "isHoldingSomething" | "candidateNode" | "phantom"
+  "design" | "pending" | "isHoldingSomething" | "candidateNodeId" | "phantom"
 >;
 
 /**
@@ -90,7 +90,7 @@ export const buildPortCandidates = (
   }
 
   const withheld = collectFixedPorts(design, nodeId, state.pending?.heldEdgeId);
-  return state.isHoldingSomething && position && state.candidateNode === nodeId
+  return state.isHoldingSomething && position && state.candidateNodeId === nodeId
     ? // The pointer, so only the side being aimed at offers its ports.
       buildCandidatePortPoints(getEndpoint, nodeId, state.phantom, withheld)
     : state.isHoldingSomething

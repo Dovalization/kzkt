@@ -119,7 +119,7 @@ export interface BoardViewState {
    * answered last is what decides whether it goes on answering, and that is
    * state rather than a fact about this frame. `findCandidateNodeAt`.
    */
-  candidateNode: string | undefined;
+  candidateNodeId: string | undefined;
   /** The edge whose end is being held, whose own line is not drawn. */
   heldEdgeId: string | undefined;
   /** Layout or Edit. In Edit the board is read-only as geometry — UI §6. */

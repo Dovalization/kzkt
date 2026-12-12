@@ -225,7 +225,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     provisional: undefined,
     isHoldingSomething: false,
     phantom: undefined,
-    candidateNode: undefined,
+    candidateNodeId: undefined,
     heldEdgeId: undefined,
     mode: "layout",
     heldCard: undefined,

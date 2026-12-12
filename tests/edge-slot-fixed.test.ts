@@ -245,7 +245,7 @@ describe("a card that declares no out port", () => {
 
     const hit = pickAt(document, REGISTRY, PROJECTOR, PROJECTOR.project(dot.point), {
       isHolding: true,
-      candidateNode: "db",
+      candidateNodeId: "db",
     });
 
     expect(hit).toMatchObject({ kind: "port", nodeId: "db", side: "top", slot: dot.slot });
@@ -262,7 +262,7 @@ describe("a card that declares no out port", () => {
 
     const hit = pickAt(document, REGISTRY, PROJECTOR, PROJECTOR.project(dot.point), {
       isHolding: true,
-      candidateNode: "db",
+      candidateNodeId: "db",
     });
 
     expect(hit?.kind === "port" ? hit.portName : "not a port").toBeUndefined();

@@ -190,7 +190,7 @@ export const getPreviewRoute = (
  * went through was a test that reimplemented the caller and passed the
  * candidate the caller did not.
  *
- * `candidateNode` is the HELD one, off the gesture that `viewport-controls`
+ * `candidateNodeId` is the HELD one, off the gesture that `viewport-controls`
  * writes on every move. Re-deriving it here would drop the hysteresis that
  * keeps one card's ports while the pointer wanders, and the preview would
  * disagree with the release exactly at the margins the hysteresis exists for.
@@ -200,13 +200,13 @@ export const findLandingUnder = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   projector: Projector,
-  candidateNode: string | undefined,
+  candidateNodeId: string | undefined,
   /** The edge being re-pointed, whose own fixed port stays a target — `BoardShowing.heldEdgeId`. */
   heldEdgeId?: string,
 ): { node: string; point?: Point; side?: EdgeSide; slot?: number } | undefined => {
   const hit = pickAt(design, components, projector, projector.project(world), {
     isHolding: true,
-    ...(candidateNode === undefined ? {} : { candidateNode }),
+    ...(candidateNodeId === undefined ? {} : { candidateNodeId: candidateNodeId }),
     ...(heldEdgeId === undefined ? {} : { heldEdgeId: heldEdgeId }),
   });
 

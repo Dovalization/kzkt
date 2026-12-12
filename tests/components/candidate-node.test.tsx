@@ -77,7 +77,7 @@ const NEW_EDGE_FROM_API: Gesture = {
   fromSide: "right",
   startScreenPoint: { x: 400, y: 300 },
   currentScreenPoint: { x: 400, y: 300 },
-  candidateNode: undefined,
+  candidateNodeId: undefined,
 };
 
 const candidate = (interaction: ReturnType<typeof createInteractionStore>) =>
