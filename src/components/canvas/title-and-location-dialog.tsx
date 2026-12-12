@@ -24,7 +24,7 @@ import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmente
 import { toast } from "@/components/ui/toast";
 import { toFileName } from "@/git-provider/design-path";
 import { SHARED_STORE } from "@/workspace/local-store";
-import { findLocalDesign } from "@/workspace/storage/workspace";
+import { findDesignRepository } from "@/workspace/storage/workspace";
 
 import type { RepositoryHome } from "@/app/scenes";
 import type { DesignStore } from "@/design/store";
@@ -159,7 +159,8 @@ function TitleAndLocationForm({ title, onDone }: { title: string; onDone: () => 
   ): Promise<string | undefined> => {
     const isRenamed = next !== title;
     if (target !== undefined && isRenamed) {
-      const isTaken = (await findLocalDesign(target.workspaceId, toFileName(next))) !== undefined;
+      const isTaken =
+        (await findDesignRepository(target.workspaceId, toFileName(next))) !== undefined;
       if (isTaken) {
         return `There is already a design called ${toFileName(next)} in My local designs. Give this one another title.`;
       }

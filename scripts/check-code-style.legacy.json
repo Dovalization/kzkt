@@ -415,9 +415,6 @@
     },
     "src/workspace/storage/workspace-key.ts": {
       "forgetWorkspaceKeys": 1
-    },
-    "src/workspace/storage/workspace.ts": {
-      "findLocalDesign": 1
     }
   },
   "CS017": {

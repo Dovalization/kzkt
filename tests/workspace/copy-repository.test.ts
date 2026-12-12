@@ -6,7 +6,7 @@ import { findEncryptedStore, workspaceFilesystem } from "@/workspace/storage/fil
 import { commit, readLog } from "@/workspace/storage/history";
 import { writeOrigin } from "@/workspace/storage/remote";
 import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
-import { copyRepository, findLocalDesign } from "@/workspace/storage/workspace";
+import { copyRepository, findDesignRepository } from "@/workspace/storage/workspace";
 import { SHARED_WORKSPACE_ID, toAccountWorkspaceId } from "@/workspace/workspace";
 
 const ACCOUNT = toAccountWorkspaceId("4242");
@@ -34,7 +34,7 @@ describe("a copy of a repository between the stores of this browser", () => {
     );
     const history = await readLog(ACCOUNT, "local-copied");
     expect(history.map((entry) => entry.message.trim())).toEqual(["Add copied"]);
-    expect(await findLocalDesign(ACCOUNT, "copied")).toBe("local-copied");
+    expect(await findDesignRepository(ACCOUNT, "copied")).toBe("local-copied");
     expect(await readFile(SHARED_WORKSPACE_ID, "local-copied", "copied.design.yaml")).toBe(
       "title: copied, edited\n",
     );

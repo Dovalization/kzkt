@@ -14,7 +14,7 @@ import { toast } from "@/components/ui/toast";
 import { writeRecentDesign } from "@/workspace/storage/recent";
 import { ensureOnBranch } from "@/workspace/storage/refs";
 import { readFile } from "@/workspace/storage/working-tree";
-import { findLocalDesign } from "@/workspace/storage/workspace";
+import { findDesignRepository } from "@/workspace/storage/workspace";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { LocalStore } from "@/workspace/local-store";
@@ -100,7 +100,7 @@ export function LocalDesign({
     const branch = wanted ?? "main";
 
     const open = async (): Promise<void> => {
-      const repositoryId = await findLocalDesign(workspaceId, design);
+      const repositoryId = await findDesignRepository(workspaceId, design);
       if (!mounted.isCurrent) return;
       if (repositoryId === undefined) {
         setOpened({ kind: "missing" });

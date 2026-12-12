@@ -12,7 +12,7 @@ import { toFileName } from "@/git-provider/design-path";
 import { moveRememberedBranch } from "@/workspace/storage/last-branch";
 import { renameRecent } from "@/workspace/storage/recent";
 import { moveFile } from "@/workspace/storage/working-tree";
-import { findLocalDesign } from "@/workspace/storage/workspace";
+import { findDesignRepository } from "@/workspace/storage/workspace";
 
 import type { RepositoryHome } from "@/app/scenes";
 
@@ -79,7 +79,7 @@ export const useRenameDesign = (): ((title: string) => Promise<RenameOutcome>) =
     }
     const { home, from, to, address } = rename;
 
-    if ((await findLocalDesign(home.workspaceId, to)) !== undefined) {
+    if ((await findDesignRepository(home.workspaceId, to)) !== undefined) {
       return {
         kind: "refused",
         reason: `There is already a design called ${to} here. Give this one another title.`,

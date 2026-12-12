@@ -140,7 +140,7 @@ export const readRepositories = async (workspaceId: string): Promise<WorkspaceRe
  * store, so the first one is the one. Repositories with a remote are not looked at: their designs
  * have the repository's own address.
  */
-export const findLocalDesign = async (
+export const findDesignRepository = async (
   workspaceId: string,
   name: string,
 ): Promise<RepositoryId | undefined> => {
@@ -361,7 +361,7 @@ export const copyRepository = async ({
   const designs = (await listWorkingPaths(fromWorkspaceId, id))
     .filter(isDesignPath)
     .map(toDesignName);
-  const taken = await Promise.all(designs.map((name) => findLocalDesign(toWorkspaceId, name)));
+  const taken = await Promise.all(designs.map((name) => findDesignRepository(toWorkspaceId, name)));
   const takenName = designs.find((_, index) => taken[index] !== undefined);
   if (takenName !== undefined) {
     throw new Error(`There is already a design called ${takenName} in that store.`);
