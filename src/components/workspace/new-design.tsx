@@ -23,8 +23,8 @@ import { toast } from "@/components/ui/toast";
 import { usePersistentStorage } from "@/components/workspace/use-persistent-storage";
 import { toDesignPathFromTitle } from "@/git-provider/design-path";
 import { cn } from "@/shared/utils/cn";
+import { createDesignWithoutRemote } from "@/workspace/storage/design-without-remote";
 import { createDesignInRepository } from "@/workspace/storage/new-design";
-import { createScratchDesign } from "@/workspace/storage/scratch";
 
 import type { PublishTarget, PublishTargets } from "@/app/designs/actions";
 import type { LocalStore } from "@/workspace/local-store";
@@ -130,7 +130,7 @@ export function NewDesign({ store, author, storage }: NewDesignProps) {
           title,
           author,
         }).then(({ design }) => sceneHref.repositoryDesign(chosen.host, chosen.projectPath, design))
-      : createScratchDesign(workspaceId, {
+      : createDesignWithoutRemote(workspaceId, {
           title,
           author,
           createId: () => crypto.randomUUID(),

@@ -6,9 +6,9 @@ import { parseDesignText } from "kzkt/design/format/text";
 import { describe, expect, it } from "vitest";
 
 import { buildBundle } from "@/workspace/storage/bundle";
+import { createDesignWithoutRemote } from "@/workspace/storage/design-without-remote";
 import { readLog } from "@/workspace/storage/history";
 import { countCommitsAhead } from "@/workspace/storage/refs";
-import { createScratchDesign } from "@/workspace/storage/scratch";
 import { readFile } from "@/workspace/storage/working-tree";
 import { readRepositories } from "@/workspace/storage/workspace";
 
@@ -16,7 +16,7 @@ import { readRepositories } from "@/workspace/storage/workspace";
  * A design that starts with no remote.
  *
  * **The claim under test is that nothing special happens.**
- * Phase 32 decided `scratch` is a repository rather than an
+ * Phase 32 decided a design without a remote is a repository rather than an
  * absence on the grounds that every operation takes a repository id and never
  * asks whether it has a remote — only push does. So these assert the ordinary
  * operations work on one, and that push is the single thing that says no.
@@ -40,7 +40,7 @@ describe("a design with no remote", () => {
   it("is a repository with one commit in it", async () => {
     const workspace = freshWorkspace();
 
-    const { repositoryId, design } = await createScratchDesign(workspace, {
+    const { repositoryId, design } = await createDesignWithoutRemote(workspace, {
       title: "Checkout write path",
       author: AUTHOR,
       createId: counted(),
@@ -55,7 +55,7 @@ describe("a design with no remote", () => {
 
   it("writes a design that parses back to what it was", async () => {
     const workspace = freshWorkspace();
-    const { repositoryId, design } = await createScratchDesign(workspace, {
+    const { repositoryId, design } = await createDesignWithoutRemote(workspace, {
       title: "Checkout write path",
       author: AUTHOR,
       createId: counted(),
@@ -73,7 +73,11 @@ describe("a design with no remote", () => {
 
   it("appears in the workspace with no remote and its design listed", async () => {
     const workspace = freshWorkspace();
-    await createScratchDesign(workspace, { title: "Scratch", author: AUTHOR, createId: counted() });
+    await createDesignWithoutRemote(workspace, {
+      title: "Scratch",
+      author: AUTHOR,
+      createId: counted(),
+    });
 
     const [found] = await readRepositories(workspace);
 
@@ -86,7 +90,11 @@ describe("a design with no remote", () => {
 
   it("is called by the name of its design, not by its id", async () => {
     const workspace = freshWorkspace();
-    await createScratchDesign(workspace, { title: "Scratch", author: AUTHOR, createId: counted() });
+    await createDesignWithoutRemote(workspace, {
+      title: "Scratch",
+      author: AUTHOR,
+      createId: counted(),
+    });
 
     const [found] = await readRepositories(workspace);
 
@@ -96,7 +104,7 @@ describe("a design with no remote", () => {
 
   it("offers its whole history to publish, with no parent to build on", async () => {
     const workspace = freshWorkspace();
-    const { repositoryId } = await createScratchDesign(workspace, {
+    const { repositoryId } = await createDesignWithoutRemote(workspace, {
       title: "Scratch",
       author: AUTHOR,
       createId: counted(),
@@ -111,7 +119,7 @@ describe("a design with no remote", () => {
 
   it("bundles, because that is the way out when there is no remote", async () => {
     const workspace = freshWorkspace();
-    const { repositoryId } = await createScratchDesign(workspace, {
+    const { repositoryId } = await createDesignWithoutRemote(workspace, {
       title: "Scratch",
       author: AUTHOR,
       createId: counted(),
@@ -130,8 +138,8 @@ describe("a design with no remote", () => {
   it("gives each design its own repository", async () => {
     const workspace = freshWorkspace();
     const createId = counted();
-    await createScratchDesign(workspace, { title: "One", author: AUTHOR, createId });
-    await createScratchDesign(workspace, { title: "Two", author: AUTHOR, createId });
+    await createDesignWithoutRemote(workspace, { title: "One", author: AUTHOR, createId });
+    await createDesignWithoutRemote(workspace, { title: "Two", author: AUTHOR, createId });
 
     // One repository per design: a repository somebody already has is a place
     // their designs go together, and one created here has no such shape to fit.
@@ -145,10 +153,10 @@ describe("a design with no remote", () => {
   it("refuses a name the store already has, because the name is the design's address", async () => {
     const workspace = freshWorkspace();
     const createId = counted();
-    await createScratchDesign(workspace, { title: "Checkout", author: AUTHOR, createId });
+    await createDesignWithoutRemote(workspace, { title: "Checkout", author: AUTHOR, createId });
 
     await expect(
-      createScratchDesign(workspace, { title: "checkout", author: AUTHOR, createId }),
+      createDesignWithoutRemote(workspace, { title: "checkout", author: AUTHOR, createId }),
     ).rejects.toThrow("This browser already has a design called checkout.");
     expect(await readRepositories(workspace)).toHaveLength(1);
   });

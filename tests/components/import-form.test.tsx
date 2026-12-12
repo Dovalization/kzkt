@@ -11,15 +11,15 @@ import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 import type { Design } from "kzkt/design/design";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
-const { createScratchDesignFrom } = vi.hoisted(() => ({
-  createScratchDesignFrom: vi
+const { createDesignWithoutRemoteFrom } = vi.hoisted(() => ({
+  createDesignWithoutRemoteFrom: vi
     .fn<
       (workspaceId: string, scratch: unknown) => Promise<{ repositoryId: string; design: string }>
     >()
     .mockResolvedValue({ repositoryId: "local-test", design: "checkout" }),
 }));
 
-vi.mock("@/workspace/storage/scratch", () => ({ createScratchDesignFrom }));
+vi.mock("@/workspace/storage/design-without-remote", () => ({ createDesignWithoutRemoteFrom }));
 
 /** Whose commit the created repository carries — this form makes one now. */
 const AUTHOR = { name: "Ada", email: "ada@example.test" };
@@ -107,7 +107,7 @@ const TRACE_WITH_A_WAIT = JSON.stringify({
 });
 
 beforeEach(() => {
-  createScratchDesignFrom.mockClear();
+  createDesignWithoutRemoteFrom.mockClear();
 });
 
 describe("ImportForm", () => {
@@ -254,9 +254,9 @@ describe("ImportForm", () => {
     await user.click(await screen.findByRole("button", { name: /save and open/i }));
 
     await waitFor(() => {
-      expect(createScratchDesignFrom).toHaveBeenCalledTimes(1);
+      expect(createDesignWithoutRemoteFrom).toHaveBeenCalledTimes(1);
     });
-    const [workspaceId, scratch] = createScratchDesignFrom.mock.calls[0] ?? [];
+    const [workspaceId, scratch] = createDesignWithoutRemoteFrom.mock.calls[0] ?? [];
     expect(workspaceId).toBe(SHARED_STORE.workspaceId);
     expect((scratch as { design: Design }).design.title).toMatch(/^[A-Z][a-z]+ [a-z]+$/);
   });
@@ -324,12 +324,12 @@ describe("ImportForm", () => {
     await user.click(await screen.findByRole("button", { name: /save and open/i }));
 
     await waitFor(() => {
-      expect(createScratchDesignFrom).toHaveBeenCalled();
+      expect(createDesignWithoutRemoteFrom).toHaveBeenCalled();
     });
-    const saved = createScratchDesignFrom.mock.lastCall?.[1] as { workload: WorkloadInput };
+    const saved = createDesignWithoutRemoteFrom.mock.lastCall?.[1] as { workload: WorkloadInput };
     expect(saved.workload.rps).toBe(0.96);
     expect(saved.workload.provenance).toEqual({ rps: { source: "measured" } });
-    createScratchDesignFrom.mockClear();
+    createDesignWithoutRemoteFrom.mockClear();
   });
 
   it("says nothing about a measured rate for a manifest, which states none", async () => {
@@ -352,11 +352,11 @@ describe("ImportForm", () => {
     await user.click(await screen.findByRole("button", { name: /save and open/i }));
 
     await waitFor(() => {
-      expect(createScratchDesignFrom).toHaveBeenCalled();
+      expect(createDesignWithoutRemoteFrom).toHaveBeenCalled();
     });
-    const saved = createScratchDesignFrom.mock.lastCall?.[1] as { workload: WorkloadInput };
+    const saved = createDesignWithoutRemoteFrom.mock.lastCall?.[1] as { workload: WorkloadInput };
     expect(saved.workload.provenance).toEqual({ rps: { source: "assumed" } });
-    createScratchDesignFrom.mockClear();
+    createDesignWithoutRemoteFrom.mockClear();
   });
 
   it("keeps quiet about an empty box, which nobody has failed at yet", async () => {
@@ -414,7 +414,7 @@ describe("ImportForm", () => {
         await user.click(await screen.findByRole("button", { name: /save and open/i }));
 
         await waitFor(() => {
-          expect(createScratchDesignFrom).toHaveBeenCalledWith(
+          expect(createDesignWithoutRemoteFrom).toHaveBeenCalledWith(
             SHARED_STORE.workspaceId,
             expect.objectContaining({ design: expect.objectContaining({ title: "Checkout" }) }),
           );
@@ -430,7 +430,7 @@ describe("ImportForm", () => {
         await user.click(await screen.findByRole("button", { name: /save and open/i }));
 
         await waitFor(() => {
-          expect(createScratchDesignFrom).toHaveBeenCalledWith(
+          expect(createDesignWithoutRemoteFrom).toHaveBeenCalledWith(
             store.workspaceId,
             expect.objectContaining({ design: expect.objectContaining({ title: "Checkout 2" }) }),
           );
@@ -468,9 +468,9 @@ describe("ImportForm", () => {
       await user.click(await screen.findByRole("button", { name: /save and open/i }));
 
       await waitFor(() => {
-        expect(createScratchDesignFrom).toHaveBeenCalledTimes(1);
+        expect(createDesignWithoutRemoteFrom).toHaveBeenCalledTimes(1);
       });
-      expect(createScratchDesignFrom).toHaveBeenCalledWith(
+      expect(createDesignWithoutRemoteFrom).toHaveBeenCalledWith(
         "test-workspace",
         expect.objectContaining({ workload: expect.objectContaining({ rps: 1234 }) }),
       );

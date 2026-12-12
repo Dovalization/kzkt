@@ -16,7 +16,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * A design that starts with no remote.
  *
  * **`git init`, and nothing else is special.** Phase 32 settled
- * that `scratch` is a repository rather than an absence, on the grounds that
+ * that a design without a remote is a repository rather than an absence, on the grounds that
  * every operation in this folder takes a repository id and never asks whether
  * it has a remote — only push does. This is what that decision predicted:
  * creating one is init, write, commit, and the rest of the app cannot tell.
@@ -27,8 +27,8 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * makes it portable without one.
  */
 
-/** What a scratch design needs to exist: a name, and somebody to author it. */
-export interface ScratchDesign {
+/** What a design without a remote needs to exist: a name, and somebody to author it. */
+export interface DesignWithoutRemote {
   title: string;
   author: CommitAuthor;
   /** Distinct per design, so two of them are two repositories. */
@@ -45,7 +45,7 @@ export interface ScratchDesign {
  * conversion nobody wants. Seeding is one caller's business; writing the
  * repository is this module's.
  */
-export interface ScratchDocument {
+export interface DocumentWithoutRemote {
   design: Design;
   workload: WorkloadInput | undefined;
   author: CommitAuthor;
@@ -72,18 +72,18 @@ export interface CreatedDesign {
  * remote design — the same rules, so a design published later lands where a
  * user would expect.
  */
-export const createScratchDesign = async (
+export const createDesignWithoutRemote = async (
   workspaceId: string,
-  scratch: ScratchDesign,
+  designRequest: DesignWithoutRemote,
 ): Promise<CreatedDesign> => {
-  const title = scratch.title.trim() || "Untitled design";
-  const design = buildSeedDesign(scratch.createId, title);
+  const title = designRequest.title.trim() || "Untitled design";
+  const design = buildSeedDesign(designRequest.createId, title);
 
-  return await createScratchDesignFrom(workspaceId, {
+  return await createDesignWithoutRemoteFrom(workspaceId, {
     design,
     workload: buildDefaultWorkload(design.nodes[0]?.id ?? "any"),
-    author: scratch.author,
-    createId: scratch.createId,
+    author: designRequest.author,
+    createId: designRequest.createId,
   });
 };
 
@@ -93,11 +93,11 @@ export const createScratchDesign = async (
  * The title comes off the document rather than beside it, because a design
  * carries its own name and two sources for one fact is one that drifts.
  */
-export const createScratchDesignFrom = async (
+export const createDesignWithoutRemoteFrom = async (
   workspaceId: string,
-  scratch: ScratchDocument,
+  documentRequest: DocumentWithoutRemote,
 ): Promise<CreatedDesign> => {
-  const { design, workload } = scratch;
+  const { design, workload } = documentRequest;
   const title = design.title.trim() || "Untitled design";
 
   const name = toSlug(title);
@@ -108,7 +108,7 @@ export const createScratchDesignFrom = async (
       `This browser already has a design called ${name}. Give this one another name.`,
     );
   }
-  const repositoryId = `local-${scratch.createId()}`;
+  const repositoryId = `local-${documentRequest.createId()}`;
 
   await initRepository(workspaceId, repositoryId);
   await writeFile(
@@ -119,7 +119,7 @@ export const createScratchDesignFrom = async (
   );
   // An authored message rather than a generated one, because this IS an event
   // somebody will meet in a log: the design started here.
-  await commit(workspaceId, repositoryId, `Add design: ${title}`, scratch.author);
+  await commit(workspaceId, repositoryId, `Add design: ${title}`, documentRequest.author);
 
   return { repositoryId, design: name };
 };

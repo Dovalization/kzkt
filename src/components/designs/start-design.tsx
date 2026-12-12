@@ -8,7 +8,7 @@ import { sceneHref } from "@/app/scenes";
 import { scenarios } from "@/components/canvas/registry";
 import { OPEN_ON_FIRST_LOAD_KEY } from "@/components/canvas/title-and-location-dialog";
 import { BoardSkeleton } from "@/components/ui/skeletons";
-import { createScratchDesignFrom } from "@/workspace/storage/scratch";
+import { createDesignWithoutRemoteFrom } from "@/workspace/storage/design-without-remote";
 
 import { startingDesign } from "./starting-design";
 import { readTakenNames } from "./taken-names";
@@ -44,7 +44,7 @@ export function StartDesign({ starterId, store, author }: StartDesignProps) {
         newId: () => crypto.randomUUID(),
       });
 
-      const created = await createScratchDesignFrom(store.workspaceId, {
+      const created = await createDesignWithoutRemoteFrom(store.workspaceId, {
         design: starting.design,
         workload: starting.workload,
         author,

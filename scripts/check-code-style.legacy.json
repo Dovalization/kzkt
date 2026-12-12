@@ -396,10 +396,6 @@
     },
     "src/workspace/commit-author.ts": {
       "toCommitAuthor": 1
-    },
-    "src/workspace/storage/scratch.ts": {
-      "createScratchDesign": 1,
-      "ScratchDesign": 1
     }
   },
   "CS017": {

@@ -15,7 +15,7 @@ import { ensureClone } from "@/workspace/storage/workspace";
 /**
  * Starting a design in a repository that has a remote.
  *
- * **`scratch.ts` is the other half**, and the two are separate because almost
+ * **`design-without-remote.ts` is the other half**, and the two are separate because almost
  * nothing is shared: a scratch design invents a repository to hold it, and this
  * one lands in a repository that already exists, on a branch, and has to travel.
  *

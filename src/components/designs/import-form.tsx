@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { plural } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
-import { createScratchDesignFrom } from "@/workspace/storage/scratch";
+import { createDesignWithoutRemoteFrom } from "@/workspace/storage/design-without-remote";
 
 import { buildImportedDesign } from "./starting-design";
 import { readTakenNames } from "./taken-names";
@@ -367,7 +367,7 @@ export function ImportForm({ home }: ImportFormProps) {
           drawRandom: Math.random,
         });
 
-        const created = await createScratchDesignFrom(home.store.workspaceId, {
+        const created = await createDesignWithoutRemoteFrom(home.store.workspaceId, {
           design,
           workload,
           author: home.author,

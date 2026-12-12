@@ -264,7 +264,7 @@ export const bindRepository = (
 
     /*
      * A repository with no commits at all has no design anywhere yet, and that
-     * is `createScratchDesign` mid-flight rather than a design on the wrong
+     * is `createDesignWithoutRemote` mid-flight rather than a design on the wrong
      * branch. Saying "not on this branch" there would name a branch that holds
      * nothing and offer nowhere to go.
      */
