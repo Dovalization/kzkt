@@ -721,6 +721,13 @@ only unsettled outputs.
 | `availability`   | `1 − errorRate`                                                           |                                                                                                                                      |
 | `costUnits`      | straight sum over nodes, every node once                                  | provisioned, not served; three weights are a published price, the rest a rule of thumb (§5.1)                                        |
 
+**`p50` and `p99` are the latency of an answered request.** A refused request is charged the
+same latency (§7, "A rejected-at-admission call is charged the served population's latency"), so
+the two figures do not say how fast a refusal comes back. When the limit moves to a node with a
+shorter queue, the headline falls while the errors rise. `ingest.write-path` shows it. At 3× the
+thread pool of the Ingest API is full, and the p99 is 533 ms at 38% errors. At 4× the event store
+is the limit, and the p99 is 191 ms at 52% errors. Read the latency beside the error rate.
+
 The p50 and the p99 are maxed independently, so **the `p95` is fitted per (entry, request class) pair
 and maxed after** — fitting one curve across those two maxima described no path, and gave
 `feed.read-path` a p95 of 55.7ms between a 17ms median and a 91ms tail that no traffic walks.
