@@ -156,6 +156,8 @@ moves, and a design file does not change.
   rule ever had still stops the command with an error. The renamed ids are `datastore.hot-partition`,
   `breaker.would-be-tripping`, `sync.no-timeout-into-saturated`, `fanout.into-loaded-dependency`
   and `scale.autoscaler-at-ceiling`.
+- **`kzkt explain` takes an old rule id too.** It explains the rule under its new id, and it writes
+  the same kind of notice to stderr.
 - **Two rule titles changed.** `realtime.held-connection-sync` is "Held connection that the
   caller waits on", not "Held connection on the latency budget". `spof.single-instance-store` is
   "One replica holding state", not "One instance holding state". The titles reach

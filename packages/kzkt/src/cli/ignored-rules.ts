@@ -8,6 +8,9 @@ export interface IgnoredRules {
   renameNotices: readonly string[];
 }
 
+export const formatRenameNotice = (oldId: string, newId: string): string =>
+  `\`${oldId}\` is now \`${newId}\`.`;
+
 export const resolveIgnoredRules = (
   ignore: readonly string[],
   currentRuleIds: ReadonlySet<string>,
@@ -23,7 +26,7 @@ export const resolveIgnoredRules = (
       ruleIds.add(id);
     } else if (renamedTo !== undefined && currentRuleIds.has(renamedTo)) {
       ruleIds.add(renamedTo);
-      renameNotices.push(`\`${id}\` is now \`${renamedTo}\`. Change the name in the file.`);
+      renameNotices.push(`${formatRenameNotice(id, renamedTo)} Change the name in the file.`);
     } else {
       unknownIds.push(id);
     }

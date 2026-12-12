@@ -92,6 +92,27 @@ describe("kzkt explain", () => {
     });
   });
 
+  it("explains an old id as the rule that has the new id, and says on stderr that it changed", () => {
+    const errors: string[] = [];
+    const written: string[] = [];
+    const exitCode = run(
+      ["explain", "datastore.hot-partition"],
+      (text) => {
+        written.push(text);
+      },
+      {
+        writeError: (text) => {
+          errors.push(text);
+        },
+      },
+    );
+
+    expect(exitCode).toBe(OK);
+    expect(errors).toEqual(["kzkt: `datastore.hot-partition` is now `datastore.hot-shard`.\n"]);
+    expect(written.join("")).toBe(explain("datastore.hot-shard").output);
+    expect(written.join("")).not.toContain("is now");
+  });
+
   it("refuses an id that nothing declares, and says where the list is", () => {
     const { exitCode, output } = explain("retry.without-timeot");
 

@@ -15,7 +15,7 @@ import { CliConfig, CONFIG_FILE, type FailOn } from "./config";
 import { diffDesigns } from "./diff";
 import { type DiffFormat, formatDiff } from "./diff-report";
 import { explainText } from "./explain";
-import { resolveIgnoredRules } from "./ignored-rules";
+import { formatRenameNotice, resolveIgnoredRules } from "./ignored-rules";
 import { formatReport, type ReportFormat, toReport } from "./reporters";
 import { formatSolvedDesign } from "./solve-report";
 import { ansi, type Paint, plain } from "./terminal";
@@ -516,7 +516,12 @@ export function run(
     if (args.command === "diff") return runDiff(root, args, write, paint);
     if (args.command === "solve") return runSolve(root, args, write, paint);
     if (args.command === "explain") {
-      const [id] = args.paths;
+      const [askedId] = args.paths;
+      const renamedTo = askedId === undefined ? undefined : RENAMED_RULE_IDS[askedId];
+      if (askedId !== undefined && renamedTo !== undefined) {
+        writeError(`kzkt: ${formatRenameNotice(askedId, renamedTo)}\n`);
+      }
+      const id = renamedTo ?? askedId;
       const text = explainText(id, RULES, SOLVE_FINDING_CATALOGUE, paint);
       if (text === undefined) {
         throw new UsageError(
