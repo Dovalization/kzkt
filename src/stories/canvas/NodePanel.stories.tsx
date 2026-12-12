@@ -111,7 +111,7 @@ export const FromAnImport: Story = {
     ...imported,
     node: {
       ...imported.node,
-      provenance: { component: { source: "assumed" }, replicas: { source: "derived" } },
+      provenance: { componentId: { source: "assumed" }, replicas: { source: "derived" } },
     },
   },
   play: async ({ canvasElement }) => {
@@ -184,10 +184,10 @@ export const ObservedFromFewRequests: Story = {
 const boardP50Ms = imported.state?.latencyP50Ms ?? 0;
 const toThreeDigits = (value: number): number => Number(value.toPrecision(3));
 const medianFrom18Requests = {
-  p50Ms: toThreeDigits(boardP50Ms * 1.3),
-  p50LowMs: toThreeDigits(boardP50Ms / 2),
-  p50HighMs: toThreeDigits(boardP50Ms * 2),
-  requests: 18,
+  latencyP50Ms: toThreeDigits(boardP50Ms * 1.3),
+  latencyP50LowMs: toThreeDigits(boardP50Ms / 2),
+  latencyP50HighMs: toThreeDigits(boardP50Ms * 2),
+  requestCount: 18,
 };
 
 /**
