@@ -25,7 +25,7 @@ interface Opened {
   repositoryId: string;
   /** The design's name — its path without the extension. §3 */
   design: string;
-  at: number;
+  openedAtMs: number;
 }
 
 /** A design, and where it lives. */
@@ -64,7 +64,7 @@ const read = (workspaceId: string): Opened[] => {
         entry !== null &&
         typeof (entry as Opened).repositoryId === "string" &&
         typeof (entry as Opened).design === "string" &&
-        typeof (entry as Opened).at === "number",
+        typeof (entry as Opened).openedAtMs === "number",
     );
   } catch {
     return [];
@@ -81,7 +81,7 @@ export const rememberOpen = (
   workspaceId: string,
   repositoryId: string,
   design: string,
-  at: number,
+  openedAtMs: number,
 ): void => {
   const without = read(workspaceId).filter(
     (entry) => !(entry.repositoryId === repositoryId && entry.design === design),
@@ -90,7 +90,7 @@ export const rememberOpen = (
   try {
     localStorage.setItem(
       key(workspaceId),
-      JSON.stringify([{ repositoryId, design, at }, ...without].slice(0, KEPT)),
+      JSON.stringify([{ repositoryId, design, openedAtMs }, ...without].slice(0, KEPT)),
     );
   } catch {
     // Swallowed, the way the branch memory swallows: Safari's private mode
@@ -115,7 +115,7 @@ export const rememberOpen = (
  */
 export const recallRecent = (workspaceId: string, designs: number): RecentDesign[] =>
   [...read(workspaceId)]
-    .sort((a, b) => b.at - a.at)
+    .sort((a, b) => b.openedAtMs - a.openedAtMs)
     .slice(0, designs)
     .map(({ repositoryId, design }) => ({ repositoryId, design }));
 
