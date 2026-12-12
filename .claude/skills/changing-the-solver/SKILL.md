@@ -155,9 +155,5 @@ files; read them before you change one.
 
 ## 10. Editing MODEL.md
 
-Edit it with plain string replacement. A regular expression that allows any whitespace between
-words can backtrack for minutes on its padded tables.
-
-Tests read MODEL.md. `tests/event-simulation/error-table.test.ts` counts the rows of §7
-(`LIMITATION_COUNT`) and reads §9.2, so a commit that adds or removes a §7 row changes that count
-too. Run `tests/event-simulation/` after any edit to §7 or §9.
+The writing-docs skill, "Editing MODEL.md", has the procedure: how to edit the file, and the
+tests that read it.
