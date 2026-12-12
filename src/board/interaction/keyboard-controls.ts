@@ -313,7 +313,7 @@ export function attachKeyboardControls({
    * folds into the previous entry only, so a nudge after some other edit starts
    * a new one rather than reaching back past it.
    */
-  const onNudgeKey = (step: { x: number; y: number }) => {
+  const onNudgeKey = (direction: { x: number; y: number }) => {
     const { selection, snapStep } = interaction.getState();
     const nodeIds = [...selection.nodes];
     if (nodeIds.length === 0) return;
@@ -324,7 +324,10 @@ export function attachKeyboardControls({
     );
     const moves = planNodeMove(
       target,
-      buildNudgedPositions(settled, nodeIds, { x: step.x * snapStep, y: step.y * snapStep }),
+      buildNudgedPositions(settled, nodeIds, {
+        x: direction.x * snapStep,
+        y: direction.y * snapStep,
+      }),
       snapStep,
       components,
     );
@@ -434,15 +437,15 @@ export function attachKeyboardControls({
         return;
       }
 
-      const step = NUDGE[event.key];
-      if (step) {
+      const direction = NUDGE[event.key];
+      if (direction) {
         event.preventDefault();
         // The same ladder the pointer snaps to, so nudging and dragging cannot
         // put two nodes on coordinates that disagree.
         const { snapStep, setGesture } = interaction.getState();
         setGesture({
           ...held,
-          at: { x: held.at.x + step.x * snapStep, y: held.at.y + step.y * snapStep },
+          at: { x: held.at.x + direction.x * snapStep, y: held.at.y + direction.y * snapStep },
         });
         return;
       }
@@ -549,10 +552,10 @@ export function attachKeyboardControls({
       return;
     }
 
-    const step = NUDGE[event.key];
-    if (step) {
+    const direction = NUDGE[event.key];
+    if (direction) {
       event.preventDefault();
-      onNudgeKey(step);
+      onNudgeKey(direction);
     }
   };
 
