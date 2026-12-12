@@ -138,25 +138,25 @@ export interface RateLimiter {
  * runs anywhere multi-instance it needs a shared store. Said here rather than
  * discovered.
  */
-export const createRateLimiter = (limit: number, windowMs: number): RateLimiter => {
-  const seen = new Map<string, { count: number; until: number }>();
+export const createRateLimiter = (requestLimit: number, windowMs: number): RateLimiter => {
+  const seen = new Map<string, { count: number; windowEndsAtMs: number }>();
 
   return {
     tryAcquire: (key, nowMs) => {
       const window = seen.get(key);
 
-      if (window === undefined || nowMs >= window.until) {
-        seen.set(key, { count: 1, until: nowMs + windowMs });
+      if (window === undefined || nowMs >= window.windowEndsAtMs) {
+        seen.set(key, { count: 1, windowEndsAtMs: nowMs + windowMs });
 
         // Swept on write rather than on a timer: a timer is ambient state the
         // tests would have to control, and the map only grows when somebody is
         // using it.
-        for (const [each, held] of seen) if (nowMs >= held.until) seen.delete(each);
+        for (const [each, held] of seen) if (nowMs >= held.windowEndsAtMs) seen.delete(each);
 
         return true;
       }
 
-      if (window.count >= limit) return false;
+      if (window.count >= requestLimit) return false;
 
       window.count += 1;
       return true;
