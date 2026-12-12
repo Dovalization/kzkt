@@ -195,4 +195,4 @@ slos:
   - metric: costMonthly
     op: "<="
     value: 2000
-    unit: usd_month
+    unit: usd-per-month

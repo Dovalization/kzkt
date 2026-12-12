@@ -18,7 +18,7 @@ import { z } from "zod";
  * of any document format.
  */
 
-export const Unit = z.enum(["rps", "ms", "bytes", "percent", "count", "usd_month"]);
+export const Unit = z.enum(["rps", "ms", "bytes", "percent", "count", "usd-per-month"]);
 export type Unit = z.infer<typeof Unit>;
 
 /**

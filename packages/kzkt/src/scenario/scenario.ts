@@ -15,7 +15,7 @@ const SLO_UNIT = {
   p99: "ms",
   availability: "percent",
   errorRate: "percent",
-  costMonthly: "usd_month",
+  costMonthly: "usd-per-month",
 } as const satisfies Record<string, Unit>;
 
 /**

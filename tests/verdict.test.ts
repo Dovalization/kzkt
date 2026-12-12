@@ -90,7 +90,7 @@ describe("comparing two attempts", () => {
 describe("a metric solve() does not report", () => {
   const costOnly = {
     ...SCENARIO,
-    slos: [{ metric: "costMonthly", op: "<=", value: 100, unit: "usd_month" } as const],
+    slos: [{ metric: "costMonthly", op: "<=", value: 100, unit: "usd-per-month" } as const],
   };
 
   it("grades nothing, absent a rate", () => {

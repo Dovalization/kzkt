@@ -77,12 +77,12 @@ test("D1.4: an edge says which of three kinds it is, and the kind changes in one
     "Asynchronous — the caller waits for a reply",
   ]);
 
-  await page.getByRole("option", { name: /outside the caller/ }).click();
+  await page.getByRole("option", { name: /the caller does not wait/ }).click();
   await expect.poll(() => readEdgeKind(page, "checkout-payments")).toMatchObject({ mode: "async" });
   const outsideBudget = await readEdgeKind(page, "checkout-payments");
   expect(outsideBudget?.awaited).not.toBe(true);
 
-  await page.getByRole("combobox").filter({ hasText: "outside the caller" }).click();
+  await page.getByRole("combobox").filter({ hasText: "the caller does not wait" }).click();
   await page.getByRole("option", { name: /waits for a reply/ }).click();
   await expect
     .poll(() => readEdgeKind(page, "checkout-payments"))

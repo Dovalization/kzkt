@@ -113,7 +113,7 @@ const UNIT_SUFFIX: Record<NonNullable<NumberParam["unit"]>, string> = {
   ms: "ms",
   bytes: "B",
   percent: "%",
-  usd_month: "$/mo",
+  "usd-per-month": "$/mo",
 };
 
 /**
