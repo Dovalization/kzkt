@@ -367,7 +367,7 @@ export function ForgetRepository({ repository, onForget }: ForgetRepositoryProps
       }
       consequences={
         isOnlyCopy
-          ? "Anything not pushed goes with it — there is nothing to restore it from. Publish it or download a bundle first if you want to keep it."
+          ? "Anything not pushed goes with it — there is nothing to restore it from. Publish it or download a backup first if you want to keep it."
           : "The repository stays where it is. Opening a design from it makes a new clone."
       }
       {...(isOnlyCopy ? { confirmPhrase: name } : {})}
