@@ -26,11 +26,11 @@ export interface WheelInput {
 export const buildCameraAfterWheel = (
   camera: Camera,
   projector: Projector,
-  size: { width: number; height: number },
+  screenSize: { width: number; height: number },
   wheel: WheelInput,
 ): Camera => {
   if (wheel.isZoom) {
-    return zoomCamera(camera, size, wheel.at, getWheelZoomFactor(wheel.deltaY));
+    return zoomCamera(camera, screenSize, wheel.at, getWheelZoomFactor(wheel.deltaY));
   }
 
   /*
@@ -44,7 +44,7 @@ export const buildCameraAfterWheel = (
    * the centre was the point guaranteed to be below the horizon — and that is
    * the only reason this reads like a choice.
    */
-  const centre = { x: size.width / 2, y: size.height / 2 };
+  const centre = { x: screenSize.width / 2, y: screenSize.height / 2 };
 
   return panCamera(camera, projector, centre, {
     x: centre.x - wheel.deltaX,
