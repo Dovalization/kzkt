@@ -1111,29 +1111,165 @@ The column "Step" has the meaning that it has in the Registry section.
 - **The comments called the Objectives panel a "quest log".** The words of a game do not suit a
   tool for a team that runs a system.
 
+## Workspace
+
+Three tables, one for each subject. A term is in one table, and the other tables use it. Git's
+own word names each git thing. The product owner decided the words on the screen of this section
+in an interview on 2026-12-11. A row with the mark "after Phase 72a" waits for the names that
+Phase 72a gives, because that work still changes its file.
+
+### Stores and repositories
+
+| Term               | Standard term          | Meaning                                                                                                  | In code                                                     | On screen                                    | Unit |
+| ------------------ | ---------------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------- | ---- |
+| local store        | —                      | One of the two places in this browser that keep designs: the shared store, or the store of one account   | `LocalStore`, `SHARED_STORE`, `toAccountStore`              | "Shared in this browser", "My local designs" | —    |
+| shared store       | —                      | The local store that each person on this browser profile can open, with no account                       | `SHARED_STORE`, `SHARED_WORKSPACE_ID`, the segment `public` | "Shared in this browser"                     | —    |
+| account store      | —                      | The local store of one signed-in account. Its files are encrypted                                        | `toAccountStore`, `toAccountWorkspaceId`                    | "My local designs"                           | —    |
+| home               | —                      | Where a design lives: its repository. A clone and its remote are one home, not two (invariant 12)        | `RepositoryHome`                                            | —                                            | —    |
+| local design       | —                      | A design in this browser, in either local store, with a remote or with none                              | `LocalDesign`                                               | "local design", "My local designs"           | —    |
+| workspace          | —                      | The repositories of one local store, in one browser filesystem, with one folder for each repository      | `Workspace`, `workspaceId`                                  | —                                            | —    |
+| repository         | Same (git)             | One git repository in a workspace, with a remote or with none                                            | `Repository` → `LocalRepository`, `RepositoryId`            | "repository"                                 | —    |
+| remote             | Same (git)             | The repository that a local repository fetches from and pushes to. KZKT uses one, with the name `origin` | `origin`, `readOrigin`                                      | "remote", "No remote"                        | —    |
+| remote URL         | Same (git)             | The address of the remote, which git keeps as `remote.origin.url`                                        | `originUrl` → `toRemoteUrl`                                 | —                                            | —    |
+| clone              | Same (git)             | A local repository that the app made from a remote                                                       | `cloneRepository`, `openWorkingCopy` → `ensureClone`        | "clone"                                      | —    |
+| working tree       | Same (git)             | The files of a repository as they are on the disk. Never "tree", which is a git object, or "workdir"     | `working-tree.ts`, `listWorkingPaths`                       | "working tree"                               | —    |
+| repository root    | `dir` (isomorphic-git) | The folder of the working tree of a repository, in the filesystem of its workspace                       | `repositoryRoot` → `toRepositoryRoot`                       | —                                            | —    |
+| persistent storage | Same (Storage API)     | The promise of the browser that it does not clear the storage of the site                                | `PersistentStorage`, `requestPersistentStorage`             | —                                            | —    |
+| recent design      | —                      | A design that this browser opened, in the order of the last opening                                      | `rememberOpen`, `recallRecent`                              | "Recent"                                     | —    |
+| remembered branch  | —                      | The branch that a link into a design opens, kept in `localStorage`                                       | `rememberBranch`, `recallBranch`                            | —                                            | —    |
+| bundle             | Same (git bundle)      | One file that holds the branches of a repository and their history, as `git bundle` writes it            | `createBundle` → `buildBundle`                              | "bundle"                                     | —    |
+| publish            | —                      | To put a repository with no remote on a remote for the first time. The local repository then goes        | `publishTo`                                                 | "Publish"                                    | —    |
+
+### Branches, commits and changes
+
+| Term                   | Standard term        | Meaning                                                                                                                                     | In code                                               | On screen                                      | Unit  |
+| ---------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------- | ----- |
+| branch                 | Same (git)           | A local branch                                                                                                                              | `listBranches`, `createBranch`, `checkoutBranch`      | "branch"                                       | —     |
+| current branch         | HEAD (git)           | The branch that HEAD is on                                                                                                                  | `readCurrentBranch`                                   | —                                              | —     |
+| remote-tracking branch | Same (git)           | The local copy of a branch of the remote, `refs/remotes/origin/<branch>`. Never "base" or "theirs"                                          | `readRemoteBase` → `readRemoteTrackingOid`            | —                                              | —     |
+| oid                    | object name (git)    | The hash that names a git object. Never "sha"                                                                                               | `oid`                                                 | —                                              | —     |
+| commit                 | Same (git)           | One commit, with its oid, message, author and author time                                                                                   | `Commit`, `commit`                                    | "commit"                                       | —     |
+| author time            | author date (git)    | When a commit was written. Git keeps it in seconds, and the read converts it                                                                | `Commit.timestamp` → `authoredAtMs`                   | "3 minutes ago"                                | ms    |
+| log                    | Same (git log)       | The commits of the current branch, newest first                                                                                             | `commits` → `readLog`                                 | —                                              | —     |
+| merge base             | Same (git)           | The best common ancestor of two commits                                                                                                     | `mergeBase`                                           | —                                              | —     |
+| change                 | —                    | One path that is different in the working tree and in the last commit: added, modified or deleted. Never "diff", which compares two designs | `FileChange`, `ChangeKind`, `changes` → `readChanges` | —                                              | —     |
+| uncommitted            | dirty (git)          | The working tree has a change. Never "dirty" or "pending"                                                                                   | `hasUncommittedChanges`, `"uncommitted"`              | "Uncommitted work"                             | —     |
+| commits ahead          | ahead (git)          | The Git provider section has the row. This context makes the count                                                                          | `countUnpushed` → `countCommitsAhead`                 | an arrow and a count                           | count |
+| commits behind         | behind (git)         | The commits of the remote-tracking branch that the local branch does not have                                                               | `countIncoming` → `countCommitsBehind`                | —                                              | count |
+| fetch                  | Same (git)           | To get the new commits of the remote, and move only the remote-tracking branches                                                            | `fetchRemote`                                         | —                                              | —     |
+| pull                   | `git pull --ff-only` | A fetch, then the current branch moves to the remote-tracking branch when nothing local goes                                                | `updateFromRemote` → `pullBranch`                     | "Pull"                                         | —     |
+| push                   | Same (git)           | To send the commits of a branch to the remote                                                                                               | `pushBranch`, `PushStatus`                            | "pushed"                                       | —     |
+| branch arrival         | —                    | What happened when a link asked for a branch: moved, already on it, missing, or refused because of uncommitted work                         | `BranchArrival`                                       | "No branch {branch}", "Staying on this branch" | —     |
+| local repository state | —                    | One word for the repository of a design on the board: saved, uncommitted, ahead, pushing, behind, conflicted, unreachable or absent         | `LocalRepositoryState`                                | the words in `components/canvas`               | —     |
+
+### Encryption and files
+
+| Term           | Standard term      | Meaning                                                                                 | In code                                                   | On screen          | Unit |
+| -------------- | ------------------ | --------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------ | ---- |
+| encrypted file | —                  | A file of an account store on the disk: a header, an IV and the AES-GCM text            | `toEncryptedFile`, `fromEncryptedFile`, `isEncryptedFile` | —                  | —    |
+| workspace key  | data key           | The AES-GCM key of one account store, which only a signed-in session gets               | `readWorkspaceKey`                                        | —                  | —    |
+| seal           | —                  | The record that says that each file of a store is encrypted, so a plain file is refused | `SEAL_RECORD`, `isSealed`, `writeSeal`                    | never: "encrypted" | —    |
+| backup         | —                  | One tar file of each file of a store, which the app offers before it encrypts the store | `createLocalDesignsBackup`, `toTarArchive`                | "backup"           | —    |
+| backend        | Same (LightningFS) | The object that keeps the files of a LightningFS filesystem in IndexedDB                | `EncryptedStore` → `EncryptedBackend`                     | —                  | —    |
+| database name  | Same (IndexedDB)   | The name of the IndexedDB database of a workspace                                       | `workspaceStoreName` → `getWorkspaceDatabaseName`         | —                  | —    |
+
+### Project terms, and why
+
+| Term                   | The term of the field | Why the glossary keeps its own term                                                                  |
+| ---------------------- | --------------------- | ---------------------------------------------------------------------------------------------------- |
+| local store            | —                     | ADR-047 makes two places in one browser, and git has no word for a set of repositories               |
+| workspace              | —                     | isomorphic-git has no word for many repositories in one filesystem                                   |
+| publish                | push                  | A first push also writes the remote and deletes the local repository. "Push" alone does not say that |
+| seal                   | —                     | Encryption at rest has no word for "this store refuses a plain file from now on"                     |
+| local repository state | —                     | `git status` gives many facts. The board needs one word, chosen by precedence                        |
+
+### Names that change
+
+The column "Step" has the meaning that it has in the Registry section.
+
+| Today                                                                                                 | Becomes                                                                                                       | Step |
+| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ---- |
+| `sha`, and `headSha` for the tip of the remote-tracking branch, in `repository-design.tsx`            | `oid`, `remoteTrackingOid`                                                                                    | 4    |
+| `readRemoteBase`, and the locals `theirs` and `base` for its answer                                   | `readRemoteTrackingOid`, `remoteTrackingOid`                                                                  | 4    |
+| `remoteBranches`                                                                                      | `listRemoteTrackingBranches`                                                                                  | 4    |
+| `remoteHeldOids`                                                                                      | `readRemoteReachableOids`                                                                                     | 4    |
+| `countUnpushed`, `unpushed`, `hasUnpushedCommits`, and the state `"unpushed"`                         | `countCommitsAhead`, `commitsAhead`, `hasCommitsAhead`, `"ahead"`                                             | 4    |
+| `countIncoming`                                                                                       | `countCommitsBehind`                                                                                          | 4    |
+| `uncommitted`, a count of changed files in `WorkspaceRepository`                                      | `changedFileCount`                                                                                            | 4    |
+| `"dirty"` in `BranchArrival`, and the locals `pending` for the changes                                | `"uncommitted"`, `changes`                                                                                    | 4    |
+| `commits`, `head`                                                                                     | `readLog`, `readHeadOid`                                                                                      | 4    |
+| `Commit.timestamp`, in seconds                                                                        | `authoredAtMs`, converted when the log is read                                                                | 4    |
+| `Opened.at`, the argument `at` of `rememberOpen`                                                      | `openedAtMs`                                                                                                  | 4    |
+| `KEPT`, and the argument `designs` of `recallRecent`, which are counts                                | `MAX_RECENT_DESIGNS`, `maxCount`                                                                              | 4    |
+| `rememberOpen`, `recallRecent`, `forgetRecent`                                                        | `writeRecentDesign`, `readRecentDesigns`, `removeRecentDesigns`                                               | 4    |
+| `rememberBranch`, `recallBranch`, `forgetBranch`                                                      | `writeRememberedBranch`, `readRememberedBranch`, `removeRememberedBranch`                                     | 4    |
+| `key`, in `last-branch.ts` and in `recent.ts`                                                         | `toBranchStorageKey`, `toRecentStorageKey`                                                                    | 4    |
+| `Repository`, the workspace type                                                                      | `LocalRepository`. The Git provider row moves `RepositoryOrigin` to `Repository`                              | 4    |
+| `Repository.remote`, a URL string beside `origin`                                                     | nothing: `origin` is the one field, and "no remote" is one test                                               | 4    |
+| `recordOrigin`                                                                                        | `writeOrigin`                                                                                                 | 4    |
+| `repositoryRoot`, `pathIn`, `originUrl`, `repositoriesIn`                                             | `toRepositoryRoot`, `toWorkspacePath`, `toRemoteUrl`, `listRepositories`                                      | 4    |
+| `branchesHolding`, `blobsAt`, `workingPaths`, `filesUnder`, `workingBlobs`, `changes`                 | `findBranchesHolding`, `readBlobsAt`, `listWorkingPaths`, `listFilesUnder`, `readWorkingBlobs`, `readChanges` | 4    |
+| `git`, `webHttp`, the lazy imports                                                                    | `loadGit`, `loadWebHttp`                                                                                      | 4    |
+| `reachableObjects`, `createBundle`                                                                    | `findReachableOids`, `buildBundle`                                                                            | 4    |
+| `keepBranchAt`                                                                                        | `ensureBranchAt`                                                                                              | 4    |
+| `id`, the field of `ScratchDesign` and `ScratchDocument` that holds a function                        | `createId`                                                                                                    | 4    |
+| `toDesignName` in `scratch.ts`, which makes a slug from a title, and its bare `60`                    | `toSlug`, `MAX_SLUG_LENGTH`                                                                                   | 4    |
+| `PREFIX_BYTES` and the bare `16` in `encrypted-file.ts`; `FORMAT_VERSION`                             | `ENCRYPTED_PREFIX_BYTES`, `GCM_TAG_BYTES`, `ENCRYPTED_FILE_VERSION`                                           | 4    |
+| the bare offsets of a ustar header in `tar-archive.ts`                                                | one named constant for each field                                                                             | 4    |
+| `toCommitAuthor`, which returns its own shape                                                         | the same name, which returns `CommitAuthor`                                                                   | 4    |
+| `fastForwardBranch`, `revertCommit`, `hasChanges`, `ENCRYPTION_OVERHEAD_BYTES`: only tests use them   | nothing: they go, with their tests. `toAuthoredMessage` is not exported                                       | 4    |
+| `updateFromRemote`, `RemoteUpdate`, after Phase 72a                                                   | `pullBranch`, `PullResult`                                                                                    | 4    |
+| `openWorkingCopy`, `OpenedWorkingCopy.created`, after Phase 72a                                       | `ensureClone`, `isCloned`                                                                                     | 4    |
+| `forgetRepository`, after Phase 72a                                                                   | `removeRepository`                                                                                            | 4    |
+| `findLocalDesign`, which returns a repository id, after Phase 72a                                     | `findDesignRepository`                                                                                        | 4    |
+| `createLocalDesignsBackup`, after Phase 72a                                                           | `buildLocalDesignsBackup`                                                                                     | 4    |
+| `EncryptedStore`, `createEncryptedStore`, `findEncryptedStore`, `encrypted-store.ts`, after Phase 72a | `EncryptedBackend`, and the same change in each                                                               | 4    |
+| `workspaceStoreName`, `workspaceFilesystem`, after Phase 72a                                          | `getWorkspaceDatabaseName`, `getWorkspaceFilesystem`                                                          | 4    |
+| `forgetWorkspaceKeys`, after Phase 72a                                                                | `clearWorkspaceKeys`                                                                                          | 4    |
+| `scratch.ts`, `createScratchDesign`, `ScratchDesign`, after Phase 72a                                 | `createDesignWithoutRemote`, `DesignWithoutRemote`                                                            | 4    |
+| "Fetch", the button that pulls                                                                        | "Pull"                                                                                                        | 6    |
+| "copy", for a clone, in "this copy", "the local copy", "a fresh copy"                                 | "clone"                                                                                                       | 6    |
+| "local design", for a design with no remote                                                           | "design with no remote"                                                                                       | 6    |
+| the id `local-<uuid>`, as the name of a repository with no remote and as the phrase to remove it      | the name of the design that it holds                                                                          | 6    |
+| "copy" and "tar archive", for the backup before encryption, after Phase 72a                           | "backup"                                                                                                      | 6    |
+
+### What the glossary found
+
+- **A branch change could overwrite uncommitted work.** `ensureOnBranch` asked `statusMatrix`
+  whether the working tree was clean, and then did a checkout with `force: true`. `statusMatrix`
+  misses an edit in the same second that keeps the length of the file. A test reproduced the loss
+  on 2026-12-11, and `ensureOnBranch` asks `changes()` now.
+- **"Fetch" pulls.** The button runs a fetch and then moves the branch. In git, a fetch never
+  moves a local branch.
+- **One repository had three spellings of its remote.** `Repository.remote` (a URL),
+  `origin` (a host and a path), and the remote that git calls `origin`. The screen tests one and
+  the storage tests the other.
+- **"Store" had three meanings.** The two local stores, the IndexedDB backend, and the database
+  name. Only the local stores keep the word.
+- **"Local" had two meanings.** A design in this browser, and a design with no remote. The
+  account store is "My local designs", and its repositories can have a remote.
+- **Two slug functions disagree.** `scratch.ts` trims and then cuts at 60, so its slug can end
+  in "-". `git-provider/design-path.ts` cuts and then trims. The fence keeps two copies, so they
+  must agree by a test.
+- **The publish dialog describes the old replay.** "Every commit here is sent, in order" was true
+  before Phase 39.5. A push is one packfile now. Step 6 of Phase 72 replaces the dialog.
+- **An error names a file by its inode.** Two errors of the encryption reach the screen with an
+  inode number. A path tells the user more. Phase 72a owns the file.
+- **Four exports are used only by tests:** `fastForwardBranch`, `revertCommit`, `hasChanges`,
+  `ENCRYPTION_OVERHEAD_BYTES`.
+- **`Workspace` is also a React component**, in `components/canvas/workspace.tsx`. The app frame
+  section decides its name.
+
 ## The other contexts
 
-Workspace has no section yet. Its section starts with a scout pass of its context, and a check of
-each claim in the code.
-
-Until Workspace has a section, its terms from `docs/reference/strategic-ddd.md` are below. They
-moved here on 2026-12-11. A term that a section above already gives is not here again.
+The app frame has no section yet. Until it has one, its term from `docs/reference/strategic-ddd.md`
+is below. It moved here on 2026-12-11.
 
 ### Scenes
 
 | Term  | Standard term | Meaning                                                                                  | In code              | On screen | Unit |
 | ----- | ------------- | ---------------------------------------------------------------------------------------- | -------------------- | --------- | ---- |
 | scene | —             | The screen that a user is on: the menu, a scenario or a design. It is never the document | `Scene`, `sceneHref` | —         | —    |
-
-### Workspace
-
-| Term         | Standard term | Meaning                                                                                                                                        | In code                    | On screen | Unit |
-| ------------ | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | --------- | ---- |
-| workspace    | Same          | The repositories that a user works across, in one filesystem with one folder for each repository                                               | `workspaceId`              | —         | —    |
-| working tree | Same          | The files of a repository as they are on the disk. It is never "tree", which is a git object                                                   | `working-tree.ts`          | —         | —    |
-| working copy | Same          | A local repository that stands in for a remote one                                                                                             | —                          | —         | —    |
-| change       | —             | One path that is different in the working tree and the last commit: added, modified or deleted. It is never "diff", which compares two designs | `FileChange`, `ChangeKind` | —         | —    |
-| home         | —             | Where a design lives: its repository. A working copy and its remote are one home, not two (invariant 12)                                       | —                          | —         | —    |
 
 ### Words to avoid
 
