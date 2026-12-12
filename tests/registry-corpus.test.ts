@@ -385,7 +385,7 @@ describe("registry/scenarios", () => {
      * rules actually see.
      */
     const seeded = buildScenarioSeedDesign(scenarioOrThrow("region.split"));
-    const zones = seeded.groups?.filter((group) => group.tags.includes("trust_zone")) ?? [];
+    const zones = seeded.groups?.filter((group) => group.tags.includes("trust-zone")) ?? [];
 
     expect(zones).toHaveLength(2);
     expect(zones.flatMap((group) => group.childIds)).toContain("ledger");

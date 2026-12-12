@@ -192,7 +192,7 @@ describe("diffDesigns", () => {
   it("reports a group, which no UI can create and the reducer can", () => {
     const grouped = after({
       op: "setGroup",
-      group: { id: "zone", label: "Trust zone", tags: ["trust_zone"], childIds: ["db"] },
+      group: { id: "zone", label: "Trust zone", tags: ["trust-zone"], childIds: ["db"] },
     });
 
     expect(diffDesigns(CHAIN, grouped).groupsAdded).toEqual(["zone"]);
@@ -202,14 +202,14 @@ describe("diffDesigns", () => {
         after(
           {
             op: "setGroup",
-            group: { id: "zone", label: "Trust zone", tags: ["trust_zone"], childIds: ["db"] },
+            group: { id: "zone", label: "Trust zone", tags: ["trust-zone"], childIds: ["db"] },
           },
           {
             op: "setGroup",
             group: {
               id: "zone",
               label: "Trust zone",
-              tags: ["trust_zone"],
+              tags: ["trust-zone"],
               childIds: ["db", "api"],
             },
           },

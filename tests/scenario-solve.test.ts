@@ -465,7 +465,7 @@ describe("the region scenario's starter", () => {
    */
   it("declares two trust zones, and the crossing is one edge", () => {
     const { design } = solveStarter("region.split", 1);
-    const zones = design.groups?.filter((group) => group.tags.includes("trust_zone")) ?? [];
+    const zones = design.groups?.filter((group) => group.tags.includes("trust-zone")) ?? [];
     const crossing = design.edges.find((edge) => edge.id === "api-ledger");
 
     expect(zones).toHaveLength(2);

@@ -26,7 +26,7 @@ match:
   where:
     edge:
       mode: sync
-      crossesGroup: trust_zone
+      crossesGroup: trust-zone
       # The first repair the explain names records a fact rather than changing
       # the design, so a priced hop answers the finding. A19.
       hasNetworkTime: false

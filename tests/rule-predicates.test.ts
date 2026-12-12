@@ -709,7 +709,7 @@ describe("matchesEdge", () => {
 
       return matchesEdge(
         edgeIn(grouped, "api-db"),
-        { edge: { crossesGroup: "trust_zone" } },
+        { edge: { crossesGroup: "trust-zone" } },
         contextFor(grouped),
       );
     };
@@ -719,7 +719,7 @@ describe("matchesEdge", () => {
       // of the service that calls it.
       expect(
         crossesTrustZone([
-          { id: "vpc", label: "VPC", tags: ["trust_zone"], childIds: ["api", "subnet"] },
+          { id: "vpc", label: "VPC", tags: ["trust-zone"], childIds: ["api", "subnet"] },
           { id: "subnet", label: "Data subnet", tags: ["logical"], childIds: ["db"] },
         ]),
       ).toBe(false);
@@ -728,7 +728,7 @@ describe("matchesEdge", () => {
     it("counts a node in a nested group that names its parent", () => {
       expect(
         crossesTrustZone([
-          { id: "vpc", label: "VPC", tags: ["trust_zone"], childIds: ["api"] },
+          { id: "vpc", label: "VPC", tags: ["trust-zone"], childIds: ["api"] },
           { id: "subnet", label: "Subnet", tags: ["logical"], childIds: ["db"], parentId: "vpc" },
         ]),
       ).toBe(false);
@@ -737,8 +737,8 @@ describe("matchesEdge", () => {
     it("takes the nearest tagged group, so a zone inside a zone is a boundary", () => {
       expect(
         crossesTrustZone([
-          { id: "vpc", label: "VPC", tags: ["trust_zone"], childIds: ["api", "vault"] },
-          { id: "vault", label: "Vault", tags: ["trust_zone"], childIds: ["db"], parentId: "vpc" },
+          { id: "vpc", label: "VPC", tags: ["trust-zone"], childIds: ["api", "vault"] },
+          { id: "vault", label: "Vault", tags: ["trust-zone"], childIds: ["db"], parentId: "vpc" },
         ]),
       ).toBe(true);
     });

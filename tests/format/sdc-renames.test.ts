@@ -501,6 +501,16 @@ describe("the fallback of an edge", () => {
   });
 });
 
+describe("the trust zone tag of a group", () => {
+  it("is trust-zone in the model and trust_zone in the file, and ownership keeps its name", () => {
+    const file = { groups: { g: { tags: ["ownership", "trust_zone"] } } };
+    const model = readSdcNames(file);
+
+    expect(model).toEqual({ groups: { g: { tags: ["ownership", "trust-zone"] } } });
+    expect(writeSdcNames(model)).toEqual(file);
+  });
+});
+
 describe("the ids of the components", () => {
   const idRow = SDC_RENAMES.find((row) => "key" in row && row.key === "componentId");
   const fileToModel = idRow !== undefined && "values" in idRow ? idRow.values : {};

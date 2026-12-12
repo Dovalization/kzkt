@@ -70,6 +70,7 @@ export const SDC_RENAMES: readonly SdcRenameRow[] = [
     key: "fallback",
     values: { stale_cache: "stale-cache", default_value: "default-value", shed: "fail" },
   },
+  { where: ["groups", "*"], key: "tags", values: { trust_zone: "trust-zone" } },
   {
     where: ["nodes", "*"],
     key: "componentId",

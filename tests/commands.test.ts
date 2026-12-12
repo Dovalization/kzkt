@@ -77,7 +77,7 @@ describe("applyCommand", () => {
       { op: "addEdge", edge: edge("api-queue", "api", "queue") },
       {
         op: "setGroup",
-        group: { id: "zone", label: "Backend", tags: ["trust_zone"], childIds: ["api", "db"] },
+        group: { id: "zone", label: "Backend", tags: ["trust-zone"], childIds: ["api", "db"] },
       },
       { op: "removeNode", nodeId: "db" },
     );
@@ -120,7 +120,7 @@ describe("removeNode", () => {
       chain(),
       {
         op: "setGroup",
-        group: { id: "zone", label: "Backend", tags: ["trust_zone"], childIds: ["api", "db"] },
+        group: { id: "zone", label: "Backend", tags: ["trust-zone"], childIds: ["api", "db"] },
       },
       { op: "removeNode", nodeId: "api" },
     );
@@ -270,7 +270,7 @@ describe("setGroup", () => {
   const zone = {
     id: "zone",
     label: "Backend",
-    tags: ["trust_zone"],
+    tags: ["trust-zone"],
     childIds: ["api", "db"],
   };
 
@@ -300,7 +300,7 @@ describe("setGroup", () => {
 });
 
 describe("removeGroup", () => {
-  const zone = { id: "zone", label: "Backend", tags: ["trust_zone"], childIds: ["api", "db"] };
+  const zone = { id: "zone", label: "Backend", tags: ["trust-zone"], childIds: ["api", "db"] };
 
   it("leaves its children in the design, only ungrouped", () => {
     const { design } = apply(

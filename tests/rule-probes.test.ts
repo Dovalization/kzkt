@@ -125,8 +125,8 @@ const saturatingPair = (edgePatch: Partial<Edge>, rps = 5000): Harness => ({
 const quietPair = (edgePatch: Partial<Edge> = {}): Harness => saturatingPair(edgePatch, 500);
 
 const TRUST_ZONES: Group[] = [
-  { id: "public", label: "Public", tags: ["trust_zone"], childIds: ["client", "app"] },
-  { id: "private", label: "Private", tags: ["trust_zone"], childIds: ["store"] },
+  { id: "public", label: "Public", tags: ["trust-zone"], childIds: ["client", "app"] },
+  { id: "private", label: "Private", tags: ["trust-zone"], childIds: ["store"] },
 ];
 
 const appBlocked: Harness = {
@@ -492,7 +492,7 @@ describe("probe G: where a developer expects no warning", () => {
 
   it("A11: a store in a subnet group inside the trust zone of its caller", () => {
     const nestedTrustZone = withGroups(quietPair(), [
-      { id: "vpc", label: "VPC", tags: ["trust_zone"], childIds: ["client", "app", "subnet"] },
+      { id: "vpc", label: "VPC", tags: ["trust-zone"], childIds: ["client", "app", "subnet"] },
       {
         id: "subnet",
         label: "Data subnet",

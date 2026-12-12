@@ -79,7 +79,7 @@ export const MAXIMAL: Design = {
     },
   ],
   groups: [
-    { id: "g1", label: "Payments", tags: ["ownership", "trust_zone"], childIds: ["zeta"] },
+    { id: "g1", label: "Payments", tags: ["ownership", "trust-zone"], childIds: ["zeta"] },
     { id: "g0", label: "Edge", tags: [], childIds: ["alpha"], parentId: "g1" },
   ],
   layout: {

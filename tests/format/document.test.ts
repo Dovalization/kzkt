@@ -144,7 +144,7 @@ describe("the document's shape", () => {
     // `carries` and `tags` have no key to sort on, and their order may mean
     // something — `canonicalise` leaves them alone for the same reason.
     expect(document.edges["e1"]?.carries).toEqual(["write", "read"]);
-    expect(document.groups?.["g1"]?.tags).toEqual(["ownership", "trust_zone"]);
+    expect(document.groups?.["g1"]?.tags).toEqual(["ownership", "trust-zone"]);
   });
 
   it("keeps the two fields only a migration writes off the `Design` it rebuilds", () => {

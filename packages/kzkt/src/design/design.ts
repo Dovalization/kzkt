@@ -230,7 +230,7 @@ export type EdgePatch = z.infer<typeof EdgePatch>;
  * plain array rather than a `z.enum`, so a fifth suggestion is a UI change
  * rather than a schema migration.
  */
-export const SUGGESTED_GROUP_TAGS = ["deployment", "trust_zone", "ownership", "logical"] as const;
+export const SUGGESTED_GROUP_TAGS = ["deployment", "trust-zone", "ownership", "logical"] as const;
 
 export const Group = z.object({
   id: z.string(),
@@ -238,7 +238,7 @@ export const Group = z.object({
   /**
    * Open, deliberately: a user names whatever they want, and
    * `SUGGESTED_GROUP_TAGS` are the ones a rule can lean on. Several at once —
-   * "trust_zone" and "payments-team" both apply to one box — which a closed
+   * "trust-zone" and "payments-team" both apply to one box — which a closed
    * `kind` could not express. Untagged is a purely visual grouping.
    */
   tags: z.array(z.string()),

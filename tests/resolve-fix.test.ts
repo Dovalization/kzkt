@@ -198,8 +198,8 @@ describe("resolveFix", () => {
       ],
       edges: [edge("client-api", "client", "api"), edge("api-downstream", "api", "downstream")],
       groups: [
-        { id: "zone-a", label: "Zone A", tags: ["trust_zone"], childIds: ["client", "api"] },
-        { id: "zone-b", label: "Zone B", tags: ["trust_zone"], childIds: ["downstream"] },
+        { id: "zone-a", label: "Zone A", tags: ["trust-zone"], childIds: ["client", "api"] },
+        { id: "zone-b", label: "Zone B", tags: ["trust-zone"], childIds: ["downstream"] },
       ],
     };
     const { input, solution } = solveDesign(design);

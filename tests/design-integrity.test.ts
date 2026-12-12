@@ -105,7 +105,7 @@ describe("references", () => {
   it("catches a group claiming something that is not in the design", () => {
     const design: Design = {
       ...base(),
-      groups: [{ id: "zone", label: "Backend", tags: ["trust_zone"], childIds: ["ghost"] }],
+      groups: [{ id: "zone", label: "Backend", tags: ["trust-zone"], childIds: ["ghost"] }],
     };
 
     expect(problems(design)).toEqual([

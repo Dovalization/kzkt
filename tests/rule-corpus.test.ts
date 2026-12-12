@@ -534,7 +534,7 @@ const CASES: RuleCase[] = [
   },
   {
     ruleId: "network.cross-zone-sync-call",
-    // Pure data, no schema or engine change behind it — `trust_zone` and
+    // Pure data, no schema or engine change behind it — `trust-zone` and
     // `crossesGroup`/`mode` all already existed for
     // `ownership.crosses-into-datastore` and `spof.replicas-share-deployment`
     // to use. The repair makes the call stop paying for a boundary it does
@@ -548,8 +548,8 @@ const CASES: RuleCase[] = [
           [edge("client-api", "client", "api"), edge("api-downstream", "api", "downstream")],
         ),
         groups: [
-          { id: "zone-a", label: "Zone A", tags: ["trust_zone"], childIds: ["client", "api"] },
-          { id: "zone-b", label: "Zone B", tags: ["trust_zone"], childIds: ["downstream"] },
+          { id: "zone-a", label: "Zone A", tags: ["trust-zone"], childIds: ["client", "api"] },
+          { id: "zone-b", label: "Zone B", tags: ["trust-zone"], childIds: ["downstream"] },
         ],
       },
       trafficFactor: 0,
@@ -564,8 +564,8 @@ const CASES: RuleCase[] = [
           ],
         ),
         groups: [
-          { id: "zone-a", label: "Zone A", tags: ["trust_zone"], childIds: ["client", "api"] },
-          { id: "zone-b", label: "Zone B", tags: ["trust_zone"], childIds: ["downstream"] },
+          { id: "zone-a", label: "Zone A", tags: ["trust-zone"], childIds: ["client", "api"] },
+          { id: "zone-b", label: "Zone B", tags: ["trust-zone"], childIds: ["downstream"] },
         ],
       },
       trafficFactor: 0,
@@ -1112,8 +1112,8 @@ describe("what the rules deliberately do not say", () => {
         ],
       ),
       groups: [
-        { id: "zone-a", label: "Zone A", tags: ["trust_zone"], childIds: ["client", "api"] },
-        { id: "zone-b", label: "Zone B", tags: ["trust_zone"], childIds: ["downstream"] },
+        { id: "zone-a", label: "Zone A", tags: ["trust-zone"], childIds: ["client", "api"] },
+        { id: "zone-b", label: "Zone B", tags: ["trust-zone"], childIds: ["downstream"] },
       ],
     };
 
@@ -1130,7 +1130,7 @@ describe("what the rules deliberately do not say", () => {
         {
           id: "zone-a",
           label: "Zone A",
-          tags: ["trust_zone"],
+          tags: ["trust-zone"],
           childIds: ["client", "api", "downstream"],
         },
       ],
@@ -1139,7 +1139,7 @@ describe("what the rules deliberately do not say", () => {
     expect(firedOn(sameZone, 0)).not.toContain("network.cross-zone-sync-call");
   });
 
-  it("cross-zone-sync-call: nothing when neither node carries a trust_zone tag at all", () => {
+  it("cross-zone-sync-call: nothing when neither node carries a trust-zone tag at all", () => {
     const untagged = design(
       [CLIENT, api(1), { id: "downstream", componentId: "app-server", replicas: 1 }],
       [edge("client-api", "client", "api"), edge("api-downstream", "api", "downstream")],
@@ -1160,8 +1160,8 @@ describe("what the rules deliberately do not say", () => {
         ],
       ),
       groups: [
-        { id: "zone-a", label: "Zone A", tags: ["trust_zone"], childIds: ["client", "api"] },
-        { id: "zone-b", label: "Zone B", tags: ["trust_zone"], childIds: ["downstream"] },
+        { id: "zone-a", label: "Zone A", tags: ["trust-zone"], childIds: ["client", "api"] },
+        { id: "zone-b", label: "Zone B", tags: ["trust-zone"], childIds: ["downstream"] },
       ],
     });
 

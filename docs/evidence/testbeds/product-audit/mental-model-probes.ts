@@ -797,8 +797,8 @@ const saturatingPair = (edgePatch: Partial<Edge>, rps = 5000): Harness => ({
 });
 
 const trustZones: Group[] = [
-  { id: "public", label: "Public", tags: ["trust_zone"], childIds: ["client", "app"] },
-  { id: "private", label: "Private", tags: ["trust_zone"], childIds: ["store"] },
+  { id: "public", label: "Public", tags: ["trust-zone"], childIds: ["client", "app"] },
+  { id: "private", label: "Private", tags: ["trust-zone"], childIds: ["store"] },
 ];
 
 const withGroups = (harness: Harness, groups: Group[]): Harness => ({
@@ -1004,7 +1004,7 @@ const queueWithOneReplica = withParams(queueInFront(8), "queue", { replicas: 1 }
 const pricedCrossing = withGroups(quietPair({ networkMs: 2, timeoutMs: 200 }), trustZones);
 
 const nestedTrustZone = withGroups(quietPair(), [
-  { id: "vpc", label: "VPC", tags: ["trust_zone"], childIds: ["client", "app", "subnet"] },
+  { id: "vpc", label: "VPC", tags: ["trust-zone"], childIds: ["client", "app", "subnet"] },
   { id: "subnet", label: "Data subnet", tags: ["logical"], childIds: ["store"], parentId: "vpc" },
 ]);
 
