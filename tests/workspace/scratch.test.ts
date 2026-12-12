@@ -5,7 +5,7 @@ import { fromDesignDocument } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { describe, expect, it } from "vitest";
 
-import { createBundle } from "@/workspace/storage/bundle";
+import { buildBundle } from "@/workspace/storage/bundle";
 import { readLog } from "@/workspace/storage/history";
 import { countCommitsAhead } from "@/workspace/storage/refs";
 import { createScratchDesign } from "@/workspace/storage/scratch";
@@ -117,7 +117,7 @@ describe("a design with no remote", () => {
       id: counted(),
     });
 
-    const bundle = await createBundle(workspace, repositoryId);
+    const bundle = await buildBundle(workspace, repositoryId);
 
     // `tests/workspace/bundle.test.ts` proves a bundle clones with real `git`;
     // this proves the escape hatch is reachable for the repository that needs

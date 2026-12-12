@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { createBundle } from "@/workspace/storage/bundle";
+import { buildBundle } from "@/workspace/storage/bundle";
 import { commit } from "@/workspace/storage/history";
 import { createBranch } from "@/workspace/storage/refs";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
@@ -38,7 +38,7 @@ const bundled = async (): Promise<{ directory: string; file: string }> => {
   await writeFile(workspace, "designs", DESIGN, "replicas: 9\n");
   await commit(workspace, "designs", "Scale it up", AUTHOR);
 
-  const bytes = await createBundle(workspace, "designs");
+  const bytes = await buildBundle(workspace, "designs");
   expect(bytes).toBeDefined();
 
   const directory = mkdtempSync(path.join(tmpdir(), "kzkt-bundle-"));
@@ -100,7 +100,7 @@ describe("a bundle somebody can clone", () => {
     await writeFile(workspace, "designs", DESIGN, "replicas: 9\n");
     await commit(workspace, "designs", "scale up", AUTHOR);
 
-    const bytes = await createBundle(workspace, "designs");
+    const bytes = await buildBundle(workspace, "designs");
     const directory = mkdtempSync(path.join(tmpdir(), "kzkt-bundle-"));
     const file = path.join(directory, "designs.bundle");
     writeFileSync(file, bytes ?? new Uint8Array());
@@ -117,6 +117,6 @@ describe("a bundle somebody can clone", () => {
 
     // `git` refuses an empty bundle rather than writing a useless one, so this
     // says so first instead of producing bytes that cannot be cloned.
-    expect(await createBundle(workspace, "designs")).toBeUndefined();
+    expect(await buildBundle(workspace, "designs")).toBeUndefined();
   });
 });

@@ -35,7 +35,7 @@ const BUNDLE_MAGIC = "# v2 git bundle\n";
  * that fails on checkout, which is the failure mode this whole feature exists
  * to not have.
  */
-const reachableObjects = async (
+const findReachableOids = async (
   workspaceId: string,
   id: RepositoryId,
   from: readonly string[],
@@ -76,7 +76,7 @@ const reachableObjects = async (
  * `undefined` for a repository with no commits — there is nothing to bundle, and
  * `git` refuses an empty bundle rather than producing a useless one.
  */
-export const createBundle = async (
+export const buildBundle = async (
   workspaceId: string,
   id: RepositoryId,
 ): Promise<Uint8Array | undefined> => {
@@ -119,7 +119,7 @@ export const createBundle = async (
     }),
   );
 
-  const oids = await reachableObjects(workspaceId, id, [...new Set(reachableCommits.flat())]);
+  const oids = await findReachableOids(workspaceId, id, [...new Set(reachableCommits.flat())]);
   const packed = await packObjects({ fs, dir, oids, write: false });
   if (packed.packfile === undefined) return undefined;
 

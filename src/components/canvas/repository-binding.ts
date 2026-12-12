@@ -7,7 +7,7 @@ import { pendingHistory } from "@/design/store";
 import { buildDraftCommitMessage } from "@/git-provider/commit-message";
 import { markWritePending } from "@/shared/infra/unload-warning";
 import { type PushStatus, toLocalRepositoryState } from "@/workspace/local-repository-state";
-import { createBundle } from "@/workspace/storage/bundle";
+import { buildBundle } from "@/workspace/storage/bundle";
 import { commit, readHeadOid, readLog } from "@/workspace/storage/history";
 import {
   checkoutBranch,
@@ -858,7 +858,7 @@ export const bindRepository = (
 
     bundle: async () => {
       await ready;
-      return await createBundle(workspaceId, repositoryId);
+      return await buildBundle(workspaceId, repositoryId);
     },
 
     /**

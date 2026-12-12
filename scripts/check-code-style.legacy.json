@@ -493,10 +493,6 @@
       "FORMAT_VERSION": 1,
       "PREFIX_BYTES": 1
     },
-    "src/workspace/storage/bundle.ts": {
-      "createBundle": 1,
-      "reachableObjects": 1
-    },
     "src/workspace/storage/encrypted-store.ts": {
       "createEncryptedStore": 1,
       "EncryptedStore": 1
@@ -943,9 +939,6 @@
     },
     "src/simulation/cache.ts": {
       "stats": 1
-    },
-    "src/workspace/storage/bundle.ts": {
-      "reachableObjects": 1
     },
     "src/workspace/storage/scratch.ts": {
       "id": 2
