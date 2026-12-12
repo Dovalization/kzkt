@@ -16,7 +16,7 @@ load. Neither side can be computed first, so it iterates.
 
 `ROADMAP.md` calls this the most differentiated work in the project, and `docs/evidence/design-doc.md:443` is
 blunter: propagation and the fixed point are the differentiated part, and everything after
-is table stakes a competitor already ships.
+is table stakes another project already ships.
 
 Read `CLAUDE.md` first — the invariants there are not negotiable within this milestone.
 Invariant 1 (`solve()` is pure) and invariant 2 (per-class vector) are the two this phase

@@ -1,7 +1,7 @@
 # Phase 5 — Fallbacks, breakers, and what it costs
 
 **Goal:** the failure model stops being only about what breaks, and starts being about what
-you did to survive it — and the board gains the axis the free competitor does not have.
+you did to survive it — and the board gains the axis that the other, free project does not have.
 
 `ROADMAP.md` has carried this phase as one sentence since Phase 0. Scoping it turned up
 that the three parts are in very different states, which is the first thing to say.
@@ -295,7 +295,7 @@ re-pinning.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-**Closed 2026-08-06.** Cost is the axis a free competitor does not have: 53 replicas is a very
+**Closed 2026-08-06.** Cost is the axis that a free project does not have: 53 replicas is a very
 different decision at a given monthly spend. It is also where overclaiming would cost the most
 — a p99 reads as a model output and a dollar figure reads as a quote, and the first team to
 check one against a bill stops trusting the board. So the model produces **cost units** and one

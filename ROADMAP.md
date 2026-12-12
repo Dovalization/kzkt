@@ -764,7 +764,7 @@ are not mistaken for oversights.
 
   **The licence review.** ADR-016 gives Apache-2.0 to `packages/kzkt/` and AGPL-3.0 to the app,
   and the product owner asked about MIT. The question that decides it: must the licence stop a
-  competitor that hosts a closed, changed copy of the app? If yes, the split stays. If no,
+  another project that hosts a closed, changed copy of the app? If yes, the split stays. If no,
   Apache-2.0 for everything supersedes ADR-016.
 
   No production dependency is copyleft, so each option stays open. One author holds every

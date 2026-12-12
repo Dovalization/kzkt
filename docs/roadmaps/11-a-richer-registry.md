@@ -83,7 +83,7 @@ match:
 
 No new predicate, no new tag, no schema migration — a fourth YAML file next to
 `spof.replicas-share-deployment` and `ownership.crosses-into-datastore`. This is also the
-honest answer to what the competitor's decorative "VPC / Subnet / NAT Gateway / Service Mesh" category
+honest answer to what the other project's decorative "VPC / Subnet / NAT Gateway / Service Mesh" category
 is actually gesturing at: not a box on the canvas, a fact about which edges cross a
 boundary someone already named. A static VPC node the solver ignores is strictly less
 useful than this, and cost is not the reason to prefer it.
@@ -92,7 +92,7 @@ useful than this, and cost is not the reason to prefer it.
 
 ## Candidate components
 
-Not a port of the competitor's 44. Each candidate below has to clear a bar: it either **fixes an
+Not a port of the other project's 44. Each candidate below has to clear a bar: it either **fixes an
 existing miscategorization**, or **is inferable from a real import signal** (a container
 image, an OTel semantic-convention value) with a `caveats` genuinely distinct from every
 existing component sharing its archetype. Reskins that clear neither bar stay out — see
@@ -228,14 +228,14 @@ from 909.
 - **An eighth archetype.** Invariant 9 stays; every candidate above maps onto one of the
   seven that already exist.
 - **A decorative component class.** No component ships with zero effect on `solve()`.
-  The competitor's Observability category (Metrics, Logs, Tracing, Alerting, Health Check) and the
+  The other project's Observability category (Metrics, Logs, Tracing, Alerting, Health Check) and the
   rest of its Network category beyond the trust-zone idea already absorbed into step 3's
   rule are not becoming inert boxes here.
 - **AI & Agents** (LLM Gateway, Orchestrator, Tool Registry, Memory Fabric, Safety Mesh).
-  The competitor chasing the current system-design-interview trend is not evidence a real imported
+  The other project, chasing the current system-design-interview trend is not evidence a real imported
   system needs these archetype-compatible components yet. Revisit if an actual import ever
   produces an unmapped node that is obviously one of these — driven by a real skip report,
-  not by matching a competitor's catalog.
+  not by matching another project's catalog.
 - **External** (3rd Party API, Payment, Email) and the rest of Traffic & Edge/Compute/
   Storage/Messaging not named above (DNS, WAF, Ingress, Data Warehouse, Object Store,
   Pub/Sub, Kafka-as-distinct-from-`stream.log`, Auth Service, Search-as-compute,
@@ -273,7 +273,7 @@ Written as the phase happened, absorbed whole.
 
 ### Phase 11 — A richer registry, and the first free rule
 
-Not picked from a backlog. Came out of live competitor research the same day Phase 10
+Not picked from a backlog. Came out of live research on another project the same day Phase 10
 closed — a walkthrough of a competing simulator's actual product rather than the Phase 0
 notes about it, prompted by "anything worth stealing" turning into "what about the rest
 of its components." Their canvas palette carries 44 named component types across 9

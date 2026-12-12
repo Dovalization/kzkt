@@ -11,7 +11,7 @@ half-built.
 
 **Entry gate: not from "Not scheduled."** Surfaced across three parts of the same
 conversation on 2026-08-08: the competitive walkthrough that found this project already
-has the machinery the competitor doesn't (`docs/roadmaps/11-a-richer-registry.md` flagged it and deferred it on
+has the machinery the other project doesn't (`docs/roadmaps/11-a-richer-registry.md` flagged it and deferred it on
 purpose), a direct investigation into that machinery, and a full audit of the 13 shipped
 rules that this phase's scope turned out to depend on.
 

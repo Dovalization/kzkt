@@ -26,7 +26,7 @@ model where scaling to 53 replicas still shows a bottleneck.
 
 The honest reading was that the wedge was gone. The design says so plainly and
 strikes the old positioning through rather than quietly deleting it, which is
-the part worth keeping: _"this positioning was based on the belief that the competitor
+the part worth keeping: _"this positioning was based on the belief that the other project
 didn't simulate. It does. Retracted."_
 
 What survives is narrower and better. Not a study aid — a tool for interrogating
@@ -201,7 +201,7 @@ model where scaling to 53 replicas still shows a bottleneck.
 
 The honest reading was that the wedge was gone. The design says so plainly and
 strikes the old positioning through rather than quietly deleting it, which is
-the part worth keeping: _"this positioning was based on the belief that the competitor
+the part worth keeping: _"this positioning was based on the belief that the other project
 didn't simulate. It does. Retracted."_
 
 What survives is narrower and better. Not a study aid — a tool for interrogating

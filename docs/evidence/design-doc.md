@@ -169,10 +169,10 @@ Three consequences, ~~none of them captured yet~~ **all three settled at Phase 4
 
 - ~~Interview prep as the target market~~ — occupied by a free product with a working
   simulator. Scenarios kept as onboarding; the wedge abandoned.
-- ~~Generous free tier as differentiation~~ — the competitor is already free.
+- ~~Generous free tier as differentiation~~ — the other project is already free.
 - ~~"Systems simulator that ships with interview scenarios"~~ — this positioning was
   based on the belief that the
-  competitor didn't simulate. It does. Retracted.
+  other project didn't simulate. It does. Retracted.
 - ~~Art direction as primary differentiator~~ — a prettier renderer does not beat a free
   product with the same mechanics and better pedagogy. Aesthetics multiply a
   differentiated product; they don't substitute for one.
@@ -183,7 +183,7 @@ Three consequences, ~~none of them captured yet~~ **all three settled at Phase 4
 
 ### Open source
 
-Not an acquisition lever — most users never look at the repo, and it lets a competitor
+Not an acquisition lever — most users never look at the repo, and it lets another project
 read your simulation model while you can't read theirs.
 
 ~~It _is_ worth doing for two reasons: credibility/portfolio value, and the
@@ -620,8 +620,8 @@ renderer-agnostic discipline in §5 stays, but as insurance rather than a live p
 section keeps only the reasoning behind the order, so the two cannot drift.
 
 **Why solver before everything.** Steps 1–2 — forward-pass propagation, then retries
-and the fixed point — are the differentiated part. Everything after is table stakes a
-competitor already ships. Building rules or scenarios first would produce a worse
+and the fixed point — are the differentiated part. Everything after is table stakes
+another project already ships. Building rules or scenarios first would produce a worse
 version of a free product with none of the thing that makes this one worth using.
 
 **Why per-segment from the very first commit.** Scalar→vector is the one retrofit that

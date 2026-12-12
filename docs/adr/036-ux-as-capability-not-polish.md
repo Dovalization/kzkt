@@ -48,4 +48,4 @@ does it only feel nicer?
 | ----------------------------------- | -------------------------------------------------------------------------------------------- |
 | UX polish as the differentiator     | Compounds with frequency, and a practice tool is opened ten times                            |
 | Art direction as the differentiator | A prettier renderer does not beat a free product with the same mechanics and better pedagogy |
-| Feature count                       | The competitor ships more features and is free                                               |
+| Feature count                       | The other project ships more features and is free                                            |

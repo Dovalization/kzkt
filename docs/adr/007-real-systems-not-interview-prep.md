@@ -33,7 +33,7 @@ abandoned.
   or a scenario written as a quiz, pulls the product back toward the abandoned wedge.
 - **Scenarios earned a narrower job.** They are a loadable problem and a fixture, not a
   curriculum.
-- **The competitor is not a rival for the same users.** It is evidence that the other wedge
+- **The other project is not a rival for the same users.** It is evidence that the other wedge
   is taken.
 
 ## Alternatives considered
@@ -41,8 +41,8 @@ abandoned.
 | Option                                                    | Why it lost                                                                                                                                                                |
 | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Interview practice with AI feedback                       | A free product already does it, with a working simulator                                                                                                                   |
-| A generous free tier as the difference                    | The competitor is already free                                                                                                                                             |
-| "A systems simulator that ships with interview scenarios" | Rested on the belief that the competitor did not simulate. It does. Retracted                                                                                              |
+| A generous free tier as the difference                    | The other project is already free                                                                                                                                          |
+| "A systems simulator that ships with interview scenarios" | Rested on the belief that the other project did not simulate. It does. Retracted                                                                                           |
 | Art direction as the primary difference                   | A prettier renderer does not beat a free product with the same mechanics and better pedagogy. Aesthetics multiply a differentiated product. They do not substitute for one |
 | UX polish as the difference                               | UX advantage compounds with how often a tool is opened, and a practice tool is opened ten times                                                                            |
 | Both markets at once                                      | The two want opposite defaults: teaching numbers against measured ones                                                                                                     |

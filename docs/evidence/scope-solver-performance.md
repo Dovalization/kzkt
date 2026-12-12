@@ -97,7 +97,7 @@ Ranked for the day it does matter:
    states, derivations, findings — whose structured-clone cost has not been measured and could
    exceed the solve. Measure before planning.
 3. **The flat layout**, for the 12x, at the cost of the readable walk and the per-node `Derivation`
-   — which is a documented invariant and one of the two things the competitor comparison found we
+   — which is a documented invariant and one of the two things the comparison with another project found we
    actually win on. A bad trade for a problem nobody has.
 
 ## The pointer path, which was worse than the solver

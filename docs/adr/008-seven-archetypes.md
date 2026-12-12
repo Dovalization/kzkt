@@ -42,7 +42,7 @@ is `benchmarked` and the bottom is `rule_of_thumb`.
   default sliders is a re-skinned service. `serverless` is the one candidate that clears
   the bar. Its service time is bimodal and the mix depends on arrival rate, so no fixed
   number states it.
-- **Two thirds of a competitor's 33 component kinds map onto these seven**, which is
+- **Two thirds of another project's 33 component kinds map onto these seven**, which is
   evidence the set is close to right rather than merely convenient.
 - **A number becomes reviewable.** `rpsPerReplica: 40000` in a pull request is unjudgeable
   on its own. `40000, rule_of_thumb` and `40000, benchmarked` are different claims, and a

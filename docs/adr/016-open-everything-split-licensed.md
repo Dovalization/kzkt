@@ -19,8 +19,8 @@ tags:
 Open-sourcing had been carried as an open question for months, and the reasons for it kept
 weakening.
 
-It is not an acquisition lever. Most users never look at the repository, and it lets a
-competitor read the simulation model while you cannot read theirs. ADR-015 then dropped
+It is not an acquisition lever. Most users never look at the repository, and it lets
+another project read the simulation model while you cannot read theirs. ADR-015 then dropped
 both product reasons, registry as moat and schema as standard, which left credibility and
 portfolio value alone.
 
@@ -47,7 +47,7 @@ Which licence covers a file follows from where the file sits. Everything under
   no such requirement.
 - **The split is enforced rather than documented.** The app depends on the package. Nothing
   goes the other way, and an ESLint fence proves it.
-- **A competitor can read the model.** That cost was known and is accepted, because the
+- **Another project can read the model.** That cost was known and is accepted, because the
   gate cannot do its job from behind a closed licence.
 
 ## Alternatives considered

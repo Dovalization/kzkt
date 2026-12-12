@@ -18,10 +18,10 @@ tags:
 ADR-016 split the repository into two licences. The engine in `packages/kzkt/` used
 Apache-2.0, and the app used AGPL-3.0. The engine runs in the CI of other teams, so it needs a
 licence that their legal teams accept. The app was to be a hosted product, and AGPL stops a
-competitor that hosts a closed, changed copy of it.
+another project that hosts a closed, changed copy of it.
 
 The licence review in `ROADMAP.md` asked one question before the repository opens: must the
-licence stop that competitor? On 2026-12-07 the product owner answered no. KZKT is a showcase
+licence stop that project? On 2026-12-07 the product owner answered no. KZKT is a showcase
 and a tool, not a hosted product. So the reason for AGPL is gone.
 
 ## Decision

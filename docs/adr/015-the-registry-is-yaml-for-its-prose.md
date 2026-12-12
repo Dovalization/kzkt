@@ -17,7 +17,7 @@ tags:
 Rules and components ship as YAML. Two claims justified that.
 
 **Registry as moat:** declarative files let a contributor extend the tool without touching
-the engine. The corpus then grows faster than a competitor can copy it.
+the engine. The corpus then grows faster than another project can copy it.
 
 **Schema as standard:** other tooling adopts the file format, and the format becomes the
 thing people build on.

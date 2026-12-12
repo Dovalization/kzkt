@@ -627,7 +627,7 @@ the content hash. The obvious wrong move is to apply it so you can see it — wh
 node kill in the undo stack and change the design's identity to ask a question about it.
 
 **Carried forward rather than buried:** `docs/evidence/design-doc.md:492` and `:530` still list the
-competitor's `Chaos` tab as unexamined, and it sits directly in front of this mode. Watch it
+other project's `Chaos` tab as unexamined, and it sits directly in front of this mode. Watch it
 before deciding how far this goes.
 
 **Done when:** killing a node answers with what changed, and the scene is provably untouched —
@@ -688,7 +688,7 @@ And nodes are unlabelled until someone renames one, so "takes with it" was namin
 `4badaa52 · +99.9% errors`. It falls back to the registry's component name now — `Client`,
 `App Server` — which is what is written on the board.
 
-**Carried forward, still unresolved:** the competitor's `Chaos` tab remains unexamined
+**Carried forward, still unresolved:** the other project's `Chaos` tab remains unexamined
 (`docs/evidence/design-doc.md:492`, `:530`), and it sits directly in front of this mode.
 
 ## 9. Interrogation — where's my bottleneck at 10×

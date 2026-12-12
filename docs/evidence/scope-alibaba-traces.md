@@ -66,7 +66,7 @@ shapes we ship". It is "the approximation covers a minority of real inputs".
 
 `docs/roadmaps/11-a-richer-registry.md` left the eighth-archetype question with a trigger: revisit when a real
 import produces an unmapped node that is obviously a missing kind, _"driven by a real skip
-report, not by matching a competitor's catalog."_ `rpctype` is that report, frequency-weighted
+report, not by matching another project's catalog."_ `rpctype` is that report, frequency-weighted
 across a real fleet rather than a catalogue:
 
 | kind      |      calls |  share | archetype        |
