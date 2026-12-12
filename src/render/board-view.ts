@@ -7,6 +7,7 @@ import { getHoveredNodeId } from "@/board/hovered";
 import { getSelectionBounds } from "@/board/layout";
 import { DOT_RADIUS } from "@/board/port-geometry";
 import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
+import { collectWaitedOnEdgeIds } from "@/board/waited-on-edges";
 
 import { createDotFocus } from "./animation/dot-focus";
 import { easeOutBack } from "./animation/easing";
@@ -368,6 +369,11 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       ? collectHighlightedNodeIds(loop.design, loop.selectedNodeIds, loop.selectedGroupIds)
       : loop.selectedNodeIds;
     const hoveredNodeId = getHoveredNodeId(loop.hovered);
+    const addressedNodeIds =
+      hoveredNodeId === undefined
+        ? loop.selectedNodeIds
+        : new Set([...loop.selectedNodeIds, hoveredNodeId]);
+    const waitedOnEdgeIds = collectWaitedOnEdgeIds(addressedNodeIds, loop.solution?.nodes ?? {});
     /*
      * Layout only. A dot in Edit is a control that does nothing — the board is
      * read-only as geometry there, so it cannot be dragged and cannot be
@@ -411,6 +417,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         showsFigures(tier) ? loop.edgeBadges : EMPTY_EDGE_BADGES,
         loop.edgeFindings,
         loop.criticalEdges,
+        waitedOnEdgeIds,
         loop.heldEdgeId,
         loop.mode === "layout",
         loop.solution,

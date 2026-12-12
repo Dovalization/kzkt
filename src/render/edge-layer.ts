@@ -495,6 +495,8 @@ export const renderEdges = (
   findingByEdge: ReadonlyMap<string, Finding>,
   /** The chain the system's p99 waits on, walked from the workload's sources. */
   criticalEdges: ReadonlySet<string>,
+  /** The edges a selected or hovered card waits on, which brighten to say so. */
+  waitedOnEdgeIds: ReadonlySet<string>,
   /**
    * The edge whose end is being held, if any. Its own line is not drawn — the
    * pending one has taken its place, and drawing both would show the old
@@ -557,19 +559,21 @@ export const renderEdges = (
     const alpha = getAlpha(state);
 
     /*
-     * A HALO for the critical path, and for selection.
+     * A HALO for the critical path, for selection, and for the edge a selected or
+     * hovered card waits on, which takes the selection colour.
      *
      * Both used to be widths, which is what evicted the rate from that channel.
      * A halo is the right shape for a boolean: it is either there or it is not,
      * it scales with whatever width the rate chose, and it cannot be confused
      * with the line's own thickness because it sits outside it.
      */
-    if (isSelected || criticalEdges.has(edge.id)) {
+    const isHighlighted = isSelected || waitedOnEdgeIds.has(edge.id);
+    if (isHighlighted || criticalEdges.has(edge.id)) {
       strokePath(graphics, screenPath);
       graphics.stroke({
-        color: isSelected ? PALETTE.nodeSelected : PALETTE.edge,
+        color: isHighlighted ? PALETTE.nodeSelected : PALETTE.edge,
         width: width + Math.max(3, 5 * projector.getScaleAt(apexPoint)),
-        alpha: isSelected ? 0.35 : 0.22,
+        alpha: isHighlighted ? 0.35 : 0.22,
         cap: "round",
         join: "round",
       });
