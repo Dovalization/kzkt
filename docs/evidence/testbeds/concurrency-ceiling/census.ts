@@ -119,8 +119,8 @@ const heldByNode = (input: SolveInput): Held[] => {
   const flow = propagate(index, getEntryRates(input, index), toSegmentIds(input));
 
   return [...index.nodes].flatMap(([nodeId, entry]) => {
-    const { concurrency, replicaCapacityRps, ceilingFromConcurrency } = entry.resolved;
-    if (concurrency <= 0 || replicaCapacityRps <= 0 || ceilingFromConcurrency) return [];
+    const { concurrency, replicaCapacityRps, isRateFromConcurrency } = entry.resolved;
+    if (concurrency <= 0 || replicaCapacityRps <= 0 || isRateFromConcurrency) return [];
 
     const offered = flow.offered.get(nodeId) ?? new Map<string, number>();
     const offeredRps = total(offered);

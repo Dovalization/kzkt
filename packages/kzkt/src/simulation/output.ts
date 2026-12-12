@@ -190,7 +190,7 @@ export interface NodeState {
    * Absent everywhere else, and that absence is the discriminator the node face
    * reads: an app server has a concurrency limit too, but its ceiling is a rate
    * and its useful figure is a latency. Present only where
-   * `ResolvedCapacity.ceilingFromConcurrency` is set.
+   * `ResolvedCapacity.isRateFromConcurrency` is set.
    *
    * Both numbers were already computed to decide `backlog` and `status` and
    * then dropped, so this exposes them rather than deriving anything new.

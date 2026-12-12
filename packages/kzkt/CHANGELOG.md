@@ -71,6 +71,8 @@ and no rule fires on more or on less.
   `awaited`, and so is the fix field that takes an edge off its caller's wait. The timeout fix key
   `margin` is `marginFactor`, and the fix kind `capacitySearch` is `scaleOutSearch`.
 - **`isWaitEligible` is `isAwaited`, and `DesignIndex.waitEligibleEdges` is `awaitedEdges`.**
+- **`ResolvedCapacity.ceilingFromConcurrency` is `isRateFromConcurrency`.** It says that the rate of
+  a replica comes from its concurrency. A ceiling is only the rate that a thread pool lets through.
 
 ### Renamed in the scenario modules
 

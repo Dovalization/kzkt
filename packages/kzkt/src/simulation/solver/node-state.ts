@@ -518,7 +518,7 @@ export const toNodeState = (
     // On the resolved ceiling rather than on the archetype, unlike `hitRate`
     // below: `service` covers both an app server and a socket server, and only
     // one of them measures its capacity in slots.
-    ...(settled.resolved.ceilingFromConcurrency && settled.concurrencyLimit > 0
+    ...(settled.resolved.isRateFromConcurrency && settled.concurrencyLimit > 0
       ? { inFlight: { count: inFlight, limit: settled.concurrencyLimit } }
       : {}),
     // The SERVED population's wait. A request shed at the door fails fast and

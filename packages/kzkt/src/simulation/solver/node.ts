@@ -104,7 +104,7 @@ export interface ResolvedCapacity {
    * is a different claim from "this node is busy" — the face spends it to show
    * the in-flight count where a rate-bound component shows a latency.
    */
-  ceilingFromConcurrency: boolean;
+  isRateFromConcurrency: boolean;
 }
 
 export type ServiceTimeMs = ResolvedCapacity["serviceTimeMs"];
@@ -236,7 +236,7 @@ const withSolverDefaults = (capacity: Baseline): ResolvedCapacity => {
       "replicaCapacityRps",
       capacity.replicaCapacityRps ?? rpsFromConcurrency ?? 0,
     ),
-    ceilingFromConcurrency:
+    isRateFromConcurrency:
       capacity.replicaCapacityRps === undefined && rpsFromConcurrency !== undefined,
     serviceTimeMs: {
       p50: clampToSolverFieldDomain("serviceTimeP50Ms", capacity.serviceTimeMs?.p50 ?? 0),

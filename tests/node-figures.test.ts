@@ -64,7 +64,7 @@ describe("the figures a card shows", () => {
    * A `service` covers both an app server and a socket server, so the card
    * cannot key on the archetype. It keys on `inFlight`, which the solver emits
    * only where the ceiling was derived from `concurrency` — see
-   * `ResolvedCapacity.ceilingFromConcurrency`.
+   * `ResolvedCapacity.isRateFromConcurrency`.
    */
   describe("a component whose ceiling is slots", () => {
     const held = (over: Partial<NodeState> = {}) =>

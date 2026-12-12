@@ -480,7 +480,7 @@ export const canCeilingBind = (designIndex: DesignIndex, nodeId: string): boolea
     resolved !== undefined &&
     resolved.concurrency > 0 &&
     resolved.replicaCapacityRps > 0 &&
-    !resolved.ceilingFromConcurrency &&
+    !resolved.isRateFromConcurrency &&
     !designIndex.waitCycleNodeIds.has(nodeId)
   );
 };
