@@ -55,7 +55,6 @@
       "writeSegmentIds": 5
     },
     "packages/kzkt/src/simulation/solver/edge.ts": {
-      "attemptBudget": 2,
       "EdgeSegmentLoad": 1,
       "isWriteSegment": 3,
       "segmentId": 12,

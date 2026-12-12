@@ -136,15 +136,15 @@ export function getAmplification(
 }
 
 /** The geometric series alone, before a budget has an opinion about it. */
-function unbudgetedMultiplier(probability: number, attemptBudget: number): number {
-  if (attemptBudget <= 1) return 1;
+function unbudgetedMultiplier(probability: number, attempts: number): number {
+  if (attempts <= 1) return 1;
   if (probability <= 0) return 1;
   // The closed form divides by `1 − p`, which is catastrophic near p = 1 long
   // before it is zero. The limit there is the budget itself, so take it early
   // rather than dividing two numbers that are both approaching nothing.
-  if (probability >= 1 - EPSILON) return attemptBudget;
+  if (probability >= 1 - EPSILON) return attempts;
 
-  return (1 - pow(probability, attemptBudget)) / (1 - probability);
+  return (1 - pow(probability, attempts)) / (1 - probability);
 }
 
 /**
@@ -167,8 +167,8 @@ export function getResidualErrorRate(
   retryBudgetShare?: number,
 ): number {
   const probability = clampRate(failureRate);
-  const attemptBudget = Math.max(1, Math.floor(attempts));
-  const spent = pow(probability, attemptBudget);
+  const wholeAttempts = Math.max(1, Math.floor(attempts));
+  const spent = pow(probability, wholeAttempts);
 
   const permitted = getRetriedShare(
     unbudgetedMultiplier(probability, Math.floor(attempts)),
