@@ -33,7 +33,7 @@ ports:
       accepts: [client, proxy, queue]
   out:
     - key: calls
-      label: Downstream calls
+      label: Calls
       accepts: [datastore, cache, service, queue, stream]
 
 params:

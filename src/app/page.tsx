@@ -65,7 +65,7 @@ export default async function MenuPage() {
         <StartCard
           href={sceneHref.scenarios()}
           title="Scenarios"
-          blurb="Start from a real problem, with objectives that grade live."
+          blurb="Start from a real scenario, with objectives that grade live."
           icon={Target}
         />
         <StartCard

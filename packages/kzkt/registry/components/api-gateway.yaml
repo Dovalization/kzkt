@@ -34,7 +34,7 @@ ports:
       accepts: [client, proxy, service]
   out:
     - key: upstream
-      label: Upstream
+      label: Calls
       accepts: [service, proxy, datastore, cache]
 
 params:

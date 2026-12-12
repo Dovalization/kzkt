@@ -25,7 +25,7 @@ export default function ScenariosPage() {
       <PageHeading
         back={{ href: sceneHref.menu(), label: "Home" }}
         title="Scenarios"
-        lede="A problem, a workload and the objectives it has to meet. Build something that meets them."
+        lede="A starting design, a workload and the objectives it has to meet. Build something that meets them."
       />
 
       {scenarios.length === 0 && (
