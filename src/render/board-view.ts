@@ -12,7 +12,7 @@ import { createDotFocus } from "./animation/dot-focus";
 import { easeOutBack } from "./animation/easing";
 import { renderBoard } from "./board-layer";
 import { renderCardIcons } from "./card-icons";
-import { type EdgeLabel, renderEdgeLabels } from "./edge-labels";
+import { type EdgeAnnotationView, renderEdgeAnnotations } from "./edge-labels";
 import { buildEdgeBadges, renderEdges } from "./edge-layer";
 import {
   buildRenderableNodes,
@@ -152,7 +152,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   const overlay = new Graphics();
   const nodeStages = new Map<string, NodeStage>();
   const labelPool = new Map<string, NodeLabels>();
-  const edgeLabelPool = new Map<string, EdgeLabel>();
+  const annotationPool = new Map<string, EdgeAnnotationView>();
   const iconPool = new Map<string, PooledIcon>();
   // Its own pool: a node draws two badges, and this one changes with state.
   const badgePool = new Map<string, PooledIcon>();
@@ -559,7 +559,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     renderLabels(getStage, labelPool, projector, renderables, tier);
 
     if (loop.design) {
-      renderEdgeLabels(edgeLabels, edgeLabelPool, projector, loop.design, byId, tier);
+      renderEdgeAnnotations(edgeLabels, annotationPool, projector, loop.design, byId, tier);
     }
     renderOverlay(
       overlay,

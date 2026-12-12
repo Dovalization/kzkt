@@ -223,14 +223,6 @@
     "src/board/store.ts": {
       "isHorizontal": 1
     },
-    "src/render/board-view.ts": {
-      "edgeLabelPool": 1
-    },
-    "src/render/edge-labels.ts": {
-      "destroyEdgeLabel": 1,
-      "EdgeLabel": 1,
-      "renderEdgeLabels": 1
-    },
     "src/workspace/commit-author.ts": {
       "toCommitAuthor": 1
     }

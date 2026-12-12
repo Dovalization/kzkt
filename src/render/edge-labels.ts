@@ -32,7 +32,7 @@ import type { Container } from "pixi.js";
  * And both appear only where somebody typed one, which is the density control a
  * derived annotation cannot have. The chip drew on every edge because it could.
  */
-export interface EdgeLabel {
+export interface EdgeAnnotationView {
   /**
    * A plate behind the text, for the same reason a node's has one: this is text
    * on bare board, with a grid under it and its own line beside it.
@@ -47,7 +47,7 @@ const PLATE_PADDING_PX = { x: 5, y: 2 };
 /** One annotation to the next, in unscaled screen pixels. Clears the plate. */
 const ROW_HEIGHT_PX = TEXT_SIZE.nodeLabel + PLATE_PADDING_PX.y * 2 + 2;
 
-const build = (): EdgeLabel => ({
+const build = (): EdgeAnnotationView => ({
   plate: new Graphics(),
   text: new Text({
     text: "",
@@ -59,7 +59,7 @@ const build = (): EdgeLabel => ({
   }),
 });
 
-const destroyEdgeLabel = (label: EdgeLabel): void => {
+const destroyEdgeAnnotationView = (label: EdgeAnnotationView): void => {
   // `destroy` detaches from the parent itself, so no `removeChild` beside it.
   label.text.destroy();
   label.plate.destroy();
@@ -76,9 +76,9 @@ const destroyEdgeLabel = (label: EdgeLabel): void => {
  * its own at every distance because identity is the reason to zoom out; this
  * one annotates a line that is itself barely more than a stroke at that tier.
  */
-export const renderEdgeLabels = (
+export const renderEdgeAnnotations = (
   container: Container,
-  pool: Map<string, EdgeLabel>,
+  pool: Map<string, EdgeAnnotationView>,
   projector: Projector,
   design: Design,
   byId: Map<string, RenderableNode>,
@@ -105,7 +105,7 @@ export const renderEdgeLabels = (
   [...pool.entries()].forEach(([id, label]) => {
     if (drawn.has(id)) return;
 
-    destroyEdgeLabel(label);
+    destroyEdgeAnnotationView(label);
     pool.delete(id);
   });
 
