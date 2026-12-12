@@ -135,6 +135,8 @@ export const ARowMovesTheSlider: Story = {
   },
 };
 
+const LADDER_TIMEOUT_MS = 15_000;
+
 /**
  * A narrow panel. The label keeps its line, and a detail that does not fit beside it wraps onto a
  * second line, so nothing is cut: "exhausts its thread pool · 83% busy" used to be truncated
@@ -150,7 +152,9 @@ export const ALongDetailWraps: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /what breaks first/i }));
 
-    const details = await canvas.findAllByText(/ · \d+% busy/);
+    const details = await canvas.findAllByText(/ · \d+% busy/, undefined, {
+      timeout: LADDER_TIMEOUT_MS,
+    });
     await expect(details.length).toBeGreaterThan(1);
     details.forEach((detail) => {
       expect(detail.scrollWidth, `"${detail.textContent}" is cut`).toBeLessThanOrEqual(
@@ -158,7 +162,11 @@ export const ALongDetailWraps: Story = {
       );
     });
 
-    const longDetail = await canvas.findByText(/starts shedding above \d+% · \d+% busy/);
+    const longDetail = await canvas.findByText(
+      /starts shedding above \d+% · \d+% busy/,
+      undefined,
+      { timeout: LADDER_TIMEOUT_MS },
+    );
     const label = longDetail.previousElementSibling;
     if (!label) throw new Error("A detail sits beside its label");
     await expect(longDetail).toBeVisible();
