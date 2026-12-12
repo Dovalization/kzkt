@@ -42,7 +42,7 @@ const escape = () => {
   window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 };
 
-describe("escaping a carried card", () => {
+describe("escaping a placed card", () => {
   it("ends the gesture and writes nothing to the document", () => {
     const { interaction, design, detach } = attach();
     const before = design.getState().design;
