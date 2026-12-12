@@ -270,6 +270,6 @@ export const AWriteBoundStore: Story = {
       canvas.getByText(/^Shards: How many shards the keyspace is split across\./),
     ).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "More about Shards" }));
-    await expect(await screen.findByText(/a single instance holding everything/)).toBeVisible();
+    await expect(await screen.findByText(/asserts a single writer/)).toBeVisible();
   },
 };
