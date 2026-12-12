@@ -147,7 +147,7 @@ export const withPendingEnd = (
   };
 };
 
-export const getPreviewRoute = (
+export const getPreviewPath = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   pending: PendingEnd,

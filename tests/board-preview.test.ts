@@ -266,7 +266,7 @@ describe("the dots on the card being aimed at", () => {
      * `findLandingUnder` passed a showing naming no candidate node, and once one card
      * decides — `BoardShowing.candidateNodeId` — a showing that names none offers
      * no dots on ANY card. So it resolved a card's face on every dot the board
-     * drew, `getPreviewRoute` never ran, and no drag anywhere showed an attached
+     * drew, `getPreviewPath` never ran, and no drag anywhere showed an attached
      * line for seven commits. The test below could not see it: it builds its own
      * showing and hands over the candidate the caller was not handing over.
      */

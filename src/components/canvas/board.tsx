@@ -15,7 +15,7 @@ import { buildEdgeBadgeKinds } from "@/board/edge-badges";
 import { buildEdgePath, getFlowThrough } from "@/board/edge-geometry";
 import {
   findLandingUnder,
-  getPreviewRoute,
+  getPreviewPath,
   PENDING_EDGE,
   PENDING_TARGET,
   type PendingEnd,
@@ -255,7 +255,7 @@ const aimedAt = (
       ...(landing.slot === undefined ? {} : { slot: landing.slot }),
     },
   };
-  const path = getPreviewRoute(design, components, landed);
+  const path = getPreviewPath(design, components, landed);
   const arrival = pending.end === "to" ? path?.at(-1) : path?.[0];
 
   return {

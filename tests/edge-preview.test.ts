@@ -2,7 +2,7 @@ import { loadComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAttachments } from "@/board/edge-attachments";
-import { getPreviewRoute, PENDING_EDGE, withPendingEnd } from "@/board/edge-preview";
+import { getPreviewPath, PENDING_EDGE, withPendingEnd } from "@/board/edge-preview";
 import { resolvePositions } from "@/board/layout";
 import { getCardBounds } from "@/board/node-geometry";
 import { getRouteAfterRelease, getRouteForNewEdge } from "@/board/release-route";
@@ -55,7 +55,7 @@ const lookupIn = (document: Design): EndpointLookup => {
 
 /** A new edge from `b`, offered at the sink's left — the side `a` already uses. */
 const ontoOccupiedSide = (document: Design) =>
-  getPreviewRoute(document, REGISTRY, {
+  getPreviewPath(document, REGISTRY, {
     edgeId: undefined,
     end: "to",
     pinnedEnd: { node: "b", port: undefined },
@@ -94,7 +94,7 @@ describe("previewing where a pending edge would land", () => {
     const document = design();
 
     expect(
-      getPreviewRoute(document, REGISTRY, {
+      getPreviewPath(document, REGISTRY, {
         edgeId: "a-sink",
         end: "to",
         pinnedEnd: { node: "a", port: undefined },

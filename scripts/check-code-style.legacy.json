@@ -286,9 +286,6 @@
       "isHorizontal": 2,
       "via": 2
     },
-    "src/board/edge-preview.ts": {
-      "getPreviewRoute": 1
-    },
     "src/board/edge-slots.ts": {
       "offersPorts": 1
     },
