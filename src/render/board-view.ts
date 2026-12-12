@@ -229,7 +229,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     heldEdgeId: undefined,
     mode: "layout",
     heldCard: undefined,
-    carry: undefined,
+    move: undefined,
     selectedNodeIds: new Set(),
     selectedEdgeIds: new Set(),
     selectedGroupIds: new Set(),
@@ -457,7 +457,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     /** What this frame holds: the palette's held card, or a selection off the board. */
     const getHeldState = (nodeId: string): Held | undefined => {
       if (nodeId === HELD_CARD_ID) return { isRefused: loop.heldCard?.isRefused === true };
-      return loop.carry?.nodeIds.has(nodeId) ? { isRefused: loop.carry.isRefused } : undefined;
+      return loop.move?.nodeIds.has(nodeId) ? { isRefused: loop.move.isRefused } : undefined;
     };
 
     for (const [nodeId, stage] of nodeStages) markHeld(stage.container, getHeldState(nodeId));

@@ -123,15 +123,15 @@ const carriedBoard = (
   gesture: Gesture,
   document: Design,
   step: SnapStep,
-): Pick<BoardViewState, "design" | "carry"> => {
-  if (gesture.kind !== "move") return { design: document, carry: undefined };
+): Pick<BoardViewState, "design" | "move"> => {
+  if (gesture.kind !== "move") return { design: document, move: undefined };
 
   const landing = buildLandingPositions(gesture, gesture.travel, step);
-  if (landing.size === 0) return { design: document, carry: undefined };
+  if (landing.size === 0) return { design: document, move: undefined };
 
   return {
     design: withCarriedNodes(document, landing, step),
-    carry: {
+    move: {
       nodeIds: new Set(landing.keys()),
       isRefused: findCrowdings(resolvePositions(document), landing).length > 0,
     },
@@ -719,7 +719,7 @@ export function Board() {
         mode: interaction.getState().mode,
         candidateNodeId: getCandidateNode(gesture),
         heldCard: heldComponent(gesture, designStore.getState().design),
-        carry: undefined,
+        move: undefined,
         // Read lazily rather than pushed on change: the loop asks once per
         // frame, so a predicate over the store cannot fall out of step with it
         // the way a cached flag could.

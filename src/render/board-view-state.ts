@@ -142,7 +142,7 @@ export interface BoardViewState {
    * say: which cards are in the air, and whether the spot under them will take
    * them.
    */
-  carry: { nodeIds: ReadonlySet<string>; isRefused: boolean } | undefined;
+  move: { nodeIds: ReadonlySet<string>; isRefused: boolean } | undefined;
   /**
    * Governs the two render modes. While this returns false the loop runs
    * strictly on demand with the ticker stopped; while it returns true the loop
