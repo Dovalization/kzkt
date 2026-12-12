@@ -12,7 +12,7 @@ import { parse } from "yaml";
 import { SCENARIOS } from "kzkt/registry/loader";
 import { buildFlowArrangement } from "@/board/arrange";
 import { buildLayeredLayout } from "@/board/auto-layout";
-import { getClearanceBetween, MARGIN } from "@/board/clearance";
+import { getClearanceBetween, MIN_CLEARANCE } from "@/board/clearance";
 import { GRID_STEP, snapUp } from "@/board/grid";
 import { resolvePositions } from "@/board/layout";
 import type { Point } from "@/board/projection";
@@ -71,7 +71,7 @@ const edited = (design: Design): Design => {
       const delta = (Math.floor(next() * 3) + 1) * 144 * (next() < 0.5 ? -1 : 1);
       const to = next() < 0.5 ? { x: at.x + delta, y: at.y } : { x: at.x, y: at.y + delta };
       const clear = Object.entries(layout).every(
-        ([other, where]) => other === node.id || getClearanceBetween(to, where) >= MARGIN,
+        ([other, where]) => other === node.id || getClearanceBetween(to, where) >= MIN_CLEARANCE,
       );
       if (!clear) continue;
       layout[node.id] = to;
@@ -123,8 +123,8 @@ const newlyCrowded = (
       return (
         !!was &&
         !!is &&
-        getClearanceBetween(is, at) < MARGIN &&
-        getClearanceBetween(was, at) >= MARGIN
+        getClearanceBetween(is, at) < MIN_CLEARANCE &&
+        getClearanceBetween(was, at) >= MIN_CLEARANCE
       );
     });
     return crowds ? [outside] : [];
@@ -167,13 +167,13 @@ const pushCost = (positions: Positions, landed: Positions, subset: readonly stri
         const wasOther = positions.get(other);
         const gap = getClearanceBetween(from, where);
         if (
-          gap >= MARGIN ||
+          gap >= MIN_CLEARANCE ||
           !wasFrom ||
           !wasOther ||
-          getClearanceBetween(wasFrom, wasOther) < MARGIN
+          getClearanceBetween(wasFrom, wasOther) < MIN_CLEARANCE
         )
           return;
-        const shortfall = snapUp(MARGIN - gap, GRID_STEP);
+        const shortfall = snapUp(MIN_CLEARANCE - gap, GRID_STEP);
         const [awayX, awayY] = [where.x - from.x, where.y - from.y];
         const sign = (value: number) => (value < 0 ? -1 : 1);
         at.set(

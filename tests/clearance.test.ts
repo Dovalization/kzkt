@@ -5,7 +5,7 @@ import {
   findCrowdings,
   getClearanceBetween,
   isClearSpot,
-  MARGIN,
+  MIN_CLEARANCE,
   withSpliceRoom,
 } from "@/board/clearance";
 import { GRID_STEP } from "@/board/grid";
@@ -36,7 +36,7 @@ describe("the margin", () => {
      * both. N4 is about cards not looking overlapped, and the eye does not know
      * what snap step somebody picked.
      */
-    expect(MARGIN).toBe(GRID_STEP);
+    expect(MIN_CLEARANCE).toBe(GRID_STEP);
   });
 });
 
@@ -151,7 +151,7 @@ describe("the room a splice makes", () => {
      * the one gesture allowed to move something the user did not.
      */
     const arranged = getClearanceBetween(at(0, 0), at(0, 240));
-    const needed = getExtentSize().height + MARGIN * 2;
+    const needed = getExtentSize().height + MIN_CLEARANCE * 2;
 
     expect(arranged).toBeLessThan(needed);
     expect(needed).toBeGreaterThan(200);
@@ -177,7 +177,7 @@ describe("the room a splice makes", () => {
     const room = withSpliceRoom(ARRANGED, BETWEEN, NEIGHBOURS, GRID_STEP);
 
     for (const moved of room.values()) {
-      expect(getClearanceBetween(BETWEEN, moved)).toBeGreaterThanOrEqual(MARGIN);
+      expect(getClearanceBetween(BETWEEN, moved)).toBeGreaterThanOrEqual(MIN_CLEARANCE);
       expect(Math.abs(moved.y % GRID_STEP)).toBe(0);
     }
   });
@@ -231,7 +231,7 @@ describe("the starters the corpus ships", () => {
       // Named rather than reduced to a minimum, so a failure says WHICH two cards
       // are too close instead of only how close the worst pair got.
       const tight = pairs
-        .filter(({ gap }) => gap < MARGIN)
+        .filter(({ gap }) => gap < MIN_CLEARANCE)
         .map(({ pair, gap }) => `${pair} ${gap.toFixed(0)}`);
 
       expect(tight).toEqual([]);

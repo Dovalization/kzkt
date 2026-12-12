@@ -275,9 +275,6 @@
       "depths": 4,
       "via": 1
     },
-    "src/board/clearance.ts": {
-      "MARGIN": 1
-    },
     "src/board/detail-tier.ts": {
       "drawsFigures": 1
     },

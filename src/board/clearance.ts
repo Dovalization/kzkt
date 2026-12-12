@@ -80,7 +80,7 @@ export interface Crowding {
  * growing upward refuses at both. `PLACEMENT.md`'s wording is literal — the
  * margin is one GRID step.
  */
-export const MARGIN = GRID_STEP;
+export const MIN_CLEARANCE = GRID_STEP;
 
 /**
  * The id a new card is judged under, before it has one. It is not a node, so `findCrowdings` judges
@@ -103,7 +103,7 @@ export const findCrowdings = (
       if (blocking === carried || landing.has(blocking)) return [];
 
       const gap = getClearanceBetween(to, at);
-      if (gap >= MARGIN) return [];
+      if (gap >= MIN_CLEARANCE) return [];
 
       // A card that was already somewhere may return to a crowding it had; a new
       // one has never occupied anything, so there is nothing to grandfather.
@@ -143,9 +143,9 @@ export const withSpliceRoom = (
       if (!from) return [];
 
       const gap = getClearanceBetween(at, from);
-      if (gap >= MARGIN) return [];
+      if (gap >= MIN_CLEARANCE) return [];
 
-      const shortfall = snapUp(MARGIN - gap, step);
+      const shortfall = snapUp(MIN_CLEARANCE - gap, step);
       const [awayX, awayY] = [from.x - at.x, from.y - at.y];
       // The axis that already separates them, so a card above moves further up
       // rather than sideways — which is the direction the user can predict.
