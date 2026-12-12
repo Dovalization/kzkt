@@ -39,7 +39,7 @@ export interface Verdict {
 
 const gradeAttempt = (
   attempt: Submission,
-  ordinal: number,
+  submissionNumber: number,
   scenario: Scenario,
   components: ReadonlyMap<string, ComponentDefinition>,
   usdPerCostUnit: number | undefined,
@@ -55,7 +55,7 @@ const gradeAttempt = (
 
   return {
     attempt,
-    submissionNumber: ordinal,
+    submissionNumber,
     readings,
     metCount: readings.filter((reading) => reading.status === "pass").length,
     gradableCount: readings.filter((reading) => reading.status !== "not-modelled").length,

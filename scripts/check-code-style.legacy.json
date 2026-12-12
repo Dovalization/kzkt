@@ -25,9 +25,6 @@
       "slo": 6,
       "slos": 2
     },
-    "packages/kzkt/src/scenario/verdict.ts": {
-      "ordinal": 1
-    },
     "packages/kzkt/src/simulation/output.ts": {
       "bySegment": 3,
       "segmentId": 1
