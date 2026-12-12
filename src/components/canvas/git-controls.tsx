@@ -142,7 +142,7 @@ const toneClass = (state: LocalRepositoryState): string | undefined => {
   return tone === undefined ? undefined : TEXT_TONE[tone];
 };
 
-interface GitSummaryProps {
+interface GitPanelProps {
   /**
    * Every action, on the branch's own line.
    *
@@ -419,7 +419,7 @@ export function GitControls() {
         */
         className="flex w-80 cursor-default flex-col gap-3 p-0 select-none"
       >
-        <GitSummary
+        <GitPanel
           branch={branch}
           changes={changes}
           state={state}
@@ -457,7 +457,7 @@ export function GitControls() {
  * a form to learn what a `*` is about. A few paths and then a count: a hover
  * panel that grows with the working tree has stopped being a summary.
  */
-function GitSummary({
+function GitPanel({
   branchActions,
   remoteActions,
   branch,
@@ -473,7 +473,7 @@ function GitSummary({
   remote,
   remoteBranches,
   commitsAhead,
-}: GitSummaryProps) {
+}: GitPanelProps) {
   return (
     <div className="flex flex-col">
       {/*

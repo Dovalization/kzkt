@@ -262,10 +262,6 @@
     "src/components/canvas/design-provider.tsx": {
       "HomeMoveOutcome": 1
     },
-    "src/components/canvas/git-controls.tsx": {
-      "GitSummary": 1,
-      "GitSummaryProps": 1
-    },
     "src/components/canvas/rename-design.ts": {
       "RenameOutcome": 1
     },
