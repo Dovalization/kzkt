@@ -72,7 +72,7 @@ export const MAXIMAL: Design = {
         },
         default: { attempts: 1 },
       },
-      circuitBreaker: { errorThreshold: 0.5, openMs: 5000, halfOpenProbes: 3, openShare: 0.2 },
+      circuitBreaker: { errorRateThreshold: 0.5, openMs: 5000, halfOpenProbes: 3, openShare: 0.2 },
       fallback: "stale_cache",
       label: "checkout → api",
       provenance: { mode: { source: "assumed" }, fanout: { source: "measured" } },

@@ -158,7 +158,7 @@ const clampCircuitBreaker = (
   record: (field: string) => Note,
 ): NonNullable<Edge["circuitBreaker"]> => {
   const fields = [
-    ["errorThreshold", "Error threshold", UNBOUNDED],
+    ["errorRateThreshold", "Error threshold", UNBOUNDED],
     ["openMs", "Open for", UNBOUNDED],
     ["halfOpenProbes", "Probes", UNBOUNDED],
     ["openShare", "Open fraction", FRACTION],

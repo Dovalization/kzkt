@@ -85,7 +85,7 @@ const getLowestSchemaLine = (document: {
   const isUsingAnAdditionOfSeven = Object.values(document.edges).some(
     ({ circuitBreaker }) =>
       circuitBreaker !== undefined &&
-      (circuitBreaker.errorThreshold === undefined || circuitBreaker.openMs === undefined),
+      (circuitBreaker.errorRateThreshold === undefined || circuitBreaker.openMs === undefined),
   );
   if (isUsingAnAdditionOfSeven) return "sdc/design@7";
 
@@ -275,7 +275,9 @@ const buildRetryValue = (retry: RetryPolicy): RetryPolicy => ({
 const buildBreakerValue = (
   breaker: NonNullable<Edge["circuitBreaker"]>,
 ): Edge["circuitBreaker"] => ({
-  ...(breaker.errorThreshold === undefined ? {} : { errorThreshold: breaker.errorThreshold }),
+  ...(breaker.errorRateThreshold === undefined
+    ? {}
+    : { errorRateThreshold: breaker.errorRateThreshold }),
   ...(breaker.openMs === undefined ? {} : { openMs: breaker.openMs }),
   ...(breaker.halfOpenProbes === undefined ? {} : { halfOpenProbes: breaker.halfOpenProbes }),
   ...(breaker.openShare === undefined ? {} : { openShare: breaker.openShare }),

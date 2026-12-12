@@ -441,8 +441,8 @@ describe("the version a document declares", () => {
       }).schema;
 
     expect(breakerWith({ openShare: 0.2 })).toBe("sdc/design@7");
-    expect(breakerWith({ errorThreshold: 0.5, openShare: 0.2 })).toBe("sdc/design@7");
-    expect(breakerWith({ errorThreshold: 0.5, openMs: 5000 })).toBe("sdc/design@2");
+    expect(breakerWith({ errorRateThreshold: 0.5, openShare: 0.2 })).toBe("sdc/design@7");
+    expect(breakerWith({ errorRateThreshold: 0.5, openMs: 5000 })).toBe("sdc/design@2");
   });
 
   it("takes @6 when a node holds an observed figure", () => {

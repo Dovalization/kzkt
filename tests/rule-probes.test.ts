@@ -220,7 +220,7 @@ const R_PROBES: RuleProbe[] = [
     ruleId: "breaker.would-be-tripping",
     fires: saturatingPair({
       timeoutMs: 10,
-      circuitBreaker: { errorThreshold: 0.5, openMs: 30_000 },
+      circuitBreaker: { errorRateThreshold: 0.5, openMs: 30_000 },
     }),
     nearMiss: saturatingPair({ timeoutMs: 10 }),
     nearMissLabel: "the same, with no breaker",

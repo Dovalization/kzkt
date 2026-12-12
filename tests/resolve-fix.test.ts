@@ -448,7 +448,7 @@ describe("resolveFix", () => {
     expect(findingsAt(rule, repaired, 15)).toEqual([]);
   });
 
-  const BREAKER = { errorThreshold: 0.5, openMs: 5000 };
+  const BREAKER = { errorRateThreshold: 0.5, openMs: 5000 };
 
   it("breaker.would-be-tripping: bumps replicas alone, no downstream dependency", () => {
     const rule = ruleFor("breaker.would-be-tripping");

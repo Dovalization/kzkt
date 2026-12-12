@@ -188,7 +188,7 @@ export const Edge = z.object({
    */
   circuitBreaker: z
     .object({
-      errorThreshold: z.number().optional(),
+      errorRateThreshold: z.number().optional(),
       openMs: z.number().optional(),
       halfOpenProbes: z.number().optional(),
       /**

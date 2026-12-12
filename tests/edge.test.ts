@@ -331,7 +331,7 @@ describe("attenuateResidual", () => {
 });
 
 describe("edgeContribution with a declared breaker", () => {
-  const CIRCUIT_BREAKER = { errorThreshold: 0.5, openMs: 5000 };
+  const CIRCUIT_BREAKER = { errorRateThreshold: 0.5, openMs: 5000 };
 
   it("is unaffected when the breaker declares no open fraction", () => {
     const withBreaker = getEdgeBaseRps(
@@ -711,7 +711,7 @@ describe("getEdgeWaitMs", () => {
      * scope-simulation-audit E1.
      */
     const withBreaker = edge({
-      circuitBreaker: { errorThreshold: 0.5, openMs: 5000, openShare: 0.25 },
+      circuitBreaker: { errorRateThreshold: 0.5, openMs: 5000, openShare: 0.25 },
     });
     const waitAt = (quantile: number) =>
       getEdgeWaitMs(withBreaker, "default", {
@@ -730,7 +730,7 @@ describe("getEdgeWaitMs", () => {
 
   it("pays nothing once the breaker is asserted open 100% of the time", () => {
     const alwaysOpen = edge({
-      circuitBreaker: { errorThreshold: 0.5, openMs: 5000, openShare: 1 },
+      circuitBreaker: { errorRateThreshold: 0.5, openMs: 5000, openShare: 1 },
       retry: { attempts: 3 },
     });
 
@@ -745,7 +745,7 @@ describe("getEdgeWaitMs", () => {
   });
 
   it("is unaffected when the breaker declares no open fraction", () => {
-    const declaredNoFraction = edge({ circuitBreaker: { errorThreshold: 0.5, openMs: 5000 } });
+    const declaredNoFraction = edge({ circuitBreaker: { errorRateThreshold: 0.5, openMs: 5000 } });
 
     expect(
       getEdgeWaitMs(declaredNoFraction, "default", {

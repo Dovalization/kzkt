@@ -738,14 +738,17 @@ probe("M21", "Edge settings on a call into a SQL store at 112% (9,000 reads/s in
     "breaker, openFraction 0.3",
     headline(
       overloadedStore({
-        circuitBreaker: { errorThreshold: 0.5, openMs: 30_000, openShare: 0.3 },
+        circuitBreaker: { errorRateThreshold: 0.5, openMs: 30_000, openShare: 0.3 },
       }),
       "store",
     ),
   ],
   [
     "breaker, no openFraction",
-    headline(overloadedStore({ circuitBreaker: { errorThreshold: 0.5, openMs: 30_000 } }), "store"),
+    headline(
+      overloadedStore({ circuitBreaker: { errorRateThreshold: 0.5, openMs: 30_000 } }),
+      "store",
+    ),
   ],
   ["async", headline(overloadedStore({ mode: "async" }), "store")],
   ["async, awaited", headline(overloadedStore({ mode: "async", awaited: true }), "store")],
@@ -813,7 +816,7 @@ const rows: [string, string][] = [
   ),
   ruleProbe(
     "breaker.would-be-tripping",
-    saturatingPair({ timeoutMs: 10, circuitBreaker: { errorThreshold: 0.5, openMs: 30_000 } }),
+    saturatingPair({ timeoutMs: 10, circuitBreaker: { errorRateThreshold: 0.5, openMs: 30_000 } }),
     saturatingPair({ timeoutMs: 10 }),
     "same, no breaker",
   ),

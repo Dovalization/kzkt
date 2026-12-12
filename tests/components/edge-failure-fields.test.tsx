@@ -119,11 +119,11 @@ describe("the open share of a circuit breaker (A13)", () => {
 
   it("keeps a timing that the file declares when the share is cleared", async () => {
     const user = userEvent.setup();
-    open({ circuitBreaker: { errorThreshold: 0.5, openMs: 5000, openShare: 0.2 } });
+    open({ circuitBreaker: { errorRateThreshold: 0.5, openMs: 5000, openShare: 0.2 } });
 
     await user.clear(screen.getByLabelText(/^Circuit breaker, open share/));
 
-    expect(written().circuitBreaker).toEqual({ errorThreshold: 0.5, openMs: 5000 });
+    expect(written().circuitBreaker).toEqual({ errorRateThreshold: 0.5, openMs: 5000 });
   });
 
   it("refuses a share above 1", async () => {

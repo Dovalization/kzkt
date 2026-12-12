@@ -469,7 +469,7 @@ export interface EdgeState {
  *
  * Be careful with that distinction — an earlier version of this note got it wrong and said
  * no `Edge` field declared a breaker. `Edge.circuitBreaker` has existed since Phase 0, with
- * `errorThreshold`, `openMs` and `halfOpenProbes`, and `EdgePredicate.hasCircuitBreaker`
+ * `errorRateThreshold`, `openMs` and `halfOpenProbes`, and `EdgePredicate.hasCircuitBreaker`
  * already matches on its presence. The claim came from grepping `breaker` against a field
  * spelled `circuitBreaker`.
  *

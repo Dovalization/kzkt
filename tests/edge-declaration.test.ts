@@ -86,7 +86,7 @@ describe("buildEdgeDeclarationRows", () => {
 
     const full = buildEdgeDeclarationRows(
       edge({
-        circuitBreaker: { errorThreshold: 0.5, openMs: 1000 },
+        circuitBreaker: { errorRateThreshold: 0.5, openMs: 1000 },
         fallback: "shed",
         carries: ["reads"],
       }),
@@ -104,7 +104,7 @@ describe("buildEdgeDeclarationRows", () => {
       )?.value;
 
     expect(breakerRow({ openShare: 0.2 })).toBe("open share 20%");
-    expect(breakerRow({ errorThreshold: 0.5, openMs: 1000 })).toBe("opens at 50%");
+    expect(breakerRow({ errorRateThreshold: 0.5, openMs: 1000 })).toBe("opens at 50%");
     expect(breakerRow({})).toBe("declared");
   });
 });

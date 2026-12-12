@@ -51,6 +51,7 @@ export const SDC_RENAMES: readonly SdcRenameRow[] = [
   { where: ["edges", "*", "retry", "default"], from: "budget", to: "budgetShare" },
   { where: ["edges", "*", "retry", "byRequestClass", "*"], from: "budget", to: "budgetShare" },
   { where: ["edges", "*", "circuitBreaker"], from: "openFraction", to: "openShare" },
+  { where: ["edges", "*", "circuitBreaker"], from: "errorThreshold", to: "errorRateThreshold" },
   {
     where: ["nodes", "*"],
     key: "componentId",

@@ -372,12 +372,12 @@ describe("the retry budget of an edge", () => {
 });
 
 describe("the circuit breaker of an edge", () => {
-  it("is openShare in the model and openFraction in the file", () => {
+  it("is openShare and errorRateThreshold in the model, and openFraction and errorThreshold in the file", () => {
     const file = { edges: { e1: { circuitBreaker: { errorThreshold: 0.5, openFraction: 0.2 } } } };
     const model = readSdcNames(file);
 
     expect(model).toEqual({
-      edges: { e1: { circuitBreaker: { errorThreshold: 0.5, openShare: 0.2 } } },
+      edges: { e1: { circuitBreaker: { errorRateThreshold: 0.5, openShare: 0.2 } } },
     });
     expect(writeSdcNames(model)).toEqual(file);
   });

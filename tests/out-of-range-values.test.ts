@@ -241,19 +241,19 @@ const EDGE_FIELDS: { field: string; label: string; set: (edge: Edge, value: numb
   {
     field: "circuitBreaker.errorThreshold",
     label: "Error threshold",
-    set: (edge, value) => ({ ...edge, circuitBreaker: { errorThreshold: value } }),
+    set: (edge, value) => ({ ...edge, circuitBreaker: { errorRateThreshold: value } }),
   },
   {
     field: "circuitBreaker.openMs",
     label: "Open for",
-    set: (edge, value) => ({ ...edge, circuitBreaker: { errorThreshold: 0.5, openMs: value } }),
+    set: (edge, value) => ({ ...edge, circuitBreaker: { errorRateThreshold: 0.5, openMs: value } }),
   },
   {
     field: "circuitBreaker.halfOpenProbes",
     label: "Probes",
     set: (edge, value) => ({
       ...edge,
-      circuitBreaker: { errorThreshold: 0.5, halfOpenProbes: value },
+      circuitBreaker: { errorRateThreshold: 0.5, halfOpenProbes: value },
     }),
   },
   {
@@ -261,7 +261,7 @@ const EDGE_FIELDS: { field: string; label: string; set: (edge: Edge, value: numb
     label: "Open fraction",
     set: (edge, value) => ({
       ...edge,
-      circuitBreaker: { errorThreshold: 0.5, openShare: value },
+      circuitBreaker: { errorRateThreshold: 0.5, openShare: value },
     }),
   },
 ];
