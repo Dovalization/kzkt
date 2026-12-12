@@ -250,7 +250,7 @@ const makeStorePlain = (page: Page): Promise<number> =>
   });
 
 test.describe("local designs kept before they were encrypted", () => {
-  test("are copied as a tar archive, then encrypted, and still open", async ({ page }) => {
+  test("are backed up as a tar archive, then encrypted, and still open", async ({ page }) => {
     await emptyWorkspace(page);
     const opened = await newDesign(page, "Kept before");
     expect(await makeStorePlain(page)).toBeGreaterThan(0);
@@ -258,7 +258,7 @@ test.describe("local designs kept before they were encrypted", () => {
     // A new page, so that no page holds the seal in memory.
     const designs = await page.context().newPage();
     await designs.goto("/designs");
-    const offer = designs.getByRole("button", { name: "Download a copy and encrypt" });
+    const offer = designs.getByRole("button", { name: "Download a backup and encrypt" });
     const downloading = designs.waitForEvent("download");
     await offer.click();
     const download = await downloading;

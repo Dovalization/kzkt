@@ -82,7 +82,7 @@ export function EncryptLocalDesigns({ store }: EncryptLocalDesignsProps) {
   }
 
   const isEncrypting = step.kind === "encrypting";
-  const label = isEncrypting ? "Encrypting…" : "Download a copy and encrypt";
+  const label = isEncrypting ? "Encrypting…" : "Download a backup and encrypt";
   const handleClick = () => {
     void handleBackUpAndEncrypt();
   };
@@ -97,7 +97,7 @@ export function EncryptLocalDesigns({ store }: EncryptLocalDesignsProps) {
       </h2>
       <p className="mt-2 text-muted-foreground">
         Your local designs in this browser are from before they were encrypted. First download a
-        copy: one tar archive, with a folder for each repository and its history. Then this browser
+        backup: one file, with a folder for each repository and its history. Then this browser
         encrypts them, and it needs this account&rsquo;s sign-in to read them.
       </p>
       <Button className="mt-4" disabled={isEncrypting} onClick={handleClick}>

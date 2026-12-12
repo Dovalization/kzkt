@@ -35,7 +35,7 @@ describe("the encryption of local designs kept before ADR-047", () => {
     await createPlainFile("offered");
     render(<EncryptLocalDesigns store={storeOf("offered")} />);
 
-    const button = await screen.findByRole("button", { name: "Download a copy and encrypt" });
+    const button = await screen.findByRole("button", { name: "Download a backup and encrypt" });
     expect(await readEncryptionState("offered")).toEqual({ kind: "plain-files", count: 1 });
 
     await userEvent.click(button);
@@ -57,7 +57,7 @@ describe("the encryption of local designs kept before ADR-047", () => {
     render(<EncryptLocalDesigns store={storeOf("copy-fails")} />);
 
     await userEvent.click(
-      await screen.findByRole("button", { name: "Download a copy and encrypt" }),
+      await screen.findByRole("button", { name: "Download a backup and encrypt" }),
     );
     expect(await screen.findByRole("alert")).toHaveTextContent(/download was blocked/);
     expect(await readEncryptionState("copy-fails")).toEqual({ kind: "plain-files", count: 1 });
