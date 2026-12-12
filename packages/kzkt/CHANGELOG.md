@@ -133,6 +133,8 @@ A program that imports `kzkt/scenario/*` reads these names. No grade changes.
 A program that imports `kzkt/design/*` or `kzkt/simulation/observed` reads these names. No figure
 moves, and a design file does not change.
 
+- **A new request class is named `request-class-N`.** The board named it `segment-N`. A design
+  that holds `segment-N` ids keeps them, and the next new id is one past the highest of both.
 - **A starter design is built.** `createStarterDesign` is `buildStarterDesign`, and
   `buildScenarioSeedDesign` is `buildScenarioStarterDesign`.
 - **The two sides of a diff are `before` and `after`.** An entry of `diffDesigns` had `from` and

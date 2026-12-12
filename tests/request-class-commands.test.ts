@@ -44,12 +44,14 @@ describe("a new class copies the first class's settings on each edge", () => {
       }),
     );
 
-    expect(edgesAfter(start, copy(start, "checkout", "segment-1"))).toEqual([
+    expect(edgesAfter(start, copy(start, "checkout", "request-class-1"))).toEqual([
       edge("e", {
-        carries: ["checkout", "segment-1"],
-        fanout: { byRequestClass: { checkout: 3, status: 1, "segment-1": 3 }, default: 1 },
-        timeoutMs: { byRequestClass: { checkout: 800, "segment-1": 800 } },
-        retry: { byRequestClass: { checkout: { attempts: 2 }, "segment-1": { attempts: 2 } } },
+        carries: ["checkout", "request-class-1"],
+        fanout: { byRequestClass: { checkout: 3, status: 1, "request-class-1": 3 }, default: 1 },
+        timeoutMs: { byRequestClass: { checkout: 800, "request-class-1": 800 } },
+        retry: {
+          byRequestClass: { checkout: { attempts: 2 }, "request-class-1": { attempts: 2 } },
+        },
       }),
     ]);
   });
@@ -57,14 +59,14 @@ describe("a new class copies the first class's settings on each edge", () => {
   it("writes nothing where a value already holds for each class", () => {
     const start = design(edge("scalar", { fanout: 4, timeoutMs: 300 }), edge("open"));
 
-    expect(copy(start, "checkout", "segment-1")).toEqual([]);
+    expect(copy(start, "checkout", "request-class-1")).toEqual([]);
   });
 
   it("keeps the mark of an imported guess, because a copy states no figure", () => {
     const provenance = { fanout: { source: "assumed" as const } };
     const start = design(edge("e", { fanout: { byRequestClass: { checkout: 2 } }, provenance }));
 
-    expect(edgesAfter(start, copy(start, "checkout", "segment-1"))[0]?.provenance).toEqual(
+    expect(edgesAfter(start, copy(start, "checkout", "request-class-1"))[0]?.provenance).toEqual(
       provenance,
     );
   });
@@ -73,7 +75,7 @@ describe("a new class copies the first class's settings on each edge", () => {
     const start = design(
       edge("e", { carries: ["checkout"], fanout: { byRequestClass: { checkout: 3 } } }),
     );
-    const copied = applyCommands(start, copy(start, "checkout", "segment-1"));
+    const copied = applyCommands(start, copy(start, "checkout", "request-class-1"));
 
     expect(applyCommands(copied.design, [copied.inverse]).design).toEqual(start);
   });

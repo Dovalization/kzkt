@@ -20,6 +20,7 @@ import { nodeLabel } from "../node-label";
 import { components } from "../registry";
 import { useScenario } from "../solution-provider";
 import { useTextBuffer } from "../use-text-buffer";
+import { buildRequestClassId } from "./build-request-class-id";
 import { FieldSelect } from "./field-select";
 import { FigureSourceMenu } from "./figure-source";
 import { RequestClassKindTag } from "./request-class-kind-tag";
@@ -82,22 +83,6 @@ const KIND_OPTIONS = [
   { value: "read", label: "Read — a cache can absorb it" },
   { value: "write", label: "Write — every one reaches the store" },
 ] as const;
-
-/**
- * One past the highest `segment-N` already declared.
- *
- * Ids are minted here and never typed, so this only has to avoid colliding with
- * its own past output. A workload carrying hand-authored ids — a fixture's
- * `read` and `write` — contributes no number and is stepped over rather than
- * renamed, because renaming one is exactly what would unhook a `carries`.
- */
-const buildRequestClassId = (existing: readonly RequestClass[]): string => {
-  const numbered = existing
-    .map((each) => Number(/^segment-(\d+)$/.exec(each.id)?.[1]))
-    .filter((value) => Number.isFinite(value));
-
-  return `segment-${(Math.max(0, ...numbered) + 1).toString()}`;
-};
 
 export function WorkloadPanel() {
   const store = useDesignStore();
