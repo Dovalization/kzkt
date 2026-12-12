@@ -35,7 +35,7 @@ export interface RecentDesign {
   design: string;
 }
 
-const key = (workspaceId: string): string => `kzkt.recent.${workspaceId}`;
+const toRecentStorageKey = (workspaceId: string): string => `kzkt.recent.${workspaceId}`;
 
 /**
  * How many opens are kept.
@@ -49,7 +49,7 @@ const MAX_RECENT_DESIGNS = 40;
 
 const read = (workspaceId: string): Opened[] => {
   try {
-    const raw = localStorage.getItem(key(workspaceId));
+    const raw = localStorage.getItem(toRecentStorageKey(workspaceId));
     if (raw === null) return [];
 
     const parsed: unknown = JSON.parse(raw);
@@ -89,7 +89,7 @@ export const writeRecentDesign = (
 
   try {
     localStorage.setItem(
-      key(workspaceId),
+      toRecentStorageKey(workspaceId),
       JSON.stringify(
         [{ repositoryId, design, openedAtMs }, ...without].slice(0, MAX_RECENT_DESIGNS),
       ),
@@ -125,7 +125,7 @@ export const readRecentDesigns = (workspaceId: string, maxCount: number): Recent
 export const removeRecentDesigns = (workspaceId: string, repositoryId: string): void => {
   try {
     localStorage.setItem(
-      key(workspaceId),
+      toRecentStorageKey(workspaceId),
       JSON.stringify(read(workspaceId).filter((entry) => entry.repositoryId !== repositoryId)),
     );
   } catch {
@@ -157,7 +157,7 @@ export const renameRecent = (
     .map((entry) => (isOpenOf(entry, from) ? { ...entry, design: to } : entry));
 
   try {
-    localStorage.setItem(key(workspaceId), JSON.stringify(renamed));
+    localStorage.setItem(toRecentStorageKey(workspaceId), JSON.stringify(renamed));
   } catch {
     return;
   }

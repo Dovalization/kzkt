@@ -964,12 +964,6 @@
     "src/workspace/storage/bundle.ts": {
       "reachableObjects": 1
     },
-    "src/workspace/storage/last-branch.ts": {
-      "key": 1
-    },
-    "src/workspace/storage/recent.ts": {
-      "key": 1
-    },
     "src/workspace/storage/remote.ts": {
       "webHttp": 1
     },

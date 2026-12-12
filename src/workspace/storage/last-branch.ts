@@ -45,7 +45,7 @@ export interface BranchKey {
   designPath: string;
 }
 
-const key = ({ workspaceId, repositoryId, designPath }: BranchKey): string =>
+const toBranchStorageKey = ({ workspaceId, repositoryId, designPath }: BranchKey): string =>
   `kzkt.branch.${workspaceId}.${repositoryId}.${designPath}`;
 
 /**
@@ -58,7 +58,7 @@ const key = ({ workspaceId, repositoryId, designPath }: BranchKey): string =>
  */
 export const removeRememberedBranch = (branchKey: BranchKey): void => {
   try {
-    localStorage.removeItem(key(branchKey));
+    localStorage.removeItem(toBranchStorageKey(branchKey));
   } catch {
     return;
   }
@@ -71,7 +71,7 @@ export const writeRememberedBranch = (branchKey: BranchKey, branch: string): voi
    * throws too. The cost of losing it is opening on the default branch.
    */
   try {
-    localStorage.setItem(key(branchKey), branch);
+    localStorage.setItem(toBranchStorageKey(branchKey), branch);
   } catch {
     return;
   }
@@ -79,7 +79,7 @@ export const writeRememberedBranch = (branchKey: BranchKey, branch: string): voi
 
 export const readRememberedBranch = (branchKey: BranchKey): string | undefined => {
   try {
-    return localStorage.getItem(key(branchKey)) ?? undefined;
+    return localStorage.getItem(toBranchStorageKey(branchKey)) ?? undefined;
   } catch {
     return undefined;
   }
