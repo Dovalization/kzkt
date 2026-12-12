@@ -105,8 +105,8 @@ the Redis cache and the key-value store, did not move.
 
 **Utilisation is the busiest replica's.** On an unsharded store `(reads + writes × N) / (N ×
 rps)` equals `(writes + reads / N) / rps`: one box taking every write plus its share of the
-reads. `tests/node.test.ts` pins the identity. **This charged figure reaches the displayed
-utilisation and status only** — §1.4 — which is the highest-ranked defect in the audit.
+reads. `tests/node.test.ts` pins the identity. Every reader of a rate charges writes this way
+(§1.4).
 
 ### 1.3 The picture of one node
 
@@ -134,15 +134,15 @@ offered ──► servedFraction: refuse (offered − effectiveRps × shedAbove)
 
 Coherent as tiers — `c` bounds own service, `concurrency` bounds own service plus everything
 parked waiting downstream, and nothing between them queues, which is physically right — with
-two incoherences the audit records rather than resolves:
+one incoherence the audit records rather than resolves, and one split that is deliberate:
 
 - **`queueDepth` is two queues.** The drain plateau reads it as requests waiting to be served;
   the card's figure reads it as overflow beyond the thread pool. Redis's own registry note says
   it is "connections waiting to be accepted, not commands waiting to run", and the drain then
   treats it as commands.
-- **ρ is three quantities.** The status divides write-charged offered load by capacity; the
-  shedder divides uncharged offered; the walk divides uncharged served. They agree only when
-  there are no writes on a replicated unsharded store — §1.4.
+- **ρ is two quantities, on purpose.** The status and the shedder divide write-charged offered
+  load by capacity. The walk divides write-charged served load, so the queue runs on what got in.
+  The two agree where a node sheds nothing — §1.4.
 
 ### 1.4 Utilisation, and the write charge
 
