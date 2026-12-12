@@ -150,7 +150,7 @@ export interface FlowArrangement {
   moved: Map<string, Point>;
   /**
    * Waypoints for the edges the layout had to subdivide, in the same world the
-   * positions are in — so they are translated by the same offset, or an edge
+   * positions are in — so they are translated by the same shift, or an edge
    * would be routed through where its nodes used to be.
    */
   routes: Map<string, EdgeRoute>;
@@ -169,13 +169,13 @@ export interface FlowArrangement {
 const MAX_SHIFT_DISTANCE = 30 * GRID_STEP;
 
 /**
- * The nearest offset on the step's ladder at which the laid-out block crowds no card
+ * The nearest shift on the step's ladder at which the laid-out block crowds no card
  * outside the selection, or nothing when no place within the shift limit is clear. F5 in the
  * Phase 52 record: the block used to land on its old centre whatever sat there.
  */
-const findNearestClearOffset = (
+const findNearestClearShift = (
   positions: ReadonlyMap<string, Point>,
-  landedAt: (offset: Point) => Map<string, Point>,
+  landedAt: (shift: Point) => Map<string, Point>,
   step: SnapStep,
 ): Point | undefined => {
   const maxShiftSteps = Math.floor(MAX_SHIFT_DISTANCE / step);
@@ -183,11 +183,11 @@ const findNearestClearOffset = (
     { length: maxShiftSteps * 2 + 1 },
     (_, index) => (index - maxShiftSteps) * step,
   );
-  const offsets = ladder
+  const shifts = ladder
     .flatMap((x) => ladder.map((y) => ({ x, y })))
     .sort((one, other) => Math.hypot(one.x, one.y) - Math.hypot(other.x, other.y));
 
-  return offsets.find((offset) => findCrowdings(positions, landedAt(offset)).length === 0);
+  return shifts.find((shift) => findCrowdings(positions, landedAt(shift)).length === 0);
 };
 
 export function buildFlowArrangement(
@@ -220,28 +220,28 @@ export function buildFlowArrangement(
   const before = toCentre(placed.map(({ at }) => at));
   const after = toCentre(Object.values(laid.layout));
   const delta = snapPoint({ x: before.x - after.x, y: before.y - after.y }, step);
-  const landedAt = (offset: Point) =>
+  const landedAt = (shift: Point) =>
     new Map(
       Object.entries(laid.layout).map(([id, hint]) => [
         id,
-        { x: hint.x + delta.x + offset.x, y: hint.y + delta.y + offset.y },
+        { x: hint.x + delta.x + shift.x, y: hint.y + delta.y + shift.y },
       ]),
     );
-  const clear = findNearestClearOffset(positions, landedAt, step);
+  const clear = findNearestClearShift(positions, landedAt, step);
   if (!clear) return { moved: new Map(), routes: new Map(), refused: true };
 
-  const shift = (point: Point): Point => ({
+  const shiftPoint = (point: Point): Point => ({
     x: point.x + delta.x + clear.x,
     y: point.y + delta.y + clear.y,
   });
 
   return {
     refused: false,
-    moved: new Map(Object.entries(laid.layout).map(([id, hint]) => [id, shift(hint)])),
+    moved: new Map(Object.entries(laid.layout).map(([id, hint]) => [id, shiftPoint(hint)])),
     routes: new Map(
       Object.entries(laid.routes).map(([id, route]) => [
         id,
-        { ...route, ...(route.waypoints ? { waypoints: route.waypoints.map(shift) } : {}) },
+        { ...route, ...(route.waypoints ? { waypoints: route.waypoints.map(shiftPoint) } : {}) },
       ]),
     ),
   };
