@@ -1,3 +1,5 @@
+import { expect } from "storybook/test";
+
 import { ScenarioPanel } from "@/components/canvas/scenario-panel";
 
 import { canvasHarness, designScene, FIXTURE_SCENARIO_TITLE, scenarioScene } from "./harness";
@@ -28,9 +30,14 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Collapsed, which is how it sits over the board until you ask. */
+/** Collapsed, which is how it sits over the board until you ask. A long title wraps rather than cuts. */
 export const Collapsed: Story = {
   decorators: [canvasHarness({ scene: scenarioScene(), className: "relative h-[560px]" })],
+  play: async ({ canvas }) => {
+    const title = await canvas.findByText(FIXTURE_SCENARIO_TITLE);
+
+    await expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth);
+  },
 };
 
 /** Open, with every objective graded against the seeded design. */

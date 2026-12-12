@@ -123,7 +123,7 @@ export function ScenarioPanel() {
           )}
         />
         <Target aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{scenario.title}</span>
+        <span className="min-w-0 flex-1 text-sm leading-snug font-medium">{scenario.title}</span>
         {gradable > 0 && (
           <span
             className={cn(
