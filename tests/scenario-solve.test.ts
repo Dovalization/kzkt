@@ -545,7 +545,7 @@ describe("the region scenario's starter", () => {
 });
 
 describe("every starter the corpus ships", () => {
-  it("settles at each position the traffic slider takes", () => {
+  it("converges at each position the traffic slider takes", () => {
     // The headroom ladder solves nine rungs, and a user can drag the slider to
     // any of these. A starter lost its steady state at 10× and at 12.25× in a
     // prototype that every rung passed.

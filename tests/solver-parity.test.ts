@@ -963,7 +963,7 @@ describe("solver parity — a cache in front of the store", () => {
  * a three-hop ring goes from 280.6ms to 509.5ms.
  */
 describe("solver parity — the capped cycle", () => {
-  it("settles its load, and reports its wait as unbounded", () => {
+  it("converges on its load, and reports its wait as unbounded", () => {
     const loop: Design = {
       ...chain(),
       edges: [

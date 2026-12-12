@@ -134,7 +134,7 @@ describe("designs at three times the corpus's size", () => {
     });
   });
 
-  it("settles at rest, and all three are meant to be at rest now", () => {
+  it("converges at rest, and all three are meant to be at rest now", () => {
     // All three were sized against the ladder rather than guessed. `telemetry`
     // used to be excluded here — its consumers were undersized by 5x, because a
     // stream fans the FULL rate to every consumer group and each needs a fleet
@@ -162,7 +162,7 @@ describe("designs at three times the corpus's size", () => {
     });
   });
 
-  it("settles a retry with no timeout when a full pool is in front of it", () => {
+  it("converges a retry with no timeout when a full pool is in front of it", () => {
     /*
      * `commerce` retries `checkout -> payments` three times with no timeout.
      * At 16x that was a storm, and the iteration ran out. It settles now:

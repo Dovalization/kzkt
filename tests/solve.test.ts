@@ -1374,7 +1374,7 @@ describe("a cycle", () => {
     ],
   });
 
-  it("saturates both ends on LOAD, which settles", () => {
+  it("saturates both ends on LOAD, which converges", () => {
     // Each node can only serve what it can serve, so the loop is bounded by
     // capacity and load reaches a fixed point. A bad one — both ends fixed —
     // but a real answer rather than a runaway.
@@ -1411,7 +1411,7 @@ describe("a cycle", () => {
     expect(unbounded?.subjects.map((each) => each.id).sort()).toEqual(["api", "client", "db"]);
   });
 
-  it("settles the same loop the moment one leg declares a timeout", () => {
+  it("converges the same loop the moment one leg declares a timeout", () => {
     // The repair the finding names, and the evidence it is a real one rather
     // than advice: 120ms on ONE edge of the loop bounds the whole wait, the
     // iteration converges in single-digit rounds, and nothing is reported.
@@ -1562,7 +1562,7 @@ describe("a cycle", () => {
 });
 
 describe("a solve from a storm", () => {
-  it("settles on the calm answer where nothing retries", () => {
+  it("converges on the calm answer where nothing retries", () => {
     // With no retry, a node's load does not depend on what fails below it, so
     // a storm has nothing to hold it and the iteration comes down to the calm
     // answer.
@@ -2814,7 +2814,7 @@ describe("a graph deeper than the iteration budget", () => {
     ],
   };
 
-  it("settles a chain with no loop, and the load reaches its last hop", () => {
+  it("converges a chain with no loop, and the load reaches its last hop", () => {
     const result = solve(at(1, longChain(70, nothing)), components);
 
     expect(isConverged(result)).toBe(true);
