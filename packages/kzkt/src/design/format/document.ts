@@ -302,11 +302,21 @@ const buildNodeValue = (node: NodeInstance): NodeValue => ({
     : {
         observed: {
           ...(node.observed.rps === undefined ? {} : { rps: node.observed.rps }),
-          ...(node.observed.p50Ms === undefined ? {} : { p50Ms: node.observed.p50Ms }),
-          ...(node.observed.p50LowMs === undefined ? {} : { p50LowMs: node.observed.p50LowMs }),
-          ...(node.observed.p50HighMs === undefined ? {} : { p50HighMs: node.observed.p50HighMs }),
-          ...(node.observed.p99Ms === undefined ? {} : { p99Ms: node.observed.p99Ms }),
-          ...(node.observed.requests === undefined ? {} : { requests: node.observed.requests }),
+          ...(node.observed.latencyP50Ms === undefined
+            ? {}
+            : { latencyP50Ms: node.observed.latencyP50Ms }),
+          ...(node.observed.latencyP50LowMs === undefined
+            ? {}
+            : { latencyP50LowMs: node.observed.latencyP50LowMs }),
+          ...(node.observed.latencyP50HighMs === undefined
+            ? {}
+            : { latencyP50HighMs: node.observed.latencyP50HighMs }),
+          ...(node.observed.latencyP99Ms === undefined
+            ? {}
+            : { latencyP99Ms: node.observed.latencyP99Ms }),
+          ...(node.observed.requestCount === undefined
+            ? {}
+            : { requestCount: node.observed.requestCount }),
         },
       }),
   ...(node.owners === undefined ? {} : { owners: node.owners }),

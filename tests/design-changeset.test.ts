@@ -80,7 +80,7 @@ describe("toChangeset reconstructs the far side", () => {
     unsetProvenance: { op: "unsetProvenance", nodeId: "api", field: "replicaCapacityRps" },
     setAutoscale: { op: "setAutoscale", nodeId: "db", autoscale: { maxReplicas: 12 } },
     unsetAutoscale: { op: "unsetAutoscale", nodeId: "db" },
-    setObserved: { op: "setObserved", nodeId: "db", observed: { rps: 900, p50Ms: 4 } },
+    setObserved: { op: "setObserved", nodeId: "db", observed: { rps: 900, latencyP50Ms: 4 } },
     setNodeLabel: { op: "setNodeLabel", nodeId: "db", label: "Order records" },
     unsetNodeLabel: { op: "unsetNodeLabel", nodeId: "client" },
     addEdge: { op: "addEdge", edge: edge("client-db", "client", "db") },
@@ -279,7 +279,7 @@ describe("isDisjoint", () => {
 
   it("is false when both sides changed the observed figures of one node", () => {
     const mine = after({ op: "setObserved", nodeId: "db", observed: { rps: 900 } });
-    const theirs = after({ op: "setObserved", nodeId: "db", observed: { p50Ms: 4 } });
+    const theirs = after({ op: "setObserved", nodeId: "db", observed: { latencyP50Ms: 4 } });
 
     expect(isDisjoint(CHAIN, mine, theirs)).toBe(false);
   });

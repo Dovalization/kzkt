@@ -98,7 +98,7 @@ const threeDigits = (value: number): string => Number(value.toPrecision(3)).toSt
 
 describe("the observed figures of a node, in the inspector (A59)", () => {
   it("shows each observed figure in a field that a user can change", () => {
-    open(design({ rps: 100, p50Ms: 12.5, p99Ms: 95.9 }));
+    open(design({ rps: 100, latencyP50Ms: 12.5, latencyP99Ms: 95.9 }));
 
     expect(screen.getByRole("spinbutton", { name: "Observed rate" })).toHaveValue(100);
     expect(screen.getByRole("spinbutton", { name: "Observed p50" })).toHaveValue(12.5);
@@ -106,7 +106,7 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
   });
 
   it("shows the figure of the board beside each, in the same unit", () => {
-    open(design({ rps: 100, p50Ms: 12.5, p99Ms: 95.9 }));
+    open(design({ rps: 100, latencyP50Ms: 12.5, latencyP99Ms: 95.9 }));
     const { state } = written();
 
     expect(cells("Rate")[1]).toBe("100");
@@ -115,7 +115,7 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
   });
 
   it("shows the difference in percent, with its sign", () => {
-    open(design({ rps: 100, p50Ms: 10, p99Ms: 1000 }));
+    open(design({ rps: 100, latencyP50Ms: 10, latencyP99Ms: 1000 }));
     const { state } = written();
     const p50Percent = Math.round((state.latencyP50Ms / 10 - 1) * 100);
     const p99Percent = Math.round((1 - state.latencyMs / 1000) * 100);
@@ -126,7 +126,7 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
   });
 
   it("gives the multiple of the rate, and no percentage, when the board is at a different rate", () => {
-    open(design({ rps: 25, p50Ms: 10, p99Ms: 1000 }));
+    open(design({ rps: 25, latencyP50Ms: 10, latencyP99Ms: 1000 }));
 
     expect(cells("Rate")[2]).toBe("+300%");
     expect(cells("p50")[2]).toBe("at 4×");
@@ -137,7 +137,7 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
   });
 
   it("gives no latency difference when the node has no observed rate, and says why", () => {
-    open(design({ p99Ms: 1000 }));
+    open(design({ latencyP99Ms: 1000 }));
 
     expect(cells("p99")[2]).toBe("");
     expect(screen.getByText("Type the observed rate to compare the latency.")).toBeVisible();
@@ -157,7 +157,7 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
 
     await user.type(screen.getByRole("spinbutton", { name: "Observed p99" }), "95.9");
 
-    expect(written().node.observed).toEqual({ p99Ms: 95.9 });
+    expect(written().node.observed).toEqual({ latencyP99Ms: 95.9 });
 
     await user.click(screen.getByRole("button", { name: "Undo" }));
 
@@ -166,16 +166,16 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
 
   it("keeps the other figures when a user changes one", async () => {
     const user = userEvent.setup();
-    open(design({ rps: 100, p50Ms: 12.5 }));
+    open(design({ rps: 100, latencyP50Ms: 12.5 }));
 
     await user.type(screen.getByRole("spinbutton", { name: "Observed p99" }), "80");
 
-    expect(written().node.observed).toEqual({ rps: 100, p50Ms: 12.5, p99Ms: 80 });
+    expect(written().node.observed).toEqual({ rps: 100, latencyP50Ms: 12.5, latencyP99Ms: 80 });
   });
 
   it("removes a figure when a user empties its field", async () => {
     const user = userEvent.setup();
-    open(design({ rps: 100, p50Ms: 12.5 }));
+    open(design({ rps: 100, latencyP50Ms: 12.5 }));
 
     await user.clear(screen.getByRole("spinbutton", { name: "Observed p50" }));
 
@@ -187,7 +187,7 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
   });
 
   it("holds back the p50 difference for 4 requests, and says why (T3)", () => {
-    open(design({ rps: 100, p50Ms: 5.3, requests: 4 }));
+    open(design({ rps: 100, latencyP50Ms: 5.3, requestCount: 4 }));
 
     expect(cells("p50")[2]).toBe("too few");
     expect(
@@ -204,10 +204,10 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
     open(
       design({
         rps: 100,
-        p50Ms: boardP50,
-        p50LowMs: boardP50 / 2,
-        p50HighMs: boardP50 * 2,
-        requests: 18,
+        latencyP50Ms: boardP50,
+        latencyP50LowMs: boardP50 / 2,
+        latencyP50HighMs: boardP50 * 2,
+        requestCount: 18,
       }),
     );
 
@@ -227,10 +227,10 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
     open(
       design({
         rps: 100,
-        p50Ms: boardP50 * 2,
-        p50LowMs: boardP50 * 1.5,
-        p50HighMs: boardP50 * 3,
-        requests: 18,
+        latencyP50Ms: boardP50 * 2,
+        latencyP50LowMs: boardP50 * 1.5,
+        latencyP50HighMs: boardP50 * 3,
+        requestCount: 18,
       }),
     );
 
@@ -240,22 +240,30 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
 
   it("removes the count and the interval of the import when a user types the p50 (T3)", async () => {
     const user = userEvent.setup();
-    open(design({ rps: 100, p50Ms: 12.5, p50LowMs: 9, p50HighMs: 16, requests: 18 }));
+    open(
+      design({
+        rps: 100,
+        latencyP50Ms: 12.5,
+        latencyP50LowMs: 9,
+        latencyP50HighMs: 16,
+        requestCount: 18,
+      }),
+    );
 
     await user.clear(screen.getByRole("spinbutton", { name: "Observed p50" }));
     await user.type(screen.getByRole("spinbutton", { name: "Observed p50" }), "14");
 
-    expect(written().node.observed).toEqual({ rps: 100, p50Ms: 14 });
+    expect(written().node.observed).toEqual({ rps: 100, latencyP50Ms: 14 });
   });
 
   it("keeps the count and the interval when a user types the rate or the p99", async () => {
     const user = userEvent.setup();
-    const imported = { rps: 100, p50Ms: 12.5, p50LowMs: 9, p50HighMs: 16, requests: 18 };
+    const imported = { rps: 100, latencyP50Ms: 12.5, latencyP50LowMs: 9, latencyP50HighMs: 16, requests: 18 };
     open(design(imported));
 
     await user.type(screen.getByRole("spinbutton", { name: "Observed p99" }), "80");
 
-    expect(written().node.observed).toEqual({ ...imported, p99Ms: 80 });
+    expect(written().node.observed).toEqual({ ...imported, latencyP99Ms: 80 });
   });
 
   it("does not write a figure that is not above zero", async () => {

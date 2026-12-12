@@ -256,6 +256,35 @@ describe("the shard key of a node", () => {
   });
 });
 
+describe("the observed figures of a node", () => {
+  it("name the quantile and the count in the model, and keep the short names in the file", () => {
+    const file = {
+      nodes: {
+        api: {
+          observed: { rps: 90, p50Ms: 12, p50LowMs: 10, p50HighMs: 14, p99Ms: 40, requests: 300 },
+        },
+      },
+    };
+    const model = readSdcNames(file);
+
+    expect(model).toEqual({
+      nodes: {
+        api: {
+          observed: {
+            rps: 90,
+            latencyP50Ms: 12,
+            latencyP50LowMs: 10,
+            latencyP50HighMs: 14,
+            latencyP99Ms: 40,
+            requestCount: 300,
+          },
+        },
+      },
+    });
+    expect(writeSdcNames(model)).toEqual(file);
+  });
+});
+
 describe("the ids of the components", () => {
   const idRow = SDC_RENAMES.find((row) => "key" in row && row.key === "componentId");
   const fileToModel = idRow !== undefined && "values" in idRow ? idRow.values : {};

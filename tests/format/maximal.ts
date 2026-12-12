@@ -43,12 +43,12 @@ export const MAXIMAL: Design = {
       },
       // Deliberately not in declaration order, as `params` is not.
       observed: {
-        requests: 240,
-        p99Ms: 95.9,
-        p50HighMs: 13.4,
+        requestCount: 240,
+        latencyP99Ms: 95.9,
+        latencyP50HighMs: 13.4,
         rps: 8.75,
-        p50LowMs: 11.8,
-        p50Ms: 12.5,
+        latencyP50LowMs: 11.8,
+        latencyP50Ms: 12.5,
       },
       owners: ["payments", "platform"],
     },

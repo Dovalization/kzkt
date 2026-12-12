@@ -29,21 +29,25 @@ describe("setObserved", () => {
     const result = applyCommand(design(), {
       op: "setObserved",
       nodeId: "api",
-      observed: { rps: 8.75, p50Ms: 12.5, p99Ms: 95.9 },
+      observed: { rps: 8.75, latencyP50Ms: 12.5, latencyP99Ms: 95.9 },
     });
 
-    expect(nodeOf(result.design)?.observed).toEqual({ rps: 8.75, p50Ms: 12.5, p99Ms: 95.9 });
+    expect(nodeOf(result.design)?.observed).toEqual({
+      rps: 8.75,
+      latencyP50Ms: 12.5,
+      latencyP99Ms: 95.9,
+    });
   });
 
   it("replaces the set, so a figure that the command leaves out goes", () => {
-    const before = design(api({ observed: { rps: 8.75, p50Ms: 12.5, p99Ms: 95.9 } }));
+    const before = design(api({ observed: { rps: 8.75, latencyP50Ms: 12.5, latencyP99Ms: 95.9 } }));
     const result = applyCommand(before, {
       op: "setObserved",
       nodeId: "api",
-      observed: { rps: 8.75, p99Ms: 95.9 },
+      observed: { rps: 8.75, latencyP99Ms: 95.9 },
     });
 
-    expect(nodeOf(result.design)?.observed).toEqual({ rps: 8.75, p99Ms: 95.9 });
+    expect(nodeOf(result.design)?.observed).toEqual({ rps: 8.75, latencyP99Ms: 95.9 });
   });
 
   it("removes the key when no figure is left, so the node stays sparse", () => {
@@ -63,10 +67,10 @@ describe("setObserved", () => {
     const result = applyCommand(before, {
       op: "setObserved",
       nodeId: "api",
-      observed: { p50Ms: 12.5 },
+      observed: { latencyP50Ms: 12.5 },
     });
 
-    expect(nodeOf(result.design)).toEqual({ ...nodeOf(before), observed: { p50Ms: 12.5 } });
+    expect(nodeOf(result.design)).toEqual({ ...nodeOf(before), observed: { latencyP50Ms: 12.5 } });
     expect(result.design.edges).toBe(before.edges);
   });
 
@@ -75,7 +79,7 @@ describe("setObserved", () => {
     const changed = applyCommand(before, {
       op: "setObserved",
       nodeId: "api",
-      observed: { rps: 9, p50Ms: 12.5 },
+      observed: { rps: 9, latencyP50Ms: 12.5 },
     });
 
     expect(changed.inverse).toEqual({ op: "setObserved", nodeId: "api", observed: { rps: 8.75 } });

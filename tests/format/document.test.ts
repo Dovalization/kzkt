@@ -446,7 +446,9 @@ describe("the version a document declares", () => {
   });
 
   it("takes @6 when a node holds an observed figure", () => {
-    expect(toDesignDocument(nodeWith({ observed: { p99Ms: 14.4 } })).schema).toBe("sdc/design@6");
+    expect(toDesignDocument(nodeWith({ observed: { latencyP99Ms: 14.4 } })).schema).toBe(
+      "sdc/design@6",
+    );
   });
 
   it("takes @6 when a node says that the import assumed a field", () => {
@@ -502,12 +504,12 @@ describe("the observed figures of a node", () => {
         componentId: "app-server",
         replicas: 1,
         observed: {
-          requests: 18,
-          p99Ms: 14.4,
-          p50HighMs: 7.1,
+          requestCount: 18,
+          latencyP99Ms: 14.4,
+          latencyP50HighMs: 7.1,
           rps: 1.05,
-          p50LowMs: 4.2,
-          p50Ms: 5.3,
+          latencyP50LowMs: 4.2,
+          latencyP50Ms: 5.3,
         },
       },
     ],
@@ -517,38 +519,41 @@ describe("the observed figures of a node", () => {
   it("come back from a document as they went in", () => {
     expect(roundTripped(observedDesign).nodes[0]?.observed).toEqual({
       rps: 1.05,
-      p50Ms: 5.3,
-      p50LowMs: 4.2,
-      p50HighMs: 7.1,
-      p99Ms: 14.4,
-      requests: 18,
+      latencyP50Ms: 5.3,
+      latencyP50LowMs: 4.2,
+      latencyP50HighMs: 7.1,
+      latencyP99Ms: 14.4,
+      requestCount: 18,
     });
   });
 
   it("are written in declaration order, whatever order the caller used", () => {
     expect(Object.keys(toDesignDocument(observedDesign).nodes["cart"]?.observed ?? {})).toEqual([
       "rps",
-      "p50Ms",
-      "p50LowMs",
-      "p50HighMs",
-      "p99Ms",
-      "requests",
+      "latencyP50Ms",
+      "latencyP50LowMs",
+      "latencyP50HighMs",
+      "latencyP99Ms",
+      "requestCount",
     ]);
   });
 
   it("stay sparse: a figure that nobody observed is not written", () => {
     const partial: Design = {
       ...observedDesign,
-      nodes: observedDesign.nodes.map((node) => ({ ...node, observed: { p99Ms: 14.4 } })),
+      nodes: observedDesign.nodes.map((node) => ({ ...node, observed: { latencyP99Ms: 14.4 } })),
     };
 
-    expect(toDesignDocument(partial).nodes["cart"]?.observed).toEqual({ p99Ms: 14.4 });
+    expect(toDesignDocument(partial).nodes["cart"]?.observed).toEqual({ latencyP99Ms: 14.4 });
   });
 
   it("keep a design at its version when it uses none of the count and the interval", () => {
     const withoutCount: Design = {
       ...observedDesign,
-      nodes: observedDesign.nodes.map((node) => ({ ...node, observed: { rps: 1.05, p50Ms: 5.3 } })),
+      nodes: observedDesign.nodes.map((node) => ({
+        ...node,
+        observed: { rps: 1.05, latencyP50Ms: 5.3 },
+      })),
     };
 
     expect(toDesignDocument(withoutCount).schema).toBe(toDesignDocument(observedDesign).schema);

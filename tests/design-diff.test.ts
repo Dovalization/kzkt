@@ -85,26 +85,37 @@ describe("diffDesigns", () => {
   });
 
   it("reports the observed figures of a node that changed, with both sides", () => {
-    const changed = after({ op: "setObserved", nodeId: "db", observed: { rps: 900, p50Ms: 4 } });
+    const changed = after({
+      op: "setObserved",
+      nodeId: "db",
+      observed: { rps: 900, latencyP50Ms: 4 },
+    });
     const cleared = applyCommand(changed, { op: "setObserved", nodeId: "db", observed: {} }).design;
 
     expect(diffDesigns(CHAIN, changed).observedChanged).toEqual([
-      { nodeId: "db", from: undefined, to: { rps: 900, p50Ms: 4 } },
+      { nodeId: "db", from: undefined, to: { rps: 900, latencyP50Ms: 4 } },
     ]);
     expect(diffDesigns(changed, cleared).observedChanged).toEqual([
-      { nodeId: "db", from: { rps: 900, p50Ms: 4 }, to: undefined },
+      { nodeId: "db", from: { rps: 900, latencyP50Ms: 4 }, to: undefined },
     ]);
     expect(diffDesigns(changed, changed).observedChanged).toEqual([]);
   });
 
   it("reports a change in any observed figure, including the interval of the median and the request count", () => {
-    const measured = { rps: 900, p50Ms: 4, p50LowMs: 3, p50HighMs: 5, p99Ms: 40, requests: 500 };
+    const measured = {
+      rps: 900,
+      latencyP50Ms: 4,
+      latencyP50LowMs: 3,
+      latencyP50HighMs: 5,
+      latencyP99Ms: 40,
+      requestCount: 500,
+    };
     const withMeasured = after({ op: "setObserved", nodeId: "db", observed: measured });
 
     for (const [field, changedValue] of [
-      ["p50LowMs", 2],
-      ["p50HighMs", 6],
-      ["requests", 800],
+      ["latencyP50LowMs", 2],
+      ["latencyP50HighMs", 6],
+      ["requestCount", 800],
     ] as const) {
       const withChange = applyCommand(withMeasured, {
         op: "setObserved",
@@ -258,7 +269,7 @@ describe("completeness against the canonical form", () => {
     unsetProvenance: { op: "unsetProvenance", nodeId: "api", field: "replicaCapacityRps" },
     setAutoscale: { op: "setAutoscale", nodeId: "db", autoscale: { maxReplicas: 12 } },
     unsetAutoscale: { op: "unsetAutoscale", nodeId: "api" },
-    setObserved: { op: "setObserved", nodeId: "db", observed: { rps: 900, p50Ms: 4 } },
+    setObserved: { op: "setObserved", nodeId: "db", observed: { rps: 900, latencyP50Ms: 4 } },
     setNodeLabel: { op: "setNodeLabel", nodeId: "db", label: "Order records" },
     unsetNodeLabel: { op: "unsetNodeLabel", nodeId: "client" },
     addEdge: { op: "addEdge", edge: edge("client-db", "client", "db") },

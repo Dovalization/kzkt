@@ -21,7 +21,7 @@ export const RATE_AGREEMENT = 0.05;
 /** The fewest requests whose median has a 90% interval: `docs/reference/FORMAT.md` §5.3.2. */
 export const FEWEST_REQUESTS_FOR_INTERVAL = 5;
 
-export type ComparedFigure = "rps" | "p50Ms" | "p99Ms";
+export type ComparedFigure = "rps" | "latencyP50Ms" | "latencyP99Ms";
 
 export type ObservedComparison =
   /** `(board − observed) ÷ observed`. */
@@ -71,10 +71,13 @@ export const compareObserved = (
   const median = (observedMs: number, boardMs: number): ObservedComparison => {
     const comparison = compareLatency(observedMs, boardMs);
     if (comparison.kind !== "difference") return comparison;
-    if (observed.requests !== undefined && observed.requests < FEWEST_REQUESTS_FOR_INTERVAL) {
-      return { kind: "tooFewRequests", requests: observed.requests };
+    if (
+      observed.requestCount !== undefined &&
+      observed.requestCount < FEWEST_REQUESTS_FOR_INTERVAL
+    ) {
+      return { kind: "tooFewRequests", requests: observed.requestCount };
     }
-    const { p50LowMs, p50HighMs } = observed;
+    const { latencyP50LowMs: p50LowMs, latencyP50HighMs: p50HighMs } = observed;
     const isInsideInterval =
       p50LowMs !== undefined &&
       p50HighMs !== undefined &&
@@ -87,9 +90,11 @@ export const compareObserved = (
     ...(observed.rps === undefined
       ? {}
       : { rps: hasRate ? { kind: "difference", fraction: rateFraction } : { kind: "noRate" } }),
-    ...(observed.p50Ms === undefined ? {} : { p50Ms: median(observed.p50Ms, board.latencyP50Ms) }),
-    ...(observed.p99Ms === undefined
+    ...(observed.latencyP50Ms === undefined
       ? {}
-      : { p99Ms: compareLatency(observed.p99Ms, board.latencyMs) }),
+      : { latencyP50Ms: median(observed.latencyP50Ms, board.latencyP50Ms) }),
+    ...(observed.latencyP99Ms === undefined
+      ? {}
+      : { latencyP99Ms: compareLatency(observed.latencyP99Ms, board.latencyMs) }),
   };
 };

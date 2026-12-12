@@ -18,11 +18,11 @@ const board = (over: Partial<Parameters<typeof compareObserved>[1]> = {}) => ({
 
 describe("compareObserved", () => {
   it("gives the difference of each figure, as a fraction of the observed figure", () => {
-    const rows = compareObserved({ rps: 8.75, p50Ms: 12.5, p99Ms: 95.9 }, board());
+    const rows = compareObserved({ rps: 8.75, latencyP50Ms: 12.5, latencyP99Ms: 95.9 }, board());
 
     expect(rows.rps).toEqual({ kind: "difference", fraction: 0 });
-    expect(rows.p50Ms).toEqual({ kind: "difference", fraction: expect.closeTo(0.05, 5) });
-    expect(rows.p99Ms).toEqual({ kind: "difference", fraction: expect.closeTo(-0.08, 5) });
+    expect(rows.latencyP50Ms).toEqual({ kind: "difference", fraction: expect.closeTo(0.05, 5) });
+    expect(rows.latencyP99Ms).toEqual({ kind: "difference", fraction: expect.closeTo(-0.08, 5) });
   });
 
   it("gives no row for a figure that nobody observed", () => {
@@ -33,73 +33,90 @@ describe("compareObserved", () => {
   });
 
   it("gives the factor of the two rates, and no latency difference, when the rates differ", () => {
-    const rows = compareObserved({ rps: 8.75, p99Ms: 95.9 }, board({ offeredRps: 35 }));
+    const rows = compareObserved({ rps: 8.75, latencyP99Ms: 95.9 }, board({ offeredRps: 35 }));
 
     expect(rows.rps).toEqual({ kind: "difference", fraction: 3 });
-    expect(rows.p99Ms).toEqual({ kind: "otherRate", factor: 4 });
+    expect(rows.latencyP99Ms).toEqual({ kind: "otherRate", factor: 4 });
   });
 
   it("takes two rates within 5% as the same load", () => {
     const near = compareObserved(
-      { rps: 100, p99Ms: 50 },
+      { rps: 100, latencyP99Ms: 50 },
       board({ offeredRps: 104.9, latencyMs: 55 }),
     );
     const far = compareObserved(
-      { rps: 100, p99Ms: 50 },
+      { rps: 100, latencyP99Ms: 50 },
       board({ offeredRps: 105.1, latencyMs: 55 }),
     );
 
-    expect(near.p99Ms).toEqual({ kind: "difference", fraction: expect.closeTo(0.1, 5) });
-    expect(far.p99Ms).toEqual({ kind: "otherRate", factor: expect.closeTo(1.051, 5) });
+    expect(near.latencyP99Ms).toEqual({ kind: "difference", fraction: expect.closeTo(0.1, 5) });
+    expect(far.latencyP99Ms).toEqual({ kind: "otherRate", factor: expect.closeTo(1.051, 5) });
   });
 
   it("gives no latency difference when nobody observed a rate", () => {
-    const rows = compareObserved({ p50Ms: 12.5, p99Ms: 95.9 }, board());
+    const rows = compareObserved({ latencyP50Ms: 12.5, latencyP99Ms: 95.9 }, board());
 
-    expect(rows).toEqual({ p50Ms: { kind: "noRate" }, p99Ms: { kind: "noRate" } });
+    expect(rows).toEqual({ latencyP50Ms: { kind: "noRate" }, latencyP99Ms: { kind: "noRate" } });
   });
 
   it("takes an observed rate of zero as no rate", () => {
-    const rows = compareObserved({ rps: 0, p99Ms: 95.9 }, board());
+    const rows = compareObserved({ rps: 0, latencyP99Ms: 95.9 }, board());
 
     expect(rows.rps).toEqual({ kind: "noRate" });
-    expect(rows.p99Ms).toEqual({ kind: "noRate" });
+    expect(rows.latencyP99Ms).toEqual({ kind: "noRate" });
   });
 
   it("gives no difference against an observed latency of zero", () => {
-    expect(compareObserved({ rps: 8.75, p50Ms: 0 }, board()).p50Ms).toEqual({ kind: "noRate" });
+    expect(compareObserved({ rps: 8.75, latencyP50Ms: 0 }, board()).latencyP50Ms).toEqual({
+      kind: "noRate",
+    });
   });
 
   it("holds back the p50 difference when fewer than 5 requests are behind it (T3)", () => {
-    const rows = compareObserved({ rps: 8.75, p50Ms: 5.3, requests: 4 }, board());
+    const rows = compareObserved({ rps: 8.75, latencyP50Ms: 5.3, requestCount: 4 }, board());
 
-    expect(rows.p50Ms).toEqual({ kind: "tooFewRequests", requests: 4 });
+    expect(rows.latencyP50Ms).toEqual({ kind: "tooFewRequests", requests: 4 });
   });
 
   it("holds back the p50 difference when the board's p50 is inside the interval", () => {
     const inside = compareObserved(
-      { rps: 8.75, p50Ms: 12.5, p50LowMs: 10, p50HighMs: 14, requests: 18 },
+      {
+        rps: 8.75,
+        latencyP50Ms: 12.5,
+        latencyP50LowMs: 10,
+        latencyP50HighMs: 14,
+        requestCount: 18,
+      },
       board(),
     );
     const outside = compareObserved(
-      { rps: 8.75, p50Ms: 12.5, p50LowMs: 11, p50HighMs: 13, requests: 18 },
+      {
+        rps: 8.75,
+        latencyP50Ms: 12.5,
+        latencyP50LowMs: 11,
+        latencyP50HighMs: 13,
+        requestCount: 18,
+      },
       board(),
     );
 
-    expect(inside.p50Ms).toEqual({ kind: "insideInterval" });
-    expect(outside.p50Ms).toEqual({ kind: "difference", fraction: expect.closeTo(0.05, 5) });
+    expect(inside.latencyP50Ms).toEqual({ kind: "insideInterval" });
+    expect(outside.latencyP50Ms).toEqual({ kind: "difference", fraction: expect.closeTo(0.05, 5) });
   });
 
   it("gives a typed p50, with no count, its difference as before", () => {
-    expect(compareObserved({ rps: 8.75, p50Ms: 12.5 }, board()).p50Ms).toEqual({
+    expect(compareObserved({ rps: 8.75, latencyP50Ms: 12.5 }, board()).latencyP50Ms).toEqual({
       kind: "difference",
       fraction: expect.closeTo(0.05, 5),
     });
   });
 
   it("gives the factor of the rates first, because a latency at another load is not comparable", () => {
-    const rows = compareObserved({ rps: 8.75, p50Ms: 5.3, requests: 4 }, board({ offeredRps: 35 }));
+    const rows = compareObserved(
+      { rps: 8.75, latencyP50Ms: 5.3, requestCount: 4 },
+      board({ offeredRps: 35 }),
+    );
 
-    expect(rows.p50Ms).toEqual({ kind: "otherRate", factor: 4 });
+    expect(rows.latencyP50Ms).toEqual({ kind: "otherRate", factor: 4 });
   });
 });

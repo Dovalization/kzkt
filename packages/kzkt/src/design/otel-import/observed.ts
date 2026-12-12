@@ -109,11 +109,11 @@ const toObservedMedian = (sortedDurations: readonly number[]): ObservedFigures =
   const highMs = rank === undefined ? undefined : sortedDurations[sortedDurations.length - rank];
 
   return {
-    p50Ms: toTraceFigure(p50Ms),
+    latencyP50Ms: toTraceFigure(p50Ms),
     ...(lowMs === undefined || highMs === undefined
       ? {}
-      : { p50LowMs: toTraceFigure(lowMs), p50HighMs: toTraceFigure(highMs) }),
-    requests: sortedDurations.length,
+      : { latencyP50LowMs: toTraceFigure(lowMs), latencyP50HighMs: toTraceFigure(highMs) }),
+    requestCount: sortedDurations.length,
   };
 };
 
@@ -131,7 +131,7 @@ const toObservedFigures = (
       ? {}
       : { rps: toTraceFigure(spans.length / seconds) }),
     ...toObservedMedian(durations),
-    ...(p99Ms === undefined || p99Ms <= 0 ? {} : { p99Ms: toTraceFigure(p99Ms) }),
+    ...(p99Ms === undefined || p99Ms <= 0 ? {} : { latencyP99Ms: toTraceFigure(p99Ms) }),
   };
 };
 

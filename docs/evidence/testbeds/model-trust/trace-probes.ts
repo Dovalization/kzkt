@@ -440,14 +440,19 @@ imported.design.nodes.forEach((node) => {
   const label = node.label ?? node.id;
   const asImported = stateOf(imported.design, label);
   const asShares = stateOf(shared, label);
-  if (!asImported || !asShares || observed?.rps === undefined || observed.p50Ms === undefined)
+  if (
+    !asImported ||
+    !asShares ||
+    observed?.rps === undefined ||
+    observed.latencyP50Ms === undefined
+  )
     return;
   if (Math.abs(asImported.offeredRps / observed.rps - 1) > 0.05) return;
   const cell = (boardMs: number): string => {
-    const rounded = Math.round((boardMs / (observed.p50Ms ?? 1) - 1) * 100);
+    const rounded = Math.round((boardMs / (observed.latencyP50Ms ?? 1) - 1) * 100);
     return `${pad(boardMs.toPrecision(3), 6)} (${rounded > 0 ? "+" : ""}${String(rounded)}%)`;
   };
   console.log(
-    `    ${label.padEnd(16)} ${pad(observed.p50Ms, 12)}   ${cell(asImported.latencyP50Ms).padEnd(23)}   ${cell(asShares.latencyP50Ms)}`,
+    `    ${label.padEnd(16)} ${pad(observed.latencyP50Ms, 12)}   ${cell(asImported.latencyP50Ms).padEnd(23)}   ${cell(asShares.latencyP50Ms)}`,
   );
 });

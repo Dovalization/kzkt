@@ -135,7 +135,10 @@ const observedRate = imported.state?.offeredRps ?? 0;
 export const ObservedBesideTheBoard: Story = {
   args: {
     ...imported,
-    node: { ...imported.node, observed: { rps: observedRate, p50Ms: 12.5, p99Ms: 95.9 } },
+    node: {
+      ...imported.node,
+      observed: { rps: observedRate, latencyP50Ms: 12.5, latencyP99Ms: 95.9 },
+    },
   },
   play: async ({ canvasElement }) => {
     const table = within(within(canvasElement).getByRole("table", { name: "Observed" }));
@@ -154,7 +157,10 @@ export const ObservedBesideTheBoard: Story = {
 export const ObservedFromFewRequests: Story = {
   args: {
     ...imported,
-    node: { ...imported.node, observed: { rps: observedRate, p50Ms: 12.5, requests: 4 } },
+    node: {
+      ...imported.node,
+      observed: { rps: observedRate, latencyP50Ms: 12.5, requestCount: 4 },
+    },
   },
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
@@ -203,7 +209,10 @@ export const ObservedInsideItsInterval: Story = {
 export const ObservedAtAnotherRate: Story = {
   args: {
     ...imported,
-    node: { ...imported.node, observed: { rps: observedRate / 4, p50Ms: 12.5, p99Ms: 95.9 } },
+    node: {
+      ...imported.node,
+      observed: { rps: observedRate / 4, latencyP50Ms: 12.5, latencyP99Ms: 95.9 },
+    },
   },
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);

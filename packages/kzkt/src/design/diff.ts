@@ -204,11 +204,11 @@ const isSameObserved = (
   current: ObservedFigures | undefined,
 ): boolean =>
   previous?.rps === current?.rps &&
-  previous?.p50Ms === current?.p50Ms &&
-  previous?.p50LowMs === current?.p50LowMs &&
-  previous?.p50HighMs === current?.p50HighMs &&
-  previous?.p99Ms === current?.p99Ms &&
-  previous?.requests === current?.requests;
+  previous?.latencyP50Ms === current?.latencyP50Ms &&
+  previous?.latencyP50LowMs === current?.latencyP50LowMs &&
+  previous?.latencyP50HighMs === current?.latencyP50HighMs &&
+  previous?.latencyP99Ms === current?.latencyP99Ms &&
+  previous?.requestCount === current?.requestCount;
 
 export function diffDesigns(before: Design, after: Design): DesignDiff {
   const beforeNodes = buildById(before.nodes);

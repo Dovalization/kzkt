@@ -45,7 +45,7 @@ describe("describeChanges, on the source of a figure", () => {
 
   it("names each observed figure that a node now holds", () => {
     expect(
-      linesAfter({ op: "setObserved", nodeId: "api", observed: { rps: 8.75, p99Ms: 95.9 } }),
+      linesAfter({ op: "setObserved", nodeId: "api", observed: { rps: 8.75, latencyP99Ms: 95.9 } }),
     ).toEqual(["Orders — observed 8.75 rps, p99 95.9 ms"]);
   });
 

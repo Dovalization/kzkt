@@ -28,15 +28,15 @@ interface ObservedRowProps {
 
 const ROWS = [
   { figure: "rps", name: "Rate", field: "Observed rate", unit: "rps" },
-  { figure: "p50Ms", name: "p50", field: "Observed p50", unit: "ms" },
-  { figure: "p99Ms", name: "p99", field: "Observed p99", unit: "ms" },
+  { figure: "latencyP50Ms", name: "p50", field: "Observed p50", unit: "ms" },
+  { figure: "latencyP99Ms", name: "p99", field: "Observed p99", unit: "ms" },
 ] as const;
 
 /** The count and the interval describe the requests behind the import's p50, so a typed p50 removes them. */
 const withoutRequestsOfP50 = ({
-  requests: _requests,
-  p50LowMs: _p50LowMs,
-  p50HighMs: _p50HighMs,
+  requestCount: _requests,
+  latencyP50LowMs: _p50LowMs,
+  latencyP50HighMs: _p50HighMs,
   ...figures
 }: ObservedFigures): ObservedFigures => figures;
 
@@ -59,7 +59,11 @@ const toDifferenceText = (comparison: ObservedComparison | undefined): string =>
 
 /** What the import's count and interval say about the observed p50, or undefined with no count. */
 const toRequestsText = (observed: ObservedFigures): string | undefined => {
-  const { requests, p50LowMs, p50HighMs } = observed;
+  const {
+    requestCount: requests,
+    latencyP50LowMs: p50LowMs,
+    latencyP50HighMs: p50HighMs,
+  } = observed;
   if (requests === undefined) return undefined;
 
   const countText = `The observed p50 comes from ${String(requests)} ${requests === 1 ? "request" : "requests"}.`;
@@ -82,7 +86,7 @@ export function ObservedSection({ node, state }: ObservedSectionProps) {
   const observed = node.observed ?? {};
   const comparisons = state ? compareObserved(observed, state) : {};
   const boardFigures = state
-    ? { rps: state.offeredRps, p50Ms: state.latencyP50Ms, p99Ms: state.latencyMs }
+    ? { rps: state.offeredRps, latencyP50Ms: state.latencyP50Ms, latencyP99Ms: state.latencyMs }
     : undefined;
   const rows = ROWS.map((row) => ({
     row,
@@ -90,16 +94,17 @@ export function ObservedSection({ node, state }: ObservedSectionProps) {
     comparison: comparisons[row.figure],
   }));
 
-  const otherRate = [comparisons.p50Ms, comparisons.p99Ms].find(
+  const otherRate = [comparisons.latencyP50Ms, comparisons.latencyP99Ms].find(
     (comparison) => comparison?.kind === "otherRate",
   );
   const otherRateFactor =
     otherRate?.kind === "otherRate" ? toFactorText(otherRate.factor) : undefined;
   const hasLatencyOnly =
-    observed.rps === undefined && (observed.p50Ms !== undefined || observed.p99Ms !== undefined);
+    observed.rps === undefined &&
+    (observed.latencyP50Ms !== undefined || observed.latencyP99Ms !== undefined);
   const hasFigure = Object.keys(observed).length > 0;
   const requestsText = toRequestsText(observed);
-  const isInsideInterval = comparisons.p50Ms?.kind === "insideInterval";
+  const isInsideInterval = comparisons.latencyP50Ms?.kind === "insideInterval";
 
   return (
     <section className="flex flex-col gap-2 p-4">
@@ -172,7 +177,7 @@ function ObservedRow({ nodeId, observed, row, boardFigure, comparison }: Observe
     if (next === value) return;
 
     const { [row.figure]: _replaced, ...rest } = observed;
-    const others = row.figure === "p50Ms" ? withoutRequestsOfP50(rest) : rest;
+    const others = row.figure === "latencyP50Ms" ? withoutRequestsOfP50(rest) : rest;
     store.getState().dispatch(
       {
         op: "setObserved",

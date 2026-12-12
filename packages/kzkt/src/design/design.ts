@@ -28,13 +28,13 @@ export type LayoutHint = z.infer<typeof LayoutHint>;
  */
 export const ObservedFigures = z.object({
   rps: z.number().optional(),
-  p50Ms: z.number().optional(),
-  /** The 90% interval of the median of the `requests`, as `docs/reference/FORMAT.md` §5.3.2 defines it. */
-  p50LowMs: z.number().optional(),
-  p50HighMs: z.number().optional(),
-  p99Ms: z.number().optional(),
-  /** How many requests gave a time to `p50Ms`. */
-  requests: z.number().int().min(1).optional(),
+  latencyP50Ms: z.number().optional(),
+  /** The 90% interval of the median of the `requestCount`, as `docs/reference/FORMAT.md` §5.3.2 defines it. */
+  latencyP50LowMs: z.number().optional(),
+  latencyP50HighMs: z.number().optional(),
+  latencyP99Ms: z.number().optional(),
+  /** How many requests gave a time to `latencyP50Ms`. */
+  requestCount: z.number().int().min(1).optional(),
 });
 export type ObservedFigures = z.infer<typeof ObservedFigures>;
 

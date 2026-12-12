@@ -597,19 +597,25 @@ describe("importTraces on the traces of the OpenTelemetry demo (A56, A58)", () =
     const { observed } = imported();
     const byLabel = new Map(observed.map((timing) => [timing.label, timing]));
 
-    expect(byLabel.get("recommendation")).toMatchObject({ samples: 4, measured: { p50Ms: 2 } });
-    expect(byLabel.get("frontend")).toMatchObject({ samples: 48, measured: { p50Ms: 4.27 } });
+    expect(byLabel.get("recommendation")).toMatchObject({
+      samples: 4,
+      measured: { p50Ms: 2 },
+    });
+    expect(byLabel.get("frontend")).toMatchObject({
+      samples: 48,
+      measured: { p50Ms: 4.27 },
+    });
     expect(byLabel.get("flagd")).toMatchObject({ samples: 27, measured: { p50Ms: 0.0933 } });
   });
 
   it("writes the count behind each observed median, and the interval from 5 requests (T3)", () => {
     const { design } = imported();
 
-    expect(nodeByLabel(design, "cart")?.observed).toMatchObject({ requests: 4 });
-    expect(nodeByLabel(design, "cart")?.observed).not.toHaveProperty("p50LowMs");
-    expect(nodeByLabel(design, "product-catalog")?.observed).toMatchObject({ requests: 18 });
-    expect(nodeByLabel(design, "product-catalog")?.observed).toHaveProperty("p50LowMs");
-    expect(nodeByLabel(design, "product-catalog")?.observed).toHaveProperty("p50HighMs");
+    expect(nodeByLabel(design, "cart")?.observed).toMatchObject({ requestCount: 4 });
+    expect(nodeByLabel(design, "cart")?.observed).not.toHaveProperty("latencyP50LowMs");
+    expect(nodeByLabel(design, "product-catalog")?.observed).toMatchObject({ requestCount: 18 });
+    expect(nodeByLabel(design, "product-catalog")?.observed).toHaveProperty("latencyP50LowMs");
+    expect(nodeByLabel(design, "product-catalog")?.observed).toHaveProperty("latencyP50HighMs");
   });
 
   it("names the operation that sets the p99 of each service", () => {
@@ -688,17 +694,17 @@ describe("importTraces reads the rate and the observed figures (A59)", () => {
 
     expect(nodeByLabel(design, "gateway")?.observed).toEqual({
       rps: 1.05,
-      p50Ms: 40,
-      p50LowMs: 40,
-      p50HighMs: 40,
-      requests: 21,
+      latencyP50Ms: 40,
+      latencyP50LowMs: 40,
+      latencyP50HighMs: 40,
+      requestCount: 21,
     });
     expect(nodeByLabel(design, "orders")?.observed).toEqual({
       rps: 1.05,
-      p50Ms: 30,
-      p50LowMs: 30,
-      p50HighMs: 30,
-      requests: 21,
+      latencyP50Ms: 30,
+      latencyP50LowMs: 30,
+      latencyP50HighMs: 30,
+      requestCount: 21,
     });
   });
 
@@ -707,10 +713,10 @@ describe("importTraces reads the rate and the observed figures (A59)", () => {
 
     expect(nodeByLabel(design, "orders-db")?.observed).toEqual({
       rps: 1.05,
-      p50Ms: 20,
-      p50LowMs: 20,
-      p50HighMs: 20,
-      requests: 21,
+      latencyP50Ms: 20,
+      latencyP50LowMs: 20,
+      latencyP50HighMs: 20,
+      requestCount: 21,
     });
   });
 
@@ -757,7 +763,7 @@ describe("importTraces reads the rate and the observed figures (A59)", () => {
     });
     expect(workload?.rps).toBe(1.72);
     expect(nodeByLabel(design, "frontend-proxy")?.observed?.rps).toBe(1.72);
-    expect(nodeByLabel(design, "valkey-cart")?.observed?.p50Ms).toBeGreaterThan(0);
+    expect(nodeByLabel(design, "valkey-cart")?.observed?.latencyP50Ms).toBeGreaterThan(0);
     expect(nodeByLabel(design, "accounting")).not.toHaveProperty("observed");
   });
 

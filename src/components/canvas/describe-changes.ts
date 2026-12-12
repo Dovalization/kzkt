@@ -4,7 +4,7 @@ import type { Design, ObservedFigures } from "kzkt/design/design";
 import type { DesignDiff } from "kzkt/design/diff";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
-const observedText = ({ rps, p50Ms, p99Ms }: ObservedFigures): string =>
+const observedText = ({ rps, latencyP50Ms: p50Ms, latencyP99Ms: p99Ms }: ObservedFigures): string =>
   [
     ...(rps === undefined ? [] : [`${rps.toString()} rps`]),
     ...(p50Ms === undefined ? [] : [`p50 ${p50Ms.toString()} ms`]),

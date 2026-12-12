@@ -245,12 +245,12 @@ describe("every command's inverse round-trips", () => {
   itRoundTrips("setObserved over a node with no figures", design(), {
     op: "setObserved",
     nodeId: "api",
-    observed: { rps: 8.75, p99Ms: 95.9 },
+    observed: { rps: 8.75, latencyP99Ms: 95.9 },
   });
 
   itRoundTrips(
     "setObserved with an empty set, which removes the figures",
-    design({ nodes: [node("api", { observed: { rps: 8.75, p50Ms: 12.5 } }), node("db")] }),
+    design({ nodes: [node("api", { observed: { rps: 8.75, latencyP50Ms: 12.5 } }), node("db")] }),
     { op: "setObserved", nodeId: "api", observed: {} },
   );
 
