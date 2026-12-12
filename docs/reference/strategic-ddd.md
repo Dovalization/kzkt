@@ -19,17 +19,17 @@ Registry under `packages/kzkt/`, which was the licence boundary until ADR-041 pu
 under Apache-2.0. It stays as the engine that the CLI ships. The contexts did not change;
 their home did.
 
-| Context          | Home                           | Responsibility                                                                              |
-| ---------------- | ------------------------------ | ------------------------------------------------------------------------------------------- |
-| **Simulation**   | `packages/kzkt/src/simulation` | Closed-form propagation, the fixed point, per-segment load, derivations, rules and findings |
-| **Design**       | `packages/kzkt/src/design`     | The document: nodes, edges, commands, undo, diff, canonical form, integrity, the format     |
-| **Scenario**     | `packages/kzkt/src/scenario`   | Problems, starters, SLOs, the withholding gate, attempts                                    |
-| **Registry**     | `packages/kzkt/src/registry`   | Contributed YAML compiled to a typed module; the contributor contract                       |
-| **Board**        | `src/board`                    | The spatial model — projection, picking, geometry — and the gestures over it                |
-| **Render**       | `src/render`                   | Pixi. Draws a fully-resolved view state and nothing else                                    |
-| **Git provider** | `src/git-provider`             | GitHub and GitLab: identity, connections, and the repositories that an installation grants  |
-| **Workspace**    | `src/workspace`                | Repositories on the user's own disk: the working tree, the history, the working copy        |
-| **App frame**    | `src/components` and `src/app` | The pages, bars, panels and dialogs around the board, and the routes and Server Actions     |
+| Context          | Home                           | Responsibility                                                                                                                                          |
+| ---------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Simulation**   | `packages/kzkt/src/simulation` | Closed-form propagation, the fixed point, per-segment load, derivations, rules and findings                                                             |
+| **Design**       | `packages/kzkt/src/design`     | The document: nodes, edges, commands, undo, diff, canonical form, integrity, the format                                                                 |
+| **Scenario**     | `packages/kzkt/src/scenario`   | Problems, starters, SLOs, the withholding gate, attempts                                                                                                |
+| **Registry**     | `packages/kzkt/src/registry`   | Contributed YAML compiled to a typed module; the contributor contract                                                                                   |
+| **Board**        | `src/board`                    | The spatial model — projection, picking, geometry — and the gestures over it                                                                            |
+| **Render**       | `src/render`                   | Pixi. Draws a fully-resolved view state and nothing else                                                                                                |
+| **Git provider** | `src/git-provider`             | GitHub and GitLab: identity, connections, and the repositories that an installation grants                                                              |
+| **Workspace**    | `src/workspace`                | Repositories on the user's own disk: the working tree, the history, the working copy, the two stores of a browser and the encryption of the private one |
+| **App frame**    | `src/components` and `src/app` | The pages, bars, panels and dialogs around the board, and the routes and Server Actions                                                                 |
 
 `board/` looks like it belongs in the package and does not: it is pure and fenced, but it
 is canvas geometry, and a CLI has no camera.
@@ -60,11 +60,11 @@ the spatial _model_; Render is a different technology consuming a published lang
 
 A file belongs in one only if it passes that folder's test.
 
-| Folder         | Test                                           | Holds                                                        |
-| -------------- | ---------------------------------------------- | ------------------------------------------------------------ |
-| `shared/lib`   | Carries _this app's_ vocabulary                | `colours`, `component-icons`, `format`, `initials`, `motion` |
-| `shared/utils` | Could be lifted into another project unchanged | `result`, `cn`                                               |
-| `shared/infra` | Talks to the outside world                     | `env`, `auth`, `auth.config`, `sso`, `dev-sign-in`           |
+| Folder         | Test                                           | Holds                                                                                                  |
+| -------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `shared/lib`   | Carries _this app's_ vocabulary                | `colours`, `component-icons`, `format`, `initials`, `motion`, `version`                                |
+| `shared/utils` | Could be lifted into another project unchanged | `result`, `cn`, `local-path`                                                                           |
+| `shared/infra` | Talks to the outside world                     | `env`, `auth`, `auth.config`, `sso`, `dev-sign-in`, `account-login`, `unload-warning`, `workspace-key` |
 
 `lib` and `utils` are pure and importable from any context. `infra` is not, and the fence
 says so rather than a comment.
@@ -139,7 +139,8 @@ functions over plain data. Resisting the urge to DDD everything is part of the d
 - **Customer–supplier.** Scenario is the customer of Simulation: it pins the workload and
   grades `SolveResult`; it never computes a number. `engine/slo.ts` became `scenario/slo.ts`,
   now `scenario/objective.ts`, for exactly this reason.
-- **Shared kernel.** `kzkt/primitives` — `Unit`, `NodeStatus`, `NumericValue` and `SchemaFileBase`.
+- **Shared kernel.** `kzkt/primitives` — `Unit`, `NodeStatus`, `NumericValue`, `SchemaFileBase`,
+  `buildByRequestClass`, and `Provenance` with `ProvenanceSource`.
 - **One word, two contexts: `Repository`.** Git provider's is a remote ADDRESS —
   `{ gitProvider, host, projectPath }`, enough to ask a provider for something. Workspace's
   is a repository that EXISTS, on a disk, with objects and refs — `{ id, name, remote? }`.
