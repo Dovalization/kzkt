@@ -55,6 +55,23 @@ figure moves.
   growth has the kind `growth-per-iteration` and the field `growthPerIteration`, not
   `growth-per-round` and `growthPerRound`.
 
+### Renamed in the registry and the solver modules
+
+A program that imports `kzkt/registry/*` or `kzkt/simulation/*` reads these names. No figure moves,
+and no rule fires on more or on less.
+
+- **The registry is built, not loaded.** `loadComponentRegistry`, `loadRuleRegistry` and
+  `loadScenarioRegistry` are `buildComponentRegistry`, `buildRuleRegistry` and
+  `buildScenarioRegistry`.
+- **The functions that read a registry document parse it.** `validateComponent`, `validateRule` and
+  `validateScenario` are `parseComponent`, `parseRule` and `parseScenario`.
+- **The checks across documents assert.** `checkStarters` is `assertStarterIntegrity`, and
+  `checkSupersession` is `assertNoSupersessionCycle`.
+- **A rule says `awaited`, as a design file does.** The edge condition `onCallerBudget` is
+  `awaited`, and so is the fix field that takes an edge off its caller's wait. The timeout fix key
+  `margin` is `marginFactor`, and the fix kind `capacitySearch` is `scaleOutSearch`.
+- **`isWaitEligible` is `isAwaited`, and `DesignIndex.waitEligibleEdges` is `awaitedEdges`.**
+
 ### Rules
 
 - **The rule `solve.retry-storm` is now `retry.storm`.** The `solve.` prefix marks the findings
