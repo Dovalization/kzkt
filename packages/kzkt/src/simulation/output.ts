@@ -322,7 +322,7 @@ export interface NodeState {
    * and by then the solver has grown enough branches that the trace and
    * the computation drift apart.
    */
-  trace?: Derivation;
+  derivation?: Derivation;
   /**
    * The working behind the rate a full thread pool lets through. Present only
    * where the pool binds.
@@ -331,7 +331,7 @@ export interface NodeState {
    * and the node's latency includes it. It is not zero where the ceiling sits
    * on the step of a node it calls, and it names `waitedOnEdgeId`.
    */
-  ceilingTrace?: Derivation;
+  ceilingDerivation?: Derivation;
   /**
    * The call that holds the most of a full pool's threads: the largest rate
    * times mean wait among the edges that hold it. Present only where the pool

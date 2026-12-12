@@ -560,8 +560,8 @@ export const toNodeState = (
               : 1,
         }
       : {}),
-    trace: deriveUtilisation(settled, contributors),
-    ...(ceiling ? { ceilingTrace: derivePoolCeiling(ceiling) } : {}),
+    derivation: deriveUtilisation(settled, contributors),
+    ...(ceiling ? { ceilingDerivation: derivePoolCeiling(ceiling) } : {}),
     ...(ceiling?.waitedOnEdgeId === undefined ? {} : { waitedOnEdgeId: ceiling.waitedOnEdgeId }),
   };
 };

@@ -391,7 +391,7 @@ describe("the checkout scenario's starter", () => {
     // and the pool-wait row gave.
     const { result } = solveStarter("checkout.fan-out", 12);
     const orders = result.nodes.orders;
-    const poolWait = orders?.ceilingTrace?.terms.find((term) => term.label === "poolWait");
+    const poolWait = orders?.ceilingDerivation?.terms.find((term) => term.label === "poolWait");
 
     expect(orders?.status).toBe("queueing");
     expect(result.edges["orders-history"]?.holdsCallerPool).toBe(true);

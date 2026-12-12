@@ -58,10 +58,10 @@ const rows = shipped.flatMap(({ name, design, workload }) =>
     );
     return design.nodes.flatMap((node) => {
       const state = result.nodes[node.id];
-      if (!state?.ceilingTrace) return [];
+      if (!state?.ceilingDerivation) return [];
       const callerRefused = 1 - state.throughputRps / state.offeredRps;
-      const threads = term(state.ceilingTrace, "threads");
-      const meanHoldMs = term(state.ceilingTrace, "meanHold");
+      const threads = term(state.ceilingDerivation, "threads");
+      const meanHoldMs = term(state.ceilingDerivation, "meanHold");
       const fullTargets = design.edges.flatMap((edge) => {
         if (edge.from.nodeId !== node.id || edge.mode !== "sync") return [];
         const target = result.nodes[edge.to.nodeId];

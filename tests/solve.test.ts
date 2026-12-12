@@ -878,7 +878,7 @@ describe("reads and partitions", () => {
     // a term that misdescribes it.
     const bound = solve(at(8, chain({ api: 20, db: 10 })), components);
 
-    expect(bound.nodes.db?.trace?.equation).toBe(
+    expect(bound.nodes.db?.derivation?.equation).toBe(
       "utilisation = offered / (replicas × replicaCapacityRps)",
     );
   });
@@ -1302,7 +1302,7 @@ describe("a fleet that answers the traffic", () => {
 describe("derivations", () => {
   it("shows its working for every node", () => {
     const result = solve(at(8), components);
-    const trace = result.nodes.db?.trace;
+    const trace = result.nodes.db?.derivation;
     if (!trace) throw new Error("every node should carry a derivation");
 
     expect(trace.equation).toContain("utilisation");
@@ -1312,7 +1312,7 @@ describe("derivations", () => {
 
   it("names the edges that brought the load, largest first", () => {
     const result = solve(at(8), components);
-    const contributors = result.nodes.db?.trace?.contributors ?? [];
+    const contributors = result.nodes.db?.derivation?.contributors ?? [];
 
     expect(contributors[0]?.edgeId).toBe("api-db");
     expect(contributors[0]?.sharePct).toBeCloseTo(100, 6);
@@ -1609,7 +1609,7 @@ describe("the derivation of a ceiling", () => {
     workload: { ...buildDefaultWorkload("client"), rps },
   });
   const rebuilt = (node: NodeState | undefined): number => {
-    const [threads = 0, meanHold = 0, poolWait = 0] = (node?.ceilingTrace?.terms ?? []).map(
+    const [threads = 0, meanHold = 0, poolWait = 0] = (node?.ceilingDerivation?.terms ?? []).map(
       (term) => term.value,
     );
     return (threads / (meanHold + poolWait)) * 1000;
@@ -1622,7 +1622,7 @@ describe("the derivation of a ceiling", () => {
       pair({ id: "db", componentId: "sql-store", replicas: 2 }, 9000),
       components,
     );
-    const trace = result.nodes.api?.ceilingTrace;
+    const trace = result.nodes.api?.ceilingDerivation;
 
     expect(trace?.equation).toBe("ceiling = threads ÷ (meanHold + poolWait)");
     expect(trace?.terms.map((term) => term.label)).toEqual(["threads", "meanHold", "poolWait"]);
@@ -1646,7 +1646,7 @@ describe("the derivation of a ceiling", () => {
       ),
       components,
     );
-    const trace = result.nodes.api?.ceilingTrace;
+    const trace = result.nodes.api?.ceilingDerivation;
 
     expect(trace?.equation).toBe("ceiling = threads ÷ meanHold");
     expect(trace?.terms.map((term) => term.label)).toEqual(["threads", "meanHold"]);
@@ -1656,7 +1656,7 @@ describe("the derivation of a ceiling", () => {
   it("is absent where the pool has room", () => {
     const result = solve(at(1), components);
 
-    expect(result.nodes.api?.ceilingTrace).toBeUndefined();
+    expect(result.nodes.api?.ceilingDerivation).toBeUndefined();
     expect(result.edges["api-db"]?.holdsCallerPool).toBe(false);
   });
 });
@@ -2547,7 +2547,7 @@ describe("writes do not scale with read replicas", () => {
         trafficFactor: 1,
       },
       components,
-    ).nodes["db"]?.trace;
+    ).nodes["db"]?.derivation;
 
     expect(trace?.equation).toBe(
       "utilisation = (reads + writes × writeCost) / (replicas × replicaCapacityRps)",
@@ -2576,7 +2576,7 @@ describe("writes do not scale with read replicas", () => {
         trafficFactor: 1,
       },
       components,
-    ).nodes["db"]?.trace;
+    ).nodes["db"]?.derivation;
 
     expect(trace?.equation).toBe("utilisation = offered / (replicas × replicaCapacityRps)");
   });

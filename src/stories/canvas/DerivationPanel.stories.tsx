@@ -37,13 +37,13 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const traceOrThrow = (id: string, trafficFactor: number): Derivation => {
-  const trace = solveSeeded(trafficFactor).nodes[id]?.trace;
+  const trace = solveSeeded(trafficFactor).nodes[id]?.derivation;
   if (!trace) throw new Error(`the solve should carry a trace for \`${id}\``);
   return trace;
 };
 
 const ceilingTraceOrThrow = (id: string, trafficFactor: number): Derivation => {
-  const ceilingTrace = solveSeeded(trafficFactor).nodes[id]?.ceilingTrace;
+  const ceilingTrace = solveSeeded(trafficFactor).nodes[id]?.ceilingDerivation;
   if (!ceilingTrace) throw new Error(`the solve should carry a ceiling trace for \`${id}\``);
   return ceilingTrace;
 };

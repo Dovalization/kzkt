@@ -177,19 +177,19 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         </>
       )}
 
-      {state?.trace && (
+      {state?.derivation && (
         <DerivationPanel
           heading="Why"
-          derivation={state.trace}
+          derivation={state.derivation}
           component={component}
           statedParams={node.params}
         />
       )}
 
-      {state?.ceilingTrace && (
+      {state?.ceilingDerivation && (
         <DerivationPanel
           heading="Why it serves less"
-          derivation={state.ceilingTrace}
+          derivation={state.ceilingDerivation}
           component={component}
           statedParams={node.params}
         />

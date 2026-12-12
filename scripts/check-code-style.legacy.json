@@ -59,7 +59,6 @@
     },
     "packages/kzkt/src/simulation/output.ts": {
       "bySegment": 3,
-      "ceilingTrace": 1,
       "growthPerRound": 1,
       "inheritedRate": 1,
       "isSettled": 1,
@@ -68,8 +67,7 @@
       "nodeRate": 1,
       "outcome": 2,
       "queueDepth": 1,
-      "segmentId": 1,
-      "trace": 1
+      "segmentId": 1
     },
     "packages/kzkt/src/simulation/rules/context.ts": {
       "segmentKinds": 1,
