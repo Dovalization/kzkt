@@ -20,6 +20,10 @@ and names the reason for every rule the style check reports.
 - **By hand only**: `pnpm test:journeys` (Playwright against a dev server), `pnpm bench`, and the
   testbeds under `docs/evidence/testbeds/`. The story suite stays off CI on purpose:
   `docs/adr/043-the-story-suite-runs-on-the-mac.md`.
+- **After a dependency change**, check the lockfile with a frozen install. An offline install
+  that is not frozen rewrites `pnpm-lock.yaml` and drops the optional packages of other
+  platforms, and CI then fails. If an install cannot reach the network, edit the importer block
+  by hand and check it with `pnpm install --offline --frozen-lockfile`.
 
 ## 2. The tests the hook's selection cannot find
 
@@ -89,6 +93,9 @@ to it.
   copy. A copy with a symlinked `node_modules` makes Turbopack refuse to start, and a hardlinked
   one makes every request fail in `proxy.ts`, which looks like a product bug and is not.
   `src/proxy-exemptions.ts` says which routes answer without a session.
+- **A deployment needs `WORKSPACE_KEY_SECRET`**, the secret that makes the key for each
+  account's private designs. If it is lost, nobody can read those designs again. `README.md`
+  says how to set it up.
 
 ## 7. One file across two commits
 
