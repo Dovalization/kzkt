@@ -274,8 +274,8 @@ const compact = (
 
   return new Map(
     keys.map((key) => {
-      const offset = shift.get(classLeader.get(key) ?? key) ?? 0;
-      return [key, (x.get(key) ?? 0) + (Number.isFinite(offset) ? offset : 0)];
+      const delta = shift.get(classLeader.get(key) ?? key) ?? 0;
+      return [key, (x.get(key) ?? 0) + (Number.isFinite(delta) ? delta : 0)];
     }),
   );
 };

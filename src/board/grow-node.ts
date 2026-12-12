@@ -159,7 +159,7 @@ export const getLandingSpot = (
 
   // World +y is UP — `projection.ts` maps it to `centerY - …` — so the side
   // called "top" is the one with the GREATER y.
-  const offset: Point =
+  const delta: Point =
     side === "right"
       ? { x: pitch.across, y: 0 }
       : side === "left"
@@ -168,7 +168,7 @@ export const getLandingSpot = (
           ? { x: 0, y: pitch.down }
           : { x: 0, y: -pitch.down };
 
-  const lands = { x: at.x + offset.x, y: at.y + offset.y };
+  const lands = { x: at.x + delta.x, y: at.y + delta.y };
 
   /*
    * The SAME rule the palette drop is judged by (49.6), rather than a second
