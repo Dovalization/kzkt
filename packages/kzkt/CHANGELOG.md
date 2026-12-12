@@ -33,12 +33,38 @@ rule fires on says so here, because a build can go red with no change to the des
   not state one. The two other sources are `measured` and `derived`.
 - **`provenance` in `workload`.** It says what the rate rests on.
 
+### Renamed in the solve output
+
+A program that imports `kzkt/simulation/*` reads these names. The values are the same, and no
+figure moves.
+
+- **How a solve ended is `status`, not `outcome`.** Its values `settled` and `growing` are now
+  `converged` and `diverging`. `oscillating` and `unfinished` keep their names. `isSettled` is
+  `isConverged`.
+- **A node's latency fields name their quantile.** `latencyMs` is `latencyP99Ms`, and
+  `latencyBreakdownMs` is `latencyP99BreakdownMs`.
+- **The wait on calls in a latency breakdown is `callWaitMs`, not `downstreamMs`.**
+- **The queued work of a node is `backlog`, not `queueDepth`.** The registry key `queueDepth` is
+  a different thing, and it keeps its name in this version.
+- **`occupancy: { inFlight, limit }` is `inFlight: { count, limit }`.**
+- **An error breakdown has `nodeErrorRate` and `inheritedErrorRate`**, not `nodeRate` and
+  `inheritedRate`.
+- **How a figure was made is `derivation` and `ceilingDerivation`**, not `trace` and
+  `ceilingTrace`.
+- **A divergence over capacity reports `trafficIntensity`, not `utilisation`.** A divergence by
+  growth has the kind `growth-per-iteration` and the field `growthPerIteration`, not
+  `growth-per-round` and `growthPerRound`.
+
 ### Rules
 
 - **The rule `solve.retry-storm` is now `retry.storm`.** The `solve.` prefix marks the findings
   of the solver, and this finding comes from a rule. A rule id can no longer start with `solve.`.
 - **A `kzkt.config.yaml` that ignores `solve.retry-storm` stops with an error.** Change the entry
   to `retry.storm`.
+- **Two rule titles changed.** `realtime.held-connection-sync` is "Held connection that the
+  caller waits on", not "Held connection on the latency budget". `spof.single-instance-store` is
+  "One replica holding state", not "One instance holding state". The titles reach
+  `--format sarif`. No rule id changed, so a `kzkt.config.yaml` needs no change.
 
 ### The text for people
 
@@ -51,17 +77,17 @@ rule fires on says so here, because a build can go red with no change to the des
 ### `kzkt solve`
 
 - **A new command prints the figures of each design**, at the workload that the design
-  declares. For each node, it gives the status, usage, rps served, p99 and error rate. It
+  declares. For each node, it gives the status, utilisation, throughput, p99 and error rate. It
   also gives the totals of the system, p50 included.
-- **A solve that did not settle says so before the first figure.** For each node, it gives the rps that it served in the
-  last round, which shows where the load grows. Each other figure is a dash.
+- **A solve that did not converge says so before the first figure.** For each node, it gives the
+  throughput of the last iteration, which shows where the load grows. Each other figure is a dash.
 - **A line under the table names each node with a number setting that is not a registry
   default.** It counts each source: measured, stated, derived or assumed. A default is the figure
   of the registry for a generic component.
 - **The text is for people, and its layout can change between versions.** A program reads
   `kzkt check --format sarif`. There is no `--json`.
 - **The system figures come first, and the nodes follow in the order that traffic meets them.**
-  Each node has a usage bar, as on the board. A node that turned traffic away also gives the rps
+  Each node has a utilisation bar, as on the board. A node that turned traffic away also gives the rps
   that came to it.
 - **Each line fits in 80 columns.** The table shortens a long label to fit.
 - **On a terminal, the status has the colours of the board.** A pipe, a file and `NO_COLOR` give
@@ -78,7 +104,7 @@ rule fires on says so here, because a build can go red with no change to the des
 ### `kzkt diff`
 
 - **`kzkt diff` is a new command.** It says what a change did to each design, for example how p99, the error
-  rate and the rps served moved, and which node changed status. It takes a directory that holds the
+  rate and the throughput moved, and which node changed status. It takes a directory that holds the
   base version of the tree, not a git ref, so it needs no git. It never fails a build: `kzkt check`
   is the command with a verdict.
 - **A change that moves a node and no system figure now names the node.** The line said the path and stopped when no
@@ -103,7 +129,7 @@ No rule is new in 0.3.0, and no rule fires on more or on less.
 ### The solve
 
 - **`NodeState.latencyP50Ms` is new.** It is the median of the request type that sets
-  `latencyMs`. No number moves.
+  `latencyP99Ms`. No number moves.
 
 ### The commands
 
