@@ -32,11 +32,13 @@ the traffic up. You do not need an account.
 
 ```bash
 pnpm install
+cp .env.example .env.local   # then set AUTH_SECRET in .env.local
 pnpm dev
 ```
 
-Copy `.env.example` to `.env.local` and set `AUTH_SECRET`. The example sets `DEV_SIGN_IN=1`, so you
-can sign in locally as any address. There is no service to start.
+Make `.env.local` before you start the dev server. Without `AUTH_SECRET`, each page answers with
+an error. The example sets `DEV_SIGN_IN=1`, so you can sign in locally as any address. There is no
+service to start.
 
 You need a GitHub App only to sign in with GitHub or to push to a repository there. A deployment
 also needs `WORKSPACE_KEY_SECRET`, which makes the key for the private designs of each account. Keep
@@ -59,6 +61,11 @@ The engine also runs as a command line tool, `kzkt`, with no account, no credent
 | `kzkt explain [id]`         | Says what a finding means. With no id, it lists them            |
 | `kzkt fmt [paths…]`         | Writes each design in canonical form                            |
 | `kzkt version`              | Prints the versions of the engine, the registry and the rules   |
+
+In a clone of this repository, the command is `pnpm kzkt <command>`. Give `check` a path:
+`pnpm kzkt check kzkt` checks the designs in `kzkt/`, as CI does. With no path, it also reads the
+test fixtures and the testbeds, and it reports their findings. With a release file, the command is
+`node kzkt.mjs <command>`.
 
 From the first release, each version tag has a GitHub Release with a standalone `kzkt.mjs` and a
 package tarball. Nothing goes to the npm registry. In CI:

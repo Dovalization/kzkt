@@ -17,6 +17,12 @@ curl -LO https://github.com/<owner>/kzkt/releases/download/v<version>/kzkt.mjs
 node kzkt.mjs check
 ```
 
+In a clone of the KZKT repository, the command is `pnpm kzkt <command>`, and it needs no build.
+Give `check` a path there: `pnpm kzkt check kzkt` checks the designs in `kzkt/`. With no path, it
+also reads the test fixtures and the testbeds, and it reports their findings.
+
+The commands below are written as `kzkt`. Put `node kzkt.mjs` or `pnpm kzkt` in its place.
+
 ## The commands
 
 | Command                     | What it does                                                      |
