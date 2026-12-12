@@ -47,7 +47,7 @@ export function ArrangeControl() {
    */
   const nodeCount = useDesign((state) => state.design.nodes.length);
 
-  const layOut = () => {
+  const arrangeByFlow = () => {
     const { design, dispatch } = store.getState();
     const { commands } = planArrange(
       design,
@@ -74,7 +74,7 @@ export function ArrangeControl() {
               // Two nodes with nothing between them are already laid out, and
               // one cannot be.
               disabled={nodeCount < 2}
-              onClick={layOut}
+              onClick={arrangeByFlow}
             />
           }
         >
