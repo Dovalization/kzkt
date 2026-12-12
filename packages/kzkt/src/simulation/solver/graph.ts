@@ -442,7 +442,7 @@ const CALM_ROUNDS_TO_EASE = 1;
 /**
  * `after − before` per segment, over the union of both maps' keys — every
  * segment `before` names first, in its order, then any `after` introduced.
- * Key order is load-bearing: `classifyStalledOutcome` and `getDivergence` sum
+ * Key order is load-bearing: `classifyStalledStatus` and `getDivergence` sum
  * these, and a floating-point sum depends on the order of its terms.
  */
 const getRequestClassDeltas = (before: SegmentRates, after: SegmentRates): SegmentRates => {
@@ -526,7 +526,7 @@ const GROWTH_THRESHOLD_RATIO = 0.01;
  * `growing`; anything smaller is `unfinished`, a design that is basically flat
  * but has not yet crossed the (deliberately strict) relative-epsilon threshold.
  */
-export const classifyStalledOutcome = (
+export const classifyStalledStatus = (
   hasOscillated: boolean,
   offered: ReadonlyMap<string, SegmentRates>,
   previousDelta: ReadonlyMap<string, SegmentRates> | undefined,
@@ -705,7 +705,7 @@ const settle = (
   const nodeIds = [...designIndex.nodes.keys()];
 
   if (iteration >= MAX_ITERATIONS) {
-    const status = classifyStalledOutcome(
+    const status = classifyStalledStatus(
       state.hasOscillated,
       offered,
       state.previousDelta,

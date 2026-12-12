@@ -80,7 +80,7 @@ export type Divergence =
  *
  * **A predicate rather than a field, since 2026-08-25.** `SolveResult` carried a
  * `converged: boolean` beside `outcome`, and it was provably the same fact:
- * `classifyStalledOutcome` returned every status but the one now called
+ * `classifyStalledStatus` returned every status but the one now called
  * `converged` (then `"settled"`), so the only site that wrote `converged: true`
  * also wrote `outcome: "settled"`. Two
  * places to read one fact is one place for them to disagree, and this one was on

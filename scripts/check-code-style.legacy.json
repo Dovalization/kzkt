@@ -99,7 +99,6 @@
     },
     "packages/kzkt/src/simulation/solver/graph.ts": {
       "CALM_ROUNDS_TO_EASE": 1,
-      "classifyStalledOutcome": 1,
       "failureBreakdownByNodeSegment": 1,
       "failureByNodeSegment": 1,
       "hasSettled": 1,
@@ -607,7 +606,7 @@
       "getForwardedShare(isWriteSegment)": 1
     },
     "packages/kzkt/src/simulation/solver/graph.ts": {
-      "classifyStalledOutcome(hasOscillated)": 1,
+      "classifyStalledStatus(hasOscillated)": 1,
       "getNextDampingFactor(oscillating)": 1
     },
     "packages/kzkt/src/simulation/solver/node-state.ts": {

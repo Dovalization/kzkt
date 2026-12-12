@@ -1,6 +1,6 @@
 import { buildComponentRegistry } from "kzkt/registry/loader";
 import { buildDesignIndex } from "kzkt/simulation/solver/design-index";
-import { classifyStalledOutcome, getDivergence, isOscillating } from "kzkt/simulation/solver/graph";
+import { classifyStalledStatus, getDivergence, isOscillating } from "kzkt/simulation/solver/graph";
 import { describe, expect, it } from "vitest";
 
 import type { Design } from "kzkt/design/design";
@@ -17,7 +17,7 @@ const NO_WRITE_SEGMENTS: ReadonlySet<string> = new Set();
  * oscillation source is a narrow per-segment shedding interaction), so the
  * classifier is proven against synthetic input instead of a full solve.
  */
-describe("classifyStalledOutcome", () => {
+describe("classifyStalledStatus", () => {
   const nodeIds = ["a", "b"];
 
   it("reports oscillating whenever the iteration flipped, regardless of the trend", () => {
@@ -30,7 +30,7 @@ describe("classifyStalledOutcome", () => {
       ["b", new Map([["default", 0.0001]])],
     ]);
 
-    expect(classifyStalledOutcome(true, offered, previousDelta, nodeIds)).toBe("oscillating");
+    expect(classifyStalledStatus(true, offered, previousDelta, nodeIds)).toBe("oscillating");
   });
 
   it("reports growing when it never flipped and still moves by more than the threshold", () => {
@@ -44,7 +44,7 @@ describe("classifyStalledOutcome", () => {
       ["b", new Map([["default", 0]])],
     ]);
 
-    expect(classifyStalledOutcome(false, offered, previousDelta, nodeIds)).toBe("diverging");
+    expect(classifyStalledStatus(false, offered, previousDelta, nodeIds)).toBe("diverging");
   });
 
   it("reports unfinished when it never flipped and is nearly flat", () => {
@@ -58,12 +58,12 @@ describe("classifyStalledOutcome", () => {
       ["b", new Map([["default", 0]])],
     ]);
 
-    expect(classifyStalledOutcome(false, offered, previousDelta, nodeIds)).toBe("unfinished");
+    expect(classifyStalledStatus(false, offered, previousDelta, nodeIds)).toBe("unfinished");
   });
 
   it("reports unfinished rather than growing when there is no delta history at all", () => {
     const offered = new Map([["a", new Map([["default", 1000]])]]);
-    expect(classifyStalledOutcome(false, offered, undefined, ["a"])).toBe("unfinished");
+    expect(classifyStalledStatus(false, offered, undefined, ["a"])).toBe("unfinished");
   });
 });
 

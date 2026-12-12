@@ -282,7 +282,10 @@ const formatTable = (rows: readonly NodeRow[], paint: Paint): string => {
 
 // ── the report ──
 
-/** The findings about a solve that did not converge come first: a figure from an arbitrary iteration is not an answer. */
+/**
+ * The findings about a solve that did not converge come first: a figure from an
+ * arbitrary iteration is not an answer.
+ */
 const UNSETTLED_FINDINGS = new Set([
   "solve.did-not-converge",
   "solve.oscillates",
