@@ -2,7 +2,7 @@
 # numbers. This is the exact mistake Phase 0 records making by hand.
 schema: kzkt/component@1
 id: broken.unknown_archetype
-name: Broken
+title: Broken
 archetype: service
 category: compute
 summary: Ranks against an archetype that does not exist.

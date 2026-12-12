@@ -3,7 +3,7 @@
 # store that declares it.
 schema: kzkt/component@1
 id: broken.uncited_write_service_time
-name: Broken
+title: Broken
 archetype: datastore
 category: storage
 summary: Declares a write service time and cites nothing for it.

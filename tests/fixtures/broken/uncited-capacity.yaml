@@ -2,7 +2,7 @@
 # which is the whole reason the tier exists.
 schema: kzkt/component@1
 id: broken.uncited_capacity
-name: Broken
+title: Broken
 archetype: service
 category: compute
 summary: States a capacity number without citing it.

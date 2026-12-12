@@ -388,7 +388,7 @@ describe("saturation", () => {
     const shedder: ComponentDefinition = {
       schema: "kzkt/component@1",
       id: "service.shedder",
-      name: "Shedder",
+      title: "Shedder",
       archetype: "service",
       category: "compute",
       summary: "Sheds at 80% to keep its latency bounded, for testing that it does.",
@@ -433,7 +433,7 @@ describe("saturation", () => {
     const buffered: ComponentDefinition = {
       schema: "kzkt/component@1",
       id: "service.buffered",
-      name: "Buffered",
+      title: "Buffered",
       archetype: "service",
       category: "compute",
       summary: "A deep queue and no shed threshold, for testing that the queue adds no capacity.",
@@ -1323,7 +1323,7 @@ describe("a cache in front of the store", () => {
   const cache: ComponentDefinition = {
     schema: "kzkt/component@1",
     id: "cache.test",
-    name: "Cache",
+    title: "Cache",
     archetype: "cache",
     category: "storage",
     summary: "A cache, for testing that only misses reach the origin.",

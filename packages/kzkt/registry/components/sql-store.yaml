@@ -1,6 +1,6 @@
 schema: kzkt/component@1
 id: sql-store
-name: SQL Store
+title: SQL Store
 archetype: datastore
 category: storage
 summary: >-

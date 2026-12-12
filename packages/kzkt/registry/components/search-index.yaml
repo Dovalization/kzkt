@@ -1,6 +1,6 @@
 schema: kzkt/component@1
 id: search-index
-name: Search Index
+title: Search Index
 archetype: datastore
 category: storage
 summary: >-

@@ -5,7 +5,7 @@
 # what the field is defined on.
 schema: kzkt/component@1
 id: broken.param_domain_escape
-name: Broken
+title: Broken
 archetype: stream
 category: async
 summary: Declares a param whose range leaves its solver field's domain.

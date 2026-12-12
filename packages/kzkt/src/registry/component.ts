@@ -434,7 +434,7 @@ export const componentDefBase = SchemaFileBase.extend({
   schema: z.literal("kzkt/component@1"),
   /** Stable id used by designs: "nosql-store", "cache". */
   id: z.string(),
-  name: z.string(),
+  title: z.string(),
   archetype: Archetype,
   /**
    * What KIND of thing this is, which is what the board colours a crest by.
@@ -518,7 +518,7 @@ export const componentDefBase = SchemaFileBase.extend({
  */
 export const RegistrySnapshot = z.record(
   z.string(),
-  componentDefBase.pick({ id: true, name: true, archetype: true, baseline: true, params: true }),
+  componentDefBase.pick({ id: true, title: true, archetype: true, baseline: true, params: true }),
 );
 export type RegistrySnapshot = z.infer<typeof RegistrySnapshot>;
 

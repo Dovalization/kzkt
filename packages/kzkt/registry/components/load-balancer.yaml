@@ -1,6 +1,6 @@
 schema: kzkt/component@1
 id: load-balancer
-name: Load Balancer
+title: Load Balancer
 archetype: proxy
 category: traffic-edge
 summary: >-

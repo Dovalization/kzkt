@@ -1,6 +1,6 @@
 schema: kzkt/component@1
 id: client
-name: Client
+title: Client
 archetype: client
 category: traffic-edge
 summary: >-

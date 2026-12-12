@@ -46,7 +46,7 @@ export const describeChanges = (
     ...diff.replicasChanged.map(({ nodeId }) => `${nodeId}:replicas`),
     ...diff.componentsChanged.map(({ nodeId }) => `${nodeId}:componentId`),
   ]);
-  const componentName = (id: string) => components.get(id)?.name ?? id;
+  const componentName = (id: string) => components.get(id)?.title ?? id;
   const sourcesChanged = diff.provenanceChanged.filter(
     ({ nodeId, field, to }) => to !== undefined || !fieldsWithNewValue.has(`${nodeId}:${field}`),
   );

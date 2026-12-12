@@ -10,7 +10,7 @@
 # at about 25.
 schema: kzkt/component@1
 id: broken.concurrency_below_littles_law
-name: Broken
+title: Broken
 archetype: datastore
 category: storage
 summary: Declares fewer slots than its own throughput and service time require.

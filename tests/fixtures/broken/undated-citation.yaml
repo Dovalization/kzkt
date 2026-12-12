@@ -4,7 +4,7 @@
 # the honest `rule-of-thumb` it replaced.
 schema: kzkt/component@1
 id: broken.undated_citation
-name: Broken
+title: Broken
 archetype: service
 category: compute
 summary: Links a source without dating it.

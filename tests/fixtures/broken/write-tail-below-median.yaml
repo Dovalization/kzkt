@@ -2,7 +2,7 @@
 # a read tail is not. The read pair is sound here, so only the write pair fails.
 schema: kzkt/component@1
 id: broken.write_tail_below_median
-name: Broken
+title: Broken
 archetype: datastore
 category: storage
 summary: Declares a write p99 below its write p50.

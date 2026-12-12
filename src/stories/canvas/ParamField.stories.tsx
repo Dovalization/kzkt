@@ -126,7 +126,7 @@ export const FromTheCorpus: Story = {
         .filter((component) => component.params.length > 0)
         .slice(0, 3)
         .map((component) => (
-          <Section key={component.id} title={component.name} hint={component.id} stacked>
+          <Section key={component.id} title={component.title} hint={component.id} stacked>
             {component.params.map((spec) => (
               <ParamField {...args} key={spec.key} spec={spec} value={undefined} />
             ))}

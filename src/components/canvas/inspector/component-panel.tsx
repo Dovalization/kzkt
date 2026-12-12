@@ -52,7 +52,7 @@ export function ComponentPanel({ component }: ComponentPanelProps) {
   return (
     <div className="flex flex-col">
       <header className="flex flex-col gap-1 p-4">
-        <h2 className="text-base">{component.name}</h2>
+        <h2 className="text-base">{component.title}</h2>
         <p className="text-sm text-muted-foreground">{CATEGORY_LABELS[component.category]}</p>
         {productList !== undefined && (
           <p className="text-sm text-muted-foreground-subtle">Stands for {productList}</p>

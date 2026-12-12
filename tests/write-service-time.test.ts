@@ -20,7 +20,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 const store = (writeServiceTimeMs?: { p50: number; p99: number }): ComponentDefinition => ({
   schema: "kzkt/component@1",
   id: "test.store",
-  name: "Store",
+  title: "Store",
   archetype: "datastore",
   category: "storage",
   summary: "Under test",
@@ -39,7 +39,7 @@ const store = (writeServiceTimeMs?: { p50: number; p99: number }): ComponentDefi
 const client: ComponentDefinition = {
   schema: "kzkt/component@1",
   id: "test.client",
-  name: "Client",
+  title: "Client",
   archetype: "client",
   category: "traffic-edge",
   summary: "Under test",

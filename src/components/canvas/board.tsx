@@ -571,7 +571,7 @@ export function Board() {
       const nodeId = crypto.randomUUID();
       const document = designStore.getState().design;
       const split = onto ? getEdge(document, onto) : undefined;
-      const label = split ? `inserted ${component.name}` : `added ${component.name}`;
+      const label = split ? `inserted ${component.title}` : `added ${component.title}`;
       const positions = resolvePositions(document);
       const sourceNode = from ? getNode(document, from.nodeId) : undefined;
       const source = sourceNode ? components.get(sourceNode.componentId) : undefined;

@@ -5,7 +5,7 @@
 # against 7), so only the write side is wrong, and nothing else would show it.
 schema: kzkt/component@1
 id: broken.write_concurrency_below_littles_law
-name: Broken
+title: Broken
 archetype: datastore
 category: storage
 summary: Declares enough slots for its reads and too few for its writes.

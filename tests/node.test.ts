@@ -24,7 +24,7 @@ const numberParam = (key: string, affects: SolverField[]): Param => ({
 const allFields: ComponentDefinition = {
   schema: "kzkt/component@1",
   id: "test.all-fields",
-  name: "All Fields",
+  title: "All Fields",
   archetype: "service",
   category: "compute",
   summary: "A fixture exercising every SolverField mapping.",

@@ -135,7 +135,7 @@ const sourceComponent = (
 };
 
 const rowValue = (component: ComponentDefinition): string =>
-  `${component.name} ${CATEGORY_LABELS[component.category]}`;
+  `${component.title} ${CATEGORY_LABELS[component.category]}`;
 
 /**
  * The product a search found this component by, when its name did not. A row that answers
@@ -143,7 +143,7 @@ const rowValue = (component: ComponentDefinition): string =>
  */
 const matchedProduct = (component: ComponentDefinition, search: string): string | undefined => {
   const query = search.trim().toLowerCase();
-  if (query === "" || component.name.toLowerCase().includes(query)) return undefined;
+  if (query === "" || component.title.toLowerCase().includes(query)) return undefined;
   return component.products?.find((product) => product.toLowerCase().includes(query));
 };
 
@@ -356,7 +356,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
    * remember which port they pulled.
    */
   const searchPlaceholder = source
-    ? `Search to follow ${source.component.name}`
+    ? `Search to follow ${source.component.title}`
     : isScoped
       ? "Search favourites"
       : "Search components";
@@ -574,14 +574,14 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
                   // What the star says visually. A screen reader gets it here
                   // rather than from the mark, since the mark is decoration.
                   aria-label={
-                    starred.has(component.id) ? `${component.name}, favourite` : component.name
+                    starred.has(component.id) ? `${component.title}, favourite` : component.title
                   }
                   onSelect={() => {
                     carry(component);
                   }}
                 >
                   <span className="min-w-0 flex-1 truncate">
-                    {component.name}
+                    {component.title}
                     {matchedProducts.get(component.id) !== undefined && (
                       <span className="text-muted-foreground">
                         {" "}

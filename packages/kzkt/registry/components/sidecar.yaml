@@ -1,6 +1,6 @@
 schema: kzkt/component@1
 id: sidecar
-name: Service Mesh Sidecar
+title: Service Mesh Sidecar
 archetype: proxy
 category: traffic-edge
 summary: >-

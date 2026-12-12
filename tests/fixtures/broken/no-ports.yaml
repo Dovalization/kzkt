@@ -2,7 +2,7 @@
 # filter on and degrades to the full catalogue.
 schema: kzkt/component@1
 id: broken.no_ports
-name: Broken
+title: Broken
 archetype: service
 category: compute
 summary: Declares no ports at all.

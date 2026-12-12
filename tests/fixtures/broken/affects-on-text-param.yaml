@@ -3,7 +3,7 @@
 # else it is silently inert, which is the failure nobody notices.
 schema: kzkt/component@1
 id: broken.affects_on_text_param
-name: Broken
+title: Broken
 archetype: service
 category: compute
 summary: Declares affects on a text param, where it does nothing.

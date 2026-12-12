@@ -1,6 +1,6 @@
 schema: kzkt/component@1
 id: cache
-name: Cache
+title: Cache
 archetype: cache
 category: storage
 summary: >-

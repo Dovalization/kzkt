@@ -27,7 +27,7 @@ interface ComponentFieldProps {
 
 const EVERY_COMPONENT = [...components.values()];
 const CATEGORIES = [...new Set(EVERY_COMPONENT.map((each) => each.category))];
-const NAME_BY_ID = Object.fromEntries(EVERY_COMPONENT.map((each) => [each.id, each.name]));
+const NAME_BY_ID = Object.fromEntries(EVERY_COMPONENT.map((each) => [each.id, each.title]));
 
 /**
  * Which component a node is, as the control that changes it.
@@ -39,7 +39,7 @@ const NAME_BY_ID = Object.fromEntries(EVERY_COMPONENT.map((each) => [each.id, ea
 export function ComponentField({ node, component }: ComponentFieldProps) {
   const store = useDesignStore();
   const source = node.provenance?.componentId?.source;
-  const nodeName = node.label ?? component.name;
+  const nodeName = node.label ?? component.title;
 
   const change = (next: unknown): void => {
     const chosen = components.get(String(next));
@@ -47,7 +47,7 @@ export function ComponentField({ node, component }: ComponentFieldProps) {
 
     store
       .getState()
-      .dispatch(toComponentChange(node, chosen), `changed ${nodeName} to ${chosen.name}`);
+      .dispatch(toComponentChange(node, chosen), `changed ${nodeName} to ${chosen.title}`);
   };
 
   const confirm = (): void => {
@@ -82,7 +82,7 @@ export function ComponentField({ node, component }: ComponentFieldProps) {
               <SelectLabel>{CATEGORY_LABELS[category]}</SelectLabel>
               {EVERY_COMPONENT.filter((each) => each.category === category).map((each) => (
                 <SelectItem key={each.id} value={each.id}>
-                  {each.name}
+                  {each.title}
                 </SelectItem>
               ))}
             </SelectGroup>

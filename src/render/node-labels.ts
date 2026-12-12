@@ -323,7 +323,7 @@ export const renderLabels = (
  * for a node naming a component the registry does not have.
  */
 export const getNodeName = (node: Pick<RenderableNode, "id" | "name" | "component">): string =>
-  node.name ?? node.component?.name ?? node.id;
+  node.name ?? node.component?.title ?? node.id;
 
 /** Every pooled `Text`, for adding and destroying them as one set. */
 const getTexts = (labels: NodeLabels): Text[] => [

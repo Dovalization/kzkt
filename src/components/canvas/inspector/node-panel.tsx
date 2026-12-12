@@ -86,7 +86,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
   return (
     <div className="flex flex-col">
       <header className="flex flex-col gap-1 p-4">
-        <h2 className="text-base">{node.label ?? component.name}</h2>
+        <h2 className="text-base">{node.label ?? component.title}</h2>
         <p className="text-sm text-muted-foreground">{CATEGORY_LABELS[component.category]}</p>
       </header>
 
@@ -338,13 +338,13 @@ function NodeNameField({ node, component }: NodeNameFieldProps) {
       <span className="text-sm text-muted-foreground">Name</span>
       <Input
         value={text}
-        placeholder={component.name}
+        placeholder={component.title}
         onChange={(event) => {
           commit(event.target.value);
         }}
       />
       <span className="text-sm text-muted-foreground-subtle">
-        What this node is called on the board. Empty falls back to {component.name}.
+        What this node is called on the board. Empty falls back to {component.title}.
       </span>
     </label>
   );

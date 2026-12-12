@@ -27,7 +27,7 @@ export const nodeLabel = (
   const node = getNode(design, nodeId);
   if (node?.label) return node.label;
 
-  return components.get(node?.componentId ?? "")?.name ?? nodeId.slice(0, 8);
+  return components.get(node?.componentId ?? "")?.title ?? nodeId.slice(0, 8);
 };
 
 /**

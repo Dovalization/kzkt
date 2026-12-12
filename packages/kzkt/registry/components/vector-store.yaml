@@ -1,6 +1,6 @@
 schema: kzkt/component@1
 id: vector-store
-name: Vector Store
+title: Vector Store
 archetype: datastore
 category: storage
 summary: >-

@@ -2,7 +2,7 @@
 # diligence, means nothing — the failure the old test could not see.
 schema: kzkt/component@1
 id: broken.orphan_confidence
-name: Broken
+title: Broken
 archetype: service
 category: compute
 summary: Cites a capacity field it does not state.

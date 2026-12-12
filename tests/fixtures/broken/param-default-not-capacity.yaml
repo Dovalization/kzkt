@@ -2,7 +2,7 @@
 # the default, so the inspector would show 2000 while the solver used 3000.
 schema: kzkt/component@1
 id: broken.param_default_not_capacity
-name: Broken
+title: Broken
 archetype: service
 category: compute
 summary: Declares a param whose default differs from the capacity it affects.

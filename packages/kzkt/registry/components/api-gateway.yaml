@@ -1,6 +1,6 @@
 schema: kzkt/component@1
 id: api-gateway
-name: API Gateway
+title: API Gateway
 archetype: proxy
 category: traffic-edge
 summary: >-

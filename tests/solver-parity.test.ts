@@ -859,7 +859,7 @@ describe("solver parity — a cache in front of the store", () => {
   const cache: ComponentDefinition = {
     schema: "kzkt/component@1",
     id: "cache.test",
-    name: "Cache",
+    title: "Cache",
     archetype: "cache",
     category: "storage",
     summary: "A cache, for testing that only misses reach the origin.",

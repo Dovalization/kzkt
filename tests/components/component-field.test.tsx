@@ -108,7 +108,7 @@ describe("the component of a node, in the inspector (A54)", () => {
     await user.click(screen.getByRole("combobox", { name: "Component" }));
 
     const offered = (await screen.findAllByRole("option")).map((option) => option.textContent);
-    const everyName = [...components.values()].map((component) => component.name);
+    const everyName = [...components.values()].map((component) => component.title);
     expect([...offered].sort()).toEqual([...everyName].sort());
     expect(screen.getByRole("group", { name: "Storage" })).toBeInTheDocument();
   });

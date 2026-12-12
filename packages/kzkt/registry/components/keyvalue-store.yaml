@@ -1,6 +1,6 @@
 schema: kzkt/component@1
 id: keyvalue-store
-name: Key-value store
+title: Key-value store
 archetype: datastore
 category: storage
 summary: >-

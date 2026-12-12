@@ -1,6 +1,6 @@
 schema: kzkt/component@1
 id: cold-storage
-name: Cold Storage
+title: Cold Storage
 archetype: datastore
 category: storage
 summary: >-
