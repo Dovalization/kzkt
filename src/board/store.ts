@@ -182,7 +182,7 @@ export type Gesture =
    * have nowhere to put a nudge.
    */
   | {
-      kind: "node";
+      kind: "placement";
       component: string;
       at: Point;
       /**

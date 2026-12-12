@@ -427,7 +427,7 @@ export function attachKeyboardControls({
       return;
     }
 
-    if (held.kind === "node") {
+    if (held.kind === "placement") {
       if (event.key === "Escape") {
         event.preventDefault();
         interaction.getState().setGesture({ kind: "idle" });

@@ -488,7 +488,7 @@ function OrdersAt() {
 
 function HeldAt() {
   const gesture = useInteraction((state) => state.gesture);
-  const heldAt = gesture.kind === "node" ? formatPoint(gesture.at) : "";
+  const heldAt = gesture.kind === "placement" ? formatPoint(gesture.at) : "";
   return <p data-testid="held-at">{heldAt}</p>;
 }
 

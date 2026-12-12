@@ -82,7 +82,7 @@ const heldComponent = (
   gesture: Gesture,
   design: Design,
 ): { component: string; at: Point; isRefused: boolean } | undefined =>
-  gesture.kind === "node"
+  gesture.kind === "placement"
     ? {
         component: gesture.component,
         at: gesture.at,
@@ -162,7 +162,7 @@ const carriedBoard = (
  * exists to stop.
  */
 const isHoldingSomething = (gesture: Gesture): boolean =>
-  gesture.kind === "newEdge" || gesture.kind === "edgeEnd" || gesture.kind === "node";
+  gesture.kind === "newEdge" || gesture.kind === "edgeEnd" || gesture.kind === "placement";
 
 /**
  * The edge whose own line is hidden while one of its ends is being held.
@@ -175,7 +175,7 @@ const isHoldingSomething = (gesture: Gesture): boolean =>
 const heldEdgeId = (gesture: Gesture): string | undefined => {
   if (gesture.kind === "edgeEnd") return gesture.edgeId;
 
-  return gesture.kind === "node" ? gesture.from?.repoints?.edgeId : undefined;
+  return gesture.kind === "placement" ? gesture.from?.repoints?.edgeId : undefined;
 };
 
 const marqueeRect = (gesture: Gesture): ScreenRect | undefined =>
@@ -332,7 +332,7 @@ const aimingState = (
               candidateNodeId,
             ),
           }
-        : gesture.kind === "node" && gesture.from
+        : gesture.kind === "placement" && gesture.from
           ? { node: gesture.from.nodeId, side: gesture.from.side, toWorld: gesture.at }
           : undefined;
   if (!from?.toWorld) return { pending: undefined, provisional: undefined, phantom: undefined };

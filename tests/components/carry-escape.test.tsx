@@ -49,7 +49,7 @@ describe("escaping a carried card", () => {
     const before = design.getState().design;
 
     interaction.getState().setGesture({
-      kind: "node",
+      kind: "placement",
       component: "compute.app_server",
       at: { x: 96, y: 48 },
       from: undefined,

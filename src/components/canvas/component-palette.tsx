@@ -469,7 +469,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
     setMode("layout");
 
     setGesture({
-      kind: "node",
+      kind: "placement",
       component: component.id,
       at: pointedAt ?? { x: camera.focusX, y: camera.focusY },
       // The end that asked the question comes along, so positioning the node

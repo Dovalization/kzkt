@@ -150,7 +150,7 @@ export function attachViewportControls({
     // All three hold something the document does not have — see `board.tsx`,
     // which computes the same thing for the renderer under the same name.
     const isHoldingSomething =
-      gesture.kind === "newEdge" || gesture.kind === "edgeEnd" || gesture.kind === "node";
+      gesture.kind === "newEdge" || gesture.kind === "edgeEnd" || gesture.kind === "placement";
 
     /*
      * The edge being HELD draws no handles, so it offers none either.
@@ -282,7 +282,7 @@ export function attachViewportControls({
       return;
     }
 
-    if (held.kind === "node") {
+    if (held.kind === "placement") {
       event.preventDefault();
 
       const at = getWorldPointUnder(event) ?? held.at;
@@ -502,7 +502,7 @@ export function attachViewportControls({
      * to offer anyway.
      */
     const carrying = interaction.getState().gesture.kind;
-    if (carrying === "node" || carrying === "move") {
+    if (carrying === "placement" || carrying === "move") {
       event.preventDefault();
       interaction.getState().setGesture({ kind: "idle" });
       return;
@@ -562,7 +562,7 @@ export function attachViewportControls({
      * Snapped to the same ladder a dragged node snaps to, so a node you place
      * and a node you move land on coordinates that can agree.
      */
-    if (gesture.kind === "node") {
+    if (gesture.kind === "placement") {
       if (!onBoardSurface(event)) return;
 
       const at = getWorldPointUnder(event);
@@ -688,7 +688,7 @@ export function attachViewportControls({
      * made it reachable, and reachable meant a refused card was silently taken
      * out of the user's hand by the release of the very click that refused it.
      */
-    if (gesture.kind === "node") return;
+    if (gesture.kind === "placement") return;
 
     /*
      * A carried selection lands here, and a refused one stays in hand.

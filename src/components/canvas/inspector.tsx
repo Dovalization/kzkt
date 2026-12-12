@@ -48,7 +48,7 @@ export function Inspector() {
   const previewedComponent = useInteraction(
     (state) =>
       state.previewedComponent ??
-      (state.gesture.kind === "node" ? state.gesture.component : undefined),
+      (state.gesture.kind === "placement" ? state.gesture.component : undefined),
   );
   const solution = useSolution();
 

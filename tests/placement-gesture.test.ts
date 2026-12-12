@@ -358,14 +358,14 @@ describe("dismissing the palette", () => {
     // one dismissal that is not an abandonment.
     const store = pulling();
     store.getState().setGesture({
-      kind: "node",
+      kind: "placement",
       component: "storage.sql",
       at: { x: 0, y: 0 },
       from: { nodeId: "api", port: "calls", side: "right" },
     });
     store.getState().setPaletteOpen(false);
 
-    expect(store.getState().gesture).toMatchObject({ kind: "node", component: "storage.sql" });
+    expect(store.getState().gesture).toMatchObject({ kind: "placement", component: "storage.sql" });
   });
 
   it("leaves an idle board alone", () => {

@@ -148,7 +148,7 @@ describe("a line that ends", () => {
 
     end(interaction);
     interaction.getState().setGesture({
-      kind: "node",
+      kind: "placement",
       component: "compute.app_server",
       at: { x: 0, y: -400 },
       from: undefined,
