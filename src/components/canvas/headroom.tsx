@@ -459,6 +459,9 @@ function HeadroomBar({
     </>
   );
 
+  const shardsHelpFirstSentence =
+    note?.shardsHelp === undefined ? "" : splitFirstSentence(note.shardsHelp.help).first;
+
   const row =
     onSelect === undefined ? (
       <div className="flex flex-col gap-1">{content}</div>
@@ -481,7 +484,7 @@ function HeadroomBar({
           <p className="text-xs text-muted-foreground-subtle">{note.note}</p>
           {note.shardsHelp !== undefined && (
             <p className="text-xs text-muted-foreground-subtle">
-              {note.shardsHelp.label}: {splitFirstSentence(note.shardsHelp.help).first}{" "}
+              {note.shardsHelp.label}: {shardsHelpFirstSentence}{" "}
               <InfoHint subject={note.shardsHelp.label} text={note.shardsHelp.help} />
             </p>
           )}

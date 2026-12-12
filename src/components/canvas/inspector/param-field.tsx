@@ -61,6 +61,7 @@ export function ParamField({
   onSourceChange,
 }: ParamFieldProps) {
   const fieldId = useId();
+  const helpFirstSentence = splitFirstSentence(spec.help ?? "").first;
 
   // The union is narrowed by `kind`, but the lookup table cannot prove to the
   // compiler that it picked the matching renderer, so this is asserted once
@@ -97,9 +98,7 @@ export function ParamField({
       </div>
       <Field spec={spec} value={value} id={fieldId} onChange={onChange} onClear={onClear} />
       {spec.help && (
-        <span className="text-sm text-muted-foreground-subtle">
-          {splitFirstSentence(spec.help).first}
-        </span>
+        <span className="text-sm text-muted-foreground-subtle">{helpFirstSentence}</span>
       )}
     </div>
   );

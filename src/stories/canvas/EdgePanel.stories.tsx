@@ -126,7 +126,7 @@ export const BreakerAndFallback: Story = {
 
     // The breaker's help shows its first sentence, and the button beside the label holds the rest.
     await expect(
-      panel.getByText("Your estimate of how often it is open, as a fraction."),
+      panel.getByText("Your estimate of how often it is open, as a share."),
     ).toBeVisible();
     await expect(panel.queryByText(/The model cannot trip or close a breaker/)).toBeNull();
     await expect(

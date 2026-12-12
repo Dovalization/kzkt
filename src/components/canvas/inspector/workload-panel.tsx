@@ -252,6 +252,7 @@ function HeadlineRpsField({ workload, onCommit }: HeadlineRpsFieldProps) {
   const resolved = typeof workload.rps === "number" ? workload.rps : 0;
   const { text, setText } = useTextBuffer(String(resolved));
   const source = workload.provenance?.rps?.source;
+  const sliderNoteFirstSentence = splitFirstSentence(SLIDER_NOTE).first;
 
   const handleChange = (raw: string): void => {
     setText(raw);
@@ -291,9 +292,7 @@ function HeadlineRpsField({ workload, onCommit }: HeadlineRpsFieldProps) {
       {source === "assumed" && (
         <span className="text-sm text-muted-foreground-subtle">{ASSUMED_RATE_NOTE}</span>
       )}
-      <span className="text-sm text-muted-foreground-subtle">
-        {splitFirstSentence(SLIDER_NOTE).first}
-      </span>
+      <span className="text-sm text-muted-foreground-subtle">{sliderNoteFirstSentence}</span>
     </div>
   );
 }

@@ -50,6 +50,7 @@ interface SoftTierProps {
 export function ComponentPanel({ component }: ComponentPanelProps) {
   const { baseline: capacity } = component;
   const productList = component.products === undefined ? undefined : component.products.join(", ");
+  const summaryFirstSentence = splitFirstSentence(component.summary).first;
 
   return (
     <div className="flex flex-col">
@@ -66,9 +67,7 @@ export function ComponentPanel({ component }: ComponentPanelProps) {
 
       <Separator />
       <section className="p-4">
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          {splitFirstSentence(component.summary).first}
-        </p>
+        <p className="text-sm leading-relaxed text-muted-foreground">{summaryFirstSentence}</p>
       </section>
 
       {/* The "does NOT" list, which is the highest-value field per word in the

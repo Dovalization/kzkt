@@ -636,9 +636,9 @@ function FieldHeading({ label, inputId, help }: { label: string; inputId: string
 }
 
 function FieldHelp({ text }: { text: string }) {
-  return (
-    <span className="text-sm text-muted-foreground-subtle">{splitFirstSentence(text).first}</span>
-  );
+  const { first } = splitFirstSentence(text);
+
+  return <span className="text-sm text-muted-foreground-subtle">{first}</span>;
 }
 
 /**
@@ -659,7 +659,7 @@ function FieldHelp({ text }: { text: string }) {
  * that a file declares with a timing keeps it when the share is cleared.
  */
 const BREAKER_HELP =
-  "Your estimate of how often it is open, as a fraction. That share of calls fails at once and never reaches the far end. The model cannot trip or close a breaker.";
+  "Your estimate of how often it is open, as a share. That share of calls fails at once and never reaches the far end. The model cannot trip or close a breaker.";
 
 function EdgeBreakerField({ edge }: { edge: Edge }) {
   const store = useDesignStore();
