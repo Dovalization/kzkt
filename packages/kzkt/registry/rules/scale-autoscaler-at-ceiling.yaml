@@ -5,19 +5,19 @@ introducedIn: "0.2.0"
 title: Autoscaler maxed out, still saturated
 
 message: >-
-  This fleet has grown to its autoscaling ceiling and still cannot serve what
-  arrives. The traffic above the ceiling is refused.
+  This fleet has grown to its max replicas and still cannot serve what arrives.
+  The traffic above its capacity is refused.
 
 explain: >-
-  This fleet autoscales, and it has grown to its ceiling. Past the ceiling it is
-  a fixed fleet again, and it still cannot serve what arrives.
+  This fleet autoscales, and it has grown to its max replicas. At that size it
+  is a fixed fleet again, and it still cannot serve what arrives.
 
   The design says the fleet grows, so the reading looks safe when it is not.
-  The traffic above the ceiling is refused.
+  The traffic above its capacity is refused.
 
-  If your platform allows more replicas, raise the ceiling to match. If the
-  ceiling is a budget, the refused traffic is its price at this load: make each
-  replica do more, or send the fleet less.
+  If your platform allows more replicas, raise the max replicas to match. If the
+  max replicas is a budget, the refused traffic is its price at this load: make
+  each replica do more, or send the fleet less.
 
 # The partner of `scale.fixed-fleet-saturated`, which matches `autoscales:
 # false`. No archetype list here: a policy to grow is something the design

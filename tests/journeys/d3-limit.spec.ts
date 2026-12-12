@@ -44,7 +44,7 @@ const inspectorFigure = async (page: Page, row: RegExp): Promise<number> => {
 };
 
 const COST_ROW = /Cost\s+([\d.]+)\s*units/;
-const USAGE_ROW = /(?:Idle|Healthy|Pool exhausted|Saturated|Shedding|Down)\s+([\d.]+)%/;
+const USAGE_ROW = /(?:No traffic|Healthy|Pool exhausted|Saturated|Shedding|Down)\s+([\d.]+)%/;
 
 test("D3.1: the board names the nodes that give way, and the multiple of the traffic", async ({
   page,

@@ -108,7 +108,7 @@ describe("the autoscale field", () => {
     render(<Harness design={design} nodeId={node.id} />);
 
     expect(screen.getByRole("checkbox", { name: /autoscales with load/i })).toBeChecked();
-    expect(screen.getByRole("textbox", { name: /ceiling/i })).toHaveValue(
+    expect(screen.getByRole("textbox", { name: /max replicas/i })).toHaveValue(
       node.autoscale?.maxReplicas.toString() ?? "",
     );
   });
@@ -137,7 +137,7 @@ describe("the autoscale field", () => {
 
     render(<Harness design={design} nodeId={node.id} />);
 
-    const ceiling = screen.getByRole("textbox", { name: /ceiling/i });
+    const ceiling = screen.getByRole("textbox", { name: /max replicas/i });
     await user.clear(ceiling);
     // An empty box parses to nothing, so the policy must not move.
     expect(screen.getByRole("status")).toHaveTextContent(`to ${declared}`);

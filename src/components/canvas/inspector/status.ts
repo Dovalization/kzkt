@@ -12,7 +12,7 @@ import type { NodeStatus } from "kzkt/primitives";
  * seventh status fails to compile here rather than rendering `undefined`.
  */
 export const STATUS_LABEL: Record<NodeStatus, string> = {
-  idle: "Idle",
+  idle: "No traffic",
   healthy: "Healthy",
   queueing: "Pool exhausted",
   saturated: "Saturated",

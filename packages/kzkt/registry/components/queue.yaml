@@ -41,7 +41,7 @@ ports:
 
 params:
   - key: queueCapacity
-    label: Max depth
+    label: Queue capacity
     kind: number
     min: 100
     max: 10000000

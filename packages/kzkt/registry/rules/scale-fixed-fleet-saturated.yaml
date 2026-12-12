@@ -16,7 +16,7 @@ explain: >-
   More traffic will not show which store gives way next.
 
   If the fleet really is fixed, add replicas. If it is not, tick Autoscales with
-  load and set the Ceiling your platform allows. The next node to give way is
+  load and set the Max replicas your platform allows. The next node to give way is
   then the one that gives way in production.
 
   The model cannot know how far your platform lets the fleet grow, so this

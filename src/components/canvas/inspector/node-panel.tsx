@@ -494,7 +494,7 @@ function FleetField({ node }: FleetFieldProps) {
       ) : (
         <>
           <label className="flex flex-col gap-1">
-            <span className="text-sm text-muted-foreground">Ceiling</span>
+            <span className="text-sm text-muted-foreground">Max replicas</span>
             <Input
               inputMode="numeric"
               value={ceiling.text}
