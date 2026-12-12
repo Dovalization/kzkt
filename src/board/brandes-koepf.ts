@@ -33,8 +33,8 @@
  * ## What is deliberately not here
  *
  * **Rüegg et al.'s inner shift** (GD 2015), which offsets a node within its
- * block so an edge between two differently-sized nodes with PINNED ports is
- * still straight. This board has no pinned ports at layout time: an anchor is
+ * block so an edge between two differently-sized nodes with CHOSEN ports is
+ * still straight. This board has no chosen ports at layout time: an anchor is
  * chosen by `resolveEdgeAttachments` from where the other node ended up, so there
  * is no offset to know here and nothing to correct for. Their other extension —
  * separation from each item's own extent rather than one global delta — is not

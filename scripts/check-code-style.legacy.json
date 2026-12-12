@@ -500,7 +500,7 @@
       "getPoolWaitBelowLimit": 2
     },
     "src/board/edge-attachments.ts": {
-      "getPinnedPort": 1,
+      "getChosenPort": 1,
       "resolveEdgeAttachments": 1
     },
     "src/board/edge-bends.ts": {

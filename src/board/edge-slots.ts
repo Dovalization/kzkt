@@ -98,17 +98,17 @@ export const buildSidePortPoints = (
 /**
  * The ports on a card that another edge has already chosen, as `side:slot` keys.
  *
- * A pinned port is the user's, and a drop on it would put two ends in one place — the file can
- * say that and the board would have to shove one. So a pinned dot is not offered while an
+ * A chosen port is the user's, and a drop on it would put two ends in one place — the file can
+ * say that and the board would have to shove one. So a chosen dot is not offered while an
  * edge is in the air. A port the board gave some other edge IS offered: that edge is the
- * board's, and it moves over. `buildAlignedOffsets` places the pinned ports first, which is what makes
+ * board's, and it moves over. `buildAlignedOffsets` places the chosen ports first, which is what makes
  * that true.
  *
- * `except` is the edge being re-pointed. Its own pinned port on this card is the dot it left
+ * `except` is the edge being re-pointed. Its own chosen port on this card is the dot it left
  * from, and dropping it back there has to stay possible — it is how an abandoned drag
  * writes nothing. ADR-039
  */
-export const collectPinnedPorts = (
+export const collectChosenPorts = (
   design: Design,
   nodeId: string,
   except?: string,
@@ -119,9 +119,9 @@ export const collectPinnedPorts = (
       const route = design.routes?.[edge.id];
 
       return (["from", "to"] as const).flatMap((end) => {
-        const pinnedPort = route?.[end];
-        return edge[end].nodeId === nodeId && pinnedPort?.slot !== undefined
-          ? [`${pinnedPort.side}:${String(pinnedPort.slot)}`]
+        const chosenPort = route?.[end];
+        return edge[end].nodeId === nodeId && chosenPort?.slot !== undefined
+          ? [`${chosenPort.side}:${String(chosenPort.slot)}`]
           : [];
       });
     }),
@@ -138,7 +138,7 @@ export const buildCandidatePortPoints = (
    * gives every side, which is what a caller with no pointer to hand should get.
    */
   near?: Point,
-  /** The ports another edge pinned, from `collectPinnedPorts`. Those dots are not offered. */
+  /** The ports another edge chosen, from `collectChosenPorts`. Those dots are not offered. */
   withheld: ReadonlySet<string> = new Set(),
 ): { side: EdgeSide; point: Point; slot: number }[] => {
   const at = lookup(nodeId)?.position;

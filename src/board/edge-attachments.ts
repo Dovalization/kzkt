@@ -211,15 +211,15 @@ export const buildSideClaims = (design: Design, lookup: EndpointLookup): Claim[]
     const towards = other.position;
 
     /*
-     * A pinned side wins outright, and it is now the ONLY thing that can put an edge on
+     * A chosen side wins outright, and it is now the ONLY thing that can put an edge on
      * a side its neighbour does not face.
      *
-     * Somebody pinned this edge deliberately, and a generator quietly moving it
+     * Somebody chosen this edge deliberately, and a generator quietly moving it
      * back is worse than a board that looks briefly odd — the override exists
-     * precisely for the cases the generator gets wrong. A pinned side that produces a
+     * precisely for the cases the generator gets wrong. A chosen side that produces a
      * questionable shape is a rule's business, not this function's; invariant 7.
      */
-    const pinnedSide = design.routes?.[edge.id]?.[end]?.side;
+    const chosenSide = design.routes?.[edge.id]?.[end]?.side;
 
     // `towards` is the far node, bend or no bend: which face an edge leaves by is a
     // fact about the two cards, and where along that face is ordered by the same.
@@ -227,7 +227,7 @@ export const buildSideClaims = (design: Design, lookup: EndpointLookup): Claim[]
       edgeId: edge.id,
       end,
       nodeId,
-      side: pinnedSide ?? getFacingSide(at, towards),
+      side: chosenSide ?? getFacingSide(at, towards),
       towards,
     };
   };
@@ -274,7 +274,7 @@ export const buildSideClaims = (design: Design, lookup: EndpointLookup): Claim[]
  * backwards** until Phase 51: world +y is UP, so a `bottom` stub ends at a
  * SMALLER y than its card, and a waypoint behind it has the larger one. The two
  * comparisons were the other way round, which kept a waypoint inside the stub
- * and dropped every one ahead of it — so any edge pinned off a top or bottom
+ * and dropped every one ahead of it — so any edge chosen off a top or bottom
  * port lost its whole bend and drew as though nobody had bent it. Nothing
  * caught it because every route the layout writes runs between left and right.
  */
@@ -388,14 +388,14 @@ export function resolveEdgeAttachments(
         : (getAlongSideCoordinate(centre) + getAlongSideCoordinate(claim.towards)) / 2;
 
     /*
-     * The port each end was PINNED to, where the user named one.
+     * The port each end was CHOSEN to, where the user named one.
      *
-     * Read off the route sidecar, and only where the pinned SIDE is the side this claim
+     * Read off the route sidecar, and only where the chosen SIDE is the side this claim
      * actually took — a slot on a side the edge no longer uses is an index into a list it
      * is not in. `design.ts` says a slot cannot be written without a side for the same
      * reason.
      */
-    const getPinnedPort = (claim: Claim): number | undefined => {
+    const getChosenPort = (claim: Claim): number | undefined => {
       const end = design.routes?.[claim.edgeId]?.[claim.end];
       if (!end || end.side !== claim.side || end.slot === undefined) return undefined;
 
@@ -405,7 +405,7 @@ export function resolveEdgeAttachments(
     const offsets = buildAlignedOffsets(
       usableRange,
       ordered.map(midpoint),
-      ordered.map(getPinnedPort),
+      ordered.map(getChosenPort),
     );
 
     ordered.forEach((entry, index) => {
@@ -579,8 +579,8 @@ export function resolveEdgeAttachments(
    *
    * An edge carrying declared waypoints does not consult the lanes at all — its
    * shape is already decided, by a layout that reserved it a route. Walking
-   * the document in order let a free edge pick a lane before a pinned one
-   * had claimed it, and the pinned edge then drew straight through, because by
+   * the document in order let a free edge pick a lane before a chosen one
+   * had claimed it, and the chosen edge then drew straight through, because by
    * then it was not choosing anything. 288 units of an async edge came out
    * exactly underneath a sync one that way, on a nine-node board, and the only
    * thing that gave it away was the dashes reappearing at either end.

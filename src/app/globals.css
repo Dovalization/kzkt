@@ -203,7 +203,7 @@
    * because it has to read against the hollow fill a floating end keeps. It
    * only ever draws on a SELECTED edge, so it costs the board nothing at rest.
    */
-  --canvas-edge-pinned: var(--canvas-node-selected);
+  --canvas-edge-chosen: var(--canvas-node-selected);
   /*
    * Traffic that is fine.
    *

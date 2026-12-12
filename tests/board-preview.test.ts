@@ -6,7 +6,7 @@ import { findLandingUnder, PENDING_TARGET, withPendingEnd } from "@/board/edge-p
 import {
   buildCandidatePortPoints,
   buildCandidatePorts,
-  collectPinnedPorts,
+  collectChosenPorts,
   findCandidateNodeAt,
 } from "@/board/edge-slots";
 import { GRID_STEP } from "@/board/grid";
@@ -586,7 +586,7 @@ describe("the card offering its ports while a line is in the air", () => {
  * end back where it came from. P9 in `scope-edge-model.md`; ADR-039.
  */
 describe("a dot another edge fixed", () => {
-  const pinnedDesign: Design = {
+  const chosenDesign: Design = {
     title: "Fixed",
     nodes: [
       { id: "a", componentId: "app-server", replicas: 1 },
@@ -604,7 +604,7 @@ describe("a dot another edge fixed", () => {
     },
   };
   const lookup: EndpointLookup = (id) => {
-    const position = resolvePositions(pinnedDesign).get(id);
+    const position = resolvePositions(chosenDesign).get(id);
     return position ? { position, component: REGISTRY.get("app-server") } : undefined;
   };
   const leftDots = (withheld: ReadonlySet<string>) =>
@@ -613,17 +613,17 @@ describe("a dot another edge fixed", () => {
       .map(({ slot }) => slot);
 
   it("names the fixed port and no other", () => {
-    expect([...collectPinnedPorts(pinnedDesign, "b")]).toEqual(["left:1"]);
+    expect([...collectChosenPorts(chosenDesign, "b")]).toEqual(["left:1"]);
     // The board's own pick for `cb` is not a fixed port.
-    expect(collectPinnedPorts(pinnedDesign, "b").has("left:2")).toBe(false);
+    expect(collectChosenPorts(chosenDesign, "b").has("left:2")).toBe(false);
   });
 
   it("is left out of the dots the card offers", () => {
-    expect(leftDots(collectPinnedPorts(pinnedDesign, "b"))).toEqual([0, 2, 3, 4]);
+    expect(leftDots(collectChosenPorts(chosenDesign, "b"))).toEqual([0, 2, 3, 4]);
   });
 
   it("is offered again to the edge that fixed it, so a drag can put its end back", () => {
-    expect(leftDots(collectPinnedPorts(pinnedDesign, "b", "ab"))).toEqual([0, 1, 2, 3, 4]);
+    expect(leftDots(collectChosenPorts(chosenDesign, "b", "ab"))).toEqual([0, 1, 2, 3, 4]);
   });
 
   it("cannot be hit through the picker, while the port beside it can", () => {
@@ -631,7 +631,7 @@ describe("a dot another edge fixed", () => {
       buildCandidatePortPoints(lookup, "b").find((dot) => dot.side === "left" && dot.slot === slot)
         ?.point;
     const hit = (world: { x: number; y: number }, heldEdgeId?: string) =>
-      pickAt(pinnedDesign, REGISTRY, projector, projector.project(world), {
+      pickAt(chosenDesign, REGISTRY, projector, projector.project(world), {
         isHoldingSomething: true,
         candidateNodeId: "b",
         ...(heldEdgeId === undefined ? {} : { heldEdgeId }),
