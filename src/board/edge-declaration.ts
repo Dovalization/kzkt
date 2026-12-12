@@ -177,7 +177,7 @@ export const buildEdgeDeclarationRows = (
      *
      * **Two rows, because two things can be the user's.** ADR-039: an end with a
      * chosen port is yours, and a bend is a bend whoever wrote it — the user by a
-     * segment drag, or an arrange, which writes a corridor for an edge it subdivided.
+     * segment drag, or an arrange, which writes a lane for an edge it subdivided.
      * The row said `yours` for any bend until 2026-09-10, on the claim that the router
      * never writes one; the layout does, so a re-laid board read as hand-shaped.
      */

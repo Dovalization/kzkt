@@ -369,7 +369,7 @@ describe("the sides a splice fixes", () => {
  * What the two hops keep of the route the split edge carried.
  *
  * `A`'s end and `B`'s end stay as they were — a fixed port on either is the user's, and
- * neither card moved. The bend does not: it shaped a corridor that ended at `B`, and the
+ * neither card moved. The bend does not: it shaped a lane that ended at `B`, and the
  * near hop ends at `N`. The two ends at `N` are the board's. N3; P6 in
  * `scope-edge-model.md`; ADR-039.
  */

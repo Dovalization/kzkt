@@ -204,7 +204,7 @@ describe("a fixed edge is an occupant", () => {
   /*
    * The case this rule exists for, off the board.
    *
-   * `a → b` is fixed through a corridor 360 below the row, so the line leaves
+   * `a → b` is fixed through a lane 360 below the row, so the line leaves
    * `a`'s bottom port and descends past exactly where a card grown off that
    * same port would land. Both rules did what they say and the result was a
    * line under a card nobody drew through.
@@ -240,7 +240,7 @@ describe("a fixed edge is an occupant", () => {
 
   it("lets the same direction through once the fixed side is gone", () => {
     // Only a DECLARED route is an occupant. Drop the routes and the edge is
-    // still there, still drawn, and refuses nothing — a corridor the router
+    // still there, still drawn, and refuses nothing — a lane the router
     // chose is one it will choose again the moment the board changes.
     const generated: Design = { ...fixed, routes: undefined };
     expect(getLandingSpot(generated, components, "a", "bottom", GRID_STEP)).toEqual({

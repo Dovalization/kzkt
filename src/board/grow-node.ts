@@ -79,8 +79,8 @@ const overlaps = (one: WorldRect, other: WorldRect): boolean =>
  * The runs a FIXED edge occupies, as rectangles that may be flat.
  *
  * **Fixed, and only fixed.** A bend somebody placed is a statement the board
- * promised to keep, where a corridor the router chose is one it will choose
- * again the moment the board changes — so letting a generated corridor refuse a
+ * promised to keep, where a lane the router chose is one it will choose
+ * again the moment the board changes — so letting a generated lane refuse a
  * card would be an automatic answer vetoing a human one. `isFixed` in
  * `edge-attachments.ts` is the same partition the router itself claims lanes in:
  * declared waypoints, or nothing.

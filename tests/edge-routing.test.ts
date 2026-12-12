@@ -256,7 +256,7 @@ describe("two edges over the same ground", () => {
   /*
    * Lane assignment, which `edge-geometry.ts` kept as a later step with its own
    * trigger. The trigger was a nine-node board where two edges dropped into the
-   * same empty horizontal corridor: card avoidance called both midpoints clear
+   * same empty horizontal lane: card avoidance called both midpoints clear
    * — they ARE clear, of cards — so both took it and drew one line where a
    * user needs two.
    *
@@ -568,8 +568,8 @@ describe("a fan arriving on one side", () => {
 describe("what cannot move is routed first", () => {
   /*
    * An edge carrying declared waypoints does not consult the lanes at all — its
-   * shape was decided by a layout that reserved it a corridor. Walking the
-   * document in order let a FREE edge take that corridor before the fixed one
+   * shape was decided by a layout that reserved it a lane. Walking the
+   * document in order let a FREE edge take that lane before the fixed one
    * had claimed it, and the fixed edge then drew straight through, because by
    * then it was not choosing anything.
    *
@@ -578,7 +578,7 @@ describe("what cannot move is routed first", () => {
    * reappearing at either end. scope-layered-layout
    */
   /*
-   * Two edges whose middle runs want the SAME vertical corridor and whose spans
+   * Two edges whose middle runs want the SAME vertical lane and whose spans
    * along it overlap — both conditions matter, since two runs on one line at
    * disjoint heights are not sharing anything.
    */
@@ -670,7 +670,7 @@ describe("declared waypoints", () => {
      * A route is written by the layout, which knows where the two cards are and
      * not how far off them a particular edge stands — a side carrying three
      * edges nests them a lane apart, so a stub can be further out than the
-     * corridor exit was placed for. Walking to the waypoint and back to the stub
+     * lane exit was placed for. Walking to the waypoint and back to the stub
      * draws a reversal: right, then left, then in.
      */
     const past = pathOf(withVia([{ x: 900, y: 0 }]));

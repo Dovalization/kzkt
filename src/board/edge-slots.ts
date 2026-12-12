@@ -17,7 +17,7 @@ import type { Design, EdgeSide } from "kzkt/design/design";
  *
  * Split from `edge-attachments` on the seam the file-size budget asked for and on
  * its own merits: that module ROUTES — it decides which side each edge takes and
- * finds a corridor between them — while this one answers a smaller question that
+ * finds a lane between them — while this one answers a smaller question that
  * only the affordance needs. What ports would this card have, and where.
  *
  * It reaches back for the machinery rather than reimplementing it, which is the

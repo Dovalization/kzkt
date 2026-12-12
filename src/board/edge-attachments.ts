@@ -499,7 +499,7 @@ export function resolveEdgeAttachments(
     new Map(),
   );
 
-  // Filled as the walk goes, so each edge avoids the corridors the ones before
+  // Filled as the walk goes, so each edge avoids the lanes the ones before
   // it took. Order-dependent by construction — see `Lanes`.
   const lanes: Lanes = { horizontal: new Map(), vertical: new Map() };
 
@@ -574,8 +574,8 @@ export function resolveEdgeAttachments(
    * The edges with nowhere else to go, FIRST.
    *
    * An edge carrying declared waypoints does not consult the lanes at all — its
-   * shape is already decided, by a layout that reserved it a corridor. Walking
-   * the document in order let a free edge pick a corridor before a fixed one
+   * shape is already decided, by a layout that reserved it a lane. Walking
+   * the document in order let a free edge pick a lane before a fixed one
    * had claimed it, and the fixed edge then drew straight through, because by
    * then it was not choosing anything. 288 units of an async edge came out
    * exactly underneath a sync one that way, on a nine-node board, and the only
@@ -659,7 +659,7 @@ const LANE_PITCH = 24;
 const STUB_PITCH = LANE_PITCH;
 
 /**
- * How far either way the cross-axis corridor is searched, in `LANE_PITCH` steps.
+ * How far either way the cross-axis lane is searched, in `LANE_PITCH` steps.
  *
  * Twelve is 288 world units, which clears a card and the band it draws in with
  * room to spare — the point being that this family only earns its place when it
@@ -706,7 +706,7 @@ const isBetterThan = (candidate: Coverage, winner: Coverage): boolean =>
  * The segments already committed, so the next edge can avoid drawing on top of them.
  *
  * `edge-geometry.ts` kept "lane assignment" as a later step with its own
- * trigger, and this is it: two edges crossing the same empty corridor each
+ * trigger, and this is it: two edges crossing the same empty lane each
  * picked the midpoint, scored it clear — it IS clear, of cards — and drew one
  * line where a user needs two.
  *
@@ -717,7 +717,7 @@ const isBetterThan = (candidate: Coverage, winner: Coverage): boolean =>
  * function the pointer path calls.
  *
  * The consequence to know: the result depends on the ORDER `design.edges` is in,
- * because the first edge to claim a corridor keeps it. That is fine for a
+ * because the first edge to claim a lane keeps it. That is fine for a
  * drawing — nothing here is stored, and `canonicalDesignForm` sorts the edges
  * before anything compares them — but it does mean two designs that differ only
  * in edge order can draw differently.
@@ -853,7 +853,7 @@ const getClearBends = (
    * coordinate lifts a leg off it — measured at 12 of 28 single-node drags
    * putting a line through a card. Turning the Z the other way swaps which part
    * is free: the legs become short segments out of each stub, and the long one
-   * moves to a corridor this can choose.
+   * moves to a lane this can choose.
    *
    * Listed second, so a tie still goes to the shape a user expects. Offered
    * only for a same-axis pair, because the other pair already has the freedom —

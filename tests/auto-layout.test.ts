@@ -237,9 +237,9 @@ describe("separation", () => {
  * What an arrange applies is what this computed.
  *
  * `planMoves` snaps every position it is handed, and a layout off the ladder was
- * snapped node by node AFTER its corridors were fixed: two rows 223 apart landed
+ * snapped node by node AFTER its lanes were fixed: two rows 223 apart landed
  * 192 apart at step 48 or 96 whenever their phase rounded them inward — seven
- * units into each other's drawn extent — and every corridor described cards that
+ * units into each other's drawn extent — and every lane described cards that
  * had since moved. So the layout lands on the ladder itself, and these are the
  * three things that has to mean.
  */
