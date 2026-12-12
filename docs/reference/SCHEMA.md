@@ -141,11 +141,11 @@ until the numbers stop moving. Three consequences, all good:
    rises past the caller's timeout → the caller retries → offered load rises →
    deeper saturation. You don't write a "cascade" feature. It falls out.
 
-2. **The retry storm is amplification at a settled solution, not non-convergence.**
+2. **The retry storm is amplification at a converged solution, not non-convergence.**
    Bounded attempts and bounded capacity mean a retry storm _converges_ — to a
-   terrible fixed point, not a runaway. `retry.storm` fires when `outcome` is
-   `"settled"` and some edge's amplification is over threshold into an already-
-   saturated node. Non-convergence (`outcome: "growing"`) is the narrower, less
+   terrible fixed point, not a runaway. `retry.storm` fires when `status` is
+   `"converged"` and some edge's amplification is over threshold into an already-
+   saturated node. Non-convergence (`status: "diverging"`) is the narrower, less
    interesting case: a cycle with no capacity ceiling anywhere in it, reported as
    `solve.did-not-converge`. It comes free with the algorithm either way. Corrected
    from the original claim ("non-convergence is the retry storm") once
