@@ -119,7 +119,7 @@ const toCallersFirst = ({ nodes, incomingEdges }: Graph): string[] | undefined =
     if (done.has(nodeId)) return true;
     if (open.has(nodeId)) return false;
     open.add(nodeId);
-    const isAcyclic = (incomingEdges.get(nodeId) ?? []).every((edge) => visit(edge.from.node));
+    const isAcyclic = (incomingEdges.get(nodeId) ?? []).every((edge) => visit(edge.from.nodeId));
     open.delete(nodeId);
     done.add(nodeId);
     order.push(nodeId);
@@ -135,7 +135,7 @@ const toCalleesFirst = ({ nodes, waitEligibleEdges }: Graph): string[] => {
   const visit = (nodeId: string): void => {
     if (visited.has(nodeId)) return;
     visited.add(nodeId);
-    (waitEligibleEdges.get(nodeId) ?? []).forEach((edge) => visit(edge.to.node));
+    (waitEligibleEdges.get(nodeId) ?? []).forEach((edge) => visit(edge.to.nodeId));
     order.push(nodeId);
   };
   nodes.forEach((_entry, nodeId) => visit(nodeId));
@@ -150,7 +150,7 @@ const toSubtreeOwnerNodeIds = (
   const owners = new Set<string>();
   calleesFirst.forEach((nodeId) => {
     const isSubtreeOwner = (waitEligibleEdges.get(nodeId) ?? []).every(
-      (edge) => owners.has(edge.to.node) && incomingEdges.get(edge.to.node)?.length === 1,
+      (edge) => owners.has(edge.to.nodeId) && incomingEdges.get(edge.to.nodeId)?.length === 1,
     );
     if (isSubtreeOwner) owners.add(nodeId);
   });
@@ -161,10 +161,10 @@ const toSubtreeOwnerNodeIds = (
 const toWaitCycleNodeIds = ({ nodes, waitEligibleEdges }: Graph): Set<string> => {
   const reaches = (fromId: string, targetId: string, visited: Set<string>): boolean =>
     (waitEligibleEdges.get(fromId) ?? []).some((edge) => {
-      if (edge.to.node === targetId) return true;
-      if (visited.has(edge.to.node)) return false;
-      visited.add(edge.to.node);
-      return reaches(edge.to.node, targetId, visited);
+      if (edge.to.nodeId === targetId) return true;
+      if (visited.has(edge.to.nodeId)) return false;
+      visited.add(edge.to.nodeId);
+      return reaches(edge.to.nodeId, targetId, visited);
     });
 
   return new Set([...nodes.keys()].filter((nodeId) => reaches(nodeId, nodeId, new Set())));
@@ -197,14 +197,14 @@ export function buildDesignIndex(
   const waitEligibleEdges = design.edges
     .filter((edge) => edge.mode === "sync" || edge.awaited === true)
     .reduce((byNode, edge) => {
-      byNode.set(edge.from.node, [...(byNode.get(edge.from.node) ?? []), edge]);
+      byNode.set(edge.from.nodeId, [...(byNode.get(edge.from.nodeId) ?? []), edge]);
       return byNode;
     }, new Map<string, Edge[]>());
 
   const incomingEdges = design.edges.reduce((byTarget, edge) => {
-    const intoTarget = byTarget.get(edge.to.node);
+    const intoTarget = byTarget.get(edge.to.nodeId);
     if (intoTarget) intoTarget.push(edge);
-    else byTarget.set(edge.to.node, [edge]);
+    else byTarget.set(edge.to.nodeId, [edge]);
     return byTarget;
   }, new Map<string, Edge[]>());
 

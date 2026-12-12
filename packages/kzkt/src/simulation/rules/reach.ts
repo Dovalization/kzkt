@@ -10,7 +10,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 export const buildOutgoingEdgesByNode = (design: Design): ReadonlyMap<string, readonly Edge[]> =>
   design.edges.reduce<Map<string, Edge[]>>(
     (bySource, edge) =>
-      bySource.set(edge.from.node, [...(bySource.get(edge.from.node) ?? []), edge]),
+      bySource.set(edge.from.nodeId, [...(bySource.get(edge.from.nodeId) ?? []), edge]),
     new Map(),
   );
 
@@ -73,11 +73,11 @@ export const buildRequestClassReach = (
           if (reach <= 0) return;
 
           recordArrival(byEdge, edge.id, segment.id);
-          if (visited.has(edge.to.node)) return;
+          if (visited.has(edge.to.nodeId)) return;
 
-          visited.add(edge.to.node);
-          recordArrival(byNode, edge.to.node, segment.id);
-          visit(edge.to.node);
+          visited.add(edge.to.nodeId);
+          recordArrival(byNode, edge.to.nodeId, segment.id);
+          visit(edge.to.nodeId);
         });
       };
 

@@ -30,8 +30,8 @@ const scene: CanvasScene = {
       edges: [
         {
           id: "write-path",
-          from: { node: "client" },
-          to: { node: "posts" },
+          from: { nodeId: "client" },
+          to: { nodeId: "posts" },
           mode: "sync",
           fanout: { bySegment: { default: 200 } },
         },

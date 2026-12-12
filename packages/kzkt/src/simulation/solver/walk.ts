@@ -207,7 +207,7 @@ export interface Downstream {
 /** The call's step wait, where the walk does not already see its target's queue full. */
 export const getStepWaitMs = (round: RoundWalk, edge: Edge): number => {
   const waitMs = round.stepWaits.get(edge.id);
-  return waitMs === undefined || getNodeIterationTerms(round, edge.to.node).isFull ? 0 : waitMs;
+  return waitMs === undefined || getNodeIterationTerms(round, edge.to.nodeId).isFull ? 0 : waitMs;
 };
 
 const withStepWait = (result: WalkResult, stepWaitMs: number): WalkResult =>
@@ -244,7 +244,7 @@ function walkDownstream(
   // often the same call failed.
   const children = (designIndex.waitEligibleEdges.get(nodeId) ?? []).map((edge) => {
     const result = withStepWait(
-      walkNode(round, edge.to.node, segmentId, seen),
+      walkNode(round, edge.to.nodeId, segmentId, seen),
       getStepWaitMs(round, edge),
     );
     return {
@@ -395,7 +395,7 @@ export const getHoldingTime = (
     );
     const refusedShare =
       slowest && getEdgeAttempts(slowest.edge, segmentId) <= 1
-        ? getNodeIterationTerms(round, slowest.edge.to.node).shedRate
+        ? getNodeIterationTerms(round, slowest.edge.to.nodeId).shedRate
         : 0;
     const toHoldingTimeMeanMs = (ownP50Ms: number, ownP99Ms: number): number => {
       const admittedMs = toMean(ownP50Ms + callWaitP50Ms, ownP99Ms + callWaitP99Ms);

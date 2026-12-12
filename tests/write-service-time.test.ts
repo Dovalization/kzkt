@@ -60,7 +60,9 @@ const design: Design = {
     { id: "client", componentId: "test.client", replicas: 1 },
     { id: "store", componentId: "test.store", replicas: 1 },
   ],
-  edges: [{ id: "c-s", from: { node: "client" }, to: { node: "store" }, mode: "sync", fanout: 1 }],
+  edges: [
+    { id: "c-s", from: { nodeId: "client" }, to: { nodeId: "store" }, mode: "sync", fanout: 1 },
+  ],
 };
 
 const workload = {

@@ -35,7 +35,7 @@ const design = (routes?: Design["routes"]): Design => ({
     { id: "api", componentId: "app-server", replicas: 1 },
     { id: "db", componentId: "sql-store", replicas: 1 },
   ],
-  edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
+  edges: [{ id: "api-db", from: { nodeId: "api" }, to: { nodeId: "db" }, mode: "sync", fanout: 1 }],
   layout: { api: { x: 0, y: 0 }, db: { x: 600, y: 0 } },
   ...(routes ? { routes } : {}),
 });

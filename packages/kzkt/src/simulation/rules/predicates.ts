@@ -288,9 +288,9 @@ export const matchesEdge = (
     isClauseMet(where.holdsCallerPool, (want) => state?.holdsCallerPool === want) &&
     isClauseMet(
       where.crossesGroup,
-      (tag) => toGroup(edge.from.node, tag, groups) !== toGroup(edge.to.node, tag, groups),
+      (tag) => toGroup(edge.from.nodeId, tag, groups) !== toGroup(edge.to.nodeId, tag, groups),
     ) &&
-    matchesEndpoint(edge.from.node, where.from, context) &&
-    matchesEndpoint(edge.to.node, where.to, context)
+    matchesEndpoint(edge.from.nodeId, where.from, context) &&
+    matchesEndpoint(edge.to.nodeId, where.to, context)
   );
 };

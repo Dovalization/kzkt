@@ -16,7 +16,13 @@ const CHAIN: Design = {
     { id: "api", componentId: "app-server", replicas: 6 },
   ],
   edges: [
-    { id: "client-api", from: { node: "client" }, to: { node: "api" }, mode: "sync", fanout: 1 },
+    {
+      id: "client-api",
+      from: { nodeId: "client" },
+      to: { nodeId: "api" },
+      mode: "sync",
+      fanout: 1,
+    },
   ],
 };
 

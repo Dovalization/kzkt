@@ -134,15 +134,15 @@ const small = (retryBudget: number | undefined): Design => ({
   edges: [
     {
       id: "e1",
-      from: { node: "client" },
-      to: { node: "api" },
+      from: { nodeId: "client" },
+      to: { nodeId: "api" },
       mode: "sync",
       fanout: { bySegment: { default: 1 } },
     },
     {
       id: "e2",
-      from: { node: "api" },
-      to: { node: "db" },
+      from: { nodeId: "api" },
+      to: { nodeId: "db" },
       mode: "sync",
       fanout: { bySegment: { default: 1 } },
       timeoutMs: { bySegment: { default: 40 } },

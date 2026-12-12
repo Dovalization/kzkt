@@ -547,7 +547,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
           <Separator />
           <section className="p-4">
             <p className="text-sm leading-relaxed text-muted-foreground">
-              This is the call {nodeLabel(edge.from.node, design, components)} is waiting on. Of
+              This is the call {nodeLabel(edge.from.nodeId, design, components)} is waiting on. Of
               everything it calls synchronously, this one sets its p99
               {criticalSegmentLabel(state, segments) ?? ""}.
             </p>

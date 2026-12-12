@@ -233,8 +233,8 @@ export const buildSideClaims = (design: Design, lookup: EndpointLookup): Claim[]
   };
 
   return design.edges.flatMap((edge) => {
-    const from = getSideClaim(edge, "from", edge.from.node, edge.to.node);
-    const to = getSideClaim(edge, "to", edge.to.node, edge.from.node);
+    const from = getSideClaim(edge, "from", edge.from.nodeId, edge.to.nodeId);
+    const to = getSideClaim(edge, "to", edge.to.nodeId, edge.from.nodeId);
 
     return from && to ? [from, to] : [];
   });
@@ -486,7 +486,7 @@ export function resolveEdgeAttachments(
    */
   const buildExtentsAround = (edge: Edge): WorldRect[] =>
     [...extentByNode].flatMap(([nodeId, box]) =>
-      nodeId === edge.from.node || nodeId === edge.to.node ? [] : [box],
+      nodeId === edge.from.nodeId || nodeId === edge.to.nodeId ? [] : [box],
     );
 
   /*

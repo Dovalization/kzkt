@@ -18,8 +18,8 @@ const design = (call: Partial<Edge> = {}): Design => ({
   edges: [
     {
       id: "call",
-      from: { node: "orders" },
-      to: { node: "payments" },
+      from: { nodeId: "orders" },
+      to: { nodeId: "payments" },
       mode: "sync",
       fanout: 1,
       ...call,

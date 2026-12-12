@@ -24,15 +24,15 @@ const board = (routes?: Design["routes"]): Design => ({
     { id: "b", componentId: "app-server", replicas: 1 },
     { id: "c", componentId: "app-server", replicas: 1 },
   ],
-  edges: [{ id: "e", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 }],
+  edges: [{ id: "e", from: { nodeId: "a" }, to: { nodeId: "b" }, mode: "sync", fanout: 1 }],
   layout: { a: { x: 0, y: 0 }, b: { x: 400, y: 0 }, c: { x: 0, y: -400 } },
   ...(routes ? { routes } : {}),
 });
 
 const edge = (to = "b"): Edge => ({
   id: "e",
-  from: { node: "a" },
-  to: { node: to },
+  from: { nodeId: "a" },
+  to: { nodeId: to },
   mode: "sync",
   fanout: 1,
 });
@@ -138,8 +138,8 @@ describe("a new edge", () => {
   it("is routed with itself in the design, so its own end is chosen from the geometry", () => {
     const fresh: Edge = {
       id: "n",
-      from: { node: "a" },
-      to: { node: "c" },
+      from: { nodeId: "a" },
+      to: { nodeId: "c" },
       mode: "sync",
       fanout: 1,
     };

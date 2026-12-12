@@ -188,8 +188,8 @@ const buildPassThroughEdge = (
   toNodeId: string,
 ): Edge => ({
   id: idFactory(),
-  from: { node: fromNodeId },
-  to: { node: toNodeId },
+  from: { nodeId: fromNodeId },
+  to: { nodeId: toNodeId },
   mode: "sync",
   fanout: PASS_THROUGH_FANOUT,
 });

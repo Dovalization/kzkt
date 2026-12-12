@@ -133,8 +133,8 @@ const planMovedRoutes = (
     return was && is ? { x: is.x - was.x, y: is.y - was.y } : undefined;
   };
   const getSharedDisplacement = (edge: Edge): Point | undefined => {
-    const fromDisplacement = getDisplacement(edge.from.node);
-    const toDisplacement = getDisplacement(edge.to.node);
+    const fromDisplacement = getDisplacement(edge.from.nodeId);
+    const toDisplacement = getDisplacement(edge.to.nodeId);
     return fromDisplacement &&
       toDisplacement &&
       fromDisplacement.x === toDisplacement.x &&
@@ -148,7 +148,7 @@ const planMovedRoutes = (
       const isAsOne = getSharedDisplacement(edge) !== undefined;
       const route = design.routes?.[edge.id];
       const ends = (["from", "to"] as const).filter((end) => {
-        if (!moving.has(edge[end].node)) return false;
+        if (!moving.has(edge[end].nodeId)) return false;
         const held = route?.[end];
         return isAsOne ? held === undefined : held === undefined || held.slot === undefined;
       });
@@ -161,7 +161,7 @@ const planMovedRoutes = (
       : buildEdgeAttachments(withReleasedEnds(landed, chosenAgain), components);
 
   return design.edges.flatMap<Command>((edge) => {
-    if (!moving.has(edge.from.node) && !moving.has(edge.to.node)) return [];
+    if (!moving.has(edge.from.nodeId) && !moving.has(edge.to.nodeId)) return [];
 
     const route: EdgeRoute = design.routes?.[edge.id] ?? {};
 

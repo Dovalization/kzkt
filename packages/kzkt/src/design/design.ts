@@ -116,8 +116,8 @@ export type RetryPolicy = z.infer<typeof RetryPolicy>;
 
 export const Edge = z.object({
   id: z.string(),
-  from: z.object({ node: z.string(), port: z.string().optional() }),
-  to: z.object({ node: z.string(), port: z.string().optional() }),
+  from: z.object({ nodeId: z.string(), port: z.string().optional() }),
+  to: z.object({ nodeId: z.string(), port: z.string().optional() }),
 
   /** async edges don't contribute to the caller's latency budget, unless `awaited`. */
   mode: z.enum(["sync", "async"]),

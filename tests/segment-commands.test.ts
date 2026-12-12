@@ -14,8 +14,8 @@ const remove = (start: Design, id: string) =>
 
 const edge = (id: string, extra: Partial<Edge> = {}): Edge => ({
   id,
-  from: { node: "api" },
-  to: { node: "db" },
+  from: { nodeId: "api" },
+  to: { nodeId: "db" },
   mode: "sync",
   fanout: 1,
   ...extra,

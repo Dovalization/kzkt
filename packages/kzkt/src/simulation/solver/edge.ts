@@ -589,9 +589,9 @@ interface EdgeSegmentLoad {
 }
 
 const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeSegmentLoad[] => {
-  const sourceEntry = designIndex.nodes.get(edge.from.node);
+  const sourceEntry = designIndex.nodes.get(edge.from.nodeId);
 
-  return [...getRatesAt(edge.from.node, flow.served)]
+  return [...getRatesAt(edge.from.nodeId, flow.served)]
     .filter(([segmentId]) => !edge.carries || edge.carries.includes(segmentId))
     .map(([segmentId, servedFromSource]) => {
       const baseRps = getEdgeBaseRps(
@@ -607,11 +607,13 @@ const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeSegme
       const stepWaitMs = flow.stepWaits.get(edge.id) ?? 0;
       const target = {
         p50Ms:
-          (getRatesAt(edge.to.node, flow.latencyP50ByNodeSegment).get(segmentId) ?? 0) + stepWaitMs,
+          (getRatesAt(edge.to.nodeId, flow.latencyP50ByNodeSegment).get(segmentId) ?? 0) +
+          stepWaitMs,
         p99Ms:
-          (getRatesAt(edge.to.node, flow.latencyByNodeSegment).get(segmentId) ?? 0) + stepWaitMs,
+          (getRatesAt(edge.to.nodeId, flow.latencyByNodeSegment).get(segmentId) ?? 0) + stepWaitMs,
       };
-      const targetFailure = getRatesAt(edge.to.node, flow.failureByNodeSegment).get(segmentId) ?? 0;
+      const targetFailure =
+        getRatesAt(edge.to.nodeId, flow.failureByNodeSegment).get(segmentId) ?? 0;
       const failure = getEdgeErrorRate(edge, segmentId, target, targetFailure);
 
       // A fanned-out edge waits for the slowest of its N parallel calls, so the
@@ -716,7 +718,8 @@ const findCriticalEdgeIds = (
   const bySource = edges
     .filter(isWaitEligible)
     .reduce<Map<string, Edge[]>>(
-      (groups, edge) => groups.set(edge.from.node, [...(groups.get(edge.from.node) ?? []), edge]),
+      (groups, edge) =>
+        groups.set(edge.from.nodeId, [...(groups.get(edge.from.nodeId) ?? []), edge]),
       new Map(),
     );
 
@@ -832,7 +835,7 @@ export const buildEdgeStates = (
         edge,
         loadsByEdge.get(edge.id) ?? [],
         critical,
-        flow.ceilings.has(edge.from.node),
+        flow.ceilings.has(edge.from.nodeId),
       ),
     ]),
   );

@@ -37,8 +37,8 @@ const respaced = (design: Design): Design => ({
 
 const syncEdge = (id: string, from: string, to: string): Edge => ({
   id,
-  from: { node: from },
-  to: { node: to },
+  from: { nodeId: from },
+  to: { nodeId: to },
   mode: "sync",
   fanout: 1,
 });

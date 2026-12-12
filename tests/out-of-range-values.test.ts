@@ -105,8 +105,8 @@ const behindAClient = (componentId: string): Design => {
     edges: [
       {
         id: "client-subject",
-        from: { node: "client" },
-        to: { node: "subject" },
+        from: { nodeId: "client" },
+        to: { nodeId: "subject" },
         mode: component.inboundEdgeMode ?? "sync",
         fanout: 1,
       },

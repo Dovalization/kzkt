@@ -88,8 +88,8 @@ const endpoints = (
   if (!edge) return [{ nodeId: subject.id, label: subject.id.slice(0, 8), icon: undefined }];
 
   return [
-    nodeEndpoint(edge.from.node, design, registry),
-    nodeEndpoint(edge.to.node, design, registry),
+    nodeEndpoint(edge.from.nodeId, design, registry),
+    nodeEndpoint(edge.to.nodeId, design, registry),
   ];
 };
 

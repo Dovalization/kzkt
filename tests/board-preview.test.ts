@@ -61,9 +61,9 @@ const design: Design = {
     { id: "d", componentId: "sql-store", replicas: 1 },
   ],
   edges: [
-    { id: "e1", from: { node: "a" }, to: { node: "c" }, mode: "sync", fanout: 1 },
-    { id: "e2", from: { node: "a" }, to: { node: "d" }, mode: "sync", fanout: 1 },
-    { id: "e3", from: { node: "b" }, to: { node: "c" }, mode: "sync", fanout: 1 },
+    { id: "e1", from: { nodeId: "a" }, to: { nodeId: "c" }, mode: "sync", fanout: 1 },
+    { id: "e2", from: { nodeId: "a" }, to: { nodeId: "d" }, mode: "sync", fanout: 1 },
+    { id: "e3", from: { nodeId: "b" }, to: { nodeId: "c" }, mode: "sync", fanout: 1 },
   ],
   layout: { a: { x: 0, y: 0 }, b: { x: 260, y: 0 }, c: { x: 0, y: -260 }, d: { x: 260, y: -260 } },
 };
@@ -196,7 +196,9 @@ describe("the dots on the card being aimed at", () => {
       { id: "api", componentId: "app-server", replicas: 1 },
       { id: "queue", componentId: "queue", replicas: 1 },
     ],
-    edges: [{ id: "e1", from: { node: "client" }, to: { node: "queue" }, mode: "sync", fanout: 1 }],
+    edges: [
+      { id: "e1", from: { nodeId: "client" }, to: { nodeId: "queue" }, mode: "sync", fanout: 1 },
+    ],
     layout: { client: { x: -600, y: 0 }, api: { x: -600, y: -300 }, queue: { x: 0, y: 0 } },
   };
 
@@ -410,8 +412,8 @@ describe("the card a drag started from", () => {
       { id: "cdn", componentId: "cdn", replicas: 1 },
     ],
     edges: [
-      { id: "e1", from: { node: "client" }, to: { node: "lb" }, mode: "sync", fanout: 1 },
-      { id: "e2", from: { node: "client" }, to: { node: "cdn" }, mode: "sync", fanout: 1 },
+      { id: "e1", from: { nodeId: "client" }, to: { nodeId: "lb" }, mode: "sync", fanout: 1 },
+      { id: "e2", from: { nodeId: "client" }, to: { nodeId: "cdn" }, mode: "sync", fanout: 1 },
     ],
     layout: { client: { x: 0, y: 0 }, lb: { x: 500, y: 120 }, cdn: { x: 500, y: -120 } },
   };
@@ -592,8 +594,8 @@ describe("a dot another edge fixed", () => {
       { id: "c", componentId: "app-server", replicas: 1 },
     ],
     edges: [
-      { id: "ab", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 },
-      { id: "cb", from: { node: "c" }, to: { node: "b" }, mode: "sync", fanout: 1 },
+      { id: "ab", from: { nodeId: "a" }, to: { nodeId: "b" }, mode: "sync", fanout: 1 },
+      { id: "cb", from: { nodeId: "c" }, to: { nodeId: "b" }, mode: "sync", fanout: 1 },
     ],
     layout: { a: { x: 0, y: 0 }, b: { x: 400, y: 0 }, c: { x: 0, y: -300 } },
     routes: {

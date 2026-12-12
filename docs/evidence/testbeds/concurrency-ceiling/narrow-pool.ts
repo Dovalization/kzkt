@@ -99,8 +99,8 @@ const parallelServers = (replicaCapacityRps * serviceTimeP50Ms) / 1000;
     edges: [
       {
         id: "client->a",
-        from: { node: "client" },
-        to: { node: "a" },
+        from: { nodeId: "client" },
+        to: { nodeId: "a" },
         mode: "sync",
         fanout: { bySegment: { default: 1 } },
       },

@@ -166,8 +166,8 @@ describe("landing where an arrange would put it", () => {
       })),
       edges: ["one", "two"].map((id) => ({
         id: `hub-${id}`,
-        from: { node: "hub" },
-        to: { node: id },
+        from: { nodeId: "hub" },
+        to: { nodeId: id },
         mode: "sync",
         fanout: 1,
       })),
@@ -209,7 +209,7 @@ describe("a fixed edge is an occupant", () => {
    */
   const fixed: Design = {
     ...design({ a: { x: 0, y: 0 }, b: { x: 576, y: 0 } }),
-    edges: [{ id: "a-b", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 }],
+    edges: [{ id: "a-b", from: { nodeId: "a" }, to: { nodeId: "b" }, mode: "sync", fanout: 1 }],
     routes: {
       "a-b": {
         from: { side: "bottom" },

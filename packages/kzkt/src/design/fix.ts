@@ -372,10 +372,10 @@ const requireEdgeSubject = (context: FixContext, valueSource: string): EdgeSubje
   }
 
   const edge = requireEdgeNamedBy(design, subject.id);
-  const toNode = getNode(design, edge.to.node);
+  const toNode = getNode(design, edge.to.nodeId);
   if (!toNode) {
     throw new Error(
-      `resolveFix: "${rule.id}"'s edge "${subject.id}" points at "${edge.to.node}", which is not in this design`,
+      `resolveFix: "${rule.id}"'s edge "${subject.id}" points at "${edge.to.nodeId}", which is not in this design`,
     );
   }
 
@@ -461,7 +461,7 @@ const getReplicasForTimeoutRate = (context: FixContext): CapacityFix => {
   const timeoutMs = edge.timeoutMs;
 
   const hasCallWait = design.edges.some(
-    (candidate) => candidate.from.node === toNode.id && isWaitEligible(candidate),
+    (candidate) => candidate.from.nodeId === toNode.id && isWaitEligible(candidate),
   );
   if (hasCallWait) {
     throw new Error(
@@ -620,7 +620,7 @@ const resolveMutationTarget = (context: FixContext, field: string): MutationTarg
   if (!endpoint) return { kind: "edge", edgeId: subject.id };
 
   const edge = requireEdgeNamedBy(design, subject.id);
-  return { kind: "node", nodeId: endpoint === "from" ? edge.from.node : edge.to.node };
+  return { kind: "node", nodeId: endpoint === "from" ? edge.from.nodeId : edge.to.nodeId };
 };
 
 /** Which capacity search a `valueFrom` names, for a fix that moves `replicas`. */

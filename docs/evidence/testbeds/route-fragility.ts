@@ -121,7 +121,7 @@ const perEdge = (design: Design) => {
       if (!previous) return total;
       return total + cards.reduce((v, b) => v + overlapAlong(previous, point, b), 0);
     }, 0);
-    return cut > 0 ? [`${edge.from.node}->${edge.to.node}=${String(Math.round(cut))}`] : [];
+    return cut > 0 ? [`${edge.from.nodeId}->${edge.to.nodeId}=${String(Math.round(cut))}`] : [];
   });
 };
 

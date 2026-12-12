@@ -55,7 +55,7 @@ nodes.forEach((node) => {
 edges.forEach((edge) => {
   const fanout = listDeclaredValues(edge.fanout)[0];
   console.log(
-    `  edge ${labelOf(edge.from.node)} → ${labelOf(edge.to.node)} (${edge.mode}${fanout === undefined ? "" : `, fan-out ${fanout.toFixed(2)}`})`,
+    `  edge ${labelOf(edge.from.nodeId)} → ${labelOf(edge.to.nodeId)} (${edge.mode}${fanout === undefined ? "" : `, fan-out ${fanout.toFixed(2)}`})`,
   );
 });
 result.observed.forEach((timing) => {

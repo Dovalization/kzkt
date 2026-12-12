@@ -39,5 +39,5 @@ export const mergeDirty = (left: DirtySet, right: DirtySet): DirtySet => ({
 export const buildEdgeDirtySet = (...edges: Edge[]): DirtySet =>
   buildDirtySet({
     edges: new Set(edges.map((edge) => edge.id)),
-    nodes: new Set(edges.flatMap((edge) => [edge.from.node, edge.to.node])),
+    nodes: new Set(edges.flatMap((edge) => [edge.from.nodeId, edge.to.nodeId])),
   });

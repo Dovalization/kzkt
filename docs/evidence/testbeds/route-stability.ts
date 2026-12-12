@@ -198,7 +198,7 @@ boards.forEach(({ id, laid }) => {
       // Only the edges neither of whose ends moved.
       const elsewhere = new Set(
         laid.edges
-          .filter((edge) => edge.from.node !== node.id && edge.to.node !== node.id)
+          .filter((edge) => edge.from.nodeId !== node.id && edge.to.nodeId !== node.id)
           .map((edge) => edge.id),
       );
 
@@ -313,7 +313,7 @@ console.log("starter                pairs | existing edges redrawn:  worst   mea
 const withOneMoreEdge = (design: Design): { redrawn: number; shifted: number }[] => {
   const base = drawn(design);
   const baseAnchors = resolveEdgeAttachments(design, lookupIn(design));
-  const joined = new Set(design.edges.map((edge) => `${edge.from.node}>${edge.to.node}`));
+  const joined = new Set(design.edges.map((edge) => `${edge.from.nodeId}>${edge.to.nodeId}`));
 
   return design.nodes.flatMap((from) =>
     design.nodes.flatMap((to) => {
@@ -325,8 +325,8 @@ const withOneMoreEdge = (design: Design): { redrawn: number; shifted: number }[]
           ...design.edges,
           {
             id: "__added__",
-            from: { node: from.id },
-            to: { node: to.id },
+            from: { nodeId: from.id },
+            to: { nodeId: to.id },
             mode: "sync",
             fanout: 1,
           },
@@ -403,7 +403,7 @@ console.log("nodes  edges | sides 2+ | nudge: worst  mean | one more edge: worst
       };
       const elsewhere = new Set(
         design.edges
-          .filter((edge) => edge.from.node !== node.id && edge.to.node !== node.id)
+          .filter((edge) => edge.from.nodeId !== node.id && edge.to.nodeId !== node.id)
           .map((edge) => edge.id),
       );
 
@@ -450,7 +450,7 @@ const twoCards: Design = {
     { id: "db", componentId: "sql-store", replicas: 1 },
     { id: "cache", componentId: "cache", replicas: 1 },
   ],
-  edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
+  edges: [{ id: "api-db", from: { nodeId: "api" }, to: { nodeId: "db" }, mode: "sync", fanout: 1 }],
   layout: { api: { x: 0, y: 0 }, db: { x: 480, y: 0 }, cache: { x: 480, y: -200 } },
 };
 
@@ -474,7 +474,7 @@ const withNeighbour: Design = {
   ...bent,
   edges: [
     ...bent.edges,
-    { id: "api-cache", from: { node: "api" }, to: { node: "cache" }, mode: "sync", fanout: 1 },
+    { id: "api-cache", from: { nodeId: "api" }, to: { nodeId: "cache" }, mode: "sync", fanout: 1 },
   ],
 };
 

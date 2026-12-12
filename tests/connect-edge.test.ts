@@ -147,10 +147,10 @@ describe("the edge a connection mints", () => {
     const [onFace] = connect();
 
     expect(onDot?.op === "addEdge" ? onDot.edge.to : undefined).toEqual({
-      node: "db",
+      nodeId: "db",
       port: "write",
     });
-    expect(onFace?.op === "addEdge" ? onFace.edge.to : undefined).toEqual({ node: "db" });
+    expect(onFace?.op === "addEdge" ? onFace.edge.to : undefined).toEqual({ nodeId: "db" });
   });
 
   it("names the port it left by, which is a different thing from the side", () => {
@@ -160,7 +160,7 @@ describe("the edge a connection mints", () => {
     const [added] = connect({ side: "bottom", slot: 1 });
 
     expect(added?.op === "addEdge" ? added.edge.from : undefined).toEqual({
-      node: "api",
+      nodeId: "api",
       port: "out",
     });
   });

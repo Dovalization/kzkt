@@ -360,8 +360,8 @@ describe("the version a document declares", () => {
       edges: [
         {
           id: "e1",
-          from: { node: "alpha" },
-          to: { node: "zeta" },
+          from: { nodeId: "alpha" },
+          to: { nodeId: "zeta" },
           mode: "sync",
           fanout: 1,
           networkMs: 12,
@@ -431,8 +431,8 @@ describe("the version a document declares", () => {
         edges: [
           {
             id: "e1",
-            from: { node: "alpha" },
-            to: { node: "zeta" },
+            from: { nodeId: "alpha" },
+            to: { nodeId: "zeta" },
             mode: "sync",
             fanout: 1,
             circuitBreaker,
@@ -464,8 +464,8 @@ describe("the version a document declares", () => {
       edges: [
         {
           id: "e1",
-          from: { node: "alpha" },
-          to: { node: "zeta" },
+          from: { nodeId: "alpha" },
+          to: { nodeId: "zeta" },
           mode: "sync",
           fanout: 1,
           provenance: { mode: { source: "assumed" } },

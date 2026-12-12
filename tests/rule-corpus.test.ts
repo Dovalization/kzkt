@@ -35,8 +35,8 @@ const RULES = loadRuleRegistry();
 
 const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): Edge => ({
   id,
-  from: { node: from },
-  to: { node: to },
+  from: { nodeId: from },
+  to: { nodeId: to },
   mode: "sync",
   fanout: 1,
   ...rest,

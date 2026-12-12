@@ -282,8 +282,8 @@ describe("the finding disc on an edge", () => {
     edges: [
       {
         id: "left-right",
-        from: { node: "left" },
-        to: { node: "right" },
+        from: { nodeId: "left" },
+        to: { nodeId: "right" },
         mode: "sync",
         fanout: 1,
       },
@@ -347,8 +347,8 @@ describe("the hit width of an edge", () => {
     edges: [
       {
         id: "left-right",
-        from: { node: "left" },
-        to: { node: "right" },
+        from: { nodeId: "left" },
+        to: { nodeId: "right" },
         mode: "sync",
         fanout: 1,
       },
@@ -388,7 +388,9 @@ describe("the mode disc on an edge", () => {
   const twoNodes = (mode: "sync" | "async"): Design => ({
     ...board(),
     nodes: [node("left"), node("right")],
-    edges: [{ id: "left-right", from: { node: "left" }, to: { node: "right" }, mode, fanout: 1 }],
+    edges: [
+      { id: "left-right", from: { nodeId: "left" }, to: { nodeId: "right" }, mode, fanout: 1 },
+    ],
   });
 
   const markPixel = (design: Design, projector: Projector, slot: number) => {
@@ -544,7 +546,13 @@ describe("picking up an edge's end", () => {
   const wired = (): Design => ({
     ...board(),
     edges: [
-      { id: "left-right", from: { node: "left" }, to: { node: "right" }, mode: "sync", fanout: 1 },
+      {
+        id: "left-right",
+        from: { nodeId: "left" },
+        to: { nodeId: "right" },
+        mode: "sync",
+        fanout: 1,
+      },
     ],
   });
 
@@ -869,8 +877,8 @@ describe("a dot reached from outside its card", () => {
       edges: [
         {
           id: "middle-right",
-          from: { node: "middle" },
-          to: { node: "right" },
+          from: { nodeId: "middle" },
+          to: { nodeId: "right" },
           mode: "sync",
           fanout: 1,
         },
@@ -964,7 +972,13 @@ describe("segment handles on a selected edge", () => {
   const wired = (): Design => ({
     ...board(),
     edges: [
-      { id: "left-right", from: { node: "left" }, to: { node: "right" }, mode: "sync", fanout: 1 },
+      {
+        id: "left-right",
+        from: { nodeId: "left" },
+        to: { nodeId: "right" },
+        mode: "sync",
+        fanout: 1,
+      },
     ],
   });
 

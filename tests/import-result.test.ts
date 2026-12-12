@@ -26,21 +26,27 @@ const design: Design = {
   edges: [
     {
       id: "call",
-      from: { node: "checkout" },
-      to: { node: "cart" },
+      from: { nodeId: "checkout" },
+      to: { nodeId: "cart" },
       mode: "sync",
       fanout: 1,
       provenance: { mode: ASSUMED },
     },
     {
       id: "publish",
-      from: { node: "checkout" },
-      to: { node: "kafka" },
+      from: { nodeId: "checkout" },
+      to: { nodeId: "kafka" },
       mode: "async",
       fanout: 1,
       provenance: { from: ASSUMED, to: ASSUMED },
     },
-    { id: "entry", from: { node: "client" }, to: { node: "checkout" }, mode: "sync", fanout: 1 },
+    {
+      id: "entry",
+      from: { nodeId: "client" },
+      to: { nodeId: "checkout" },
+      mode: "sync",
+      fanout: 1,
+    },
   ],
 };
 

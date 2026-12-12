@@ -57,8 +57,8 @@ export const MAXIMAL: Design = {
   edges: [
     {
       id: "e1",
-      from: { node: "alpha", port: "requests" },
-      to: { node: "zeta", port: "requests" },
+      from: { nodeId: "alpha", port: "requests" },
+      to: { nodeId: "zeta", port: "requests" },
       mode: "async",
       awaited: true,
       carries: ["write", "read"],

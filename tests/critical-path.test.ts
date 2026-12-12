@@ -19,8 +19,8 @@ const design = (edges: [string, string, string][]): Design => ({
   nodes: [],
   edges: edges.map(([id, from, to]) => ({
     id,
-    from: { node: from },
-    to: { node: to },
+    from: { nodeId: from },
+    to: { nodeId: to },
     mode: "sync",
     fanout: 1,
   })),

@@ -39,7 +39,7 @@ nodes.forEach((node) => {
   );
 });
 edges.forEach((edge) => {
-  console.log(`  edge ${labelOf(edge.from.node)} → ${labelOf(edge.to.node)} (${edge.mode})`);
+  console.log(`  edge ${labelOf(edge.from.nodeId)} → ${labelOf(edge.to.nodeId)} (${edge.mode})`);
 });
 
 // The form builds its workload from the first node, which the importer makes the client.
@@ -55,13 +55,13 @@ console.log(
   `at 1× on the default workload of ${workload.rps.toString()} rps: p99 ${solution.system.p99.toFixed(1)} ms, errors ${(solution.system.errorRate * 100).toFixed(1)}%`,
 );
 edges
-  .filter((edge) => edge.from.node === client.id)
+  .filter((edge) => edge.from.nodeId === client.id)
   .forEach((edge) => {
     const offeredRps = Object.values(solution.edges[edge.id]?.bySegment ?? {}).reduce(
       (sum, reading) => sum + reading.baseRps,
       0,
     );
-    console.log(`  entry ${labelOf(edge.to.node)}: ${offeredRps.toFixed(0)} rps`);
+    console.log(`  entry ${labelOf(edge.to.nodeId)}: ${offeredRps.toFixed(0)} rps`);
   });
 
 const nodeCountByStatus = new Map<string, number>();

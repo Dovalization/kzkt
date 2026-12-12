@@ -6,8 +6,8 @@ import type { Edge } from "kzkt/design/design";
 
 const edge = (extra: Partial<Edge> = {}): Edge => ({
   id: "orders-records",
-  from: { node: "orders" },
-  to: { node: "records" },
+  from: { nodeId: "orders" },
+  to: { nodeId: "records" },
   mode: "sync",
   fanout: 1,
   ...extra,
@@ -58,8 +58,8 @@ describe("what an edge says about itself", () => {
    */
   const edge = (patch: Partial<Edge> = {}): Edge => ({
     id: "e",
-    from: { node: "a" },
-    to: { node: "b" },
+    from: { nodeId: "a" },
+    to: { nodeId: "b" },
     mode: "sync",
     fanout: 1,
     ...patch,

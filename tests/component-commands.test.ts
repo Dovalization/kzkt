@@ -32,7 +32,13 @@ const design = (node: NodeInstance = valkey()): Design => ({
   title: "Cart",
   nodes: [{ id: "cart", componentId: "app-server", replicas: 2 }, node],
   edges: [
-    { id: "cart-valkey", from: { node: "cart" }, to: { node: "valkey" }, mode: "sync", fanout: 2 },
+    {
+      id: "cart-valkey",
+      from: { nodeId: "cart" },
+      to: { nodeId: "valkey" },
+      mode: "sync",
+      fanout: 2,
+    },
   ],
   layout: { valkey: { x: 40, y: 80 } },
 });

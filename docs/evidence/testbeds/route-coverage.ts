@@ -39,8 +39,8 @@ const NODES: [string, string][] = [
 
 const wire = (id: string, from: string, to: string, mode: "sync" | "async" = "sync"): Edge => ({
   id,
-  from: { node: from },
-  to: { node: to },
+  from: { nodeId: from },
+  to: { nodeId: to },
   mode,
   fanout: 1,
 });
@@ -130,7 +130,7 @@ const coverage = (design: Design) => {
 
   paths.forEach(({ edge, path }) => {
     const others = [...bandOf].flatMap(([id, box]) =>
-      id === edge.from.node || id === edge.to.node ? [] : [box],
+      id === edge.from.nodeId || id === edge.to.nodeId ? [] : [box],
     );
     let mine = 0;
     path.forEach((point, index) => {

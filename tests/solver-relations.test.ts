@@ -68,8 +68,8 @@ const renamed = (design: Design): Design => ({
   edges: design.edges.map((edge) => ({
     ...edge,
     id: `renamed-${edge.id}`,
-    from: { ...edge.from, node: isRenamed(edge.from.node) },
-    to: { ...edge.to, node: isRenamed(edge.to.node) },
+    from: { ...edge.from, nodeId: isRenamed(edge.from.nodeId) },
+    to: { ...edge.to, nodeId: isRenamed(edge.to.nodeId) },
   })),
 });
 
@@ -217,7 +217,7 @@ const narrowPool: Design = {
       },
     },
   ],
-  edges: [{ id: "in", from: { node: "client" }, to: { node: "app" }, mode: "sync", fanout: 1 }],
+  edges: [{ id: "in", from: { nodeId: "client" }, to: { nodeId: "app" }, mode: "sync", fanout: 1 }],
 };
 
 const narrowWorkload: WorkloadInput = {
@@ -313,8 +313,8 @@ const callerOfFullTarget: Design = {
     { id: "target", componentId: "relations.target", replicas: 1 },
   ],
   edges: [
-    { id: "in", from: { node: "client" }, to: { node: "caller" }, mode: "sync", fanout: 1 },
-    { id: "call", from: { node: "caller" }, to: { node: "target" }, mode: "sync", fanout: 1 },
+    { id: "in", from: { nodeId: "client" }, to: { nodeId: "caller" }, mode: "sync", fanout: 1 },
+    { id: "call", from: { nodeId: "caller" }, to: { nodeId: "target" }, mode: "sync", fanout: 1 },
   ],
 };
 

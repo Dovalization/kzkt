@@ -21,8 +21,8 @@ const node = (id: string): NodeInstance => ({ id, componentId: "app-server", rep
 
 const edge = (id: string, from: string, to: string): Edge => ({
   id,
-  from: { node: from },
-  to: { node: to },
+  from: { nodeId: from },
+  to: { nodeId: to },
   mode: "sync",
   fanout: { bySegment: { default: 1 } },
 });

@@ -101,7 +101,7 @@ const kindOf = (before: Shape, after: Shape): Kind | undefined => {
  * that did to the edges already there.
  */
 const tally = (design: Design) => {
-  const joined = new Set(design.edges.flatMap((edge) => [`${edge.from.node}>${edge.to.node}`]));
+  const joined = new Set(design.edges.flatMap((edge) => [`${edge.from.nodeId}>${edge.to.nodeId}`]));
   const before = shapes(design);
   const counts: Record<Kind, number> = { side: 0, shape: 0, slide: 0 };
   /** How the turn count moved on a SHAPE change, keyed `before->after`. */
@@ -118,7 +118,13 @@ const tally = (design: Design) => {
         ...design,
         edges: [
           ...design.edges,
-          { id: "__new", from: { node: from.id }, to: { node: to.id }, mode: "sync", fanout: 1 },
+          {
+            id: "__new",
+            from: { nodeId: from.id },
+            to: { nodeId: to.id },
+            mode: "sync",
+            fanout: 1,
+          },
         ],
       });
 
@@ -206,8 +212,8 @@ const offCentre = (design: Design): number[] => {
     if (!attachment) continue;
 
     for (const [node, side, at] of [
-      [edge.from.node, attachment.fromSide, attachment.from],
-      [edge.to.node, attachment.toSide, attachment.to],
+      [edge.from.nodeId, attachment.fromSide, attachment.from],
+      [edge.to.nodeId, attachment.toSide, attachment.to],
     ] as const) {
       const centre = positions.get(node);
       if (!centre) continue;

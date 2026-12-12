@@ -33,8 +33,8 @@ export const addEdge = (design: Design, command: CommandWithOp<"addEdge">): Comm
     throw new CommandError("addEdge", `edge \`${command.edge.id}\` is already in this design`);
   }
 
-  requireNode(design, "addEdge", command.edge.from.node);
-  requireNode(design, "addEdge", command.edge.to.node);
+  requireNode(design, "addEdge", command.edge.from.nodeId);
+  requireNode(design, "addEdge", command.edge.to.nodeId);
 
   return {
     design: { ...design, edges: withInserted(design.edges, command.edge, command.index) },
@@ -121,8 +121,8 @@ export const patchEdge = (design: Design, command: CommandWithOp<"patchEdge">): 
 
   const patch = buildProvenanceClearingPatch(edge, command.patch);
   const next = withPatch(edge, patch);
-  requireNode(design, "patchEdge", next.from.node);
-  requireNode(design, "patchEdge", next.to.node);
+  requireNode(design, "patchEdge", next.from.nodeId);
+  requireNode(design, "patchEdge", next.to.nodeId);
 
   // The same keys carrying what they held before. A key the edge did not have
   // reads back as `undefined`, which `clearedBy` treats as "clear it", so a
@@ -221,8 +221,8 @@ export const reverseEdge = (
   const reversed: Edge = {
     ...unmarked,
     ...(keptProvenance ? { provenance: keptProvenance } : {}),
-    from: { node: edge.to.node },
-    to: { node: edge.from.node },
+    from: { nodeId: edge.to.nodeId },
+    to: { nodeId: edge.from.nodeId },
   };
   const isLosingAnEntry = provenance?.from !== undefined || provenance?.to !== undefined;
   const swapBack: Command = { op: "reverseEdge", edgeId: command.edgeId };
@@ -235,7 +235,7 @@ export const reverseEdge = (
     },
     dirty: buildDirtySet({
       edges: new Set([command.edgeId]),
-      nodes: new Set([edge.from.node, edge.to.node]),
+      nodes: new Set([edge.from.nodeId, edge.to.nodeId]),
     }),
     inverse: isLosingAnEntry
       ? {

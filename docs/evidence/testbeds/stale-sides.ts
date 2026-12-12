@@ -140,8 +140,8 @@ const foreignFlips = (
     const [isFrom, isTo] = (after.get(edge.id) ?? "|").split("|");
     return (
       count +
-      (edge.from.node !== movedId && wasFrom !== isFrom ? 1 : 0) +
-      (edge.to.node !== movedId && wasTo !== isTo ? 1 : 0)
+      (edge.from.nodeId !== movedId && wasFrom !== isFrom ? 1 : 0) +
+      (edge.to.nodeId !== movedId && wasTo !== isTo ? 1 : 0)
     );
   }, 0);
 const flips: string[] = [];
@@ -252,8 +252,8 @@ for (const { id, design } of boards) {
         const route = d.routes?.[edge.id];
         if (!route) return [];
         const keep = { ...route };
-        if (edge.from.node === nodeId) delete keep.from;
-        if (edge.to.node === nodeId) delete keep.to;
+        if (edge.from.nodeId === nodeId) delete keep.from;
+        if (edge.to.nodeId === nodeId) delete keep.to;
         return [[edge.id, keep]] as const;
       }),
     ),
@@ -276,8 +276,8 @@ for (const { id, design } of boards) {
           const a = attachments.get(edge.id);
           if (!route || !a) return [];
           const next = { ...route };
-          if (edge.from.node === nodeId) next.from = { side: a.fromSide };
-          if (edge.to.node === nodeId) next.to = { side: a.toSide };
+          if (edge.from.nodeId === nodeId) next.from = { side: a.fromSide };
+          if (edge.to.nodeId === nodeId) next.to = { side: a.toSide };
           return [[edge.id, next]] as const;
         }),
       ),

@@ -46,11 +46,17 @@ const chainWith = (timeoutMs: number): Design => ({
     { id: "db", componentId: "sql-store", replicas: 1, autoscale: { maxReplicas: 8 } },
   ],
   edges: [
-    { id: "client-api", from: { node: "client" }, to: { node: "api" }, mode: "sync", fanout: 1 },
+    {
+      id: "client-api",
+      from: { nodeId: "client" },
+      to: { nodeId: "api" },
+      mode: "sync",
+      fanout: 1,
+    },
     {
       id: "api-db",
-      from: { node: "api" },
-      to: { node: "db" },
+      from: { nodeId: "api" },
+      to: { nodeId: "db" },
       mode: "sync",
       fanout: 1,
       timeoutMs,

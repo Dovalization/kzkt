@@ -78,8 +78,8 @@ const findPortProblems = (
   return design.edges.flatMap((edge) =>
     (
       [
-        ["out", edge.from.node, edge.from.port],
-        ["in", edge.to.node, edge.to.port],
+        ["out", edge.from.nodeId, edge.from.port],
+        ["in", edge.to.nodeId, edge.to.port],
       ] as const
     ).flatMap(([side, nodeId, portKey]) => {
       if (portKey === undefined) return [];
@@ -167,7 +167,7 @@ const findEdgeProblems = (design: Design): IntegrityProblem[] => {
   const nodeIds = new Set(design.nodes.map((node) => node.id));
 
   return design.edges.flatMap((edge) =>
-    [edge.from.node, edge.to.node]
+    [edge.from.nodeId, edge.to.nodeId]
       .filter((nodeId) => !nodeIds.has(nodeId))
       .map((nodeId) => ({
         subject: edge.id,

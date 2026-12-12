@@ -94,8 +94,8 @@ export function advanceRound(
   );
 
   designIndex.edges.forEach((edge) => {
-    const sourceServed = served.get(edge.from.node);
-    const target = next.get(edge.to.node);
+    const sourceServed = served.get(edge.from.nodeId);
+    const target = next.get(edge.to.nodeId);
     if (!sourceServed || !target) return;
 
     sourceServed.forEach((rate, segmentId) => {
@@ -311,10 +311,10 @@ const buildFirstCallerFloors = (
 ): Map<string, number> => {
   const collectReachableNodes = (nodeId: string, reached: Set<string>): Set<string> => {
     designIndex.edges
-      .filter((edge) => edge.from.node === nodeId && !reached.has(edge.to.node))
+      .filter((edge) => edge.from.nodeId === nodeId && !reached.has(edge.to.nodeId))
       .forEach((edge) => {
-        reached.add(edge.to.node);
-        collectReachableNodes(edge.to.node, reached);
+        reached.add(edge.to.nodeId);
+        collectReachableNodes(edge.to.nodeId, reached);
       });
     return reached;
   };

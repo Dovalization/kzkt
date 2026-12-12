@@ -93,7 +93,7 @@ const removeNode = (design: Design, command: CommandWithOp<"removeNode">): Comma
   const node = requireNode(design, "removeNode", command.nodeId);
 
   const orphaned = design.edges.filter(
-    (edge) => edge.from.node === command.nodeId || edge.to.node === command.nodeId,
+    (edge) => edge.from.nodeId === command.nodeId || edge.to.nodeId === command.nodeId,
   );
   const orphanedIds = new Set(orphaned.map((edge) => edge.id));
   const groups = design.groups ?? [];
@@ -139,7 +139,7 @@ const removeNode = (design: Design, command: CommandWithOp<"removeNode">): Comma
       // port on a node whose neighbour is gone.
       nodes: new Set([
         command.nodeId,
-        ...orphaned.flatMap((edge) => [edge.from.node, edge.to.node]),
+        ...orphaned.flatMap((edge) => [edge.from.nodeId, edge.to.nodeId]),
       ]),
       edges: orphanedIds,
       groups: new Set(evicted.map((group) => group.id)),
@@ -165,7 +165,9 @@ const setComponent = (design: Design, command: CommandWithOp<"setComponent">): C
       nodes: new Set([command.nodeId]),
       edges: new Set(
         design.edges
-          .filter((edge) => edge.from.node === command.nodeId || edge.to.node === command.nodeId)
+          .filter(
+            (edge) => edge.from.nodeId === command.nodeId || edge.to.nodeId === command.nodeId,
+          )
           .map((edge) => edge.id),
       ),
     }),

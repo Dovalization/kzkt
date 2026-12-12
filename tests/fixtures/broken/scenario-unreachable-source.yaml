@@ -20,8 +20,8 @@ starter:
       replicas: 3
   edges:
     - id: api-db
-      from: { node: api }
-      to: { node: db }
+      from: { nodeId: api }
+      to: { nodeId: db }
       mode: sync
       fanout: 1
 

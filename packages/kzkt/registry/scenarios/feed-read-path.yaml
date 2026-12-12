@@ -70,43 +70,43 @@ starter:
     # serve again, and a post being written has never been served — routed
     # through it, `cache.on-write-path` would say so, and it would be right.
     - id: client-cdn
-      from: { node: client }
-      to: { node: cdn }
+      from: { nodeId: client }
+      to: { nodeId: cdn }
       mode: sync
       fanout: 1
       carries: [read]
     - id: cdn-edge
-      from: { node: cdn }
-      to: { node: edge }
+      from: { nodeId: cdn }
+      to: { nodeId: edge }
       mode: sync
       fanout: 1
       carries: [read]
     - id: client-edge
       label: publish a post
-      from: { node: client }
-      to: { node: edge }
+      from: { nodeId: client }
+      to: { nodeId: edge }
       mode: sync
       fanout: 1
       carries: [write]
     - id: edge-feed
-      from: { node: edge }
-      to: { node: feed }
+      from: { nodeId: edge }
+      to: { nodeId: feed }
       mode: sync
       fanout: 1
     - id: feed-graph
-      from: { node: feed }
-      to: { node: graph }
+      from: { nodeId: feed }
+      to: { nodeId: graph }
       mode: sync
       fanout: 1
       carries: [read]
     - id: feed-posts
-      from: { node: feed }
-      to: { node: posts }
+      from: { nodeId: feed }
+      to: { nodeId: posts }
       mode: sync
       fanout: 1
     - id: feed-authors
-      from: { node: feed }
-      to: { node: authors }
+      from: { nodeId: feed }
+      to: { nodeId: authors }
       mode: sync
       fanout: 1
       carries: [read]

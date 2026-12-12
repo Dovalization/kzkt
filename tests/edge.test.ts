@@ -37,8 +37,8 @@ import type { Edge } from "kzkt/design/design";
 
 const edge = (patch: Partial<Edge> = {}): Edge => ({
   id: "e",
-  from: { node: "a" },
-  to: { node: "b" },
+  from: { nodeId: "a" },
+  to: { nodeId: "b" },
   mode: "sync",
   fanout: 1,
   ...patch,

@@ -165,8 +165,8 @@ describe("a design that carries none of its traffic", () => {
 
   const edge: Design["edges"][number] = {
     id: "client-api",
-    from: { node: "client" },
-    to: { node: "api" },
+    from: { nodeId: "client" },
+    to: { nodeId: "api" },
     mode: "sync",
     fanout: 1,
   };
@@ -211,7 +211,7 @@ describe("a design that carries none of its traffic", () => {
   });
 
   it("an edge INTO the entry node is not the entry carrying anything", () => {
-    const inbound = { ...edge, from: { node: "api" }, to: { node: "client" } };
+    const inbound = { ...edge, from: { nodeId: "api" }, to: { nodeId: "client" } };
 
     expect(carriesItsTraffic(design([client, server], [inbound]), workload)).toBe(false);
   });

@@ -22,8 +22,8 @@ const base = (): Design => ({
   edges: [
     {
       id: "client-api",
-      from: { node: "client" },
-      to: { node: "api" },
+      from: { nodeId: "client" },
+      to: { nodeId: "api" },
       mode: "sync",
       fanout: { bySegment: { default: 1 } },
     },
@@ -77,7 +77,7 @@ describe("references", () => {
     const design = base();
     const mistyped: Design = {
       ...design,
-      edges: design.edges.map((edge) => ({ ...edge, from: { node: "client", port: "request" } })),
+      edges: design.edges.map((edge) => ({ ...edge, from: { nodeId: "client", port: "request" } })),
     };
 
     expect(problems(mistyped)).toEqual([
@@ -94,8 +94,8 @@ describe("references", () => {
       ...design,
       edges: design.edges.map((edge) => ({
         ...edge,
-        from: { node: "client", port: "requests" },
-        to: { node: "api", port: "requests" },
+        from: { nodeId: "client", port: "requests" },
+        to: { nodeId: "api", port: "requests" },
       })),
     };
 
@@ -182,8 +182,8 @@ describe("a param that resolves to nothing", () => {
     edges: [
       {
         id: "client-cache",
-        from: { node: "client" },
-        to: { node: "cache" },
+        from: { nodeId: "client" },
+        to: { nodeId: "cache" },
         mode: "sync",
         fanout: { bySegment: { default: 1 } },
       },

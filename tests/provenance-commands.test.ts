@@ -20,8 +20,8 @@ const api = (extra: Partial<NodeInstance> = {}): NodeInstance => ({
 
 const call = (extra: Partial<Edge> = {}): Edge => ({
   id: "api-db",
-  from: { node: "api" },
-  to: { node: "db" },
+  from: { nodeId: "api" },
+  to: { nodeId: "db" },
   mode: "sync",
   fanout: 2,
   provenance: {
@@ -137,7 +137,7 @@ describe("an edit removes the provenance entry of the field that it changes", ()
   it("removes the entries of both ends when an edge reverses", () => {
     const edited = edgeAfter(design(), { op: "reverseEdge", edgeId: "api-db" });
 
-    expect(edited?.from.node).toBe("db");
+    expect(edited?.from.nodeId).toBe("db");
     expect(edited?.provenance).toEqual({
       mode: { source: "assumed" },
       fanout: { source: "measured" },

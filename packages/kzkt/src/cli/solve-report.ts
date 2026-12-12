@@ -111,7 +111,7 @@ const listInFlowOrder = (design: Design, workload: WorkloadInput): NodeInstance[
   const byId = new Map(design.nodes.map((node) => [node.id, node]));
   const callees = new Map<string, string[]>();
   design.edges.forEach((edge) => {
-    callees.set(edge.from.node, [...(callees.get(edge.from.node) ?? []), edge.to.node]);
+    callees.set(edge.from.nodeId, [...(callees.get(edge.from.nodeId) ?? []), edge.to.nodeId]);
   });
 
   const entries = [...new Set(workload.segments.map((segment) => segment.source))];

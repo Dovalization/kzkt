@@ -44,5 +44,5 @@ export const edgeLabel = (
   const edge = getEdge(design, edgeId);
   if (!edge) return edgeId.slice(0, 8);
 
-  return `${nodeLabel(edge.from.node, design, components)} → ${nodeLabel(edge.to.node, design, components)}`;
+  return `${nodeLabel(edge.from.nodeId, design, components)} → ${nodeLabel(edge.to.nodeId, design, components)}`;
 };

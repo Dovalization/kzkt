@@ -386,7 +386,7 @@ describe("ImportForm", () => {
         { id: "api", componentId: "app-server", replicas: 2 },
       ],
       edges: [
-        { id: "call", from: { node: "client" }, to: { node: "api" }, mode: "sync", fanout: 1 },
+        { id: "call", from: { nodeId: "client" }, to: { nodeId: "api" }, mode: "sync", fanout: 1 },
       ],
       layout: { client: { x: 0, y: 0 }, api: { x: 240, y: 0 } },
     };

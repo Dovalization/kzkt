@@ -71,8 +71,8 @@ describe("placing a carried component", () => {
       op: "addEdge",
       edge: {
         id: "wire",
-        from: { node: "client", port: "calls" },
-        to: { node: "placed" },
+        from: { nodeId: "client", port: "calls" },
+        to: { nodeId: "placed" },
       },
     });
   });
@@ -119,7 +119,7 @@ describe("placing a carried component", () => {
     const [, edge] = place("sql-store", pulledFrom);
 
     expect(inbound).toBeDefined();
-    expect(edge).toMatchObject({ edge: { to: { node: "placed", port: inbound } } });
+    expect(edge).toMatchObject({ edge: { to: { nodeId: "placed", port: inbound } } });
   });
 
   it("takes the edge's mode from the component being connected to", () => {
@@ -167,7 +167,7 @@ describe("placing for an end lifted off an edge", () => {
   it("points the held end at the node just placed", () => {
     const [, patch] = place("sql-store", repointing("to"));
 
-    expect(patch).toMatchObject({ edgeId: "existing", patch: { to: { node: "placed" } } });
+    expect(patch).toMatchObject({ edgeId: "existing", patch: { to: { nodeId: "placed" } } });
   });
 
   it("arrives by the new component's inbound port when the `to` end is held", () => {
@@ -186,7 +186,7 @@ describe("placing for an end lifted off an edge", () => {
     const [, patch] = place("app-server", repointing("from"));
 
     expect(outbound).toBeDefined();
-    expect(patch).toMatchObject({ patch: { from: { node: "placed", port: outbound } } });
+    expect(patch).toMatchObject({ patch: { from: { nodeId: "placed", port: outbound } } });
   });
 
   it("fixes no side, because a grabbed handle chose none", () => {
@@ -211,8 +211,8 @@ describe("placing for an end lifted off an edge", () => {
 describe("splicing a component into an edge", () => {
   const original: Edge = {
     id: "api-db",
-    from: { node: "api", port: "calls" },
-    to: { node: "db", port: "queries" },
+    from: { nodeId: "api", port: "calls" },
+    to: { nodeId: "db", port: "queries" },
     mode: "sync",
     fanout: 3,
     timeoutMs: 500,
@@ -244,7 +244,7 @@ describe("splicing a component into an edge", () => {
   it("keeps the original edge as the FIRST hop, id and all", () => {
     const [, patch] = splice("cache");
 
-    expect(patch).toMatchObject({ edgeId: "api-db", patch: { to: { node: "placed" } } });
+    expect(patch).toMatchObject({ edgeId: "api-db", patch: { to: { nodeId: "placed" } } });
   });
 
   it("leaves the caller's policy on the caller's hop", () => {
@@ -322,8 +322,8 @@ describe("splicing a component into an edge", () => {
 describe("the sides a splice fixes", () => {
   const original: Edge = {
     id: "api-db",
-    from: { node: "api" },
-    to: { node: "db" },
+    from: { nodeId: "api" },
+    to: { nodeId: "db" },
     mode: "sync",
     fanout: 1,
   };
@@ -380,7 +380,9 @@ describe("the route a splice keeps", () => {
       { id: "api", componentId: "app-server", replicas: 1 },
       { id: "db", componentId: "sql-store", replicas: 1 },
     ],
-    edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
+    edges: [
+      { id: "api-db", from: { nodeId: "api" }, to: { nodeId: "db" }, mode: "sync", fanout: 1 },
+    ],
     layout: { api: { x: 0, y: 0 }, db: { x: 600, y: 0 } },
     routes: {
       "api-db": {
@@ -451,7 +453,9 @@ describe("the room a splice makes", () => {
         { id: "api", componentId: "app-server", replicas: 1 },
         { id: "db", componentId: "sql-store", replicas: 1 },
       ],
-      edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
+      edges: [
+        { id: "api-db", from: { nodeId: "api" }, to: { nodeId: "db" }, mode: "sync", fanout: 1 },
+      ],
       layout: { api: { x: 0, y: 0 }, db: { x: 216, y: 0 } },
       routes: { "api-db": { from: { side: "right" }, to: { side: "left" } } },
     };

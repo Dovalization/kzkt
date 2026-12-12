@@ -109,8 +109,8 @@ describe("importManifests", () => {
     const clientId = design.nodes.find((node) => node.componentId === "client")?.id;
     expect(design.edges).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ from: { node: clientId }, to: { node: app?.id } }),
-        expect.objectContaining({ from: { node: app?.id }, to: { node: db?.id } }),
+        expect.objectContaining({ from: { nodeId: clientId }, to: { nodeId: app?.id } }),
+        expect.objectContaining({ from: { nodeId: app?.id }, to: { nodeId: db?.id } }),
       ]),
     );
     expect(design.edges).toHaveLength(2);
@@ -156,7 +156,7 @@ describe("importManifests", () => {
     expect(nodeByLabel(design, "orders-db")).toBeUndefined();
     // The edge that would have named it is dropped too — it cannot point at
     // a node that was never created.
-    expect(design.edges.some((edge) => edge.to.node === "orders-db")).toBe(false);
+    expect(design.edges.some((edge) => edge.to.nodeId === "orders-db")).toBe(false);
 
     expect(() => {
       assertDesignIntegrity(design, COMPONENTS);
@@ -188,7 +188,7 @@ spec:
     const db = nodeByLabel(design, "orders-db");
     const clientId = design.nodes.find((node) => node.componentId === "client")?.id;
     expect(design.edges).toContainEqual(
-      expect.objectContaining({ from: { node: clientId }, to: { node: db?.id } }),
+      expect.objectContaining({ from: { nodeId: clientId }, to: { nodeId: db?.id } }),
     );
   });
 
@@ -240,8 +240,8 @@ spec:
     // One front door (A50): the first of the two, and nothing between them.
     expect(design.edges).toEqual([
       expect.objectContaining({
-        from: { node: design.nodes[0]?.id },
-        to: { node: nodeByLabel(design, "reporting-worker")?.id },
+        from: { nodeId: design.nodes[0]?.id },
+        to: { nodeId: nodeByLabel(design, "reporting-worker")?.id },
       }),
     ]);
 
@@ -329,7 +329,7 @@ const imported = (...documents: string[]): Design =>
 const edgeBetween = (design: Design, fromLabel: string, toLabel: string) => {
   const from = nodeByLabel(design, fromLabel);
   const to = nodeByLabel(design, toLabel);
-  return design.edges.find((edge) => edge.from.node === from?.id && edge.to.node === to?.id);
+  return design.edges.find((edge) => edge.from.nodeId === from?.id && edge.to.nodeId === to?.id);
 };
 
 describe("importManifests marks each guess (A52, A53, ADR-040)", () => {
@@ -437,7 +437,7 @@ describe("importManifests on the manifests of the OpenTelemetry demo", () => {
 
     const kafka = nodeByLabel(design, "kafka");
     const kafkaEdges = design.edges.filter(
-      (edge) => edge.from.node === kafka?.id || edge.to.node === kafka?.id,
+      (edge) => edge.from.nodeId === kafka?.id || edge.to.nodeId === kafka?.id,
     );
     expect(kafkaEdges).toHaveLength(3);
   });
@@ -459,7 +459,7 @@ describe("importManifests on the manifests of the OpenTelemetry demo", () => {
 describe("importManifests gives the client one front door (A50)", () => {
   const clientEdges = (design: Design) => {
     const clientId = design.nodes.find((node) => node.componentId === "client")?.id;
-    return design.edges.filter((edge) => edge.from.node === clientId);
+    return design.edges.filter((edge) => edge.from.nodeId === clientId);
   };
   const labelOf = (design: Design, nodeId: string) =>
     design.nodes.find((node) => node.id === nodeId)?.label;
@@ -477,7 +477,7 @@ describe("importManifests gives the client one front door (A50)", () => {
     const [entry, ...others] = clientEdges(design);
 
     expect(others).toEqual([]);
-    expect(labelOf(design, entry?.to.node ?? "")).toBe("admin");
+    expect(labelOf(design, entry?.to.nodeId ?? "")).toBe("admin");
     expect(entry).not.toHaveProperty("provenance");
   });
 
@@ -488,7 +488,7 @@ describe("importManifests gives the client one front door (A50)", () => {
       const [entry, ...others] = clientEdges(design);
 
       expect(others).toEqual([]);
-      expect(labelOf(design, entry?.to.node ?? "")).toBe("edge");
+      expect(labelOf(design, entry?.to.nodeId ?? "")).toBe("edge");
       expect(entry).not.toHaveProperty("provenance");
     },
   );
@@ -496,7 +496,7 @@ describe("importManifests gives the client one front door (A50)", () => {
   it("prefers an Ingress to a Service of type LoadBalancer", () => {
     const design = imported(service("api"), exposed("edge", "LoadBalancer"), ingressTo("api"));
 
-    expect(clientEdges(design).map((edge) => labelOf(design, edge.to.node))).toEqual(["api"]);
+    expect(clientEdges(design).map((edge) => labelOf(design, edge.to.nodeId))).toEqual(["api"]);
   });
 
   it("takes the workload with no caller that reaches the most workloads, and marks the choice", () => {
@@ -509,14 +509,14 @@ describe("importManifests gives the client one front door (A50)", () => {
     const [entry, ...others] = clientEdges(design);
 
     expect(others).toEqual([]);
-    expect(labelOf(design, entry?.to.node ?? "")).toBe("proxy");
+    expect(labelOf(design, entry?.to.nodeId ?? "")).toBe("proxy");
     expect(entry?.provenance).toEqual({ to: { source: "assumed" } });
   });
 
   it("takes the first workload in the order of the manifests when two reach as many", () => {
     const design = imported(service("first"), service("second"));
 
-    expect(clientEdges(design).map((edge) => labelOf(design, edge.to.node))).toEqual(["first"]);
+    expect(clientEdges(design).map((edge) => labelOf(design, edge.to.nodeId))).toEqual(["first"]);
   });
 
   it("still gives the client one edge when each workload has a caller", () => {
@@ -536,7 +536,9 @@ describe("importManifests gives the client one front door (A50)", () => {
       service("kafka", {}, "apache/kafka:4"),
     );
 
-    expect(clientEdges(design).map((edge) => labelOf(design, edge.to.node))).toEqual(["frontend"]);
+    expect(clientEdges(design).map((edge) => labelOf(design, edge.to.nodeId))).toEqual([
+      "frontend",
+    ]);
   });
 });
 
@@ -595,9 +597,9 @@ describe("importManifests on the manifests of the OpenTelemetry demo, at its fro
 
   it("gives the client one edge, and it goes to frontend-proxy", () => {
     const clientId = design.nodes.find((node) => node.componentId === "client")?.id;
-    const entries = design.edges.filter((edge) => edge.from.node === clientId);
+    const entries = design.edges.filter((edge) => edge.from.nodeId === clientId);
 
-    expect(entries.map((edge) => edge.to.node)).toEqual([
+    expect(entries.map((edge) => edge.to.nodeId)).toEqual([
       nodeByLabel(design, "frontend-proxy")?.id,
     ]);
   });

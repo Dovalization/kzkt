@@ -211,9 +211,9 @@ export const findContributorsTo = (
 ): NonNullable<Derivation["contributors"]> => {
   const contributions = (designIndex.incomingEdges.get(nodeId) ?? [])
     .flatMap((edge) => {
-      const sourceEntry = designIndex.nodes.get(edge.from.node);
+      const sourceEntry = designIndex.nodes.get(edge.from.nodeId);
 
-      return [...getRatesAt(edge.from.node, flow.served)]
+      return [...getRatesAt(edge.from.nodeId, flow.served)]
         .filter(([segmentId]) => !edge.carries || edge.carries.includes(segmentId))
         .map(([segmentId, rate]) => ({
           edgeId: edge.id,

@@ -225,7 +225,7 @@ export const createEdgeRelease = ({
      */
     const slot = target.kind === "port" ? target.slot : undefined;
 
-    const hasMovedNode = edge[gesture.end].node !== targetNode;
+    const hasMovedNode = edge[gesture.end].nodeId !== targetNode;
     /*
      * What the end carries now, from the one function the preview also asked. A dot is
      * the user's port; a face hands the end to the board, which chooses for the card it

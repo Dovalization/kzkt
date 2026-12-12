@@ -57,7 +57,7 @@ export const summariseAssumed = (design: Design, workload?: WorkloadInput): Assu
     directions: design.edges.filter((edge) => isAssumed(edge.provenance, "from")).length,
     entryNodeIds: design.edges
       .filter((edge) => isAssumed(edge.provenance, "to") && !isAssumed(edge.provenance, "from"))
-      .map((edge) => edge.to.node),
+      .map((edge) => edge.to.nodeId),
     ...(workload && isAssumed(workload.provenance, "rps") ? { rps: workload.rps } : {}),
   };
 };

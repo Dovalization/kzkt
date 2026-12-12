@@ -17,7 +17,9 @@ const design: Design = {
     { id: "client", componentId: "client", replicas: 1 },
     { id: "api", componentId: "app-server", replicas: 1, label: "api" },
   ],
-  edges: [{ id: "entry", from: { node: "client" }, to: { node: "api" }, mode: "sync", fanout: 1 }],
+  edges: [
+    { id: "entry", from: { nodeId: "client" }, to: { nodeId: "api" }, mode: "sync", fanout: 1 },
+  ],
 };
 
 /** What a manifest import attaches: a rate that the design holds, with the mark. A50 */

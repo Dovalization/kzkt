@@ -285,6 +285,20 @@ describe("the observed figures of a node", () => {
   });
 });
 
+describe("the ends of an edge", () => {
+  it("name the node by nodeId in the model and by node in the file, and keep the port", () => {
+    const file = {
+      edges: { e1: { from: { node: "web", port: "out" }, to: { node: "db" } } },
+    };
+    const model = readSdcNames(file);
+
+    expect(model).toEqual({
+      edges: { e1: { from: { nodeId: "web", port: "out" }, to: { nodeId: "db" } } },
+    });
+    expect(writeSdcNames(model)).toEqual(file);
+  });
+});
+
 describe("the ids of the components", () => {
   const idRow = SDC_RENAMES.find((row) => "key" in row && row.key === "componentId");
   const fileToModel = idRow !== undefined && "values" in idRow ? idRow.values : {};

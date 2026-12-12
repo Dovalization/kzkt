@@ -32,11 +32,17 @@ const designWith = (retryBudget: number | undefined): Design => ({
     },
   ],
   edges: [
-    { id: "client->app", from: { node: "client" }, to: { node: "app" }, mode: "sync", fanout: 1 },
+    {
+      id: "client->app",
+      from: { nodeId: "client" },
+      to: { nodeId: "app" },
+      mode: "sync",
+      fanout: 1,
+    },
     {
       id: "app->db",
-      from: { node: "app" },
-      to: { node: "db" },
+      from: { nodeId: "app" },
+      to: { nodeId: "db" },
       mode: "sync",
       fanout: 1,
       timeoutMs: 1000,

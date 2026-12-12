@@ -39,8 +39,8 @@ const board = (): Design => ({
   edges: [
     {
       id: "left-right",
-      from: { node: "left" },
-      to: { node: "right" },
+      from: { nodeId: "left" },
+      to: { nodeId: "right" },
       mode: "sync",
       fanout: { bySegment: { default: 1 } },
     },

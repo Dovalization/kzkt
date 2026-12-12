@@ -23,8 +23,8 @@ const node = (id: string, component: string): NodeInstance => ({
 
 const edge = (id: string, from: string, to: string): Edge => ({
   id,
-  from: { node: from },
-  to: { node: to },
+  from: { nodeId: from },
+  to: { nodeId: to },
   mode: "sync",
   fanout: { bySegment: { default: 1 } },
 });
@@ -253,7 +253,7 @@ describe("patchEdge", () => {
     const { dirty } = apply(chain(), {
       op: "patchEdge",
       edgeId: "api-db",
-      patch: { to: { node: "client" } },
+      patch: { to: { nodeId: "client" } },
     });
 
     expect([...dirty.nodes].sort()).toEqual(["api", "client", "db"]);
@@ -261,7 +261,7 @@ describe("patchEdge", () => {
 
   it("refuses a rewiring that points at nothing", () => {
     expect(() =>
-      apply(chain(), { op: "patchEdge", edgeId: "api-db", patch: { to: { node: "ghost" } } }),
+      apply(chain(), { op: "patchEdge", edgeId: "api-db", patch: { to: { nodeId: "ghost" } } }),
     ).toThrow(/no node `ghost`/);
   });
 });
@@ -463,7 +463,7 @@ describe("reverseEdge", () => {
 
     const { design } = apply(start, { op: "reverseEdge", edgeId: "api-db" });
 
-    expect(design.edges.find((each) => each.id === "api-db")?.from.node).toBe("db");
+    expect(design.edges.find((each) => each.id === "api-db")?.from.nodeId).toBe("db");
     expect(design.routes?.["api-db"]).toEqual({
       from: { side: "left" },
       to: { side: "right", slot: 0 },

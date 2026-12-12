@@ -42,8 +42,8 @@ const buildPassThroughEdge = (
   toNodeId: string,
 ): Edge => ({
   id: idFactory(),
-  from: { node: fromNodeId },
-  to: { node: toNodeId },
+  from: { nodeId: fromNodeId },
+  to: { nodeId: toNodeId },
   mode: "sync",
   fanout: PASS_THROUGH_FANOUT,
 });
@@ -94,8 +94,8 @@ const buildResolvedEdges = (
   return [
     {
       id: idFactory(),
-      from: { node: fromNodeId },
-      to: { node: toNodeId },
+      from: { nodeId: fromNodeId },
+      to: { nodeId: toNodeId },
       mode: inferred.mode,
       fanout: inferred.fanout === undefined ? PASS_THROUGH_FANOUT : toTraceFigure(inferred.fanout),
       ...(Object.keys(provenance).length > 0 ? { provenance } : {}),

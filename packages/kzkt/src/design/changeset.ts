@@ -70,7 +70,7 @@ export const toChangeset = (
   const formatEdgeName = (design: Design, edgeId: string): string => {
     const edge = getEdge(design, edgeId);
     if (!edge) return edgeId;
-    return `${nodeName(edge.from.node, design)} → ${nodeName(edge.to.node, design)}`;
+    return `${nodeName(edge.from.nodeId, design)} → ${nodeName(edge.to.nodeId, design)}`;
   };
 
   const removals: LabelledCommand[] = [
@@ -284,7 +284,7 @@ const reachesRemoved = (
     ...diff.edgesChanged.map(({ edgeId }) => edgeId),
   ].some((edgeId) => {
     const edge = getEdge(design, edgeId);
-    return edge !== undefined && (removed.has(edge.from.node) || removed.has(edge.to.node));
+    return edge !== undefined && (removed.has(edge.from.nodeId) || removed.has(edge.to.nodeId));
   });
 
   const hasGroupReaching = [...diff.groupsAdded, ...diff.groupsChanged].some((groupId) =>

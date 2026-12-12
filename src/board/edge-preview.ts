@@ -99,11 +99,11 @@ export const withPendingEnd = (
     : undefined;
 
   const edge: Edge = moved
-    ? { ...moved, [end]: { node: onto.node } }
+    ? { ...moved, [end]: { nodeId: onto.node } }
     : {
         id: PENDING_EDGE,
-        from: { node: pinnedEnd.node, ...(pinnedEnd.port ? { port: pinnedEnd.port } : {}) },
-        to: { node: onto.node },
+        from: { nodeId: pinnedEnd.node, ...(pinnedEnd.port ? { port: pinnedEnd.port } : {}) },
+        to: { nodeId: onto.node },
         mode: "sync",
         fanout: 1,
       };

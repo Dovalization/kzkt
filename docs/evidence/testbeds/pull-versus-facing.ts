@@ -39,7 +39,7 @@ const boardWith = (grownAt: Point): Design => ({
     { id: "grown", componentId: "sql-store", replicas: 1 },
   ],
   edges: [
-    { id: "api-grown", from: { node: "api" }, to: { node: "grown" }, mode: "sync", fanout: 1 },
+    { id: "api-grown", from: { nodeId: "api" }, to: { nodeId: "grown" }, mode: "sync", fanout: 1 },
   ],
   layout: { api: { x: 0, y: 0 }, grown: { x: grownAt.x, y: grownAt.y } },
 });

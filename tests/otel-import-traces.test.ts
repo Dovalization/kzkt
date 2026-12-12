@@ -131,9 +131,9 @@ describe("importTraces", () => {
     const clientId = design.nodes.find((node) => node.componentId === "client")?.id;
     expect(design.edges).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ from: { node: clientId }, to: { node: checkout?.id } }),
-        expect.objectContaining({ from: { node: checkout?.id }, to: { node: inventory?.id } }),
-        expect.objectContaining({ from: { node: inventory?.id }, to: { node: db?.id } }),
+        expect.objectContaining({ from: { nodeId: clientId }, to: { nodeId: checkout?.id } }),
+        expect.objectContaining({ from: { nodeId: checkout?.id }, to: { nodeId: inventory?.id } }),
+        expect.objectContaining({ from: { nodeId: inventory?.id }, to: { nodeId: db?.id } }),
       ]),
     );
     expect(design.edges).toHaveLength(3);
@@ -153,7 +153,8 @@ describe("importTraces", () => {
     const checkout = nodeByLabel(design, "checkout");
     const inventory = nodeByLabel(design, "inventory");
     const edge = design.edges.find(
-      (candidate) => candidate.from.node === checkout?.id && candidate.to.node === inventory?.id,
+      (candidate) =>
+        candidate.from.nodeId === checkout?.id && candidate.to.nodeId === inventory?.id,
     );
 
     expect(edge?.fanout).toBe(1);
@@ -190,10 +191,10 @@ describe("importTraces", () => {
     const clientId = design.nodes.find((node) => node.componentId === "client")?.id;
 
     expect(design.edges).toContainEqual(
-      expect.objectContaining({ from: { node: clientId }, to: { node: checkout?.id } }),
+      expect.objectContaining({ from: { nodeId: clientId }, to: { nodeId: checkout?.id } }),
     );
     expect(design.edges).not.toContainEqual(
-      expect.objectContaining({ from: { node: clientId }, to: { node: inventory?.id } }),
+      expect.objectContaining({ from: { nodeId: clientId }, to: { nodeId: inventory?.id } }),
     );
   });
 
@@ -231,7 +232,7 @@ describe("importTraces", () => {
     expect(checkout).toBeDefined();
     expect(inventory).toBeDefined();
     expect(design.edges).toContainEqual(
-      expect.objectContaining({ from: { node: checkout?.id }, to: { node: inventory?.id } }),
+      expect.objectContaining({ from: { nodeId: checkout?.id }, to: { nodeId: inventory?.id } }),
     );
 
     expect(() => {
@@ -443,8 +444,8 @@ describe("importTraces gives a message through a broker its direction (A57)", ()
   const edgeBetween = (design: Design, from: string, to: string): Edge | undefined =>
     design.edges.find(
       (edge) =>
-        edge.from.node === nodeByLabel(design, from)?.id &&
-        edge.to.node === nodeByLabel(design, to)?.id,
+        edge.from.nodeId === nodeByLabel(design, from)?.id &&
+        edge.to.nodeId === nodeByLabel(design, to)?.id,
     );
 
   /** Checkout publishes one order for each request, and accounting handles each one. */

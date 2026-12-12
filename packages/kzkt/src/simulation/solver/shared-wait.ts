@@ -149,7 +149,7 @@ export const findSharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
     [...settled.keys()].map((nodeId): [string, SegmentRates] => {
       const offered = new Map(pass.entries.get(nodeId) ?? []);
       (designIndex.incomingEdges.get(nodeId) ?? []).forEach((edge) => {
-        const sourceRates = settled.get(edge.from.node);
+        const sourceRates = settled.get(edge.from.nodeId);
         if (sourceRates)
           sourceRates.forEach((rate, segmentId) => {
             const load = pass.getLoadOn(edge, new Map([[segmentId, rate]]));
@@ -162,22 +162,22 @@ export const findSharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
   const findCallerEdges = (nodeId: string): Edge[] =>
     (designIndex.incomingEdges.get(nodeId) ?? []).filter(
       (edge) =>
-        (designIndex.waitEligibleEdges.get(edge.from.node) ?? []).includes(edge) &&
-        pass.getDemandRpsAt(edge.from.node) !== undefined,
+        (designIndex.waitEligibleEdges.get(edge.from.nodeId) ?? []).includes(edge) &&
+        pass.getDemandRpsAt(edge.from.nodeId) !== undefined,
     );
   const sharedNodeIds = [
     ...new Set(
       pass.steps
         .filter(({ callerId, stepNodeId }) =>
-          findCallerEdges(stepNodeId).some((edge) => edge.from.node === callerId),
+          findCallerEdges(stepNodeId).some((edge) => edge.from.nodeId === callerId),
         )
         .map(({ stepNodeId }) => stepNodeId),
     ),
-  ].filter((nodeId) => new Set(findCallerEdges(nodeId).map((edge) => edge.from.node)).size > 1);
+  ].filter((nodeId) => new Set(findCallerEdges(nodeId).map((edge) => edge.from.nodeId)).size > 1);
 
   return sharedNodeIds.reduce((rates, sharedId) => {
-    const edges = findCallerEdges(sharedId).filter((edge) => !rates.has(edge.from.node));
-    const callerIds = [...new Set(edges.map((edge) => edge.from.node))];
+    const edges = findCallerEdges(sharedId).filter((edge) => !rates.has(edge.from.nodeId));
+    const callerIds = [...new Set(edges.map((edge) => edge.from.nodeId))];
     if (callerIds.length < 2) return rates;
 
     const entry = designIndex.nodes.get(sharedId);
@@ -194,7 +194,7 @@ export const findSharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
     const loads = callerIds.map((nodeId) => {
       const servedRates = settled.get(nodeId) ?? new Map<string, number>();
       return edges
-        .filter((edge) => edge.from.node === nodeId)
+        .filter((edge) => edge.from.nodeId === nodeId)
         .reduce((sum, edge) => sum + pass.getLoadOn(edge, servedRates), 0);
     });
     const callers = callerIds.flatMap((nodeId, index): StepCaller[] => {
@@ -237,7 +237,7 @@ export const findSharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
       rates.set(nodeId, {
         rps,
         waitMs,
-        edges: edges.filter((edge) => edge.from.node === nodeId),
+        edges: edges.filter((edge) => edge.from.nodeId === nodeId),
         isNodeFull,
       }),
     );

@@ -83,6 +83,6 @@ export const buildRuleContext = (
     segmentsReaching: reach.byEdge,
     segmentsArriving: reach.byNode,
     outgoingEdges: buildOutgoingEdgesByNode(design),
-    nodesWithDownstream: new Set(design.edges.map((edge) => edge.from.node)),
+    nodesWithDownstream: new Set(design.edges.map((edge) => edge.from.nodeId)),
   };
 };

@@ -28,7 +28,9 @@ const design = (observed?: ObservedFigures): Design => ({
       ...(observed ? { observed } : {}),
     },
   ],
-  edges: [{ id: "entry", from: { node: "client" }, to: { node: "api" }, mode: "sync", fanout: 1 }],
+  edges: [
+    { id: "entry", from: { nodeId: "client" }, to: { nodeId: "api" }, mode: "sync", fanout: 1 },
+  ],
 });
 
 const scene = (start: Design): CanvasScene => ({
@@ -258,7 +260,13 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
 
   it("keeps the count and the interval when a user types the rate or the p99", async () => {
     const user = userEvent.setup();
-    const imported = { rps: 100, latencyP50Ms: 12.5, latencyP50LowMs: 9, latencyP50HighMs: 16, requests: 18 };
+    const imported = {
+      rps: 100,
+      latencyP50Ms: 12.5,
+      latencyP50LowMs: 9,
+      latencyP50HighMs: 16,
+      requests: 18,
+    };
     open(design(imported));
 
     await user.type(screen.getByRole("spinbutton", { name: "Observed p99" }), "80");

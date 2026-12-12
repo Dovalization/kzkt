@@ -160,7 +160,7 @@ export function solve(
     const waitedOn = input.design.edges
       .flatMap((edge) => {
         const state = edges[edge.id];
-        if (edge.from.node !== nodeId || state?.holdsCallerPool !== true) return [];
+        if (edge.from.nodeId !== nodeId || state?.holdsCallerPool !== true) return [];
 
         const wait = state.callerWaitMs ?? { p50: 0, p99: 0 };
         return [{ edgeId: edge.id, threadsHeld: state.attemptedRps * toMean(wait.p50, wait.p99) }];

@@ -53,8 +53,8 @@ export const planArrange = (
   // crossing edge its outside end.
   const kept = new Map(
     design.edges.flatMap((edge) => {
-      const isFromInside = isArranged(edge.from.node);
-      const isToInside = isArranged(edge.to.node);
+      const isFromInside = isArranged(edge.from.nodeId);
+      const isToInside = isArranged(edge.to.nodeId);
       if (!isFromInside && !isToInside) return [];
       if (isFromInside && isToInside) return [[edge.id, { ...routes.get(edge.id) }] as const];
 
@@ -88,8 +88,8 @@ export const planArrange = (
 
     const next: EdgeRoute = {
       ...route,
-      ...(isArranged(edge.from.node) ? { from: { side: attachment.fromSide } } : {}),
-      ...(isArranged(edge.to.node) ? { to: { side: attachment.toSide } } : {}),
+      ...(isArranged(edge.from.nodeId) ? { from: { side: attachment.fromSide } } : {}),
+      ...(isArranged(edge.to.nodeId) ? { to: { side: attachment.toSide } } : {}),
     };
     const current = design.routes?.[edge.id];
     return current && isSameRoute(current, next)

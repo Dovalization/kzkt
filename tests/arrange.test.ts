@@ -78,8 +78,8 @@ const design: Design = {
     { id: "c", componentId: "sql-store", replicas: 1 },
   ],
   edges: [
-    { id: "ab", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 },
-    { id: "bc", from: { node: "b" }, to: { node: "c" }, mode: "sync", fanout: 1 },
+    { id: "ab", from: { nodeId: "a" }, to: { nodeId: "b" }, mode: "sync", fanout: 1 },
+    { id: "bc", from: { nodeId: "b" }, to: { nodeId: "c" }, mode: "sync", fanout: 1 },
   ],
 };
 
@@ -127,7 +127,7 @@ describe("buildFlowArrangement", () => {
       ...design,
       edges: [
         ...design.edges,
-        { id: "ac", from: { node: "a" }, to: { node: "c" }, mode: "sync", fanout: 1 },
+        { id: "ac", from: { nodeId: "a" }, to: { nodeId: "c" }, mode: "sync", fanout: 1 },
       ],
     };
 
@@ -157,7 +157,7 @@ describe("buildFlowArrangement beside cards it does not arrange", () => {
       { id: "a", componentId: "app-server", replicas: 1 },
       { id: "b", componentId: "app-server", replicas: 1 },
     ],
-    edges: [{ id: "a-b", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 }],
+    edges: [{ id: "a-b", from: { nodeId: "a" }, to: { nodeId: "b" }, mode: "sync", fanout: 1 }],
   };
   const withOutsiders = (at: [string, Point][]): Design => ({
     ...pair,

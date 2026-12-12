@@ -70,8 +70,8 @@ export const getNewEdgeMode = (
  */
 export const buildConnectedEdge = ({ edgeId, from, to, source, target }: Connection): Edge => ({
   id: edgeId,
-  from: { node: from.node, ...(from.port ? { port: from.port } : {}) },
-  to: { node: to.node, ...(to.port ? { port: to.port } : {}) },
+  from: { nodeId: from.node, ...(from.port ? { port: from.port } : {}) },
+  to: { nodeId: to.node, ...(to.port ? { port: to.port } : {}) },
   mode: getNewEdgeMode(source, target),
   fanout: 1,
 });

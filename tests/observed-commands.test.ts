@@ -18,7 +18,9 @@ const api = (extra: Partial<NodeInstance> = {}): NodeInstance => ({
 const design = (node: NodeInstance = api()): Design => ({
   title: "Checkout",
   nodes: [{ id: "client", componentId: "client", replicas: 1 }, node],
-  edges: [{ id: "entry", from: { node: "client" }, to: { node: "api" }, mode: "sync", fanout: 1 }],
+  edges: [
+    { id: "entry", from: { nodeId: "client" }, to: { nodeId: "api" }, mode: "sync", fanout: 1 },
+  ],
 });
 
 const nodeOf = (changed: Design): NodeInstance | undefined =>

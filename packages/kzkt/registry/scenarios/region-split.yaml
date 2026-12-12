@@ -68,19 +68,19 @@ starter:
       replicas: 4
   edges:
     - id: client-gateway
-      from: { node: client }
-      to: { node: gateway }
+      from: { nodeId: client }
+      to: { nodeId: gateway }
       mode: sync
       fanout: 1
     - id: gateway-api
-      from: { node: gateway }
-      to: { node: api }
+      from: { nodeId: gateway }
+      to: { nodeId: api }
       mode: sync
       fanout: 1
     - id: api-sessions
       label: read the session
-      from: { node: api }
-      to: { node: sessions }
+      from: { nodeId: api }
+      to: { nodeId: sessions }
       mode: sync
       fanout: 1
       carries: [read]
@@ -90,8 +90,8 @@ starter:
     # tight one is a repair that makes things worse rather than better.
     - id: api-ledger
       label: every read and every write
-      from: { node: api }
-      to: { node: ledger }
+      from: { nodeId: api }
+      to: { nodeId: ledger }
       mode: sync
       fanout: 1
       networkMs: 70

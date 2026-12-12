@@ -78,25 +78,25 @@ starter:
       autoscale: { maxReplicas: 20 }
   edges:
     - id: client-gateway
-      from: { node: client }
-      to: { node: gateway }
+      from: { nodeId: client }
+      to: { nodeId: gateway }
       mode: sync
       fanout: 1
     - id: gateway-ingest
-      from: { node: gateway }
-      to: { node: ingest }
+      from: { nodeId: gateway }
+      to: { nodeId: ingest }
       mode: sync
       fanout: 1
     # THE lesson. Synchronous, no timeout, into one instance.
     - id: ingest-events
-      from: { node: ingest }
-      to: { node: events }
+      from: { nodeId: ingest }
+      to: { nodeId: events }
       mode: sync
       fanout: 1
       carries: [events]
     - id: ingest-firehose
-      from: { node: ingest }
-      to: { node: firehose }
+      from: { nodeId: ingest }
+      to: { nodeId: firehose }
       mode: async
       fanout: 1
       carries: [events]
@@ -107,13 +107,13 @@ starter:
     # them to keep up with a fleet, which is a sizing artefact rather than a
     # design.
     - id: firehose-rollups
-      from: { node: firehose }
-      to: { node: rollups }
+      from: { nodeId: firehose }
+      to: { nodeId: rollups }
       mode: async
       fanout: 0.01
     - id: firehose-alerts
-      from: { node: firehose }
-      to: { node: alerts }
+      from: { nodeId: firehose }
+      to: { nodeId: alerts }
       mode: async
       fanout: 0.01
   # See `checkout-fanout.yaml`: 240 is `FALLBACK_PITCH` and a multiple of the

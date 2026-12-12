@@ -261,7 +261,7 @@ const mapByRequestClass = <T>(
 };
 
 const buildEndpoint = (end: Edge["from"]): Edge["from"] => ({
-  node: end.node,
+  nodeId: end.nodeId,
   ...(end.port === undefined ? {} : { port: end.port }),
 });
 

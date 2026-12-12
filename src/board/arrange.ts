@@ -200,7 +200,7 @@ export function buildFlowArrangement(
     ...design,
     nodes: design.nodes.filter((node) => within.has(node.id)),
     edges: design.edges.filter(
-      (alignment) => within.has(alignment.from.node) && within.has(alignment.to.node),
+      (alignment) => within.has(alignment.from.nodeId) && within.has(alignment.to.nodeId),
     ),
   };
 

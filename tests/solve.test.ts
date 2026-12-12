@@ -19,8 +19,8 @@ const components = { components: REGISTRY };
 
 const edge = (id: string, from: string, to: string, fanout = 1): Edge => ({
   id,
-  from: { node: from },
-  to: { node: to },
+  from: { nodeId: from },
+  to: { nodeId: to },
   mode: "sync",
   fanout,
 });
@@ -2391,8 +2391,8 @@ describe("writes do not scale with read replicas", () => {
     edges: [
       {
         id: "client-db",
-        from: { node: "client" },
-        to: { node: "db" },
+        from: { nodeId: "client" },
+        to: { nodeId: "db" },
         mode: "sync",
         fanout: { bySegment: { reads: 1, writes: 1 } },
       },
@@ -2564,8 +2564,8 @@ describe("occupancy, where the ceiling is slots", () => {
           edges: [
             {
               id: "client-rooms",
-              from: { node: "client" },
-              to: { node: "rooms" },
+              from: { nodeId: "client" },
+              to: { nodeId: "rooms" },
               mode: "async",
               fanout: { bySegment: { joins: 1 } },
             },
@@ -2640,8 +2640,8 @@ describe("occupancy, where the ceiling is slots", () => {
           edges: [
             {
               id: "client-api",
-              from: { node: "client" },
-              to: { node: "api" },
+              from: { nodeId: "client" },
+              to: { nodeId: "api" },
               mode: "sync",
               fanout: 1,
             },

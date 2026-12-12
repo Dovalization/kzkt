@@ -30,8 +30,8 @@ const components = { components: REGISTRY };
 
 const edge = (id: string, from: string, to: string, patch: Partial<Edge> = {}): Edge => ({
   id,
-  from: { node: from },
-  to: { node: to },
+  from: { nodeId: from },
+  to: { nodeId: to },
   mode: "sync",
   fanout: 1,
   ...patch,
@@ -73,7 +73,7 @@ describe("callerWaitMs", () => {
     const result = solve(at(design, 6), components);
 
     const waits = design.edges
-      .filter((each) => each.from.node === "api")
+      .filter((each) => each.from.nodeId === "api")
       .map((each) => result.edges[each.id]?.callerWaitMs?.p99 ?? 0);
 
     expect(Math.max(...waits)).toBeCloseTo(
@@ -88,7 +88,7 @@ describe("callerWaitMs", () => {
     [0.5, 1, 4, 12, 40].forEach((factor) => {
       const result = solve(at(design, factor), components);
       const waits = design.edges
-        .filter((each) => each.from.node === "api")
+        .filter((each) => each.from.nodeId === "api")
         .map((each) => result.edges[each.id]?.callerWaitMs?.p99 ?? 0);
 
       expect(Math.max(...waits), `at ${String(factor)}x`).toBeCloseTo(

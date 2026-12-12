@@ -21,19 +21,25 @@ const design = (): Design => ({
     { id: "kafka", componentId: "event-stream", replicas: 1, label: "kafka" },
   ],
   edges: [
-    { id: "entry", from: { node: "client" }, to: { node: "frontend" }, mode: "sync", fanout: 1 },
+    {
+      id: "entry",
+      from: { nodeId: "client" },
+      to: { nodeId: "frontend" },
+      mode: "sync",
+      fanout: 1,
+    },
     {
       id: "call",
-      from: { node: "frontend" },
-      to: { node: "checkout" },
+      from: { nodeId: "frontend" },
+      to: { nodeId: "checkout" },
       mode: "sync",
       fanout: 1,
       provenance: { mode: ASSUMED },
     },
     {
       id: "publish",
-      from: { node: "checkout" },
-      to: { node: "kafka" },
+      from: { nodeId: "checkout" },
+      to: { nodeId: "kafka" },
       mode: "async",
       fanout: 1,
       provenance: { from: ASSUMED, to: ASSUMED },
@@ -114,7 +120,7 @@ describe("the source of an edge's mode and direction, in the inspector (A52, ADR
     await user.click(screen.getByRole("button", { name: "Source of Direction: assumed" }));
     await user.click(await screen.findByRole("menuitemradio", { name: /^Stated/ }));
 
-    expect(written().from.node).toBe("checkout");
+    expect(written().from.nodeId).toBe("checkout");
     expect(written()).not.toHaveProperty("provenance");
   });
 
@@ -124,8 +130,8 @@ describe("the source of an edge's mode and direction, in the inspector (A52, ADR
 
     await user.click(screen.getByRole("button", { name: "Reverse" }));
 
-    expect(written().from.node).toBe("kafka");
-    expect(written().to.node).toBe("checkout");
+    expect(written().from.nodeId).toBe("kafka");
+    expect(written().to.nodeId).toBe("checkout");
     expect(written()).not.toHaveProperty("provenance");
     expect(screen.queryByRole("button", { name: /^Source of Direction/ })).toBeNull();
   });

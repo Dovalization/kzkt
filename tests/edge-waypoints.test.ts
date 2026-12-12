@@ -75,7 +75,9 @@ describe("a route fixed off a vertical port", () => {
       { id: "api", componentId: "app-server", replicas: 1 },
       { id: "db", componentId: "sql-store", replicas: 1 },
     ],
-    edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
+    edges: [
+      { id: "api-db", from: { nodeId: "api" }, to: { nodeId: "db" }, mode: "sync", fanout: 1 },
+    ],
     layout: { api: { x: 0, y: 0 }, db: { x: 576, y: -240 } },
     routes: { "api-db": route },
   });
@@ -137,11 +139,11 @@ describe("a bend, as neighbours join the side", () => {
       })),
     ],
     edges: [
-      { id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 },
+      { id: "api-db", from: { nodeId: "api" }, to: { nodeId: "db" }, mode: "sync", fanout: 1 },
       ...Array.from({ length: neighbours }, (_, index) => ({
         id: `api-db${String(index + 2)}`,
-        from: { node: "api" },
-        to: { node: `db${String(index + 2)}` },
+        from: { nodeId: "api" },
+        to: { nodeId: `db${String(index + 2)}` },
         mode: "sync" as const,
         fanout: 1,
       })),
@@ -205,7 +207,7 @@ describe("a bend past the stub it now arrives at", () => {
       { id: "a", componentId: "app-server", replicas: 1 },
       { id: "b", componentId: "app-server", replicas: 1 },
     ],
-    edges: [{ id: "e", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 }],
+    edges: [{ id: "e", from: { nodeId: "a" }, to: { nodeId: "b" }, mode: "sync", fanout: 1 }],
     layout: { a: { x: 0, y: 0 }, b: { x: 400, y: 0 } },
     // The bend was placed for a left-side arrival; the end was then fixed to the top.
     routes: {

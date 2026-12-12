@@ -149,8 +149,8 @@ const flipsUnder = (design: Design, facing: typeof facingToday): number => {
           });
 
           return design.edges.map((edge) => {
-            const from = moved.get(edge.from.node);
-            const to = moved.get(edge.to.node);
+            const from = moved.get(edge.from.nodeId);
+            const to = moved.get(edge.to.nodeId);
             if (!from || !to) return "";
             return `${facing(from, to)}|${facing(to, from)}`;
           });
@@ -174,8 +174,8 @@ const disagreementsWith = (design: Design, facing: typeof facingToday): number =
   const positions = resolvePositions(design);
 
   return design.edges.filter((edge) => {
-    const from = positions.get(edge.from.node);
-    const to = positions.get(edge.to.node);
+    const from = positions.get(edge.from.nodeId);
+    const to = positions.get(edge.to.nodeId);
     if (!from || !to) return false;
 
     return facingToday(from, to) !== facing(from, to) || facingToday(to, from) !== facing(to, from);
@@ -236,8 +236,8 @@ const reversalsUnder = (design: Design, facing: typeof facingToday): number => {
           });
 
           return design.edges.map((edge) => {
-            const from = moved.get(edge.from.node);
-            const to = moved.get(edge.to.node);
+            const from = moved.get(edge.from.nodeId);
+            const to = moved.get(edge.to.nodeId);
             if (!from || !to) return "";
             return `${facing(from, to)}|${facing(to, from)}`;
           });

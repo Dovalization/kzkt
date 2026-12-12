@@ -37,11 +37,11 @@ const design = (routes: Record<string, EdgeRoute>): Design => ({
     { id: "d", componentId: "sql-store", replicas: 1 },
   ],
   edges: [
-    { id: "ab", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 },
-    { id: "bc", from: { node: "b" }, to: { node: "c" }, mode: "sync", fanout: 1 },
-    { id: "cd", from: { node: "c" }, to: { node: "d" }, mode: "sync", fanout: 1 },
+    { id: "ab", from: { nodeId: "a" }, to: { nodeId: "b" }, mode: "sync", fanout: 1 },
+    { id: "bc", from: { nodeId: "b" }, to: { nodeId: "c" }, mode: "sync", fanout: 1 },
+    { id: "cd", from: { nodeId: "c" }, to: { nodeId: "d" }, mode: "sync", fanout: 1 },
     // Spans three columns, so an arrange of all four writes it a route.
-    { id: "ad", from: { node: "a" }, to: { node: "d" }, mode: "sync", fanout: 1 },
+    { id: "ad", from: { nodeId: "a" }, to: { nodeId: "d" }, mode: "sync", fanout: 1 },
   ],
   layout,
   routes,

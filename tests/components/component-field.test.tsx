@@ -29,8 +29,20 @@ const design = (valkey: Partial<NodeInstance> = {}): Design => ({
     },
   ],
   edges: [
-    { id: "client-cart", from: { node: "client" }, to: { node: "cart" }, mode: "sync", fanout: 1 },
-    { id: "cart-valkey", from: { node: "cart" }, to: { node: "valkey" }, mode: "sync", fanout: 2 },
+    {
+      id: "client-cart",
+      from: { nodeId: "client" },
+      to: { nodeId: "cart" },
+      mode: "sync",
+      fanout: 1,
+    },
+    {
+      id: "cart-valkey",
+      from: { nodeId: "cart" },
+      to: { nodeId: "valkey" },
+      mode: "sync",
+      fanout: 2,
+    },
   ],
 });
 

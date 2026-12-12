@@ -38,8 +38,8 @@ const design: Design = {
     { id: "db", componentId: "nosql-store", replicas: 4 },
   ],
   edges: [
-    { id: "client-db", from: { node: "client" }, to: { node: "db" }, mode: "sync", fanout: 1 },
-    { id: "worker-db", from: { node: "worker" }, to: { node: "db" }, mode: "sync", fanout: 1 },
+    { id: "client-db", from: { nodeId: "client" }, to: { nodeId: "db" }, mode: "sync", fanout: 1 },
+    { id: "worker-db", from: { nodeId: "worker" }, to: { nodeId: "db" }, mode: "sync", fanout: 1 },
   ],
 };
 

@@ -19,8 +19,8 @@ const toEdge = (service: ServiceSpec, call: CallSpec, rareCallForm: RareCallForm
   const isStatedAsFanout = isRareCall(call) && rareCallForm === "fanout";
   return {
     id: `${service.id}->${call.target}`,
-    from: { node: service.id },
-    to: { node: call.target },
+    from: { nodeId: service.id },
+    to: { nodeId: call.target },
     mode: "sync",
     fanout: forDefaultSegment(isStatedAsFanout ? call.probability * call.count : call.count),
     ...(isStatedAsShare ? { share: forDefaultSegment(call.probability) } : {}),
@@ -42,8 +42,8 @@ const toDesign = (regime: Regime, rareCallForm: RareCallForm): Design => ({
   edges: [
     ...regimeEntries(regime).map(([entryId, share]): Edge => ({
       id: `client->${entryId}`,
-      from: { node: "client" },
-      to: { node: entryId },
+      from: { nodeId: "client" },
+      to: { nodeId: entryId },
       mode: "sync",
       fanout: forDefaultSegment(1),
       ...(regime.entryShares === undefined ? {} : { share: forDefaultSegment(share) }),

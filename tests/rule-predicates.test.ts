@@ -23,8 +23,8 @@ const REGISTRY = loadComponentRegistry();
 
 const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): Edge => ({
   id,
-  from: { node: from },
-  to: { node: to },
+  from: { nodeId: from },
+  to: { nodeId: to },
   mode: "sync",
   fanout: 1,
   ...rest,
@@ -814,7 +814,7 @@ describe("onCallerBudget", () => {
    */
   const matches = (patch: Partial<Edge>, want: boolean): boolean =>
     matchesEdge(
-      { id: "e", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1, ...patch },
+      { id: "e", from: { nodeId: "a" }, to: { nodeId: "b" }, mode: "sync", fanout: 1, ...patch },
       { edge: { onCallerBudget: want } },
       contextFor(CHAIN),
     );

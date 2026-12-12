@@ -148,7 +148,7 @@ export function serveRound(
   const ceilingState = { offered, served, ceilings, previous, stepWaits };
   const changedNodeIds = new Set([
     ...ceilings.keys(),
-    ...designIndex.edges.filter((edge) => stepWaits.has(edge.id)).map((edge) => edge.from.node),
+    ...designIndex.edges.filter((edge) => stepWaits.has(edge.id)).map((edge) => edge.from.nodeId),
   ]);
 
   return {
@@ -247,7 +247,7 @@ const getBaseRps = (
   sourceRate: number,
   designIndex: DesignIndex,
 ): number => {
-  const sourceEntry = designIndex.nodes.get(edge.from.node);
+  const sourceEntry = designIndex.nodes.get(edge.from.nodeId);
 
   return getEdgeBaseRps(
     edge,
@@ -261,9 +261,9 @@ const getBaseRps = (
 
 /** The attempts one request on this edge becomes, from the failures of this round. */
 const getEdgeAmplification = (edge: Edge, segmentId: string, facts: RoundFacts): number => {
-  const target99 = facts.latencyByNodeSegment.get(edge.to.node)?.get(segmentId) ?? 0;
-  const target50 = facts.latencyP50ByNodeSegment.get(edge.to.node)?.get(segmentId) ?? 0;
-  const targetFailure = facts.failureByNodeSegment.get(edge.to.node)?.get(segmentId) ?? 0;
+  const target99 = facts.latencyByNodeSegment.get(edge.to.nodeId)?.get(segmentId) ?? 0;
+  const target50 = facts.latencyP50ByNodeSegment.get(edge.to.nodeId)?.get(segmentId) ?? 0;
+  const targetFailure = facts.failureByNodeSegment.get(edge.to.nodeId)?.get(segmentId) ?? 0;
   const failure = getEdgeErrorRate(
     edge,
     segmentId,
@@ -296,10 +296,10 @@ const listWaitedOnNodeIds = (designIndex: DesignIndex, nodeId: string): string[]
   const visited = new Set([nodeId]);
   const visit = (callerId: string): void => {
     (designIndex.waitEligibleEdges.get(callerId) ?? []).forEach((edge) => {
-      if (visited.has(edge.to.node)) return;
-      visited.add(edge.to.node);
-      visit(edge.to.node);
-      postOrder.push(edge.to.node);
+      if (visited.has(edge.to.nodeId)) return;
+      visited.add(edge.to.nodeId);
+      visit(edge.to.nodeId);
+      postOrder.push(edge.to.nodeId);
     });
   };
   visit(nodeId);
@@ -326,7 +326,7 @@ const getOfferedLoads = (
   order.forEach((nodeId) => {
     const offeredHere = new Map(entries.get(nodeId) ?? []);
     (designIndex.incomingEdges.get(nodeId) ?? []).forEach((edge) => {
-      getRatesAt(edge.from.node, served).forEach((rate, segmentId) => {
+      getRatesAt(edge.from.nodeId, served).forEach((rate, segmentId) => {
         const load = loadOf(edge, segmentId, rate);
         if (load !== 0) addSegmentRate(offeredHere, segmentId, load);
       });
@@ -444,7 +444,7 @@ function solveCeilings(
 
     const offeredHere = new Map(entries.get(nodeId) ?? []);
     (designIndex.incomingEdges.get(nodeId) ?? []).forEach((edge) => {
-      getThroughputUnderCallers(edge.from.node).forEach((rate, segmentId) => {
+      getThroughputUnderCallers(edge.from.nodeId).forEach((rate, segmentId) => {
         const base = getBaseRps(edge, segmentId, rate, designIndex);
         if (base !== 0)
           addSegmentRate(offeredHere, segmentId, base * getCachedAmplification(edge, segmentId));
@@ -594,7 +594,7 @@ function solveCeilings(
     const waitedOn = listWaitedOnNodeIds(designIndex, nodeId);
     const inside = new Set([nodeId, ...waitedOn]);
     const isSubtreeOwner = waitedOn.every((calleeId) =>
-      (designIndex.incomingEdges.get(calleeId) ?? []).every((edge) => inside.has(edge.from.node)),
+      (designIndex.incomingEdges.get(calleeId) ?? []).every((edge) => inside.has(edge.from.nodeId)),
     );
     ownsSubtree.set(nodeId, isSubtreeOwner);
     return isSubtreeOwner;
@@ -816,7 +816,7 @@ const buildTrialState = (
   waitedOn.forEach((calleeId) => {
     const offeredHere = new Map(entries.get(calleeId) ?? []);
     (designIndex.incomingEdges.get(calleeId) ?? []).forEach((edge) => {
-      getRatesAt(edge.from.node, trialServed).forEach((rate, segmentId) => {
+      getRatesAt(edge.from.nodeId, trialServed).forEach((rate, segmentId) => {
         const base = getBaseRps(edge, segmentId, rate, designIndex);
         if (base !== 0)
           addSegmentRate(offeredHere, segmentId, base * edgeMultiplier(edge, segmentId));

@@ -30,8 +30,8 @@ export const tree = (nodeCount: number): Design => {
       } satisfies NodeInstance,
       edge: {
         id: `e${index.toString()}`,
-        from: { node: parent },
-        to: { node: id },
+        from: { nodeId: parent },
+        to: { nodeId: id },
         mode: "sync",
         fanout: 1,
       } satisfies Edge,

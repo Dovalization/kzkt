@@ -59,9 +59,9 @@ export const findCriticalPathEdgeIds = (
    * what the loop reads as if it were already doing.
    */
   const outgoing = design.edges.reduce<Map<string, Edge[]>>((byNode, edge) => {
-    const outgoingEdges = byNode.get(edge.from.node);
+    const outgoingEdges = byNode.get(edge.from.nodeId);
     if (outgoingEdges) outgoingEdges.push(edge);
-    else byNode.set(edge.from.node, [edge]);
+    else byNode.set(edge.from.nodeId, [edge]);
 
     return byNode;
   }, new Map());
@@ -77,7 +77,7 @@ export const findCriticalPathEdgeIds = (
       .filter((edge) => edges[edge.id]?.setsCallerWait?.p99 === true)
       .forEach((edge) => {
         onPath.add(edge.id);
-        frontier.push(edge.to.node);
+        frontier.push(edge.to.nodeId);
       });
   }
 

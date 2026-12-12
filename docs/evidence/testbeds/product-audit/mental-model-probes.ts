@@ -38,8 +38,8 @@ const node = (
 
 const edge = (from: string, to: string, extra: Partial<Edge> = {}): Edge => ({
   id: `${from}->${to}`,
-  from: { node: from },
-  to: { node: to },
+  from: { nodeId: from },
+  to: { nodeId: to },
   mode: "sync",
   fanout: 1,
   ...extra,

@@ -76,15 +76,15 @@ export const RecoversFromAStorm: Story = {
         edges: [
           {
             id: "client-api",
-            from: { node: "client" },
-            to: { node: "api" },
+            from: { nodeId: "client" },
+            to: { nodeId: "api" },
             mode: "sync",
             fanout: 1,
           },
           {
             id: "api-db",
-            from: { node: "api" },
-            to: { node: "db" },
+            from: { nodeId: "api" },
+            to: { nodeId: "db" },
             mode: "sync",
             fanout: 1,
             timeoutMs: 40,

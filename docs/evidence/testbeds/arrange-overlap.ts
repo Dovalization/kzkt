@@ -53,7 +53,7 @@ const next = (): number => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2
 
 const neighbours = (design: Design, id: string): string[] =>
   design.edges.flatMap((e) =>
-    e.from.node === id ? [e.to.node] : e.to.node === id ? [e.from.node] : [],
+    e.from.nodeId === id ? [e.to.nodeId] : e.to.nodeId === id ? [e.from.nodeId] : [],
   );
 
 /** A session of edits: twelve moves, each kept only if the board stays clear (N4). */

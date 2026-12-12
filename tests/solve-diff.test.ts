@@ -19,8 +19,8 @@ const REGISTRY = loadComponentRegistry();
 
 const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): Edge => ({
   id,
-  from: { node: from },
-  to: { node: to },
+  from: { nodeId: from },
+  to: { nodeId: to },
   mode: "sync",
   fanout: 1,
   ...rest,
@@ -105,7 +105,7 @@ describe("compareSolves", () => {
       at(1, {
         ...CHAIN,
         nodes: CHAIN.nodes.filter((node) => node.id !== "db"),
-        edges: CHAIN.edges.filter((each) => each.to.node !== "db"),
+        edges: CHAIN.edges.filter((each) => each.to.nodeId !== "db"),
       }),
     );
 

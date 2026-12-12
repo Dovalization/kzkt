@@ -38,7 +38,7 @@ console.log(
 
 const sources = new Set(workload.segments.map((segment) => segment.source));
 design.edges
-  .filter((edge) => sources.has(edge.from.node))
+  .filter((edge) => sources.has(edge.from.nodeId))
   .forEach((edge) => {
     const state = solution.edges[edge.id];
     Object.entries(state?.bySegment ?? {}).forEach(([segmentId, reading]) => {
@@ -46,7 +46,7 @@ design.edges
       const label =
         workload.segments.find((segment) => segment.id === segmentId)?.label ?? segmentId;
       console.log(
-        `entry ${edge.from.node} → ${edge.to.node}, ${label}: p50 ${milliseconds(reading.waitMs.p50)}, p99 ${milliseconds(reading.waitMs.p99)}, ${reading.baseRps.toFixed(0)} rps`,
+        `entry ${edge.from.nodeId} → ${edge.to.nodeId}, ${label}: p50 ${milliseconds(reading.waitMs.p50)}, p99 ${milliseconds(reading.waitMs.p99)}, ${reading.baseRps.toFixed(0)} rps`,
       );
     });
   });

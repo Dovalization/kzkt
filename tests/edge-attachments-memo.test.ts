@@ -26,8 +26,8 @@ const design = (nodes: [string, string][], edges: [string, string, string][]): D
   nodes: nodes.map(([id, component]) => ({ id, componentId: component, replicas: 1 })),
   edges: edges.map(([id, from, to]) => ({
     id,
-    from: { node: from },
-    to: { node: to },
+    from: { nodeId: from },
+    to: { nodeId: to },
     mode: "sync",
     fanout: 1,
   })),
@@ -91,7 +91,13 @@ describe("buildEdgeAttachments", () => {
       ...before,
       edges: [
         ...before.edges,
-        { id: "db-client", from: { node: "db" }, to: { node: "client" }, mode: "sync", fanout: 1 },
+        {
+          id: "db-client",
+          from: { nodeId: "db" },
+          to: { nodeId: "client" },
+          mode: "sync",
+          fanout: 1,
+        },
       ],
     };
 

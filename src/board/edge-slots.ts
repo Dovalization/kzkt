@@ -120,7 +120,7 @@ export const collectFixedPorts = (
 
       return (["from", "to"] as const).flatMap((end) => {
         const fixedPort = route?.[end];
-        return edge[end].node === nodeId && fixedPort?.slot !== undefined
+        return edge[end].nodeId === nodeId && fixedPort?.slot !== undefined
           ? [`${fixedPort.side}:${String(fixedPort.slot)}`]
           : [];
       });

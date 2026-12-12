@@ -79,34 +79,34 @@ starter:
       autoscale: { maxReplicas: 30 }
   edges:
     - id: client-edge
-      from: { node: client }
-      to: { node: edge }
+      from: { nodeId: client }
+      to: { nodeId: edge }
       mode: sync
       fanout: 1
     - id: edge-orders
-      from: { node: edge }
-      to: { node: orders }
+      from: { nodeId: edge }
+      to: { nodeId: orders }
       mode: sync
       fanout: 1
     # No `carries`, so both segments traverse it: reading an order's history
     # touches the same several records that writing one did.
     - id: orders-records
       label: fetch line items
-      from: { node: orders }
-      to: { node: records }
+      from: { nodeId: orders }
+      to: { nodeId: records }
       mode: sync
       fanout: 3
       retry:
         attempts: 3
     - id: orders-history
-      from: { node: orders }
-      to: { node: history }
+      from: { nodeId: orders }
+      to: { nodeId: history }
       mode: sync
       fanout: 1
       carries: [browse]
     - id: history-ledger
-      from: { node: history }
-      to: { node: ledger }
+      from: { nodeId: history }
+      to: { nodeId: ledger }
       mode: sync
       fanout: 1
       carries: [browse]
@@ -116,8 +116,8 @@ starter:
     # would say so. A starter should be wrong in the ways its scenario is about.
     - id: orders-ledger
       label: record the sale
-      from: { node: orders }
-      to: { node: ledger }
+      from: { nodeId: orders }
+      to: { nodeId: ledger }
       mode: sync
       fanout: 1
       carries: [orders]
@@ -125,14 +125,14 @@ starter:
         attempts: 3
     - id: orders-notify
       label: queue the receipt
-      from: { node: orders }
-      to: { node: notify }
+      from: { nodeId: orders }
+      to: { nodeId: notify }
       mode: async
       fanout: 1
       carries: [orders]
     - id: notify-mailer
-      from: { node: notify }
-      to: { node: mailer }
+      from: { nodeId: notify }
+      to: { nodeId: mailer }
       mode: async
       fanout: 1
   # On the grid the board draws, at the spacing an unpositioned node falls to.

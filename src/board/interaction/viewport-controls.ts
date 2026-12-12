@@ -395,7 +395,7 @@ export function attachViewportControls({
      */
     if (hit.kind === "edgeEnd" && isLayoutMode()) {
       const edge = design.getState().design.edges.find((each) => each.id === hit.edgeId);
-      const pinnedEndNodeId = edge && (hit.end === "from" ? edge.to.node : edge.from.node);
+      const pinnedEndNodeId = edge && (hit.end === "from" ? edge.to.nodeId : edge.from.nodeId);
       // The side the edge already leaves the OTHER end by, so the line being
       // dragged starts exactly where the drawn one did.
       const attachment = buildEdgeAttachments(design.getState().design, components).get(hit.edgeId);

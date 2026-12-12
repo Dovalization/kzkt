@@ -75,7 +75,7 @@ const measure = (design: Design) => {
 
     const path = buildEdgePath(attachment.from, attachment.to, attachment);
     const others = [...positions]
-      .filter(([nodeId]) => nodeId !== edge.from.node && nodeId !== edge.to.node)
+      .filter(([nodeId]) => nodeId !== edge.from.nodeId && nodeId !== edge.to.nodeId)
       .map(([, at]) => getCardBounds(at));
 
     turns += Math.max(0, path.length - 2);

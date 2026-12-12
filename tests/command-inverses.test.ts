@@ -27,8 +27,8 @@ const node = (id: string, extra: Partial<NodeInstance> = {}): NodeInstance => ({
 
 const edge = (id: string, from: string, to: string): Edge => ({
   id,
-  from: { node: from },
-  to: { node: to },
+  from: { nodeId: from },
+  to: { nodeId: to },
   mode: "sync",
   fanout: { bySegment: { default: 1 } },
 });

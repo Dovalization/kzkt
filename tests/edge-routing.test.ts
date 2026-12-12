@@ -21,7 +21,7 @@ const design = (positions: Record<string, Point>): Design => ({
     componentId: "app-server",
     replicas: 1,
   })),
-  edges: [{ id: "a-b", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 }],
+  edges: [{ id: "a-b", from: { nodeId: "a" }, to: { nodeId: "b" }, mode: "sync", fanout: 1 }],
   layout: Object.fromEntries(
     Object.entries(positions).map(([id, at]) => [id, { x: at.x, y: at.y }]),
   ),
@@ -188,8 +188,8 @@ describe("a side that already emits", () => {
       replicas: 1,
     })),
     edges: [
-      { id: "b-above", from: { node: "b" }, to: { node: "above" }, mode: "sync", fanout: 1 },
-      { id: "source-b", from: { node: "source" }, to: { node: "b" }, mode: "sync", fanout: 1 },
+      { id: "b-above", from: { nodeId: "b" }, to: { nodeId: "above" }, mode: "sync", fanout: 1 },
+      { id: "source-b", from: { nodeId: "source" }, to: { nodeId: "b" }, mode: "sync", fanout: 1 },
     ],
     layout: Object.fromEntries(
       Object.entries(bothWantTop).map(([id, at]) => [id, { x: at.x, y: at.y }]),
@@ -230,8 +230,8 @@ describe("the card an edge is arriving at", () => {
     edges: [
       {
         id: "source-target",
-        from: { node: "source" },
-        to: { node: "target" },
+        from: { nodeId: "source" },
+        to: { nodeId: "target" },
         mode: "sync",
         fanout: 1,
       },
@@ -275,8 +275,8 @@ describe("two edges over the same ground", () => {
   const drops: Design = {
     ...design(positions),
     edges: [
-      { id: "a-b", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 },
-      { id: "c-d", from: { node: "c" }, to: { node: "d" }, mode: "sync", fanout: 1 },
+      { id: "a-b", from: { nodeId: "a" }, to: { nodeId: "b" }, mode: "sync", fanout: 1 },
+      { id: "c-d", from: { nodeId: "c" }, to: { nodeId: "d" }, mode: "sync", fanout: 1 },
     ],
   };
 
@@ -338,7 +338,13 @@ describe("where a slot sits on its side", () => {
    */
   const nearlyLevel: Record<string, Point> = { a: { x: 0, y: 24 }, sink: { x: 800, y: 0 } };
   const oneEdge = [
-    { id: "a-sink", from: { node: "a" }, to: { node: "sink" }, mode: "sync" as const, fanout: 1 },
+    {
+      id: "a-sink",
+      from: { nodeId: "a" },
+      to: { nodeId: "sink" },
+      mode: "sync" as const,
+      fanout: 1,
+    },
   ];
 
   it("meets a nearly-level pair on one port, so the line comes out straight", () => {
@@ -397,7 +403,7 @@ describe("where a slot sits on its side", () => {
       ...design(twoSources),
       edges: [
         ...oneEdge,
-        { id: "b-sink", from: { node: "b" }, to: { node: "sink" }, mode: "sync", fanout: 1 },
+        { id: "b-sink", from: { nodeId: "b" }, to: { nodeId: "sink" }, mode: "sync", fanout: 1 },
       ],
     };
     const attachments = resolveEdgeAttachments(crowded, lookupIn(twoSources));
@@ -427,8 +433,8 @@ describe("where a slot sits on its side", () => {
   };
   const wire = (to: string) => ({
     id: `a-${to}`,
-    from: { node: "a" },
-    to: { node: to },
+    from: { nodeId: "a" },
+    to: { nodeId: to },
     mode: "sync" as const,
     fanout: 1,
   });
@@ -523,8 +529,8 @@ describe("a fan arriving on one side", () => {
     ...design(positions),
     edges: ["one", "two", "three"].map((from) => ({
       id: `${from}-sink`,
-      from: { node: from },
-      to: { node: "sink" },
+      from: { nodeId: from },
+      to: { nodeId: "sink" },
       mode: "sync" as const,
       fanout: 1,
     })),
@@ -594,8 +600,8 @@ describe("what cannot move is routed first", () => {
   const bothWays: Design = {
     ...design(positions),
     edges: [
-      { id: "free", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 },
-      { id: "fixed", from: { node: "c" }, to: { node: "d" }, mode: "sync", fanout: 1 },
+      { id: "free", from: { nodeId: "a" }, to: { nodeId: "b" }, mode: "sync", fanout: 1 },
+      { id: "fixed", from: { nodeId: "c" }, to: { nodeId: "d" }, mode: "sync", fanout: 1 },
     ],
     routes: {
       fixed: {
@@ -709,8 +715,8 @@ describe("buildCandidatePortPoints", () => {
     ...design(fanned),
     edges: ["a", "b", "c"].map((target) => ({
       id: `hub-${target}`,
-      from: { node: "hub" },
-      to: { node: target },
+      from: { nodeId: "hub" },
+      to: { nodeId: target },
       mode: "sync" as const,
       fanout: 1,
     })),
@@ -758,7 +764,7 @@ describe("buildCandidatePortPoints", () => {
       nodes: [...base.nodes, { id: "d", componentId: "app-server", replicas: 1 }],
       edges: [
         ...base.edges,
-        { id: "hub-d", from: { node: "hub" }, to: { node: "d" }, mode: "sync", fanout: 1 },
+        { id: "hub-d", from: { nodeId: "hub" }, to: { nodeId: "d" }, mode: "sync", fanout: 1 },
       ],
     };
     const positions = { ...fanned, d: { x: 600, y: 400 } };

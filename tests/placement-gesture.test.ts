@@ -173,7 +173,9 @@ describe("what a move does to a route", () => {
    */
   const routed = (route: NonNullable<Design["routes"]>[string]): Design => ({
     ...design(),
-    edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
+    edges: [
+      { id: "api-db", from: { nodeId: "api" }, to: { nodeId: "db" }, mode: "sync", fanout: 1 },
+    ],
     routes: { "api-db": route },
   });
   const bend = [{ x: 120, y: 240 }];
@@ -254,7 +256,9 @@ describe("what a move does to a route", () => {
 
   const unrouted: Design = {
     ...design(),
-    edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
+    edges: [
+      { id: "api-db", from: { nodeId: "api" }, to: { nodeId: "db" }, mode: "sync", fanout: 1 },
+    ],
   };
 
   it("writes the board's side for an end with no entry on the card that moved", () => {

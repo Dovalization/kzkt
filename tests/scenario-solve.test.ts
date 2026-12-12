@@ -335,7 +335,7 @@ describe("the checkout scenario's starter", () => {
     // If the starter did not carry them the user would have to invent the
     // mistake before they could find it.
     const { design } = solveStarter("checkout.fan-out", 1);
-    const toRecords = design.edges.find((edge) => edge.to.node === "records");
+    const toRecords = design.edges.find((edge) => edge.to.nodeId === "records");
 
     expect(toRecords?.retry).toEqual({ attempts: 3 });
     expect(toRecords?.timeoutMs).toBeUndefined();

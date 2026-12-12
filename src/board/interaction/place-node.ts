@@ -106,7 +106,7 @@ export function planPlaceNode({
       {
         op: "patchEdge",
         edgeId: held,
-        patch: { [end]: { node: nodeId, ...(port ? { port } : {}) } },
+        patch: { [end]: { nodeId, ...(port ? { port } : {}) } },
       },
     ];
   }
@@ -119,8 +119,8 @@ export function planPlaceNode({
             op: "addEdge" as const,
             edge: {
               id: edgeId,
-              from: { node: from.nodeId, ...(from.port ? { port: from.port } : {}) },
-              to: { node: nodeId, ...(inbound ? { port: inbound } : {}) },
+              from: { nodeId: from.nodeId, ...(from.port ? { port: from.port } : {}) },
+              to: { nodeId, ...(inbound ? { port: inbound } : {}) },
               mode: getNewEdgeMode(source, component),
               fanout: 1,
             },
@@ -197,7 +197,7 @@ export function planSpliceNode({
 }: Splice): Command[] {
   const inbound = component.ports.in?.[0]?.key;
   const outbound = component.ports.out?.[0]?.key;
-  const sourceNode = design?.nodes.find((node) => node.id === edge.from.node);
+  const sourceNode = design?.nodes.find((node) => node.id === edge.from.nodeId);
   const source = sourceNode ? components.get(sourceNode.componentId) : undefined;
 
   /*
@@ -213,7 +213,7 @@ export function planSpliceNode({
    * and the two hops below are routed for where the cards land.
    */
   const room = design
-    ? withSpliceRoom(resolvePositions(design), at, [edge.from.node, edge.to.node], step)
+    ? withSpliceRoom(resolvePositions(design), at, [edge.from.nodeId, edge.to.nodeId], step)
     : new Map<string, Point>();
   const madeRoom = design ? planNodeMove(buildMoveDesign(design), room, step, components) : [];
 
@@ -226,13 +226,13 @@ export function planSpliceNode({
     op: "patchEdge",
     edgeId,
     patch: {
-      to: { node: nodeId, ...(inbound ? { port: inbound } : {}) },
+      to: { nodeId: nodeId, ...(inbound ? { port: inbound } : {}) },
       mode: getNewEdgeMode(source, component),
     },
   };
   const onward: Edge = {
     id: onwardId,
-    from: { node: nodeId, ...(outbound ? { port: outbound } : {}) },
+    from: { nodeId: nodeId, ...(outbound ? { port: outbound } : {}) },
     to: edge.to,
     mode: handsOver(component) ? "async" : edge.mode,
     fanout: 1,

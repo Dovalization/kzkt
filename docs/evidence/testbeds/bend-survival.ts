@@ -166,7 +166,7 @@ const measure = (design: Design): Report => {
     design.edges.reduce((total, edge) => {
       const path = paths.get(edge.id) ?? [];
       return [...positions.entries()].reduce((running, [id, at]) => {
-        if (id === edge.from.node || id === edge.to.node) return running;
+        if (id === edge.from.nodeId || id === edge.to.nodeId) return running;
         return (
           running +
           segmentsOf(path).reduce((sum, [a, b]) => sum + overlapAlong(a, b, bounds(at)), 0)
@@ -220,8 +220,8 @@ const node = (id: string, component: string): NodeInstance => ({
 });
 const wire = (id: string, from: string, to: string): Edge => ({
   id,
-  from: { node: from },
-  to: { node: to },
+  from: { nodeId: from },
+  to: { nodeId: to },
   mode: "sync",
   fanout: 1,
 });

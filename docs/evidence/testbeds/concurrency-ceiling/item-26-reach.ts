@@ -63,8 +63,8 @@ const rows = shipped.flatMap(({ name, design, workload }) =>
       const threads = term(state.ceilingTrace, "threads");
       const meanHoldMs = term(state.ceilingTrace, "meanHold");
       const fullTargets = design.edges.flatMap((edge) => {
-        if (edge.from.node !== node.id || edge.mode !== "sync") return [];
-        const target = result.nodes[edge.to.node];
+        if (edge.from.nodeId !== node.id || edge.mode !== "sync") return [];
+        const target = result.nodes[edge.to.nodeId];
         const edgeState = result.edges[edge.id];
         if (!target || !edgeState || target.offeredRps <= 0) return [];
         const targetRefused = 1 - target.throughputRps / target.offeredRps;
@@ -79,7 +79,7 @@ const rows = shipped.flatMap(({ name, design, workload }) =>
         const meanWaitMs = waitP50 * Math.exp(sigma ** 2 / 2);
         return [
           {
-            target: edge.to.node,
+            target: edge.to.nodeId,
             targetRefused,
             callsPerRequest,
             overcountMs: callsPerRequest * targetRefused * meanWaitMs,

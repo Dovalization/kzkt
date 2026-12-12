@@ -38,8 +38,8 @@ const attachments = (d: Design) => resolveEdgeAttachments(d, lookup(d));
 const node = (id: string) => ({ id, componentId: "app-server", replicas: 1 });
 const edge = (id: string, from: string, to: string) => ({
   id,
-  from: { node: from },
-  to: { node: to },
+  from: { nodeId: from },
+  to: { nodeId: to },
   mode: "sync" as const,
   fanout: 1,
 });
@@ -112,7 +112,7 @@ console.log("\n== P3. re-point an end onto another card's FACE: old side/slot/vi
   const patched = applyCommand(d, {
     op: "patchEdge",
     edgeId: "e",
-    patch: { to: { node: "c" } },
+    patch: { to: { nodeId: "c" } },
   }).design;
   const route = getRouteAfterRelease(d, components, {
     edge: patched.edges[0]!,

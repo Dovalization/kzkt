@@ -160,11 +160,17 @@ describe("a store whose rate comes from its threads", () => {
       },
     ],
     edges: [
-      { id: "client-api", from: { node: "client" }, to: { node: "api" }, mode: "sync", fanout: 1 },
+      {
+        id: "client-api",
+        from: { nodeId: "client" },
+        to: { nodeId: "api" },
+        mode: "sync",
+        fanout: 1,
+      },
       {
         id: "api-archive",
-        from: { node: "api" },
-        to: { node: "archive" },
+        from: { nodeId: "api" },
+        to: { nodeId: "archive" },
         mode: "sync",
         fanout: 1,
       },
@@ -203,21 +209,27 @@ describe("a node in a cycle of waits", () => {
     edges: [
       {
         id: "client-front",
-        from: { node: "client" },
-        to: { node: "front" },
+        from: { nodeId: "client" },
+        to: { nodeId: "front" },
         mode: "sync",
         fanout: 1,
       },
-      { id: "front-back", from: { node: "front" }, to: { node: "back" }, mode: "sync", fanout: 1 },
+      {
+        id: "front-back",
+        from: { nodeId: "front" },
+        to: { nodeId: "back" },
+        mode: "sync",
+        fanout: 1,
+      },
       {
         id: "back-front",
-        from: { node: "back" },
-        to: { node: "front" },
+        from: { nodeId: "back" },
+        to: { nodeId: "front" },
         mode: "sync",
         fanout: 0.3,
         timeoutMs: 400,
       },
-      { id: "back-db", from: { node: "back" }, to: { node: "db" }, mode: "sync", fanout: 1 },
+      { id: "back-db", from: { nodeId: "back" }, to: { nodeId: "db" }, mode: "sync", fanout: 1 },
     ],
   };
   const workload = oneSegmentOfReads(100);
@@ -257,15 +269,15 @@ describe("a node with threads to spare, whose rate gives it a part of a server",
       edges: [
         {
           id: "client-gateway",
-          from: { node: "client" },
-          to: { node: "gateway" },
+          from: { nodeId: "client" },
+          to: { nodeId: "gateway" },
           mode: "sync",
           fanout: 1,
         },
         {
           id: "gateway-api",
-          from: { node: "gateway" },
-          to: { node: "api" },
+          from: { nodeId: "gateway" },
+          to: { nodeId: "api" },
           mode: "sync",
           fanout: 1,
         },
@@ -304,8 +316,20 @@ describe("a full node with a shallow buffer", () => {
       },
     ],
     edges: [
-      { id: "client-api", from: { node: "client" }, to: { node: "api" }, mode: "sync", fanout: 1 },
-      { id: "api-store", from: { node: "api" }, to: { node: "store" }, mode: "sync", fanout: 1 },
+      {
+        id: "client-api",
+        from: { nodeId: "client" },
+        to: { nodeId: "api" },
+        mode: "sync",
+        fanout: 1,
+      },
+      {
+        id: "api-store",
+        from: { nodeId: "api" },
+        to: { nodeId: "store" },
+        mode: "sync",
+        fanout: 1,
+      },
     ],
   };
 

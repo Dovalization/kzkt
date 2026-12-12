@@ -37,7 +37,7 @@ const design = (): Design => ({
     { id: "b", componentId: "app-server", replicas: 1 },
     { id: "sink", componentId: "sql-store", replicas: 1 },
   ],
-  edges: [{ id: "a-sink", from: { node: "a" }, to: { node: "sink" }, mode: "sync", fanout: 1 }],
+  edges: [{ id: "a-sink", from: { nodeId: "a" }, to: { nodeId: "sink" }, mode: "sync", fanout: 1 }],
   layout: at,
 });
 
@@ -159,7 +159,7 @@ describe("what the preview shows is what the release writes", () => {
     const released = getRouteForNewEdge(
       document,
       REGISTRY,
-      { id: PENDING_EDGE, from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 },
+      { id: PENDING_EDGE, from: { nodeId: "a" }, to: { nodeId: "b" }, mode: "sync", fanout: 1 },
       {},
     );
 
@@ -169,8 +169,8 @@ describe("what the preview shows is what the release writes", () => {
   it("previews a re-pointed end dropped on a face as the route the release writes", () => {
     const edge: Design["edges"][number] = {
       id: "e",
-      from: { node: "a" },
-      to: { node: "b" },
+      from: { nodeId: "a" },
+      to: { nodeId: "b" },
       mode: "sync",
       fanout: 1,
     };
@@ -188,7 +188,7 @@ describe("what the preview shows is what the release writes", () => {
       onto: { node: "c" },
     });
     const released = getRouteAfterRelease(document, REGISTRY, {
-      edge: { ...edge, to: { node: "c" } },
+      edge: { ...edge, to: { nodeId: "c" } },
       end: "to",
       onto: {},
     });
@@ -200,7 +200,7 @@ describe("what the preview shows is what the release writes", () => {
   it("leaves the far end's fixed port exactly where the document has it", () => {
     const document: Design = {
       ...sideBySide(),
-      edges: [{ id: "e", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 }],
+      edges: [{ id: "e", from: { nodeId: "a" }, to: { nodeId: "b" }, mode: "sync", fanout: 1 }],
       routes: { e: { from: { side: "right", slot: 0 }, to: { side: "left" } } },
     };
     const provisional = withPendingEnd(document, REGISTRY, {

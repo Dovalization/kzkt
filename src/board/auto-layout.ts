@@ -116,7 +116,8 @@ const isWaitedOn = (edge: Edge): boolean => edge.mode !== "async" || edge.awaite
 
 const buildCallersByNode = (design: Design): Map<string, Edge[]> =>
   design.edges.reduce<Map<string, Edge[]>>(
-    (byTarget, edge) => byTarget.set(edge.to.node, [...(byTarget.get(edge.to.node) ?? []), edge]),
+    (byTarget, edge) =>
+      byTarget.set(edge.to.nodeId, [...(byTarget.get(edge.to.nodeId) ?? []), edge]),
     new Map(),
   );
 
@@ -135,7 +136,7 @@ const buildRankByNode = (
 ): Map<string, number> => {
   const toDepth = (nodeId: string, seen: ReadonlySet<string>): number => {
     const reached = (callers.get(nodeId) ?? [])
-      .map((edge) => edge.from.node)
+      .map((edge) => edge.from.nodeId)
       .filter((caller) => !seen.has(caller));
     if (reached.length === 0) return 0;
 
@@ -168,7 +169,9 @@ const buildSwimlaneByNode = (
       const inbound = callers.get(node.id) ?? [];
       const isOnRequestPath =
         inbound.length === 0 ||
-        inbound.some((edge) => isWaitedOn(edge) && swimlanes.get(edge.from.node) === REQUEST_PATH);
+        inbound.some(
+          (edge) => isWaitedOn(edge) && swimlanes.get(edge.from.nodeId) === REQUEST_PATH,
+        );
 
       swimlanes.set(node.id, isOnRequestPath ? REQUEST_PATH : BACKGROUND);
     });
@@ -190,7 +193,7 @@ const buildChainsByEdge = (
 ): Map<string, Item[]> =>
   new Map(
     design.edges.map((edge) => {
-      const span = (rankByNode.get(edge.to.node) ?? 0) - (rankByNode.get(edge.from.node) ?? 0);
+      const span = (rankByNode.get(edge.to.nodeId) ?? 0) - (rankByNode.get(edge.from.nodeId) ?? 0);
       const dummyNodes = Array.from({ length: Math.max(0, span - 1) }, (_, index): Item => ({
         kind: "dummyNode",
         edgeId: edge.id,
@@ -251,10 +254,10 @@ const placeItems = (
   });
 
   design.edges.forEach((edge, edgeIndex) => {
-    const from = rankByNode.get(edge.from.node) ?? 0;
+    const from = rankByNode.get(edge.from.nodeId) ?? 0;
     // A bend belongs to the swimlane its edge is heading INTO: an edge crossing into
     // the async swimlane takes its detour there rather than through the spine.
-    const swimlane = swimlanes.get(edge.to.node) ?? REQUEST_PATH;
+    const swimlane = swimlanes.get(edge.to.nodeId) ?? REQUEST_PATH;
 
     (chains.get(edge.id) ?? []).forEach((dummyNode) => {
       rankByKey.set(
@@ -297,9 +300,9 @@ const placeItems = (
 
   design.edges.forEach((edge) => {
     const walk: Item[] = [
-      { kind: "node", id: edge.from.node },
+      { kind: "node", id: edge.from.nodeId },
       ...(chains.get(edge.id) ?? []),
-      { kind: "node", id: edge.to.node },
+      { kind: "node", id: edge.to.nodeId },
     ];
     walk.forEach((item, index) => {
       const previous = walk[index - 1];

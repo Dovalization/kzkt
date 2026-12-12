@@ -90,8 +90,8 @@ const saveAndRead = async (page: Page): Promise<ImportedDesign> => {
         measured: Object.keys(node.provenance ?? {}),
       })),
       edges: design.edges.map((edge) => ({
-        from: labelOf(edge.from.node),
-        to: labelOf(edge.to.node),
+        from: labelOf(edge.from.nodeId),
+        to: labelOf(edge.to.nodeId),
         mode: edge.mode,
       })),
       rate: { rps: workload.rps, source: workload.provenance?.rps?.source },
@@ -177,7 +177,7 @@ test.describe("O1.1 and O1.4: Kubernetes manifests", () => {
       const held = window.designStore?.getState().design;
       const node = held?.nodes.find((candidate) => candidate.label === "cart");
       const edges = held?.edges.filter((edge) =>
-        [edge.from.node, edge.to.node].includes(node?.id ?? ""),
+        [edge.from.nodeId, edge.to.nodeId].includes(node?.id ?? ""),
       );
       return { component: node?.componentId, edges: edges?.length };
     });

@@ -23,8 +23,14 @@ const design = (): Design => ({
     { id: "db", componentId: "nosql-store", replicas: 1 },
   ],
   edges: [
-    { id: "client-api", from: { node: "client" }, to: { node: "api" }, mode: "sync", fanout: 1 },
-    { id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 },
+    {
+      id: "client-api",
+      from: { nodeId: "client" },
+      to: { nodeId: "api" },
+      mode: "sync",
+      fanout: 1,
+    },
+    { id: "api-db", from: { nodeId: "api" }, to: { nodeId: "db" }, mode: "sync", fanout: 1 },
   ],
   groups: [{ id: "zone", label: "Zone", tags: [], children: ["api", "db"] }],
 });

@@ -115,7 +115,7 @@ export const buildRenderableNodes = (
     const state = solution?.nodes[node.id];
     const waitedOnEdge =
       state?.waitedOnEdgeId === undefined ? undefined : getEdge(design, state.waitedOnEdgeId);
-    const waitedOn = waitedOnEdge && getNode(design, waitedOnEdge.to.node);
+    const waitedOn = waitedOnEdge && getNode(design, waitedOnEdge.to.nodeId);
     const component = components.get(node.componentId);
     // The SETTLED count, so a card never shows four while the solver ran
     // forty-eight. Falls back to the declared one before a solve exists.
