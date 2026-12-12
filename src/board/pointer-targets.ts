@@ -39,6 +39,6 @@ export const getTargetScale = (): number => asked.scale;
  * Clamped rather than trusted: this is fed from an address bar, and a zero would make
  * every mark unhittable while looking like nothing had happened.
  */
-export const setTargetScale = (times: number): void => {
-  asked.scale = Number.isFinite(times) ? Math.min(8, Math.max(SHIPPED, times)) : SHIPPED;
+export const setTargetScale = (scale: number): void => {
+  asked.scale = Number.isFinite(scale) ? Math.min(8, Math.max(SHIPPED, scale)) : SHIPPED;
 };
