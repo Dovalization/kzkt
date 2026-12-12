@@ -202,34 +202,6 @@ export const deleteRemoteBranch = async (
 };
 
 /**
- * Fetch, and move the branch up to the remote if it can move without a merge.
- *
- * **Refuses rather than merges, which is the same contract the old snapshot
- * `fastForward` had and now gets for free.** `isomorphic-git` throws
- * `FastForwardError` when the branch has commits the remote does not, so
- * "diverged" stops being a thing this app works out from a base ref and
- * becomes a thing git says. What to DO about it is a decision with three
- * answers and a dialog behind it — `conflict-dialog.tsx`, Phase 39.
- */
-export const fastForwardBranch = async (
-  workspaceId: string,
-  id: RepositoryId,
-  branch: string,
-): Promise<void> => {
-  const { fastForward } = await git();
-
-  await fastForward({
-    fs: workspaceFilesystem(workspaceId),
-    http: await webHttp(),
-    dir: repositoryRoot(id),
-    corsProxy: GIT_PROXY,
-    ref: branch,
-    singleBranch: false,
-  });
-  await flushWorkspace(workspaceId);
-};
-
-/**
  * Where a repository lives, as git records it.
  *
  * **`remote.origin.url` and nothing beside it, plus the one fact a URL cannot

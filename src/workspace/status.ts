@@ -65,6 +65,3 @@ export const toChanges = (files: readonly FileVersions[]): FileChange[] =>
       return kind === undefined ? [] : [{ path: versions.path, kind }];
     })
     .sort((left, right) => left.path.localeCompare(right.path));
-
-/** Whether there is anything to commit. */
-export const hasChanges = (changes: readonly FileChange[]): boolean => changes.length > 0;

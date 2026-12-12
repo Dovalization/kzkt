@@ -3,12 +3,7 @@ import "fake-indexeddb/auto";
 import IdbBackend from "@isomorphic-git/lightning-fs/src/IdbBackend.js";
 import { describe, expect, it } from "vitest";
 
-import {
-  ENCRYPTION_OVERHEAD_BYTES,
-  fromEncryptedFile,
-  isEncryptedFile,
-  toEncryptedFile,
-} from "@/workspace/encrypted-file";
+import { fromEncryptedFile, isEncryptedFile, toEncryptedFile } from "@/workspace/encrypted-file";
 import { createEncryptedStore } from "@/workspace/storage/encrypted-store";
 import { workspaceFilesystem, workspaceStoreName } from "@/workspace/storage/filesystem";
 import { SHARED_WORKSPACE_ID } from "@/workspace/workspace";
@@ -37,7 +32,7 @@ describe("an encrypted file", () => {
     const stored = await toEncryptedFile(key, content);
 
     expect(isEncryptedFile(stored)).toBe(true);
-    expect(stored.length).toBe(content.length + ENCRYPTION_OVERHEAD_BYTES);
+    expect(stored.length).toBe(content.length + 8 + 12 + 16);
     expect(toText(await fromEncryptedFile(key, stored))).toBe(CONTENT);
   });
 

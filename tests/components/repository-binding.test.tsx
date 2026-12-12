@@ -57,7 +57,6 @@ vi.mock("@/workspace/storage/remote", async (importActual) => ({
   fetchRemote: async () => undefined,
   pushBranch: (...args: unknown[]) => pushBranch(...args),
   isPreMigration: (...args: unknown[]) => isPreMigration(...args),
-  fastForwardBranch: async () => undefined,
   deleteRemoteBranch: async () => undefined,
 }));
 

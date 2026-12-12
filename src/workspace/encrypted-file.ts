@@ -14,9 +14,6 @@ const HEADER = Uint8Array.from([...MAGIC, FORMAT_VERSION, KEY_ID]);
 const IV_BYTES = 12;
 const PREFIX_BYTES = HEADER.length + IV_BYTES;
 
-/** The bytes a file takes on disk beyond its content. */
-export const ENCRYPTION_OVERHEAD_BYTES = PREFIX_BYTES + 16;
-
 export const isEncryptedFile = (stored: Uint8Array): boolean =>
   stored.length >= HEADER.length && MAGIC.every((byte, index) => stored[index] === byte);
 

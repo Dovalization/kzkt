@@ -84,7 +84,7 @@ export const commit = async (
  *
  * Exactly one, rather than `trimEnd`, because that is exactly what git added.
  */
-export const toAuthoredMessage = (stored: string): string => stored.replace(/\n$/, "");
+const toAuthoredMessage = (stored: string): string => stored.replace(/\n$/, "");
 
 /**
  * The log, newest first.

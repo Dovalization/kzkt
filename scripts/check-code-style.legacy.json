@@ -490,7 +490,6 @@
       "toCommitAuthor": 1
     },
     "src/workspace/encrypted-file.ts": {
-      "ENCRYPTION_OVERHEAD_BYTES": 1,
       "FORMAT_VERSION": 1,
       "PREFIX_BYTES": 1
     },
@@ -502,9 +501,6 @@
       "pathIn": 1,
       "Repository": 1,
       "repositoryRoot": 1
-    },
-    "src/workspace/status.ts": {
-      "hasChanges": 1
     },
     "src/workspace/storage/bundle.ts": {
       "createBundle": 1,
@@ -539,11 +535,9 @@
       "keepBranchAt": 1,
       "readRemoteBase": 1,
       "remoteBranches": 1,
-      "remoteHeldOids": 1,
-      "revertCommit": 1
+      "remoteHeldOids": 1
     },
     "src/workspace/storage/remote.ts": {
-      "fastForwardBranch": 1,
       "recordOrigin": 1
     },
     "src/workspace/storage/scratch.ts": {

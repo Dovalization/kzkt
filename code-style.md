@@ -298,7 +298,7 @@ const poolWaitMeanMs = getPoolWaitMeanMs(threads, serviceRps, holdingTimeMeanMs)
 | ------------------------------- | --------------------------------------------------------------------- | ------------------- |
 | `filesystem.ts`                 | Each POSIX name                                                       | POSIX               |
 | `lightning-fs-idb-backend.d.ts` | Each name of the backend: `saveSuperblock`, `unlink`, `wipe`, `close` | LightningFS         |
-| `src/workspace/storage/`        | `delete`, `clone`, `fastForwardBranch`                                | `isomorphic-git`    |
+| `src/workspace/storage/`        | `delete`, `clone`                                                     | `isomorphic-git`    |
 | `src/render/`                   | `destroy`                                                             | Pixi                |
 | `packages/kzkt/src/cli/`        | `check`                                                               | The `check` command |
 | `src/app/`                      | `generateMetadata`, `generateStaticParams`, `generateViewport`        | Next.js             |
@@ -382,7 +382,7 @@ rememberBranch({ workspaceId, repositoryId, designPath }, branch);
 
 **Anywhere in the list, not adjacent.** A caller writes the whole list at once, and nothing about a parameter in the middle protects the two either side of it.
 
-**The subject stays positional.** The fix is an object for the interchangeable half, not for everything — `revertCommit(workspaceId, id, { oid, path, message, author })` keeps the leading pair every function in `refs.ts` takes, and `getEdgeWaitMs(edge, segmentId, { … })` still reads like the four siblings that take `(edge, segmentId, …)`.
+**The subject stays positional.** The fix is an object for the interchangeable half, not for everything — `getEdgeWaitMs(edge, segmentId, { … })` still reads like the four siblings that take `(edge, segmentId, …)`.
 
 **Four is a measurement, not a preference.** Across 941 functions in this repo, three flags 55 — `clamp(value, min, max)`, `lerp(from, to, t)`, thirteen `edge(id, from, to)` test helpers — where the order IS the convention. Four flags nine, of which eight are functions nobody can call from memory.
 

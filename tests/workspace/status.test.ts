@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type FileVersions, hasChanges, toChanges } from "@/workspace/status";
+import { type FileVersions, toChanges } from "@/workspace/status";
 
 /**
  * Reading a repository's two sides against each other.
@@ -54,10 +54,5 @@ describe("what changed against the last commit", () => {
     ]);
 
     expect(changes.map((each) => each.path)).toEqual(["a.design.yaml", "z.design.yaml"]);
-  });
-
-  it("knows an empty list is a clean tree", () => {
-    expect(hasChanges(toChanges([versions("a.design.yaml", A, A)]))).toBe(false);
-    expect(hasChanges(toChanges([versions("a.design.yaml", A, B)]))).toBe(true);
   });
 });

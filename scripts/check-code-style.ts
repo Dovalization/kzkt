@@ -2722,7 +2722,6 @@ const LIBRARY_VERBS: readonly { words: readonly string[]; folder: string }[] = [
 
 const LIBRARY_NAMES: readonly { names: readonly string[]; folder: string }[] = [
   { names: ["generateMetadata", "generateStaticParams", "generateViewport"], folder: "src/app/" },
-  { names: ["fastForwardBranch"], folder: "src/workspace/storage/" },
   { names: ["plain", "ansi"], folder: "packages/kzkt/src/cli/terminal.ts" },
 ];
 

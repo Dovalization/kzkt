@@ -1,7 +1,6 @@
 import { type RepositoryId, repositoryRoot } from "@/workspace/repository";
 import { flushWorkspace, workspaceFilesystem } from "@/workspace/storage/filesystem";
-import { commit as makeCommit } from "@/workspace/storage/history";
-import { changes, git, writeFile } from "@/workspace/storage/working-tree";
+import { changes, git } from "@/workspace/storage/working-tree";
 
 /**
  * Refs: where a repository is pointing, and how far it has drifted.
@@ -170,51 +169,6 @@ export const checkoutBranch = async (
 
   await checkout({ ...at, ref: name, force: true });
   await flushWorkspace(workspaceId);
-};
-
-/**
- * Undo a commit by making another one that reverses it.
- *
- * **git's revert, not Phase 15's.** They are different operations and the
- * difference is the phase's own decision: `revertCommand` undoes "scaled DB to
- * 9" semantically, because commands carry inverses, and it lives in the editor
- * and dies with the session. This reverses a TEXT diff and lives in the history
- * forever. Keeping both as durable records is two accounts of what happened that
- * have to agree, which is the sync-bug factory one layer down.
- *
- * `isomorphic-git` has no `revert`, so this is the operation spelled out: read
- * the commit's parent, restore the file to what it held there, and commit that.
- * One file, because a design is one file — the general case would need a merge.
- */
-export const revertCommit = async (
-  workspaceId: string,
-  id: RepositoryId,
-  // The leading pair stays positional, as it is on every function in this file.
-  // What follows it was three bare strings a caller could transpose (CS015).
-  reversal: {
-    /** The commit being undone. */
-    oid: string;
-    /** The one file to restore, since a design is one file. */
-    path: string;
-    /** What the reversing commit says. */
-    message: string;
-    author: { name: string; email: string };
-  },
-): Promise<string | undefined> => {
-  const { oid, path, message, author } = reversal;
-  const { readBlob, readCommit } = await git();
-  const fs = workspaceFilesystem(workspaceId);
-  const dir = repositoryRoot(id);
-
-  const { commit } = await readCommit({ fs, dir, oid });
-  const [parent] = commit.parent;
-  if (parent === undefined) return undefined;
-
-  const before = await readBlob({ fs, dir, oid: parent, filepath: path }).catch(() => undefined);
-  if (before === undefined) return undefined;
-
-  await writeFile(workspaceId, id, path, new TextDecoder().decode(before.blob));
-  return await makeCommit(workspaceId, id, message, author);
 };
 
 /**
