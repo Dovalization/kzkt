@@ -875,13 +875,13 @@ describe("carriesKind", () => {
     );
   };
 
-  it("matches an unrestricted edge when a write segment is declared", () => {
+  it("matches an unrestricted edge when a write request class is declared", () => {
     // Same reading `carries` gets: absent means every segment, so this edge
     // does carry the write.
     expect(matchesKindOn(undefined)).toBe(true);
   });
 
-  it("matches an edge that names the write segment by whatever it is called", () => {
+  it("matches an edge that names the write request class by whatever it is called", () => {
     // The reason the predicate is on `kind` at all — the id here is `w`, and a
     // rule spelling `carries: "write"` would have missed it.
     expect(matchesKindOn(["w"])).toBe(true);
@@ -891,7 +891,7 @@ describe("carriesKind", () => {
     expect(matchesKindOn(["r"])).toBe(false);
   });
 
-  it("does not match when the workload declares no write segment", () => {
+  it("does not match when the workload declares no write request class", () => {
     const readsOnly: WorkloadInput = {
       rps: 1000,
       requestClasses: [{ id: "r", label: "Reads", entryNodeId: "client", traffic: { share: 1 } }],
@@ -900,7 +900,7 @@ describe("carriesKind", () => {
     expect(matchesKindOn(undefined, readsOnly)).toBe(false);
   });
 
-  it("treats a segment with no kind as a read", () => {
+  it("treats a request class with no kind as a read", () => {
     // The default that keeps every workload written before the field meaning
     // what it meant.
     const untyped: WorkloadInput = {

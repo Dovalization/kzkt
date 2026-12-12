@@ -14,7 +14,7 @@ import type { RetryPolicy } from "kzkt/design/design";
 const SEGMENTS = ["read", "write"];
 
 describe("mergeByRequestClass", () => {
-  it("keeps the other segments at the uniform scalar rather than dropping them", () => {
+  it("keeps the other request classes at the uniform scalar rather than dropping them", () => {
     // The bug, reproduced in the browser the day a second segment could exist:
     // an edge declaring `fanout: 3` and a fan-out edit on reads left writes
     // falling back to 1, because the scalar was replaced by a wrapper naming
@@ -25,7 +25,7 @@ describe("mergeByRequestClass", () => {
     expect(getRequestClassValue(merged, "write")).toBe(3);
   });
 
-  it("leaves the other segments alone when the value is already per segment", () => {
+  it("leaves the other request classes alone when the value is already per request class", () => {
     const merged = mergeByRequestClass<number>(
       { byRequestClass: { read: 2, write: 7 } },
       "read",
@@ -51,7 +51,7 @@ describe("mergeByRequestClass", () => {
     expect(getRequestClassValue(merged, "write")).toBe(9);
   });
 
-  it("clears one segment without restoring it through a fallback", () => {
+  it("clears one request class without restoring it through a fallback", () => {
     // The reason `default` was rejected as the representation. Keeping the
     // scalar as `default` would make this read 500 again, and "no timeout on
     // reads" and "the old timeout on reads" are not the same edge.
@@ -61,20 +61,20 @@ describe("mergeByRequestClass", () => {
     expect(getRequestClassValue(merged, "write")).toBe(500);
   });
 
-  it("returns nothing once every segment is cleared", () => {
+  it("returns nothing once every request class is cleared", () => {
     const oneLeft = mergeByRequestClass<number>(500, "read", undefined, SEGMENTS);
 
     expect(mergeByRequestClass<number>(oneLeft, "write", undefined, SEGMENTS)).toBeUndefined();
   });
 
-  it("sets a segment on a field nothing declared", () => {
+  it("sets a request class on a field nothing declared", () => {
     const merged = mergeByRequestClass<number>(undefined, "read", 250, SEGMENTS);
 
     expect(getRequestClassValue(merged, "read")).toBe(250);
     expect(getRequestClassValue(merged, "write")).toBeUndefined();
   });
 
-  it("carries object values per segment, not just numbers", () => {
+  it("carries object values per request class, not just numbers", () => {
     const merged = mergeByRequestClass<RetryPolicy>(
       { attempts: 3 },
       "read",
@@ -86,7 +86,7 @@ describe("mergeByRequestClass", () => {
     expect(getRequestClassValue(merged, "write")?.attempts).toBe(3);
   });
 
-  it("ignores a segment the workload no longer declares", () => {
+  it("ignores a request class the workload no longer declares", () => {
     // A segment removed in the workload panel leaves its key behind on every
     // edge that named it. Spreading across the DECLARED ids drops it rather
     // than preserving a value nothing can read.

@@ -285,7 +285,7 @@ const WORKLOAD_FIELDS: {
 }[] = [
   { field: "rps", set: (workload, value) => ({ ...workload, rps: value }) },
   {
-    field: "segment share",
+    field: "request class share",
     set: (workload, value) => ({
       ...workload,
       segments: workload.requestClasses.map((segment, index) =>
@@ -294,7 +294,7 @@ const WORKLOAD_FIELDS: {
     }),
   },
   {
-    field: "segment rps",
+    field: "request class rps",
     set: (workload, value) => ({
       ...workload,
       segments: workload.requestClasses.map((segment, index) =>
@@ -303,7 +303,7 @@ const WORKLOAD_FIELDS: {
     }),
   },
   {
-    field: "segment payloadBytes",
+    field: "request class payloadBytes",
     set: (workload, value) => ({
       ...workload,
       segments: workload.requestClasses.map((segment, index) =>

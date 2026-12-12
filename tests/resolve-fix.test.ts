@@ -597,10 +597,10 @@ describe("resolveFix", () => {
     );
   });
 
-  it("circuit-breaker.would-be-tripping: throws when timeoutMs is declared per segment", () => {
+  it("circuit-breaker.would-be-tripping: throws when timeoutMs is declared per request class", () => {
     const rule = ruleFor("circuit-breaker.would-be-tripping");
     const design: Design = {
-      title: "Per-segment timeout",
+      title: "Per request class timeout",
       nodes: [
         { id: "client", componentId: "client", replicas: 1 },
         { id: "api", componentId: "app-server", replicas: 1 },
@@ -620,7 +620,7 @@ describe("resolveFix", () => {
     if (!subject) throw new Error("fixture: expected a subject on the finding");
 
     expect(() => resolveFix(rule, subject, design, COMPONENTS, solution, input)).toThrow(
-      /declared per segment/,
+      /declared per request class/,
     );
   });
 

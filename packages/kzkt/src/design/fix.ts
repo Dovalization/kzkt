@@ -449,7 +449,7 @@ const getReplicasForTimeoutRate = (context: FixContext): CapacityFix => {
   }
   if (typeof edge.timeoutMs !== "number") {
     throw new Error(
-      `resolveFix: "${rule.id}" cannot fix "${subject.id}" — its timeoutMs is declared per segment, not as one uniform value`,
+      `resolveFix: "${rule.id}" cannot fix "${subject.id}" — its timeoutMs is declared per request class, not as one uniform value`,
     );
   }
   const timeoutMs = edge.timeoutMs;

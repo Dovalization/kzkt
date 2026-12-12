@@ -43,7 +43,7 @@ const design: Design = {
   ],
 };
 
-describe("segment entry rates", () => {
+describe("request class entry rates", () => {
   it("scales a share with the traffic slider", () => {
     const [user] = toRequestClassEntryRates(mixed, 4);
 
@@ -75,7 +75,7 @@ describe("segment entry rates", () => {
    * between them is a reading that lies — the class of bug nobody reports
    * because the numbers each look plausible alone.
    */
-  it("agrees with what the solver actually injects, per segment and per source", () => {
+  it("agrees with what the solver actually injects, per request class and per source", () => {
     const result = solve(
       { design, workload: mixed, registryVersion: "test", trafficFactor: 3 },
       { components: REGISTRY },
@@ -94,7 +94,7 @@ describe("segment entry rates", () => {
 });
 
 describe("the default workload", () => {
-  it("points its only segment at the node it was given", () => {
+  it("points its only request class at the node it was given", () => {
     const workload = buildDefaultWorkload("seed-node");
     const [only] = toRequestClassEntryRates(workload);
 
@@ -115,7 +115,7 @@ describe("the read/write split", () => {
     expect(workload.requestClasses).toHaveLength(1);
   });
 
-  it("reads a lone write-only segment as 100% writes", () => {
+  it("reads a lone write-only request class as 100% writes", () => {
     const workload: WorkloadInput = {
       rps: 2000,
       requestClasses: [
@@ -126,7 +126,7 @@ describe("the read/write split", () => {
     expect(toSimpleWorkload(workload)).toEqual({ source: "client", writeShare: 1 });
   });
 
-  it("round-trips a ratio through the two segments it expands into", () => {
+  it("round-trips a ratio through the two request classes it expands into", () => {
     const segments = readWriteRequestClassesFrom("client", 0.3);
     const workload: WorkloadInput = { rps: 2000, requestClasses: segments };
 
@@ -141,7 +141,7 @@ describe("the read/write split", () => {
     expect(first).toEqual(["read", "write"]);
   });
 
-  it("is not simple past two segments", () => {
+  it("is not simple past two request classes", () => {
     const workload: WorkloadInput = {
       rps: 2000,
       requestClasses: [
@@ -166,7 +166,7 @@ describe("the read/write split", () => {
     expect(toSimpleWorkload(workload)).toBeUndefined();
   });
 
-  it("is not simple when both segments are the same kind", () => {
+  it("is not simple when both request classes are the same kind", () => {
     const workload: WorkloadInput = {
       rps: 2000,
       requestClasses: [
@@ -178,7 +178,7 @@ describe("the read/write split", () => {
     expect(toSimpleWorkload(workload)).toBeUndefined();
   });
 
-  it("is not simple when the two segments enter at different nodes", () => {
+  it("is not simple when the two request classes enter at different nodes", () => {
     // The exact case the open segment array exists for — batch traffic
     // entering from a scheduler rather than the client — and it has to fall
     // through to the full editor rather than silently collapsing to one
@@ -206,7 +206,7 @@ describe("the read/write split", () => {
     expect(toSimpleWorkload(workload)).toBeUndefined();
   });
 
-  it("is not simple when a segment carries a fixed rate instead of a share", () => {
+  it("is not simple when a request class carries a fixed rate instead of a share", () => {
     const workload: WorkloadInput = {
       rps: 2000,
       requestClasses: [
@@ -231,7 +231,7 @@ describe("the read/write split", () => {
   });
 });
 
-describe("the segments a rule can see", () => {
+describe("the request classes a rule can see", () => {
   const parked: WorkloadInput = {
     rps: 1000,
     requestClasses: [
@@ -253,13 +253,13 @@ describe("the segments a rule can see", () => {
     ],
   };
 
-  it("leaves out a segment declared at no rate at all", () => {
+  it("leaves out a request class declared at no rate at all", () => {
     // A parked traffic class is a real thing to author and is not traffic. A
     // rule asking what an edge carries is asking about traffic.
     expect([...toActiveRequestClassKinds(parked).keys()]).toEqual(["reads"]);
   });
 
-  it("keeps the solver's own view of them, which is every declared segment", () => {
+  it("keeps the solver's own view of them, which is every declared request class", () => {
     // Unfiltered on purpose: a zero-rate write contributes zero to `writeRate`
     // either way, so charging it moves no number, and dropping it there would
     // quietly rewrite what a design says about itself.

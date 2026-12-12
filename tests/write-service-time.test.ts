@@ -213,7 +213,7 @@ describe("a write that costs more than a read", () => {
     expect(fullQueueWaitMs(4, { p50: 30, p99: 120 })).toBeCloseTo(512 * 2.6 + 256 - 23.8859, 3);
   });
 
-  it("reports the latency of the segments that reach a node, not of every segment walked", () => {
+  it("reports the latency of the request classes that reach a node, not of every request class walked", () => {
     // `carries` keeps the writes off the only edge into the store, so the card
     // shows a read's service time. The walk still answers the write segment at
     // that node — a retry path may need it — and the maximum over every answer

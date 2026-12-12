@@ -218,7 +218,7 @@ describe("callerWaitMs", () => {
  * the two ever disagreed it would mean the published figure was not the one
  * the solver actually used.
  */
-describe("per-segment timeout rate", () => {
+describe("per request class timeout rate", () => {
   const timingOut = designOf(
     [
       { id: "client", componentId: "client", replicas: 1 },
@@ -230,7 +230,7 @@ describe("per-segment timeout rate", () => {
 
   it("re-weights to the edge's headline rate", () => {
     const state = solve(at(timingOut, 10), components).edges["api-db"];
-    if (!state?.byRequestClass) throw new Error("expected a per-segment breakdown");
+    if (!state?.byRequestClass) throw new Error("expected a per request class breakdown");
 
     const weighted =
       Object.values(state.byRequestClass).reduce(
@@ -270,7 +270,7 @@ describe("per-segment timeout rate", () => {
  * real rather than asserting on a corpus design where reads and writes happen
  * to wait the same amount: one timeout per segment, and the two diverge.
  */
-describe("per-segment wait", () => {
+describe("per request class wait", () => {
   const READ_WRITE: SolveInput["workload"] = {
     rps: 2000,
     requestClasses: [
@@ -306,7 +306,7 @@ describe("per-segment wait", () => {
       components,
     ).edges["api-db"];
 
-  it("says what each segment waits, where the headline says one thing", () => {
+  it("says what each request class waits, where the headline says one thing", () => {
     const state = solved();
     const read = state?.byRequestClass?.read;
     const write = state?.byRequestClass?.write;
@@ -319,7 +319,7 @@ describe("per-segment wait", () => {
     expect(write?.waitMs?.p99 ?? 0).toBeCloseTo(18, 9);
   });
 
-  it("keeps the headline as the worst segment's, not an average of them", () => {
+  it("keeps the headline as the worst request class's, not an average of them", () => {
     const state = solved();
     const perSegment = Object.values(state?.byRequestClass ?? {}).flatMap((each) =>
       each.waitMs ? [each.waitMs.p99] : [],
@@ -348,7 +348,7 @@ describe("per-segment wait", () => {
     });
   });
 
-  it("marks the critical path per segment, so a sibling can win for one only", () => {
+  it("marks the critical path per request class, so a sibling can win for one only", () => {
     /*
      * Two children of one caller, and a timeout that reverses which is slower
      * depending on the segment: `slow` is capped at 30ms for writes, so for

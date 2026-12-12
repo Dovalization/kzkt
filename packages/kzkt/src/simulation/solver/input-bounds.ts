@@ -219,13 +219,17 @@ const clampWorkload = (workload: WorkloadInput, record: (field: string) => Note)
                 segment.traffic.share,
                 UNBOUNDED,
                 0,
-                record(`Segment ${segment.id} share`),
+                record(`Request class ${segment.id} share`),
               ) ?? 0,
           }
         : {
             rps:
-              clampNumber(segment.traffic.rps, UNBOUNDED, 0, record(`Segment ${segment.id} rps`)) ??
-              0,
+              clampNumber(
+                segment.traffic.rps,
+                UNBOUNDED,
+                0,
+                record(`Request class ${segment.id} rps`),
+              ) ?? 0,
           };
     return { ...segment, rate };
   });

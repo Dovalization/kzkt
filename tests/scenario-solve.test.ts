@@ -48,7 +48,7 @@ describe("solving the feed scenario", () => {
     expect(isConverged(result)).toBe(true);
   });
 
-  it("fits the headline p95 per segment rather than across them", () => {
+  it("fits the headline p95 per request class rather than across them", () => {
     /*
      * This scenario's two segments do not agree on which is slowest, and the
      * headline takes each quantile's own maximum — so `system.p50` came from

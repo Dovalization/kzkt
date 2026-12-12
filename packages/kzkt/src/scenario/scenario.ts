@@ -138,7 +138,7 @@ export const Scenario = SchemaFileBase.extend({
         code: "custom",
         path: ["workload", "requestClasses", index, "entryNodeId"],
         message: scenario.starter
-          ? `\`${requestClass.entryNodeId}\` is not a node in this scenario's starter, so this segment enters nowhere and its traffic is silently dropped. The starter has: ${[...reachable].join(", ")}.`
+          ? `\`${requestClass.entryNodeId}\` is not a node in this scenario's starter, so this request class enters nowhere and its traffic is silently dropped. The starter has: ${[...reachable].join(", ")}.`
           : `A scenario with no starter opens on the entry node alone, so \`source\` has to be \`${SCENARIO_ENTRY_NODE_ID}\` — \`${requestClass.entryNodeId}\` enters nowhere and its traffic is silently dropped.`,
       });
     });

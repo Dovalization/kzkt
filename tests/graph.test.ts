@@ -68,7 +68,7 @@ describe("classifyStalledStatus", () => {
 });
 
 describe("isOscillating", () => {
-  it("sees two segments flipping in antiphase under a flat node total", () => {
+  it("sees two request classes flipping in antiphase under a flat node total", () => {
     // The model's one oscillation source IS per-segment — share and carries
     // against proportional shedding — and that mechanism can flip two
     // segments in opposite directions while the node's total never moves.
@@ -96,7 +96,7 @@ describe("isOscillating", () => {
     expect(isOscillating(previous, current)).toBe(true);
   });
 
-  it("stays quiet while every segment keeps its direction", () => {
+  it("stays quiet while every request class keeps its direction", () => {
     const previous = new Map([["a", new Map([["reads", 100]])]]);
     const current = new Map([["a", new Map([["reads", 40]])]]);
 

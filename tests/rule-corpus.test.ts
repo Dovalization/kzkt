@@ -823,7 +823,7 @@ describe("what the rules deliberately do not say", () => {
     expect(firedOn(readsOnly, 1)).not.toContain("cache.on-write-path");
   });
 
-  it("cache.on-write-path: nothing about a write segment that carries no traffic", () => {
+  it("cache.on-write-path: nothing about a write request class that carries no traffic", () => {
     /*
      * A traffic class somebody has parked. Declaring a segment at a rate of
      * zero is a real thing to author — it is how you turn one on later — and

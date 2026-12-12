@@ -294,7 +294,7 @@ describe("saturation", () => {
     expect(writing?.latencyP99Ms).toBeCloseTo(67.9815, 3);
   });
 
-  it("sheds every segment in proportion rather than choosing between them", () => {
+  it("sheds every request class in proportion rather than choosing between them", () => {
     // `servedFraction` computes one fraction and applies it to the whole
     // vector, which was a decision — "picking which segment to sacrifice is
     // priority shedding, a different feature" — and, with one segment, a
@@ -695,7 +695,7 @@ describe("backpressure", () => {
     expect(few.nodes.api?.backlog ?? 0).toBeGreaterThan(many.nodes.api?.backlog ?? 0);
   });
 
-  it("charges a slow minority segment only the traffic it carries", () => {
+  it("charges a slow minority request class only the traffic it carries", () => {
     // Little's Law summed over segments, `L = Σ λ_c W_c`, rather than the
     // total served rate against the worst segment's wait.
     //
@@ -792,7 +792,7 @@ describe("a cache on the read path", () => {
     expect(result.nodes.cache?.errorRate ?? 1).toBeLessThan(0.16);
   });
 
-  it("does not absorb a write segment", () => {
+  it("does not absorb a write request class", () => {
     // `cache.yaml`'s own words: "Does NOT help writes — every write still
     // reaches the datastore behind it." The model said otherwise for as long
     // as a segment was an opaque id and `hitRate` was one number — a write
@@ -821,7 +821,7 @@ describe("a cache on the read path", () => {
     expect(result.nodes.db?.byRequestClass?.read?.offeredRps ?? 0).toBeCloseTo(150, 0);
   });
 
-  it("still absorbs a segment that declares no kind", () => {
+  it("still absorbs a request class that declares no kind", () => {
     // The default that keeps every workload written before `kind` existed
     // meaning exactly what it meant. Absent is read, not unknown.
     const untyped: WorkloadInput = {
@@ -2724,7 +2724,7 @@ describe("occupancy, where the ceiling is slots", () => {
 });
 
 describe("traffic the design cannot carry", () => {
-  it("does not count a segment whose source is not in the design", () => {
+  it("does not count a request class whose source is not in the design", () => {
     /*
      * `advanceIteration` has always dropped such a segment — the node it names is
      * not in the map it builds — but `entryRates` still injected it, and

@@ -63,7 +63,7 @@ describe("the kinds flowing on an edge", () => {
     });
   });
 
-  it("ignores a segment carried at zero, because nothing is flowing on it", () => {
+  it("ignores a request class carried at zero, because nothing is flowing on it", () => {
     // `carries` can name a segment the branch never routes any of — a
     // `share` of zero, or a source that cannot reach this edge. Colouring by
     // set membership would have painted this magenta with no write traffic
@@ -79,7 +79,7 @@ describe("the kinds flowing on an edge", () => {
     ).toEqual({ hasReads: true, hasWrites: false });
   });
 
-  it("treats an unnamed segment as a read, the default `kind` itself takes", () => {
+  it("treats an unnamed request class as a read, the default `kind` itself takes", () => {
     // A workload spelling its write segment `mutations` and this set knowing
     // only `writes` must not fail closed into "no kinds at all" — an edge
     // with no train would look like an edge with no traffic.
@@ -110,7 +110,7 @@ describe("the tracks an edge draws", () => {
   const trackFor = (state: EdgeState, kind: "read" | "write") =>
     getFlowTracks(state, WRITES).find((track) => track.kind === kind);
 
-  it("draws one read track for a workload with no segment breakdown", () => {
+  it("draws one read track for a workload with no request class breakdown", () => {
     // The single-segment case: the edge's own headline IS the one track's
     // health, because there is nothing to average over.
     const tracks = getFlowTracks(
@@ -151,7 +151,7 @@ describe("the tracks an edge draws", () => {
     expect(trackFor(withLosses, "write")?.timeoutRate).toBeCloseTo(0.4, 9);
   });
 
-  it("weights within a kind rather than across all segments", () => {
+  it("weights within a kind rather than across all request classes", () => {
     // Two read segments of unequal size: the read track's rate is theirs
     // alone, attempt-weighted, and the write segment does not enter it.
     const state: EdgeState = {
