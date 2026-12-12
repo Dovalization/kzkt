@@ -38,11 +38,11 @@ registry lookup of its own (invariant 1). In order:
    or a finding that names the value.
 1. **Index the design** — `design-index.ts`. Resolve every node's capacity against the
    registry and its own sparse params; index edges by source; mark which edges a caller waits
-   on (`sync`, or `async` with `awaited`); collect the write segments.
-2. **Entry rates** — where each workload segment enters and at what rate, scaled by the
+   on (`sync`, or `async` with `awaited`); collect the write request classes.
+2. **Entry rates** — where each workload request class enters and at what rate, scaled by the
    traffic factor. `workload.ts`.
 3. **Propagate to a fixed point** — `graph.ts`. The state iterated is one thing: the offered
-   load at every node, per segment. Each round derives what was served, walks the graph for
+   load at every node, per request class. Each round derives what was served, walks the graph for
    latency and failure, and pushes load down every edge — including the extra attempts
    retries provoke — until the offered map stops moving.
 4. **Settle every node** — `solve.ts`, `node-state.ts`. Utilisation, status, occupancy,
@@ -52,8 +52,8 @@ registry lookup of its own (invariant 1). In order:
 
 Rules run afterwards, against the design and this output, and are not part of the model.
 
-Load is a vector per segment from the first line (invariant 2). Everything below is stated per
-node per segment unless it says otherwise.
+Load is a vector per request class from the first line (invariant 2). Everything below is stated per
+node per request class unless it says otherwise.
 
 ---
 
@@ -255,10 +255,10 @@ model carries; a count would be Little's Law applied a second time.
 queue — the buffer `Baseline` calls the queue in FRONT of the component. It was labelled
 `queued`, which is why the two could not be told apart.
 
-Little's Law on the **served** rate and the **mean** total wait, summed over segments: `L = Σ
+Little's Law on the **served** rate and the **mean** total wait, summed over request classes: `L = Σ
 λ_c W_c`. Served, because a request refused at admission occupies nothing; the mean, because
 the law is about means and the p99 overstated occupancy by the width of the tail (about 4.6×);
-per segment, because pairing the total rate with the worst segment's wait charged a slow
+per request class, because pairing the total rate with the worst request class's wait charged a slow
 trickle's wait to all the traffic. The mean comes from the fitted pair (§3.5). The card's
 `queueDepth` is in-flight beyond the thread pool, capped by the declared queue.
 
@@ -485,13 +485,13 @@ falling when shedding starts, which no shipped component reaches.
 
 ### 3.1 Reach and contribution
 
-| Choice                                                                                      | Reason                                                                                               | Where                                     |
-| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| A cache forwards `1 − hitRate` of a read segment and all of a write segment                 | "a cache does NOT help writes" has been in `cache.yaml` since it was written                         | `edge.ts` `getForwardedShare`             |
-| `reach = forwarded × share`, zero when `carries` excludes the segment; fan-out not included | reach is the probability a request takes the path; a request fanning to 150 calls took the path once | `edge.ts` `getEdgeReach`                  |
-| `contribution = served × forwarded × fanout × share × (1 − openFraction)`, one function     | three copies of the product had drifted — an edge off a cache once reported ten times its real load  | `edge.ts` `getEdgeBaseRps`                |
-| A breaker's `openFraction` removes load before retries and is asserted, never derived       | a rejected call never attempts; deriving it needs a clock (invariant 1)                              | `design.ts`, `edge.ts`                    |
-| `share` absent is 1, not an even split                                                      | every order writes the ledger and calls payments; a split would be a claim nobody made               | `docs/roadmaps/45-an-edge-you-can-aim.md` |
+| Choice                                                                                            | Reason                                                                                               | Where                                     |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| A cache forwards `1 − hitRate` of a read request class and all of a write request class           | "a cache does NOT help writes" has been in `cache.yaml` since it was written                         | `edge.ts` `getForwardedShare`             |
+| `reach = forwarded × share`, zero when `carries` excludes the request class; fan-out not included | reach is the probability a request takes the path; a request fanning to 150 calls took the path once | `edge.ts` `getEdgeReach`                  |
+| `contribution = served × forwarded × fanout × share × (1 − openFraction)`, one function           | three copies of the product had drifted — an edge off a cache once reported ten times its real load  | `edge.ts` `getEdgeBaseRps`                |
+| A breaker's `openFraction` removes load before retries and is asserted, never derived             | a rejected call never attempts; deriving it needs a clock (invariant 1)                              | `design.ts`, `edge.ts`                    |
+| `share` absent is 1, not an even split                                                            | every order writes the ledger and calls payments; a split would be a claim nobody made               | `docs/roadmaps/45-an-edge-you-can-aim.md` |
 
 **Every edge leaving a cache carries misses only.** `Edge.from` can name a port, and
 `cdn.yaml` declares an out port `misses`, but the solver does not read the port
@@ -524,7 +524,7 @@ witnesses the loss. Listed as an opportunity.
 | The residual is `p^N` — what still fails once every attempt is spent                             | this is the line that makes cascading failure emergent                                                                  | `edge.ts` `getResidualErrorRate` |
 | A `budget` splits the population: a fraction `f = budget / (m − 1)` retries fully, the rest once | the practice — a client stops retrying past the ratio; it bounds resilience as well as load, so it is a real trade      | `edge.ts` `getRetriedShare`      |
 | Retries re-enter as **offered load on the target**, async edges included                         | "I tried, it didn't land, I try again"; a producer retrying a failed publish is real load                               | `graph.ts` `advanceRound`        |
-| Per edge, per segment                                                                            | what the schema can say; the fleet-wide practice diverges where a target has several callers, and the docstring says so | `edge.ts`                        |
+| Per edge, per request class                                                                      | what the schema can say; the fleet-wide practice diverges where a target has several callers, and the docstring says so | `edge.ts`                        |
 
 Retries cost the **target's** capacity and never the source's own served rate — the extra
 attempts add to what the caller sends, not to what it serves. Unstated until now. Retries also
@@ -630,19 +630,19 @@ else. `docs/roadmaps/07-async-latency-semantics.md`. Both receive load, retries 
 
 ## 4. Propagation and the fixed point
 
-| Choice                                                                                                            | Reason                                                                                                                                                                                                                            | Where                                     |
-| ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| The iterated state is offered load alone; everything else is derived per round                                    | keeps the fixed point well-defined and determinism trivial                                                                                                                                                                        | `graph.ts`, `docs/roadmaps/02-retries.md` |
-| Iterate rather than sweep topologically                                                                           | nothing stops a user drawing a cycle; a design that does not settle is a finding, not an error                                                                                                                                    | `graph.ts`                                |
-| `served = offered × min(1, effectiveRps × shedAbove / offered)`, proportional across segments                     | a shedder refuses before saturation; choosing which segment to drop is a feature nobody has built                                                                                                                                 | `design-index.ts` `getThroughputShare`    |
-| `queueDepth` is absent from loss                                                                                  | M/M/1/K: below saturation a queue blocks nothing at any depth, above it the blocked fraction is `1 − 1/ρ` at any depth — loss belongs to the ceiling, wait to the queue                                                           | `design-index.ts`                         |
-| Each node has its own α. It is off (α = 1) until a sign flip in a segment of the node; then 0.5, halving to 0.125 | the map is monotone from the minimum state, so Kleene iteration converges non-decreasing; the damped eigenvalue `1 + α(λ − 1)` maps period-2 to zero at α = 0.5. A flip at one end of a large design does not slow the rest of it | `graph.ts`, `docs/roadmaps/02-retries.md` |
-| Convergence: relative ε = 1e-4 per node per segment, floor 0.001 rps, on the undamped residual                    | crosses the old flat 0.5 rps at exactly 5,000 rps; the residual keeps ε meaning the same damped or not                                                                                                                            | `graph.ts` `hasConverged`                 |
-| `MAX_ITERATIONS = 64`                                                                                             | depth plus a geometric tail                                                                                                                                                                                                       | `graph.ts`                                |
-| A cycle's latency iterates: a re-entry reads last round's downstream terms                                        | seeding zero under-reported latency, therefore timeouts, therefore retries, in exactly the topology most likely to storm                                                                                                          | `walk.ts` `CycleSeed`                     |
-| Latency has its own settle test, only on cycle nodes                                                              | elsewhere latency is a pure function of load; asking everywhere changes iteration counts on every shipped design                                                                                                                  | `graph.ts` `hasLatencyConverged`          |
-| Not settled at the cap: a flip in any round → oscillating; Δ/total > 1% → growing; else unfinished                | damping eases after a calm round, so α at the cap does not say whether the solve flipped                                                                                                                                          | `graph.ts`                                |
-| An unsettled cycle's final walk is seeded with nothing                                                            | seeds at the cap are a multiple of the cap, not an answer                                                                                                                                                                         | `graph.ts`                                |
+| Choice                                                                                                                  | Reason                                                                                                                                                                                                                            | Where                                     |
+| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| The iterated state is offered load alone; everything else is derived per round                                          | keeps the fixed point well-defined and determinism trivial                                                                                                                                                                        | `graph.ts`, `docs/roadmaps/02-retries.md` |
+| Iterate rather than sweep topologically                                                                                 | nothing stops a user drawing a cycle; a design that does not settle is a finding, not an error                                                                                                                                    | `graph.ts`                                |
+| `served = offered × min(1, effectiveRps × shedAbove / offered)`, proportional across request classes                    | a shedder refuses before saturation; choosing which request class to drop is a feature nobody has built                                                                                                                           | `design-index.ts` `getThroughputShare`    |
+| `queueDepth` is absent from loss                                                                                        | M/M/1/K: below saturation a queue blocks nothing at any depth, above it the blocked fraction is `1 − 1/ρ` at any depth — loss belongs to the ceiling, wait to the queue                                                           | `design-index.ts`                         |
+| Each node has its own α. It is off (α = 1) until a sign flip in a request class of the node; then 0.5, halving to 0.125 | the map is monotone from the minimum state, so Kleene iteration converges non-decreasing; the damped eigenvalue `1 + α(λ − 1)` maps period-2 to zero at α = 0.5. A flip at one end of a large design does not slow the rest of it | `graph.ts`, `docs/roadmaps/02-retries.md` |
+| Convergence: relative ε = 1e-4 per node per request class, floor 0.001 rps, on the undamped residual                    | crosses the old flat 0.5 rps at exactly 5,000 rps; the residual keeps ε meaning the same damped or not                                                                                                                            | `graph.ts` `hasConverged`                 |
+| `MAX_ITERATIONS = 64`                                                                                                   | depth plus a geometric tail                                                                                                                                                                                                       | `graph.ts`                                |
+| A cycle's latency iterates: a re-entry reads last round's downstream terms                                              | seeding zero under-reported latency, therefore timeouts, therefore retries, in exactly the topology most likely to storm                                                                                                          | `walk.ts` `CycleSeed`                     |
+| Latency has its own settle test, only on cycle nodes                                                                    | elsewhere latency is a pure function of load; asking everywhere changes iteration counts on every shipped design                                                                                                                  | `graph.ts` `hasLatencyConverged`          |
+| Not settled at the cap: a flip in any round → oscillating; Δ/total > 1% → growing; else unfinished                      | damping eases after a calm round, so α at the cap does not say whether the solve flipped                                                                                                                                          | `graph.ts`                                |
+| An unsettled cycle's final walk is seeded with nothing                                                                  | seeds at the cap are a multiple of the cap, not an answer                                                                                                                                                                         | `graph.ts`                                |
 
 **"The one non-monotonicity this model has" is stale.** Autoscaling (Phase 46) makes
 `effectiveRps` a `ceil` step function of offered load, a second non-monotone stage. Fifteen
@@ -721,22 +721,22 @@ only unsettled outputs.
 | `availability`   | `1 − errorRate`                                                           |                                                                                                                                      |
 | `costUnits`      | straight sum over nodes, every node once                                  | provisioned, not served; three weights are a published price, the rest a rule of thumb (§5.1)                                        |
 
-The p50 and the p99 are maxed independently, so **the `p95` is fitted per (entry, segment) pair
+The p50 and the p99 are maxed independently, so **the `p95` is fitted per (entry, request class) pair
 and maxed after** — fitting one curve across those two maxima described no path, and gave
 `feed.read-path` a p95 of 55.7ms between a 17ms median and a 91ms tail that no traffic walks.
 Fixed 2026-09-03; it moves `system.p95` alone, on eleven of the corpus's settled figures, and no
 scenario grades on it. `docs/evidence/scope-simulation-audit.md` P4.
 
-**A node's own maximum is over the segments that reach it.** The walk answers every (node,
-segment) pair — a retry path or a cycle seed may need one nothing currently flows through — and
-`NodeState.latencyMs` took the maximum over all of them, so a segment `carries` keeps off a node
-could own its figure. Harmless while every segment saw one service time at a node; the first
+**A node's own maximum is over the request classes that reach it.** The walk answers every (node,
+request class) pair — a retry path or a cycle seed may need one nothing currently flows through — and
+`NodeState.latencyMs` took the maximum over all of them, so a request class `carries` keeps off a node
+could own its figure. Harmless while every request class saw one service time at a node; the first
 declared write time found it, with `feed.read-path`'s `authors` reporting the write's 64ms on a
-store its writes never reach. The headline and its split read the arriving segments now, and a
-node nothing reaches keeps every segment so an idle card still shows a service time. Fixed
+store its writes never reach. The headline and its split read the arriving request classes now, and a
+node nothing reaches keeps every request class so an idle card still shows a service time. Fixed
 2026-09-03. `docs/evidence/scope-simulation-audit.md` §5 item 20.
 
-**A node also publishes its median.** `NodeState.latencyP50Ms` is the p50 of the segment that
+**A node also publishes its median.** `NodeState.latencyP50Ms` is the p50 of the request class that
 sets `latencyMs`. So the two figures are the pair of one request type, and the pair covers the
 same wait: own work, queueing and synchronous downstream work. The walk computed this median
 before, and only the tail was in the state. A user compares the pair with the figures of a
@@ -764,7 +764,7 @@ What the vendor supplies is the price. **Which product a component represents is
 SQL Store is a managed relational instance rather than a self-hosted one is an assumption about
 how you deploy, and it is the whole of the judgement in these three figures.
 
-A segment whose `source` names no node in the design is **dropped by `getEntryRates` and raises
+A request class whose `source` names no node in the design is **dropped by `getEntryRates` and raises
 `solve.request-class-source-missing`**. It used to be injected, dropped by propagation, and counted in
 both denominators anyway — a phantom half of the traffic diluting availability to 0.95 on a design
 where every real request succeeded. Deleting a node repoints no workload, so this is reachable by
@@ -779,9 +779,9 @@ fires only when the thread pool is full (§1.5), so each status that it names is
 
 ## 6. The workload
 
-Not part of the design (invariant 4). Segments are either a `share` of the traffic factor or
+Not part of the design (invariant 4). Request classes are either a `share` of the traffic factor or
 an absolute `rps` the factor never scales — turning up user traffic does not speed up a nightly
-batch. A segment's `kind` says whether it writes; absent means read, which is what keeps every
+batch. A request class's `kind` says whether it writes; absent means read, which is what keeps every
 workload authored before the field identical. `payloadBytes` is declared, formatted, and read
 by nothing in the solver.
 
@@ -801,11 +801,11 @@ and kind of each request class. So a rename or a new colour of a request class i
 | A fallback's staleness or correctness is not modelled                                     | `toModelLimits`      |                                                              | Nothing                                                                                                                                                                     |
 | Backoff and jitter carry no delay                                                         | `toModelLimits`      |                                                              | Nothing. The event simulation also retries with no delay                                                                                                                    |
 | Unawaited async adds queue depth, lag and consumer load off the caller's budget           | `toModelLimits`      |                                                              | Nothing. The event simulation has no consumer of a queue                                                                                                                    |
-| Shedding is proportional across segments; no priority                                     |                      | `design-index.ts`                                            | Nothing. The event simulation has one segment                                                                                                                               |
+| Shedding is proportional across request classes; no priority                              |                      | `design-index.ts`                                            | Nothing. The event simulation has one request class                                                                                                                         |
 | Arrivals are Poisson (`Ca² = 1`), retries and fan-out included                            |                      | `node.ts`, scoping note §11                                  | `testbeds/bursty-arrivals.mjs`, for one node only (§2.1)                                                                                                                    |
 | Attempts are iid; a timing-out attempt is drawn from the served population                |                      | `retry-wait.ts`                                              | Nothing isolates it. Few attempts time out in `stall-with-budget`                                                                                                           |
 | A rejected-at-admission call is charged the served population's latency on every attempt  |                      | this document                                                | Nothing                                                                                                                                                                     |
-| The headline p99 is a maximum over segments                                               |                      | `CLAUDE.md`, `solve.ts`                                      | Nothing. The event simulation has one segment                                                                                                                               |
+| The headline p99 is a maximum over request classes                                        |                      | `CLAUDE.md`, `solve.ts`                                      | Nothing. The event simulation has one request class                                                                                                                         |
 | A cache absorbs reads only; every edge off a cache carries misses only                    |                      | `edge.ts`; the second half, this document                    | Nothing. The cache of the event simulation also absorbs reads only                                                                                                          |
 | Unawaited async loss stays out of the headline — `async.silent-loss` names it instead     | a rule               | `edge.ts`; the rule, 2026-09-01                              | Nothing. The event simulation has no unawaited call                                                                                                                         |
 | Range scans, replication lag, durability, eviction, consistency                           |                      | registry `caveats`                                           | Nothing                                                                                                                                                                     |
@@ -851,12 +851,12 @@ declined. The other 13 are open. Items 26 and 33 each have a repair for one of t
 13. ~~A node reads `shedding` while serving every request.~~ **Fixed** — §1.5. It was the one
     defect found by opening the board rather than by reading the code, and the only one of the
     thirteen whose repair moved nothing in the test suite.
-14. ~~The headline `p95` is fitted across two segments' maxima.~~ **Fixed** — §5. Listed last
+14. ~~The headline `p95` is fitted across two request classes' maxima.~~ **Fixed** — §5. Listed last
     because it was `P4` rather than one of the thirteen: a presentation defect on a figure no
     surface in the app reads, which is why it survived 2,009 tests.
-15. ~~A node's headline latency includes segments that never reach it.~~ **Fixed** — §5. Not an
+15. ~~A node's headline latency includes request classes that never reach it.~~ **Fixed** — §5. Not an
     audit finding: it was invisible until the first component declared a write time, because
-    until then every segment saw one service time at a node and the maximum could not tell
+    until then every request class saw one service time at a node and the maximum could not tell
     them apart. Found by the retune on 2026-09-03, and it survived 2,014 tests the same way.
 16. A call that a share of the requests makes is read at the wrong quantile — §3.4. The p99 of
     all the requests is the p90 of the requests that make one call in ten, and the walk reads the
@@ -1406,8 +1406,8 @@ station. The event simulation agrees with it within 0.2%, and within 0.3% for lo
 nodes, and checks two kinds of relation on each.
 
 - **A change that names nothing new changes no figure.** There are six such changes: new ids,
-  another order of nodes and edges, a layout, and a node that nothing calls. Also a segment split
-  into two equal halves, and a segment with no traffic. Each holds within a relative error of
+  another order of nodes and edges, a layout, and a node that nothing calls. Also a request class split
+  into two equal halves, and a request class with no traffic. Each holds within a relative error of
   10⁻⁹.
 - **More traffic never lowers the error share, the p50 or the p99.** Each holds from 0.5× to
   16×.
