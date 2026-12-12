@@ -82,7 +82,7 @@ describe("getRightClickSelection", () => {
     // count stays a LEFT-click action, so a right-click there must select the
     // node rather than quietly change a number on the way to opening a menu.
     const hits: Hit[] = [
-      { kind: "badge", nodeId: "api", index: 0 },
+      { kind: "badgeGroup", nodeId: "api", index: 0 },
       {
         kind: "port",
         nodeId: "api",

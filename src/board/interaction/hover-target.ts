@@ -175,7 +175,7 @@ const resolve = (
     };
   }
 
-  if (hit.kind === "badge") {
+  if (hit.kind === "badgeGroup") {
     const at = resolvePositions(design).get(hit.nodeId);
     // The whole run's box, so the tooltip sits under the group it names rather
     // than under whichever disc the pointer happened to enter.

@@ -239,7 +239,7 @@ export type Hit =
    * `buildStatusBadgeGroups` for the same list the discs were drawn from, which is the
    * only way the two cannot disagree.
    */
-  | { kind: "badge"; nodeId: string; index: number }
+  | { kind: "badgeGroup"; nodeId: string; index: number }
   /**
    * A place an edge can be dragged FROM.
    *
@@ -362,7 +362,7 @@ export const getHitNodeId = (hit: Hit | undefined): string | undefined => {
   switch (hit.kind) {
     case "node":
     case "replicas":
-    case "badge":
+    case "badgeGroup":
     case "port":
       return hit.nodeId;
     case "edge":
@@ -442,7 +442,7 @@ const pickInNode = (
   const group = badgeGroupCounts.findIndex((_, index) =>
     containsPoint(getStatusBadgeGroupBounds(position, badgeGroupCounts, index), world),
   );
-  if (group !== -1) return { kind: "badge", nodeId, index: group };
+  if (group !== -1) return { kind: "badgeGroup", nodeId, index: group };
 
   // The label counts as the node, so clicking a name selects it rather than falling
   // through to the board.
