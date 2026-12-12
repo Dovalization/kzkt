@@ -89,7 +89,7 @@ describe("what an edge says about itself", () => {
     // edge sits where a name would rather than leaving a gap for one it has
     // not got — and an edge that gains a name does not shift its cost.
     expect(buildEdgeAnnotations(edge({ label: "charge card", networkMs: 70 }))).toEqual([
-      { key: "name", text: "charge card" },
+      { key: "label", text: "charge card" },
       { key: "network", text: "+70ms" },
     ]);
   });

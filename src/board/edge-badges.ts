@@ -212,12 +212,12 @@ export const buildEdgeBadgeKinds = (edge: Edge, hasFinding: boolean): EdgeBadgeK
  */
 export interface EdgeAnnotation {
   /** Stable across renders, so a pooled `Text` follows its own annotation. */
-  key: "name" | "network";
+  key: "label" | "network";
   text: string;
 }
 
 export const buildEdgeAnnotations = (edge: Edge): EdgeAnnotation[] => [
-  ...(edge.label === undefined ? [] : [{ key: "name" as const, text: edge.label }]),
+  ...(edge.label === undefined ? [] : [{ key: "label" as const, text: edge.label }]),
   /*
    * `+`, because it is a cost ON TOP of whatever the far end takes — the one
    * thing a bare `70ms` beside a line would not say.
