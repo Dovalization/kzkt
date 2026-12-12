@@ -181,8 +181,14 @@ export const buildAlignedOffsets = (
     const want = clampToLattice(fixedPort);
     const outward = want >= 0 ? 1 : -1;
     const free = [
-      ...Array.from({ length: maxLatticeIndex * 2 + 1 }, (_, offset) => want + outward * offset),
-      ...Array.from({ length: maxLatticeIndex * 2 + 1 }, (_, offset) => want - outward * offset),
+      ...Array.from(
+        { length: maxLatticeIndex * 2 + 1 },
+        (_, latticeIndex) => want + outward * latticeIndex,
+      ),
+      ...Array.from(
+        { length: maxLatticeIndex * 2 + 1 },
+        (_, latticeIndex) => want - outward * latticeIndex,
+      ),
     ]
       .map(clampToLattice)
       .find((candidate) => !taken.has(candidate));
@@ -206,7 +212,7 @@ export const buildAlignedOffsets = (
    */
   const freeRuns = Array.from(
     { length: maxLatticeIndex * 2 + 1 },
-    (_, offset) => offset - maxLatticeIndex,
+    (_, latticeIndex) => latticeIndex - maxLatticeIndex,
   )
     .filter((index) => !taken.has(index))
     .reduce<{ floor: number; ceiling: number }[]>((runs, index) => {
