@@ -353,7 +353,7 @@ const strokePath = (graphics: Graphics, points: readonly Point[]): void => {
 };
 
 /** How big an end handle is drawn, in screen pixels. Matches an edge mark. */
-const END_HANDLE_RADIUS = 6;
+const END_HANDLE_RADIUS_PX = 6;
 
 /**
  * The two ends of every edge in placement, as something to grab.
@@ -461,7 +461,7 @@ const renderEndHandles = (
        * bend handle and means the opposite of held. It also borrows from the
        * card language, where the square corner is the fixed thing.
        */
-      const size = (END_HANDLE_RADIUS + (isFixed ? 1 : 0)) * getTargetScale();
+      const size = (END_HANDLE_RADIUS_PX + (isFixed ? 1 : 0)) * getTargetScale();
 
       if (isFixed) graphics.rect(screen.x - size, screen.y - size, size * 2, size * 2);
       else graphics.circle(screen.x, screen.y, size);

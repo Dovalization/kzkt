@@ -239,8 +239,7 @@
       "renderEdgeLabels": 1
     },
     "src/render/edge-layer.ts": {
-      "bowPoint": 1,
-      "END_HANDLE_RADIUS": 1
+      "bowPoint": 1
     },
     "src/render/flow-dashes.ts": {
       "trimEnd": 1
