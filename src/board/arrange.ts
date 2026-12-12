@@ -35,7 +35,7 @@ export type DistributeAxis = "horizontal" | "vertical";
  * every card here is, so it would have gone unnoticed until the first time one
  * was not.
  */
-const toCoordinate = (alignment: Alignment): number =>
+const getCardSizeAlong = (alignment: Alignment): number =>
   alignment === "right" || alignment === "left" || alignment === "centreX"
     ? CARD_SIZE.width
     : CARD_SIZE.height;
@@ -54,7 +54,7 @@ export function alignNodes(
   });
   if (placed.length < 2) return new Map();
 
-  const extent = toCoordinate(alignment);
+  const extent = getCardSizeAlong(alignment);
   const getAlongCoordinate = (at: Point): number => (isHorizontal(alignment) ? at.x : at.y);
   const values = placed.map(({ at }) => getAlongCoordinate(at));
 

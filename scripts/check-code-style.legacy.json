@@ -887,9 +887,6 @@
       "getHoldingTime": 1,
       "getPoolWaitBelowLimit": 2
     },
-    "src/board/arrange.ts": {
-      "toCoordinate": 1
-    },
     "src/board/edge-attachments.ts": {
       "getFixedPort": 1,
       "resolveEdgeAttachments": 1
@@ -978,6 +975,9 @@
     },
     "src/workspace/storage/workspace.ts": {
       "pullBranch": 1
+    },
+    "src/board/arrange.ts": {
+      "getCardSizeAlong": 1
     }
   },
   "PR006": {
