@@ -428,6 +428,53 @@ const unsetNodeLabel = (
   };
 };
 
+const toOwnersInverse = (nodeId: string, previous: string[] | undefined): Command =>
+  previous === undefined
+    ? { op: "unsetNodeOwners", nodeId }
+    : { op: "setNodeOwners", nodeId, owners: previous };
+
+/**
+ * Names the owners of a node, which then no longer takes the owners of a group (ADR-048).
+ *
+ * Each name is trimmed, and a blank or repeated name is dropped, for `setNodeLabel`'s reason: a
+ * difference nobody can see must not make two designs compare as different. An empty list is
+ * refused, because `unsetNodeOwners` already means "no owners of its own".
+ */
+const setNodeOwners = (design: Design, command: CommandWithOp<"setNodeOwners">): CommandResult => {
+  const previous = requireNode(design, "setNodeOwners", command.nodeId).owners;
+  const trimmedOwners = command.owners.map((owner) => owner.trim()).filter(Boolean);
+  const owners = [...new Set(trimmedOwners)];
+
+  if (owners.length === 0) {
+    throw new CommandError("setNodeOwners", "a node needs one owner at least, or none of its own");
+  }
+
+  return {
+    inverse: toOwnersInverse(command.nodeId, previous),
+    design: mapNode(design, command.nodeId, (node) => ({ ...node, owners })),
+    dirty: buildDirtySet({ nodes: new Set([command.nodeId]) }),
+  };
+};
+
+/** Drops a node's own owners, so that it takes those of the nearest group that names some. */
+const unsetNodeOwners = (
+  design: Design,
+  command: CommandWithOp<"unsetNodeOwners">,
+): CommandResult => {
+  const previous = requireNode(design, "unsetNodeOwners", command.nodeId).owners;
+
+  return {
+    inverse: toOwnersInverse(command.nodeId, previous),
+    design: mapNode(design, command.nodeId, (node) => {
+      if (node.owners === undefined) return node;
+
+      const { owners, ...withoutOwners } = node;
+      return withoutOwners;
+    }),
+    dirty: buildDirtySet({ nodes: new Set([command.nodeId]) }),
+  };
+};
+
 const setGroup = (design: Design, command: CommandWithOp<"setGroup">): CommandResult => {
   const { group } = command;
   const groups = design.groups ?? [];
@@ -623,6 +670,10 @@ export function applyCommand(design: Design, command: Command): CommandResult {
       return setNodeLabel(design, command);
     case "unsetNodeLabel":
       return unsetNodeLabel(design, command);
+    case "setNodeOwners":
+      return setNodeOwners(design, command);
+    case "unsetNodeOwners":
+      return unsetNodeOwners(design, command);
     case "addEdge":
       return addEdge(design, command);
     case "removeEdge":

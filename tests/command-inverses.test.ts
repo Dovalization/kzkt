@@ -306,6 +306,30 @@ describe("every command's inverse round-trips", () => {
     nodeId: "api",
   });
 
+  itRoundTrips(
+    "setNodeOwners over owners that were already there",
+    design({ nodes: [node("api", { owners: ["Checkout"] }), node("db")] }),
+    { op: "setNodeOwners", nodeId: "api", owners: ["Payments", "Risk"] },
+  );
+
+  // No owners of its own, so the inverse has to remove the key rather than write an empty list.
+  itRoundTrips("setNodeOwners on a node that had none", design(), {
+    op: "setNodeOwners",
+    nodeId: "api",
+    owners: ["Payments"],
+  });
+
+  itRoundTrips(
+    "unsetNodeOwners on a node that has some",
+    design({ nodes: [node("api", { owners: ["Checkout"] }), node("db")] }),
+    { op: "unsetNodeOwners", nodeId: "api" },
+  );
+
+  itRoundTrips("unsetNodeOwners on a node that has none", design(), {
+    op: "unsetNodeOwners",
+    nodeId: "api",
+  });
+
   itRoundTrips("addEdge", design(), { op: "addEdge", edge: edge("db-api", "db", "api") });
 
   itRoundTrips("removeEdge", design(), { op: "removeEdge", edgeId: "api-db" });
@@ -531,6 +555,8 @@ describe("coverage", () => {
       setObserved: true,
       setNodeLabel: true,
       unsetNodeLabel: true,
+      setNodeOwners: true,
+      unsetNodeOwners: true,
       addEdge: true,
       removeEdge: true,
       patchEdge: true,

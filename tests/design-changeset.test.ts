@@ -38,6 +38,8 @@ const CHAIN: Design = {
       componentId: "app-server",
       replicas: 6,
       params: { replicaCapacityRps: 400 },
+      // Stated owners, so `unsetNodeOwners` has some to clear.
+      owners: ["Checkout"],
       // A stated entry, so `unsetProvenance` has one to remove.
       provenance: { replicaCapacityRps: { source: "measured" } },
     },
@@ -83,6 +85,8 @@ describe("toChangeset reconstructs the far side", () => {
     setObserved: { op: "setObserved", nodeId: "db", observed: { rps: 900, latencyP50Ms: 4 } },
     setNodeLabel: { op: "setNodeLabel", nodeId: "db", label: "Order records" },
     unsetNodeLabel: { op: "unsetNodeLabel", nodeId: "client" },
+    setNodeOwners: { op: "setNodeOwners", nodeId: "db", owners: ["Payments"] },
+    unsetNodeOwners: { op: "unsetNodeOwners", nodeId: "api" },
     addEdge: { op: "addEdge", edge: edge("client-db", "client", "db") },
     removeEdge: { op: "removeEdge", edgeId: "api-db" },
     patchEdge: { op: "patchEdge", edgeId: "api-db", patch: { mode: "async" } },

@@ -87,6 +87,9 @@ export type Command =
    */
   | { op: "setNodeLabel"; nodeId: string; label: string }
   | { op: "unsetNodeLabel"; nodeId: string }
+  /** Who owns a node (ADR-048). Sparse as `label` is: absent means the nearest group's owners. */
+  | { op: "setNodeOwners"; nodeId: string; owners: string[] }
+  | { op: "unsetNodeOwners"; nodeId: string }
   | { op: "addEdge"; edge: Edge; index?: number | undefined }
   | { op: "removeEdge"; edgeId: string }
   | { op: "patchEdge"; edgeId: string; patch: EdgePatch }
@@ -168,6 +171,12 @@ export const Command: z.ZodType<Command> = z.lazy(() =>
     z.object({ op: z.literal("setObserved"), nodeId: z.string(), observed: ObservedFigures }),
     z.object({ op: z.literal("setNodeLabel"), nodeId: z.string(), label: z.string() }),
     z.object({ op: z.literal("unsetNodeLabel"), nodeId: z.string() }),
+    z.object({
+      op: z.literal("setNodeOwners"),
+      nodeId: z.string(),
+      owners: z.array(z.string()),
+    }),
+    z.object({ op: z.literal("unsetNodeOwners"), nodeId: z.string() }),
     z.object({ op: z.literal("addEdge"), edge: Edge, index: z.number().optional() }),
     z.object({ op: z.literal("removeEdge"), edgeId: z.string() }),
     z.object({ op: z.literal("patchEdge"), edgeId: z.string(), patch: EdgePatch }),

@@ -23,6 +23,7 @@ import { ConfidenceMark, toSoftTier, toTermSoftTier } from "./confidence-mark";
 import { DerivationPanel } from "./derivation-panel";
 import { FigureSourceMenu } from "./figure-source";
 import { ObservedSection } from "./observed-figures";
+import { OwnersField } from "./owners-field";
 import { ParamField } from "./param-field";
 import { Reading } from "./reading";
 import { formatBusy, stateLimits, STATUS_LABEL } from "./status";
@@ -98,6 +99,8 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
       <section className="flex flex-col gap-3 p-4">
         <FleetField node={node} />
       </section>
+      <Separator />
+      <NodeOwnersField node={node} />
 
       {state && (
         <>
@@ -208,6 +211,29 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         </>
       )}
     </div>
+  );
+}
+
+const NODE_OWNERS_EMPTY_TEXT =
+  "No owners of its own. It takes the owners of the nearest group that names some.";
+
+function NodeOwnersField({ node }: { node: NodeInstance }) {
+  const store = useDesignStore();
+
+  const writeOwners = (owners: string[], label: string) => {
+    const command =
+      owners.length === 0
+        ? ({ op: "unsetNodeOwners", nodeId: node.id } as const)
+        : ({ op: "setNodeOwners", nodeId: node.id, owners } as const);
+    store.getState().dispatch(command, label);
+  };
+
+  return (
+    <OwnersField
+      owners={node.owners ?? []}
+      emptyText={NODE_OWNERS_EMPTY_TEXT}
+      onChange={writeOwners}
+    />
   );
 }
 

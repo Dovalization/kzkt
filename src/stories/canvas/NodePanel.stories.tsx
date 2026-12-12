@@ -123,6 +123,16 @@ export const FromAnImport: Story = {
   },
 };
 
+/** A node that names its own owners, so it does not take those of a group around it. */
+export const WithOwners: Story = {
+  args: { ...imported, node: { ...imported.node, owners: ["Payments", "Risk"] } },
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+    await expect(panel.getByRole("button", { name: "Remove Payments as owner" })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Remove Risk as owner" })).toBeVisible();
+  },
+};
+
 const observedRate = imported.state?.offeredRps ?? 0;
 
 /**

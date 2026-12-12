@@ -132,6 +132,16 @@ export const toChangeset = (
           ? `${nodeId} — name cleared`
           : `${nodeId} — named ${to}${from === undefined ? "" : `, was ${from}`}`,
     })),
+    ...diff.ownersChanged.map(({ nodeId, to }) => ({
+      command:
+        to === undefined
+          ? ({ op: "unsetNodeOwners", nodeId } as const)
+          : ({ op: "setNodeOwners", nodeId, owners: to } as const),
+      label:
+        to === undefined
+          ? `${nodeName(nodeId, after)} — owners from its group`
+          : `${nodeName(nodeId, after)} — owned by ${to.join(", ")}`,
+    })),
     ...diff.autoscaleChanged.map(({ nodeId, from, to }) => ({
       command:
         to === undefined
@@ -246,6 +256,7 @@ const buildTouchedKeys = (diff: DesignDiff): Set<string> =>
     ...diff.nodesRemoved.map((id) => `node:${id}`),
     ...diff.componentsChanged.map(({ nodeId }) => `componentId:${nodeId}`),
     ...diff.replicasChanged.map(({ nodeId }) => `replicas:${nodeId}`),
+    ...diff.ownersChanged.map(({ nodeId }) => `owners:${nodeId}`),
     ...diff.autoscaleChanged.map(({ nodeId }) => `autoscale:${nodeId}`),
     ...diff.observedChanged.map(({ nodeId }) => `observed:${nodeId}`),
     ...diff.paramsChanged.map(({ nodeId, key }) => `param:${nodeId}:${key}`),

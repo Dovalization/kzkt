@@ -1,3 +1,5 @@
+import { expect, within } from "storybook/test";
+
 import { GroupPanel } from "@/components/canvas/inspector/group-panel";
 
 import { canvasHarness, NODE } from "./harness";
@@ -53,6 +55,18 @@ export const CustomTags: Story = {
       tags: ["deployment", "ownership", "payments-team"],
       childIds: [NODE.orders, NODE.records],
     }),
+  },
+};
+
+/** A team boundary: each member with no owners of its own takes these (ADR-048). */
+export const WithOwners: Story = {
+  args: {
+    group: group({ owners: ["Payments"], childIds: [NODE.orders, NODE.records] }),
+  },
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+    await expect(panel.getByRole("button", { name: "Remove Payments as owner" })).toBeVisible();
+    await expect(panel.getByRole("textbox", { name: "Add an owner" })).toBeVisible();
   },
 };
 

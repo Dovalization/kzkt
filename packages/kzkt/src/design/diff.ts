@@ -145,6 +145,11 @@ export interface DesignDiff {
    */
   labelsChanged: { nodeId: string; from: string | undefined; to: string | undefined }[];
   /**
+   * A node given owners of its own, given other ones, or taken back to its group's. Compared by
+   * value, in order. `undefined` on either side is a node with no owners of its own.
+   */
+  ownersChanged: { nodeId: string; from: string[] | undefined; to: string[] | undefined }[];
+  /**
    * A fleet given a scaling policy, taken off one, or moved to a different
    * ceiling. `undefined` on either side is a fixed fleet, which is a real answer
    * rather than a missing one — the same three-way reading `labelsChanged` has.
@@ -187,6 +192,16 @@ export interface DesignDiff {
  * would make a real edit invisible, which is the failure this whole record
  * exists to prevent.
  */
+const isSameOwners = (
+  previous: readonly string[] | undefined,
+  current: readonly string[] | undefined,
+): boolean => {
+  if (previous === undefined || current === undefined) return previous === current;
+  return (
+    previous.length === current.length && previous.every((owner, index) => owner === current[index])
+  );
+};
+
 const isSameAutoscale = (
   previous: AutoscalePolicy | undefined,
   current: AutoscalePolicy | undefined,
@@ -256,6 +271,14 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
         to: current.label,
       })),
 
+    ownersChanged: commonNodes
+      .filter(({ previous, current }) => !isSameOwners(previous.owners, current.owners))
+      .map(({ previous, current }) => ({
+        nodeId: current.id,
+        from: previous.owners,
+        to: current.owners,
+      })),
+
     autoscaleChanged: commonNodes
       .filter(({ previous, current }) => !isSameAutoscale(previous.autoscale, current.autoscale))
       .map(({ previous, current }) => ({
@@ -308,6 +331,7 @@ export const isEmptyDiff = (diff: DesignDiff): boolean =>
   diff.paramsChanged.length === 0 &&
   diff.replicasChanged.length === 0 &&
   diff.labelsChanged.length === 0 &&
+  diff.ownersChanged.length === 0 &&
   diff.autoscaleChanged.length === 0 &&
   diff.observedChanged.length === 0 &&
   diff.provenanceChanged.length === 0 &&
