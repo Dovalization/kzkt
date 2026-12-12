@@ -32,7 +32,7 @@ requirements:
 # by 70ms, so at rest the TAX is the problem, and that means a budget the tax
 # alone breaks. It also holds a thread of the Orders API for those 70ms on
 # every call, and a full thread pool limits what a node serves. Measured both
-# ways: with the hop the API's pool fills at 3x, and with it priced at zero the
+# ways: with the hop the API's thread pool fills at 3x, and with it priced at zero the
 # design holds to 4x. The slider is where the second cost shows.
 starter:
   nodes:

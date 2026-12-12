@@ -136,7 +136,7 @@ baseline:
     concurrency:
       tier: rule-of-thumb
       note: >-
-        A worker pool. Tomcat ships `maxThreads: 200` and a tuned
+        A thread pool. Tomcat ships `maxThreads: 200` and a tuned
         service is usually in that family; 128 is the conservative end of it.
         The figure is deliberately a THREAD count rather than a connection
         count, because that is the thing a request occupies while it waits on

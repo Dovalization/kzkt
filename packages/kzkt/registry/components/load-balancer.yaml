@@ -18,7 +18,7 @@ products:
 
 caveats:
   - Does NOT add capacity — it distributes load, it does not serve it
-  - Does NOT fix an overloaded pool; it spreads the same traffic over the same replicas
+  - Does NOT fix an overloaded backend pool; it spreads the same traffic over the same replicas
   - Does NOT survive being a single instance any better than a datastore does
 
 icon: proxy
@@ -71,7 +71,7 @@ params:
     affects: [concurrency]
     help: >-
       In-flight connections one replica will hold. Reached long before its rps
-      ceiling when the pool behind it is slow.
+      ceiling when the backend pool behind it is slow.
 
   - key: rpsPerReplica
     label: Capacity per replica

@@ -151,7 +151,7 @@ baseline:
       tier: vendor-claim
       note: >-
         Elasticsearch's own `thread_pool.search.queue_size`, which was
-        a flat 1000 through 8.x and scales with the pool from 9.0. This is the
+        a flat 1000 through 8.x and scales with the thread pool from 9.0. This is the
         clearest case in the registry of a queue that is an application work
         queue rather than a socket backlog — it holds searches, not
         connections, so the kernel's `somaxconn` ceiling does not apply.
