@@ -98,17 +98,17 @@ export const buildConnectState = (
  */
 export const parseConnectState = ({
   cookie,
-  state,
+  stateNonce,
   gitProvider,
   secret,
 }: {
   cookie: string | undefined;
-  state: string | null;
+  stateNonce: string | null;
   /** The one the callback route was reached at, checked against the cookie's. */
   gitProvider: string;
   secret: string;
 }): ConnectIntent | undefined => {
-  if (!cookie || !state) return undefined;
+  if (!cookie || !stateNonce) return undefined;
 
   const separator = cookie.lastIndexOf(".");
   if (separator <= 0) return undefined;
@@ -118,7 +118,7 @@ export const parseConnectState = ({
 
   const parsed = SignedIntent.safeParse(decodePayload(payload));
   if (!parsed.success) return undefined;
-  if (!equals(parsed.data.nonce, state)) return undefined;
+  if (!equals(parsed.data.nonce, stateNonce)) return undefined;
   if (parsed.data.gitProvider !== gitProvider) return undefined;
 
   return { gitProvider: parsed.data.gitProvider, host: parsed.data.host };

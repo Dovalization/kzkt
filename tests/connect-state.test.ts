@@ -39,7 +39,12 @@ describe("a callback that belongs to this session", () => {
     const { nonce, cookie } = buildConnectState(INTENT, NONCE, SECRET);
 
     expect(
-      parseConnectState({ cookie: cookie, state: nonce, gitProvider: "gitlab", secret: SECRET }),
+      parseConnectState({
+        cookie: cookie,
+        stateNonce: nonce,
+        gitProvider: "gitlab",
+        secret: SECRET,
+      }),
     ).toEqual(INTENT);
   });
 
@@ -54,8 +59,12 @@ describe("a callback that belongs to this session", () => {
     );
 
     expect(
-      parseConnectState({ cookie: cookie, state: nonce, gitProvider: "github", secret: SECRET })
-        ?.host,
+      parseConnectState({
+        cookie: cookie,
+        stateNonce: nonce,
+        gitProvider: "github",
+        secret: SECRET,
+      })?.host,
     ).toBe("ghe.acme.test");
   });
 
@@ -67,8 +76,12 @@ describe("a callback that belongs to this session", () => {
     );
 
     expect(
-      parseConnectState({ cookie: cookie, state: nonce, gitProvider: "gitlab", secret: SECRET })
-        ?.host,
+      parseConnectState({
+        cookie: cookie,
+        stateNonce: nonce,
+        gitProvider: "gitlab",
+        secret: SECRET,
+      })?.host,
     ).toBe("git.acme.test");
   });
 });
@@ -82,7 +95,7 @@ describe("a callback that does not", () => {
     expect(
       parseConnectState({
         cookie: cookie,
-        state: "some-other-nonce",
+        stateNonce: "some-other-nonce",
         gitProvider: "gitlab",
         secret: SECRET,
       }),
@@ -93,10 +106,15 @@ describe("a callback that does not", () => {
     const { cookie } = buildConnectState(INTENT, NONCE, SECRET);
 
     expect(
-      parseConnectState({ cookie: cookie, state: null, gitProvider: "gitlab", secret: SECRET }),
+      parseConnectState({
+        cookie: cookie,
+        stateNonce: null,
+        gitProvider: "gitlab",
+        secret: SECRET,
+      }),
     ).toBeUndefined();
     expect(
-      parseConnectState({ cookie: cookie, state: "", gitProvider: "gitlab", secret: SECRET }),
+      parseConnectState({ cookie: cookie, stateNonce: "", gitProvider: "gitlab", secret: SECRET }),
     ).toBeUndefined();
   });
 
@@ -104,13 +122,13 @@ describe("a callback that does not", () => {
     expect(
       parseConnectState({
         cookie: undefined,
-        state: NONCE,
+        stateNonce: NONCE,
         gitProvider: "gitlab",
         secret: SECRET,
       }),
     ).toBeUndefined();
     expect(
-      parseConnectState({ cookie: "", state: NONCE, gitProvider: "gitlab", secret: SECRET }),
+      parseConnectState({ cookie: "", stateNonce: NONCE, gitProvider: "gitlab", secret: SECRET }),
     ).toBeUndefined();
   });
 
@@ -122,7 +140,7 @@ describe("a callback that does not", () => {
     expect(
       parseConnectState({
         cookie: cookie,
-        state: nonce,
+        stateNonce: nonce,
         gitProvider: "gitlab",
         secret: "a-different-secret-entirely",
       }),
@@ -142,7 +160,7 @@ describe("a callback that does not", () => {
     expect(
       parseConnectState({
         cookie: `${forged}.${signature}`,
-        state: nonce,
+        stateNonce: nonce,
         gitProvider: "gitlab",
         secret: SECRET,
       }),
@@ -156,7 +174,12 @@ describe("a callback that does not", () => {
     const { nonce, cookie } = buildConnectState(INTENT, NONCE, SECRET);
 
     expect(
-      parseConnectState({ cookie: cookie, state: nonce, gitProvider: "github", secret: SECRET }),
+      parseConnectState({
+        cookie: cookie,
+        stateNonce: nonce,
+        gitProvider: "github",
+        secret: SECRET,
+      }),
     ).toBeUndefined();
   });
 
@@ -166,7 +189,7 @@ describe("a callback that does not", () => {
     expect(
       parseConnectState({
         cookie: "not-a-cookie",
-        state: NONCE,
+        stateNonce: NONCE,
         gitProvider: "gitlab",
         secret: SECRET,
       }),
@@ -174,7 +197,7 @@ describe("a callback that does not", () => {
     expect(
       parseConnectState({
         cookie: ".signature-only",
-        state: NONCE,
+        stateNonce: NONCE,
         gitProvider: "gitlab",
         secret: SECRET,
       }),
@@ -182,7 +205,7 @@ describe("a callback that does not", () => {
     expect(
       parseConnectState({
         cookie: "!!!not-base64!!!.sig",
-        state: NONCE,
+        stateNonce: NONCE,
         gitProvider: "gitlab",
         secret: SECRET,
       }),
@@ -202,7 +225,7 @@ describe("a callback that does not", () => {
     expect(
       parseConnectState({
         cookie: validlySigned({ gitProvider: "bitbucket", host: "x.test", nonce: NONCE }),
-        state: NONCE,
+        stateNonce: NONCE,
         gitProvider: "gitlab",
         secret: SECRET,
       }),
@@ -210,7 +233,7 @@ describe("a callback that does not", () => {
     expect(
       parseConnectState({
         cookie: validlySigned({ gitProvider: "gitlab", nonce: NONCE }),
-        state: NONCE,
+        stateNonce: NONCE,
         gitProvider: "gitlab",
         secret: SECRET,
       }),
@@ -222,7 +245,7 @@ describe("a callback that does not", () => {
           host: "https://git.acme.test/x",
           nonce: NONCE,
         }),
-        state: NONCE,
+        stateNonce: NONCE,
         gitProvider: "gitlab",
         secret: SECRET,
       }),

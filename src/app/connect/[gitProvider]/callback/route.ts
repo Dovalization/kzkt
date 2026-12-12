@@ -41,7 +41,7 @@ export async function GET(
 
   const intent = parseConnectState({
     cookie: request.cookies.get(CONNECT_COOKIE)?.value,
-    state: request.nextUrl.searchParams.get("state"),
+    stateNonce: request.nextUrl.searchParams.get("state"),
     gitProvider: fromPath.data,
     secret: env.AUTH_SECRET ?? "",
   });
