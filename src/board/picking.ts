@@ -297,7 +297,7 @@ export type Hit =
    * marks sit at fixed points on the curve and each means one thing, so naming
    * them is both simpler and stable.
    */
-  | { kind: "edgeBadge"; edgeId: string; mark: EdgeBadgeKind }
+  | { kind: "edgeBadge"; edgeId: string; badge: EdgeBadgeKind }
   | { kind: "edge"; edgeId: string }
   /**
    * One end of an edge in placement, which can be picked up and put on another
@@ -848,9 +848,9 @@ const findEdgeBadgeAt = (
     const index = kinds.findIndex((_, badgeIndex) =>
       containsPoint(getEdgeBadgeBounds(...span, badgeIndex), world),
     );
-    const mark = kinds[index];
+    const badge = kinds[index];
 
-    return mark ? { kind: "edgeBadge", edgeId: edge.id, mark } : undefined;
+    return badge ? { kind: "edgeBadge", edgeId: edge.id, badge } : undefined;
   }, undefined);
 };
 

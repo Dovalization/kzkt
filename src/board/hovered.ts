@@ -81,7 +81,7 @@ export type Hovered =
   | {
       kind: "edgeBadge";
       edgeId: string;
-      mark: EdgeBadgeKind;
+      badge: EdgeBadgeKind;
       screen: ScreenRect;
       panelSide: PanelSide;
     };
@@ -105,8 +105,8 @@ export const isSameHovered = (left: Hovered | undefined, right: Hovered | undefi
   // Two discs on ONE edge, so the id alone cannot tell them apart. Without this,
   // crossing from an edge's mode disc to its finding disc left the first
   // tooltip up, naming the mark the pointer had already left.
-  (left?.kind === "edgeBadge" ? left.mark : undefined) ===
-    (right?.kind === "edgeBadge" ? right.mark : undefined) &&
+  (left?.kind === "edgeBadge" ? left.badge : undefined) ===
+    (right?.kind === "edgeBadge" ? right.badge : undefined) &&
   // Four dots on ONE card, so the node id alone cannot tell them apart. Without
   // this, crossing from a card's right dot to its top one would leave the plus
   // in the dot the pointer had already left.

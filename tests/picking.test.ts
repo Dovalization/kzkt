@@ -313,7 +313,7 @@ describe("the finding disc on an edge", () => {
         edgeBadges: new Map([["left-right", ["finding"] as const]]),
       });
 
-      expect(hit, name).toEqual({ kind: "edgeBadge", edgeId: "left-right", mark: "finding" });
+      expect(hit, name).toEqual({ kind: "edgeBadge", edgeId: "left-right", badge: "finding" });
     });
   });
 
@@ -333,7 +333,7 @@ describe("the finding disc on an edge", () => {
     // `getHitNodeId` used to be `kind !== "edge"`, which silently reported an edge
     // id as a node's the moment a second edge-shaped hit existed.
     expect(
-      getHitNodeId({ kind: "edgeBadge", edgeId: "left-right", mark: "finding" }),
+      getHitNodeId({ kind: "edgeBadge", edgeId: "left-right", badge: "finding" }),
     ).toBeUndefined();
     expect(getHitNodeId({ kind: "edge", edgeId: "left-right" })).toBeUndefined();
     expect(getHitNodeId({ kind: "node", nodeId: "left" })).toBe("left");
@@ -408,7 +408,7 @@ describe("the mode disc on an edge", () => {
     expect(pickAt(design, REGISTRY, projector, markPixel(design, projector, 0), showing)).toEqual({
       kind: "edgeBadge",
       edgeId: "left-right",
-      mark: "async",
+      badge: "async",
     });
   });
 
@@ -432,10 +432,10 @@ describe("the mode disc on an edge", () => {
 
     expect(
       pickAt(design, REGISTRY, projector, markPixel(design, projector, 0), showing),
-    ).toMatchObject({ mark: "finding" });
+    ).toMatchObject({ badge: "finding" });
     expect(
       pickAt(design, REGISTRY, projector, markPixel(design, projector, 1), showing),
-    ).toMatchObject({ mark: "async" });
+    ).toMatchObject({ badge: "async" });
   });
 });
 

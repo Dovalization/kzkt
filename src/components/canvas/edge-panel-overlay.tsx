@@ -127,7 +127,7 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
    * a paragraph on every async edge is the nagging ADR-033 rules out.
    */
   const modeMark =
-    hovered.kind === "edgeBadge" && hovered.mark !== "finding" ? hovered.mark : undefined;
+    hovered.kind === "edgeBadge" && hovered.badge !== "finding" ? hovered.badge : undefined;
 
   // Gone between the hover and this render — a delete, most often.
   const edge = getEdge(design, subject.edgeId);

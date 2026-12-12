@@ -71,7 +71,7 @@ describe("getRightClickSelection", () => {
   });
 
   it("selects an edge from its disc, which belongs to that edge", () => {
-    const hit: Hit = { kind: "edgeBadge", edgeId: "api-db", mark: "finding" };
+    const hit: Hit = { kind: "edgeBadge", edgeId: "api-db", badge: "finding" };
 
     expect(rightClick(hit, EMPTY_SELECTION)).toEqual(buildEdgeSelection("api-db"));
   });

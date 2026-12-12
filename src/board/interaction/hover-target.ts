@@ -157,12 +157,12 @@ const resolve = (
     const span = getEdgeAttachment(design, components, hit.edgeId);
     // The slot, from the same list the hit test indexed. Re-deriving the order
     // here would be the second assembly of a packed row that has to match.
-    const slot = (showing.edgeBadges?.get(hit.edgeId) ?? []).indexOf(hit.mark);
+    const slot = (showing.edgeBadges?.get(hit.edgeId) ?? []).indexOf(hit.badge);
 
     return {
       kind: "edgeBadge",
       edgeId: hit.edgeId,
-      mark: hit.mark,
+      badge: hit.badge,
       screen: buildProjectedRect(
         projector,
         span && getEdgeBadgeBounds(span.from, span.to, Math.max(0, slot), span),
