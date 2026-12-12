@@ -73,10 +73,10 @@ export function solve(
   // reads the settled answer rather than recomputing it.
   const settledNodes = new Map<string, LastIterationNode>(
     [...designIndex.nodes.entries()].map(([nodeId, entry]) => {
-      const offeredBySegment = getRatesAt(nodeId, flow.offered);
-      const servedBySegment = getRatesAt(nodeId, flow.served);
-      const offeredRps = sumRps(offeredBySegment);
-      const writeRps = writeRate(offeredBySegment, designIndex.writeSegmentIds);
+      const offeredByRequestClass = getRatesAt(nodeId, flow.offered);
+      const servedByRequestClass = getRatesAt(nodeId, flow.served);
+      const offeredRps = sumRps(offeredByRequestClass);
+      const writeRps = writeRate(offeredByRequestClass, designIndex.writeSegmentIds);
 
       // A write is applied by every replica, so it is charged more than a read
       // against the same capacity — `writeChargeMultiplier`. `offeredRps` stays
@@ -102,11 +102,11 @@ export function solve(
           resolved: entry.resolved,
           capacity,
           replicas,
-          offeredBySegment,
-          servedBySegment,
+          offeredByRequestClass,
+          servedByRequestClass,
           offeredRps,
           writeRps,
-          throughputRps: sumRps(servedBySegment),
+          throughputRps: sumRps(servedByRequestClass),
           utilisation: capacity.effectiveRps > 0 ? chargedRps / capacity.effectiveRps : 0,
           concurrencyLimit: entry.resolved.concurrency * replicas,
         },
@@ -114,10 +114,16 @@ export function solve(
     }),
   );
 
-  const latencyByNodeSegment = keepArrivingClasses(flow.latencyByNodeSegment, flow.offered);
-  const latencyP50ByNodeSegment = keepArrivingClasses(flow.latencyP50ByNodeSegment, flow.offered);
-  const latencySplitByNodeSegment = keepArrivingClasses(
-    flow.latencySplitByNodeSegment,
+  const latencyByNodeRequestClass = keepArrivingClasses(
+    flow.latencyByNodeRequestClass,
+    flow.offered,
+  );
+  const latencyP50ByNodeRequestClass = keepArrivingClasses(
+    flow.latencyP50ByNodeRequestClass,
+    flow.offered,
+  );
+  const latencySplitByNodeRequestClass = keepArrivingClasses(
+    flow.latencySplitByNodeRequestClass,
     flow.offered,
   );
 
@@ -130,7 +136,7 @@ export function solve(
    * three bars adding up to more than the number beside them.
    */
   const findSlowestRequestClassId = (nodeId: string): string | undefined =>
-    [...(latencyByNodeSegment.get(nodeId)?.entries() ?? [])].reduce<
+    [...(latencyByNodeRequestClass.get(nodeId)?.entries() ?? [])].reduce<
       { requestClassId: string; latencyMs: number } | undefined
     >(
       (slowest, [requestClassId, latencyMs]) =>
@@ -142,7 +148,7 @@ export function solve(
     const requestClassId = findSlowestRequestClassId(nodeId);
     return requestClassId === undefined
       ? undefined
-      : latencySplitByNodeSegment.get(nodeId)?.get(requestClassId);
+      : latencySplitByNodeRequestClass.get(nodeId)?.get(requestClassId);
   };
 
   /** The median of the same segment, so that the pair of a node is the pair of one request type. */
@@ -150,7 +156,7 @@ export function solve(
     const requestClassId = findSlowestRequestClassId(nodeId);
     return requestClassId === undefined
       ? 0
-      : (latencyP50ByNodeSegment.get(nodeId)?.get(requestClassId) ?? 0);
+      : (latencyP50ByNodeRequestClass.get(nodeId)?.get(requestClassId) ?? 0);
   };
 
   const edges = buildEdgeStates(input.design.edges, designIndex, flow);
@@ -178,13 +184,14 @@ export function solve(
     [...settledNodes].map(([nodeId, settled]) => [
       nodeId,
       toNodeState(settled, {
-        latencyMs: getWorstValue(latencyByNodeSegment, nodeId),
+        latencyMs: getWorstValue(latencyByNodeRequestClass, nodeId),
         latencyP50Ms: getLatencyP50Ms(nodeId),
         latencySplit: getLatencySplit(nodeId),
-        errorShareByRequestClass: getRatesAt(nodeId, flow.failureByNodeSegment),
-        failureBreakdownBySegment: flow.failureBreakdownByNodeSegment.get(nodeId) ?? new Map(),
-        latencyBySegment: getRatesAt(nodeId, latencyByNodeSegment),
-        latencyP50BySegment: getRatesAt(nodeId, latencyP50ByNodeSegment),
+        errorShareByRequestClass: getRatesAt(nodeId, flow.failureByNodeRequestClass),
+        failureBreakdownByRequestClass:
+          flow.failureBreakdownByNodeRequestClass.get(nodeId) ?? new Map(),
+        latencyByRequestClass: getRatesAt(nodeId, latencyByNodeRequestClass),
+        latencyP50ByRequestClass: getRatesAt(nodeId, latencyP50ByNodeRequestClass),
         contributors: findContributorsTo(nodeId, designIndex, flow),
         canCeilingBind: canCeilingBind(designIndex, nodeId),
         isPoolAtLimit: flow.fullPoolNodeIds.includes(nodeId),
@@ -202,9 +209,9 @@ export function solve(
     system: buildSystemMetrics(
       nodes,
       entries,
-      latencyByNodeSegment,
-      latencyP50ByNodeSegment,
-      flow.failureByNodeSegment,
+      latencyByNodeRequestClass,
+      latencyP50ByNodeRequestClass,
+      flow.failureByNodeRequestClass,
     ),
     findings: solveFindings({ flow, unreachedRequestClassIds: unreached, boundedValues }),
   };
@@ -224,11 +231,11 @@ export function solve(
  * card still shows a service time rather than a zero.
  */
 const keepArrivingClasses = <T>(
-  byNodeSegment: ReadonlyMap<string, ReadonlyMap<string, T>>,
+  byNodeRequestClass: ReadonlyMap<string, ReadonlyMap<string, T>>,
   offered: ReadonlyMap<string, RequestClassRates>,
 ): Map<string, Map<string, T>> =>
   new Map(
-    [...byNodeSegment].map(([nodeId, walked]) => {
+    [...byNodeRequestClass].map(([nodeId, walked]) => {
       const arriving = getRatesAt(nodeId, offered);
       const reaching = new Map(
         [...walked].filter(([requestClassId]) => (arriving.get(requestClassId) ?? 0) > 0),
@@ -248,9 +255,9 @@ const keepArrivingClasses = <T>(
  * go green the moment the slow traffic was declared second.
  */
 const getWorstValue = (
-  byNodeSegment: ReadonlyMap<string, RequestClassRates>,
+  byNodeRequestClass: ReadonlyMap<string, RequestClassRates>,
   nodeId: string,
-): number => Math.max(0, ...getRatesAt(nodeId, byNodeSegment).values());
+): number => Math.max(0, ...getRatesAt(nodeId, byNodeRequestClass).values());
 
 /**
  * The worst segment's p95, fitted where it was walked.
@@ -267,17 +274,21 @@ const getWorstValue = (
  * the reading `getRatesAt`'s own `?? 0` already takes everywhere else.
  */
 const getWorstLatencyP95Ms = (
-  latencyByNodeSegment: ReadonlyMap<string, RequestClassRates>,
-  latencyP50ByNodeSegment: ReadonlyMap<string, RequestClassRates>,
+  latencyByNodeRequestClass: ReadonlyMap<string, RequestClassRates>,
+  latencyP50ByNodeRequestClass: ReadonlyMap<string, RequestClassRates>,
   nodeId: string,
 ): number => {
-  const p99BySegment = getRatesAt(nodeId, latencyByNodeSegment);
-  const p50BySegment = getRatesAt(nodeId, latencyP50ByNodeSegment);
+  const p99ByRequestClass = getRatesAt(nodeId, latencyByNodeRequestClass);
+  const p50ByRequestClass = getRatesAt(nodeId, latencyP50ByNodeRequestClass);
 
   return Math.max(
     0,
-    ...[...new Set([...p99BySegment.keys(), ...p50BySegment.keys()])].map((requestClassId) =>
-      interpolateP95(p50BySegment.get(requestClassId) ?? 0, p99BySegment.get(requestClassId) ?? 0),
+    ...[...new Set([...p99ByRequestClass.keys(), ...p50ByRequestClass.keys()])].map(
+      (requestClassId) =>
+        interpolateP95(
+          p50ByRequestClass.get(requestClassId) ?? 0,
+          p99ByRequestClass.get(requestClassId) ?? 0,
+        ),
     ),
   );
 };
@@ -290,9 +301,9 @@ const getWorstLatencyP95Ms = (
 const buildSystemMetrics = (
   nodes: Record<string, NodeState>,
   entries: Map<string, Map<string, number>>,
-  latencyByNodeSegment: ReadonlyMap<string, RequestClassRates>,
-  latencyP50ByNodeSegment: ReadonlyMap<string, RequestClassRates>,
-  failureByNodeSegment: ReadonlyMap<string, RequestClassRates>,
+  latencyByNodeRequestClass: ReadonlyMap<string, RequestClassRates>,
+  latencyP50ByNodeRequestClass: ReadonlyMap<string, RequestClassRates>,
+  failureByNodeRequestClass: ReadonlyMap<string, RequestClassRates>,
 ): SolveResult["system"] => {
   const totalRps = [...entries.values()].reduce((sum, rates) => sum + sumRps(rates), 0);
 
@@ -314,15 +325,18 @@ const buildSystemMetrics = (
   // a tail is the safe direction for a tool whose whole claim is that it does
   // not overclaim. A real decision, not an oversight.
   const entryIds = [...entries.keys()];
-  const p99 = Math.max(0, ...entryIds.map((nodeId) => getWorstValue(latencyByNodeSegment, nodeId)));
+  const p99 = Math.max(
+    0,
+    ...entryIds.map((nodeId) => getWorstValue(latencyByNodeRequestClass, nodeId)),
+  );
   const p50 = Math.max(
     0,
-    ...entryIds.map((nodeId) => getWorstValue(latencyP50ByNodeSegment, nodeId)),
+    ...entryIds.map((nodeId) => getWorstValue(latencyP50ByNodeRequestClass, nodeId)),
   );
   const p95 = Math.max(
     0,
     ...entryIds.map((nodeId) =>
-      getWorstLatencyP95Ms(latencyByNodeSegment, latencyP50ByNodeSegment, nodeId),
+      getWorstLatencyP95Ms(latencyByNodeRequestClass, latencyP50ByNodeRequestClass, nodeId),
     ),
   );
 
@@ -335,18 +349,20 @@ const buildSystemMetrics = (
           (nodeId) => entries.get(nodeId)?.has(requestClassId) ?? false,
         );
         const getHighestEntryRps = (
-          byNodeSegment: ReadonlyMap<string, RequestClassRates>,
+          byNodeRequestClass: ReadonlyMap<string, RequestClassRates>,
         ): number =>
           Math.max(
             0,
-            ...entersAt.map((nodeId) => getRatesAt(nodeId, byNodeSegment).get(requestClassId) ?? 0),
+            ...entersAt.map(
+              (nodeId) => getRatesAt(nodeId, byNodeRequestClass).get(requestClassId) ?? 0,
+            ),
           );
 
         return [
           requestClassId,
           {
-            p50: getHighestEntryRps(latencyP50ByNodeSegment),
-            p99: getHighestEntryRps(latencyByNodeSegment),
+            p50: getHighestEntryRps(latencyP50ByNodeRequestClass),
+            p99: getHighestEntryRps(latencyByNodeRequestClass),
           },
         ];
       },
@@ -368,7 +384,7 @@ const buildSystemMetrics = (
       sum +
       [...rates].reduce(
         (nodeSum, [requestClassId, rps]) =>
-          nodeSum + rps * (getRatesAt(nodeId, failureByNodeSegment).get(requestClassId) ?? 0),
+          nodeSum + rps * (getRatesAt(nodeId, failureByNodeRequestClass).get(requestClassId) ?? 0),
         0,
       ),
     0,

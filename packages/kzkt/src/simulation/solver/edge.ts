@@ -610,14 +610,14 @@ const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeSegme
       const stepWaitMs = flow.stepWaits.get(edge.id) ?? 0;
       const target = {
         p50Ms:
-          (getRatesAt(edge.to.nodeId, flow.latencyP50ByNodeSegment).get(requestClassId) ?? 0) +
+          (getRatesAt(edge.to.nodeId, flow.latencyP50ByNodeRequestClass).get(requestClassId) ?? 0) +
           stepWaitMs,
         p99Ms:
-          (getRatesAt(edge.to.nodeId, flow.latencyByNodeSegment).get(requestClassId) ?? 0) +
+          (getRatesAt(edge.to.nodeId, flow.latencyByNodeRequestClass).get(requestClassId) ?? 0) +
           stepWaitMs,
       };
       const targetFailure =
-        getRatesAt(edge.to.nodeId, flow.failureByNodeSegment).get(requestClassId) ?? 0;
+        getRatesAt(edge.to.nodeId, flow.failureByNodeRequestClass).get(requestClassId) ?? 0;
       const failure = getEdgeErrorRate(edge, requestClassId, target, targetFailure);
 
       // A fanned-out edge waits for the slowest of its N parallel calls, so the

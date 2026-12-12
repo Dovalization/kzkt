@@ -145,8 +145,9 @@ const heldByNode = (input: SolveInput): Held[] => {
           sum +
           (rate *
             toMean(
-              (flow.latencyP50ByNodeSegment.get(nodeId)?.get(segmentId) ?? 0) - waitInBacklogMs,
-              (flow.latencyByNodeSegment.get(nodeId)?.get(segmentId) ?? 0) - waitInBacklogMs,
+              (flow.latencyP50ByNodeRequestClass.get(nodeId)?.get(segmentId) ?? 0) -
+                waitInBacklogMs,
+              (flow.latencyByNodeRequestClass.get(nodeId)?.get(segmentId) ?? 0) - waitInBacklogMs,
             )) /
             1000,
         0,

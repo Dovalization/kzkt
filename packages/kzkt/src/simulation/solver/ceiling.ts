@@ -273,9 +273,10 @@ const getEdgeAmplification = (
   requestClassId: string,
   facts: IterationFacts,
 ): number => {
-  const target99 = facts.latencyByNodeSegment.get(edge.to.nodeId)?.get(requestClassId) ?? 0;
-  const target50 = facts.latencyP50ByNodeSegment.get(edge.to.nodeId)?.get(requestClassId) ?? 0;
-  const targetFailure = facts.failureByNodeSegment.get(edge.to.nodeId)?.get(requestClassId) ?? 0;
+  const target99 = facts.latencyByNodeRequestClass.get(edge.to.nodeId)?.get(requestClassId) ?? 0;
+  const target50 = facts.latencyP50ByNodeRequestClass.get(edge.to.nodeId)?.get(requestClassId) ?? 0;
+  const targetFailure =
+    facts.failureByNodeRequestClass.get(edge.to.nodeId)?.get(requestClassId) ?? 0;
   const failure = getEdgeErrorRate(
     edge,
     requestClassId,

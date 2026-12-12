@@ -43,7 +43,7 @@ const clampNumber = (
   return used;
 };
 
-const mapBySegment = <T>(
+const mapByRequestClass = <T>(
   value: BySegment<T>,
   isUniform: (candidate: BySegment<T>) => candidate is T,
   map: (inner: T) => T | undefined,
@@ -173,13 +173,13 @@ const clampCircuitBreaker = (
 
 const clampEdge = (edge: Edge, record: (field: string) => Note): Edge => {
   const fanout =
-    mapBySegment(edge.fanout, isUniformNumber, (value) =>
+    mapByRequestClass(edge.fanout, isUniformNumber, (value) =>
       clampNumber(value, EDGE_BOUNDS.fanout, 1, record("Fan-out")),
     ) ?? 1;
   const share =
     edge.trafficShare === undefined
       ? undefined
-      : mapBySegment(edge.trafficShare, isUniformNumber, (value) =>
+      : mapByRequestClass(edge.trafficShare, isUniformNumber, (value) =>
           clampNumber(value, NON_NEGATIVE, undefined, record("Share")),
         );
   const networkMs =
@@ -189,13 +189,13 @@ const clampEdge = (edge: Edge, record: (field: string) => Note): Edge => {
   const timeoutMs =
     edge.timeoutMs === undefined
       ? undefined
-      : mapBySegment(edge.timeoutMs, isUniformNumber, (value) =>
+      : mapByRequestClass(edge.timeoutMs, isUniformNumber, (value) =>
           clampNumber(value, UNBOUNDED, undefined, record("Timeout")),
         );
   const retry =
     edge.retry === undefined
       ? undefined
-      : mapBySegment(edge.retry, isUniformRetry, (policy) => clampRetry(policy, record));
+      : mapByRequestClass(edge.retry, isUniformRetry, (policy) => clampRetry(policy, record));
   const circuitBreaker =
     edge.circuitBreaker === undefined
       ? undefined

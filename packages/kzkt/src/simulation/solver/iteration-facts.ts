@@ -154,19 +154,19 @@ export const getStepWaitMsByEdge = (
 };
 
 export interface IterationFacts {
-  latencyByNodeSegment: Map<string, Map<string, number>>;
+  latencyByNodeRequestClass: Map<string, Map<string, number>>;
   /**
    * Per node per segment, so the split shown beside a node's `latencyMs`
    * comes from the SAME segment that produced it. Collapsing to the worst
    * segment here instead would let one segment's total carry another's
    * attribution.
    */
-  latencySplitByNodeSegment: Map<string, Map<string, LatencySplit>>;
+  latencySplitByNodeRequestClass: Map<string, Map<string, LatencySplit>>;
   /** The same walk on the registry's stated p50 — see `WalkResult`. */
-  latencyP50ByNodeSegment: Map<string, Map<string, number>>;
-  failureByNodeSegment: Map<string, Map<string, number>>;
-  /** Per node per segment, same reasoning as `latencySplitByNodeSegment`. */
-  failureBreakdownByNodeSegment: Map<string, Map<string, ErrorBreakdown>>;
+  latencyP50ByNodeRequestClass: Map<string, Map<string, number>>;
+  failureByNodeRequestClass: Map<string, Map<string, number>>;
+  /** Per node per segment, same reasoning as `latencySplitByNodeRequestClass`. */
+  failureBreakdownByNodeRequestClass: Map<string, Map<string, ErrorBreakdown>>;
   /**
    * Nodes whose walk, this iteration, re-entered a node already on the stack — the
    * signature of a genuine synchronous cycle.
@@ -288,11 +288,11 @@ function buildIterationFacts(
   requestClassIds: readonly string[],
 ): IterationFacts {
   const { designIndex } = iteration;
-  const latencyByNodeSegment = new Map<string, Map<string, number>>();
-  const latencySplitByNodeSegment = new Map<string, Map<string, LatencySplit>>();
-  const latencyP50ByNodeSegment = new Map<string, Map<string, number>>();
-  const failureByNodeSegment = new Map<string, Map<string, number>>();
-  const failureBreakdownByNodeSegment = new Map<string, Map<string, ErrorBreakdown>>();
+  const latencyByNodeRequestClass = new Map<string, Map<string, number>>();
+  const latencySplitByNodeRequestClass = new Map<string, Map<string, LatencySplit>>();
+  const latencyP50ByNodeRequestClass = new Map<string, Map<string, number>>();
+  const failureByNodeRequestClass = new Map<string, Map<string, number>>();
+  const failureBreakdownByNodeRequestClass = new Map<string, Map<string, ErrorBreakdown>>();
   const cycleNodeIds = new Set<string>();
   const cycleSeeds = new Map<string, Map<string, CycleSeed>>();
 
@@ -301,11 +301,11 @@ function buildIterationFacts(
       const result = walkNode(iteration, nodeId, requestClassId, new Set());
       if (result.enteredCycle) cycleNodeIds.add(nodeId);
 
-      record(latencyByNodeSegment, nodeId, requestClassId, result.latencyMs);
-      record(latencySplitByNodeSegment, nodeId, requestClassId, result.breakdown);
-      record(latencyP50ByNodeSegment, nodeId, requestClassId, result.latencyP50Ms);
-      record(failureByNodeSegment, nodeId, requestClassId, result.failureRate);
-      record(failureBreakdownByNodeSegment, nodeId, requestClassId, result.failureBreakdown);
+      record(latencyByNodeRequestClass, nodeId, requestClassId, result.latencyMs);
+      record(latencySplitByNodeRequestClass, nodeId, requestClassId, result.breakdown);
+      record(latencyP50ByNodeRequestClass, nodeId, requestClassId, result.latencyP50Ms);
+      record(failureByNodeRequestClass, nodeId, requestClassId, result.failureRate);
+      record(failureBreakdownByNodeRequestClass, nodeId, requestClassId, result.failureBreakdown);
       record(cycleSeeds, nodeId, requestClassId, {
         callWaitP99Ms: result.breakdown.callWaitMs,
         callWaitP50Ms: result.callWaitP50Ms,
@@ -316,11 +316,11 @@ function buildIterationFacts(
   });
 
   return {
-    latencyByNodeSegment,
-    latencySplitByNodeSegment,
-    latencyP50ByNodeSegment,
-    failureByNodeSegment,
-    failureBreakdownByNodeSegment,
+    latencyByNodeRequestClass,
+    latencySplitByNodeRequestClass,
+    latencyP50ByNodeRequestClass,
+    failureByNodeRequestClass,
+    failureBreakdownByNodeRequestClass,
     cycleNodeIds: [...cycleNodeIds],
     fullPoolNodeIds: [...iteration.fullPoolNodeIds],
     cycleSeeds,

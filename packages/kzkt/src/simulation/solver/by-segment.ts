@@ -22,7 +22,7 @@
  */
 export type BySegment<T> = T | { byRequestClass: Record<string, T>; default?: T | undefined };
 
-export const isBySegmentWrapped = <T>(
+export const isByRequestClassWrapped = <T>(
   value: BySegment<T>,
 ): value is { byRequestClass: Record<string, T>; default?: T | undefined } =>
   typeof value === "object" && value !== null && "byRequestClass" in value;
@@ -32,7 +32,7 @@ export function getRequestClassValue<T>(
   requestClassId: string,
 ): T | undefined {
   if (value === undefined) return undefined;
-  if (!isBySegmentWrapped(value)) return value;
+  if (!isByRequestClassWrapped(value)) return value;
 
   return value.byRequestClass[requestClassId] ?? value.default;
 }
@@ -58,7 +58,7 @@ export const getRequestClassValueOr = <T>(
  */
 export const listDeclaredValues = <T>(value: BySegment<T> | undefined): T[] => {
   if (value === undefined) return [];
-  if (!isBySegmentWrapped(value)) return [value];
+  if (!isByRequestClassWrapped(value)) return [value];
 
   return [
     ...Object.values(value.byRequestClass),
@@ -109,7 +109,7 @@ const spreadAcross = <T>(
  * `RetryPolicy` and a shallow one would work for numbers and quietly never
  * fire for objects — worse than not doing it.
  */
-export function mergeBySegment<T>(
+export function mergeByRequestClass<T>(
   current: BySegment<T> | undefined,
   requestClassId: string,
   value: T | undefined,

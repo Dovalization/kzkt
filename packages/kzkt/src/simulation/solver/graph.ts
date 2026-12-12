@@ -189,8 +189,8 @@ const hasLatencyConverged = (
   if (!previous) return false;
 
   return cycleNodeIds.every((nodeId) => {
-    const before = getRatesAt(nodeId, previous.latencyByNodeSegment);
-    const after = getRatesAt(nodeId, current.latencyByNodeSegment);
+    const before = getRatesAt(nodeId, previous.latencyByNodeRequestClass);
+    const after = getRatesAt(nodeId, current.latencyByNodeRequestClass);
     const requestClassIds = new Set([...before.keys(), ...after.keys()]);
 
     return [...requestClassIds].every((requestClassId) => {
@@ -674,11 +674,11 @@ export interface Flow extends LastIteration {
   ceilingTerms: ReadonlyMap<string, CeilingTerms>;
   /** `IterationState.stepWaits`, as the settled iteration set them. */
   stepWaits: ReadonlyMap<string, number>;
-  latencyByNodeSegment: Map<string, Map<string, number>>;
-  latencySplitByNodeSegment: Map<string, Map<string, LatencySplit>>;
-  latencyP50ByNodeSegment: Map<string, Map<string, number>>;
-  failureByNodeSegment: Map<string, Map<string, number>>;
-  failureBreakdownByNodeSegment: Map<string, Map<string, ErrorBreakdown>>;
+  latencyByNodeRequestClass: Map<string, Map<string, number>>;
+  latencySplitByNodeRequestClass: Map<string, Map<string, LatencySplit>>;
+  latencyP50ByNodeRequestClass: Map<string, Map<string, number>>;
+  failureByNodeRequestClass: Map<string, Map<string, number>>;
+  failureBreakdownByNodeRequestClass: Map<string, Map<string, ErrorBreakdown>>;
   /** Every node the walk found on a synchronous cycle, settled or not. */
   cycleNodeIds: readonly string[];
   /** The nodes with no ceiling whose pool is at its limit at the settled load. */
@@ -938,11 +938,11 @@ export function propagate(
     ceilings,
     stepWaits,
     facts: {
-      latencyByNodeSegment,
-      latencySplitByNodeSegment,
-      latencyP50ByNodeSegment,
-      failureByNodeSegment,
-      failureBreakdownByNodeSegment,
+      latencyByNodeRequestClass,
+      latencySplitByNodeRequestClass,
+      latencyP50ByNodeRequestClass,
+      failureByNodeRequestClass,
+      failureBreakdownByNodeRequestClass,
       cycleNodeIds,
       fullPoolNodeIds,
     },
@@ -968,11 +968,11 @@ export function propagate(
     ceilings,
     ceilingTerms: getPoolCeilingTerms(designIndex, settledState, [...ceilings.keys()]),
     stepWaits: getStepWaitMsByEdge(designIndex, settledState),
-    latencyByNodeSegment,
-    latencySplitByNodeSegment,
-    latencyP50ByNodeSegment,
-    failureByNodeSegment,
-    failureBreakdownByNodeSegment,
+    latencyByNodeRequestClass,
+    latencySplitByNodeRequestClass,
+    latencyP50ByNodeRequestClass,
+    failureByNodeRequestClass,
+    failureBreakdownByNodeRequestClass,
     cycleNodeIds,
     fullPoolNodeIds,
   };

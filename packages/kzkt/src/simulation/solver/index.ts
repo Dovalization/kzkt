@@ -2,9 +2,9 @@ export {
   type BySegment,
   getRequestClassValue,
   getRequestClassValueOr,
-  isBySegmentWrapped,
+  isByRequestClassWrapped,
   listDeclaredValues,
-  mergeBySegment,
+  mergeByRequestClass,
 } from "./by-segment";
 export { type ModelLimit, toModelLimits } from "./edge";
 export {

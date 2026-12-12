@@ -123,11 +123,11 @@ export interface LastIterationNode {
    * across THIS, not across the declared count.
    */
   replicas: number;
-  offeredBySegment: RequestClassRates;
-  servedBySegment: RequestClassRates;
+  offeredByRequestClass: RequestClassRates;
+  servedByRequestClass: RequestClassRates;
   offeredRps: number;
   /**
-   * The write share of `offeredBySegment`. Carried rather than recomputed
+   * The write share of `offeredByRequestClass`. Carried rather than recomputed
    * because `utilisation` is charged with it and the derivation has to show
    * the same split the number was made from — see `writeCostMultiplier`.
    */
@@ -272,7 +272,7 @@ const getWeightedErrorRate = (
 ): number => {
   if (settled.offeredRps <= 0) return 0;
 
-  const weighted = [...settled.offeredBySegment].reduce(
+  const weighted = [...settled.offeredByRequestClass].reduce(
     (sum, [requestClassId, rate]) =>
       sum + (errorShareByRequestClass.get(requestClassId) ?? 0) * rate,
     0,
@@ -293,14 +293,14 @@ const getWeightedErrorRate = (
  */
 const getWeightedBreakdown = (
   settled: LastIterationNode,
-  breakdownBySegment: ReadonlyMap<string, ErrorBreakdown>,
+  breakdownByRequestClass: ReadonlyMap<string, ErrorBreakdown>,
 ): ErrorBreakdown => {
   if (settled.offeredRps <= 0)
     return { nodeErrorRate: 0, inheritedErrorRate: 0, breakerRejectedRate: 0 };
 
-  const weighted = [...settled.offeredBySegment].reduce(
+  const weighted = [...settled.offeredByRequestClass].reduce(
     (sum, [requestClassId, rate]) => {
-      const breakdown = breakdownBySegment.get(requestClassId);
+      const breakdown = breakdownByRequestClass.get(requestClassId);
       return breakdown
         ? {
             nodeErrorRate: sum.nodeErrorRate + breakdown.nodeErrorRate * rate,
@@ -324,11 +324,11 @@ const buildRequestClassStates = (
   errorShareByRequestClass: RequestClassRates,
 ): NonNullable<NodeState["byRequestClass"]> =>
   Object.fromEntries(
-    [...settled.offeredBySegment].map(([requestClassId, offeredRps]) => [
+    [...settled.offeredByRequestClass].map(([requestClassId, offeredRps]) => [
       requestClassId,
       {
         offeredRps,
-        throughputRps: settled.servedBySegment.get(requestClassId) ?? 0,
+        throughputRps: settled.servedByRequestClass.get(requestClassId) ?? 0,
         errorRate: errorShareByRequestClass.get(requestClassId) ?? 0,
       },
     ]),
@@ -387,14 +387,14 @@ interface WalkedFacts {
    */
   errorShareByRequestClass: RequestClassRates;
   /** Per segment, `errorShareByRequestClass` split into own and inherited — see `ErrorBreakdown`. */
-  failureBreakdownBySegment: ReadonlyMap<string, ErrorBreakdown>;
+  failureBreakdownByRequestClass: ReadonlyMap<string, ErrorBreakdown>;
   /**
    * Both tracks per segment, uncollapsed. Occupancy sums over segments and
    * needs each one's own pair; collapsing to the worst first is what made a
    * slow minority segment charge its wait to all the traffic.
    */
-  latencyBySegment: RequestClassRates;
-  latencyP50BySegment: RequestClassRates;
+  latencyByRequestClass: RequestClassRates;
+  latencyP50ByRequestClass: RequestClassRates;
   contributors: NonNullable<Derivation["contributors"]>;
   /**
    * Whether a ceiling can limit the node. Where none can, the pool is full
@@ -460,17 +460,17 @@ const derivePoolCeiling = ({
  * tail's width.
  */
 const getInFlight = (
-  servedBySegment: RequestClassRates,
-  latencyP50BySegment: RequestClassRates,
-  latencyBySegment: RequestClassRates,
+  servedByRequestClass: RequestClassRates,
+  latencyP50ByRequestClass: RequestClassRates,
+  latencyByRequestClass: RequestClassRates,
 ): number =>
-  [...servedBySegment].reduce(
+  [...servedByRequestClass].reduce(
     (sum, [requestClassId, throughputRps]) =>
       sum +
       (throughputRps *
         toMean(
-          latencyP50BySegment.get(requestClassId) ?? 0,
-          latencyBySegment.get(requestClassId) ?? 0,
+          latencyP50ByRequestClass.get(requestClassId) ?? 0,
+          latencyByRequestClass.get(requestClassId) ?? 0,
         )) /
         1000,
     0,
@@ -483,9 +483,9 @@ export const toNodeState = (
     latencyP50Ms,
     latencySplit,
     errorShareByRequestClass,
-    failureBreakdownBySegment,
-    latencyBySegment,
-    latencyP50BySegment,
+    failureBreakdownByRequestClass,
+    latencyByRequestClass,
+    latencyP50ByRequestClass,
     contributors,
     canCeilingBind,
     isPoolAtLimit,
@@ -509,7 +509,11 @@ export const toNodeState = (
   // The wait is the TOTAL one, not the node's own service time, because a
   // worker blocked on a synchronous call downstream is just as unavailable as
   // one doing work.
-  const inFlight = getInFlight(settled.servedBySegment, latencyP50BySegment, latencyBySegment);
+  const inFlight = getInFlight(
+    settled.servedByRequestClass,
+    latencyP50ByRequestClass,
+    latencyByRequestClass,
+  );
   const isPoolBound = canCeilingBind
     ? isPoolAtLimit || (ceiling !== undefined && settled.throughputRps >= ceiling.rps * (1 - 1e-6))
     : settled.concurrencyLimit > 0 && inFlight >= settled.concurrencyLimit;
@@ -542,7 +546,7 @@ export const toNodeState = (
     latencyP50Ms,
     ...(latencySplit ? { latencyP99BreakdownMs: latencySplit } : {}),
     errorRate: getWeightedErrorRate(settled, errorShareByRequestClass),
-    errorBreakdown: getWeightedBreakdown(settled, failureBreakdownBySegment),
+    errorBreakdown: getWeightedBreakdown(settled, failureBreakdownByRequestClass),
     status: toStatus(settled, isPoolBound),
     // On the archetype, not on the number being non-zero: a cache configured to miss
     // everything still HAS a hit rate, and `hitRate: 0` is the most interesting

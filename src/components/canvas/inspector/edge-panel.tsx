@@ -5,7 +5,7 @@ import { withoutEntries } from "kzkt/design/provenance";
 import {
   getRequestClassValue,
   getRequestClassValueOr,
-  mergeBySegment,
+  mergeByRequestClass,
   toModelLimits,
 } from "kzkt/simulation/solver";
 import { readWriteSegmentsFrom, toSimpleWorkload } from "kzkt/simulation/workload";
@@ -185,7 +185,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
    * survives here as `33.33` and comes back as `0.3333`.
    */
   const setShare = (requestClassId: string, percentOfCallerTraffic: number) => {
-    const share = mergeBySegment<number>(
+    const share = mergeByRequestClass<number>(
       edge.trafficShare,
       requestClassId,
       percentOfCallerTraffic / 100,
@@ -195,18 +195,18 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   };
 
   const setFanout = (requestClassId: string, value: number) => {
-    // `fanout` is required on `Edge`, and `mergeBySegment` only returns
+    // `fanout` is required on `Edge`, and `mergeByRequestClass` only returns
     // `undefined` for an empty result — unreachable here, since `value` is
     // always a number. The fallback keeps the patch well-typed rather than
     // asserting that.
     const nextFanout =
-      mergeBySegment<number>(edge.fanout, requestClassId, value, requestClassIds) ?? value;
+      mergeByRequestClass<number>(edge.fanout, requestClassId, value, requestClassIds) ?? value;
     patchEdge({ fanout: nextFanout }, "changed fan-out", `fanout:${edge.id}:${requestClassId}`);
   };
 
   const setAttempts = (requestClassId: string, attempts: number) => {
     const current = getRequestClassValue<RetryPolicy>(edge.retry, requestClassId);
-    const retry = mergeBySegment<RetryPolicy>(
+    const retry = mergeByRequestClass<RetryPolicy>(
       edge.retry,
       requestClassId,
       { ...current, attempts },
@@ -235,12 +235,17 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     // budget of zero is a policy that never retries.
     if (percentOfBaseLoad === undefined) delete policy.budgetShare;
 
-    const retry = mergeBySegment<RetryPolicy>(edge.retry, requestClassId, policy, requestClassIds);
+    const retry = mergeByRequestClass<RetryPolicy>(
+      edge.retry,
+      requestClassId,
+      policy,
+      requestClassIds,
+    );
     patchEdge({ retry }, "changed retry budget", `retry-budget:${edge.id}:${requestClassId}`);
   };
 
   const setTimeoutMs = (requestClassId: string, value: number | undefined) => {
-    const timeoutMs = mergeBySegment<number>(
+    const timeoutMs = mergeByRequestClass<number>(
       edge.timeoutMs,
       requestClassId,
       value,

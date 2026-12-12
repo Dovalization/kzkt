@@ -91,6 +91,8 @@ and no rule fires on more or on less.
   `poolWaitMeanMs`. The new fields `ownWorkMs` and `callWaitMs` split the holding time.
 - **A rate of a request class is `RequestClassRates`, not `SegmentRates`.** `addSegmentRate` is
   `addRequestClassRate`.
+- **A map by request class is `...ByRequestClass`, not `...BySegment`.** `mergeBySegment` is
+  `mergeByRequestClass`, and `isBySegmentWrapped` is `isByRequestClassWrapped`.
 
 ### Renamed in the scenario modules
 
