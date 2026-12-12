@@ -102,7 +102,7 @@ export interface DashStyle {
   dashOffsetPx: number;
   colour: number;
   widthPx: number;
-  /** Distance to leave clear at the end of the path, in the path's own units. */
+  /** Distance to leave clear at the end of the path, in screen pixels. */
   trimEndPx?: number;
 }
 

@@ -140,7 +140,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
    * through by its own edge, under the discs so a mark is never covered by one,
    * and under the cards because a node overlapping a label wins.
    */
-  const edgeLabels = new Container();
+  const edgeAnnotations = new Container();
   /**
    * The badges on EDGES, which are not a node's and so cannot live on a node's
    * stage. Under `nodes` rather than over it, beside the discs `renderEdges`
@@ -196,7 +196,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     groups,
     stacks,
     edges,
-    edgeLabels,
+    edgeAnnotations,
     edgeIcons,
     nodes,
     ports,
@@ -517,22 +517,22 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      */
     // The plus offers a click, so no plus is drawn while an end is held — not even on
     // a dot that is still fading back from an earlier hover.
-    const grown = loop.isHoldingSomething ? undefined : dotFocusEase.grownSlot();
+    const focusedSlot = loop.isHoldingSomething ? undefined : dotFocusEase.grownSlot();
     const focusedDot =
-      grown && focusedNodeId !== undefined && loop.design
-        ? toCandidates(focusedNodeId)[grown.slot]
+      focusedSlot && focusedNodeId !== undefined && loop.design
+        ? toCandidates(focusedNodeId)[focusedSlot.slot]
         : undefined;
-    const grownAt = focusedDot?.point;
+    const focusedAt = focusedDot?.point;
 
     renderIcons(
       () => growIcons,
       growPool,
-      grownAt && grown && focusedDot
-        ? [{ id: "grow", at: grownAt, focus: grown.focus, side: focusedDot.side }]
+      focusedAt && focusedSlot && focusedDot
+        ? [{ id: "focused", at: focusedAt, focus: focusedSlot.focus, side: focusedDot.side }]
         : [],
       ({ at, focus, side }) => [
         {
-          slot: "grow",
+          slot: "focused",
           icon: buildGrowIcon(side),
           centre: projector.project(at),
           /*
@@ -559,7 +559,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     renderLabels(getStage, labelPool, projector, renderables, tier);
 
     if (loop.design) {
-      renderEdgeAnnotations(edgeLabels, annotationPool, projector, loop.design, byId, tier);
+      renderEdgeAnnotations(edgeAnnotations, annotationPool, projector, loop.design, byId, tier);
     }
     renderOverlay(
       overlay,

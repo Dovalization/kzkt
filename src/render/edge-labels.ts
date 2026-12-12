@@ -59,10 +59,10 @@ const build = (): EdgeAnnotationView => ({
   }),
 });
 
-const destroyEdgeAnnotationView = (label: EdgeAnnotationView): void => {
+const destroyEdgeAnnotationView = (annotation: EdgeAnnotationView): void => {
   // `destroy` detaches from the parent itself, so no `removeChild` beside it.
-  label.text.destroy();
-  label.plate.destroy();
+  annotation.text.destroy();
+  annotation.plate.destroy();
 };
 
 /**
@@ -102,17 +102,17 @@ export const renderEdgeAnnotations = (
     }),
   );
 
-  [...pool.entries()].forEach(([id, label]) => {
+  [...pool.entries()].forEach(([id, annotation]) => {
     if (drawn.has(id)) return;
 
-    destroyEdgeAnnotationView(label);
+    destroyEdgeAnnotationView(annotation);
     pool.delete(id);
   });
 
   if (!showsFigures(tier)) {
-    pool.forEach((label) => {
-      label.text.visible = false;
-      label.plate.clear();
+    pool.forEach((annotation) => {
+      annotation.text.visible = false;
+      annotation.plate.clear();
     });
     return;
   }
@@ -128,24 +128,24 @@ export const renderEdgeAnnotations = (
     if (!attachment) return;
 
     const existing = pool.get(id);
-    const label = existing ?? build();
+    const annotation = existing ?? build();
 
     if (!existing) {
-      container.addChild(label.plate, label.text);
-      pool.set(id, label);
+      container.addChild(annotation.plate, annotation.text);
+      pool.set(id, annotation);
     }
 
     const apexPoint = getEdgeApexPoint(attachment.from, attachment.to, attachment);
     const screen = projector.project(apexPoint);
     const scale = Math.max(0.35, projector.getScaleAt(apexPoint));
 
-    if (label.text.text !== text) label.text.text = text;
-    label.text.visible = true;
-    label.text.anchor.set(0.5);
+    if (annotation.text.text !== text) annotation.text.text = text;
+    annotation.text.visible = true;
+    annotation.text.anchor.set(0.5);
     // Floored like a node's name, so a label on a far edge of a zoomed-out board
     // stays legible rather than collapsing into a smear. Set before the position
     // below, which measures the text it has just sized.
-    label.text.scale.set(scale);
+    annotation.text.scale.set(scale);
 
     /*
      * ON the line, not beside it, with the plate below knocking the line out
@@ -163,15 +163,15 @@ export const renderEdgeAnnotations = (
      */
     const stack = (row - (rows - 1) / 2) * ROW_HEIGHT_PX * scale;
 
-    label.text.position.set(screen.x, screen.y + stack);
+    annotation.text.position.set(screen.x, screen.y + stack);
 
-    label.plate
+    annotation.plate
       .clear()
       .roundRect(
-        label.text.x - label.text.width / 2 - PLATE_PADDING_PX.x,
-        label.text.y - label.text.height / 2 - PLATE_PADDING_PX.y,
-        label.text.width + PLATE_PADDING_PX.x * 2,
-        label.text.height + PLATE_PADDING_PX.y * 2,
+        annotation.text.x - annotation.text.width / 2 - PLATE_PADDING_PX.x,
+        annotation.text.y - annotation.text.height / 2 - PLATE_PADDING_PX.y,
+        annotation.text.width + PLATE_PADDING_PX.x * 2,
+        annotation.text.height + PLATE_PADDING_PX.y * 2,
         3,
       )
       .fill({ color: PALETTE.field, alpha: 0.85 });
