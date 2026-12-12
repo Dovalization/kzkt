@@ -62,7 +62,7 @@ params:
       flatter than a generic shape.
 
   - key: concurrency
-    label: Connections per replica
+    label: Concurrency per replica (connections)
     kind: number
     min: 64
     max: 65536
