@@ -75,23 +75,23 @@ const gradeAttempt = (
  * against "attempt 2 at $6/unit" would be two questions wearing one delta.
  */
 export function buildVerdict(
-  attempts: readonly Submission[],
+  submissions: readonly Submission[],
   scenario: Scenario,
   components: ReadonlyMap<string, ComponentDefinition>,
   usdPerCostUnit?: number,
 ): Verdict | undefined {
-  const latest = attempts.at(-1);
+  const latest = submissions.at(-1);
   if (!latest) return undefined;
 
-  const previous = attempts.at(-2);
+  const previous = submissions.at(-2);
 
   return {
-    latest: gradeAttempt(latest, attempts.length, scenario, components, usdPerCostUnit),
+    latest: gradeAttempt(latest, submissions.length, scenario, components, usdPerCostUnit),
     ...(previous
       ? {
           previous: gradeAttempt(
             previous,
-            attempts.length - 1,
+            submissions.length - 1,
             scenario,
             components,
             usdPerCostUnit,

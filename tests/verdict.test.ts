@@ -60,11 +60,11 @@ describe("grading a submission", () => {
   });
 });
 
-describe("comparing two attempts", () => {
-  const attempts = [attemptAt(8, 1_000), attemptAt(1, 2_000)];
+describe("comparing two submissions", () => {
+  const submissions = [attemptAt(8, 1_000), attemptAt(1, 2_000)];
 
   it("reads the last two, newest as latest", () => {
-    const verdict = buildVerdict(attempts, SCENARIO, COMPONENTS);
+    const verdict = buildVerdict(submissions, SCENARIO, COMPONENTS);
 
     expect(verdict?.latest.submissionNumber).toBe(2);
     expect(verdict?.latest.attempt.submittedAtMs).toBe(2_000);
@@ -72,7 +72,7 @@ describe("comparing two attempts", () => {
   });
 
   it("shows the improvement, which is the sentence the phase exists for", () => {
-    const verdict = buildVerdict(attempts, SCENARIO, COMPONENTS);
+    const verdict = buildVerdict(submissions, SCENARIO, COMPONENTS);
 
     expect(verdict?.previous?.metCount).toBe(0);
     expect(verdict?.latest.metCount).toBe(2);

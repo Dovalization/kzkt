@@ -27,7 +27,7 @@ import type { ReactNode } from "react";
  * timeline.
  */
 interface AttemptState {
-  attempts: Submission[];
+  submissions: Submission[];
   /** Absent until something is submitted; "not submitted" and "scored nothing" differ. */
   verdict: Verdict | undefined;
   isRevealed: boolean;
@@ -53,7 +53,7 @@ const AttemptContext = createContext<AttemptState | null>(null);
 
 /** No scenario, nothing to submit — every field inert rather than absent. */
 const NOT_A_SCENARIO: AttemptState = {
-  attempts: [],
+  submissions: [],
   verdict: undefined,
   isRevealed: false,
   submit: () => {},
@@ -71,7 +71,7 @@ export function AttemptProvider({ children }: AttemptProviderProps) {
   const input = useSolveInput();
   const usdPerCostUnit = useInteraction((state) => state.usdPerCostUnit);
   const interaction = useInteractionStore();
-  const [attempts, setAttempts] = useState<Submission[]>([]);
+  const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [isRevealed, setIsRevealed] = useState(false);
 
   const scenarioId = scenario?.id;
@@ -111,7 +111,7 @@ export function AttemptProvider({ children }: AttemptProviderProps) {
      * Nothing can fail here, which is why nothing reports. The verdict comes
      * from a pure solve and is already on screen.
      */
-    setAttempts((previous) => [...previous, attempt]);
+    setSubmissions((previous) => [...previous, attempt]);
   }, [scenarioId, input]);
 
   const hideFindings = useCallback(() => {
@@ -146,14 +146,14 @@ export function AttemptProvider({ children }: AttemptProviderProps) {
     if (!scenario) return NOT_A_SCENARIO;
 
     return {
-      attempts,
-      verdict: buildVerdict(attempts, scenario, components, usdPerCostUnit),
+      submissions,
+      verdict: buildVerdict(submissions, scenario, components, usdPerCostUnit),
       isRevealed,
       submit,
       hideFindings,
       resetToStarter,
     };
-  }, [scenario, attempts, isRevealed, submit, hideFindings, resetToStarter, usdPerCostUnit]);
+  }, [scenario, submissions, isRevealed, submit, hideFindings, resetToStarter, usdPerCostUnit]);
 
   return <AttemptContext value={value}>{children}</AttemptContext>;
 }
