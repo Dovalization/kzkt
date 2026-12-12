@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.unmock("@/workspace/storage/workspace-key");
 
-const { forgetWorkspaceKeys, readWorkspaceKey } = await import("@/workspace/storage/workspace-key");
+const { clearWorkspaceKeys, readWorkspaceKey } = await import("@/workspace/storage/workspace-key");
 
 const KEY = Buffer.from(new Uint8Array(32).fill(9)).toString("base64url");
 
@@ -12,7 +12,7 @@ const answer = (body: unknown, status = 200) =>
   fetchKey.mockResolvedValueOnce(Response.json(body, { status }));
 
 beforeEach(() => {
-  forgetWorkspaceKeys();
+  clearWorkspaceKeys();
   fetchKey.mockReset();
   vi.stubGlobal("fetch", fetchKey);
 });
@@ -50,8 +50,8 @@ describe("the key this tab holds", () => {
     answer({ workspaceId: "1001", key: KEY });
     await readWorkspaceKey("1001");
 
-    expect(forgetWorkspaceKeys()).toBe(true);
-    expect(forgetWorkspaceKeys()).toBe(false);
+    expect(clearWorkspaceKeys()).toBe(true);
+    expect(clearWorkspaceKeys()).toBe(false);
     answer({ workspaceId: "1001", key: KEY });
     await readWorkspaceKey("1001");
     expect(fetchKey).toHaveBeenCalledTimes(2);

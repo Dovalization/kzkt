@@ -10,5 +10,5 @@ vi.mock("@/workspace/storage/workspace-key", () => {
     "encrypt",
     "decrypt",
   ]);
-  return { readWorkspaceKey: () => testKey, forgetWorkspaceKeys: () => false };
+  return { readWorkspaceKey: () => testKey, clearWorkspaceKeys: () => false };
 });

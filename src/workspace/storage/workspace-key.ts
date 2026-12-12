@@ -42,7 +42,7 @@ export const readWorkspaceKey = (workspaceId: string): Promise<CryptoKey> => {
 };
 
 /** Forgets every key this tab holds, and says whether it held one. */
-export const forgetWorkspaceKeys = (): boolean => {
+export const clearWorkspaceKeys = (): boolean => {
   const hasHeldKeys = heldKeys.size > 0;
   heldKeys.clear();
   return hasHeldKeys;

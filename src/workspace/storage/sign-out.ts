@@ -1,4 +1,4 @@
-import { forgetWorkspaceKeys } from "@/workspace/storage/workspace-key";
+import { clearWorkspaceKeys } from "@/workspace/storage/workspace-key";
 
 /**
  * Sign-out, told to every tab of this browser, so no tab keeps the key of an account's local
@@ -9,7 +9,7 @@ const CHANNEL_NAME = "kzkt-sign-out";
 
 /** Forgets this tab's keys, and tells the other tabs to forget theirs. */
 export const announceSignOut = (): void => {
-  forgetWorkspaceKeys();
+  clearWorkspaceKeys();
   if (typeof BroadcastChannel === "undefined") return;
   const channel = new BroadcastChannel(CHANNEL_NAME);
   channel.postMessage("signed-out");
@@ -21,7 +21,7 @@ export const subscribeToSignOut = (leave: () => void): (() => void) => {
   if (typeof BroadcastChannel === "undefined") return () => undefined;
   const channel = new BroadcastChannel(CHANNEL_NAME);
   channel.onmessage = () => {
-    if (forgetWorkspaceKeys()) leave();
+    if (clearWorkspaceKeys()) leave();
   };
   return () => {
     channel.close();

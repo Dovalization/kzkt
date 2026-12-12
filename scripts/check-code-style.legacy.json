@@ -400,9 +400,6 @@
     "src/workspace/storage/scratch.ts": {
       "createScratchDesign": 1,
       "ScratchDesign": 1
-    },
-    "src/workspace/storage/workspace-key.ts": {
-      "forgetWorkspaceKeys": 1
     }
   },
   "CS017": {
