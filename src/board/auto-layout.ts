@@ -484,17 +484,17 @@ export const buildLayeredLayout = (
    * rows are no longer a constant apart — a column carrying three bends is
    * shorter than one carrying three cards.
    */
-  const getSwimlaneBoundary = (swimlane: number, side: "top" | "bottom"): number => {
+  const getSwimlaneBoundary = (swimlane: number, boundary: "top" | "bottom"): number => {
     const values = [...columns.entries()]
       .filter(([key]) => key.startsWith(`${String(swimlane)}:`))
       .flatMap(([, column]) =>
         column.map((item) => {
           const at = down.get(buildKey(item)) ?? 0;
           const half = getItemHeight(item, options) / 2;
-          return side === "top" ? at - half : at + half;
+          return boundary === "top" ? at - half : at + half;
         }),
       );
-    return values.length === 0 ? 0 : Math[side === "top" ? "min" : "max"](...values);
+    return values.length === 0 ? 0 : Math[boundary === "top" ? "min" : "max"](...values);
   };
 
   const hasSecondSwimlane = [...columns.keys()].some((key) =>
