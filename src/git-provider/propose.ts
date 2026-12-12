@@ -6,7 +6,7 @@ import type { RepositoryOrigin } from "@/workspace/repository";
  * Where to send somebody to propose the branch they are on.
  *
  * **KZKT does not open the pull request through the API, and that is the
- * decision rather than a limitation** — the same one `starter.ts` already made
+ * decision rather than a limitation** — the same one `template.ts` already made
  * about creating a repository, for the same reason. `POST /repos/{o}/{r}/pulls`
  * needs `pull_requests: write`, which on a GitHub App is declared on the App and
  * granted at INSTALLATION: adding it means every existing installation has to
@@ -45,7 +45,7 @@ export interface ProposedChange {
  * it?" — if yes it belongs in `workspace/storage/remote.ts` — and this fails a
  * different test: **nothing is asked of anybody.** It is a string built from a
  * host, a path and two branch names, with no credential and no network, so it
- * sits beside `install.ts` and `starter.ts` rather than behind an interface
+ * sits beside `install.ts` and `template.ts` rather than behind an interface
  * with an adapter per provider.
  *
  * **No title and no body, which is a deletion rather than an omission.** Both

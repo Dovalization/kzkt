@@ -1,6 +1,6 @@
 import { buttonVariants } from "@/components/ui/button";
 import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
-import { buildNewRepositoryUrl } from "@/git-provider/starter";
+import { buildNewRepositoryUrl } from "@/git-provider/template";
 import { cn } from "@/shared/utils/cn";
 
 /**
@@ -22,12 +22,12 @@ import { cn } from "@/shared/utils/cn";
  * assuming — the host page computed the URL beside code that does read `env`.
  */
 
-interface StarterOfferProps {
+interface TemplateOfferProps {
   gitProvider: string;
   host: string;
 }
 
-export function StarterOffer({ gitProvider, host }: StarterOfferProps) {
+export function TemplateOffer({ gitProvider, host }: TemplateOfferProps) {
   const starter =
     gitProvider === "github" && host === DEFAULT_GIT_PROVIDER_HOST.github
       ? buildNewRepositoryUrl(host)

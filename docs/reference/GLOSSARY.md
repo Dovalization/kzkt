@@ -1325,7 +1325,7 @@ The column "Step" has the meaning that it has in the Registry section.
 | `layOut()`, `AutoLayoutControl`, `auto-layout-control.tsx`                                | `arrangeByFlow`, `ArrangeControl`, `arrange-control.tsx`                                                | 4    |
 | `TrafficSegment`, and the local that holds one in the workload panel                      | `RequestClass`, `requestClass`                                                                          | 4    |
 | `requestTypeLatencies()`, `request-type-latency.tsx`                                      | `requestClassLatencies`, `request-class-latency.tsx`                                                    | 4    |
-| `StarterOffer`, `src/git-provider/starter.ts`, for the template repository                | `TemplateOffer`, `template.ts`                                                                          | 4    |
+| `StarterOffer`, `git-provider/starter.ts`, for the template repository                    | `TemplateOffer`, `template.ts`                                                                          | 4    |
 | the comments that say Timeline, Problems, Changes or Commits for the bottom panel         | Issues, History                                                                                         | 4    |
 | "Home", "the menu", "KZKT home"                                                           | "Home"                                                                                                  | 6    |
 | "Segment name", "Remove this segment?", "Unnamed segment", "Latency by request type"      | "Request class name", "Remove this request class?", "Unnamed request class", "Latency by request class" | 6    |

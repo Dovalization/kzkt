@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildNewRepositoryUrl } from "@/git-provider/starter";
+import { buildNewRepositoryUrl } from "@/git-provider/template";
 
 /*
  * A template on github.com is not visible from a GitHub Enterprise Server, so a

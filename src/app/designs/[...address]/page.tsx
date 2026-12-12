@@ -14,7 +14,7 @@ import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { HostRepositories } from "@/components/git-provider/host-repositories";
 import { NewDesignInRepository } from "@/components/git-provider/new-design-in-repository";
-import { StarterOffer } from "@/components/git-provider/starter-offer";
+import { TemplateOffer } from "@/components/git-provider/template-offer";
 import { Unreachable, type UnreachableReason } from "@/components/git-provider/unreachable";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
@@ -320,7 +320,7 @@ async function HostView({ host, store }: HostViewProps) {
           under it doubles up the moment the list is long enough that `mt-auto`
           has no free space to give. Only a `List` draws one. */}
       <div className="mt-auto pt-6 empty:hidden">
-        <StarterOffer gitProvider={connection.gitProvider} host={connection.host} />
+        <TemplateOffer gitProvider={connection.gitProvider} host={connection.host} />
       </div>
     </>
   );

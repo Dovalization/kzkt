@@ -6,7 +6,7 @@ import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { NoAddressNotice } from "@/components/designs/no-address-notice";
 import { HostRepositories } from "@/components/git-provider/host-repositories";
-import { StarterOffer } from "@/components/git-provider/starter-offer";
+import { TemplateOffer } from "@/components/git-provider/template-offer";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { PageHeading, PageSection, PageShell } from "@/components/ui/page-shell";
 import { RepositoryListSkeleton } from "@/components/ui/skeletons";
@@ -135,7 +135,7 @@ export default async function DesignsPage() {
         ))
       )}
 
-      <StarterOffer gitProvider="github" host={DEFAULT_GIT_PROVIDER_HOST.github} />
+      <TemplateOffer gitProvider="github" host={DEFAULT_GIT_PROVIDER_HOST.github} />
     </PageShell>
   );
 }
