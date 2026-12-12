@@ -9,6 +9,7 @@ import { PageHeading, PageShell } from "@/components/ui/page-shell";
 import { VersionFooter } from "@/components/ui/version-footer";
 import { currentUser } from "@/shared/infra/auth";
 import { env } from "@/shared/infra/env";
+import { SHARED_STORE } from "@/workspace/local-store";
 
 interface StatProps {
   label: string;
@@ -27,14 +28,16 @@ interface StartCardProps {
 }
 
 /**
- * The way in. New design, Scenarios and Import are for everyone (ADR-046). Designs needs a
- * session, so a visitor does not see it.
+ * The way in. New design, Scenarios and Import are for everyone (ADR-046). Designs is for
+ * everyone too: an account's goes to every place it keeps designs, and a visitor's to the one
+ * store a visitor opens.
  */
 export default async function MenuPage() {
   const scenarios = [...buildScenarioRegistry().values()];
   const starters = scenarios.map(({ id, title }) => ({ id, title }));
   const components = buildComponentRegistry();
   const isSignedIn = (await currentUser()) !== null;
+  const sharedStoreHref = sceneHref.localStore(SHARED_STORE.addressSegment);
   const commitSha = env.VERCEL_GIT_COMMIT_SHA;
 
   return (
@@ -57,11 +60,18 @@ export default async function MenuPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <NewDesignCard starters={starters} />
-        {isSignedIn && (
+        {isSignedIn ? (
           <StartCard
             href={sceneHref.designs()}
             title="Designs"
             blurb="Open something you saved."
+            icon={FolderOpen}
+          />
+        ) : (
+          <StartCard
+            href={sharedStoreHref}
+            title="Designs"
+            blurb="Shared in this browser. Anybody who uses this browser can open them."
             icon={FolderOpen}
           />
         )}

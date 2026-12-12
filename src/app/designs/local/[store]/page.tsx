@@ -8,6 +8,7 @@ import { AccountPanel } from "@/components/auth/account-panel";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
 import { EncryptLocalDesigns } from "@/components/workspace/encrypt-local-designs";
 import { LocalStoreDesigns } from "@/components/workspace/local-store-designs";
+import { currentUser } from "@/shared/infra/auth";
 import { SHARED_STORE, toStoreTitle } from "@/workspace/local-store";
 
 import type { Metadata } from "next";
@@ -34,6 +35,11 @@ export default async function LocalStorePage({ params }: LocalStorePageProps) {
 
   const { store } = await requireStoreRoute(parsed.data.store);
   const isShared = store.workspaceId === SHARED_STORE.workspaceId;
+  // A visitor has no designs page: it asks for a session, so the way back is the menu.
+  const isSignedIn = (await currentUser()) !== null;
+  const back = isSignedIn
+    ? { href: sceneHref.designs(), label: "All designs" }
+    : { href: sceneHref.menu(), label: "Home" };
   const title = toStoreTitle(store);
   const lede = isShared
     ? "Anybody who uses this browser profile can open these designs."
@@ -41,11 +47,7 @@ export default async function LocalStorePage({ params }: LocalStorePageProps) {
 
   return (
     <PageShell account={<AccountPanel />}>
-      <PageHeading
-        back={{ href: sceneHref.designs(), label: "All designs" }}
-        title={title}
-        lede={lede}
-      />
+      <PageHeading back={back} title={title} lede={lede} />
 
       {!isShared && <EncryptLocalDesigns store={store} />}
       <LocalStoreDesigns store={store} />

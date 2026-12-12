@@ -105,14 +105,21 @@ test.describe("a visitor", () => {
     await other.close();
   });
 
-  test("sees the design in the list of the shared store", async ({ page }) => {
+  test("reaches the shared store from the menu, sees the design there, and Home goes back", async ({
+    page,
+  }) => {
     await page.goto("/designs/new");
     await expect(page).toHaveURL(SHARED_ADDRESS);
     await waitForBoard(page);
     const name = new URL(page.url()).pathname.split("/").at(-1) ?? "no name";
 
-    await page.goto("/designs/local/public");
+    await page.goto("/");
+    await page.getByRole("link", { name: /^Designs/ }).click();
+    await expect(page).toHaveURL(/\/designs\/local\/public$/);
     await expect(page.getByRole("link", { name })).toBeVisible();
+
+    await page.getByRole("main").getByRole("link", { name: "Home" }).click();
+    await expect(page).toHaveURL(/\/$/);
   });
 
   test("follows an address from before ADR-047 to the shared store", async ({ page }) => {
