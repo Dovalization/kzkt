@@ -187,6 +187,33 @@ No rule is new in 0.3.0, and no rule fires on more or on less.
 
 ### The solve
 
+Twelve changes move numbers. The product owner signed off each one. The parity test has the
+figures for each change.
+
+- **A full thread pool caps what its node serves** (2026-12-07). A node serves at most its threads
+  over the mean of its holding time, and the holding time includes the call wait.
+- **One fixed point for a retried tree** (2026-12-07). Where a tree with retries has two fixed points,
+  the solve takes the one with the root at its pool ceiling and no retry storm.
+- **Callers that share a store wait in one queue** (2026-12-07). Each call to a store at its step
+  waits the same time, where the first caller took the step before.
+- **Correctly rounded `exp`, `log` and `pow`** (2026-12-08). Each engine gives the same bits. The
+  largest move is 2 × 10⁻⁹ relative.
+- **The solve counts servers from the mean service time** (2026-12-08), not from the median, as
+  the event simulation does.
+- **A scaler with no fixed point keeps the larger fleet** (2026-12-08). Only a solve that did not
+  settle can change.
+- **The scaler rule takes one more pass and no more** (2026-12-08). It keeps a floor only where the
+  floor settles the solve.
+- **The scaler floor reads the last half of the pass** (2026-12-08). A fleet that moved only on the
+  way to the step does not set the floor.
+- **The ceiling search has no shortcut** (2026-12-08). Each pool takes the search, so a pool cannot
+  serve more than its threads let through.
+- **A last pass at a full shared node** (2026-12-08). A solve that ends `oscillating` there solves
+  once more, and the result is kept only where it settles.
+- **A thread pool is a closed network** (2026-12-09). The pool wait counts the wait for a server
+  inside the threads, and a node at the limit of its pool shows `queueing`.
+- **A refused call holds no thread of its caller** (2026-12-09). A call with one attempt that its
+  target refuses returns at once.
 - **`NodeState.latencyP50Ms` is new.** It is the median of the request type that sets
   `latencyP99Ms`. No number moves.
 
@@ -235,6 +262,10 @@ No rule is new in 0.3.0, and no rule fires on more or on less.
 ### The result of an import
 
 - **`skipped` holds a name and a reason for each entry.** It held a name only.
+- **An import writes a uniform fan-out as the bare value** (2026-12-11). It wrote
+  `{ byRequestClass: { default: x } }`, and a workload with no request class `default` read that
+  fan-out as 1. So an OpenTelemetry import with a measured fan-out other than 1 moves under such a
+  workload. The product owner signed off this change.
 - **`untimed`, `workload` and `measuredRate` are new.**
 
 ## 0.2.0
