@@ -240,9 +240,6 @@ export const EdgePredicate = z.object({
      */
     timeoutRate: NumericPredicate.optional(),
 
-    /** Solver output — `EdgeState.holdsCallerPool`. */
-    holdsCallerPool: z.boolean().optional(),
-
     /**
      * What the declared timeout leaves the far end after the wire is paid:
      * `timeoutMs − networkMs`, in milliseconds.

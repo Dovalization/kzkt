@@ -311,7 +311,6 @@ export const matchesEdge = (
     isClauseMet(where.hasNetworkTime, (want) => (edge.networkMs !== undefined) === want) &&
     isClauseMet(where.amplification, (want) => matchesPredicate(state?.amplification, want)) &&
     isClauseMet(where.timeoutRate, (want) => matchesPredicate(state?.timeoutRate, want)) &&
-    isClauseMet(where.holdsCallerPool, (want) => state?.holdsCallerPool === want) &&
     isClauseMet(where.crossesGroup, (tag) => {
       const hasTag = (group: Group): boolean => group.tags.includes(tag);
       return (

@@ -538,43 +538,6 @@ describe("matchesEdge", () => {
     expect(match("api-db", { edge: { amplification: 1 } })).toBe(true);
   });
 
-  it("reads whether the call holds its caller's pool", () => {
-    // At 9,000 rps the app's 512 threads are all held on the store, so the app
-    // refuses first. With 2,048 threads a replica its pool never binds.
-    const pairWith = (api: NodeInstance): Design =>
-      design(
-        [
-          { id: "client", componentId: "client", replicas: 1 },
-          api,
-          { id: "db", componentId: "sql-store", replicas: 2 },
-        ],
-        [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
-      );
-    const reads: WorkloadInput = {
-      rps: 9000,
-      requestClasses: [
-        { id: "reads", label: "Reads", entryNodeId: "client", traffic: { share: 1 } },
-      ],
-    };
-    const held = pairWith({ id: "api", componentId: "app-server", replicas: 4 });
-    const wide = pairWith({
-      id: "api",
-      componentId: "app-server",
-      replicas: 4,
-      params: { concurrency: 2048 },
-    });
-    const holds = (subject: Design, edgeId: string): boolean =>
-      matchesEdge(
-        edgeIn(subject, edgeId),
-        { edge: { holdsCallerPool: true } },
-        contextFor(subject, 1, reads),
-      );
-
-    expect(holds(held, "api-db")).toBe(true);
-    expect(holds(held, "client-api")).toBe(false);
-    expect(holds(wide, "api-db")).toBe(false);
-  });
-
   it("reads the timeout rate off the solved edge", () => {
     /*
      * The predicate that made a circuit-breaker rule writable. `hasCircuitBreaker`
