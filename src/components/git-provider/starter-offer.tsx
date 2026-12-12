@@ -39,7 +39,7 @@ export function StarterOffer({ gitProvider, host }: StarterOfferProps) {
     <div className="flex flex-col gap-2">
       <h2 className="text-base">No designs repository yet?</h2>
       <p className="text-sm leading-snug text-muted-foreground">
-        Create one from the KZKT starter — it arrives with a <code>kzkt check</code> workflow
+        Create one from the KZKT template — it arrives with a <code>kzkt check</code> workflow
         already wired, so the first pull request against it is gated. Then install KZKT on it to
         open it here.
       </p>
