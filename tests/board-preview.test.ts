@@ -627,11 +627,11 @@ describe("a dot another edge fixed", () => {
     const at = (slot: number) =>
       buildCandidatePortPoints(lookup, "b").find((dot) => dot.side === "left" && dot.slot === slot)
         ?.point;
-    const hit = (world: { x: number; y: number }, heldEdge?: string) =>
+    const hit = (world: { x: number; y: number }, heldEdgeId?: string) =>
       pickAt(fixedDesign, REGISTRY, projector, projector.project(world), {
         isHolding: true,
         candidateNode: "b",
-        ...(heldEdge === undefined ? {} : { heldEdge }),
+        ...(heldEdgeId === undefined ? {} : { heldEdgeId }),
       });
 
     const taken = at(1);

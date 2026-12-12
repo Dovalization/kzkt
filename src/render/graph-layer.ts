@@ -34,7 +34,7 @@ export interface PendingConnection {
   /** The side it was pulled from, which the finished edge will fix. */
   fromSide: EdgeSide;
   /** The edge being re-pointed, when one is. Its own fixed port stays a dot; other fixed ports are withheld. */
-  heldEdge?: string;
+  heldEdgeId?: string;
   /** WORLD, not screen — the line is routed the way a real edge is routed. */
   heldEndPoint: Point;
   /**

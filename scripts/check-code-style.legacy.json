@@ -291,8 +291,7 @@
     },
     "src/board/edge-preview.ts": {
       "candidateNode": 1,
-      "getPreviewRoute": 1,
-      "heldEdge": 1
+      "getPreviewRoute": 1
     },
     "src/board/edge-slots.ts": {
       "offersPorts": 1
@@ -331,7 +330,6 @@
     "src/board/picking.ts": {
       "candidateNode": 2,
       "groupSizes": 1,
-      "heldEdge": 2,
       "isHolding": 2,
       "isHorizontal": 1,
       "offersPorts": 2,
@@ -444,7 +442,6 @@
     "src/render/graph-layer.ts": {
       "appearance": 1,
       "fromNode": 1,
-      "heldEdge": 1,
       "selection": 2
     },
     "src/render/node-labels.ts": {
@@ -704,7 +701,7 @@
       "carriedBoard": 1,
       "flowThroughAt": 1,
       "heldComponent": 1,
-      "heldEdge": 1,
+      "heldEdgeId": 1,
       "marqueeRect": 1,
       "showing": 1,
       "update": 1

@@ -90,7 +90,7 @@ export interface BoardShowing {
    * puts the end back. Every other edge's fixed port on the candidate card is withheld:
    * `collectFixedPorts`.
    */
-  heldEdge?: string;
+  heldEdgeId?: string;
   /**
    * The marks each edge is DRAWING, in the order they are drawn.
    *
@@ -136,8 +136,8 @@ export const buildBoardShowing = (
     offersPorts?: boolean;
     /** The one node offering its ports — see `BoardShowing.candidateNode`. */
     candidateNode?: string;
-    /** The edge being re-pointed — see `BoardShowing.heldEdge`. */
-    heldEdge?: string;
+    /** The edge being re-pointed — see `BoardShowing.heldEdgeId`. */
+    heldEdgeId?: string;
   },
   hoveredNodeId: string | undefined,
   nodeStates: Readonly<Record<string, NodeState>>,
@@ -167,7 +167,7 @@ export const buildBoardShowing = (
       isHolding: selection.isHolding === true,
       ...(selection.offersPorts === undefined ? {} : { offersPorts: selection.offersPorts }),
       ...(selection.candidateNode === undefined ? {} : { candidateNode: selection.candidateNode }),
-      ...(selection.heldEdge === undefined ? {} : { heldEdge: selection.heldEdge }),
+      ...(selection.heldEdgeId === undefined ? {} : { heldEdgeId: selection.heldEdgeId }),
     };
 
   const addressed = new Set(selection.nodes);
@@ -196,7 +196,7 @@ export const buildBoardShowing = (
      * the side. Reported as "it doesn't land where I hover, they only go straight".
      */
     ...(selection.candidateNode === undefined ? {} : { candidateNode: selection.candidateNode }),
-    ...(selection.heldEdge === undefined ? {} : { heldEdge: selection.heldEdge }),
+    ...(selection.heldEdgeId === undefined ? {} : { heldEdgeId: selection.heldEdgeId }),
   };
 };
 
@@ -534,7 +534,7 @@ export function pickAt(
                 getEndpoint,
                 node.id,
                 world,
-                collectFixedPorts(design, node.id, showing.heldEdge),
+                collectFixedPorts(design, node.id, showing.heldEdgeId),
               )
             : showing.addressed?.has(node.id) === true
               ? buildCandidatePorts(getEndpoint, node.id)

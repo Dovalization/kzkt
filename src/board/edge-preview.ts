@@ -201,13 +201,13 @@ export const findLandingUnder = (
   components: ReadonlyMap<string, ComponentDefinition>,
   projector: Projector,
   candidateNode: string | undefined,
-  /** The edge being re-pointed, whose own fixed port stays a target — `BoardShowing.heldEdge`. */
-  heldEdge?: string,
+  /** The edge being re-pointed, whose own fixed port stays a target — `BoardShowing.heldEdgeId`. */
+  heldEdgeId?: string,
 ): { node: string; point?: Point; side?: EdgeSide; slot?: number } | undefined => {
   const hit = pickAt(design, components, projector, projector.project(world), {
     isHolding: true,
     ...(candidateNode === undefined ? {} : { candidateNode }),
-    ...(heldEdge === undefined ? {} : { heldEdge }),
+    ...(heldEdgeId === undefined ? {} : { heldEdgeId: heldEdgeId }),
   });
 
   if (hit?.kind === "port")

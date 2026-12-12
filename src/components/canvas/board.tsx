@@ -172,7 +172,7 @@ const isHoldingSomething = (gesture: Gesture): boolean =>
  * was asked for. Missing the second left the old connection drawn beside the
  * one being aimed, which is the thing hiding it exists to prevent.
  */
-const heldEdge = (gesture: Gesture): string | undefined => {
+const heldEdgeId = (gesture: Gesture): string | undefined => {
   if (gesture.kind === "edgeEnd") return gesture.edgeId;
 
   return gesture.kind === "node" ? gesture.from?.repoints?.edgeId : undefined;
@@ -379,7 +379,7 @@ const aimingState = (
       pinnedEndPoint: anchor?.point ?? position,
       fromSide: from.side,
       heldEndPoint: from.toWorld,
-      ...(gesture.kind === "edgeEnd" ? { heldEdge: gesture.edgeId } : {}),
+      ...(gesture.kind === "edgeEnd" ? { heldEdgeId: gesture.edgeId } : {}),
       ...("toSide" in from && from.toSide ? { toSide: from.toSide } : {}),
       ...("path" in from && from.path ? { path: from.path } : {}),
     },
@@ -715,7 +715,7 @@ export function Board() {
         marquee: marqueeRect(gesture),
         ...aimingState(gesture, designStore, components, toProjector(opening)),
         isHoldingSomething: isHoldingSomething(gesture),
-        heldEdgeId: heldEdge(gesture),
+        heldEdgeId: heldEdgeId(gesture),
         mode: interaction.getState().mode,
         candidateNode: getCandidateNode(gesture),
         heldCard: heldComponent(gesture, designStore.getState().design),
@@ -787,7 +787,7 @@ export function Board() {
         marquee: marqueeRect(state.gesture),
         ...aimingState(state.gesture, designStore, components, projector),
         isHoldingSomething: isHoldingSomething(state.gesture),
-        heldEdgeId: heldEdge(state.gesture),
+        heldEdgeId: heldEdgeId(state.gesture),
         candidateNode: getCandidateNode(state.gesture),
         heldCard: heldComponent(state.gesture, designStore.getState().design),
         ...showing(),

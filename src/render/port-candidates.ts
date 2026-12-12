@@ -89,7 +89,7 @@ export const buildPortCandidates = (
     return nearest ? [nearest] : [];
   }
 
-  const withheld = collectFixedPorts(design, nodeId, state.pending?.heldEdge);
+  const withheld = collectFixedPorts(design, nodeId, state.pending?.heldEdgeId);
   return state.isHoldingSomething && position && state.candidateNode === nodeId
     ? // The pointer, so only the side being aimed at offers its ports.
       buildCandidatePortPoints(getEndpoint, nodeId, state.phantom, withheld)
