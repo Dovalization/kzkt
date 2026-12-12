@@ -439,17 +439,17 @@ const renderEndHandles = (
 
     const route = design.routes?.[edgeId];
     const ends = [
-      { isFixed: route?.from?.slot !== undefined, at: attachment.from },
-      { isFixed: route?.to?.slot !== undefined, at: attachment.to },
+      { isPinned: route?.from?.slot !== undefined, at: attachment.from },
+      { isPinned: route?.to?.slot !== undefined, at: attachment.to },
     ];
 
-    ends.forEach(({ isFixed, at }) => {
+    ends.forEach(({ isPinned, at }) => {
       const screen = projector.project(at);
 
       /*
        * SHAPE, not fill.
        *
-       * Fill was tried and is not enough: `--canvas-edge-fixed` resolves to the
+       * Fill was tried and is not enough: `--canvas-edge-pinned` resolves to the
        * same cyan as the handle's own stroke, so a filled handle is a uniform
        * disc sitting on a cyan line, and it was missed by somebody looking for
        * it. That is the second time a mark for this failed the same way — the
@@ -461,13 +461,13 @@ const renderEndHandles = (
        * bend handle and means the opposite of held. It also borrows from the
        * card language, where the square corner is the fixed thing.
        */
-      const size = (END_HANDLE_RADIUS_PX + (isFixed ? 1 : 0)) * getTargetScale();
+      const size = (END_HANDLE_RADIUS_PX + (isPinned ? 1 : 0)) * getTargetScale();
 
-      if (isFixed) graphics.rect(screen.x - size, screen.y - size, size * 2, size * 2);
+      if (isPinned) graphics.rect(screen.x - size, screen.y - size, size * 2, size * 2);
       else graphics.circle(screen.x, screen.y, size);
 
       graphics
-        .fill({ color: isFixed ? PALETTE.edgeFixed : PALETTE.field })
+        .fill({ color: isPinned ? PALETTE.edgePinned : PALETTE.field })
         .stroke({ color: PALETTE.field, width: 2 });
     });
   });

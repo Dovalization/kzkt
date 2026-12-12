@@ -217,8 +217,8 @@ export const PALETTE = {
   get edge() {
     return getThemeColour("canvas-edge");
   },
-  get edgeFixed() {
-    return getThemeColour("canvas-edge-fixed");
+  get edgePinned() {
+    return getThemeColour("canvas-edge-pinned");
   },
   get flow() {
     return getThemeColour("canvas-flow");
