@@ -833,9 +833,7 @@
       "getClearingThreshold": 1
     },
     "packages/kzkt/src/design/format/migrate.ts": {
-      "renameServiceTimeKey": 1,
-      "requireDeclaredVersion": 1,
-      "withRenamedField": 1
+      "requireDeclaredVersion": 1
     },
     "packages/kzkt/src/design/otel-import/edges.ts": {
       "inferEdges": 1

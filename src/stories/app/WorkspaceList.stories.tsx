@@ -30,7 +30,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const DESIGN = "systems/checkout.design.yaml";
-const TEXT = "schema: sdc/design@2\ntitle: Checkout\n";
+const TEXT = "schema: kzkt/design@1\ntitle: Checkout\n";
 const AUTHOR = { name: "Ada Lovelace", email: "ada@example.com" };
 
 /**

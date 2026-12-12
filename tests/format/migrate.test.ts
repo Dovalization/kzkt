@@ -8,6 +8,7 @@ import {
 } from "kzkt/design/format/migrate";
 import { parseDesignText, parseVersionedText, toDesignText } from "kzkt/design/format/text";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import { MAXIMAL } from "./maximal";
 
@@ -51,13 +52,12 @@ const gapped: VersionedSchema = {
 };
 
 describe("the shipped schema", () => {
-  it("is at version 6, and reads every version back to 2", () => {
-    // There is one kind now, because there is one file. The layout and the
-    // workload versioned independently while they were sidecars; merged into
-    // the design document they have no version of their own to state.
+  it("is at version 1, the first of its line, with no step yet", () => {
+    // There is one kind, because there is one file. The line before it converts through
+    // `sdc.ts`, not through this chain.
     expect(DESIGN_SCHEMA.kind).toBe("design");
-    expect(DESIGN_SCHEMA.latest).toBe(7);
-    expect(getOldestReadableVersion(DESIGN_SCHEMA)).toBe(2);
+    expect(DESIGN_SCHEMA.latest).toBe(1);
+    expect(getOldestReadableVersion(DESIGN_SCHEMA)).toBe(1);
   });
 
   it("ships a chain contiguous from the oldest version it can read", () => {
@@ -74,55 +74,37 @@ describe("the shipped schema", () => {
     });
   });
 
-  it("says what to do about the one version it cannot carry forward", () => {
-    // `@1` was three files and `@2` is one, which a chain that transforms one
-    // parsed value cannot express — so the refusal is right and the thing that
-    // would be wrong is refusing without saying what the file needs.
-    expect(Object.keys(DESIGN_SCHEMA.unreadable ?? {})).toEqual(["1"]);
-    expect(() => parseDesignText("schema: sdc/design@1\n")).toThrow(
-      /this build reads `sdc\/design@2` and newer\. `@1` was three files/,
-    );
-  });
-
-  it("only explains versions it genuinely cannot read", () => {
-    // A note about a version the chain DOES carry is advice nobody will ever
-    // see, and the way it rots is that the migration lands and the note stays.
-    Object.keys(DESIGN_SCHEMA.unreadable ?? {}).forEach((version) => {
-      expect(Number(version)).toBeLessThan(getOldestReadableVersion(DESIGN_SCHEMA));
-    });
-  });
-
   it("catches a gap that the contiguity check would not, at the moment it bites", () => {
     // `gapped` reads `@1` by its own arithmetic and has no step from it.
     expect(getOldestReadableVersion(gapped)).toBe(2);
-    expect(() => migrateToLatest(gapped, { schema: "sdc/design@1" })).toThrow(
-      /this file is `sdc\/design@1`; this build reads `sdc\/design@2` and newer/,
+    expect(() => migrateToLatest(gapped, { schema: "kzkt/design@1" })).toThrow(
+      /this file is `kzkt\/design@1`; this build reads `kzkt\/design@2` and newer/,
     );
   });
 });
 
 describe("a document at an older version", () => {
   it("migrates, and says that it did", () => {
-    const result = migrateToLatest(grewATitle, { schema: "sdc/design@1", nodes: {} });
+    const result = migrateToLatest(grewATitle, { schema: "kzkt/design@1", nodes: {} });
 
     expect(result.migratedFromSchemaVersion).toBe(1);
     expect(result.value).toEqual({
-      schema: "sdc/design@2",
+      schema: "kzkt/design@2",
       nodes: {},
       title: "Untitled design",
     });
   });
 
   it("runs every step of a longer chain, in order", () => {
-    const result = migrateToLatest(twoSteps, { schema: "sdc/design@1" });
+    const result = migrateToLatest(twoSteps, { schema: "kzkt/design@1" });
 
     expect(result.value["stepped"]).toEqual(["one", "two"]);
-    expect(result.value["schema"]).toBe("sdc/design@3");
+    expect(result.value["schema"]).toBe("kzkt/design@3");
     expect(result.migratedFromSchemaVersion).toBe(1);
   });
 
   it("is not touched, and reports nothing, when it is already current", () => {
-    const input = { schema: "sdc/design@2", title: "Current" };
+    const input = { schema: "kzkt/design@2", title: "Current" };
     const result = migrateToLatest(grewATitle, input);
 
     expect(result.migratedFromSchemaVersion).toBeUndefined();
@@ -135,15 +117,15 @@ describe("a version this build cannot read", () => {
     // The user is someone whose colleague upgraded first, and the failure
     // they must not get is a heap of validation issues about fields this build
     // has never heard of.
-    expect(() => migrateToLatest(DESIGN_SCHEMA, { schema: "sdc/design@8" })).toThrow(
-      "schema — this file is `sdc/design@8`; this build understands up to `sdc/design@7`. Upgrade `kzkt`.",
+    expect(() => migrateToLatest(DESIGN_SCHEMA, { schema: "kzkt/design@2" })).toThrow(
+      "schema — this file is `kzkt/design@2`; this build understands up to `kzkt/design@1`. Upgrade `kzkt`.",
     );
   });
 
   it("never reaches Zod, so the message stays the one about versions", () => {
     // The same file also has no `title` and no `nodes`, either of which Zod
     // would complain about first if the order were wrong.
-    expect(() => parseDesignText("schema: sdc/design@8\n")).toThrow(/understands up to/);
+    expect(() => parseDesignText("schema: kzkt/design@2\n")).toThrow(/understands up to/);
   });
 });
 
@@ -168,9 +150,9 @@ describe("a file that is not one of ours", () => {
     );
   });
 
-  it("refuses a design line that carries the registry prefix", () => {
-    expect(() => parseDesignText("schema: kzkt/design@7\n")).toThrow(
-      "`kzkt/design@7` is not a schema identifier",
+  it("says which kind an old file is, when it is not a design", () => {
+    expect(() => parseDesignText("schema: sdc/component@1\n")).toThrow(
+      "schema — this is a `component` document, and a `design` was expected here",
     );
   });
 
@@ -183,9 +165,12 @@ describe("a file that is not one of ours", () => {
 });
 
 describe("what a migrated document loses", () => {
-  const AT_ONE = ["schema: sdc/design@1", "nodes: {}", "edges: {}", ""].join("\n");
+  const AT_ONE = ["schema: kzkt/design@1", "nodes: {}", "edges: {}", ""].join("\n");
 
-  const readAtOne = () => parseVersionedText(DesignDocument, grewATitle, AT_ONE);
+  /** The document after `grewATitle`'s one step, which declares the version it reached. */
+  const AtTwo = DesignDocument.extend({ schema: z.literal("kzkt/design@2") });
+
+  const readAtOne = () => parseVersionedText(AtTwo, grewATitle, AT_ONE);
 
   it("keeps its positions when it was not migrated", () => {
     const parsed = parseDesignText(toDesignText(toDesignDocument(MAXIMAL)));
@@ -202,8 +187,15 @@ describe("what a migrated document loses", () => {
      * would have taken `kzkt check`'s annotations away from every file in the
      * world the day an unrelated field was added.
      */
-    const parsed = parseDesignText(
-      ["schema: sdc/design@2", "title: Old but fine", "nodes: {}", "edges: {}", ""].join("\n"),
+    const addedAField: VersionedSchema = {
+      kind: "design",
+      latest: 2,
+      migrations: { 1: (document) => document },
+    };
+    const parsed = parseVersionedText(
+      DesignDocument,
+      addedAField,
+      ["schema: kzkt/design@1", "title: Old but fine", "nodes: {}", "edges: {}", ""].join("\n"),
     );
 
     expect(parsed.migratedFromSchemaVersion).toBeUndefined();
@@ -230,95 +222,7 @@ describe("what a migrated document loses", () => {
 
 describe("the schema line", () => {
   it("is spelled the one way", () => {
-    expect(buildSchemaLine("design", 1)).toBe("sdc/design@1");
-    expect(buildSchemaLine("design", 12)).toBe("sdc/design@12");
-  });
-});
-
-describe("@3 → @4, the first step since @1 that moves something", () => {
-  /**
-   * A registry rename reaching into the document format. `serviceTimeMs` on a
-   * node meant the p50 and never said so, which is the confusion that let a
-   * stated median silently invent a tail — and a param key nothing resolves is
-   * not inert, since `assertDesignIntegrity` reports it and the solver quietly
-   * uses the component's own default instead.
-   */
-  const atThree = (node: string): string =>
-    ["schema: sdc/design@3", "title: Old", "nodes:", `  api:`, node, "edges: {}", ""].join("\n");
-
-  it("renames the param, and says it migrated", () => {
-    const parsed = parseDesignText(
-      atThree(
-        [
-          "    component: compute.app_server",
-          "    replicas: 1",
-          "    params:",
-          "      serviceTimeMs: 40",
-        ].join("\n"),
-      ),
-    );
-
-    expect(parsed.migratedFromSchemaVersion).toBe(3);
-    expect(parsed.document.nodes["api"]?.params).toEqual({ serviceTimeP50Ms: 40 });
-  });
-
-  it("renames the provenance entry with it", () => {
-    /*
-     * Missing this would be worse than losing the claim: a `measured` source
-     * left on `serviceTimeMs` would sit on a param that no longer exists, so
-     * the design would report a measurement for a number the registry supplied.
-     */
-    const parsed = parseDesignText(
-      atThree(
-        [
-          "    component: compute.app_server",
-          "    replicas: 1",
-          "    params:",
-          "      serviceTimeMs: 40",
-          "    provenance:",
-          "      serviceTimeMs:",
-          "        source: measured",
-        ].join("\n"),
-      ),
-    );
-
-    expect(parsed.document.nodes["api"]?.provenance).toEqual({
-      serviceTimeP50Ms: { source: "measured" },
-    });
-  });
-
-  it("leaves every other param where it was", () => {
-    const parsed = parseDesignText(
-      atThree(
-        [
-          "    component: compute.app_server",
-          "    replicas: 1",
-          "    params:",
-          "      rpsPerReplica: 800",
-          "      serviceTimeMs: 40",
-        ].join("\n"),
-      ),
-    );
-
-    expect(parsed.document.nodes["api"]?.params).toEqual({
-      replicaCapacityRps: 800,
-      serviceTimeP50Ms: 40,
-    });
-  });
-
-  it("keeps the positions of a design it had nothing to rename", () => {
-    /*
-     * The `Migration` contract, and the reason it is worth having. Most designs
-     * state no service time, so this step returns its argument for them — and
-     * §8.4 only drops positions for a document that actually moved. Without it
-     * a rename affecting a handful of designs would take `kzkt check`'s
-     * annotations away from all of them.
-     */
-    const parsed = parseDesignText(
-      atThree(["    component: compute.app_server", "    replicas: 3"].join("\n")),
-    );
-
-    expect(parsed.migratedFromSchemaVersion).toBeUndefined();
-    expect(parsed.positions?.get("title")).toEqual({ line: 2, column: 1 });
+    expect(buildSchemaLine("design", 1)).toBe("kzkt/design@1");
+    expect(buildSchemaLine("design", 12)).toBe("kzkt/design@12");
   });
 });

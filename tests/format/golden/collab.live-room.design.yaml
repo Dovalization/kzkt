@@ -1,23 +1,23 @@
-schema: sdc/design@2
+schema: kzkt/design@1
 title: The room nobody leaves
 scenarioId: collab.live-room
 nodes:
   client:
-    component: traffic.client
+    componentId: client
     replicas: 1
 edges: {}
 workload:
   rps: 500
-  segments:
+  requestClasses:
     edits:
       label: Edits
-      source: client
-      rate:
+      entryNodeId: client
+      traffic:
         share: 0.8
       kind: write
     joins:
       label: People opening the room
-      source: client
-      rate:
+      entryNodeId: client
+      traffic:
         share: 0.2
       kind: read

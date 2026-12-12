@@ -71,7 +71,7 @@ describe("what the emitter writes", () => {
   });
 
   it("uses block style, two-space indents, and no flow collections but the empty ones", () => {
-    expect(text).toContain("nodes:\n  alpha:\n    component: traffic.client\n");
+    expect(text).toContain("nodes:\n  alpha:\n    componentId: client\n");
     // `[` and `{` may only appear as the empty collections §4.1 permits.
     expect(text.replace(/(\{\}|\[\])/g, "")).not.toMatch(/[[{]/);
   });
@@ -197,7 +197,7 @@ describe("a file the parser refuses", () => {
 
   it("names the file and the line when the YAML itself is broken", () => {
     expect(() => parseDesignText("nodes:\n  a: [1,\n")).toThrow(FormatError);
-    expect(() => parseDesignText("schema: sdc/design@2\nschema: sdc/design@2\n")).toThrow(
+    expect(() => parseDesignText("schema: kzkt/design@1\nschema: kzkt/design@1\n")).toThrow(
       /Map keys must be unique at line 2/,
     );
   });
@@ -250,11 +250,11 @@ describe("the source positions", () => {
    * gate that needs them is two phases away.
    */
   const text = [
-    "schema: sdc/design@2",
+    "schema: kzkt/design@1",
     "title: Positioned",
     "nodes:",
     "  alpha:",
-    "    component: traffic.client",
+    "    componentId: client",
     "    replicas: 1",
     "edges: {}",
     "",
@@ -281,8 +281,8 @@ describe("the source positions", () => {
   it("covers every value in the corpus's largest design", () => {
     const parsed = positionsOrThrow(parseDesignText(toDesignText(toDesignDocument(MAXIMAL))));
 
-    expect(parsed.get("nodes.zeta.params.rpsPerReplica")).toBeDefined();
-    expect(parsed.get("edges.e1.circuitBreaker.openFraction")).toBeDefined();
-    expect(parsed.get("edges.e1.retry.bySegment.write.backoff")).toBeDefined();
+    expect(parsed.get("nodes.zeta.params.replicaCapacityRps")).toBeDefined();
+    expect(parsed.get("edges.e1.circuitBreaker.openShare")).toBeDefined();
+    expect(parsed.get("edges.e1.retry.byRequestClass.write.backoff")).toBeDefined();
   });
 });

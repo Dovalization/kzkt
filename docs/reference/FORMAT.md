@@ -1,13 +1,17 @@
 # The KZKT design file format
 
-**Version `sdc/design@2`.** Status: implemented.
+**Version `kzkt/design@1`.** Status: implemented.
 
 This is a **specification**, not a rationale document. It says what a conforming file
 looks like and what a conforming reader and writer must do. The reasoning behind each
 rule — the options weighed and rejected — is in `docs/roadmaps/19-the-file-format.md` under "Settled at
-scoping" for `@1` and in `docs/roadmaps/31.5-one-file.md` for what `@2` changed, and the direction
-it serves is `docs/evidence/git-native.md`. Where this document and those disagree about a rule,
-this one is wrong and should be fixed.
+scoping" for `sdc/design@1`, in `docs/roadmaps/31.5-one-file.md` for what `sdc/design@2` changed,
+and in `docs/roadmaps/61-one-name-for-each-thing.md` for the names of `kzkt/design@1`. The
+direction it serves is `docs/evidence/git-native.md`. Where this document and those disagree
+about a rule, this one is wrong and should be fixed.
+
+The version line restarts at `kzkt/design@1`. The line before it, `sdc/design@1` to
+`sdc/design@7`, is the subject of §8.3 and §8.5.
 
 It is public API. Files in this format live in repositories that outlive the build that
 wrote them, so a field named wrong is named wrong for years.
@@ -46,7 +50,7 @@ infra/checkout/
 ### The three sections, and the two former files
 
 The file holds the architecture, the traffic it is asked to carry, and where the nodes
-sit. Through `@1` those were three files, justified as "three invariants made physical" —
+sit. Through `sdc/design@1` those were three files, justified as "three invariants made physical" —
 and the justification was a category error. **Both invariants are about the MODEL**, and
 both hold exactly as they did:
 
@@ -82,15 +86,18 @@ To find the designs in a tree:
 
 1. Glob `**/*.design.yaml`.
 2. Parse each candidate far enough to read its top-level `schema` key.
-3. Keep the ones whose `schema` matches `sdc/design@` followed by a positive integer.
+3. Keep the ones whose `schema` matches `kzkt/design@` followed by a positive integer.
+4. Also keep the ones whose `schema` matches `sdc/design@` followed by a positive integer.
+   These files are ours from before the prefix changed (§8.3).
 
 Discovery is **content-based, not name-based**. Another tool may own a `*.design.yaml`;
 the `schema` line is the only thing that can answer whether a file is ours. A reader MUST
 NOT treat a file as a design on the strength of its path.
 
-A reader MUST NOT fail the whole discovery because one candidate did not parse. A file
-that is not ours is skipped silently; a file that claims `sdc/design@N` and then fails to
-parse is reported by path and skipped.
+A reader MUST NOT fail the whole discovery because one candidate did not parse. A reader
+skips a file that is not ours, and it does not report it. A reader reports by path, and
+skips, a file that claims `kzkt/design@N` and does not parse. A reader also reports by path a
+file that claims `sdc/design@N` and does not read. It MUST NOT skip that file in silence.
 
 ---
 
@@ -111,7 +118,7 @@ round-trips to the same path it came from.
 - Renaming or moving the file is the design moving. Git's rename detection carries its
   history; nothing inside the file changes.
 
-This applies to the design document only. Nodes, edges, groups and traffic segments all
+This applies to the design document only. Nodes, edges, groups and request classes all
 carry ids, and those ids are the keys the format is built on (§4.3).
 
 ---
@@ -152,21 +159,21 @@ on disk**, keyed by that id, with the id **not repeated** in the value:
 ```yaml
 nodes:
   a3f2b1c8-5d90-4e11-8f3a-2c7b91e04d16:
-    component: service.app
+    componentId: app-server
     replicas: 3
     params:
-      rpsPerReplica: 800
+      replicaCapacityRps: 800
 ```
 
 This applies to exactly these collections:
 
-| Collection          | Keyed by            |
-| ------------------- | ------------------- |
-| `nodes`             | `NodeInstance.id`   |
-| `edges`             | `Edge.id`           |
-| `groups`            | `Group.id`          |
-| `workload.segments` | `TrafficSegment.id` |
-| `workload.profiles` | profile `id`        |
+| Collection                | Keyed by           |
+| ------------------------- | ------------------ |
+| `nodes`                   | `NodeInstance.id`  |
+| `edges`                   | `Edge.id`          |
+| `groups`                  | `Group.id`         |
+| `workload.requestClasses` | request class `id` |
+| `workload.profiles`       | profile `id`       |
 
 - A writer MUST NOT emit an `id` key inside such a value.
 - A reader MUST reconstruct each element's `id` from its key.
@@ -181,27 +188,27 @@ reasons: params are sparse (invariant 3), so two branches touching different par
 node produce disjoint diffs; and ids are UUIDs, so two branches each adding a node cannot
 collide on a key.
 
-**Arrays of plain strings stay arrays**, in their original order: `groups[].children`,
-`groups[].tags`, `meta.tags`, `nodes[].owners`, `edges[].carries`. They have no key to sort
-on and their order may mean something.
+**Arrays of plain strings stay arrays**, in their original order: `groups[].childIds`,
+`groups[].tags`, `groups[].owners`, `meta.tags`, `nodes[].owners`, `edges[].carries`. They
+have no key to sort on, and their order can have a meaning.
 
 ### 4.4 Key order wherever the keys are data
 
 §4.2 orders the keys this document declares. Every other mapping is keyed by data — a node
-id, a param name, a segment id — and those keys are emitted in **ascending order of their
+id, a param name, a request class id — and those keys are emitted in **ascending order of their
 UTF-16 code units**, the ordering JavaScript's `<` operator gives and the one a byte-wise
 comparison of UTF-8 gives for the same strings.
 
 The rule covers every one of them:
 
-| Mapping                                                           | Keys are       |
-| ----------------------------------------------------------------- | -------------- |
-| `nodes`, `edges`, `groups`                                        | element ids    |
-| `segments`, `profiles`                                            | element ids    |
-| `nodes[].params`                                                  | param names    |
-| `nodes[].provenance`, `edges[].provenance`, `workload.provenance` | field names    |
-| any `bySegment` mapping (§5.8)                                    | segment ids    |
-| retained layout extras (§6)                                       | renderer's own |
+| Mapping                                                           | Keys are          |
+| ----------------------------------------------------------------- | ----------------- |
+| `nodes`, `edges`, `groups`                                        | element ids       |
+| `requestClasses`, `profiles`                                      | element ids       |
+| `nodes[].params`                                                  | param names       |
+| `nodes[].provenance`, `edges[].provenance`, `workload.provenance` | field names       |
+| any `byRequestClass` mapping (§5.8)                               | request class ids |
+| retained layout extras (§6)                                       | renderer's own    |
 
 A writer MUST NOT use a locale-sensitive collation. Locale-dependent ordering is the
 classic way two conforming implementations produce different bytes for the same document,
@@ -294,16 +301,16 @@ and this check enforces exactly that claim and no more. Text params never reach 
 
 | Key          | Type               | Req | Since |
 | ------------ | ------------------ | --- | ----- |
-| `schema`     | `"sdc/design@N"`   | ✓   | @1    |
+| `schema`     | `"kzkt/design@N"`  | ✓   | @1    |
 | `meta`       | mapping, §5.2      |     | @1    |
 | `title`      | string             | ✓   | @1    |
 | `scenarioId` | string             |     | @1    |
 | `nodes`      | id-keyed map, §5.3 | ✓   | @1    |
 | `edges`      | id-keyed map, §5.4 | ✓   | @1    |
 | `groups`     | id-keyed map, §5.6 |     | @1    |
-| `workload`   | mapping, §7        |     | @2    |
-| `layout`     | mapping, §6        |     | @2    |
-| `routes`     | mapping, §6.1      |     | @2    |
+| `workload`   | mapping, §7        |     | @1    |
+| `layout`     | mapping, §6        |     | @1    |
+| `routes`     | mapping, §6.1      |     | @1    |
 
 `nodes` and `edges` are required and MAY be empty mappings (`{}`). Every design is
 simulable (invariant 6); there is no completeness gate anywhere in this format.
@@ -311,13 +318,13 @@ simulable (invariant 6); there is no completeness gate anywhere in this format.
 **`layout` and `routes` are last, and a writer MUST emit them last, in that order.**
 They are the generated half of the file: a reader scanning a diff reaches the end of what
 somebody designed before the coordinates start, and a rearranged board does not push a
-semantic hunk down the page. `routes` follows `layout` because a route is read against the
-positions it was fixed between.
+semantic hunk down the page. `routes` follows `layout` because a reader reads a route
+against the layout of its two nodes.
 
-**`routes` was added within `@2` rather than bumping the version**, and §4.6 is why that is
-safe: it is a sidecar, so a reader that does not know the key drops it and still has a valid
-design that draws — invariant 5 is exactly this property. **The version bumps when the
-SEMANTIC content changes, not when a droppable sidecar gains a key.**
+**A droppable sidecar that gains a key does not bump the version**, and §4.6 is why that is
+safe. A reader that does not know the key drops it, and it still has a valid design that
+draws. Invariant 5 is exactly this property. `routes` is such a sidecar. **The version bumps
+when the SEMANTIC content changes.**
 
 There is no `id` key (§3). There is no registry version, and there MUST NOT be one
 (§5.7).
@@ -333,8 +340,8 @@ because of it.
 | `author`       | string           | never by KZKT                        |
 | `license`      | string           | never by KZKT                        |
 | `tags`         | array of strings | never by KZKT                        |
-| `writtenBy`    | string           | on migration only, §8.4              |
-| `migratedFrom` | string           | on migration only, §8.4              |
+| `writtenBy`    | string           | on conversion by `kzkt fmt`, §8.4    |
+| `migratedFrom` | string           | on conversion by `kzkt fmt`, §8.4    |
 
 A writer MUST NOT stamp `writtenBy` on an ordinary write. Stamping every write would dirty
 every design file in a repository on every KZKT upgrade, with a diff carrying no semantic
@@ -349,16 +356,16 @@ had been migrated" is history about a file that no longer exists in that form.
 
 Keyed by node id. Each value:
 
-| Key          | Type                                   | Req | Since |
-| ------------ | -------------------------------------- | --- | ----- |
-| `component`  | string — a `ComponentDefinition` id    | ✓   | @1    |
-| `label`      | string                                 |     | @1    |
-| `replicas`   | number                                 | ✓   | @1    |
-| `autoscale`  | mapping, §5.3.1                        |     | @5    |
-| `params`     | mapping, string → number\|string\|bool |     | @1    |
-| `provenance` | mapping, §5.5                          |     | @1    |
-| `observed`   | mapping, §5.3.2                        |     | @6    |
-| `owners`     | array of strings                       |     | @1    |
+| Key           | Type                                   | Req | Since |
+| ------------- | -------------------------------------- | --- | ----- |
+| `componentId` | string — a `ComponentDefinition` id    | ✓   | @1    |
+| `label`       | string                                 |     | @1    |
+| `replicas`    | number                                 | ✓   | @1    |
+| `autoscale`   | mapping, §5.3.1                        |     | @1    |
+| `params`      | mapping, string → number\|string\|bool |     | @1    |
+| `provenance`  | mapping, §5.5                          |     | @1    |
+| `observed`    | mapping, §5.3.2                        |     | @1    |
+| `owners`      | array of strings                       |     | @1    |
 
 **`params` is sparse, and MUST stay sparse.** Only values the user actually set appear.
 An absent key resolves to the component's default at solve time (invariant 3). A writer
@@ -366,9 +373,9 @@ MUST NOT write a resolved default into a file: doing so breaks both the improve-
 retroactively property and, more urgently for this format, the disjoint-diff property that
 makes git merge work on §4.3's maps.
 
-`component` names an id in the registry the _reader's engine_ ships (§5.7). A design whose
-component id no reader recognises still parses; it is an integrity problem, reported by the
-checker, not a parse failure.
+`componentId` names an id in the registry that the _reader's engine_ ships (§5.7). A design
+with a component id that no reader knows still parses. It is an integrity problem, which the
+checker reports. It is not a parse failure.
 
 **The keys of `params` are registry references too** (§4.3), and the same sentence covers
 them: a key the named component does not declare — or a value of the wrong kind for the one
@@ -379,34 +386,33 @@ who thinks they have set something. This is also why `params` cannot be closed b
 schema: the reader's registry is the only thing that knows what the keys mean, and a
 document written against a richer registry has to survive the trip.
 
-**A registry rename can therefore reach into this format, and `@4` is the first one that
-did.** `serviceTimeMs` on a node meant the p50 and never said so, which is exactly what let
-a stated median silently invent a tail; it is `serviceTimeP50Ms` now, beside a
-`serviceTimeP99Ms` that did not previously exist.
-
-That is worth stating as a rule rather than an incident, because the paragraph above says
-param keys are the registry's and the version above the file is the format's — so it is not
-obvious which one owns a rename. The format does, and the test is the one this section
-already gives: **a key nothing resolves is not inert enough to ignore.** The checker reports
-it and the solver quietly uses the component's own default instead, so a design left at the
-old spelling means less than it did. Repairing that is what a migration is for, and there is
-no other mechanism that reaches a file somebody wrote last year.
+**A registry rename can therefore reach into this format.** The format owns the rename. The
+test is the one that this section already gives: **a key that nothing resolves is not inert
+enough to ignore.** The checker reports it, and the solver quietly uses the default of the
+component instead. So a design that keeps the old spelling means less than it did. A
+migration repairs that. No other mechanism reaches a file that somebody wrote last year.
+The conversion from `sdc/design@2`–`@7` renamed three param keys (§8.5).
 
 The bound on it: a version moves only for designs that actually named the renamed key.
-Everything else keeps the version it had, which is what stops a rename affecting a handful
-of files from making the whole corpus unreadable to a fixed build.
+Everything else keeps the version it had. That stops a rename that affects a handful of files
+from making the whole corpus unreadable to a fixed build.
+
+**`owners` names the teams that own the node.** A node with no `owners` of its own takes the
+`owners` of the NEAREST enclosing group that names some (§5.6). A node with no `owners`, in no
+such group, has none. A reader that asks who owns a node reads `owners`. Two ends that have no
+owners do not cross an ownership boundary.
 
 #### 5.3.1 `autoscale`
 
 | Key                 | Type             | Req | Since |
 | ------------------- | ---------------- | --- | ----- |
-| `maxReplicas`       | integer ≥ 1      | ✓   | @5    |
-| `targetUtilisation` | number in (0, 1] |     | @5    |
+| `maxReplicas`       | integer ≥ 1      | ✓   | @1    |
+| `targetUtilisation` | number in (0, 1] |     | @1    |
 
 **Absent is a FIXED fleet, and that is a claim rather than an unset field.** A fixed fleet
 answers a spike by shedding; an autoscaled one answers it by growing. Both are real
-deployments, so the document says which, and a document that says nothing means the one it
-meant before `@5` existed.
+deployments, so the document says which, and a document that says nothing means a fixed
+fleet.
 
 `replicas` becomes the floor and does not change meaning: it is still what the node always
 has, and a fleet never drops below it. `maxReplicas` is required — an autoscaler with no
@@ -419,18 +425,19 @@ document that depends on its value should state it.
 
 #### 5.3.2 `observed`
 
-| Key         | Type    | Req | Since |
-| ----------- | ------- | --- | ----- |
-| `rps`       | number  |     | @6    |
-| `p50Ms`     | number  |     | @6    |
-| `p50LowMs`  | number  |     | @6    |
-| `p50HighMs` | number  |     | @6    |
-| `p99Ms`     | number  |     | @6    |
-| `requests`  | integer |     | @6    |
+| Key                | Type    | Req | Since |
+| ------------------ | ------- | --- | ----- |
+| `rps`              | number  |     | @1    |
+| `latencyP50Ms`     | number  |     | @1    |
+| `latencyP50LowMs`  | number  |     | @1    |
+| `latencyP50HighMs` | number  |     | @1    |
+| `latencyP99Ms`     | number  |     | @1    |
+| `requestCount`     | integer |     | @1    |
 
 What production shows at this node: the rate of requests that enter it, and the p50 and the
-p99 of its response time in milliseconds. An import from traces writes these figures, and a
-user can type them from a dashboard.
+p99 of the latency of a whole request, in milliseconds. The latency includes the calls that
+the node makes. An import from traces writes these figures, and a user can type them from a
+dashboard. The own work of the node, without its calls, is `serviceTimeP50Ms` in `params`.
 
 **A reader MUST NOT give `observed` to its engine.** The figures are an output of the real
 system, not an input of the model. A reader shows them beside its own figures for the same
@@ -440,17 +447,18 @@ Each key is optional, and a writer MUST NOT write a key that nobody observed. `r
 each node and not once on the design. So a reader can compare the two latencies of a node
 only where the rate of the model agrees with the observed rate of that node.
 
-`requests` is how many requests gave a time to `p50Ms`. It is 1 or more.
+`requestCount` is how many requests gave a time to `latencyP50Ms`. It is 1 or more.
 
-`p50LowMs` and `p50HighMs` are the 90% interval of that median. Put the `n` times in order. Let
+`latencyP50LowMs` and `latencyP50HighMs` are the 90% interval of that median. Put the `n` times in order. Let
 `B` be binomial with `n` and ½. Then `k` is the largest rank for which `P(B ≤ k − 1) ≤ 0.05`.
 The interval goes from the `k`-th time to the `(n + 1 − k)`-th time, and it holds the median of
 the system with a probability of 90% or more. For 4 requests or fewer, no rank meets the
 condition. A writer writes the two keys together, or neither of them.
 
-The three keys describe the requests behind `p50Ms`. **A writer that changes `p50Ms` MUST remove
-`requests`, `p50LowMs` and `p50HighMs`**, because they no longer describe it. When the p50 of a
-reader is inside the interval, its difference from `p50Ms` is not evidence of an error.
+The three keys describe the requests behind `latencyP50Ms`. **A writer that changes
+`latencyP50Ms` MUST remove `requestCount`, `latencyP50LowMs` and `latencyP50HighMs`**, because
+they then do not describe it. When the p50 of a reader is inside the interval, its difference
+from `latencyP50Ms` is not evidence of an error.
 
 ### 5.4 `edges`
 
@@ -458,29 +466,33 @@ Keyed by edge id. Each value:
 
 | Key              | Type                                                 | Req | Since |
 | ---------------- | ---------------------------------------------------- | --- | ----- |
-| `from`           | `{ node: string, port?: string }`                    | ✓   | @1    |
-| `to`             | `{ node: string, port?: string }`                    | ✓   | @1    |
+| `from`           | `{ nodeId: string, port?: string }`                  | ✓   | @1    |
+| `to`             | `{ nodeId: string, port?: string }`                  | ✓   | @1    |
 | `mode`           | `sync` \| `async`                                    | ✓   | @1    |
 | `awaited`        | boolean                                              |     | @1    |
-| `carries`        | array of segment ids                                 |     | @1    |
-| `fanout`         | per-segment number, §5.8                             | ✓   | @1    |
-| `share`          | per-segment number, §5.8                             |     | @1    |
-| `networkMs`      | number ≥ 0                                           |     | @3    |
-| `timeoutMs`      | per-segment number, §5.8                             |     | @1    |
-| `retry`          | per-segment retry policy, §5.8 / §5.9                |     | @1    |
+| `carries`        | array of request class ids                           |     | @1    |
+| `fanout`         | number for each request class, §5.8                  | ✓   | @1    |
+| `trafficShare`   | number for each request class, §5.8                  |     | @1    |
+| `networkMs`      | number ≥ 0                                           |     | @1    |
+| `timeoutMs`      | number for each request class, §5.8                  |     | @1    |
+| `retry`          | retry policy for each request class, §5.8 / §5.9     |     | @1    |
 | `circuitBreaker` | mapping, §5.10                                       |     | @1    |
-| `fallback`       | `none` \| `stale_cache` \| `default_value` \| `shed` |     | @1    |
+| `fallback`       | `none` \| `stale-cache` \| `default-value` \| `fail` |     | @1    |
 | `label`          | string                                               |     | @1    |
 | `provenance`     | mapping, §5.5                                        |     | @1    |
 
-`from.node` and `to.node` name node ids. An edge naming a node that does not exist parses
-and is an integrity problem, not a parse failure — this is precisely the case plain text
-merge can produce and only a checker can catch.
+`from.nodeId` and `to.nodeId` name node ids. An edge that names a node that does not exist
+parses, and it is an integrity problem, not a parse failure. A plain text merge can make
+exactly this case, and only a checker can find it.
 
-`carries` omitted means every segment. `share` absent means 1, not an even split.
+`carries` omitted means every request class. `trafficShare` absent means 1, not an even
+split.
+
+`fail` makes the caller fail the request, with no wait for the final attempt.
+The word "shed" names only what a node does above its shed threshold.
 
 `networkMs` is what crossing the link costs a caller before the far end has done anything,
-and it is **the one numeric field on an edge that is not per-segment**. That is a claim
+and it is **the one numeric field on an edge that is not per request class**. That is a claim
 rather than an omission: propagation delay is a property of the link, and reads and writes
 to the same replica in the same region pay the same round trip. Absent means zero, which is
 the honest default for one rack and is the absence of a claim rather than a claim that the
@@ -498,9 +510,9 @@ Keyed by the name of the field that it describes. Each value is
 | ---------- | -------------------------------------------------------------------------- | ----- |
 | `measured` | Somebody observed the value from outside.                                  | @1    |
 | `derived`  | A tool computed the value from an observation.                             | @1    |
-| `assumed`  | An import chose the value, because its input does not state one (ADR-040). | @6    |
+| `assumed`  | An import chose the value, because its input does not state one (ADR-040). | @1    |
 
-A key names a setting in `params`, or one of these fields: `component` and `replicas` on a
+A key names a setting in `params`, or one of these fields: `componentId` and `replicas` on a
 node, and `from`, `to`, `mode` and `fanout` on an edge. On `workload` (§7) the key is `rps`.
 A key that names no field parses, and a reader ignores it.
 
@@ -521,12 +533,16 @@ Keyed by group id. Each value:
 | ---------- | -------------------------- | --- | ----- |
 | `label`    | string                     | ✓   | @1    |
 | `tags`     | array of strings           | ✓   | @1    |
-| `children` | array of node or group ids | ✓   | @1    |
-| `parent`   | string                     |     | @1    |
+| `childIds` | array of node or group ids | ✓   | @1    |
+| `parentId` | string                     |     | @1    |
+| `owners`   | array of strings           |     | @1    |
 
-`tags` and `children` keep their authored order (§4.3). `tags` is an open set; the
-suggested values are `deployment`, `trust_zone`, `ownership`, `logical`, and a reader MUST
-accept any string.
+`tags` and `childIds` keep their authored order (§4.3). `tags` is an open set. The suggested
+values are `deployment`, `trust-zone` and `logical`, and a reader MUST accept any string.
+
+**`owners` names the teams that own the group**, as it does on a node (§5.3). A node that has
+no `owners` of its own takes the `owners` of the NEAREST enclosing group that names some. No
+reader gives the tag `ownership` a meaning.
 
 ### 5.7 The design fixes no registry version
 
@@ -538,48 +554,48 @@ file. `npx kzkt@1.4.0 check` is reproducible. A design fixing its own registry w
 designs going stale in place, and every file in the repository needing an edit to adopt an
 improved default — which is what invariant 3 exists to prevent.
 
-### 5.8 Per-segment values
+### 5.8 Values for each request class
 
-A value that may vary by traffic segment is either the bare value, or a mapping:
+A value that can change from one request class to another is the bare value, or a mapping:
 
 ```yaml
-fanout: 1 # uniform
-fanout: # per segment
-  bySegment:
+fanout: 1 # the same for each request class
+fanout: # one value for each request class
+  byRequestClass:
     read: 1
     write: 150
-  default: 1 # optional; used for segments not named
+  default: 1 # optional; for each request class that the mapping does not name
 ```
 
-A writer SHOULD emit the bare form when the value is uniform. A reader MUST accept both.
-Segment ids are an open set declared under `workload` (§7.1); a `bySegment` key naming a
-segment no workload declares parses, and is a checker's problem.
+A writer SHOULD emit the bare form when the value is the same for each request class. A
+reader MUST accept both. Request class ids are an open set, and `workload` declares them
+(§7.1). A `byRequestClass` key that names a request class that no workload declares parses.
+The checker reports it.
 
 ### 5.9 `retry`
 
-The per-segment value of `retry` is:
+The value of `retry` for one request class is:
 
-| Key        | Type                               | Req |
-| ---------- | ---------------------------------- | --- |
-| `attempts` | number                             | ✓   |
-| `backoff`  | `none` \| `fixed` \| `exponential` |     |
-| `jitter`   | boolean                            |     |
-| `budget`   | number — fraction of base load     |     |
+| Key           | Type                               | Req |
+| ------------- | ---------------------------------- | --- |
+| `attempts`    | number                             | ✓   |
+| `backoff`     | `none` \| `fixed` \| `exponential` |     |
+| `jitter`      | boolean                            |     |
+| `budgetShare` | number — share of the base load    |     |
 
 ### 5.10 `circuitBreaker`
 
-| Key              | Type           | Req     |
-| ---------------- | -------------- | ------- |
-| `errorThreshold` | number         | to `@6` |
-| `openMs`         | number         | to `@6` |
-| `halfOpenProbes` | number         |         |
-| `openFraction`   | number, 0 to 1 |         |
+| Key                  | Type            | Req |
+| -------------------- | --------------- | --- |
+| `errorRateThreshold` | number, a share |     |
+| `openMs`             | number          |     |
+| `halfOpenProbes`     | number          |     |
+| `openShare`          | number, 0 to 1  |     |
 
-Through `@6`, a breaker must state `errorThreshold` and `openMs`. From `@7`, each is optional, and
-a breaker that leaves out either one takes `@7` (§8.2). So the inspector can add a breaker with its
-open share only. A user who states that share states no timing.
+Each key is optional. So the inspector can add a breaker with its open share only. A user who
+states that share states no timing.
 
-`openFraction` is the only one of the four the solver reads. The other three describe
+`openShare` is the only one of the four the solver reads. The other three describe
 timing, and a closed-form steady state with no clock (invariant 1) cannot answer a question
 about a moment. They are carried because they are true of the system being described.
 
@@ -630,11 +646,11 @@ every design written before this key existed.
 A reader SHOULD keep such an entry and write it back unchanged, so that a save does not change
 what nobody changed. A formatter SHOULD remove it, and `kzkt fmt` does.
 
-| Key    | Type                    | Req | Meaning                                  |
-| ------ | ----------------------- | --- | ---------------------------------------- |
-| `from` | `{ side, slot }`, below |     | Which side of the source the edge leaves |
-| `to`   | `{ side, slot }`, below |     | Which side of the target it arrives at   |
-| `via`  | sequence of `{ x, y }`  |     | Points the drawn path MUST pass through  |
+| Key         | Type                    | Req | Meaning                                  |
+| ----------- | ----------------------- | --- | ---------------------------------------- |
+| `from`      | `{ side, slot }`, below |     | Which side of the source the edge leaves |
+| `to`        | `{ side, slot }`, below |     | Which side of the target it arrives at   |
+| `waypoints` | sequence of `{ x, y }`  |     | Points the drawn path MUST pass through  |
 
 `side` is one of `top`, `right`, `bottom`, `left`.
 
@@ -655,20 +671,21 @@ end of the row clamps to the last port rather than being refused.
 so there is no way to write one without the other. A slot on a side the generator chose
 would be an index into a list that does not exist yet.
 
-**Added within `@2` like `routes` itself**, on the same reasoning §4.6 records: a droppable
-sidecar gaining a key is not a semantic change. An older reader parses `{ side, slot }` as
-`{ side }` — it keeps the pin it understands and loses the one it does not, which is the
-right degradation, and §4.6 says it SHOULD report the dropped key.
+**`slot` is a key that a droppable sidecar gained**, as `routes` itself is one. §4.6 records
+the reasoning: a droppable sidecar that gains a key is not a semantic change, so the version
+does not bump. A reader that does not know `slot` parses `{ side, slot }` as `{ side }`. It
+keeps the pin it understands and loses the one it does not, which is the right degradation.
+§4.6 says that such a reader SHOULD report the dropped key.
 
 **Its own key rather than entries under `layout`.** `layout` means "where a node is" and is
 keyed by node id; both id spaces come from one generator and nothing enforces that they
 never collide. One record meaning two things is a bug that only appears once.
 
 **Every part is optional, and absent means generated.** No `from` and the side is chosen
-from where the other node sits; no `via` and the path is computed. A route MAY therefore be
+from where the other node sits; no `waypoints` and the path is computed. A route MAY therefore be
 an empty mapping, though a writer SHOULD omit the entry instead.
 
-**A writer MUST round `via` coordinates to integers**, for the reason `layout` rounds its
+**A writer MUST round `waypoints` coordinates to integers**, for the reason `layout` rounds its
 own (§6): a waypoint is a pixel somebody dragged to, and sub-pixel precision only ever
 produces a diff nobody caused.
 
@@ -682,7 +699,7 @@ and a generator quietly moving it back is worse than a board that looks briefly 
 fixed side that produces a questionable shape is a rule's business, not the format's —
 invariant 7.
 
-**`via` survives a move.** An editor SHOULD keep the `via` of an edge when one endpoint moves.
+**`waypoints` survive a move.** An editor SHOULD keep the `waypoints` of an edge when one endpoint moves.
 When both endpoints move together by the same delta, an editor SHOULD move the points by that
 delta. When they move by different amounts, an editor SHOULD keep the points. The
 user clears the points, with a straighten or an arrange. A move MUST NOT clear them.
@@ -697,55 +714,53 @@ The load a design is asked to carry. Not part of the design (invariant 4) — a 
 to `solve()`, which is why it is a key you can delete and why a reader MUST hand it back
 separately rather than as a field of the design.
 
-| Key          | Type               | Req | Since |
-| ------------ | ------------------ | --- | ----- |
-| `rps`        | number             | ✓   | @2    |
-| `segments`   | id-keyed map, §7.1 | ✓   | @2    |
-| `profiles`   | id-keyed map, §7.2 |     | @2    |
-| `provenance` | mapping, §5.5      |     | @6    |
+| Key              | Type               | Req | Since |
+| ---------------- | ------------------ | --- | ----- |
+| `rps`            | number             | ✓   | @1    |
+| `requestClasses` | id-keyed map, §7.1 | ✓   | @1    |
+| `profiles`       | id-keyed map, §7.2 |     | @1    |
+| `provenance`     | mapping, §5.5      |     | @1    |
 
 `provenance` says what `rps` rests on. A manifest states no rate, so an import from manifests
 writes `assumed`. An import from traces counts the requests, so it writes `measured`. An
 engine MUST NOT read the mapping.
 
-It carried a `schema` line of its own through `@1`, when it was a file. It has none now:
-the file has one, and §8.3 no longer needs to say that two of them can differ.
+`rps` is the headline figure that a user sees. The traffic factor scales each request class
+that states a `share`. It does not change a request class that states `rps`.
 
-`rps` is the headline user-facing figure. A traffic factor scales share-based segments
-and leaves absolute ones alone.
+### 7.1 `requestClasses`
 
-### 7.1 `segments`
-
-Keyed by segment id. These ids are what `edges[].carries` and every `bySegment` mapping in
-the design refer to.
+Keyed by request class id. `edges[].carries` and each `byRequestClass` mapping in the design
+refer to these ids.
 
 | Key            | Type                                     | Req | Since |
 | -------------- | ---------------------------------------- | --- | ----- |
 | `label`        | string                                   | ✓   | @1    |
-| `source`       | node id where this segment enters        | ✓   | @1    |
-| `rate`         | `{ share: number }` or `{ rps: number }` | ✓   | @1    |
+| `entryNodeId`  | node id where this request class enters  | ✓   | @1    |
+| `traffic`      | `{ share: number }` or `{ rps: number }` | ✓   | @1    |
 | `kind`         | `read` \| `write`                        |     | @1    |
 | `payloadBytes` | number                                   |     | @1    |
 | `color`        | string                                   |     | @1    |
 
-`source` is any node, not only a front door: batch and analytics traffic enters at a worker
-or a scheduler. `kind` absent means `read` — every workload predates the field, and
-requiring it would invalidate files to state what they already mean.
+`entryNodeId` is any node. It is not always a front door: batch and analytics traffic
+enters at a worker or a scheduler. `kind` absent means `read`. To require `kind` makes files
+invalid, to state what they already mean.
 
 ### 7.2 `profiles`
 
 Keyed by profile id. Named presets a reader may offer.
 
-| Key        | Type                                         | Req |
-| ---------- | -------------------------------------------- | --- |
-| `label`    | string                                       | ✓   |
-| `rps`      | number                                       | ✓   |
-| `segments` | id-keyed map of partial segments, overriding |     |
+| Key              | Type                                                | Req |
+| ---------------- | --------------------------------------------------- | --- |
+| `label`          | string                                              | ✓   |
+| `rps`            | number                                              | ✓   |
+| `requestClasses` | id-keyed map of partial request classes, overriding |     |
 
-A profile's `segments` entries are **partial** — every key of §7.1 is optional, and the ones
-present override that segment for this profile. The segment id is the key, so an override
-always names what it overrides; a writer handed an override with no segment to attach it to
-MUST refuse rather than drop or invent one.
+The entries of a profile's `requestClasses` are **partial**. Each key of §7.1 is optional,
+and the keys that are present override that request class for this profile. The request
+class id is the key, so an override always names what it overrides. A writer that gets an
+override with no request class to attach it to MUST refuse it. It MUST NOT drop it or invent
+a request class.
 
 ---
 
@@ -757,11 +772,12 @@ MUST refuse rather than drop or invent one.
    Migrations are therefore routine and mostly trivial, rather than rare and dramatic.
 1. **A known older version migrates.** Migrations are a chain of pure functions shipped in
    the reader, and they never disappear. A reader that supports `@3` supports `@1` and `@2`
-   forever.
+   forever. The rule is for the versions of one line. §8.3 says what happens to the line
+   before `kzkt/design@1`.
 2. **An unknown newer version fails by name**, and MUST NOT reach schema validation:
 
-   > `infra/checkout/write-path.design.yaml` is `sdc/design@3`; this build understands up to
-   > `sdc/design@2`. Upgrade `kzkt`.
+   > `infra/checkout/write-path.design.yaml` is `kzkt/design@2`; this build understands up to
+   > `kzkt/design@1`. Upgrade `kzkt`.
 
    A mysterious validation failure on an unrecognised field is the failure mode this
    designs out, because the user will be someone whose colleague upgraded first.
@@ -776,13 +792,13 @@ The version in `schema` is a property of the **content**, not of the writer.
 
 A writer MUST emit the lowest version able to express what the document actually contains.
 `packages/kzkt/src/design/format/document.ts` implements this.
-The hosted app, always latest, writing `sdc/design@3` into a repository whose CI is fixed
+The hosted app, always latest, writing `kzkt/design@3` into a repository whose CI is fixed
 to `kzkt@1` would make our release their outage, on a file our own app produced. So it
 does not.
 
-Adding a field at `@3` does not touch a design that does not use it: that design still says
-`@1`, and a fixed `kzkt@1` reads it correctly, forever. A build refuses exactly the
-documents that genuinely use something it cannot understand.
+A field that a later version adds does not touch a design that does not use it. That design
+keeps the version that it had, and a fixed `kzkt@1` reads it correctly, forever. A build
+refuses exactly the documents that genuinely use something it cannot understand.
 
 Two consequences:
 
@@ -792,51 +808,50 @@ Two consequences:
 - **A declared version can go down**, when someone removes the last use of a newer feature.
   This reads oddly in a diff and is correct.
 
-`@2` merged three documents into one, which no design can decline to use, so `@2` is the
-floor: a document declares it unless something in it needs more. Four things ask for more:
-`networkMs` on an edge takes `@3` (§5.4), either half of the service-time pair takes `@4`
-(§5.3), and `autoscale` on a node takes `@5` (§5.3.1). So a design that prices no links,
-states no service time and declares no policy still writes `@2`, and a build fixed before
-any of those versions reads it.
+Today every document is `@1`, so a writer tests no clause. Each later version adds one
+clause, and the clause is the same sentence as the `Since` entry of the field. A writer
+tests the clauses HIGHEST first. It does not ask a document that needs `@3` whether the
+document also needs `@2`.
 
-The fourth is `@6`, and it has three clauses. A document takes `@6` when a node holds
-`observed` (§5.3.2), when a `provenance` entry has the source `assumed` (§5.5), or when
-`workload` holds a `provenance` (§7). A `measured` or a `derived` entry on a node or an edge
-does not raise the version.
+### 8.3 One line of versions, from `kzkt/design@1`
 
-The fifth is `@7`. A document takes `@7` when a circuit breaker leaves out `errorThreshold` or
-`openMs` (§5.10). Before `@7` both were required, and the solver reads neither.
+A design is one file, so it has one `schema` line and one chain of versions. The line of
+versions starts at `kzkt/design@1`.
 
-Clauses are tested HIGHEST first — a document that needs `@7` is not asked whether it also
-needs `@6`.
+The line before it ran from `sdc/design@1` to `sdc/design@7`, and its `schema` line starts
+`sdc/`. The prefix changed one time, and the version number started again at 1.
 
-**This section stopped being advice and became code at `@3`**, which is worth recording
-because the rule is easy to honour by accident while there is only one version. The writer
-asks what the document contains and picks the lowest line that can express it; each new
-version adds one clause, and the clause is the same sentence as the field's `Since` entry.
+Until the old reader is removed, `kzkt fmt` converts an `sdc/design@2`–`@7` file to `kzkt/design@1`.
 
-### 8.3 There is one version, because there is one file
+A reader reads `kzkt/design@1` directly. It converts `sdc/design@2` to `sdc/design@7` on
+read, and §8.5 says what the conversion does. A reader MUST refuse any other `sdc/design`
+line, and the refusal MUST say what the file needs.
 
-Through `@1` the three files each carried their own `schema` line and their own chain, and
-a `sdc/design@2` beside a `sdc/workload@1` was ordinary. There is one document now, so
-there is one version, one chain and one line.
+**`sdc/design@1` is the one version that no conversion can carry, and the reason is a limit
+of the mechanism.** A conversion transforms one parsed value. `sdc/design@1` was three
+FILES, and a transform of the design document cannot fold in two files that it does not
+receive. A reader MUST refuse an `sdc/design@1` file. It MUST NOT accept the file as a later
+version with its layout and workload gone. The refusal is:
 
-**`@1` is the one version this chain cannot carry forward, and the reason is a limit of
-the mechanism rather than a decision.** A migration transforms one parsed value. `@1` was
-three FILES, and no transform of the design document can fold in two files it was never
-handed — so there is no `@1 → @2` step, and a reader MUST refuse an `@1` file rather than
-accept it as a `@2` with its layout and workload silently gone. That refusal MUST say what
-the file needs:
+> this file is `sdc/design@1`. `sdc/design@1` was three files — `design.yaml`, `layout.yaml`
+> and `workload.yaml`. Move the layout under `layout:` and the workload under `workload:`,
+> drop both `schema:` lines, and declare `sdc/design@2`.
 
-> this file is `sdc/design@1`; this build reads `sdc/design@2` and newer. `@1` was three
-> files — `design.yaml`, `layout.yaml` and `workload.yaml`. `@2` is one: move the layout
-> under `layout:` and the workload under `workload:`, dropping both `schema:` lines.
+A file that declares a line of the old prefix past `@7` gets this refusal:
 
-This is the only version that will ever be treated this way for a reason that was true
-once: `@1` had no users outside the repository that defined it. A future version that
-changes the file layout again owes its users a tool, not a message.
+> this file is `sdc/design@8`; this build reads `kzkt/design@1`, and converts `sdc/design@2` to `@7`
 
-### 8.4 A migrated document loses its positions, and says so
+The product owner decided that no build converts `sdc/design@1`, because that version had no
+users outside this project. A future version that changes the file layout again owes its
+users a tool, not a message.
+
+**A build from before `kzkt/design@1` does not see a `kzkt/` file.** Its discovery (§2)
+skips the file in silence. So `kzkt check` from a build at 0.2.0 or older finds no design and
+passes. A direct parse of the file fails with "`kzkt/design@1` is not a schema identifier". A
+build that refuses an empty run reports an error instead. The product owner took this
+exception when the format had no users outside this project.
+
+### 8.4 A migrated document loses its source positions, and says so
 
 A reader SHOULD retain a source position — line and column — for every value it parses, so
 that a finding can point at `write-path.design.yaml:47` rather than at the file.
@@ -847,6 +862,9 @@ migrated file at file level with one note saying so and naming the fix. A line n
 is sometimes wrong is worse than none: a user who follows one to the wrong field stops
 trusting all of them and has no way to tell which kind they are looking at.
 
+**A conversion from `sdc/` is a migration for this section.** A converted file always counts
+as migrated, so it loses its positions, and `kzkt check` annotates it at file level.
+
 **A step that moves nothing is not a migration**, and a reader MUST NOT drop positions for
 one. §8.1 rule 0 bumps the schema for every addition, and most additions are an optional
 field — so the ordinary step is identity, and an older file still describes itself exactly.
@@ -856,28 +874,111 @@ is protecting. It follows that such a file also reports no `migratedFrom`: there
 to tell the user about, and under §8.2 the file is right to keep declaring what it
 declares.
 
-A reader that migrates and then writes the document back MUST record it in `meta` (§5.2):
+A formatter that migrates or converts a file and writes it back MUST record it in `meta`
+(§5.2):
 
 ```yaml
 meta:
   writtenBy: kzkt@1.4.0
-  migratedFrom: sdc/design@1
+  migratedFrom: sdc/design@5
 ```
 
-`@1 → @2` is the first migration this format has ever shipped, which is the reason the
-version was bumped rather than redefined: the chain existed from `@1` and had never
-carried a real step. `docs/roadmaps/31.5-one-file.md`.
+`kzkt fmt` stamps `writtenBy` and `migratedFrom`. The app's save does not, because §5.2
+calls a load, an edit and a save a fresh write.
 
-`@4 → @5` adds an optional field and is identity, like `@2 → @3`. `@5 → @6` adds two optional
-mappings and one value of an enumeration, and it is identity too. Three of the five steps in
-this chain move nothing, which is the ordinary case rather than a curiosity: rule 0 bumps
-the schema for every addition, and most additions are an optional field.
+**A step that writes a value that the file did not state MUST name that value in its
+report.** The conversion from `sdc/` is the first such step (§8.5). The tag `ownership` said
+that a group was a team, and it did not say which team. The report names each group that the
+step filled, so that the user can correct the owner.
 
-`@3 → @4` is the first step in the chain that actually transforms a document — `@2 → @3`
-added an optional field and is identity — and it is the one that made the paragraph above
-worth writing precisely. It renames a param key, so it moves a document that named it and
-returns its argument for every document that did not, and the two get different answers from
-this section: one loses its positions and reports `migratedFrom`, the other keeps both.
+### 8.5 What the conversion from `sdc/` changes
+
+The conversion reads a file of `sdc/design@2` to `sdc/design@7` as a `kzkt/design@1`
+document. It does three things, in this order:
+
+1. For a file at `sdc/design@3` or lower, it renames the param key `serviceTimeMs` to
+   `serviceTimeP50Ms`, in `params` and in `provenance`.
+2. It renames the keys and the values in the tables below. The meaning of each value does
+   not change.
+3. It moves the group tag `ownership` into `owners`.
+
+The conversion declares the result as `kzkt/design@1`.
+
+| Where                                          | `sdc/design@2` to `@7`  | `kzkt/design@1`                       |
+| ---------------------------------------------- | ----------------------- | ------------------------------------- |
+| `nodes.<id>`, and its `provenance`             | `component`             | `componentId`                         |
+| `nodes.<id>.params`, and its `provenance`      | `rpsPerReplica`         | `replicaCapacityRps`                  |
+| `nodes.<id>.params`, and its `provenance`      | `queueDepth`            | `queueCapacity`                       |
+| `nodes.<id>.params`, and its `provenance`      | `shardCount`            | `shards`                              |
+| `nodes.<id>.observed`                          | `p50Ms`                 | `latencyP50Ms`                        |
+| `nodes.<id>.observed`                          | `p50LowMs`, `p50HighMs` | `latencyP50LowMs`, `latencyP50HighMs` |
+| `nodes.<id>.observed`                          | `p99Ms`                 | `latencyP99Ms`                        |
+| `nodes.<id>.observed`                          | `requests`              | `requestCount`                        |
+| `edges.<id>.from`, `edges.<id>.to`             | `node`                  | `nodeId`                              |
+| `edges.<id>`                                   | `share`                 | `trafficShare`                        |
+| `fanout`, `trafficShare`, `timeoutMs`, `retry` | `bySegment`             | `byRequestClass`                      |
+| `edges.<id>.retry`                             | `budget`                | `budgetShare`                         |
+| `edges.<id>.circuitBreaker`                    | `errorThreshold`        | `errorRateThreshold`                  |
+| `edges.<id>.circuitBreaker`                    | `openFraction`          | `openShare`                           |
+| `edges.<id>.fallback`, a value                 | `stale_cache`           | `stale-cache`                         |
+| `edges.<id>.fallback`, a value                 | `default_value`         | `default-value`                       |
+| `edges.<id>.fallback`, a value                 | `shed`                  | `fail`                                |
+| `groups.<id>`                                  | `children`              | `childIds`                            |
+| `groups.<id>`                                  | `parent`                | `parentId`                            |
+| `groups.<id>.tags`, a value                    | `trust_zone`            | `trust-zone`                          |
+| `groups.<id>.tags`, a value                    | `ownership`             | moved into `owners`                   |
+| `workload`, and each profile                   | `segments`              | `requestClasses`                      |
+| each request class, and each override          | `source`                | `entryNodeId`                         |
+| each request class, and each override          | `rate`                  | `traffic`                             |
+| `routes.<id>`                                  | `via`                   | `waypoints`                           |
+| `params.strategy` of a `storage.nosql` node    | `round_robin`           | `round-robin`                         |
+
+The conversion also maps each component id to the name of its file:
+
+| `sdc/design@2` to `@7` | `kzkt/design@1`   |
+| ---------------------- | ----------------- |
+| `net.api_gateway`      | `api-gateway`     |
+| `compute.app_server`   | `app-server`      |
+| `cache.redis`          | `cache`           |
+| `cache.cdn`            | `cdn`             |
+| `traffic.client`       | `client`          |
+| `storage.archive`      | `cold-storage`    |
+| `stream.log`           | `event-stream`    |
+| `storage.keyvalue`     | `keyvalue-store`  |
+| `net.load_balancer`    | `load-balancer`   |
+| `storage.nosql`        | `nosql-store`     |
+| `storage.object`       | `object-store`    |
+| `stream.topic`         | `pubsub-topic`    |
+| `queue.broker`         | `queue`           |
+| `compute.realtime`     | `realtime-server` |
+| `storage.search`       | `search-index`    |
+| `net.sidecar`          | `sidecar`         |
+| `storage.sql`          | `sql-store`       |
+| `storage.vector`       | `vector-store`    |
+| `compute.worker`       | `worker`          |
+
+A component id that is not in the table does not change. It stays an integrity problem.
+
+**The tag `ownership` moves into `owners`.** Each group that has the tag loses the tag and
+gets `owners: [<its label, trimmed>]`, or `[<its id>]` when the label is blank. Each group that
+the conversion filled gets one note:
+
+> Group "Payments" (g1) had the tag `ownership`. Its owners are now "Payments". Change them
+> in the inspector if that is not the team.
+
+A group of the old line that states `owners` loses it, because the old line does not know the
+key (§4.6). The tag then decides alone.
+
+**The old key wins.** A file of the old line that already holds a key of `kzkt/design@1`
+loses that key, because the old line did not define it (§4.6). The conversion drops it before
+it renames the old key.
+
+**`kzkt fmt` converts a file and writes it back.** It writes the file as `kzkt/design@1`, and
+it stamps `meta.writtenBy: kzkt@<version>` and `meta.migratedFrom: <the old schema line>`
+(§8.4). It reports `Rewrote:` with the files that it changed. Each path has `(from
+sdc/design@N)` after it, and the notes of that file follow under the path. It lists the files
+that it refused under `Refused:`, with the reason of each, and it exits with 1 when it
+refused a file.
 
 ---
 
@@ -919,9 +1020,9 @@ built there against the case that requires it.
 
 - That a design is _correct_. Text merge can produce an edge pointing at a node the other
   branch deleted. Parsing is not checking; `findIntegrityProblems` and the solver are.
-- That `component` names something the registry has.
-- That `bySegment` keys name segments the workload declares.
-- That a `carries` entry names a declared segment.
+- That `componentId` names something the registry has.
+- That `byRequestClass` keys name request classes that the workload declares.
+- That a `carries` entry names a declared request class.
 - That every node has a layout entry, or that a file has a `layout` key at all.
 - That key order, comments, or the absence of dropped unknown keys survive a write.
 
@@ -929,16 +1030,15 @@ built there against the case that requires it.
 
 ## 11. The compatibility promise
 
-- A file valid at `sdc/design@N`, for N ≥ 2, will be readable by every future build,
-  forever, through the migration chain. **The promise begins at `@2`** — `@1` is not
-  readable, for the reason and with the remedy in §8.3, and that exception was taken while
-  the format had no users outside this repository.
+- A file valid at `kzkt/design@N` will be readable by every future build, forever, through
+  the migration chain. **The promise begins at `kzkt/design@1`.** It does not reach the
+  `sdc/` line before it (§8.3).
 - A field, once shipped in a released version, is never repurposed. It may be deprecated
   and ignored; its meaning does not change.
 - Removing a field is a migration, and the migration is shipped before the removal.
 - The `Since` table is append-only.
-- This document changes only by adding a version. A rule stated here for `@1` describes
-  `@1` for as long as `@1` exists.
+- This document changes only by adding a version. A rule stated here for `kzkt/design@1`
+  describes `kzkt/design@1` for as long as it exists.
 
 ---
 

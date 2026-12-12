@@ -52,7 +52,7 @@ export const Default: Story = {
 export const CustomTags: Story = {
   args: {
     group: group({
-      tags: ["deployment", "ownership", "payments-team"],
+      tags: ["deployment", "logical", "payments-team"],
       childIds: [NODE.orders, NODE.records],
     }),
   },

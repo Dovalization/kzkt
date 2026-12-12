@@ -513,8 +513,20 @@ const CASES: RuleCase[] = [
           [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
         ),
         groups: [
-          { id: "team-checkout", label: "Checkout", tags: ["ownership"], childIds: ["api"] },
-          { id: "team-payments", label: "Payments", tags: ["ownership"], childIds: ["db"] },
+          {
+            id: "team-checkout",
+            label: "Checkout",
+            tags: [],
+            owners: ["Checkout"],
+            childIds: ["api"],
+          },
+          {
+            id: "team-payments",
+            label: "Payments",
+            tags: [],
+            owners: ["Payments"],
+            childIds: ["db"],
+          },
         ],
       },
       trafficFactor: 0,
@@ -526,7 +538,13 @@ const CASES: RuleCase[] = [
           [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
         ),
         groups: [
-          { id: "team-payments", label: "Payments", tags: ["ownership"], childIds: ["api", "db"] },
+          {
+            id: "team-payments",
+            label: "Payments",
+            tags: [],
+            owners: ["Payments"],
+            childIds: ["api", "db"],
+          },
         ],
       },
       trafficFactor: 0,
@@ -1052,7 +1070,15 @@ describe("what the rules deliberately do not say", () => {
     // tagged `ownership` says who is on the hook, not what fails together.
     const ownershipGroup: Design = {
       ...design([CLIENT, store(3)], [edge("client-db", "client", "db")]),
-      groups: [{ id: "team-payments", label: "Payments", tags: ["ownership"], childIds: ["db"] }],
+      groups: [
+        {
+          id: "team-payments",
+          label: "Payments",
+          tags: [],
+          owners: ["Payments"],
+          childIds: ["db"],
+        },
+      ],
     };
 
     expect(firedOn(ownershipGroup, 0)).not.toContain("spof.replicas-share-deployment");
@@ -1065,7 +1091,13 @@ describe("what the rules deliberately do not say", () => {
         [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
       ),
       groups: [
-        { id: "team-payments", label: "Payments", tags: ["ownership"], childIds: ["api", "db"] },
+        {
+          id: "team-payments",
+          label: "Payments",
+          tags: [],
+          owners: ["Payments"],
+          childIds: ["api", "db"],
+        },
       ],
     };
 
@@ -1091,8 +1123,20 @@ describe("what the rules deliberately do not say", () => {
     const intoService: Design = {
       ...design([CLIENT, api(1)], [edge("client-api", "client", "api")]),
       groups: [
-        { id: "team-checkout", label: "Checkout", tags: ["ownership"], childIds: ["client"] },
-        { id: "team-payments", label: "Payments", tags: ["ownership"], childIds: ["api"] },
+        {
+          id: "team-checkout",
+          label: "Checkout",
+          tags: [],
+          owners: ["Checkout"],
+          childIds: ["client"],
+        },
+        {
+          id: "team-payments",
+          label: "Payments",
+          tags: [],
+          owners: ["Payments"],
+          childIds: ["api"],
+        },
       ],
     };
 

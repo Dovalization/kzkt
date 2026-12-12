@@ -1,10 +1,5 @@
 import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
-import {
-  readSdcNames,
-  SDC_RENAMES,
-  writeSdcNames,
-  writeSdcPath,
-} from "kzkt/design/format/sdc-renames";
+import { readSdcNames, SDC_RENAMES, writeSdcPath } from "kzkt/design/format/sdc-renames";
 import { parseDesignText, toDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { readdirSync, readFileSync } from "node:fs";
@@ -102,38 +97,6 @@ describe("the read side", () => {
   });
 });
 
-describe("the write side", () => {
-  it("undoes the read side for keys and for values", () => {
-    const rows = [...KEY_ROWS, ...VALUE_ROW];
-    const file = {
-      nodes: { api: { id: "api", component: "net.api", params: { rpsPerReplica: 5 } } },
-      edges: { e: { fallback: { kind: "shed" } } },
-      groups: { g: { tags: ["trust_zone"] } },
-    };
-
-    expect(writeSdcNames(readSdcNames(file, rows), rows)).toEqual(file);
-  });
-
-  it("undoes rows in reverse order, so a row's `where` can use the names above it", () => {
-    const rows: readonly SdcRenameRow[] = [
-      { where: ["nodes", "*"], from: "provenance", to: "sources" },
-      { where: ["nodes", "*", "sources"], from: "rps", to: "rate" },
-    ];
-    const file = { nodes: { api: { provenance: { rps: 1 } } } };
-
-    const model = readSdcNames(file, rows);
-
-    expect(model).toEqual({ nodes: { api: { sources: { rate: 1 } } } });
-    expect(writeSdcNames(model, rows)).toEqual(file);
-  });
-
-  it("leaves a value that the row does not name as it is", () => {
-    const model = { edges: { e: { fallback: { kind: "stale-cache" } } } };
-
-    expect(writeSdcNames(model, VALUE_ROW)).toEqual(model);
-  });
-});
-
 describe("the rows of the shipped table", () => {
   const FILE = [
     "schema: sdc/design@7",
@@ -159,13 +122,13 @@ describe("the rows of the shipped table", () => {
     expect(document.nodes["api"]).not.toHaveProperty("component");
   });
 
-  it("writes the file's key back, in the place it was", () => {
+  it("writes the new key, in the place the old one was", () => {
     const { document } = parseDesignText(FILE);
     const written = toDesignText(toDesignDocument(fromDesignDocument(document), undefined));
 
-    expect(written).toContain("    component: compute.app_server\n    replicas: 1\n");
-    expect(written).toContain("      component:\n        source: assumed\n");
-    expect(written).not.toContain("componentId");
+    expect(written).toContain("    componentId: app-server\n    replicas: 1\n");
+    expect(written).toContain("      componentId:\n        source: assumed\n");
+    expect(written).not.toContain("component:");
   });
 
   it("keeps the file's value when the file holds the model's key too", () => {
@@ -204,7 +167,6 @@ describe("the capacity key of a node", () => {
         },
       },
     });
-    expect(writeSdcNames(model)).toEqual(file);
   });
 
   it("keeps the order of the params, so the file keeps its bytes", () => {
@@ -236,7 +198,6 @@ describe("the queue key of a node", () => {
         },
       },
     });
-    expect(writeSdcNames(model)).toEqual(file);
   });
 });
 
@@ -252,7 +213,6 @@ describe("the shard key of a node", () => {
     expect(model).toEqual({
       nodes: { db: { params: { shards: 8 }, provenance: { shards: { source: "stated" } } } },
     });
-    expect(writeSdcNames(model)).toEqual(file);
   });
 });
 
@@ -281,7 +241,6 @@ describe("the observed figures of a node", () => {
         },
       },
     });
-    expect(writeSdcNames(model)).toEqual(file);
   });
 });
 
@@ -295,7 +254,6 @@ describe("the ends of an edge", () => {
     expect(model).toEqual({
       edges: { e1: { from: { nodeId: "web", port: "out" }, to: { nodeId: "db" } } },
     });
-    expect(writeSdcNames(model)).toEqual(file);
   });
 });
 
@@ -311,7 +269,6 @@ describe("the traffic share of an edge", () => {
       edges: { e1: { trafficShare: { default: 0.4 } } },
       workload: { requestClasses: { read: { traffic: { share: 0.5 } } } },
     });
-    expect(writeSdcNames(model)).toEqual(file);
   });
 });
 
@@ -331,7 +288,6 @@ describe("the per-class values of an edge", () => {
         e1: { fanout: renamed, trafficShare: renamed, timeoutMs: renamed, retry: renamed },
       },
     });
-    expect(writeSdcNames(model)).toEqual(file);
   });
 
   it("leaves a plain number alone", () => {
@@ -367,7 +323,6 @@ describe("the retry budget of an edge", () => {
         },
       },
     });
-    expect(writeSdcNames(model)).toEqual(file);
   });
 });
 
@@ -379,7 +334,6 @@ describe("the circuit breaker of an edge", () => {
     expect(model).toEqual({
       edges: { e1: { circuitBreaker: { errorRateThreshold: 0.5, openShare: 0.2 } } },
     });
-    expect(writeSdcNames(model)).toEqual(file);
   });
 });
 
@@ -391,7 +345,6 @@ describe("the members of a group", () => {
     expect(model).toEqual({
       groups: { g1: { label: "Edge", childIds: ["web", "api"], parentId: "g0" } },
     });
-    expect(writeSdcNames(model)).toEqual(file);
   });
 });
 
@@ -413,7 +366,6 @@ describe("the request classes of a workload", () => {
         profiles: { peak: { rps: 400, requestClasses: { read: { traffic: { share: 1 } } } } },
       },
     });
-    expect(writeSdcNames(model)).toEqual(file);
   });
 });
 
@@ -439,7 +391,6 @@ describe("the entry node of a request class", () => {
         provenance: { rps: { source: "stated" } },
       },
     });
-    expect(writeSdcNames(model)).toEqual(file);
   });
 });
 
@@ -461,7 +412,6 @@ describe("the traffic of a request class", () => {
         profiles: { peak: { rps: 40, requestClasses: { read: { traffic: { share: 0.5 } } } } },
       },
     });
-    expect(writeSdcNames(model)).toEqual(file);
   });
 });
 
@@ -473,7 +423,6 @@ describe("the waypoints of a route", () => {
     expect(model).toEqual({
       routes: { e1: { from: { side: "left" }, waypoints: [{ x: 1, y: 2 }] } },
     });
-    expect(writeSdcNames(model)).toEqual(file);
   });
 });
 
@@ -497,7 +446,6 @@ describe("the fallback of an edge", () => {
         d: { fallback: "none" },
       },
     });
-    expect(writeSdcNames(model)).toEqual(file);
   });
 });
 
@@ -507,7 +455,6 @@ describe("the trust zone tag of a group", () => {
     const model = readSdcNames(file);
 
     expect(model).toEqual({ groups: { g: { tags: ["ownership", "trust-zone"] } } });
-    expect(writeSdcNames(model)).toEqual(file);
   });
 });
 
@@ -527,7 +474,6 @@ describe("the partitioning strategy of a nosql store", () => {
         other: { componentId: "load-balancer", params: { strategy: "round_robin" } },
       },
     });
-    expect(writeSdcNames(model)).toEqual(file);
   });
 });
 
@@ -545,14 +491,12 @@ describe("the ids of the components", () => {
     const model = readSdcNames(file);
 
     expect(model).toEqual({ nodes: { api: { componentId: "storage.future" } } });
-    expect(writeSdcNames(model)).toEqual(file);
   });
 
   it("reads an old id as the new one and writes it back", () => {
     const model = readSdcNames({ nodes: { api: { component: "cache.redis" } } });
 
     expect(model).toEqual({ nodes: { api: { componentId: "cache" } } });
-    expect(writeSdcNames(model)).toEqual({ nodes: { api: { component: "cache.redis" } } });
   });
 });
 

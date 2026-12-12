@@ -1,0 +1,124 @@
+schema: sdc/design@5
+title: "Every event, written twice"
+scenarioId: ingest.write-path
+nodes:
+  alerts:
+    component: compute.worker
+    label: Threshold alerts
+    replicas: 2
+    autoscale:
+      maxReplicas: 20
+  client:
+    component: traffic.client
+    label: Device fleet
+    replicas: 1
+  events:
+    component: storage.nosql
+    label: Event store
+    replicas: 1
+  firehose:
+    component: stream.log
+    label: Telemetry firehose
+    replicas: 2
+  gateway:
+    component: net.api_gateway
+    label: Device gateway
+    replicas: 2
+    autoscale:
+      maxReplicas: 16
+  ingest:
+    component: compute.app_server
+    label: Ingest API
+    replicas: 6
+    autoscale:
+      maxReplicas: 48
+  rollups:
+    component: compute.worker
+    label: Rollups
+    replicas: 2
+    autoscale:
+      maxReplicas: 20
+edges:
+  client-gateway:
+    from:
+      node: client
+    to:
+      node: gateway
+    mode: sync
+    fanout: 1
+  firehose-alerts:
+    from:
+      node: firehose
+    to:
+      node: alerts
+    mode: async
+    fanout: 0.01
+  firehose-rollups:
+    from:
+      node: firehose
+    to:
+      node: rollups
+    mode: async
+    fanout: 0.01
+  gateway-ingest:
+    from:
+      node: gateway
+    to:
+      node: ingest
+    mode: sync
+    fanout: 1
+  ingest-events:
+    from:
+      node: ingest
+    to:
+      node: events
+    mode: sync
+    carries:
+      - events
+    fanout: 1
+  ingest-firehose:
+    from:
+      node: ingest
+    to:
+      node: firehose
+    mode: async
+    carries:
+      - events
+    fanout: 1
+workload:
+  rps: 6000
+  segments:
+    events:
+      label: Events
+      source: client
+      rate:
+        share: 0.97
+      kind: write
+    status:
+      label: Status checks
+      source: client
+      rate:
+        share: 0.03
+      kind: read
+layout:
+  alerts:
+    x: 576
+    "y": 528
+  client:
+    x: -576
+    "y": 0
+  events:
+    x: 288
+    "y": 0
+  firehose:
+    x: 288
+    "y": 264
+  gateway:
+    x: -288
+    "y": 0
+  ingest:
+    x: 0
+    "y": 0
+  rollups:
+    x: 576
+    "y": 264

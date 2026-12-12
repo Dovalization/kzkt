@@ -61,7 +61,7 @@ const diff = (...argv: string[]) => run(["diff", join("..", "base"), ...argv], w
 const slowerLedger = (text: string) =>
   text.replace(
     "label: Order ledger\n    replicas: 2",
-    "label: Order ledger\n    params:\n      rpsPerReplica: 800\n    replicas: 2",
+    "label: Order ledger\n    params:\n      replicaCapacityRps: 800\n    replicas: 2",
   );
 
 describe("kzkt diff", () => {

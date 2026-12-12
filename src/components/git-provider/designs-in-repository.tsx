@@ -31,7 +31,7 @@ export function DesignsInRepository({ scan, repository }: DesignsInRepositoryPro
     return (
       <p className="py-6 text-sm leading-relaxed text-muted-foreground">
         No designs here. KZKT looks for a <code>.design.yaml</code> file that says{" "}
-        <code>schema: sdc/design@2</code> — anywhere in the tree, at any depth.
+        <code>schema: kzkt/design@1</code> — anywhere in the tree, at any depth.
         {!scan.complete && " This repository is large enough that the listing was cut short."}
       </p>
     );

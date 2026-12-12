@@ -1,37 +1,37 @@
-schema: sdc/design@2
+schema: kzkt/design@1
 title: The timeline that quietly stops being true
 scenarioId: timeline.fan-out
 nodes:
   api:
-    component: compute.app_server
+    componentId: app-server
     label: Timeline API
     replicas: 8
   client:
-    component: traffic.client
+    componentId: client
     label: Readers
     replicas: 1
   delivery:
-    component: compute.worker
+    componentId: worker
     label: Fan-out workers
     replicas: 48
   fanout:
-    component: queue.broker
+    componentId: queue
     label: Fan-out queue
     replicas: 2
   timelines:
-    component: cache.redis
+    componentId: cache
     label: Materialised timelines
     replicas: 2
   tweets:
-    component: storage.sql
+    componentId: sql-store
     label: Post store
     replicas: 2
 edges:
   api-fanout:
     from:
-      node: api
+      nodeId: api
     to:
-      node: fanout
+      nodeId: fanout
     mode: async
     carries:
       - post
@@ -39,9 +39,9 @@ edges:
     label: fan out to followers
   api-timelines:
     from:
-      node: api
+      nodeId: api
     to:
-      node: timelines
+      nodeId: timelines
     mode: sync
     carries:
       - read
@@ -49,9 +49,9 @@ edges:
     label: read the timeline
   api-tweets:
     from:
-      node: api
+      nodeId: api
     to:
-      node: tweets
+      nodeId: tweets
     mode: sync
     carries:
       - post
@@ -59,31 +59,31 @@ edges:
     label: store the post
   client-api:
     from:
-      node: client
+      nodeId: client
     to:
-      node: api
+      nodeId: api
     mode: sync
     fanout: 1
   fanout-delivery:
     from:
-      node: fanout
+      nodeId: fanout
     to:
-      node: delivery
+      nodeId: delivery
     mode: async
     fanout: 1
 workload:
   rps: 8000
-  segments:
+  requestClasses:
     post:
       label: Posts
-      source: client
-      rate:
+      entryNodeId: client
+      traffic:
         share: 0.01
       kind: write
     read:
       label: Timeline reads
-      source: client
-      rate:
+      entryNodeId: client
+      traffic:
         share: 0.99
       kind: read
 layout:

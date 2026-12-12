@@ -409,13 +409,13 @@ describe("importManifests marks each guess (A52, A53, ADR-040)", () => {
     expect(edgeBetween(design, "rabbit", "orders")).toBeUndefined();
   });
 
-  it("declares the format version that holds an assumed source", () => {
+  it("writes an assumed source in the one version of the format", () => {
     const { design } = importManifests(createIdFactory(), service("checkout"));
     const text = toDesignText(
       toDesignDocument(design, buildDefaultWorkload(design.nodes[0]?.id ?? "")),
     );
 
-    expect(text).toMatch(/^schema: sdc\/design@6$/m);
+    expect(text).toMatch(/^schema: kzkt\/design@1$/m);
     expect(text).toContain("source: assumed");
   });
 });

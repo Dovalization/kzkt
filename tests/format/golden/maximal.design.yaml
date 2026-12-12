@@ -1,4 +1,4 @@
-schema: sdc/design@6
+schema: kzkt/design@1
 meta:
   title: Maximal
   author: the corpus
@@ -10,10 +10,10 @@ title: Every field at once
 scenarioId: checkout.fan-out
 nodes:
   alpha:
-    component: traffic.client
+    componentId: client
     replicas: 1
   zeta:
-    component: compute.app_server
+    componentId: app-server
     label: API
     replicas: 3
     autoscale:
@@ -22,13 +22,13 @@ nodes:
     params:
       autoscale: true
       note: hot path
-      rpsPerReplica: 800
+      replicaCapacityRps: 800
       serviceTimeP50Ms: 40
       serviceTimeP99Ms: 120
     provenance:
-      component:
+      componentId:
         source: assumed
-      rpsPerReplica:
+      replicaCapacityRps:
         source: derived
       serviceTimeP50Ms:
         source: measured
@@ -36,21 +36,21 @@ nodes:
         source: measured
     observed:
       rps: 8.75
-      p50Ms: 12.5
-      p50LowMs: 11.8
-      p50HighMs: 13.4
-      p99Ms: 95.9
-      requests: 240
+      latencyP50Ms: 12.5
+      latencyP50LowMs: 11.8
+      latencyP50HighMs: 13.4
+      latencyP99Ms: 95.9
+      requestCount: 240
     owners:
       - payments
       - platform
 edges:
   e1:
     from:
-      node: alpha
+      nodeId: alpha
       port: requests
     to:
-      node: zeta
+      nodeId: zeta
       port: requests
     mode: async
     awaited: true
@@ -58,30 +58,30 @@ edges:
       - write
       - read
     fanout:
-      bySegment:
+      byRequestClass:
         read: 1
         write: 150
       default: 1
-    share: 0.5
+    trafficShare: 0.5
     networkMs: 12
     timeoutMs:
-      bySegment:
+      byRequestClass:
         read: 200
     retry:
-      bySegment:
+      byRequestClass:
         write:
           attempts: 2
           backoff: exponential
           jitter: true
-          budget: 0.1
+          budgetShare: 0.1
       default:
         attempts: 1
     circuitBreaker:
-      errorThreshold: 0.5
+      errorRateThreshold: 0.5
       openMs: 5000
       halfOpenProbes: 3
-      openFraction: 0.2
-    fallback: stale_cache
+      openShare: 0.2
+    fallback: stale-cache
     label: "checkout → api"
     provenance:
       fanout:
@@ -92,40 +92,41 @@ groups:
   g0:
     label: Edge
     tags: []
-    children:
+    childIds:
       - alpha
-    parent: g1
+    parentId: g1
   g1:
     label: Payments
     tags:
-      - ownership
-      - trust_zone
-    children:
+      - trust-zone
+    childIds:
       - zeta
+    owners:
+      - Payments
 workload:
   rps: 2000
-  segments:
+  requestClasses:
     read:
       label: Reads
-      source: alpha
-      rate:
+      entryNodeId: alpha
+      traffic:
         rps: 50
       kind: read
       payloadBytes: 2048
       color: "#0ff"
     write:
       label: Writes
-      source: alpha
-      rate:
+      entryNodeId: alpha
+      traffic:
         share: 0.2
       kind: write
   profiles:
     peak:
       label: Black Friday
       rps: 20000
-      segments:
+      requestClasses:
         write:
-          rate:
+          traffic:
             share: 0.4
   provenance:
     rps:
@@ -147,6 +148,6 @@ routes:
       slot: 1
     to:
       side: top
-    via:
+    waypoints:
       - x: 48
         "y": -24

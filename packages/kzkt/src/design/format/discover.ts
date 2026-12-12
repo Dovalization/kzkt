@@ -67,7 +67,9 @@ export interface DiscoveredDesign {
  * and a file that claims to be ours and then does not parse is a REPORTED
  * failure — the caller needs those two outcomes to stay separate.
  */
-const DESIGN_SCHEMA_LINE = /^[ \t]*schema:[ \t]*["']?sdc\/design@(?:0|[1-9][0-9]*)["']?[ \t]*$/m;
+// `sdc/design@N` too: an old file is ours, and its reader converts or refuses it by name (§2).
+const DESIGN_SCHEMA_LINE =
+  /^[ \t]*schema:[ \t]*["']?(?:kzkt|sdc)\/design@(?:0|[1-9][0-9]*)["']?[ \t]*$/m;
 
 export const claimsToBeADesign = (text: string): boolean => DESIGN_SCHEMA_LINE.test(text);
 

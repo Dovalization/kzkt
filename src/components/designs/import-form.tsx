@@ -149,7 +149,7 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
     name: "Design file",
     label: "Design file (YAML)",
     fileAccept: ".yaml,.yml",
-    placeholder: `schema: sdc/design@${DESIGN_SCHEMA.latest.toString()}\ntitle: Checkout\nnodes:\n  ...`,
+    placeholder: `schema: kzkt/design@${DESIGN_SCHEMA.latest.toString()}\ntitle: Checkout\nnodes:\n  ...`,
     nothingRead: "This design file has no nodes.",
     hasContent: (result) => result.design.nodes.length > 0,
     parse: async (designText) => {

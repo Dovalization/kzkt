@@ -1,0 +1,107 @@
+schema: sdc/design@2
+title: The timeline that quietly stops being true
+scenarioId: timeline.fan-out
+nodes:
+  api:
+    component: compute.app_server
+    label: Timeline API
+    replicas: 8
+  client:
+    component: traffic.client
+    label: Readers
+    replicas: 1
+  delivery:
+    component: compute.worker
+    label: Fan-out workers
+    replicas: 48
+  fanout:
+    component: queue.broker
+    label: Fan-out queue
+    replicas: 2
+  timelines:
+    component: cache.redis
+    label: Materialised timelines
+    replicas: 2
+  tweets:
+    component: storage.sql
+    label: Post store
+    replicas: 2
+edges:
+  api-fanout:
+    from:
+      node: api
+    to:
+      node: fanout
+    mode: async
+    carries:
+      - post
+    fanout: 150
+    label: fan out to followers
+  api-timelines:
+    from:
+      node: api
+    to:
+      node: timelines
+    mode: sync
+    carries:
+      - read
+    fanout: 1
+    label: read the timeline
+  api-tweets:
+    from:
+      node: api
+    to:
+      node: tweets
+    mode: sync
+    carries:
+      - post
+    fanout: 1
+    label: store the post
+  client-api:
+    from:
+      node: client
+    to:
+      node: api
+    mode: sync
+    fanout: 1
+  fanout-delivery:
+    from:
+      node: fanout
+    to:
+      node: delivery
+    mode: async
+    fanout: 1
+workload:
+  rps: 8000
+  segments:
+    post:
+      label: Posts
+      source: client
+      rate:
+        share: 0.01
+      kind: write
+    read:
+      label: Timeline reads
+      source: client
+      rate:
+        share: 0.99
+      kind: read
+layout:
+  api:
+    x: -576
+    "y": 0
+  client:
+    x: -864
+    "y": 0
+  delivery:
+    x: 288
+    "y": -264
+  fanout:
+    x: 0
+    "y": -264
+  timelines:
+    x: 0
+    "y": 264
+  tweets:
+    x: 0
+    "y": 0

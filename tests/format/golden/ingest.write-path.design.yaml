@@ -1,39 +1,39 @@
-schema: sdc/design@5
+schema: kzkt/design@1
 title: "Every event, written twice"
 scenarioId: ingest.write-path
 nodes:
   alerts:
-    component: compute.worker
+    componentId: worker
     label: Threshold alerts
     replicas: 2
     autoscale:
       maxReplicas: 20
   client:
-    component: traffic.client
+    componentId: client
     label: Device fleet
     replicas: 1
   events:
-    component: storage.nosql
+    componentId: nosql-store
     label: Event store
     replicas: 1
   firehose:
-    component: stream.log
+    componentId: event-stream
     label: Telemetry firehose
     replicas: 2
   gateway:
-    component: net.api_gateway
+    componentId: api-gateway
     label: Device gateway
     replicas: 2
     autoscale:
       maxReplicas: 16
   ingest:
-    component: compute.app_server
+    componentId: app-server
     label: Ingest API
     replicas: 6
     autoscale:
       maxReplicas: 48
   rollups:
-    component: compute.worker
+    componentId: worker
     label: Rollups
     replicas: 2
     autoscale:
@@ -41,63 +41,63 @@ nodes:
 edges:
   client-gateway:
     from:
-      node: client
+      nodeId: client
     to:
-      node: gateway
+      nodeId: gateway
     mode: sync
     fanout: 1
   firehose-alerts:
     from:
-      node: firehose
+      nodeId: firehose
     to:
-      node: alerts
+      nodeId: alerts
     mode: async
     fanout: 0.01
   firehose-rollups:
     from:
-      node: firehose
+      nodeId: firehose
     to:
-      node: rollups
+      nodeId: rollups
     mode: async
     fanout: 0.01
   gateway-ingest:
     from:
-      node: gateway
+      nodeId: gateway
     to:
-      node: ingest
+      nodeId: ingest
     mode: sync
     fanout: 1
   ingest-events:
     from:
-      node: ingest
+      nodeId: ingest
     to:
-      node: events
+      nodeId: events
     mode: sync
     carries:
       - events
     fanout: 1
   ingest-firehose:
     from:
-      node: ingest
+      nodeId: ingest
     to:
-      node: firehose
+      nodeId: firehose
     mode: async
     carries:
       - events
     fanout: 1
 workload:
   rps: 6000
-  segments:
+  requestClasses:
     events:
       label: Events
-      source: client
-      rate:
+      entryNodeId: client
+      traffic:
         share: 0.97
       kind: write
     status:
       label: Status checks
-      source: client
-      rate:
+      entryNodeId: client
+      traffic:
         share: 0.03
       kind: read
 layout:

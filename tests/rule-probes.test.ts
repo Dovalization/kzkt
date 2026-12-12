@@ -290,11 +290,11 @@ const R_PROBES: RuleProbe[] = [
   {
     ruleId: "ownership.crosses-into-datastore",
     fires: withGroups(quietPair(), [
-      { id: "team-a", label: "Team A", tags: ["ownership"], childIds: ["app"] },
-      { id: "team-b", label: "Team B", tags: ["ownership"], childIds: ["store"] },
+      { id: "team-a", label: "Team A", tags: [], owners: ["Team A"], childIds: ["app"] },
+      { id: "team-b", label: "Team B", tags: [], owners: ["Team B"], childIds: ["store"] },
     ]),
     nearMiss: withGroups(quietPair(), [
-      { id: "team-a", label: "Team A", tags: ["ownership"], childIds: ["app", "store"] },
+      { id: "team-a", label: "Team A", tags: [], owners: ["Team A"], childIds: ["app", "store"] },
     ]),
     nearMissLabel: "one team owns both",
   },

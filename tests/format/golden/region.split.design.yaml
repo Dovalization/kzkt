@@ -1,42 +1,42 @@
-schema: sdc/design@3
+schema: kzkt/design@1
 title: The database that stayed behind
 scenarioId: region.split
 nodes:
   api:
-    component: compute.app_server
+    componentId: app-server
     label: Orders API
     replicas: 12
   client:
-    component: traffic.client
+    componentId: client
     label: Callers
     replicas: 1
   gateway:
-    component: net.api_gateway
+    componentId: api-gateway
     label: Edge gateway
     replicas: 4
   ledger:
-    component: storage.nosql
+    componentId: nosql-store
     label: Order database
     replicas: 4
   sessions:
-    component: cache.redis
+    componentId: cache
     label: Session cache
     replicas: 2
 edges:
   api-ledger:
     from:
-      node: api
+      nodeId: api
     to:
-      node: ledger
+      nodeId: ledger
     mode: sync
     fanout: 1
     networkMs: 70
     label: every read and every write
   api-sessions:
     from:
-      node: api
+      nodeId: api
     to:
-      node: sessions
+      nodeId: sessions
     mode: sync
     carries:
       - read
@@ -44,47 +44,47 @@ edges:
     label: read the session
   client-gateway:
     from:
-      node: client
+      nodeId: client
     to:
-      node: gateway
+      nodeId: gateway
     mode: sync
     fanout: 1
   gateway-api:
     from:
-      node: gateway
+      nodeId: gateway
     to:
-      node: api
+      nodeId: api
     mode: sync
     fanout: 1
 groups:
   legacy:
     label: Legacy region
     tags:
-      - trust_zone
-    children:
+      - trust-zone
+    childIds:
       - ledger
   primary:
     label: Primary region
     tags:
-      - trust_zone
-    children:
+      - trust-zone
+    childIds:
       - client
       - gateway
       - api
       - sessions
 workload:
   rps: 6000
-  segments:
+  requestClasses:
     read:
       label: Reads
-      source: client
-      rate:
+      entryNodeId: client
+      traffic:
         share: 0.95
       kind: read
     write:
       label: Writes
-      source: client
-      rate:
+      entryNodeId: client
+      traffic:
         share: 0.05
       kind: write
 layout:

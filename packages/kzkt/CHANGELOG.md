@@ -5,22 +5,34 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## 0.3.0 (not released yet)
 
-### The format: `sdc/design@6` and `@7`
+### The format restarts at `kzkt/design@1`
 
-- **A build at 0.2.0 cannot read a file at `@6` or `@7`.** It stops and names the version. Move
-  the version of kzkt in CI before a design at `@6` or `@7` reaches the repository.
-- **A design takes `@6` only when it uses an addition of `@6`.** A file with none of the three
-  keys keeps its version, and a build at 0.2.0 still reads it.
-- **A design takes `@7` only when it uses the addition of `@7`.** A file with no circuit breaker,
-  or with a circuit breaker that states `errorThreshold` and `openMs`, keeps its version.
-- **A circuit breaker may leave out `errorThreshold` and `openMs`.** Before `@7`, a file with a
-  breaker that left out one of the two was not valid. The solver reads `openFraction` only, so a
-  solve is the same with or without the two.
-- **`observed` on a node.** It holds `rps`, `p50Ms` and `p99Ms`: what production shows at the
-  node. The solver does not read it, so a solve is the same with it and with no `observed`.
-- **The count and the interval of an observed median.** `requests` is how many requests gave
-  `p50Ms`. `p50LowMs` and `p50HighMs` are the 90% interval of that median. A writer that changes
-  `p50Ms` removes the three.
+- **A build at 0.2.0 does not discover a `kzkt/design@1` file.** It skips the file in silence,
+  so `kzkt check` finds no design. Move the version of kzkt in CI before a `kzkt/design@1`
+  file reaches the repository. FORMAT §8.3 has the detail.
+- **This build converts an `sdc/design@2`–`@7` file on read.** `kzkt fmt` writes the result
+  back as `kzkt/design@1`, with `meta.writtenBy` and `meta.migratedFrom`. It reports each file
+  that it rewrote and each file that it refused, and it exits with 1 when it refused one.
+- **A converted file counts as migrated.** `kzkt check` annotates it at file level, and its
+  findings have no line numbers.
+- **Keys and values have new names.** For example, `component` is `componentId`, `segments` is
+  `requestClasses`, and the component id `compute.app_server` is `app-server`. FORMAT §8.5
+  lists each change.
+- **The group tag `ownership` is now `owners` on the group.** Each group that had the tag
+  loses it, and gets `owners` with its label, or with its id when the label is blank. A note
+  names each group that the conversion filled, so that you can change the owner in the
+  inspector. The rule `ownership.crosses-into-datastore` reads `owners` and no longer reads the
+  tag.
+- **A build still refuses `sdc/design@1`.** It was three files. The refusal says to move the
+  layout and the workload into one file, and to declare `sdc/design@2`.
+- **A circuit breaker can leave out `errorRateThreshold` and `openMs`.** The solver reads
+  `openShare` and no other key of the breaker, so a solve is the same with or without the two.
+- **`observed` on a node.** It holds `rps`, `latencyP50Ms` and `latencyP99Ms`: what production
+  shows at the node. The solver does not read it, so a solve is the same with it and with no
+  `observed`.
+- **The count and the interval of an observed median.** `requestCount` is how many requests
+  gave `latencyP50Ms`. `latencyP50LowMs` and `latencyP50HighMs` are the 90% interval of that
+  median. A writer that changes `latencyP50Ms` removes the three.
 - **`assumed` as a source in `provenance`.** An import chose the value, because its input does
   not state one. The two other sources are `measured` and `derived`.
 - **`provenance` in `workload`.** It says what the rate rests on.

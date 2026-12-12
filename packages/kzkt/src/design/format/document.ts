@@ -50,82 +50,12 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * The FILE's version. The model carries no version tag: `Design` has no `schema` field, because
  * nothing read it and the version that `migrate.ts` walks is this one.
  */
-const DESIGN_SCHEMA_LINES = [
-  "sdc/design@2",
-  "sdc/design@3",
-  "sdc/design@4",
-  "sdc/design@5",
-  "sdc/design@6",
-  "sdc/design@7",
-] as const;
-
-/** Param keys `@4` introduced, and the reason a document naming one needs it. */
-const SERVICE_TIME_KEYS = ["serviceTimeP50Ms", "serviceTimeP99Ms"];
-
-/**
- * The lowest version able to express what this document contains, as code
- * rather than as a rule somebody has to remember.
- *
- * A writer that always stamped `latest` would make every save unreadable to the
- * colleague who had not upgraded, over a field their file does not use. So the
- * version a design declares is a statement about its CONTENT: `@3` says "this
- * document needs `networkMs`", and a design that does not use it keeps saying
- * `@2` forever.
- *
- * That is why this is a function and not a constant, and why it takes the
- * document rather than the design: what a file needs is decided by what is in
- * the file. Each new version adds one clause, tested HIGHEST first — a document
- * that needs `@4` is not asked whether it also needs `@3`.
- */
-const getLowestSchemaLine = (document: {
-  nodes: Record<string, NodeValue>;
-  edges: Record<string, EdgeValue>;
-  workload: WorkloadSection | undefined;
-}): (typeof DESIGN_SCHEMA_LINES)[number] => {
-  const isUsingAnAdditionOfSeven = Object.values(document.edges).some(
-    ({ circuitBreaker }) =>
-      circuitBreaker !== undefined &&
-      (circuitBreaker.errorRateThreshold === undefined || circuitBreaker.openMs === undefined),
-  );
-  if (isUsingAnAdditionOfSeven) return "sdc/design@7";
-
-  const nodes = Object.values(document.nodes);
-  const isAssumed = (provenance: Provenance | undefined): boolean =>
-    Object.values(provenance ?? {}).some((entry) => entry.source === "assumed");
-  const isUsingAnAdditionOfSix =
-    document.workload?.provenance !== undefined ||
-    nodes.some((node) => node.observed !== undefined || isAssumed(node.provenance)) ||
-    Object.values(document.edges).some((edge) => isAssumed(edge.provenance));
-  if (isUsingAnAdditionOfSix) return "sdc/design@6";
-
-  if (nodes.some((node) => node.autoscale !== undefined)) {
-    return "sdc/design@5";
-  }
-
-  /*
-   * `@4` renamed a param key rather than adding a field, so what it looks for
-   * is a NAME in an open map — `params` is keyed by registry references (§5.3)
-   * and the format does not enumerate them. A design that states no service
-   * time is untouched by the rename and keeps whatever version it had.
-   */
-  const isNamingTheTail = nodes.some((node) =>
-    SERVICE_TIME_KEYS.some(
-      (key) => node.params?.[key] !== undefined || node.provenance?.[key] !== undefined,
-    ),
-  );
-  if (isNamingTheTail) return "sdc/design@4";
-
-  return Object.values(document.edges).some((edge) => edge.networkMs !== undefined)
-    ? "sdc/design@3"
-    : "sdc/design@2";
-};
+const DESIGN_SCHEMA_LINE = "kzkt/design@1";
 
 /** An element's value once its `id` has become the key it is filed under. */
 const NodeValue = NodeInstance.omit({ id: true });
 const EdgeValue = Edge.omit({ id: true });
-// `owners` reaches the file with the next schema line. An older reader drops an unknown key, so
-// a file at today's line that carried it would lose it in silence (FORMAT.md §4.6).
-const GroupValue = Group.omit({ id: true, owners: true });
+const GroupValue = Group.omit({ id: true });
 const SegmentValue = TrafficSegment.omit({ id: true });
 const ProfileSegmentValue = SegmentValue.partial();
 
@@ -189,7 +119,7 @@ export const DesignDocument = Design.omit({
   layout: true,
   routes: true,
 }).extend({
-  schema: z.enum(DESIGN_SCHEMA_LINES),
+  schema: z.literal(DESIGN_SCHEMA_LINE),
   meta: DocumentMeta.optional(),
   nodes: z.record(z.string(), NodeValue),
   edges: z.record(z.string(), EdgeValue),
@@ -352,6 +282,7 @@ const buildGroupValue = (group: Group): GroupValue => ({
   tags: group.tags,
   childIds: group.childIds,
   ...(group.parentId === undefined ? {} : { parentId: group.parentId }),
+  ...(group.owners === undefined ? {} : { owners: group.owners }),
 });
 
 /**
@@ -466,7 +397,7 @@ export function toDesignDocument(design: Design, workload?: WorkloadInput): Desi
   const edges = buildRecordById(design.edges, buildEdgeValue);
   const section = workload === undefined ? undefined : buildWorkloadSection(workload);
   const document: DesignDocument = {
-    schema: getLowestSchemaLine({ nodes, edges, workload: section }),
+    schema: DESIGN_SCHEMA_LINE,
     ...(design.meta === undefined ? {} : { meta: design.meta }),
     title: design.title,
     ...(design.scenarioId === undefined ? {} : { scenarioId: design.scenarioId }),

@@ -2,7 +2,8 @@ import { withoutRoutes } from "kzkt/design/edge-commands";
 import { claimsToBeADesign, discoverDesigns, isDesignPath } from "kzkt/design/format/discover";
 import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { FormatError } from "kzkt/design/format/errors";
-import { parseDesignText, toDesignText } from "kzkt/design/format/text";
+import { describeOwnersFilled } from "kzkt/design/format/sdc";
+import { parseDesignText, toDesignText, tryParseDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES, RULES_VERSION } from "kzkt/registry/loader";
 import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -20,7 +21,9 @@ import { ansi, type Paint, plain } from "./terminal";
 
 import type { DesignSource } from "./check";
 import type { Design } from "kzkt/design/design";
+import type { DesignDocument } from "kzkt/design/format/document";
 import type { PositionMap } from "kzkt/design/format/positions";
+import type { ParsedDocument } from "kzkt/design/format/text";
 import type { Severity } from "kzkt/registry/rule";
 
 /**
@@ -408,33 +411,78 @@ const withoutStrayRoutes = (design: Design): Design => {
   return withoutRoutes(design, new Set(strayEdgeIds));
 };
 
+/**
+ * A migrated file says which build wrote it and which line it came from (FORMAT §8.4). Only the
+ * formatter stamps them: the app's save is a fresh write of current content (§5.2).
+ */
+const withConversionStamp = (document: DesignDocument, fromSchemaLine: string): DesignDocument => ({
+  ...document,
+  meta: { ...document.meta, writtenBy: `kzkt@${VERSION}`, migratedFrom: fromSchemaLine },
+});
+
+/** `fmt` changes the form of a file and not its record: a stamp that the file holds stays. */
+const withFileStamp = (document: DesignDocument, file: DesignDocument): DesignDocument => {
+  const writtenBy = file.meta?.writtenBy;
+  const migratedFrom = file.meta?.migratedFrom;
+  if (writtenBy === undefined && migratedFrom === undefined) return document;
+  return {
+    ...document,
+    meta: {
+      ...document.meta,
+      ...(writtenBy === undefined ? {} : { writtenBy }),
+      ...(migratedFrom === undefined ? {} : { migratedFrom }),
+    },
+  };
+};
+
+/** The path, the line it came from, and one line for each value the reading wrote. */
+const describeRewrite = (designPath: string, parsed: ParsedDocument<DesignDocument>): string => {
+  const origin =
+    parsed.migratedFromSchemaLine === undefined ? "" : ` (from ${parsed.migratedFromSchemaLine})`;
+  const notes = parsed.notes.map((note) => `\n    ${describeOwnersFilled(note)}`).join("");
+  return `  ${designPath}${origin}${notes}`;
+};
+
 const runFmt = (root: string, args: Args, write: (text: string) => void): number => {
   const isCheckOnly = args.flags.get("check") === true || args.flags.get("check") === "true";
   const sources = readDesignSources(root, args.paths);
   const changed: string[] = [];
+  const refused: string[] = [];
 
   sources.forEach((source) => {
-    const parsed = parseDesignText(source.designText);
+    const read = tryParseDesignText(source.designText);
+    if (read.kind === "unreadable") {
+      refused.push(`  ${source.design.designPath}: ${read.reason}`);
+      return;
+    }
+
     // The workload is carried back through explicitly. `fromDesignDocument`
     // leaves it behind by design — invariant 4 — so a rewrite that forgot to
     // pass it would silently delete somebody's traffic and call it formatting.
-    const design = withoutStrayRoutes(fromDesignDocument(parsed.document));
-    const formatted = toDesignText(toDesignDocument(design, toWorkload(parsed.document)));
+    const design = withoutStrayRoutes(fromDesignDocument(read.document));
+    const document = toDesignDocument(design, toWorkload(read.document));
+    const stamped =
+      read.migratedFromSchemaLine === undefined
+        ? withFileStamp(document, read.document)
+        : withConversionStamp(document, read.migratedFromSchemaLine);
+    const formatted = toDesignText(stamped);
 
     if (formatted === source.designText) return;
-    changed.push(source.design.designPath);
+    changed.push(describeRewrite(source.design.designPath, read));
     if (!isCheckOnly) writeFileSync(join(root, source.design.designPath), formatted, "utf8");
   });
 
-  if (changed.length === 0) {
-    write(isCheckOnly ? "Every design is already in canonical form.\n" : "Nothing to rewrite.\n");
-    return OK;
-  }
+  const heading = isCheckOnly ? "Not in canonical form" : "Rewrote";
+  const changedReport = changed.length === 0 ? "" : `${heading}:\n${changed.join("\n")}\n`;
+  const refusedReport = refused.length === 0 ? "" : `Refused:\n${refused.join("\n")}\n`;
+  const isAllCanonical = changed.length === 0 && refused.length === 0;
+  const nothingReport = isCheckOnly
+    ? "Every design is already in canonical form.\n"
+    : "Nothing to rewrite.\n";
+  write(isAllCanonical ? nothingReport : `${changedReport}${refusedReport}`);
 
-  write(
-    `${isCheckOnly ? "Not in canonical form" : "Rewrote"}:\n${changed.map((path) => `  ${path}`).join("\n")}\n`,
-  );
-  return isCheckOnly ? FOUND : OK;
+  if (refused.length > 0) return FOUND;
+  return isCheckOnly && changed.length > 0 ? FOUND : OK;
 };
 
 /** What the caller knows about where the text goes. Plain unless it says otherwise. */

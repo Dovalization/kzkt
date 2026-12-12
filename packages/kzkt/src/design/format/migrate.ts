@@ -45,129 +45,25 @@ export interface VersionedSchema {
    */
   migrations: Readonly<Record<number, Migration>>;
   /**
-   * What to do about a version below `getOldestReadableVersion`, keyed by that version.
-   *
-   * **This exists because `@1 → @2` is not a document migration.** `@1` was
-   * three files and `@2` is one, and a chain that transforms one parsed value
-   * cannot fold in two files it was never handed — so there is no step, and the
-   * refusal is correct. What would not be correct is refusing without saying
-   * what the file needs, which is the whole reason `FormatError` names a path
-   * rather than merely a problem.
-   *
-   * It should stay a single entry. A version that changes the DOCUMENT gets a
-   * migration; this is for the rarer thing that changes the file layout around
-   * it.
+   * What to do about a version below `getOldestReadableVersion`, keyed by that version: the
+   * sentence that says what the file needs. For a version that changed the file layout around the
+   * document, which a step that transforms one parsed value cannot carry.
    */
   unreadable?: Readonly<Record<number, string>> | undefined;
 }
 
+/**
+ * `kzkt/design@1` is the first version of its line, so the chain has no step yet. The line before
+ * it, `sdc/design@2` to `@7`, converts through `sdc.ts` and not through this chain (FORMAT §8.3).
+ */
 export const DESIGN_SCHEMA: VersionedSchema = {
   kind: "design",
-  latest: 7,
-  migrations: {
-    /*
-     * `networkMs` on an edge, and nothing else — an optional field, so every
-     * `@2` document already IS a valid `@3` one and there is nothing to
-     * transform. The step is identity and still has to exist: `getOldestReadableVersion`
-     * is a subtraction over this map (§8.1 rule 1), so an addition that skipped
-     * it would silently declare `@2` unreadable.
-     *
-     * An identity step is the ordinary case rather than a curiosity. Rule 0
-     * bumps the schema for every addition, and most additions are optional
-     * fields; what earns real code here is a field that MOVED or changed
-     * meaning, which is rarer than this.
-     */
-    2: (document) => document,
-
-    /*
-     * `autoscale` on a node — an optional field, so identity, and every `@4`
-     * document already is a valid `@5` one. See the note on `2` above for why
-     * an identity step still has to exist and still has to return its argument.
-     */
-    4: (document) => document,
-
-    // `@6`: `observed` on a node, the `assumed` source, and `provenance` on the workload.
-    // Each is optional, so the step is identity, as `2` is.
-    5: (document) => document,
-
-    // `@7`: a circuit breaker may leave out `errorThreshold` and `openMs`. Every `@6`
-    // document already is a valid `@7` one, so the step is identity, as `2` is.
-    6: (document) => document,
-
-    /*
-     * **The first step since `@1 → @2` that actually moves something**, and it
-     * is a registry rename reaching into the document format — which is worth
-     * naming, because the format does not otherwise enumerate param keys (§5.3
-     * calls them registry references).
-     *
-     * `serviceTimeMs` on a node meant the p50 and said nothing about which
-     * quantile it was, which is exactly the confusion that let a stated median
-     * silently invent a tail. It is `serviceTimeP50Ms` now, beside a
-     * `serviceTimeP99Ms` that did not exist. A key nothing resolves is not
-     * inert — `assertDesignIntegrity` reports it, and the solver reads the
-     * component's default instead — so the rename has to reach old files rather
-     * than merely stop being written.
-     *
-     * `provenance` is keyed by the same names and moves with it. Missing that
-     * would strand a `measured` claim on a param that no longer exists, which
-     * is the one thing worse than losing the claim: it would report a
-     * measurement for a number the registry supplied.
-     */
-    3: (document) => {
-      const nodes = document["nodes"];
-      if (typeof nodes !== "object" || nodes === null) return document;
-
-      const before = Object.entries(nodes as Record<string, unknown>);
-      const after = before.map(([id, node]) => [id, renameServiceTimeKey(node)] as const);
-
-      // The contract on `Migration`, honoured rather than assumed: a design
-      // that never stated a service time is untouched by this, so it returns
-      // its argument and keeps its positions.
-      return after.every(([, node], index) => node === before[index]?.[1])
-        ? document
-        : { ...document, nodes: Object.fromEntries(after) };
-    },
-  },
-  unreadable: {
-    1: "`@1` was three files — `design.yaml`, `layout.yaml` and `workload.yaml`. `@2` is one: move the layout under `layout:` and the workload under `workload:`, dropping both `schema:` lines.",
-  },
-};
-
-/**
- * `serviceTimeMs` becomes `serviceTimeP50Ms`, under `params` and `provenance`.
- *
- * Runs on the raw value, so everything here is a guard rather than a type: a
- * migration sees whatever was in the file, including shapes this build would
- * reject two steps later. Anything that is not the mapping this expects is
- * returned untouched and left to Zod, which reports it properly.
- */
-const renameServiceTimeKey = (node: unknown): unknown => {
-  if (typeof node !== "object" || node === null || Array.isArray(node)) return node;
-
-  const withRenamedField = (section: unknown): unknown => {
-    if (typeof section !== "object" || section === null || Array.isArray(section)) return section;
-    const entries = Object.entries(section as Record<string, unknown>);
-    if (!entries.some(([key]) => key === "serviceTimeMs")) return section;
-
-    return Object.fromEntries(
-      entries.map(([key, value]) => [key === "serviceTimeMs" ? "serviceTimeP50Ms" : key, value]),
-    );
-  };
-
-  const before = node as Record<string, unknown>;
-  const params = withRenamedField(before["params"]);
-  const provenance = withRenamedField(before["provenance"]);
-  if (params === before["params"] && provenance === before["provenance"]) return node;
-
-  return {
-    ...before,
-    ...(params === undefined ? {} : { params }),
-    ...(provenance === undefined ? {} : { provenance }),
-  };
+  latest: 1,
+  migrations: {},
 };
 
 export const buildSchemaLine = (kind: SchemaKind, version: number): string =>
-  `sdc/${kind}@${version}`;
+  `kzkt/${kind}@${version}`;
 
 /** The oldest version the shipped chain can carry forward to `latest`. */
 export const getOldestReadableVersion = (schema: VersionedSchema): number =>
@@ -177,9 +73,11 @@ export interface MigrationResult {
   value: Record<string, unknown>;
   /** The version the file declared, and absent when that was already current. */
   migratedFromSchemaVersion: number | undefined;
+  /** The schema line the file declared, absent exactly when the version is. */
+  migratedFromSchemaLine: string | undefined;
 }
 
-const SCHEMA_LINE = /^(?:sdc\/([a-z]+)|kzkt\/(component|rule|scenario))@(0|[1-9][0-9]*)$/;
+const SCHEMA_LINE = /^kzkt\/([a-z]+)@(0|[1-9][0-9]*)$/;
 
 const requireDeclaredVersion = (schema: VersionedSchema, value: unknown): number => {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -192,8 +90,8 @@ const requireDeclaredVersion = (schema: VersionedSchema, value: unknown): number
   }
 
   const match = SCHEMA_LINE.exec(declared);
-  const kind = match?.[1] ?? match?.[2];
-  const version = match?.[3];
+  const kind = match?.[1];
+  const version = match?.[2];
   if (kind === undefined || version === undefined) {
     throw new FormatError("schema", `\`${declared}\` is not a schema identifier`);
   }
@@ -274,6 +172,10 @@ export function migrateToLatest(schema: VersionedSchema, input: unknown): Migrat
    */
   const hasMoved = value !== input;
   return from === schema.latest || !hasMoved
-    ? { value, migratedFromSchemaVersion: undefined }
-    : { value: { ...value, schema: here }, migratedFromSchemaVersion: from };
+    ? { value, migratedFromSchemaVersion: undefined, migratedFromSchemaLine: undefined }
+    : {
+        value: { ...value, schema: here },
+        migratedFromSchemaVersion: from,
+        migratedFromSchemaLine: buildSchemaLine(schema.kind, from),
+      };
 }

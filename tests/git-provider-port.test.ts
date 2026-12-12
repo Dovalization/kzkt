@@ -1,3 +1,4 @@
+import { parseDesignText } from "kzkt/design/format/text";
 import { describe, expect, it } from "vitest";
 
 import { buildInstallUrl, toCapability } from "@/git-provider/install";
@@ -223,6 +224,33 @@ describe("what a file says about where it came from", () => {
     expect(
       isNoteworthy({ writtenBy: "some-other-tool@2.0.0", migratedFromSchemaVersion: undefined }),
     ).toBe(true);
+  });
+
+  it("marks a file of the old line, and not the same file once `kzkt fmt` converted it", () => {
+    // `kzkt fmt` stamps `migratedFrom`, and the stamp is a record rather than a migration:
+    // the converted file is current, so it carries no badge.
+    const old = parseDesignText("schema: sdc/design@5\ntitle: Old\nnodes: {}\nedges: {}\n");
+    const converted = parseDesignText(
+      [
+        "schema: kzkt/design@1",
+        "meta:",
+        "  writtenBy: kzkt@0.3.0",
+        "  migratedFrom: sdc/design@5",
+        "title: Old",
+        "nodes: {}",
+        "edges: {}",
+        "",
+      ].join("\n"),
+    );
+
+    expect(old.migratedFromSchemaVersion).toBe(5);
+    expect(converted.migratedFromSchemaVersion).toBeUndefined();
+    expect(
+      isNoteworthy({
+        writtenBy: converted.document.meta?.writtenBy,
+        migratedFromSchemaVersion: converted.migratedFromSchemaVersion,
+      }),
+    ).toBe(false);
   });
 
   it("keeps a migration separate from a foreign writer", () => {

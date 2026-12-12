@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
  */
 
 const GOLDEN = join(import.meta.dirname, "..", "format", "golden");
+const OLD_GOLDEN = join(import.meta.dirname, "..", "format", "sdc");
 
 const OK = 0;
 const FOUND = 1;
@@ -86,12 +87,12 @@ describe("kzkt check", () => {
 
   it("exits 2 on a file from a build newer than this one", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt", (text) =>
-      text.replace(/sdc\/design@\d+/, "sdc/design@8"),
+      text.replace(/kzkt\/design@\d+/, "kzkt/design@2"),
     );
 
     // Not 1: the design is not the problem, this build is.
     expect(run(["check", "--format=human"], write)).toBe(TOOL_ERROR);
-    expect(written()).toContain("Upgrade `kzkt`");
+    expect(written()).toMatch(/Upgrade\s+`kzkt`/);
   });
 
   it("finds every design in a tree, and only the files that claim to be ours", () => {
@@ -291,6 +292,46 @@ describe("kzkt check, configured", () => {
 });
 
 describe("kzkt fmt", () => {
+  /** A golden file as the old line wrote it, at `at`. */
+  const plantOld = (name: string, at: string) => {
+    const directory = join(sandbox.repo, at);
+    mkdirSync(directory, { recursive: true });
+    const text = readFileSync(join(OLD_GOLDEN, `${name}.design.yaml`), "utf8");
+    writeFileSync(join(directory, `${name}.design.yaml`), text, "utf8");
+  };
+
+  it("converts a file of the old line, stamps it, and says what it was", () => {
+    plantOld("maximal", "kzkt");
+    const design = planted("maximal", "kzkt");
+    const before = readFileSync(design, "utf8").split("\n")[0];
+
+    expect(run(["fmt", "--check"], write)).toBe(FOUND);
+    expect(run(["fmt"], write)).toBe(OK);
+
+    const rewritten = readFileSync(design, "utf8");
+    expect(rewritten.startsWith("schema: kzkt/design@1\n")).toBe(true);
+    expect(rewritten).toContain("  writtenBy: kzkt@");
+    expect(rewritten).toContain(`  migratedFrom: ${before?.replace("schema: ", "") ?? ""}`);
+    expect(written()).toContain(`(from ${before?.replace("schema: ", "") ?? ""})`);
+    expect(written()).toMatch(/Group "Payments" \(g1\) had the tag `ownership`/);
+
+    output.length = 0;
+    expect(run(["fmt", "--check"], write)).toBe(OK);
+  });
+
+  it("refuses a file it cannot convert, names it, and goes on with the others", () => {
+    plantOld("checkout.fan-out", "kzkt");
+    mkdirSync(join(sandbox.repo, "old"), { recursive: true });
+    writeFileSync(join(sandbox.repo, "old", "three.design.yaml"), "schema: sdc/design@1\n", "utf8");
+
+    expect(run(["fmt"], write)).toBe(FOUND);
+    expect(written()).toContain("Refused:");
+    expect(written()).toContain("old/three.design.yaml");
+    expect(readFileSync(planted("checkout.fan-out", "kzkt"), "utf8")).toMatch(
+      /^schema: kzkt\/design@1\n/,
+    );
+  });
+
   it("passes --check on the golden files, which are already canonical", () => {
     plant("maximal", "kzkt");
 

@@ -92,15 +92,16 @@ describe("the document's shape", () => {
     expect(document.groups?.["g0"]).not.toHaveProperty("id");
   });
 
-  it("keeps a group's owners out of the file until the schema line that carries them", () => {
+  it("writes a group's owners, after its other keys", () => {
     const owned: Design = {
       ...MAXIMAL,
       groups: (MAXIMAL.groups ?? []).map((group) => ({ ...group, owners: ["payments"] })),
     };
 
-    const document = toDesignDocument(owned);
+    const groups = Object.values(toDesignDocument(owned).groups ?? {});
 
-    expect(Object.values(document.groups ?? {}).some((group) => "owners" in group)).toBe(false);
+    expect(groups.map((group) => group.owners)).toEqual([["payments"], ["payments"]]);
+    expect(groups.map((group) => Object.keys(group).at(-1))).toEqual(["owners", "owners"]);
   });
 
   it("has no id of its own — a design is identified by where it lives", () => {
@@ -155,7 +156,7 @@ describe("the document's shape", () => {
     // `carries` and `tags` have no key to sort on, and their order may mean
     // something — `canonicalise` leaves them alone for the same reason.
     expect(document.edges["e1"]?.carries).toEqual(["write", "read"]);
-    expect(document.groups?.["g1"]?.tags).toEqual(["ownership", "trust-zone"]);
+    expect(document.groups?.["g1"]?.tags).toEqual(["trust-zone"]);
   });
 
   it("keeps the two fields only a migration writes off the `Design` it rebuilds", () => {
@@ -335,174 +336,17 @@ describe("a non-finite number", () => {
 });
 
 describe("the version a document declares", () => {
-  /**
-   * FORMAT §8.2: a writer emits the LOWEST version able to express
-   * what the document contains, not the newest one it knows.
-   *
-   * Stamping `latest` unconditionally is the tempting simplification and it is
-   * the one that breaks a team: a save from an upgraded machine would become
-   * unreadable to everyone else, over a field the file does not even use.
-   *
-   * **Built up rather than stripped down.** These read against a bare design
-   * and add exactly the one thing under test, because the alternative — taking
-   * MAXIMAL and removing what each case is not about — needed a new deletion
-   * every time a version shipped, and a case that forgot one silently tested
-   * the wrong version.
-   */
-  const bare: Design = {
-    title: "Bare",
-    nodes: [{ id: "alpha", componentId: "app-server", replicas: 1 }],
-    edges: [],
-  };
-
-  const nodeWith = (patch: Partial<Design["nodes"][number]>): Design => ({
-    ...bare,
-    nodes: bare.nodes.map((node) => ({ ...node, ...patch })),
-  });
-
-  it("stays at @2 for a design that uses nothing newer", () => {
-    expect(toDesignDocument(bare).schema).toBe("sdc/design@2");
-  });
-
-  it("takes @3 exactly when an edge declares a network cost", () => {
-    const priced: Design = {
-      ...bare,
-      nodes: [...bare.nodes, { id: "zeta", componentId: "sql-store", replicas: 1 }],
-      edges: [
-        {
-          id: "e1",
-          from: { nodeId: "alpha" },
-          to: { nodeId: "zeta" },
-          mode: "sync",
-          fanout: 1,
-          networkMs: 12,
-        },
-      ],
+  it("is `kzkt/design@1` for every design, whatever it uses", () => {
+    // `kzkt/design@1` is the first version of its line, so there is no lower version for a
+    // writer to choose (FORMAT §8.2).
+    const bare: Design = {
+      title: "Bare",
+      nodes: [{ id: "alpha", componentId: "app-server", replicas: 1 }],
+      edges: [],
     };
 
-    expect(toDesignDocument(priced).schema).toBe("sdc/design@3");
-    expect(
-      toDesignDocument({ ...priced, edges: priced.edges.map(({ networkMs: _n, ...e }) => e) })
-        .schema,
-    ).toBe("sdc/design@2");
-  });
-
-  it("takes @4 for either half of the service-time pair", () => {
-    // `@4` renamed a param KEY rather than adding a field, and §5.3 calls param
-    // keys registry references — so the writer looks for a name in an open map.
-    expect(toDesignDocument(nodeWith({ params: { serviceTimeP50Ms: 40 } })).schema).toBe(
-      "sdc/design@4",
-    );
-    expect(toDesignDocument(nodeWith({ params: { serviceTimeP99Ms: 120 } })).schema).toBe(
-      "sdc/design@4",
-    );
-  });
-
-  it("takes @4 for a provenance entry alone, since the claim names the key too", () => {
-    expect(
-      toDesignDocument(nodeWith({ provenance: { serviceTimeP99Ms: { source: "measured" } } }))
-        .schema,
-    ).toBe("sdc/design@4");
-  });
-
-  it("stays below @4 for a param the rename did not touch", () => {
-    expect(toDesignDocument(nodeWith({ params: { replicaCapacityRps: 800 } })).schema).toBe(
-      "sdc/design@2",
-    );
-  });
-
-  it("takes @5 when a node declares an autoscaling policy", () => {
-    expect(toDesignDocument(nodeWith({ autoscale: { maxReplicas: 12 } })).schema).toBe(
-      "sdc/design@5",
-    );
-  });
-
-  it("is not a ratchet: removing the feature drops the version back", () => {
-    // The version is a statement about content, so it goes down when someone
-    // removes the last use of a newer feature. This reads oddly in a diff and
-    // is what keeps a file readable to a build that never needed the field.
-    expect(toDesignDocument(nodeWith({ autoscale: undefined })).schema).toBe("sdc/design@2");
-  });
-
-  it("answers with the highest version anything in it needs", () => {
-    // Clauses are tested highest-first, so a document needing `@5` is never
-    // asked whether it also needs `@4`.
-    expect(
-      toDesignDocument(
-        nodeWith({ autoscale: { maxReplicas: 12 }, params: { serviceTimeP50Ms: 40 } }),
-      ).schema,
-    ).toBe("sdc/design@5");
-  });
-
-  it("takes @7 when a circuit breaker leaves out its threshold or its open time", () => {
-    const breakerWith = (circuitBreaker: NonNullable<Design["edges"][number]["circuitBreaker"]>) =>
-      toDesignDocument({
-        ...bare,
-        nodes: [...bare.nodes, { id: "zeta", componentId: "sql-store", replicas: 1 }],
-        edges: [
-          {
-            id: "e1",
-            from: { nodeId: "alpha" },
-            to: { nodeId: "zeta" },
-            mode: "sync",
-            fanout: 1,
-            circuitBreaker,
-          },
-        ],
-      }).schema;
-
-    expect(breakerWith({ openShare: 0.2 })).toBe("sdc/design@7");
-    expect(breakerWith({ errorRateThreshold: 0.5, openShare: 0.2 })).toBe("sdc/design@7");
-    expect(breakerWith({ errorRateThreshold: 0.5, openMs: 5000 })).toBe("sdc/design@2");
-  });
-
-  it("takes @6 when a node holds an observed figure", () => {
-    expect(toDesignDocument(nodeWith({ observed: { latencyP99Ms: 14.4 } })).schema).toBe(
-      "sdc/design@6",
-    );
-  });
-
-  it("takes @6 when a node says that the import assumed a field", () => {
-    expect(
-      toDesignDocument(nodeWith({ provenance: { component: { source: "assumed" } } })).schema,
-    ).toBe("sdc/design@6");
-  });
-
-  it("takes @6 when an edge says that the import assumed a field", () => {
-    const guessed: Design = {
-      ...bare,
-      nodes: [...bare.nodes, { id: "zeta", componentId: "sql-store", replicas: 1 }],
-      edges: [
-        {
-          id: "e1",
-          from: { nodeId: "alpha" },
-          to: { nodeId: "zeta" },
-          mode: "sync",
-          fanout: 1,
-          provenance: { mode: { source: "assumed" } },
-        },
-      ],
-    };
-
-    expect(toDesignDocument(guessed).schema).toBe("sdc/design@6");
-  });
-
-  it("takes @6 when the workload says where its rate came from", () => {
-    const workload: WorkloadInput = {
-      rps: 200,
-      requestClasses: [{ id: "all", label: "All", entryNodeId: "alpha", traffic: { share: 1 } }],
-      provenance: { rps: { source: "assumed" } },
-    };
-
-    expect(toDesignDocument(bare, workload).schema).toBe("sdc/design@6");
-  });
-
-  it("stays below @6 for a measured or a derived entry", () => {
-    expect(
-      toDesignDocument(
-        nodeWith({ provenance: { replicas: { source: "derived" }, note: { source: "measured" } } }),
-      ).schema,
-    ).toBe("sdc/design@2");
+    expect(toDesignDocument(bare).schema).toBe("kzkt/design@1");
+    expect(toDesignDocument(MAXIMAL, MAXIMAL_WORKLOAD).schema).toBe("kzkt/design@1");
   });
 });
 
@@ -556,18 +400,6 @@ describe("the observed figures of a node", () => {
     };
 
     expect(toDesignDocument(partial).nodes["cart"]?.observed).toEqual({ latencyP99Ms: 14.4 });
-  });
-
-  it("keep a design at its version when it uses none of the count and the interval", () => {
-    const withoutCount: Design = {
-      ...observedDesign,
-      nodes: observedDesign.nodes.map((node) => ({
-        ...node,
-        observed: { rps: 1.05, latencyP50Ms: 5.3 },
-      })),
-    };
-
-    expect(toDesignDocument(withoutCount).schema).toBe(toDesignDocument(observedDesign).schema);
   });
 });
 

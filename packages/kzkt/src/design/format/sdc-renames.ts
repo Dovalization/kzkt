@@ -1,9 +1,9 @@
 /**
  * The names a design file keeps and the model has changed.
  *
- * A design file at `sdc/design@7` carries its keys as they were written. The model uses the new
- * names. This table is the boundary: the read side turns file names into model names, and the
- * write side turns model names back, so the bytes on disk do not change.
+ * A design file of the old line, `sdc/design@2` to `@7`, carries its keys as they were written.
+ * The model and `kzkt/design@1` use the new names. Reading an old file turns its names into the
+ * new ones, and nothing writes the old names back (FORMAT §8.5).
  *
  * A row names the object that holds the key by its path from the document root, with the model's
  * names (each row uses the new names of the rows above it). `*` stands for each key of a mapping.
@@ -150,11 +150,6 @@ const mapValue = (value: unknown, values: Readonly<Record<string, string>>): unk
   return value;
 };
 
-const buildInvertedValues = (values: Readonly<Record<string, string>>): Record<string, string> =>
-  Object.fromEntries(
-    Object.entries(values).map(([fileValue, modelValue]) => [modelValue, fileValue]),
-  );
-
 const applyKeyRow = (value: unknown, row: KeyRenameRow, from: string, to: string): unknown =>
   buildTreeWithChangedHolders(value, row.where, (holder) => renameKeyInPlace(holder, from, to));
 
@@ -184,19 +179,6 @@ export const readSdcNames = (
       "from" in row
         ? applyKeyRow(current, row, row.from, row.to)
         : applyValueRow(current, row, row.values),
-    value,
-  );
-
-/** Model names to file names: the rows in reverse order, each one undone. */
-export const writeSdcNames = (
-  value: unknown,
-  rows: readonly SdcRenameRow[] = SDC_RENAMES,
-): unknown =>
-  rows.reduceRight<unknown>(
-    (current, row) =>
-      "from" in row
-        ? applyKeyRow(current, row, row.to, row.from)
-        : applyValueRow(current, row, buildInvertedValues(row.values)),
     value,
   );
 

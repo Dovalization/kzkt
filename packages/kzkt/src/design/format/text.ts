@@ -5,10 +5,12 @@ import { DesignDocument } from "./document";
 import { FormatError } from "./errors";
 import { DESIGN_SCHEMA, migrateToLatest } from "./migrate";
 import { buildPositionsIn } from "./positions";
-import { readSdcNames, writeSdcNames, writeSdcPath } from "./sdc-renames";
+import { fromSdcDesign, isSdcDocument } from "./sdc";
+import { writeSdcPath } from "./sdc-renames";
 
 import type { VersionedSchema } from "./migrate";
 import type { PositionMap } from "./positions";
+import type { OwnersFilledNote } from "./sdc";
 import type { z } from "zod";
 
 /**
@@ -43,6 +45,10 @@ export interface ParsedDocument<T> {
   positions: PositionMap | undefined;
   /** The version the file declared, when that was not the current one. */
   migratedFromSchemaVersion: number | undefined;
+  /** The schema line the file declared, absent exactly when the version is. */
+  migratedFromSchemaLine: string | undefined;
+  /** What the reading wrote that the file did not state (FORMAT §8.4). */
+  notes: readonly OwnersFilledNote[];
 }
 
 /** `lineWidth: 0` disables folding, which is a formatting decision a writer must not make. */
@@ -107,8 +113,7 @@ const toYamlText = (value: unknown): string => {
   return document.toString(STRINGIFY);
 };
 
-export const toDesignText = (document: DesignDocument): string =>
-  toYamlText(writeSdcNames(document));
+export const toDesignText = (document: DesignDocument): string => toYamlText(document);
 
 /** `nodes.zeta.replicas`, `workload.profiles.peak.segments[0]` — a `FormatError`'s spelling. */
 const formatPath = (segments: readonly PropertyKey[]): string =>
@@ -170,13 +175,16 @@ export const parseVersionedText = <T>(
   const value: unknown = parsed.toJS();
   assertFiniteNumbers(value);
 
-  const migrated = migrateToLatest(versioned, value);
+  const converted =
+    versioned.kind === "design" && isSdcDocument(value) ? fromSdcDesign(value) : undefined;
+  const migrated = converted ?? migrateToLatest(versioned, value);
 
-  const isDesign = versioned.kind === "design";
-  const modelValue = isDesign ? readSdcNames(migrated.value) : migrated.value;
-  const result = zodSchema.safeParse(modelValue);
+  const result = zodSchema.safeParse(migrated.value);
   if (!result.success) {
-    throw toFormatError(result.error, (path) => (isDesign ? writeSdcPath(path) : path));
+    // A converted file names its keys the old way, so a problem names the key the file holds.
+    throw toFormatError(result.error, (path) =>
+      converted === undefined ? path : writeSdcPath(path),
+    );
   }
 
   return {
@@ -186,6 +194,8 @@ export const parseVersionedText = <T>(
         ? buildPositionsIn(parsed, lineCounter)
         : undefined,
     migratedFromSchemaVersion: migrated.migratedFromSchemaVersion,
+    migratedFromSchemaLine: migrated.migratedFromSchemaLine,
+    notes: converted?.notes ?? [],
   };
 };
 
