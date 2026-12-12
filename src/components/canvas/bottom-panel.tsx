@@ -278,15 +278,7 @@ export function BottomPanel() {
   );
 }
 
-/**
- * The badge counts FINDINGS, not rows.
- *
- * A finding naming several subjects is filed under each of them, so the group
- * badges below can sum higher than this one. That is not an inconsistency to
- * paper over: this answers "how many things are wrong" and those answer "how
- * many are filed here", and the second question has a different answer on
- * purpose. Phase 18.
- */
+/** The badge counts findings, and the Issues panel lists each finding as one row. Phase 18. */
 function TabButton({ tab, isActive, onSelect }: TabButtonProps) {
   return (
     <button

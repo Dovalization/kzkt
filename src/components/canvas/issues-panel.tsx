@@ -29,13 +29,11 @@ import type { LucideIcon } from "lucide-react";
  *
  * Grouped by SUBJECT rather than by rule or by severity, because the subject is
  * where you would go to act on it — two findings on one edge are one place to
- * look. The consequence, accepted at the gate: a finding naming several
- * subjects is listed under each of them, unmarked, exactly as an editor lists
- * one lint rule firing in three files. Nothing cross-references the copies and
- * nothing needs to — pressing any of them selects every subject, and the board
- * lights all of them up.
+ * look. A finding that names several subjects is listed once, under a heading
+ * that names all of them, so the panel lists as many rows as the tab counts.
  *
- * Phase 18 has the twelve arrangements this replaced.
+ * Phase 18 has the twelve arrangements this replaced, and the reversal of
+ * "listed under each".
  */
 
 /**
@@ -57,7 +55,8 @@ interface SubjectEndpoint {
 /** A subject, and everything filed under it. */
 interface IssueGroup {
   key: string;
-  endpoints: SubjectEndpoint[];
+  /** One path per subject: a node, or the two ends of an edge. */
+  paths: SubjectEndpoint[][];
   findings: Finding[];
 }
 
@@ -94,26 +93,27 @@ const endpoints = (
 };
 
 /**
- * One group per subject, in the order the subjects are first mentioned.
+ * One group per set of subjects, in the order the sets are first mentioned.
  *
  * Findings arrive ranked, so first-mention order puts the group holding the
  * worst finding at the top without sorting the groups themselves — which would
  * need a second opinion about what makes one subject worse than another.
  */
-const groupBySubject = (
+const buildIssueGroups = (
   findings: readonly Finding[],
   endpoints: (subject: FindingSubject) => SubjectEndpoint[],
 ): IssueGroup[] => {
   const groups = new Map<string, IssueGroup>();
 
   findings.forEach((finding) => {
-    finding.subjects.forEach((subject) => {
-      const key = `${subject.kind}:${subject.id}`;
-      const existing = groups.get(key);
+    const key = finding.subjects
+      .map((subject) => `${subject.kind}:${subject.id}`)
+      .sort()
+      .join("|");
+    const existing = groups.get(key);
 
-      if (existing) existing.findings.push(finding);
-      else groups.set(key, { key, endpoints: endpoints(subject), findings: [finding] });
-    });
+    if (existing) existing.findings.push(finding);
+    else groups.set(key, { key, paths: finding.subjects.map(endpoints), findings: [finding] });
   });
 
   return [...groups.values()];
@@ -143,7 +143,7 @@ export function IssuesPanel() {
   const isWithheld = useFindingsWithheld();
   const interaction = useInteractionStore();
 
-  const groups = groupBySubject(findings, (subject) =>
+  const groups = buildIssueGroups(findings, (subject) =>
     endpoints(subject, { nodes, edges }, components),
   );
 
@@ -224,12 +224,19 @@ function SubjectGroup({ group, onShow }: SubjectGroupProps) {
         says how much is filed here.
       */}
       <div className="flex items-center gap-2 px-3 py-1.5">
-        <span className="flex min-w-0 items-center gap-1.5 font-mono text-xs text-foreground">
-          {group.endpoints.map((endpoint, index) => (
-            <Fragment key={endpoint.nodeId}>
-              {index > 0 && <span className="text-muted-foreground-subtle">→</span>}
-              <EndpointMark endpoint={endpoint} />
-            </Fragment>
+        <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-foreground">
+          {group.paths.map((path, pathIndex) => (
+            <span key={pathIndex} className="flex items-center gap-1.5">
+              {path.map((endpoint, index) => (
+                <Fragment key={endpoint.nodeId}>
+                  {index > 0 && <span className="text-muted-foreground-subtle">→</span>}
+                  <EndpointMark endpoint={endpoint} />
+                </Fragment>
+              ))}
+              {pathIndex < group.paths.length - 1 && (
+                <span className="-ml-1.5 text-muted-foreground-subtle">,</span>
+              )}
+            </span>
           ))}
         </span>
         <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1.5 font-mono text-2xs text-muted-foreground">

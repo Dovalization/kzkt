@@ -29,9 +29,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * One finding, filed under each subject it names — `checkout.fan-out` retries
- * two calls with no timeout, so a freshly seeded board already has something to
- * say and says it in the two places it is true.
+ * One finding, listed once under both subjects it names — `checkout.fan-out`
+ * retries two calls with no timeout, so a freshly seeded board already has
+ * something to say, and the heading names both calls.
  *
  * Each heading wears the marks the board draws its endpoints with, resolved
  * through `shared/lib/component-icons.ts` so the panel cannot call a cache
@@ -54,6 +54,7 @@ export const OneFindingTwoSubjects: Story = {
     arrows.forEach((arrow) => {
       expect(arrow.parentElement?.querySelectorAll("svg")).toHaveLength(2);
     });
+    await expect(canvas.getAllByText("Retries with no timeout")).toHaveLength(1);
   },
 };
 

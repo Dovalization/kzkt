@@ -41,6 +41,16 @@ pressing any of them selects every subject, which the board then lights up. The 
 the panel is no longer a straight ranking, and the header count has to be explicit about what it
 counts — see the open question below.
 
+**Reversed on 2026-12-12: the panel lists a finding on several subjects one time.** The product
+owner chose this after a first look at a production build. On the checkout starter, the tab said
+"ISSUES 1" above two red rows, because the one finding of `retry.without-timeout` names two calls.
+A reviewer counts the rows, so the count looked wrong. The answer at the gate said that the two
+numbers answer different questions. That is true, but a reviewer cannot see it.
+
+Now the panel groups findings by their set of subjects. A finding that names several subjects is
+one row, under a heading that names all of them. The tab, the status bar and the rows give one
+number. Grouping by subject stays: two findings on the same subjects are one group.
+
 **No scope count on a row.** "2 edges" was broader than the group it sat under, where the editor's
 `[Ln 34, Col 1]` is narrower than its file. Under a subject heading the subject IS the location and
 an edge is the atom; there is nothing left to name.
@@ -147,7 +157,9 @@ across a mixed list.
 
 ## Answered at the gate
 
-- **What the header count counts — findings, and the groups count rows.** The discrepancy is
+- **What the header count counts — findings, and the groups count rows.** _(Reversed on
+  2026-12-12: each finding is one row, so the two counts agree. See "A finding on several
+  subjects" above.)_ The discrepancy is
   real and is left visible rather than papered over, because the two badges answer different
   questions: the tab answers "how many things are wrong" and a group answers "how many are filed
   here". A multi-subject finding makes the second sum higher than the first, which is what an

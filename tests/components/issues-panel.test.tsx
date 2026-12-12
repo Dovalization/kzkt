@@ -90,10 +90,9 @@ describe("the issues panel", () => {
     mount(asDraftScene());
 
     // From the registry, not a string this app composes — so a panel that lost
-    // its connection to the corpus would fail here. Once per subject: the
-    // starter retries two calls without a timeout, and the panel files the one
-    // finding under each of them.
-    expect(screen.getAllByText("Retries with no timeout")).toHaveLength(2);
+    // its connection to the corpus would fail here. Once: the starter retries
+    // two calls without a timeout, and that is one finding.
+    expect(screen.getAllByText("Retries with no timeout")).toHaveLength(1);
   });
 
   it("says which rule made the claim", () => {
@@ -101,10 +100,10 @@ describe("the issues panel", () => {
 
     // The provenance is the reason the row carries an id at all: a user can
     // go and read `registry/rules/retry-without-timeout.yaml`.
-    expect(screen.getAllByText("(retry.without-timeout)")).toHaveLength(2);
+    expect(screen.getAllByText("(retry.without-timeout)")).toHaveLength(1);
   });
 
-  it("files a finding under the subject it is about", () => {
+  it("lists a finding once, under every subject it names", () => {
     mount(asDraftScene());
 
     // The heading holds an endpoint per node rather than the joined string, so
@@ -115,5 +114,6 @@ describe("the issues panel", () => {
     expect(screen.getByText("Order records")).toBeInTheDocument();
     expect(screen.getByText("Order ledger")).toBeInTheDocument();
     expect(screen.getAllByText(/→/)).toHaveLength(2);
+    expect(screen.getAllByText(",")).toHaveLength(1);
   });
 });
