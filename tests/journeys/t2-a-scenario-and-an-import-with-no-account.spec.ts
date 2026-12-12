@@ -59,6 +59,7 @@ test.describe("a visitor", () => {
     await expect(page).toHaveURL(SCENARIO);
     await waitForBoard(page);
     await expect(page.getByText("Issues are hidden in a scenario")).toBeVisible();
+    await expect(page.getByRole("button", { name: /open Issues/i })).toHaveCount(0);
   });
 
   test("keeps an attempt across a reload once it is written, and another tab opens it", async ({

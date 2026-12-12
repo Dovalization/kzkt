@@ -9,7 +9,7 @@ import { TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
 import { useBottomPanel } from "./bottom-panel";
-import { useFindings } from "./findings-provider";
+import { useFindings, useFindingsWithheld } from "./findings-provider";
 
 import type { Severity } from "kzkt/registry/rule";
 import type { ReactNode } from "react";
@@ -152,12 +152,15 @@ export function StatusItem({ onClick, className, children, ...props }: StatusIte
  */
 function IssueCounts() {
   const findings = useFindings();
+  const isWithheld = useFindingsWithheld();
   const { select } = useBottomPanel();
 
   const count = (severity: Severity) =>
     findings.filter((each) => each.severity === severity).length;
   const errors = count("error");
   const others = count("warn") + count("info");
+  // A scenario withholds its findings, and zeros there would say nothing fired.
+  if (isWithheld) return null;
 
   return (
     <StatusItem

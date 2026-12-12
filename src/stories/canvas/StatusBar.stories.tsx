@@ -4,7 +4,13 @@ import { BottomPanel, BottomPanelProvider } from "@/components/canvas/bottom-pan
 import { StatusBar } from "@/components/canvas/status-bar";
 
 import { seededRepository } from "../as-cloned";
-import { canvasHarness, designScene, localDesignScene, repositoryDesignScene } from "./harness";
+import {
+  canvasHarness,
+  designScene,
+  localDesignScene,
+  repositoryDesignScene,
+  scenarioScene,
+} from "./harness";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import type { ReactNode } from "react";
@@ -187,6 +193,15 @@ export const NotInARepository: Story = {
   play: async ({ canvas }) => {
     expect(canvas.queryByRole("button", { name: /— main/i })).toBeNull();
     expect(canvas.getByRole("button", { name: /open Issues/i })).toBeVisible();
+  },
+};
+
+/** A scenario withholds its findings, so the bar shows no count rather than "0 errors, 0 warnings". */
+export const InAScenario: Story = {
+  decorators: [canvasHarness({ scene: scenarioScene(), className: "w-full border border-border" })],
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("contentinfo", { name: "Status" })).toBeVisible();
+    expect(canvas.queryByRole("button", { name: /open Issues/i })).toBeNull();
   },
 };
 
