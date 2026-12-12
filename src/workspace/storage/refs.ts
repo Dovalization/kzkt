@@ -6,7 +6,7 @@ import { changes, git } from "@/workspace/storage/working-tree";
  * Refs: where a repository is pointing, and how far it has drifted.
  *
  * **Three modules became this one when the substrate changed.** The branch
- * operations were here already. `readRemoteBase` arrived from the working-copy
+ * operations were here already. `readRemoteTrackingOid` arrived from the working-copy
  * module Phase 39.5 dissolved, where it sat
  * beside a snapshot because the value it read was a local oid standing in for a
  * remote sha; it reads `refs/remotes/origin/<branch>` and always did, so once
@@ -163,8 +163,9 @@ export const checkoutBranch = async (
    */
   const held = await listBranches(workspaceId, id);
   if (!held.includes(name)) {
-    const theirs = await readRemoteBase(workspaceId, id, name);
-    if (theirs !== undefined) await branch({ ...at, ref: name, object: theirs, checkout: false });
+    const remoteTrackingOid = await readRemoteTrackingOid(workspaceId, id, name);
+    if (remoteTrackingOid !== undefined)
+      await branch({ ...at, ref: name, object: remoteTrackingOid, checkout: false });
   }
 
   await checkout({ ...at, ref: name, force: true });
@@ -313,7 +314,7 @@ export const resetToRemoteBranch = async (
  * `undefined` for a branch the remote has never had, which is a local-only
  * branch and is a real state rather than a missing one.
  */
-export const readRemoteBase = async (
+export const readRemoteTrackingOid = async (
   workspaceId: string,
   id: RepositoryId,
   branch: string,
@@ -428,10 +429,10 @@ export const countIncoming = async (
   const { log } = await git();
   const at = { fs: workspaceFilesystem(workspaceId), dir: repositoryRoot(id) };
 
-  const base = await readRemoteBase(workspaceId, id, branch);
-  if (base === undefined) return 0;
+  const remoteTrackingOid = await readRemoteTrackingOid(workspaceId, id, branch);
+  if (remoteTrackingOid === undefined) return 0;
 
-  const theirs = await log({ ...at, ref: base }).catch(() => []);
+  const theirs = await log({ ...at, ref: remoteTrackingOid }).catch(() => []);
   const mine = new Set((await log({ ...at, ref: branch }).catch(() => [])).map((e) => e.oid));
 
   return theirs.filter((entry) => !mine.has(entry.oid)).length;

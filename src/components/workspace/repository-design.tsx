@@ -11,7 +11,7 @@ import { ProvenanceNote } from "@/components/git-provider/provenance-note";
 import { BoardSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
 import { rememberOpen } from "@/workspace/storage/recent";
-import { ensureOnBranch, readRemoteBase } from "@/workspace/storage/refs";
+import { ensureOnBranch, readRemoteTrackingOid } from "@/workspace/storage/refs";
 import { readFile } from "@/workspace/storage/working-tree";
 import { openWorkingCopy, updateFromRemote } from "@/workspace/storage/workspace";
 
@@ -122,7 +122,7 @@ export function RepositoryDesign({
       const read = () =>
         Promise.all([
           readFile(workspaceId, repositoryId, designPath),
-          readRemoteBase(workspaceId, repositoryId, on),
+          readRemoteTrackingOid(workspaceId, repositoryId, on),
         ]);
 
       /*
@@ -131,7 +131,7 @@ export function RepositoryDesign({
        * here (A39).
        */
       const first = await read();
-      const [text, headSha] =
+      const [text, remoteTrackingOid] =
         first[0] === undefined && (await updateFromRemote(workspaceId, repositoryId)) === "updated"
           ? await read()
           : first;
@@ -162,7 +162,7 @@ export function RepositoryDesign({
               // branch nobody has pushed. The working copy is the only thing
               // that can tell those apart, so the name travels with it.
               ...(arrival === "missing" ? { unresolvedBranch: branch } : {}),
-              headSha: headSha ?? "",
+              headSha: remoteTrackingOid ?? "",
               text,
             },
           },

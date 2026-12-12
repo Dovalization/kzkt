@@ -533,7 +533,6 @@
       "countIncoming": 1,
       "countUnpushed": 1,
       "keepBranchAt": 1,
-      "readRemoteBase": 1,
       "remoteBranches": 1,
       "remoteHeldOids": 1
     },

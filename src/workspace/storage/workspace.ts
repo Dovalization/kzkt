@@ -11,7 +11,7 @@ import { commits, head } from "@/workspace/storage/history";
 import {
   countUnpushed,
   readCurrentBranch,
-  readRemoteBase,
+  readRemoteTrackingOid,
   remoteHeldOids,
   resetToRemoteBranch,
 } from "@/workspace/storage/refs";
@@ -276,13 +276,13 @@ export const updateFromRemote = async (
   const branch = await readCurrentBranch(workspaceId, id);
   if (branch === undefined) return "current";
 
-  const [theirs, mine, pending, held] = await Promise.all([
-    readRemoteBase(workspaceId, id, branch),
+  const [remoteTrackingOid, mine, pending, held] = await Promise.all([
+    readRemoteTrackingOid(workspaceId, id, branch),
     head(workspaceId, id),
     changes(workspaceId, id),
     remoteHeldOids(workspaceId, id),
   ]);
-  if (theirs === undefined || theirs === mine) return "current";
+  if (remoteTrackingOid === undefined || remoteTrackingOid === mine) return "current";
   if (pending.length > 0 || (mine !== undefined && !held.has(mine))) return "kept";
 
   await resetToRemoteBranch(workspaceId, id, branch);

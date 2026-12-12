@@ -3,7 +3,7 @@ import "fake-indexeddb/auto";
 import { describe, expect, it, vi } from "vitest";
 
 import { commits } from "@/workspace/storage/history";
-import { readRemoteBase } from "@/workspace/storage/refs";
+import { readRemoteTrackingOid } from "@/workspace/storage/refs";
 import { readOrigin, recordOrigin } from "@/workspace/storage/remote";
 import { readFile, writeFile } from "@/workspace/storage/working-tree";
 import { openWorkingCopy } from "@/workspace/storage/workspace";
@@ -91,7 +91,7 @@ describe("what the remote is at", () => {
     const workspace = freshWorkspace();
     const oid = await asCloned(workspace, "designs", BRANCH, [{ path: DESIGN, text: TEXT }]);
 
-    expect(await readRemoteBase(workspace, "designs", BRANCH)).toBe(oid);
+    expect(await readRemoteTrackingOid(workspace, "designs", BRANCH)).toBe(oid);
   });
 
   /*
@@ -103,7 +103,7 @@ describe("what the remote is at", () => {
     const workspace = freshWorkspace();
     await asCloned(workspace, "designs", BRANCH, [{ path: DESIGN, text: TEXT }]);
 
-    expect(await readRemoteBase(workspace, "designs", "sale-prep")).toBeUndefined();
+    expect(await readRemoteTrackingOid(workspace, "designs", "sale-prep")).toBeUndefined();
   });
 });
 

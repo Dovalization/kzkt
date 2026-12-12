@@ -17,7 +17,7 @@ import {
   deleteBranch,
   listBranches,
   readCurrentBranch,
-  readRemoteBase,
+  readRemoteTrackingOid,
   remoteBranches,
   remoteHeldOids,
   resetToRemoteBranch,
@@ -244,20 +244,21 @@ export const bindRepository = (
    */
   const refresh = async () => {
     const current = (await readCurrentBranch(workspaceId, repositoryId)) ?? openedAt;
-    const [pending, localHead, mirrored, allBranches, theirBranches, onDisk] = await Promise.all([
-      changes(workspaceId, repositoryId),
-      head(workspaceId, repositoryId),
-      readRemoteBase(workspaceId, repositoryId, current),
-      listBranches(workspaceId, repositoryId),
-      remote === undefined ? Promise.resolve([]) : remoteBranches(workspaceId, repositoryId),
-      readFile(workspaceId, repositoryId, designPath),
-    ]);
+    const [pending, localHead, remoteTrackingOid, allBranches, theirBranches, onDisk] =
+      await Promise.all([
+        changes(workspaceId, repositoryId),
+        head(workspaceId, repositoryId),
+        readRemoteTrackingOid(workspaceId, repositoryId, current),
+        listBranches(workspaceId, repositoryId),
+        remote === undefined ? Promise.resolve([]) : remoteBranches(workspaceId, repositoryId),
+        readFile(workspaceId, repositoryId, designPath),
+      ]);
 
     await rememberHead(localHead);
 
     // Undefined on either side means there is nothing to compare — a
     // repository with no commits has nothing unpushed.
-    const hasUnpushedCommits = localHead !== undefined && localHead !== mirrored;
+    const hasUnpushedCommits = localHead !== undefined && localHead !== remoteTrackingOid;
 
     /*
      * A repository with no commits at all has no design anywhere yet, and that
@@ -292,7 +293,7 @@ export const bindRepository = (
       hasUnpushedCommits,
       // The commit the branch you are ON was last seen at, which is what the
       // status bar prints beside its name.
-      remoteSha: mirrored ?? at.remoteSha,
+      remoteSha: remoteTrackingOid ?? at.remoteSha,
       // Counted only when there is something to count. The comparison above is
       // two oids; the count is a log walk, and paying for it on every edit to
       // learn "zero" would be the expensive way to say nothing.
@@ -437,7 +438,7 @@ export const bindRepository = (
        * on a commit whose content nobody here has seen. Reading the page's
        * value instead is how a replay would quietly overwrite somebody's work.
        */
-      at.basedOn = (await readRemoteBase(workspaceId, repositoryId, openedAt)) ?? "";
+      at.basedOn = (await readRemoteTrackingOid(workspaceId, repositoryId, openedAt)) ?? "";
     }
 
     const onDisk = await readFile(workspaceId, repositoryId, designPath);
@@ -552,11 +553,11 @@ export const bindRepository = (
   const reconcile = async () => {
     if ((await readCurrentBranch(workspaceId, repositoryId)) !== openedAt) return;
 
-    const theirs = await readRemoteBase(workspaceId, repositoryId, openedAt);
+    const remoteTrackingOid = await readRemoteTrackingOid(workspaceId, repositoryId, openedAt);
     // A branch the remote does not have is a local-only branch. There is
     // nothing to reconcile against, and inventing an empty state to reconcile
     // TO would delete work to agree with a file that is not there.
-    if (theirs === undefined) return;
+    if (remoteTrackingOid === undefined) return;
 
     const [pending, mine, held] = await Promise.all([
       changes(workspaceId, repositoryId),
@@ -574,8 +575,8 @@ export const bindRepository = (
      * contains the remote's commit, the remote has not moved past us, and
      * everything below is unnecessary.
      */
-    if (mine.some((entry) => entry.oid === theirs)) {
-      publish({ basedOn: theirs, failure: undefined });
+    if (mine.some((entry) => entry.oid === remoteTrackingOid)) {
+      publish({ basedOn: remoteTrackingOid, failure: undefined });
       await refresh();
       return;
     }
@@ -605,7 +606,7 @@ export const bindRepository = (
        * read out of the clone now rather than fetched, because the fetch that
        * moved the tracking ref brought the objects with it.
        */
-      const text = await readFileAt(workspaceId, repositoryId, theirs, designPath);
+      const text = await readFileAt(workspaceId, repositoryId, remoteTrackingOid, designPath);
 
       /*
        * **And the commit both lines came from**, which Phase 39 proved could
@@ -616,16 +617,18 @@ export const bindRepository = (
       const base = await readMergeBase(
         { workspaceId, repositoryId, designPath },
         localHead,
-        theirs,
+        remoteTrackingOid,
       );
 
       publish({
         lastPush: "rejected",
-        basedOn: theirs,
+        basedOn: remoteTrackingOid,
         ...(text === undefined
           ? {}
-          : { diverged: { sha: theirs, text, ...(base === undefined ? {} : { base }) } }),
-        failure: `${openedAt} is at ${theirs.slice(0, 7)} on the remote and this clone has work of its own.`,
+          : {
+              diverged: { sha: remoteTrackingOid, text, ...(base === undefined ? {} : { base }) },
+            }),
+        failure: `${openedAt} is at ${remoteTrackingOid.slice(0, 7)} on the remote and this clone has work of its own.`,
       });
       return;
     }
@@ -646,7 +649,7 @@ export const bindRepository = (
         );
     }
 
-    publish({ basedOn: theirs, lastPush: undefined, failure: undefined });
+    publish({ basedOn: remoteTrackingOid, lastPush: undefined, failure: undefined });
     await refresh();
   };
 
@@ -677,11 +680,11 @@ export const bindRepository = (
     if (!isDirty) return;
 
     const theirs = await readFile(workspaceId, repositoryId, designPath);
-    const sha = await readRemoteBase(workspaceId, repositoryId, openedAt);
-    if (theirs === undefined || sha === undefined) return;
+    const remoteTrackingOid = await readRemoteTrackingOid(workspaceId, repositoryId, openedAt);
+    if (theirs === undefined || remoteTrackingOid === undefined) return;
 
     publish({
-      diverged: { sha, text: theirs, reason: "migrated" },
+      diverged: { sha: remoteTrackingOid, text: theirs, reason: "migrated" },
       failure:
         "This design's local history was rebuilt from the repository, and it had uncommitted work.",
     });
