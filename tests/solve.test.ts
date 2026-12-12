@@ -1895,7 +1895,7 @@ describe("a retry budget", () => {
         // 8ms into a store that is well past its ceiling, so most calls lose
         // the race and the retries are real rather than nominal.
         timeoutMs: 8,
-        retry: { attempts: 3, ...(budget === undefined ? {} : { budget }) },
+        retry: { attempts: 3, ...(budget === undefined ? {} : { budgetShare: budget }) },
       },
     ],
   });

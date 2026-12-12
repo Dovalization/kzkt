@@ -147,10 +147,10 @@ const clampNode = (
 const clampRetry = (policy: RetryPolicy, record: (field: string) => Note): RetryPolicy => {
   const attempts = clampNumber(policy.attempts, EDGE_BOUNDS.attempts, 1, record("Attempts")) ?? 1;
   const budget =
-    policy.budget === undefined
+    policy.budgetShare === undefined
       ? undefined
-      : clampNumber(policy.budget, UNBOUNDED, undefined, record("Retry budget"));
-  return withOptional({ ...policy, attempts }, "budget", budget);
+      : clampNumber(policy.budgetShare, UNBOUNDED, undefined, record("Retry budget"));
+  return withOptional({ ...policy, attempts }, "budgetShare", budget);
 };
 
 const clampCircuitBreaker = (

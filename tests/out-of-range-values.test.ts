@@ -236,7 +236,7 @@ const EDGE_FIELDS: { field: string; label: string; set: (edge: Edge, value: numb
   {
     field: "retry.budget",
     label: "Retry budget",
-    set: (edge, value) => ({ ...edge, retry: { attempts: 3, budget: value } }),
+    set: (edge, value) => ({ ...edge, retry: { attempts: 3, budgetShare: value } }),
   },
   {
     field: "circuitBreaker.errorThreshold",

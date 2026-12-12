@@ -110,7 +110,7 @@ export const RetryPolicy = z.object({
   backoff: z.enum(["none", "fixed", "exponential"]).optional(),
   jitter: z.boolean().optional(),
   /** Retry budget as a fraction of base load — the actual fix for storms. */
-  budget: z.number().optional(),
+  budgetShare: z.number().optional(),
 });
 export type RetryPolicy = z.infer<typeof RetryPolicy>;
 

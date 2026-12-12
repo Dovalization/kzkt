@@ -715,7 +715,7 @@ probe("M21", "Edge settings on a call into a SQL store at 112% (9,000 reads/s in
   ],
   [
     "3 attempts, budget 10%, timeout 20 ms",
-    headline(overloadedStore({ retry: { attempts: 3, budget: 0.1 }, timeoutMs: 20 }), "store"),
+    headline(overloadedStore({ retry: { attempts: 3, budgetShare: 0.1 }, timeoutMs: 20 }), "store"),
   ],
   [
     "3 attempts, exponential backoff, jitter",
@@ -892,7 +892,7 @@ const rows: [string, string][] = [
   ruleProbe(
     "retry.storm",
     saturatingPair({ retry: { attempts: 4 }, timeoutMs: 100 }, 8000),
-    saturatingPair({ retry: { attempts: 4, budget: 0.1 }, timeoutMs: 100 }, 8000),
+    saturatingPair({ retry: { attempts: 4, budgetShare: 0.1 }, timeoutMs: 100 }, 8000),
     "retry budget 10%",
   ),
   ruleProbe(

@@ -269,7 +269,7 @@ const buildRetryValue = (retry: RetryPolicy): RetryPolicy => ({
   attempts: retry.attempts,
   ...(retry.backoff === undefined ? {} : { backoff: retry.backoff }),
   ...(retry.jitter === undefined ? {} : { jitter: retry.jitter }),
-  ...(retry.budget === undefined ? {} : { budget: retry.budget }),
+  ...(retry.budgetShare === undefined ? {} : { budgetShare: retry.budgetShare }),
 });
 
 const buildBreakerValue = (

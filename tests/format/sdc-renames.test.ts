@@ -341,6 +341,36 @@ describe("the per-class values of an edge", () => {
   });
 });
 
+describe("the retry budget of an edge", () => {
+  it("is budgetShare in the model and budget in the file, whether the retry is one policy or one for each class", () => {
+    const file = {
+      edges: {
+        one: { retry: { attempts: 3, budget: 0.1 } },
+        many: {
+          retry: {
+            bySegment: { write: { attempts: 2, budget: 0.2 } },
+            default: { attempts: 1, budget: 0.05 },
+          },
+        },
+      },
+    };
+    const model = readSdcNames(file);
+
+    expect(model).toEqual({
+      edges: {
+        one: { retry: { attempts: 3, budgetShare: 0.1 } },
+        many: {
+          retry: {
+            byRequestClass: { write: { attempts: 2, budgetShare: 0.2 } },
+            default: { attempts: 1, budgetShare: 0.05 },
+          },
+        },
+      },
+    });
+    expect(writeSdcNames(model)).toEqual(file);
+  });
+});
+
 describe("the ids of the components", () => {
   const idRow = SDC_RENAMES.find((row) => "key" in row && row.key === "componentId");
   const fileToModel = idRow !== undefined && "values" in idRow ? idRow.values : {};

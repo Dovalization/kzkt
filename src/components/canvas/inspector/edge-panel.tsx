@@ -216,7 +216,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
 
   /**
    * A share of base load, entered as a percentage and stored as the fraction
-   * `RetryPolicy.budget` is declared in — the same conversion `setShare` makes,
+   * `RetryPolicy.budgetShare` is declared in — the same conversion `setShare` makes,
    * in the same place, for the same reason: nobody writes 0.15 when they mean
    * fifteen percent, and a unit that converts at the call site converts twice
    * the day a second caller appears.
@@ -227,12 +227,12 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     const policy: RetryPolicy =
       percentOfBaseLoad === undefined
         ? { ...current, attempts }
-        : { ...current, attempts, budget: percentOfBaseLoad / 100 };
+        : { ...current, attempts, budgetShare: percentOfBaseLoad / 100 };
 
     // Removed rather than set to `undefined`: absence and `0` mean opposite
     // things here — no budget leaves the attempt count as the only bound, and a
     // budget of zero is a policy that never retries.
-    if (percentOfBaseLoad === undefined) delete policy.budget;
+    if (percentOfBaseLoad === undefined) delete policy.budgetShare;
 
     const retry = mergeBySegment<RetryPolicy>(edge.retry, segmentId, policy, segmentIds);
     patchEdge({ retry }, "changed retry budget", `retry-budget:${edge.id}:${segmentId}`);
@@ -351,7 +351,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       placeholder: "none",
       hint: "The most extra load retries may add. 10 means this edge never carries more than 1.1× what it would with none.",
       read: (segmentId) => {
-        const budget = getRequestClassValue<RetryPolicy>(edge.retry, segmentId)?.budget;
+        const budget = getRequestClassValue<RetryPolicy>(edge.retry, segmentId)?.budgetShare;
         return budget === undefined ? "" : Math.round(budget * 10000) / 100;
       },
       onValueChange: (segmentId, raw) => {

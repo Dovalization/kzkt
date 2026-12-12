@@ -810,7 +810,7 @@ describe("getEdgeWaitMs", () => {
     const target = { p50Ms: 60, p99Ms: 200 };
     const waitFor = (budget?: number) =>
       getEdgeWaitMs(
-        edge({ retry: { attempts: 3, ...(budget === undefined ? {} : { budget }) } }),
+        edge({ retry: { attempts: 3, ...(budget === undefined ? {} : { budgetShare: budget }) } }),
         "default",
         {
           target,

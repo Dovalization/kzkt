@@ -288,7 +288,7 @@ describe("readLadder", () => {
 
   it("says nothing when a retry budget lets the design recover at each level", () => {
     // T7 again: a budget of 0.1 removes the second state.
-    expect(read(stall({ attempts: 3, budget: 0.1 })).recoversUpTo).toBeUndefined();
+    expect(read(stall({ attempts: 3, budgetShare: 0.1 })).recoversUpTo).toBeUndefined();
   });
 
   it("gives the same breaking points as the ladder alone", () => {

@@ -68,7 +68,7 @@ export const MAXIMAL: Design = {
       timeoutMs: { byRequestClass: { read: 200 } },
       retry: {
         byRequestClass: {
-          write: { attempts: 2, backoff: "exponential", jitter: true, budget: 0.1 },
+          write: { attempts: 2, backoff: "exponential", jitter: true, budgetShare: 0.1 },
         },
         default: { attempts: 1 },
       },

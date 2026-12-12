@@ -58,7 +58,7 @@ export const combineFailures = (...rates: number[]): number =>
 /**
  * What share of requests a retry budget actually lets retry.
  *
- * **`RetryPolicy.budget` was declared at Phase 0 and read by nothing until
+ * **`RetryPolicy.budgetShare` was declared at Phase 0 and read by nothing until
  * now**, while `retry.storm`'s own `explain` told the user that "the
  * thing that actually bounds it is a retry budget" — so the tool named the
  * repair, the schema carried the field, the file format preserved it, and
@@ -77,7 +77,7 @@ export const combineFailures = (...rates: number[]): number =>
  *   expression downstream collapses to the term it already was. So does a
  *   budget the failure rate never reaches: retries below the ratio are not
  *   refused, which is what a budget IS.
- * - **`budget: 0` is a policy that never retries**, not a missing value —
+ * - **`budgetShare: 0` is a policy that never retries**, not a missing value —
  *   the multiplier is exactly 1 and the residual is exactly `p`. Absence
  *   would be the wrong spelling for that, and `??` never sees a `0`.
  * - **It bounds resilience as well as load**, which is the half a cap on the
@@ -120,7 +120,7 @@ export const getRetriedShare = (
  * where each pass multiplies again.
  *
  * `retryBudgetShare` caps it lower still, and is the whole of what honouring
- * `RetryPolicy.budget` costs on the load side — see `getRetriedShare`.
+ * `RetryPolicy.budgetShare` costs on the load side — see `getRetriedShare`.
  */
 export function getAmplification(
   failureRate: number,
@@ -320,7 +320,7 @@ export const getEdgeAttempts = (edge: Edge, segmentId: string): number =>
  * retries on analytics traffic and leave checkout alone.
  */
 export const getEdgeRetryBudgetShare = (edge: Edge, segmentId: string): number | undefined =>
-  getRequestClassValue<RetryPolicy>(edge.retry, segmentId)?.budget;
+  getRequestClassValue<RetryPolicy>(edge.retry, segmentId)?.budgetShare;
 
 /**
  * What the wire costs before the target has done anything, in milliseconds.
