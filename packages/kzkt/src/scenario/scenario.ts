@@ -43,7 +43,7 @@ export const Slo = z
     context.addIssue({
       code: "custom",
       path: ["unit"],
-      message: `An SLO on \`${value.metric}\` is written in \`${expected}\`, not \`${value.unit}\`.`,
+      message: `An objective on \`${value.metric}\` is written in \`${expected}\`, not \`${value.unit}\`.`,
     });
   });
 export type Slo = z.infer<typeof Slo>;
@@ -97,7 +97,7 @@ export const Scenario = SchemaFileBase.extend({
   brief: z.string(),
   requirements: z.array(z.string()),
   workload: WorkloadInput,
-  slos: z.array(Slo),
+  objectives: z.array(Slo),
 
   /**
    * A system that already exists. Absent means the board opens on the entry

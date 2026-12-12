@@ -153,7 +153,7 @@ workload:
 # make the trip. What works is not paying for the crossing on the caller's
 # clock. Each of the four holds to 4x, the two that fail included: each takes
 # work off the API's threads, and that is the second finding, not the first.
-slos:
+objectives:
   - metric: p99
     op: "<="
     value: 120

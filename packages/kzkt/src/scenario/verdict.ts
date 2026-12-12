@@ -46,7 +46,7 @@ const gradeAttempt = (
 ): AttemptVerdict => {
   const solution = solve(toSolveInput(attempt), { components });
   const readings = gradeDesign(
-    scenario.slos,
+    scenario.objectives,
     attempt.design,
     attempt.workload,
     solution.system,

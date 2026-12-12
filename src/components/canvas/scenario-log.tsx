@@ -92,7 +92,7 @@ export function ScenarioLog() {
   if (!scenario) return null;
 
   const readings = gradeDesign(
-    scenario.slos,
+    scenario.objectives,
     solveInput.design,
     solveInput.workload,
     solution.system,
@@ -101,7 +101,7 @@ export function ScenarioLog() {
   const met = readings.filter((reading) => reading.status === "pass").length;
   const gradable = readings.filter((reading) => reading.status !== "not-modelled").length;
   const isEveryObjectiveMet = met === gradable;
-  const hasCostObjective = scenario.slos.some((slo) => slo.metric === "costMonthly");
+  const hasCostObjective = scenario.objectives.some((slo) => slo.metric === "costMonthly");
 
   return (
     <aside className="absolute top-3 left-3 z-10 max-w-72 overflow-hidden rounded-lg bg-card/80 ring-1 ring-foreground/10 backdrop-blur-sm">

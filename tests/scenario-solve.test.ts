@@ -105,7 +105,7 @@ describe("solving the feed scenario", () => {
     const at = (trafficFactor: number) =>
       statuses(
         gradeSlos(
-          scenario.slos,
+          scenario.objectives,
           solve(
             { design, workload: scenario.workload, registryVersion: "test", trafficFactor },
             { components: COMPONENTS },
@@ -140,7 +140,7 @@ const solveStarter = (id: string, trafficFactor: number) => {
     { components: COMPONENTS },
   );
 
-  return { scenario, design, result, slos: gradeSlos(scenario.slos, result.system) };
+  return { scenario, design, result, slos: gradeSlos(scenario.objectives, result.system) };
 };
 
 const statuses = (readings: ReturnType<typeof gradeSlos>) =>
@@ -205,8 +205,8 @@ describe("the scenario that starts from nothing", () => {
     // about a starterless scenario rather than about a particular one: every
     // provisioned cost unit is whatever the user builds, so a budget against
     // zero passes forever, which is worse than not stating one.
-    expect(scenario.slos.length).toBeGreaterThan(0);
-    expect(scenario.slos.map((slo) => slo.metric)).not.toContain("costMonthly");
+    expect(scenario.objectives.length).toBeGreaterThan(0);
+    expect(scenario.objectives.map((slo) => slo.metric)).not.toContain("costMonthly");
   });
 });
 
@@ -301,12 +301,12 @@ describe("the ingest scenario's starter", () => {
         { components: COMPONENTS },
       );
 
-    expect(statuses(gradeSlos(scenario.slos, at(2).system, 100))).toEqual({
+    expect(statuses(gradeSlos(scenario.objectives, at(2).system, 100))).toEqual({
       p99: "pass",
       errorRate: "pass",
       costMonthly: "pass",
     });
-    expect(statuses(gradeSlos(scenario.slos, at(3).system, 100))).toMatchObject({
+    expect(statuses(gradeSlos(scenario.objectives, at(3).system, 100))).toMatchObject({
       costMonthly: "fail",
     });
   });
@@ -320,10 +320,10 @@ describe("the ingest scenario's starter", () => {
     const { result, scenario } = solveStarter("ingest.write-path", 1);
 
     expect(result.system.costUnits).toBeCloseTo(16.7, 6);
-    expect(statuses(gradeSlos(scenario.slos, result.system, 100))).toMatchObject({
+    expect(statuses(gradeSlos(scenario.objectives, result.system, 100))).toMatchObject({
       costMonthly: "pass",
     });
-    expect(statuses(gradeSlos(scenario.slos, result.system, 200))).toMatchObject({
+    expect(statuses(gradeSlos(scenario.objectives, result.system, 200))).toMatchObject({
       costMonthly: "fail",
     });
   });
@@ -533,7 +533,7 @@ describe("the region scenario's starter", () => {
       { components: COMPONENTS },
     );
 
-    expect(statuses(gradeSlos(scenario.slos, result.system))).toEqual({
+    expect(statuses(gradeSlos(scenario.objectives, result.system))).toEqual({
       p99: "pass",
       errorRate: "pass",
     });

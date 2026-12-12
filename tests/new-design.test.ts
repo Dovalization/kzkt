@@ -33,7 +33,7 @@ const SCENARIO: Scenario = {
       },
     ],
   },
-  slos: [{ metric: "p99", op: "<=", value: 200, unit: "ms" }],
+  objectives: [{ metric: "p99", op: "<=", value: 200, unit: "ms" }],
 };
 
 describe("buildSeedDesign", () => {

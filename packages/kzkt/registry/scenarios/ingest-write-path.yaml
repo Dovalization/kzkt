@@ -183,7 +183,7 @@ workload:
 #   - `events` at x3. Identical latency, $2170 at 1x — over budget before the
 #     fleet has grown at all. The ceiling on the bill is what makes "enough"
 #     different from "more".
-slos:
+objectives:
   - metric: p99
     op: "<="
     value: 140

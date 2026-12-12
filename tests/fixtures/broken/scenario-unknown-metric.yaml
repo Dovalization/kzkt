@@ -15,7 +15,7 @@ workload:
       label: Traffic
       entryNodeId: client
       traffic: { share: 1 }
-slos:
+objectives:
   - metric: latency
     op: "<="
     value: 200

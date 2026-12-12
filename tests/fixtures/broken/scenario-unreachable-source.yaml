@@ -33,7 +33,7 @@ workload:
       entryNodeId: client
       traffic: { share: 1 }
 
-slos:
+objectives:
   - metric: p99
     op: "<="
     value: 100

@@ -39,7 +39,7 @@ workload:
       kind: write
       traffic: { share: 0.8 }
 
-slos:
+objectives:
   - metric: p99
     op: "<="
     value: 200

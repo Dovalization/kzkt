@@ -161,7 +161,7 @@ workload:
 # has not moved at all, and both objectives report met. What actually fails at
 # 3x is the API tier, which is a different problem arriving later — a user who
 # only ever looks at the header will diagnose that one and never see this one.
-slos:
+objectives:
   - metric: p99
     op: "<="
     value: 200

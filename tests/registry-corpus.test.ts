@@ -445,7 +445,7 @@ describe("a malformed scenario", () => {
     // "latency" is the word a contributor reaches for; `p95`/`p99` name which
     // percentile, and the solver has no field called just that.
     expect(() => parseBrokenScenario("scenario-unknown-metric.yaml")).toThrow(
-      /slos\.0\.metric[\s\S]*expected one of/,
+      /objectives\.0\.metric[\s\S]*expected one of/,
     );
   });
 });

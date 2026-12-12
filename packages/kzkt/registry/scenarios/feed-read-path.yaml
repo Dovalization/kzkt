@@ -153,7 +153,7 @@ workload:
 # 60% — which is `datastore.hot-partition`'s whole claim: capacity is set by the
 # busiest shard, not by the total, so the aggregate never looks as bad as the
 # experience.
-slos:
+objectives:
   - metric: p99
     op: "<="
     value: 200
