@@ -110,7 +110,7 @@ starter:
       mode: sync
       fanout: 1
       carries: [read]
-  # See `checkout-fanout.yaml`: 240 is `FALLBACK_PITCH` and every value is a
+  # See `checkout-fan-out.yaml`: 240 is `FALLBACK_PITCH` and every value is a
   # multiple of the 24-unit grid step. Rows at 240 rather than 168: a node draws
   # 199 units tall once its name and marks are counted, so the tighter pitch had
   # the rows overlapping before an edge was drawn — measured at −31 in
