@@ -45,7 +45,7 @@ const key = (workspaceId: string): string => `kzkt.recent.${workspaceId}`;
  * at the end of it. Forty is far more than the handful a page shows, so the
  * ordering survives visiting a lot of designs in one sitting.
  */
-const KEPT = 40;
+const MAX_RECENT_DESIGNS = 40;
 
 const read = (workspaceId: string): Opened[] => {
   try {
@@ -90,7 +90,9 @@ export const rememberOpen = (
   try {
     localStorage.setItem(
       key(workspaceId),
-      JSON.stringify([{ repositoryId, design, openedAtMs }, ...without].slice(0, KEPT)),
+      JSON.stringify(
+        [{ repositoryId, design, openedAtMs }, ...without].slice(0, MAX_RECENT_DESIGNS),
+      ),
     );
   } catch {
     // Swallowed, the way the branch memory swallows: Safari's private mode
@@ -113,10 +115,10 @@ export const rememberOpen = (
  * unique across repositories and a row that did not say where it lived would be
  * ambiguous the first time two of them shared a name.
  */
-export const recallRecent = (workspaceId: string, designs: number): RecentDesign[] =>
+export const recallRecent = (workspaceId: string, maxCount: number): RecentDesign[] =>
   [...read(workspaceId)]
     .sort((a, b) => b.openedAtMs - a.openedAtMs)
-    .slice(0, designs)
+    .slice(0, maxCount)
     .map(({ repositoryId, design }) => ({ repositoryId, design }));
 
 /** Drop a repository's opens — for one that has left this browser. */

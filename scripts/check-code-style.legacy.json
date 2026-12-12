@@ -522,7 +522,6 @@
     },
     "src/workspace/storage/recent.ts": {
       "forgetRecent": 1,
-      "KEPT": 1,
       "recallRecent": 1,
       "rememberOpen": 1
     },
