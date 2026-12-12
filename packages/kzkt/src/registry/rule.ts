@@ -378,7 +378,7 @@ export const Fix = z.object({
         /** Multiplier over the declared percentile. A judgement call — argue
          *  with it in the rule file that sets it, the same way `datastore
          *  .hot-partition`'s 1.5 skew threshold argues for itself. */
-        margin: z.number(),
+        marginFactor: z.number(),
       }),
       /**
        * Inverts `skewPenalty`/`utilisation`'s closed-form capacity formula

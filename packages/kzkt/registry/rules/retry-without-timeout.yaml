@@ -37,4 +37,4 @@ fix:
   valueFrom:
     kind: downstreamServiceTime
     percentile: p99
-    margin: 2.0
+    marginFactor: 2.0

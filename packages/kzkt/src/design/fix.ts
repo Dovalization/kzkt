@@ -590,7 +590,7 @@ const getDownstreamServiceTimeMs = (
   const { toNode } = requireEdgeSubject(context, "downstreamServiceTime");
 
   const resolved = resolveCapacity(toNode, components.get(toNode.componentId));
-  return Math.round(resolved.serviceTimeMs[valueFrom.percentile] * valueFrom.margin);
+  return Math.round(resolved.serviceTimeMs[valueFrom.percentile] * valueFrom.marginFactor);
 };
 
 type MutationTarget = { kind: "node"; nodeId: string } | { kind: "edge"; edgeId: string };

@@ -324,7 +324,7 @@ describe("resolveFix", () => {
       {
         op: "patchEdge",
         edgeId: "client-api",
-        patch: { timeoutMs: 90 }, // 45 * 2.0 margin
+        patch: { timeoutMs: 90 }, // 45 * 2.0 margin factor
       },
     ]);
 
@@ -360,7 +360,7 @@ describe("resolveFix", () => {
       {
         op: "patchEdge",
         edgeId: "api-db",
-        patch: { timeoutMs: 36 }, // 18 * 2.0 margin
+        patch: { timeoutMs: 36 }, // 18 * 2.0 margin factor
       },
     ]);
 
@@ -672,7 +672,7 @@ describe("resolveFix", () => {
       ...ruleFor("spof.single-instance-store"),
       fix: {
         field: "replicas",
-        valueFrom: { kind: "downstreamServiceTime", percentile: "p99", margin: 2.0 },
+        valueFrom: { kind: "downstreamServiceTime", percentile: "p99", marginFactor: 2.0 },
       },
     };
     const design: Design = {
