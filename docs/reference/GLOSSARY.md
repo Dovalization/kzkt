@@ -266,8 +266,10 @@ The product owner decided each one on 2026-12-07. On 2026-12-10, a key that is a
 converts each file to it one time. A key that only the registry uses changes with the code, and needs
 no conversion, for example `shedAbove` and `baseErrorRate`.
 
-The interviews of 2026-12-11 added the last eight rows. A renamed rule id stays readable, and
-the reader says that it changed. The rule id `spof.single-instance-store` keeps its name.
+The interviews of 2026-12-11 added the last eight rows. A renamed rule id stays readable in the
+`ignore` list of `kzkt.config.yaml` and in `kzkt explain`, and the command says on stderr that the
+id changed. A finding of the solver is not a rule, so `ignore` cannot name it. The rule id
+`spof.single-instance-store` keeps its name.
 
 | Today                            | Becomes                               | Where                     |
 | -------------------------------- | ------------------------------------- | ------------------------- |
@@ -282,6 +284,9 @@ the reader says that it changed. The rule id `spof.single-instance-store` keeps 
 | `rate:`                          | `traffic:`                            | A request class           |
 | `sync.no-timeout-into-saturated` | `sync.without-timeout-into-saturated` | A rule id                 |
 | `fanout.into-loaded-dependency`  | `fan-out.into-loaded-dependency`      | A rule id                 |
+| `scale.autoscaler-at-ceiling`    | `scale.autoscaler-at-max-replicas`    | A rule id                 |
+| `atAutoscaleCeiling`             | `atMaxReplicas`                       | The node clause of a rule |
+| `solve.still-settling`           | `solve.still-converging`              | A finding of the solver   |
 | `via`                            | `waypoints`                           | The route of an edge      |
 | "node"                           | `nodeId`                              | An end of an edge         |
 | "share"                          | `trafficShare`                        | An edge                   |
@@ -315,17 +320,17 @@ product owner decided the names of this section in an interview on 2026-12-11.
 
 ### Files and ids
 
-| Term             | Standard term | Meaning                                                                                                                      | In code                                       | On screen                                  | Unit |
-| ---------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------ | ---- |
-| component        | —             | One kind of node that the registry defines in one YAML file, for example the SQL store                                       | `ComponentDefinition`, `COMPONENT_REGISTRY`   | "Components", in the palette               | —    |
-| rule             | —             | A check in the registry that reports a finding when its condition is true                                                    | `Rule`, `RULES`                               | —                                          | —    |
-| scenario         | —             | A problem that a user can load: a brief, a starter design, a workload and objectives                                         | `Scenario`, `SCENARIOS`                       | —                                          | —    |
-| id               | —             | The name of the file of a component, a rule or a scenario, with no extension. A design file and `kzkt.config.yaml` use it    | the field `id`, the key `component` of a node | the rule id, in the output of `kzkt check` | —    |
-| title            | —             | The name of a component, a rule or a scenario on the screen, in sentence case                                                | the key `title`                               | "SQL store", in the palette                | —    |
-| archetype        | —             | One of the seven behaviours that a component takes its formulas from                                                         | `Archetype`                                   | —                                          | —    |
-| category         | —             | The group of a component in the palette. The file holds a kebab-case id, and the screen shows its label. No formula reads it | `category`                                    | "Storage"                                  | —    |
-| registry version | FNV-1a hash   | A hash of the component files, which changes when one of the files changes                                                   | `REGISTRY_VERSION`, `RULES_VERSION`, `fnv1a`  | —                                          | —    |
-| index by id      | —             | A map from each id to its item, which stops with an error on a duplicate id                                                  | `buildIndexById`                              | —                                          | —    |
+| Term             | Standard term | Meaning                                                                                                                                                    | In code                                       | On screen                                  | Unit |
+| ---------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------ | ---- |
+| component        | —             | One kind of node that the registry defines in one YAML file, for example the SQL store                                                                     | `ComponentDefinition`, `COMPONENT_REGISTRY`   | "Components", in the palette               | —    |
+| rule             | —             | A check in the registry that reports a finding when its condition is true                                                                                  | `Rule`, `RULES`                               | —                                          | —    |
+| scenario         | —             | A problem that a user can load: a brief, a starter design, a workload and objectives                                                                       | `Scenario`, `SCENARIOS`                       | —                                          | —    |
+| id               | —             | The name of a component, a rule or a scenario. The name of its file is the id with each dot written as a dash. A design file and `kzkt.config.yaml` use it | the field `id`, the key `component` of a node | the rule id, in the output of `kzkt check` | —    |
+| title            | —             | The name of a component, a rule or a scenario on the screen, in sentence case                                                                              | the key `title`                               | "SQL store", in the palette                | —    |
+| archetype        | —             | One of the seven behaviours that a component takes its formulas from                                                                                       | `Archetype`                                   | —                                          | —    |
+| category         | —             | The group of a component in the palette. The file holds a kebab-case id, and the screen shows its label. No formula reads it                               | `category`                                    | "Storage"                                  | —    |
+| registry version | FNV-1a hash   | A hash of the component files, which changes when one of the files changes                                                                                 | `REGISTRY_VERSION`, `RULES_VERSION`, `fnv1a`  | —                                          | —    |
+| index by id      | —             | A map from each id to its item, which stops with an error on a duplicate id                                                                                | `buildIndexById`                              | —                                          | —    |
 
 ### Declared figures and params
 
@@ -384,7 +389,7 @@ sees.
 | the unit "usd_month"                                                                                                                       | `"usd-per-month"`                                                                                                                | 6    |
 | the group tag "trust_zone"                                                                                                                 | "trust-zone"                                                                                                                     | 6    |
 | the error rate objective of a scenario, in `"percent"`                                                                                     | a share, with a new unit `"share"`                                                                                               | 6    |
-| the file of a rule or a scenario, as `breaker-would-trip.yaml`                                                                             | its id, as `circuit-breaker.would-be-tripping.yaml`                                                                              | 4    |
+| the file of a rule or a scenario, as `breaker-would-trip.yaml`                                                                             | its id with each dot written as a dash, as `circuit-breaker-would-be-tripping.yaml`                                              | 4    |
 | `onCallerBudget`, the key of a rule's edge condition                                                                                       | `awaited`                                                                                                                        | 4    |
 | `margin`, the key of a timeout fix                                                                                                         | `marginFactor`                                                                                                                   | 4    |
 | `capacitySearch`, the kind of fix                                                                                                          | `scaleOutSearch`                                                                                                                 | 4    |
