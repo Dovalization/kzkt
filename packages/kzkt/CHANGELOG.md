@@ -85,6 +85,35 @@ A program that imports `kzkt/scenario/*` reads these names. No grade changes.
 - **A verdict counts.** `toVerdict` is `buildVerdict`, and `AttemptVerdict` is `SubmissionVerdict`.
   Its `ordinal`, `met` and `gradable` are `submissionNumber`, `metCount` and `gradableCount`.
 
+### Renamed in the design modules
+
+A program that imports `kzkt/design/*` reads these names. No figure moves, and a design file does
+not change.
+
+- **A starter design is built.** `createStarterDesign` is `buildStarterDesign`. In
+  `kzkt/scenario/scenario`, `buildScenarioSeedDesign` is `buildScenarioStarterDesign`.
+- **The two sides of a diff are `before` and `after`.** An entry of `diffDesigns` had `from` and
+  `to`, and a matched pair had `previous` and `current`.
+- **`NodeName` is `NodeLabelLookup`.** The argument of `toChangeset` that names a node is
+  `nodeLabel`.
+- **An import names what it skipped with `label`.** A `Skipped` entry had `name`.
+- **`parseTraces` is `parseSpans`.**
+- **An assumed summary counts `componentCount`, `modeCount` and `directionCount`**, not
+  `components`, `modes` and `directions`.
+- **The requests behind a measured figure are `requestCount`.** A service time and the timing of
+  an import had `samples`. A measured rate had `requests`, and so did a comparison of the kind
+  `tooFewRequests` in `kzkt/simulation/observed`.
+- **The time that the spans cover is `windowMs`, in milliseconds.** A measured rate had
+  `seconds`. `getCoveredSeconds` is `getSpanWindowMs`, and it gives milliseconds, not seconds.
+- **The own work of a service in an import is `serviceTimeP50Ms` and `serviceTimeP99Ms`**, not
+  `p50Ms` and `p99Ms`. The params of a node use the same names.
+- **The service times of an import have new names.** `ObservedServiceTime` is
+  `MeasuredServiceTime`, and `buildObservedServiceTimes` is `buildMeasuredServiceTimes`.
+  `ObservedNodeTiming` is `NodeServiceTimeComparison`, and the field `observed` of an import
+  result is `serviceTimes`. The field `observed` of a node in a design file keeps its name.
+- **`TAIL_SAMPLE_FLOOR` is `MIN_TAIL_REQUEST_COUNT`.** Its value does not change.
+- **The newest version of a schema chain is `latestSchemaVersion`**, not `latest`.
+
 ### Rules
 
 - **The rule `solve.retry-storm` is now `retry.storm`.** The `solve.` prefix marks the findings
