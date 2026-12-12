@@ -234,9 +234,6 @@
     "src/render/edge-layer.ts": {
       "bowPoint": 1
     },
-    "src/render/flow-dashes.ts": {
-      "trimEnd": 1
-    },
     "src/workspace/commit-author.ts": {
       "toCommitAuthor": 1
     }
@@ -337,11 +334,6 @@
     "src/components/canvas/request-class-latency.tsx": {
       "p50": 1,
       "p99": 1
-    },
-    "src/render/flow-dashes.ts": {
-      "color": 1,
-      "trimEnd": 1,
-      "width": 1
     },
     "src/workspace/local-repository-state.ts": {
       "droppedOnRebase": 1

@@ -100,10 +100,10 @@ export const FLOW_SPEED_PX_PER_S = Math.min(116, MAX_DASH_SPEED_PX_PER_S);
 
 export interface DashStyle {
   dashOffsetPx: number;
-  color: number;
-  width: number;
+  colour: number;
+  widthPx: number;
   /** Distance to leave clear at the end of the path, in the path's own units. */
-  trimEnd?: number;
+  trimEndPx?: number;
 }
 
 /**
@@ -133,13 +133,13 @@ export const strokeFlowDashes = (
   /*
    * Shortened at the far end, so the traffic stops where the arrowhead starts.
    *
-   * A dash track is drawn wider than the line it rides — `width * 1.35` — so the
+   * A dash track is drawn wider than the line it rides — `widthPx * 1.35` — so the
    * last dash squeezed out around the head's barbs and read as the flow
    * leaking through a solid mark. Trimming the WALK rather than the path keeps
    * the geometry one polyline: every reader still sees the same shape, and only
    * the dashes stop short.
    */
-  const total = (cumulative[cumulative.length - 1] ?? 0) - (style.trimEnd ?? 0);
+  const total = (cumulative[cumulative.length - 1] ?? 0) - (style.trimEndPx ?? 0);
   if (total <= 0) return;
 
   // Modulo twice, so a negative offset still lands in [0, period).
@@ -157,8 +157,8 @@ export const strokeFlowDashes = (
       if (!head || !tail) return;
 
       graphics.moveTo(head.x, head.y).lineTo(tail.x, tail.y).stroke({
-        color: style.color,
-        width: style.width,
+        color: style.colour,
+        width: style.widthPx,
         alpha: FLOW_DASH_ALPHA,
         cap: "round",
       });

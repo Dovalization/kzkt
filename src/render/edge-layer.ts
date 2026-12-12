@@ -642,11 +642,11 @@ export const renderEdges = (
            * every edge. Two bugs holding each other up.
            */
           dashOffsetPx: -elapsedSeconds * FLOW_SPEED_PX_PER_S,
-          color: track.colour,
-          width: width * 1.35,
+          colour: track.colour,
+          widthPx: width * 1.35,
           // Clear of the arrowhead, which is drawn after this and is opaque.
           // `cos` because the barbs reach back along the shaft, not across it.
-          trimEnd:
+          trimEndPx:
             ARROWHEAD_SIZE * Math.cos(ARROWHEAD_SPREAD_RADIANS) * projector.getScaleAt(bowPoint),
         });
       });
