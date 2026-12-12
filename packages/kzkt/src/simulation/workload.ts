@@ -141,7 +141,7 @@ export interface SegmentEntryRate {
    * number hold still while the others climb will read it as a bug.
    */
   scalesWithTraffic: boolean;
-  /** Absent means read, the same default `toSegmentKinds` applies. */
+  /** Absent means read, the same default `toRequestClassKinds` applies. */
   kind: RequestClassKind;
 }
 
@@ -181,7 +181,9 @@ export function toSegmentEntryRates(
  * `label` and `color` — language-layer fields — inside the engine
  * (invariant 10).
  */
-export const toSegmentKinds = (workload: WorkloadInput): ReadonlyMap<string, RequestClassKind> =>
+export const toRequestClassKinds = (
+  workload: WorkloadInput,
+): ReadonlyMap<string, RequestClassKind> =>
   new Map(workload.requestClasses.map((each) => [each.id, each.kind ?? "read"]));
 
 /**
@@ -202,11 +204,11 @@ export const toSegmentKinds = (workload: WorkloadInput): ReadonlyMap<string, Req
  * would silence every kind-based rule at a factor of zero, which is a slider
  * position rather than a fact about the design.
  *
- * The solver keeps `toSegmentKinds` above, unfiltered. A zero-rate write
+ * The solver keeps `toRequestClassKinds` above, unfiltered. A zero-rate write
  * contributes zero to `writeRate` either way, so charging it changes no number,
  * and dropping it there would quietly rewrite what a design says about itself.
  */
-export const toActiveSegmentKinds = (
+export const toActiveRequestClassKinds = (
   workload: WorkloadInput,
 ): ReadonlyMap<string, RequestClassKind> =>
   new Map(
@@ -221,7 +223,7 @@ export const toActiveSegmentKinds = (
  */
 export const toWriteSegmentIds = (workload: WorkloadInput): ReadonlySet<string> =>
   new Set(
-    [...toSegmentKinds(workload)]
+    [...toRequestClassKinds(workload)]
       .filter(([, kind]) => kind === "write")
       .map(([requestClassId]) => requestClassId),
   );

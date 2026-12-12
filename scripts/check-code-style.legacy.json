@@ -1,16 +1,13 @@
 {
   "CS016": {
     "packages/kzkt/src/simulation/rules/context.ts": {
-      "segmentKinds": 1,
       "segmentsArriving": 1,
       "segmentsReaching": 1
     },
     "packages/kzkt/src/simulation/rules/predicates.ts": {
-      "reachingSegmentIds": 1,
-      "segmentKinds": 1
+      "reachingSegmentIds": 1
     },
     "packages/kzkt/src/simulation/rules/reach.ts": {
-      "activeSegmentKinds": 1,
       "isWriteSegment": 1,
       "segment": 2,
       "SegmentReach": 1
@@ -76,9 +73,7 @@
       "segment": 4,
       "SegmentEntryRate": 1,
       "segmentShares": 1,
-      "toActiveSegmentKinds": 1,
       "toSegmentEntryRates": 1,
-      "toSegmentKinds": 1,
       "toWriteSegmentIds": 1,
       "withSegmentAdded": 1
     },

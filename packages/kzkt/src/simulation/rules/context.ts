@@ -1,4 +1,4 @@
-import { toActiveSegmentKinds } from "../workload";
+import { toActiveRequestClassKinds } from "../workload";
 import { buildOutgoingEdgesByNode, buildRequestClassReach } from "./reach";
 
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
@@ -34,12 +34,12 @@ export interface RuleContext {
    * this layer's messages are authored in the registry rather than assembled
    * from data.
    *
-   * `toActiveSegmentKinds` rather than the solver's `toSegmentKinds`, so a
+   * `toActiveRequestClassKinds` rather than the solver's `toRequestClassKinds`, so a
    * segment declared at a rate of zero is absent here. A rule asking what an
    * edge carries is asking about traffic, and a parked traffic class is not
    * traffic — see that function for the failure it fixes.
    */
-  segmentKinds: ReadonlyMap<string, RequestClassKind>;
+  requestClassKinds: ReadonlyMap<string, RequestClassKind>;
   /**
    * Which request types reach each edge, for every clause that asks about a type.
    *
@@ -79,7 +79,7 @@ export const buildRuleContext = (
     solution,
     components,
     nodesById: new Map(design.nodes.map((node) => [node.id, node])),
-    segmentKinds: toActiveSegmentKinds(workload),
+    requestClassKinds: toActiveRequestClassKinds(workload),
     segmentsReaching: reach.byEdge,
     segmentsArriving: reach.byNode,
     outgoingEdges: buildOutgoingEdgesByNode(design),

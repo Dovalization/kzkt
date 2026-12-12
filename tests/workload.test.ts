@@ -3,9 +3,9 @@ import { solve } from "kzkt/simulation/solver";
 import {
   buildDefaultWorkload,
   readWriteSegmentsFrom,
-  toActiveSegmentKinds,
+  toActiveRequestClassKinds,
+  toRequestClassKinds,
   toSegmentEntryRates,
-  toSegmentKinds,
   toSimpleWorkload,
   withoutRpsSource,
   withRps,
@@ -256,14 +256,14 @@ describe("the segments a rule can see", () => {
   it("leaves out a segment declared at no rate at all", () => {
     // A parked traffic class is a real thing to author and is not traffic. A
     // rule asking what an edge carries is asking about traffic.
-    expect([...toActiveSegmentKinds(parked).keys()]).toEqual(["reads"]);
+    expect([...toActiveRequestClassKinds(parked).keys()]).toEqual(["reads"]);
   });
 
   it("keeps the solver's own view of them, which is every declared segment", () => {
     // Unfiltered on purpose: a zero-rate write contributes zero to `writeRate`
     // either way, so charging it moves no number, and dropping it there would
     // quietly rewrite what a design says about itself.
-    expect([...toSegmentKinds(parked).keys()]).toEqual(["reads", "shares", "absolute"]);
+    expect([...toRequestClassKinds(parked).keys()]).toEqual(["reads", "shares", "absolute"]);
   });
 
   it("reads the declared rate, not the resolved one", () => {
@@ -283,11 +283,11 @@ describe("the segments a rule can see", () => {
       ],
     };
 
-    expect(toActiveSegmentKinds(live).get("writes")).toBe("write");
+    expect(toActiveRequestClassKinds(live).get("writes")).toBe("write");
   });
 
   it("defaults an unstated kind to read, the same way the solver does", () => {
-    expect(toActiveSegmentKinds(parked).get("reads")).toBe("read");
+    expect(toActiveRequestClassKinds(parked).get("reads")).toBe("read");
   });
 });
 

@@ -1,6 +1,6 @@
 import { buildDesignIndex } from "../solver/design-index";
 import { getEdgeReach } from "../solver/edge";
-import { toActiveSegmentKinds, toWriteSegmentIds } from "../workload";
+import { toActiveRequestClassKinds, toWriteSegmentIds } from "../workload";
 
 import type { Design, Edge } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -30,7 +30,7 @@ export interface SegmentReach {
  * cannot disagree about which path a type takes. No rate enters it, so a rule says the same thing
  * at 0× as at 16×: a position of the slider is not a fact about the design.
  *
- * A type parked at a rate of zero reaches nothing, as `toActiveSegmentKinds` decides.
+ * A type parked at a rate of zero reaches nothing, as `toActiveRequestClassKinds` decides.
  */
 export const buildRequestClassReach = (
   design: Design,
@@ -38,7 +38,7 @@ export const buildRequestClassReach = (
   workload: WorkloadInput,
 ): SegmentReach => {
   const designIndex = buildDesignIndex(design, components, toWriteSegmentIds(workload));
-  const activeSegmentKinds = toActiveSegmentKinds(workload);
+  const activeRequestClassKinds = toActiveRequestClassKinds(workload);
   const outgoingEdges = buildOutgoingEdgesByNode(design);
   const byEdge = new Map<string, Set<string>>();
   const byNode = new Map<string, Set<string>>();
@@ -52,7 +52,8 @@ export const buildRequestClassReach = (
 
   workload.requestClasses
     .filter(
-      (segment) => activeSegmentKinds.has(segment.id) && designIndex.nodes.has(segment.entryNodeId),
+      (segment) =>
+        activeRequestClassKinds.has(segment.id) && designIndex.nodes.has(segment.entryNodeId),
     )
     .forEach((segment) => {
       const isWriteSegment = designIndex.writeSegmentIds.has(segment.id);

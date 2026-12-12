@@ -250,12 +250,12 @@ const matchesType = (
   edge: Edge,
   requestClassId: string,
   where: EdgePredicate["edge"],
-  segmentKinds: ReadonlyMap<string, RequestClassKind>,
+  requestClassKinds: ReadonlyMap<string, RequestClassKind>,
 ): boolean =>
   isClauseMet(where.carries, (want) =>
     (Array.isArray(want) ? want : [want]).includes(requestClassId),
   ) &&
-  isClauseMet(where.carriesKind, (want) => segmentKinds.get(requestClassId) === want) &&
+  isClauseMet(where.carriesKind, (want) => requestClassKinds.get(requestClassId) === want) &&
   isClauseMet(where.fanout, (want) =>
     matchesPredicate(getRequestClassValue<number>(edge.fanout, requestClassId), want),
   ) &&
@@ -303,7 +303,7 @@ export const matchesEdge = (
     isClauseMet(where.mode, (want) => edge.mode === want) &&
     (!asksAboutTypes(where) ||
       reachingSegmentIds.some((requestClassId) =>
-        matchesType(edge, requestClassId, where, context.segmentKinds),
+        matchesType(edge, requestClassId, where, context.requestClassKinds),
       )) &&
     // The solver's own predicate, not a second reading of the same two fields.
     isClauseMet(where.awaited, (want) => isAwaited(edge) === want) &&

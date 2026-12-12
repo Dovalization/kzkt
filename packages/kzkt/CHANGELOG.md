@@ -93,6 +93,8 @@ and no rule fires on more or on less.
   `addRequestClassRate`.
 - **A map by request class is `...ByRequestClass`, not `...BySegment`.** `mergeBySegment` is
   `mergeByRequestClass`, and `isBySegmentWrapped` is `isByRequestClassWrapped`.
+- **The kinds of the request classes of a workload are `toRequestClassKinds` and
+  `toActiveRequestClassKinds`**, not `toSegmentKinds` and `toActiveSegmentKinds`.
 
 ### Renamed in the scenario modules
 
