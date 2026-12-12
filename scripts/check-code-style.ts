@@ -2817,7 +2817,7 @@ function returnsBoolean(signature: ts.SignatureDeclaration): boolean {
   return returned.length > 0 && returned.every(isBooleanExpression);
 }
 
-/** `matchesNode` and `needsRefresh` read as a sentence about their argument. */
+/** `matchesNode` and `needsAttention` read as a sentence about their argument. */
 function isThirdPersonPredicate(firstWord: string, signature: ts.SignatureDeclaration): boolean {
   const isThirdPerson =
     firstWord.length > 3 && firstWord.endsWith("s") && !firstWord.endsWith("ss");

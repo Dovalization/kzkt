@@ -9,9 +9,9 @@ import {
   findRefreshDueKeys,
   GitProviderCredential,
   GitProviderHost,
-  needsRefresh,
   readConnections,
   REFRESH_WINDOW_MS,
+  shouldRefresh,
   summariseConnections,
   toCredential,
   withConnection,
@@ -47,17 +47,17 @@ const active = (over: Partial<Active> = {}): Active => {
 
 describe("when a credential is due for refresh", () => {
   it("is not, while it has time left", () => {
-    expect(needsRefresh(active(), NOW)).toBe(false);
+    expect(shouldRefresh(active(), NOW)).toBe(false);
   });
 
   it("is, once it is inside the window", () => {
     // A token that expires DURING the request it was fetched for is a token
     // that expired, so the window has to cover the slowest provider round trip.
-    expect(needsRefresh(active({ expiresAtMs: NOW + REFRESH_WINDOW_MS - 1 }), NOW)).toBe(true);
+    expect(shouldRefresh(active({ expiresAtMs: NOW + REFRESH_WINDOW_MS - 1 }), NOW)).toBe(true);
   });
 
   it("is, once it has already gone", () => {
-    expect(needsRefresh(active({ expiresAtMs: NOW - 1 }), NOW)).toBe(true);
+    expect(shouldRefresh(active({ expiresAtMs: NOW - 1 }), NOW)).toBe(true);
   });
 
   /**
@@ -73,15 +73,15 @@ describe("when a credential is due for refresh", () => {
     // treating those as stale would refresh on every request with nothing to
     // refresh from.
     const forever = GitProviderCredential.parse({ status: "active", accessToken: "gho_forever" });
-    expect(needsRefresh(forever, NOW + 10 ** 12)).toBe(false);
+    expect(shouldRefresh(forever, NOW + 10 ** 12)).toBe(false);
   });
 
   it("never is, for one already known to be dead", () => {
-    expect(needsRefresh({ status: "expired" }, NOW)).toBe(false);
+    expect(shouldRefresh({ status: "expired" }, NOW)).toBe(false);
   });
 
   it("never is, when there is no credential", () => {
-    expect(needsRefresh(undefined, NOW)).toBe(false);
+    expect(shouldRefresh(undefined, NOW)).toBe(false);
   });
 });
 

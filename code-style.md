@@ -304,7 +304,7 @@ const poolWaitMeanMs = getPoolWaitMeanMs(threads, serviceRps, holdingTimeMeanMs)
 | `src/app/`                      | `generateMetadata`, `generateStaticParams`, `generateViewport`        | Next.js             |
 | `cli/terminal.ts`               | `plain`, `ansi`: values of the type `Paint`, not actions              | The terminal output |
 
-**Two starts are not verbs, and are correct.** A predicate in the third person starts a function that returns a boolean, as `matchesNode` and `needsRefresh` do. A standard name from mathematics starts a function that computes it. CS018 takes these: `exp`, `pow`, `log`, `log1p`, `ln`, `sum`, `max`, `quantile`, `median`, `normal`, `erlang`, `exceedance`, `atanh`, `cn`, `fnv`, `midpoint`, `barycentre`, `lerp`, and the `ease` names. No other preposition starts a function name.
+**Two starts are not verbs, and are correct.** A predicate in the third person starts a function that returns a boolean, as `matchesNode` and `needsAttention` do. A standard name from mathematics starts a function that computes it. CS018 takes these: `exp`, `pow`, `log`, `log1p`, `ln`, `sum`, `max`, `quantile`, `median`, `normal`, `erlang`, `exceedance`, `atanh`, `cn`, `fnv`, `midpoint`, `barycentre`, `lerp`, and the `ease` names. No other preposition starts a function name.
 
 **`compute` starts no function name.** The product owner retired it on 2026-12-10, and CS018 says so in its message. Use `get` for a function that answers a question about its arguments, and `build` for one that makes a new thing.
 

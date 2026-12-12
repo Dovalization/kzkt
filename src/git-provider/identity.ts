@@ -202,7 +202,7 @@ export const isRefreshDue = (credential: GitProviderCredential, nowMs: number): 
  * expire-immediately would refresh on every request with nothing to refresh
  * from.
  */
-export const needsRefresh = (
+export const shouldRefresh = (
   credential: GitProviderCredential | undefined,
   nowMs: number,
 ): credential is Extract<GitProviderCredential, { status: "active" }> =>
@@ -434,7 +434,7 @@ export const withCredential = (
 /** Which connections are due a refresh, so the caller fetches only those. */
 export const findRefreshDueKeys = (connections: GitProviderConnections, nowMs: number): string[] =>
   Object.entries(connections)
-    .filter(([, connection]) => needsRefresh(connection.credential, nowMs))
+    .filter(([, connection]) => shouldRefresh(connection.credential, nowMs))
     .map(([key]) => key);
 
 /**

@@ -4,7 +4,7 @@ import { buildEndpoints, toGitProviderClient } from "@/git-provider/config";
 import {
   buildRefreshedCredential,
   findRefreshDueKeys,
-  needsRefresh,
+  shouldRefresh,
   TokenResponse,
   withCredential,
 } from "@/git-provider/identity";
@@ -46,7 +46,7 @@ export async function refreshCredential(
   nowMs: number,
 ): Promise<GitProviderCredential> {
   const { credential } = connection;
-  if (!needsRefresh(credential, nowMs)) return credential;
+  if (!shouldRefresh(credential, nowMs)) return credential;
   if (credential.refreshToken === undefined) return { status: "expired" };
 
   const client = toGitProviderClient(env, connection.gitProvider);
