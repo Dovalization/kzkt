@@ -11,6 +11,7 @@ import { readHeadOid } from "@/workspace/storage/history";
 import { listBranches, readCurrentBranch } from "@/workspace/storage/refs";
 
 import type * as RemoteModule from "@/workspace/storage/remote";
+import type * as WorkingTreeModule from "@/workspace/storage/working-tree";
 
 const pushBranch = vi.fn();
 const isPreMigration = vi.fn<(...args: unknown[]) => Promise<boolean>>();
@@ -59,6 +60,30 @@ vi.mock("@/workspace/storage/remote", async (importActual) => ({
   isPreMigration: (...args: unknown[]) => isPreMigration(...args),
   deleteRemoteBranch: async () => undefined,
 }));
+
+/*
+ * A read of the design file waits here while `held.gate` is set, and says it is waiting. That is
+ * the gap between a binding opening and its first read landing, held open for as long as a test
+ * needs it.
+ */
+const held = vi.hoisted(() => ({
+  gate: undefined as Promise<void> | undefined,
+  reached: () => {},
+}));
+vi.mock("@/workspace/storage/working-tree", async (importActual) => {
+  const actual = await importActual<typeof WorkingTreeModule>();
+  return {
+    ...actual,
+    readFile: async (...args: Parameters<typeof actual.readFile>) => {
+      const [, , path] = args;
+      if (path === "checkout.design.yaml" && held.gate !== undefined) {
+        held.reached();
+        await held.gate;
+      }
+      return await actual.readFile(...args);
+    },
+  };
+});
 
 import { bindRepository } from "@/components/canvas/repository-binding";
 import { toRepositoryId } from "@/workspace/repository";
@@ -387,6 +412,37 @@ describe("reopening a design that has uncommitted work", () => {
     );
     expect(seen.at(-1)?.state).toBe("uncommitted");
     binding.stop();
+  });
+
+  it("keeps an edit made before the first read lands, on top of the working tree", async () => {
+    const first = await bound();
+    const { store, nodeId, home } = first;
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 9 }, "scaled it to 9");
+    await vi.waitFor(() => expect(first.seen.at(-1)?.state).toBe("uncommitted"));
+    first.binding.stop();
+
+    const reopened = createDesignStore(store.getState().base, buildDefaultWorkload(nodeId));
+    const release = { open: () => {} };
+    const reached = new Promise<void>((resolve) => {
+      held.reached = resolve;
+    });
+    held.gate = new Promise<void>((resolve) => {
+      release.open = resolve;
+    });
+
+    const binding = bindRepository(reopened, home, () => {});
+    await reached;
+    reopened.getState().dispatch({ op: "setTitle", title: "Payments path" }, "renamed design");
+    held.gate = undefined;
+    release.open();
+    await binding.ready;
+    await binding.drain();
+
+    expect(reopened.getState().design.title).toBe("Payments path");
+    expect(reopened.getState().design.nodes[0]?.replicas).toBe(9);
+    const onDisk = await readFile(home.workspaceId, home.repositoryId, home.designPath);
+    expect(onDisk).toContain("replicas: 9");
+    expect(onDisk).toContain("Payments path");
   });
 });
 

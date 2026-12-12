@@ -366,6 +366,10 @@ export const bindRepository = (
       ? undefined
       : { gitProvider: remote.gitProvider, host: remote.host, projectPath: remote.projectPath };
 
+  // The store as the binding found it. The first read replays an edit made after this onto the file.
+  const openedWith = store.getState();
+  const openedAtPosition = openedWith.history.at(-1)?.logPosition ?? openedWith.basePosition;
+
   const ready = enqueue(async () => {
     const from = origin();
 
@@ -462,7 +466,17 @@ export const bindRepository = (
     // is the conservative end: the file stays exactly as it is, and the board
     // shows what the server sent rather than silently rewriting somebody's
     // bytes with our reading of them.
-    if (adopted) store.getState().load(adopted.design, adopted.workload);
+    if (adopted) {
+      const { history, workload } = store.getState();
+      const editsSinceOpening = history.filter((entry) => entry.logPosition > openedAtPosition);
+      const hasNewWorkload = workload !== openedWith.workload;
+      if (editsSinceOpening.length === 0 && !hasNewWorkload) {
+        store.getState().load(adopted.design, adopted.workload);
+      } else {
+        const keptWorkload = hasNewWorkload ? workload : (adopted.workload ?? workload);
+        store.getState().replay(adopted.design, keptWorkload, editsSinceOpening);
+      }
+    }
     await refresh();
   });
 
