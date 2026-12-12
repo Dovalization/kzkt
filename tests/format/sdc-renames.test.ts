@@ -477,6 +477,30 @@ describe("the waypoints of a route", () => {
   });
 });
 
+describe("the fallback of an edge", () => {
+  it("names its three behaviours in the model with hyphens and fail, and keeps the file's words", () => {
+    const file = {
+      edges: {
+        a: { fallback: "stale_cache" },
+        b: { fallback: "default_value" },
+        c: { fallback: "shed" },
+        d: { fallback: "none" },
+      },
+    };
+    const model = readSdcNames(file);
+
+    expect(model).toEqual({
+      edges: {
+        a: { fallback: "stale-cache" },
+        b: { fallback: "default-value" },
+        c: { fallback: "fail" },
+        d: { fallback: "none" },
+      },
+    });
+    expect(writeSdcNames(model)).toEqual(file);
+  });
+});
+
 describe("the ids of the components", () => {
   const idRow = SDC_RENAMES.find((row) => "key" in row && row.key === "componentId");
   const fileToModel = idRow !== undefined && "values" in idRow ? idRow.values : {};

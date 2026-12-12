@@ -197,7 +197,7 @@ export const getFanoutErrorRate = (residual: number, fanout: number): number =>
 /**
  * What of `getResidualErrorRate` a fallback keeps back from the caller.
  *
- * `stale_cache` and `default_value` both remove it entirely, and the same
+ * `stale-cache` and `default-value` both remove it entirely, and the same
  * amount: from the caller's side a fallback response IS a response, so what
  * is not modelled is not whether it fires but whether it is any good —
  * staleness for one, correctness for the other (`toModelLimits`, below, is
@@ -206,7 +206,7 @@ export const getFanoutErrorRate = (residual: number, fanout: number): number =>
  * below), because "the error becomes a fast rejection" is still an error.
  */
 export function attenuateResidual(residual: number, fallback: Edge["fallback"]): number {
-  return fallback === "stale_cache" || fallback === "default_value" ? 0 : residual;
+  return fallback === "stale-cache" || fallback === "default-value" ? 0 : residual;
 }
 
 /** `0` when no breaker is declared or no fraction was asserted on it. */
@@ -445,7 +445,7 @@ export const getEdgeWaitMsByQuantile = (
   const rejected = getBreakerOpenShare(edge);
   const parallel = Math.max(1, parallelCalls);
 
-  const hasShedFallback = edge.fallback === "shed";
+  const hasShedFallback = edge.fallback === "fail";
   const permitted = getRetriedShare(
     getAmplification(failureRate, attempts),
     getEdgeRetryBudgetShare(edge, segmentId),
@@ -882,7 +882,7 @@ export const toModelLimits = (edge: Edge): ModelLimit[] => [
         },
       ]
     : []),
-  ...(edge.fallback === "stale_cache"
+  ...(edge.fallback === "stale-cache"
     ? [
         {
           id: "fallback-stale-cache",
@@ -891,7 +891,7 @@ export const toModelLimits = (edge: Edge): ModelLimit[] => [
         },
       ]
     : []),
-  ...(edge.fallback === "default_value"
+  ...(edge.fallback === "default-value"
     ? [
         {
           id: "fallback-default-value",
@@ -900,7 +900,7 @@ export const toModelLimits = (edge: Edge): ModelLimit[] => [
         },
       ]
     : []),
-  ...(edge.fallback === "shed"
+  ...(edge.fallback === "fail"
     ? [
         {
           id: "fallback-shed",

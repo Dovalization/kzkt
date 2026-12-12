@@ -313,20 +313,20 @@ describe("attenuateResidual", () => {
   });
 
   it("leaves the residual untouched for shed — its effect is on the wait, not the outcome", () => {
-    expect(attenuateResidual(0.4, "shed")).toBe(0.4);
+    expect(attenuateResidual(0.4, "fail")).toBe(0.4);
   });
 
-  it("removes the residual entirely for stale_cache", () => {
-    expect(attenuateResidual(0.4, "stale_cache")).toBe(0);
+  it("removes the residual entirely for stale-cache", () => {
+    expect(attenuateResidual(0.4, "stale-cache")).toBe(0);
   });
 
-  it("removes the residual entirely for default_value", () => {
-    expect(attenuateResidual(0.4, "default_value")).toBe(0);
+  it("removes the residual entirely for default-value", () => {
+    expect(attenuateResidual(0.4, "default-value")).toBe(0);
   });
 
   it("stays at 0 with nothing to attenuate, whatever the fallback", () => {
-    expect(attenuateResidual(0, "stale_cache")).toBe(0);
-    expect(attenuateResidual(0, "shed")).toBe(0);
+    expect(attenuateResidual(0, "stale-cache")).toBe(0);
+    expect(attenuateResidual(0, "fail")).toBe(0);
   });
 });
 
@@ -766,7 +766,7 @@ describe("getEdgeWaitMs", () => {
 
   it("puts a shed fallback's fast failures in the mixture, not on the value", () => {
     /*
-     * `fallback: "shed"` means the doomed final attempt fails fast rather than
+     * `fallback: "fail"` means the doomed final attempt fails fast rather than
      * paying for nothing, and that used to be applied as a ratio of expected
      * attempts MULTIPLIED into the quantile. At one attempt and a coin-flip
      * failure rate it reported half the target's p99 — the mean of "half at
@@ -779,7 +779,7 @@ describe("getEdgeWaitMs", () => {
      * flat pair that is 200. Simulated against a mixture of 400k draws it
      * lands within 0.7% at every level.
      */
-    const shedding = edge({ fallback: "shed" });
+    const shedding = edge({ fallback: "fail" });
     const waitAt = (quantile: number) =>
       getEdgeWaitMs(shedding, "default", {
         target: flat(200),

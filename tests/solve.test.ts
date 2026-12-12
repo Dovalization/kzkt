@@ -2052,7 +2052,7 @@ describe("circuit breakers", () => {
 
   it("lets a fallback absorb what the breaker itself rejects, same as a genuine downstream failure", () => {
     const result = solve(
-      { ...at(1), design: withApiDbBreaker(0.4, { fallback: "default_value" }) },
+      { ...at(1), design: withApiDbBreaker(0.4, { fallback: "default-value" }) },
       components,
     );
 

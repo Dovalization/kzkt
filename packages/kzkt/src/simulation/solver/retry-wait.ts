@@ -389,7 +389,7 @@ export const fitRetriedWait = (call: {
    * `getRetriedShare`. `1` is no budget, and reproduces the old law exactly.
    */
   permitted: number;
-  /** `fallback: "shed"`: the doomed final attempt fails fast instead of waiting. */
+  /** `fallback: "fail"`: the doomed final attempt fails fast instead of waiting. */
   hasShedFallback: boolean;
 }): QuantileFunction => {
   const { target, networkMs, timeoutMs, failureRate, attempts } = call;

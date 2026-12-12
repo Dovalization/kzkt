@@ -152,11 +152,11 @@ describe("the fallback of a call (A13)", () => {
 
     await choose("Fallback", /^Fail fast$/);
 
-    expect(written().fallback).toBe("shed");
+    expect(written().fallback).toBe("fail");
   });
 
   it("removes the fallback when None is chosen", async () => {
-    open({ fallback: "stale_cache" });
+    open({ fallback: "stale-cache" });
 
     await choose("Fallback", /^None$/);
 

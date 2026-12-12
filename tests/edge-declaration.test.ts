@@ -87,7 +87,7 @@ describe("buildEdgeDeclarationRows", () => {
     const full = buildEdgeDeclarationRows(
       edge({
         circuitBreaker: { errorRateThreshold: 0.5, openMs: 1000 },
-        fallback: "shed",
+        fallback: "fail",
         carries: ["reads"],
       }),
       undefined,

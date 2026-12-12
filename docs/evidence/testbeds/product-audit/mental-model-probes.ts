@@ -746,8 +746,8 @@ probe("M21", "Edge settings on a call into a SQL store at 112% (9,000 reads/s in
     "networkMs 40, timeout 60 ms",
     headline(overloadedStore({ networkMs: 40, timeoutMs: 60 }), "store"),
   ],
-  ["fallback stale_cache", headline(overloadedStore({ fallback: "stale_cache" }), "store")],
-  ["fallback shed", headline(overloadedStore({ fallback: "shed" }), "store")],
+  ["fallback stale_cache", headline(overloadedStore({ fallback: "stale-cache" }), "store")],
+  ["fallback shed", headline(overloadedStore({ fallback: "fail" }), "store")],
   [
     "breaker, openFraction 0.3",
     headline(

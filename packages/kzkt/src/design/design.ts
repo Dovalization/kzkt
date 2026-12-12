@@ -203,12 +203,12 @@ export const Edge = z.object({
   /**
    * Caller degrades instead of failing when what it calls is down.
    *
-   * `stale_cache` and `default_value` attenuate the residual an edge hands its
+   * `stale-cache` and `default-value` attenuate the residual an edge hands its
    * caller (`attenuateResidual`), turning inherited failure into a degraded
-   * success; `shed` instead subtracts the doomed final attempt. A stale-cache
+   * success; `fail` instead subtracts the doomed final attempt. A stale-cache
    * edge also raises a model limit, since staleness itself is not modelled.
    */
-  fallback: z.enum(["none", "stale_cache", "default_value", "shed"]).optional(),
+  fallback: z.enum(["none", "stale-cache", "default-value", "fail"]).optional(),
 
   label: z.string().optional(),
 

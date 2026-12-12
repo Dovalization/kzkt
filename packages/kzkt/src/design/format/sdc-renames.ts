@@ -66,6 +66,11 @@ export const SDC_RENAMES: readonly SdcRenameRow[] = [
   { where: ["workload", "profiles", "*", "requestClasses", "*"], from: "rate", to: "traffic" },
   { where: ["routes", "*"], from: "via", to: "waypoints" },
   {
+    where: ["edges", "*"],
+    key: "fallback",
+    values: { stale_cache: "stale-cache", default_value: "default-value", shed: "fail" },
+  },
+  {
     where: ["nodes", "*"],
     key: "componentId",
     values: {

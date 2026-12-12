@@ -73,9 +73,9 @@ const MODE_OPTIONS = [
 /** `none` stands for an absent fallback, which the model reads the same way. */
 const FALLBACK_OPTIONS = [
   { value: "none", label: "None" },
-  { value: "stale_cache", label: "Stale cache" },
-  { value: "default_value", label: "Default value" },
-  { value: "shed", label: "Fail fast" },
+  { value: "stale-cache", label: "Stale cache" },
+  { value: "default-value", label: "Default value" },
+  { value: "fail", label: "Fail fast" },
 ] as const;
 
 /** Empty means no timeout — the caller waits forever, per invariant 6. */
