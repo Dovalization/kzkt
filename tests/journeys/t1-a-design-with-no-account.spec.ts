@@ -142,7 +142,7 @@ test.describe("a visitor", () => {
     expect(file.suggestedFilename()).toBe("the-checkout-that-retries-itself-down.design.yaml");
 
     const text = readFileSync(await file.path(), "utf8");
-    expect(text).toMatch(/^schema: sdc\/design@\d+$/m);
+    expect(text).toMatch(/^schema: kzkt\/design@\d+$/m);
     expect(text).not.toMatch(/scenario/i);
   });
 
