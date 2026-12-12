@@ -142,14 +142,18 @@ interface PathMention {
 
 /**
  * Paths of the repository that a sentence names in backticks, such as `src/board/picking.ts`.
- * A name with no slash, a glob, a placeholder or a route is not a path of the tree, so it is left out.
+ * A name with no slash, a glob, a placeholder, a route or a schema line such as `kzkt/design@1` is
+ * not a path of the tree, so it is left out.
  */
 function pathMentionsOf(file: string, markdown: string): PathMention[] {
   return linesOutsideCodeFences(markdown).flatMap(({ line, text }) =>
     [...text.matchAll(/`([^`\n]+)`/g)].flatMap((span) => {
       const mention = span[1]?.trim() ?? "";
       const bare = mention.replace(/[:#]\d+(-\d+)?$/, "").replace(/#.*$/, "");
-      if (/[\s*<>{}|$()]|^https?:|\.\.\.|…/.test(bare) || !bare.includes("/")) return [];
+      const isSchemaLine = /^[a-z]+\/[a-z]+@\d+$/.test(bare);
+      const isNotPath =
+        /[\s*<>{}|$()]|^https?:|\.\.\.|…/.test(bare) || !bare.includes("/") || isSchemaLine;
+      if (isNotPath) return [];
       return [{ file, line, mention: bare.replace(/^\.\//, "") }];
     }),
   );
