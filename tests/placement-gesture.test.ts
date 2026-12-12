@@ -54,7 +54,7 @@ const nudge = (nodeIds: string[], step: { x: number; y: number }, from = design(
 };
 
 /** A carry, assembled exactly as `viewport-controls` assembles one. */
-const carry = (nodeIds: string[], travel: { x: number; y: number }, from = design()) => {
+const planMoveBy = (nodeIds: string[], travel: { x: number; y: number }, from = design()) => {
   const target = buildMoveDesign(from);
   const origins = new Map(
     nodeIds.flatMap((nodeId) => {
@@ -114,7 +114,7 @@ describe("nudging a selection", () => {
     const pushed = applyCommand(design(), onlyCommand(nudge(["api"], { x: 2, y: 3 }))).design;
     const dragged = applyCommand(
       design(),
-      onlyCommand(carry(["api"], { x: 2 * GRID, y: 3 * GRID })),
+      onlyCommand(planMoveBy(["api"], { x: 2 * GRID, y: 3 * GRID })),
     ).design;
 
     expect(pushed.layout?.api).toEqual(dragged.layout?.api);
@@ -188,7 +188,7 @@ describe("what a move does to a route", () => {
     // `api` lands directly below `db`, whose end stays on its bottom.
     const start = routed({ from: { side: "right" }, to: { side: "bottom" } });
 
-    expect(routeAfter(start, carry(["api"], { x: GRID * 6, y: -GRID * 12 }, start))).toEqual({
+    expect(routeAfter(start, planMoveBy(["api"], { x: GRID * 6, y: -GRID * 12 }, start))).toEqual({
       from: { side: "top" },
       to: { side: "bottom" },
     });
@@ -200,9 +200,9 @@ describe("what a move does to a route", () => {
      * the next move of the OTHER card chose it again — which E2 rules out.
      */
     const start = routed({ from: { side: "right" }, to: { side: "left" } });
-    const afterApi = applied(start, carry(["api"], { x: 0, y: -GRID * 12 }, start));
+    const afterApi = applied(start, planMoveBy(["api"], { x: 0, y: -GRID * 12 }, start));
     const written = afterApi.routes?.["api-db"]?.from;
-    const afterDb = applied(afterApi, carry(["db"], { x: -GRID * 20, y: 0 }, afterApi));
+    const afterDb = applied(afterApi, planMoveBy(["db"], { x: -GRID * 20, y: 0 }, afterApi));
 
     expect(written).toEqual({ side: expect.any(String) });
     expect(afterDb.routes?.["api-db"]?.from).toEqual(written);
@@ -211,15 +211,15 @@ describe("what a move does to a route", () => {
   it("keeps a port the user chose on the card that moved", () => {
     const fixedDesign = routed({ from: { side: "right", slot: 0 }, to: { side: "left" } });
 
-    expect(carry(["api"], { x: GRID, y: 0 }, fixedDesign).map((command) => command.op)).toEqual([
-      "move",
-    ]);
+    expect(
+      planMoveBy(["api"], { x: GRID, y: 0 }, fixedDesign).map((command) => command.op),
+    ).toEqual(["move"]);
   });
 
   it("keeps the far end whatever it is", () => {
     const start = routed({ from: { side: "right", slot: 1 }, to: { side: "left" } });
 
-    expect(routeAfter(start, carry(["db"], { x: GRID, y: GRID * 12 }, start))?.from).toEqual({
+    expect(routeAfter(start, planMoveBy(["db"], { x: GRID, y: GRID * 12 }, start))?.from).toEqual({
       side: "right",
       slot: 1,
     });
@@ -228,9 +228,9 @@ describe("what a move does to a route", () => {
   it("keeps a bend when one card moves", () => {
     const start = routed({ from: { side: "right" }, to: { side: "left" }, waypoints: bend });
 
-    expect(routeAfter(start, carry(["api"], { x: 0, y: -GRID * 12 }, start))?.waypoints).toEqual(
-      bend,
-    );
+    expect(
+      routeAfter(start, planMoveBy(["api"], { x: 0, y: -GRID * 12 }, start))?.waypoints,
+    ).toEqual(bend);
   });
 
   const moveEach = (landing: Record<string, { x: number; y: number }>, from: Design) =>
@@ -265,20 +265,20 @@ describe("what a move does to a route", () => {
 
   it("writes the board's side for an end with no entry on the card that moved", () => {
     // A starter's edges have no entry. F8: they floated until something wrote them.
-    expect(routeAfter(unrouted, carry(["api"], { x: 0, y: -GRID * 12 }, unrouted))).toEqual({
+    expect(routeAfter(unrouted, planMoveBy(["api"], { x: 0, y: -GRID * 12 }, unrouted))).toEqual({
       from: { side: expect.any(String) },
     });
   });
 
   it("writes both sides of a pair moved as one when it had no entry", () => {
-    expect(routeAfter(unrouted, carry(["api", "db"], { x: GRID, y: 0 }, unrouted))).toEqual({
+    expect(routeAfter(unrouted, planMoveBy(["api", "db"], { x: GRID, y: 0 }, unrouted))).toEqual({
       from: { side: "right" },
       to: { side: "left" },
     });
   });
 
   it("carries a bend with the pair when both cards move together", () => {
-    const moved = carry(
+    const moved = planMoveBy(
       ["api", "db"],
       { x: GRID, y: 0 },
       routed({ from: { side: "right" }, to: { side: "left" }, waypoints: bend }),
@@ -296,7 +296,7 @@ describe("what a move does to a route", () => {
   });
 
   it("says nothing about a pair that moves together with no bend", () => {
-    const moved = carry(
+    const moved = planMoveBy(
       ["api", "db"],
       { x: GRID, y: 0 },
       routed({ from: { side: "right" }, to: { side: "left" } }),
@@ -312,20 +312,20 @@ describe("what a move does to a route", () => {
       layout: { ...design().layout, cache: { x: 400, y: 400 } },
     };
 
-    expect(carry(["cache"], { x: GRID, y: 0 }, third).map((command) => command.op)).toEqual([
+    expect(planMoveBy(["cache"], { x: GRID, y: 0 }, third).map((command) => command.op)).toEqual([
       "move",
     ]);
   });
 
   it("leaves a drag on a board with no edges exactly as it was", () => {
     // No line touches the card, so there is nothing to write.
-    expect(carry(["api"], { x: GRID, y: 0 }, design()).map((command) => command.op)).toEqual([
+    expect(planMoveBy(["api"], { x: GRID, y: 0 }, design()).map((command) => command.op)).toEqual([
       "move",
     ]);
   });
 
   it("names nothing at all when the move itself is a no-op", () => {
-    expect(carry(["api"], { x: 0, y: 0 }, routed({ waypoints: bend }))).toEqual([]);
+    expect(planMoveBy(["api"], { x: 0, y: 0 }, routed({ waypoints: bend }))).toEqual([]);
   });
 });
 

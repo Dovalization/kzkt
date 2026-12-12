@@ -446,7 +446,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
    * that appeared wherever the cursor was resting would put the node somewhere they never
    * looked. The first pointer MOVE takes it from there.
    */
-  const carry = (component: ComponentDefinition) => {
+  const startPlacement = (component: ComponentDefinition) => {
     const { camera, setGesture, setPaletteOpen, setMode } = interaction.getState();
 
     /*
@@ -581,7 +581,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
                     favourites.has(component.id) ? `${component.title}, favourite` : component.title
                   }
                   onSelect={() => {
-                    carry(component);
+                    startPlacement(component);
                   }}
                 >
                   <span className="min-w-0 flex-1 truncate">

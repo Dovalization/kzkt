@@ -33,7 +33,7 @@ const board = () =>
     { rps: 100, requestClasses: [] },
   );
 
-const carrying = () => {
+const buildMoveFixture = () => {
   const design = board();
   const interaction = createInteractionStore();
   const refusals: string[] = [];
@@ -64,7 +64,7 @@ const held = (travel: { x: number; y: number }): MoveGesture => ({
 
 describe("settling a move", () => {
   it("commits the landing once and ends the gesture", () => {
-    const { design, interaction, releaseMove, refusals } = carrying();
+    const { design, interaction, releaseMove, refusals } = buildMoveFixture();
     const gesture = held({ x: 96, y: 48 });
     interaction.getState().setGesture(gesture);
 
@@ -78,7 +78,7 @@ describe("settling a move", () => {
   });
 
   it("refuses a landing on another card, writes nothing, and keeps the cards in hand", () => {
-    const { design, interaction, releaseMove, refusals } = carrying();
+    const { design, interaction, releaseMove, refusals } = buildMoveFixture();
     const before = design.getState().design;
     // Onto `store`, which sits at 480 — inside the 24-unit margin of its extent.
     const gesture = held({ x: 480, y: 0 });
@@ -92,7 +92,7 @@ describe("settling a move", () => {
   });
 
   it("says the card is still in hand, and how to put it down", () => {
-    const { releaseMove, refusals } = carrying();
+    const { releaseMove, refusals } = buildMoveFixture();
 
     releaseMove(held({ x: 480, y: 0 }));
 
@@ -102,7 +102,7 @@ describe("settling a move", () => {
   });
 
   it("lands the same cards on the next try, which is what outliving the release buys", () => {
-    const { design, interaction, releaseMove } = carrying();
+    const { design, interaction, releaseMove } = buildMoveFixture();
     releaseMove(held({ x: 480, y: 0 }));
     releaseMove(held({ x: 96, y: 48 }));
 
@@ -111,7 +111,7 @@ describe("settling a move", () => {
   });
 
   it("ends a carry that never left its own cell without writing anything", () => {
-    const { design, interaction, releaseMove } = carrying();
+    const { design, interaction, releaseMove } = buildMoveFixture();
     const before = design.getState().design;
     interaction.getState().setGesture(held({ x: 0, y: 0 }));
 

@@ -82,7 +82,7 @@ export const buildSelectionAfterClick = (
  * a node click that is the clicked card; for a group the pointer is on the panel
  * and the nearest member is the closest thing to the same promise.
  */
-const toCarry = (
+const toMoveGrab = (
   design: Design,
   nodeIds: readonly string[],
   world: Point,
@@ -116,16 +116,16 @@ const buildGroupOutcome = (
   const members = group ? collectGroupMemberNodeIds(design, group) : [];
   const isDraggable = group !== undefined && world !== null;
 
-  const carried = isDraggable && world ? toCarry(design, members, world) : undefined;
+  const moveGrab = isDraggable && world ? toMoveGrab(design, members, world) : undefined;
 
   return {
     selection,
     gesture:
-      carried && world
+      moveGrab && world
         ? {
             kind: "move",
             nodeIds: members,
-            ...carried,
+            ...moveGrab,
             grabbedPoint: world,
             travel: { x: 0, y: 0 },
           }
@@ -144,10 +144,10 @@ const buildNodeOutcome = (
   if (!selection.nodes.has(nodeId)) return { selection, gesture: undefined };
 
   const nodeIds = [...selection.nodes];
-  const carried = world ? toCarry(design, nodeIds, world) : undefined;
+  const moveGrab = world ? toMoveGrab(design, nodeIds, world) : undefined;
   const gesture: Gesture | undefined =
-    world && carried
-      ? { kind: "move", nodeIds, ...carried, grabbedPoint: world, travel: { x: 0, y: 0 } }
+    world && moveGrab
+      ? { kind: "move", nodeIds, ...moveGrab, grabbedPoint: world, travel: { x: 0, y: 0 } }
       : undefined;
 
   return { selection, gesture };

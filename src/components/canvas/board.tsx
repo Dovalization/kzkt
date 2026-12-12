@@ -119,7 +119,7 @@ const readTargetScale = () => {
  * `isRefused` is the same `findCrowdings` the release itself will ask, so the red
  * the user sees and the refusal they get cannot disagree.
  */
-const carriedBoard = (
+const buildMovedBoard = (
   gesture: Gesture,
   document: Design,
   step: SnapStep,
@@ -745,7 +745,7 @@ export function Board() {
      * cards back to their origins for a frame.
      */
     const showing = () =>
-      carriedBoard(
+      buildMovedBoard(
         interaction.getState().gesture,
         designStore.getState().design,
         interaction.getState().snapStep,

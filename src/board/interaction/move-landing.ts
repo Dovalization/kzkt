@@ -63,11 +63,11 @@ export interface MoveGrab {
  * frame with a real delta, never on the grab.
  */
 export const buildLandingPositions = (
-  carry: MoveGrab,
+  grab: MoveGrab,
   travel: Point,
   step: SnapStep,
 ): Map<string, Point> => {
-  const grabbedOrigin = carry.origins.get(carry.grabbed);
+  const grabbedOrigin = grab.origins.get(grab.grabbed);
   if (!grabbedOrigin) return new Map();
 
   const from = snapPoint(grabbedOrigin, step);
@@ -76,7 +76,7 @@ export const buildLandingPositions = (
   if (delta.x === 0 && delta.y === 0) return new Map();
 
   return new Map(
-    [...carry.origins].map(([nodeId, origin]) => {
+    [...grab.origins].map(([nodeId, origin]) => {
       const settled = snapPoint(origin, step);
       return [nodeId, { x: settled.x + delta.x, y: settled.y + delta.y }];
     }),
@@ -135,11 +135,11 @@ export const withMovedNodes = (
   // In paint order, so a carry of several cards keeps the order it already had
   // rather than being re-sorted by whatever the map iterates in.
   const placed = buildPlacedNodes(design);
-  const carried = placed.flatMap(({ node }) => {
+  const movedNodes = placed.flatMap(({ node }) => {
     const at = landing.get(node.id);
     return at ? [{ nodeId: node.id, at }] : [];
   });
-  if (carried.length === 0) return design;
+  if (movedNodes.length === 0) return design;
 
   const top = placed.reduce(
     (highest, { node }) => Math.max(highest, design.layout?.[node.id]?.layer ?? 0),
@@ -148,7 +148,7 @@ export const withMovedNodes = (
 
   return {
     ...design,
-    layout: carried.reduce<Record<string, LayoutHint>>(
+    layout: movedNodes.reduce<Record<string, LayoutHint>>(
       (layout, { nodeId, at }, index) => ({
         ...layout,
         // Snapped for the reason `planMove` snaps: this is a preview of what the

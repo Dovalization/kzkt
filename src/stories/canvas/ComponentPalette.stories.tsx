@@ -518,7 +518,7 @@ export const LandsWherePointed: Story = {
 };
 
 /** A point with no room: the carry starts there, and the next click places the card. */
-export const CarriesFromAPointWithNoRoom: Story = {
+export const PlacementStartsFromAPointWithNoRoom: Story = {
   decorators: [boardHost(), canvasHarness()],
   args: { onPlace: fn() },
   render: (args) => (

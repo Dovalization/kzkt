@@ -300,7 +300,6 @@
     "src/components/canvas/board.tsx": {
       "aimedAt": 1,
       "aimingState": 1,
-      "carriedBoard": 1,
       "flowThroughAt": 1,
       "heldComponent": 1,
       "heldEdgeId": 1,

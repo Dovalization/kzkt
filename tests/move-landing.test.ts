@@ -16,7 +16,7 @@ import type { Design } from "kzkt/design/design";
  */
 
 const COARSE = SNAP_STEPS[SNAP_STEPS.length - 1] ?? GRID_STEP;
-const carry = (origins: Record<string, Point>, grabbed: string) => ({
+const buildGrab = (origins: Record<string, Point>, grabbed: string) => ({
   origins: new Map(Object.entries(origins)),
   grabbed,
 });
@@ -36,14 +36,14 @@ describe("a moved selection keeps its shape", () => {
      * delta it walks toward `a`; here the offset between them is whatever it was
      * once each is on the ladder, and it does not change again.
      */
-    const held = carry({ a: { x: 0, y: 0 }, b: { x: 37, y: 53 } }, "a");
+    const held = buildGrab({ a: { x: 0, y: 0 }, b: { x: 37, y: 53 } }, "a");
     const landed = buildLandingPositions(held, { x: COARSE * 3, y: COARSE * 2 }, COARSE);
 
     expect(offsetIn(landed, "a", "b")).toEqual(snapPoint({ x: 37, y: 53 }, COARSE));
   });
 
   it("keeps the offset constant across every frame of one gesture", () => {
-    const held = carry({ a: { x: 0, y: 0 }, b: { x: 37, y: 53 } }, "a");
+    const held = buildGrab({ a: { x: 0, y: 0 }, b: { x: 37, y: 53 } }, "a");
     const offsets = [1, 4, 9, 17].map((steps) => {
       return offsetIn(
         buildLandingPositions(held, { x: GRID_STEP * steps, y: 0 }, GRID_STEP),
@@ -56,7 +56,7 @@ describe("a moved selection keeps its shape", () => {
   });
 
   it("puts every card on the ladder", () => {
-    const held = carry({ a: { x: 7, y: 11 }, b: { x: 37, y: 53 } }, "a");
+    const held = buildGrab({ a: { x: 7, y: 11 }, b: { x: 37, y: 53 } }, "a");
     const landed = buildLandingPositions(held, { x: GRID_STEP * 5, y: GRID_STEP }, GRID_STEP);
 
     for (const point of landed.values()) {
@@ -79,7 +79,7 @@ describe("what a move does not do", () => {
      * per-frame drag has always used — the change here is only that the travel
      * is measured from the grab.
      */
-    const held = carry({ a: { x: 7, y: 11 }, b: { x: 37, y: 53 } }, "a");
+    const held = buildGrab({ a: { x: 7, y: 11 }, b: { x: 37, y: 53 } }, "a");
 
     expect(buildLandingPositions(held, { x: 0, y: 0 }, GRID_STEP).size).toBe(0);
     expect(buildLandingPositions(held, { x: 4, y: 0 }, GRID_STEP).size).toBe(0);
@@ -88,14 +88,15 @@ describe("what a move does not do", () => {
 
   it("says nothing when the grabbed card is not among the carried", () => {
     expect(
-      buildLandingPositions(carry({ a: { x: 0, y: 0 } }, "ghost"), { x: 99, y: 0 }, GRID_STEP).size,
+      buildLandingPositions(buildGrab({ a: { x: 0, y: 0 } }, "ghost"), { x: 99, y: 0 }, GRID_STEP)
+        .size,
     ).toBe(0);
   });
 
   it("measures travel from the GRAB, so re-asking the same travel is idempotent", () => {
     // The caller keeps its anchor at the grab rather than walking it forward,
     // which is what stops a slow drag losing steps to rounding.
-    const held = carry({ a: { x: 0, y: 0 } }, "a");
+    const held = buildGrab({ a: { x: 0, y: 0 } }, "a");
     const once = buildLandingPositions(held, { x: GRID_STEP * 2, y: 0 }, GRID_STEP);
     const again = buildLandingPositions(held, { x: GRID_STEP * 2, y: 0 }, GRID_STEP);
 

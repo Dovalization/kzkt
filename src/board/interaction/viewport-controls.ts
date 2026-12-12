@@ -501,8 +501,8 @@ export function attachViewportControls({
      * convention every CAD tool has, and a context menu mid-carry has nothing
      * to offer anyway.
      */
-    const carrying = interaction.getState().gesture.kind;
-    if (carrying === "placement" || carrying === "move") {
+    const gestureKind = interaction.getState().gesture.kind;
+    if (gestureKind === "placement" || gestureKind === "move") {
       event.preventDefault();
       interaction.getState().setGesture({ kind: "idle" });
       return;
