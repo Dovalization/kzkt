@@ -263,7 +263,7 @@ export type Gesture =
  * Named because four handlers take one — the drag, the settle, the ghost and
  * the provisional design — and each was spelling the same `Extract` by hand.
  */
-export type CarryGesture = Extract<Gesture, { kind: "move" }>;
+export type MoveGesture = Extract<Gesture, { kind: "move" }>;
 
 /**
  * What is selected, split by kind rather than a bare id set.

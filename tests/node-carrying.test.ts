@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { createNodeCarrying } from "@/board/interaction/node-carrying";
 import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
-import { type CarryGesture, createInteractionStore } from "@/board/store";
+import { createInteractionStore, type MoveGesture } from "@/board/store";
 import { createDesignStore } from "@/design/store";
 
 /**
@@ -54,7 +54,7 @@ const carrying = () => {
 };
 
 /** The `api` card in hand, having travelled `travel` since the grab. */
-const held = (travel: { x: number; y: number }): CarryGesture => ({
+const held = (travel: { x: number; y: number }): MoveGesture => ({
   kind: "move",
   nodeIds: ["api"],
   origins: new Map([["api", { x: 0, y: 0 }]]),

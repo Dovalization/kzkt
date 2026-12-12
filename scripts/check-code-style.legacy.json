@@ -330,7 +330,6 @@
       "placingEdges": 1
     },
     "src/board/store.ts": {
-      "CarryGesture": 1,
       "costRate": 1,
       "grabbedWorld": 1,
       "isHorizontal": 1,

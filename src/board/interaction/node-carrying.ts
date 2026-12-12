@@ -5,7 +5,7 @@ import { buildLandingPositions } from "./carry-nodes";
 import { buildMoveDesign, planNodeMove } from "./drag-nodes";
 
 import type { Point, Projector } from "@/board/projection";
-import type { CarryGesture, InteractionStore } from "@/board/store";
+import type { InteractionStore, MoveGesture as MoveGesture } from "@/board/store";
 import type { DesignStore } from "@/design/store";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
@@ -43,7 +43,7 @@ export const createNodeCarrying = ({
    * card grabbed by its corner keeps that grip. `carry-nodes.ts` has the
    * formula, its price and the zero-delta trap; `releaseCarry` is where it lands.
    */
-  const dragNodes = (gesture: CarryGesture, point: Point) => {
+  const dragNodes = (gesture: MoveGesture, point: Point) => {
     const world = buildCurrentProjector().unproject(point);
     if (!world) return;
 
@@ -65,7 +65,7 @@ export const createNodeCarrying = ({
    * A carry that never left its own cell lands nothing and simply ends, which is
    * what a plain click on a card is.
    */
-  const releaseCarry = (gesture: CarryGesture) => {
+  const releaseCarry = (gesture: MoveGesture) => {
     const document = design.getState().design;
     const step = interaction.getState().snapStep;
     const landing = buildLandingPositions(gesture, gesture.travel, step);
