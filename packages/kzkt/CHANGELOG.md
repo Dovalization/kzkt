@@ -54,6 +54,10 @@ figure moves.
 - **A divergence over capacity reports `trafficIntensity`, not `utilisation`.** A divergence by
   growth has the kind `growth-per-iteration` and the field `growthPerIteration`, not
   `growth-per-round` and `growthPerRound`.
+- **A pool ceiling has the terms `ownWork` and `callWait`, not `meanHold`.** Its equation is
+  `ceiling = threads ÷ (ownWork + callWait + poolWait)`. The two terms split the mean holding time
+  in the proportion of their own means, so their sum is the old `meanHold`, and the ceiling does
+  not change.
 
 ### Renamed in the registry and the solver modules
 
@@ -73,6 +77,10 @@ and no rule fires on more or on less.
 - **`isWaitEligible` is `isAwaited`, and `DesignIndex.waitEligibleEdges` is `awaitedEdges`.**
 - **`ResolvedCapacity.ceilingFromConcurrency` is `isRateFromConcurrency`.** It says that the rate of
   a replica comes from its concurrency. A ceiling is only the rate that a thread pool lets through.
+- **The state of the last iteration is `LastIteration` and `LastIterationNode`**, not `Settled`
+  and `SettledNode`, because it holds that state whatever the status of the solve.
+- **`CeilingTerms` names its statistics.** `meanHoldMs` is `holdingTimeMeanMs`, and `poolWaitMs` is
+  `poolWaitMeanMs`. The new fields `ownWorkMs` and `callWaitMs` split the holding time.
 
 ### Renamed in the scenario modules
 
