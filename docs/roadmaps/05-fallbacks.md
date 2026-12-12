@@ -295,7 +295,7 @@ re-pinning.
 
 The phase as the roadmap recorded it, absorbed whole.
 
-**Closed 2026-08-06.** Cost is the axis that a free project does not have: 53 replicas is a very
+**Closed 2026-08-06.** Cost is the axis that the other, free project does not have: 53 replicas is a very
 different decision at a given monthly spend. It is also where overclaiming would cost the most
 — a p99 reads as a model output and a dollar figure reads as a quote, and the first team to
 check one against a bill stops trusting the board. So the model produces **cost units** and one

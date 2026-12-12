@@ -33,7 +33,7 @@ abandoned.
   or a scenario written as a quiz, pulls the product back toward the abandoned wedge.
 - **Scenarios earned a narrower job.** They are a loadable problem and a fixture, not a
   curriculum.
-- **The other project is not a rival for the same users.** It is evidence that the other wedge
+- **That free product is not a rival for the same users.** It is evidence that the other wedge
   is taken.
 
 ## Alternatives considered

@@ -232,7 +232,7 @@ from 909.
   rest of its Network category beyond the trust-zone idea already absorbed into step 3's
   rule are not becoming inert boxes here.
 - **AI & Agents** (LLM Gateway, Orchestrator, Tool Registry, Memory Fabric, Safety Mesh).
-  The other project, chasing the current system-design-interview trend is not evidence a real imported
+  That the other project chases the current system-design-interview trend is not evidence a real imported
   system needs these archetype-compatible components yet. Revisit if an actual import ever
   produces an unmapped node that is obviously one of these — driven by a real skip report,
   not by matching another project's catalog.

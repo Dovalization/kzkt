@@ -17,7 +17,7 @@ tags:
 
 ADR-016 split the repository into two licences. The engine in `packages/kzkt/` used
 Apache-2.0, and the app used AGPL-3.0. The engine runs in the CI of other teams, so it needs a
-licence that their legal teams accept. The app was to be a hosted product, and AGPL stops a
+licence that their legal teams accept. The app was to be a hosted product, and AGPL stops
 another project that hosts a closed, changed copy of it.
 
 The licence review in `ROADMAP.md` asked one question before the repository opens: must the
