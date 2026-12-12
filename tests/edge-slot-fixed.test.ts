@@ -72,13 +72,13 @@ describe("a port somebody fixed", () => {
     // Slot 0 is the topmost port on `left` and `right`. World y grows upward, so the
     // resolver counts the same side from the bottom and inverts once.
     const card = getCardBounds({ x: 0, y: 0 });
-    const fixedDesign = design({ "api-db": { from: { side: "right", slot: 0 } } });
+    const pinnedDesign = design({ "api-db": { from: { side: "right", slot: 0 } } });
 
-    expect(anchorOf(fixedDesign, "from").y).toBeGreaterThan(0);
-    expect(anchorOf(fixedDesign, "from").y).toBeLessThan(card.maxY);
+    expect(anchorOf(pinnedDesign, "from").y).toBeGreaterThan(0);
+    expect(anchorOf(pinnedDesign, "from").y).toBeLessThan(card.maxY);
     // The bottom port is the mirror of the top one.
     expect(anchorOf(design({ "api-db": { from: { side: "right", slot: 4 } } }), "from").y).toBe(
-      -anchorOf(fixedDesign, "from").y,
+      -anchorOf(pinnedDesign, "from").y,
     );
   });
 
@@ -99,9 +99,9 @@ describe("a port somebody fixed", () => {
     // Parsed on the way back rather than merely re-read, because the schema is what a
     // file coming from anywhere else goes through — `toRoundedRoute` spreads the end whole,
     // so a slot only survives if `EdgeRoute` declares it.
-    const fixedDesign = design({ "api-db": { from: { side: "right", slot: 1 } } });
+    const pinnedDesign = design({ "api-db": { from: { side: "right", slot: 1 } } });
     const parsed = DesignDocument.parse(
-      JSON.parse(JSON.stringify(toDesignDocument(fixedDesign))) as unknown,
+      JSON.parse(JSON.stringify(toDesignDocument(pinnedDesign))) as unknown,
     );
 
     expect(fromDesignDocument(parsed).routes?.["api-db"]?.from).toEqual({
@@ -213,9 +213,9 @@ describe("the dots and the file agree about which port is which", () => {
 
     expect(dots.length).toBeGreaterThan(0);
     for (const dot of dots) {
-      const fixedDesign = design({ "api-db": { from: { side: "right", slot: dot.slot } } });
+      const pinnedDesign = design({ "api-db": { from: { side: "right", slot: dot.slot } } });
 
-      expect(anchorOf(fixedDesign, "from").y).toBeCloseTo(dot.point.y, 6);
+      expect(anchorOf(pinnedDesign, "from").y).toBeCloseTo(dot.point.y, 6);
     }
   });
 });

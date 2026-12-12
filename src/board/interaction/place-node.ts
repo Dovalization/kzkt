@@ -46,7 +46,7 @@ export interface Placement {
  *
  * Unlike a drop onto an EXISTING node, which fixes unconditionally — there the
  * target was already on the board when the side was chosen, so the pull really
- * is a fixed side, and its result is visible the moment the pointer lands.
+ * is a pinned side, and its result is visible the moment the pointer lands.
  */
 const agreesWithPull = (side: EdgeSide, source: Point, at: Point): boolean => {
   switch (side) {
@@ -79,7 +79,7 @@ export function planPlaceNode({
   sourcePoint: sourcePoint,
 }: Placement): Command[] {
   const inbound = component.ports.in?.[0]?.key;
-  const isFixed =
+  const isPinned =
     from && sourcePoint && !from.repoints && agreesWithPull(from.side, sourcePoint, at);
 
   const added: Command = {
@@ -125,7 +125,7 @@ export function planPlaceNode({
               fanout: 1,
             },
           },
-          ...(isFixed
+          ...(isPinned
             ? [{ op: "setEdgeRoute" as const, edgeId, route: { from: { side: from.side } } }]
             : []),
         ]
@@ -242,7 +242,7 @@ export function planSpliceNode({
    * The two hops' ends, from the one function every release asks.
    *
    * The near hop keeps `A`'s end and its bend goes: the route it shaped ended at `B`,
-   * and this hop ends at `N`. The far hop keeps `B`'s end verbatim — a fixed port there is the
+   * and this hop ends at `N`. The far hop keeps `B`'s end verbatim — a pinned port there is the
    * user's and `B` did not move. The two ends at `N` are the board's, at the sides the
    * wire was flowing through where it was dropped on, or chosen from the geometry when
    * the drop point said nothing. N3; ADR-039.

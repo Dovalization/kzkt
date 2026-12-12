@@ -3,7 +3,7 @@ import { buildEdgeAttachments, buildEndpointLookup, type EdgeAttachment } from "
 import { type EdgeBadgeKind } from "./edge-badges";
 import { getSegmentHandles } from "./edge-bends";
 import { getDistanceToEdge, getEdgeBadgeBounds } from "./edge-geometry";
-import { buildCandidatePortPoints, buildCandidatePorts, collectFixedPorts } from "./edge-slots";
+import { buildCandidatePortPoints, buildCandidatePorts, collectPinnedPorts } from "./edge-slots";
 import { buildPlacedNodes, getGroupBounds } from "./layout";
 import { buildStatusBadgeGroups } from "./node-badges";
 import { getExtentBounds, getStatusBadgeGroupBounds } from "./node-frame";
@@ -86,8 +86,8 @@ export interface BoardShowing {
   /**
    * The edge whose end is in the air, while one is being re-pointed.
    *
-   * Its own fixed port on a card is still a dot it may land on — that is how an abandoned drag
-   * puts the end back. Every other edge's fixed port on the candidate card is withheld:
+   * Its own pinned port on a card is still a dot it may land on — that is how an abandoned drag
+   * puts the end back. Every other edge's pinned port on the candidate card is withheld:
    * `collectFixedPorts`.
    */
   heldEdgeId?: string;
@@ -538,7 +538,7 @@ export function pickAt(
                 getEndpoint,
                 node.id,
                 world,
-                collectFixedPorts(design, node.id, showing.heldEdgeId),
+                collectPinnedPorts(design, node.id, showing.heldEdgeId),
               )
             : showing.addressed?.has(node.id) === true
               ? buildCandidatePorts(getEndpoint, node.id)
