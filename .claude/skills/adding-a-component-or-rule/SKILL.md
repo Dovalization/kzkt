@@ -56,6 +56,11 @@ Copy the closest file in `packages/kzkt/registry/rules/`.
 - **A `fix`, if the rule has one, is the rule's honest answer.** The preview shows what it does to
   the served rate, and the user can always apply it.
 - **`supersededBy`** names a rule that says the same thing more strongly, so only one shows.
+- **A new rule sets `introducedIn`** to the kzkt version that ships it. `kzkt check` reports the
+  rule in that version and does not block on it, so a team sees it for one release before it can
+  fail their build (`Rule.introducedIn` in `rule.ts`).
+- **A rule that is new, or that fires on something different, gets a line in
+  `packages/kzkt/CHANGELOG.md`.** A team that gates on `kzkt check` reads it there.
 - **A renamed rule id keeps its old id in `packages/kzkt/src/registry/renamed-rule-ids.ts`**, so
   that an `ignore` entry in a user's `kzkt.config.yaml` still works.
 
