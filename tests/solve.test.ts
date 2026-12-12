@@ -1612,10 +1612,10 @@ describe("the derivation of a ceiling", () => {
     workload: { ...buildDefaultWorkload("client"), rps },
   });
   const rebuilt = (node: NodeState | undefined): number => {
-    const [threads = 0, meanHold = 0, poolWait = 0] = (node?.ceilingDerivation?.terms ?? []).map(
-      (term) => term.value,
-    );
-    return (threads / (meanHold + poolWait)) * 1000;
+    const [threads = 0, ownWork = 0, callWait = 0, poolWait = 0] = (
+      node?.ceilingDerivation?.terms ?? []
+    ).map((term) => term.value);
+    return (threads / (ownWork + callWait + poolWait)) * 1000;
   };
 
   it("names the call whose step holds the pool, with the wait for a thread", () => {
@@ -1627,14 +1627,19 @@ describe("the derivation of a ceiling", () => {
     );
     const trace = result.nodes.api?.ceilingDerivation;
 
-    expect(trace?.equation).toBe("ceiling = threads ÷ (meanHold + poolWait)");
-    expect(trace?.terms.map((term) => term.label)).toEqual(["threads", "meanHold", "poolWait"]);
-    expect(trace?.terms[2]?.fromEdge).toBe("api-db");
+    expect(trace?.equation).toBe("ceiling = threads ÷ (ownWork + callWait + poolWait)");
+    expect(trace?.terms.map((term) => term.label)).toEqual([
+      "threads",
+      "ownWork",
+      "callWait",
+      "poolWait",
+    ]);
+    expect(trace?.terms[3]?.fromEdge).toBe("api-db");
     expect(result.edges["api-db"]?.holdsCallerPool).toBe(true);
     expect(rebuilt(result.nodes.api) / (trace?.result ?? 1)).toBeCloseTo(1, 6);
   });
 
-  it("is threads over the mean hold where a slow call holds the pool", () => {
+  it("is threads over the holding time where a slow call holds the pool", () => {
     // 200 ms a request at a callee with room: the api's threads are all held,
     // and no node it calls is full.
     const result = solve(
@@ -1651,8 +1656,8 @@ describe("the derivation of a ceiling", () => {
     );
     const trace = result.nodes.api?.ceilingDerivation;
 
-    expect(trace?.equation).toBe("ceiling = threads ÷ meanHold");
-    expect(trace?.terms.map((term) => term.label)).toEqual(["threads", "meanHold"]);
+    expect(trace?.equation).toBe("ceiling = threads ÷ (ownWork + callWait)");
+    expect(trace?.terms.map((term) => term.label)).toEqual(["threads", "ownWork", "callWait"]);
     expect(rebuilt(result.nodes.api) / (trace?.result ?? 1)).toBeCloseTo(1, 2);
   });
 

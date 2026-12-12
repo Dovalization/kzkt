@@ -361,11 +361,88 @@ export interface HoldingTime {
   network?: ClosedNetwork;
 }
 
-export interface HoldingTimeParts {
-  holdingTimeMeanMs: number;
-  bareHoldingTimeMeanMs: number;
-  ownWorkMeanMs: number;
+/** What one request class at a node brings to its holding time, with its share of the served rate. */
+interface RequestClassHold {
+  share: number;
+  serviceP50Ms: number;
+  serviceP99Ms: number;
+  ownWorkP50Ms: number;
+  ownWorkP99Ms: number;
+  callWaitP50Ms: number;
+  callWaitP99Ms: number;
+  /** The share of the requests that the slowest call refuses, and the wait of the other calls. */
+  refused: { share: number; othersP50Ms: number; othersP99Ms: number } | undefined;
 }
+
+const listRequestClassHolds = (
+  iteration: IterationWalk,
+  nodeId: string,
+  terms: NodeIterationTerms,
+): RequestClassHold[] => {
+  const { designIndex } = iteration;
+  const seen = new Set([nodeId]);
+  const getOwnWorkMs = (serviceMs: number): number =>
+    terms.isFull
+      ? serviceMs
+      : getNodeLatencyMs(serviceMs, terms.stretchFactor, terms.bufferDrainMs, false);
+  const servedHere = [...getRatesAt(nodeId, iteration.served)].filter(([, rate]) => rate > 0);
+  const servedTotal = servedHere.reduce((sum, [, rate]) => sum + rate, 0);
+
+  return servedHere.map(([segmentId, rate]) => {
+    const serviceTime = getServiceTimeMs(designIndex, terms.entry, segmentId);
+    const { callWaitP99Ms, callWaitP50Ms, slowest } = walkDownstream(
+      iteration,
+      nodeId,
+      segmentId,
+      seen,
+    );
+    const refusedShare =
+      slowest && getEdgeAttempts(slowest.edge, segmentId) <= 1
+        ? getNodeIterationTerms(iteration, slowest.edge.to.nodeId).shedRate
+        : 0;
+    const serviceP50Ms = serviceTime?.p50 ?? 0;
+    const serviceP99Ms = serviceTime?.p99 ?? 0;
+
+    return {
+      share: rate / servedTotal,
+      serviceP50Ms,
+      serviceP99Ms,
+      ownWorkP50Ms: getOwnWorkMs(serviceP50Ms),
+      ownWorkP99Ms: getOwnWorkMs(serviceP99Ms),
+      callWaitP50Ms,
+      callWaitP99Ms,
+      refused:
+        slowest && refusedShare > 0
+          ? { share: refusedShare, othersP50Ms: slowest.othersP50Ms, othersP99Ms: slowest.othersMs }
+          : undefined,
+    };
+  });
+};
+
+const toHoldingTimeMeanMs = (
+  hold: RequestClassHold,
+  ownP50Ms: number,
+  ownP99Ms: number,
+): number => {
+  const admittedMs = toMean(ownP50Ms + hold.callWaitP50Ms, ownP99Ms + hold.callWaitP99Ms);
+  if (hold.refused === undefined) return admittedMs;
+  const { share, othersP50Ms, othersP99Ms } = hold.refused;
+  const refusedMs = toMean(ownP50Ms + othersP50Ms, ownP99Ms + othersP99Ms);
+  return (1 - share) * admittedMs + share * refusedMs;
+};
+
+/** The own work of a request class, as a share of its holding time (MODEL §1.7). */
+const getOwnWorkShare = (hold: RequestClassHold): number => {
+  const ownWorkMeanMs = toMean(hold.ownWorkP50Ms, hold.ownWorkP99Ms);
+  const admittedWaitMs = toMean(hold.callWaitP50Ms, hold.callWaitP99Ms);
+  const callWaitMeanMs =
+    hold.refused === undefined
+      ? admittedWaitMs
+      : (1 - hold.refused.share) * admittedWaitMs +
+        hold.refused.share * toMean(hold.refused.othersP50Ms, hold.refused.othersP99Ms);
+  const meanTotalMs = ownWorkMeanMs + callWaitMeanMs;
+  return meanTotalMs > 0 ? ownWorkMeanMs / meanTotalMs : 1;
+};
 
 /**
  * How long a request holds a thread at this node, on average over the traffic
@@ -378,63 +455,28 @@ export const getHoldingTime = (
   nodeId: string,
   terms: NodeIterationTerms,
 ): HoldingTime => {
-  const { designIndex } = round;
-  const seen = new Set([nodeId]);
   const resolved = terms.entry?.resolved;
-  const buildHoldingTimes = (segmentId: string): HoldingTimeParts => {
-    const serviceTime = getServiceTimeMs(designIndex, terms.entry, segmentId);
-    const getOwnWorkMs = (serviceMs: number): number =>
-      terms.isFull
-        ? serviceMs
-        : getNodeLatencyMs(serviceMs, terms.stretchFactor, terms.bufferDrainMs, false);
-    const { callWaitP99Ms, callWaitP50Ms, slowest } = walkDownstream(
-      round,
-      nodeId,
-      segmentId,
-      seen,
-    );
-    const refusedShare =
-      slowest && getEdgeAttempts(slowest.edge, segmentId) <= 1
-        ? getNodeIterationTerms(round, slowest.edge.to.nodeId).shedRate
-        : 0;
-    const toHoldingTimeMeanMs = (ownP50Ms: number, ownP99Ms: number): number => {
-      const admittedMs = toMean(ownP50Ms + callWaitP50Ms, ownP99Ms + callWaitP99Ms);
-      if (!slowest || refusedShare <= 0) return admittedMs;
-      const refusedMs = toMean(ownP50Ms + slowest.othersP50Ms, ownP99Ms + slowest.othersMs);
-      return (1 - refusedShare) * admittedMs + refusedShare * refusedMs;
-    };
-    const p50 = serviceTime?.p50 ?? 0;
-    const p99 = serviceTime?.p99 ?? 0;
-
-    return {
-      holdingTimeMeanMs: toHoldingTimeMeanMs(getOwnWorkMs(p50), getOwnWorkMs(p99)),
-      bareHoldingTimeMeanMs: toHoldingTimeMeanMs(p50, p99),
-      ownWorkMeanMs: toMean(p50, p99),
-    };
-  };
-
-  const servedHere = [...getRatesAt(nodeId, round.served)].filter(([, rate]) => rate > 0);
-  const servedTotal = servedHere.reduce((sum, [, rate]) => sum + rate, 0);
-  const serviceTime = terms.entry?.resolved.serviceTimeMs;
+  const holds = listRequestClassHolds(round, nodeId, terms);
+  const serviceTime = resolved?.serviceTimeMs;
   const idleMeanMs = toMean(serviceTime?.p50 ?? 0, serviceTime?.p99 ?? 0);
   const { holdingTimeMeanMs, bareHoldingTimeMeanMs, ownWorkMeanMs } =
-    servedTotal <= 0
+    holds.length === 0
       ? {
           holdingTimeMeanMs: idleMeanMs,
           bareHoldingTimeMeanMs: idleMeanMs,
           ownWorkMeanMs: idleMeanMs,
         }
-      : servedHere.reduce(
-          (sum, [segmentId, rate]) => {
-            const segment = buildHoldingTimes(segmentId);
-            const share = rate / servedTotal;
-            return {
-              holdingTimeMeanMs: sum.holdingTimeMeanMs + share * segment.holdingTimeMeanMs,
-              bareHoldingTimeMeanMs:
-                sum.bareHoldingTimeMeanMs + share * segment.bareHoldingTimeMeanMs,
-              ownWorkMeanMs: sum.ownWorkMeanMs + share * segment.ownWorkMeanMs,
-            };
-          },
+      : holds.reduce(
+          (sum, hold) => ({
+            holdingTimeMeanMs:
+              sum.holdingTimeMeanMs +
+              hold.share * toHoldingTimeMeanMs(hold, hold.ownWorkP50Ms, hold.ownWorkP99Ms),
+            bareHoldingTimeMeanMs:
+              sum.bareHoldingTimeMeanMs +
+              hold.share * toHoldingTimeMeanMs(hold, hold.serviceP50Ms, hold.serviceP99Ms),
+            ownWorkMeanMs:
+              sum.ownWorkMeanMs + hold.share * toMean(hold.serviceP50Ms, hold.serviceP99Ms),
+          }),
           { holdingTimeMeanMs: 0, bareHoldingTimeMeanMs: 0, ownWorkMeanMs: 0 },
         );
   if (
@@ -476,6 +518,35 @@ export const getHoldingTimeMeanMs = (
   nodeId: string,
   terms: NodeIterationTerms,
 ): number => getHoldingTime(round, nodeId, terms).holdingTimeMeanMs;
+
+export interface HoldingTimeSplit {
+  holdingTimeMeanMs: number;
+  ownWorkMs: number;
+  callWaitMs: number;
+}
+
+/** The mean holding time as own work and call wait, each a share of it (MODEL §1.7). */
+export const getHoldingTimeSplit = (
+  iteration: IterationWalk,
+  nodeId: string,
+  terms: NodeIterationTerms,
+): HoldingTimeSplit => {
+  const holdingTimeMeanMs = getHoldingTimeMeanMs(iteration, nodeId, terms);
+  const holds = listRequestClassHolds(iteration, nodeId, terms);
+  const ownWorkPartMs =
+    holds.length === 0
+      ? holdingTimeMeanMs
+      : holds.reduce(
+          (sum, hold) =>
+            sum +
+            hold.share *
+              toHoldingTimeMeanMs(hold, hold.ownWorkP50Ms, hold.ownWorkP99Ms) *
+              getOwnWorkShare(hold),
+          0,
+        );
+  const ownWorkMs = Math.min(ownWorkPartMs, holdingTimeMeanMs);
+  return { holdingTimeMeanMs, ownWorkMs, callWaitMs: holdingTimeMeanMs - ownWorkMs };
+};
 
 export const getEffectiveHoldingTimeMeanMs = (
   round: IterationWalk,

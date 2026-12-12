@@ -42,9 +42,6 @@
       "segmentIds": 1,
       "settled": 1
     },
-    "packages/kzkt/src/simulation/solver/closed-network.ts": {
-      "meanHoldMs": 1
-    },
     "packages/kzkt/src/simulation/solver/design-index.ts": {
       "segment": 2,
       "toSegmentIds": 1,
@@ -84,8 +81,6 @@
       "latencyByNodeSegment": 2,
       "latencyP50ByNodeSegment": 2,
       "latencySplitByNodeSegment": 2,
-      "meanHold": 1,
-      "meanHoldMs": 1,
       "segmentId": 3,
       "segmentIds": 4
     },
@@ -131,8 +126,7 @@
       "inheritedRate": 1,
       "latencyMs": 2,
       "round": 8,
-      "segment": 1,
-      "segmentId": 4
+      "segmentId": 3
     },
     "packages/kzkt/src/simulation/workload.ts": {
       "readWriteSegmentsFrom": 1,

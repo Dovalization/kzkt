@@ -6,6 +6,7 @@ import {
   getEffectiveHoldingTimeMeanMs,
   getHoldingTime,
   getHoldingTimeMeanMs,
+  getHoldingTimeSplit,
   getStepWaitMs,
   type IterationWalk,
   walkNode,
@@ -99,10 +100,12 @@ export const listEffectiveHoldingTimeMeanMs = (
   );
 };
 
-/** What a request in a full node holds a thread for: its mean hold, and the wait for a thread. */
+/** What a request in a full node holds a thread for: its holding time in two parts, and the wait for a thread. */
 export interface CeilingTerms {
   threads: number;
-  meanHoldMs: number;
+  holdingTimeMeanMs: number;
+  ownWorkMs: number;
+  callWaitMs: number;
   poolWaitMeanMs: number;
 }
 
@@ -117,13 +120,19 @@ export const getPoolCeilingTerms = (
   return new Map(
     nodeIds.map((nodeId) => {
       const terms = getNodeIterationTerms(iteration, nodeId);
-      const meanHold = getHoldingTimeMeanMs(iteration, nodeId, terms);
+      const { holdingTimeMeanMs, ownWorkMs, callWaitMs } = getHoldingTimeSplit(
+        iteration,
+        nodeId,
+        terms,
+      );
       return [
         nodeId,
         {
           threads: terms.threads,
-          meanHoldMs: meanHold,
-          poolWaitMeanMs: getPoolWaitMeanMs(terms.threads, terms.serviceRps, meanHold),
+          holdingTimeMeanMs,
+          ownWorkMs,
+          callWaitMs,
+          poolWaitMeanMs: getPoolWaitMeanMs(terms.threads, terms.serviceRps, holdingTimeMeanMs),
         },
       ];
     }),

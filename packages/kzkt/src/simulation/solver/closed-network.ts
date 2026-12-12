@@ -60,17 +60,19 @@ export const getClosedNetworkRps = ({
  *
  * Little's law on the thread pool: when each thread is busy, a request holds
  * one for `threads ÷ serviceRps`. A node held by its rate holds them longer than
- * its mean hold, because the threads outnumber what the rate lets through. A
- * node held by its pool holds them for the mean hold exactly, so the wait is
+ * its mean holding time, because the threads outnumber what the rate lets through. A
+ * node held by its pool holds them for the mean holding time exactly, so the wait is
  * zero, except where the ceiling sits on a callee's step: there the difference
  * is the part of that callee's queue the walk below the step does not see.
  */
 export const getPoolWaitMeanMs = (
   threads: number,
   serviceRps: number,
-  meanHoldMs: number,
+  holdingTimeMeanMs: number,
 ): number =>
-  threads > 0 && serviceRps > 0 ? Math.max(0, (threads / serviceRps) * 1000 - meanHoldMs) : 0;
+  threads > 0 && serviceRps > 0
+    ? Math.max(0, (threads / serviceRps) * 1000 - holdingTimeMeanMs)
+    : 0;
 
 /** The most threads in a pool where a request can wait for one below the pool's limit. */
 const WIDEST_POOL_WITH_A_WAIT = 1024;

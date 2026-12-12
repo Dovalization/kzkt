@@ -412,26 +412,27 @@ interface WalkedFacts {
 }
 
 /**
- * The share of the mean hold below which a pool wait is the precision of the
+ * The share of the mean holding time below which a pool wait is the precision of the
  * ceiling search, not a wait. Searched ceilings leave 1e-5 ms where none is.
  */
 const POOL_WAIT_SHARE = 1e-3;
 
-/** `ceiling = threads ÷ (meanHold + poolWait)`, with the pool wait only where it moves the number. */
+/** `ceiling = threads ÷ (ownWork + callWait + poolWait)`, with the pool wait only where it moves the number. */
 const derivePoolCeiling = ({
   rps,
   terms,
   waitedOnEdgeId,
 }: NonNullable<WalkedFacts["ceiling"]>): Derivation => {
-  const hasPoolWait = terms.poolWaitMeanMs > POOL_WAIT_SHARE * terms.meanHoldMs;
+  const hasPoolWait = terms.poolWaitMeanMs > POOL_WAIT_SHARE * terms.holdingTimeMeanMs;
 
   return {
     equation: hasPoolWait
-      ? "ceiling = threads ÷ (meanHold + poolWait)"
-      : "ceiling = threads ÷ meanHold",
+      ? "ceiling = threads ÷ (ownWork + callWait + poolWait)"
+      : "ceiling = threads ÷ (ownWork + callWait)",
     terms: [
       { label: "threads", value: terms.threads, unit: "count" },
-      { label: "meanHold", value: terms.meanHoldMs, unit: "ms" },
+      { label: "ownWork", value: terms.ownWorkMs, unit: "ms" },
+      { label: "callWait", value: terms.callWaitMs, unit: "ms" },
       ...(hasPoolWait
         ? [
             {
