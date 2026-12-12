@@ -12,10 +12,11 @@ import {
 import { toWriteRequestClassIds } from "kzkt/simulation/workload";
 
 import { Button } from "@/components/ui/button";
-import { HelpText } from "@/components/ui/info-hint";
+import { HelpText, InfoHint } from "@/components/ui/info-hint";
 import { BACKGROUND_TONE, BORDER_TONE, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { formatUtilisation } from "@/shared/lib/format";
 import { prefersReducedMotion } from "@/shared/lib/motion";
+import { splitFirstSentence } from "@/shared/lib/sentences";
 import { cn } from "@/shared/utils/cn";
 
 import { formatBusy, STATUS_VERB } from "./inspector/status";
@@ -25,6 +26,8 @@ import { components } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
 import { useLadderPool } from "./use-ladder-pool";
 import { findWriteLimitNote } from "./write-limit";
+
+import type { WriteLimitNote } from "./write-limit";
 
 /**
  * How much more traffic this design has in it, and what runs out first.
@@ -117,7 +120,7 @@ interface HeadroomBarProps {
   /** Moves the traffic slider to where the row gives way (A78). Absent on a row that holds. */
   onSelect?: () => void;
   /** What does not move this break, in the row's own words. */
-  note?: string | undefined;
+  note?: WriteLimitNote | undefined;
 }
 
 /**
@@ -453,21 +456,38 @@ function HeadroomBar({
           style={{ width: `${(Math.min(1, fraction) * 100).toString()}%` }}
         />
       </div>
-
-      {note !== undefined && <p className="text-xs text-muted-foreground-subtle">{note}</p>}
     </>
   );
 
-  if (onSelect === undefined) return <div className="flex flex-col gap-1">{content}</div>;
+  const row =
+    onSelect === undefined ? (
+      <div className="flex flex-col gap-1">{content}</div>
+    ) : (
+      <button
+        type="button"
+        onClick={onSelect}
+        className="-mx-1 flex flex-col gap-1 rounded-sm px-1 py-0.5 text-left transition-colors outline-none hover:bg-accent/40 focus-ring"
+      >
+        {content}
+      </button>
+    );
 
+  // Outside the row's button, because the shards help holds a button of its own.
   return (
-    <button
-      type="button"
-      onClick={onSelect}
-      className="-mx-1 flex flex-col gap-1 rounded-sm px-1 py-0.5 text-left transition-colors outline-none hover:bg-accent/40 focus-ring"
-    >
-      {content}
-    </button>
+    <div className="flex flex-col gap-1">
+      {row}
+      {note !== undefined && (
+        <>
+          <p className="text-xs text-muted-foreground-subtle">{note.note}</p>
+          {note.shardsHelp !== undefined && (
+            <p className="text-xs text-muted-foreground-subtle">
+              {note.shardsHelp.label}: {splitFirstSentence(note.shardsHelp.help).first}{" "}
+              <InfoHint subject={note.shardsHelp.label} text={note.shardsHelp.help} />
+            </p>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 

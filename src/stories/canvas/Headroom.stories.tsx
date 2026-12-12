@@ -263,6 +263,13 @@ export const AWriteBoundStore: Story = {
       await canvas.findByText(/^Replicas spread its reads, not its writes/, undefined, {
         timeout: LADDER_TIMEOUT_MS,
       }),
-    ).toHaveTextContent(/Shards: How many shards the keyspace is split across/);
+    ).not.toHaveTextContent(/Shards/);
+
+    // The shards help is a line of its own: its first sentence, and a button for the rest.
+    await expect(
+      canvas.getByText(/^Shards: How many shards the keyspace is split across\./),
+    ).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "More about Shards" }));
+    await expect(await screen.findByText(/a single instance holding everything/)).toBeVisible();
   },
 };

@@ -3,7 +3,7 @@ import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload, toWriteRequestClassIds } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
-import { findWriteLimitNote } from "@/components/canvas/write-limit";
+import { findWriteLimitNote, type WriteLimitNote } from "@/components/canvas/write-limit";
 
 import type { Design, NodeInstance } from "kzkt/design/design";
 import type { WorkloadInput } from "kzkt/simulation/workload";
@@ -37,7 +37,7 @@ const designWithStore = (store: NodeInstance): Design => ({
   ],
 });
 
-const noteFor = (store: NodeInstance, workload: WorkloadInput): string | undefined => {
+const noteFor = (store: NodeInstance, workload: WorkloadInput): WriteLimitNote | undefined => {
   const design = designWithStore(store);
   const solution = solve(
     { design, workload, registryVersion: "test", trafficFactor: 1 },
@@ -50,14 +50,18 @@ const shardsHelpOf = (componentId: string): string | undefined =>
   REGISTRY.get(componentId)?.params.find((param) => param.key === "shards")?.help;
 
 describe("findWriteLimitNote", () => {
-  it("quotes the store's own help for its shards when writes reach a replicated store", () => {
+  it("gives the reason and the store's own help for its shards as two items, when writes reach a replicated store", () => {
     const note = noteFor(
       { id: "kv", componentId: "keyvalue-store", replicas: 2 },
       READS_AND_WRITES,
     );
 
-    expect(note).toMatch(/^Replicas spread its reads, not its writes/);
-    expect(note).toContain(`Shards: ${shardsHelpOf("keyvalue-store") ?? "no help"}`);
+    expect(note?.note).toMatch(/^Replicas spread its reads, not its writes/);
+    expect(note?.note).not.toContain("Shards");
+    expect(note?.shardsHelp).toEqual({
+      label: "Shards",
+      help: shardsHelpOf("keyvalue-store") ?? "no help",
+    });
   });
 
   it("says nothing when no write reaches the store", () => {
@@ -79,9 +83,10 @@ describe("findWriteLimitNote", () => {
   });
 
   it("gives the reason alone for a store with no shards to set", () => {
-    expect(noteFor({ id: "db", componentId: "sql-store", replicas: 2 }, READS_AND_WRITES)).toBe(
-      "Replicas spread its reads, not its writes: every replica applies every write.",
-    );
+    expect(noteFor({ id: "db", componentId: "sql-store", replicas: 2 }, READS_AND_WRITES)).toEqual({
+      note: "Replicas spread its reads, not its writes: every replica applies every write.",
+      shardsHelp: undefined,
+    });
   });
 
   it("says nothing for a node that is not a datastore", () => {
