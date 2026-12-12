@@ -25,8 +25,8 @@ const REGISTRY = loadComponentRegistry();
 const mixed: WorkloadInput = {
   rps: 2000,
   requestClasses: [
-    { id: "user", label: "User traffic", source: "client", rate: { share: 1 } },
-    { id: "batch", label: "Nightly batch", source: "worker", rate: { rps: 500 } },
+    { id: "user", label: "User traffic", entryNodeId: "client", rate: { share: 1 } },
+    { id: "batch", label: "Nightly batch", entryNodeId: "worker", rate: { rps: 500 } },
   ],
 };
 
@@ -118,7 +118,7 @@ describe("the read/write split", () => {
     const workload: WorkloadInput = {
       rps: 2000,
       requestClasses: [
-        { id: "w", label: "Writes", source: "client", kind: "write", rate: { share: 1 } },
+        { id: "w", label: "Writes", entryNodeId: "client", kind: "write", rate: { share: 1 } },
       ],
     };
 
@@ -144,9 +144,15 @@ describe("the read/write split", () => {
     const workload: WorkloadInput = {
       rps: 2000,
       requestClasses: [
-        { id: "read", label: "Reads", source: "client", kind: "read", rate: { share: 0.5 } },
-        { id: "write", label: "Writes", source: "client", kind: "write", rate: { share: 0.3 } },
-        { id: "batch", label: "Batch", source: "worker", rate: { rps: 500 } },
+        { id: "read", label: "Reads", entryNodeId: "client", kind: "read", rate: { share: 0.5 } },
+        {
+          id: "write",
+          label: "Writes",
+          entryNodeId: "client",
+          kind: "write",
+          rate: { share: 0.3 },
+        },
+        { id: "batch", label: "Batch", entryNodeId: "worker", rate: { rps: 500 } },
       ],
     };
 
@@ -157,8 +163,8 @@ describe("the read/write split", () => {
     const workload: WorkloadInput = {
       rps: 2000,
       requestClasses: [
-        { id: "a", label: "A", source: "client", kind: "read", rate: { share: 0.5 } },
-        { id: "b", label: "B", source: "client", kind: "read", rate: { share: 0.5 } },
+        { id: "a", label: "A", entryNodeId: "client", kind: "read", rate: { share: 0.5 } },
+        { id: "b", label: "B", entryNodeId: "client", kind: "read", rate: { share: 0.5 } },
       ],
     };
 
@@ -173,8 +179,14 @@ describe("the read/write split", () => {
     const workload: WorkloadInput = {
       rps: 2000,
       requestClasses: [
-        { id: "read", label: "Reads", source: "client", kind: "read", rate: { share: 0.7 } },
-        { id: "write", label: "Writes", source: "worker", kind: "write", rate: { share: 0.3 } },
+        { id: "read", label: "Reads", entryNodeId: "client", kind: "read", rate: { share: 0.7 } },
+        {
+          id: "write",
+          label: "Writes",
+          entryNodeId: "worker",
+          kind: "write",
+          rate: { share: 0.3 },
+        },
       ],
     };
 
@@ -185,8 +197,8 @@ describe("the read/write split", () => {
     const workload: WorkloadInput = {
       rps: 2000,
       requestClasses: [
-        { id: "read", label: "Reads", source: "client", kind: "read", rate: { share: 0.7 } },
-        { id: "write", label: "Writes", source: "client", kind: "write", rate: { rps: 300 } },
+        { id: "read", label: "Reads", entryNodeId: "client", kind: "read", rate: { share: 0.7 } },
+        { id: "write", label: "Writes", entryNodeId: "client", kind: "write", rate: { rps: 300 } },
       ],
     };
 
@@ -198,9 +210,15 @@ describe("the segments a rule can see", () => {
   const parked: WorkloadInput = {
     rps: 1000,
     requestClasses: [
-      { id: "reads", label: "Reads", source: "client", rate: { share: 1 } },
-      { id: "shares", label: "Parked", source: "client", rate: { share: 0 }, kind: "write" },
-      { id: "absolute", label: "Also parked", source: "client", rate: { rps: 0 }, kind: "write" },
+      { id: "reads", label: "Reads", entryNodeId: "client", rate: { share: 1 } },
+      { id: "shares", label: "Parked", entryNodeId: "client", rate: { share: 0 }, kind: "write" },
+      {
+        id: "absolute",
+        label: "Also parked",
+        entryNodeId: "client",
+        rate: { rps: 0 },
+        kind: "write",
+      },
     ],
   };
 
@@ -224,7 +242,7 @@ describe("the segments a rule can see", () => {
     const live: WorkloadInput = {
       rps: 1000,
       requestClasses: [
-        { id: "writes", label: "Writes", source: "client", rate: { share: 1 }, kind: "write" },
+        { id: "writes", label: "Writes", entryNodeId: "client", rate: { share: 1 }, kind: "write" },
       ],
     };
 
@@ -240,12 +258,12 @@ describe("withSegmentAdded (A70)", () => {
   const twoClasses: WorkloadInput = {
     rps: 1000,
     requestClasses: [
-      { id: "checkout", label: "Checkout", source: "client", rate: { share: 0.75 } },
-      { id: "status", label: "Order status", source: "client", rate: { share: 0.25 } },
-      { id: "batch", label: "Batch", source: "worker", rate: { rps: 40 } },
+      { id: "checkout", label: "Checkout", entryNodeId: "client", rate: { share: 0.75 } },
+      { id: "status", label: "Order status", entryNodeId: "client", rate: { share: 0.25 } },
+      { id: "batch", label: "Batch", entryNodeId: "worker", rate: { rps: 40 } },
     ],
   };
-  const added = { id: "segment-1", label: "New segment", source: "client" };
+  const added = { id: "segment-1", label: "New segment", entryNodeId: "client" };
 
   it("takes a third of the shared traffic, and the others keep their ratio", () => {
     const shares = withSegmentAdded(twoClasses, added).requestClasses.map(
@@ -267,7 +285,7 @@ describe("withSegmentAdded (A70)", () => {
   it("takes the whole headline rate when no class is on a share", () => {
     const onlyFixed: WorkloadInput = {
       rps: 100,
-      requestClasses: [{ id: "batch", label: "Batch", source: "worker", rate: { rps: 40 } }],
+      requestClasses: [{ id: "batch", label: "Batch", entryNodeId: "worker", rate: { rps: 40 } }],
     };
 
     expect(withSegmentAdded(onlyFixed, added).requestClasses.at(-1)?.rate).toEqual({ share: 1 });

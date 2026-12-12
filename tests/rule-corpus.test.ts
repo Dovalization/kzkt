@@ -155,8 +155,8 @@ const cachedStore = (cacheNode: ReturnType<typeof cache>) =>
 const READ_WRITE: WorkloadInput = {
   rps: 2000,
   requestClasses: [
-    { id: "reads", label: "Reads", source: "client", rate: { share: 0.8 } },
-    { id: "writes", label: "Writes", source: "client", rate: { share: 0.2 }, kind: "write" },
+    { id: "reads", label: "Reads", entryNodeId: "client", rate: { share: 0.8 } },
+    { id: "writes", label: "Writes", entryNodeId: "client", rate: { share: 0.2 }, kind: "write" },
   ],
 };
 
@@ -812,8 +812,8 @@ describe("what the rules deliberately do not say", () => {
     const parked: WorkloadInput = {
       rps: 2000,
       requestClasses: [
-        { id: "reads", label: "Reads", source: "client", rate: { share: 1 } },
-        { id: "writes", label: "Writes", source: "client", rate: { share: 0 }, kind: "write" },
+        { id: "reads", label: "Reads", entryNodeId: "client", rate: { share: 1 } },
+        { id: "writes", label: "Writes", entryNodeId: "client", rate: { share: 0 }, kind: "write" },
       ],
     };
 
@@ -908,7 +908,7 @@ describe("what the rules deliberately do not say", () => {
     const unrestricted = cachedStore(cache(3));
     const readsOnly: WorkloadInput = {
       rps: 2000,
-      requestClasses: [{ id: "reads", label: "Reads", source: "client", rate: { share: 1 } }],
+      requestClasses: [{ id: "reads", label: "Reads", entryNodeId: "client", rate: { share: 1 } }],
     };
 
     expect(firedOn(unrestricted, 1, readsOnly)).not.toContain("cache.on-write-path");

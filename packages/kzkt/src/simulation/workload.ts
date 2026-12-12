@@ -23,7 +23,7 @@ export const TrafficSegment = z.object({
    * replication process. If load could only enter at a single entry point,
    * you couldn't express the most common third segment even after adding it.
    */
-  source: z.string(),
+  entryNodeId: z.string(),
 
   /**
    * A share of `rps` (scales with the traffic slider) or an absolute rate
@@ -164,7 +164,7 @@ export function toSegmentEntryRates(
     return {
       segmentId: trafficSegment.id,
       label: trafficSegment.label,
-      source: trafficSegment.source,
+      source: trafficSegment.entryNodeId,
       rps: scalesWithTraffic ? workload.rps * rate.share * trafficFactor : rate.rps,
       scalesWithTraffic,
       kind: trafficSegment.kind ?? "read",
@@ -235,7 +235,7 @@ export const toWriteSegmentIds = (workload: WorkloadInput): ReadonlySet<string> 
  * has cycles.
  */
 export const toSourceNodeIds = (workload: WorkloadInput): ReadonlySet<string> =>
-  new Set(workload.requestClasses.map((each) => each.source));
+  new Set(workload.requestClasses.map((each) => each.entryNodeId));
 
 export function buildDefaultWorkload(sourceNodeId: string): WorkloadInput {
   return {
@@ -244,7 +244,7 @@ export function buildDefaultWorkload(sourceNodeId: string): WorkloadInput {
       {
         id: "default",
         label: "User traffic",
-        source: sourceNodeId,
+        entryNodeId: sourceNodeId,
         // A share, so the traffic slider scales it. An absolute rate would be
         // right for a nightly batch and wrong for the headline figure.
         rate: { share: 1 },
@@ -317,8 +317,8 @@ export const toSimpleWorkload = (workload: WorkloadInput): SimpleWorkload | unde
   const { requestClasses: segments } = workload;
   if (segments.length < 1 || segments.length > 2) return undefined;
 
-  const source = segments[0]?.source;
-  if (source === undefined || segments.some((segment) => segment.source !== source)) {
+  const source = segments[0]?.entryNodeId;
+  if (source === undefined || segments.some((segment) => segment.entryNodeId !== source)) {
     return undefined;
   }
 
@@ -352,6 +352,12 @@ export const toSimpleWorkload = (workload: WorkloadInput): SimpleWorkload | unde
  * full editor.
  */
 export const readWriteSegmentsFrom = (source: string, writeShare: number): TrafficSegment[] => [
-  { id: "read", label: "Reads", source, kind: "read", rate: { share: 1 - writeShare } },
-  { id: "write", label: "Writes", source, kind: "write", rate: { share: writeShare } },
+  {
+    id: "read",
+    label: "Reads",
+    entryNodeId: source,
+    kind: "read",
+    rate: { share: 1 - writeShare },
+  },
+  { id: "write", label: "Writes", entryNodeId: source, kind: "write", rate: { share: writeShare } },
 ];

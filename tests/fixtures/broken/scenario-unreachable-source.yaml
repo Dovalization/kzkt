@@ -30,7 +30,7 @@ workload:
   requestClasses:
     - id: reads
       label: Reads
-      source: client
+      entryNodeId: client
       rate: { share: 1 }
 
 slos:

@@ -126,8 +126,8 @@ describe("startAutosave", () => {
     design.getState().setWorkload({
       rps: 5000,
       requestClasses: [
-        { id: "read", label: "Reads", source: nodeId(design), rate: { share: 0.8 } },
-        { id: "write", label: "Writes", source: nodeId(design), rate: { share: 0.2 } },
+        { id: "read", label: "Reads", entryNodeId: nodeId(design), rate: { share: 0.8 } },
+        { id: "write", label: "Writes", entryNodeId: nodeId(design), rate: { share: 0.2 } },
       ],
     });
     vi.advanceTimersByTime(500);

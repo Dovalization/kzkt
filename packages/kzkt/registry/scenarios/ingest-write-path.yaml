@@ -141,12 +141,12 @@ workload:
   requestClasses:
     - id: events
       label: Events
-      source: client
+      entryNodeId: client
       kind: write
       rate: { share: 0.97 }
     - id: status
       label: Status checks
-      source: client
+      entryNodeId: client
       kind: read
       rate: { share: 0.03 }
 

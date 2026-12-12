@@ -246,7 +246,7 @@ export const designAt = (
  */
 const repointedWorkload = (workload: WorkloadInput, design: Design): WorkloadInput => {
   const known = new Set(design.nodes.map((node) => node.id));
-  if (workload.requestClasses.every((each) => known.has(each.source))) return workload;
+  if (workload.requestClasses.every((each) => known.has(each.entryNodeId))) return workload;
 
   const fallback = design.nodes[0]?.id;
   if (!fallback) return workload;
@@ -254,7 +254,7 @@ const repointedWorkload = (workload: WorkloadInput, design: Design): WorkloadInp
   return {
     ...workload,
     requestClasses: workload.requestClasses.map((each) =>
-      known.has(each.source) ? each : { ...each, source: fallback },
+      known.has(each.entryNodeId) ? each : { ...each, entryNodeId: fallback },
     ),
   };
 };

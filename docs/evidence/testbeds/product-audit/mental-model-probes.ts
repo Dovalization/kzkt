@@ -54,13 +54,27 @@ const design = (nodes: NodeInstance[], edges: Edge[], groups: Group[] = []): Des
 
 const reads = (rps: number, source = "client"): WorkloadInput => ({
   rps,
-  requestClasses: [{ id: "reads", label: "Reads", source, kind: "read", rate: { share: 1 } }],
+  requestClasses: [
+    { id: "reads", label: "Reads", entryNodeId: source, kind: "read", rate: { share: 1 } },
+  ],
 });
 
 const readsAndWrites = (rps: number, writeShare: number, source = "client"): WorkloadInput => {
   const segments: TrafficSegment[] = [
-    { id: "reads", label: "Reads", source, kind: "read", rate: { share: 1 - writeShare } },
-    { id: "writes", label: "Writes", source, kind: "write", rate: { share: writeShare } },
+    {
+      id: "reads",
+      label: "Reads",
+      entryNodeId: source,
+      kind: "read",
+      rate: { share: 1 - writeShare },
+    },
+    {
+      id: "writes",
+      label: "Writes",
+      entryNodeId: source,
+      kind: "write",
+      rate: { share: writeShare },
+    },
   ];
   return { rps, requestClasses: segments };
 };

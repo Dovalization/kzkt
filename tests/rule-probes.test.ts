@@ -49,7 +49,7 @@ const design = (nodes: NodeInstance[], edges: Edge[]): Design => ({
 const reads = (rps: number): WorkloadInput => ({
   rps,
   requestClasses: [
-    { id: "reads", label: "Reads", source: "client", kind: "read", rate: { share: 1 } },
+    { id: "reads", label: "Reads", entryNodeId: "client", kind: "read", rate: { share: 1 } },
   ],
 });
 
@@ -59,11 +59,17 @@ const readsAndWrites = (rps: number, writeShare: number): WorkloadInput => ({
     {
       id: "reads",
       label: "Reads",
-      source: "client",
+      entryNodeId: "client",
       kind: "read",
       rate: { share: 1 - writeShare },
     },
-    { id: "writes", label: "Writes", source: "client", kind: "write", rate: { share: writeShare } },
+    {
+      id: "writes",
+      label: "Writes",
+      entryNodeId: "client",
+      kind: "write",
+      rate: { share: writeShare },
+    },
   ],
 });
 

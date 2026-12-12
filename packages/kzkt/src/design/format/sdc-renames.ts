@@ -56,6 +56,12 @@ export const SDC_RENAMES: readonly SdcRenameRow[] = [
   { where: ["groups", "*"], from: "parent", to: "parentId" },
   { where: ["workload"], from: "segments", to: "requestClasses" },
   { where: ["workload", "profiles", "*"], from: "segments", to: "requestClasses" },
+  { where: ["workload", "requestClasses", "*"], from: "source", to: "entryNodeId" },
+  {
+    where: ["workload", "profiles", "*", "requestClasses", "*"],
+    from: "source",
+    to: "entryNodeId",
+  },
   {
     where: ["nodes", "*"],
     key: "componentId",

@@ -566,7 +566,9 @@ describe("importManifests assumes a rate that the design holds (A50)", () => {
     const result = read(service("api"));
     const clientId = result.design.nodes.find((node) => node.componentId === "client")?.id;
 
-    expect(result.workload?.requestClasses.map((segment) => segment.source)).toEqual([clientId]);
+    expect(result.workload?.requestClasses.map((segment) => segment.entryNodeId)).toEqual([
+      clientId,
+    ]);
     expect(result.workload?.provenance).toEqual({ rps: { source: "assumed" } });
   });
 

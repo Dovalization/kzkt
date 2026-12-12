@@ -680,7 +680,7 @@ describe("importTraces reads the rate and the observed figures (A59)", () => {
     const { design, workload } = importTraces(createIdFactory(), WINDOW);
     const clientId = design.nodes.find((node) => node.componentId === "client")?.id;
 
-    expect(workload?.requestClasses.map((segment) => segment.source)).toEqual([clientId]);
+    expect(workload?.requestClasses.map((segment) => segment.entryNodeId)).toEqual([clientId]);
   });
 
   it("gives no workload when the spans state no time", () => {

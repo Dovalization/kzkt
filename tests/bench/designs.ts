@@ -112,7 +112,7 @@ export const fullPoolTree = (nodeCount: number): Design => {
 export const benchWorkload: WorkloadInput = {
   rps: 5000,
   requestClasses: [
-    { id: "reads", label: "Reads", source: "client", kind: "read", rate: { share: 0.7 } },
-    { id: "writes", label: "Writes", source: "client", kind: "write", rate: { share: 0.3 } },
+    { id: "reads", label: "Reads", entryNodeId: "client", kind: "read", rate: { share: 0.7 } },
+    { id: "writes", label: "Writes", entryNodeId: "client", kind: "write", rate: { share: 0.3 } },
   ],
 };

@@ -13,7 +13,7 @@ workload:
   requestClasses:
     - id: default
       label: Traffic
-      source: client
+      entryNodeId: client
       rate: { share: 1 }
 slos:
   - metric: latency

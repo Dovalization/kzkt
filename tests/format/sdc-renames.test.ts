@@ -417,6 +417,32 @@ describe("the request classes of a workload", () => {
   });
 });
 
+describe("the entry node of a request class", () => {
+  it("is entryNodeId in a class and in a profile override, and source in the file; provenance keeps source", () => {
+    const file = {
+      nodes: { a: { provenance: { replicas: { source: "assumed" } } } },
+      workload: {
+        rps: 10,
+        segments: { read: { source: "client", rate: { share: 1 } } },
+        profiles: { peak: { rps: 40, segments: { read: { source: "gateway" } } } },
+        provenance: { rps: { source: "stated" } },
+      },
+    };
+    const model = readSdcNames(file);
+
+    expect(model).toEqual({
+      nodes: { a: { provenance: { replicas: { source: "assumed" } } } },
+      workload: {
+        rps: 10,
+        requestClasses: { read: { entryNodeId: "client", rate: { share: 1 } } },
+        profiles: { peak: { rps: 40, requestClasses: { read: { entryNodeId: "gateway" } } } },
+        provenance: { rps: { source: "stated" } },
+      },
+    });
+    expect(writeSdcNames(model)).toEqual(file);
+  });
+});
+
 describe("the ids of the components", () => {
   const idRow = SDC_RENAMES.find((row) => "key" in row && row.key === "componentId");
   const fileToModel = idRow !== undefined && "values" in idRow ? idRow.values : {};

@@ -137,12 +137,12 @@ workload:
   requestClasses:
     - id: read
       label: Timeline reads
-      source: client
+      entryNodeId: client
       kind: read
       rate: { share: 0.99 }
     - id: post
       label: Posts
-      source: client
+      entryNodeId: client
       kind: write
       rate: { share: 0.01 }
 

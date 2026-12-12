@@ -44,7 +44,7 @@ export function ScenarioWorkloadPanel({ scenario, sourceOptions }: ScenarioWorkl
             />
             <span className="flex-1 text-sm">{trafficSegment.label}</span>
             <span className="text-sm text-muted-foreground">
-              {sourceLabel(trafficSegment.source)}
+              {sourceLabel(trafficSegment.entryNodeId)}
             </span>
           </div>
         ))

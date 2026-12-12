@@ -20,14 +20,14 @@ const SCENARIO: Scenario = {
       {
         id: "read",
         label: "Reads",
-        source: SCENARIO_ENTRY_NODE_ID,
+        entryNodeId: SCENARIO_ENTRY_NODE_ID,
         kind: "read",
         rate: { share: 0.95 },
       },
       {
         id: "write",
         label: "Writes",
-        source: SCENARIO_ENTRY_NODE_ID,
+        entryNodeId: SCENARIO_ENTRY_NODE_ID,
         kind: "write",
         rate: { share: 0.05 },
       },

@@ -30,12 +30,12 @@ workload:
   requestClasses:
     - id: joins
       label: People opening the room
-      source: client
+      entryNodeId: client
       kind: read
       rate: { share: 0.2 }
     - id: edits
       label: Edits
-      source: client
+      entryNodeId: client
       kind: write
       rate: { share: 0.8 }
 

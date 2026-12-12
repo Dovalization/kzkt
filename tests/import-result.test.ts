@@ -76,7 +76,7 @@ describe("summariseAssumed", () => {
 
   it("gives the rate when the import chose it, and not when a user did", () => {
     const segments = [
-      { id: "default", label: "User traffic", source: "client", rate: { share: 1 } },
+      { id: "default", label: "User traffic", entryNodeId: "client", rate: { share: 1 } },
     ];
 
     expect(

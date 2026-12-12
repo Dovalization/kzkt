@@ -92,7 +92,7 @@ export const carriesItsTraffic = (design: Design, workload: WorkloadInput): bool
   workload.requestClasses.some((segment) =>
     design.edges.some(
       (edge) =>
-        edge.from.nodeId === segment.source &&
+        edge.from.nodeId === segment.entryNodeId &&
         (edge.carries === undefined || edge.carries.includes(segment.id)),
     ),
   );

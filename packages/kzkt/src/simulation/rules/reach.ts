@@ -52,12 +52,12 @@ export const buildRequestClassReach = (
 
   workload.requestClasses
     .filter(
-      (segment) => activeSegmentKinds.has(segment.id) && designIndex.nodes.has(segment.source),
+      (segment) => activeSegmentKinds.has(segment.id) && designIndex.nodes.has(segment.entryNodeId),
     )
     .forEach((segment) => {
       const isWriteSegment = designIndex.writeSegmentIds.has(segment.id);
-      const visited = new Set([segment.source]);
-      recordArrival(byNode, segment.source, segment.id);
+      const visited = new Set([segment.entryNodeId]);
+      recordArrival(byNode, segment.entryNodeId, segment.id);
 
       const visit = (nodeId: string): void => {
         const source = designIndex.nodes.get(nodeId);
@@ -81,7 +81,7 @@ export const buildRequestClassReach = (
         });
       };
 
-      visit(segment.source);
+      visit(segment.entryNodeId);
     });
 
   return { byEdge, byNode };

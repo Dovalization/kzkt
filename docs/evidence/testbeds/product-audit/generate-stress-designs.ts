@@ -135,7 +135,7 @@ const manyRequestTypes = (count: number): WorkloadInput => ({
   requestClasses: Array.from({ length: count }, (_, index) => ({
     id: `type-${(index + 1).toString()}`,
     label: `Request type ${(index + 1).toString()}`,
-    source: "client",
+    entryNodeId: "client",
     kind: index % 2 === 0 ? ("read" as const) : ("write" as const),
     rate: { share: 1 / count },
   })),

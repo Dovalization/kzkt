@@ -742,7 +742,7 @@ describe("load", () => {
 
     design.getState().load(other);
 
-    expect(design.getState().workload.requestClasses[0]?.source).toBe("elsewhere");
+    expect(design.getState().workload.requestClasses[0]?.entryNodeId).toBe("elsewhere");
   });
 
   it("leaves a workload alone when its source still resolves", () => {
@@ -772,11 +772,11 @@ describe("load", () => {
     design.getState().load(chain(), {
       rps: 2000,
       requestClasses: [
-        { id: "default", label: "User traffic", source: "deleted", rate: { share: 1 } },
+        { id: "default", label: "User traffic", entryNodeId: "deleted", rate: { share: 1 } },
       ],
     });
 
-    expect(design.getState().workload.requestClasses[0]?.source).toBe(chain().nodes[0]?.id);
+    expect(design.getState().workload.requestClasses[0]?.entryNodeId).toBe(chain().nodes[0]?.id);
   });
 });
 

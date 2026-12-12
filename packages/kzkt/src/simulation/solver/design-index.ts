@@ -462,7 +462,7 @@ export const findUnreachedRequestClassIds = (
   designIndex: DesignIndex,
 ): readonly string[] =>
   input.workload.requestClasses
-    .filter((segment) => !designIndex.nodes.has(segment.source))
+    .filter((segment) => !designIndex.nodes.has(segment.entryNodeId))
     .map((segment) => segment.id);
 
 /** Every traffic segment id the workload declares, in declaration order. */

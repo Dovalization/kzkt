@@ -36,7 +36,7 @@ console.log(
   `headline: p50 ${milliseconds(solution.system.p50)}, p95 ${milliseconds(solution.system.p95)}, p99 ${milliseconds(solution.system.p99)}, errors ${percent(solution.system.errorRate)}, cost ${solution.system.costUnits.toFixed(2)} units`,
 );
 
-const sources = new Set(workload.requestClasses.map((segment) => segment.source));
+const sources = new Set(workload.requestClasses.map((segment) => segment.entryNodeId));
 design.edges
   .filter((edge) => sources.has(edge.from.nodeId))
   .forEach((edge) => {

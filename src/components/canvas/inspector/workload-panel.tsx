@@ -163,7 +163,7 @@ export function WorkloadPanel() {
     if (!source) return;
 
     const id = mintSegmentId(workload.requestClasses);
-    commit(withSegmentAdded(workload, { id, label: "New request class", source }));
+    commit(withSegmentAdded(workload, { id, label: "New request class", entryNodeId: source }));
 
     const first = workload.requestClasses[0];
     if (first) setCopiedFrom({ segmentId: id, label: first.label });
@@ -428,10 +428,10 @@ function SegmentRow({ trafficSegment, index, sourceOptions, onChange, onRemove }
       <label className="flex flex-col gap-1">
         <span className="text-sm text-muted-foreground">Enters at</span>
         <FieldSelect
-          value={trafficSegment.source}
+          value={trafficSegment.entryNodeId}
           options={sourceOptions.map((option) => ({ value: option.id, label: option.label }))}
           onValueChange={(source) => {
-            onChange(index, { ...trafficSegment, source });
+            onChange(index, { ...trafficSegment, entryNodeId: source });
           }}
         />
       </label>
