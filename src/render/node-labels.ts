@@ -182,12 +182,12 @@ export const renderLabels = (
     // rather than collapsing into a smear.
     const scale = Math.max(0.35, projector.getScaleAt(position));
 
-    const place = (text: Text, anchor: Point, content?: string) => {
+    const place = (text: Text, point: Point, content?: string) => {
       if (content !== undefined && text.text !== content) text.text = content;
       // A figure with nothing to say is hidden rather than blanked: an empty `Text`
       // still costs a draw call, and a client suppresses two of them.
       text.visible = text.text !== "";
-      const screen = projector.project(anchor);
+      const screen = projector.project(point);
       text.position.set(screen.x, screen.y);
       text.scale.set(scale);
     };
