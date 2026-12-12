@@ -282,7 +282,7 @@ function TitleAndLocationForm({ title, onDone }: { title: string; onDone: () => 
       )}
 
       <DialogFooter>
-        <DialogClose render={<Button type="button" variant="outline" />}>Keep</DialogClose>
+        <DialogClose render={<Button type="button" variant="outline" />}>Keep as is</DialogClose>
         {target !== undefined && (
           <Button type="button" variant="outline" disabled={isSaving} onClick={handleCopy}>
             Save a copy
