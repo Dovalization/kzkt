@@ -553,7 +553,7 @@ A design file MUST NOT declare which registry or engine version it was written a
 
 A design is sparse, so it needs a registry to be interpretable — but the version that
 matters is **the reader's**, fixed where every other tool version is fixed: the workflow
-file. `npx kzkt@1.4.0 check` is reproducible. A design fixing its own registry would mean
+file. A pinned release of `kzkt` makes `kzkt check` reproducible. A design fixing its own registry would mean
 designs going stale in place, and every file in the repository needing an edit to adopt an
 improved default — which is what invariant 3 exists to prevent.
 
