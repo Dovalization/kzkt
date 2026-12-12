@@ -239,7 +239,7 @@ export function attachViewportControls({
    * carrying, and the node lands on it when the click arrives — so a ghost that
    * looks right and a node that lands elsewhere is not expressible. Two
    * implementations of "unproject, then snap" is how they stop agreeing, the
-   * same argument `planNodeDrag` is shared for.
+   * same argument `planNodeMove` is shared for.
    */
   const getSnappedWorldPoint = (point: Point): Point | undefined => {
     const world = buildCurrentProjector().unproject(point);

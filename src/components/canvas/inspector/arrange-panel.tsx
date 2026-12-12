@@ -14,7 +14,7 @@ import {
 
 import { type Alignment, alignNodes, type DistributeAxis, distributeNodes } from "@/board/arrange";
 import { planArrange } from "@/board/interaction/arrange-commands";
-import { planNodeDrag } from "@/board/interaction/drag-nodes";
+import { planNodeMove } from "@/board/interaction/drag-nodes";
 import { resolvePositions } from "@/board/layout";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
@@ -104,7 +104,7 @@ export function ArrangePanel() {
     const { design } = store.getState();
     const positions = resolvePositions(design);
     const moved = positionsToMoved(design, positions);
-    const commands = planNodeDrag(
+    const commands = planNodeMove(
       { design, positions },
       moved,
       interaction.getState().snapStep,

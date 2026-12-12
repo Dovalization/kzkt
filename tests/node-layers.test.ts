@@ -4,7 +4,7 @@ import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { FINEST_STEP, GRID_STEP, isSnapped, SNAP_STEPS } from "@/board/grid";
-import { buildMoveDesign, planNodeDrag } from "@/board/interaction/drag-nodes";
+import { buildMoveDesign, planNodeMove } from "@/board/interaction/drag-nodes";
 import { planBringToFront, planSendToBack } from "@/board/interaction/layer-commands";
 import { planMove } from "@/board/interaction/move-command";
 import { buildPlacedNodes } from "@/board/layout";
@@ -379,12 +379,12 @@ describe("what one frame of a drag produces", () => {
     // The common case mid-cell: `buildLandingPositions` returns the same position it read,
     // and a command that moves a node nowhere is an undo entry for nothing.
     expect(
-      planNodeDrag(dragging, landing({ second: { x: 0, y: 0 } }), GRID_STEP, COMPONENT_REGISTRY),
+      planNodeMove(dragging, landing({ second: { x: 0, y: 0 } }), GRID_STEP, COMPONENT_REGISTRY),
     ).toEqual([]);
   });
 
   it("a move for a card whose landing is somewhere else", () => {
-    const [move] = planNodeDrag(
+    const [move] = planNodeMove(
       dragging,
       landing({ second: { x: GRID_STEP, y: 0 } }),
       GRID_STEP,
@@ -406,13 +406,13 @@ describe("what one frame of a drag produces", () => {
       third: { x: GRID_STEP * 5, y: GRID_STEP * 2 },
     };
 
-    expect(planNodeDrag(both, landing(still), GRID_STEP, COMPONENT_REGISTRY)).toHaveLength(0);
-    expect(planNodeDrag(both, landing(over), GRID_STEP, COMPONENT_REGISTRY)).toHaveLength(2);
+    expect(planNodeMove(both, landing(still), GRID_STEP, COMPONENT_REGISTRY)).toHaveLength(0);
+    expect(planNodeMove(both, landing(over), GRID_STEP, COMPONENT_REGISTRY)).toHaveLength(2);
   });
 
   it("skips a node it has no position for rather than inventing one", () => {
     expect(
-      planNodeDrag(
+      planNodeMove(
         dragging,
         landing({ nobody: { x: GRID_STEP * 2, y: 0 } }),
         GRID_STEP,

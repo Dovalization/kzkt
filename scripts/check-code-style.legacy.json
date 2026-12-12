@@ -300,9 +300,6 @@
     "src/board/interaction/click-target.ts": {
       "shiftKey": 2
     },
-    "src/board/interaction/drag-nodes.ts": {
-      "planNodeDrag": 1
-    },
     "src/board/interaction/edge-release.ts": {
       "fromNode": 1
     },

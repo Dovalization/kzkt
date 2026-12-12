@@ -47,7 +47,7 @@ export interface MoveDesign {
  * leaves its anchor where it is — which is what lets a slow drag accumulate
  * until it crosses a boundary, and then move the whole selection together.
  */
-export function planNodeDrag(
+export function planNodeMove(
   target: MoveDesign,
   landing: ReadonlyMap<string, Point>,
   step: Parameters<typeof snapPoint>[1],

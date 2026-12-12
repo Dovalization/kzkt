@@ -2,7 +2,7 @@ import { findCrowdings } from "@/board/clearance";
 import { resolvePositions } from "@/board/layout";
 
 import { buildLandingPositions } from "./carry-nodes";
-import { buildMoveDesign, planNodeDrag } from "./drag-nodes";
+import { buildMoveDesign, planNodeMove } from "./drag-nodes";
 
 import type { Point, Projector } from "@/board/projection";
 import type { CarryGesture, InteractionStore } from "@/board/store";
@@ -81,7 +81,7 @@ export const createNodeCarrying = ({
 
     interaction.getState().setGesture({ kind: "idle" });
 
-    const moves = planNodeDrag(buildMoveDesign(document), landing, step, components);
+    const moves = planNodeMove(buildMoveDesign(document), landing, step, components);
     if (moves.length === 0) return;
 
     const label = moves.length > 1 ? "moved nodes" : "moved node";
