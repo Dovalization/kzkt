@@ -55,7 +55,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
         <form action={signInWithGitHub.bind(null, callbackUrl ?? "/")}>
           <Button type="submit" className="w-full">
             <GitProviderMark gitProvider="github" data-icon="inline-start" />
-            Continue with GitHub
+            Sign in with GitHub
           </Button>
         </form>
       )}
@@ -65,7 +65,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
       {sso && (
         <form action={signInWithSso.bind(null, callbackUrl ?? "/")}>
           <Button type="submit" variant="outline" className="w-full">
-            Continue with {sso.name}
+            Sign in with {sso.name}
           </Button>
         </form>
       )}

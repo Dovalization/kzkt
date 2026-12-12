@@ -10,7 +10,6 @@ import { test as setup } from "@playwright/test";
 setup("sign in as a developer", async ({ page }) => {
   await page.goto("/sign-in");
   await page.getByLabel("Sign in as this email address").fill("journeys@example.test");
-  // Exact, because the GitHub sign-in beside it is "Continue with GitHub".
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/sign-in"));
 
