@@ -455,7 +455,10 @@ body {
   /* Fill the column under the header. */
   flex: 1;
   min-width: 0;
-  overflow: hidden;
+  /* `clip`, not `hidden`. The closed inspector sits past the right edge, and a box with `hidden`
+     can still be scrolled by a script or by focus, which slid the toolbar out of view (A74). A
+     clipped box cannot be scrolled at all. */
+  overflow: clip;
 }
 
 /* Placement is explicit on every child rather than left to auto-flow. With the
