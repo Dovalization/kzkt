@@ -34,7 +34,7 @@ import type { RepositoryOrigin } from "@/workspace/repository";
  * title or a body — see below.
  */
 export interface ProposedChange {
-  base: string;
+  baseBranch: string;
   head: string;
 }
 
@@ -78,13 +78,13 @@ export const buildProposalUrl = (
   origin: RepositoryOrigin,
   change: ProposedChange,
 ): string => {
-  const base = encodeURIComponent(change.base);
+  const baseBranch = encodeURIComponent(change.baseBranch);
   const head = encodeURIComponent(change.head);
 
   if (gitProvider === "gitlab") {
     const parameters = new URLSearchParams({
       "merge_request[source_branch]": change.head,
-      "merge_request[target_branch]": change.base,
+      "merge_request[target_branch]": change.baseBranch,
     });
 
     return `https://${origin.host}/${origin.projectPath}/-/merge_requests/new?${parameters.toString()}`;
@@ -95,7 +95,7 @@ export const buildProposalUrl = (
    * the difference between landing on a page with a button and landing on the
    * thing the button opens.
    */
-  return `https://${origin.host}/${origin.projectPath}/compare/${base}...${head}?expand=1`;
+  return `https://${origin.host}/${origin.projectPath}/compare/${baseBranch}...${head}?expand=1`;
 };
 
 /**
@@ -186,7 +186,7 @@ export const toProposal = (input: {
     isOnRemote: input.isOnRemote,
     commitsAhead: input.commitsAhead,
   });
-  const change = { base: input.remote.defaultBranch, head: input.branch };
+  const change = { baseBranch: input.remote.defaultBranch, head: input.branch };
 
   return isProposable
     ? {

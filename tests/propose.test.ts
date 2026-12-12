@@ -19,7 +19,7 @@ const github: RepositoryOrigin = {
   projectPath: "acme/designs",
 };
 
-const change = { base: "main", head: "sale-prep-2026" };
+const change = { baseBranch: "main", head: "sale-prep-2026" };
 
 describe("buildProposalUrl", () => {
   it("opens GitHub's own form rather than the comparison view", () => {
@@ -58,7 +58,7 @@ describe("buildProposalUrl", () => {
 
     expect(url.pathname).toBe("/acme/designs/-/merge_requests/new");
     expect(url.searchParams.get("merge_request[source_branch]")).toBe(change.head);
-    expect(url.searchParams.get("merge_request[target_branch]")).toBe(change.base);
+    expect(url.searchParams.get("merge_request[target_branch]")).toBe(change.baseBranch);
     // Same reasoning as GitHub's: GitLab prefills from the commits too.
     expect(url.searchParams.get("merge_request[title]")).toBeNull();
   });
