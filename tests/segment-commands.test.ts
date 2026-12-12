@@ -106,7 +106,7 @@ describe("the read/write split keeps what the one class had (A70)", () => {
       edge("e", {
         carries: ["default"],
         fanout: { bySegment: { default: 200 } },
-        share: { bySegment: { default: 0.1 } },
+        trafficShare: { bySegment: { default: 0.1 } },
       }),
     );
 
@@ -114,7 +114,7 @@ describe("the read/write split keeps what the one class had (A70)", () => {
       edge("e", {
         carries: ["read", "write"],
         fanout: { bySegment: { read: 200, write: 200 } },
-        share: { bySegment: { read: 0.1, write: 0.1 } },
+        trafficShare: { bySegment: { read: 0.1, write: 0.1 } },
       }),
     ]);
   });

@@ -52,12 +52,12 @@ const buildPatchCommands = (edge: Edge, patch: EdgePatch): Command[] => {
 /** The patch of each `bySegment` field that `change` changes. */
 const buildEachFieldPatch = (edge: Edge, change: FieldChange): EdgePatch => {
   const fanout = change(edge.fanout);
-  const share = change(edge.share);
+  const share = change(edge.trafficShare);
   const timeoutMs = change(edge.timeoutMs);
   const retry = change(edge.retry);
   return {
     ...(fanout && { fanout }),
-    ...(share && { share }),
+    ...(share && { trafficShare: share }),
     ...(timeoutMs && { timeoutMs }),
     ...(retry && { retry }),
   };

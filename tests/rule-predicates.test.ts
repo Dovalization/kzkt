@@ -496,7 +496,7 @@ describe("matchesEdge", () => {
 
     it("reads a share of zero as a path that no request of that type takes", () => {
       const noWritesThisWay = {
-        share: { bySegment: { reads: 1, writes: 0 } },
+        trafficShare: { bySegment: { reads: 1, writes: 0 } },
         retry: { bySegment: { writes: { attempts: 3 } } },
       };
 
@@ -914,8 +914,8 @@ describe("declaredOutboundShare", () => {
       ],
       [
         ...(fromClient ? [edge("client-api", "client", "api")] : []),
-        edge("api-orders", "api", "orders", orders === undefined ? {} : { share: orders }),
-        edge("api-ledger", "api", "ledger", ledger === undefined ? {} : { share: ledger }),
+        edge("api-orders", "api", "orders", orders === undefined ? {} : { trafficShare: orders }),
+        edge("api-ledger", "api", "ledger", ledger === undefined ? {} : { trafficShare: ledger }),
       ],
     );
   const shareOfApi = (

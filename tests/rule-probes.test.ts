@@ -387,8 +387,8 @@ const R_PROBES: RuleProbe[] = [
         ],
         [
           edge("client", "app"),
-          edge("app", "orders", { share: 0.8 }),
-          edge("app", "ledger", { share: 0.8 }),
+          edge("app", "orders", { trafficShare: 0.8 }),
+          edge("app", "ledger", { trafficShare: 0.8 }),
         ],
       ),
       workload: reads(1000),
@@ -403,8 +403,8 @@ const R_PROBES: RuleProbe[] = [
         ],
         [
           edge("client", "app"),
-          edge("app", "orders", { share: 0.8 }),
-          edge("app", "ledger", { share: 0.2 }),
+          edge("app", "orders", { trafficShare: 0.8 }),
+          edge("app", "ledger", { trafficShare: 0.2 }),
         ],
       ),
       workload: reads(1000),
@@ -464,8 +464,8 @@ describe("probe G: where a developer expects a warning", () => {
         ],
         [
           edge("client", "app"),
-          edge("app", "orders", { share: 0.8 }),
-          edge("app", "ledger", { share: 0.8 }),
+          edge("app", "orders", { trafficShare: 0.8 }),
+          edge("app", "ledger", { trafficShare: 0.8 }),
         ],
       ),
       workload: reads(1000),

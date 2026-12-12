@@ -63,7 +63,7 @@ export const MAXIMAL: Design = {
       awaited: true,
       carries: ["write", "read"],
       fanout: { bySegment: { write: 150, read: 1 }, default: 1 },
-      share: 0.5,
+      trafficShare: 0.5,
       networkMs: 12,
       timeoutMs: { bySegment: { read: 200 } },
       retry: {

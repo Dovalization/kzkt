@@ -23,7 +23,7 @@ const toEdge = (service: ServiceSpec, call: CallSpec, rareCallForm: RareCallForm
     to: { nodeId: call.target },
     mode: "sync",
     fanout: forDefaultSegment(isStatedAsFanout ? call.probability * call.count : call.count),
-    ...(isStatedAsShare ? { share: forDefaultSegment(call.probability) } : {}),
+    ...(isStatedAsShare ? { trafficShare: forDefaultSegment(call.probability) } : {}),
     ...(call.timeoutMs === undefined ? {} : { timeoutMs: forDefaultSegment(call.timeoutMs) }),
     ...(call.attempts === undefined
       ? {}
@@ -46,7 +46,7 @@ const toDesign = (regime: Regime, rareCallForm: RareCallForm): Design => ({
       to: { nodeId: entryId },
       mode: "sync",
       fanout: forDefaultSegment(1),
-      ...(regime.entryShares === undefined ? {} : { share: forDefaultSegment(share) }),
+      ...(regime.entryShares === undefined ? {} : { trafficShare: forDefaultSegment(share) }),
     })),
     ...regime.services.flatMap((service) =>
       service.calls.map((call) => toEdge(service, call, rareCallForm)),

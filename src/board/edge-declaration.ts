@@ -98,7 +98,7 @@ export const buildEdgeDeclarationRows = (
   route: EdgeRoute | undefined,
 ): EdgeDeclarationRow[] => {
   const fanout = listDeclaredValues<number>(edge.fanout);
-  const share = listDeclaredValues<number>(edge.share);
+  const share = listDeclaredValues<number>(edge.trafficShare);
   const attempts = listDeclaredValues<RetryPolicy>(edge.retry).map((policy) => policy.attempts);
   const timeouts = listDeclaredValues<number>(edge.timeoutMs);
   const breaker = edge.circuitBreaker;

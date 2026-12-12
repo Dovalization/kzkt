@@ -299,6 +299,22 @@ describe("the ends of an edge", () => {
   });
 });
 
+describe("the traffic share of an edge", () => {
+  it("is trafficShare in the model and share in the file, and a request class keeps its own share", () => {
+    const file = {
+      edges: { e1: { share: { default: 0.4 } } },
+      workload: { segments: [{ rate: { share: 0.5 } }] },
+    };
+    const model = readSdcNames(file);
+
+    expect(model).toEqual({
+      edges: { e1: { trafficShare: { default: 0.4 } } },
+      workload: { segments: [{ rate: { share: 0.5 } }] },
+    });
+    expect(writeSdcNames(model)).toEqual(file);
+  });
+});
+
 describe("the ids of the components", () => {
   const idRow = SDC_RENAMES.find((row) => "key" in row && row.key === "componentId");
   const fileToModel = idRow !== undefined && "values" in idRow ? idRow.values : {};

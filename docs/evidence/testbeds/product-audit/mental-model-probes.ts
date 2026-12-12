@@ -670,7 +670,7 @@ probe("M19", "Pub/sub topic with three subscribers (1,500 publishes/s)", [
   ["publisher headline", reading(topicFanout, "topic")],
   [
     "search, filtered to 20% by the edge share",
-    nodeReading(withEdge(topicFanout, "topic->search", { share: 0.2 }), "search"),
+    nodeReading(withEdge(topicFanout, "topic->search", { trafficShare: 0.2 }), "search"),
   ],
 ]);
 
@@ -975,8 +975,8 @@ const branchedWithShares: Harness = {
     ],
     [
       edge("client", "app"),
-      edge("app", "orders", { share: 0.8 }),
-      edge("app", "ledger", { share: 0.8 }),
+      edge("app", "orders", { trafficShare: 0.8 }),
+      edge("app", "ledger", { trafficShare: 0.8 }),
     ],
   ),
   workload: reads(1000),

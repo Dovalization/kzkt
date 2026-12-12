@@ -153,7 +153,7 @@ export const Edge = z.object({
    * rate down every path. Nothing checks that a node's outbound shares sum to 1
    * — invariant 6 keeps a design summing to 1.4 simulable, and a rule's problem.
    */
-  share: bySegment(NumericValue).optional(),
+  trafficShare: bySegment(NumericValue).optional(),
 
   // ── The failure model. This is the depth. ──
   /**

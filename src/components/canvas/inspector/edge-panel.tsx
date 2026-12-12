@@ -186,12 +186,12 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
    */
   const setShare = (segmentId: string, percentOfCallerTraffic: number) => {
     const share = mergeBySegment<number>(
-      edge.share,
+      edge.trafficShare,
       segmentId,
       percentOfCallerTraffic / 100,
       segmentIds,
     );
-    patchEdge({ share }, "changed share", `share:${edge.id}:${segmentId}`);
+    patchEdge({ trafficShare: share }, "changed share", `share:${edge.id}:${segmentId}`);
   };
 
   const setFanout = (segmentId: string, value: number) => {
@@ -315,7 +315,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       step: 0.01,
       hint: "Fraction of the caller's traffic taking this path. 100 is all of it.",
       read: (segmentId) =>
-        Math.round(getRequestClassValueOr<number>(edge.share, segmentId, 1) * 10000) / 100,
+        Math.round(getRequestClassValueOr<number>(edge.trafficShare, segmentId, 1) * 10000) / 100,
       onValueChange: (segmentId, raw) => {
         setShare(segmentId, Number(raw));
       },

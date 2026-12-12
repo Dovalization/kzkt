@@ -177,9 +177,9 @@ const clampEdge = (edge: Edge, record: (field: string) => Note): Edge => {
       clampNumber(value, EDGE_BOUNDS.fanout, 1, record("Fan-out")),
     ) ?? 1;
   const share =
-    edge.share === undefined
+    edge.trafficShare === undefined
       ? undefined
-      : mapBySegment(edge.share, isUniformNumber, (value) =>
+      : mapBySegment(edge.trafficShare, isUniformNumber, (value) =>
           clampNumber(value, NON_NEGATIVE, undefined, record("Share")),
         );
   const networkMs =
@@ -201,7 +201,7 @@ const clampEdge = (edge: Edge, record: (field: string) => Note): Edge => {
       ? undefined
       : clampCircuitBreaker(edge.circuitBreaker, record);
 
-  const withShare = withOptional({ ...edge, fanout }, "share", share);
+  const withShare = withOptional({ ...edge, fanout }, "trafficShare", share);
   const withNetwork = withOptional(withShare, "networkMs", networkMs);
   const withTimeout = withOptional(withNetwork, "timeoutMs", timeoutMs);
   const withRetry = withOptional(withTimeout, "retry", retry);

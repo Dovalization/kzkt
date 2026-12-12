@@ -60,7 +60,7 @@ describe("buildEdgeDeclarationRows", () => {
   // The inspector calls it a percentage, and so does this — the one place the
   // two coefficients are told apart in words rather than by their row.
   it("reads a share as a percentage and an absent one as all", () => {
-    expect(rowsBy(edge({ share: 0.2 }))["share"]?.value).toBe("20%");
+    expect(rowsBy(edge({ trafficShare: 0.2 }))["share"]?.value).toBe("20%");
     expect(rowsBy(edge())["share"]?.value).toBe("all");
   });
 

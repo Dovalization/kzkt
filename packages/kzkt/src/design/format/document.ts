@@ -329,7 +329,9 @@ const buildEdgeValue = (edge: Edge): EdgeValue => ({
   ...(edge.awaited === undefined ? {} : { awaited: edge.awaited }),
   ...(edge.carries === undefined ? {} : { carries: edge.carries }),
   fanout: mapByRequestClass(edge.fanout),
-  ...(edge.share === undefined ? {} : { share: mapByRequestClass(edge.share) }),
+  ...(edge.trafficShare === undefined
+    ? {}
+    : { trafficShare: mapByRequestClass(edge.trafficShare) }),
   ...(edge.networkMs === undefined ? {} : { networkMs: edge.networkMs }),
   ...(edge.timeoutMs === undefined ? {} : { timeoutMs: mapByRequestClass(edge.timeoutMs) }),
   ...(edge.retry === undefined ? {} : { retry: mapByRequestClass(edge.retry, buildRetryValue) }),

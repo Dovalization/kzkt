@@ -147,7 +147,10 @@ const getDeclaredOutboundShare = (nodeId: string, context: RuleContext): number 
     ...arriving.map((segmentId) =>
       outgoing
         .filter((edge) => context.segmentsReaching.get(edge.id)?.has(segmentId) ?? false)
-        .reduce((sum, edge) => sum + (getRequestClassValue<number>(edge.share, segmentId) ?? 0), 0),
+        .reduce(
+          (sum, edge) => sum + (getRequestClassValue<number>(edge.trafficShare, segmentId) ?? 0),
+          0,
+        ),
     ),
   );
 };

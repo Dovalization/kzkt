@@ -270,7 +270,7 @@ export function getEdgeReach(
 
   return (
     getForwardedShare(sourceComponent, sourceResolved, isWriteSegment) *
-    getRequestClassValueOr<number>(edge.share, segmentId, 1)
+    getRequestClassValueOr<number>(edge.trafficShare, segmentId, 1)
   );
 }
 
@@ -300,7 +300,7 @@ export function getEdgeBaseRps(
 
   const forwarded = getForwardedShare(sourceComponent, sourceResolved, isWriteSegment);
   const fanout = getRequestClassValueOr<number>(edge.fanout, segmentId, 1);
-  const share = getRequestClassValueOr<number>(edge.share, segmentId, 1);
+  const share = getRequestClassValueOr<number>(edge.trafficShare, segmentId, 1);
 
   return servedFromSource * forwarded * fanout * share * (1 - getBreakerOpenShare(edge));
 }

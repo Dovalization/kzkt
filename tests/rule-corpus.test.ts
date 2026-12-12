@@ -666,8 +666,8 @@ const CASES: RuleCase[] = [
         [CLIENT, api(6), { ...sqlStore(2), id: "orders" }, { ...sqlStore(2), id: "ledger" }],
         [
           edge("client-api", "client", "api"),
-          edge("api-orders", "api", "orders", { share: 0.8 }),
-          edge("api-ledger", "api", "ledger", { share: 0.8 }),
+          edge("api-orders", "api", "orders", { trafficShare: 0.8 }),
+          edge("api-ledger", "api", "ledger", { trafficShare: 0.8 }),
         ],
       ),
       trafficFactor: 1,
@@ -677,8 +677,8 @@ const CASES: RuleCase[] = [
         [CLIENT, api(6), { ...sqlStore(2), id: "orders" }, { ...sqlStore(2), id: "ledger" }],
         [
           edge("client-api", "client", "api"),
-          edge("api-orders", "api", "orders", { share: 0.8 }),
-          edge("api-ledger", "api", "ledger", { share: 0.2 }),
+          edge("api-orders", "api", "orders", { trafficShare: 0.8 }),
+          edge("api-ledger", "api", "ledger", { trafficShare: 0.2 }),
         ],
       ),
       trafficFactor: 1,
