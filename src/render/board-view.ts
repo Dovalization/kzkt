@@ -1,4 +1,4 @@
-import { Application, Container, Graphics } from "pixi.js";
+import { Application, Container, Graphics, type Text } from "pixi.js";
 
 import { showsFigures, toDetailTier } from "@/board/detail-tier";
 import { EDGE_BADGE_RADIUS } from "@/board/edge-geometry";
@@ -25,7 +25,7 @@ import {
   renderPortDots,
   renderReplicaStacks,
 } from "./graph-layer";
-import { collectHighlightedNodeIds, renderGroups } from "./group-layer";
+import { collectHighlightedNodeIds, renderGroupLabels, renderGroups } from "./group-layer";
 import { type Held, HELD_CARD_ID, markHeld, toHeldCard } from "./held-card";
 import { type NodeLabels, renderLabels } from "./node-labels";
 import { buildPortCandidates } from "./port-candidates";
@@ -116,6 +116,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   const world = new Container();
   const board = new Graphics();
   const groups = new Graphics();
+  const groupLabels = new Container();
+  const groupLabelPool = new Map<string, Text>();
   /*
    * The replica stacks, on their own layer BEHIND the edges.
    *
@@ -195,6 +197,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   world.addChild(
     board,
     groups,
+    groupLabels,
     stacks,
     edges,
     edgeAnnotations,
@@ -297,8 +300,13 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     const tier = toDetailTier(loop.camera.zoom);
     renderBoard(board, projector, loop.camera, screen);
 
-    if (loop.design) renderGroups(groups, projector, loop.design, loop.selectedGroupIds);
-    else groups.clear();
+    if (loop.design) {
+      renderGroups(groups, projector, loop.design, loop.selectedGroupIds);
+      renderGroupLabels(groupLabels, groupLabelPool, projector, loop.design);
+    } else {
+      groups.clear();
+      renderGroupLabels(groupLabels, groupLabelPool, projector, { nodes: [], groups: [] });
+    }
 
     /*
      * The one dot of the four, and only ever at REST.

@@ -1,9 +1,9 @@
-import { type Graphics } from "pixi.js";
+import { type Container, type Graphics, Text } from "pixi.js";
 
 import { collectGroupMemberNodeIds, getGroupBounds } from "@/board/layout";
 import { type Projector } from "@/board/projection";
 
-import { PALETTE } from "./theme";
+import { getThemeFont, PALETTE, TEXT_SIZE } from "./theme";
 
 import type { Design } from "kzkt/design/design";
 
@@ -24,6 +24,9 @@ import type { Design } from "kzkt/design/design";
  */
 
 const GROUP_CORNER_RADIUS = 18;
+
+/** How far a group's name sits in from the panel's top-left corner, in world units. */
+const LABEL_INSET = { x: 14, y: 12 };
 
 export const renderGroups = (
   graphics: Graphics,
@@ -96,4 +99,52 @@ export const collectHighlightedNodeIds = (
   });
 
   return memberIds.length > 0 ? new Set([...selectedNodeIds, ...memberIds]) : selectedNodeIds;
+};
+
+/** Each group's name, in the top-left corner of its panel, where no card's crest reaches. */
+export const renderGroupLabels = (
+  container: Container,
+  pool: Map<string, Text>,
+  projector: Projector,
+  design: Pick<Design, "nodes" | "layout" | "groups">,
+): void => {
+  const drawn = new Map(
+    (design.groups ?? []).flatMap((group) => {
+      const bounds = getGroupBounds(design, group);
+      return bounds ? [[group.id, { label: group.label, bounds }] as const] : [];
+    }),
+  );
+
+  [...pool.entries()].forEach(([groupId, text]) => {
+    if (drawn.has(groupId)) return;
+
+    text.destroy();
+    pool.delete(groupId);
+  });
+
+  drawn.forEach(({ label, bounds }, groupId) => {
+    const existing = pool.get(groupId);
+    const text =
+      existing ??
+      new Text({
+        text: "",
+        style: {
+          fill: PALETTE.labelDim,
+          fontFamily: getThemeFont(),
+          fontSize: TEXT_SIZE.nodeLabel,
+        },
+      });
+
+    if (!existing) {
+      container.addChild(text);
+      pool.set(groupId, text);
+    }
+
+    const corner = { x: bounds.minX + LABEL_INSET.x, y: bounds.maxY - LABEL_INSET.y };
+    const screen = projector.project(corner);
+
+    if (text.text !== label) text.text = label;
+    text.position.set(screen.x, screen.y);
+    text.scale.set(Math.max(0.35, projector.getScaleAt(corner)));
+  });
 };
