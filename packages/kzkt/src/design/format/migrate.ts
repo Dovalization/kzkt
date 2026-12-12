@@ -44,18 +44,9 @@ export interface VersionedSchema {
    * grows — which is what makes `getOldestReadableVersion` a subtraction.
    */
   migrations: Readonly<Record<number, Migration>>;
-  /**
-   * What to do about a version below `getOldestReadableVersion`, keyed by that version: the
-   * sentence that says what the file needs. For a version that changed the file layout around the
-   * document, which a step that transforms one parsed value cannot carry.
-   */
-  unreadable?: Readonly<Record<number, string>> | undefined;
 }
 
-/**
- * `kzkt/design@1` is the first version of its line, so the chain has no step yet. The line before
- * it, `sdc/design@2` to `@7`, converts through `sdc.ts` and not through this chain (FORMAT §8.3).
- */
+/** `kzkt/design@1` is the first version of its line, so the chain has no step yet (FORMAT §8.3). */
 export const DESIGN_SCHEMA: VersionedSchema = {
   kind: "design",
   latest: 1,
@@ -87,6 +78,13 @@ const requireDeclaredVersion = (schema: VersionedSchema, value: unknown): number
   const declared = (value as Record<string, unknown>)["schema"];
   if (typeof declared !== "string") {
     throw new FormatError("schema", "missing, so there is no way to know how to read this");
+  }
+
+  if (declared.startsWith("sdc/")) {
+    throw new FormatError(
+      "schema",
+      `this file is from before ${buildSchemaLine(schema.kind, 1)}, which this build cannot read`,
+    );
   }
 
   const match = SCHEMA_LINE.exec(declared);
@@ -126,10 +124,9 @@ export function migrateToLatest(schema: VersionedSchema, input: unknown): Migrat
 
   const oldest = getOldestReadableVersion(schema);
   if (from < oldest) {
-    const remedy = schema.unreadable?.[from];
     throw new FormatError(
       "schema",
-      `this file is \`${buildSchemaLine(schema.kind, from)}\`; this build reads \`${buildSchemaLine(schema.kind, oldest)}\` and newer.${remedy === undefined ? "" : ` ${remedy}`}`,
+      `this file is \`${buildSchemaLine(schema.kind, from)}\`; this build reads \`${buildSchemaLine(schema.kind, oldest)}\` and newer.`,
     );
   }
 

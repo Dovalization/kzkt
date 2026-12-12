@@ -86,11 +86,6 @@ export const readAttempt = async (scenarioId: string): Promise<AttemptRead> => {
 
   const { document } = parsed;
   const attempt = { design: fromDesignDocument(document), workload: toWorkload(document) };
-  // An old-line file is saved in the current format at once, because nothing else saves an attempt
-  // that is opened and not changed.
-  if (parsed.migratedFromSchemaLine?.startsWith("sdc/") === true) {
-    await writeAttempt(scenarioId, attempt);
-  }
   return { kind: "read", attempt };
 };
 

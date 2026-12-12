@@ -226,10 +226,9 @@ describe("what a file says about where it came from", () => {
     ).toBe(true);
   });
 
-  it("marks a file of the old line, and not the same file once `kzkt fmt` converted it", () => {
+  it("does not mark a file that `kzkt fmt` converted, because it is current", () => {
     // `kzkt fmt` stamps `migratedFrom`, and the stamp is a record rather than a migration:
     // the converted file is current, so it carries no badge.
-    const old = parseDesignText("schema: sdc/design@5\ntitle: Old\nnodes: {}\nedges: {}\n");
     const converted = parseDesignText(
       [
         "schema: kzkt/design@1",
@@ -243,7 +242,6 @@ describe("what a file says about where it came from", () => {
       ].join("\n"),
     );
 
-    expect(old.migratedFromSchemaVersion).toBe(5);
     expect(converted.migratedFromSchemaVersion).toBeUndefined();
     expect(
       isNoteworthy({

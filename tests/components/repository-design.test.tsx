@@ -6,8 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import type * as RemoteModule from "@/workspace/storage/remote";
 
-/** A file this build refuses: the one version the chain cannot carry. */
-const UNREADABLE_TEXT = "schema: sdc/design@1\n";
+/** A file this build refuses: one from before the current format. */
+const UNREADABLE_TEXT = "schema: sdc/design@7\n";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/designs/acme/infra/checkout",
@@ -69,7 +69,7 @@ describe("a design with a remote whose file does not parse", () => {
     expect(
       await screen.findByText("infra/checkout.design.yaml in acme/infra could not be read."),
     ).toBeVisible();
-    expect(screen.getByText(/sdc\/design@1/)).toBeVisible();
+    expect(screen.getByText(/from before kzkt\/design@1/)).toBeVisible();
     expect(screen.queryByText("acme/infra could not be read.")).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "Download the file" }));

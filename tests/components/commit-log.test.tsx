@@ -38,7 +38,7 @@ describe("a commit whose design file does not parse", () => {
 
     expect(
       await screen.findByText(
-        /This version cannot read the file that commit holds: .*sdc\/design@1/,
+        /This version cannot read the file that commit holds: .*from before kzkt\/design@1/,
       ),
     ).toBeVisible();
   });

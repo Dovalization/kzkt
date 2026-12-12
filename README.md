@@ -5,8 +5,8 @@ proxies — connect them, and then **run it**. Turn traffic up and watch what
 saturates, what queues, what cascades.
 
 Read "Kaskat". Design files carry the `kzkt/` prefix, as in `kzkt/design@1`, and registry
-files carry it too, as in `kzkt/component@1`. A file from before that line, `sdc/design@2`
-to `@7`, converts on read: see `docs/reference/FORMAT.md` §8.3.
+files carry it too, as in `kzkt/component@1`. A file from before that line, with an `sdc/`
+prefix, is refused: `docs/reference/FORMAT.md` §8.5 says how to convert one by hand.
 
 A tool for **real systems, not interview practice**. It **sizes to the accuracy
 of the numbers you give it**: on the bundled component defaults it reasons —

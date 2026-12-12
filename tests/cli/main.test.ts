@@ -18,7 +18,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
  */
 
 const GOLDEN = join(import.meta.dirname, "..", "format", "golden");
-const OLD_GOLDEN = join(import.meta.dirname, "..", "format", "sdc");
 
 const OK = 0;
 const FOUND = 1;
@@ -154,40 +153,40 @@ describe("kzkt check, configured", () => {
     // `Rule.introducedIn`. `queue.no-consumer` was new in 0.2.0, which reported it
     // and did not fail on it. From 0.3.0 it counts, as the record of changes said.
     const unreadQueue = [
-      "schema: sdc/design@5",
+      "schema: kzkt/design@1",
       "title: A queue that nothing reads",
       "nodes:",
       "  client:",
-      "    component: traffic.client",
+      "    componentId: client",
       "    replicas: 1",
       "  api:",
-      "    component: compute.app_server",
+      "    componentId: app-server",
       "    replicas: 2",
       "  queue:",
-      "    component: queue.broker",
+      "    componentId: queue",
       "    replicas: 2",
       "edges:",
       "  client-api:",
       "    from:",
-      "      node: client",
+      "      nodeId: client",
       "    to:",
-      "      node: api",
+      "      nodeId: api",
       "    mode: sync",
       "    fanout: 1",
       "  api-queue:",
       "    from:",
-      "      node: api",
+      "      nodeId: api",
       "    to:",
-      "      node: queue",
+      "      nodeId: queue",
       "    mode: async",
       "    fanout: 1",
       "workload:",
       "  rps: 500",
-      "  segments:",
+      "  requestClasses:",
       "    reads:",
       "      label: Reads",
-      "      source: client",
-      "      rate:",
+      "      entryNodeId: client",
+      "      traffic:",
       "        share: 1",
       "",
     ].join("\n");
@@ -292,44 +291,17 @@ describe("kzkt check, configured", () => {
 });
 
 describe("kzkt fmt", () => {
-  /** A golden file as the old line wrote it, at `at`. */
-  const plantOld = (name: string, at: string) => {
-    const directory = join(sandbox.repo, at);
-    mkdirSync(directory, { recursive: true });
-    const text = readFileSync(join(OLD_GOLDEN, `${name}.design.yaml`), "utf8");
-    writeFileSync(join(directory, `${name}.design.yaml`), text, "utf8");
-  };
-
-  it("converts a file of the old line, stamps it, and says what it was", () => {
-    plantOld("maximal", "kzkt");
-    const design = planted("maximal", "kzkt");
-    const before = readFileSync(design, "utf8").split("\n")[0];
-
-    expect(run(["fmt", "--check"], write)).toBe(FOUND);
-    expect(run(["fmt"], write)).toBe(OK);
-
-    const rewritten = readFileSync(design, "utf8");
-    expect(rewritten.startsWith("schema: kzkt/design@1\n")).toBe(true);
-    expect(rewritten).toContain("  writtenBy: kzkt@");
-    expect(rewritten).toContain(`  migratedFrom: ${before?.replace("schema: ", "") ?? ""}`);
-    expect(written()).toContain(`(from ${before?.replace("schema: ", "") ?? ""})`);
-    expect(written()).toMatch(/Group "Payments" \(g1\) had the tag `ownership`/);
-
-    output.length = 0;
-    expect(run(["fmt", "--check"], write)).toBe(OK);
-  });
-
-  it("refuses a file it cannot convert, names it, and goes on with the others", () => {
-    plantOld("checkout.fan-out", "kzkt");
+  it("refuses a file it cannot read, names it, and goes on with the others", () => {
+    plant("checkout.fan-out", "kzkt");
+    const design = planted("checkout.fan-out", "kzkt");
+    writeFileSync(design, readFileSync(design, "utf8").replace("fanout: 3", '"fanout": 3'), "utf8");
     mkdirSync(join(sandbox.repo, "old"), { recursive: true });
-    writeFileSync(join(sandbox.repo, "old", "three.design.yaml"), "schema: sdc/design@1\n", "utf8");
+    writeFileSync(join(sandbox.repo, "old", "old.design.yaml"), "schema: sdc/design@7\n", "utf8");
 
     expect(run(["fmt"], write)).toBe(FOUND);
     expect(written()).toContain("Refused:");
-    expect(written()).toContain("old/three.design.yaml");
-    expect(readFileSync(planted("checkout.fan-out", "kzkt"), "utf8")).toMatch(
-      /^schema: kzkt\/design@1\n/,
-    );
+    expect(written()).toMatch(/old\/old\.design\.yaml: schema — this file is from before/);
+    expect(readFileSync(design, "utf8")).not.toContain('"fanout"');
   });
 
   it("passes --check on the golden files, which are already canonical", () => {

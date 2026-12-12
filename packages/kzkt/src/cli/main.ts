@@ -2,7 +2,6 @@ import { withoutRoutes } from "kzkt/design/edge-commands";
 import { claimsToBeADesign, discoverDesigns, isDesignPath } from "kzkt/design/format/discover";
 import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { FormatError } from "kzkt/design/format/errors";
-import { describeOwnersFilled } from "kzkt/design/format/sdc";
 import { parseDesignText, toDesignText, tryParseDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES, RULES_VERSION } from "kzkt/registry/loader";
 import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
@@ -439,8 +438,7 @@ const withFileStamp = (document: DesignDocument, file: DesignDocument): DesignDo
 const describeRewrite = (designPath: string, parsed: ParsedDocument<DesignDocument>): string => {
   const origin =
     parsed.migratedFromSchemaLine === undefined ? "" : ` (from ${parsed.migratedFromSchemaLine})`;
-  const notes = parsed.notes.map((note) => `\n    ${describeOwnersFilled(note)}`).join("");
-  return `  ${designPath}${origin}${notes}`;
+  return `  ${designPath}${origin}`;
 };
 
 const runFmt = (root: string, args: Args, write: (text: string) => void): number => {

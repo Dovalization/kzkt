@@ -150,10 +150,12 @@ describe("a file that is not one of ours", () => {
     );
   });
 
-  it("says which kind an old file is, when it is not a design", () => {
-    expect(() => parseDesignText("schema: sdc/component@1\n")).toThrow(
-      "schema — this is a `component` document, and a `design` was expected here",
-    );
+  it("refuses a file from before `kzkt/design@1`, whatever its kind and version", () => {
+    ["sdc/design@1", "sdc/design@7", "sdc/rule@1"].forEach((line) => {
+      expect(() => parseDesignText(`schema: ${line}\n`), line).toThrow(
+        "schema — this file is from before kzkt/design@1, which this build cannot read",
+      );
+    });
   });
 
   it("says so when the file is not a mapping at all", () => {

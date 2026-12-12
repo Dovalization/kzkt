@@ -10,21 +10,17 @@ rule fires on says so here, because a build can go red with no change to the des
 - **A build at 0.2.0 does not discover a `kzkt/design@1` file.** It skips the file in silence,
   so `kzkt check` finds no design. Move the version of kzkt in CI before a `kzkt/design@1`
   file reaches the repository. FORMAT §8.3 has the detail.
-- **This build converts an `sdc/design@2`–`@7` file on read.** `kzkt fmt` writes the result
-  back as `kzkt/design@1`, with `meta.writtenBy` and `meta.migratedFrom`. It reports each file
-  that it rewrote and each file that it refused, and it exits with 1 when it refused one.
-- **A converted file counts as migrated.** `kzkt check` annotates it at file level, and its
-  findings have no line numbers.
+- **This build refuses a file whose `schema` line starts `sdc/`.** The refusal is "this file is
+  from before kzkt/design@1, which this build cannot read", and `kzkt check` fails on it.
+  Convert the file by hand: FORMAT §8.5 lists each change.
+- **`kzkt fmt` lists the files that it refused.** They are under `Refused:` with the reason of
+  each, and `kzkt fmt` exits with 1 when it refused a file.
 - **Keys and values have new names.** For example, `component` is `componentId`, `segments` is
   `requestClasses`, and the component id `compute.app_server` is `app-server`. FORMAT §8.5
   lists each change.
-- **The group tag `ownership` is now `owners` on the group.** Each group that had the tag
-  loses it, and gets `owners` with its label, or with its id when the label is blank. A note
-  names each group that the conversion filled, so that you can change the owner in the
-  inspector. The rule `ownership.crosses-into-datastore` reads `owners` and no longer reads the
-  tag.
-- **A build still refuses `sdc/design@1`.** It was three files. The refusal says to move the
-  layout and the workload into one file, and to declare `sdc/design@2`.
+- **The group tag `ownership` is now `owners` on the group.** Where a group had the tag, give
+  it `owners` with the name of the team. The rule `ownership.crosses-into-datastore` reads
+  `owners` and no longer reads the tag.
 - **A circuit breaker can leave out `errorRateThreshold` and `openMs`.** The solver reads
   `openShare` and no other key of the breaker, so a solve is the same with or without the two.
 - **`observed` on a node.** It holds `rps`, `latencyP50Ms` and `latencyP99Ms`: what production

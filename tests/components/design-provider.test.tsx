@@ -191,7 +191,7 @@ describe("a scenario attempt in the store this browser shares", () => {
       expect(
         within(dialog).getByText("Your saved work on this scenario could not be read"),
       ).toBeVisible();
-      expect(within(dialog).getByText(/sdc\/design@1/)).toBeVisible();
+      expect(within(dialog).getByText(/from before kzkt\/design@1/)).toBeVisible();
 
       await userEvent.click(within(dialog).getByRole("button", { name: "Download the file" }));
       expect(saveAsFile).toHaveBeenCalledWith(

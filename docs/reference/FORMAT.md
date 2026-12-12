@@ -821,29 +821,14 @@ versions starts at `kzkt/design@1`.
 The line before it ran from `sdc/design@1` to `sdc/design@7`, and its `schema` line starts
 `sdc/`. The prefix changed one time, and the version number started again at 1.
 
-Until the old reader is removed, `kzkt fmt` converts an `sdc/design@2`–`@7` file to `kzkt/design@1`.
+A reader reads `kzkt/design@1` directly. A reader MUST refuse a file whose `schema` line starts
+`sdc/`, and it MUST refuse it before it reads the kind or the version. The refusal is:
 
-A reader reads `kzkt/design@1` directly. It converts `sdc/design@2` to `sdc/design@7` on
-read, and §8.5 says what the conversion does. A reader MUST refuse any other `sdc/design`
-line, and the refusal MUST say what the file needs.
+> this file is from before kzkt/design@1, which this build cannot read
 
-**`sdc/design@1` is the one version that no conversion can carry, and the reason is a limit
-of the mechanism.** A conversion transforms one parsed value. `sdc/design@1` was three
-FILES, and a transform of the design document cannot fold in two files that it does not
-receive. A reader MUST refuse an `sdc/design@1` file. It MUST NOT accept the file as a later
-version with its layout and workload gone. The refusal is:
-
-> this file is `sdc/design@1`. `sdc/design@1` was three files — `design.yaml`, `layout.yaml`
-> and `workload.yaml`. Move the layout under `layout:` and the workload under `workload:`,
-> drop both `schema:` lines, and declare `sdc/design@2`.
-
-A file that declares a line of the old prefix past `@7` gets this refusal:
-
-> this file is `sdc/design@8`; this build reads `kzkt/design@1`, and converts `sdc/design@2` to `@7`
-
-The product owner decided that no build converts `sdc/design@1`, because that version had no
-users outside this project. A future version that changes the file layout again owes its
-users a tool, not a message.
+For a time, a build of the `kzkt/` line also read `sdc/design@2` to `sdc/design@7` and
+converted them. This build does not. §8.5 records what that conversion changed, so that a person
+can convert an old file by hand.
 
 **A build from before `kzkt/design@1` does not see a `kzkt/` file.** Its discovery (§2)
 skips the file in silence. So `kzkt check` from a build at 0.2.0 or older finds no design and
@@ -862,9 +847,6 @@ migrated file at file level with one note saying so and naming the fix. A line n
 is sometimes wrong is worse than none: a user who follows one to the wrong field stops
 trusting all of them and has no way to tell which kind they are looking at.
 
-**A conversion from `sdc/` is a migration for this section.** A converted file always counts
-as migrated, so it loses its positions, and `kzkt check` annotates it at file level.
-
 **A step that moves nothing is not a migration**, and a reader MUST NOT drop positions for
 one. §8.1 rule 0 bumps the schema for every addition, and most additions are an optional
 field — so the ordinary step is identity, and an older file still describes itself exactly.
@@ -874,7 +856,7 @@ is protecting. It follows that such a file also reports no `migratedFrom`: there
 to tell the user about, and under §8.2 the file is right to keep declaring what it
 declares.
 
-A formatter that migrates or converts a file and writes it back MUST record it in `meta`
+A formatter that migrates a file and writes it back MUST record it in `meta`
 (§5.2):
 
 ```yaml
@@ -887,22 +869,23 @@ meta:
 calls a load, an edit and a save a fresh write.
 
 **A step that writes a value that the file did not state MUST name that value in its
-report.** The conversion from `sdc/` is the first such step (§8.5). The tag `ownership` said
-that a group was a team, and it did not say which team. The report names each group that the
-step filled, so that the user can correct the owner.
+report.** The conversion from `sdc/` was the first such step (§8.5). The tag `ownership` said
+that a group was a team, and it did not say which team. The report named each group that the
+step filled, so that the user could correct the owner.
 
-### 8.5 What the conversion from `sdc/` changes
+### 8.5 What the conversion from `sdc/` changed
 
-The conversion reads a file of `sdc/design@2` to `sdc/design@7` as a `kzkt/design@1`
-document. It does three things, in this order:
+This build does not convert a file of the old line (§8.3). This section is the record of the
+conversion that the earlier builds of the `kzkt/` line did. To convert a file by hand, do these
+three things, in this order:
 
-1. For a file at `sdc/design@3` or lower, it renames the param key `serviceTimeMs` to
+1. For a file at `sdc/design@3` or lower, rename the param key `serviceTimeMs` to
    `serviceTimeP50Ms`, in `params` and in `provenance`.
-2. It renames the keys and the values in the tables below. The meaning of each value does
+2. Rename the keys and the values in the tables below. The meaning of each value does
    not change.
-3. It moves the group tag `ownership` into `owners`.
+3. Move the group tag `ownership` into `owners`.
 
-The conversion declares the result as `kzkt/design@1`.
+Then declare the result as `kzkt/design@1`.
 
 | Where                                          | `sdc/design@2` to `@7`  | `kzkt/design@1`                       |
 | ---------------------------------------------- | ----------------------- | ------------------------------------- |
@@ -933,7 +916,7 @@ The conversion declares the result as `kzkt/design@1`.
 | `routes.<id>`                                  | `via`                   | `waypoints`                           |
 | `params.strategy` of a `storage.nosql` node    | `round_robin`           | `round-robin`                         |
 
-The conversion also maps each component id to the name of its file:
+Map each component id to the name of its file:
 
 | `sdc/design@2` to `@7` | `kzkt/design@1`   |
 | ---------------------- | ----------------- |
@@ -960,8 +943,8 @@ The conversion also maps each component id to the name of its file:
 A component id that is not in the table does not change. It stays an integrity problem.
 
 **The tag `ownership` moves into `owners`.** Each group that has the tag loses the tag and
-gets `owners: [<its label, trimmed>]`, or `[<its id>]` when the label is blank. Each group that
-the conversion filled gets one note:
+gets `owners: [<its label, trimmed>]`, or `[<its id>]` when the label is blank. For each group
+that it filled, the conversion gave one note:
 
 > Group "Payments" (g1) had the tag `ownership`. Its owners are now "Payments". Change them
 > in the inspector if that is not the team.
@@ -972,13 +955,6 @@ key (§4.6). The tag then decides alone.
 **The old key wins.** A file of the old line that already holds a key of `kzkt/design@1`
 loses that key, because the old line did not define it (§4.6). The conversion drops it before
 it renames the old key.
-
-**`kzkt fmt` converts a file and writes it back.** It writes the file as `kzkt/design@1`, and
-it stamps `meta.writtenBy: kzkt@<version>` and `meta.migratedFrom: <the old schema line>`
-(§8.4). It reports `Rewrote:` with the files that it changed. Each path has `(from
-sdc/design@N)` after it, and the notes of that file follow under the path. It lists the files
-that it refused under `Refused:`, with the reason of each, and it exits with 1 when it
-refused a file.
 
 ---
 
