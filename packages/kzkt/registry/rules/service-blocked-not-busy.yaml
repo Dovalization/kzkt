@@ -24,12 +24,14 @@ explain: >-
 
 # `toStatus` marks a node `queueing` on `inFlightRatio >= 1` and nothing else,
 # so the status alone IS the case of a full thread pool. The bound keeps the
-# MESSAGE true: "not busy" is false about a node at 89% of its capacity.
+# MESSAGE true: "not busy" is false about a node at 89% of its capacity. A full
+# thread pool at 0.7 or more is `service.thread-pool-full-near-capacity`, which
+# starts where this rule stops, so the two never name one node.
 #
-# Measured on 2026-12-07, after the thread-pool ceiling: on the shipped starters
-# from 1x to 16x, the rule fires on 17 of the 18 full thread pools, at a utilisation
-# from 0.19 to 0.70. The one it misses is `region.split`'s gateway at 8x, at
-# 0.80, which is busy as well as blocked.
+# Measured on 2026-12-12: on the shipped starters from 1x to 16x, there are 10
+# full thread pools, at a utilisation from 0.50 to 0.69, and this rule fires on
+# all of them. `region.split`'s gateway, which was the one miss at 0.80 on
+# 2026-12-07, is healthy at 8x now.
 #
 # `archetype: [service, proxy]` because both model bounded `concurrency` the
 # same way — a proxy holding synchronous calls open exhibits the identical

@@ -204,6 +204,11 @@ moves, and a design file does not change.
 - **`kzkt explain service.blocked-not-busy` gives two more repairs.** Make the call asynchronous,
   or move the data nearer to the node. The finding names the caller whose threads all wait on a
   call, and these repairs stop the wait.
+- **A new rule, `service.thread-pool-full-near-capacity`, names a node whose thread pool is full
+  at a utilisation of 70% or more.** Each of its threads waits on a call, and the node also uses
+  most of its capacity. `service.blocked-not-busy` stops at 70%, so the two rules never name one
+  node. Before, no rule named this node. Add replicas first: a replica adds threads and capacity.
+  A timeout does not help, because it frees a thread when the call fails.
 
 ### The text for people
 
@@ -271,7 +276,8 @@ red with no change to the design.
 - `scale.autoscaler-at-max-replicas`
 - `traffic.shares-over-100`
 
-No rule is new in 0.3.0, and no rule fires on more.
+One rule is new in 0.3.0: `service.thread-pool-full-near-capacity`. It reports and does not
+count under `failOn` until the next version. No other rule fires on more.
 
 ### The solve
 

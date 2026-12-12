@@ -104,6 +104,13 @@ const ROOMY_STORE = { replicas: 8, params: { shards: 8 } };
  */
 const SLOW_STORE = { replicas: 12, params: { serviceTimeP50Ms: 40, serviceTimeP99Ms: 80 } };
 
+/** One app server that calls a store with room across a hop, with no timeout. */
+const appAcrossHop = (appReplicas: number) =>
+  design(
+    [CLIENT, api(appReplicas), sqlStore(8)],
+    [edge("client-api", "client", "api"), edge("api-db", "api", "db", { networkMs: 40 })],
+  );
+
 /**
  * The same chain with a policy to grow on the stateless tier, which is what
  * `scale.fixed-fleet-saturated` asks for and what all three shipped starters
@@ -338,6 +345,22 @@ const CASES: RuleCase[] = [
     repaired: {
       design: chain(6, ROOMY_STORE.replicas, {}, ROOMY_STORE.params),
       trafficFactor: 8,
+    },
+  },
+  {
+    ruleId: "service.thread-pool-full-near-capacity",
+    // At 2,700 rps one app server is at 90% of its capacity, and the 40 ms hop holds
+    // each thread long enough to fill the pool. A second replica gives both.
+    repair: "add a replica",
+    trips: {
+      design: appAcrossHop(1),
+      trafficFactor: 1,
+      workload: { ...buildDefaultWorkload("client"), rps: 2700 },
+    },
+    repaired: {
+      design: appAcrossHop(2),
+      trafficFactor: 1,
+      workload: { ...buildDefaultWorkload("client"), rps: 2700 },
     },
   },
   {
@@ -711,8 +734,8 @@ const CASES: RuleCase[] = [
 ];
 
 describe("the shipped corpus", () => {
-  it("ships twenty-two rules, not sixty", () => {
-    expect(RULES).toHaveLength(22);
+  it("ships twenty-three rules, not sixty", () => {
+    expect(RULES).toHaveLength(23);
   });
 
   it("tests every rule it ships", () => {

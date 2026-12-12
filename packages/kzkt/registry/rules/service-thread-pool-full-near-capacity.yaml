@@ -1,0 +1,55 @@
+schema: kzkt/rule@1
+id: service.thread-pool-full-near-capacity
+severity: warn
+introducedIn: "0.3.0"
+title: Thread pool full, near capacity
+
+message: >-
+  Each thread of this node waits on a call, and its utilisation is 70% or more.
+  Its thread pool is full, so it refuses the requests that do not fit.
+
+explain: >-
+  Each thread of this node holds a synchronous call open, and the node also
+  uses most of its capacity. Its thread pool is full, and it refuses the
+  requests that do not fit. Read the node it waits on, which its card names.
+
+  Add replicas first. A replica adds threads and capacity, and this node needs
+  both. More threads in each replica make the pool larger, but the utilisation
+  stays at 70% or more, so the node is the next limit.
+
+  Or make each thread wait less on the call: make the call asynchronous, or
+  move the data nearer to this node.
+
+  A timeout does not make the thread pool larger. It frees a thread when the
+  call fails, and at no other time.
+
+# The other half of `service.blocked-not-busy`. That rule stops at a utilisation of
+# 0.7, because "not busy" is false above it, and this rule starts there. The two
+# bounds are `lt` and `gte` of one number, so the two rules never name one node.
+#
+# `queueing` at a utilisation below 1 means the call wait fills the threads. The
+# registry declares `concurrency` near `replicaCapacityRps ×` the mean service
+# time, so the node's own work alone fills the threads only at its capacity.
+#
+# Measured on 2026-12-12, on a client, one app server and a store of 8 replicas
+# with room, with 40 or 80 ms of `networkMs` and no timeout, at 2400 and 2700 rps:
+# the app server is queueing at 0.80 and 0.90. A second replica clears three of the
+# four cases and leaves the fourth to `service.blocked-not-busy` at 0.45. Twice the
+# threads clears three and leaves the utilisation at 0.9. An asynchronous call and
+# a `networkMs` of 0 clear all four. A timeout of 100 or 150 ms clears none.
+#
+# No fix: the replica count that clears it depends on the network time and the
+# rate, and one value is not right for all of them.
+match:
+  kind: node
+  where:
+    node:
+      archetype: [service, proxy]
+      status: queueing
+      utilisation: { gte: 0.7 }
+
+supersededBy:
+  - solve.did-not-converge
+  - solve.oscillates
+  - solve.still-converging
+  - solve.sync-cycle-latency-unbounded

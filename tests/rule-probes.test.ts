@@ -124,6 +124,15 @@ const saturatingPair = (edgePatch: Partial<Edge>, rps = 5000): Harness => ({
 
 const quietPair = (edgePatch: Partial<Edge> = {}): Harness => saturatingPair(edgePatch, 500);
 
+/** One app server that calls a store with room, across a hop and with no timeout. */
+const appAcrossHop = (networkMs: number, rps: number): Harness => ({
+  design: design(
+    [node("client", "client"), node("app", "app-server"), node("store", "sql-store", 8)],
+    [edge("client", "app"), edge("app", "store", { networkMs })],
+  ),
+  workload: reads(rps),
+});
+
 const TRUST_ZONES: Group[] = [
   { id: "public", label: "Public", tags: ["trust-zone"], childIds: ["client", "app"] },
   { id: "private", label: "Private", tags: ["trust-zone"], childIds: ["store"] },
@@ -338,6 +347,12 @@ const R_PROBES: RuleProbe[] = [
     nearMissLabel: "1,024 threads",
   },
   {
+    ruleId: "service.thread-pool-full-near-capacity",
+    fires: appAcrossHop(80, 2700),
+    nearMiss: withParams(appAcrossHop(80, 2700), "app", { replicas: 3 }),
+    nearMissLabel: "three replicas",
+  },
+  {
     ruleId: "spof.replicas-share-deployment",
     fires: withGroups(storeBehindApp("sql-store", reads(100), 3), [
       { id: "az-a", label: "zone a", tags: ["deployment"], childIds: ["store"] },
@@ -459,6 +474,42 @@ describe("probe G: where a developer expects a warning", () => {
 
     expect(firedRuleIds(heldPool)).toContain("service.blocked-not-busy");
     expect(firedRuleIds(heldPool)).not.toContain("sync.without-timeout-into-saturated");
+  });
+
+  it.each([
+    { networkMs: 80, rps: 1500, rule: "service.blocked-not-busy" },
+    { networkMs: 80, rps: 2000, rule: "service.blocked-not-busy" },
+    { networkMs: 40, rps: 2400, rule: "service.thread-pool-full-near-capacity" },
+    { networkMs: 40, rps: 2700, rule: "service.thread-pool-full-near-capacity" },
+    { networkMs: 80, rps: 2400, rule: "service.thread-pool-full-near-capacity" },
+    { networkMs: 80, rps: 2700, rule: "service.thread-pool-full-near-capacity" },
+  ])(
+    "a full thread pool across a $networkMs ms hop at $rps rps is $rule, and only that",
+    ({ networkMs, rps, rule }) => {
+      // The store has room, so the call into it is not the finding. Below 70% the caller
+      // is blocked, not busy. From 70% it is near its capacity as well.
+      const fired = firedRuleIds(appAcrossHop(networkMs, rps));
+
+      expect(
+        fired.filter(
+          (ruleId) =>
+            ruleId.startsWith("service.") || ruleId === "sync.without-timeout-into-saturated",
+        ),
+      ).toEqual([rule]);
+    },
+  );
+
+  it("never names one node with both rules of a full thread pool", () => {
+    for (const networkMs of [0, 20, 40, 80]) {
+      for (const rps of [1000, 1500, 2000, 2400, 2700]) {
+        const fired = firedRuleIds(appAcrossHop(networkMs, rps));
+
+        expect(
+          fired.includes("service.blocked-not-busy") &&
+            fired.includes("service.thread-pool-full-near-capacity"),
+        ).toBe(false);
+      }
+    }
   });
 
   it("A20: an autoscaler at its ceiling that still saturates", () => {
