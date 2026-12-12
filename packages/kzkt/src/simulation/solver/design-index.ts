@@ -256,7 +256,7 @@ const getThroughputShare = (
   const effectiveRps = getCapacityAt(entry, offeredTotal).effectiveRps;
   if (effectiveRps <= 0) return 0;
 
-  // The operating ceiling, not the physical one. `shedAbove` is described by
+  // The shed threshold, not the capacity. `shedAbove` is described by
   // `Baseline` as "utilisation at which it begins shedding rather than
   // queueing" — a behavioural claim, and until now nothing behaved: a store
   // declaring `shedAbove: 0.9` reported `shedding` from 90% while serving
