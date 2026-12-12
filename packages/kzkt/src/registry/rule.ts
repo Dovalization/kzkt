@@ -135,7 +135,7 @@ export const NodePredicate = z.object({
      * Solved state, unlike `autoscales` beside it. The policy is a fact the document states,
      * and where the fleet settled is a fact the solve derives. A20.
      */
-    atAutoscaleCeiling: z.boolean().optional(),
+    atMaxReplicas: z.boolean().optional(),
 
     /**
      * The largest sum, over the request types that arrive here, of the shares that the

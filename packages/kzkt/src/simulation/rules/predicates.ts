@@ -211,7 +211,7 @@ export const matchesNode = (
       (want) => (context.segmentsArriving.get(node.id)?.size ?? 0) > 0 === want,
     ) &&
     isClauseMet(
-      where.atAutoscaleCeiling,
+      where.atMaxReplicas,
       (want) =>
         (node.autoscale !== undefined &&
           state !== undefined &&

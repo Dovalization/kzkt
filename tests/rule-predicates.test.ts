@@ -988,7 +988,7 @@ describe("receivesTraffic", () => {
   });
 });
 
-describe("atAutoscaleCeiling", () => {
+describe("atMaxReplicas", () => {
   const withPolicy = (maxReplicas: number): Design =>
     design(
       [
@@ -1000,7 +1000,7 @@ describe("atAutoscaleCeiling", () => {
   const atCeiling = (subject: Design, trafficFactor: number): boolean =>
     matchesNode(
       nodeIn(subject, "api"),
-      { node: { atAutoscaleCeiling: true } },
+      { node: { atMaxReplicas: true } },
       contextFor(subject, trafficFactor),
     );
 

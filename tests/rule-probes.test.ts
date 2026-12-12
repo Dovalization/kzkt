@@ -372,7 +372,7 @@ const R_PROBES: RuleProbe[] = [
     nearMissLabel: "workers behind it",
   },
   {
-    ruleId: "scale.autoscaler-at-ceiling",
+    ruleId: "scale.autoscaler-at-max-replicas",
     fires: withParams(storeBehindApp("nosql-store", reads(12_000), 8), "app", {
       replicas: 1,
       autoscale: { maxReplicas: 2 },
@@ -458,7 +458,7 @@ describe("probe G: where a developer expects a warning", () => {
       autoscale: { maxReplicas: 2 },
     });
 
-    expect(firedRuleIds(pinnedAutoscaler)).toContain("scale.autoscaler-at-ceiling");
+    expect(firedRuleIds(pinnedAutoscaler)).toContain("scale.autoscaler-at-max-replicas");
   });
 
   it("A20: two branches whose shares sum to 160%", () => {

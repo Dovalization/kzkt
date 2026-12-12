@@ -1,5 +1,5 @@
 schema: kzkt/rule@1
-id: scale.autoscaler-at-ceiling
+id: scale.autoscaler-at-max-replicas
 severity: warn
 introducedIn: "0.2.0"
 title: Autoscaler maxed out, still saturated
@@ -27,7 +27,7 @@ match:
   where:
     node:
       status: [saturated, shedding]
-      atAutoscaleCeiling: true
+      atMaxReplicas: true
 
 # The status is a last-pass reading at an unsettled solve, the same reasoning
 # `scale.fixed-fleet-saturated` applies to its own.

@@ -140,6 +140,9 @@ moves, and a design file does not change.
   report shows the new id, and so does `kzkt explain`.
 - **The rule `fanout.into-loaded-dependency` is now `fan-out.into-loaded-dependency`.** Every
   report shows the new id, and so does `kzkt explain`.
+- **The rule `scale.autoscaler-at-ceiling` is now `scale.autoscaler-at-max-replicas`.** Every
+  report shows the new id, and so does `kzkt explain`. The node clause that the rule reads is
+  `atMaxReplicas`, not `atAutoscaleCeiling`. It is a key of the registry, not of a design.
 - **Two rule titles changed.** `realtime.held-connection-sync` is "Held connection that the
   caller waits on", not "Held connection on the latency budget". `spof.single-instance-store` is
   "One replica holding state", not "One instance holding state". The titles reach

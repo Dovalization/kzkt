@@ -668,7 +668,7 @@ const CASES: RuleCase[] = [
      * to grow, here with a ceiling too low for the load. The repair is the
      * ceiling the policy was meant to have.
      */
-    ruleId: "scale.autoscaler-at-ceiling",
+    ruleId: "scale.autoscaler-at-max-replicas",
     repair: "raise the ceiling to what the platform is configured for",
     trips: {
       design: {
