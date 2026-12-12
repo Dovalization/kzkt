@@ -54,8 +54,8 @@ names them, and `CONTRIBUTING.md` lists them.
 - `tests/docs-citations.test.ts`: a citation such as "`MODEL.md` §9.3" names a section that exists.
   This is one reason never to renumber (DOCS.md §3).
 - `tests/event-simulation/error-table.test.ts` reads `MODEL.md` §7 and §9.2.
-- `scripts/check-ste-terms.test.ts` and `scripts/check-code-style.test.ts` read the glossary and
-  the style guide.
+- `scripts/check-ste-terms.test.ts` reads the glossary. `scripts/check-code-style.test.ts` reads
+  the glossary and the context map in `strategic-ddd.md`.
 
 A script that reads a doc by heading must fail when it finds nothing (DOCS.md §4). Do not give
 two headings in such a file the same start.
