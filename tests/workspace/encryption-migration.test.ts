@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { isEncryptedFile } from "@/workspace/encrypted-file";
 import {
-  createLocalDesignsBackup,
+  buildLocalDesignsBackup,
   migrateToEncryption,
   readEncryptionState,
 } from "@/workspace/storage/encryption-migration";
@@ -85,7 +85,7 @@ describe("a workspace kept before its files were encrypted", () => {
 
   it("backs up as a tar archive that git reads, the uncommitted edit included", async () => {
     await createPlainWorkspace("backed-up");
-    const backup = await createLocalDesignsBackup("backed-up", 1_797_000_000);
+    const backup = await buildLocalDesignsBackup("backed-up", 1_797_000_000);
 
     const folder = mkdtempSync(join(tmpdir(), "kzkt-backup-"));
     writeFileSync(join(folder, "backup.tar"), backup);

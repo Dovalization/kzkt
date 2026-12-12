@@ -401,9 +401,6 @@
       "createEncryptedStore": 1,
       "EncryptedStore": 1
     },
-    "src/workspace/storage/encryption-migration.ts": {
-      "createLocalDesignsBackup": 1
-    },
     "src/workspace/storage/filesystem.ts": {
       "findEncryptedStore": 1,
       "workspaceFilesystem": 1,

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { saveAsFile } from "@/components/designs/save-as-file";
 import { Button } from "@/components/ui/button";
 import {
-  createLocalDesignsBackup,
+  buildLocalDesignsBackup,
   migrateToEncryption,
   readEncryptionState,
 } from "@/workspace/storage/encryption-migration";
@@ -61,7 +61,7 @@ export function EncryptLocalDesigns({ store }: EncryptLocalDesignsProps) {
     setStep({ kind: "encrypting" });
     try {
       const now = new Date();
-      const backup = await createLocalDesignsBackup(workspaceId, Math.floor(now.getTime() / 1000));
+      const backup = await buildLocalDesignsBackup(workspaceId, Math.floor(now.getTime() / 1000));
       saveAsFile(backup, toBackupName(now));
       await migrateToEncryption(workspaceId, "downloaded");
       setStep({ kind: "done" });

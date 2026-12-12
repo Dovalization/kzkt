@@ -54,7 +54,7 @@ export const readEncryptionState = async (workspaceId: string): Promise<Encrypti
 };
 
 /** Every file of the workspace as a tar archive: each repository's folder, `.git` included. */
-export const createLocalDesignsBackup = async (
+export const buildLocalDesignsBackup = async (
   workspaceId: string,
   modifiedSeconds: number,
 ): Promise<Uint8Array<ArrayBuffer>> => {
