@@ -24,11 +24,13 @@ import { toDesignPath } from "kzkt/design/format/discover";
  * PATH is better than refusing to create the design. The TITLE is untouched,
  * and the title is what every surface shows.
  */
+export const MAX_SLUG_LENGTH = 60;
+
 export const toFileName = (title: string): string => {
   const slug = title
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .slice(0, 60)
+    .slice(0, MAX_SLUG_LENGTH)
     .replace(/^-+|-+$/g, "");
 
   return slug === "" ? "design" : slug;

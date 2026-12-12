@@ -14,6 +14,8 @@
  * editing gets the last word.
  */
 
+import { MAX_SLUG_LENGTH } from "@/git-provider/design-path";
+
 /**
  * A commit message as its two parts, never as one string with a convention in
  * it.
@@ -81,7 +83,7 @@ export const toBranchName = (subject: string): string => {
   const slug = subject
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .slice(0, 60)
+    .slice(0, MAX_SLUG_LENGTH)
     .replace(/^-+|-+$/g, "");
 
   return slug === "" ? "work" : slug;
