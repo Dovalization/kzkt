@@ -53,7 +53,7 @@ describe("the figures a card shows", () => {
     // concurrency to subtract, so the figure was its in-flight count wearing the word.
     const rows = labelsOf(state({ queueDepth: 48, utilisation: 0 }), "client");
 
-    expect(rows).not.toContain("usage");
+    expect(rows).not.toContain("utilisation");
     expect(rows).not.toContain("queued");
     expect(rows).toContain("p99");
     // `replicas` it does have, on every archetype — it is a property of the document.
@@ -73,12 +73,12 @@ describe("the figures a card shows", () => {
     it("shows what it is holding instead of a latency it would be read wrong", () => {
       const rows = figuresOf(held(), "service");
 
-      expect(rows).toContain("held");
+      expect(rows).toContain("in flight");
       expect(rows).not.toContain("p99");
     });
 
     it("prints both terms, because usage was already the ratio of them", () => {
-      const row = buildBodyRows(held(), "service").find((each) => each.label === "held");
+      const row = buildBodyRows(held(), "service").find((each) => each.label === "in flight");
 
       expect(row?.value).toBe("36k/50k");
     });
@@ -96,14 +96,14 @@ describe("the figures a card shows", () => {
       const rows = figuresOf(state(), "service");
 
       expect(rows).toContain("p99");
-      expect(rows).not.toContain("held");
+      expect(rows).not.toContain("in flight");
     });
 
     it("keeps a store's p99 beside what it holds, because its caller waits it", () => {
       // A17. Cold Storage's ceiling is a restore quota, and a restore takes minutes.
       const rows = figuresOf(held(), "datastore");
 
-      expect(rows).toContain("held");
+      expect(rows).toContain("in flight");
       expect(rows).toContain("p99");
     });
   });
@@ -126,17 +126,17 @@ describe("the figures a card shows", () => {
     // capacity figure that would otherwise suggest the fix.
     const rows = figuresOf(state({ skewPenalty: 3.2 }), "datastore");
 
-    // Ahead of `usage` specifically, because the two recommend opposite things: low
+    // Ahead of `utilisation` specifically, because the two recommend opposite things: low
     // usage invites more replicas, and the store's own summary says it "does NOT get
     // faster by adding replicas when one partition is hot".
-    expect(rows.indexOf("skew")).toBe(0);
-    expect(rows.indexOf("skew")).toBeLessThan(rows.indexOf("usage"));
+    expect(rows.indexOf("skew penalty")).toBe(0);
+    expect(rows.indexOf("skew penalty")).toBeLessThan(rows.indexOf("utilisation"));
   });
 
   it("says nothing about skew on an evenly-keyed store", () => {
     // `skewPenalty` is 1 when the key is even, and `×1.0` is not a finding.
-    expect(labelsOf(state({ skewPenalty: 1 }), "datastore")).not.toContain("skew");
-    expect(labelsOf(state(), "datastore")).not.toContain("skew");
+    expect(labelsOf(state({ skewPenalty: 1 }), "datastore")).not.toContain("skew penalty");
+    expect(labelsOf(state(), "datastore")).not.toContain("skew penalty");
   });
 
   it("drops the waiting row for a leaf, which is itself the reading", () => {
@@ -144,8 +144,8 @@ describe("the figures a card shows", () => {
     // as `0.0ms`, so the row's absence says "this one is doing its own work".
     const leaf = state({ latencyBreakdownMs: { serviceMs: 21.6, queueingMs: 0, downstreamMs: 0 } });
 
-    expect(labelsOf(leaf, "service")).not.toContain("waiting");
-    expect(labelsOf(state(), "service")).toContain("waiting");
+    expect(labelsOf(leaf, "service")).not.toContain("call wait");
+    expect(labelsOf(state(), "service")).toContain("call wait");
   });
 });
 
@@ -196,7 +196,7 @@ describe("what a card says when something is wrong", () => {
     const rows = buildBodyRows(saturated, "service");
 
     expect(rows.map((row) => row.label)).toContain("saturated");
-    expect(rows.map((row) => row.label)).not.toContain("usage");
+    expect(rows.map((row) => row.label)).not.toContain("utilisation");
     expect(rows).toHaveLength(buildBodyRows(state(), "service").length);
     expect(buildStatusBadges(saturated)[0]?.status).toBe("saturated");
   });
@@ -215,7 +215,7 @@ describe("what a card says when something is wrong", () => {
       const rows = buildBodyRows(state({ status, utilisation: 1.1 }), "service");
 
       expect(rows.map((row) => row.status)).not.toContain(status);
-      expect(rows.map((row) => row.label)).toContain("usage");
+      expect(rows.map((row) => row.label)).toContain("utilisation");
     }
   });
 
@@ -231,7 +231,7 @@ describe("what a card says when something is wrong", () => {
     const rows = buildBodyRows(full, "service", undefined, "Ledger");
 
     expect(rows.map((row) => row.label)).toContain("waits on");
-    expect(rows.map((row) => row.label)).not.toContain("waiting");
+    expect(rows.map((row) => row.label)).not.toContain("call wait");
     expect(rows.find((row) => row.label === "waits on")?.value).toBe("Ledger");
   });
 
@@ -434,7 +434,7 @@ describe("badge groups", () => {
     const failing = state({ status: "saturated", errorRate: 0.4, queueDepth: 12 });
     const levels = buildStatusBadgeGroups(failing, warnFinding).map((group) => group.level);
 
-    // Whatever fired, `lost` cannot come after `waiting`.
+    // Whatever fired, `lost` cannot come after `call wait`.
     const lost = levels.indexOf("lost");
     const waiting = levels.indexOf("waiting");
     if (lost !== -1 && waiting !== -1) expect(lost).toBeLessThan(waiting);
@@ -474,7 +474,7 @@ describe("badge groups", () => {
 
 describe("every row a card can draw", () => {
   /**
-   * The guard the `held` row went in without.
+   * The guard the `in flight` row went in without.
    *
    * `FIGURE_ICON` is keyed by the row's LABEL, so a figure added in
    * `node-figures.ts` and not added there draws a bare row — no error, no
@@ -525,25 +525,32 @@ describe("every row a card can draw", () => {
 
 describe("icon sizing", () => {
   /**
-   * Every icon is drawn to one radius. `held` is the one exception, because
+   * Every icon is drawn to one radius. `in flight` is the one exception, because
    * `Plug2` leaves more of its 24-unit grid empty than its neighbours do — so
    * the correction has to stay ON that figure rather than becoming a nudge
    * every icon quietly inherits.
    */
   it("nudges held and nothing else", () => {
-    expect(getRowIcon({ label: "held" })?.scale).toBeGreaterThan(1);
+    expect(getRowIcon({ label: "in flight" })?.scale).toBeGreaterThan(1);
 
-    ["usage", "p99", "waiting", "replicas", "hit rate", "backlog", "errors", "skew"].forEach(
-      (label) => {
-        expect(getRowIcon({ label })?.scale).toBeUndefined();
-      },
-    );
+    [
+      "utilisation",
+      "p99",
+      "call wait",
+      "replicas",
+      "hit rate",
+      "backlog",
+      "errors",
+      "skew penalty",
+    ].forEach((label) => {
+      expect(getRowIcon({ label })?.scale).toBeUndefined();
+    });
   });
 
   /** The correction has to survive the trip into the renderer, not just exist. */
   it("carries the nudge into the size the renderer applies", () => {
-    const held = getRowIcon({ label: "held" });
-    const usage = getRowIcon({ label: "usage" });
+    const held = getRowIcon({ label: "in flight" });
+    const usage = getRowIcon({ label: "utilisation" });
     if (!held || !usage) throw new Error("fixture: both figures have icons");
 
     expect(getIconScale(8, held)).toBeGreaterThan(getIconScale(8, usage));

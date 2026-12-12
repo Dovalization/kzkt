@@ -419,18 +419,18 @@ export const FIGURE_ICON: Record<string, IconNode> = {
   // A pulse line: usage is a live reading, moving with load, the same way `Activity`
   // already reads as "how much is happening" on the traffic bar. Not `Zap` — its raw
   // path compresses an arc flag Pixi's parser calls malformed; see `TYPE_ICON_GEOMETRY`.
-  usage: Activity as IconNode,
+  utilisation: Activity as IconNode,
   p99: Gauge as IconNode,
   // The row `p99` gives way to, and a shape that says why: a plug is a
   // connection you make and leave in, which is the whole difference between
   // holding and waiting that the figure exists to draw. `Gauge` would have read
   // as another rate.
-  held: Plug2 as IconNode,
-  waiting: Clock as IconNode,
-  // The row that takes `waiting`'s place on a full pool, so it keeps the same mark.
+  "in flight": Plug2 as IconNode,
+  "call wait": Clock as IconNode,
+  // The row that takes `call wait`'s place on a full pool, so it keeps the same mark.
   "waits on": Clock as IconNode,
   "hit rate": Target as IconNode,
-  skew: Scale as IconNode,
+  "skew penalty": Scale as IconNode,
   errors: X as IconNode,
   backlog: Layers as IconNode,
 };
@@ -454,7 +454,7 @@ export const FIGURE_ICON: Record<string, IconNode> = {
  * wrong glyph, and the table is here so the next one is a line rather than a
  * special case in the draw loop.
  */
-const FIGURE_ICON_SCALE: Record<string, number> = { held: 1.15 };
+const FIGURE_ICON_SCALE: Record<string, number> = { "in flight": 1.15 };
 
 /**
  * A placement's radius turned into a Pixi scale, times whatever correction the
@@ -471,7 +471,7 @@ export const getIconScale = (radius: number, icon: ResolvedIcon): number =>
  * The mark beside one body row.
  *
  * A row the STATUS has taken resolves through `BY_STATUS` rather than `FIGURE_ICON`,
- * because its label is a state rather than a figure's name — `saturated`, not `usage`.
+ * because its label is a state rather than a figure's name — `saturated`, not `utilisation`.
  * That is also what keeps the row and the badge under the same card showing one shape
  * for one state: both read this map.
  */

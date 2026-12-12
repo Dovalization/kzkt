@@ -78,7 +78,7 @@ export const Unsolved: Story = {
  * The two queues, named apart.
  *
  * `in queue` is the node's own wait, the half of `LatencySplit` that had no
- * surface at all — the face draws `waiting`, which is the DOWNSTREAM half, so
+ * surface at all — the face draws `call wait`, which is the DOWNSTREAM half, so
  * the one part of a node's latency that is this node's own fault was the
  * invisible one. `backlog` is `NodeState.queueDepth`, in-flight work past
  * `concurrency`, which `Baseline` calls the queue in FRONT of the

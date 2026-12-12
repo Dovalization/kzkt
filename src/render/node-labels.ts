@@ -263,7 +263,7 @@ export const renderLabels = (
      * Packed rather than slotted, because the set is not fixed: a client has two rows
      * and a saturated store has five, and a figure absent from the middle of the list
      * must not leave a gap where it would have been. Two earlier layouts slotted by
-     * index and both left holes — a client's suppressed `usage` stranded `p99` in
+     * index and both left holes — a client's suppressed `utilisation` stranded `p99` in
      * the right-hand column with nothing beside it.
      */
     const rows = buildBodyRows(
@@ -306,7 +306,7 @@ export const renderLabels = (
        * A row the status has TAKEN wears the status colour; every other row stays
        * neutral.
        *
-       * Keyed on `row.status` rather than on `row.label === "usage"`, which is what it
+       * Keyed on `row.status` rather than on `row.label === "utilisation"`, which is what it
        * was. That predicate was the pairing rule written a second time and in one place
        * only — it coloured a saturated node's usage and said nothing about a queueing
        * node's backlog, which is the other half of the same idea. `buildBodyRows` decides

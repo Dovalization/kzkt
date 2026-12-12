@@ -34,7 +34,7 @@ import type { NodeState } from "kzkt/simulation/output";
 interface Figure {
   label: string;
   /**
-   * `shedAbove` is the component's own threshold, and only `usage` reads it —
+   * `shedAbove` is the component's own threshold, and only `utilisation` reads it —
    * it is what stops a rounded percentage landing on a line the gauge draws
    * beside it. Passed rather than resolved here, because `node-figures` knows
    * nothing about the registry and should not start.
@@ -60,7 +60,7 @@ const UTILISATION: Figure = {
   // The charged rate over the capacity, as a percentage: a write counts at its
   // write cost on a replicated store, and a hot shard lowers the capacity. `1`
   // is exactly at capacity, so this reads past 100% routinely.
-  label: "usage",
+  label: "utilisation",
   read: (state, shedAbove) =>
     state.utilisation > 0 ? formatUtilisation(state.utilisation, shedAbove) : undefined,
 };
@@ -84,7 +84,7 @@ const P99: Figure = {
  * Slots filled against slots available — what actually fills up on a component
  * whose ceiling is connections rather than a rate.
  *
- * The figure `usage` was already the ratio of: by Little's Law
+ * The figure `utilisation` was already the ratio of: by Little's Law
  * `offered / (replicas × derivedRate)` IS `inFlight / limit`, so the card was
  * showing the fraction while hiding both of its terms. This is the one a user
  * can act on, because "36k of 50k" is in units another replica visibly doubles.
@@ -94,7 +94,7 @@ const P99: Figure = {
  * honestly is a separate cleanup.
  */
 const IN_FLIGHT: Figure = {
-  label: "held",
+  label: "in flight",
   read: (state) =>
     state.occupancy === undefined
       ? undefined
@@ -109,11 +109,11 @@ const IN_FLIGHT: Figure = {
  * somewhere else. Suppressed at zero, so a leaf simply does not show it — which is
  * itself the reading that a leaf calls nothing.
  *
- * Its complement, own work, is `p99 − waiting` and is not given a row. `waiting` is
+ * Its complement, own work, is `p99 − call wait` and is not given a row. `call wait` is
  * the actionable one, because it points at a different node.
  */
 const CALL_WAIT: Figure = {
-  label: "waiting",
+  label: "call wait",
   read: (state) => formatIfAbove(state.latencyBreakdownMs?.downstreamMs ?? 0, 0.05, formatLatency),
 };
 
@@ -200,7 +200,7 @@ export const FAULT_BADGES: readonly (Figure & { description: (state: NodeState) 
 const FIGURES: Record<Archetype, readonly Figure[]> = {
   /**
    * A source. No ceiling, so no usage figure; no work of its own, so its `p99` IS the
-   * chain below it and a `waiting` row would repeat the same number.
+   * chain below it and a `call wait` row would repeat the same number.
    *
    * `queued` is deliberately absent, and dropping it fixes a wart rather than hiding
    * one: `toQueueDepth` is `inFlight − concurrencyLimit`, and a component declaring
@@ -214,7 +214,7 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
   service: [UTILISATION, IN_FLIGHT, P99, CALL_WAIT],
   proxy: [UTILISATION, P99, CALL_WAIT],
   /**
-   * `skew` leads when it is there at all, ahead of `usage`.
+   * `skew penalty` leads when it is there at all, ahead of `utilisation`.
    *
    * Because the two say opposite things about what to do. Low usage invites you to add
    * replicas; a hot partition is precisely the failure adding replicas cannot fix, and
@@ -223,17 +223,17 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
    * have the card recommend the wrong fix first.
    *
    * Usually absent, since an even key gives `skewPenalty` of 1 and `×1.0` is not a
-   * finding — so a store normally leads with `usage` anyway, and this ordering only
+   * finding — so a store normally leads with `utilisation` anyway, and this ordering only
    * bites when it matters.
    */
   datastore: [
     {
-      label: "skew",
+      label: "skew penalty",
       read: (state) => formatIfAbove(state.skewPenalty ?? 0, 1.05, (v) => `×${v.toFixed(1)}`),
     },
     UTILISATION,
     IN_FLIGHT,
-    // Not `P99`, which hides the figure where `held` speaks. A store's p99 is a
+    // Not `P99`, which hides the figure where `in flight` speaks. A store's p99 is a
     // wait its caller pays even where its ceiling is slots: a Cold Storage restore
     // takes minutes, and a synchronous caller waits all of it (A17).
     { label: "p99", read: (state) => formatLatency(state.latencyMs) },
@@ -265,7 +265,7 @@ export interface CardRow {
   /**
    * What the row is called — or, on a row the status has taken, what the node IS.
    *
-   * `saturated` in place of `usage`, which is a SWAP rather than an addition and is the
+   * `saturated` in place of `utilisation`, which is a SWAP rather than an addition and is the
    * whole reason the status costs no figure. See `STATUS_SHARES`.
    */
   label: string;
@@ -318,7 +318,7 @@ export const ROWS = 4;
  * which row it takes — or say `undefined` on purpose — before it compiles.
  */
 const STATUS_SHARES: Record<NodeStatus, string | undefined> = {
-  saturated: "usage",
+  saturated: "utilisation",
   queueing: undefined,
   shedding: undefined,
   down: undefined,
@@ -340,7 +340,7 @@ export const buildBodyRows = (
   state: NodeState | undefined,
   archetype: Archetype | undefined,
   shedAbove?: number,
-  /** The label of the node a full pool waits on, which takes the `waiting` row. */
+  /** The label of the node a full pool waits on, which takes the `call wait` row. */
   waitedOnLabel?: string,
 ): CardRow[] => {
   // `replicas` leads, always, and whether or not there is a solve result — it is a
@@ -359,7 +359,7 @@ export const buildBodyRows = (
     if (value === undefined) return [];
 
     // The status takes the row rather than adding one, and only where that row is
-    // actually there: a component whose archetype declares no `usage` cannot report
+    // actually there: a component whose archetype declares no `utilisation` cannot report
     // being saturated on it, and falls back to the badge below the card.
     return figure.label === shared
       ? [{ label: state.status, value, status: state.status }]

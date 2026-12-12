@@ -267,7 +267,7 @@ export const STATUS_MEANING: Record<NodeStatus, string> = {
  * capacity and in-flight work, and neither moves when a hard-down dependency starts
  * rejecting everything. The failure wins the row, because it is the more urgent fact
  * and because the card must not contradict itself. The capacity status is still
- * recoverable from the meter and from `usage`.
+ * recoverable from the meter and from `utilisation`.
  */
 const formatStatusWord = (state: NodeState): string =>
   (state.status === "idle" || state.status === "healthy") && isFailing(state)

@@ -119,7 +119,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
             <Reading label={capitaliseLabel("p99")} value={formatLatency(state.latencyMs)} />
             {/* The node's OWN queue, in the units the model carries it in.
               `queueingMs` was computed on every solve and displayed on no
-              surface at all — the face's `waiting` row is the downstream half
+              surface at all — the face's `call wait` row is the downstream half
               of the same split, so the one part of a node's latency that is
               this node's fault was the invisible one. A card could read
               `62.0ms` beside `Queued 0` while 17 of those milliseconds were
