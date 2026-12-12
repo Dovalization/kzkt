@@ -517,9 +517,6 @@
     "src/workspace/storage/refs.ts": {
       "keepBranchAt": 1
     },
-    "src/workspace/storage/remote.ts": {
-      "recordOrigin": 1
-    },
     "src/workspace/storage/scratch.ts": {
       "createScratchDesign": 1,
       "ScratchDesign": 1,

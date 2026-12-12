@@ -2,7 +2,7 @@ import { writeRef } from "isomorphic-git";
 
 import { workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit } from "@/workspace/storage/history";
-import { recordOrigin } from "@/workspace/storage/remote";
+import { writeOrigin } from "@/workspace/storage/remote";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 
 /**
@@ -40,7 +40,7 @@ export const asCloned = async (
   files: readonly { path: string; text: string }[],
 ): Promise<string> => {
   await initRepository(workspaceId, id);
-  await recordOrigin(workspaceId, id, ORIGIN);
+  await writeOrigin(workspaceId, id, ORIGIN);
 
   await files.reduce(async (written, file) => {
     await written;

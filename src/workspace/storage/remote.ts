@@ -19,7 +19,7 @@ import { git } from "@/workspace/storage/working-tree";
  * made it possible and Phase 39.5 the phase that spends it.
  *
  * **One module because it is one subject: the origin.** Who it is —
- * `recordOrigin` and `readOrigin`, the address git stores plus the one fact a
+ * `writeOrigin` and `readOrigin`, the address git stores plus the one fact a
  * URL cannot carry — and how we talk to it. Clone, fetch and push are also the
  * only things in this context that need the HTTP client and the proxy route,
  * which is what lets every other module in `workspace/` be a pure local-disk
@@ -227,7 +227,7 @@ const GIT_PROVIDER_KEY = "kzkt.gitProvider";
  * address is not a moving target, so a copy made before this was recorded gets
  * it the next time it is opened.
  */
-export const recordOrigin = async (
+export const writeOrigin = async (
   workspaceId: string,
   id: RepositoryId,
   origin: RepositoryOrigin,

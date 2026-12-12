@@ -3,7 +3,7 @@ import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 
 import { commit } from "@/workspace/storage/history";
-import { recordOrigin } from "@/workspace/storage/remote";
+import { writeOrigin } from "@/workspace/storage/remote";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 import { forgetRepository, readRepositories, readWorkspace } from "@/workspace/storage/workspace";
 import { repositoriesIn } from "@/workspace/workspace";
@@ -31,7 +31,7 @@ const freshWorkspace = (): string =>
 /** A repository as opening a design leaves one: a clone, and an origin. */
 const opened = async (workspace: string, id: string, origin = ORIGIN): Promise<void> => {
   await asCloned(workspace, id, "main", [{ path: DESIGN, text: TEXT }]);
-  await recordOrigin(workspace, id, origin);
+  await writeOrigin(workspace, id, origin);
 };
 
 describe("the repositories this browser holds", () => {

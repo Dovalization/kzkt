@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { findEncryptedStore, workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit, readLog } from "@/workspace/storage/history";
-import { recordOrigin } from "@/workspace/storage/remote";
+import { writeOrigin } from "@/workspace/storage/remote";
 import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
 import { copyRepository, findLocalDesign } from "@/workspace/storage/workspace";
 import { SHARED_WORKSPACE_ID, toAccountWorkspaceId } from "@/workspace/workspace";
@@ -61,7 +61,7 @@ describe("a copy of a repository between the stores of this browser", () => {
 
   it("refuses a repository with a remote", async () => {
     await createSharedDesign("local-remote", "remote");
-    await recordOrigin(SHARED_WORKSPACE_ID, "local-remote", {
+    await writeOrigin(SHARED_WORKSPACE_ID, "local-remote", {
       gitProvider: "github",
       host: "github.com",
       projectPath: "ada/designs",

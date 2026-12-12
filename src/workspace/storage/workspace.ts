@@ -20,7 +20,7 @@ import {
   fetchRemote,
   pushBranch,
   readOrigin,
-  recordOrigin,
+  writeOrigin,
 } from "@/workspace/storage/remote";
 import { listWorkingPaths, readChanges } from "@/workspace/storage/working-tree";
 import {
@@ -321,7 +321,7 @@ export const publishTo = async (
 
   // The origin first, because `push` reads `remote.origin.url` to know where
   // it is going — recording the address IS the configuration step.
-  await recordOrigin(workspaceId, id, origin);
+  await writeOrigin(workspaceId, id, origin);
   await pushBranch(workspaceId, id, branch);
   await forgetRepository(workspaceId, id);
 

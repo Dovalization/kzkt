@@ -36,7 +36,7 @@ const AUTHOR = { name: "Ada Lovelace", email: "ada@example.com" };
 /**
  * A repository that lives only in this browser.
  *
- * No `recordOrigin`, which is the whole of what makes it local: the list shows
+ * No `writeOrigin`, which is the whole of what makes it local: the list shows
  * exactly the repositories with nowhere else to be.
  */
 const seedLocal = async (workspaceId: string, id: string, designPath = DESIGN) => {

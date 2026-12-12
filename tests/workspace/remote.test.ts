@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { readLog } from "@/workspace/storage/history";
 import { readRemoteTrackingOid } from "@/workspace/storage/refs";
-import { readOrigin, recordOrigin } from "@/workspace/storage/remote";
+import { readOrigin, writeOrigin } from "@/workspace/storage/remote";
 import { readFile, writeFile } from "@/workspace/storage/working-tree";
 import { openWorkingCopy } from "@/workspace/storage/workspace";
 
@@ -27,7 +27,7 @@ import type * as RemoteModule from "@/workspace/storage/remote";
 const cloneRepository = vi.fn();
 /*
  * **`importActual` and override only the wire.** `remote.ts` holds the origin's
- * identity as well as the operations that reach it, and `recordOrigin` /
+ * identity as well as the operations that reach it, and `writeOrigin` /
  * `readOrigin` are ordinary config reads that these tests want to really run. A
  * factory listing exports by hand would silently return `undefined` for the
  * ones it forgot, which is a throw at the call site rather than a failed
@@ -126,7 +126,7 @@ describe("where a working copy came from", () => {
     const workspace = freshWorkspace();
     await asCloned(workspace, "designs", BRANCH, [{ path: DESIGN, text: TEXT }]);
 
-    await recordOrigin(workspace, "designs", ORIGIN);
+    await writeOrigin(workspace, "designs", ORIGIN);
     expect(await readOrigin(workspace, "designs")).toEqual(ORIGIN);
   });
 });

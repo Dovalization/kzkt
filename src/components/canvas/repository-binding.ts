@@ -28,7 +28,7 @@ import {
   fetchRemote,
   isPreMigration,
   pushBranch,
-  recordOrigin,
+  writeOrigin,
 } from "@/workspace/storage/remote";
 import {
   findBranchesHolding,
@@ -398,7 +398,7 @@ export const bindRepository = (
        * the workspace surface.
        */
       if (remote) {
-        await recordOrigin(workspaceId, repositoryId, {
+        await writeOrigin(workspaceId, repositoryId, {
           gitProvider: remote.gitProvider,
           host: remote.host,
           projectPath: remote.projectPath,

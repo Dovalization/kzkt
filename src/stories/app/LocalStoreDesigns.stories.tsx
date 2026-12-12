@@ -2,7 +2,7 @@ import { expect } from "storybook/test";
 
 import { LocalStoreDesigns } from "@/components/workspace/local-store-designs";
 import { commit } from "@/workspace/storage/history";
-import { recordOrigin } from "@/workspace/storage/remote";
+import { writeOrigin } from "@/workspace/storage/remote";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
@@ -64,7 +64,7 @@ export const NotACloneDesign: Story = {
     async () => {
       await seed("story-local-store-clone", "scratch", ["orders-write-path"]);
       await seed("story-local-store-clone", "clone", ["checkout"]);
-      await recordOrigin("story-local-store-clone", "clone", {
+      await writeOrigin("story-local-store-clone", "clone", {
         gitProvider: "github",
         host: "github.com",
         projectPath: "acme/platform",

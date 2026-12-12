@@ -28,7 +28,7 @@ import type * as RemoteModule from "@/workspace/storage/remote";
 const pushBranch = vi.fn();
 /*
  * **`importActual` and override only the wire.** `remote.ts` holds the origin's
- * identity as well as the operations that reach it, and `recordOrigin` /
+ * identity as well as the operations that reach it, and `writeOrigin` /
  * `readOrigin` are ordinary config reads that these tests want to really run. A
  * factory listing exports by hand would silently return `undefined` for the
  * ones it forgot, which is a throw at the call site rather than a failed

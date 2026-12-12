@@ -3,7 +3,7 @@ import { writeRef } from "isomorphic-git";
 import { repositoryDesignScene } from "@/stories/canvas/harness";
 import { workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit } from "@/workspace/storage/history";
-import { recordOrigin } from "@/workspace/storage/remote";
+import { writeOrigin } from "@/workspace/storage/remote";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 
 /**
@@ -38,7 +38,7 @@ export const asCloned = async ({
   projectPath: string;
 }): Promise<string | undefined> => {
   await initRepository(workspaceId, repositoryId);
-  await recordOrigin(workspaceId, repositoryId, {
+  await writeOrigin(workspaceId, repositoryId, {
     gitProvider: "github",
     host: "github.com",
     projectPath,
