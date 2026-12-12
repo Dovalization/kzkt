@@ -31,7 +31,7 @@ const PROJECTOR = buildProjector(DEFAULT_CAMERA, { width: 1200, height: 800 });
 
 const design = (routes?: Design["routes"]): Design => ({
   schema: "sdc/design@1",
-  title: "Pinned",
+  title: "Fixed",
   nodes: [
     { id: "api", component: "compute.app_server", replicas: 1 },
     { id: "db", component: "storage.sql", replicas: 1 },
@@ -169,9 +169,9 @@ describe("a fixed port against its free neighbours", () => {
   });
 
   it("falls back to the compressed layout only when every port is fixed and more arrive", () => {
-    const allPinned = buildAlignedOffsets(span, [0, 0, 0, 0, 0, 0], [-2, -1, 0, 1, 2, undefined]);
+    const allFixed = buildAlignedOffsets(span, [0, 0, 0, 0, 0, 0], [-2, -1, 0, 1, 2, undefined]);
 
-    expect(allPinned).toHaveLength(6);
+    expect(allFixed).toHaveLength(6);
   });
 });
 

@@ -589,7 +589,7 @@ describe("the card offering its ports while a line is in the air", () => {
 describe("a dot another edge fixed", () => {
   const fixedDesign: Design = {
     schema: "sdc/design@1",
-    title: "Pinned",
+    title: "Fixed",
     nodes: [
       { id: "a", component: "compute.app_server", replicas: 1 },
       { id: "b", component: "compute.app_server", replicas: 1 },
