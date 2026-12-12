@@ -83,7 +83,7 @@ test("D3.3: the header gives the median as well as the tail", async ({ page }) =
   await expect(header.getByText(/^p99 /)).toBeVisible();
   await expect(header.getByText(/^p50 /)).toBeVisible({ timeout: 3_000 });
   // Checkout and order status: two types, so the header names the one it shows.
-  await expect(header.getByTitle("The request type with the slowest p99")).toBeVisible();
+  await expect(header.getByTitle("The request class with the slowest p99")).toBeVisible();
 });
 
 test("D3.4: a node shows the calculation behind its figures", async ({ page }) => {

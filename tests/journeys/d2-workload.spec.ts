@@ -70,8 +70,8 @@ test("D2.2: one request type takes a path that another does not", async ({ page 
 
 test("D2.2: a new request type takes a share of the same traffic", async ({ page }) => {
   await openTrafficPanel(page);
-  await page.getByRole("button", { name: "Customize traffic segments" }).click();
-  await page.getByRole("button", { name: "Add a segment" }).click();
+  await page.getByRole("button", { name: "Customize request classes" }).click();
+  await page.getByRole("button", { name: "Add a request class" }).click();
 
   await expect.poll(async () => (await workloadShares(page))?.shares.length).toBe(3);
   const { shares = [] } = (await workloadShares(page)) ?? {};
@@ -82,15 +82,15 @@ test("D2.2: a new request type takes a share of the same traffic", async ({ page
   await expect(page.getByText("Its edge settings start as a copy of Checkout.")).toBeVisible();
   await selectEdge(page, "checkout-payments");
   const carries = page.getByRole("group", { name: "Carries" });
-  await expect(carries.getByRole("checkbox", { name: "New segment" })).toBeChecked();
+  await expect(carries.getByRole("checkbox", { name: "New request class" })).toBeChecked();
 });
 
 test("D2.3: a fixed rate does not grow with the traffic, and the header shows it apart", async ({
   page,
 }) => {
   await openTrafficPanel(page);
-  await page.getByRole("button", { name: "Customize traffic segments" }).click();
-  await page.getByRole("button", { name: "Add a segment" }).click();
+  await page.getByRole("button", { name: "Customize request classes" }).click();
+  await page.getByRole("button", { name: "Add a request class" }).click();
 
   const dialog = page.getByRole("dialog", { name: "Traffic" });
   await dialog.getByRole("combobox").filter({ hasText: "Share of rps" }).last().click();
@@ -102,14 +102,14 @@ test("D2.3: a fixed rate does not grow with the traffic, and the header shows it
       const segment = await page.evaluate(() =>
         window.designStore
           ?.getState()
-          .workload.segments.find(({ label }) => label === "New segment"),
+          .workload.segments.find(({ label }) => label === "New request class"),
       );
       return segment && "rps" in segment.rate ? segment.rate.rps : undefined;
     })
     .toBe(500);
 
   const header = page.locator("header.traffic-bar");
-  const fixedEntry = header.getByTitle("New segment");
+  const fixedEntry = header.getByTitle("New request class");
   const growingEntry = header.getByTitle("Order status");
   await expect(fixedEntry).toContainText("fixed");
   await expect(growingEntry).not.toContainText("fixed");

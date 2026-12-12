@@ -159,7 +159,7 @@ export function TrafficBar() {
         <span className="flex items-center gap-1.5">
           <Timer aria-hidden className="size-3.5" />
           {slowestName && (
-            <span className="text-foreground" title="The request type with the slowest p99">
+            <span className="text-foreground" title="The request class with the slowest p99">
               {slowestName}
             </span>
           )}

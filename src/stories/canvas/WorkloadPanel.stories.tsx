@@ -49,7 +49,7 @@ export const PinnedByAScenario: Story = {
 export const Segments: Story = {
   decorators: [canvasHarness({ scene: designScene(), className: PANEL })],
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /customi[sz]e traffic segments/i }));
+    await userEvent.click(canvas.getByRole("button", { name: /customi[sz]e request classes/i }));
   },
 };
 
@@ -63,7 +63,7 @@ export const Segments: Story = {
 export const RemovingASegment: Story = {
   decorators: [canvasHarness({ scene: designScene(), className: PANEL })],
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /customi[sz]e traffic segments/i }));
+    await userEvent.click(canvas.getByRole("button", { name: /customi[sz]e request classes/i }));
 
     const [first] = await canvas.findAllByRole("button", { name: /^remove /i });
     if (!first) throw new Error("expected a remove control per segment");

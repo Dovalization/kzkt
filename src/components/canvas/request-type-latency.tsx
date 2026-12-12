@@ -54,7 +54,7 @@ export function RequestTypeLatencies() {
 
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-sm text-muted-foreground">Latency by request type</span>
+      <span className="text-sm text-muted-foreground">Latency by request class</span>
       {rows.map((row) => (
         <div key={row.segmentId} className="flex items-baseline justify-between gap-2 text-sm">
           <span className="min-w-0 truncate text-foreground">{row.label}</span>

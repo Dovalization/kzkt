@@ -269,7 +269,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     const carried = carriedIds.filter((id) => ticked.has(id));
     patchEdge(
       { carries: carried.length === carriedIds.length ? undefined : carried },
-      "changed which segments this edge carries",
+      "changed which request classes this edge carries",
     );
   };
 
@@ -440,7 +440,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
               </label>
             ))}
             <span className="text-sm text-muted-foreground-subtle">
-              Untick to route a segment around this edge — writes past a cache, say.
+              Untick to route a request class around this edge — writes past a cache, say.
             </span>
           </fieldset>
         )}

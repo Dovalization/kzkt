@@ -386,8 +386,8 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
       </div>
 
       <p className="text-sm leading-relaxed text-muted-foreground-subtle">
-        Turning up user traffic only. A segment with an absolute rate — a nightly batch — holds
-        still, here and on the slider.
+        Turning up user traffic only. A request class with an absolute rate — a nightly batch —
+        holds still, here and on the slider.
         {recovery !== undefined &&
           " The storm figure assumes clients that keep sending without waiting for an answer."}
       </p>

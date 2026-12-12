@@ -160,7 +160,7 @@ export function WorkloadPanel() {
     if (!source) return;
 
     const id = mintSegmentId(workload.segments);
-    commit(withSegmentAdded(workload, { id, label: "New segment", source }));
+    commit(withSegmentAdded(workload, { id, label: "New request class", source }));
 
     const first = workload.segments[0];
     if (first) setCopiedFrom({ segmentId: id, label: first.label });
@@ -191,13 +191,13 @@ export function WorkloadPanel() {
 
           {workload.segments.length === 0 && (
             <p className="text-sm leading-relaxed text-muted-foreground">
-              No segments, so nothing enters the graph and every node reads idle. Add one to put
-              traffic back on the board.
+              No request classes, so nothing enters the graph and every node reads idle. Add one to
+              put traffic back on the board.
             </p>
           )}
 
           <Button variant="outline" size="sm" onClick={addSegment} className="self-start">
-            Add a segment
+            Add a request class
           </Button>
 
           {/*
@@ -327,7 +327,7 @@ function SimpleWorkloadFields({
 
       <Button variant="outline" size="sm" onClick={onCustomize} className="self-start">
         <ChevronDown aria-hidden data-icon="inline-start" className="-rotate-90" />
-        Customize traffic segments
+        Customize request classes
       </Button>
     </>
   );
@@ -394,7 +394,7 @@ function SegmentRow({ trafficSegment, index, sourceOptions, onChange, onRemove }
         />
         <Input
           type="text"
-          aria-label="Segment name"
+          aria-label="Request class name"
           value={trafficSegment.label}
           onChange={(event) => {
             onChange(index, { ...trafficSegment, label: event.target.value });
@@ -411,10 +411,10 @@ function SegmentRow({ trafficSegment, index, sourceOptions, onChange, onRemove }
               <X aria-hidden />
             </Button>
           }
-          title="Remove this segment?"
-          subject={{ name: trafficSegment.label || "Unnamed segment" }}
-          consequences="Every edge that carries this segment stops carrying it, and the per-segment figures it contributed are dropped. The workload is not part of the design, so undo will not bring it back."
-          confirmLabel="Remove segment"
+          title="Remove this request class?"
+          subject={{ name: trafficSegment.label || "Unnamed request class" }}
+          consequences="Every edge that carries this request class stops carrying it, and the figures it contributed are dropped. The workload is not part of the design, so undo will not bring it back."
+          confirmLabel="Remove request class"
           pendingLabel="Removing…"
           onConfirm={() => {
             onRemove(index);
