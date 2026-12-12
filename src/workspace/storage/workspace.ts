@@ -40,10 +40,10 @@ import {
  * machinery beneath it; once opening meant cloning, what was left was one
  * function about whether a repository is here yet — which is this module's
  * subject. `publishTo` came from a publish module that was a replay
- * protocol and is now three calls, and it belongs beside `forgetRepository` because letting
+ * protocol and is now three calls, and it belongs beside `removeRepository` because letting
  * go of the local copy is the last of them. Phase 39.5
  *
- * The ordering constraint that decided it: `publishTo` needs `forgetRepository`
+ * The ordering constraint that decided it: `publishTo` needs `removeRepository`
  * and `readRepositories` needs `readOrigin`, so putting publishing in
  * `remote.ts` would have made the two modules import each other.
  *
@@ -184,7 +184,7 @@ export const findLocalDesign = async (
  * or it does not, and that is the answer regardless of which recursive step
  * failed.
  */
-export const forgetRepository = async (workspaceId: string, id: RepositoryId): Promise<boolean> => {
+export const removeRepository = async (workspaceId: string, id: RepositoryId): Promise<boolean> => {
   const path = toRepositoryRoot(id);
   await removeTree(workspaceId, path);
   await flushWorkspace(workspaceId);
@@ -320,7 +320,7 @@ export const publishTo = async (
   // it is going — recording the address IS the configuration step.
   await writeOrigin(workspaceId, id, origin);
   await pushBranch(workspaceId, id, branch);
-  await forgetRepository(workspaceId, id);
+  await removeRepository(workspaceId, id);
 
   return { branch };
 };
@@ -397,7 +397,7 @@ export const copyRepository = async ({
   };
   // A copy that stops halfway goes, so the target never holds part of a repository.
   await copyAndReadBack().catch(async (error: unknown) => {
-    await forgetRepository(toWorkspaceId, id);
+    await removeRepository(toWorkspaceId, id);
     throw error;
   });
 };

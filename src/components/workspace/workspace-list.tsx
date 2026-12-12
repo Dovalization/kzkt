@@ -19,7 +19,7 @@ import { useDesignHref } from "@/components/workspace/design-href";
 import { TEXT_TONE } from "@/shared/lib/colours";
 import { removeRecentDesigns } from "@/workspace/storage/recent";
 import { readFile } from "@/workspace/storage/working-tree";
-import { forgetRepository, readRepositories } from "@/workspace/storage/workspace";
+import { readRepositories, removeRepository } from "@/workspace/storage/workspace";
 
 import type { LocalStore } from "@/workspace/local-store";
 import type { WorkspaceRepository } from "@/workspace/workspace";
@@ -107,11 +107,11 @@ export function WorkspaceList({ store }: WorkspaceListProps) {
   }
 
   const forget = (id: string) => {
-    void forgetRepository(workspaceId, id)
+    void removeRepository(workspaceId, id)
       .then((isGone) => {
         // A removal that did nothing used to look exactly like one that
         // worked — the list filtered optimistically and a reload put the row
-        // back. `forgetRepository` answers now, so this can tell them apart.
+        // back. `removeRepository` answers now, so this can tell them apart.
         if (!isGone) {
           toast.add({ title: "That could not be removed", type: "error" });
           return;

@@ -39,7 +39,7 @@ import {
   writeFile,
 } from "@/workspace/storage/working-tree";
 import { ensureClone } from "@/workspace/storage/workspace";
-import { forgetRepository } from "@/workspace/storage/workspace";
+import { removeRepository } from "@/workspace/storage/workspace";
 
 import { arriveAtBranch } from "./branch-arrival";
 import { describeChanges } from "./describe-changes";
@@ -678,7 +678,7 @@ export const bindRepository = (
   const migrate = async (from: RepositoryOrigin) => {
     const isDirty = (await readChanges(workspaceId, repositoryId)).length > 0;
 
-    await forgetRepository(workspaceId, repositoryId);
+    await removeRepository(workspaceId, repositoryId);
     await cloneRepository(workspaceId, repositoryId, from, openedAt);
 
     if (!isDirty) return;

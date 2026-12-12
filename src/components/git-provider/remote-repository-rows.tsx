@@ -9,7 +9,7 @@ import { RepositoryRow } from "@/components/workspace/workspace-list";
 import { getRepositoryName, getRepositoryOwner } from "@/git-provider/repository";
 import { toRepositoryId } from "@/workspace/repository";
 import { removeRecentDesigns } from "@/workspace/storage/recent";
-import { forgetRepository, readRepositories } from "@/workspace/storage/workspace";
+import { readRepositories, removeRepository } from "@/workspace/storage/workspace";
 
 import type { RepositorySnapshot } from "@/git-provider/port";
 import type { LocalStore } from "@/workspace/local-store";
@@ -59,7 +59,7 @@ export function RemoteRepositoryRows({ store, repositories }: RemoteRepositoryRo
   }, [workspaceId]);
 
   const forget = (id: string) => {
-    void forgetRepository(workspaceId, id).then((isGone) => {
+    void removeRepository(workspaceId, id).then((isGone) => {
       if (!isGone) return;
       removeRecentDesigns(workspaceId, id);
       setHeld((current) => new Map([...current].filter(([each]) => each !== id)));

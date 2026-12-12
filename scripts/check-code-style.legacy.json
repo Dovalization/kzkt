@@ -417,8 +417,7 @@
       "forgetWorkspaceKeys": 1
     },
     "src/workspace/storage/workspace.ts": {
-      "findLocalDesign": 1,
-      "forgetRepository": 1
+      "findLocalDesign": 1
     }
   },
   "CS017": {

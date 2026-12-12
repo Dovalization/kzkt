@@ -8,7 +8,7 @@ import { useDesignStore, useRepositoryBinding } from "@/components/canvas/design
 import { moveRememberedBranch } from "@/workspace/storage/last-branch";
 import { removeRecentDesigns, writeRecentDesign } from "@/workspace/storage/recent";
 import { writeFile } from "@/workspace/storage/working-tree";
-import { copyRepository, forgetRepository } from "@/workspace/storage/workspace";
+import { copyRepository, removeRepository } from "@/workspace/storage/workspace";
 
 import type { LocalStore } from "@/workspace/local-store";
 
@@ -68,7 +68,7 @@ export const useChangeDesignStore = (): ((
         { workspaceId: to.workspaceId, repositoryId, designPath },
       );
       window.history.replaceState(null, "", `${address}${window.location.search}`);
-      moved.isSourceKept = !(await forgetRepository(workspaceId, repositoryId));
+      moved.isSourceKept = !(await removeRepository(workspaceId, repositoryId));
       if (!moved.isSourceKept) removeRecentDesigns(workspaceId, repositoryId);
       return { ...from, workspaceId: to.workspaceId };
     });

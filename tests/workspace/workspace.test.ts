@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { commit } from "@/workspace/storage/history";
 import { writeOrigin } from "@/workspace/storage/remote";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
-import { forgetRepository, readRepositories, readWorkspace } from "@/workspace/storage/workspace";
+import { readRepositories, readWorkspace, removeRepository } from "@/workspace/storage/workspace";
 import { listRepositories } from "@/workspace/workspace";
 
 import { asCloned } from "./as-cloned";
@@ -132,7 +132,7 @@ describe("taking a repository out of this browser", () => {
     await opened(workspace, "acme-platform");
     await opened(workspace, "acme-checkout", { ...ORIGIN, projectPath: "acme/checkout" });
 
-    await forgetRepository(workspace, "acme-platform");
+    await removeRepository(workspace, "acme-platform");
 
     // The only way anything leaves a workspace. Without one it accumulates
     // whatever is ever put in it, which is how a directory named after an
@@ -152,7 +152,7 @@ describe("taking a repository out of this browser", () => {
     const workspace = freshWorkspace();
     await opened(workspace, "acme-platform");
 
-    await expect(forgetRepository(workspace, "never-existed")).resolves.toBe(true);
+    await expect(removeRepository(workspace, "never-existed")).resolves.toBe(true);
     expect(listRepositories(await readWorkspace(workspace))).toHaveLength(1);
   });
 
@@ -160,7 +160,7 @@ describe("taking a repository out of this browser", () => {
     const workspace = freshWorkspace();
     await opened(workspace, "acme-platform");
 
-    await expect(forgetRepository(workspace, "acme-platform")).resolves.toBe(true);
+    await expect(removeRepository(workspace, "acme-platform")).resolves.toBe(true);
     expect(listRepositories(await readWorkspace(workspace))).toHaveLength(0);
   });
 });
