@@ -65,7 +65,7 @@ const scenarioOrThrow = () => {
  * The scenario's title, which is also the log disclosure's accessible name.
  *
  * Named here rather than spelled in a story because a disclosure is selected by
- * the section it reveals, and `ScenarioLog` now carries a second button with an
+ * the section it reveals, and `ScenarioPanel` now carries a second button with an
  * `aria-expanded` of its own — the Reset to the starter dialog's trigger. Selecting on the
  * attribute alone matched both.
  */

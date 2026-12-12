@@ -10,7 +10,7 @@ import type { CanvasScene } from "@/app/scenes";
  * scenario rather than a synthetic one. The cost is that removing it from the
  * corpus breaks them, and the failure has to say so.
  *
- * Without this it did not. `ScenarioLog` renders `null` for an id it cannot
+ * Without this it did not. `ScenarioPanel` renders `null` for an id it cannot
  * resolve, which is correct behaviour and makes the test report "Unable to find
  * an element with the text: Brief" — a missing panel, when the truth is a
  * missing scenario. Throwing here names the cause once, at import, for every

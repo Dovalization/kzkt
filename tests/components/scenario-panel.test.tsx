@@ -4,7 +4,7 @@ import { buildSeedDesign } from "kzkt/design/new-design";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
-import { ScenarioLog } from "@/components/canvas/scenario-log";
+import { ScenarioPanel } from "@/components/canvas/scenario-panel";
 
 import { FIXTURE_SCENARIO } from "./scenario-fixture";
 
@@ -21,7 +21,7 @@ import type { CanvasScene } from "@/app/scenes";
 const mount = (scene: CanvasScene = FIXTURE_SCENARIO) =>
   render(
     <CanvasProviders scene={scene}>
-      <ScenarioLog />
+      <ScenarioPanel />
     </CanvasProviders>,
   );
 

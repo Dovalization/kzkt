@@ -1,4 +1,4 @@
-import { ScenarioLog } from "@/components/canvas/scenario-log";
+import { ScenarioPanel } from "@/components/canvas/scenario-panel";
 
 import { canvasHarness, designScene, FIXTURE_SCENARIO_TITLE, scenarioScene } from "./harness";
 
@@ -19,10 +19,10 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  * attempt rather than pretending it saved one.
  */
 const meta = {
-  title: "Canvas/ScenarioLog",
-  component: ScenarioLog,
+  title: "Canvas/ScenarioPanel",
+  component: ScenarioPanel,
   tags: ["autodocs"],
-} satisfies Meta<typeof ScenarioLog>;
+} satisfies Meta<typeof ScenarioPanel>;
 
 export default meta;
 

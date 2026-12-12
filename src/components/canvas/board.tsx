@@ -44,7 +44,7 @@ import { EdgeOverlayPanel } from "./edge-panel-overlay";
 import { useFindings } from "./findings-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { components } from "./registry";
-import { ScenarioLog } from "./scenario-log";
+import { ScenarioPanel } from "./scenario-panel";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { StatusBadgeTooltip } from "./status-badge-tooltip";
 
@@ -867,7 +867,7 @@ export function Board() {
     <BoardContextMenu hostRef={hostRef}>
       <StatusBadgeTooltip hostRef={hostRef} />
       <EdgeOverlayPanel hostRef={hostRef} />
-      <ScenarioLog />
+      <ScenarioPanel />
       <ComponentPalette onPlace={placeHeld} />
     </BoardContextMenu>
   );

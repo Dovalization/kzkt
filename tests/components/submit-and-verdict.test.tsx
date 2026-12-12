@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useDesign, useDesignStore } from "@/components/canvas/design-provider";
 import { useFindings } from "@/components/canvas/findings-provider";
-import { ScenarioLog } from "@/components/canvas/scenario-log";
+import { ScenarioPanel } from "@/components/canvas/scenario-panel";
 
 import { FIXTURE_SCENARIO } from "./scenario-fixture";
 
@@ -39,7 +39,7 @@ function FindingsProbe() {
 const mount = () =>
   render(
     <CanvasProviders scene={FIXTURE_SCENARIO}>
-      <ScenarioLog />
+      <ScenarioPanel />
       <FindingsProbe />
     </CanvasProviders>,
   );
@@ -101,7 +101,7 @@ describe("submitting a scenario", () => {
       <CanvasProviders
         scene={{ name: "design", design: { id: "x", design: buildSeedDesign(() => "x") } }}
       >
-        <ScenarioLog />
+        <ScenarioPanel />
       </CanvasProviders>,
     );
 
@@ -151,7 +151,7 @@ describe("starting over", () => {
   const mountWithProbe = () =>
     render(
       <CanvasProviders scene={FIXTURE_SCENARIO}>
-        <ScenarioLog />
+        <ScenarioPanel />
         <DesignProbe />
         <BreakIt />
       </CanvasProviders>,

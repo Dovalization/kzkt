@@ -265,8 +265,7 @@
     "src/components/canvas/rename-design.ts": {
       "RenameOutcome": 1
     },
-    "src/components/canvas/scenario-log.tsx": {
-      "ScenarioLog": 1,
+    "src/components/canvas/scenario-panel.tsx": {
       "StartOverDialog": 1
     },
     "src/components/git-provider/starter-offer.tsx": {

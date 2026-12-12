@@ -39,7 +39,7 @@ interface ToolbarButtonProps {
  * fit in it. What stays out here is the number each one produces.
  *
  * The scenario is NOT here. It is the question the board answers rather than a
- * control or a stat, so it lives over the canvas — see `ScenarioLog`.
+ * control or a stat, so it lives over the canvas — see `ScenarioPanel`.
  */
 
 /**

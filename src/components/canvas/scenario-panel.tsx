@@ -80,7 +80,7 @@ interface CostRateFieldProps {
   onCostRateChange: (value: number | undefined) => void;
 }
 
-export function ScenarioLog() {
+export function ScenarioPanel() {
   const scenario = useScenario();
   const solution = useSolution();
   const solveInput = useSolveInput();
@@ -260,8 +260,8 @@ function StartOverDialog({ title, onStartOver }: { title: string; onStartOver: (
 }
 
 /**
- * Its own component, not an `<input>` inline in `ScenarioLog`, because
- * `useTextBuffer` is a hook: `ScenarioLog` returns early for no scenario
+ * Its own component, not an `<input>` inline in `ScenarioPanel`, because
+ * `useTextBuffer` is a hook: `ScenarioPanel` returns early for no scenario
  * above this field's JSX, and a hook called after a conditional return
  * breaks React's rule that every render call the same hooks in the same
  * order.
