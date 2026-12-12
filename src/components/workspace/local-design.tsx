@@ -132,7 +132,7 @@ export function LocalDesign({
        */
       if (arrival === "missing") {
         if (wanted === null) {
-          setOpened({ kind: "failed", reason: `This browser's copy has no branch ${branch}.` });
+          setOpened({ kind: "failed", reason: `This repository has no branch ${branch}.` });
           return;
         }
         toast.add({

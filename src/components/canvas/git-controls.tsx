@@ -122,7 +122,7 @@ const refusedBecause = (
   description:
     snapshot.changes.length > 0
       ? "Uncommitted work here would be overwritten. Commit first, then choose a version."
-      : "This copy has commits of its own. Choose which version to keep.",
+      : "This clone has commits of its own. Choose which version to keep.",
   type: "error",
 });
 

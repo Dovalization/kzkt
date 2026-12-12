@@ -625,7 +625,7 @@ export const bindRepository = (
         ...(text === undefined
           ? {}
           : { diverged: { sha: theirs, text, ...(base === undefined ? {} : { base }) } }),
-        failure: `${openedAt} is at ${theirs.slice(0, 7)} on the remote and this copy has work of its own.`,
+        failure: `${openedAt} is at ${theirs.slice(0, 7)} on the remote and this clone has work of its own.`,
       });
       return;
     }

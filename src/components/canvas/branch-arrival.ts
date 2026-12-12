@@ -72,6 +72,6 @@ export const arriveAtBranch = async ({
   }
 
   return {
-    failure: `This copy has uncommitted work on ${await readCurrentBranch(workspaceId, repositoryId)}, so it stayed there. Commit it to open ${openedAt}.`,
+    failure: `This clone has uncommitted work on ${await readCurrentBranch(workspaceId, repositoryId)}, so it stayed there. Commit it to open ${openedAt}.`,
   };
 };

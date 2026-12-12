@@ -56,7 +56,7 @@ const PULL_SAID: Record<RemoteUpdate, Parameters<typeof toast.add>[0]> = {
   updated: { title: "Took the repository's newer version" },
   current: { title: "Already up to date" },
   kept: {
-    title: "Kept this copy's own work",
+    title: "Kept this clone's own work",
     description: "The branch has work of its own. Open a design to choose a version.",
   },
 };
@@ -142,7 +142,7 @@ export function RepositoryDesigns({
           onClick={onPull}
           isPending={isPulling}
           pendingLabel="Pulling…"
-          title="Pull the repository, and take its newer version when this copy has no work of its own."
+          title="Pull the repository, and take its newer version when this clone has no work of its own."
         >
           <RefreshCw aria-hidden data-icon="inline-start" />
           Pull

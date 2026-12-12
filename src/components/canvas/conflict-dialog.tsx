@@ -476,7 +476,7 @@ export function ConflictDialog() {
             ) : (
               <>
                 The repository&rsquo;s <span className="font-mono">{branch}</span> is at{" "}
-                <span className="font-mono">{diverged.sha.slice(0, 7)}</span>, and this copy has
+                <span className="font-mono">{diverged.sha.slice(0, 7)}</span>, and this clone has
                 changes of its own. {origin}
               </>
             )}

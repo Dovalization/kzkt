@@ -50,7 +50,7 @@ export function HistoryPanel() {
 
         {designOn.length === 0 ? (
           <p className="max-w-prose text-sm leading-snug text-muted-foreground">
-            No branch here holds it either — it exists on the remote, and this copy has not fetched
+            No branch here holds it either — it exists on the remote, and this clone has not fetched
             a branch that has it.
           </p>
         ) : (

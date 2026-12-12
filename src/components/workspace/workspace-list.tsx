@@ -363,12 +363,12 @@ export function ForgetRepository({ repository, onForget }: ForgetRepositoryProps
       warning={
         isOnlyCopy
           ? "This browser holds the only copy of some of this. Nothing else has it."
-          : "This removes the local copy only."
+          : "This removes the clone only."
       }
       consequences={
         isOnlyCopy
           ? "Anything not pushed goes with it — there is nothing to restore it from. Publish it or download a bundle first if you want to keep it."
-          : "The repository stays where it is. Opening a design from it makes a fresh copy."
+          : "The repository stays where it is. Opening a design from it makes a new clone."
       }
       {...(isOnlyCopy ? { confirmPhrase: name } : {})}
       confirmLabel="Remove"
