@@ -27,7 +27,7 @@ The direction, in the order it was decided:
 | 028 | Git is the substrate, and a design is a file in the user's repository |
 | 017 | The funnel is visual, and the gate is the moat                        |
 | 041 | One licence, Apache-2.0, for the whole repository                     |
-| 042 | A public board that keeps nothing, with two ways in                   |
+| 047 | A design in this browser has two homes, and neither needs an account  |
 
 The engine and the document:
 
@@ -43,18 +43,23 @@ The engine and the document:
 | 019 | The headline p99 is a maximum over segments                     |
 | 020 | Cost is dimensionless units, never a currency                   |
 
-The board, identity and the rest are 002, 003, 012, 021, 022, 025, 027, 031 and 032.
+The board, identity and the rest are 002, 012, 021, 022, 025, 027, 031, 032 and 048.
 
-**Four decisions were reversed, and both halves of each are kept.** That is the point of
+**Nine decisions were reversed, and both halves of each are kept.** That is the point of
 the record: a superseded ADR is the evidence the question was asked before, and the reason
 the answer changed.
 
-| Reversed                               | Superseded by | What changed                                                        |
-| -------------------------------------- | ------------- | ------------------------------------------------------------------- |
-| 001 a server and an account            | 005           | Phase 1.5 added Postgres. Phase 36 removed it                       |
-| 023 the edit history is session-only   | 024           | It shipped with "revisit if it bites". It bit                       |
-| 029 git in the browser is not worth it | 030           | The sha turned out to be makeable                                   |
-| 016 open everything, split-licensed    | 041           | KZKT stopped being a hosted product, so AGPL had nothing to protect |
+| Reversed                               | Superseded by | What changed                                                                  |
+| -------------------------------------- | ------------- | ----------------------------------------------------------------------------- |
+| 001 a server and an account            | 005           | Phase 1.5 added Postgres. Phase 36 removed it                                 |
+| 023 the edit history is session-only   | 024           | It shipped with "revisit if it bites". It bit                                 |
+| 029 git in the browser is not worth it | 030           | The sha turned out to be makeable                                             |
+| 016 open everything, split-licensed    | 041           | KZKT stopped being a hosted product, so AGPL had nothing to protect           |
+| 003 an account is required             | 047           | Phase 36 removed Postgres, the reason for the account                         |
+| 026 a share link needs no account      | 042           | Nobody built the share link. A public board replaced it                       |
+| 037 the edge default is now fixed      | 039           | "Fixed" marked every end and so marked none. An end is yours or the board's   |
+| 042 a public board that keeps nothing  | 046           | A reload lost the work. A design starts with no account, and the tab keeps it |
+| 046 a design starts with no account    | 047           | A closed tab lost the work. A design in this browser has two homes            |
 
 Two more reversals have no superseded half, because the thing they reversed was never
 written as a record: 002 the square-on camera, and 006 the conditional sizing claim.
@@ -68,67 +73,74 @@ Numbers with gaps are not missing work. A phase that was scoped and then absorbe
 another keeps its number free rather than having it reused, so a citation written at the
 time still resolves.
 
-| #    | Phase                                                                     | Status            | Record                                                                                                             |
-| ---- | ------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------ |
-| 0    | Scaffold                                                                  | closed            | [`00-a-design-with-no-code.md`](./docs/roadmaps/00-a-design-with-no-code.md)                                       |
-| 1    | The thing runs                                                            | closed            | [`01-the-thing-runs.md`](./docs/roadmaps/01-the-thing-runs.md)                                                     |
-| 1.5  | Framework, auth, cloud save                                               | closed            | [`01.5-moving-the-whole-thing.md`](./docs/roadmaps/01.5-moving-the-whole-thing.md)                                 |
-| 2    | Retries, timeouts, and the fixed point                                    | closed            | [`02-retries.md`](./docs/roadmaps/02-retries.md)                                                                   |
-| 3    | Rules and the matcher                                                     | closed            | [`03-rules.md`](./docs/roadmaps/03-rules.md)                                                                       |
-| 3.5  | Design diff and run history                                               | closed            | [`03.5-design-diff-and-run-history.md`](./docs/roadmaps/03.5-design-diff-and-run-history.md)                       |
-| 4    | A scenario becomes a loadable problem                                     | closed 2026-08-05 | [`04-a-scenario-becomes-a-loadable-problem.md`](./docs/roadmaps/04-a-scenario-becomes-a-loadable-problem.md)       |
-| 4.5  | The submission gate, and an exercise set                                  | closed 2026-08-06 | [`04.5-the-submission-gate.md`](./docs/roadmaps/04.5-the-submission-gate.md)                                       |
-| 5    | Fallbacks, breakers, and what it costs                                    | closed 2026-08-06 | [`05-fallbacks.md`](./docs/roadmaps/05-fallbacks.md)                                                               |
-| 6    | Group authoring                                                           | closed 2026-08-06 | [`06-group-authoring.md`](./docs/roadmaps/06-group-authoring.md)                                                   |
-| 7    | Async latency semantics                                                   | closed 2026-08-06 | [`07-async-latency-semantics.md`](./docs/roadmaps/07-async-latency-semantics.md)                                   |
-| 8    | Import from Kubernetes manifests                                          | closed 2026-08-07 | [`08-import-from-kubernetes-manifests.md`](./docs/roadmaps/08-import-from-kubernetes-manifests.md)                 |
-| 9    | Account required, and the end of local-only mode                          | closed 2026-08-07 | [`09-account-required.md`](./docs/roadmaps/09-account-required.md)                                                 |
-| 10   | Import from OpenTelemetry traces                                          | closed 2026-08-07 | [`10-import-from-opentelemetry-traces.md`](./docs/roadmaps/10-import-from-opentelemetry-traces.md)                 |
-| 11   | A richer registry, and the first free rule                                | closed 2026-08-07 | [`11-a-richer-registry.md`](./docs/roadmaps/11-a-richer-registry.md)                                               |
-| 12   | Apply a rule's fix, for the rules that can prove it                       | closed 2026-08-08 | [`12-apply-a-rules-fix.md`](./docs/roadmaps/12-apply-a-rules-fix.md)                                               |
-| 13   | Closed-form capacity fixes, and the one rule that needs to search         | closed 2026-08-08 | [`13-closedform-capacity-fixes.md`](./docs/roadmaps/13-closedform-capacity-fixes.md)                               |
-| 14   | Permissioned designs, and sharing to an account                           | closed 2026-08-10 | [`14-permissioned-designs.md`](./docs/roadmaps/14-permissioned-designs.md)                                         |
-| 15   | Undo becomes an inverse command                                           | closed            | [`15-undo-becomes-an-inverse-command.md`](./docs/roadmaps/15-undo-becomes-an-inverse-command.md)                   |
-| 16   | Document history: persisted, authored, revertible                         | closed            | [`16-document-history.md`](./docs/roadmaps/16-document-history.md)                                                 |
-| 17   | Presence, live cursors, and one editor per node                           | closed            | [`17-presence.md`](./docs/roadmaps/17-presence.md)                                                                 |
-| 18   | Issues and Timeline, in a panel at the bottom                             | closed 2026-08-19 | [`18-issues-and-timeline.md`](./docs/roadmaps/18-issues-and-timeline.md)                                           |
-| 19   | the file format, which is public API                                      | built 2026-08-19  | [`19-the-file-format.md`](./docs/roadmaps/19-the-file-format.md)                                                   |
-| 20   | multiplayer comes out                                                     | closed 2026-08-20 | [`20-multiplayer-comes-out.md`](./docs/roadmaps/20-multiplayer-comes-out.md)                                       |
-| 21   | the document forgets the room                                             | closed 2026-08-20 | [`21-the-document-forgets-the-room.md`](./docs/roadmaps/21-the-document-forgets-the-room.md)                       |
-| 22   | the engine moves into a package of its own                                | closed 2026-08-20 | [`22-the-engine-moves-into-a-package.md`](./docs/roadmaps/22-the-engine-moves-into-a-package.md)                   |
-| 23   | `kzkt check`, and the engine goes out into the world                      | built 2026-08-20  | [`23-kzkt-check.md`](./docs/roadmaps/23-kzkt-check.md)                                                             |
-| 25   | the magic link retires                                                    | closed 2026-08-20 | [`25-the-magic-link-retires.md`](./docs/roadmaps/25-the-magic-link-retires.md)                                     |
-| 26   | a scenario attempt dies with the tab, and needs an account first          | closed 2026-08-20 | [`26-a-scenario-attempt-dies-with-the-tab.md`](./docs/roadmaps/26-a-scenario-attempt-dies-with-the-tab.md)         |
-| 27   | sharing retires, and a design is one person's                             | closed 2026-08-26 | [`27-sharing-retires.md`](./docs/roadmaps/27-sharing-retires.md)                                                   |
-| 29   | the forge identity                                                        | closed 2026-08-20 | [`29-the-forge-identity.md`](./docs/roadmaps/29-the-forge-identity.md)                                             |
-| 29.5 | a second Git provider, and the flow that connects it                      | closed 2026-08-20 | [`29.5-a-second-git-provider.md`](./docs/roadmaps/29.5-a-second-git-provider.md)                                   |
-| 30   | the provider port, and a repo you can read                                | closed 2026-08-20 | [`30-the-provider-port.md`](./docs/roadmaps/30-the-provider-port.md)                                               |
-| 31   | the draft repo, and a design that commits itself                          | closed 2026-08-20 | [`31-the-draft-repo.md`](./docs/roadmaps/31-the-draft-repo.md)                                                     |
-| 31.5 | one file, and a design that is one                                        | closed 2026-08-23 | [`31.5-one-file.md`](./docs/roadmaps/31.5-one-file.md)                                                             |
-| 32   | the working tree: git in the browser                                      | closed 2026-08-25 | [`32-the-working-tree.md`](./docs/roadmaps/32-the-working-tree.md)                                                 |
-| 33   | the workspace: several repos, and push                                    | closed 2026-08-26 | [`33-the-workspace.md`](./docs/roadmaps/33-the-workspace.md)                                                       |
-| 34   | out of Postgres                                                           | closed 2026-08-30 | [`34-out-of-postgres.md`](./docs/roadmaps/34-out-of-postgres.md)                                                   |
-| 35   | designs leave the table                                                   | closed 2026-08-26 | [`35-designs-leave-the-table.md`](./docs/roadmaps/35-designs-leave-the-table.md)                                   |
-| 36   | Postgres goes, and the container with it                                  | closed 2026-08-26 | [`36-postgres-goes.md`](./docs/roadmaps/36-postgres-goes.md)                                                       |
-| 37   | the git surfaces, and the one that is missing                             | closed            | [`37-the-git-surfaces.md`](./docs/roadmaps/37-the-git-surfaces.md)                                                 |
-| 38   | one address for a design                                                  | closed 2026-08-26 | [`38-one-address-for-a-design.md`](./docs/roadmaps/38-one-address-for-a-design.md)                                 |
-| 38.5 | one panel for git, and a status bar that only reports                     | closed 2026-08-27 | [`38.5-one-panel-for-git.md`](./docs/roadmaps/38.5-one-panel-for-git.md)                                           |
-| 39   | a conflict is two designs you can run                                     | built 2026-08-27  | [`39-a-conflict-is-two-designs-you-can-run.md`](./docs/roadmaps/39-a-conflict-is-two-designs-you-can-run.md)       |
-| 39.5 | git is real                                                               | closed 2026-08-27 | [`39.5-git-is-real.md`](./docs/roadmaps/39.5-git-is-real.md)                                                       |
-| 40   | propose from the canvas, and the gate says what changed                   | closed            | [`40-propose-from-the-canvas.md`](./docs/roadmaps/40-propose-from-the-canvas.md)                                   |
-| 43   | the provider port grows its second adapter                                | closed            | [`43-the-provider-port-grows-a-second-adapter.md`](./docs/roadmaps/43-the-provider-port-grows-a-second-adapter.md) |
-| 44   | the board reads at every distance, and a chip that did not earn its place | closed 2026-08-30 | [`44-the-board-reads-at-every-distance.md`](./docs/roadmaps/44-the-board-reads-at-every-distance.md)               |
-| 45   | an edge you can aim, and three rules that had to go                       | closed 2026-08-30 | [`45-an-edge-you-can-aim.md`](./docs/roadmaps/45-an-edge-you-can-aim.md)                                           |
-| 46   | the three numbers the sizing claim was sequenced behind                   | closed 2026-08-31 | [`46-the-three-numbers-the-sizing-claim.md`](./docs/roadmaps/46-the-three-numbers-the-sizing-claim.md)             |
-| 47   | a palette you summon, and a component's summary                           | closed 2026-09-04 | [`47-a-palette-you-summon.md`](./docs/roadmaps/47-a-palette-you-summon.md)                                         |
-| 48   | one extent, and the repairs that follow                                   | closed 2026-09-07 | [`48-one-extent.md`](./docs/roadmaps/48-one-extent.md)                                                             |
-| 51   | an edge that stays where you put it                                       | closed 2026-09-08 | [`51-an-edge-that-stays-where-you-put-it.md`](./docs/roadmaps/51-an-edge-that-stays-where-you-put-it.md)           |
-| 49   | a card you cannot drop on another                                         | closed 2026-09-08 | [`49-a-card-you-cannot-drop-on-another.md`](./docs/roadmaps/49-a-card-you-cannot-drop-on-another.md)               |
-| 50   | the face                                                                  | closed 2026-09-09 | [`50-the-face.md`](./docs/roadmaps/50-the-face.md)                                                                 |
-| 52   | yours or the board's                                                      | closed 2026-09-10 | [`52-yours-or-the-boards.md`](./docs/roadmaps/52-yours-or-the-boards.md)                                           |
-| 53   | nothing is lost                                                           | closed 2026-09-15 | [`53-nothing-is-lost.md`](./docs/roadmaps/53-nothing-is-lost.md)                                                   |
-| 54   | the numbers say what they mean                                            | closed 2026-09-15 | [`54-the-numbers-say-what-they-mean.md`](./docs/roadmaps/54-the-numbers-say-what-they-mean.md)                     |
-| 57   | the operator's first picture                                              | closed 2026-12-06 | [`57-the-operators-first-picture.md`](./docs/roadmaps/57-the-operators-first-picture.md)                           |
+| #    | Phase                                                                     | Status            | Record                                                                                                                       |
+| ---- | ------------------------------------------------------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 0    | Scaffold                                                                  | closed            | [`00-a-design-with-no-code.md`](./docs/roadmaps/00-a-design-with-no-code.md)                                                 |
+| 1    | The thing runs                                                            | closed            | [`01-the-thing-runs.md`](./docs/roadmaps/01-the-thing-runs.md)                                                               |
+| 1.5  | Framework, auth, cloud save                                               | closed            | [`01.5-moving-the-whole-thing.md`](./docs/roadmaps/01.5-moving-the-whole-thing.md)                                           |
+| 2    | Retries, timeouts, and the fixed point                                    | closed            | [`02-retries.md`](./docs/roadmaps/02-retries.md)                                                                             |
+| 3    | Rules and the matcher                                                     | closed            | [`03-rules.md`](./docs/roadmaps/03-rules.md)                                                                                 |
+| 3.5  | Design diff and run history                                               | closed            | [`03.5-design-diff-and-run-history.md`](./docs/roadmaps/03.5-design-diff-and-run-history.md)                                 |
+| 4    | A scenario becomes a loadable problem                                     | closed 2026-08-05 | [`04-a-scenario-becomes-a-loadable-problem.md`](./docs/roadmaps/04-a-scenario-becomes-a-loadable-problem.md)                 |
+| 4.5  | The submission gate, and an exercise set                                  | closed 2026-08-06 | [`04.5-the-submission-gate.md`](./docs/roadmaps/04.5-the-submission-gate.md)                                                 |
+| 5    | Fallbacks, breakers, and what it costs                                    | closed 2026-08-06 | [`05-fallbacks.md`](./docs/roadmaps/05-fallbacks.md)                                                                         |
+| 6    | Group authoring                                                           | closed 2026-08-06 | [`06-group-authoring.md`](./docs/roadmaps/06-group-authoring.md)                                                             |
+| 7    | Async latency semantics                                                   | closed 2026-08-06 | [`07-async-latency-semantics.md`](./docs/roadmaps/07-async-latency-semantics.md)                                             |
+| 8    | Import from Kubernetes manifests                                          | closed 2026-08-07 | [`08-import-from-kubernetes-manifests.md`](./docs/roadmaps/08-import-from-kubernetes-manifests.md)                           |
+| 9    | Account required, and the end of local-only mode                          | closed 2026-08-07 | [`09-account-required.md`](./docs/roadmaps/09-account-required.md)                                                           |
+| 10   | Import from OpenTelemetry traces                                          | closed 2026-08-07 | [`10-import-from-opentelemetry-traces.md`](./docs/roadmaps/10-import-from-opentelemetry-traces.md)                           |
+| 11   | A richer registry, and the first free rule                                | closed 2026-08-07 | [`11-a-richer-registry.md`](./docs/roadmaps/11-a-richer-registry.md)                                                         |
+| 12   | Apply a rule's fix, for the rules that can prove it                       | closed 2026-08-08 | [`12-apply-a-rules-fix.md`](./docs/roadmaps/12-apply-a-rules-fix.md)                                                         |
+| 13   | Closed-form capacity fixes, and the one rule that needs to search         | closed 2026-08-08 | [`13-closedform-capacity-fixes.md`](./docs/roadmaps/13-closedform-capacity-fixes.md)                                         |
+| 14   | Permissioned designs, and sharing to an account                           | closed 2026-08-10 | [`14-permissioned-designs.md`](./docs/roadmaps/14-permissioned-designs.md)                                                   |
+| 15   | Undo becomes an inverse command                                           | closed            | [`15-undo-becomes-an-inverse-command.md`](./docs/roadmaps/15-undo-becomes-an-inverse-command.md)                             |
+| 16   | Document history: persisted, authored, revertible                         | closed            | [`16-document-history.md`](./docs/roadmaps/16-document-history.md)                                                           |
+| 17   | Presence, live cursors, and one editor per node                           | closed            | [`17-presence.md`](./docs/roadmaps/17-presence.md)                                                                           |
+| 18   | Issues and Timeline, in a panel at the bottom                             | closed 2026-08-19 | [`18-issues-and-timeline.md`](./docs/roadmaps/18-issues-and-timeline.md)                                                     |
+| 19   | the file format, which is public API                                      | built 2026-08-19  | [`19-the-file-format.md`](./docs/roadmaps/19-the-file-format.md)                                                             |
+| 20   | multiplayer comes out                                                     | closed 2026-08-20 | [`20-multiplayer-comes-out.md`](./docs/roadmaps/20-multiplayer-comes-out.md)                                                 |
+| 21   | the document forgets the room                                             | closed 2026-08-20 | [`21-the-document-forgets-the-room.md`](./docs/roadmaps/21-the-document-forgets-the-room.md)                                 |
+| 22   | the engine moves into a package of its own                                | closed 2026-08-20 | [`22-the-engine-moves-into-a-package.md`](./docs/roadmaps/22-the-engine-moves-into-a-package.md)                             |
+| 23   | `kzkt check`, and the engine goes out into the world                      | built 2026-08-20  | [`23-kzkt-check.md`](./docs/roadmaps/23-kzkt-check.md)                                                                       |
+| 25   | the magic link retires                                                    | closed 2026-08-20 | [`25-the-magic-link-retires.md`](./docs/roadmaps/25-the-magic-link-retires.md)                                               |
+| 26   | a scenario attempt dies with the tab, and needs an account first          | closed 2026-08-20 | [`26-a-scenario-attempt-dies-with-the-tab.md`](./docs/roadmaps/26-a-scenario-attempt-dies-with-the-tab.md)                   |
+| 27   | sharing retires, and a design is one person's                             | closed 2026-08-26 | [`27-sharing-retires.md`](./docs/roadmaps/27-sharing-retires.md)                                                             |
+| 29   | the forge identity                                                        | closed 2026-08-20 | [`29-the-forge-identity.md`](./docs/roadmaps/29-the-forge-identity.md)                                                       |
+| 29.5 | a second Git provider, and the flow that connects it                      | closed 2026-08-20 | [`29.5-a-second-git-provider.md`](./docs/roadmaps/29.5-a-second-git-provider.md)                                             |
+| 30   | the provider port, and a repo you can read                                | closed 2026-08-20 | [`30-the-provider-port.md`](./docs/roadmaps/30-the-provider-port.md)                                                         |
+| 31   | the draft repo, and a design that commits itself                          | closed 2026-08-20 | [`31-the-draft-repo.md`](./docs/roadmaps/31-the-draft-repo.md)                                                               |
+| 31.5 | one file, and a design that is one                                        | closed 2026-08-23 | [`31.5-one-file.md`](./docs/roadmaps/31.5-one-file.md)                                                                       |
+| 32   | the working tree: git in the browser                                      | closed 2026-08-25 | [`32-the-working-tree.md`](./docs/roadmaps/32-the-working-tree.md)                                                           |
+| 33   | the workspace: several repos, and push                                    | closed 2026-08-26 | [`33-the-workspace.md`](./docs/roadmaps/33-the-workspace.md)                                                                 |
+| 34   | out of Postgres                                                           | closed 2026-08-30 | [`34-out-of-postgres.md`](./docs/roadmaps/34-out-of-postgres.md)                                                             |
+| 35   | designs leave the table                                                   | closed 2026-08-26 | [`35-designs-leave-the-table.md`](./docs/roadmaps/35-designs-leave-the-table.md)                                             |
+| 36   | Postgres goes, and the container with it                                  | closed 2026-08-26 | [`36-postgres-goes.md`](./docs/roadmaps/36-postgres-goes.md)                                                                 |
+| 37   | the git surfaces, and the one that is missing                             | closed            | [`37-the-git-surfaces.md`](./docs/roadmaps/37-the-git-surfaces.md)                                                           |
+| 38   | one address for a design                                                  | closed 2026-08-26 | [`38-one-address-for-a-design.md`](./docs/roadmaps/38-one-address-for-a-design.md)                                           |
+| 38.5 | one panel for git, and a status bar that only reports                     | closed 2026-08-27 | [`38.5-one-panel-for-git.md`](./docs/roadmaps/38.5-one-panel-for-git.md)                                                     |
+| 39   | a conflict is two designs you can run                                     | built 2026-08-27  | [`39-a-conflict-is-two-designs-you-can-run.md`](./docs/roadmaps/39-a-conflict-is-two-designs-you-can-run.md)                 |
+| 39.5 | git is real                                                               | closed 2026-08-27 | [`39.5-git-is-real.md`](./docs/roadmaps/39.5-git-is-real.md)                                                                 |
+| 40   | propose from the canvas, and the gate says what changed                   | closed            | [`40-propose-from-the-canvas.md`](./docs/roadmaps/40-propose-from-the-canvas.md)                                             |
+| 43   | the provider port grows its second adapter                                | closed            | [`43-the-provider-port-grows-a-second-adapter.md`](./docs/roadmaps/43-the-provider-port-grows-a-second-adapter.md)           |
+| 44   | the board reads at every distance, and a chip that did not earn its place | closed 2026-08-30 | [`44-the-board-reads-at-every-distance.md`](./docs/roadmaps/44-the-board-reads-at-every-distance.md)                         |
+| 45   | an edge you can aim, and three rules that had to go                       | closed 2026-08-30 | [`45-an-edge-you-can-aim.md`](./docs/roadmaps/45-an-edge-you-can-aim.md)                                                     |
+| 46   | the three numbers the sizing claim was sequenced behind                   | closed 2026-08-31 | [`46-the-three-numbers-the-sizing-claim.md`](./docs/roadmaps/46-the-three-numbers-the-sizing-claim.md)                       |
+| 47   | a palette you summon, and a component's summary                           | closed 2026-09-04 | [`47-a-palette-you-summon.md`](./docs/roadmaps/47-a-palette-you-summon.md)                                                   |
+| 48   | one extent, and the repairs that follow                                   | closed 2026-09-07 | [`48-one-extent.md`](./docs/roadmaps/48-one-extent.md)                                                                       |
+| 51   | an edge that stays where you put it                                       | closed 2026-09-08 | [`51-an-edge-that-stays-where-you-put-it.md`](./docs/roadmaps/51-an-edge-that-stays-where-you-put-it.md)                     |
+| 49   | a card you cannot drop on another                                         | closed 2026-09-08 | [`49-a-card-you-cannot-drop-on-another.md`](./docs/roadmaps/49-a-card-you-cannot-drop-on-another.md)                         |
+| 50   | the face                                                                  | closed 2026-09-09 | [`50-the-face.md`](./docs/roadmaps/50-the-face.md)                                                                           |
+| 52   | yours or the board's                                                      | closed 2026-09-10 | [`52-yours-or-the-boards.md`](./docs/roadmaps/52-yours-or-the-boards.md)                                                     |
+| 53   | nothing is lost                                                           | closed 2026-09-15 | [`53-nothing-is-lost.md`](./docs/roadmaps/53-nothing-is-lost.md)                                                             |
+| 54   | the numbers say what they mean                                            | closed 2026-09-15 | [`54-the-numbers-say-what-they-mean.md`](./docs/roadmaps/54-the-numbers-say-what-they-mean.md)                               |
+| 57   | the operator's first picture                                              | closed 2026-12-06 | [`57-the-operators-first-picture.md`](./docs/roadmaps/57-the-operators-first-picture.md)                                     |
+| 57.5 | a figure you can check                                                    | closed 2026-12-06 | [`57.5-a-figure-you-can-check.md`](./docs/roadmaps/57.5-a-figure-you-can-check.md)                                           |
+| 56.5 | checks that need no real system                                           | closed 2026-12-08 | [`56.5-checks-that-need-no-real-system.md`](./docs/roadmaps/56.5-checks-that-need-no-real-system.md)                         |
+| 59   | the first hour                                                            | built 2026-12-08  | [`59-the-first-hour.md`](./docs/roadmaps/59-the-first-hour.md)                                                               |
+| 56   | components behave like the product they name                              | closed 2026-12-09 | [`56-components-behave-like-the-product-they-name.md`](./docs/roadmaps/56-components-behave-like-the-product-they-name.md)   |
+| 70   | a design starts with no account                                           | closed 2026-12-10 | [`70-a-design-starts-with-no-account.md`](./docs/roadmaps/70-a-design-starts-with-no-account.md)                             |
+| 71   | scenarios, starters and import with no account                            | built 2026-12-10  | [`71-scenarios-starters-and-import-with-no-account.md`](./docs/roadmaps/71-scenarios-starters-and-import-with-no-account.md) |
+| 72   | one dialog for a design's name and home                                   | built 2026-12-12  | [`72-one-dialog-for-a-designs-name-and-home.md`](./docs/roadmaps/72-one-dialog-for-a-designs-name-and-home.md)               |
 
 **48, 51, 49, 50 are one arc and ran in that order**, which is why the numbers are out of
 sequence in the table above: the rows are in the order the phases were BUILT, and the phase
@@ -601,7 +613,7 @@ are not mistaken for oversights.
   corrected, and it gained the caveat it always owed.
 
   **Parity is unchanged for three independent reasons**, any one sufficient: the corpus
-  holds no unsharded datastore, `createDefaultWorkload` declares a single read segment, and
+  holds no unsharded datastore, `buildDefaultWorkload` declares a single read segment, and
   every case runs its store at one replica. Recorded in the parity header.
 
   **The first version was wrong and a property test caught it.** Charging writes on sharded
