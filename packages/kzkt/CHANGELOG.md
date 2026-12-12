@@ -96,6 +96,10 @@ A program that imports `kzkt/scenario/*` reads these names. No grade changes.
   not `submittedAt`, so data with the old key does not parse.
 - **A verdict counts.** `toVerdict` is `buildVerdict`, and `AttemptVerdict` is `SubmissionVerdict`.
   Its `ordinal`, `met` and `gradable` are `submissionNumber`, `metCount` and `gradableCount`.
+- **An objective on `errorRate` or `availability` is a share, not a percent.** Its unit is `share`,
+  and a threshold of 99.9 is now 0.999. The `value` of a reading for these two metrics is a share
+  too, as the solver reports them. `Unit` has the new member `share`. A value in `percent` for
+  these metrics does not parse.
 
 ### Renamed in the design modules
 

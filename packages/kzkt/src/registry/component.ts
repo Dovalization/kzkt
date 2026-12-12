@@ -124,7 +124,7 @@ export const Param = z.discriminatedUnion("kind", [
      * nothing should not be declarable. It stays in the shared `Unit` enum
      * because `Derivation.terms` uses it, where a bare number does want naming.
      */
-    unit: Unit.exclude(["count"]).optional(),
+    unit: Unit.exclude(["count", "share"]).optional(),
     min: z.number(),
     max: z.number(),
     step: z.number().optional(),

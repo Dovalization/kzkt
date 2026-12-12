@@ -5,16 +5,16 @@ import { z } from "zod";
 
 /**
  * The unit each metric has to be written in, which is what makes `objective.ts`
- * total: it converts fractions to percent, and that is only right if those two
- * cannot arrive spelled any other way. `errorRate: 0.01, unit: count` is the
- * failure — it parses, reads as one percent, and grades against a threshold a
+ * total: the solver reports `availability` and `errorRate` as shares, fractions
+ * of one, and a threshold is only comparable if it is a share too. `errorRate: 1,
+ * unit: percent` is the failure — it parses, and grades against a threshold a
  * hundred times too large.
  */
 const OBJECTIVE_UNIT = {
   latencyP95Ms: "ms",
   latencyP99Ms: "ms",
-  availability: "percent",
-  errorRate: "percent",
+  availability: "share",
+  errorRate: "share",
   costUsdPerMonth: "usd-per-month",
 } as const satisfies Record<string, Unit>;
 

@@ -190,8 +190,8 @@ objectives:
     unit: ms
   - metric: errorRate
     comparison: "<="
-    threshold: 0.5
-    unit: percent
+    threshold: 0.005
+    unit: share
   - metric: costUsdPerMonth
     comparison: "<="
     threshold: 2000

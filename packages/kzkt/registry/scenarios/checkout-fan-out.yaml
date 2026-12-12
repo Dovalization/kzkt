@@ -204,5 +204,5 @@ objectives:
     unit: ms
   - metric: errorRate
     comparison: "<="
-    threshold: 0.1
-    unit: percent
+    threshold: 0.001
+    unit: share

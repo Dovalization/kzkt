@@ -19,9 +19,8 @@ export type ObjectiveReading =
   | { objective: Objective; status: "not-modelled" };
 
 /**
- * The solver reports `errorRate` and `availability` as fractions of one and an
- * SLO writes them as percent, so this is where the factor of a hundred lives.
- * Skipping it reads `0.02 <= 1` and passes a two percent failure rate.
+ * The solver reports `errorRate` and `availability` as shares, and an objective
+ * writes them as shares, so the two compare with no factor between them.
  *
  * `usdPerCostUnit` is the one place a currency enters this file, and it enters as an
  * argument rather than a field on `system` — `solve()` never computes a
@@ -41,9 +40,9 @@ const getMetricValue = (
     case "latencyP99Ms":
       return system.p99;
     case "errorRate":
-      return system.errorRate * 100;
+      return system.errorRate;
     case "availability":
-      return system.availability * 100;
+      return system.availability;
     case "costUsdPerMonth":
       return usdPerCostUnit === undefined ? undefined : system.costUnits * usdPerCostUnit;
   }

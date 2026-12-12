@@ -12,9 +12,8 @@ import type { SolveResult } from "kzkt/simulation/output";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
- * The risk is a factor of a hundred: `solve()` reports rates as fractions and
- * an SLO writes them as percent, so every case touching `errorRate` or
- * `availability` is really a test of that conversion.
+ * `solve()` reports rates as shares and an objective writes them as shares, so
+ * a case that touches `errorRate` or `availability` compares them as they are.
  */
 const system = (overrides: Partial<SolveResult["system"]> = {}): SolveResult["system"] => ({
   totalRps: 2000,
@@ -64,39 +63,38 @@ describe("grading one objective", () => {
     ).toBe("fail");
   });
 
-  it("reads an error budget as percent, not as the fraction the solver reports", () => {
+  it("reads an error budget as a share, as the solver reports it", () => {
     const state = system({ errorRate: 0.004 });
     const budget = Objective.parse({
       metric: "errorRate",
       comparison: "<=",
-      threshold: 1,
-      unit: "percent",
+      threshold: 0.01,
+      unit: "share",
     });
 
     expect(gradeObjective(budget, state)).toEqual({
       objective: budget,
       status: "pass",
-      value: 0.4,
+      value: 0.004,
     });
 
-    // 2% against a 1% budget. Ungraded, `0.02 <= 1` would have passed.
     const failing = gradeObjective(budget, system({ errorRate: 0.02 }));
-    expect(failing).toEqual({ objective: budget, status: "fail", value: 2 });
+    expect(failing).toEqual({ objective: budget, status: "fail", value: 0.02 });
   });
 
-  it("reads availability as percent too, and honours `>=`", () => {
+  it("reads availability as a share too, and honours `>=`", () => {
     const target = Objective.parse({
       metric: "availability",
       comparison: ">=",
-      threshold: 99.9,
-      unit: "percent",
+      threshold: 0.999,
+      unit: "share",
     });
 
     expect(gradeObjective(target, system({ availability: 0.9995 })).status).toBe("pass");
     expect(gradeObjective(target, system({ availability: 0.996 }))).toEqual({
       objective: target,
       status: "fail",
-      value: 99.6,
+      value: 0.996,
     });
   });
 
@@ -143,8 +141,8 @@ describe("grading one objective", () => {
         Objective.parse({
           metric: "availability",
           comparison: ">=",
-          threshold: 99.9,
-          unit: "percent",
+          threshold: 0.999,
+          unit: "share",
         }),
         state,
       ).status,
@@ -156,7 +154,7 @@ describe("grading a scenario's whole list", () => {
   it("keeps the declared order, so a reading does not reshuffle between solves", () => {
     const objectives = [
       Objective.parse({ metric: "latencyP99Ms", comparison: "<=", threshold: 200, unit: "ms" }),
-      Objective.parse({ metric: "errorRate", comparison: "<=", threshold: 1, unit: "percent" }),
+      Objective.parse({ metric: "errorRate", comparison: "<=", threshold: 0.01, unit: "share" }),
     ];
 
     expect(
@@ -175,8 +173,20 @@ describe("the unit a metric has to be written in", () => {
     });
 
     expect(parsed.success).toBe(false);
-    expect(parsed.error?.issues[0]?.message).toContain("percent");
+    expect(parsed.error?.issues[0]?.message).toContain("share");
     expect(parsed.error?.issues[0]?.path).toEqual(["unit"]);
+  });
+
+  it("refuses an error rate written as a percent", () => {
+    const parsed = Objective.safeParse({
+      metric: "errorRate",
+      comparison: "<=",
+      threshold: 1,
+      unit: "percent",
+    });
+
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues[0]?.message).toContain("share");
   });
 
   it("refuses a latency budget that is not in milliseconds", () => {
@@ -200,15 +210,15 @@ describe("the unit a metric has to be written in", () => {
         .success,
     ).toBe(true);
     expect(
-      Objective.safeParse({ metric: "errorRate", comparison: "<=", threshold: 1, unit: "percent" })
+      Objective.safeParse({ metric: "errorRate", comparison: "<=", threshold: 0.01, unit: "share" })
         .success,
     ).toBe(true);
     expect(
       Objective.safeParse({
         metric: "availability",
         comparison: ">=",
-        threshold: 99.9,
-        unit: "percent",
+        threshold: 0.999,
+        unit: "share",
       }).success,
     ).toBe(true);
   });
@@ -247,7 +257,7 @@ describe("a design that carries none of its traffic", () => {
 
   const objectives: Objective[] = [
     { metric: "latencyP99Ms", comparison: "<=", threshold: 200, unit: "ms" },
-    { metric: "errorRate", comparison: "<=", threshold: 1, unit: "percent" },
+    { metric: "errorRate", comparison: "<=", threshold: 0.01, unit: "share" },
   ];
 
   // What a lone client actually solves to, which is the whole problem.

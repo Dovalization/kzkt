@@ -9,7 +9,7 @@ import { DifficultyBadge } from "@/components/scenarios/difficulty-badge";
 import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
 import { SEVERITY_COLOUR, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
-import { formatLatency } from "@/shared/lib/format";
+import { formatErrorRate, formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import { useAttempts } from "./attempt-provider";
@@ -65,7 +65,7 @@ const formatSloValue = (metric: Objective["metric"], value: number): string => {
       return formatLatency(value);
     case "availability":
     case "errorRate":
-      return `${value < 10 ? value.toFixed(1) : Math.round(value).toString()}%`;
+      return formatErrorRate(value);
     case "costUsdPerMonth":
       return `$${Math.round(value).toString()}`;
   }
