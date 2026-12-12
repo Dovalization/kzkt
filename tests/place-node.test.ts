@@ -25,7 +25,7 @@ const componentNamed = (id: string): ComponentDefinition => {
   return component;
 };
 
-const pulledFrom: PlacementSource = { node: "client", port: "calls", side: "right" };
+const pulledFrom: PlacementSource = { nodeId: "client", port: "calls", side: "right" };
 
 /** The source sits at the origin; every placement below is measured from it. */
 const SOURCE_AT = { x: 0, y: 0 };
@@ -151,7 +151,7 @@ describe("placing a carried component", () => {
  */
 describe("placing for an end lifted off an edge", () => {
   const repointing = (end: "from" | "to"): PlacementSource => ({
-    node: "client",
+    nodeId: "client",
     port: "calls",
     side: "right",
     repoints: { edgeId: "existing", end },

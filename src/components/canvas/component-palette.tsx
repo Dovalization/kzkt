@@ -276,7 +276,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
   const askingEnd = ((): PlacementSource | undefined => {
     if (pulledEdge)
       return {
-        node: pulledEdge.fromNodeId,
+        nodeId: pulledEdge.fromNodeId,
         // Spread rather than assigned, because `exactOptionalPropertyTypes` distinguishes
         // "no port" from "the port undefined" — and a datastore's pull genuinely has none.
         ...(pulledEdge.fromPortName === undefined ? {} : { port: pulledEdge.fromPortName }),
@@ -289,7 +289,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
     if (!anchored) return undefined;
 
     return {
-      node: heldEnd.pinnedEndNodeId,
+      nodeId: heldEnd.pinnedEndNodeId,
       ...(anchored.port ? { port: anchored.port } : {}),
       side: heldEnd.pinnedEndSide,
       repoints: { edgeId: heldEnd.edgeId, end: heldEnd.end },
@@ -324,7 +324,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
   const asksWhatFollows = askingEnd && askingEnd.repoints?.end !== "from";
   const source =
     asksWhatFollows && askingEnd
-      ? sourceComponent(askingEnd.node, designStore.getState().design)
+      ? sourceComponent(askingEnd.nodeId, designStore.getState().design)
       : undefined;
   const accepts = source?.component.ports.out?.find(
     (port) => port.key === askingEnd?.port,

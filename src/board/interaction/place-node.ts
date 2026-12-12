@@ -119,7 +119,7 @@ export function planPlaceNode({
             op: "addEdge" as const,
             edge: {
               id: edgeId,
-              from: { node: from.node, ...(from.port ? { port: from.port } : {}) },
+              from: { node: from.nodeId, ...(from.port ? { port: from.port } : {}) },
               to: { node: nodeId, ...(inbound ? { port: inbound } : {}) },
               mode: getNewEdgeMode(source, component),
               fanout: 1,

@@ -333,7 +333,7 @@ const aimingState = (
             ),
           }
         : gesture.kind === "node" && gesture.from
-          ? { node: gesture.from.node, side: gesture.from.side, toWorld: gesture.at }
+          ? { node: gesture.from.nodeId, side: gesture.from.side, toWorld: gesture.at }
           : undefined;
   if (!from?.toWorld) return { pending: undefined, provisional: undefined, phantom: undefined };
 
@@ -573,7 +573,7 @@ export function Board() {
       const split = onto ? getEdge(document, onto) : undefined;
       const label = split ? `inserted ${component.name}` : `added ${component.name}`;
       const positions = resolvePositions(document);
-      const sourceNode = from ? getNode(document, from.node) : undefined;
+      const sourceNode = from ? getNode(document, from.nodeId) : undefined;
       const source = sourceNode ? components.get(sourceNode.component) : undefined;
 
       designStore.getState().dispatch(
@@ -603,7 +603,7 @@ export function Board() {
                   at,
                   from,
                   source,
-                  sourcePoint: from ? positions.get(from.node) : undefined,
+                  sourcePoint: from ? positions.get(from.nodeId) : undefined,
                 }),
         },
         label,

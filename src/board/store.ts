@@ -33,7 +33,7 @@ import type { EdgeSide } from "kzkt/design/design";
  * where the node ended up and quietly overrule the one that was pulled from.
  */
 export interface PlacementSource {
-  node: string;
+  nodeId: string;
   /**
    * The port the edge leaves by, when the end that stayed put names one.
    *

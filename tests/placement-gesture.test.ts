@@ -361,7 +361,7 @@ describe("dismissing the palette", () => {
       kind: "node",
       component: "storage.sql",
       at: { x: 0, y: 0 },
-      from: { node: "api", port: "calls", side: "right" },
+      from: { nodeId: "api", port: "calls", side: "right" },
     });
     store.getState().setPaletteOpen(false);
 
