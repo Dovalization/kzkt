@@ -72,7 +72,8 @@ domain terms. Where a word is in both, it gives a link to the glossary row.
 New text is in Simplified Technical English (ASD-STE100), with the project terms of `STE-TERMS.md`,
 en-GB spelling. `pnpm check:ste` reports 0.
 
-**The one exception is the case study**, a file that does not exist yet. Its value is the argument,
-and STE removes the clauses that carry an argument. It keeps en-GB spelling, the names of the
-glossary and the accuracy rule: each figure comes from `MODEL.md` or a test. When a commit adds the file,
-the STE check excludes it by name, and no other file.
+**Two files are the exception: the case study, and the article on how the project was built.**
+Neither file exists yet. The value of each is the argument, and STE removes the clauses that carry an
+argument. Each keeps en-GB spelling, the names of the glossary and the accuracy rule: each figure comes
+from `MODEL.md` or a test. The STE check excludes the two files by name, and no other file. A test in
+`scripts/check-ste-terms.test.ts` holds the list.

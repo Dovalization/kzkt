@@ -1,7 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { checkSte, isInDefaultScope, parseForbiddenSynonyms } from "./check-ste-terms";
+import {
+  checkSte,
+  isInDefaultScope,
+  parseForbiddenSynonyms,
+  plainEnglishFiles,
+} from "./check-ste-terms";
 
 const termsWithForbiddenTable = [
   "| Term | Meaning |",
@@ -180,5 +185,20 @@ describe("the default scope", () => {
     "src/app/page.tsx",
   ])("leaves out %s", (trackedPath) => {
     expect(isInDefaultScope(trackedPath)).toBe(false);
+  });
+
+  it("leaves out the case study and the article on how it was built, by name", () => {
+    expect(plainEnglishFiles).toEqual(["docs/case-study.md", "docs/how-it-was-built.md"]);
+    expect(plainEnglishFiles.filter(isInDefaultScope)).toEqual([]);
+  });
+
+  it("leaves out no other markdown file, so a neighbour of the two is still checked", () => {
+    const neighbours = [
+      "docs/case-study-notes.md",
+      "docs/how-it-was-built-2.md",
+      "docs/reference/case-study.md",
+    ];
+
+    expect(neighbours.filter(isInDefaultScope)).toEqual(neighbours);
   });
 });

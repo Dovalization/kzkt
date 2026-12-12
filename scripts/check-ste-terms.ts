@@ -23,6 +23,7 @@ export interface ForbiddenSynonym {
 
 const headingWordCap = 10;
 const recordFolders = ["docs/adr/", "docs/roadmaps/", "docs/evidence/"];
+export const plainEnglishFiles = ["docs/case-study.md", "docs/how-it-was-built.md"];
 const latinAbbreviations = /\b(e\.g\.|i\.e\.|etc\.|cf\.|viz\.|et al\.)/giu;
 
 function tableCells(row: string): string[] {
@@ -133,10 +134,15 @@ export function checkSte(
   });
 }
 
-/** The records keep the words they were written with, so the default scope leaves them out. */
+/**
+ * The records keep the words they were written with, so the default scope leaves them out.
+ * The two files in `plainEnglishFiles` are plain English, because their value is an argument (DOCS.md §7).
+ */
 export function isInDefaultScope(trackedPath: string): boolean {
   return (
-    trackedPath.endsWith(".md") && !recordFolders.some((folder) => trackedPath.startsWith(folder))
+    trackedPath.endsWith(".md") &&
+    !recordFolders.some((folder) => trackedPath.startsWith(folder)) &&
+    !plainEnglishFiles.includes(trackedPath)
   );
 }
 
