@@ -169,5 +169,5 @@ baseline:
       tier: vendor-claim
       note: >-
         The same single thread, because it is the same engine — it moves with
-        `cache.redis` for the reason `queueDepth` and `concurrency` do,
+        `cache.redis` for the reason its queue depth and its concurrency do,
         differing in archetype rather than in how a command is executed.

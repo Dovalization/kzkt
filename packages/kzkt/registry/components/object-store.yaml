@@ -131,8 +131,8 @@ baseline:
         for a standard storage class, and this sits at the fast end of it with a
         tail that is real — an object store's p99 is far from its median.
 
-        A LARGE object is bandwidth rather than latency, which this model does
-        not carry at all: `serviceTimeMs` is one figure per component and a
+        A LARGE object is bandwidth rather than latency, which this model does not
+        carry at all: the service time is one figure per component and a
         gigabyte is not a slower millisecond. Size is the first thing to replace
         this number over.
     concurrency:
@@ -141,7 +141,7 @@ baseline:
         A managed service behind one address rather than a process with a
         connection table, so no vendor default applies and the honest model is
         that concurrency never binds — the published ceiling is a REQUEST RATE,
-        which `rpsPerReplica` already states. Large enough to stay out of the
+        which the capacity per replica already states. Large enough to stay out of the
         way, and deliberately not a claim about a real limit.
     queueDepth:
       tier: vendor-claim

@@ -136,7 +136,7 @@ baseline:
         A relational store admits a bounded number of connections and
         the rest wait in the listen backlog: Postgres ships `max_connections:
         100` with a socket queue behind it. 512 is that backlog rather than the
-        connection limit, which `concurrency` states separately.
+        connection limit, which the concurrency states separately.
     concurrency:
       tier: vendor-claim
       note: >-
@@ -154,5 +154,4 @@ baseline:
         against the app server's EC2 m6i.large at $0.0960, both 2 vCPU and
         8 GiB, us-east-1 on demand. A managed relational instance is a little
         under twice a plain one of the same size — the premium is the
-        management, not the machine. It was 3.0 until 2026-09-03, a
-        rule of thumb that read the premium as much larger than it is.
+        management, not the machine.

@@ -108,7 +108,7 @@ baseline:
       tier: vendor-claim
       note: >-
         What Redis actually asks the kernel for: `tcp-backlog` defaults to
-        511. Was 2048, four times that, on no stated reasoning. The queue
+        511. The queue
         here is connections waiting to be accepted, not commands waiting to
         run — an in-memory engine runs them as fast as it accepts them.
     concurrency:
@@ -128,9 +128,8 @@ baseline:
         ElastiCache cache.m7g.large running Redis at $0.1580 an hour against
         the app server's EC2 m6i.large at $0.0960, both 2 vCPU, us-east-1 on
         demand. Managed Redis costs MORE than the app server whose reads it
-        absorbs, which is the opposite of what this figure said until
-        2026-09-03: it was 0.8 on the reasoning that a cache is the smaller
-        box. Memory is what is being rented, and it is not cheap.
+        absorbs, although a cache is often taken to be the smaller box. Memory is
+        what is being rented, and it is not cheap.
     parallelServers:
       tier: vendor-claim
       note: >-

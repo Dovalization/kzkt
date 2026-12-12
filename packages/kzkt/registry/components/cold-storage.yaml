@@ -103,8 +103,8 @@ baseline:
       note: >-
         Glacier's EXPEDITED retrieval, documented at 1–5 minutes, taken because
         it is the only tier somebody might defensibly wire into a path. The
-        standard tier is 3–5 hours and bulk is 5–12, either of which would be
-        `serviceTimeMs` in the tens of millions and correct.
+        standard tier is 3–5 hours and bulk is 5–12, either of which would be a
+        service time in the tens of millions of milliseconds, and correct.
 
         The number is deliberately shocking. A component whose p50 is three
         minutes makes its own argument the moment it is on a synchronous edge,
@@ -130,6 +130,6 @@ baseline:
         0.2. Archive storage is priced roughly an order of magnitude under the
         standard object tier, which is the entire reason to accept everything
         above. What it does NOT capture is retrieval cost, which is where an
-        archive actually surprises people — `costUnits` is a provisioning
-        weight, and a restore is a per-request charge this model has no field
+        archive actually surprises people — the cost weight is for provisioning,
+        and a restore is a per-request charge this model has no field
         for.

@@ -133,8 +133,6 @@ baseline:
         The socket accept queue, and one replica is one nginx process:
         nginx asks the kernel for 511, and Linux caps any backlog at
         `net.core.somaxconn` — 4096 since kernel 5.4, 128 before it.
-        Was 16384, which is four times what the kernel would grant and
-        describes no configuration this component models.
     concurrency:
       tier: rule-of-thumb
       note: >-

@@ -135,8 +135,8 @@ baseline:
     queueDepth:
       tier: estimate
       note: >-
-        Deliberately large, so a backlog is what a user sees before a
-        rejection is. The default is a choice about teaching, not a measurement.
+        Deliberately large, so a backlog shows before a rejection does. It is a
+        choice of default, not a measurement.
     concurrency:
       tier: estimate
       note: >-

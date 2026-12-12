@@ -141,8 +141,7 @@ baseline:
       note: >-
         The socket accept queue. nginx asks the kernel for 511 and
         `net.core.somaxconn` caps a backlog at 4096, so a gateway replica —
-        one process behind one address — cannot hold more. Was 8192, twice
-        the cap.
+        one process behind one address — cannot hold more.
     concurrency:
       tier: rule-of-thumb
       note: >-
