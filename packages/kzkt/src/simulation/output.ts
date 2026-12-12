@@ -422,8 +422,8 @@ export interface EdgeState {
    * attempts waits more. That is the failure model on the schema finally
    * producing a number.
    *
-   * Both tracks, because they can name different children: `waitOn` keeps a
-   * child only when its reach clears `1 − q`, so behind an 85%-hit cache the
+   * Both tracks, because they can name different children: `buildEdgeWaitsAt`
+   * keeps a child only when its reach clears `1 − q`, so behind an 85%-hit cache the
    * store is in the p99 and absent from the p50. A p50 path is not the p99
    * path scaled down.
    *

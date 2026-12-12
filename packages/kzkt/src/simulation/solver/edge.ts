@@ -617,7 +617,7 @@ const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeSegme
 
       // A fanned-out edge waits for the slowest of its N parallel calls, so the
       // target's pair is requantiled at q^(1/N) before the timeout truncates
-      // it. The same call `waitOn` makes, read at the same two levels — that is
+      // it. The same call the walk makes for each child, read at the same two levels — that is
       // what makes the reconstruction exact rather than approximate.
       const waitAt = getEdgeWaitMsByQuantile(
         edge,
@@ -695,7 +695,7 @@ const buildCriticalKey = (edgeId: string, segmentId: string, track: Track): stri
   `${edgeId} ${segmentId} ${track}`;
 
 /**
- * Which edges set their caller's downstream wait — the argmax `waitOn` throws away.
+ * Which edges set their caller's downstream wait — the argmax `getLongestWaitMs` throws away.
  *
  * Mirrors the walk line for line: only WAIT-ELIGIBLE children are candidates
  * (`sync`, or `async` with `awaited`), a child counts at track `q` only when its reach

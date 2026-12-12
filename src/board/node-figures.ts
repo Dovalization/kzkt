@@ -295,8 +295,8 @@ export const ROWS = 4;
  *
  * A status that has a partner figure takes that row's label — `saturated · 143%` reads
  * as the state and its reason on one line — so a loud node says what it is in words and
- * spends no row doing it. That matters because the other three status channels are all
- * colour: the card's outline, the meter, and the badge disc. Against a deuteranope
+ * spends no row doing it. That matters because the other two status channels are colour:
+ * the card's outline and the badge disc. The meter's fill is neutral. Against a deuteranope
  * response `healthy` is luminance 157 and `saturated` is 154, so hue alone is three
  * apart, and the word is what makes the state readable rather than merely present.
  *

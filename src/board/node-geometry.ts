@@ -111,8 +111,8 @@ export const CARD_SIZE = { width: 192, height: 192 };
  * above the card is gone, because two type marks on one node is the restatement the
  * errors row was deleted for.
  *
- * **58 across, centred on the top edge**, so 24 of it dips into the card — which is what
- * `BODY.crestClearance` reserves — and 34 rises above. The 34 is what `node-frame`
+ * **58 across, astride the top edge**, so 42 of it dips into the card — which is what
+ * `BODY.crestClearance` reserves — and 16 rises above. The 16 is what `node-frame`
  * adds to the drawn extent, replacing the label stack it displaced.
  *
  * It covers the top port anchor, which sits at the middle of the same edge, and that was
@@ -387,7 +387,7 @@ const BODY = {
    * The name, which is INSIDE the card as of 2026-09-08.
    *
    * It sat on a label line above the card, and the crest took that band: a 58-unit disc
-   * cresting the top edge rises 34 above it, where the name band was 8 to 26. Moving the
+   * cresting the top edge rises 16 above it, where the name band was 8 to 26. Moving the
    * name below the crest's dip is what resolves that, and the card grew by exactly this
    * line plus its gap to hold it.
    *
@@ -456,9 +456,9 @@ if (METER.height + BODY.height !== CARD_SIZE.height) {
 /**
  * The crest's centre, which is NOT on the card's top edge.
  *
- * It sits five units above it, because the dip is what has to be exact: a disc centred on
- * the edge dips a RADIUS in — 29 — where the body reserves 24, and the extra five would
- * land on the name. `BODY.crestClearance` is the number the card grew to buy, so the disc
+ * It sits 13 units below it, because the dip is what has to be exact: a disc centred on
+ * the edge dips a RADIUS in — 29 — where the body reserves 42, and the disc is moved down
+ * to fill that reserve. `BODY.crestClearance` is the number the card grew to buy, so the disc
  * is placed to fit it rather than the other way round.
  */
 export const getCrestCentre = (position: Point): Point => ({
@@ -515,7 +515,7 @@ export const LABEL_WIDTH = CARD_SIZE.width - BODY.inset * 2;
 
 /**
  * How far the crest reaches above the card's top edge, which is what the drawn extent
- * gains — 34, against the 26 the label stack it replaced was worth.
+ * gains — 16, against the 26 the label stack it replaced was worth.
  */
 export const CREST_RISE = CREST.diameter - BODY.crestClearance;
 

@@ -22,7 +22,7 @@ import type { EdgeState } from "kzkt/simulation/output";
  *
  * `setsCallerWait` carries both tracks and this reads `p99`, because the
  * headline the board and the header show is a p99. A p50 path is a different
- * chain — `waitOn` keeps a child only when its reach clears `1 − q`, so behind a
+ * chain — `buildEdgeWaitsAt` keeps a child only when its reach clears `1 − q`, so behind a
  * cache the store is in one and absent from the other — and two highlighted
  * chains at once is a picture with no reading.
  *
