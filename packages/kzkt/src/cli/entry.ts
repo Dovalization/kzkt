@@ -1,5 +1,7 @@
 /**
- * What `pnpm kzkt` runs, and what `bin/kzkt.js` is a two-line copy of.
+ * What `pnpm kzkt` runs from source, and what `dist/kzkt.js` bundles. `bin/kzkt.js` is a shim
+ * that imports the bundle: it is committed so a fresh clone has a file for `bin` to link
+ * before anything is built.
  *
  * The split exists because `main.ts` returns an exit code rather than setting
  * one — which is what lets the whole command line be tested in-process instead

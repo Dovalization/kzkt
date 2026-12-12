@@ -18,9 +18,10 @@
     "zod": "^4.1.13"
   },
   "bin": {
-    "kzkt": "./dist/kzkt.js"
+    "kzkt": "./bin/kzkt.js"
   },
   "files": [
+    "bin",
     "dist",
     "registry",
     "LICENSE",

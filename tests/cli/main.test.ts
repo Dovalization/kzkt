@@ -477,7 +477,8 @@ describe("the published tree", () => {
 
   it("publishes the bundle rather than the source it is built from", () => {
     // `dist/` is gitignored and built by `pnpm build:package`. What is asserted
-    // here is that the manifest points at it — a `files` list naming `src`
+    // here is that the manifest reaches it through the committed `bin/kzkt.js`, which a
+    // fresh clone has before any build — a `files` list naming `src`
     // would ship TypeScript that `npx kzkt` cannot run, which is exactly the
     // failure the bundle step exists to prevent.
     const packaged = JSON.parse(
@@ -487,8 +488,9 @@ describe("the published tree", () => {
       ),
     ) as { files: string[]; bin: Record<string, string>; main: string };
 
-    expect(packaged.bin["kzkt"]).toBe("./dist/kzkt.js");
+    expect(packaged.bin["kzkt"]).toBe("./bin/kzkt.js");
     expect(packaged.main).toBe("./dist/index.js");
+    expect(packaged.files).toContain("bin");
     expect(packaged.files).toContain("dist");
     expect(packaged.files).not.toContain("src");
   });
