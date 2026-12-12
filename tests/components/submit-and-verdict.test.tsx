@@ -71,13 +71,13 @@ describe("submitting a scenario", () => {
     expect(screen.getAllByText("2/2").length).toBeGreaterThan(0);
   });
 
-  it("closes the gate again when a fresh attempt starts", async () => {
+  it("closes the gate again when the findings are hidden", async () => {
     mount();
     await open();
     await userEvent.click(screen.getByRole("button", { name: "Submit" }));
     expect(findingCount()).toBe("1");
 
-    await userEvent.click(screen.getByRole("button", { name: /start a fresh attempt/i }));
+    await userEvent.click(screen.getByRole("button", { name: "Hide the findings" }));
 
     // The verdict survives — it is the record of what you scored — while the
     // findings go back behind the gate, so the next answer is yours.
@@ -89,7 +89,7 @@ describe("submitting a scenario", () => {
     mount();
     await open();
     await userEvent.click(screen.getByRole("button", { name: "Submit" }));
-    await userEvent.click(screen.getByRole("button", { name: /start a fresh attempt/i }));
+    await userEvent.click(screen.getByRole("button", { name: "Hide the findings" }));
     await userEvent.click(screen.getByRole("button", { name: "Submit again" }));
 
     expect(await screen.findByText("Attempt 2")).toBeInTheDocument();
@@ -182,7 +182,7 @@ describe("starting over", () => {
     await open();
 
     await userEvent.click(screen.getByRole("button", { name: "Submit" }));
-    expect(screen.getByRole("button", { name: "Start a fresh attempt" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Hide the findings" })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Reset to the starter" }));
     await userEvent.click(

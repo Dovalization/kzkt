@@ -200,8 +200,8 @@ export function ScenarioLog() {
               {verdict && <VerdictSnapshot verdict={verdict} />}
 
               <div className="flex gap-2">
-                {/* Always reachable, which is the whole point. `Start a fresh
-                    attempt` only appears once the gate is open, so a scenario
+                {/* Always reachable, which is the whole point. `Hide the
+                    findings` only appears once the gate is open, so a scenario
                     reopened in a later visit — where `readAttempt` has quietly
                     restored a saved design — had no way back to the problem as
                     authored without submitting first. */}
@@ -209,7 +209,7 @@ export function ScenarioLog() {
 
                 {isRevealed ? (
                   <Button variant="outline" size="sm" className="flex-1" onClick={startFresh}>
-                    Start a fresh attempt
+                    Hide the findings
                   </Button>
                 ) : (
                   <Button size="sm" className="flex-1" onClick={submit}>
