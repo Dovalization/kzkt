@@ -454,28 +454,22 @@
     "src/workspace/encrypted-file.ts": {
       "ENCRYPTION_OVERHEAD_BYTES": 1,
       "FORMAT_VERSION": 1,
-      "key": 2,
       "PREFIX_BYTES": 1
     },
     "src/workspace/local-repository-state.ts": {
       "hasUnpushedCommits": 1
     },
     "src/workspace/repository.ts": {
-      "id": 3,
-      "origin": 2,
       "originUrl": 1,
       "pathIn": 1,
       "Repository": 1,
       "repositoryRoot": 1
     },
     "src/workspace/status.ts": {
-      "changes": 1,
       "hasChanges": 1
     },
     "src/workspace/storage/bundle.ts": {
       "createBundle": 1,
-      "head": 1,
-      "id": 2,
       "reachableObjects": 1
     },
     "src/workspace/storage/encrypted-store.ts": {
@@ -490,65 +484,39 @@
       "workspaceFilesystem": 1,
       "workspaceStoreName": 1
     },
-    "src/workspace/storage/history.ts": {
-      "commits": 1,
-      "head": 1,
-      "id": 4,
-      "pending": 1
-    },
     "src/workspace/storage/last-branch.ts": {
       "forgetBranch": 1,
-      "key": 1,
       "recallBranch": 1,
       "rememberBranch": 1
     },
-    "src/workspace/storage/new-design.ts": {
-      "origin": 1
-    },
     "src/workspace/storage/recent.ts": {
-      "at": 2,
-      "designs": 1,
       "forgetRecent": 1,
       "KEPT": 1,
-      "key": 1,
       "recallRecent": 1,
       "rememberOpen": 1
     },
     "src/workspace/storage/refs.ts": {
-      "at": 4,
-      "base": 1,
       "countIncoming": 1,
       "countUnpushed": 1,
-      "id": 14,
       "keepBranchAt": 1,
       "readRemoteBase": 1,
       "remoteBranches": 1,
       "remoteHeldOids": 1,
-      "revertCommit": 1,
-      "theirs": 3
+      "revertCommit": 1
     },
     "src/workspace/storage/remote.ts": {
-      "at": 2,
       "fastForwardBranch": 1,
-      "id": 8,
-      "origin": 2,
-      "recordOrigin": 1,
-      "webHttp": 1
+      "recordOrigin": 1
     },
     "src/workspace/storage/scratch.ts": {
       "createScratchDesign": 1,
-      "id": 2,
       "ScratchDesign": 1,
-      "ScratchDocument": 1,
       "toDesignName": 1
     },
     "src/workspace/storage/working-tree.ts": {
       "blobsAt": 1,
       "branchesHolding": 1,
-      "changes": 1,
       "filesUnder": 1,
-      "git": 1,
-      "id": 11,
       "workingBlobs": 1,
       "workingPaths": 1
     },
@@ -558,9 +526,7 @@
     "src/workspace/storage/workspace.ts": {
       "findLocalDesign": 1,
       "forgetRepository": 1,
-      "id": 6,
       "openWorkingCopy": 1,
-      "origin": 3,
       "RemoteUpdate": 1,
       "updateFromRemote": 1
     },
@@ -568,9 +534,6 @@
       "PREFIX_BYTES": 1
     },
     "src/workspace/workspace.ts": {
-      "designs": 1,
-      "id": 1,
-      "origin": 1,
       "repositoriesIn": 1,
       "uncommitted": 1,
       "unpushed": 1
