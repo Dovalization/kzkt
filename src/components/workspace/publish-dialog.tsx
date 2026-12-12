@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { Upload } from "lucide-react";
 
-import { listPublishTargets } from "@/app/designs/actions";
+import { fetchPublishTargets } from "@/app/designs/actions";
 import { sceneHref } from "@/app/scenes";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -79,7 +79,7 @@ export function PublishDialog({ workspaceId, repositoryId, design, trigger }: Pu
     if (!open || targets.kind !== "unopened") return;
 
     setTargets({ kind: "loading" });
-    void listPublishTargets().then((answer) => {
+    void fetchPublishTargets().then((answer) => {
       setTargets(
         answer.success
           ? { kind: "loaded", listing: answer.data }

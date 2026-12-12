@@ -707,7 +707,7 @@ Async actions should read as commands:
 ```ts
 signOutOfAccount;
 disconnectGitProvider;
-listPublishTargets;
+fetchPublishTargets;
 ```
 
 Avoid generic names such as `handleAsync`.

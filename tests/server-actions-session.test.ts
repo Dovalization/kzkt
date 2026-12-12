@@ -5,7 +5,7 @@ import * as designActions from "@/app/designs/actions";
 
 const ACTIONS_FOR_AN_ACCOUNT = {
   disconnectGitProvider: () => accountActions.disconnectGitProvider("github"),
-  listPublishTargets: () => designActions.listPublishTargets(),
+  fetchPublishTargets: () => designActions.fetchPublishTargets(),
 };
 
 const ACTIONS_WITHOUT_AN_ACCOUNT = [

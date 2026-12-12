@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 
 import { Check, HardDrive, Plus } from "lucide-react";
 
-import { listPublishTargets } from "@/app/designs/actions";
+import { fetchPublishTargets } from "@/app/designs/actions";
 import { sceneHref } from "@/app/scenes";
 import { Button } from "@/components/ui/button";
 import {
@@ -41,7 +41,7 @@ import type { ReactNode } from "react";
  *
  * **The destinations load when the dialog opens**, not with the page. It is a
  * provider call per connection, and somebody who never presses this should not
- * pay for it. `listPublishTargets` is the call `PublishDialog` already makes,
+ * pay for it. `fetchPublishTargets` is the call `PublishDialog` already makes,
  * for the reason that one gives: what you can WRITE to is not what you can read.
  */
 
@@ -104,7 +104,7 @@ export function NewDesign({ store, author, storage }: NewDesignProps) {
     setIsOpen(open);
     if (!open || targets !== undefined) return;
 
-    void listPublishTargets().then((answer) => {
+    void fetchPublishTargets().then((answer) => {
       setTargets(answer.success ? answer.data : { kind: "unavailable" });
     });
   };

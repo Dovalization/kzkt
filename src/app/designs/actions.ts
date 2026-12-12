@@ -55,7 +55,7 @@ export type PublishTargets =
  * One that answers wins: a rejected GitHub does not hide a working GitLab, and
  * the aggregate only reports a failure when there is nothing to report instead.
  */
-export async function listPublishTargets(): Promise<Result<PublishTargets>> {
+export async function fetchPublishTargets(): Promise<Result<PublishTargets>> {
   const session = await auth();
   if (!session?.user?.id) return unauthorized();
 
