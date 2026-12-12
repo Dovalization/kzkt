@@ -21,7 +21,7 @@ import { env } from "@/shared/infra/env";
 import { cn } from "@/shared/utils/cn";
 
 import type { ConnectFailure } from "@/app/connect/redirects";
-import type { GitProviderConnectionSnapshot } from "@/git-provider/identity";
+import type { PublicConnection } from "@/git-provider/identity";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -184,9 +184,7 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
  * One extra request per readable connection, on a page nobody loads in a loop.
  * Phase 30 priced it that way at scoping.
  */
-async function derivedCapabilities(
-  summaries: GitProviderConnectionSnapshot[],
-): Promise<GitProviderConnectionSnapshot[]> {
+async function derivedCapabilities(summaries: PublicConnection[]): Promise<PublicConnection[]> {
   const connections = await readCurrentConnections();
 
   return Promise.all(
@@ -202,7 +200,7 @@ async function derivedCapabilities(
 }
 
 interface ConnectionsProps {
-  summaries: GitProviderConnectionSnapshot[];
+  summaries: PublicConnection[];
   installUrls: Record<string, string>;
 }
 

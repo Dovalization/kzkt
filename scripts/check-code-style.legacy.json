@@ -329,9 +329,7 @@
       "DraftMessage": 1
     },
     "src/git-provider/identity.ts": {
-      "GitProviderConnectionSnapshot": 1,
-      "readConnections": 1,
-      "summariseConnections": 1
+      "readConnections": 1
     },
     "src/git-provider/storage/connection-repositories.ts": {
       "readConnectionRepositories": 1

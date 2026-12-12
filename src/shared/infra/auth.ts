@@ -3,10 +3,10 @@ import Credentials from "next-auth/providers/credentials";
 
 import {
   applyConnectionUpdate,
+  buildPublicConnections,
   buildSignInConnection,
   readConnections,
   SignedInAccount,
-  summariseConnections,
   withConnection,
 } from "@/git-provider/identity";
 import { refreshConnections } from "@/git-provider/storage/session";
@@ -16,7 +16,7 @@ import { DeveloperEmail, devSignInEnabled, toDeveloperName } from "@/shared/infr
 import { env } from "@/shared/infra/env";
 import { isEntitled } from "@/shared/infra/sso";
 
-import type { GitProviderConnection, GitProviderConnectionSnapshot } from "@/git-provider/identity";
+import type { GitProviderConnection, PublicConnection } from "@/git-provider/identity";
 import type { User } from "next-auth";
 
 /**
@@ -39,7 +39,7 @@ import type { User } from "next-auth";
 declare module "next-auth" {
   interface Session {
     /** Output. Redacted, and safe to serialise. */
-    connections?: GitProviderConnectionSnapshot[];
+    connections?: PublicConnection[];
     /** Input to `unstable_update` only. Never on a session a client sees. */
     connect?: GitProviderConnection;
     /** Input to `unstable_update` only. The key of a connection to remove. */
@@ -225,7 +225,7 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
      * exactly how a token ends up in a client bundle later, when somebody adds
      * one for an unrelated reason.
      *
-     * What does cross is `summariseConnections`, which is the same set with
+     * What does cross is `buildPublicConnections`, which is the same set with
      * every token dropped: which provider, which host, what it can do, whether it
      * is dead. That is what a page listing your connections needs, and it is
      * safe to serialise — so the redaction is a function with a test on it
@@ -236,7 +236,7 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
       const login = token["login"];
       if (typeof login === "string") session.login = login;
 
-      session.connections = summariseConnections(readConnections(token["connections"]));
+      session.connections = buildPublicConnections(readConnections(token["connections"]));
       return session;
     },
   },

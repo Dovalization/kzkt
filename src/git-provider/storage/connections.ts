@@ -12,7 +12,7 @@ import type { GitProviderConnection, GitProviderConnections } from "@/git-provid
  * The connection set WITH its credentials, server-side only.
  *
  * `auth()` cannot answer this and that is deliberate: the `session` callback
- * hands out `summariseConnections`, which is the same set with every token
+ * hands out `buildPublicConnections`, which is the same set with every token
  * dropped, because `Session` is the shape a `SessionProvider` would serialise
  * to a browser. The redaction is the wall, and this reads around it from the
  * other side — the raw JWT, which never leaves the server.

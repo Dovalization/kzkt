@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyConnectionUpdate,
   buildConnectionKey,
+  buildPublicConnections,
   buildRefreshedCredential,
   buildSignInConnection,
   canDisconnect,
@@ -12,7 +13,6 @@ import {
   readConnections,
   REFRESH_WINDOW_MS,
   shouldRefresh,
-  summariseConnections,
   toCredential,
   withConnection,
   withCredential,
@@ -354,7 +354,7 @@ describe("what crosses to a client", () => {
       connection({ credential: active({ accessToken: "gho_SECRET", refreshToken: "ghr_SECRET" }) }),
     );
 
-    const serialised = JSON.stringify(summariseConnections(connections));
+    const serialised = JSON.stringify(buildPublicConnections(connections));
 
     expect(serialised).not.toContain("gho_SECRET");
     expect(serialised).not.toContain("ghr_SECRET");
@@ -365,7 +365,7 @@ describe("what crosses to a client", () => {
     // Connected-with-repositories, connected-without, and expired need three
     // different actions — a list that cannot distinguish them sends people to
     // the wrong button.
-    expect(summariseConnections(setOf(connection({ source: "sign-in" })))).toEqual([
+    expect(buildPublicConnections(setOf(connection({ source: "sign-in" })))).toEqual([
       {
         key: "github:github.com",
         gitProvider: "github",
@@ -386,7 +386,7 @@ describe("what crosses to a client", () => {
       connection({ source: "sign-in" }),
     );
 
-    expect(summariseConnections(connections).map((summary) => summary.key)).toEqual([
+    expect(buildPublicConnections(connections).map((summary) => summary.key)).toEqual([
       "github:github.com",
       "gitlab:git.acme.test",
       "gitlab:gitlab.com",

@@ -5,13 +5,13 @@ import { Toaster } from "@/components/ui/toast";
 
 import { holdActionsPending } from "../stub-control";
 
-import type { GitProviderConnectionSnapshot } from "@/git-provider/identity";
+import type { PublicConnection } from "@/git-provider/identity";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 /**
  * Where your work can go, which is a different question from who you are.
  *
- * The prop is `GitProviderConnectionSnapshot`, and taking the summary rather
+ * The prop is `PublicConnection`, and taking the summary rather
  * than the connection is the component's whole safety story: the credential
  * never leaves the server, so this could not leak a token if it tried. That is
  * asserted in `tests/git-provider-identity.test.ts`; here it just means the
@@ -42,7 +42,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** The one you signed in with. Cannot be disconnected — that is signing out. */
-const SIGNED_IN_WITH: GitProviderConnectionSnapshot = {
+const SIGNED_IN_WITH: PublicConnection = {
   key: "github:github.com",
   gitProvider: "github",
   host: "github.com",
@@ -52,7 +52,7 @@ const SIGNED_IN_WITH: GitProviderConnectionSnapshot = {
 };
 
 /** A second, added for its repositories. GitLab grants those by OAuth scope. */
-const SECOND: GitProviderConnectionSnapshot = {
+const SECOND: PublicConnection = {
   key: "gitlab:gitlab.com",
   gitProvider: "gitlab",
   host: "gitlab.com",

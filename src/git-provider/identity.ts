@@ -446,7 +446,7 @@ export const findRefreshDueKeys = (connections: GitProviderConnections, nowMs: n
  * ordinary Server Component reading an ordinary session rather than a
  * server-only module with a redaction step somebody has to remember.
  */
-export interface GitProviderConnectionSnapshot {
+export interface PublicConnection {
   key: string;
   gitProvider: GitProvider;
   host: string;
@@ -462,9 +462,7 @@ export interface GitProviderConnectionSnapshot {
  * that reorders itself between renders reads as a bug — and because the one you
  * signed in with is the one the user is looking for.
  */
-export const summariseConnections = (
-  connections: GitProviderConnections,
-): GitProviderConnectionSnapshot[] =>
+export const buildPublicConnections = (connections: GitProviderConnections): PublicConnection[] =>
   Object.entries(connections)
     .map(([key, connection]) => ({
       key,

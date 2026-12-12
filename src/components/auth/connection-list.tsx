@@ -12,13 +12,13 @@ import { toast } from "@/components/ui/toast";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { cn } from "@/shared/utils/cn";
 
-import type { GitProviderConnectionSnapshot } from "@/git-provider/identity";
+import type { PublicConnection } from "@/git-provider/identity";
 
 /**
  * What you have connected, and what each connection can actually do.
  *
  * Takes summaries rather than reading a session: the credential itself never
- * leaves the server, and `summariseConnections` is what draws that line — so
+ * leaves the server, and `buildPublicConnections` is what draws that line — so
  * this component could not leak a token if it tried, because it was never
  * handed one.
  *
@@ -31,7 +31,7 @@ import type { GitProviderConnectionSnapshot } from "@/git-provider/identity";
  */
 
 interface ConnectionListProps {
-  connections: GitProviderConnectionSnapshot[];
+  connections: PublicConnection[];
   /**
    * Where each connection's SECOND consent lives, by key.
    *
@@ -43,7 +43,7 @@ interface ConnectionListProps {
 }
 
 interface ConnectionRowProps {
-  connection: GitProviderConnectionSnapshot;
+  connection: PublicConnection;
   installUrl: string | undefined;
 }
 
@@ -163,17 +163,14 @@ function ConnectionRow({ connection, installUrl }: ConnectionRowProps) {
   );
 }
 
-const connectHref = (connection: GitProviderConnectionSnapshot): string =>
+const connectHref = (connection: PublicConnection): string =>
   sceneHref.connect(connection.gitProvider, connection.host);
 
 /**
  * One sentence per state, and the sign-in connection says what disconnecting it
  * would mean rather than offering a button that half-works.
  */
-const describe = (
-  connection: GitProviderConnectionSnapshot,
-  isSignInConnection: boolean,
-): string => {
+const describe = (connection: PublicConnection, isSignInConnection: boolean): string => {
   if (connection.status === "expired") {
     return "The credential expired or was revoked. Reconnect to use it again.";
   }
