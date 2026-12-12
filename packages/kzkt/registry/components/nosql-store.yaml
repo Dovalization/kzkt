@@ -41,7 +41,7 @@ params:
     default: 4
     affects: [shards]
     help: >-
-      How many shards the keyspace is cut into. This is the WRITE ceiling:
+      How many shards the keyspace is cut into. This is the WRITE limit:
       each shard has one leader, so the fleet sustains this many machines'
       worth of writes however large it grows. Reads are not bounded by it —
       every machine holding a copy of a shard can answer for it.

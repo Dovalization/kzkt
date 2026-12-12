@@ -5,7 +5,7 @@ archetype: service
 category: compute
 summary: >-
   Holds connections open rather than answering and letting go — sockets, long
-  polls, streamed responses. Its ceiling is how many it can hold at once, not
+  polls, streamed responses. Its limit is how many it can hold at once, not
   how many it can answer per second, and the two are related by how long each
   one stays.
 
@@ -17,7 +17,7 @@ products:
   - WebSocket server
 
 caveats:
-  - Does NOT state a request rate; the rate it sustains is the ceiling divided by how long a connection stays
+  - Does NOT state a request rate; the rate it sustains is the limit divided by how long a connection stays
   - Does NOT belong on a sync edge — a caller HOLDS one of these, it does not wait for it, and a sync edge makes the caller wait on the whole session
   - Does NOT model what travels over the connection; a busy room and an idle one cost the same here
 
@@ -60,7 +60,7 @@ params:
     step: 1000
     default: 900000
     affects: [serviceTimeP50Ms]
-    help: How long a connection stays open. With the ceiling above, this is what sets the join rate.
+    help: How long a connection stays open. With the limit above, this is what sets the join rate.
 
   - key: serviceTimeP99Ms
     label: Connection lifetime (p99)

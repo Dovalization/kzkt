@@ -94,7 +94,7 @@ baseline:
         SNS documents 30,000 publishes per second for a standard topic in its
         largest regions, and less elsewhere. Generic across providers on purpose;
         the interesting number in a pub/sub design is almost never the topic's
-        ceiling, it is what the fan-out did to every subscriber.
+        limit, it is what the fan-out did to every subscriber.
     serviceTimeMs:
       tier: estimate
       note: >-

@@ -6,7 +6,7 @@ category: storage
 summary: >-
   Durable storage for whole blobs — uploads, assets, backups, the data lake.
   Effectively unbounded in size and cheap per byte, at a first-byte latency an
-  order of magnitude above any database here. Its ceiling is per PREFIX rather
+  order of magnitude above any database here. Its limit is per PREFIX rather
   than per machine, and it refuses rather than queues: there is no backlog to
   drain, only a slow-down response the caller has to handle.
 
@@ -18,7 +18,7 @@ products:
   - Cloudflare R2
 
 caveats:
-  - Does NOT queue — a request past the ceiling is refused immediately, so a
+  - Does NOT queue — a request past the limit is refused immediately, so a
     burst that a database would absorb in a backlog arrives here as errors
   - Does NOT go faster on one prefix — the limit is per prefix, so spreading
     the keyspace is the only way up, however much you are storing
@@ -140,14 +140,14 @@ baseline:
       note: >-
         A managed service behind one address rather than a process with a
         connection table, so no vendor default applies and the honest model is
-        that concurrency never binds — the published ceiling is a REQUEST RATE,
+        that concurrency never binds — the published limit is a REQUEST RATE,
         which the capacity per replica already states. Large enough to stay out of the
         way, and deliberately not a claim about a real limit.
     queueCapacity:
       tier: vendor-claim
       note: >-
         Zero, and it is the whole point of the component. S3 answers a request
-        past its per-prefix ceiling with `503 SlowDown` rather than holding it,
+        past its per-prefix limit with `503 SlowDown` rather than holding it,
         so there is no backlog and no drain: load above the line becomes errors
         in the same instant.
 

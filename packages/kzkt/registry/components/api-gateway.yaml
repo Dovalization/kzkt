@@ -125,7 +125,7 @@ baseline:
     replicaCapacityRps:
       tier: rule-of-thumb
       note: >-
-        Well below `load-balancer`'s ceiling — auth and policy checks
+        Well below `load-balancer`'s limit — auth and policy checks
         cost real CPU per request that pure L4/L7 forwarding never pays.
         Generic across vendors on purpose. A rule-of-thumb figure is for
         ratios and orderings. To size with it, enter your measured figure in
