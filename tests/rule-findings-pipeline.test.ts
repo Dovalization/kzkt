@@ -1,5 +1,5 @@
 import { loadComponentRegistry, loadRuleRegistry } from "kzkt/registry/loader";
-import { checkSupersession } from "kzkt/registry/validate";
+import { assertNoSupersessionCycle } from "kzkt/registry/validate";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import {
   buildWorstFindingBySubject,
@@ -274,7 +274,7 @@ describe("supersededBy", () => {
     // both written to report goes unreported. Nothing appears and nothing
     // complains — the failure code-style.md calls the harder one to notice.
     //
-    // Fixed here as the reason `checkSupersession` exists, and rejected where
+    // Fixed here as the reason `assertNoSupersessionCycle` exists, and rejected where
     // rules enter the process rather than papered over in the evaluator.
     const mutual = [
       rule("left", "warn", anyNode, { supersededBy: ["right"] }),
@@ -282,14 +282,14 @@ describe("supersededBy", () => {
     ];
 
     expect(collectFindings(mutual, context)).toEqual([]);
-    expect(() => checkSupersession(mutual, SOLVER_FINDING_IDS, "registry/rules")).toThrow(
+    expect(() => assertNoSupersessionCycle(mutual, SOLVER_FINDING_IDS, "registry/rules")).toThrow(
       /leads back to it/,
     );
   });
 
   it("accepts a deferral to a rule, and to a finding of the solver", () => {
     expect(() =>
-      checkSupersession(
+      assertNoSupersessionCycle(
         [
           rule("r", "warn", anyNode, { supersededBy: ["retry.storm", "solve.did-not-converge"] }),
           rule("retry.storm", "error", anyNode),
@@ -302,7 +302,7 @@ describe("supersededBy", () => {
 
   it("rejects a deferral to a name that is neither, naming the rule and the name", () => {
     expect(() =>
-      checkSupersession(
+      assertNoSupersessionCycle(
         [rule("r", "warn", anyNode, { supersededBy: ["retry.strom"] })],
         SOLVER_FINDING_IDS,
         "registry/rules",
@@ -316,7 +316,7 @@ describe("supersededBy", () => {
 
   it("catches a longer cycle, not just a mutual pair", () => {
     expect(() =>
-      checkSupersession(
+      assertNoSupersessionCycle(
         [
           rule("a", "warn", anyNode, { supersededBy: ["b"] }),
           rule("b", "warn", anyNode, { supersededBy: ["c"] }),
@@ -330,7 +330,7 @@ describe("supersededBy", () => {
 
   it("allows a chain that does not close", () => {
     expect(() =>
-      checkSupersession(
+      assertNoSupersessionCycle(
         [
           rule("a", "warn", anyNode, { supersededBy: ["b"] }),
           rule("b", "warn", anyNode, { supersededBy: ["c"] }),

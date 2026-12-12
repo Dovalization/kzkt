@@ -2,9 +2,9 @@ import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver/solve";
 
 import { COMPONENT_DOCUMENTS, RULE_DOCUMENTS, SCENARIO_DOCUMENTS } from "./generated";
 import {
+  assertNoSupersessionCycle,
+  assertStarterIntegrity,
   buildIndexById,
-  checkStarters,
-  checkSupersession,
   parseComponent,
   parseRule,
   parseScenario,
@@ -55,7 +55,7 @@ export const loadRuleRegistry = (): Rule[] => {
   // The one check that needs every rule at once, so it cannot live on the
   // schema: a `supersededBy` cycle silences both ends, and silence is the
   // failure nobody notices.
-  checkSupersession(
+  assertNoSupersessionCycle(
     rules,
     SOLVE_FINDING_CATALOGUE.map((finding) => finding.ruleId),
     "registry/rules",
@@ -121,7 +121,7 @@ export const SCENARIOS: Map<string, Scenario> = loadScenarioRegistry();
 // carry an argument only this line needs. A bare statement rather than a wrapper
 // because evaluating this module IS the gate, which is the same reason the three
 // constants above are not lazy.
-checkStarters([...SCENARIOS.values()], COMPONENT_REGISTRY, "registry/scenarios");
+assertStarterIntegrity([...SCENARIOS.values()], COMPONENT_REGISTRY, "registry/scenarios");
 
 /**
  * A version tag for the solve cache. `solveKey` folds `registryVersion` into

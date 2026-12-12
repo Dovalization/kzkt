@@ -364,7 +364,7 @@ describe("registry/scenarios", () => {
   });
 
   it("gives every starter's edges nodes that are there, and real components", () => {
-    // `checkStarters` refuses a scenario that fails this at load, and this is
+    // `assertStarterIntegrity` refuses a scenario that fails this at load, and this is
     // the same "asserted anyway" as the reachability case above: a dangling edge
     // or a typo'd component id draws nothing and reports nothing, so the design
     // is quietly smaller than it looks.

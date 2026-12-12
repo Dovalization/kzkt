@@ -26,10 +26,6 @@
       "loadRuleRegistry": 1,
       "loadScenarioRegistry": 1
     },
-    "packages/kzkt/src/registry/validate.ts": {
-      "checkStarters": 1,
-      "checkSupersession": 1
-    },
     "packages/kzkt/src/scenario/attempt.ts": {
       "Attempt": 2
     },
@@ -390,10 +386,6 @@
     },
     "packages/kzkt/src/cli/solve-report.ts": {
       "cell": 1
-    },
-    "packages/kzkt/src/registry/validate.ts": {
-      "checkStarters": 1,
-      "checkSupersession": 1
     },
     "packages/kzkt/src/simulation/solver/ceiling.ts": {
       "ceilingBelow": 1

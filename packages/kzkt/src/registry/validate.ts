@@ -96,7 +96,7 @@ export const buildIndexById = <T extends { id: string }>(
  * A starter's edges point at its own nodes, and its nodes name components that
  * exist.
  *
- * Neither question fits on the schema, for the reason `checkSupersession` does
+ * Neither question fits on the schema, for the reason `assertNoSupersessionCycle` does
  * not either: both need the component registry, which a Zod refinement has
  * nowhere to put. `assertDesignIntegrity` has asked them of every imported and
  * pasted design for eight phases and asked them of a starter nowhere, because a
@@ -112,7 +112,7 @@ export const buildIndexById = <T extends { id: string }>(
  * Cheap to leave unchecked while a starter was three nodes somebody could hold
  * in their head. Not cheap at nine.
  */
-export const checkStarters = (
+export const assertStarterIntegrity = (
   scenarios: readonly Scenario[],
   components: ReadonlyMap<string, ComponentDefinition>,
   source: string,
@@ -147,7 +147,7 @@ export const checkStarters = (
  * nothing, so a typo leaves the finding it meant to silence on screen with
  * nothing to say why, and the rule that was meant to defer never does.
  */
-export const checkSupersession = (
+export const assertNoSupersessionCycle = (
   rules: readonly { id: string; supersededBy?: string[] | undefined }[],
   solverFindingIds: readonly string[],
   source: string,
