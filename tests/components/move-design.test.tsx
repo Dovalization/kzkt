@@ -19,7 +19,7 @@ import { buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
-import { writeDesignFile } from "@/components/canvas/design-file";
+import { buildDesignFile } from "@/components/canvas/design-file";
 import { type BoundRepository, useRepositoryBinding } from "@/components/canvas/design-provider";
 import {
   type StoreChange,
@@ -63,7 +63,7 @@ const mountSharedDesign = async (name: string) => {
     home.workspaceId,
     home.repositoryId,
     home.designPath,
-    writeDesignFile(design, workload),
+    buildDesignFile(design, workload),
   );
   window.history.replaceState(null, "", `/designs/local/public/${name}`);
 

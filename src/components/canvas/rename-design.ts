@@ -2,7 +2,7 @@
 
 import { toDesignName, toDesignPath } from "kzkt/design/format/discover";
 
-import { writeDesignFile } from "@/components/canvas/design-file";
+import { buildDesignFile } from "@/components/canvas/design-file";
 import {
   type BoundRepository,
   useDesignStore,
@@ -94,7 +94,7 @@ export const useRenameDesign = (): ((title: string) => Promise<RenameOutcome>) =
       await moveFile(workspaceId, repositoryId, {
         from: fromHome.designPath,
         to: toPath,
-        text: writeDesignFile(design, workload),
+        text: buildDesignFile(design, workload),
       });
       renameRecent(workspaceId, repositoryId, { from, to });
       moveRememberedBranch(

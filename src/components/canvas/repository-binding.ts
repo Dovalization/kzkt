@@ -44,11 +44,11 @@ import { removeRepository } from "@/workspace/storage/workspace";
 import { arriveAtBranch } from "./branch-arrival";
 import { describeChanges } from "./describe-changes";
 import {
+  buildDesignFile,
   type DesignFile,
   isSidecarOnlyDifference,
   parseDesignFile,
   withSidecars,
-  writeDesignFile,
 } from "./design-file";
 import { nodeLabel } from "./node-label";
 import { components } from "./registry";
@@ -162,7 +162,7 @@ export const bindRepository = (
 
   const designText = (): string => {
     const { design, workload } = store.getState();
-    return writeDesignFile(design, workload);
+    return buildDesignFile(design, workload);
   };
 
   /*

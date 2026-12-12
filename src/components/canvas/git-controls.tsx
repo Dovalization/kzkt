@@ -774,7 +774,7 @@ function RemoteActions({ repository }: { repository: BoundRepository }) {
   };
 
   // The design as the board holds it now, with the edits not yet committed.
-  const readDesignText = () => {
+  const buildDesignText = () => {
     const { design, workload } = designStore.getState();
     return Promise.resolve(toDesignText(toDesignDocument(design, workload)));
   };
@@ -805,7 +805,7 @@ function RemoteActions({ repository }: { repository: BoundRepository }) {
 
       <ExportDesignDialog
         fileName={designFileName}
-        readText={readDesignText}
+        readText={buildDesignText}
         trigger={<ActionRow icon={<FileCode className="size-3.5" />} label="Export design file" />}
       />
 

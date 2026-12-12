@@ -20,7 +20,7 @@ import { buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
-import { writeDesignFile } from "@/components/canvas/design-file";
+import { buildDesignFile } from "@/components/canvas/design-file";
 import {
   type BoundRepository,
   useDesignStore,
@@ -66,7 +66,7 @@ const mountInRepository = async () => {
     home.workspaceId,
     home.repositoryId,
     home.designPath,
-    writeDesignFile(design, workload),
+    buildDesignFile(design, workload),
   );
 
   const scene = {
@@ -94,7 +94,7 @@ const mountInRepository = async () => {
   const scaleTo = (replicas: number) => {
     store.getState().dispatch({ op: "setReplicas", nodeId, replicas }, `scaled it to ${replicas}`);
   };
-  const storeText = () => writeDesignFile(store.getState().design, store.getState().workload);
+  const storeText = () => buildDesignFile(store.getState().design, store.getState().workload);
 
   const renameTo = (path: string) => async (from: RepositoryHome) => {
     await moveFile(from.workspaceId, from.repositoryId, {

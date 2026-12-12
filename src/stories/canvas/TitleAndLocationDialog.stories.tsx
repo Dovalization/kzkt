@@ -1,7 +1,7 @@
 import { expect, userEvent, within } from "storybook/test";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
-import { writeDesignFile } from "@/components/canvas/design-file";
+import { buildDesignFile } from "@/components/canvas/design-file";
 import { DesignLocationProvider } from "@/components/canvas/design-location";
 import { TitleAndLocationDialog } from "@/components/canvas/title-and-location-dialog";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
@@ -49,7 +49,7 @@ const seedLocalDesign = async (workspaceId: string, repositoryId: string) => {
     workspaceId,
     repositoryId,
     "checkout.design.yaml",
-    writeDesignFile(scene.design.design, scene.design.workload),
+    buildDesignFile(scene.design.design, scene.design.workload),
   );
   return {};
 };

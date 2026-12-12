@@ -28,7 +28,7 @@ vi.mock("@/workspace/storage/recent", () => ({
 import { buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
-import { writeDesignFile } from "@/components/canvas/design-file";
+import { buildDesignFile } from "@/components/canvas/design-file";
 import { saveAsFile } from "@/components/designs/save-as-file";
 import { LocalDesign } from "@/components/workspace/local-design";
 import { commit } from "@/workspace/storage/history";
@@ -45,7 +45,7 @@ describe("a local design", () => {
       workspaceId,
       "local-home",
       "checkout.design.yaml",
-      writeDesignFile(design, buildDefaultWorkload(design.nodes[0]?.id ?? "")),
+      buildDesignFile(design, buildDefaultWorkload(design.nodes[0]?.id ?? "")),
     );
     await commit(workspaceId, "local-home", "Add checkout", AUTHOR);
 
@@ -72,7 +72,7 @@ describe("a local design", () => {
   it("finds the repository that holds the design by its name", async () => {
     const workspaceId = "local-design-by-name";
     const design = buildSeedDesign(() => crypto.randomUUID());
-    const text = writeDesignFile(design, buildDefaultWorkload(design.nodes[0]?.id ?? ""));
+    const text = buildDesignFile(design, buildDefaultWorkload(design.nodes[0]?.id ?? ""));
     for (const [repositoryId, path] of [
       ["local-first", "orders.design.yaml"],
       ["local-second", "checkout.design.yaml"],

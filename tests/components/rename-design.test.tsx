@@ -31,7 +31,7 @@ import { buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
-import { writeDesignFile } from "@/components/canvas/design-file";
+import { buildDesignFile } from "@/components/canvas/design-file";
 import { type RenameOutcome, useRenameDesign } from "@/components/canvas/rename-design";
 import { readRecentDesigns, writeRecentDesign } from "@/workspace/storage/recent";
 import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
@@ -66,7 +66,7 @@ const mountDesign = async (overrides: Partial<RepositoryHome> = {}) => {
     home.workspaceId,
     home.repositoryId,
     home.designPath,
-    writeDesignFile(design, workload),
+    buildDesignFile(design, workload),
   );
 
   const scene = {

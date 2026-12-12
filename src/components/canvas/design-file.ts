@@ -39,7 +39,7 @@ export const parseDesignFile = (
 };
 
 /** The bytes a working tree should hold for this document. */
-export const writeDesignFile = (design: Design, workload: WorkloadInput): string =>
+export const buildDesignFile = (design: Design, workload: WorkloadInput): string =>
   toDesignText(toDesignDocument(design, workload));
 
 export type DesignFile = ReturnType<typeof parseDesignFile>;

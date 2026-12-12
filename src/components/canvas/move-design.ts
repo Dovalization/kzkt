@@ -3,7 +3,7 @@
 import { toDesignName } from "kzkt/design/format/discover";
 
 import { sceneHref } from "@/app/scenes";
-import { writeDesignFile } from "@/components/canvas/design-file";
+import { buildDesignFile } from "@/components/canvas/design-file";
 import { useDesignStore, useRepositoryBinding } from "@/components/canvas/design-provider";
 import { moveRememberedBranch } from "@/workspace/storage/last-branch";
 import { removeRecentDesigns, writeRecentDesign } from "@/workspace/storage/recent";
@@ -59,7 +59,7 @@ export const useChangeDesignStore = (): ((
         id: repositoryId,
       });
       const { design, workload } = store.getState();
-      await writeFile(to.workspaceId, repositoryId, designPath, writeDesignFile(design, workload));
+      await writeFile(to.workspaceId, repositoryId, designPath, buildDesignFile(design, workload));
       writeRecentDesign(to.workspaceId, repositoryId, name, Date.now());
       if (change === "copy") return from;
 

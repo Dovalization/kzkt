@@ -18,7 +18,7 @@ import { buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
-import { writeDesignFile } from "@/components/canvas/design-file";
+import { buildDesignFile } from "@/components/canvas/design-file";
 import { DesignLocationProvider } from "@/components/canvas/design-location";
 import { TitleAndLocationDialog } from "@/components/canvas/title-and-location-dialog";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
@@ -46,7 +46,7 @@ const openDialog = async (
     home.workspaceId,
     home.repositoryId,
     home.designPath,
-    writeDesignFile(design, workload),
+    buildDesignFile(design, workload),
   );
   const onOpenChange = vi.fn();
   render(
