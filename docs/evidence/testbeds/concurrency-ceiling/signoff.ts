@@ -182,9 +182,9 @@ const compare = (beforeFile: string, afterFile: string): void => {
   console.log(`\n${rows.length} node-rungs move.\n`);
 
   console.log("## Rounds and time of each solve\n");
-  const unsettled = after.filter((solved) => solved.outcome !== "settled");
+  const unsettled = after.filter((solved) => solved.outcome !== "converged");
   const wasSettled = (solved: Solved): boolean =>
-    beforeByKey.get(key(solved))?.outcome === "settled";
+    beforeByKey.get(key(solved))?.outcome === "converged";
   const sum = (solves: Solved[], read: (solved: Solved) => number): number =>
     solves.reduce((total, solved) => total + read(solved), 0);
   const moreRounds = after.filter(

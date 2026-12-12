@@ -384,10 +384,10 @@ export const simulate = (
     if (attemptNumber === 1) counts.first += 1;
     else counts.retries += 1;
 
-    const state = { isSettled: false };
+    const state = { isConverged: false };
     const settle = (isAnswered: boolean): void => {
-      if (state.isSettled) return;
-      state.isSettled = true;
+      if (state.isConverged) return;
+      state.isConverged = true;
       if (isAnswered) return done(true);
 
       const hasAttemptsLeft = attemptNumber < (call.attempts ?? 1);

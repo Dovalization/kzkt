@@ -59,7 +59,6 @@
     },
     "packages/kzkt/src/simulation/output.ts": {
       "bySegment": 3,
-      "isSettled": 1,
       "outcome": 2,
       "segmentId": 1
     },
@@ -749,7 +748,7 @@
   },
   "CS019": {
     "packages/kzkt/src/cli/solve-report.ts": {
-      "buildNodeRow(isSettled)": 1
+      "buildNodeRow(isConverged)": 1
     },
     "packages/kzkt/src/simulation/solver/ceiling-search.ts": {
       "findBracketAbove(wasOnStep)": 1,

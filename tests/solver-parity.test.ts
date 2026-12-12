@@ -1,5 +1,5 @@
 import { loadComponentRegistry } from "kzkt/registry/loader";
-import { isSettled } from "kzkt/simulation/output";
+import { isConverged } from "kzkt/simulation/output";
 import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
@@ -697,7 +697,7 @@ describe("solver parity — the chain", () => {
   it("0.5×", () => {
     const result = solve(at(0.5), components);
 
-    expect(isSettled(result)).toBe(true);
+    expect(isConverged(result)).toBe(true);
     assertNode(result.nodes.client, {
       offeredRps: 1000,
       throughputRps: 1000,
@@ -729,7 +729,7 @@ describe("solver parity — the chain", () => {
   it("1×", () => {
     const result = solve(at(1), components);
 
-    expect(isSettled(result)).toBe(true);
+    expect(isConverged(result)).toBe(true);
     assertNode(result.nodes.client, {
       offeredRps: 2000,
       throughputRps: 2000,
@@ -761,7 +761,7 @@ describe("solver parity — the chain", () => {
   it("1.5×", () => {
     const result = solve(at(1.5), components);
 
-    expect(isSettled(result)).toBe(true);
+    expect(isConverged(result)).toBe(true);
     assertNode(result.nodes.client, {
       offeredRps: 3000,
       throughputRps: 3000,
@@ -793,7 +793,7 @@ describe("solver parity — the chain", () => {
   it("4×", () => {
     const result = solve(at(4), components);
 
-    expect(isSettled(result)).toBe(true);
+    expect(isConverged(result)).toBe(true);
     assertNode(result.nodes.client, {
       offeredRps: 8000,
       throughputRps: 8000,
@@ -825,7 +825,7 @@ describe("solver parity — the chain", () => {
   it("8×", () => {
     const result = solve(at(8), components);
 
-    expect(isSettled(result)).toBe(true);
+    expect(isConverged(result)).toBe(true);
     assertNode(result.nodes.client, {
       offeredRps: 16000,
       throughputRps: 16000,
@@ -891,7 +891,7 @@ describe("solver parity — a cache in front of the store", () => {
       { components: new Map([...REGISTRY, [cache.id, cache]]) },
     );
 
-    expect(isSettled(result)).toBe(true);
+    expect(isConverged(result)).toBe(true);
     assertNode(result.nodes.client, {
       offeredRps: 2000,
       throughputRps: 2000,
@@ -975,7 +975,7 @@ describe("solver parity — the capped cycle", () => {
 
     const result = solve(at(1, loop), components);
 
-    expect(isSettled(result)).toBe(false);
+    expect(isConverged(result)).toBe(false);
     expect(result.findings.map((each) => each.ruleId)).toContain(
       "solve.sync-cycle-latency-unbounded",
     );
@@ -1046,7 +1046,7 @@ describe("solver parity — an event stream at its declared throughput", () => {
   it("1×", () => {
     const result = solve(at(1, stream()), components);
 
-    expect(isSettled(result)).toBe(true);
+    expect(isConverged(result)).toBe(true);
     assertNode(result.nodes.log, {
       offeredRps: 2000,
       throughputRps: 2000,
@@ -1060,7 +1060,7 @@ describe("solver parity — an event stream at its declared throughput", () => {
   it("8× — well inside capacity, where it used to be saturated", () => {
     const result = solve(at(8, stream()), components);
 
-    expect(isSettled(result)).toBe(true);
+    expect(isConverged(result)).toBe(true);
     assertNode(result.nodes.log, {
       offeredRps: 16000,
       throughputRps: 16000,
@@ -1090,7 +1090,7 @@ describe("solver parity — a retried tree past the ceiling of its root", () => 
           components,
         );
 
-        expect(isSettled(result)).toBe(true);
+        expect(isConverged(result)).toBe(true);
         expect(result.nodes.n0?.throughputRps).toBeCloseTo(rootRps, 1);
         expect(result.nodes.n1?.throughputRps).toBeCloseTo(firstChildRps, 1);
         expect(result.nodes.n1?.errorRate).toBeCloseTo(0.0005, 5);

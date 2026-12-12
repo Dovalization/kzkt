@@ -32,7 +32,7 @@ export interface SolveInput {
 }
 
 /**
- * Which of four ways a solve landed. Only `settled` means the numbers below
+ * Which of four ways a solve landed. Only `converged` means the numbers below
  * are a fixed point rather than the state of an iteration still in flight.
  *
  * Non-convergence is not an error — it is reported as a finding, not a stack
@@ -42,7 +42,7 @@ export interface SolveInput {
  * `converged: false`. `diverging` is the narrower, less interesting case a
  * cycle with no ceiling anywhere produces. See Phase 2 §4.
  */
-export type SolveStatus = "settled" | "diverging" | "oscillating" | "unfinished";
+export type SolveStatus = "converged" | "diverging" | "oscillating" | "unfinished";
 
 /**
  * Which node to blame when the iteration did not settle, and in what sense.
@@ -80,18 +80,18 @@ export type Divergence =
  *
  * **A predicate rather than a field, since 2026-08-25.** `SolveResult` carried a
  * `converged: boolean` beside `outcome`, and it was provably the same fact:
- * `classifyStalledOutcome` returns `Exclude<SolveStatus, "settled">`, so the
- * only site that wrote `converged: true` also wrote `outcome: "settled"`. Two
+ * `classifyStalledOutcome` returns `Exclude<SolveStatus, "converged">`, so the
+ * only site that wrote `converged: true` also wrote `outcome: "converged"`. Two
  * places to read one fact is one place for them to disagree, and this one was on
  * the package's published surface where the disagreement would have shipped.
  */
-export const isSettled = (result: { outcome: SolveStatus }): boolean =>
-  result.outcome === "settled";
+export const isConverged = (result: { outcome: SolveStatus }): boolean =>
+  result.outcome === "converged";
 
 export interface SolveResult {
   outcome: SolveStatus;
   iterations: number;
-  /** Absent when `outcome` is `"settled"`, or when no node carries any load. */
+  /** Absent when `outcome` is `"converged"`, or when no node carries any load. */
   divergence?: Divergence;
   nodes: Record<string, NodeState>;
   edges: Record<string, EdgeState>;

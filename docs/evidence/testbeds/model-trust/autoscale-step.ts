@@ -64,7 +64,7 @@ const noted = factors.flatMap((trafficFactor) => {
     { components },
   );
   const dbReplicas = result.nodes.db?.replicas ?? Number.NaN;
-  return result.outcome === "settled" && result.iterations <= MAX_ROUNDS
+  return result.outcome === "converged" && result.iterations <= MAX_ROUNDS
     ? []
     : [
         `   ${trafficFactor.toFixed(3)}  ${result.outcome}  ${String(result.iterations)} rounds  db on ${String(dbReplicas)} replicas`,

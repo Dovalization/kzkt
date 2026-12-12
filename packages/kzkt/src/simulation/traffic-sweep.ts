@@ -1,4 +1,4 @@
-import { isSettled } from "kzkt/simulation/output";
+import { isConverged } from "kzkt/simulation/output";
 
 import { solve } from "./solver";
 
@@ -183,8 +183,8 @@ const SAME_ANSWER = 0.01;
 
 /** Both solves settle, and the one from a storm offers each node what the calm one does. */
 const settlesOnCalm = (calm: RungSummary, storm: RungSummary): boolean =>
-  isSettled(calm) &&
-  isSettled(storm) &&
+  isConverged(calm) &&
+  isConverged(storm) &&
   Object.entries(calm.nodes).every(([nodeId, state]) => {
     const fromStorm = storm.nodes[nodeId]?.offeredRps ?? 0;
     return Math.abs(fromStorm - state.offeredRps) <= SAME_ANSWER * Math.max(state.offeredRps, 1);
@@ -349,7 +349,7 @@ export const findHighestHoldingRps = (
     );
 
     return (
-      isSettled(solution) &&
+      isConverged(solution) &&
       Object.values(solution.nodes).every((node) => COPING.includes(node.status))
     );
   };

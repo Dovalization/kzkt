@@ -531,7 +531,7 @@ export const classifyStalledOutcome = (
   offered: ReadonlyMap<string, SegmentRates>,
   previousDelta: ReadonlyMap<string, SegmentRates> | undefined,
   nodeIds: readonly string[],
-): Exclude<SolveStatus, "settled"> => {
+): Exclude<SolveStatus, "converged"> => {
   if (hasOscillated) return "oscillating";
 
   const totalOffered = nodeIds.reduce((sum, nodeId) => sum + sumRpsAt(nodeId, offered), 0);
@@ -787,7 +787,7 @@ const settle = (
         settled: {
           offered: next,
           iterations: iteration + 1,
-          outcome: "settled",
+          outcome: "converged",
           unsettledCycleNodeIds: [],
           scaleFloors: new Map(),
         },
@@ -850,7 +850,7 @@ const settleInPasses = (
       ? settleWith(firstCallerFloors)
       : undefined;
   const allFleetsPass =
-    declared.straddledFloors.size > 0 && firstCallersPass?.pass.settled.outcome !== "settled"
+    declared.straddledFloors.size > 0 && firstCallersPass?.pass.settled.outcome !== "converged"
       ? settleWith(declared.straddledFloors)
       : undefined;
   const flooredIterations =
@@ -858,7 +858,7 @@ const settleInPasses = (
     (firstCallersPass?.pass.settled.iterations ?? 0) +
     (allFleetsPass?.pass.settled.iterations ?? 0);
   const floored = [firstCallersPass, allFleetsPass].find(
-    (candidate) => candidate?.pass.settled.outcome === "settled",
+    (candidate) => candidate?.pass.settled.outcome === "converged",
   );
   if (floored) {
     return {
@@ -878,7 +878,7 @@ const settleInPasses = (
     : undefined;
   const iterations = flooredIterations + (searched?.settled.iterations ?? 0);
 
-  return searched?.settled.outcome === "settled"
+  return searched?.settled.outcome === "converged"
     ? { ...searched, settled: { ...searched.settled, iterations }, designIndex: searchedIndex }
     : { ...declared, settled: { ...declared.settled, iterations }, designIndex: declaredIndex };
 };

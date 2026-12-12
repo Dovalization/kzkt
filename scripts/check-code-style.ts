@@ -2094,7 +2094,7 @@ function markdownTables(markdown: string): MarkdownTable[] {
   });
 }
 
-/** Backticked names that could be identifiers. A quoted value, `"settled"`, gives `settled`. */
+/** Backticked names that could be identifiers. A quoted value, `"converged"`, gives `settled`. */
 function backtickedIdentifiers(text: string): string[] {
   return Array.from(text.matchAll(/`([^`\n]+)`/g), (match) =>
     (match[1] ?? "").replace(/^"(.*)"$/, "$1"),

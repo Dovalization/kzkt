@@ -191,7 +191,7 @@ const [command, firstFile, secondFile] = process.argv.slice(2);
 if (command === "dump" && firstFile !== undefined) {
   const solves = dump();
   writeFileSync(firstFile, JSON.stringify(solves));
-  const unsettled = solves.filter(({ outcome }) => outcome !== "settled");
+  const unsettled = solves.filter(({ outcome }) => outcome !== "converged");
   const designs = new Set(solves.map(({ design }) => design));
   console.log(
     `${String(solves.length)} solves of ${String(designs.size)} designs, in ${String(solves.reduce((sum, { rounds }) => sum + rounds, 0))} rounds.`,
@@ -205,7 +205,7 @@ if (command === "dump" && firstFile !== undefined) {
     const after = afterByKey.get(keyOf(before));
     return after === undefined ? [] : [{ before, after }];
   });
-  const settled = (solve: Solve): boolean => solve.outcome === "settled";
+  const settled = (solve: Solve): boolean => solve.outcome === "converged";
   const moved = pairs.filter(
     ({ before, after }) => before.outcome !== after.outcome || !isSame(before, after),
   );

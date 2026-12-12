@@ -1,6 +1,6 @@
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
-import { isSettled } from "kzkt/simulation/output";
+import { isConverged } from "kzkt/simulation/output";
 import { solve, toModelLimits } from "kzkt/simulation/solver";
 import { combineFailures } from "kzkt/simulation/solver/edge";
 import { solveKey } from "kzkt/simulation/solver/solve-key";
@@ -68,7 +68,7 @@ describe("the milestone chain", () => {
   it("is green at 1×", () => {
     const result = solve(at(1), components);
 
-    expect(isSettled(result)).toBe(true);
+    expect(isConverged(result)).toBe(true);
     expect(result.nodes.api?.status).toBe("healthy");
     expect(result.nodes.db?.status).toBe("healthy");
     expect(result.nodes.client?.status).toBe("healthy");
@@ -1204,7 +1204,7 @@ describe("a fleet that answers the traffic", () => {
       components,
     );
 
-    expect(result.outcome).toBe("settled");
+    expect(result.outcome).toBe("converged");
     expect(result.nodes.db?.replicas).toBe(2);
     expect(result.nodes.db?.status).toBe("healthy");
   });
@@ -1241,7 +1241,7 @@ describe("a fleet that answers the traffic", () => {
      */
     const result = solveCheckout({ nodeId: "ledger", replicas: 4, trafficFactor: 15 });
 
-    expect(result.outcome).toBe("settled");
+    expect(result.outcome).toBe("converged");
     expect(result.nodes.orders?.replicas).toBe(9);
     expect(result.nodes.mailer?.replicas).toBe(6);
   });
@@ -1255,7 +1255,7 @@ describe("a fleet that answers the traffic", () => {
      */
     const result = solveCheckout({ nodeId: "edge", replicas: 4, trafficFactor: 22 });
 
-    expect(result.outcome).toBe("settled");
+    expect(result.outcome).toBe("converged");
     expect(result.iterations).toBeGreaterThan(2 * 64);
     expect(result.iterations).toBeLessThanOrEqual(3 * 64);
     expect(result.nodes.orders?.throughputRps).toBeCloseTo(7050, -1);
@@ -1264,7 +1264,7 @@ describe("a fleet that answers the traffic", () => {
   it("takes a last pass where no fleet moved and a full shared node leaves no steady state", () => {
     const result = solveCheckout({ nodeId: "orders", replicas: 8, trafficFactor: 4.75 });
 
-    expect(result.outcome).toBe("settled");
+    expect(result.outcome).toBe("converged");
     expect(result.iterations).toBeGreaterThan(64);
     expect(result.iterations).toBeLessThanOrEqual(2 * 64);
   });
@@ -1294,8 +1294,8 @@ describe("a fleet that answers the traffic", () => {
     const scaled = withOrders((node) => ({ ...node, replicas: 16 }));
     const fixed = withOrders(({ autoscale: _autoscale, ...node }) => ({ ...node, replicas: 16 }));
 
-    expect(scaled.outcome).toBe("settled");
-    expect(fixed.outcome).toBe("settled");
+    expect(scaled.outcome).toBe("converged");
+    expect(fixed.outcome).toBe("converged");
     expect(scaled.nodes.orders?.replicas).toBe(16);
     expect(scaled.nodes.orders?.throughputRps).toBe(fixed.nodes.orders?.throughputRps);
     expect(scaled.nodes.orders?.throughputRps).toBeLessThan(scaled.nodes.orders?.offeredRps ?? 0);
@@ -1400,7 +1400,7 @@ describe("a cycle", () => {
     const result = solve(at(1, mutualLoop()), components);
     expect(result.nodes.client?.latencyP99Ms).toBeCloseTo(543.7007623650696, 9);
 
-    expect(isSettled(result)).toBe(false);
+    expect(isConverged(result)).toBe(false);
     expect(result.findings.map((finding) => finding.ruleId)).toContain(
       "solve.sync-cycle-latency-unbounded",
     );
@@ -1419,7 +1419,7 @@ describe("a cycle", () => {
     // perfectly well-defined.
     const result = solve(at(1, mutualLoop({ timeoutMs: 120 })), components);
 
-    expect(isSettled(result)).toBe(true);
+    expect(isConverged(result)).toBe(true);
     expect(result.iterations).toBeLessThan(10);
     expect(result.findings).toEqual([]);
     expect(result.nodes.client?.latencyP99Ms ?? 0).toBeCloseTo(335.66666666666663, 9);
@@ -1504,7 +1504,7 @@ describe("a cycle", () => {
 
     const result = solve(at(1, uncapped), components);
 
-    expect(isSettled(result)).toBe(false);
+    expect(isConverged(result)).toBe(false);
     expect(result.outcome).toBe("diverging");
     expect(result.findings.map((finding) => finding.ruleId)).toContain("solve.did-not-converge");
     // The divergence-reducer fix: neither node in this loop declares a
@@ -1546,7 +1546,7 @@ describe("a cycle", () => {
     const result = solve(at(1, runawayIntoCapped), components);
     const finding = result.findings.find((each) => each.ruleId === "solve.did-not-converge");
 
-    expect(isSettled(result)).toBe(false);
+    expect(isConverged(result)).toBe(false);
     expect(result.divergence?.kind).toBe("over-capacity");
     expect(result.divergence?.nodeId).toBe("api");
 
@@ -1569,7 +1569,7 @@ describe("a solve from a storm", () => {
     const calm = solve(at(8), components);
     const storm = solve(at(8), { ...components, from: "storm" });
 
-    expect(isSettled(storm)).toBe(true);
+    expect(isConverged(storm)).toBe(true);
     expect(storm.nodes.db?.offeredRps).toBeCloseTo(calm.nodes.db?.offeredRps ?? 0, 3);
   });
 
@@ -1696,7 +1696,7 @@ describe("retries and timeouts", () => {
     );
     const edgeState = withRetry.edges["api-db"];
     expect(edgeState?.attemptedRps ?? 0).toBeGreaterThan(edgeState?.baseRps ?? 0);
-    expect(isSettled(withRetry)).toBe(true);
+    expect(isConverged(withRetry)).toBe(true);
   });
 
   it("produces a nonzero EdgeState.timeoutRate when a timeout is tight enough to bite", () => {
@@ -1810,7 +1810,7 @@ describe("retries and timeouts", () => {
       components,
     );
 
-    expect(isSettled(result)).toBe(true);
+    expect(isConverged(result)).toBe(true);
   });
 
   it("never engages damping on an ordinary converging design", () => {
@@ -1831,7 +1831,7 @@ describe("retries and timeouts", () => {
       components,
     );
 
-    expect(result.outcome).toBe("settled");
+    expect(result.outcome).toBe("converged");
     expect(result.nodes.db?.status).toBe("saturated");
     expect(result.edges["api-db"]?.amplification ?? 0).toBeGreaterThan(1.5);
   });
@@ -2817,7 +2817,7 @@ describe("a graph deeper than the iteration budget", () => {
   it("settles a chain with no loop, and the load reaches its last hop", () => {
     const result = solve(at(1, longChain(70, nothing)), components);
 
-    expect(isSettled(result)).toBe(true);
+    expect(isConverged(result)).toBe(true);
     expect(result.nodes.s69?.offeredRps).toBeGreaterThan(0);
     expect(result.nodes.s69?.offeredRps).toBeCloseTo(result.nodes.s0?.throughputRps ?? 0, 6);
   });
@@ -2826,7 +2826,7 @@ describe("a graph deeper than the iteration budget", () => {
     const result = solve(at(1, longChain(70, quietLoop)), components);
     const finding = result.findings.find((each) => each.ruleId === "solve.did-not-converge");
 
-    expect(isSettled(result)).toBe(false);
+    expect(isConverged(result)).toBe(false);
     expect(finding).toBeDefined();
     // Every node here is well inside its ceiling; the old arm named the
     // busiest one and called the number a utilisation.

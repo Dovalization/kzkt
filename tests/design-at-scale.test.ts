@@ -2,7 +2,7 @@ import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { findIntegrityProblems } from "kzkt/design/integrity";
 import { loadComponentRegistry } from "kzkt/registry/loader";
-import { isSettled } from "kzkt/simulation/output";
+import { isConverged } from "kzkt/simulation/output";
 import { solve } from "kzkt/simulation/solver";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -140,7 +140,7 @@ describe("designs at three times the corpus's size", () => {
     // stream fans the FULL rate to every consumer group and each needs a fleet
     // measured against the whole firehose.
     CANDIDATES.forEach((candidate) => {
-      expect(isSettled(at(candidate, 1)), candidate.name).toBe(true);
+      expect(isConverged(at(candidate, 1)), candidate.name).toBe(true);
     });
   });
 
@@ -179,7 +179,7 @@ describe("designs at three times the corpus's size", () => {
     const result = at(commerce, 16);
     const checkout = result.nodes.checkout;
 
-    expect(isSettled(result)).toBe(true);
+    expect(isConverged(result)).toBe(true);
     expect(checkout?.throughputRps).toBeLessThan(1000);
     expect(checkout?.throughputRps).toBeLessThan(checkout?.offeredRps ?? 0);
     expect(result.nodes.payments?.status).toBe("healthy");

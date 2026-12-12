@@ -109,7 +109,7 @@ const [command, firstFile, secondFile] = process.argv.slice(2);
 if (command === "dump" && firstFile !== undefined) {
   const solves = solveEachLevel();
   writeFileSync(firstFile, JSON.stringify(solves));
-  const unsettled = solves.filter((each) => each.outcome !== "settled");
+  const unsettled = solves.filter((each) => each.outcome !== "converged");
   const secondPasses = solves.filter((each) => each.rounds > ROUNDS_OF_ONE_PASS);
   console.log(`${String(solves.length)} solves written to ${firstFile}`);
   console.log(`${String(secondPasses.length)} took a second pass`);

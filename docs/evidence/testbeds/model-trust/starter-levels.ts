@@ -9,7 +9,7 @@
 // `tests/scenario-solve.test.ts` guards the positions of the slider.
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
 import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
-import { isSettled } from "kzkt/simulation/output";
+import { isConverged } from "kzkt/simulation/output";
 import { solve } from "kzkt/simulation/solver/solve";
 import { TRAFFIC_LADDER, TRAFFIC_STEP } from "kzkt/simulation/traffic-sweep";
 
@@ -37,7 +37,7 @@ const toBands = (unsettled: readonly number[]): (readonly [number, number])[] =>
   const design = buildScenarioSeedDesign(scenario);
   const unsettled = levels.filter(
     (trafficFactor) =>
-      !isSettled(
+      !isConverged(
         solve(
           { design, workload: scenario.workload, registryVersion: "probe", trafficFactor },
           { components },

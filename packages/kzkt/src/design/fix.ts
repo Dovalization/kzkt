@@ -568,7 +568,7 @@ const findCapacityBySearch = (context: FixContext): CapacityFix => {
     }
     const { design: candidateDesign } = applyCommands(design, commands);
     const candidateSolution = solve({ ...input, design: candidateDesign }, { components });
-    if (candidateSolution.outcome !== "settled") return false;
+    if (candidateSolution.outcome !== "converged") return false;
 
     const amplification = candidateSolution.edges[subject.id]?.amplification;
     return amplification !== undefined && amplification < threshold;

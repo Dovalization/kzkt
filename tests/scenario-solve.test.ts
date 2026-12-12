@@ -1,7 +1,7 @@
 import { buildScenarioSeedDesign, SCENARIO_ENTRY_NODE_ID } from "kzkt/design/new-design";
 import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
 import { gradeSlos } from "kzkt/scenario/slo";
-import { isSettled } from "kzkt/simulation/output";
+import { isConverged } from "kzkt/simulation/output";
 import { solve } from "kzkt/simulation/solver";
 import { interpolateP95 } from "kzkt/simulation/solver/lognormal";
 import { TRAFFIC_LADDER, TRAFFIC_STEP } from "kzkt/simulation/traffic-sweep";
@@ -45,7 +45,7 @@ describe("solving the feed scenario", () => {
     // nothing is over capacity at 1x. It was exactly zero while this scenario
     // seeded a lone client, which had no path to have a floor.
     expect(result.system.errorRate).toBeCloseTo(0.000472, 6);
-    expect(isSettled(result)).toBe(true);
+    expect(isConverged(result)).toBe(true);
   });
 
   it("fits the headline p95 per segment rather than across them", () => {
@@ -564,7 +564,7 @@ describe("every starter the corpus ships", () => {
             { components: COMPONENTS },
           );
 
-          return !isSettled(result);
+          return !isConverged(result);
         })
         .map((trafficFactor) => `${scenario.id} at ${String(trafficFactor)}×`);
     });

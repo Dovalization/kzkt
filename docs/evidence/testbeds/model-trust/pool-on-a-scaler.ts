@@ -55,7 +55,7 @@ const report = (name: string, design: Design): void => {
       { components },
     );
     const orders = result.nodes.orders;
-    return result.outcome === "settled"
+    return result.outcome === "converged"
       ? []
       : [
           `${String(trafficFactor)}× ${result.outcome}, ${String(result.iterations)} rounds, orders ${orders?.status ?? "?"} on ${String(orders?.replicas)}`,

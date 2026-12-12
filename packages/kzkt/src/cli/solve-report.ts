@@ -134,7 +134,7 @@ const buildNodeRow = (
   node: NodeInstance,
   state: NodeState | undefined,
   component: ComponentDefinition | undefined,
-  isSettled: boolean,
+  isConverged: boolean,
 ): NodeRow => {
   const label = node.label ?? "";
   const counts =
@@ -163,15 +163,15 @@ const buildNodeRow = (
     label,
     // A round that did not settle says only where the load grows, which is what served shows.
     // Its status, usage, p99 and errors would read as figures, and they are not.
-    status: isSettled ? state.status : "—",
-    utilisation: component?.archetype === "client" || !isSettled ? undefined : state.utilisation,
+    status: isConverged ? state.status : "—",
+    utilisation: component?.archetype === "client" || !isConverged ? undefined : state.utilisation,
     // Only a node that turned traffic away says how much it was offered.
     served: served === offered ? served : `${served} of ${offered}`,
-    p99: isSettled ? formatDuration(state.latencyP99Ms) : "—",
-    errors: isSettled ? formatPct(state.errorRate, 2) : "—",
+    p99: isConverged ? formatDuration(state.latencyP99Ms) : "—",
+    errors: isConverged ? formatPct(state.errorRate, 2) : "—",
     inputs,
     defaultInputs,
-    tone: isSettled ? STATUS_TONE[state.status] : undefined,
+    tone: isConverged ? STATUS_TONE[state.status] : undefined,
   };
 };
 
@@ -191,7 +191,7 @@ export const buildNodeRows = (
       node,
       solved.solution.nodes[node.id],
       components.get(node.componentId),
-      solved.solution.outcome === "settled",
+      solved.solution.outcome === "converged",
     ),
   );
 
@@ -361,7 +361,7 @@ export const formatSolvedDesign = (
   paint: Paint = plain,
 ): string => {
   const { design, workload, solution } = solved;
-  const isSettled = solution.outcome === "settled";
+  const isConverged = solution.outcome === "converged";
   const solverFindings = solution.findings.filter((finding) => finding.ruleId.startsWith("solve."));
   const unsettled = solverFindings.filter((finding) => UNSETTLED_FINDINGS.has(finding.ruleId));
   const others = solverFindings.filter((finding) => !UNSETTLED_FINDINGS.has(finding.ruleId));
@@ -374,7 +374,7 @@ export const formatSolvedDesign = (
     paint(design.title, "bold"),
     "",
     // Before any figure: what follows is the last iteration, not an answer.
-    ...(isSettled
+    ...(isConverged
       ? []
       : [
           paint(
@@ -389,22 +389,22 @@ export const formatSolvedDesign = (
         ]),
     formatFigure("Traffic in", formatTrafficIn(workload)),
     // Traffic in is an input, so it holds whether or not the solve settled. These do not.
-    formatFigure("Served", isSettled ? `${formatRate(system.totalRps)} rps` : "—"),
-    formatFigure("p50", isSettled ? formatDuration(system.p50) : "—"),
-    formatFigure("p99", isSettled ? formatDuration(system.p99) : "—"),
-    formatFigure("Errors", isSettled ? formatPct(system.errorRate, 2) : "—"),
-    formatFigure("Cost", isSettled ? `${system.costUnits.toFixed(1)} units` : "—"),
-    isSettled
+    formatFigure("Served", isConverged ? `${formatRate(system.totalRps)} rps` : "—"),
+    formatFigure("p50", isConverged ? formatDuration(system.p50) : "—"),
+    formatFigure("p99", isConverged ? formatDuration(system.p99) : "—"),
+    formatFigure("Errors", isConverged ? formatPct(system.errorRate, 2) : "—"),
+    formatFigure("Cost", isConverged ? `${system.costUnits.toFixed(1)} units` : "—"),
+    isConverged
       ? formatFigure("Settled", `after ${formatIterations(solution)}`)
       : paint(
           formatFigure("Settled", `no (${solution.outcome} after ${formatIterations(solution)})`),
           "red",
         ),
     // A busiest node in a round that did not settle is not an answer either.
-    ...(isSettled && busiest !== undefined ? [formatFigure("Busiest", busiest)] : []),
+    ...(isConverged && busiest !== undefined ? [formatFigure("Busiest", busiest)] : []),
     "",
     formatTable(rows, paint),
-    ...(isSettled
+    ...(isConverged
       ? []
       : ["", wrap("Served is the last iteration's load. It shows where the load grows.", "  ")]),
     "",

@@ -115,7 +115,7 @@ DESIGNS.forEach(({ name, edit, levels }) => {
         { components },
       ),
     );
-    const unsettled = results.filter(({ outcome }) => outcome !== "settled").length;
+    const unsettled = results.filter(({ outcome }) => outcome !== "converged").length;
     console.log(
       `   ${name.padEnd(26)} ${changeName.padEnd(33)} ${String(unsettled).padStart(2)} of ${String(levels.length).padEnd(2)}  ${results.map(({ outcome, iterations }) => `${outcome.charAt(0)}${String(iterations)}`).join(" ")}`,
     );
