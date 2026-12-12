@@ -2113,7 +2113,8 @@ function containsWordRun(words: string[], run: string[]): boolean {
 
 interface ContextHome {
   name: string;
-  home: string;
+  /** Each folder that a backticked path of the `Home` cell names. */
+  homes: string[];
 }
 
 interface RetiredName {
@@ -2130,7 +2131,7 @@ interface RetiredName {
 
 interface GlossaryContext {
   name: string;
-  home: string;
+  homes: string[];
   retiredNames: RetiredName[];
   /** Each name that a table of the section writes in backticks and does not retire. */
   currentNames: Set<string>;
@@ -2183,12 +2184,12 @@ function readContextHomes(repoRoot: string): { homes: ContextHome[]; problems: F
 
   const readings = rows.map(({ cells }) => {
     const name = (cells[0] ?? "").replace(/\*/g, "").trim();
-    const home = /`([^`]+)`/.exec(cells[1] ?? "")?.[1];
-    return { name, home };
+    const homes = Array.from((cells[1] ?? "").matchAll(/`([^`]+)`/g), (match) => match[1] ?? "");
+    return { name, homes };
   });
-  const homes = readings.flatMap(({ name, home }) => (name && home ? [{ name, home }] : []));
-  const problems = readings.flatMap(({ name, home }) =>
-    name && home
+  const contextHomes = readings.filter(({ name, homes }) => name && homes.length > 0);
+  const problems = readings.flatMap(({ name, homes }) =>
+    name && homes.length > 0
       ? []
       : [
           glossaryProblem(
@@ -2197,7 +2198,7 @@ function readContextHomes(repoRoot: string): { homes: ContextHome[]; problems: F
           ),
         ],
   );
-  return { homes, problems };
+  return { homes: contextHomes, problems };
 }
 
 function glossarySections(markdown: string): Map<string, string> {
@@ -2248,7 +2249,7 @@ function isPlainNameList(cell: string): boolean {
 function glossaryContext(
   renameTables: MarkdownTable[],
   allTables: MarkdownTable[],
-  { name, home }: ContextHome,
+  { name, homes }: ContextHome,
 ): GlossaryContext {
   const renameRows = renameTables.flatMap((table) => table.rows);
   const retiredTokens = new Set(
@@ -2287,7 +2288,7 @@ function glossaryContext(
       .map((word) => word.toLowerCase()),
   );
 
-  return { name, home, retiredNames, currentNames, unitWords };
+  return { name, homes, retiredNames, currentNames, unitWords };
 }
 
 /*
@@ -2351,7 +2352,7 @@ function contextForFile(
   file: SourceFile,
   contexts: GlossaryContext[],
 ): GlossaryContext | undefined {
-  return contexts.find(({ home }) => file.path.startsWith(`${home}/`));
+  return contexts.find(({ homes }) => homes.some((home) => file.path.startsWith(`${home}/`)));
 }
 
 interface NamedDeclaration {

@@ -795,6 +795,22 @@ describe("CS016 — a retired word in a name", () => {
     expect(flagged).toEqual(["utilisation", "downstreamMs", "replicas"]);
   });
 
+  it("reads each folder of a home cell that names two", () => {
+    const twoHomes = CONTEXT_MAP.replace("`src/board`", "`src/board` and `src/frame`");
+    const repoRoot = writeGlossaryRepo(
+      `${SIMULATION_SECTION}\n${SIMULATION_SECTION.replace("## Simulation", "## Board")}`,
+      twoHomes,
+    );
+    const source = "export const segmentKinds = 1;\n";
+    writeRepoFile(repoRoot, "src/board/a.ts", source);
+    writeRepoFile(repoRoot, "src/frame/a.ts", source);
+    writeRepoFile(repoRoot, "src/other/a.ts", source);
+
+    const flagged = csFindings(repoRoot, "CS016").map((item) => item.path);
+
+    expect(flagged).toEqual(["src/board/a.ts", "src/frame/a.ts"]);
+  });
+
   it("fails when the context map is missing", () => {
     const repoRoot = createBareRepo();
     writeRepoFile(repoRoot, "docs/reference/GLOSSARY.md", SIMULATION_SECTION);
