@@ -676,7 +676,7 @@ describe("importTraces reads the rate and the observed figures (A59)", () => {
     expect(measuredRate).toEqual({
       rps: 1.05,
       requestCount: 21,
-      seconds: 20,
+      windowMs: 20000,
       entryLabel: "gateway",
     });
   });
@@ -764,7 +764,7 @@ describe("importTraces reads the rate and the observed figures (A59)", () => {
     expect(measuredRate).toEqual({
       rps: 1.72,
       requestCount: 55,
-      seconds: 32,
+      windowMs: 32000,
       entryLabel: "frontend-proxy",
     });
     expect(workload?.rps).toBe(1.72);

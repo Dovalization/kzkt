@@ -99,7 +99,7 @@ export interface ImportResult {
    * because a rate from 30 seconds of spans is a different claim from a rate
    * from a day.
    */
-  measuredRate?: { rps: number; requestCount: number; seconds: number; entryLabel: string };
+  measuredRate?: { rps: number; requestCount: number; windowMs: number; entryLabel: string };
   /** Named once each, however many times the source mentioned them. */
   skipped: Skipped[];
   /**

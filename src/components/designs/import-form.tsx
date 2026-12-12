@@ -530,9 +530,10 @@ function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
   const assumed = assumedLines(summariseAssumed(preview.design, preview.workload), preview.design);
   const rate = preview.measuredRate;
   // A rate from 30 seconds of spans is a different claim from a rate from a day, so the basis is stated.
+  const windowSeconds = rate && rate.windowMs / 1000;
   const rateSentence =
     rate &&
-    `The rate is ${rate.rps.toString()} rps: ${plural(rate.requestCount, "request", "requests")} entered ${rate.entryLabel} in ${rate.seconds.toString()} s.`;
+    `The rate is ${rate.rps.toString()} rps: ${plural(rate.requestCount, "request", "requests")} entered ${rate.entryLabel} in ${String(windowSeconds)} s.`;
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border p-4">

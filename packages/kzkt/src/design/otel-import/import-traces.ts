@@ -187,7 +187,7 @@ export function importTraces(
           measuredRate: {
             rps: rate.rps,
             requestCount: rate.requestCount,
-            seconds: rate.seconds,
+            windowMs: rate.windowMs,
             entryLabel: rate.entryService,
           },
         }),

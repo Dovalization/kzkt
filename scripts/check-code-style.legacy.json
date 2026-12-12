@@ -3,9 +3,6 @@
     "packages/kzkt/src/design/import-result.ts": {
       "ObservedNodeTiming": 1
     },
-    "packages/kzkt/src/design/otel-import/observed.ts": {
-      "getCoveredSeconds": 1
-    },
     "packages/kzkt/src/design/otel-import/timing.ts": {
       "buildObservedServiceTimes": 1,
       "ObservedServiceTime": 1,
@@ -201,12 +198,6 @@
   "CS017": {
     "packages/kzkt/src/design/format/migrate.ts": {
       "latest": 1
-    },
-    "packages/kzkt/src/design/import-result.ts": {
-      "seconds": 1
-    },
-    "packages/kzkt/src/design/otel-import/observed.ts": {
-      "seconds": 1
     },
     "packages/kzkt/src/design/otel-import/timing.ts": {
       "TAIL_SAMPLE_FLOOR": 1

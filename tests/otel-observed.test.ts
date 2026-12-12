@@ -1,7 +1,7 @@
 import {
-  getCoveredSeconds,
   getMeasuredRate,
   getObservedFigures,
+  getSpanWindowMs,
   medianIntervalRank,
 } from "kzkt/design/otel-import/observed";
 import { FEWEST_REQUESTS_FOR_INTERVAL } from "kzkt/simulation/observed";
@@ -54,14 +54,14 @@ describe("coveredSeconds", () => {
       span("b", "api", { atMs: 9_000, durationMs: 1_000 }),
     ];
 
-    expect(getCoveredSeconds(spans)).toBe(10);
+    expect(getSpanWindowMs(spans)).toBe(10000);
   });
 
   it("is undefined when no span states a time", () => {
     expect(
-      getCoveredSeconds([span("a", "api", { startUnixMs: undefined, durationMs: undefined })]),
+      getSpanWindowMs([span("a", "api", { startUnixMs: undefined, durationMs: undefined })]),
     ).toBe(undefined);
-    expect(getCoveredSeconds([])).toBe(undefined);
+    expect(getSpanWindowMs([])).toBe(undefined);
   });
 });
 
@@ -73,7 +73,7 @@ describe("measuredRate", () => {
     expect(getMeasuredRate(spans)).toEqual({
       rps: 1.05,
       requestCount: 21,
-      seconds: 20,
+      windowMs: 20000,
       entryService: "gateway",
     });
   });
@@ -106,7 +106,7 @@ describe("measuredRate", () => {
 
     // 8 requests in 31.955 s is 0.25035…
     expect(getMeasuredRate(spans)?.rps).toBe(0.25);
-    expect(getMeasuredRate(spans)?.seconds).toBe(32);
+    expect(getMeasuredRate(spans)?.windowMs).toBe(32000);
   });
 
   it("is undefined when the spans state no time, or cover none", () => {

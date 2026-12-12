@@ -19,7 +19,7 @@ import type { ObservedFigures } from "kzkt/design/design";
 const MS_PER_SECOND = 1000;
 
 /** The time that the spans cover, from the first start to the last end. */
-export const getCoveredSeconds = (spans: readonly OtelSpan[]): number | undefined => {
+export const getSpanWindowMs = (spans: readonly OtelSpan[]): number | undefined => {
   const timed = spans.flatMap((span) =>
     span.startUnixMs === undefined
       ? []
@@ -30,7 +30,7 @@ export const getCoveredSeconds = (spans: readonly OtelSpan[]): number | undefine
   const firstStartMs = Math.min(...timed.map((each) => each.startMs));
   const lastEndMs = Math.max(...timed.map((each) => each.endMs));
 
-  return (lastEndMs - firstStartMs) / MS_PER_SECOND;
+  return lastEndMs - firstStartMs;
 };
 
 /** The spans where a request enters each service, by service. */
@@ -119,8 +119,9 @@ const toObservedMedian = (sortedDurations: readonly number[]): ObservedFigures =
 
 const toObservedFigures = (
   spans: readonly OtelSpan[],
-  seconds: number | undefined,
+  windowMs: number | undefined,
 ): ObservedFigures => {
+  const seconds = windowMs === undefined ? undefined : windowMs / MS_PER_SECOND;
   const durations = spans
     .flatMap((span) => (span.durationMs === undefined ? [] : [span.durationMs]))
     .sort((left, right) => left - right);
@@ -142,11 +143,11 @@ const toObservedFigures = (
 export const getObservedFigures = (
   spans: readonly OtelSpan[],
 ): ReadonlyMap<string, ObservedFigures> => {
-  const seconds = getCoveredSeconds(spans);
+  const windowMs = getSpanWindowMs(spans);
 
   return new Map(
     [...buildEntrySpansByService(spans), ...buildCallSpansByDependency(spans)].map(
-      ([name, entered]) => [name, toObservedFigures(entered, seconds)],
+      ([name, entered]) => [name, toObservedFigures(entered, windowMs)],
     ),
   );
 };
@@ -156,7 +157,7 @@ export interface MeasuredRate {
   /** How many requests entered the entry service. */
   requestCount: number;
   /** The time that the spans cover. */
-  seconds: number;
+  windowMs: number;
   entryService: string;
 }
 
@@ -168,8 +169,9 @@ export interface MeasuredRate {
  */
 export const getMeasuredRate = (spans: readonly OtelSpan[]): MeasuredRate | undefined => {
   const entryService = findEntryServiceName(spans);
-  const seconds = getCoveredSeconds(spans);
-  if (entryService === undefined || seconds === undefined || seconds <= 0) return undefined;
+  const windowMs = getSpanWindowMs(spans);
+  if (entryService === undefined || windowMs === undefined || windowMs <= 0) return undefined;
+  const seconds = windowMs / MS_PER_SECOND;
 
   const requestCount = buildEntrySpansByService(spans).get(entryService)?.length ?? 0;
   if (requestCount === 0) return undefined;
@@ -177,7 +179,7 @@ export const getMeasuredRate = (spans: readonly OtelSpan[]): MeasuredRate | unde
   return {
     rps: toTraceFigure(requestCount / seconds),
     requestCount,
-    seconds: toTraceFigure(seconds),
+    windowMs: toTraceFigure(windowMs),
     entryService,
   };
 };
