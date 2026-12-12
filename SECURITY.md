@@ -25,6 +25,16 @@ them:
 - The path must be a git smart-HTTP path.
 - A request body has a size limit of 50 MB, and each session has a rate limit.
 
+**The key route is the second exception.** `src/app/api/workspace-key/` gives the signed-in
+account the key of its "My local designs" (ADR-047). It derives the key with HKDF from
+`WORKSPACE_KEY_SECRET` and the account id, so it stores no key and no design. With no session it
+answers 404, and each answer has `Cache-Control: no-store`. `tests/workspace-key-route.test.ts`
+tests it. A defect here can give an account the key of another account.
+
+The encryption protects the private store from a reader of the profile who has no valid session.
+It does not protect it from a person who has the signed-in session, a browser extension, or
+malware on the machine.
+
 A report about the proxy, the sign-in, or a route that needs no account is the most useful.
 `src/proxy-exemptions.ts` holds the full list of routes that need no account, and
 `tests/proxy-exemptions.test.ts` tests it. The list has these routes (ADR-046):
