@@ -470,15 +470,15 @@ src/                                               ← the app
   design/        store.ts reconcile.ts             ← impure: zustand — the document's client state
   simulation/    cache.ts                          ← impure: memoises solves
   git-provider/  the port — identity config port repository rate-limit
-                 install provenance starter design-path commit-message
+                 install provenance template design-path commit-message
                  design-scan  what a repository's files say — pure, no credential
-                 storage/     github/ gitlab/ session connect-state
+                 storage/     github/ gitlab/ credential-exchange connect-state
                               connections connection-repositories provider-port
                                                      ← impure: fetch, next/headers
                  ONE port method: listRepositories. See below.
   workspace/     git in the browser — repository workspace status
                  storage/     filesystem working-tree history refs remote
-                              workspace bundle scratch last-branch
+                              workspace bundle design-without-remote last-branch
                                                      ← impure: IndexedDB. client-only
                               one module per git noun — see below
   render/        Pixi — draws a resolved BoardViewState and nothing else
@@ -523,7 +523,7 @@ tree, the history, the refs, the remote, and the repositories themselves:
 **`remote.ts` is the only module in this context that touches the wire**, which is what
 lets every other one be a pure local-disk operation and what lets a test stub exactly one
 thing. Keeping it that way is the rule; `publishTo` lives in `workspace.ts` rather than
-beside `pushBranch` because it needs `forgetRepository`, and the other direction needs
+beside `pushBranch` because it needs `removeRepository`, and the other direction needs
 `readOrigin` — putting it in `remote.ts` makes the two import each other.
 
 `board/` looks like it belongs in the package and does not: it is pure and fenced, but it
