@@ -141,7 +141,7 @@ const getAttemptMoments = (attempt: {
  * like a special case.
  */
 const getPopulationAttemptLaw = (
-  failureRate: number,
+  errorRate: number,
   attempts: number,
   hasShedFallback: boolean,
 ): number[] => {
@@ -149,15 +149,15 @@ const getPopulationAttemptLaw = (
     count === 0
       ? 0
       : count < attempts
-        ? pow(failureRate, count - 1) * (1 - failureRate)
-        : pow(failureRate, attempts - 1),
+        ? pow(errorRate, count - 1) * (1 - errorRate)
+        : pow(errorRate, attempts - 1),
   );
   if (!hasShedFallback) return counts;
 
   // The doomed final attempt, moved down a slot rather than scaled out of the
   // total. `p^B` is exactly `getResidualErrorRate` at this budget, which is what
   // keeps the wait agreeing with the outcome it is derived from.
-  const doomed = pow(failureRate, attempts);
+  const doomed = pow(errorRate, attempts);
   counts[attempts] = (counts[attempts] ?? 0) - doomed;
   counts[attempts - 1] = (counts[attempts - 1] ?? 0) + doomed;
 
@@ -178,16 +178,16 @@ const getPopulationAttemptLaw = (
  * is what keeps every edge with no budget identical.
  */
 const getAttemptLaw = (call: {
-  failureRate: number;
+  errorRate: number;
   attempts: number;
   permitted: number;
   hasShedFallback: boolean;
 }): number[] => {
-  const { failureRate, attempts, permitted, hasShedFallback } = call;
-  const full = getPopulationAttemptLaw(failureRate, attempts, hasShedFallback);
+  const { errorRate, attempts, permitted, hasShedFallback } = call;
+  const full = getPopulationAttemptLaw(errorRate, attempts, hasShedFallback);
   if (permitted >= 1) return full;
 
-  const refused = getPopulationAttemptLaw(failureRate, 1, hasShedFallback);
+  const refused = getPopulationAttemptLaw(errorRate, 1, hasShedFallback);
 
   return full.map(
     (probability, count) => permitted * probability + (1 - permitted) * (refused[count] ?? 0),
@@ -382,7 +382,7 @@ export const fitRetriedWait = (call: {
   target: { p50Ms: number; p99Ms: number };
   networkMs: number;
   timeoutMs: number | undefined;
-  failureRate: number;
+  errorRate: number;
   attempts: number;
   /**
    * The share of requests a budget lets follow the whole policy —
@@ -392,12 +392,12 @@ export const fitRetriedWait = (call: {
   /** `fallback: "fail"`: the doomed final attempt fails fast instead of waiting. */
   hasShedFallback: boolean;
 }): QuantileFunction => {
-  const { target, networkMs, timeoutMs, failureRate, attempts } = call;
+  const { target, networkMs, timeoutMs, errorRate, attempts } = call;
   const { mean, variance } = getAttemptMoments({ ...target, networkMs, timeoutMs });
   if (mean <= 0) return () => 0;
 
   const probabilities = getAttemptLaw({
-    failureRate: clampRate(failureRate),
+    errorRate: clampRate(errorRate),
     attempts: Math.floor(attempts),
     permitted: call.permitted,
     hasShedFallback: call.hasShedFallback,
@@ -455,5 +455,5 @@ export const fitRetriedWait = (call: {
  * measured against simulation it was the worse of the two on several cases,
  * off by 15% where the p99 was off by 6%.
  */
-export const isRetried = (attempts: number, failureRate: number): boolean =>
-  Math.floor(attempts) > 1 && clampRate(failureRate) > 0;
+export const isRetried = (attempts: number, errorRate: number): boolean =>
+  Math.floor(attempts) > 1 && clampRate(errorRate) > 0;

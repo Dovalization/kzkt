@@ -14,7 +14,7 @@ import { log } from "./correctly-rounded";
 import { canCeilingBind } from "./design-index";
 import {
   attenuateResidual,
-  combineFailures,
+  combineErrorRates,
   getBreakerOpenShare,
   getEdgeAttempts,
   getEdgeErrorRate,
@@ -115,9 +115,9 @@ export interface WalkResult {
    * one the split does not carry is carried here.
    */
   callWaitP50Ms: number;
-  failureRate: number;
-  /** Where `failureRate` came from — see `ErrorBreakdown`. Combines rather than sums. */
-  failureBreakdown: ErrorBreakdown;
+  errorRate: number;
+  /** Where `errorRate` came from — see `ErrorBreakdown`. Combines rather than sums. */
+  errorBreakdown: ErrorBreakdown;
   /**
    * True if this result, or any child's, re-entered a node already on the walk
    * stack — the signature of a synchronous cycle.
@@ -190,7 +190,7 @@ interface WalkedChild {
   edge: Edge;
   reach: number;
   result: WalkResult;
-  edgeFailure: number;
+  edgeErrorRate: number;
 }
 
 export interface Downstream {
@@ -269,11 +269,11 @@ function walkDownstream(
         designIndex.writeRequestClassIds.has(requestClassId),
       ),
       result,
-      edgeFailure: getEdgeErrorRate(
+      edgeErrorRate: getEdgeErrorRate(
         edge,
         requestClassId,
         { p50Ms: result.latencyP50Ms, p99Ms: result.latencyMs },
-        result.failureRate,
+        result.errorRate,
       ),
     };
   });
@@ -302,7 +302,7 @@ function walkDownstream(
   // children the p99 can see: a child under that gate is under the p50's too.
   const waits = children
     .filter(({ reach }) => reach > 1 - TRACKS.p99)
-    .map(({ edge, reach, result, edgeFailure }) => ({
+    .map(({ edge, reach, result, edgeErrorRate }) => ({
       edge,
       reach,
       waitMs: getEdgeWaitMsByQuantile(
@@ -310,7 +310,7 @@ function walkDownstream(
         requestClassId,
         {
           target: { p50Ms: result.latencyP50Ms, p99Ms: result.latencyMs },
-          failureRate: edgeFailure,
+          errorRate: edgeErrorRate,
           parallelCalls: getRequestClassValueOr<number>(edge.fanout, requestClassId, 1),
         },
         designIndex.retriedWaits,
@@ -739,8 +739,8 @@ export function walkNode(
       },
       latencyP50Ms: latency.p50Ms,
       callWaitP50Ms,
-      failureRate: combineFailures(nodeErrorRate, inheritedRate),
-      failureBreakdown: {
+      errorRate: combineErrorRates(nodeErrorRate, inheritedRate),
+      errorBreakdown: {
         nodeErrorRate,
         inheritedErrorRate: inheritedRate,
         breakerRejectedRate: seed?.breakerRejectedRate ?? 0,
@@ -766,21 +766,21 @@ export function walkNode(
   const latencyMs = latency.p99Ms;
   const latencyP50Ms = latency.p50Ms;
 
-  const residuals = children.map(({ edge, reach, edgeFailure }) => {
+  const residuals = children.map(({ edge, reach, edgeErrorRate }) => {
     if (reach <= 0) return 0;
 
     // A declared breaker's own guaranteed rejection is combined in BEFORE
     // `attenuateResidual`, so a fallback declared alongside it also catches
-    // what the breaker itself rejects. `combineFailures` reads as "two
+    // what the breaker itself rejects. `combineErrorRates` reads as "two
     // independent chances the same attempt fails", but its algebra —
     // `f + r − fr` — is exactly "certain failure with probability f, else r"
     // too: conditioning on whether the breaker rejected the call collapses to
     // the same expression either way, so this is not a coincidental reuse.
     const residual = attenuateResidual(
-      combineFailures(
+      combineErrorRates(
         getBreakerOpenShare(edge),
         getResidualErrorRate(
-          edgeFailure,
+          edgeErrorRate,
           getEdgeAttempts(edge, requestClassId),
           getEdgeRetryBudgetShare(edge, requestClassId),
         ),
@@ -807,9 +807,9 @@ export function walkNode(
     return reach * attenuateResidual(openShare, edge.fallback);
   });
 
-  // Nested rather than spread directly, so `failureBreakdown` and `failureRate` cannot drift.
-  const inheritedErrorRate = combineFailures(...residuals);
-  const failureRate = combineFailures(nodeErrorRate, inheritedErrorRate);
+  // Nested rather than spread directly, so `errorBreakdown` and `errorRate` cannot drift.
+  const inheritedErrorRate = combineErrorRates(...residuals);
+  const errorRate = combineErrorRates(nodeErrorRate, inheritedErrorRate);
   const hasEnteredCycle = enteredCycle;
 
   const walkResult: WalkResult = {
@@ -821,11 +821,11 @@ export function walkNode(
     },
     latencyP50Ms,
     callWaitP50Ms,
-    failureRate,
-    failureBreakdown: {
+    errorRate,
+    errorBreakdown: {
       nodeErrorRate,
       inheritedErrorRate,
-      breakerRejectedRate: combineFailures(...breakerResiduals),
+      breakerRejectedRate: combineErrorRates(...breakerResiduals),
     },
     enteredCycle: hasEnteredCycle,
   };

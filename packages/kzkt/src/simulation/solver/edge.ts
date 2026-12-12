@@ -51,7 +51,7 @@ export const isAwaited = (edge: Edge): boolean => edge.mode === "sync" || edge.a
  * overstates the total. Named here rather than hidden, and the direction is the
  * safe one for a tool meant to find problems.
  */
-export const combineFailures = (...rates: number[]): number =>
+export const combineErrorRates = (...rates: number[]): number =>
   1 - rates.reduce((surviving, rate) => surviving * (1 - clampRate(rate)), 1);
 
 /**
@@ -122,11 +122,11 @@ export const getRetriedShare = (
  * `RetryPolicy.budgetShare` costs on the load side — see `getRetriedShare`.
  */
 export function getAmplification(
-  failureRate: number,
+  errorRate: number,
   attempts: number,
   retryBudgetShare?: number,
 ): number {
-  const unbudgeted = unbudgetedMultiplier(clampRate(failureRate), Math.floor(attempts));
+  const unbudgeted = unbudgetedMultiplier(clampRate(errorRate), Math.floor(attempts));
   const permitted = getRetriedShare(unbudgeted, retryBudgetShare);
 
   // A mixture of two populations, and at `permitted === 1` it is the geometric
@@ -162,11 +162,11 @@ function unbudgetedMultiplier(probability: number, attempts: number): number {
  * than free money: it buys back load by spending availability.
  */
 export function getResidualErrorRate(
-  failureRate: number,
+  errorRate: number,
   attempts: number,
   retryBudgetShare?: number,
 ): number {
-  const probability = clampRate(failureRate);
+  const probability = clampRate(errorRate);
   const wholeAttempts = Math.max(1, Math.floor(attempts));
   const spent = pow(probability, wholeAttempts);
 
@@ -382,8 +382,8 @@ export const getEdgeErrorRate = (
   edge: Edge,
   requestClassId: string,
   target: LatencyPair,
-  targetFailureRate: number,
-): number => combineFailures(getEdgeTimeoutRate(edge, requestClassId, target), targetFailureRate);
+  targetErrorRate: number,
+): number => combineErrorRates(getEdgeTimeoutRate(edge, requestClassId, target), targetErrorRate);
 
 /**
  * What a retried call actually costs its caller, in wait time.
@@ -435,13 +435,13 @@ export const getEdgeWaitMsByQuantile = (
   requestClassId: string,
   call: {
     target: LatencyPair;
-    failureRate: number;
+    errorRate: number;
     /** How many of these the caller makes at once and waits for all of. */
     parallelCalls: number;
   },
   retriedWaits: RetriedWaits,
 ): QuantileFunction => {
-  const { target, failureRate, parallelCalls } = call;
+  const { target, errorRate, parallelCalls } = call;
   const timeoutMs = getRequestClassValue<number>(edge.timeoutMs, requestClassId);
   const attempts = getEdgeAttempts(edge, requestClassId);
   const networkMs = getEdgeNetworkMs(edge);
@@ -450,7 +450,7 @@ export const getEdgeWaitMsByQuantile = (
 
   const hasShedFallback = edge.fallback === "fail";
   const permitted = getRetriedShare(
-    getAmplification(failureRate, attempts),
+    getAmplification(errorRate, attempts),
     getEdgeRetryBudgetShare(edge, requestClassId),
   );
 
@@ -461,13 +461,13 @@ export const getEdgeWaitMsByQuantile = (
   // `quantileAt` returns a stated level as stated. Everything else fits the
   // mixture ONCE, here, and reads it at each level below.
   const retried =
-    isRetried(attempts, failureRate) || hasShedFallback
-      ? getCachedFit(retriedWaits, { edgeId: edge.id, requestClassId, target, failureRate }, () =>
+    isRetried(attempts, errorRate) || hasShedFallback
+      ? getCachedFit(retriedWaits, { edgeId: edge.id, requestClassId, target, errorRate }, () =>
           fitRetriedWait({
             target,
             networkMs,
             timeoutMs,
-            failureRate,
+            errorRate,
             attempts,
             permitted,
             hasShedFallback,
@@ -535,11 +535,11 @@ const memoiseByLevel = (read: (level: number) => number): QuantileFunction => {
  */
 const getCachedFit = (
   retriedWaits: RetriedWaits,
-  call: { edgeId: string; requestClassId: string; target: LatencyPair; failureRate: number },
+  call: { edgeId: string; requestClassId: string; target: LatencyPair; errorRate: number },
   fit: () => (level: number) => number,
 ): QuantileFunction => {
-  const { target, failureRate } = call;
-  const hasNegativeZero = [target.p50Ms, target.p99Ms, failureRate].some((value) =>
+  const { target, errorRate } = call;
+  const hasNegativeZero = [target.p50Ms, target.p99Ms, errorRate].some((value) =>
     Object.is(value, -0),
   );
   if (hasNegativeZero) return fit();
@@ -550,8 +550,8 @@ const getCachedFit = (
     () => new Map(),
   );
   const byP99 = readOrMakeChild(byP50, target.p50Ms, () => new Map());
-  const byFailure = readOrMakeChild(byP99, target.p99Ms, () => new Map());
-  return readOrMakeChild(byFailure, failureRate, () => memoiseByLevel(fit()));
+  const byErrorRate = readOrMakeChild(byP99, target.p99Ms, () => new Map());
+  return readOrMakeChild(byErrorRate, errorRate, () => memoiseByLevel(fit()));
 };
 
 /** `edgeWaitByQuantile` read at one level, for a caller that needs one. */
@@ -560,7 +560,7 @@ export const getEdgeWaitMs = (
   requestClassId: string,
   call: {
     target: LatencyPair;
-    failureRate: number;
+    errorRate: number;
     quantile: number;
     parallelCalls: number;
   },
@@ -616,9 +616,9 @@ const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeReque
           (getRatesAt(edge.to.nodeId, flow.latencyByNodeRequestClass).get(requestClassId) ?? 0) +
           stepWaitMs,
       };
-      const targetFailure =
+      const targetErrorRate =
         getRatesAt(edge.to.nodeId, flow.errorRateByNodeRequestClass).get(requestClassId) ?? 0;
-      const failure = getEdgeErrorRate(edge, requestClassId, target, targetFailure);
+      const failure = getEdgeErrorRate(edge, requestClassId, target, targetErrorRate);
 
       // A fanned-out edge waits for the slowest of its N parallel calls, so the
       // target's pair is requantiled at q^(1/N) before the timeout truncates
@@ -629,7 +629,7 @@ const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeReque
         requestClassId,
         {
           target,
-          failureRate: failure,
+          errorRate: failure,
           parallelCalls: getRequestClassValueOr<number>(edge.fanout, requestClassId, 1),
         },
         designIndex.retriedWaits,

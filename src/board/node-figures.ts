@@ -135,7 +135,7 @@ const formatWaitedOnLabel = (label: string): string =>
  *
  * `shed` and `queued` used to be marks of their own and came out for the same reason:
  * `shed` was never a second fact, it is already folded into `errorRate` —
- * `combineFailures(baseErrorRate, shedRate)` in `solver/edge.ts` — so showing both was the
+ * `combineErrorRates(baseErrorRate, shedRate)` in `solver/edge.ts` — so showing both was the
  * whole and a piece of the whole side by side, and the `shedding` status word already
  * says a rule is refusing early. `queued` overlapped the same way with `queueing`: one
  * of that status's two triggers, `inFlightRatio >= 1`, is the exact point `backlog`

@@ -105,8 +105,7 @@
       "callsPerRequest": 1
     },
     "packages/kzkt/src/simulation/solver/walk.ts": {
-      "breakerRejectedRate": 1,
-      "failureRate": 1
+      "breakerRejectedRate": 1
     },
     "packages/kzkt/src/simulation/traffic-sweep.ts": {
       "atTrafficFactor": 1,

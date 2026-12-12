@@ -166,7 +166,7 @@ export interface IterationFacts {
   latencyP50ByNodeRequestClass: Map<string, Map<string, number>>;
   errorRateByNodeRequestClass: Map<string, Map<string, number>>;
   /** Per node per request class, same reasoning as `latencySplitByNodeRequestClass`. */
-  failureBreakdownByNodeRequestClass: Map<string, Map<string, ErrorBreakdown>>;
+  errorBreakdownByNodeRequestClass: Map<string, Map<string, ErrorBreakdown>>;
   /**
    * Nodes whose walk, this iteration, re-entered a node already on the stack — the
    * signature of a genuine synchronous cycle.
@@ -292,7 +292,7 @@ function buildIterationFacts(
   const latencySplitByNodeRequestClass = new Map<string, Map<string, LatencySplit>>();
   const latencyP50ByNodeRequestClass = new Map<string, Map<string, number>>();
   const errorRateByNodeRequestClass = new Map<string, Map<string, number>>();
-  const failureBreakdownByNodeRequestClass = new Map<string, Map<string, ErrorBreakdown>>();
+  const errorBreakdownByNodeRequestClass = new Map<string, Map<string, ErrorBreakdown>>();
   const cycleNodeIds = new Set<string>();
   const cycleSeeds = new Map<string, Map<string, CycleSeed>>();
 
@@ -304,13 +304,13 @@ function buildIterationFacts(
       record(latencyByNodeRequestClass, nodeId, requestClassId, result.latencyMs);
       record(latencySplitByNodeRequestClass, nodeId, requestClassId, result.breakdown);
       record(latencyP50ByNodeRequestClass, nodeId, requestClassId, result.latencyP50Ms);
-      record(errorRateByNodeRequestClass, nodeId, requestClassId, result.failureRate);
-      record(failureBreakdownByNodeRequestClass, nodeId, requestClassId, result.failureBreakdown);
+      record(errorRateByNodeRequestClass, nodeId, requestClassId, result.errorRate);
+      record(errorBreakdownByNodeRequestClass, nodeId, requestClassId, result.errorBreakdown);
       record(cycleSeeds, nodeId, requestClassId, {
         callWaitP99Ms: result.breakdown.callWaitMs,
         callWaitP50Ms: result.callWaitP50Ms,
-        inheritedErrorRate: result.failureBreakdown.inheritedErrorRate,
-        breakerRejectedRate: result.failureBreakdown.breakerRejectedRate,
+        inheritedErrorRate: result.errorBreakdown.inheritedErrorRate,
+        breakerRejectedRate: result.errorBreakdown.breakerRejectedRate,
       });
     });
   });
@@ -320,7 +320,7 @@ function buildIterationFacts(
     latencySplitByNodeRequestClass,
     latencyP50ByNodeRequestClass,
     errorRateByNodeRequestClass,
-    failureBreakdownByNodeRequestClass,
+    errorBreakdownByNodeRequestClass,
     cycleNodeIds: [...cycleNodeIds],
     fullPoolNodeIds: [...iteration.fullPoolNodeIds],
     cycleSeeds,

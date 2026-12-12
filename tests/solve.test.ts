@@ -2,7 +2,7 @@ import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { isConverged } from "kzkt/simulation/output";
 import { solve, toModelLimits } from "kzkt/simulation/solver";
-import { combineFailures } from "kzkt/simulation/solver/edge";
+import { combineErrorRates } from "kzkt/simulation/solver/edge";
 import { solveKey } from "kzkt/simulation/solver/solve-key";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
@@ -2039,7 +2039,7 @@ describe("circuit breakers", () => {
     // Still reconstructs errorRate exactly, the same identity the plain
     // own/inherited split holds — a third named field is not a third thing
     // to add on top of the first two.
-    const reconstructed = combineFailures(
+    const reconstructed = combineErrorRates(
       breakdown?.nodeErrorRate ?? 0,
       breakdown?.inheritedErrorRate ?? 0,
     );
@@ -2359,7 +2359,7 @@ describe("the error breakdown", () => {
   // `buildDefaultWorkload` puts every request in one request class, so the
   // offered weighting `errorBreakdown` combines across request classes with is a
   // no-op here — there is only one request class to weight.
-  // `combineFailures(own, inherited)` can therefore reconstruct `errorRate`
+  // `combineErrorRates(own, inherited)` can therefore reconstruct `errorRate`
   // exactly, which is not true in general once a second request class is
   // declared; see `offeredWeightedBreakdown`.
   it("reconstructs the error rate it explains, at every node and every load", () => {
@@ -2370,7 +2370,7 @@ describe("the error breakdown", () => {
         const breakdown = state.errorBreakdown;
         if (!breakdown) return;
 
-        const reconstructed = combineFailures(
+        const reconstructed = combineErrorRates(
           breakdown.nodeErrorRate,
           breakdown.inheritedErrorRate,
         );

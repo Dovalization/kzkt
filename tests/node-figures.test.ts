@@ -268,7 +268,7 @@ describe("what a card says when something is wrong", () => {
 
   it("carries the shed fraction on the shedding badge itself", () => {
     // `shed` came out as a mark of its own — it was already folded into `errorRate`
-    // via `combineFailures`, so a separate badge was the whole and a piece of the
+    // via `combineErrorRates`, so a separate badge was the whole and a piece of the
     // whole side by side. The number survives, just on the word that names it.
     const shedding = state({
       status: "shedding",

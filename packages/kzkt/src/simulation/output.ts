@@ -151,7 +151,7 @@ export interface LatencySplit {
  *
  * Unlike `LatencySplit`, this does not SUM to `errorRate` — failure combines as
  * `1 - (1-a)(1-b)`, not by addition, because two independent chances to fail are
- * not additive. `combineFailures(nodeErrorRate, inheritedErrorRate)` reconstructs the total
+ * not additive. `combineErrorRates(nodeErrorRate, inheritedErrorRate)` reconstructs the total
  * instead, the same function that produced it.
  */
 export interface ErrorBreakdown {

@@ -1,6 +1,6 @@
 import { getRatesAt, sumRpsAt } from "./by-request-class";
 import { getCapacityAt, getChargedRpsAt, getQueuedServiceRatioAt } from "./design-index";
-import { combineFailures } from "./edge";
+import { combineErrorRates } from "./edge";
 import { getShallowBuffer } from "./finite-queue";
 import { getCachedStretchFactor, getScaledReplicas } from "./node";
 
@@ -202,7 +202,7 @@ export const getNodeIterationTerms = (
     running !== undefined && running.effectiveRps > 0 && chargedOffered >= running.effectiveRps;
 
   const shedRate = offeredTotal > 0 ? Math.max(0, offeredTotal - servedTotal) / offeredTotal : 0;
-  const nodeErrorRate = combineFailures(entry?.resolved.baseErrorRate ?? 0, shedRate);
+  const nodeErrorRate = combineErrorRates(entry?.resolved.baseErrorRate ?? 0, shedRate);
 
   const terms: NodeIterationTerms = {
     entry,

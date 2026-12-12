@@ -282,10 +282,10 @@ const getWeightedErrorRate = (
 };
 
 /**
- * `offeredWeightedFailure`, on both halves of `ErrorBreakdown` at once.
+ * `offeredWeightedErrorRate`, on both halves of `ErrorBreakdown` at once.
  *
  * Weighting `nodeErrorRate` and `inheritedErrorRate` separately and combining the two
- * results afterward is not the same number `combineFailures` on each
+ * results afterward is not the same number `combineErrorRates` on each
  * request class's total would give — that product does not distribute over an
  * average — so `errorBreakdown` on the card is an approximation of
  * `errorRate`'s own request class mix, not a reconstruction of it. Each half is
@@ -387,7 +387,7 @@ interface WalkedFacts {
    */
   errorRateByRequestClass: RequestClassRates;
   /** Per request class, `errorRateByRequestClass` split into own and inherited — see `ErrorBreakdown`. */
-  failureBreakdownByRequestClass: ReadonlyMap<string, ErrorBreakdown>;
+  errorBreakdownByRequestClass: ReadonlyMap<string, ErrorBreakdown>;
   /**
    * Both tracks per request class, uncollapsed. Occupancy sums over request classes and
    * needs each one's own pair; collapsing to the worst first is what made a
@@ -483,7 +483,7 @@ export const toNodeState = (
     latencyP50Ms,
     latencySplit,
     errorRateByRequestClass,
-    failureBreakdownByRequestClass,
+    errorBreakdownByRequestClass,
     latencyByRequestClass,
     latencyP50ByRequestClass,
     contributors,
@@ -546,7 +546,7 @@ export const toNodeState = (
     latencyP50Ms,
     ...(latencySplit ? { latencyP99BreakdownMs: latencySplit } : {}),
     errorRate: getWeightedErrorRate(settled, errorRateByRequestClass),
-    errorBreakdown: getWeightedBreakdown(settled, failureBreakdownByRequestClass),
+    errorBreakdown: getWeightedBreakdown(settled, errorBreakdownByRequestClass),
     status: toStatus(settled, isPoolBound),
     // On the archetype, not on the number being non-zero: a cache configured to miss
     // everything still HAS a hit rate, and `hitRate: 0` is the most interesting

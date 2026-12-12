@@ -132,7 +132,7 @@ Offered load on a node depends on the failure rate of its downstream services. T
 of its downstream services depends on their offered load. So you iterate:
 
 ```
-attempted(e) = base(e) × (1 + expectedRetries(e, failureRate(target)))
+attempted(e) = base(e) × (1 + expectedRetries(e, errorRate(target)))
 ```
 
 until the numbers stop moving. Three consequences, all good:

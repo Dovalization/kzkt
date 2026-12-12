@@ -188,8 +188,8 @@ export function solve(
         latencyP50Ms: getLatencyP50Ms(nodeId),
         latencySplit: getLatencySplit(nodeId),
         errorRateByRequestClass: getRatesAt(nodeId, flow.errorRateByNodeRequestClass),
-        failureBreakdownByRequestClass:
-          flow.failureBreakdownByNodeRequestClass.get(nodeId) ?? new Map(),
+        errorBreakdownByRequestClass:
+          flow.errorBreakdownByNodeRequestClass.get(nodeId) ?? new Map(),
         latencyByRequestClass: getRatesAt(nodeId, latencyByNodeRequestClass),
         latencyP50ByRequestClass: getRatesAt(nodeId, latencyP50ByNodeRequestClass),
         contributors: findContributorsTo(nodeId, designIndex, flow),
@@ -379,7 +379,7 @@ const buildSystemMetrics = (
   // shedding. A request crossing three nodes counted three times, and
   // `baseErrorRate` and timeouts never reached it at all, so a chain whose
   // entry failure was visibly nonzero still headlined 100.0% available.
-  const weightedEntryFailure = [...entries.entries()].reduce(
+  const weightedEntryErrorRate = [...entries.entries()].reduce(
     (sum, [nodeId, rates]) =>
       sum +
       [...rates].reduce(
@@ -390,7 +390,7 @@ const buildSystemMetrics = (
       ),
     0,
   );
-  const errorRate = totalRps > 0 ? weightedEntryFailure / totalRps : 0;
+  const errorRate = totalRps > 0 ? weightedEntryErrorRate / totalRps : 0;
 
   // A straight sum, unlike everything above it: cost is provisioned rather
   // than served, so it has no entry point to weight by and no path to walk —
