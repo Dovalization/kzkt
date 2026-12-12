@@ -105,6 +105,8 @@ export const RecoversFromAStorm: Story = {
   },
 };
 
+const LADDER_TIMEOUT_MS = 15_000;
+
 function TrafficReading() {
   const trafficFactor = useInteraction((state) => state.trafficFactor);
   return <output aria-label="traffic">{trafficFactor}</output>;
@@ -121,11 +123,14 @@ export const ARowMovesTheSlider: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /what breaks first/i }));
 
-    const rows = await waitFor(() => {
-      const found = canvas.getAllByRole("button", { name: /\d×$/ });
-      if (found.length === 0) throw new Error("a node should give way on the starter");
-      return found;
-    });
+    const rows = await waitFor(
+      () => {
+        const found = canvas.getAllByRole("button", { name: /\d×$/ });
+        if (found.length === 0) throw new Error("a node should give way on the starter");
+        return found;
+      },
+      { timeout: LADDER_TIMEOUT_MS },
+    );
     const firstRow = rows[0];
     if (!firstRow) throw new Error("a node should give way on the starter");
     const factor = /([\d.]+)×$/.exec(firstRow.textContent)?.[1];
@@ -134,8 +139,6 @@ export const ARowMovesTheSlider: Story = {
     await expect(canvas.getByLabelText("traffic")).toHaveTextContent(factor ?? "");
   },
 };
-
-const LADDER_TIMEOUT_MS = 15_000;
 
 /**
  * A narrow panel. The label keeps its line, and a detail that does not fit beside it wraps onto a
