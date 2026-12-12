@@ -32,8 +32,8 @@ export const SCENARIO_ENTRY_NODE_ID = "client";
 export const Slo = z
   .object({
     metric: z.enum(["p95", "p99", "availability", "errorRate", "costMonthly"]),
-    op: z.enum(["<=", ">="]),
-    value: z.number(),
+    comparison: z.enum(["<=", ">="]),
+    threshold: z.number(),
     unit: Unit,
   })
   .superRefine((value, context) => {

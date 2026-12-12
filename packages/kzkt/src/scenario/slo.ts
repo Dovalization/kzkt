@@ -56,7 +56,7 @@ export const gradeSlo = (
   const actual = getMetricValue(slo, system, usdPerCostUnit);
   if (actual === undefined) return { slo, status: "not-modelled" };
 
-  const holds = slo.op === "<=" ? actual <= slo.value : actual >= slo.value;
+  const holds = slo.comparison === "<=" ? actual <= slo.threshold : actual >= slo.threshold;
   return { slo, status: holds ? "pass" : "fail", actual };
 };
 

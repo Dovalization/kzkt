@@ -163,10 +163,10 @@ workload:
 # only ever looks at the header will diagnose that one and never see this one.
 objectives:
   - metric: p99
-    op: "<="
-    value: 200
+    comparison: "<="
+    threshold: 200
     unit: ms
   - metric: errorRate
-    op: "<="
-    value: 1
+    comparison: "<="
+    threshold: 1
     unit: percent

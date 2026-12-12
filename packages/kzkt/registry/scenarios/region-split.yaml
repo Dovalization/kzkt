@@ -155,10 +155,10 @@ workload:
 # work off the API's threads, and that is the second finding, not the first.
 objectives:
   - metric: p99
-    op: "<="
-    value: 120
+    comparison: "<="
+    threshold: 120
     unit: ms
   - metric: errorRate
-    op: "<="
-    value: 1
+    comparison: "<="
+    threshold: 1
     unit: percent

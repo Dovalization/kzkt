@@ -188,7 +188,10 @@ export function ScenarioLog() {
                 )}
 
                 {readings.map((reading) => (
-                  <ObjectiveRow key={`${reading.slo.metric}-${reading.slo.op}`} reading={reading} />
+                  <ObjectiveRow
+                    key={`${reading.slo.metric}-${reading.slo.comparison}`}
+                    reading={reading}
+                  />
                 ))}
               </div>
             )}
@@ -299,7 +302,7 @@ function CostRateField({ usdPerCostUnit, onCostRateChange }: CostRateFieldProps)
 /** `actual / target`, the card's own idiom, with the mark a quest log earns. */
 function ObjectiveRow({ reading }: ObjectiveRowProps) {
   const { slo } = reading;
-  const target = `${slo.op === "<=" ? "≤" : "≥"} ${formatSloValue(slo.metric, slo.value)}`;
+  const target = `${slo.comparison === "<=" ? "≤" : "≥"} ${formatSloValue(slo.metric, slo.threshold)}`;
   const passed = reading.status === "pass";
   const colour =
     reading.status === "not-modelled"

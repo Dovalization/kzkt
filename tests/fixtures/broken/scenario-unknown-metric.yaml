@@ -17,6 +17,6 @@ workload:
       traffic: { share: 1 }
 objectives:
   - metric: latency
-    op: "<="
-    value: 200
+    comparison: "<="
+    threshold: 200
     unit: ms

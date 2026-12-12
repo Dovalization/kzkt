@@ -199,10 +199,10 @@ workload:
 # the 480ms it read when a write cost a read.
 objectives:
   - metric: p99
-    op: "<="
-    value: 300
+    comparison: "<="
+    threshold: 300
     unit: ms
   - metric: errorRate
-    op: "<="
-    value: 0.1
+    comparison: "<="
+    threshold: 0.1
     unit: percent
