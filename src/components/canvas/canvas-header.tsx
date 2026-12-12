@@ -12,10 +12,10 @@ import { TitleAndLocationDialog, useOpenOnFirstLoad } from "./title-and-location
 
 import type { ReactNode } from "react";
 
-interface WorkspaceHeaderProps {
-  /** `AccountPanel`, server-rendered and handed through — see `Workspace`. */
+interface CanvasHeaderProps {
+  /** `AccountPanel`, server-rendered and handed through — see `Canvas`. */
   account: ReactNode;
-  /** Controls beside the legend, from the page — see `Workspace`. */
+  /** Controls beside the legend, from the page — see `Canvas`. */
   actions?: ReactNode;
   /**
    * True when this document cannot be edited from here.
@@ -57,12 +57,12 @@ interface WorkspaceHeaderProps {
  * The document's own name, live.
  *
  * Read from the store rather than threaded from the scene, because the title is
- * about to become editable: a value copied in when the workspace mounted would
+ * about to become editable: a value copied in when the canvas mounted would
  * keep showing the old name until a reload.
  */
 const useDocumentTitle = (): string => useDesign((state) => state.design.title);
 
-export function WorkspaceHeader({ account, actions, readOnly }: WorkspaceHeaderProps) {
+export function CanvasHeader({ account, actions, readOnly }: CanvasHeaderProps) {
   const title = useDocumentTitle();
 
   return (

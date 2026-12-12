@@ -1431,7 +1431,7 @@ Use allowlists for intentional exceptions instead of broad path access.
 
 Route `page.tsx` files load server data, parse inputs, and pass normalized props down.
 
-`components/canvas/workspace.tsx` is the client boundary: it holds the chrome that is safe to prerender and pulls the board in beneath it with `next/dynamic` and `ssr: false`.
+`components/canvas/canvas.tsx` is the client boundary: it holds the chrome that is safe to prerender and pulls the board in beneath it with `next/dynamic` and `ssr: false`.
 
 `components/canvas/board.tsx` creates the board view with `createBoardView` and disposes of it. The view, in `render/board-view.ts`, owns the Pixi `Application`. Nothing above `board.tsx` touches the renderer.
 

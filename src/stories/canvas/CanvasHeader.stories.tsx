@@ -1,4 +1,4 @@
-import { WorkspaceHeader } from "@/components/canvas/workspace-header";
+import { CanvasHeader } from "@/components/canvas/canvas-header";
 import { Button } from "@/components/ui/button";
 
 import { canvasHarness, fixtureTitle, scenarioScene } from "./harness";
@@ -19,8 +19,8 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  * them so the layout is honest about how much room they take.
  */
 const meta = {
-  title: "Canvas/WorkspaceHeader",
-  component: WorkspaceHeader,
+  title: "Canvas/CanvasHeader",
+  component: CanvasHeader,
   tags: ["autodocs"],
   /*
    * A scenario scene, deliberately — it passes no design id, so it joins no
@@ -39,7 +39,7 @@ const meta = {
       </Button>
     ),
   },
-} satisfies Meta<typeof WorkspaceHeader>;
+} satisfies Meta<typeof CanvasHeader>;
 
 export default meta;
 

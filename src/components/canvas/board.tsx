@@ -59,7 +59,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 /**
  * The Pixi boundary. Everything below this file touches `window`, `Application`
  * and `requestAnimationFrame`, so this module must never be evaluated on the
- * server — `workspace.tsx` imports it dynamically with `ssr: false`.
+ * server — `canvas.tsx` imports it dynamically with `ssr: false`.
  *
  * The host element and the design lifecycle live together on purpose: the div
  * and the `Application` that owns it have the same lifetime, and splitting them

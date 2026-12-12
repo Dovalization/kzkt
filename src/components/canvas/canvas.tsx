@@ -7,13 +7,13 @@ import { Sidebar, SidebarContent, SidebarProvider } from "@/components/ui/sideba
 
 import { setOpensInspectorOnSelect, useOpensInspectorOnSelect } from "./board-preferences";
 import { BottomPanel, BottomPanelProvider } from "./bottom-panel";
+import { CanvasHeader } from "./canvas-header";
 import { CanvasProviders } from "./canvas-providers";
 import { Inspector } from "./inspector";
 import { InspectorToggle } from "./inspector-toggle";
 import { useInteraction } from "./interaction-provider";
 import { StatusBar } from "./status-bar";
 import { TrafficBar } from "./traffic-bar";
-import { WorkspaceHeader } from "./workspace-header";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { CSSProperties, ReactNode } from "react";
@@ -30,7 +30,7 @@ import type { CSSProperties, ReactNode } from "react";
  */
 const Board = dynamic(() => import("./board").then((module) => module.Board), { ssr: false });
 
-interface WorkspaceProps {
+interface CanvasProps {
   /**
    * Rendered on the server and handed through as a node. A Client Component
    * cannot import a Server Component, but it can be given one — which is what
@@ -69,31 +69,25 @@ interface SelectionDrivenSidebarProps {
   children: ReactNode;
 }
 
-export function Workspace({
-  account,
-  actions,
-  scene,
-  provenance,
-  readOnly = false,
-}: WorkspaceProps) {
+export function Canvas({ account, actions, scene, provenance, readOnly = false }: CanvasProps) {
   return (
     <CanvasProviders scene={scene} readOnly={readOnly}>
       {/*
         A column, not the provider's default row: the header spans the page,
-        and everything else is the workspace grid under it.
+        and everything else is the canvas grid under it.
 
         `min-h-svh` is the provider's own default and wrong here — the
-        workspace is a fixed-height shell whose board shrinks to fit rather
+        canvas is a fixed-height shell whose board shrinks to fit rather
         than a page that grows with its content, and a minimum taller than the
         viewport would scroll the whole thing.
       */}
       <SelectionDrivenSidebar>
-        <WorkspaceHeader account={account} actions={actions} readOnly={readOnly} />
+        <CanvasHeader account={account} actions={actions} readOnly={readOnly} />
 
         {/* The panel's tab state is shared with the status bar, whose issue
             count opens it — the same control an editor puts in the same place. */}
         <BottomPanelProvider>
-          <div className="workspace">
+          <div className="canvas">
             <TrafficBar />
             <Board />
 

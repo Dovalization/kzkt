@@ -429,7 +429,7 @@ body {
 }
 
 /*
- * The workspace shell stays hand-written CSS rather than utilities.
+ * The canvas shell stays hand-written CSS rather than utilities.
  *
  * `.board canvas` is the reason: Pixi injects that element itself, so there is
  * no JSX to put a class on, and a descendant selector is the only way to reach
@@ -440,7 +440,7 @@ body {
  * stack in it, and the inspector shares the board's cell rather than taking a
  * column of its own. The page header is above all of it, outside this grid.
  */
-.workspace {
+.canvas {
   display: grid;
   /* Explicit rather than implicit, and `minmax(0, 1fr)` rather than `1fr`, for
      the same reason as the board's row below: a track sized by its content
@@ -461,7 +461,7 @@ body {
 /* Placement is explicit on every child rather than left to auto-flow. With the
    inspector claiming the board's cell, an auto-placed board finds it taken and
    opens an implicit second column instead of stacking underneath it. */
-.workspace > * {
+.canvas > * {
   grid-column: 1;
 }
 
@@ -480,7 +480,7 @@ body {
  * inside it. `:not([data-mobile])` excludes the `Sheet` the mobile branch
  * renders, which is a portalled overlay and never a child of this grid.
  */
-.workspace > [data-slot="sidebar"]:not([data-mobile]) {
+.canvas > [data-slot="sidebar"]:not([data-mobile]) {
   grid-row: 2;
   position: relative;
   /* Zero-width once the spacer below is gone, so it has to be pinned to the

@@ -7,7 +7,7 @@ import { z } from "zod";
 
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
-import { Workspace } from "@/components/canvas/workspace";
+import { Canvas } from "@/components/canvas/canvas";
 import { buttonVariants } from "@/components/ui/button";
 import { currentUser } from "@/shared/infra/auth";
 import { cn } from "@/shared/utils/cn";
@@ -57,7 +57,7 @@ export default async function ScenarioPage({ params }: ScenarioPageProps) {
   );
 
   return (
-    <Workspace
+    <Canvas
       account={<AccountPanel />}
       actions={actions}
       scene={{ name: "scenario", scenarioId: id, attempt }}

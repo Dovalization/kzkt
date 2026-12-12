@@ -7,8 +7,8 @@ import { toDesignPath } from "kzkt/design/format/discover";
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { tryParseDesignText } from "kzkt/design/format/text";
 
+import { Canvas } from "@/components/canvas/canvas";
 import { DesignLocationProvider } from "@/components/canvas/design-location";
-import { Workspace } from "@/components/canvas/workspace";
 import { UnreadableFile } from "@/components/designs/unreadable-file";
 import { BoardSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
@@ -48,7 +48,7 @@ interface LocalDesignProps {
   /** The design's identity — its path without the extension. §3 It is unique in a store. */
   design: string;
   author: { name: string; email: string };
-  /** `AccountPanel`, server-rendered and handed through — see `Workspace`. */
+  /** `AccountPanel`, server-rendered and handed through — see `Canvas`. */
   account: ReactNode;
   /** The signed-in account's own store, which a design in the shared store can move to. */
   accountStore: LocalStore | undefined;
@@ -238,7 +238,7 @@ export function LocalDesign({
 
   return (
     <DesignLocationProvider accountStore={accountStore}>
-      <Workspace scene={opened.scene} account={account} />
+      <Canvas scene={opened.scene} account={account} />
     </DesignLocationProvider>
   );
 }

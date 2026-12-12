@@ -12,8 +12,8 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-vi.mock("@/components/canvas/workspace", () => ({
-  Workspace: ({ scene }: { scene: { design: { repository: { designPath: string } } } }) => (
+vi.mock("@/components/canvas/canvas", () => ({
+  Canvas: ({ scene }: { scene: { design: { repository: { designPath: string } } } }) => (
     <p>board for {scene.design.repository.designPath}</p>
   ),
 }));

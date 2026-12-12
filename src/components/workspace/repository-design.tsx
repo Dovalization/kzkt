@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { tryParseDesignText } from "kzkt/design/format/text";
 
-import { Workspace } from "@/components/canvas/workspace";
+import { Canvas } from "@/components/canvas/canvas";
 import { UnreadableFile } from "@/components/designs/unreadable-file";
 import { ProvenanceNote } from "@/components/git-provider/provenance-note";
 import { BoardSkeleton } from "@/components/ui/skeletons";
@@ -50,7 +50,7 @@ interface RepositoryDesignProps {
   design: string;
   defaultBranch: string;
   author: { name: string; email: string };
-  /** `AccountPanel`, server-rendered and handed through — see `Workspace`. */
+  /** `AccountPanel`, server-rendered and handed through — see `Canvas`. */
   account: ReactNode;
 }
 
@@ -267,7 +267,7 @@ export function RepositoryDesign({
   }
 
   return (
-    <Workspace
+    <Canvas
       scene={opened.scene}
       account={account}
       provenance={opened.provenance}

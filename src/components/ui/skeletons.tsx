@@ -106,7 +106,7 @@ const busy = {
 export function BoardSkeleton({ label }: BoardSkeletonProps) {
   return (
     <div className="flex h-full min-h-0 flex-col" {...busy} aria-label={label}>
-      {/* `h-12`, matching `workspace-header.tsx` exactly, so the real header
+      {/* `h-12`, matching `canvas-header.tsx` exactly, so the real header
           lands where this one stood. */}
       <div className="flex h-12 w-full shrink-0 items-center gap-3 border-b border-border bg-card px-4">
         <Skeleton className="size-5 rounded" />

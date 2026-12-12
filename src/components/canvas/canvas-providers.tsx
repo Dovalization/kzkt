@@ -15,7 +15,7 @@ import type { ReactNode } from "react";
  * Extracted because the nest was being written out by hand in three places and
  * the copies could disagree. That is worse than duplication: a test that nests
  * them itself proves its own arrangement works, not the app's, so reordering
- * them in `workspace.tsx` would leave every test green. Mounting this is the
+ * them in `canvas.tsx` would leave every test green. Mounting this is the
  * only way a test exercises what actually ships.
  *
  * **The order is load-bearing and the nesting is the dependency graph.** Each
