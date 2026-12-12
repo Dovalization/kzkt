@@ -14,7 +14,7 @@ import type { Design, Group, NodeInstance } from "kzkt/design/design";
 /**
  * `getGroupBounds` and `collectGroupMemberNodeIds` share the same recursion — a group's
  * `children` can name another group, not only a node — and the same cycle
- * guard, since `setGroup` validates a named `parent` exists but never that
+ * guard, since `setGroup` validates a named `parentId` exists but never that
  * `children` is acyclic. Both are exercised here together for that reason.
  */
 

@@ -349,7 +349,7 @@ const buildGroupValue = (group: Group): GroupValue => ({
   label: group.label,
   tags: group.tags,
   childIds: group.childIds,
-  ...(group.parent === undefined ? {} : { parent: group.parent }),
+  ...(group.parentId === undefined ? {} : { parentId: group.parentId }),
 });
 
 /**

@@ -384,11 +384,13 @@ describe("the circuit breaker of an edge", () => {
 });
 
 describe("the members of a group", () => {
-  it("are childIds in the model and children in the file", () => {
-    const file = { groups: { g1: { label: "Edge", children: ["web", "api"] } } };
+  it("are childIds and parentId in the model, and children and parent in the file", () => {
+    const file = { groups: { g1: { label: "Edge", children: ["web", "api"], parent: "g0" } } };
     const model = readSdcNames(file);
 
-    expect(model).toEqual({ groups: { g1: { label: "Edge", childIds: ["web", "api"] } } });
+    expect(model).toEqual({
+      groups: { g1: { label: "Edge", childIds: ["web", "api"], parentId: "g0" } },
+    });
     expect(writeSdcNames(model)).toEqual(file);
   });
 });

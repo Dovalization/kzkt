@@ -715,7 +715,7 @@ describe("matchesEdge", () => {
       expect(
         crossesTrustZone([
           { id: "vpc", label: "VPC", tags: ["trust_zone"], childIds: ["api"] },
-          { id: "subnet", label: "Subnet", tags: ["logical"], childIds: ["db"], parent: "vpc" },
+          { id: "subnet", label: "Subnet", tags: ["logical"], childIds: ["db"], parentId: "vpc" },
         ]),
       ).toBe(false);
     });
@@ -724,7 +724,7 @@ describe("matchesEdge", () => {
       expect(
         crossesTrustZone([
           { id: "vpc", label: "VPC", tags: ["trust_zone"], childIds: ["api", "vault"] },
-          { id: "vault", label: "Vault", tags: ["trust_zone"], childIds: ["db"], parent: "vpc" },
+          { id: "vault", label: "Vault", tags: ["trust_zone"], childIds: ["db"], parentId: "vpc" },
         ]),
       ).toBe(true);
     });

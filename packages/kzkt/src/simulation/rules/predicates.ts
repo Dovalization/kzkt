@@ -110,13 +110,13 @@ const matchesParams = (
  * `network.cross-zone-sync-call` asks it. The NEAREST tagged group wins, because a trust zone
  * inside a trust zone is a boundary of its own.
  *
- * A group holds a nested group in `childIds`, or the nested group names it in `parent`, and
+ * A group holds a nested group in `childIds`, or the nested group names it in `parentId`, and
  * `setGroup` accepts both, so the walk reads both. The visited set stops a cycle.
  */
 const toGroup = (nodeId: string, tag: string, groups: Group[]): string | undefined => {
   const visited = new Set<string>();
   const toHolders = (memberId: string): Group[] => {
-    const parentId = groups.find((group) => group.id === memberId)?.parent;
+    const parentId = groups.find((group) => group.id === memberId)?.parentId;
     return groups.filter((group) => group.childIds.includes(memberId) || group.id === parentId);
   };
   const findNearestGroup = (memberIds: readonly string[]): string | undefined => {

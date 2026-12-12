@@ -243,7 +243,7 @@ export const Group = z.object({
    */
   tags: z.array(z.string()),
   childIds: z.array(z.string()),
-  parent: z.string().optional(),
+  parentId: z.string().optional(),
 });
 export type Group = z.infer<typeof Group>;
 

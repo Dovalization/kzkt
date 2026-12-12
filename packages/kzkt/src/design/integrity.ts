@@ -190,11 +190,11 @@ const findGroupProblems = (design: Design): IntegrityProblem[] => {
         subject: group.id,
         detail: `claims a child \`${child}\` that is not in this design`,
       })),
-    ...(group.parent && !known.has(group.parent)
+    ...(group.parentId && !known.has(group.parentId)
       ? [
           {
             subject: group.id,
-            detail: `names a parent \`${group.parent}\` that is not in this design`,
+            detail: `names a parent \`${group.parentId}\` that is not in this design`,
           },
         ]
       : []),

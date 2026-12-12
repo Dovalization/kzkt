@@ -334,12 +334,12 @@ describe("removeGroup", () => {
       { op: "setGroup", group: zone },
       {
         op: "setGroup",
-        group: { id: "inner", label: "Inner", tags: [], childIds: [], parent: "zone" },
+        group: { id: "inner", label: "Inner", tags: [], childIds: [], parentId: "zone" },
       },
       { op: "removeGroup", groupId: "zone" },
     );
 
-    expect(design.groups?.find((each) => each.id === "inner")?.parent).toBeUndefined();
+    expect(design.groups?.find((each) => each.id === "inner")?.parentId).toBeUndefined();
     expect([...dirty.groups].sort()).toEqual(["inner", "zone"]);
   });
 

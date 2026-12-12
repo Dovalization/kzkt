@@ -991,7 +991,7 @@ const pricedCrossing = withGroups(quietPair({ networkMs: 2, timeoutMs: 200 }), t
 
 const nestedTrustZone = withGroups(quietPair(), [
   { id: "vpc", label: "VPC", tags: ["trust_zone"], childIds: ["client", "app", "subnet"] },
-  { id: "subnet", label: "Data subnet", tags: ["logical"], childIds: ["store"], parent: "vpc" },
+  { id: "subnet", label: "Data subnet", tags: ["logical"], childIds: ["store"], parentId: "vpc" },
 ]);
 
 const writeRetried = saturatingPair({ retry: { attempts: 3 }, timeoutMs: 100 }, 500);

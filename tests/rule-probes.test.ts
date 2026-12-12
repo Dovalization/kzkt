@@ -485,7 +485,13 @@ describe("probe G: where a developer expects no warning", () => {
   it("A11: a store in a subnet group inside the trust zone of its caller", () => {
     const nestedTrustZone = withGroups(quietPair(), [
       { id: "vpc", label: "VPC", tags: ["trust_zone"], childIds: ["client", "app", "subnet"] },
-      { id: "subnet", label: "Data subnet", tags: ["logical"], childIds: ["store"], parent: "vpc" },
+      {
+        id: "subnet",
+        label: "Data subnet",
+        tags: ["logical"],
+        childIds: ["store"],
+        parentId: "vpc",
+      },
     ]);
 
     expect(firedRuleIds(nestedTrustZone)).not.toContain("network.cross-zone-sync-call");

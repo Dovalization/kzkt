@@ -147,7 +147,7 @@ const GROUP_PADDING = GRID_STEP * 2;
  * node ids).
  *
  * `visited` guards a cycle nothing at the command layer rejects: `setGroup`
- * checks that a named `parent` exists, never that `childIds` is acyclic, so a
+ * checks that a named `parentId` exists, never that `childIds` is acyclic, so a
  * hand-crafted or corrupted design can have A contain B contain A. Every
  * design must stay renderable regardless (invariant 6), so this returns
  * `null` for the group that would re-enter itself rather than recursing
@@ -236,7 +236,7 @@ export function getSelectionBounds(
 /**
  * Every node id under a group, recursing into any child that is itself a
  * group — the same reasoning `getGroupBounds` recurses for, and the same cycle
- * guard for the same reason: `setGroup` validates a named `parent` exists,
+ * guard for the same reason: `setGroup` validates a named `parentId` exists,
  * never that `childIds` is acyclic.
  *
  * What dragging a group's own region moves: `viewport-controls` resolves this

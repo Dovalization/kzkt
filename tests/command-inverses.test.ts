@@ -360,7 +360,7 @@ describe("every command's inverse round-trips", () => {
       groups: [
         group("inner", ["api"]),
         group("outer", ["inner", "db"]),
-        group("nested", [], { parent: "inner" }),
+        group("nested", [], { parentId: "inner" }),
       ],
     }),
     { op: "removeGroup", groupId: "inner" },

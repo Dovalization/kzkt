@@ -441,10 +441,10 @@ const setGroup = (design: Design, command: CommandWithOp<"setGroup">): CommandRe
     );
   });
 
-  if (group.parent && !groups.some((candidate) => candidate.id === group.parent)) {
+  if (group.parentId && !groups.some((candidate) => candidate.id === group.parentId)) {
     throw new CommandError(
       "setGroup",
-      `\`${group.id}\` names a parent \`${group.parent}\` that is not in this design`,
+      `\`${group.id}\` names a parent \`${group.parentId}\` that is not in this design`,
     );
   }
 
@@ -504,23 +504,23 @@ const setTitle = (design: Design, command: CommandWithOp<"setTitle">): CommandRe
  * node's edges there is no invalid state to cascade away from.
  *
  * A group can reference another as a `childIds` entry or by naming it
- * `parent`, and both need clearing here.
+ * `parentId`, and both need clearing here.
  */
 const removeGroup = (design: Design, command: CommandWithOp<"removeGroup">): CommandResult => {
   const removed = requireGroup(design, "removeGroup", command.groupId);
   const groups = design.groups ?? [];
 
   const evicted = groups.filter((group) => group.childIds.includes(command.groupId));
-  const reparented = groups.filter((group) => group.parent === command.groupId);
+  const reparented = groups.filter((group) => group.parentId === command.groupId);
 
   const withoutDeletedGroup = (group: Group): Group => {
     const evictedChildren = group.childIds.includes(command.groupId)
       ? { ...group, childIds: group.childIds.filter((child) => child !== command.groupId) }
       : group;
 
-    if (evictedChildren.parent !== command.groupId) return evictedChildren;
+    if (evictedChildren.parentId !== command.groupId) return evictedChildren;
     const reparentedToTop = { ...evictedChildren };
-    delete reparentedToTop.parent;
+    delete reparentedToTop.parentId;
     return reparentedToTop;
   };
 
