@@ -67,11 +67,11 @@ export const buildLandingPositions = (
   travel: Point,
   step: SnapStep,
 ): Map<string, Point> => {
-  const held = carry.origins.get(carry.grabbed);
-  if (!held) return new Map();
+  const grabbedOrigin = carry.origins.get(carry.grabbed);
+  if (!grabbedOrigin) return new Map();
 
-  const from = snapPoint(held, step);
-  const to = snapPoint({ x: held.x + travel.x, y: held.y + travel.y }, step);
+  const from = snapPoint(grabbedOrigin, step);
+  const to = snapPoint({ x: grabbedOrigin.x + travel.x, y: grabbedOrigin.y + travel.y }, step);
   const delta = { x: to.x - from.x, y: to.y - from.y };
   if (delta.x === 0 && delta.y === 0) return new Map();
 

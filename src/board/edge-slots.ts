@@ -308,9 +308,10 @@ export const findCandidateNodeAt = (
   const covering = offering.find(([, position]) => containsPoint(getCardBounds(position), pointer));
   if (covering) return covering[0];
 
-  const held = current === unreachable ? undefined : current;
-  const at = held === undefined ? undefined : positions.get(held);
-  if (at && isWithinRevealDistance(at, pointer, projector, RELEASE_DISTANCE_PX)) return held;
+  const retainedNodeId = current === unreachable ? undefined : current;
+  const at = retainedNodeId === undefined ? undefined : positions.get(retainedNodeId);
+  if (at && isWithinRevealDistance(at, pointer, projector, RELEASE_DISTANCE_PX))
+    return retainedNodeId;
 
   return offering.reduce<{ id: string; away: number } | undefined>((nearest, [id, position]) => {
     if (!isWithinRevealDistance(position, pointer, projector)) return nearest;

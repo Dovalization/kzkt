@@ -369,7 +369,7 @@ export function attachKeyboardControls({
      * it closed when the component was taken — and above the accel keys because
      * a carry is a mode, and a mode's own keys win while it is on.
      */
-    const held = interaction.getState().gesture;
+    const gesture = interaction.getState().gesture;
 
     /*
      * An edge end being held takes Escape and Delete, ahead of everything.
@@ -379,7 +379,7 @@ export function attachKeyboardControls({
      * it lands. Delete removes the edge outright, which is the other thing
      * somebody holding a loose end plainly means.
      */
-    if (held.kind === "edgeEnd") {
+    if (gesture.kind === "edgeEnd") {
       if (event.key === "Escape") {
         event.preventDefault();
         interaction.getState().setGesture({ kind: "idle" });
@@ -408,7 +408,7 @@ export function attachKeyboardControls({
         design
           .getState()
           .dispatch(
-            { op: "batch", label, commands: [{ op: "removeEdge", edgeId: held.edgeId }] },
+            { op: "batch", label, commands: [{ op: "removeEdge", edgeId: gesture.edgeId }] },
             label,
           );
         return;
@@ -424,13 +424,13 @@ export function attachKeyboardControls({
      * hand — at which point Escape is the ONLY way out, since the pointer that
      * would have ended the gesture already came up.
      */
-    if (held.kind === "move" && event.key === "Escape") {
+    if (gesture.kind === "move" && event.key === "Escape") {
       event.preventDefault();
       interaction.getState().setGesture({ kind: "idle" });
       return;
     }
 
-    if (held.kind === "placement") {
+    if (gesture.kind === "placement") {
       if (event.key === "Escape") {
         event.preventDefault();
         interaction.getState().setGesture({ kind: "idle" });
@@ -444,8 +444,11 @@ export function attachKeyboardControls({
         // put two nodes on coordinates that disagree.
         const { snapStep, setGesture } = interaction.getState();
         setGesture({
-          ...held,
-          at: { x: held.at.x + direction.x * snapStep, y: held.at.y + direction.y * snapStep },
+          ...gesture,
+          at: {
+            x: gesture.at.x + direction.x * snapStep,
+            y: gesture.at.y + direction.y * snapStep,
+          },
         });
         return;
       }

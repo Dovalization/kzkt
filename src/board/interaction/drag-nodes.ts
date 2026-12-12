@@ -149,8 +149,10 @@ const planMovedRoutes = (
       const route = design.routes?.[edge.id];
       const ends = (["from", "to"] as const).filter((end) => {
         if (!moving.has(edge[end].nodeId)) return false;
-        const held = route?.[end];
-        return isAsOne ? held === undefined : held === undefined || held.slot === undefined;
+        const declaredEnd = route?.[end];
+        return isAsOne
+          ? declaredEnd === undefined
+          : declaredEnd === undefined || declaredEnd.slot === undefined;
       });
       return ends.length === 0 ? [] : [[edge.id, ends] as const];
     }),
