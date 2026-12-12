@@ -3,6 +3,7 @@ import "./globals.css";
 import { SignOutListener } from "@/components/auth/sign-out-listener";
 import { Toaster } from "@/components/ui/toast";
 import { env } from "@/shared/infra/env";
+import { buildVersionMetadata } from "@/shared/lib/version";
 
 import { fontVariables } from "./fonts";
 
@@ -45,6 +46,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
   },
+  ...buildVersionMetadata(env.VERCEL_GIT_COMMIT_SHA),
 };
 
 export const viewport: Viewport = {

@@ -6,7 +6,9 @@ import { FilePlus, FolderOpen, Target, Upload } from "lucide-react";
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
+import { VersionFooter } from "@/components/ui/version-footer";
 import { currentUser } from "@/shared/infra/auth";
+import { env } from "@/shared/infra/env";
 
 interface StatProps {
   label: string;
@@ -33,6 +35,7 @@ export default async function MenuPage() {
   const starters = scenarios.map(({ id, title }) => ({ id, title }));
   const components = buildComponentRegistry();
   const isSignedIn = (await currentUser()) !== null;
+  const commitSha = env.VERCEL_GIT_COMMIT_SHA;
 
   return (
     <PageShell account={<AccountPanel />}>
@@ -75,6 +78,8 @@ export default async function MenuPage() {
           icon={Upload}
         />
       </div>
+
+      <VersionFooter commitSha={commitSha} />
     </PageShell>
   );
 }

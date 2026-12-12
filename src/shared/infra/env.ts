@@ -100,6 +100,8 @@ const schema = z.object({
     .string()
     .min(32, "WORKSPACE_KEY_SECRET must be at least 32 characters")
     .optional(),
+  /** The commit of a Vercel deployment. Unset in local development, which shows no version. */
+  VERCEL_GIT_COMMIT_SHA: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof schema>;
@@ -129,6 +131,7 @@ const parseEnv = (): Env => {
     AUTH_GITLAB_SECRET: process.env.AUTH_GITLAB_SECRET,
     AUTH_GITHUB_APP_SLUG: process.env.AUTH_GITHUB_APP_SLUG,
     WORKSPACE_KEY_SECRET: process.env.WORKSPACE_KEY_SECRET,
+    VERCEL_GIT_COMMIT_SHA: process.env.VERCEL_GIT_COMMIT_SHA,
     DEV_SIGN_IN: process.env.DEV_SIGN_IN,
     SSO_ISSUER: process.env.SSO_ISSUER,
     SSO_CLIENT_ID: process.env.SSO_CLIENT_ID,
