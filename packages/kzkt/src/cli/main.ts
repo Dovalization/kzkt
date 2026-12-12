@@ -118,6 +118,30 @@ const parseArgs = (argv: readonly string[]): Args => {
   return { command, paths, flags };
 };
 
+/** The flags each command reads. A command refuses every other flag. */
+const DECLARED_FLAGS = new Map<string, readonly string[]>([
+  ["check", ["format", "fail-on"]],
+  ["diff", ["format"]],
+  ["solve", []],
+  ["explain", []],
+  ["fmt", ["check"]],
+  ["version", []],
+]);
+
+const assertFlagsAreDeclared = (args: Args): void => {
+  const declaredFlags = DECLARED_FLAGS.get(args.command ?? "");
+  if (declaredFlags === undefined) return;
+
+  const [undeclaredFlag] = [...args.flags.keys()].filter((name) => !declaredFlags.includes(name));
+  if (undeclaredFlag === undefined) return;
+
+  const declaredList = declaredFlags.map((name) => `--${name}`).join(", ");
+  const takes = declaredFlags.length === 0 ? "takes no flag" : `takes ${declaredList}`;
+  throw new UsageError(
+    `unknown flag \`--${undeclaredFlag}\`. \`kzkt ${String(args.command)}\` ${takes}.`,
+  );
+};
+
 // ── the disk ──
 
 const IGNORED_DIRECTORIES = new Set(["node_modules", ".git", ".next", "dist", "build"]);
@@ -512,6 +536,7 @@ export function run(
   const paint = isColour ? ansi : plain;
 
   try {
+    assertFlagsAreDeclared(args);
     if (args.command === "check") return runCheck(root, args, write, writeError, paint);
     if (args.command === "diff") return runDiff(root, args, write, paint);
     if (args.command === "solve") return runSolve(root, args, write, paint);

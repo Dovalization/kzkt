@@ -206,6 +206,14 @@ moves, and a design file does not change.
   colour. A pipe, a file and `NO_COLOR` give plain text, and so do `--format sarif`,
   `--format github` and `--format markdown`.
 
+### The command line
+
+- **A command refuses a flag that it does not declare.** `kzkt check --bogus` exits with 2 and
+  names `--bogus`. Before, the command ignored the flag, so a typo such as `--fail-no` ran the
+  command with its default. A step of a pipeline that gives a flag to a command that does not
+  read it now stops. `check` reads `--format` and `--fail-on`, `diff` reads `--format`, `fmt`
+  reads `--check`, and `solve`, `explain` and `version` read no flag.
+
 ### `kzkt solve`
 
 - **A new command prints the figures of each design**, at the workload that the design

@@ -459,6 +459,41 @@ describe("the command line itself", () => {
   });
 });
 
+describe("a flag that a command does not declare", () => {
+  it.each([
+    ["check", "--bogus"],
+    ["diff", "--fail-on=never"],
+    ["solve", "--format=human"],
+    ["explain", "--check"],
+    ["fmt", "--format=human"],
+    ["version", "--check"],
+  ])("makes `kzkt %s %s` exit 2 and name the flag", (command, flag) => {
+    plant("collab.live-room", "infra/room/kzkt");
+
+    expect(run([command, flag, "infra"], write)).toBe(TOOL_ERROR);
+    expect(written()).toContain(`unknown flag \`${flag.split("=")[0]}\``);
+    expect(written()).toContain(`\`kzkt ${command}\``);
+  });
+
+  it("names the flags that the command does take", () => {
+    run(["check", "--bogus", "kzkt"], write);
+
+    expect(written()).toContain("takes --format, --fail-on");
+  });
+
+  it("still reads each flag that its command declares", () => {
+    plant("collab.live-room", "infra/room/kzkt");
+    const base = join(sandbox.repo, "base");
+    mkdirSync(base);
+
+    expect(run(["check", "--format=human", "--fail-on=warn"], write)).toBe(OK);
+    expect(run(["check", "--format", "sarif", "--fail-on", "never"], write)).toBe(OK);
+    expect(run(["diff", base, "--format=human"], write)).toBe(OK);
+    expect(run(["fmt", "--check"], write)).toBe(OK);
+    expect(output.join("")).not.toContain("unknown flag");
+  });
+});
+
 describe("the published tree", () => {
   it("ships the registry corpus, so the rules are readable by whoever runs them", () => {
     // A package whose rules nobody can read is the thing the open-source
