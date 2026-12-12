@@ -1,22 +1,14 @@
 {
   "CS016": {
-    "packages/kzkt/src/simulation/rules/predicates.ts": {
-      "reachingSegmentIds": 1
-    },
     "packages/kzkt/src/simulation/rules/reach.ts": {
       "segment": 2
-    },
-    "packages/kzkt/src/simulation/solver/by-segment.ts": {
-      "writeSegmentIds": 1
     },
     "packages/kzkt/src/simulation/solver/ceiling.ts": {
       "holdMs": 2,
       "settled": 1
     },
     "packages/kzkt/src/simulation/solver/design-index.ts": {
-      "segment": 2,
-      "toSegmentIds": 1,
-      "writeSegmentIds": 5
+      "segment": 2
     },
     "packages/kzkt/src/simulation/solver/graph.ts": {
       "CALM_ROUNDS_TO_EASE": 1,
@@ -57,10 +49,7 @@
       "round": 8
     },
     "packages/kzkt/src/simulation/workload.ts": {
-      "readWriteSegmentsFrom": 1,
-      "segment": 4,
-      "toWriteSegmentIds": 1,
-      "withSegmentAdded": 1
+      "segment": 4
     },
     "src/board/auto-layout.ts": {
       "via": 1
@@ -318,7 +307,6 @@
     },
     "src/components/canvas/inspector/workload-panel.tsx": {
       "confirm": 1,
-      "mintSegmentId": 1,
       "rateAmount": 1
     },
     "src/components/canvas/issues-panel.tsx": {

@@ -603,7 +603,7 @@ const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeReque
         servedFromSource,
         sourceEntry?.component,
         sourceEntry?.resolved,
-        designIndex.writeSegmentIds.has(requestClassId),
+        designIndex.writeRequestClassIds.has(requestClassId),
       );
       // The caller waits on the TARGET's total latency and inherits its failure
       // rate, so both come from the far end of the edge.
@@ -652,7 +652,7 @@ const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeReque
           requestClassId,
           sourceEntry?.component,
           sourceEntry?.resolved,
-          designIndex.writeSegmentIds.has(requestClassId),
+          designIndex.writeRequestClassIds.has(requestClassId),
         ),
       };
     });

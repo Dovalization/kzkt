@@ -17,11 +17,11 @@ import {
   buildDesignIndex,
   getCapacityAt,
   getEntryRates,
-  toSegmentIds,
+  toRequestClassIds,
 } from "kzkt/simulation/solver/design-index";
 import { advanceIteration } from "kzkt/simulation/solver/graph";
 import { solve } from "kzkt/simulation/solver/solve";
-import { toWriteSegmentIds } from "kzkt/simulation/workload";
+import { toWriteRequestClassIds } from "kzkt/simulation/workload";
 
 import { benchWorkload } from "../../../../tests/bench/designs";
 
@@ -74,9 +74,9 @@ console.log(noted.length > 0 ? noted.join("\n") : "   Each solve settles in the 
 
 const trafficFactor = 0.54;
 const input = { design, workload: benchWorkload, registryVersion: "probe", trafficFactor };
-const index = buildDesignIndex(design, components, toWriteSegmentIds(benchWorkload));
+const index = buildDesignIndex(design, components, toWriteRequestClassIds(benchWorkload));
 const entries = getEntryRates(input, index);
-const segmentIds = toSegmentIds(input);
+const segmentIds = toRequestClassIds(input);
 const nextRound = (offered: Map<string, RequestClassRates>): Map<string, RequestClassRates> =>
   new Map(advanceIteration(offered, index, entries, segmentIds, undefined).offered);
 const db = index.nodes.get("db");

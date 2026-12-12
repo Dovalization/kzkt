@@ -2,14 +2,14 @@ import { buildComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import {
   buildDefaultWorkload,
-  readWriteSegmentsFrom,
+  readWriteRequestClassesFrom,
   toActiveRequestClassKinds,
   toRequestClassEntryRates,
   toRequestClassKinds,
   toSimpleWorkload,
   withoutRpsSource,
+  withRequestClassAdded,
   withRps,
-  withSegmentAdded,
 } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
@@ -127,15 +127,15 @@ describe("the read/write split", () => {
   });
 
   it("round-trips a ratio through the two segments it expands into", () => {
-    const segments = readWriteSegmentsFrom("client", 0.3);
+    const segments = readWriteRequestClassesFrom("client", 0.3);
     const workload: WorkloadInput = { rps: 2000, requestClasses: segments };
 
     expect(toSimpleWorkload(workload)).toEqual({ source: "client", writeShare: 0.3 });
   });
 
   it("mints the same two ids however the ratio moves, so re-splitting is idempotent", () => {
-    const first = readWriteSegmentsFrom("client", 0.1).map((each) => each.id);
-    const second = readWriteSegmentsFrom("client", 0.9).map((each) => each.id);
+    const first = readWriteRequestClassesFrom("client", 0.1).map((each) => each.id);
+    const second = readWriteRequestClassesFrom("client", 0.9).map((each) => each.id);
 
     expect(first).toEqual(second);
     expect(first).toEqual(["read", "write"]);
@@ -291,7 +291,7 @@ describe("the segments a rule can see", () => {
   });
 });
 
-describe("withSegmentAdded (A70)", () => {
+describe("withRequestClassAdded (A70)", () => {
   const twoClasses: WorkloadInput = {
     rps: 1000,
     requestClasses: [
@@ -303,7 +303,7 @@ describe("withSegmentAdded (A70)", () => {
   const added = { id: "segment-1", label: "New request class", entryNodeId: "client" };
 
   it("takes a third of the shared traffic, and the others keep their ratio", () => {
-    const shares = withSegmentAdded(twoClasses, added).requestClasses.map(
+    const shares = withRequestClassAdded(twoClasses, added).requestClasses.map(
       (segment) => segment.traffic,
     );
 
@@ -311,7 +311,7 @@ describe("withSegmentAdded (A70)", () => {
   });
 
   it("leaves the total share where it was, so the headline rate does not move", () => {
-    const total = withSegmentAdded(twoClasses, added).requestClasses.reduce(
+    const total = withRequestClassAdded(twoClasses, added).requestClasses.reduce(
       (sum, segment) => sum + ("share" in segment.traffic ? segment.traffic.share : 0),
       0,
     );
@@ -327,7 +327,9 @@ describe("withSegmentAdded (A70)", () => {
       ],
     };
 
-    expect(withSegmentAdded(onlyFixed, added).requestClasses.at(-1)?.traffic).toEqual({ share: 1 });
+    expect(withRequestClassAdded(onlyFixed, added).requestClasses.at(-1)?.traffic).toEqual({
+      share: 1,
+    });
   });
 });
 

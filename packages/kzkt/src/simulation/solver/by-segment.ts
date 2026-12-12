@@ -144,11 +144,11 @@ export const sumRps = (rates: RequestClassRates): number => {
  */
 export const writeRate = (
   rates: RequestClassRates,
-  writeSegmentIds: ReadonlySet<string>,
+  writeRequestClassIds: ReadonlySet<string>,
 ): number => {
   const total = { rps: 0 };
   rates.forEach((rate, requestClassId) => {
-    if (writeSegmentIds.has(requestClassId)) total.rps += rate;
+    if (writeRequestClassIds.has(requestClassId)) total.rps += rate;
   });
   return total.rps;
 };

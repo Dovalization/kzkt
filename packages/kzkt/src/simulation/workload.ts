@@ -221,7 +221,7 @@ export const toActiveRequestClassKinds = (
  * The segments a cache cannot absorb. Empty for every workload authored before
  * `kind` existed, so the model behaves exactly as it did.
  */
-export const toWriteSegmentIds = (workload: WorkloadInput): ReadonlySet<string> =>
+export const toWriteRequestClassIds = (workload: WorkloadInput): ReadonlySet<string> =>
   new Set(
     [...toRequestClassKinds(workload)]
       .filter(([, kind]) => kind === "write")
@@ -275,7 +275,7 @@ export const withRps = (workload: WorkloadInput, rps: number): WorkloadInput =>
  * (A70). A class with a fixed rate does not change. With no class on a share, the new one takes
  * all of the headline rate.
  */
-export const withSegmentAdded = (
+export const withRequestClassAdded = (
   workload: WorkloadInput,
   added: Omit<RequestClass, "traffic">,
 ): WorkloadInput => {
@@ -352,10 +352,10 @@ export const toSimpleWorkload = (workload: WorkloadInput): SimpleWorkload | unde
  *
  * Fixed ids rather than minted ones, so moving the slider back and forth is
  * idempotent — `toSimpleWorkload` reads the same pair back out — instead of
- * accumulating a fresh id on every edit the way `mintSegmentId` does for the
+ * accumulating a fresh id on every edit the way `buildRequestClassId` does for the
  * full editor.
  */
-export const readWriteSegmentsFrom = (source: string, writeShare: number): RequestClass[] => [
+export const readWriteRequestClassesFrom = (source: string, writeShare: number): RequestClass[] => [
   {
     id: "read",
     label: "Reads",

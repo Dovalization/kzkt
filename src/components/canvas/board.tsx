@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { getEdge, getNode } from "kzkt/design/lookup";
 import { findCriticalPathEdgeIds } from "kzkt/simulation/critical-path";
 import { buildWorstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
-import { toSourceNodeIds, toWriteSegmentIds } from "kzkt/simulation/workload";
+import { toSourceNodeIds, toWriteRequestClassIds } from "kzkt/simulation/workload";
 
 import { fitCamera, zoomCamera } from "@/board/camera";
 import { findCrowdings } from "@/board/clearance";
@@ -488,7 +488,7 @@ export function Board() {
    * written: the store's own workload can sit untouched while `scenarioId`
    * changes what is actually in effect.
    */
-  const writeRequestClassIds = useMemo(() => toWriteSegmentIds(workload), [workload]);
+  const writeRequestClassIds = useMemo(() => toWriteRequestClassIds(workload), [workload]);
 
   /**
    * The live design handle, and the latest solution for the creation path to

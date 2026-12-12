@@ -9,7 +9,7 @@ import {
   readLadder,
   TRAFFIC_LADDER,
 } from "kzkt/simulation/traffic-sweep";
-import { toWriteSegmentIds } from "kzkt/simulation/workload";
+import { toWriteRequestClassIds } from "kzkt/simulation/workload";
 
 import { Button } from "@/components/ui/button";
 import { BACKGROUND_TONE, BORDER_TONE, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
@@ -267,7 +267,7 @@ export function HeadroomMarks({ points, recoversUpTo, max }: HeadroomMarksProps)
 export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelProps) {
   const { design, workload } = useSolveInput();
   const solution = useSolution();
-  const writeSegmentIds = useMemo(() => toWriteSegmentIds(workload), [workload]);
+  const writeRequestClassIds = useMemo(() => toWriteRequestClassIds(workload), [workload]);
   const interaction = useInteractionStore();
   const isSweeping = useInteraction((state) => state.sweep !== undefined);
   const { points, recoversUpTo } = headroom;
@@ -366,7 +366,7 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
             point.nodeId,
             design,
             solution,
-            writeSegmentIds,
+            writeRequestClassIds,
             components,
           );
 

@@ -18,10 +18,14 @@
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { serveIteration } from "kzkt/simulation/solver/ceiling";
-import { buildDesignIndex, getEntryRates, toSegmentIds } from "kzkt/simulation/solver/design-index";
+import {
+  buildDesignIndex,
+  getEntryRates,
+  toRequestClassIds,
+} from "kzkt/simulation/solver/design-index";
 import { advanceIteration } from "kzkt/simulation/solver/graph";
 import { solve } from "kzkt/simulation/solver/solve";
-import { toWriteSegmentIds } from "kzkt/simulation/workload";
+import { toWriteRequestClassIds } from "kzkt/simulation/workload";
 
 import type { Design } from "kzkt/design/design";
 import type { RequestClassRates } from "kzkt/simulation/solver/by-segment";
@@ -139,9 +143,9 @@ const input = {
   registryVersion: "probe",
   trafficFactor: 22,
 };
-const index = buildDesignIndex(plain, components, toWriteSegmentIds(scenario.workload));
+const index = buildDesignIndex(plain, components, toWriteRequestClassIds(scenario.workload));
 const entries = getEntryRates(input, index);
-const segmentIds = toSegmentIds(input);
+const segmentIds = toRequestClassIds(input);
 const calm = new Map<string, RequestClassRates>(
   [...index.nodes.keys()].map((nodeId) => [nodeId, new Map(entries.get(nodeId) ?? [])]),
 );

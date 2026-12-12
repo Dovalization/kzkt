@@ -2,7 +2,7 @@ import { toCanonicalDesignForm } from "kzkt/design/canonical-form";
 import { applyCommands } from "kzkt/design/commands";
 import { normaliseParamCommand } from "kzkt/design/param-command";
 import { buildComponentRegistry } from "kzkt/registry/loader";
-import { buildDefaultWorkload, readWriteSegmentsFrom } from "kzkt/simulation/workload";
+import { buildDefaultWorkload, readWriteRequestClassesFrom } from "kzkt/simulation/workload";
 import { describe, expect, it, vi } from "vitest";
 
 import { canRedo, canUndo, createDesignStore, designAt, pendingHistory } from "@/design/store";
@@ -1334,7 +1334,7 @@ describe("an edit that stays off the undo stack", () => {
 describe("setWorkload keeps each edge's values when the classes change (A70)", () => {
   const splitAt = (writeShare: number) => ({
     ...buildDefaultWorkload("client"),
-    requestClasses: readWriteSegmentsFrom("client", writeShare),
+    requestClasses: readWriteRequestClassesFrom("client", writeShare),
   });
 
   it("gives reads and writes the fan-out of the one class, in one undoable batch", () => {

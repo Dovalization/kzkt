@@ -15,7 +15,7 @@ export const findWriteLimitNote = (
   nodeId: string,
   design: Design,
   solution: SolveResult,
-  writeSegmentIds: ReadonlySet<string>,
+  writeRequestClassIds: ReadonlySet<string>,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): string | undefined => {
   const node = design.nodes.find((candidate) => candidate.id === nodeId);
@@ -26,7 +26,7 @@ export const findWriteLimitNote = (
   if (!isDatastore) return undefined;
 
   const hasWrites = Object.entries(state.byRequestClass ?? {}).some(
-    ([requestClassId, rates]) => writeSegmentIds.has(requestClassId) && rates.offeredRps > 0,
+    ([requestClassId, rates]) => writeRequestClassIds.has(requestClassId) && rates.offeredRps > 0,
   );
   const { shards } = resolveCapacity(node, component).sharding;
   if (!hasWrites || state.replicas < shards) return undefined;

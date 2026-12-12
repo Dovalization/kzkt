@@ -130,7 +130,7 @@ const buildStateBelowStep = (pass: CeilingPass, nodeId: string): IterationState 
   const offeredHere = getRatesAt(nodeId, walked.offered);
   const offeredTotal = sumRps(offeredHere);
   if (!entry || offeredTotal <= 0) return walked;
-  const load = getChargedRpsAt(entry, offeredHere, designIndex.writeSegmentIds, offeredTotal);
+  const load = getChargedRpsAt(entry, offeredHere, designIndex.writeRequestClassIds, offeredTotal);
   const stepLoad = getCapacityAt(entry, offeredTotal).effectiveRps * (1 - STEP_MARGIN);
   if (load <= stepLoad) return walked;
 
@@ -190,7 +190,7 @@ export const findSharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
     const offered = offeredUnderCallers.get(sharedId);
     if (!entry || !offered) return rates;
     const offeredTotal = sumRps(offered);
-    const charged = getChargedRpsAt(entry, offered, designIndex.writeSegmentIds, offeredTotal);
+    const charged = getChargedRpsAt(entry, offered, designIndex.writeRequestClassIds, offeredTotal);
     const rate = getCapacityAt(entry, offeredTotal).effectiveRps;
     if (charged <= 0) return rates;
 

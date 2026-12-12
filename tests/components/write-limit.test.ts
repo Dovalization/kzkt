@@ -1,6 +1,6 @@
 import { buildComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
-import { buildDefaultWorkload, toWriteSegmentIds } from "kzkt/simulation/workload";
+import { buildDefaultWorkload, toWriteRequestClassIds } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { findWriteLimitNote } from "@/components/canvas/write-limit";
@@ -43,7 +43,7 @@ const noteFor = (store: NodeInstance, workload: WorkloadInput): string | undefin
     { design, workload, registryVersion: "test", trafficFactor: 1 },
     { components: REGISTRY },
   );
-  return findWriteLimitNote(store.id, design, solution, toWriteSegmentIds(workload), REGISTRY);
+  return findWriteLimitNote(store.id, design, solution, toWriteRequestClassIds(workload), REGISTRY);
 };
 
 const shardsHelpOf = (componentId: string): string | undefined =>
@@ -91,7 +91,13 @@ describe("findWriteLimitNote", () => {
       { components: REGISTRY },
     );
     expect(
-      findWriteLimitNote("api", design, solution, toWriteSegmentIds(READS_AND_WRITES), REGISTRY),
+      findWriteLimitNote(
+        "api",
+        design,
+        solution,
+        toWriteRequestClassIds(READS_AND_WRITES),
+        REGISTRY,
+      ),
     ).toBeUndefined();
   });
 });

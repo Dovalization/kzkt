@@ -15,7 +15,7 @@ import {
   writeCostMultiplier,
   writeServiceRatio,
 } from "kzkt/simulation/solver/node";
-import { toWriteSegmentIds } from "kzkt/simulation/workload";
+import { toWriteRequestClassIds } from "kzkt/simulation/workload";
 
 import { applyCommands } from "./commands";
 import { getEdge, getNode } from "./lookup";
@@ -167,10 +167,10 @@ const writeShareOf = (context: FixContext, nodeId: string): number => {
   const state = context.solution.nodes[nodeId];
   if (!state?.byRequestClass || state.offeredRps <= 0) return 0;
 
-  const writeSegmentIds = toWriteSegmentIds(context.input.workload);
+  const writeRequestClassIds = toWriteRequestClassIds(context.input.workload);
   const writes = Object.entries(state.byRequestClass).reduce(
     (sum, [requestClassId, rates]) =>
-      writeSegmentIds.has(requestClassId) ? sum + rates.offeredRps : sum,
+      writeRequestClassIds.has(requestClassId) ? sum + rates.offeredRps : sum,
     0,
   );
 

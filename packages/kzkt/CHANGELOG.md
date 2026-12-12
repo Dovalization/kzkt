@@ -99,6 +99,11 @@ and no rule fires on more or on less.
   entry rates of a workload are `toRequestClassEntryRates` and `RequestClassEntryRate`, not
   `toSegmentEntryRates` and `SegmentEntryRate`, and the reach of a request class on a rule is
   `RequestClassReach`, not `SegmentReach`.
+- **The ids of request classes are `toRequestClassIds` and `toWriteRequestClassIds`**, and a
+  workload gets a request class from `withRequestClassAdded` and `readWriteRequestClassesFrom`.
+  The old names were `toSegmentIds`, `toWriteSegmentIds`, `withSegmentAdded` and
+  `readWriteSegmentsFrom`. The field `writeSegmentIds` of the design index is
+  `writeRequestClassIds`.
 
 ### Renamed in the scenario modules
 

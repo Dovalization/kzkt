@@ -224,7 +224,7 @@ export const findContributorsTo = (
             rate,
             sourceEntry?.component,
             sourceEntry?.resolved,
-            designIndex.writeSegmentIds.has(requestClassId),
+            designIndex.writeRequestClassIds.has(requestClassId),
           ),
         }));
     })

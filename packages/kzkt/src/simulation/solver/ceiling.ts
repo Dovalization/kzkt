@@ -228,7 +228,12 @@ const isEveryNodeClearOfSteps = (
     const offeredHere = getRatesAt(nodeId, capacityOnlyState.offered);
     const offeredTotal = sumRps(offeredHere);
     const rate = getCapacityAt(entry, offeredTotal).effectiveRps;
-    const load = getChargedRpsAt(entry, offeredHere, designIndex.writeSegmentIds, offeredTotal);
+    const load = getChargedRpsAt(
+      entry,
+      offeredHere,
+      designIndex.writeRequestClassIds,
+      offeredTotal,
+    );
 
     return rate <= 0 || load >= rate || load <= rate * (1 - 4 * STEP_MARGIN);
   });
@@ -263,7 +268,7 @@ const getBaseRps = (
     sourceRate,
     sourceEntry?.component,
     sourceEntry?.resolved,
-    designIndex.writeSegmentIds.has(requestClassId),
+    designIndex.writeRequestClassIds.has(requestClassId),
   );
 };
 
@@ -896,7 +901,7 @@ const buildTrialState = (
     const rate = entry ? getCapacityAt(entry, offeredTotal).effectiveRps : 0;
     if (entry && rate > 0) {
       switches.push({
-        load: getChargedRpsAt(entry, offeredHere, designIndex.writeSegmentIds, offeredTotal),
+        load: getChargedRpsAt(entry, offeredHere, designIndex.writeRequestClassIds, offeredTotal),
         at: rate,
         queueOf: calleeId,
       });

@@ -1,6 +1,6 @@
 import { buildDesignIndex } from "../solver/design-index";
 import { getEdgeReach } from "../solver/edge";
-import { toActiveRequestClassKinds, toWriteSegmentIds } from "../workload";
+import { toActiveRequestClassKinds, toWriteRequestClassIds } from "../workload";
 
 import type { Design, Edge } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -37,7 +37,7 @@ export const buildRequestClassReach = (
   components: ReadonlyMap<string, ComponentDefinition>,
   workload: WorkloadInput,
 ): RequestClassReach => {
-  const designIndex = buildDesignIndex(design, components, toWriteSegmentIds(workload));
+  const designIndex = buildDesignIndex(design, components, toWriteRequestClassIds(workload));
   const activeRequestClassKinds = toActiveRequestClassKinds(workload);
   const outgoingEdges = buildOutgoingEdgesByNode(design);
   const byEdge = new Map<string, Set<string>>();
@@ -56,7 +56,7 @@ export const buildRequestClassReach = (
         activeRequestClassKinds.has(segment.id) && designIndex.nodes.has(segment.entryNodeId),
     )
     .forEach((segment) => {
-      const isWriteRequestClass = designIndex.writeSegmentIds.has(segment.id);
+      const isWriteRequestClass = designIndex.writeRequestClassIds.has(segment.id);
       const visited = new Set([segment.entryNodeId]);
       recordArrival(byNode, segment.entryNodeId, segment.id);
 

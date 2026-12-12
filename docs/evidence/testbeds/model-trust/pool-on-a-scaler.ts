@@ -15,12 +15,16 @@
 // hold. Where the solver serves more than that rate, the answer breaks the pool limit.
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
-import { buildDesignIndex, getEntryRates, toSegmentIds } from "kzkt/simulation/solver/design-index";
+import {
+  buildDesignIndex,
+  getEntryRates,
+  toRequestClassIds,
+} from "kzkt/simulation/solver/design-index";
 import { propagate } from "kzkt/simulation/solver/graph";
 import { getScaledReplicas } from "kzkt/simulation/solver/node";
 import { solve } from "kzkt/simulation/solver/solve";
 import { listEffectiveHoldingTimeMeanMs } from "kzkt/simulation/solver/iteration-facts";
-import { toWriteSegmentIds } from "kzkt/simulation/workload";
+import { toWriteRequestClassIds } from "kzkt/simulation/workload";
 
 import type { Design } from "kzkt/design/design";
 
@@ -77,7 +81,7 @@ report(
 );
 
 const fixedOrders = withFixedFleets({ orders: 16 });
-const index = buildDesignIndex(fixedOrders, components, toWriteSegmentIds(scenario.workload));
+const index = buildDesignIndex(fixedOrders, components, toWriteRequestClassIds(scenario.workload));
 const orders = index.nodes.get("orders");
 if (!orders) throw new Error("the starter no longer carries orders");
 
@@ -93,7 +97,7 @@ TRAFFIC_LEVELS.filter((trafficFactor) => trafficFactor >= 5.5 && trafficFactor <
       registryVersion: "probe",
       trafficFactor,
     };
-    const flow = propagate(index, getEntryRates(input, index), toSegmentIds(input));
+    const flow = propagate(index, getEntryRates(input, index), toRequestClassIds(input));
     const servedRps = [...(flow.served.get("orders")?.values() ?? [])].reduce(
       (sum, rate) => sum + rate,
       0,

@@ -261,7 +261,7 @@ function walkDownstream(
         requestClassId,
         entry?.component,
         entry?.resolved,
-        designIndex.writeSegmentIds.has(requestClassId),
+        designIndex.writeRequestClassIds.has(requestClassId),
       ),
       result,
       edgeFailure: getEdgeErrorRate(
@@ -352,7 +352,7 @@ const getServiceTimeMs = (
   entry: DesignIndexEntry | undefined,
   requestClassId: string,
 ): ServiceTimeMs | undefined =>
-  (designIndex.writeSegmentIds.has(requestClassId)
+  (designIndex.writeRequestClassIds.has(requestClassId)
     ? entry?.resolved.writeServiceTimeMs
     : undefined) ?? entry?.resolved.serviceTimeMs;
 

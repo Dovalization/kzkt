@@ -89,7 +89,7 @@ export interface DesignIndex {
    * answer one question. Ids only, so no language-layer field reaches the
    * solver (invariant 10).
    */
-  writeSegmentIds: ReadonlySet<string>;
+  writeRequestClassIds: ReadonlySet<string>;
   /** Every node after each node that sends it load, or nothing where the edges form a cycle. */
   callersFirst: readonly string[] | undefined;
   /** Each node after every node it waits on. */
@@ -173,7 +173,7 @@ const toWaitCycleNodeIds = ({ nodes, awaitedEdges }: Graph): Set<string> => {
 export function buildDesignIndex(
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
-  writeSegmentIds: ReadonlySet<string>,
+  writeRequestClassIds: ReadonlySet<string>,
 ): DesignIndex {
   const nodes = new Map<string, DesignIndexEntry>(
     design.nodes.map((node) => {
@@ -215,7 +215,7 @@ export function buildDesignIndex(
   return {
     ...graph,
     edges: design.edges,
-    writeSegmentIds,
+    writeRequestClassIds,
     callersFirst,
     calleesFirst,
     waitCycleNodeIds: callersFirst ? new Set<string>() : toWaitCycleNodeIds(graph),
@@ -248,7 +248,7 @@ export function buildDesignIndex(
 const getThroughputShare = (
   entry: DesignIndexEntry | undefined,
   rates: RequestClassRates,
-  writeSegmentIds: ReadonlySet<string>,
+  writeRequestClassIds: ReadonlySet<string>,
 ): number => {
   if (!entry || entry.resolved.replicaCapacityRps <= 0) return 1;
 
@@ -301,7 +301,7 @@ const getThroughputShare = (
    * The FRACTION is what comes out, so it applies to the real rates: charging
    * the load says how much of it fits, not how much arrived.
    */
-  const chargedOffered = getChargedRpsAt(entry, rates, writeSegmentIds, offeredTotal);
+  const chargedOffered = getChargedRpsAt(entry, rates, writeRequestClassIds, offeredTotal);
 
   // Proportional: a node under pressure drops segments evenly rather than
   // choosing between them. Picking which segment to sacrifice is a real
@@ -329,12 +329,12 @@ const getThroughputShare = (
 export const getChargedRpsAt = (
   entry: DesignIndexEntry,
   rates: RequestClassRates,
-  writeSegmentIds: ReadonlySet<string>,
+  writeRequestClassIds: ReadonlySet<string>,
   offeredTotal: number,
 ): number =>
   getChargedRps(
     sumRps(rates),
-    writeRate(rates, writeSegmentIds),
+    writeRate(rates, writeRequestClassIds),
     writeChargeMultiplier(
       entry.component?.archetype,
       getScaledReplicas(entry.node, entry.resolved, offeredTotal),
@@ -352,12 +352,12 @@ export const getChargedRpsAt = (
 export const getQueuedServiceRatioAt = (
   entry: DesignIndexEntry,
   rates: RequestClassRates,
-  writeSegmentIds: ReadonlySet<string>,
+  writeRequestClassIds: ReadonlySet<string>,
   offeredTotal: number,
 ): number =>
   getQueuedServiceRatio({
     offeredRps: sumRps(rates),
-    writeRps: writeRate(rates, writeSegmentIds),
+    writeRps: writeRate(rates, writeRequestClassIds),
     replicationFactor: writeCostMultiplier(
       entry.component?.archetype,
       getScaledReplicas(entry.node, entry.resolved, offeredTotal),
@@ -399,7 +399,7 @@ export const getThroughputAt = (
   const fraction = getThroughputShare(
     designIndex.nodes.get(nodeId),
     rates,
-    designIndex.writeSegmentIds,
+    designIndex.writeRequestClassIds,
   );
 
   return new Map([...rates].map(([id, rate]) => [id, rate * fraction]));
@@ -466,7 +466,7 @@ export const findUnreachedRequestClassIds = (
     .map((segment) => segment.id);
 
 /** Every traffic segment id the workload declares, in declaration order. */
-export const toSegmentIds = (input: SolveInput): readonly string[] =>
+export const toRequestClassIds = (input: SolveInput): readonly string[] =>
   input.workload.requestClasses.map((each) => each.id);
 
 /**

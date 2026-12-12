@@ -8,7 +8,7 @@ import {
   mergeByRequestClass,
   toModelLimits,
 } from "kzkt/simulation/solver";
-import { readWriteSegmentsFrom, toSimpleWorkload } from "kzkt/simulation/workload";
+import { readWriteRequestClassesFrom, toSimpleWorkload } from "kzkt/simulation/workload";
 import { ArrowLeftRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -142,7 +142,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   const requestClassIds = segments.map((each) => each.id);
   const simpleWorkload = segments.length === 1 ? toSimpleWorkload(workload) : undefined;
   const unsplitPair = simpleWorkload
-    ? readWriteSegmentsFrom(simpleWorkload.source, simpleWorkload.writeShare)
+    ? readWriteRequestClassesFrom(simpleWorkload.source, simpleWorkload.writeShare)
     : undefined;
   const carriesOptions = unsplitPair ?? (segments.length > 1 ? segments : []);
 

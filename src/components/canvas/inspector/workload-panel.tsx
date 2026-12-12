@@ -2,11 +2,11 @@
 import { useId, useState } from "react";
 
 import {
-  readWriteSegmentsFrom,
+  readWriteRequestClassesFrom,
   toSimpleWorkload,
   withoutRpsSource,
+  withRequestClassAdded,
   withRps,
-  withSegmentAdded,
 } from "kzkt/simulation/workload";
 import { ChevronDown, X } from "lucide-react";
 
@@ -91,7 +91,7 @@ const KIND_OPTIONS = [
  * `read` and `write` — contributes no number and is stepped over rather than
  * renamed, because renaming one is exactly what would unhook a `carries`.
  */
-const mintSegmentId = (existing: readonly RequestClass[]): string => {
+const buildRequestClassId = (existing: readonly RequestClass[]): string => {
   const numbered = existing
     .map((each) => Number(/^segment-(\d+)$/.exec(each.id)?.[1]))
     .filter((value) => Number.isFinite(value));
@@ -137,7 +137,7 @@ export function WorkloadPanel() {
 
   const setSimpleSource = (source: string) => {
     if (!simple) return;
-    commit({ ...workload, requestClasses: readWriteSegmentsFrom(source, simple.writeShare) });
+    commit({ ...workload, requestClasses: readWriteRequestClassesFrom(source, simple.writeShare) });
   };
 
   const setSegmentAt = (index: number, next: RequestClass) => {
@@ -162,8 +162,10 @@ export function WorkloadPanel() {
     const source = nodes[0]?.id;
     if (!source) return;
 
-    const id = mintSegmentId(workload.requestClasses);
-    commit(withSegmentAdded(workload, { id, label: "New request class", entryNodeId: source }));
+    const id = buildRequestClassId(workload.requestClasses);
+    commit(
+      withRequestClassAdded(workload, { id, label: "New request class", entryNodeId: source }),
+    );
 
     const first = workload.requestClasses[0];
     if (first) setCopiedFrom({ requestClassId: id, label: first.label });

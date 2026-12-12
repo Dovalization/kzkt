@@ -67,10 +67,20 @@ export const getNodeIterationTerms = (
   // showed at 300% queued as if it were at 75%.
   // scope-simulation-audit N1.
   const chargedServed = entry
-    ? getChargedRpsAt(entry, getRatesAt(nodeId, served), designIndex.writeSegmentIds, offeredTotal)
+    ? getChargedRpsAt(
+        entry,
+        getRatesAt(nodeId, served),
+        designIndex.writeRequestClassIds,
+        offeredTotal,
+      )
     : servedTotal;
   const chargedOffered = entry
-    ? getChargedRpsAt(entry, getRatesAt(nodeId, offered), designIndex.writeSegmentIds, offeredTotal)
+    ? getChargedRpsAt(
+        entry,
+        getRatesAt(nodeId, offered),
+        designIndex.writeRequestClassIds,
+        offeredTotal,
+      )
     : offeredTotal;
   const utilisation =
     running && running.effectiveRps > 0 ? chargedServed / running.effectiveRps : 0;
@@ -146,7 +156,7 @@ export const getNodeIterationTerms = (
     ? getQueuedServiceRatioAt(
         entry,
         getRatesAt(nodeId, served),
-        designIndex.writeSegmentIds,
+        designIndex.writeRequestClassIds,
         offeredTotal,
       )
     : 1;

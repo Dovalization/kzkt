@@ -4,7 +4,7 @@ import { type ReactNode, type RefObject } from "react";
 
 import { getEdge } from "kzkt/design/lookup";
 import { buildWorstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
-import { toWriteSegmentIds } from "kzkt/simulation/workload";
+import { toWriteRequestClassIds } from "kzkt/simulation/workload";
 import { Hourglass, RotateCwFadingClock } from "lucide-react";
 
 import { type FlowTrack, getFlowTracks } from "@/board/edge-badges";
@@ -144,7 +144,7 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
   // `attemptedRps > 0` above guarantees at least one kind's sum is positive —
   // every segment is either a read or a write, so the two kinds partition the
   // total rather than merely bounding it.
-  const tracks = getFlowTracks(state, toWriteSegmentIds(workload));
+  const tracks = getFlowTracks(state, toWriteRequestClassIds(workload));
 
   const worst = tracks.reduce<ReturnType<typeof getTrackLevel>>(
     (level, track) => worseTrack(level, getTrackLevel(track)),

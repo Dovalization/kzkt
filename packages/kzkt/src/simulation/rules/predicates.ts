@@ -297,12 +297,12 @@ export const matchesEdge = (
   // `undefined`, so such an edge fails an amplification clause rather than
   // matching it at zero — the same reading `matchesNode` gives solved state.
   const state = context.solution.edges[edge.id];
-  const reachingSegmentIds = [...(context.requestClassesReaching.get(edge.id) ?? [])];
+  const reachingRequestClassIds = [...(context.requestClassesReaching.get(edge.id) ?? [])];
 
   return (
     isClauseMet(where.mode, (want) => edge.mode === want) &&
     (!asksAboutTypes(where) ||
-      reachingSegmentIds.some((requestClassId) =>
+      reachingRequestClassIds.some((requestClassId) =>
         matchesType(edge, requestClassId, where, context.requestClassKinds),
       )) &&
     // The solver's own predicate, not a second reading of the same two fields.

@@ -1,4 +1,4 @@
-import { toWriteSegmentIds } from "../workload";
+import { toWriteRequestClassIds } from "../workload";
 import { getRatesAt, type RequestClassRates, sumRps, writeRate } from "./by-segment";
 import {
   buildDesignIndex,
@@ -6,7 +6,7 @@ import {
   findUnreachedRequestClassIds,
   getCapacityAt,
   getEntryRates,
-  toSegmentIds,
+  toRequestClassIds,
 } from "./design-index";
 import { buildEdgeStates } from "./edge";
 import { type Flow, propagate, type SolveStart, withScaleFloors } from "./graph";
@@ -59,11 +59,11 @@ export function solve(
   const declaredIndex = buildDesignIndex(
     input.design,
     components,
-    toWriteSegmentIds(input.workload),
+    toWriteRequestClassIds(input.workload),
   );
   const entries = getEntryRates(input, declaredIndex);
   const unreached = findUnreachedRequestClassIds(input, declaredIndex);
-  const requestClassIds = toSegmentIds(input);
+  const requestClassIds = toRequestClassIds(input);
   const flow = propagate(declaredIndex, entries, requestClassIds, from);
   const designIndex = withScaleFloors(declaredIndex, flow.scaleFloors);
 
@@ -76,7 +76,7 @@ export function solve(
       const offeredByRequestClass = getRatesAt(nodeId, flow.offered);
       const servedByRequestClass = getRatesAt(nodeId, flow.served);
       const offeredRps = sumRps(offeredByRequestClass);
-      const writeRps = writeRate(offeredByRequestClass, designIndex.writeSegmentIds);
+      const writeRps = writeRate(offeredByRequestClass, designIndex.writeRequestClassIds);
 
       // A write is applied by every replica, so it is charged more than a read
       // against the same capacity — `writeChargeMultiplier`. `offeredRps` stays

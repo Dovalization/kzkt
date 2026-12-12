@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { TRAFFIC_STEP } from "kzkt/simulation/traffic-sweep";
 import {
-  readWriteSegmentsFrom,
+  readWriteRequestClassesFrom,
   toRequestClassEntryRates,
   toSimpleWorkload,
 } from "kzkt/simulation/workload";
@@ -186,7 +186,7 @@ export function TrafficControl() {
                   onChange={(event) => {
                     store.getState().setWorkload({
                       ...workload,
-                      requestClasses: readWriteSegmentsFrom(
+                      requestClasses: readWriteRequestClassesFrom(
                         simple.source,
                         event.target.valueAsNumber / 100,
                       ),
