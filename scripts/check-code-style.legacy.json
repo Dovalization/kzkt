@@ -107,7 +107,6 @@
       "toQueueDepth": 1
     },
     "packages/kzkt/src/simulation/solver/node.ts": {
-      "holdMs": 1,
       "oneShardCeiling": 1
     },
     "packages/kzkt/src/simulation/solver/shared-wait.ts": {

@@ -97,7 +97,7 @@ export interface ResolvedCapacity {
   sharding: { shards: number; keySkew: number };
   /**
    * Whether `replicaCapacityRps` above was DERIVED from `concurrency` rather than
-   * stated — see `rateFromConcurrency`.
+   * stated — see `getRpsFromConcurrency`.
    *
    * Recorded because the decision is only visible here. Once the rate is
    * resolved the two cases are one number, and "this node's ceiling is slots"
@@ -191,10 +191,10 @@ const clampToSolverFieldDomain = (field: SolverField, value: number): number => 
  * and a component that states neither is a traffic source.
  */
 const getRpsFromConcurrency = (capacity: Baseline): number | undefined => {
-  const holdMs = capacity.serviceTimeMs?.p50 ?? 0;
-  if (!capacity.concurrency || holdMs <= 0) return undefined;
+  const serviceP50Ms = capacity.serviceTimeMs?.p50 ?? 0;
+  if (!capacity.concurrency || serviceP50Ms <= 0) return undefined;
 
-  return capacity.concurrency / (holdMs / 1000);
+  return capacity.concurrency / (serviceP50Ms / 1000);
 };
 
 /**
