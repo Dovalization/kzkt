@@ -319,10 +319,10 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
     }
 
     interaction.getState().sweepTraffic({
-      from: TRAFFIC_LADDER[0] ?? 1,
-      to: ceiling,
+      fromTrafficFactor: TRAFFIC_LADDER[0] ?? 1,
+      toTrafficFactor: ceiling,
       durationMs: SWEEP_MS,
-      step: sliderStep,
+      trafficFactorStep: sliderStep,
       holdMs: SWEEP_HOLD_MS,
       loop: false,
     });

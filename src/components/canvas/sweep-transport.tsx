@@ -42,7 +42,7 @@ export function SweepTransport() {
   if (!sweep) return null;
 
   const { stopSweep, restartSweep, setSweepLoop } = interaction.getState();
-  const progress = Math.min(1, Math.max(0, trafficFactor / sweep.to));
+  const progress = Math.min(1, Math.max(0, trafficFactor / sweep.toTrafficFactor));
   const markedPoints = reading?.points ?? [];
   const recoversUpTo = reading?.recoversUpTo;
   const hasMarks = markedPoints.length > 0 || recoversUpTo !== undefined;
@@ -119,7 +119,11 @@ export function SweepTransport() {
       <div className="relative h-1 min-w-24 flex-1 rounded-full bg-border">
         <div className="h-full rounded-full bg-primary" style={fill} />
         {hasMarks && (
-          <HeadroomMarks points={markedPoints} recoversUpTo={recoversUpTo} max={sweep.to} />
+          <HeadroomMarks
+            points={markedPoints}
+            recoversUpTo={recoversUpTo}
+            max={sweep.toTrafficFactor}
+          />
         )}
       </div>
 

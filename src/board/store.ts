@@ -301,11 +301,11 @@ export const buildGroupSelection = (id: string): Selection => ({
 
 /** Every number a traffic ramp needs, so the store decides none of them. */
 export interface TrafficSweepOptions {
-  from: number;
-  to: number;
+  fromTrafficFactor: number;
+  toTrafficFactor: number;
   durationMs: number;
   /** The slider's own granularity, so a ramp asks for values a drag would. */
-  step: number;
+  trafficFactorStep: number;
   /** How long to sit at the top before returning. */
   holdMs: number;
   /** Start again at the bottom instead of restoring, until stopped. */
@@ -514,8 +514,12 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
          * the load appear to accelerate when it does not — a misrepresentation
          * in a tool whose whole claim is that it does not overclaim.
          */
-        const raw = inFlight.from + (inFlight.to - inFlight.from) * progress;
-        set({ trafficFactor: Math.round(raw / inFlight.step) * inFlight.step });
+        const raw =
+          inFlight.fromTrafficFactor +
+          (inFlight.toTrafficFactor - inFlight.fromTrafficFactor) * progress;
+        set({
+          trafficFactor: Math.round(raw / inFlight.trafficFactorStep) * inFlight.trafficFactorStep,
+        });
 
         if (progress < 1) {
           running.frame = requestAnimationFrame(frame);
