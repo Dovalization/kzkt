@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useMemo, useState } from "react
 
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
 import { type Submission } from "kzkt/scenario/submission";
-import { toVerdict, type Verdict } from "kzkt/scenario/verdict";
+import { buildVerdict, type Verdict } from "kzkt/scenario/verdict";
 
 import { useDesignStore } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
@@ -147,7 +147,7 @@ export function AttemptProvider({ children }: AttemptProviderProps) {
 
     return {
       attempts,
-      verdict: toVerdict(attempts, scenario, components, usdPerCostUnit),
+      verdict: buildVerdict(attempts, scenario, components, usdPerCostUnit),
       isRevealed,
       submit,
       hideFindings,

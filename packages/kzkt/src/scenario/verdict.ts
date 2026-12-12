@@ -74,7 +74,7 @@ const gradeAttempt = (
  * `Submission` never stores a solve output for. Comparing "attempt 1 at $8/unit"
  * against "attempt 2 at $6/unit" would be two questions wearing one delta.
  */
-export function toVerdict(
+export function buildVerdict(
   attempts: readonly Submission[],
   scenario: Scenario,
   components: ReadonlyMap<string, ComponentDefinition>,
