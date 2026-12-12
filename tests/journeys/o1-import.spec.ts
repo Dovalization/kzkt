@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { gunzipSync } from "node:zlib";
 import { parseAllDocuments } from "yaml";
 
 import { selectNode } from "./board";
@@ -193,9 +192,9 @@ test.describe("O1.2, O1.4 and O2.2: an OpenTelemetry trace export", () => {
   test.beforeAll(async ({ browser }, testInfo) => {
     const page = await openSharedPage(browser, testInfo);
     const preview = await uploadToImport(page, "OpenTelemetry trace", {
-      name: "otel-demo-traces.json",
-      mimeType: "application/json",
-      buffer: gunzipSync(readFileSync(TRACES)),
+      name: "otel-demo-traces.jsonl.gz",
+      mimeType: "application/gzip",
+      buffer: readFileSync(TRACES),
     });
     const design = await saveAndRead(page);
     suite.set({ page, preview, design });

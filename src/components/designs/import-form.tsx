@@ -11,6 +11,7 @@ import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { sceneHref } from "@/app/scenes";
 import { buildLayeredLayout } from "@/board/auto-layout";
 import { components } from "@/components/canvas/registry";
+import { readImportFile } from "@/components/designs/read-import-file";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { plural } from "@/shared/lib/format";
@@ -132,7 +133,7 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
   otel: {
     name: "OpenTelemetry trace",
     label: "Trace export (JSON)",
-    fileAccept: ".json",
+    fileAccept: ".json,.jsonl,.gz",
     placeholder: '{ "resourceSpans": [ ... ] }',
     nothingRead:
       "Nothing in here mapped to a component. A trace export is the JSON an OTLP exporter writes: a resourceSpans array, each entry naming a service and carrying spans.",
@@ -341,7 +342,17 @@ export function ImportForm({ home }: ImportFormProps) {
 
   const onFileChosen = (file: File | undefined) => {
     if (!file) return;
-    void file.text().then(setManifestText);
+    void readImportFile(file).then(
+      (text) => {
+        setError(null);
+        setManifestText(text);
+      },
+      () => {
+        setError(
+          `${file.name} starts like a gzip file and does not decompress. Unzip it, then choose it again.`,
+        );
+      },
+    );
   };
 
   /** Only ever the read that matches what is in the box now. */
