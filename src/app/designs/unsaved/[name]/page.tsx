@@ -3,10 +3,10 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 
 import { sceneHref } from "@/app/scenes";
-import { UNSAVED_NAME } from "@/proxy-exemptions";
+import { DESIGN_NAME } from "@/proxy-exemptions";
 import { SHARED_STORE } from "@/workspace/local-store";
 
-const Params = z.object({ name: z.string().regex(UNSAVED_NAME) });
+const Params = z.object({ name: z.string().regex(DESIGN_NAME) });
 
 interface UnsavedDesignPageProps {
   params: Promise<{ name: string }>;

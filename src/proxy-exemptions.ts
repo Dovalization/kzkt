@@ -37,8 +37,8 @@ const PUBLIC_PATHS = new Set([
   "/scenarios",
 ]);
 
-/** What a visitor's design may be called: the words of its name, joined by single hyphens. */
-export const UNSAVED_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** What a design in the shared store may be called: words, joined by single hyphens. */
+export const DESIGN_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const UNSAVED_DESIGN_PREFIX = "/designs/unsaved/";
 
@@ -69,10 +69,10 @@ const EXEMPT_PREFIXES = ["/sign-in"];
 export function isExemptRoute(pathname: string): boolean {
   const isUnsavedDesign =
     pathname.startsWith(UNSAVED_DESIGN_PREFIX) &&
-    UNSAVED_NAME.test(pathname.slice(UNSAVED_DESIGN_PREFIX.length));
+    DESIGN_NAME.test(pathname.slice(UNSAVED_DESIGN_PREFIX.length));
   const isSharedDesign =
     pathname.startsWith(SHARED_DESIGN_PREFIX) &&
-    UNSAVED_NAME.test(pathname.slice(SHARED_DESIGN_PREFIX.length));
+    DESIGN_NAME.test(pathname.slice(SHARED_DESIGN_PREFIX.length));
   const isScenario =
     pathname.startsWith(SCENARIO_PREFIX) &&
     SCENARIO_ID.test(pathname.slice(SCENARIO_PREFIX.length));
