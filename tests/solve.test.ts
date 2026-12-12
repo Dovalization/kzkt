@@ -2638,7 +2638,7 @@ describe("occupancy, where the ceiling is slots", () => {
 
   it("reports the slots filled against the slots there are", () => {
     const node = held(1, 40);
-    const occupancy = node?.occupancy;
+    const occupancy = node?.inFlight;
 
     // 40 joins/s x 900s of hold is exactly 36k connections, against 50k per
     // replica — Little's Law on the declared hold and nothing else.
@@ -2648,26 +2648,26 @@ describe("occupancy, where the ceiling is slots", () => {
     // connection is not a queue: this component's ceiling IS its concurrency,
     // so its parallelism is 50,000 and 72% of that inflates by 1.000. The
     // looser bound was measuring the old model's error.
-    expect(occupancy?.inFlight).toBeCloseTo(36_000, 6);
+    expect(occupancy?.count).toBeCloseTo(36_000, 6);
     expect(occupancy?.limit).toBe(50_000);
 
     // The relation itself, so a change to either side has to move both.
-    expect(occupancy?.inFlight).toBeCloseTo(
+    expect(occupancy?.count).toBeCloseTo(
       ((node?.throughputRps ?? 0) * (node?.latencyP99Ms ?? 0)) / 1000,
       6,
     );
   });
 
   it("fills twice as many slots for twice the arrivals", () => {
-    const light = held(1, 20)?.occupancy?.inFlight ?? 0;
-    const heavy = held(1, 40)?.occupancy?.inFlight ?? 0;
+    const light = held(1, 20)?.inFlight?.count ?? 0;
+    const heavy = held(1, 40)?.inFlight?.count ?? 0;
 
     expect(heavy / light).toBeGreaterThan(1.9);
     expect(heavy / light).toBeLessThan(2.1);
   });
 
   it("multiplies the limit out across replicas, like every other per-replica figure", () => {
-    expect(held(3, 40)?.occupancy?.limit).toBe(150_000);
+    expect(held(3, 40)?.inFlight?.limit).toBe(150_000);
   });
 
   /**
@@ -2701,8 +2701,8 @@ describe("occupancy, where the ceiling is slots", () => {
       components,
     );
 
-    expect(solved.nodes["api"]?.occupancy).toBeUndefined();
-    expect(solved.nodes["client"]?.occupancy).toBeUndefined();
+    expect(solved.nodes["api"]?.inFlight).toBeUndefined();
+    expect(solved.nodes["client"]?.inFlight).toBeUndefined();
   });
 
   /**
@@ -2714,7 +2714,7 @@ describe("occupancy, where the ceiling is slots", () => {
     const comfortable = held(1, 40);
 
     expect(comfortable?.backlog).toBe(0);
-    expect(comfortable?.occupancy?.inFlight).toBeGreaterThan(0);
+    expect(comfortable?.inFlight?.count).toBeGreaterThan(0);
   });
 });
 

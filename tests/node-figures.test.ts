@@ -68,7 +68,7 @@ describe("the figures a card shows", () => {
    */
   describe("a component whose ceiling is slots", () => {
     const held = (over: Partial<NodeState> = {}) =>
-      state({ occupancy: { inFlight: 36_000, limit: 50_000 }, latencyP99Ms: 909_220, ...over });
+      state({ inFlight: { count: 36_000, limit: 50_000 }, latencyP99Ms: 909_220, ...over });
 
     it("shows what it is holding instead of a latency it would be read wrong", () => {
       const rows = figuresOf(held(), "service");
@@ -485,7 +485,7 @@ describe("every row a card can draw", () => {
    * one missed fails silently"; this is that warning, paid for.
    */
   const everything: NodeState = state({
-    occupancy: { inFlight: 36_000, limit: 50_000 },
+    inFlight: { count: 36_000, limit: 50_000 },
     hitRate: 0.85,
     backlog: 2_400,
     evenlyDistributedUtilisation: 0.4,

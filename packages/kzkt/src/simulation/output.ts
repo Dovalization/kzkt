@@ -191,12 +191,12 @@ export interface NodeState {
    * and its useful figure is a latency. Present only where
    * `ResolvedCapacity.ceilingFromConcurrency` is set.
    *
-   * Both numbers were already computed to decide `queueDepth` and `status` and
+   * Both numbers were already computed to decide `backlog` and `status` and
    * then dropped, so this exposes them rather than deriving anything new.
-   * `queueDepth` is the OVERFLOW — `inFlight − limit` — where this is the
+   * `backlog` is the OVERFLOW — `inFlight − limit` — where this is the
    * occupancy itself; a component at 72% has occupancy and no overflow at all.
    */
-  occupancy?: { inFlight: number; limit: number };
+  inFlight?: { count: number; limit: number };
   latencyP99Ms: number;
   /**
    * The median, of the request type that sets `latencyP99Ms`. So the two are the

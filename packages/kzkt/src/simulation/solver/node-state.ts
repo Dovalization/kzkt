@@ -519,7 +519,7 @@ export const toNodeState = (
     // below: `service` covers both an app server and a socket server, and only
     // one of them measures its capacity in slots.
     ...(settled.resolved.ceilingFromConcurrency && settled.concurrencyLimit > 0
-      ? { occupancy: { inFlight, limit: settled.concurrencyLimit } }
+      ? { inFlight: { count: inFlight, limit: settled.concurrencyLimit } }
       : {}),
     // The SERVED population's wait. A request shed at the door fails fast and
     // is not in this number, which is the right reading rather than a gap: the

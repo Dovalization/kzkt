@@ -77,7 +77,7 @@ const UTILISATION: Figure = {
  */
 const P99: Figure = {
   label: "p99",
-  read: (state) => (state.occupancy ? undefined : formatLatency(state.latencyP99Ms)),
+  read: (state) => (state.inFlight ? undefined : formatLatency(state.latencyP99Ms)),
 };
 
 /**
@@ -96,9 +96,9 @@ const P99: Figure = {
 const IN_FLIGHT: Figure = {
   label: "in flight",
   read: (state) =>
-    state.occupancy === undefined
+    state.inFlight === undefined
       ? undefined
-      : `${formatRps(state.occupancy.inFlight)}/${formatRps(state.occupancy.limit)}`,
+      : `${formatRps(state.inFlight.count)}/${formatRps(state.inFlight.limit)}`,
 };
 
 /**
