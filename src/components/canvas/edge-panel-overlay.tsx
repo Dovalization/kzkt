@@ -116,7 +116,7 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
    * green beside a red disc. One component, one ring, one subject.
    */
   if (hovered?.kind !== "edge" && hovered?.kind !== "edgeBadge") return null;
-  const subject = { edgeId: hovered.id, screen: hovered.screen, side: hovered.side };
+  const subject = { edgeId: hovered.edgeId, screen: hovered.screen, side: hovered.side };
   const isSelected = selectedEdges.has(subject.edgeId);
   /*
    * The async explainer is PULL and the finding is PUSH, so they appear on

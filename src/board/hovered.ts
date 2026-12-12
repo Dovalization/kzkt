@@ -40,7 +40,7 @@ import type { EdgeSide } from "kzkt/design/design";
  * hover the moment a gesture starts, so a stale rect is never a visible one.
  */
 export type Hovered =
-  | { kind: "node"; id: string }
+  | { kind: "node"; nodeId: string }
   /**
    * A hover on the edge's own line, not a disc on it.
    *
@@ -50,7 +50,7 @@ export type Hovered =
    */
   | {
       kind: "edge";
-      id: string;
+      edgeId: string;
       screen: ScreenRect;
       /**
        * Which way the panel should open, from the edge's own geometry.
@@ -62,14 +62,14 @@ export type Hovered =
       side: PanelSide;
     }
   /** A badge in a node's status badge row, and the box it occupies. */
-  | { kind: "badge"; id: string; index: number; screen: ScreenRect }
+  | { kind: "badge"; nodeId: string; index: number; screen: ScreenRect }
   /**
    * One OUT port dot on a card. `id` is the NODE's.
    *
    * No `screen`, because it raises no tooltip — what it changes is how the dot
    * itself is drawn, which happens in world space with everything else.
    */
-  | { kind: "port"; id: string; side: EdgeSide }
+  | { kind: "port"; nodeId: string; side: EdgeSide }
   /**
    * A disc on an edge — its worst finding, or its mode.
    *
@@ -78,7 +78,7 @@ export type Hovered =
    * node's badge row is packed and only an index can say which fault the third
    * disc is.
    */
-  | { kind: "edgeBadge"; id: string; mark: EdgeBadgeKind; screen: ScreenRect; side: PanelSide };
+  | { kind: "edgeBadge"; edgeId: string; mark: EdgeBadgeKind; screen: ScreenRect; side: PanelSide };
 
 /**
  * Whether two hovers are the same THING, ignoring the geometry that came with it.
@@ -88,9 +88,12 @@ export type Hovered =
  * comparing it would rarely fire. Excluded anyway, because it would fire on a camera move,
  * and this predicate is the only thing standing between `setHovered` and pointer rate.
  */
+const getHoveredSubjectId = (hovered: Hovered | undefined): string | undefined =>
+  hovered?.kind === "edge" || hovered?.kind === "edgeBadge" ? hovered.edgeId : hovered?.nodeId;
+
 export const isSameHovered = (left: Hovered | undefined, right: Hovered | undefined): boolean =>
   left?.kind === right?.kind &&
-  left?.id === right?.id &&
+  getHoveredSubjectId(left) === getHoveredSubjectId(right) &&
   (left?.kind === "badge" ? left.index : undefined) ===
     (right?.kind === "badge" ? right.index : undefined) &&
   // Two discs on ONE edge, so the id alone cannot tell them apart. Without this,
@@ -129,7 +132,7 @@ export const getHoveredNodeId = (hovered: Hovered | undefined): string | undefin
     case "node":
     case "badge":
     case "port":
-      return hovered.id;
+      return hovered.nodeId;
     case "edge":
     case "edgeBadge":
       return undefined;

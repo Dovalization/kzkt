@@ -313,7 +313,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      */
     const hoveredPort: HoveredPort | undefined =
       !loop.isHoldingSomething && loop.hovered?.kind === "port" && loop.mode === "layout"
-        ? { nodeId: loop.hovered.id, side: loop.hovered.side }
+        ? { nodeId: loop.hovered.nodeId, side: loop.hovered.side }
         : undefined;
     /*
      * The card the eased values belong to, which OUTLIVES the hover.

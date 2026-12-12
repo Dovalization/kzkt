@@ -145,7 +145,7 @@ const resolve = (
 
     return {
       kind: "edge",
-      id: hit.edgeId,
+      edgeId: hit.edgeId,
       screen: toScreenRect(anchor, anchor),
       // Across the chord, away from the bow: the cards sit at the edge's ENDS,
       // so the along-chord axis is exactly where they are.
@@ -161,7 +161,7 @@ const resolve = (
 
     return {
       kind: "edgeBadge",
-      id: hit.edgeId,
+      edgeId: hit.edgeId,
       mark: hit.mark,
       screen: buildProjectedRect(
         projector,
@@ -183,7 +183,7 @@ const resolve = (
 
     return {
       kind: "badge",
-      id: hit.nodeId,
+      nodeId: hit.nodeId,
       index: hit.index,
       screen: buildProjectedRect(
         projector,
@@ -200,7 +200,7 @@ const resolve = (
    * an in port falls through to the node, which is the same reading the click
    * handler gives it. `grow-node.ts` has why a dot needs announcing at all.
    */
-  if (hit.kind === "port") return { kind: "port", id: hit.nodeId, side: hit.side };
+  if (hit.kind === "port") return { kind: "port", nodeId: hit.nodeId, side: hit.side };
 
-  return { kind: "node", id: hit.nodeId };
+  return { kind: "node", nodeId: hit.nodeId };
 };

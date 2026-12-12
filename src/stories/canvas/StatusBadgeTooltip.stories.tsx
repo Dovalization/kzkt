@@ -51,7 +51,7 @@ export const UnderLoad: Story = {
     canvasHarness({
       scene: designScene(),
       trafficFactor: 12,
-      hovered: { kind: "badge", id: NODE.ledger, index: 0, screen: markAt(300, 200, 14) },
+      hovered: { kind: "badge", nodeId: NODE.ledger, index: 0, screen: markAt(300, 200, 14) },
     }),
   ],
   render: onBoard,
@@ -63,7 +63,7 @@ export const AppServer: Story = {
     canvasHarness({
       scene: designScene(),
       trafficFactor: 12,
-      hovered: { kind: "badge", id: NODE.orders, index: 0, screen: markAt(300, 200, 14) },
+      hovered: { kind: "badge", nodeId: NODE.orders, index: 0, screen: markAt(300, 200, 14) },
     }),
   ],
   render: onBoard,
@@ -84,7 +84,7 @@ export const NoBadgeThere: Story = {
   decorators: [
     canvasHarness({
       scene: designScene(),
-      hovered: { kind: "badge", id: NODE.records, index: 0, screen: markAt(300, 200, 14) },
+      hovered: { kind: "badge", nodeId: NODE.records, index: 0, screen: markAt(300, 200, 14) },
     }),
   ],
   render: onBoard,

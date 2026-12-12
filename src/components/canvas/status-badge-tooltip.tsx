@@ -76,10 +76,10 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
 
   if (hovered?.kind !== "badge") return null;
 
-  const state = solution.nodes[hovered.id];
+  const state = solution.nodes[hovered.nodeId];
   // The same list the discs were drawn from, finding and all — the row is packed,
   // so an index means nothing unless both sides agree about what leads it.
-  const finding = buildWorstFindingBySubject(findings, "node").get(hovered.id);
+  const finding = buildWorstFindingBySubject(findings, "node").get(hovered.nodeId);
   const group = buildStatusBadgeGroups(state, finding)[hovered.index];
 
   // The row is packed, so an index that resolved a moment ago can resolve to nothing

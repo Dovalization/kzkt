@@ -74,7 +74,7 @@ describe("what a hover resolves to", () => {
   it("is the node, over the node", () => {
     const design = board();
 
-    expect(hoverAt(design, overNode(design, "left"))).toEqual({ kind: "node", id: "left" });
+    expect(hoverAt(design, overNode(design, "left"))).toEqual({ kind: "node", nodeId: "left" });
   });
 
   /**
@@ -94,7 +94,10 @@ describe("what a hover resolves to", () => {
     const anchor = buildCandidatePorts(() => ({ position, component }), "left")[0];
     if (!anchor) throw new Error("fixture: no port");
 
-    expect(hoverAt(design, PROJECTOR.project(anchor.point))).toEqual({ kind: "node", id: "left" });
+    expect(hoverAt(design, PROJECTOR.project(anchor.point))).toEqual({
+      kind: "node",
+      nodeId: "left",
+    });
   });
 });
 

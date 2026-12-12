@@ -52,7 +52,7 @@ export const Healthy: Story = {
       scene: designScene(),
       hovered: {
         kind: "edge",
-        id: EDGE.ordersToRecords,
+        edgeId: EDGE.ordersToRecords,
         screen: markAt(320, 190),
         side: "top",
       },
@@ -69,7 +69,7 @@ export const Failing: Story = {
       trafficFactor: 12,
       hovered: {
         kind: "edge",
-        id: EDGE.ordersToRecords,
+        edgeId: EDGE.ordersToRecords,
         screen: markAt(320, 190),
         side: "top",
       },
