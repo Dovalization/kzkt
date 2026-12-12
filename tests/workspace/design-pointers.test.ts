@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type BranchKey,
   moveRememberedBranch,
-  recallBranch,
-  rememberBranch,
+  readRememberedBranch,
+  writeRememberedBranch,
 } from "@/workspace/storage/last-branch";
 import { readRecentDesigns, renameRecent, writeRecentDesign } from "@/workspace/storage/recent";
 
@@ -76,19 +76,19 @@ describe("the recent designs, after a rename", () => {
 
 describe("the remembered branch, after a rename", () => {
   it("moves to the new path and leaves the old key empty", () => {
-    rememberBranch(keyFor("checkout.design.yaml"), "experiment");
+    writeRememberedBranch(keyFor("checkout.design.yaml"), "experiment");
 
     moveRememberedBranch(keyFor("checkout.design.yaml"), keyFor("checkout-v2.design.yaml"));
 
-    expect(recallBranch(keyFor("checkout-v2.design.yaml"))).toBe("experiment");
-    expect(recallBranch(keyFor("checkout.design.yaml"))).toBeUndefined();
+    expect(readRememberedBranch(keyFor("checkout-v2.design.yaml"))).toBe("experiment");
+    expect(readRememberedBranch(keyFor("checkout.design.yaml"))).toBeUndefined();
   });
 
   it("stores nothing when nothing was stored, and clears what the new path held", () => {
-    rememberBranch(keyFor("checkout-v2.design.yaml"), "stale");
+    writeRememberedBranch(keyFor("checkout-v2.design.yaml"), "stale");
 
     moveRememberedBranch(keyFor("checkout.design.yaml"), keyFor("checkout-v2.design.yaml"));
 
-    expect(recallBranch(keyFor("checkout-v2.design.yaml"))).toBeUndefined();
+    expect(readRememberedBranch(keyFor("checkout-v2.design.yaml"))).toBeUndefined();
   });
 });

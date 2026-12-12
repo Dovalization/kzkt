@@ -515,11 +515,6 @@
       "workspaceFilesystem": 1,
       "workspaceStoreName": 1
     },
-    "src/workspace/storage/last-branch.ts": {
-      "forgetBranch": 1,
-      "recallBranch": 1,
-      "rememberBranch": 1
-    },
     "src/workspace/storage/refs.ts": {
       "keepBranchAt": 1
     },
@@ -970,9 +965,7 @@
       "reachableObjects": 1
     },
     "src/workspace/storage/last-branch.ts": {
-      "key": 1,
-      "recallBranch": 1,
-      "rememberBranch": 1
+      "key": 1
     },
     "src/workspace/storage/recent.ts": {
       "key": 1

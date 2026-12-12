@@ -36,7 +36,7 @@ import "client-only";
  * What a remembered branch is filed under — one design, in one browser.
  *
  * One argument rather than three, because three interchangeable strings is a
- * call a transposition survives (CS015): `rememberBranch(repositoryId,
+ * call a transposition survives (CS015): `writeRememberedBranch(repositoryId,
  * workspaceId, …)` compiles and files the branch under a key nothing reads.
  */
 export interface BranchKey {
@@ -56,7 +56,7 @@ const key = ({ workspaceId, repositoryId, designPath }: BranchKey): string =>
  * default IS still build a correct link. `DesignLink` is that caller: it has a
  * repository row, not a `RepositoryHome`, and cannot ask.
  */
-export const forgetBranch = (branchKey: BranchKey): void => {
+export const removeRememberedBranch = (branchKey: BranchKey): void => {
   try {
     localStorage.removeItem(key(branchKey));
   } catch {
@@ -64,7 +64,7 @@ export const forgetBranch = (branchKey: BranchKey): void => {
   }
 };
 
-export const rememberBranch = (branchKey: BranchKey, branch: string): void => {
+export const writeRememberedBranch = (branchKey: BranchKey, branch: string): void => {
   /*
    * Swallowed, because a browser can refuse this and none of it is worth a
    * failed action: Safari's private mode throws on write, and a full quota
@@ -77,7 +77,7 @@ export const rememberBranch = (branchKey: BranchKey, branch: string): void => {
   }
 };
 
-export const recallBranch = (branchKey: BranchKey): string | undefined => {
+export const readRememberedBranch = (branchKey: BranchKey): string | undefined => {
   try {
     return localStorage.getItem(key(branchKey)) ?? undefined;
   } catch {
@@ -94,12 +94,12 @@ export const recallBranch = (branchKey: BranchKey): string | undefined => {
  * that name does not open this one.
  */
 export const moveRememberedBranch = (from: BranchKey, to: BranchKey): void => {
-  const branch = recallBranch(from);
+  const branch = readRememberedBranch(from);
   if (branch === undefined) {
-    forgetBranch(to);
+    removeRememberedBranch(to);
     return;
   }
 
-  rememberBranch(to, branch);
-  forgetBranch(from);
+  writeRememberedBranch(to, branch);
+  removeRememberedBranch(from);
 };

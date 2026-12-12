@@ -372,10 +372,10 @@ Four parameters of one primitive type take an object. Below four, the order is s
 
 ```ts
 // The compiler accepts any of the 24 orderings, and 23 of them are wrong.
-rememberBranch(workspaceId, repositoryId, designPath, branch);
+writeRememberedBranch(workspaceId, repositoryId, designPath, branch);
 
 // One of them, now.
-rememberBranch({ workspaceId, repositoryId, designPath }, branch);
+writeRememberedBranch({ workspaceId, repositoryId, designPath }, branch);
 ```
 
 **Same type, not "primitive".** A `string` beside a `number` cannot be swapped silently, so the count is per type. `getEdgeBaseRps(edge, segmentId, rate, component, resolved, isWrite)` is a long list rather than an ambiguous one, and the compiler is already doing the checking.

@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 import { toDesignPath } from "kzkt/design/format/discover";
 
 import { sceneHref } from "@/app/scenes";
-import { recallBranch } from "@/workspace/storage/last-branch";
+import { readRememberedBranch } from "@/workspace/storage/last-branch";
 
 import type { LocalStore } from "@/workspace/local-store";
 import type { WorkspaceRepository } from "@/workspace/workspace";
@@ -52,7 +52,7 @@ export const useDesignHref = (
   const remembered = useSyncExternalStore(
     subscribeToNothing,
     () =>
-      recallBranch({
+      readRememberedBranch({
         workspaceId: store.workspaceId,
         repositoryId: repository.repository.id,
         designPath: toDesignPath(design),

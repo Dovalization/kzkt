@@ -828,7 +828,7 @@ describe("CS015 — transposable parameter lists", () => {
       repoRoot,
       "src/workspace/storage/last-branch.ts",
       [
-        "export const rememberBranch = (",
+        "export const writeRememberedBranch = (",
         "  workspaceId: string,",
         "  repositoryId: string,",
         "  designPath: string,",
@@ -843,7 +843,7 @@ describe("CS015 — transposable parameter lists", () => {
 
     expect(rest).toEqual([]);
     expect(only?.context).toMatchObject({
-      functionName: "rememberBranch",
+      functionName: "writeRememberedBranch",
       primitive: "string",
       transposable: ["workspaceId", "repositoryId", "designPath", "branch"],
     });

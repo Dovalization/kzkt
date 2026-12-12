@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 
-import { forgetBranch, rememberBranch } from "@/workspace/storage/last-branch";
+import { removeRememberedBranch, writeRememberedBranch } from "@/workspace/storage/last-branch";
 
 import type { RepositoryHome } from "@/app/scenes";
 
@@ -51,12 +51,12 @@ export const useBranchAddress = () => {
      * answers that for it by never holding one.
      */
     if (branch === impliedBranch(home)) {
-      forgetBranch({ workspaceId, repositoryId, designPath });
+      removeRememberedBranch({ workspaceId, repositoryId, designPath });
       router.replace(pathname, { scroll: false });
       return;
     }
 
-    rememberBranch({ workspaceId, repositoryId, designPath }, branch);
+    writeRememberedBranch({ workspaceId, repositoryId, designPath }, branch);
     router.replace(`${pathname}?branch=${encodeURIComponent(branch)}`, { scroll: false });
   };
 };
