@@ -139,7 +139,7 @@ export const buildAlignedOffsets = (
   /**
    * The port each claim was FIXED to, in this module's own index, or undefined where the
    * router chooses. A fixed port is a place the user named. It takes its port first, and the
-   * free claims fill the gaps between the fixed ports.
+   * free claims fill the free runs between the fixed ports.
    */
   fixedPorts: readonly (number | undefined)[] = [],
 ): number[] => {
@@ -193,7 +193,7 @@ export const buildAlignedOffsets = (
   });
 
   /*
-   * The free claims fill the gaps between the fixed ports, in the order they arrived.
+   * The free claims fill the free runs between the fixed ports, in the order they arrived.
    *
    * A gap is a run of free ports between two fixed ports, or between a fixed port and the end of the
    * side. Each gap runs the two passes the whole side used to run: up from the gap's
@@ -204,7 +204,7 @@ export const buildAlignedOffsets = (
    * A claim asking for a fixed port goes to the gap nearest its exact ask, so an edge
    * heading a little below the fixed port goes below it.
    */
-  const gaps = Array.from(
+  const freeRuns = Array.from(
     { length: maxLatticeIndex * 2 + 1 },
     (_, offset) => offset - maxLatticeIndex,
   )
@@ -215,11 +215,11 @@ export const buildAlignedOffsets = (
         ? [...runs.slice(0, -1), { floor: last.floor, ceiling: index }]
         : [...runs, { floor: index, ceiling: index }];
     }, []);
-  if (gaps.length === 0) return buildOffsetsAlong(span, wanted.length);
+  if (freeRuns.length === 0) return buildOffsetsAlong(span, wanted.length);
 
   const findNearestGap = (want: number, exact: number): { floor: number; ceiling: number } =>
-    gaps.find((gap) => want >= gap.floor && want <= gap.ceiling) ??
-    gaps.reduce((nearest, gap) => {
+    freeRuns.find((gap) => want >= gap.floor && want <= gap.ceiling) ??
+    freeRuns.reduce((nearest, gap) => {
       const getGapDistance = (each: { floor: number; ceiling: number }): number =>
         Math.min(Math.abs(each.floor - exact), Math.abs(each.ceiling - exact));
       return getGapDistance(gap) < getGapDistance(nearest) ? gap : nearest;
@@ -245,7 +245,7 @@ export const buildAlignedOffsets = (
   );
 
   byGap.forEach((claims, floor) => {
-    const ceiling = gaps.find((gap) => gap.floor === floor)?.ceiling ?? floor;
+    const ceiling = freeRuns.find((gap) => gap.floor === floor)?.ceiling ?? floor;
     const wants = claims.map((claim) => Math.max(floor, Math.min(ceiling, claim.want)));
 
     const rising = wants.reduce<number[]>((run, want) => {
