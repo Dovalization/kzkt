@@ -245,7 +245,7 @@ drain and the pool wait.
 | `ceilingFromConcurrency`                                                                                             | a name that says "rate from concurrency"                                      | 5    |
 | the largest value of congestion, as "ceiling"                                                                        | "cap"                                                                         | 5    |
 | "the node's rate", for its limit                                                                                     | "the node's capacity"                                                         | 5    |
-| `rateState`                                                                                                          | a name that says what it holds                                                | 5    |
+| `rateState`, `RateState`, `rateServed`, `rateFacts`, `rateRates`                                                     | a `capacityOnly` prefix, as `capacityOnlyState`                               | 5    |
 | `MAX_CEILING_STEPS`, `STALLED_STEPS`                                                                                 | `MAX_CEILING_TRIALS`, `STALLED_TRIALS`                                        | 5    |
 | `nextRps`, `tryRps`, `Point.rps`, for the rate that a trial tries                                                    | `trialRps`                                                                    | 4    |
 | `askRps`, and the rate argument of the bracket functions, for the rate that a search must meet                       | `demandRps`                                                                   | 4    |

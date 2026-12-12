@@ -95,10 +95,10 @@ export function serveIteration(
   previous: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>> | undefined,
   startAt: ReadonlyMap<string, CeilingSearchRoot> = EMPTY_STARTS,
 ): ServedIteration {
-  const rateServed = getThroughputByNode(offered, designIndex);
-  const rateState = {
+  const capacityOnlyServed = getThroughputByNode(offered, designIndex);
+  const capacityOnlyState = {
     offered,
-    served: rateServed,
+    served: capacityOnlyServed,
     ceilings: EMPTY_POOL_CEILINGS,
     previous,
   };
@@ -108,37 +108,37 @@ export function serveIteration(
       )
     : [];
   const {
-    facts: rateFacts,
+    facts: capacityOnlyFacts,
     holds,
     walked,
-  } = resolveIterationFactsAndHolds(designIndex, rateState, segmentIds, pooled);
+  } = resolveIterationFactsAndHolds(designIndex, capacityOnlyState, segmentIds, pooled);
   const next = designIndex.callersFirst
-    ? getNextLoads(designIndex, entries, EMPTY_POOL_CEILINGS, rateFacts)
+    ? getNextLoads(designIndex, entries, EMPTY_POOL_CEILINGS, capacityOnlyFacts)
     : undefined;
-  const withRoom = findPoolsWithRoom(designIndex, rateState, pooled, holds);
+  const withRoom = findPoolsWithRoom(designIndex, capacityOnlyState, pooled, holds);
   if (
     next &&
     isSameLoad(offered, next) &&
     withRoom.size === pooled.length &&
-    isEveryNodeClearOfSteps(designIndex, rateState)
+    isEveryNodeClearOfSteps(designIndex, capacityOnlyState)
   ) {
     return {
-      served: rateServed,
+      served: capacityOnlyServed,
       ceilings: EMPTY_POOL_CEILINGS,
       stepWaits: EMPTY_POOL_CEILINGS,
-      facts: rateFacts,
+      facts: capacityOnlyFacts,
       ceilingSearchRoots: startAt,
       hasCallerHeldAtFullNode: false,
       next,
     };
   }
   const { ceilings, served, ceilingSearchRoots, stepWaits, hasCallerHeldAtFullNode } =
-    solveCeilings(designIndex, entries, rateState, rateFacts, startAt);
+    solveCeilings(designIndex, entries, capacityOnlyState, capacityOnlyFacts, startAt);
   if (ceilings.size === 0 && stepWaits.size === 0) {
     return {
-      served: rateServed,
+      served: capacityOnlyServed,
       ceilings,
-      facts: rateFacts,
+      facts: capacityOnlyFacts,
       ceilingSearchRoots,
       stepWaits,
       hasCallerHeldAtFullNode,
@@ -190,7 +190,7 @@ const isSameLoad = (
  */
 const findPoolsWithRoom = (
   designIndex: DesignIndex,
-  rateState: RateState,
+  capacityOnlyState: CapacityOnlyState,
   pooled: readonly string[],
   holds: readonly number[],
 ): Set<string> =>
@@ -201,10 +201,11 @@ const findPoolsWithRoom = (
       if (!entry || holdMs <= 0) return true;
       const threads =
         entry.resolved.concurrency *
-        getScaledReplicas(entry.node, entry.resolved, sumRpsAt(nodeId, rateState.offered));
+        getScaledReplicas(entry.node, entry.resolved, sumRpsAt(nodeId, capacityOnlyState.offered));
 
       return (
-        (threads / (holdMs / 1000)) * (1 - CERTAINTY_MARGIN) >= sumRpsAt(nodeId, rateState.served)
+        (threads / (holdMs / 1000)) * (1 - CERTAINTY_MARGIN) >=
+        sumRpsAt(nodeId, capacityOnlyState.served)
       );
     }),
   );
@@ -215,9 +216,12 @@ const findPoolsWithRoom = (
  * it, and a ceiling on a step lies below the step by that margin, so a pool
  * with room in the round's own walk has no ceiling only where no step is near.
  */
-const isEveryNodeClearOfSteps = (designIndex: DesignIndex, rateState: RateState): boolean =>
+const isEveryNodeClearOfSteps = (
+  designIndex: DesignIndex,
+  capacityOnlyState: CapacityOnlyState,
+): boolean =>
   [...designIndex.nodes].every(([nodeId, entry]) => {
-    const offeredHere = getRatesAt(nodeId, rateState.offered);
+    const offeredHere = getRatesAt(nodeId, capacityOnlyState.offered);
     const offeredTotal = sumRps(offeredHere);
     const rate = getCapacityAt(entry, offeredTotal).effectiveRps;
     const load = getChargedRpsAt(entry, offeredHere, designIndex.writeSegmentIds, offeredTotal);
@@ -333,14 +337,14 @@ const getOfferedLoads = (
     });
     offered.set(nodeId, offeredHere);
 
-    const rateServed = getThroughputAt(nodeId, designIndex, offeredHere);
-    const rateServedTotal = sumRps(rateServed);
+    const capacityOnlyServed = getThroughputAt(nodeId, designIndex, offeredHere);
+    const capacityOnlyServedTotal = sumRps(capacityOnlyServed);
     const ceiling = ceilings.get(nodeId);
     served.set(
       nodeId,
-      ceiling !== undefined && ceiling < rateServedTotal
-        ? scaleRates(rateServed, ceiling / rateServedTotal)
-        : rateServed,
+      ceiling !== undefined && ceiling < capacityOnlyServedTotal
+        ? scaleRates(capacityOnlyServed, ceiling / capacityOnlyServedTotal)
+        : capacityOnlyServed,
     );
   });
 
@@ -367,7 +371,7 @@ export const getNextLoads = (
     getEdgeAttemptedRps(edge, segmentId, sourceRate, designIndex, facts),
   );
 
-interface RateState {
+interface CapacityOnlyState {
   offered: ReadonlyMap<string, SegmentRates>;
   served: ReadonlyMap<string, SegmentRates>;
   previous: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>> | undefined;
@@ -398,14 +402,14 @@ type PoolTrial = (throughputRps: number) => Point;
 function solveCeilings(
   designIndex: DesignIndex,
   entries: ReadonlyMap<string, SegmentRates>,
-  rateState: RateState,
-  rateFacts: IterationFacts,
+  capacityOnlyState: CapacityOnlyState,
+  capacityOnlyFacts: IterationFacts,
   startAt: ReadonlyMap<string, CeilingSearchRoot>,
 ): PoolCeilingSolution {
   const ceilings = new Map<string, number>();
   const stepWaits = new Map<string, number>();
   const callerIdsHeldAtFullNode = new Set<string>();
-  const served = new Map(rateState.served);
+  const served = new Map(capacityOnlyState.served);
   const searches = new Map<string, PoolSearch>();
   const searching = new Set<string>();
   const multipliers = new Map<Edge, Map<string, number>>();
@@ -414,7 +418,7 @@ function solveCeilings(
     multipliers.set(edge, bySegment);
     const known = bySegment.get(segmentId);
     if (known !== undefined) return known;
-    const multiplier = getEdgeAmplification(edge, segmentId, rateFacts);
+    const multiplier = getEdgeAmplification(edge, segmentId, capacityOnlyFacts);
     bySegment.set(segmentId, multiplier);
     return multiplier;
   };
@@ -422,7 +426,7 @@ function solveCeilings(
   const hasPoolToCheck = (nodeId: string): boolean =>
     hasThreadPool(designIndex, nodeId) &&
     !cycling.has(nodeId) &&
-    sumRpsAt(nodeId, rateState.offered) > 0;
+    sumRpsAt(nodeId, capacityOnlyState.offered) > 0;
 
   const settled = new Map<string, SegmentRates>();
   const reached = new Map<string, SegmentRates>();
@@ -451,8 +455,9 @@ function solveCeilings(
       });
     });
     const letThrough = getThroughputAt(nodeId, designIndex, offeredHere);
-    const rateRates = getRatesAt(nodeId, rateState.served);
-    const servedUnderCallers = sumRps(letThrough) < sumRps(rateRates) ? letThrough : rateRates;
+    const capacityOnlyRates = getRatesAt(nodeId, capacityOnlyState.served);
+    const servedUnderCallers =
+      sumRps(letThrough) < sumRps(capacityOnlyRates) ? letThrough : capacityOnlyRates;
     reached.set(nodeId, servedUnderCallers);
 
     return servedUnderCallers;
@@ -463,7 +468,7 @@ function solveCeilings(
 
   const buildTrial = (nodeId: string): PoolTrial | undefined => {
     const entry = designIndex.nodes.get(nodeId);
-    const offeredRates = getRatesAt(nodeId, rateState.offered);
+    const offeredRates = getRatesAt(nodeId, capacityOnlyState.offered);
     const offeredTotal = sumRps(offeredRates);
     if (!entry || !hasThreadPool(designIndex, nodeId) || cycling.has(nodeId) || offeredTotal <= 0) {
       return undefined;
@@ -486,10 +491,16 @@ function solveCeilings(
         nodeRates: scaleRates(offeredRates, throughputRps / offeredTotal),
         waitedOn: waits.on,
       };
-      const open = buildTrialState(designIndex, entries, rateState, getCachedAmplification, {
-        ...request,
-        ceilingBelow: getKnownPoolCeilingBelow,
-      });
+      const open = buildTrialState(
+        designIndex,
+        entries,
+        capacityOnlyState,
+        getCachedAmplification,
+        {
+          ...request,
+          ceilingBelow: getKnownPoolCeilingBelow,
+        },
+      );
       const [holdMs = 0, ...openHolds] = listEffectiveHoldingTimeMeanMs(designIndex, open, [
         nodeId,
         ...open.pending.map((callee) => callee.nodeId),
@@ -506,11 +517,17 @@ function solveCeilings(
        * search of its own tries first. One walk asks it of all of them.
        */
       const calleesKeepUpAbove = (): boolean => {
-        const above = buildTrialState(designIndex, entries, rateState, getCachedAmplification, {
-          ...request,
-          nodeRates: scaleRates(offeredRates, throughputRps / (1 - STEP_MARGIN) / offeredTotal),
-          ceilingBelow: getKnownPoolCeilingBelow,
-        });
+        const above = buildTrialState(
+          designIndex,
+          entries,
+          capacityOnlyState,
+          getCachedAmplification,
+          {
+            ...request,
+            nodeRates: scaleRates(offeredRates, throughputRps / (1 - STEP_MARGIN) / offeredTotal),
+            ceilingBelow: getKnownPoolCeilingBelow,
+          },
+        );
         if (isNearSwitch(above.switches)) return false;
         const holds = listEffectiveHoldingTimeMeanMs(
           designIndex,
@@ -546,10 +563,16 @@ function solveCeilings(
       if (isOpenTrialEnough || excess < 0)
         return { trialRps: throughputRps, excess, switches: open.switches };
 
-      const exact = buildTrialState(designIndex, entries, rateState, getCachedAmplification, {
-        ...request,
-        ceilingBelow: findPoolCeilingBelow,
-      });
+      const exact = buildTrialState(
+        designIndex,
+        entries,
+        capacityOnlyState,
+        getCachedAmplification,
+        {
+          ...request,
+          ceilingBelow: findPoolCeilingBelow,
+        },
+      );
 
       const [exactHoldMs = 0] = listEffectiveHoldingTimeMeanMs(designIndex, exact, [nodeId]);
       return {
@@ -661,18 +684,21 @@ function solveCeilings(
   }
 
   if (designIndex.callersFirst) {
-    const asked = new Map<string, { rateRates: SegmentRates; servedUnderCallers: SegmentRates }>();
+    const asked = new Map<
+      string,
+      { capacityOnlyRates: SegmentRates; servedUnderCallers: SegmentRates }
+    >();
     const setCeiling = (nodeId: string, ceiling: number | undefined): void => {
-      const { rateRates, servedUnderCallers } = asked.get(nodeId) ?? {
-        rateRates: new Map<string, number>(),
+      const { capacityOnlyRates, servedUnderCallers } = asked.get(nodeId) ?? {
+        capacityOnlyRates: new Map<string, number>(),
         servedUnderCallers: new Map<string, number>(),
       };
       if (ceiling === undefined) {
         ceilings.delete(nodeId);
-        served.set(nodeId, rateRates);
+        served.set(nodeId, capacityOnlyRates);
       } else {
         ceilings.set(nodeId, ceiling);
-        served.set(nodeId, scaleRates(rateRates, ceiling / sumRps(rateRates)));
+        served.set(nodeId, scaleRates(capacityOnlyRates, ceiling / sumRps(capacityOnlyRates)));
       }
       settled.set(
         nodeId,
@@ -684,17 +710,17 @@ function solveCeilings(
     // A node is asked for its ceiling at the load its callers send where that
     // is less than the round offers it: a ceiling above the load it gets binds nothing.
     designIndex.callersFirst.forEach((nodeId) => {
-      const rateRates = getRatesAt(nodeId, rateState.served);
+      const capacityOnlyRates = getRatesAt(nodeId, capacityOnlyState.served);
       const servedUnderCallers = getThroughputUnderCallers(nodeId);
-      asked.set(nodeId, { rateRates, servedUnderCallers });
-      const demandRps = Math.min(sumRps(rateRates), sumRps(servedUnderCallers));
+      asked.set(nodeId, { capacityOnlyRates, servedUnderCallers });
+      const demandRps = Math.min(sumRps(capacityOnlyRates), sumRps(servedUnderCallers));
       setCeiling(nodeId, demandRps > 0 ? findPoolCeilingBelow(demandRps, nodeId) : undefined);
       reached.clear();
     });
     const getDemandRpsAt = (nodeId: string): number | undefined => {
       const known = asked.get(nodeId);
       return known && hasPoolToCheck(nodeId)
-        ? Math.min(sumRps(known.rateRates), sumRps(known.servedUnderCallers))
+        ? Math.min(sumRps(known.capacityOnlyRates), sumRps(known.servedUnderCallers))
         : undefined;
     };
     findSharedWaits({
@@ -710,7 +736,11 @@ function solveCeilings(
         const entry = designIndex.nodes.get(nodeId);
         return entry
           ? entry.resolved.concurrency *
-              getScaledReplicas(entry.node, entry.resolved, sumRpsAt(nodeId, rateState.offered))
+              getScaledReplicas(
+                entry.node,
+                entry.resolved,
+                sumRpsAt(nodeId, capacityOnlyState.offered),
+              )
           : 0;
       },
       getLoadOn: (edge, sourceRates) =>
@@ -721,7 +751,12 @@ function solveCeilings(
               getCachedAmplification(edge, segmentId),
           0,
         ),
-      walked: { offered: rateState.offered, served, ceilings, previous: rateState.previous },
+      walked: {
+        offered: capacityOnlyState.offered,
+        served,
+        ceilings,
+        previous: capacityOnlyState.previous,
+      },
     }).forEach(({ rps, waitMs, edges, isNodeFull }, nodeId) => {
       const isBound = rps < (getDemandRpsAt(nodeId) ?? 0) * (1 - SAME_RATE);
       if (isBound && isNodeFull) {
@@ -733,14 +768,16 @@ function solveCeilings(
     });
   } else {
     designIndex.calleesFirst.forEach((nodeId) => {
-      const rateRates = getRatesAt(nodeId, rateState.served);
-      const rateServedTotal = sumRps(rateRates);
+      const capacityOnlyRates = getRatesAt(nodeId, capacityOnlyState.served);
+      const capacityOnlyServedTotal = sumRps(capacityOnlyRates);
       const ceiling =
-        rateServedTotal > 0 ? findPoolCeilingBelow(rateServedTotal, nodeId) : undefined;
+        capacityOnlyServedTotal > 0
+          ? findPoolCeilingBelow(capacityOnlyServedTotal, nodeId)
+          : undefined;
       if (ceiling === undefined) return;
 
       ceilings.set(nodeId, ceiling);
-      served.set(nodeId, scaleRates(rateRates, ceiling / rateServedTotal));
+      served.set(nodeId, scaleRates(capacityOnlyRates, ceiling / capacityOnlyServedTotal));
     });
   }
 
@@ -803,12 +840,12 @@ interface TrialRequest {
 const buildTrialState = (
   designIndex: DesignIndex,
   entries: ReadonlyMap<string, SegmentRates>,
-  rateState: RateState,
+  capacityOnlyState: CapacityOnlyState,
   edgeMultiplier: (edge: Edge, segmentId: string) => number,
   { served, ceilingBelow, nodeId, nodeRates, waitedOn }: TrialRequest,
 ) => {
   const trialServed = new Overlay(served).set(nodeId, nodeRates);
-  const trialOffered = new Overlay(rateState.offered);
+  const trialOffered = new Overlay(capacityOnlyState.offered);
   const trialCeilings = new Map<string, number>();
   const switches: Switch[] = [];
   const pending: OpenCallee[] = [];
@@ -824,16 +861,16 @@ const buildTrialState = (
     });
     trialOffered.set(calleeId, offeredHere);
 
-    const rateServedHere = getThroughputAt(calleeId, designIndex, offeredHere);
-    const rateServedTotal = sumRps(rateServedHere);
-    const answer = ceilingBelow(rateServedTotal, calleeId);
+    const capacityOnlyServedHere = getThroughputAt(calleeId, designIndex, offeredHere);
+    const capacityOnlyServedTotal = sumRps(capacityOnlyServedHere);
+    const answer = ceilingBelow(capacityOnlyServedTotal, calleeId);
     const ceiling = answer === UNKNOWN ? undefined : answer;
     const entry = designIndex.nodes.get(calleeId);
     const offeredTotal = sumRps(offeredHere);
     if (answer === UNKNOWN && entry) {
       pending.push({
         nodeId: calleeId,
-        ask: rateServedTotal,
+        ask: capacityOnlyServedTotal,
         threads:
           entry.resolved.concurrency * getScaledReplicas(entry.node, entry.resolved, offeredTotal),
       });
@@ -846,7 +883,7 @@ const buildTrialState = (
         queueOf: calleeId,
       });
     }
-    switches.push({ load: rateServedTotal, at: ceiling ?? Infinity });
+    switches.push({ load: capacityOnlyServedTotal, at: ceiling ?? Infinity });
     if (entry?.node.autoscale) {
       switches.push({
         load: offeredTotal,
@@ -854,10 +891,13 @@ const buildTrialState = (
       });
     }
     if (ceiling !== undefined) {
-      trialServed.set(calleeId, scaleRates(rateServedHere, ceiling / rateServedTotal));
+      trialServed.set(
+        calleeId,
+        scaleRates(capacityOnlyServedHere, ceiling / capacityOnlyServedTotal),
+      );
       trialCeilings.set(calleeId, ceiling);
     } else {
-      trialServed.set(calleeId, rateServedHere);
+      trialServed.set(calleeId, capacityOnlyServedHere);
     }
   });
 
@@ -865,7 +905,7 @@ const buildTrialState = (
     offered: trialOffered,
     served: trialServed,
     ceilings: trialCeilings,
-    previous: rateState.previous,
+    previous: capacityOnlyState.previous,
     isTrial: true,
     switches,
     pending,
