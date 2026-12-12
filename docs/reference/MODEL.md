@@ -782,8 +782,10 @@ workload authored before the field identical. `payloadBytes` is declared, format
 by nothing in the solver.
 
 The solve cache (`cache.ts`, 64 entries, outside the solver) keys on the canonical design with
-text params stripped, the workload, the registry version and the traffic factor. The workload
-is stringified raw, so a segment's `label` or `color` is in the key and renaming one is a miss.
+text params stripped, the workload, the registry version and the traffic factor. The registry
+snapshot in the key is empty, because the bundled registry is the one that the version names. The
+workload keeps only what the solver reads (`toSolverWorkload`): the rate, and the id, source, rate
+and kind of each request class. So a rename or a new colour of a request class is a hit.
 
 ---
 
