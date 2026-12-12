@@ -188,9 +188,6 @@
     }
   },
   "CS017": {
-    "packages/kzkt/src/design/format/migrate.ts": {
-      "latest": 1
-    },
     "packages/kzkt/src/simulation/observed.ts": {
       "FEWEST_REQUESTS_FOR_INTERVAL": 1,
       "fraction": 1,

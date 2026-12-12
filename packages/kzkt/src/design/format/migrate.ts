@@ -37,10 +37,10 @@ export type Migration = (document: Record<string, unknown>) => Record<string, un
 export interface VersionedSchema {
   kind: SchemaKind;
   /** The newest version this build reads and writes. */
-  latest: number;
+  latestSchemaVersion: number;
   /**
    * Keyed by the version each step migrates FROM, and contiguous up to
-   * `latest`. Migrations never disappear (§8.1 rule 1), so this only ever
+   * `latestSchemaVersion`. Migrations never disappear (§8.1 rule 1), so this only ever
    * grows — which is what makes `getOldestReadableVersion` a subtraction.
    */
   migrations: Readonly<Record<number, Migration>>;
@@ -49,16 +49,16 @@ export interface VersionedSchema {
 /** `kzkt/design@1` is the first version of its line, so the chain has no step yet (FORMAT §8.3). */
 export const DESIGN_SCHEMA: VersionedSchema = {
   kind: "design",
-  latest: 1,
+  latestSchemaVersion: 1,
   migrations: {},
 };
 
 export const buildSchemaLine = (kind: SchemaKind, version: number): string =>
   `kzkt/${kind}@${version}`;
 
-/** The oldest version the shipped chain can carry forward to `latest`. */
+/** The oldest version the shipped chain can carry forward to `latestSchemaVersion`. */
 export const getOldestReadableVersion = (schema: VersionedSchema): number =>
-  schema.latest - Object.keys(schema.migrations).length;
+  schema.latestSchemaVersion - Object.keys(schema.migrations).length;
 
 export interface MigrationResult {
   value: Record<string, unknown>;
@@ -104,7 +104,7 @@ const requireDeclaredVersion = (schema: VersionedSchema, value: unknown): number
 };
 
 /**
- * Forward to `latest`, or a refusal naming both versions.
+ * Forward to `latestSchemaVersion`, or a refusal naming both versions.
  *
  * The chain is walked one step at a time rather than jumped, so a gap is a
  * refusal that names the missing step rather than a crash — the contiguity a
@@ -112,9 +112,9 @@ const requireDeclaredVersion = (schema: VersionedSchema, value: unknown): number
  */
 export function migrateToLatest(schema: VersionedSchema, input: unknown): MigrationResult {
   const from = requireDeclaredVersion(schema, input);
-  const here = buildSchemaLine(schema.kind, schema.latest);
+  const here = buildSchemaLine(schema.kind, schema.latestSchemaVersion);
 
-  if (from > schema.latest) {
+  if (from > schema.latestSchemaVersion) {
     throw new UnsupportedVersionError(
       buildSchemaLine(schema.kind, from),
       here,
@@ -130,7 +130,10 @@ export function migrateToLatest(schema: VersionedSchema, input: unknown): Migrat
     );
   }
 
-  const pending = Array.from({ length: schema.latest - from }, (_, step) => from + step);
+  const pending = Array.from(
+    { length: schema.latestSchemaVersion - from },
+    (_, step) => from + step,
+  );
   const value = pending.reduce<Record<string, unknown>>(
     (carried, version) => {
       const step = schema.migrations[version];
@@ -168,7 +171,7 @@ export function migrateToLatest(schema: VersionedSchema, input: unknown): Migrat
    * has to describe what it does to the CONTENT.
    */
   const hasMoved = value !== input;
-  return from === schema.latest || !hasMoved
+  return from === schema.latestSchemaVersion || !hasMoved
     ? { value, migratedFromSchemaVersion: undefined, migratedFromSchemaLine: undefined }
     : {
         value: { ...value, schema: here },

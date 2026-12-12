@@ -29,13 +29,13 @@ import type { VersionedSchema } from "kzkt/design/format/migrate";
 /** A `@1` that gained `title` at `@2`, and a `@3` two steps above it. */
 const grewATitle: VersionedSchema = {
   kind: "design",
-  latest: 2,
+  latestSchemaVersion: 2,
   migrations: { 1: (document) => ({ ...document, title: "Untitled design" }) },
 };
 
 const twoSteps: VersionedSchema = {
   kind: "design",
-  latest: 3,
+  latestSchemaVersion: 3,
   migrations: {
     1: (document) => ({ ...document, stepped: ["one"] }),
     2: (document) => ({
@@ -47,7 +47,7 @@ const twoSteps: VersionedSchema = {
 
 const gapped: VersionedSchema = {
   kind: "design",
-  latest: 3,
+  latestSchemaVersion: 3,
   migrations: { 2: (document) => document },
 };
 
@@ -56,7 +56,7 @@ describe("the shipped schema", () => {
     // There is one kind, because there is one file. The line before it converts through
     // `sdc.ts`, not through this chain.
     expect(DESIGN_SCHEMA.kind).toBe("design");
-    expect(DESIGN_SCHEMA.latest).toBe(1);
+    expect(DESIGN_SCHEMA.latestSchemaVersion).toBe(1);
     expect(getOldestReadableVersion(DESIGN_SCHEMA)).toBe(1);
   });
 
@@ -66,7 +66,7 @@ describe("the shipped schema", () => {
     // parses, claims to be supported, and then cannot be carried forward.
     [DESIGN_SCHEMA, grewATitle, twoSteps].forEach((schema) => {
       const oldest = getOldestReadableVersion(schema);
-      const expected = Array.from({ length: schema.latest - oldest }, (_, step) =>
+      const expected = Array.from({ length: schema.latestSchemaVersion - oldest }, (_, step) =>
         String(oldest + step),
       );
 
@@ -191,7 +191,7 @@ describe("what a migrated document loses", () => {
      */
     const addedAField: VersionedSchema = {
       kind: "design",
-      latest: 2,
+      latestSchemaVersion: 2,
       migrations: { 1: (document) => document },
     };
     const parsed = parseVersionedText(
