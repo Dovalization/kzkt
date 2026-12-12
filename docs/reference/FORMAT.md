@@ -86,8 +86,10 @@ To find the designs in a tree:
 
 1. Glob `**/*.design.yaml`.
 2. Parse each candidate far enough to read its top-level `schema` key.
-3. Keep the ones whose `schema` matches `kzkt/design@` followed by a positive integer.
-4. Also keep the ones whose `schema` matches `sdc/design@` followed by a positive integer.
+3. Keep the ones whose `schema` is a kzkt design line: `kzkt/design@1`, `kzkt/design@2`
+   and so on, with a positive integer after the `@`.
+4. Also keep the ones whose `schema` is an older design line: `sdc/design@1`, `sdc/design@2`
+   and so on.
    These files are ours from before the prefix changed (§8.3).
 
 Discovery is **content-based, not name-based**. Another tool may own a `*.design.yaml`;
@@ -96,8 +98,9 @@ NOT treat a file as a design on the strength of its path.
 
 A reader MUST NOT fail the whole discovery because one candidate did not parse. A reader
 skips a file that is not ours, and it does not report it. A reader reports by path, and
-skips, a file that claims `kzkt/design@N` and does not parse. A reader also reports by path a
-file that claims `sdc/design@N` and does not read. It MUST NOT skip that file in silence.
+skips, a file whose `schema` is a kzkt design line and that does not parse. A reader also
+reports by path a file whose `schema` is an older design line and that does not read. It
+MUST NOT skip that file in silence.
 
 ---
 
@@ -1006,8 +1009,8 @@ built there against the case that requires it.
 
 ## 11. The compatibility promise
 
-- A file valid at `kzkt/design@N` will be readable by every future build, forever, through
-  the migration chain. **The promise begins at `kzkt/design@1`.** It does not reach the
+- A file valid at any version of the kzkt design line will be readable by every future
+  build, forever, through the migration chain. **The promise begins at `kzkt/design@1`.** It does not reach the
   `sdc/` line before it (§8.3).
 - A field, once shipped in a released version, is never repurposed. It may be deprecated
   and ignored; its meaning does not change.
