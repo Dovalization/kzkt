@@ -536,23 +536,23 @@ export const renderEdges = (
     const attachment = attachments.get(edge.id);
     if (!attachment) return;
 
-    const [startAnchor, endAnchor] = [attachment.from, attachment.to];
+    const [start, end] = [attachment.from, attachment.to];
     // The apex stands in for "the middle of this edge" wherever a single point
     // is needed — the width, the track offsets — and it is on the path for both
     // styles, which the bow's control point never was. The ATTACHMENT goes with
     // it: without one this walks the default right-to-left shape, which put
     // `checkout.fan-out`'s `orders-ledger` marks 143 world units off their line.
-    const bowPoint = getEdgeApexPoint(startAnchor, endAnchor, attachment);
+    const apexPoint = getEdgeApexPoint(start, end, attachment);
 
     const screenPath = getRoundedPath(
-      buildEdgePath(startAnchor, endAnchor, attachment).map((point) => projector.project(point)),
-      CORNER_RADIUS * projector.getScaleAt(bowPoint),
+      buildEdgePath(start, end, attachment).map((point) => projector.project(point)),
+      CORNER_RADIUS * projector.getScaleAt(apexPoint),
     );
-    const startScreen = screenPath[0] ?? projector.project(startAnchor);
-    const endScreen = screenPath[screenPath.length - 1] ?? projector.project(endAnchor);
+    const startScreen = screenPath[0] ?? projector.project(start);
+    const endScreen = screenPath[screenPath.length - 1] ?? projector.project(end);
     const isSelected = selectedEdgeIds.has(edge.id);
     const state = solution?.edges[edge.id];
-    const width = Math.max(1, getWidth(state) * projector.getScaleAt(bowPoint));
+    const width = Math.max(1, getWidth(state) * projector.getScaleAt(apexPoint));
     const colour = getColour(isSelected, state);
     const alpha = getAlpha(state);
 
@@ -568,7 +568,7 @@ export const renderEdges = (
       strokePath(graphics, screenPath);
       graphics.stroke({
         color: isSelected ? PALETTE.nodeSelected : PALETTE.edge,
-        width: width + Math.max(3, 5 * projector.getScaleAt(bowPoint)),
+        width: width + Math.max(3, 5 * projector.getScaleAt(apexPoint)),
         alpha: isSelected ? 0.35 : 0.22,
         cap: "round",
         join: "round",
@@ -614,7 +614,7 @@ export const renderEdges = (
       .circle(
         startScreen.x,
         startScreen.y,
-        Math.max(2, DOT_RADIUS * projector.getScaleAt(bowPoint)),
+        Math.max(2, DOT_RADIUS * projector.getScaleAt(apexPoint)),
       )
       .fill({
         color: isIdle(state) ? PALETTE.labelDim : PALETTE.portOut,
@@ -647,7 +647,7 @@ export const renderEdges = (
           // Clear of the arrowhead, which is drawn after this and is opaque.
           // `cos` because the barbs reach back along the shaft, not across it.
           trimEndPx:
-            ARROWHEAD_SIZE * Math.cos(ARROWHEAD_SPREAD_RADIANS) * projector.getScaleAt(bowPoint),
+            ARROWHEAD_SIZE * Math.cos(ARROWHEAD_SPREAD_RADIANS) * projector.getScaleAt(apexPoint),
         });
       });
     }
@@ -675,7 +675,7 @@ export const renderEdges = (
       tip: endScreen,
       // The path's final segment, which is its tangent at the tip for any shape.
       towards: approach,
-      size: ARROWHEAD_SIZE * projector.getScaleAt(bowPoint),
+      size: ARROWHEAD_SIZE * projector.getScaleAt(apexPoint),
       colour,
     });
   });
@@ -755,7 +755,7 @@ export const buildEdgeBadges = (
     const attachment = attachments.get(edge.id);
     if (!attachment) return [];
 
-    const [startAnchor, endAnchor] = [attachment.from, attachment.to];
+    const [start, end] = [attachment.from, attachment.to];
     const findingSeverity = findingByEdge.get(edge.id)?.severity;
 
     // The INDEX is the slot, and it comes from the position in this list rather
@@ -771,7 +771,7 @@ export const buildEdgeBadges = (
       // `exactOptionalPropertyTypes` refuses an explicit `undefined` — omitted rather than
       // set when this is not a finding badge, or the finding somehow carries no severity.
       ...(kind === "finding" && findingSeverity !== undefined ? { severity: findingSeverity } : {}),
-      centre: getEdgeBadgeCentre(startAnchor, endAnchor, index, attachment),
+      centre: getEdgeBadgeCentre(start, end, index, attachment),
     }));
   });
 };

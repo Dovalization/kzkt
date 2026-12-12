@@ -231,9 +231,6 @@
       "EdgeLabel": 1,
       "renderEdgeLabels": 1
     },
-    "src/render/edge-layer.ts": {
-      "bowPoint": 1
-    },
     "src/workspace/commit-author.ts": {
       "toCommitAuthor": 1
     }
