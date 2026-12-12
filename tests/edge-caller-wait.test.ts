@@ -17,7 +17,7 @@ import type { SolveInput } from "kzkt/simulation/output";
  * waits, so the two must agree to the digit.
  *
  * Single-segment designs for the cross-check, deliberately. Both sides
- * collapse to a worst segment independently — `latencyBreakdownMs` takes the
+ * collapse to a worst segment independently — `latencyP99BreakdownMs` takes the
  * segment that produced `latencyMs`, and `callerWaitMs` takes the segment
  * that waits longest on that edge — and with two segments those can be
  * different segments, so the identity is only exact when there is one. That
