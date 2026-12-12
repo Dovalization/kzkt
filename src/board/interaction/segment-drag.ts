@@ -83,7 +83,7 @@ export const createSegmentDragging = ({
           waypointIndices: held,
         }
       : (() => {
-          const handle = getSegmentHandle(gesture.edgeId, gesture.segment);
+          const handle = getSegmentHandle(gesture.edgeId, gesture.segmentIndex);
           return handle ? withMovedSegment(declared, handle, across) : undefined;
         })();
     if (!written) return;

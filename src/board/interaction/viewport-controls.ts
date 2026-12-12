@@ -422,7 +422,7 @@ export function attachViewportControls({
       interaction.getState().setGesture({
         kind: "edgeSegment",
         edgeId: hit.edgeId,
-        segment: hit.segment,
+        segmentIndex: hit.segmentIndex,
         waypointIndices: undefined,
         isHorizontal: hit.isHorizontal,
         coalesceKey: crypto.randomUUID(),

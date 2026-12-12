@@ -240,7 +240,7 @@ export type Gesture =
       kind: "edgeSegment";
       edgeId: string;
       /** Which of the segments the edge offered, as `getSegmentHandles` ordered them. */
-      segment: number;
+      segmentIndex: number;
       waypointIndices: [number, number] | undefined;
       isHorizontal: boolean;
       coalesceKey: string;

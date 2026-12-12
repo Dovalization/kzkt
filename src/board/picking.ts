@@ -325,7 +325,7 @@ export type Hit =
   | {
       kind: "edgeSegment";
       edgeId: string;
-      segment: number;
+      segmentIndex: number;
       /**
        * Which way the segment lies, and so which way a drag moves it.
        *
@@ -772,15 +772,20 @@ const findSegmentHandleAt = (
     if (!attachment) continue;
 
     const handles = getSegmentHandles(attachment, design.routes?.[edgeId]?.via ?? [], projector);
-    const segment = handles.findIndex(
+    const segmentIndex = handles.findIndex(
       ({ at }) =>
         Math.hypot(at.x - world.x, at.y - world.y) <=
         (END_HANDLE_HIT_RADIUS_PX / projector.getScaleAt(at)) * getTargetScale(),
     );
 
-    const grabbed = handles[segment];
+    const grabbed = handles[segmentIndex];
     if (grabbed)
-      return { kind: "edgeSegment", edgeId, segment, isHorizontal: grabbed.isHorizontal };
+      return {
+        kind: "edgeSegment",
+        edgeId,
+        segmentIndex,
+        isHorizontal: grabbed.isHorizontal,
+      };
   }
 
   return undefined;

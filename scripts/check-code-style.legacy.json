@@ -524,12 +524,8 @@
     "src/board/node-figures.ts": {
       "ROWS": 1
     },
-    "src/board/picking.ts": {
-      "segment": 1
-    },
     "src/board/store.ts": {
-      "framingRequest": 1,
-      "segment": 1
+      "framingRequest": 1
     },
     "src/components/canvas/repository-snapshot.ts": {
       "droppedOnRebase": 1,
