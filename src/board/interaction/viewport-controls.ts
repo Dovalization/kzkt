@@ -29,7 +29,7 @@ import { buildClickOutcome, MOVE_THRESHOLD_PX } from "./click-target";
 import { getRightClickSelection, isInsideSelectionBounds } from "./context-target";
 import { createEdgeRelease } from "./edge-release";
 import { buildHoverTarget, getBoardCursorName } from "./hover-target";
-import { createNodeCarrying } from "./node-carrying";
+import { createMoveControls } from "./move-controls";
 import { createSegmentDragging } from "./segment-drag";
 import { buildCameraAfterWheel } from "./wheel-camera";
 
@@ -734,7 +734,7 @@ export function attachViewportControls({
     });
   };
 
-  const { moveNodes, releaseMove } = createNodeCarrying({
+  const { moveNodes, releaseMove } = createMoveControls({
     design,
     interaction,
     buildCurrentProjector,

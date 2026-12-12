@@ -21,7 +21,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * A factory over the stores rather than free functions taking them, because both
  * need the same set and the caller holds them once.
  */
-export const createNodeCarrying = ({
+export const createMoveControls = ({
   design,
   interaction,
   buildCurrentProjector,

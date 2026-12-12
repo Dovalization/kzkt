@@ -1,7 +1,7 @@
 import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { createNodeCarrying } from "@/board/interaction/node-carrying";
+import { createMoveControls } from "@/board/interaction/move-controls";
 import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { createInteractionStore, type MoveGesture } from "@/board/store";
 import { createDesignStore } from "@/design/store";
@@ -42,7 +42,7 @@ const carrying = () => {
     design,
     interaction,
     refusals,
-    ...createNodeCarrying({
+    ...createMoveControls({
       design,
       interaction,
       buildCurrentProjector: () => buildProjector(DEFAULT_CAMERA, { width: 800, height: 600 }),
@@ -62,7 +62,7 @@ const held = (travel: { x: number; y: number }): MoveGesture => ({
   travel,
 });
 
-describe("settling a carry", () => {
+describe("settling a move", () => {
   it("commits the landing once and ends the gesture", () => {
     const { design, interaction, releaseMove, refusals } = carrying();
     const gesture = held({ x: 96, y: 48 });
