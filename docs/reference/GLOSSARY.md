@@ -714,10 +714,11 @@ The column "Step" has the meaning that it has in the Registry section.
 | "side", for the side of a hover panel in `Hovered`                                          | `panelSide`                                                           | 4    |
 | "side", an argument in `getSwimlaneBoundary`                                                | `boundary`                                                            | 4    |
 | `AlignEdge`, and "edge", its argument in `arrange.ts`                                       | `Alignment`, `alignment`                                              | 4    |
-| `toExtent`, in `arrange.ts` and in `auto-layout.ts`                                         | `toCoordinate`, `getItemHeight`                                       | 4    |
+| `toExtent`, in `arrange.ts` and in `auto-layout.ts`                                         | `getCardSizeAlong`, `getItemHeight`                                   | 4    |
 | `getPreviewRoute`                                                                           | `getPreviewPath`                                                      | 4    |
 | `corridors`                                                                                 | `routes`                                                              | 4    |
-| "corridor", in comments                                                                     | "lane"                                                                | 4    |
+| "corridor", in comments, for the coordinate that one segment of an edge holds               | "lane"                                                                | 4    |
+| "corridor", in comments, for the path that a layout writes for an edge                      | "route"                                                               | 4    |
 | `grabbedWorld`, `lastScreen`                                                                | `grabbedPoint`, `lastScreenPoint`                                     | 4    |
 | `groundUnderPointer`, `snappedGround`                                                       | `getWorldPointUnder`, `getSnappedWorldPoint`                          | 4    |
 | `finishNewEdge`, `finishEdgeEnd`                                                            | `releaseNewEdge`, `releaseEdgeEnd`                                    | 4    |
