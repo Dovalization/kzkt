@@ -60,6 +60,16 @@ describe("the figures of the traffic bar, with no traffic on a server", () => {
     expect(titled[1]).toContain("p99 —");
     expect(titled[2]).toContain("— errors");
   });
+
+  it("names no request class, since none is slower than another", () => {
+    render(
+      <CanvasProviders scene={buildEntryOnlyScene()}>
+        <TrafficBar />
+      </CanvasProviders>,
+    );
+
+    expect(screen.queryByTitle("The request class with the slowest p99")).toBeNull();
+  });
 });
 
 describe("the headline latency, with two request classes", () => {

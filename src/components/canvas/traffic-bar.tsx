@@ -65,10 +65,11 @@ export function TrafficBar() {
   const isMeasurable = carriesItsTraffic(design, workload);
 
   // One type's pair, so the p50 and the p99 describe one path (A28). Named only
-  // when a second type could be confused with it.
+  // when a second type could be confused with it, and when something was measured:
+  // with every figure at zero the "slowest" is just whichever class comes first.
   const latencies = requestClassLatencies(solution.system, workload);
   const slowest = latencies[0];
-  const slowestName = latencies.length > 1 ? slowest?.label : undefined;
+  const slowestName = isMeasurable && latencies.length > 1 ? slowest?.label : undefined;
   const p50Text = isMeasurable && slowest ? formatLatency(slowest.p50) : NOTHING_MEASURED;
   const p99Text = isMeasurable && slowest ? formatLatency(slowest.p99) : NOTHING_MEASURED;
   const noTrafficTitle = isMeasurable ? undefined : NO_TRAFFIC_TITLE;
