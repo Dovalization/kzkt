@@ -1,5 +1,8 @@
 import "client-only";
 
+import { SDC_RENAMES } from "kzkt/design/format/sdc-renames";
+
+import type { SdcRenameRow, ValueRenameRow } from "kzkt/design/format/sdc-renames";
 import type { Archetype } from "kzkt/registry/component";
 
 /**
@@ -24,6 +27,24 @@ import type { Archetype } from "kzkt/registry/component";
  * components, not about anyone's data — there is nothing to leak, and sharing
  * it across accounts on one machine is the behaviour somebody would expect.
  */
+
+const isComponentIdRow = (row: SdcRenameRow): row is ValueRenameRow =>
+  "values" in row && row.key === "componentId";
+
+/** The ids of the format's earlier names, so a component starred under one keeps its star. */
+const RENAMED_COMPONENT_IDS: ReadonlyMap<string, string> = new Map(
+  Object.entries(SDC_RENAMES.find(isComponentIdRow)?.values ?? {}),
+);
+
+const toCurrentComponentId = (componentId: string): string =>
+  RENAMED_COMPONENT_IDS.get(componentId) ?? componentId;
+
+/** The counts under current ids. Two stored ids that are now one add up. */
+const toCurrentCounts = (counts: Record<string, number>): Record<string, number> =>
+  Object.entries(counts).reduce<Record<string, number>>((current, [componentId, count]) => {
+    const currentId = toCurrentComponentId(componentId);
+    return { ...current, [currentId]: (current[currentId] ?? 0) + count };
+  }, {});
 
 const STARRED_KEY = "kzkt.palette.starred";
 const INSERTIONS_KEY = "kzkt.palette.insertions";
@@ -104,7 +125,7 @@ export const subscribeToStarred = (listener: () => void): (() => void) => {
 
 /** The component ids starred in this browser. */
 export const starredSnapshot = (): ReadonlySet<string> => {
-  cache.starred ??= new Set(read<string[]>(STARRED_KEY, []));
+  cache.starred ??= new Set(read<string[]>(STARRED_KEY, []).map(toCurrentComponentId));
   return cache.starred;
 };
 
@@ -138,12 +159,12 @@ type Insertions = Partial<Record<Archetype, Record<string, number>>>;
 
 /** What has been inserted from this archetype before, most-used first. */
 export const readInsertionCounts = (from: Archetype): ReadonlyMap<string, number> =>
-  new Map(Object.entries(read<Insertions>(INSERTIONS_KEY, {})[from] ?? {}));
+  new Map(Object.entries(toCurrentCounts(read<Insertions>(INSERTIONS_KEY, {})[from] ?? {})));
 
 /** One more insertion of `componentId`, from a port on `from`. */
 export const recordInsertion = (from: Archetype, componentId: string): void => {
   const all = read<Insertions>(INSERTIONS_KEY, {});
-  const forArchetype = all[from] ?? {};
+  const forArchetype = toCurrentCounts(all[from] ?? {});
 
   write(INSERTIONS_KEY, {
     ...all,
