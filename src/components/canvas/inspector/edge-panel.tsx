@@ -166,7 +166,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     patchEdge({ provenance: withoutEntries(edge.provenance, fields) }, label);
   };
   const confirmMode = () => {
-    confirm(["mode"], "confirmed the mode of the edge");
+    confirm(["mode"], "confirmed the call of the edge");
   };
   const confirmDirection = () => {
     confirm(["from", "to"], "confirmed the direction of the edge");
@@ -417,10 +417,10 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
 
         <div className="flex flex-col gap-1">
           <span className="flex items-baseline gap-2 text-sm text-muted-foreground">
-            Mode
+            Call
             {modeSource && (
               <FigureSourceMenu
-                figure="Mode"
+                figure="Call"
                 source={modeSource}
                 offered={["stated"]}
                 onChoose={confirmMode}
@@ -431,7 +431,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
             value={modeValue}
             options={MODE_OPTIONS}
             onValueChange={setMode}
-            ariaLabel="Mode"
+            ariaLabel="Call"
           />
         </div>
 

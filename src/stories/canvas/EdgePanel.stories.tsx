@@ -84,7 +84,7 @@ export const FromAnImport: Story = {
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
 
-    await expect(panel.getByRole("button", { name: "Source of Mode: assumed" })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Source of Call: assumed" })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Source of Direction: assumed" })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Reverse" })).toBeVisible();
   },
@@ -98,7 +98,7 @@ export const AwaitedAsync: Story = {
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
 
-    await expect(panel.getByRole("combobox", { name: "Mode" })).toHaveTextContent(
+    await expect(panel.getByRole("combobox", { name: "Call" })).toHaveTextContent(
       "the caller waits for a reply",
     );
   },

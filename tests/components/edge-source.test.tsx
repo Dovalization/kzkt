@@ -79,7 +79,7 @@ describe("the source of an edge's mode and direction, in the inspector (A52, ADR
   it("marks a mode that the import assumed", () => {
     open("call");
 
-    expect(screen.getByRole("button", { name: "Source of Mode: assumed" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Source of Call: assumed" })).toBeVisible();
     expect(screen.queryByRole("button", { name: /^Source of Direction/ })).toBeNull();
   });
 
@@ -87,19 +87,19 @@ describe("the source of an edge's mode and direction, in the inspector (A52, ADR
     const user = userEvent.setup();
     open("call");
 
-    await user.click(screen.getByRole("button", { name: "Source of Mode: assumed" }));
+    await user.click(screen.getByRole("button", { name: "Source of Call: assumed" }));
     await user.click(await screen.findByRole("menuitemradio", { name: /^Stated/ }));
 
     expect(written().mode).toBe("sync");
     expect(written()).not.toHaveProperty("provenance");
-    expect(screen.queryByRole("button", { name: /^Source of Mode/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Source of Call/ })).toBeNull();
   });
 
   it("removes the mark when a user chooses a mode", async () => {
     const user = userEvent.setup();
     open("call");
 
-    await user.click(screen.getByRole("combobox", { name: "Mode" }));
+    await user.click(screen.getByRole("combobox", { name: "Call" }));
     await user.click(
       await screen.findByRole("option", { name: /^Asynchronous — the caller does not/ }),
     );
@@ -112,7 +112,7 @@ describe("the source of an edge's mode and direction, in the inspector (A52, ADR
     open("publish");
 
     expect(screen.getByRole("button", { name: "Source of Direction: assumed" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: /^Source of Mode/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Source of Call/ })).toBeNull();
   });
 
   it("removes both marks when a user confirms the direction", async () => {
