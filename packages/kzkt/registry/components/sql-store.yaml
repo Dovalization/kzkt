@@ -2,7 +2,7 @@ schema: sdc/component@1
 id: storage.sql
 name: SQL Store
 archetype: datastore
-category: Storage
+category: storage
 summary: >-
   A single-writer relational store — transactions and joins, at a per-request
   cost a document store does not pay. No sharding, so reads scale with replicas

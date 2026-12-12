@@ -1,5 +1,6 @@
 "use client";
 
+import { CATEGORY_LABELS } from "kzkt/registry/component";
 import { DEFAULT_AUTOSCALE_TARGET } from "kzkt/simulation/solver/node";
 
 import { Checkbox } from "@/components/ui/checkbox";
@@ -85,7 +86,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
     <div className="flex flex-col">
       <header className="flex flex-col gap-1 p-4">
         <h2 className="text-base">{node.label ?? component.name}</h2>
-        <p className="text-sm text-muted-foreground">{component.category}</p>
+        <p className="text-sm text-muted-foreground">{CATEGORY_LABELS[component.category]}</p>
       </header>
 
       <Separator />

@@ -2,7 +2,7 @@ schema: sdc/component@1
 id: storage.vector
 name: Vector Store
 archetype: datastore
-category: Storage
+category: storage
 summary: >-
   Approximate nearest-neighbor search over high-dimensional embeddings.
   Capacity scales with shard count the way any sharded datastore's does, but

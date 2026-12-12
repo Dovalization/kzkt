@@ -1,5 +1,7 @@
 "use client";
 
+import { CATEGORY_LABELS } from "kzkt/registry/component";
+
 import { Separator } from "@/components/ui/separator";
 import { capitaliseLabel, formatCostUnits, formatLatency, formatRps } from "@/shared/lib/format";
 
@@ -51,7 +53,7 @@ export function ComponentPanel({ component }: ComponentPanelProps) {
     <div className="flex flex-col">
       <header className="flex flex-col gap-1 p-4">
         <h2 className="text-base">{component.name}</h2>
-        <p className="text-sm text-muted-foreground">{component.category}</p>
+        <p className="text-sm text-muted-foreground">{CATEGORY_LABELS[component.category]}</p>
         {productList !== undefined && (
           <p className="text-sm text-muted-foreground-subtle">Stands for {productList}</p>
         )}

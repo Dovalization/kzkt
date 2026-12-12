@@ -2,7 +2,7 @@ schema: sdc/component@1
 id: traffic.client
 name: Client
 archetype: client
-category: Traffic & Edge
+category: traffic-edge
 summary: >-
   Where traffic enters the graph. Every traffic segment names a source node,
   and a new design is seeded with one of these because contextual insertion

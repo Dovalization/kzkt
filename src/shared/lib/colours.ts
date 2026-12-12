@@ -169,7 +169,7 @@ export const MODE_COLOUR = STATUS_COLOUR.idle;
  * used to become a component with no colour and no complaint.
  *
  * **Not keyed on the archetype**, which is the tempting shortcut and is wrong:
- * `cache.redis` is Storage and `cache.cdn` is Traffic & Edge, so one hue per archetype
+ * `cache.redis` is `storage` and `cache.cdn` is `traffic-edge`, so one hue per archetype
  * hands the CDN the storage mauve.
  *
  * Four rather than fifteen because a hue has to be learnable to be worth reading, and
@@ -179,10 +179,10 @@ export const MODE_COLOUR = STATUS_COLOUR.idle;
  * on trouble. UI Section 2.
  */
 export const CATEGORY_COLOUR = {
-  Compute: "canvas-category-compute",
-  Storage: "canvas-category-storage",
-  Async: "canvas-category-async",
-  "Traffic & Edge": "canvas-category-traffic",
+  compute: "canvas-category-compute",
+  storage: "canvas-category-storage",
+  async: "canvas-category-async",
+  "traffic-edge": "canvas-category-traffic",
 } as const satisfies Record<ComponentDefinition["category"], string>;
 
 /**

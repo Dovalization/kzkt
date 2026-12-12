@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 
 import { defaultFilter } from "cmdk";
 import { getEdge, getNode } from "kzkt/design/lookup";
+import { CATEGORY_LABELS } from "kzkt/registry/component";
 import { Star } from "lucide-react";
 
 import { isClearSpot } from "@/board/clearance";
@@ -134,7 +135,7 @@ const sourceComponent = (
 };
 
 const rowValue = (component: ComponentDefinition): string =>
-  `${component.name} ${component.category}`;
+  `${component.name} ${CATEGORY_LABELS[component.category]}`;
 
 /**
  * The product a search found this component by, when its name did not. A row that answers
@@ -166,9 +167,10 @@ const byCategory = (list: ComponentDefinition[]): [string, ComponentDefinition[]
   const grouped = new Map<string, ComponentDefinition[]>();
 
   for (const component of list) {
-    const existing = grouped.get(component.category);
+    const heading = CATEGORY_LABELS[component.category];
+    const existing = grouped.get(heading);
     if (existing) existing.push(component);
-    else grouped.set(component.category, [component]);
+    else grouped.set(heading, [component]);
   }
 
   return [...grouped];

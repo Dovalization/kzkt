@@ -5,7 +5,7 @@ schema: sdc/component@1
 id: broken.affects_on_text_param
 name: Broken
 archetype: service
-category: Compute
+category: compute
 summary: Declares affects on a text param, where it does nothing.
 ports:
   in:

@@ -1,6 +1,7 @@
 "use client";
 
 import { toComponentChange } from "kzkt/design/change-component";
+import { CATEGORY_LABELS } from "kzkt/registry/component";
 
 import {
   Select,
@@ -78,7 +79,7 @@ export function ComponentField({ node, component }: ComponentFieldProps) {
         <SelectContent>
           {CATEGORIES.map((category) => (
             <SelectGroup key={category}>
-              <SelectLabel>{category}</SelectLabel>
+              <SelectLabel>{CATEGORY_LABELS[category]}</SelectLabel>
               {EVERY_COMPONENT.filter((each) => each.category === category).map((each) => (
                 <SelectItem key={each.id} value={each.id}>
                   {each.name}

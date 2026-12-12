@@ -2,7 +2,7 @@ schema: sdc/component@1
 id: compute.worker
 name: Worker
 archetype: service
-category: Compute
+category: compute
 summary: >-
   Does work pulled from a queue or a stream. Structurally different from an
   app server, not just relabeled — nothing external calls it directly, so it

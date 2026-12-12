@@ -804,10 +804,10 @@ Use typed object registries for static slug, mode, status, or type rendering.
 
 ```tsx
 export const CATEGORY_COLOUR = {
-  Compute: "canvas-category-compute",
-  Storage: "canvas-category-storage",
-  Async: "canvas-category-async",
-  "Traffic & Edge": "canvas-category-traffic",
+  compute: "canvas-category-compute",
+  storage: "canvas-category-storage",
+  async: "canvas-category-async",
+  "traffic-edge": "canvas-category-traffic",
 } as const satisfies Record<ComponentDefinition["category"], string>;
 ```
 

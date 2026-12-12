@@ -4,7 +4,7 @@ schema: sdc/component@1
 id: broken.uncited_capacity
 name: Broken
 archetype: service
-category: Compute
+category: compute
 summary: States a capacity number without citing it.
 ports:
   in:

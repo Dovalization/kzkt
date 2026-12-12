@@ -862,7 +862,7 @@ describe("solver parity — a cache in front of the store", () => {
     id: "cache.test",
     name: "Cache",
     archetype: "cache",
-    category: "Storage",
+    category: "storage",
     summary: "A cache, for testing that only misses reach the origin.",
     ports: { in: [{ key: "reads", label: "Reads" }], out: [{ key: "misses", label: "Misses" }] },
     params: [],

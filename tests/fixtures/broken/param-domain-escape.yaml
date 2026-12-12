@@ -7,7 +7,7 @@ schema: sdc/component@1
 id: broken.param_domain_escape
 name: Broken
 archetype: stream
-category: Async
+category: async
 summary: Declares a param whose range leaves its solver field's domain.
 ports:
   in:

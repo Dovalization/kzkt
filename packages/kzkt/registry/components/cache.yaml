@@ -2,7 +2,7 @@ schema: sdc/component@1
 id: cache.redis
 name: Cache
 archetype: cache
-category: Storage
+category: storage
 summary: >-
   In-memory key-value cache in front of a datastore. Absorbs reads at the hit
   rate; only misses reach whatever sits behind it.

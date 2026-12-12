@@ -2,7 +2,7 @@ schema: sdc/component@1
 id: net.load_balancer
 name: Load Balancer
 archetype: proxy
-category: Traffic & Edge
+category: traffic-edge
 summary: >-
   Spreads requests across replicas and adds a hop. Cheap per request and hard to
   saturate, which is exactly why it is rarely the thing that breaks — but every

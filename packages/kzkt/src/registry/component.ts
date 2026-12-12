@@ -446,15 +446,15 @@ export const componentDefBase = SchemaFileBase.extend({
    * contributor sees.
    *
    * The archetype cannot answer this, which is why the field is not derived:
-   * `cache.redis` is Storage and `cache.cdn` is Traffic & Edge. Four rather than
+   * `cache.redis` is `storage` and `cache.cdn` is `traffic-edge`. Four rather than
    * fifteen because category is what predicts BEHAVIOUR, and that is what a glance
    * should get. UI Section 2.
    *
    * This docstring said "Messaging" until the enum was written, and no component has
-   * ever declared it — three declare `Async`. A comment listing values nothing uses is
+   * ever declared it — three declare `async`. A comment listing values nothing uses is
    * how a fifth category gets added by someone copying the docstring.
    */
-  category: z.enum(["Traffic & Edge", "Compute", "Storage", "Async"]),
+  category: z.enum(["traffic-edge", "compute", "storage", "async"]),
   summary: z.string(),
 
   /**
@@ -746,6 +746,14 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
   });
 });
 export type ComponentDefinition = z.infer<typeof ComponentDefinition>;
+
+/** What the palette and the inspector call each category. */
+export const CATEGORY_LABELS = {
+  "traffic-edge": "Traffic and edge",
+  compute: "Compute",
+  storage: "Storage",
+  async: "Async",
+} as const satisfies Record<ComponentDefinition["category"], string>;
 
 /**
  * The param key that feeds a solver field on this component, or `undefined`. `affects` is the

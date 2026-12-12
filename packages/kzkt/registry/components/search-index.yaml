@@ -2,7 +2,7 @@ schema: sdc/component@1
 id: storage.search
 name: Search Index
 archetype: datastore
-category: Storage
+category: storage
 summary: >-
   A sharded inverted index built for full-text and faceted queries, kept in
   sync with a source of truth elsewhere rather than being one. Query cost
