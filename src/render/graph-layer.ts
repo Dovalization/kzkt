@@ -188,7 +188,7 @@ export const renderNodes = (
   renderables: RenderableNode[],
   selection: ReadonlySet<string>,
   /** The node under the pointer, if any — brightens its ports. */
-  hoveredNode: string | undefined,
+  hoveredNodeId: string | undefined,
   nodeFindings: ReadonlyMap<string, Finding>,
   /** How much a card says at this zoom. `shape` keeps only what survives being small. */
   tier: DetailTier,
@@ -227,7 +227,7 @@ export const renderNodes = (
       selected,
       // Selection counts as well as hover, because a touch pointer has no hover
       // at all and the plates would be unreachable on a tablet without it.
-      isStepperShown: (selected || hoveredNode === renderable.id) && !renderable.autoscales,
+      isStepperShown: (selected || hoveredNodeId === renderable.id) && !renderable.autoscales,
       finding: nodeFindings.get(renderable.id),
       tier,
     });

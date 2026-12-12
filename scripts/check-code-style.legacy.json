@@ -332,7 +332,6 @@
       "candidateNode": 2,
       "groupSizes": 1,
       "heldEdge": 2,
-      "hoveredNode": 1,
       "isHolding": 2,
       "isHorizontal": 1,
       "offersPorts": 2,
@@ -446,7 +445,6 @@
       "appearance": 1,
       "fromNode": 1,
       "heldEdge": 1,
-      "hoveredNode": 1,
       "selection": 2
     },
     "src/render/node-labels.ts": {

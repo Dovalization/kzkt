@@ -139,7 +139,7 @@ export const buildBoardShowing = (
     /** The edge being re-pointed — see `BoardShowing.heldEdge`. */
     heldEdge?: string;
   },
-  hoveredNode: string | undefined,
+  hoveredNodeId: string | undefined,
   nodeStates: Readonly<Record<string, NodeState>>,
   nodeFindings: ReadonlyMap<string, Finding>,
   edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>,
@@ -171,7 +171,7 @@ export const buildBoardShowing = (
     };
 
   const addressed = new Set(selection.nodes);
-  if (hoveredNode !== undefined) addressed.add(hoveredNode);
+  if (hoveredNodeId !== undefined) addressed.add(hoveredNodeId);
 
   return {
     placingEdges: selection.edges,
