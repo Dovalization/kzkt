@@ -460,7 +460,7 @@ export interface InteractionState {
   restartSweep: () => void;
   /** Turn looping on or off, including mid-ramp. */
   setSweepLoop: (loop: boolean) => void;
-  setCostRate: (rate: number | undefined) => void;
+  setUsdPerCostUnit: (rate: number | undefined) => void;
   setAnimating: (running: boolean) => void;
   setSelection: (selection: Selection) => void;
   setMode: (mode: BoardMode) => void;
@@ -592,7 +592,8 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
         if (running) set({ sweep: { ...running, loop } });
       },
 
-      setCostRate: (rate) => set({ usdPerCostUnit: rate !== undefined && rate < 0 ? 0 : rate }),
+      setUsdPerCostUnit: (rate) =>
+        set({ usdPerCostUnit: rate !== undefined && rate < 0 ? 0 : rate }),
       setAnimating: (running) => set({ isAnimating: running }),
       setSelection: (selection) => set({ selection }),
       /*

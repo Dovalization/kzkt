@@ -182,7 +182,7 @@ export function ScenarioLog() {
                   <CostRateField
                     usdPerCostUnit={usdPerCostUnit}
                     onCostRateChange={(value) => {
-                      interaction.getState().setCostRate(value);
+                      interaction.getState().setUsdPerCostUnit(value);
                     }}
                   />
                 )}
