@@ -1,5 +1,5 @@
 import { NumericValue, Provenance } from "kzkt/primitives";
-import { TrafficSegment } from "kzkt/simulation/workload";
+import { RequestClass } from "kzkt/simulation/workload";
 import { z } from "zod";
 
 import { Design, Edge, EdgeRoute, Group, LayoutHint, NodeInstance } from "../design";
@@ -56,7 +56,7 @@ const DESIGN_SCHEMA_LINE = "kzkt/design@1";
 const NodeValue = NodeInstance.omit({ id: true });
 const EdgeValue = Edge.omit({ id: true });
 const GroupValue = Group.omit({ id: true });
-const SegmentValue = TrafficSegment.omit({ id: true });
+const SegmentValue = RequestClass.omit({ id: true });
 const ProfileSegmentValue = SegmentValue.partial();
 
 /**
@@ -341,7 +341,7 @@ const toRoundedRoute = (route: EdgeRoute): EdgeRoute => ({
       }),
 });
 
-const buildRequestClassValue = (segment: TrafficSegment): SegmentValue => ({
+const buildRequestClassValue = (segment: RequestClass): SegmentValue => ({
   label: segment.label,
   entryNodeId: segment.entryNodeId,
   traffic: segment.traffic,

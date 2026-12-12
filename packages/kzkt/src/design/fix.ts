@@ -160,7 +160,7 @@ const getEffectiveRps = (resolved: ResolvedCapacity, replicas: number, shards: n
  * The walk reads a per-segment map; a fix has one scalar `offeredRps` off
  * `NodeState` and the segment split beside it, so the share is what carries
  * the same fact across. Zero for a design with no write segment, which is
- * every design authored before `TrafficSegment.kind` and so keeps them
+ * every design authored before `RequestClass.kind` and so keeps them
  * identical to the digit.
  */
 const writeShareOf = (context: FixContext, nodeId: string): number => {

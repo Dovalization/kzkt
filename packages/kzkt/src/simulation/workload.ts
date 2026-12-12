@@ -11,7 +11,7 @@ import { z } from "zod";
  * workload is not part of the design; it is not part of the scenario either.
  */
 
-export const TrafficSegment = z.object({
+export const RequestClass = z.object({
   id: z.string(),
   label: z.string(),
 
@@ -66,9 +66,9 @@ export const TrafficSegment = z.object({
   /** Legend colour on the canvas. */
   color: z.string().optional(),
 });
-export type TrafficSegment = z.infer<typeof TrafficSegment>;
+export type RequestClass = z.infer<typeof RequestClass>;
 /** Resolved — `kind` is optional on the segment and absent means read. */
-export type TrafficSegmentKind = NonNullable<TrafficSegment["kind"]>;
+export type RequestClassKind = NonNullable<RequestClass["kind"]>;
 
 export const WorkloadInput = z.object({
   /**
@@ -84,7 +84,7 @@ export const WorkloadInput = z.object({
    * it needs. Two (read/write) covers most cases; the point is that a third
    * doesn't require a schema change.
    */
-  requestClasses: z.array(TrafficSegment),
+  requestClasses: z.array(RequestClass),
 
   /** Named presets the user can flip between. */
   profiles: z
@@ -106,7 +106,7 @@ export const WorkloadInput = z.object({
          * the type should say it instead. Decided 2026-08-25: it should, and
          * the refusal it made unreachable went with it.
          */
-        requestClasses: z.array(TrafficSegment.partial().required({ id: true })).optional(),
+        requestClasses: z.array(RequestClass.partial().required({ id: true })).optional(),
       }),
     )
     .optional(),
@@ -142,7 +142,7 @@ export interface SegmentEntryRate {
    */
   scalesWithTraffic: boolean;
   /** Absent means read, the same default `toSegmentKinds` applies. */
-  kind: TrafficSegmentKind;
+  kind: RequestClassKind;
 }
 
 /**
@@ -157,17 +157,17 @@ export function toSegmentEntryRates(
   workload: WorkloadInput,
   trafficFactor = 1,
 ): readonly SegmentEntryRate[] {
-  return workload.requestClasses.map((trafficSegment: TrafficSegment) => {
-    const { traffic: rate } = trafficSegment;
+  return workload.requestClasses.map((requestClass: RequestClass) => {
+    const { traffic: rate } = requestClass;
     const scalesWithTraffic = "share" in rate;
 
     return {
-      segmentId: trafficSegment.id,
-      label: trafficSegment.label,
-      source: trafficSegment.entryNodeId,
+      segmentId: requestClass.id,
+      label: requestClass.label,
+      source: requestClass.entryNodeId,
       rps: scalesWithTraffic ? workload.rps * rate.share * trafficFactor : rate.rps,
       scalesWithTraffic,
-      kind: trafficSegment.kind ?? "read",
+      kind: requestClass.kind ?? "read",
     };
   });
 }
@@ -177,11 +177,11 @@ export function toSegmentEntryRates(
  * decided, so the solver and the rule matcher cannot disagree about it.
  *
  * Ids and kinds rather than the segments themselves, because both consumers
- * key on `segmentId` and handing them whole `TrafficSegment` objects would put
+ * key on `segmentId` and handing them whole `RequestClass` objects would put
  * `label` and `color` — language-layer fields — inside the engine
  * (invariant 10).
  */
-export const toSegmentKinds = (workload: WorkloadInput): ReadonlyMap<string, TrafficSegmentKind> =>
+export const toSegmentKinds = (workload: WorkloadInput): ReadonlyMap<string, RequestClassKind> =>
   new Map(workload.requestClasses.map((each) => [each.id, each.kind ?? "read"]));
 
 /**
@@ -208,7 +208,7 @@ export const toSegmentKinds = (workload: WorkloadInput): ReadonlyMap<string, Tra
  */
 export const toActiveSegmentKinds = (
   workload: WorkloadInput,
-): ReadonlyMap<string, TrafficSegmentKind> =>
+): ReadonlyMap<string, RequestClassKind> =>
   new Map(
     workload.requestClasses
       .filter((each) => ("share" in each.traffic ? each.traffic.share : each.traffic.rps) > 0)
@@ -275,7 +275,7 @@ export const withRps = (workload: WorkloadInput, rps: number): WorkloadInput =>
  */
 export const withSegmentAdded = (
   workload: WorkloadInput,
-  added: Omit<TrafficSegment, "traffic">,
+  added: Omit<RequestClass, "traffic">,
 ): WorkloadInput => {
   const shares = workload.requestClasses.flatMap((segment) =>
     "share" in segment.traffic ? [segment.traffic.share] : [],
@@ -353,7 +353,7 @@ export const toSimpleWorkload = (workload: WorkloadInput): SimpleWorkload | unde
  * accumulating a fresh id on every edit the way `mintSegmentId` does for the
  * full editor.
  */
-export const readWriteSegmentsFrom = (source: string, writeShare: number): TrafficSegment[] => [
+export const readWriteSegmentsFrom = (source: string, writeShare: number): RequestClass[] => [
   {
     id: "read",
     label: "Reads",

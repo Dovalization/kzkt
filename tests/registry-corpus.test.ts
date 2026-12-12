@@ -359,8 +359,8 @@ describe("registry/scenarios", () => {
     [...buildScenarioRegistry().values()].forEach((scenario) => {
       const reachable = new Set(scenario.starter?.nodes.map((node) => node.id) ?? ["client"]);
 
-      scenario.workload.requestClasses.forEach((trafficSegment) =>
-        expect(reachable.has(trafficSegment.entryNodeId)).toBe(true),
+      scenario.workload.requestClasses.forEach((requestClass) =>
+        expect(reachable.has(requestClass.entryNodeId)).toBe(true),
       );
     });
   });

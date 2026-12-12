@@ -77,7 +77,7 @@ export interface BoardViewState {
    * Which traffic segments are writes, for the colour of an edge's flow.
    *
    * The resolved set rather than the workload, so `render/` stays ignorant of
-   * what a `WorkloadInput` is — and so the mapping from `TrafficSegment.kind` to
+   * what a `WorkloadInput` is — and so the mapping from `RequestClass.kind` to
    * a set of ids is made once, in the layer that owns the document.
    */
   writeRequestClassIds: ReadonlySet<string>;

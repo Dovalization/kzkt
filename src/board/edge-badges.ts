@@ -42,7 +42,7 @@ export type EdgeBadgeKind = "finding" | "async" | "awaited";
  * carried at zero rps is not flowing.
  *
  * `writeRequestClassIds` rather than the workload, because that is the whole of
- * what this needs. It is keyed on `TrafficSegment.kind`, so it survives a
+ * what this needs. It is keyed on `RequestClass.kind`, so it survives a
  * workload calling its segment `writes` or `mutations` — the same reason
  * `cache.on-write-path` is keyed on kind and not on a name.
  */
@@ -56,7 +56,7 @@ export const getFlowKinds = (
   writeRequestClassIds: ReadonlySet<string>,
 ): FlowKinds => {
   // No breakdown is the single-segment case, which is a read unless told
-  // otherwise — the same default `TrafficSegment.kind` itself takes.
+  // otherwise — the same default `RequestClass.kind` itself takes.
   if (!state.bySegment) return { hasReads: true, hasWrites: false };
 
   return Object.entries(state.bySegment).reduce<FlowKinds>(

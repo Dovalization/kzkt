@@ -193,9 +193,6 @@
       "toSegmentEntryRates": 1,
       "toSegmentKinds": 1,
       "toWriteSegmentIds": 1,
-      "trafficSegment": 1,
-      "TrafficSegment": 2,
-      "TrafficSegmentKind": 1,
       "withSegmentAdded": 1
     },
     "src/board/arrange.ts": {

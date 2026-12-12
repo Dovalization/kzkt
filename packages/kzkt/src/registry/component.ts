@@ -211,7 +211,7 @@ export const Baseline = z.object({
    * What a WRITE costs instead, when it is not what a read costs — true of
    * most stores and inexpressible until now.
    *
-   * **A kind, never a segment id.** `TrafficSegment.kind` is closed at
+   * **A kind, never a segment id.** `RequestClass.kind` is closed at
    * `read | write` and absent means read, so `serviceTimeMs` above IS the read
    * figure and this is the only other thing a component can say. Keying on an
    * id was never an option: an id is an open set a design invents, and a

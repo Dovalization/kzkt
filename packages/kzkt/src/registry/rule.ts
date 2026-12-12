@@ -1,6 +1,6 @@
 import { Edge } from "kzkt/design/design";
 import { NodeStatus, SchemaFileBase } from "kzkt/primitives";
-import { TrafficSegment } from "kzkt/simulation/workload";
+import { RequestClass } from "kzkt/simulation/workload";
 import { z } from "zod";
 
 import { Archetype } from "./component";
@@ -164,13 +164,13 @@ export const EdgePredicate = z.object({
     /**
      * Matches if a segment of this kind reaches the edge.
      *
-     * The kind and not the name, because `TrafficSegment.id` is an open set a
+     * The kind and not the name, because `RequestClass.id` is an open set a
      * scenario invents: a rule spelling `carries: "write"` matches a workload
      * that happened to call it that and misses `writes`, `mutations` and
      * `checkout`. `kind` is the closed pair, so a rule keyed on it asks about
      * the traffic rather than about someone's naming.
      */
-    carriesKind: TrafficSegment.shape.kind.unwrap().optional(),
+    carriesKind: RequestClass.shape.kind.unwrap().optional(),
     /** Scalar here, per segment on the edge: the fan-out of a segment that reaches it. */
     fanout: NumericPredicate.optional(),
     /**

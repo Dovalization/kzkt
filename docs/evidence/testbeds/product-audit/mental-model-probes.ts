@@ -19,7 +19,7 @@ import { solveBreakingPoints } from "kzkt/simulation/traffic-sweep";
 
 import type { Design, Edge, Group, NodeInstance } from "kzkt/design/design";
 import type { SolveResult } from "kzkt/simulation/output";
-import type { TrafficSegment, WorkloadInput } from "kzkt/simulation/workload";
+import type { RequestClass, WorkloadInput } from "kzkt/simulation/workload";
 
 const components = buildComponentRegistry();
 const rules = buildRuleRegistry();
@@ -60,7 +60,7 @@ const reads = (rps: number, source = "client"): WorkloadInput => ({
 });
 
 const readsAndWrites = (rps: number, writeShare: number, source = "client"): WorkloadInput => {
-  const segments: TrafficSegment[] = [
+  const segments: RequestClass[] = [
     {
       id: "reads",
       label: "Reads",

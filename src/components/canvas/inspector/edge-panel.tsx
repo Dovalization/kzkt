@@ -28,7 +28,7 @@ import { Reading } from "./reading";
 
 import type { Edge, EdgePatch, RetryPolicy } from "kzkt/design/design";
 import type { EdgeState } from "kzkt/simulation/output";
-import type { TrafficSegment } from "kzkt/simulation/workload";
+import type { RequestClass } from "kzkt/simulation/workload";
 
 interface EdgePanelProps {
   edge: Edge;
@@ -59,7 +59,7 @@ interface SegmentField {
 
 interface SegmentFieldProps {
   field: SegmentField;
-  trafficSegment: TrafficSegment;
+  requestClass: RequestClass;
   /** Names the segment in the label. Pointless, and noisy, with only one. */
   isSegmentNamed: boolean;
 }
@@ -93,7 +93,7 @@ const parseTimeoutMs = (raw: string): number | undefined => (raw === "" ? undefi
  */
 const criticalSegmentLabel = (
   state: EdgeState,
-  segments: readonly TrafficSegment[],
+  segments: readonly RequestClass[],
 ): string | undefined => {
   const critical = segments.filter(
     (each) => state.bySegment?.[each.id]?.setsCallerWait?.p99 === true,
@@ -428,15 +428,15 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         {carriesOptions.length > 0 && (
           <fieldset className="flex flex-col gap-1">
             <legend className="text-sm text-muted-foreground">Carries</legend>
-            {carriesOptions.map((trafficSegment) => (
-              <label key={trafficSegment.id} className="flex items-center gap-2 text-sm">
+            {carriesOptions.map((requestClass) => (
+              <label key={requestClass.id} className="flex items-center gap-2 text-sm">
                 <Checkbox
-                  checked={edge.carries === undefined || edge.carries.includes(trafficSegment.id)}
+                  checked={edge.carries === undefined || edge.carries.includes(requestClass.id)}
                   onCheckedChange={(checked) => {
-                    setCarries(trafficSegment.id, checked);
+                    setCarries(requestClass.id, checked);
                   }}
                 />
-                <span className="text-foreground">{trafficSegment.label}</span>
+                <span className="text-foreground">{requestClass.label}</span>
               </label>
             ))}
             <span className="text-sm text-muted-foreground-subtle">
@@ -446,11 +446,11 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         )}
 
         {numericFields.map((field) =>
-          segments.map((trafficSegment) => (
+          segments.map((requestClass) => (
             <SegmentField
-              key={`${field.label}:${trafficSegment.id}`}
+              key={`${field.label}:${requestClass.id}`}
               field={field}
-              trafficSegment={trafficSegment}
+              requestClass={requestClass}
               isSegmentNamed={segments.length > 1}
             />
           )),
@@ -510,13 +510,13 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         <>
           <Separator />
           <section className="flex flex-col gap-3 p-4">
-            {segments.map((trafficSegment) => {
-              const reading = state.bySegment?.[trafficSegment.id];
+            {segments.map((requestClass) => {
+              const reading = state.bySegment?.[requestClass.id];
               if (!reading) return null;
 
               return (
-                <div key={trafficSegment.id} className="flex flex-col gap-1">
-                  <h3 className="text-sm text-foreground">{trafficSegment.label}</h3>
+                <div key={requestClass.id} className="flex flex-col gap-1">
+                  <h3 className="text-sm text-foreground">{requestClass.label}</h3>
                   <Reading label="carries" value={`${formatRps(reading.baseRps)} rps`} />
                   <Reading label="attempted" value={`${formatRps(reading.attemptedRps)} rps`} />
                   <Reading
@@ -578,19 +578,19 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   );
 }
 
-function SegmentField({ field, trafficSegment, isSegmentNamed }: SegmentFieldProps) {
-  const { text, setText } = useTextBuffer(String(field.read(trafficSegment.id)));
+function SegmentField({ field, requestClass, isSegmentNamed }: SegmentFieldProps) {
+  const { text, setText } = useTextBuffer(String(field.read(requestClass.id)));
 
   const handleChange = (raw: string): void => {
     setText(raw);
-    field.onValueChange(trafficSegment.id, raw);
+    field.onValueChange(requestClass.id, raw);
   };
 
   return (
     <label className="flex flex-col gap-1">
       <span className="text-sm text-muted-foreground">
         {field.label}
-        {isSegmentNamed ? ` · ${trafficSegment.label}` : ""}
+        {isSegmentNamed ? ` · ${requestClass.label}` : ""}
       </span>
       <Input
         type="number"

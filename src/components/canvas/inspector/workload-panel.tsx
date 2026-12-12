@@ -25,7 +25,7 @@ import { FigureSourceMenu } from "./figure-source";
 import { ScenarioWorkloadPanel } from "./scenario-workload-panel";
 import { SegmentKindTag } from "./segment-kind-tag";
 
-import type { TrafficSegment, WorkloadInput } from "kzkt/simulation/workload";
+import type { RequestClass, WorkloadInput } from "kzkt/simulation/workload";
 import type { SimpleWorkload } from "kzkt/simulation/workload";
 
 /**
@@ -50,10 +50,10 @@ import type { SimpleWorkload } from "kzkt/simulation/workload";
  */
 
 interface SegmentRowProps {
-  trafficSegment: TrafficSegment;
+  requestClass: RequestClass;
   index: number;
   sourceOptions: readonly { id: string; label: string }[];
-  onChange: (index: number, next: TrafficSegment) => void;
+  onChange: (index: number, next: RequestClass) => void;
   onRemove: (index: number) => void;
 }
 
@@ -91,7 +91,7 @@ const KIND_OPTIONS = [
  * `read` and `write` — contributes no number and is stepped over rather than
  * renamed, because renaming one is exactly what would unhook a `carries`.
  */
-const mintSegmentId = (existing: readonly TrafficSegment[]): string => {
+const mintSegmentId = (existing: readonly RequestClass[]): string => {
   const numbered = existing
     .map((each) => Number(/^segment-(\d+)$/.exec(each.id)?.[1]))
     .filter((value) => Number.isFinite(value));
@@ -140,7 +140,7 @@ export function WorkloadPanel() {
     commit({ ...workload, requestClasses: readWriteSegmentsFrom(source, simple.writeShare) });
   };
 
-  const setSegmentAt = (index: number, next: TrafficSegment) => {
+  const setSegmentAt = (index: number, next: RequestClass) => {
     commit({
       ...workload,
       requestClasses: workload.requestClasses.map((each, at) => (at === index ? next : each)),
@@ -175,16 +175,16 @@ export function WorkloadPanel() {
 
       {useAdvanced ? (
         <>
-          {workload.requestClasses.map((trafficSegment, index) => (
-            <div key={trafficSegment.id} className="flex flex-col gap-1">
+          {workload.requestClasses.map((requestClass, index) => (
+            <div key={requestClass.id} className="flex flex-col gap-1">
               <SegmentRow
-                trafficSegment={trafficSegment}
+                requestClass={requestClass}
                 index={index}
                 sourceOptions={sourceOptions}
                 onChange={setSegmentAt}
                 onRemove={removeSegmentAt}
               />
-              {copiedFrom?.segmentId === trafficSegment.id && (
+              {copiedFrom?.segmentId === requestClass.id && (
                 <p className="text-sm text-muted-foreground">
                   Its edge settings start as a copy of {copiedFrom.label}.
                 </p>
@@ -336,25 +336,25 @@ function SimpleWorkloadFields({
   );
 }
 
-function SegmentRow({ trafficSegment, index, sourceOptions, onChange, onRemove }: SegmentRowProps) {
-  const isShare = "share" in trafficSegment.traffic;
+function SegmentRow({ requestClass, index, sourceOptions, onChange, onRemove }: SegmentRowProps) {
+  const isShare = "share" in requestClass.traffic;
 
   // Carrying the number across would read 0.2 as 0.2 rps. A share and a rate
   // are different quantities, so switching restates rather than converts.
   const setRateKind = (value: string) => {
     onChange(index, {
-      ...trafficSegment,
+      ...requestClass,
       traffic: value === "share" ? { share: 0.5 } : { rps: 500 },
     });
   };
 
   const setKind = (value: string) => {
-    onChange(index, { ...trafficSegment, kind: value === "write" ? "write" : "read" });
+    onChange(index, { ...requestClass, kind: value === "write" ? "write" : "read" });
   };
 
   const rateAmount = (): number => {
-    if ("share" in trafficSegment.traffic) return sharePercent(trafficSegment.traffic.share);
-    return typeof trafficSegment.traffic.rps === "number" ? trafficSegment.traffic.rps : 0;
+    if ("share" in requestClass.traffic) return sharePercent(requestClass.traffic.share);
+    return typeof requestClass.traffic.rps === "number" ? requestClass.traffic.rps : 0;
   };
 
   const { text: rateText, setText: setRateText } = useTextBuffer(String(rateAmount()));
@@ -364,7 +364,7 @@ function SegmentRow({ trafficSegment, index, sourceOptions, onChange, onRemove }
     const amount = Number(raw);
     if (raw !== "" && !Number.isNaN(amount)) {
       onChange(index, {
-        ...trafficSegment,
+        ...requestClass,
         traffic: isShare ? { share: amount / 100 } : { rps: amount },
       });
     }
@@ -392,15 +392,15 @@ function SegmentRow({ trafficSegment, index, sourceOptions, onChange, onRemove }
         */}
         <SegmentKindTag
           isNamed
-          kind={trafficSegment.kind ?? "read"}
+          kind={requestClass.kind ?? "read"}
           className="text-muted-foreground"
         />
         <Input
           type="text"
           aria-label="Request class name"
-          value={trafficSegment.label}
+          value={requestClass.label}
           onChange={(event) => {
-            onChange(index, { ...trafficSegment, label: event.target.value });
+            onChange(index, { ...requestClass, label: event.target.value });
           }}
         />
         <DestructiveDialog
@@ -408,14 +408,14 @@ function SegmentRow({ trafficSegment, index, sourceOptions, onChange, onRemove }
             <Button
               variant="ghost"
               size="icon-xs"
-              aria-label={`Remove ${trafficSegment.label}`}
+              aria-label={`Remove ${requestClass.label}`}
               className="shrink-0"
             >
               <X aria-hidden />
             </Button>
           }
           title="Remove this request class?"
-          subject={{ name: trafficSegment.label || "Unnamed request class" }}
+          subject={{ name: requestClass.label || "Unnamed request class" }}
           consequences="Every edge that carries this request class stops carrying it, and the figures it contributed are dropped. The workload is not part of the design, so undo will not bring it back."
           confirmLabel="Remove request class"
           pendingLabel="Removing…"
@@ -428,10 +428,10 @@ function SegmentRow({ trafficSegment, index, sourceOptions, onChange, onRemove }
       <label className="flex flex-col gap-1">
         <span className="text-sm text-muted-foreground">Enters at</span>
         <FieldSelect
-          value={trafficSegment.entryNodeId}
+          value={requestClass.entryNodeId}
           options={sourceOptions.map((option) => ({ value: option.id, label: option.label }))}
           onValueChange={(source) => {
-            onChange(index, { ...trafficSegment, entryNodeId: source });
+            onChange(index, { ...requestClass, entryNodeId: source });
           }}
         />
       </label>
@@ -464,7 +464,7 @@ function SegmentRow({ trafficSegment, index, sourceOptions, onChange, onRemove }
       <label className="flex flex-col gap-1">
         <span className="text-sm text-muted-foreground">Kind</span>
         <FieldSelect
-          value={trafficSegment.kind ?? "read"}
+          value={requestClass.kind ?? "read"}
           options={KIND_OPTIONS}
           onValueChange={setKind}
         />

@@ -320,7 +320,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * the model absorbed every segment at the read hit rate.
  *
  * Nothing in this file moves, and that is the property worth fixing rather
- * than a symptom of the change being inert: `TrafficSegment.kind` is optional
+ * than a symptom of the change being inert: `RequestClass.kind` is optional
  * and absent means read, so every workload authored before it — including
  * this file's `buildDefaultWorkload` — is unaffected to the last digit. The
  * move is real and is exercised in `tests/solve.test.ts`, where a half-write

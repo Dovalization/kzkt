@@ -73,7 +73,7 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
   const [comparison, setComparison] = useState<SolveComparison | undefined>(undefined);
 
   // A client has no `replicaCapacityRps`, so stopping it changes nothing: traffic
-  // enters at `TrafficSegment.source` whatever its replica count. Offering the
+  // enters at `RequestClass.source` whatever its replica count. Offering the
   // question and answering "nothing happens" would read as the model being
   // wrong rather than the question being inapplicable.
   if (!hasCapacity) return null;

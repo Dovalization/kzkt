@@ -1,9 +1,9 @@
 import { cn } from "@/shared/utils/cn";
 
-import type { TrafficSegmentKind } from "kzkt/simulation/workload";
+import type { RequestClassKind } from "kzkt/simulation/workload";
 
 interface SegmentKindTagProps {
-  kind: TrafficSegmentKind;
+  kind: RequestClassKind;
   /** Where nothing beside the tag says read or write, a screen reader gets the word. */
   isNamed?: boolean;
   className?: string;

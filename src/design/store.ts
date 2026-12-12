@@ -25,7 +25,7 @@ import {
 import type { Design } from "kzkt/design/design";
 import type { Command, HistoryEntry, LabelledCommand } from "kzkt/design/history";
 import type { ComponentDefinition } from "kzkt/registry/component";
-import type { TrafficSegment, WorkloadInput } from "kzkt/simulation/workload";
+import type { RequestClass, WorkloadInput } from "kzkt/simulation/workload";
 
 /**
  * The shape a persisted log answered with, kept as a type after the log went.
@@ -555,7 +555,7 @@ export const pendingHistory = (state: DesignStoreState): HistoryEntry[] =>
 
 const toRequestClassLabel = (
   change: RequestClassChange,
-  segments: readonly TrafficSegment[],
+  segments: readonly RequestClass[],
 ): string => {
   const getClassLabel = (id: string) => segments.find((segment) => segment.id === id)?.label ?? id;
   const added = change.added.map(getClassLabel).join(" and ");

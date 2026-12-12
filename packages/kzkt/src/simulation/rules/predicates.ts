@@ -5,7 +5,7 @@ import type { RuleContext } from "./context";
 import type { Edge, Group, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition, Param } from "kzkt/registry/component";
 import type { EdgePredicate, NodePredicate, NumericPredicate } from "kzkt/registry/rule";
-import type { TrafficSegmentKind } from "kzkt/simulation/workload";
+import type { RequestClassKind } from "kzkt/simulation/workload";
 
 /**
  * The leaves of the matcher: does this one node, or this one edge, satisfy this
@@ -249,7 +249,7 @@ const matchesType = (
   edge: Edge,
   segmentId: string,
   where: EdgePredicate["edge"],
-  segmentKinds: ReadonlyMap<string, TrafficSegmentKind>,
+  segmentKinds: ReadonlyMap<string, RequestClassKind>,
 ): boolean =>
   isClauseMet(where.carries, (want) => (Array.isArray(want) ? want : [want]).includes(segmentId)) &&
   isClauseMet(where.carriesKind, (want) => segmentKinds.get(segmentId) === want) &&

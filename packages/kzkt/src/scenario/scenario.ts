@@ -23,7 +23,7 @@ const SLO_UNIT = {
  * points at to reach it.
  *
  * Here rather than beside `buildScenarioSeedDesign` because it is this
- * context's word, not the factory's: a `TrafficSegment.source` naming a node
+ * context's word, not the factory's: a `RequestClass.source` naming a node
  * no starter contains injects no traffic, and the solver reports a serene,
  * entirely wrong zero. The check that catches it is the `superRefine` below.
  */
@@ -131,15 +131,15 @@ export const Scenario = SchemaFileBase.extend({
       scenario.starter ? scenario.starter.nodes.map((node) => node.id) : [SCENARIO_ENTRY_NODE_ID],
     );
 
-    scenario.workload.requestClasses.forEach((trafficSegment, index) => {
-      if (reachable.has(trafficSegment.entryNodeId)) return;
+    scenario.workload.requestClasses.forEach((requestClass, index) => {
+      if (reachable.has(requestClass.entryNodeId)) return;
 
       context.addIssue({
         code: "custom",
         path: ["workload", "requestClasses", index, "entryNodeId"],
         message: scenario.starter
-          ? `\`${trafficSegment.entryNodeId}\` is not a node in this scenario's starter, so this segment enters nowhere and its traffic is silently dropped. The starter has: ${[...reachable].join(", ")}.`
-          : `A scenario with no starter opens on the entry node alone, so \`source\` has to be \`${SCENARIO_ENTRY_NODE_ID}\` — \`${trafficSegment.entryNodeId}\` enters nowhere and its traffic is silently dropped.`,
+          ? `\`${requestClass.entryNodeId}\` is not a node in this scenario's starter, so this segment enters nowhere and its traffic is silently dropped. The starter has: ${[...reachable].join(", ")}.`
+          : `A scenario with no starter opens on the entry node alone, so \`source\` has to be \`${SCENARIO_ENTRY_NODE_ID}\` — \`${requestClass.entryNodeId}\` enters nowhere and its traffic is silently dropped.`,
       });
     });
   });

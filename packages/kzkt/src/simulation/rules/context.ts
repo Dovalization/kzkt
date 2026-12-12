@@ -4,7 +4,7 @@ import { buildOutgoingEdgesByNode, buildRequestClassReach } from "./reach";
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { SolveResult } from "kzkt/simulation/output";
-import type { TrafficSegmentKind, WorkloadInput } from "kzkt/simulation/workload";
+import type { RequestClassKind, WorkloadInput } from "kzkt/simulation/workload";
 
 /**
  * Everything a predicate is allowed to read.
@@ -39,7 +39,7 @@ export interface RuleContext {
    * edge carries is asking about traffic, and a parked traffic class is not
    * traffic — see that function for the failure it fixes.
    */
-  segmentKinds: ReadonlyMap<string, TrafficSegmentKind>;
+  segmentKinds: ReadonlyMap<string, RequestClassKind>;
   /**
    * Which request types reach each edge, for every clause that asks about a type.
    *
