@@ -259,7 +259,7 @@ Little's Law on the **served** rate and the **mean** total wait, summed over seg
 λ_c W_c`. Served, because a request refused at admission occupies nothing; the mean, because
 the law is about means and the p99 overstated occupancy by the width of the tail (about 4.6×);
 per segment, because pairing the total rate with the worst segment's wait charged a slow
-trickle's wait to all the traffic. The mean comes from the fitted pair (§4.1). The card's
+trickle's wait to all the traffic. The mean comes from the fitted pair (§3.5). The card's
 `queueDepth` is in-flight beyond the thread pool, capped by the declared queue.
 
 ### 1.7 The thread pool ceiling
