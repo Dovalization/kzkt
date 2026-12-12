@@ -2,8 +2,8 @@
 
 One decision per file. A record says what the project decided, why, and what it costs.
 
-The convention matches the one already in use elsewhere in the vault, so a reader who
-knows those knows these.
+The convention matches the one already in use elsewhere, so a reader who knows those knows
+these.
 
 ## What belongs here
 
