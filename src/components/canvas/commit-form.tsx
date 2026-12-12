@@ -12,7 +12,7 @@ import { toast } from "@/components/ui/toast";
 import { buildCommitMessage } from "@/git-provider/commit-message";
 
 import type { BoundRepository } from "./design-provider";
-import type { DraftMessage } from "@/git-provider/commit-message";
+import type { DraftCommitMessage } from "@/git-provider/commit-message";
 
 interface CommitFormProps {
   repository: BoundRepository;
@@ -38,7 +38,7 @@ export function CommitForm({ repository, onCommitted }: CommitFormProps) {
    * a blank line, and it is called once, at the moment a commit needs one
    * string. Nobody typing into a box has to know that convention exists.
    */
-  const [draft, setDraft] = useState<DraftMessage | null>(null);
+  const [draft, setDraft] = useState<DraftCommitMessage | null>(null);
   const [isCommitting, setIsCommitting] = useState(false);
 
   const { state, changes, branch, hasRemote } = repository.snapshot;

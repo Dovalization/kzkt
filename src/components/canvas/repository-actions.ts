@@ -1,5 +1,5 @@
 import type { ReplayedOntoTheirs, TakenTheirs } from "./conflict-resolution";
-import type { DraftMessage } from "@/git-provider/commit-message";
+import type { DraftCommitMessage } from "@/git-provider/commit-message";
 
 /**
  * What a repository-backed design can be asked to DO.
@@ -109,7 +109,7 @@ export interface RepositoryActions {
   /** Whether there is anything for `replayOntoTheirs` to carry across. */
   hasReplayable(): boolean;
   /** The message a commit dialog opens with, drafted from what was done. */
-  draftMessage(): DraftMessage;
+  draftMessage(): DraftCommitMessage;
   /** Move to an existing branch, rewriting the working tree to match it. */
   switchTo(name: string): Promise<void>;
   /**
