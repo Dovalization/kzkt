@@ -146,6 +146,12 @@ moves, and a design file does not change.
 - **The finding `solve.still-settling` is now `solve.still-converging`, and its title is "Solve still
   converging".** A finding of the solver is not a rule, so `ignore` cannot name it, as before.
   A program that reads `--format sarif` reads the new id and title.
+- **An `ignore` entry of `kzkt.config.yaml` may name an old id.** An id that a rule had before this
+  version is read as the id of that rule, and `kzkt check` writes one line to stderr for each such
+  entry. The line says what the id is now. stdout stays a report in every format. An id that no
+  rule ever had still stops the command with an error. The renamed ids are `datastore.hot-partition`,
+  `breaker.would-be-tripping`, `sync.no-timeout-into-saturated`, `fanout.into-loaded-dependency`
+  and `scale.autoscaler-at-ceiling`.
 - **Two rule titles changed.** `realtime.held-connection-sync` is "Held connection that the
   caller waits on", not "Held connection on the latency budget". `spof.single-instance-store` is
   "One replica holding state", not "One instance holding state". The titles reach

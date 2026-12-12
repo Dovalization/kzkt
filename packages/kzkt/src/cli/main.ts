@@ -4,6 +4,7 @@ import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/fo
 import { FormatError } from "kzkt/design/format/errors";
 import { parseDesignText, toDesignText, tryParseDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES, RULES_VERSION } from "kzkt/registry/loader";
+import { RENAMED_RULE_IDS } from "kzkt/registry/renamed-rule-ids";
 import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
@@ -14,6 +15,7 @@ import { CliConfig, CONFIG_FILE, type FailOn } from "./config";
 import { diffDesigns } from "./diff";
 import { type DiffFormat, formatDiff } from "./diff-report";
 import { explainText } from "./explain";
+import { resolveIgnoredRules } from "./ignored-rules";
 import { formatReport, type ReportFormat, toReport } from "./reporters";
 import { formatSolvedDesign } from "./solve-report";
 import { ansi, type Paint, plain } from "./terminal";
@@ -235,6 +237,7 @@ const runCheck = (
   root: string,
   args: Args,
   write: (text: string) => void,
+  writeError: (text: string) => void,
   paint: Paint,
 ): number => {
   const config = loadConfig(root);
@@ -251,15 +254,23 @@ const runCheck = (
   }
   const failOn: FailOn = askedFailOn ?? config.failOn ?? "error";
 
-  const ignored = new Set(config.ignore ?? []);
   // A typo'd suppression that appears to work is how a gate stops gating.
-  const known = new Set(RULES.map((rule) => rule.id));
-  const unknown = [...ignored].filter((id) => !known.has(id));
-  if (unknown.length > 0) {
+  const {
+    ruleIds: ignored,
+    unknownIds,
+    renameNotices,
+  } = resolveIgnoredRules(
+    config.ignore ?? [],
+    new Set(RULES.map((rule) => rule.id)),
+    RENAMED_RULE_IDS,
+  );
+  if (unknownIds.length > 0) {
     throw new UsageError(
-      `${CONFIG_FILE} ignores ${unknown.map((id) => `\`${id}\``).join(", ")}, which no rule declares`,
+      `${CONFIG_FILE} ignores ${unknownIds.map((id) => `\`${id}\``).join(", ")}, which no rule declares`,
     );
   }
+  // On stderr, so stdout stays a report that a program can parse in every format.
+  for (const notice of renameNotices) writeError(`kzkt: ${CONFIG_FILE}: ${notice}\n`);
 
   const sources = readDesignSources(root, args.paths);
   if (sources.length === 0) {
@@ -487,19 +498,21 @@ const runFmt = (root: string, args: Args, write: (text: string) => void): number
 export interface RunOptions {
   /** A terminal that takes colour: `entry.ts` decides, so every test sees plain text. */
   isColour?: boolean;
+  /** Where a notice goes that is not part of the report. Nowhere unless it says otherwise. */
+  writeError?: (text: string) => void;
 }
 
 export function run(
   argv: readonly string[],
   write: (text: string) => void,
-  { isColour = false }: RunOptions = {},
+  { isColour = false, writeError = () => undefined }: RunOptions = {},
 ): number {
   const args = parseArgs(argv);
   const root = process.cwd();
   const paint = isColour ? ansi : plain;
 
   try {
-    if (args.command === "check") return runCheck(root, args, write, paint);
+    if (args.command === "check") return runCheck(root, args, write, writeError, paint);
     if (args.command === "diff") return runDiff(root, args, write, paint);
     if (args.command === "solve") return runSolve(root, args, write, paint);
     if (args.command === "explain") {

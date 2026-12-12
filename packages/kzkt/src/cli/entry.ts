@@ -11,4 +11,7 @@ import { run } from "./main";
 // where NO_COLOR is set (no-color.org).
 const isColour = process.stdout.isTTY && !process.env["NO_COLOR"];
 
-process.exitCode = run(process.argv.slice(2), (text) => process.stdout.write(text), { isColour });
+process.exitCode = run(process.argv.slice(2), (text) => process.stdout.write(text), {
+  isColour,
+  writeError: (text) => process.stderr.write(text),
+});

@@ -218,6 +218,51 @@ describe("kzkt check, configured", () => {
     expect(written()).toContain("which no rule declares");
   });
 
+  describe("an ignored id that a rule used to have", () => {
+    const errors: string[] = [];
+    const writeError = (text: string) => {
+      errors.push(text);
+    };
+
+    beforeEach(() => {
+      errors.length = 0;
+      plant("checkout.fan-out", "infra/checkout/kzkt");
+      configure("ignore:\n  - datastore.hot-partition\n  - fanout.into-loaded-dependency\n");
+    });
+
+    it("is accepted, and says on stderr what the id is now", () => {
+      expect(run(["check", "--format=human"], write, { writeError })).toBe(FOUND);
+      expect(errors).toEqual([
+        "kzkt: kzkt.config.yaml: `datastore.hot-partition` is now `datastore.hot-shard`. Change the name in the file.\n",
+        "kzkt: kzkt.config.yaml: `fanout.into-loaded-dependency` is now `fan-out.into-loaded-dependency`. Change the name in the file.\n",
+      ]);
+    });
+
+    it("leaves stdout as a report in every format", () => {
+      expect(run(["check", "--format=human"], write, { writeError })).toBe(FOUND);
+      expect(written()).toContain("(retry.without-timeout)");
+      expect(written()).not.toContain("is now");
+
+      output.length = 0;
+      expect(run(["check", "--format=sarif"], write, { writeError })).toBe(FOUND);
+      const sarif = JSON.parse(written()) as { version: string; runs: unknown[] };
+      expect(sarif.version).toBe("2.1.0");
+      expect(sarif.runs).toHaveLength(1);
+
+      output.length = 0;
+      expect(run(["check", "--format=github"], write, { writeError })).toBe(FOUND);
+      expect(written()).not.toContain("is now");
+    });
+
+    it("still refuses an id that no rule ever had", () => {
+      configure("ignore:\n  - datastore.hot-partition\n  - datastore.hot-partitions\n");
+
+      expect(run(["check"], write, { writeError })).toBe(TOOL_ERROR);
+      expect(written()).toContain("`datastore.hot-partitions`, which no rule declares");
+      expect(written()).not.toContain("`datastore.hot-partition`,");
+    });
+  });
+
   /*
    * The same failure one level UP, and the one that was live: the guard was on
    * an `ignore` entry's CONTENTS while the key holding it could be misspelt
