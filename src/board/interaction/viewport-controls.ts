@@ -278,7 +278,7 @@ export function attachViewportControls({
      */
     if (held.kind === "move") {
       event.preventDefault();
-      releaseCarry(held);
+      releaseMove(held);
       return;
     }
 
@@ -701,7 +701,7 @@ export function attachViewportControls({
      * undoes.
      */
     if (gesture.kind === "move") {
-      releaseCarry(gesture);
+      releaseMove(gesture);
       return;
     }
 
@@ -734,7 +734,7 @@ export function attachViewportControls({
     });
   };
 
-  const { moveNodes, releaseCarry } = createNodeCarrying({
+  const { moveNodes, releaseMove } = createNodeCarrying({
     design,
     interaction,
     buildCurrentProjector,

@@ -298,9 +298,6 @@
     "src/board/interaction/click-target.ts": {
       "shiftKey": 2
     },
-    "src/board/interaction/node-carrying.ts": {
-      "releaseCarry": 1
-    },
     "src/board/interaction/place-node.ts": {
       "sourceAt": 1
     },

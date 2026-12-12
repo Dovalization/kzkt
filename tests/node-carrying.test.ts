@@ -65,11 +65,11 @@ const held = (travel: { x: number; y: number }): MoveGesture => ({
 
 describe("settling a carry", () => {
   it("commits the landing once and ends the gesture", () => {
-    const { design, interaction, releaseCarry, refusals } = carrying();
+    const { design, interaction, releaseMove, refusals } = carrying();
     const gesture = held({ x: 96, y: 48 });
     interaction.getState().setGesture(gesture);
 
-    releaseCarry(gesture);
+    releaseMove(gesture);
 
     expect(design.getState().design.layout?.api).toMatchObject({ x: 96, y: 48 });
     expect(interaction.getState().gesture).toEqual({ kind: "idle" });
@@ -79,13 +79,13 @@ describe("settling a carry", () => {
   });
 
   it("refuses a landing on another card, writes nothing, and keeps the cards in hand", () => {
-    const { design, interaction, releaseCarry, refusals } = carrying();
+    const { design, interaction, releaseMove, refusals } = carrying();
     const before = design.getState().design;
     // Onto `store`, which sits at 480 — inside the 24-unit margin of its extent.
     const gesture = held({ x: 480, y: 0 });
     interaction.getState().setGesture(gesture);
 
-    releaseCarry(gesture);
+    releaseMove(gesture);
 
     expect(design.getState().design).toBe(before);
     expect(interaction.getState().gesture).toBe(gesture);
@@ -93,9 +93,9 @@ describe("settling a carry", () => {
   });
 
   it("says the card is still in hand, and how to put it down", () => {
-    const { releaseCarry, refusals } = carrying();
+    const { releaseMove, refusals } = carrying();
 
-    releaseCarry(held({ x: 480, y: 0 }));
+    releaseMove(held({ x: 480, y: 0 }));
 
     expect(refusals).toEqual([
       "No room there — that would land on another card. The card is still in your hand. Click a clear spot, or press Esc.",
@@ -103,20 +103,20 @@ describe("settling a carry", () => {
   });
 
   it("lands the same cards on the next try, which is what outliving the release buys", () => {
-    const { design, interaction, releaseCarry } = carrying();
-    releaseCarry(held({ x: 480, y: 0 }));
-    releaseCarry(held({ x: 96, y: 48 }));
+    const { design, interaction, releaseMove } = carrying();
+    releaseMove(held({ x: 480, y: 0 }));
+    releaseMove(held({ x: 96, y: 48 }));
 
     expect(design.getState().design.layout?.api).toMatchObject({ x: 96, y: 48 });
     expect(interaction.getState().gesture).toEqual({ kind: "idle" });
   });
 
   it("ends a carry that never left its own cell without writing anything", () => {
-    const { design, interaction, releaseCarry } = carrying();
+    const { design, interaction, releaseMove } = carrying();
     const before = design.getState().design;
     interaction.getState().setGesture(held({ x: 0, y: 0 }));
 
-    releaseCarry(held({ x: 0, y: 0 }));
+    releaseMove(held({ x: 0, y: 0 }));
 
     expect(design.getState().design).toBe(before);
     expect(interaction.getState().gesture).toEqual({ kind: "idle" });

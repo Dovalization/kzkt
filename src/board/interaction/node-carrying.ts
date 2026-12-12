@@ -41,7 +41,7 @@ export const createNodeCarrying = ({
    * The travel is measured from the GRAB, and the anchor never walks forward: by
    * a world delta rather than snapping each card's centre to the cursor, so a
    * card grabbed by its corner keeps that grip. `carry-nodes.ts` has the
-   * formula, its price and the zero-delta trap; `releaseCarry` is where it lands.
+   * formula, its price and the zero-delta trap; `releaseMove` is where it lands.
    */
   const moveNodes = (gesture: MoveGesture, point: Point) => {
     const world = buildCurrentProjector().unproject(point);
@@ -65,7 +65,7 @@ export const createNodeCarrying = ({
    * A carry that never left its own cell lands nothing and simply ends, which is
    * what a plain click on a card is.
    */
-  const releaseCarry = (gesture: MoveGesture) => {
+  const releaseMove = (gesture: MoveGesture) => {
     const document = design.getState().design;
     const step = interaction.getState().snapStep;
     const landing = buildLandingPositions(gesture, gesture.travel, step);
@@ -88,5 +88,5 @@ export const createNodeCarrying = ({
     design.getState().dispatch({ op: "batch", label, commands: moves }, label);
   };
 
-  return { moveNodes: moveNodes, releaseCarry };
+  return { moveNodes: moveNodes, releaseMove: releaseMove };
 };
