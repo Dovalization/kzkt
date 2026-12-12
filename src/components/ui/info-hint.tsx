@@ -1,6 +1,6 @@
 "use client";
 
-import { type FocusEvent, useState } from "react";
+import { useRef, useState } from "react";
 
 import { Info } from "lucide-react";
 
@@ -23,16 +23,22 @@ interface InfoHintProps {
  * It renders nothing for a text of one sentence, so a caller never tests that first.
  *
  * Focus stays on the button when the popover opens, so Tab walks on from where it was and moving
- * focus away closes it.
+ * focus away closes it. Focus that arrives by a press does not open it on its own: the press does,
+ * and opening it twice would close it.
  */
 export function InfoHint({ subject, text, className }: InfoHintProps) {
   const [isOpen, setOpen] = useState(false);
+  const isPressedByPointer = useRef(false);
   if (splitFirstSentence(text).rest === "") return null;
 
-  const handleFocus = (event: FocusEvent<HTMLElement>) => {
-    if (event.currentTarget.matches(":focus-visible")) setOpen(true);
+  const handlePointerDown = () => {
+    isPressedByPointer.current = true;
+  };
+  const handleFocus = () => {
+    if (!isPressedByPointer.current) setOpen(true);
   };
   const handleBlur = () => {
+    isPressedByPointer.current = false;
     setOpen(false);
   };
 
@@ -42,6 +48,7 @@ export function InfoHint({ subject, text, className }: InfoHintProps) {
         openOnHover
         delay={300}
         closeDelay={100}
+        onPointerDown={handlePointerDown}
         onFocus={handleFocus}
         onBlur={handleBlur}
         render={
@@ -61,6 +68,7 @@ export function InfoHint({ subject, text, className }: InfoHintProps) {
       <PopoverContent
         side="top"
         align="start"
+        aria-label={subject}
         initialFocus={false}
         finalFocus={false}
         className="w-[min(32ch,90vw)] text-sm leading-snug text-popover-foreground"
