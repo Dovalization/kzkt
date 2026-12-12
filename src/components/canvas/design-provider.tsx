@@ -346,7 +346,10 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
     }
 
     if (home) {
+      // `stop` ends the subscription, not the writes already queued, and each of those reports when it settles.
+      const binder = { isBound: true };
       const handleSnapshot = (snapshot: LocalRepositorySnapshot) => {
+        if (!binder.isBound) return;
         setRepositoryAt(snapshot);
 
         /*
@@ -368,6 +371,7 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
       bindingHome.current = home;
       void running.ready.then(finishMove, finishMove);
       return () => {
+        binder.isBound = false;
         binding.current = null;
         running.stop();
         finishMove();
