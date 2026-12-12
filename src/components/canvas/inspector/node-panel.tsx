@@ -503,7 +503,8 @@ function FleetField({ node }: FleetFieldProps) {
               }}
             />
             <span className="text-sm text-muted-foreground-subtle">
-              The most it may ever run. Below the {node.replicas} it already has, the floor wins.
+              The most replicas the scaler may run. Set it below the current {node.replicas}, and
+              the {node.replicas} stay.
             </span>
           </label>
 
