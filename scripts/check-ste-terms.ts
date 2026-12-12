@@ -169,15 +169,20 @@ function parseArguments(argumentsList: readonly string[], options: Options): Opt
   return parseArguments(rest, { ...options, paths: [...options.paths, argument] });
 }
 
-function main(): number {
+export function main(argumentsList: readonly string[]): number {
   try {
-    const { glossaryPath, paths } = parseArguments(process.argv.slice(2), {
+    const { glossaryPath, paths } = parseArguments(argumentsList, {
       glossaryPath: "docs/reference/GLOSSARY.md",
       paths: [],
     });
     const filesToCheck = paths.length === 0 ? trackedFilesInDefaultScope() : paths;
 
     const forbiddenSynonyms = parseForbiddenSynonyms(readFileSync(glossaryPath, "utf8"));
+    if (forbiddenSynonyms.length === 0) {
+      throw new Error(
+        `${glossaryPath} has no words under "${forbiddenTableHeading.replace(/^#+ /, "")}". Check that the heading and the columns "Use" and "Do not use" still exist.`,
+      );
+    }
     const lines = filesToCheck.flatMap((file) =>
       checkSte(readFileSync(file, "utf8"), forbiddenSynonyms).map(
         (finding) => `${file}:${finding.line}: ${finding.rule}: ${finding.message}`,
@@ -192,5 +197,5 @@ function main(): number {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  process.exitCode = main();
+  process.exitCode = main(process.argv.slice(2));
 }

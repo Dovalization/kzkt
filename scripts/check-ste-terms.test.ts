@@ -1,9 +1,12 @@
-import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   checkSte,
   isInDefaultScope,
+  main,
   parseForbiddenSynonyms,
   plainEnglishFiles,
 } from "./check-ste-terms";
@@ -200,5 +203,39 @@ describe("the default scope", () => {
     ];
 
     expect(neighbours.filter(isInDefaultScope)).toEqual(neighbours);
+  });
+});
+
+describe("the exit code when the table of forbidden words is missing", () => {
+  const glossary = readFileSync("docs/reference/GLOSSARY.md", "utf8");
+
+  it("is 2 when the heading of the table is renamed, and the message names the file", () => {
+    const renamed = plant(glossary, "### Words to avoid in prose", "### Words to avoid");
+    const folder = mkdtempSync(join(tmpdir(), "kzkt-ste-"));
+    const glossaryPath = join(folder, "GLOSSARY.md");
+    writeFileSync(glossaryPath, renamed, "utf8");
+    const written: string[] = [];
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation((text) => {
+      written.push(String(text));
+      return true;
+    });
+
+    try {
+      expect(main(["--glossary", glossaryPath, "README.md"])).toBe(2);
+    } finally {
+      stderr.mockRestore();
+    }
+
+    expect(written.join("")).toContain(glossaryPath);
+    expect(written.join("")).toContain("Words to avoid in prose");
+  });
+
+  it("is not 2 for the glossary of this repository", () => {
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    try {
+      expect(main(["--glossary", "docs/reference/GLOSSARY.md", "README.md"])).not.toBe(2);
+    } finally {
+      stdout.mockRestore();
+    }
   });
 });
