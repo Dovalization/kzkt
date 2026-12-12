@@ -12,6 +12,7 @@ import {
 import { toWriteRequestClassIds } from "kzkt/simulation/workload";
 
 import { Button } from "@/components/ui/button";
+import { HelpText } from "@/components/ui/info-hint";
 import { BACKGROUND_TONE, BORDER_TONE, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { formatUtilisation } from "@/shared/lib/format";
 import { prefersReducedMotion } from "@/shared/lib/motion";
@@ -343,6 +344,12 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
     components.get(design.nodes.find((node) => node.id === nodeId)?.componentId ?? "")?.baseline
       .shedAbove;
 
+  const stormAssumption =
+    recovery === undefined
+      ? ""
+      : " The storm figure assumes clients that keep sending without waiting for an answer.";
+  const footnote = `Turning up user traffic only. A request class with an absolute rate — a nightly batch — holds still, here and on the slider.${stormAssumption}`;
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
@@ -399,12 +406,11 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
         ))}
       </div>
 
-      <p className="text-sm leading-relaxed text-muted-foreground-subtle">
-        Turning up user traffic only. A request class with an absolute rate — a nightly batch —
-        holds still, here and on the slider.
-        {recovery !== undefined &&
-          " The storm figure assumes clients that keep sending without waiting for an answer."}
-      </p>
+      <HelpText
+        subject="what the traffic figures cover"
+        text={footnote}
+        className="text-sm leading-relaxed text-muted-foreground-subtle"
+      />
     </div>
   );
 }

@@ -12,8 +12,10 @@ import { ChevronDown, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { sharePercent } from "@/shared/lib/format";
+import { splitFirstSentence } from "@/shared/lib/sentences";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { nodeLabel } from "../node-label";
@@ -71,6 +73,9 @@ interface HeadlineRpsFieldProps {
 }
 
 /** Why a rate has the mark, and what removes it. The header says the same on hover. */
+const SLIDER_NOTE =
+  "What the slider multiplies. Share-based request classes scale with it; fixed ones do not.";
+
 export const ASSUMED_RATE_NOTE =
   "The import chose this rate. A manifest states none. Type the rate of your system.";
 
@@ -262,6 +267,7 @@ function HeadlineRpsField({ workload, onCommit }: HeadlineRpsFieldProps) {
     <div className="flex flex-col gap-1">
       <span className="flex items-baseline gap-2 text-sm text-muted-foreground">
         <label htmlFor={fieldId}>Headline rps</label>
+        <InfoHint subject="Headline rps" text={SLIDER_NOTE} />
         {source && (
           <FigureSourceMenu
             figure="Headline rps"
@@ -286,7 +292,7 @@ function HeadlineRpsField({ workload, onCommit }: HeadlineRpsFieldProps) {
         <span className="text-sm text-muted-foreground-subtle">{ASSUMED_RATE_NOTE}</span>
       )}
       <span className="text-sm text-muted-foreground-subtle">
-        What the slider multiplies. Share-based request classes scale with it; fixed ones do not.
+        {splitFirstSentence(SLIDER_NOTE).first}
       </span>
     </div>
   );

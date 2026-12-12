@@ -1,4 +1,4 @@
-import { expect, waitFor } from "storybook/test";
+import { expect, screen, waitFor } from "storybook/test";
 
 import { HeadroomPanel, useHeadroom } from "@/components/canvas/headroom";
 import { useInteraction } from "@/components/canvas/interaction-provider";
@@ -59,6 +59,15 @@ export const Unasked: Story = {};
 export const Answered: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /what breaks first/i }));
+
+    // The note under the rows shows its first sentence; the button holds the rest.
+    await expect(await canvas.findByText(/^Turning up user traffic only\./)).toBeVisible();
+    await expect(canvas.queryByText(/holds still, here and on the slider/)).toBeNull();
+
+    await userEvent.click(
+      canvas.getByRole("button", { name: "More about what the traffic figures cover" }),
+    );
+    await expect(await screen.findByText(/holds still, here and on the slider/)).toBeVisible();
   },
 };
 
