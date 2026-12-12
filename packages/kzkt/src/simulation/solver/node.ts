@@ -102,7 +102,7 @@ export interface ResolvedCapacity {
    * Recorded because the decision is only visible here. Once the rate is
    * resolved the two cases are one number, and "this node's ceiling is slots"
    * is a different claim from "this node is busy" — the face spends it to show
-   * occupancy where a rate-bound component shows a latency.
+   * the in-flight count where a rate-bound component shows a latency.
    */
   ceilingFromConcurrency: boolean;
 }
@@ -590,7 +590,7 @@ export const writeCostMultiplier = (
  * in one number. What a caller offered is unchanged — `offeredRps` stays the
  * real rate, because that is what the face reports.
  *
- * **The number that comes out is the PRIMARY's occupancy, exactly**, which is
+ * **The number that comes out is the PRIMARY's in-flight count, exactly**, which is
  * worth stating because it does not look like it. Charging every write against
  * an inflated fleet pool reads as a device that produces the right capacity
  * through a ratio describing no actual machine, and it is not one:

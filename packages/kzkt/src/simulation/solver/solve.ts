@@ -68,7 +68,7 @@ export function solve(
   const designIndex = withScaleFloors(declaredIndex, flow.scaleFloors);
 
   // Latency has to resolve across the whole graph before any node's status can
-  // be decided, because a caller's occupancy depends on how long the services
+  // be decided, because a caller's in-flight count depends on how long the services
   // it calls keep it waiting — `propagate` already did that, per round, so this
   // reads the settled answer rather than recomputing it.
   const settledNodes = new Map<string, SettledNode>(

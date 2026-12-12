@@ -18,7 +18,7 @@ import type { SolveResult } from "kzkt/simulation/output";
  * The obvious reading of "what breaks if this dies" is "what else goes red",
  * and the model says otherwise: a hard-down dependency fails *fast*. Its
  * latency collapses to its own service time, so callers are not blocked, their
- * occupancy does not rise, and `status` — which is driven by utilisation and
+ * in-flight count does not rise, and `status` — which is driven by utilisation and
  * in-flight work — does not move at all. What moves is `errorRate`, from
  * essentially zero to essentially one.
  *

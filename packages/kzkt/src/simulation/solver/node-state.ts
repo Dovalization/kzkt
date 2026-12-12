@@ -492,11 +492,11 @@ export const toNodeState = (
   // Offered was wrong: a request shed at admission is refused, not held, so it
   // never occupies a worker for the downstream service's full wait. Counting it did — at 8×
   // on the milestone chain the store was offered 48,000 and served 12,000, so
-  // occupancy read four times what the node was actually holding, and the
+  // the in-flight count read four times what the node was actually holding, and the
   // concurrency ratio that drives `queueing` inherited the same factor.
   //
   // And the p99 was wrong: L = λW is a statement about the mean, and feeding
-  // it the walked p99 overstated occupancy by the width of the tail — ~4.6×
+  // it the walked p99 overstated the in-flight count by the width of the tail — ~4.6×
   // under the model's own assumptions — so `queueing` fired while most
   // workers were demonstrably idle. The mean comes from the same fit
   // everything else uses: the two walked tracks through `toMean`.

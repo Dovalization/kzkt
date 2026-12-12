@@ -193,8 +193,8 @@ export interface NodeState {
    *
    * Both numbers were already computed to decide `backlog` and `status` and
    * then dropped, so this exposes them rather than deriving anything new.
-   * `backlog` is the OVERFLOW — `inFlight − limit` — where this is the
-   * occupancy itself; a component at 72% has occupancy and no overflow at all.
+   * `backlog` is the OVERFLOW — `inFlight.count − inFlight.limit` — where this is the
+   * in-flight count itself; a component at 72% has work in flight and no overflow at all.
    */
   inFlight?: { count: number; limit: number };
   latencyP99Ms: number;
