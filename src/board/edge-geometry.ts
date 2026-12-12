@@ -199,8 +199,8 @@ export const getPointAlongPath = (path: readonly Point[], fraction: number): Poi
 
   if (!from || !to) return path[path.length - 1] ?? { x: 0, y: 0 };
 
-  const span = after - before;
-  const t = span > 0 ? (target - before) / span : 0;
+  const segmentLength = after - before;
+  const t = segmentLength > 0 ? (target - before) / segmentLength : 0;
 
   return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
 };
@@ -212,9 +212,9 @@ export const getTangentAlong = (path: readonly Point[], fraction: number): Point
   const behind = getPointAlongPath(path, Math.max(0, fraction - 0.01));
   const dx = ahead.x - behind.x;
   const dy = ahead.y - behind.y;
-  const span = Math.hypot(dx, dy) || 1;
+  const length = Math.hypot(dx, dy) || 1;
 
-  return at === ahead ? { x: 1, y: 0 } : { x: dx / span, y: dy / span };
+  return at === ahead ? { x: 1, y: 0 } : { x: dx / length, y: dy / length };
 };
 
 /**
