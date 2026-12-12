@@ -286,7 +286,7 @@ function SeverityOrFix({ finding, rule }: { finding: Finding; rule: Rule | undef
         trigger={
           <button
             type="button"
-            aria-label={`Fix ${finding.title.toLowerCase()}`}
+            aria-label={`Preview fix for ${finding.title.toLowerCase()}`}
             className="focus-ring absolute inset-0 inline-flex items-center justify-center rounded-sm text-foreground opacity-0 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100"
           >
             <Wrench aria-hidden viewBox="2.17 1.08 20.75 20.75" className="size-3.5" />

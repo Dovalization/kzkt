@@ -39,7 +39,7 @@ test.describe("a visitor with a warning", () => {
 
   const openFixPreview = async (page: Page): Promise<void> => {
     await page
-      .getByRole("button", { name: /^Fix retries with no timeout/i })
+      .getByRole("button", { name: /^Preview fix for retries with no timeout/i })
       .first()
       .click({
         force: true,
