@@ -18,12 +18,14 @@ const WORKLOAD: WorkloadInput = {
   ],
 };
 
-const systemWith = (bySegment: SolveResult["system"]["bySegment"]): SolveResult["system"] => ({
+const systemWith = (
+  byRequestClass: SolveResult["system"]["byRequestClass"],
+): SolveResult["system"] => ({
   totalRps: 1000,
   p50: 0,
   p95: 0,
   p99: 0,
-  bySegment: bySegment,
+  byRequestClass: byRequestClass,
   errorRate: 0,
   availability: 1,
   costUnits: 0,
@@ -44,6 +46,6 @@ describe("requestClassLatencies", () => {
     // A segment whose source names no node enters nowhere, so it has no pair.
     const latencies = requestClassLatencies(systemWith({ status: { p50: 5, p99: 20 } }), WORKLOAD);
 
-    expect(latencies.map((row) => row.segmentId)).toEqual(["status"]);
+    expect(latencies.map((row) => row.requestClassId)).toEqual(["status"]);
   });
 });

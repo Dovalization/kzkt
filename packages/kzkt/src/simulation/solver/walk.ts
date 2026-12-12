@@ -66,7 +66,7 @@ import type { ErrorBreakdown, LatencySplit } from "kzkt/simulation/output";
  * segment's, taken in `solve.ts` — because the board has one line, not
  * because the walk is segment-blind.
  *
- * Memoized on `(nodeId, segmentId)`, but only when the walk did not hit its own
+ * Memoized on `(nodeId, requestClassId)`, but only when the walk did not hit its own
  * cycle guard — caching a truncated result would make a cyclic design's answer
  * depend on which path reached a node first, rather than being the same
  * regardless of path.
@@ -227,10 +227,10 @@ interface EdgeWait {
 function walkDownstream(
   round: IterationWalk,
   nodeId: string,
-  segmentId: string,
+  requestClassId: string,
   seen: ReadonlySet<string>,
 ): Downstream {
-  const memoKey = `${nodeId} ${segmentId}`;
+  const memoKey = `${nodeId} ${requestClassId}`;
   const cached = round.downstream.get(memoKey);
   if (cached) return cached;
 
@@ -244,7 +244,7 @@ function walkDownstream(
   // often the same call failed.
   const children = (designIndex.awaitedEdges.get(nodeId) ?? []).map((edge) => {
     const result = withStepWait(
-      walkNode(round, edge.to.nodeId, segmentId, seen),
+      walkNode(round, edge.to.nodeId, requestClassId, seen),
       getStepWaitMs(round, edge),
     );
     return {
@@ -258,15 +258,15 @@ function walkDownstream(
       // going down the edge.
       reach: getEdgeReach(
         edge,
-        segmentId,
+        requestClassId,
         entry?.component,
         entry?.resolved,
-        designIndex.writeSegmentIds.has(segmentId),
+        designIndex.writeSegmentIds.has(requestClassId),
       ),
       result,
       edgeFailure: getEdgeErrorRate(
         edge,
-        segmentId,
+        requestClassId,
         { p50Ms: result.latencyP50Ms, p99Ms: result.latencyMs },
         result.failureRate,
       ),
@@ -302,11 +302,11 @@ function walkDownstream(
       reach,
       waitMs: getEdgeWaitMsByQuantile(
         edge,
-        segmentId,
+        requestClassId,
         {
           target: { p50Ms: result.latencyP50Ms, p99Ms: result.latencyMs },
           failureRate: edgeFailure,
-          parallelCalls: getRequestClassValueOr<number>(edge.fanout, segmentId, 1),
+          parallelCalls: getRequestClassValueOr<number>(edge.fanout, requestClassId, 1),
         },
         designIndex.retriedWaits,
       ),
@@ -350,10 +350,11 @@ function walkDownstream(
 const getServiceTimeMs = (
   designIndex: DesignIndex,
   entry: DesignIndexEntry | undefined,
-  segmentId: string,
+  requestClassId: string,
 ): ServiceTimeMs | undefined =>
-  (designIndex.writeSegmentIds.has(segmentId) ? entry?.resolved.writeServiceTimeMs : undefined) ??
-  entry?.resolved.serviceTimeMs;
+  (designIndex.writeSegmentIds.has(requestClassId)
+    ? entry?.resolved.writeServiceTimeMs
+    : undefined) ?? entry?.resolved.serviceTimeMs;
 
 export interface HoldingTime {
   holdingTimeMeanMs: number;
@@ -388,16 +389,16 @@ const listRequestClassHolds = (
   const servedHere = [...getRatesAt(nodeId, iteration.served)].filter(([, rate]) => rate > 0);
   const servedTotal = servedHere.reduce((sum, [, rate]) => sum + rate, 0);
 
-  return servedHere.map(([segmentId, rate]) => {
-    const serviceTime = getServiceTimeMs(designIndex, terms.entry, segmentId);
+  return servedHere.map(([requestClassId, rate]) => {
+    const serviceTime = getServiceTimeMs(designIndex, terms.entry, requestClassId);
     const { callWaitP99Ms, callWaitP50Ms, slowest } = walkDownstream(
       iteration,
       nodeId,
-      segmentId,
+      requestClassId,
       seen,
     );
     const refusedShare =
-      slowest && getEdgeAttempts(slowest.edge, segmentId) <= 1
+      slowest && getEdgeAttempts(slowest.edge, requestClassId) <= 1
         ? getNodeIterationTerms(iteration, slowest.edge.to.nodeId).shedRate
         : 0;
     const serviceP50Ms = serviceTime?.p50 ?? 0;
@@ -676,12 +677,12 @@ const getLatencyWithPoolWait = (
 export function walkNode(
   round: IterationWalk,
   nodeId: string,
-  segmentId: string,
+  requestClassId: string,
   visiting: ReadonlySet<string>,
 ): WalkResult {
   const { designIndex, memo } = round;
 
-  const memoKey = `${nodeId} ${segmentId}`;
+  const memoKey = `${nodeId} ${requestClassId}`;
   const cached = memo.get(memoKey);
   if (cached) return cached;
 
@@ -698,7 +699,7 @@ export function walkNode(
    * The extra work a write does is charged to CAPACITY separately, through
    * `writeServiceRatio` in `chargedLoad`.
    */
-  const serviceTime = getServiceTimeMs(designIndex, entry, segmentId);
+  const serviceTime = getServiceTimeMs(designIndex, entry, requestClassId);
   const serviceP99 = serviceTime?.p99 ?? 0;
   const serviceP50 = serviceTime?.p50 ?? 0;
   const poolWait = getNodePoolWaitMeanMs(round, nodeId, terms);
@@ -714,7 +715,7 @@ export function walkNode(
     // but the wait beyond this node is no longer invented as zero. It is what
     // the last round found, which is the same relationship `advanceIteration` has
     // to load: this round's answer is a function of the last one's.
-    const seed = round.previous?.get(nodeId)?.get(segmentId);
+    const seed = round.previous?.get(nodeId)?.get(requestClassId);
     const callWaitP99Ms = seed?.callWaitP99Ms ?? 0;
     const callWaitP50Ms = seed?.callWaitP50Ms ?? 0;
     const inheritedRate = seed?.inheritedErrorRate ?? 0;
@@ -749,7 +750,7 @@ export function walkNode(
   const { children, callWaitP99Ms, callWaitP50Ms, enteredCycle } = walkDownstream(
     round,
     nodeId,
-    segmentId,
+    requestClassId,
     seen,
   );
   const latency = getLatencyWithPoolWait(
@@ -775,13 +776,13 @@ export function walkNode(
         getBreakerOpenShare(edge),
         getResidualErrorRate(
           edgeFailure,
-          getEdgeAttempts(edge, segmentId),
-          getEdgeRetryBudgetShare(edge, segmentId),
+          getEdgeAttempts(edge, requestClassId),
+          getEdgeRetryBudgetShare(edge, requestClassId),
         ),
       ),
       edge.fallback,
     );
-    const fanout = getRequestClassValueOr<number>(edge.fanout, segmentId, 1);
+    const fanout = getRequestClassValueOr<number>(edge.fanout, requestClassId, 1);
     // Weighted by reach — law of total probability, since only the requests
     // that made the call can inherit its failure. This is the line that stops
     // a dead store failing the 85% of reads its cache never sent there.

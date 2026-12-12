@@ -20,7 +20,7 @@ const system = (overrides: Partial<SolveResult["system"]> = {}): SolveResult["sy
   p50: 20,
   p95: 90,
   p99: 150,
-  bySegment: {},
+  byRequestClass: {},
   // Fractions, as the solver reports them — 0.4%.
   errorRate: 0.004,
   availability: 0.996,
@@ -266,7 +266,7 @@ describe("a design that carries none of its traffic", () => {
     p50: 0,
     p95: 0,
     p99: 0,
-    bySegment: {},
+    byRequestClass: {},
     errorRate: 0,
     availability: 1,
     costUnits: 0,

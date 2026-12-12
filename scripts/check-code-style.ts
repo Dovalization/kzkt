@@ -1130,7 +1130,7 @@ function transposablePrimitive(node: ts.TypeNode | undefined): string | undefine
  * Written against the thing rather than a proxy for it, which is what decides
  * every part of the predicate. It counts parameters SHARING ONE TYPE, not
  * primitives: a `string` beside a `number` cannot be swapped silently, so
- * `edgeContribution(edge, segmentId, rate, component, resolved, isWrite)` —
+ * `edgeContribution(edge, requestClassId, rate, component, resolved, isWrite)` —
  * two strings and a number — is a long list rather than an ambiguous one, and
  * the compiler is doing its job. It counts them anywhere in the list rather
  * than adjacent, because a caller writes the whole list at once and nothing

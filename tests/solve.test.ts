@@ -314,8 +314,8 @@ describe("saturation", () => {
     if (!db) throw new Error("db should be in the result");
 
     expect(db.throughputRps).toBeLessThan(db.offeredRps);
-    expect(db.bySegment?.bulk?.throughputRps ?? 0).toBeCloseTo(
-      (db.bySegment?.thin?.throughputRps ?? 0) * 3,
+    expect(db.byRequestClass?.bulk?.throughputRps ?? 0).toBeCloseTo(
+      (db.byRequestClass?.thin?.throughputRps ?? 0) * 3,
       6,
     );
   });
@@ -817,8 +817,8 @@ describe("a cache on the read path", () => {
     // Every write reaches the store; 15% of reads do. So of 2000 rps offered
     // at the cache, the store sees 1000 + 150 rather than 15% of everything.
     expect(result.nodes.db?.offeredRps ?? 0).toBeCloseTo(1150, 0);
-    expect(result.nodes.db?.bySegment?.write?.offeredRps ?? 0).toBeCloseTo(1000, 0);
-    expect(result.nodes.db?.bySegment?.read?.offeredRps ?? 0).toBeCloseTo(150, 0);
+    expect(result.nodes.db?.byRequestClass?.write?.offeredRps ?? 0).toBeCloseTo(1000, 0);
+    expect(result.nodes.db?.byRequestClass?.read?.offeredRps ?? 0).toBeCloseTo(150, 0);
   });
 
   it("still absorbs a segment that declares no kind", () => {
@@ -890,7 +890,7 @@ describe("reads and partitions", () => {
 describe("the pair of each request type", () => {
   /*
    * A28. The headline takes each quantile's maximum over the types on its own,
-   * so its p50 and its p99 can belong to two different types. `bySegment` is
+   * so its p50 and its p99 can belong to two different types. `byRequestClass` is
    * each type's own pair, which a header that names the type has to show.
    */
   const readsAndWrites: WorkloadInput = {
@@ -921,7 +921,7 @@ describe("the pair of each request type", () => {
   );
 
   it("gives each type its own pair", () => {
-    const { reads, writes } = result.system.bySegment;
+    const { reads, writes } = result.system.byRequestClass;
 
     // A write passes the cache, so even its median pays the store. Most reads
     // never leave the cache.
@@ -929,7 +929,7 @@ describe("the pair of each request type", () => {
   });
 
   it("keeps the headline as the maximum over the types, when each type enters at one node", () => {
-    const pairs = Object.values(result.system.bySegment);
+    const pairs = Object.values(result.system.byRequestClass);
 
     expect(Math.max(...pairs.map((pair) => pair.p99))).toBe(result.system.p99);
     expect(Math.max(...pairs.map((pair) => pair.p50))).toBe(result.system.p50);
@@ -987,7 +987,7 @@ describe("the median of a node", () => {
       { design: cached, workload: readsAndWrites, registryVersion: "test", trafficFactor: 1 },
       components,
     );
-    const pairs = Object.values(result.system.bySegment);
+    const pairs = Object.values(result.system.byRequestClass);
     const slowest = pairs.reduce((worst, pair) => (pair.p99 > worst.p99 ? pair : worst));
 
     expect(result.nodes["cache"]?.latencyP99Ms).toBe(slowest.p99);
@@ -2766,7 +2766,7 @@ describe("traffic the design cannot carry", () => {
       },
     };
     const finding = solve(withGhost, components).findings.find(
-      (each) => each.ruleId === "solve.segment-source-missing",
+      (each) => each.ruleId === "solve.request-class-source-missing",
     );
 
     expect(finding?.message).toContain("ghost");

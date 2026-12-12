@@ -10,7 +10,7 @@ import type { SolveResult } from "kzkt/simulation/output";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
 export interface RequestClassLatency {
-  segmentId: string;
+  requestClassId: string;
   label: string;
   p50: number;
   p99: number;
@@ -28,8 +28,8 @@ export const requestClassLatencies = (
 ): RequestClassLatency[] =>
   workload.requestClasses
     .flatMap((segment) => {
-      const pair = system.bySegment[segment.id];
-      return pair ? [{ segmentId: segment.id, label: segment.label, ...pair }] : [];
+      const pair = system.byRequestClass[segment.id];
+      return pair ? [{ requestClassId: segment.id, label: segment.label, ...pair }] : [];
     })
     .sort((left, right) => right.p99 - left.p99);
 
@@ -44,7 +44,7 @@ export function RequestClassLatencies() {
   const { design, workload } = useSolveInput();
   const rows = carriesItsTraffic(design, workload)
     ? requestClassLatencies(solution.system, workload).map((row) => ({
-        segmentId: row.segmentId,
+        requestClassId: row.requestClassId,
         label: row.label,
         figures: `p50 ${formatLatency(row.p50)} · p99 ${formatLatency(row.p99)}`,
       }))
@@ -56,7 +56,7 @@ export function RequestClassLatencies() {
     <div className="flex flex-col gap-1.5">
       <span className="text-sm text-muted-foreground">Latency by request class</span>
       {rows.map((row) => (
-        <div key={row.segmentId} className="flex items-baseline justify-between gap-2 text-sm">
+        <div key={row.requestClassId} className="flex items-baseline justify-between gap-2 text-sm">
           <span className="min-w-0 truncate text-foreground">{row.label}</span>
           <span className="shrink-0 font-mono text-muted-foreground">{row.figures}</span>
         </div>

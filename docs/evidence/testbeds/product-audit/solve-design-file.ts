@@ -41,7 +41,7 @@ design.edges
   .filter((edge) => sources.has(edge.from.nodeId))
   .forEach((edge) => {
     const state = solution.edges[edge.id];
-    Object.entries(state?.bySegment ?? {}).forEach(([segmentId, reading]) => {
+    Object.entries(state?.byRequestClass ?? {}).forEach(([segmentId, reading]) => {
       if (!reading.waitMs || reading.baseRps === 0) return;
       const label =
         workload.requestClasses.find((segment) => segment.id === segmentId)?.label ?? segmentId;

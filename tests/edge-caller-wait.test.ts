@@ -207,7 +207,7 @@ describe("callerWaitMs", () => {
 });
 
 /**
- * The per-segment timeout rate on `EdgeState.bySegment`.
+ * The per-segment timeout rate on `EdgeState.byRequestClass`.
  *
  * Published so an edge can say which HALF of its traffic is losing requests —
  * the asymmetry `forwardedFraction` and `cache.on-write-path` are both built
@@ -230,10 +230,10 @@ describe("per-segment timeout rate", () => {
 
   it("re-weights to the edge's headline rate", () => {
     const state = solve(at(timingOut, 10), components).edges["api-db"];
-    if (!state?.bySegment) throw new Error("expected a per-segment breakdown");
+    if (!state?.byRequestClass) throw new Error("expected a per-segment breakdown");
 
     const weighted =
-      Object.values(state.bySegment).reduce(
+      Object.values(state.byRequestClass).reduce(
         (sum, each) => sum + each.timeoutRate * each.attemptedRps,
         0,
       ) / state.attemptedRps;
@@ -243,7 +243,7 @@ describe("per-segment timeout rate", () => {
 
   it("is a real rate once a timeout is tight enough to bite", () => {
     const state = solve(at(timingOut, 10), components).edges["api-db"];
-    const only = Object.values(state?.bySegment ?? {})[0];
+    const only = Object.values(state?.byRequestClass ?? {})[0];
 
     expect(only?.timeoutRate).toBeGreaterThan(0);
   });
@@ -253,14 +253,14 @@ describe("per-segment timeout rate", () => {
     // rather than a missing value — invariant 6.
     const state = solve(at(branching(), 6), components).edges["api-slow"];
 
-    Object.values(state?.bySegment ?? {}).forEach((each) => {
+    Object.values(state?.byRequestClass ?? {}).forEach((each) => {
       expect(each.timeoutRate).toBe(0);
     });
   });
 });
 
 /**
- * The per-segment wait and critical-path flag on `EdgeState.bySegment`.
+ * The per-segment wait and critical-path flag on `EdgeState.byRequestClass`.
  *
  * Computed by `edgeSegmentLoads` since the walk gained two tracks, then
  * discarded at `worstWaitAt`'s collapse because nothing could read them. A
@@ -308,8 +308,8 @@ describe("per-segment wait", () => {
 
   it("says what each segment waits, where the headline says one thing", () => {
     const state = solved();
-    const read = state?.bySegment?.read;
-    const write = state?.bySegment?.write;
+    const read = state?.byRequestClass?.read;
+    const write = state?.byRequestClass?.write;
 
     // The store answers in 18ms — its own p99, with no congestion on top,
     // because a 36-way store at this load does not queue — so the 8ms timeout
@@ -321,7 +321,7 @@ describe("per-segment wait", () => {
 
   it("keeps the headline as the worst segment's, not an average of them", () => {
     const state = solved();
-    const perSegment = Object.values(state?.bySegment ?? {}).flatMap((each) =>
+    const perSegment = Object.values(state?.byRequestClass ?? {}).flatMap((each) =>
       each.waitMs ? [each.waitMs.p99] : [],
     );
 
@@ -342,7 +342,7 @@ describe("per-segment wait", () => {
     const state = solve(at(fireAndForget, 1), components).edges["api-q"];
 
     expect(state?.callerWaitMs).toBeUndefined();
-    Object.values(state?.bySegment ?? {}).forEach((each) => {
+    Object.values(state?.byRequestClass ?? {}).forEach((each) => {
       expect(each.waitMs).toBeUndefined();
       expect(each.setsCallerWait).toBeUndefined();
     });
@@ -372,8 +372,8 @@ describe("per-segment wait", () => {
       components,
     );
 
-    const slow = solution.edges["api-slow"]?.bySegment;
-    const fast = solution.edges["api-fast"]?.bySegment;
+    const slow = solution.edges["api-slow"]?.byRequestClass;
+    const fast = solution.edges["api-fast"]?.byRequestClass;
 
     // Reads: the store is slower and sets the wait.
     expect(slow?.read?.setsCallerWait?.p99).toBe(true);

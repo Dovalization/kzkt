@@ -109,7 +109,7 @@ export function WorkloadPanel() {
   // Only meaningful once the shape stops being simple — see `useAdvanced` below.
   const [userWantsAdvanced, setUserWantsAdvanced] = useState(false);
   // Which new class copied its edge settings from which, said under its row until the next add.
-  const [copiedFrom, setCopiedFrom] = useState<{ segmentId: string; label: string }>();
+  const [copiedFrom, setCopiedFrom] = useState<{ requestClassId: string; label: string }>();
 
   const sourceOptions = nodes.map((node) => ({
     id: node.id,
@@ -166,7 +166,7 @@ export function WorkloadPanel() {
     commit(withSegmentAdded(workload, { id, label: "New request class", entryNodeId: source }));
 
     const first = workload.requestClasses[0];
-    if (first) setCopiedFrom({ segmentId: id, label: first.label });
+    if (first) setCopiedFrom({ requestClassId: id, label: first.label });
   };
 
   return (
@@ -184,7 +184,7 @@ export function WorkloadPanel() {
                 onChange={setSegmentAt}
                 onRemove={removeSegmentAt}
               />
-              {copiedFrom?.segmentId === requestClass.id && (
+              {copiedFrom?.requestClassId === requestClass.id && (
                 <p className="text-sm text-muted-foreground">
                   Its edge settings start as a copy of {copiedFrom.label}.
                 </p>

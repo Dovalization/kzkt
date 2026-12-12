@@ -110,7 +110,7 @@ export interface SolveResult {
      * the pair of ONE type, which is what a header that names the type has to
      * show (A28). No number above moves.
      */
-    bySegment: Record<string, { p50: number; p99: number }>;
+    byRequestClass: Record<string, { p50: number; p99: number }>;
     errorRate: number;
     availability: number;
     /**
@@ -180,7 +180,7 @@ export interface NodeState {
    * "at 320%, of which 78% is analytics reads" is a finding that points at a
    * fix. A scalar can never produce it.
    */
-  bySegment?: Record<string, { offeredRps: number; throughputRps: number; errorRate: number }>;
+  byRequestClass?: Record<string, { offeredRps: number; throughputRps: number; errorRate: number }>;
   utilisation: number; // >1 means saturated
   backlog: number;
   /**
@@ -355,7 +355,7 @@ export interface Derivation {
   terms: { label: string; value: number; unit?: Unit; fromEdge?: string }[];
   result: number;
   /** Upstream edges contributing load, largest first. Clickable in the UI. */
-  contributors?: { edgeId: string; segmentId?: string; rps: number; sharePct: number }[];
+  contributors?: { edgeId: string; requestClassId?: string; rps: number; sharePct: number }[];
 }
 
 export interface EdgeState {
@@ -380,7 +380,7 @@ export interface EdgeState {
    * line. They were computed per segment and discarded at the collapse for
    * three phases, which is the same shape as a bound nothing enforces.
    */
-  bySegment?: Record<
+  byRequestClass?: Record<
     string,
     {
       attemptedRps: number;

@@ -63,8 +63,8 @@ export function solve(
   );
   const entries = getEntryRates(input, declaredIndex);
   const unreached = findUnreachedRequestClassIds(input, declaredIndex);
-  const segmentIds = toSegmentIds(input);
-  const flow = propagate(declaredIndex, entries, segmentIds, from);
+  const requestClassIds = toSegmentIds(input);
+  const flow = propagate(declaredIndex, entries, requestClassIds, from);
   const designIndex = withScaleFloors(declaredIndex, flow.scaleFloors);
 
   // Latency has to resolve across the whole graph before any node's status can
@@ -131,24 +131,26 @@ export function solve(
    */
   const findSlowestRequestClassId = (nodeId: string): string | undefined =>
     [...(latencyByNodeSegment.get(nodeId)?.entries() ?? [])].reduce<
-      { segmentId: string; latencyMs: number } | undefined
+      { requestClassId: string; latencyMs: number } | undefined
     >(
-      (slowest, [segmentId, latencyMs]) =>
-        slowest && slowest.latencyMs >= latencyMs ? slowest : { segmentId, latencyMs },
+      (slowest, [requestClassId, latencyMs]) =>
+        slowest && slowest.latencyMs >= latencyMs ? slowest : { requestClassId, latencyMs },
       undefined,
-    )?.segmentId;
+    )?.requestClassId;
 
   const getLatencySplit = (nodeId: string): LatencySplit | undefined => {
-    const segmentId = findSlowestRequestClassId(nodeId);
-    return segmentId === undefined
+    const requestClassId = findSlowestRequestClassId(nodeId);
+    return requestClassId === undefined
       ? undefined
-      : latencySplitByNodeSegment.get(nodeId)?.get(segmentId);
+      : latencySplitByNodeSegment.get(nodeId)?.get(requestClassId);
   };
 
   /** The median of the same segment, so that the pair of a node is the pair of one request type. */
   const getLatencyP50Ms = (nodeId: string): number => {
-    const segmentId = findSlowestRequestClassId(nodeId);
-    return segmentId === undefined ? 0 : (latencyP50ByNodeSegment.get(nodeId)?.get(segmentId) ?? 0);
+    const requestClassId = findSlowestRequestClassId(nodeId);
+    return requestClassId === undefined
+      ? 0
+      : (latencyP50ByNodeSegment.get(nodeId)?.get(requestClassId) ?? 0);
   };
 
   const edges = buildEdgeStates(input.design.edges, designIndex, flow);
@@ -204,7 +206,7 @@ export function solve(
       latencyP50ByNodeSegment,
       flow.failureByNodeSegment,
     ),
-    findings: solveFindings({ flow, unreachedSegmentIds: unreached, boundedValues }),
+    findings: solveFindings({ flow, unreachedRequestClassIds: unreached, boundedValues }),
   };
 }
 
@@ -229,7 +231,7 @@ const keepArrivingClasses = <T>(
     [...byNodeSegment].map(([nodeId, walked]) => {
       const arriving = getRatesAt(nodeId, offered);
       const reaching = new Map(
-        [...walked].filter(([segmentId]) => (arriving.get(segmentId) ?? 0) > 0),
+        [...walked].filter(([requestClassId]) => (arriving.get(requestClassId) ?? 0) > 0),
       );
       return [nodeId, reaching.size > 0 ? reaching : new Map(walked)];
     }),
@@ -272,8 +274,8 @@ const getWorstLatencyP95Ms = (
 
   return Math.max(
     0,
-    ...[...new Set([...p99BySegment.keys(), ...p50BySegment.keys()])].map((segmentId) =>
-      interpolateP95(p50BySegment.get(segmentId) ?? 0, p99BySegment.get(segmentId) ?? 0),
+    ...[...new Set([...p99BySegment.keys(), ...p50BySegment.keys()])].map((requestClassId) =>
+      interpolateP95(p50BySegment.get(requestClassId) ?? 0, p99BySegment.get(requestClassId) ?? 0),
     ),
   );
 };
@@ -324,23 +326,27 @@ const buildSystemMetrics = (
 
   // Each type's own pair, where it enters, so a surface that names one type
   // shows one path rather than one type's tail beside another's median.
-  const bySegment = Object.fromEntries(
-    [...new Set([...entries.values()].flatMap((rates) => [...rates.keys()]))].map((segmentId) => {
-      const entersAt = entryIds.filter((nodeId) => entries.get(nodeId)?.has(segmentId) ?? false);
-      const getHighestEntryRps = (byNodeSegment: ReadonlyMap<string, SegmentRates>): number =>
-        Math.max(
-          0,
-          ...entersAt.map((nodeId) => getRatesAt(nodeId, byNodeSegment).get(segmentId) ?? 0),
+  const byRequestClass = Object.fromEntries(
+    [...new Set([...entries.values()].flatMap((rates) => [...rates.keys()]))].map(
+      (requestClassId) => {
+        const entersAt = entryIds.filter(
+          (nodeId) => entries.get(nodeId)?.has(requestClassId) ?? false,
         );
+        const getHighestEntryRps = (byNodeSegment: ReadonlyMap<string, SegmentRates>): number =>
+          Math.max(
+            0,
+            ...entersAt.map((nodeId) => getRatesAt(nodeId, byNodeSegment).get(requestClassId) ?? 0),
+          );
 
-      return [
-        segmentId,
-        {
-          p50: getHighestEntryRps(latencyP50ByNodeSegment),
-          p99: getHighestEntryRps(latencyByNodeSegment),
-        },
-      ];
-    }),
+        return [
+          requestClassId,
+          {
+            p50: getHighestEntryRps(latencyP50ByNodeSegment),
+            p99: getHighestEntryRps(latencyByNodeSegment),
+          },
+        ];
+      },
+    ),
   );
 
   // The chance a request that ENTERED the system ultimately failed — the
@@ -357,8 +363,8 @@ const buildSystemMetrics = (
     (sum, [nodeId, rates]) =>
       sum +
       [...rates].reduce(
-        (nodeSum, [segmentId, rps]) =>
-          nodeSum + rps * (getRatesAt(nodeId, failureByNodeSegment).get(segmentId) ?? 0),
+        (nodeSum, [requestClassId, rps]) =>
+          nodeSum + rps * (getRatesAt(nodeId, failureByNodeSegment).get(requestClassId) ?? 0),
         0,
       ),
     0,
@@ -379,7 +385,7 @@ const buildSystemMetrics = (
     p50,
     p95,
     p99,
-    bySegment,
+    byRequestClass,
     errorRate,
     availability: 1 - errorRate,
     costUnits,
@@ -410,7 +416,7 @@ const buildSystemMetrics = (
 interface SolveFacts {
   flow: Flow;
   /** Segments whose `source` names no node in this design — see `getEntryRates`. */
-  unreachedSegmentIds: readonly string[];
+  unreachedRequestClassIds: readonly string[];
   /** Values the solve read differently from the design — see `boundSolveInput`. */
   boundedValues: readonly BoundedValue[];
 }
@@ -518,17 +524,17 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     subjects: listDivergentSubjects,
   },
   {
-    ruleId: "solve.segment-source-missing",
+    ruleId: "solve.request-class-source-missing",
     severity: "error",
     title: "Traffic that enters nowhere",
-    message: ({ unreachedSegmentIds }) =>
-      `${unreachedSegmentIds.length === 1 ? "A request class enters" : `${String(unreachedSegmentIds.length)} request classes enter`} at a node this design does not have, so ${unreachedSegmentIds.length === 1 ? "it adds" : "they add"} no load: ${unreachedSegmentIds.join(", ")}.`,
+    message: ({ unreachedRequestClassIds }) =>
+      `${unreachedRequestClassIds.length === 1 ? "A request class enters" : `${String(unreachedRequestClassIds.length)} request classes enter`} at a node this design does not have, so ${unreachedRequestClassIds.length === 1 ? "it adds" : "they add"} no load: ${unreachedRequestClassIds.join(", ")}.`,
     explain: [
       'A request class enters at the node its "Enters at" names. That node is not in this design, so the class adds no load.',
       "Every headline figure then describes only the traffic that did enter, which is less than the workload declares. Removing a node does not move the traffic that entered at it.",
       "In the traffic panel, point the request class at a node that exists, or remove it.",
     ].join("\n"),
-    when: ({ unreachedSegmentIds }) => unreachedSegmentIds.length > 0,
+    when: ({ unreachedRequestClassIds }) => unreachedRequestClassIds.length > 0,
     subjects: () => [],
   },
   {

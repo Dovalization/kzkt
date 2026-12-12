@@ -29,20 +29,20 @@ export const isBySegmentWrapped = <T>(
 
 export function getRequestClassValue<T>(
   value: BySegment<T> | undefined,
-  segmentId: string,
+  requestClassId: string,
 ): T | undefined {
   if (value === undefined) return undefined;
   if (!isBySegmentWrapped(value)) return value;
 
-  return value.byRequestClass[segmentId] ?? value.default;
+  return value.byRequestClass[requestClassId] ?? value.default;
 }
 
 /** The same read with a stated fallback, for the many places absence means one. */
 export const getRequestClassValueOr = <T>(
   value: BySegment<T> | undefined,
-  segmentId: string,
+  requestClassId: string,
   fallback: T,
-): T => getRequestClassValue(value, segmentId) ?? fallback;
+): T => getRequestClassValue(value, requestClassId) ?? fallback;
 
 /**
  * Every value declared, regardless of wrapping, with no segment to key on.
@@ -76,11 +76,13 @@ export const listDeclaredValues = <T>(value: BySegment<T> | undefined): T[] => {
  */
 const spreadAcross = <T>(
   value: BySegment<T> | undefined,
-  segmentIds: readonly string[],
+  requestClassIds: readonly string[],
 ): Record<string, T> =>
   Object.fromEntries(
-    segmentIds
-      .map((segmentId) => [segmentId, getRequestClassValue(value, segmentId)] as const)
+    requestClassIds
+      .map(
+        (requestClassId) => [requestClassId, getRequestClassValue(value, requestClassId)] as const,
+      )
       .filter((entry): entry is readonly [string, T] => entry[1] !== undefined),
   );
 
@@ -109,14 +111,14 @@ const spreadAcross = <T>(
  */
 export function mergeBySegment<T>(
   current: BySegment<T> | undefined,
-  segmentId: string,
+  requestClassId: string,
   value: T | undefined,
-  segmentIds: readonly string[],
+  requestClassIds: readonly string[],
 ): BySegment<T> | undefined {
-  const merged = spreadAcross(current, segmentIds);
+  const merged = spreadAcross(current, requestClassIds);
 
-  if (value === undefined) delete merged[segmentId];
-  else merged[segmentId] = value;
+  if (value === undefined) delete merged[requestClassId];
+  else merged[requestClassId] = value;
 
   return Object.keys(merged).length > 0 ? { byRequestClass: merged } : undefined;
 }
@@ -142,8 +144,8 @@ export const sumRps = (rates: SegmentRates): number => {
  */
 export const writeRate = (rates: SegmentRates, writeSegmentIds: ReadonlySet<string>): number => {
   const total = { rps: 0 };
-  rates.forEach((rate, segmentId) => {
-    if (writeSegmentIds.has(segmentId)) total.rps += rate;
+  rates.forEach((rate, requestClassId) => {
+    if (writeSegmentIds.has(requestClassId)) total.rps += rate;
   });
   return total.rps;
 };
@@ -163,12 +165,16 @@ export const getRatesAt = (
 
 /** Every segment's rate at one node, summed. `0` for a node nothing reaches. */
 export const scaleRates = (rates: SegmentRates, factor: number): SegmentRates =>
-  new Map([...rates].map(([segmentId, rate]) => [segmentId, rate * factor]));
+  new Map([...rates].map(([requestClassId, rate]) => [requestClassId, rate * factor]));
 
 export const sumRpsAt = (nodeId: string, byNode: ReadonlyMap<string, SegmentRates>): number =>
   sumRps(getRatesAt(nodeId, byNode));
 
 /** Adds `amount` to one segment's entry in `rates`, starting from `0` if it has none yet. */
-export const addSegmentRate = (rates: SegmentRates, segmentId: string, amount: number): void => {
-  rates.set(segmentId, (rates.get(segmentId) ?? 0) + amount);
+export const addSegmentRate = (
+  rates: SegmentRates,
+  requestClassId: string,
+  amount: number,
+): void => {
+  rates.set(requestClassId, (rates.get(requestClassId) ?? 0) + amount);
 };

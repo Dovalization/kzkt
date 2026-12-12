@@ -151,9 +151,9 @@ export const findSharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
       (designIndex.incomingEdges.get(nodeId) ?? []).forEach((edge) => {
         const sourceRates = settled.get(edge.from.nodeId);
         if (sourceRates)
-          sourceRates.forEach((rate, segmentId) => {
-            const load = pass.getLoadOn(edge, new Map([[segmentId, rate]]));
-            if (load !== 0) addSegmentRate(offered, segmentId, load);
+          sourceRates.forEach((rate, requestClassId) => {
+            const load = pass.getLoadOn(edge, new Map([[requestClassId, rate]]));
+            if (load !== 0) addSegmentRate(offered, requestClassId, load);
           });
       });
       return [nodeId, offered];

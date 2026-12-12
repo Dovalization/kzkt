@@ -1,9 +1,5 @@
 {
   "CS016": {
-    "packages/kzkt/src/simulation/output.ts": {
-      "bySegment": 3,
-      "segmentId": 1
-    },
     "packages/kzkt/src/simulation/rules/context.ts": {
       "segmentKinds": 1,
       "segmentsArriving": 1,
@@ -11,14 +7,12 @@
     },
     "packages/kzkt/src/simulation/rules/predicates.ts": {
       "reachingSegmentIds": 1,
-      "segmentId": 3,
       "segmentKinds": 1
     },
     "packages/kzkt/src/simulation/rules/reach.ts": {
       "activeSegmentKinds": 1,
       "isWriteSegment": 1,
       "segment": 2,
-      "segmentId": 1,
       "SegmentReach": 1
     },
     "packages/kzkt/src/simulation/solver/by-segment.ts": {
@@ -26,16 +20,11 @@
       "BySegment": 1,
       "isBySegmentWrapped": 1,
       "mergeBySegment": 1,
-      "segmentId": 6,
-      "segmentIds": 2,
       "SegmentRates": 1,
       "writeSegmentIds": 1
     },
     "packages/kzkt/src/simulation/solver/ceiling.ts": {
-      "bySegment": 1,
       "holdMs": 2,
-      "segmentId": 11,
-      "segmentIds": 1,
       "settled": 1
     },
     "packages/kzkt/src/simulation/solver/design-index.ts": {
@@ -45,9 +34,7 @@
     },
     "packages/kzkt/src/simulation/solver/edge.ts": {
       "EdgeSegmentLoad": 1,
-      "isWriteSegment": 3,
-      "segmentId": 12,
-      "segmentIds": 1
+      "isWriteSegment": 3
     },
     "packages/kzkt/src/simulation/solver/graph.ts": {
       "CALM_ROUNDS_TO_EASE": 1,
@@ -58,8 +45,6 @@
       "latencyByNodeSegment": 1,
       "latencyP50ByNodeSegment": 1,
       "latencySplitByNodeSegment": 1,
-      "segmentId": 6,
-      "segmentIds": 6,
       "settled": 1,
       "settledState": 1
     },
@@ -76,9 +61,7 @@
       "failureByNodeSegment": 2,
       "latencyByNodeSegment": 2,
       "latencyP50ByNodeSegment": 2,
-      "latencySplitByNodeSegment": 2,
-      "segmentId": 3,
-      "segmentIds": 4
+      "latencySplitByNodeSegment": 2
     },
     "packages/kzkt/src/simulation/solver/node-state.ts": {
       "breakdownBySegment": 1,
@@ -94,7 +77,6 @@
     "packages/kzkt/src/simulation/solver/shared-wait.ts": {
       "BISECTION_ROUNDS": 1,
       "holdMs": 1,
-      "segmentId": 1,
       "settled": 1
     },
     "packages/kzkt/src/simulation/solver/solve-key.ts": {
@@ -102,7 +84,6 @@
     },
     "packages/kzkt/src/simulation/solver/solve.ts": {
       "byNodeSegment": 3,
-      "bySegment": 1,
       "failureByNodeSegment": 1,
       "latencyByNodeSegment": 3,
       "latencyMs": 1,
@@ -111,24 +92,19 @@
       "offeredBySegment": 1,
       "p50BySegment": 1,
       "p99BySegment": 1,
-      "segmentId": 5,
-      "segmentIds": 1,
       "servedBySegment": 1,
-      "settledNodes": 1,
-      "unreachedSegmentIds": 1
+      "settledNodes": 1
     },
     "packages/kzkt/src/simulation/solver/walk.ts": {
       "downstream": 2,
       "inheritedRate": 1,
       "latencyMs": 2,
-      "round": 8,
-      "segmentId": 3
+      "round": 8
     },
     "packages/kzkt/src/simulation/workload.ts": {
       "readWriteSegmentsFrom": 1,
       "segment": 4,
       "SegmentEntryRate": 1,
-      "segmentId": 1,
       "segmentShares": 1,
       "toActiveSegmentKinds": 1,
       "toSegmentEntryRates": 1,

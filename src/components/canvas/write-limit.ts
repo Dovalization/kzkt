@@ -25,8 +25,8 @@ export const findWriteLimitNote = (
     node !== undefined && component?.archetype === "datastore" && state !== undefined;
   if (!isDatastore) return undefined;
 
-  const hasWrites = Object.entries(state.bySegment ?? {}).some(
-    ([segmentId, rates]) => writeSegmentIds.has(segmentId) && rates.offeredRps > 0,
+  const hasWrites = Object.entries(state.byRequestClass ?? {}).some(
+    ([requestClassId, rates]) => writeSegmentIds.has(requestClassId) && rates.offeredRps > 0,
   );
   const { shards } = resolveCapacity(node, component).sharding;
   if (!hasWrites || state.replicas < shards) return undefined;

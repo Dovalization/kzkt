@@ -161,11 +161,12 @@ const getDeclaredOutboundShare = (nodeId: string, context: RuleContext): number 
 
   const outgoing = context.outgoingEdges.get(nodeId) ?? [];
   return Math.max(
-    ...arriving.map((segmentId) =>
+    ...arriving.map((requestClassId) =>
       outgoing
-        .filter((edge) => context.segmentsReaching.get(edge.id)?.has(segmentId) ?? false)
+        .filter((edge) => context.segmentsReaching.get(edge.id)?.has(requestClassId) ?? false)
         .reduce(
-          (sum, edge) => sum + (getRequestClassValue<number>(edge.trafficShare, segmentId) ?? 0),
+          (sum, edge) =>
+            sum + (getRequestClassValue<number>(edge.trafficShare, requestClassId) ?? 0),
           0,
         ),
     ),
@@ -247,28 +248,30 @@ const matchesEndpoint = (
  */
 const matchesType = (
   edge: Edge,
-  segmentId: string,
+  requestClassId: string,
   where: EdgePredicate["edge"],
   segmentKinds: ReadonlyMap<string, RequestClassKind>,
 ): boolean =>
-  isClauseMet(where.carries, (want) => (Array.isArray(want) ? want : [want]).includes(segmentId)) &&
-  isClauseMet(where.carriesKind, (want) => segmentKinds.get(segmentId) === want) &&
+  isClauseMet(where.carries, (want) =>
+    (Array.isArray(want) ? want : [want]).includes(requestClassId),
+  ) &&
+  isClauseMet(where.carriesKind, (want) => segmentKinds.get(requestClassId) === want) &&
   isClauseMet(where.fanout, (want) =>
-    matchesPredicate(getRequestClassValue<number>(edge.fanout, segmentId), want),
+    matchesPredicate(getRequestClassValue<number>(edge.fanout, requestClassId), want),
   ) &&
   isClauseMet(
     where.hasRetry,
-    (want) => (getRequestClassValue(edge.retry, segmentId) !== undefined) === want,
+    (want) => (getRequestClassValue(edge.retry, requestClassId) !== undefined) === want,
   ) &&
   isClauseMet(
     where.hasTimeout,
-    (want) => (getRequestClassValue(edge.timeoutMs, segmentId) !== undefined) === want,
+    (want) => (getRequestClassValue(edge.timeoutMs, requestClassId) !== undefined) === want,
   ) &&
   // Read off the DOCUMENT rather than the solve, so it fires on a design
   // nobody has run — the arithmetic is `timeoutMs − networkMs` and needs no
   // fixed point to be true.
   isClauseMet(where.timeoutHeadroomMs, (want) => {
-    const timeoutMs = getRequestClassValue<number>(edge.timeoutMs, segmentId);
+    const timeoutMs = getRequestClassValue<number>(edge.timeoutMs, requestClassId);
     return timeoutMs !== undefined && matchesPredicate(timeoutMs - (edge.networkMs ?? 0), want);
   });
 
@@ -299,8 +302,8 @@ export const matchesEdge = (
   return (
     isClauseMet(where.mode, (want) => edge.mode === want) &&
     (!asksAboutTypes(where) ||
-      reachingSegmentIds.some((segmentId) =>
-        matchesType(edge, segmentId, where, context.segmentKinds),
+      reachingSegmentIds.some((requestClassId) =>
+        matchesType(edge, requestClassId, where, context.segmentKinds),
       )) &&
     // The solver's own predicate, not a second reading of the same two fields.
     isClauseMet(where.awaited, (want) => isAwaited(edge) === want) &&

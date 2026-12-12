@@ -165,11 +165,12 @@ const getEffectiveRps = (resolved: ResolvedCapacity, replicas: number, shards: n
  */
 const writeShareOf = (context: FixContext, nodeId: string): number => {
   const state = context.solution.nodes[nodeId];
-  if (!state?.bySegment || state.offeredRps <= 0) return 0;
+  if (!state?.byRequestClass || state.offeredRps <= 0) return 0;
 
   const writeSegmentIds = toWriteSegmentIds(context.input.workload);
-  const writes = Object.entries(state.bySegment).reduce(
-    (sum, [segmentId, rates]) => (writeSegmentIds.has(segmentId) ? sum + rates.offeredRps : sum),
+  const writes = Object.entries(state.byRequestClass).reduce(
+    (sum, [requestClassId, rates]) =>
+      writeSegmentIds.has(requestClassId) ? sum + rates.offeredRps : sum,
     0,
   );
 

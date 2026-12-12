@@ -71,7 +71,9 @@ const rows = shipped.flatMap(({ name, design, workload }) =>
         if (targetRefused < 0.005) return [];
         const callsPerRequest =
           state.throughputRps > 0 ? edgeState.baseRps / state.throughputRps : 0;
-        const waits = Object.values(edgeState.bySegment ?? {}).map((segment) => segment.waitMs);
+        const waits = Object.values(edgeState.byRequestClass ?? {}).map(
+          (segment) => segment.waitMs,
+        );
         const waitP50 = waits[0]?.p50 ?? 0;
         const waitP99 = waits[0]?.p99 ?? 0;
         const sigma =

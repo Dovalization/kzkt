@@ -260,16 +260,16 @@ export const getForwardedShare = (
  */
 export function getEdgeReach(
   edge: Edge,
-  segmentId: string,
+  requestClassId: string,
   sourceComponent: ComponentDefinition | undefined,
   sourceResolved: ResolvedCapacity | undefined,
   isWriteSegment: boolean,
 ): number {
-  if (edge.carries && !edge.carries.includes(segmentId)) return 0;
+  if (edge.carries && !edge.carries.includes(requestClassId)) return 0;
 
   return (
     getForwardedShare(sourceComponent, sourceResolved, isWriteSegment) *
-    getRequestClassValueOr<number>(edge.trafficShare, segmentId, 1)
+    getRequestClassValueOr<number>(edge.trafficShare, requestClassId, 1)
   );
 }
 
@@ -289,25 +289,25 @@ export function getEdgeReach(
  */
 export function getEdgeBaseRps(
   edge: Edge,
-  segmentId: string,
+  requestClassId: string,
   servedFromSource: number,
   sourceComponent: ComponentDefinition | undefined,
   sourceResolved: ResolvedCapacity | undefined,
   isWriteSegment: boolean,
 ): number {
-  if (edge.carries && !edge.carries.includes(segmentId)) return 0;
+  if (edge.carries && !edge.carries.includes(requestClassId)) return 0;
 
   const forwarded = getForwardedShare(sourceComponent, sourceResolved, isWriteSegment);
-  const fanout = getRequestClassValueOr<number>(edge.fanout, segmentId, 1);
-  const share = getRequestClassValueOr<number>(edge.trafficShare, segmentId, 1);
+  const fanout = getRequestClassValueOr<number>(edge.fanout, requestClassId, 1);
+  const share = getRequestClassValueOr<number>(edge.trafficShare, requestClassId, 1);
 
   return servedFromSource * forwarded * fanout * share * (1 - getBreakerOpenShare(edge));
 }
 
 // ── What one call across this edge costs ───────────────────────────
 
-export const getEdgeAttempts = (edge: Edge, segmentId: string): number =>
-  getRequestClassValue<RetryPolicy>(edge.retry, segmentId)?.attempts ?? 1;
+export const getEdgeAttempts = (edge: Edge, requestClassId: string): number =>
+  getRequestClassValue<RetryPolicy>(edge.retry, requestClassId)?.attempts ?? 1;
 
 /**
  * The retry budget declared for this segment, or nothing.
@@ -318,8 +318,8 @@ export const getEdgeAttempts = (edge: Edge, segmentId: string): number =>
  * per-segment exactly as the attempt count already is: a design may cap
  * retries on analytics traffic and leave checkout alone.
  */
-export const getEdgeRetryBudgetShare = (edge: Edge, segmentId: string): number | undefined =>
-  getRequestClassValue<RetryPolicy>(edge.retry, segmentId)?.budgetShare;
+export const getEdgeRetryBudgetShare = (edge: Edge, requestClassId: string): number | undefined =>
+  getRequestClassValue<RetryPolicy>(edge.retry, requestClassId)?.budgetShare;
 
 /**
  * What the wire costs before the target has done anything, in milliseconds.
@@ -348,8 +348,12 @@ export interface LatencyPair {
  * p50 keeps the exponential the old model assumed, and both agree at the one
  * calibration point that matters: a timeout at the p99 fires 1% of the time.
  */
-export const getEdgeTimeoutRate = (edge: Edge, segmentId: string, target: LatencyPair): number => {
-  const timeoutMs = getRequestClassValue<number>(edge.timeoutMs, segmentId);
+export const getEdgeTimeoutRate = (
+  edge: Edge,
+  requestClassId: string,
+  target: LatencyPair,
+): number => {
+  const timeoutMs = getRequestClassValue<number>(edge.timeoutMs, requestClassId);
   // No timeout means the caller waits forever — a real and common
   // configuration, not a missing value (invariant 6).
   if (timeoutMs === undefined || timeoutMs <= 0) return 0;
@@ -376,10 +380,10 @@ export const getEdgeTimeoutRate = (edge: Edge, segmentId: string, target: Latenc
 /** At least one of "this edge timed out" or "the target had already failed". */
 export const getEdgeErrorRate = (
   edge: Edge,
-  segmentId: string,
+  requestClassId: string,
   target: LatencyPair,
   targetFailureRate: number,
-): number => combineFailures(getEdgeTimeoutRate(edge, segmentId, target), targetFailureRate);
+): number => combineFailures(getEdgeTimeoutRate(edge, requestClassId, target), targetFailureRate);
 
 /**
  * What a retried call actually costs its caller, in wait time.
@@ -428,7 +432,7 @@ export const getEdgeErrorRate = (
  */
 export const getEdgeWaitMsByQuantile = (
   edge: Edge,
-  segmentId: string,
+  requestClassId: string,
   call: {
     target: LatencyPair;
     failureRate: number;
@@ -438,8 +442,8 @@ export const getEdgeWaitMsByQuantile = (
   retriedWaits: RetriedWaits,
 ): QuantileFunction => {
   const { target, failureRate, parallelCalls } = call;
-  const timeoutMs = getRequestClassValue<number>(edge.timeoutMs, segmentId);
-  const attempts = getEdgeAttempts(edge, segmentId);
+  const timeoutMs = getRequestClassValue<number>(edge.timeoutMs, requestClassId);
+  const attempts = getEdgeAttempts(edge, requestClassId);
   const networkMs = getEdgeNetworkMs(edge);
   const rejected = getBreakerOpenShare(edge);
   const parallel = Math.max(1, parallelCalls);
@@ -447,7 +451,7 @@ export const getEdgeWaitMsByQuantile = (
   const hasShedFallback = edge.fallback === "fail";
   const permitted = getRetriedShare(
     getAmplification(failureRate, attempts),
-    getEdgeRetryBudgetShare(edge, segmentId),
+    getEdgeRetryBudgetShare(edge, requestClassId),
   );
 
   // One attempt, no shedding fallback, or a failure rate of zero, and the
@@ -458,7 +462,7 @@ export const getEdgeWaitMsByQuantile = (
   // mixture ONCE, here, and reads it at each level below.
   const retried =
     isRetried(attempts, failureRate) || hasShedFallback
-      ? getCachedFit(retriedWaits, { edgeId: edge.id, segmentId, target, failureRate }, () =>
+      ? getCachedFit(retriedWaits, { edgeId: edge.id, requestClassId, target, failureRate }, () =>
           fitRetriedWait({
             target,
             networkMs,
@@ -531,7 +535,7 @@ const memoiseByLevel = (read: (level: number) => number): QuantileFunction => {
  */
 const getCachedFit = (
   retriedWaits: RetriedWaits,
-  call: { edgeId: string; segmentId: string; target: LatencyPair; failureRate: number },
+  call: { edgeId: string; requestClassId: string; target: LatencyPair; failureRate: number },
   fit: () => (level: number) => number,
 ): QuantileFunction => {
   const { target, failureRate } = call;
@@ -542,7 +546,7 @@ const getCachedFit = (
 
   const byP50 = readOrMakeChild(
     retriedWaits,
-    `${call.edgeId}\u0000${call.segmentId}`,
+    `${call.edgeId}\u0000${call.requestClassId}`,
     () => new Map(),
   );
   const byP99 = readOrMakeChild(byP50, target.p50Ms, () => new Map());
@@ -553,20 +557,20 @@ const getCachedFit = (
 /** `edgeWaitByQuantile` read at one level, for a caller that needs one. */
 export const getEdgeWaitMs = (
   edge: Edge,
-  segmentId: string,
+  requestClassId: string,
   call: {
     target: LatencyPair;
     failureRate: number;
     quantile: number;
     parallelCalls: number;
   },
-): number => getEdgeWaitMsByQuantile(edge, segmentId, call, new Map())(call.quantile);
+): number => getEdgeWaitMsByQuantile(edge, requestClassId, call, new Map())(call.quantile);
 
 // ── Shaping the public EdgeState ────────────────────────────────────
 
 /** What one segment costs one edge: what it asked for, what it actually sent. */
 interface EdgeSegmentLoad {
-  segmentId: string;
+  requestClassId: string;
   baseRps: number;
   /** `baseRps` inflated by the retries this segment's failure rate provokes. */
   attemptedRps: number;
@@ -591,29 +595,30 @@ const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeSegme
   const sourceEntry = designIndex.nodes.get(edge.from.nodeId);
 
   return [...getRatesAt(edge.from.nodeId, flow.served)]
-    .filter(([segmentId]) => !edge.carries || edge.carries.includes(segmentId))
-    .map(([segmentId, servedFromSource]) => {
+    .filter(([requestClassId]) => !edge.carries || edge.carries.includes(requestClassId))
+    .map(([requestClassId, servedFromSource]) => {
       const baseRps = getEdgeBaseRps(
         edge,
-        segmentId,
+        requestClassId,
         servedFromSource,
         sourceEntry?.component,
         sourceEntry?.resolved,
-        designIndex.writeSegmentIds.has(segmentId),
+        designIndex.writeSegmentIds.has(requestClassId),
       );
       // The caller waits on the TARGET's total latency and inherits its failure
       // rate, so both come from the far end of the edge.
       const stepWaitMs = flow.stepWaits.get(edge.id) ?? 0;
       const target = {
         p50Ms:
-          (getRatesAt(edge.to.nodeId, flow.latencyP50ByNodeSegment).get(segmentId) ?? 0) +
+          (getRatesAt(edge.to.nodeId, flow.latencyP50ByNodeSegment).get(requestClassId) ?? 0) +
           stepWaitMs,
         p99Ms:
-          (getRatesAt(edge.to.nodeId, flow.latencyByNodeSegment).get(segmentId) ?? 0) + stepWaitMs,
+          (getRatesAt(edge.to.nodeId, flow.latencyByNodeSegment).get(requestClassId) ?? 0) +
+          stepWaitMs,
       };
       const targetFailure =
-        getRatesAt(edge.to.nodeId, flow.failureByNodeSegment).get(segmentId) ?? 0;
-      const failure = getEdgeErrorRate(edge, segmentId, target, targetFailure);
+        getRatesAt(edge.to.nodeId, flow.failureByNodeSegment).get(requestClassId) ?? 0;
+      const failure = getEdgeErrorRate(edge, requestClassId, target, targetFailure);
 
       // A fanned-out edge waits for the slowest of its N parallel calls, so the
       // target's pair is requantiled at q^(1/N) before the timeout truncates
@@ -621,33 +626,33 @@ const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeSegme
       // what makes the reconstruction exact rather than approximate.
       const waitAt = getEdgeWaitMsByQuantile(
         edge,
-        segmentId,
+        requestClassId,
         {
           target,
           failureRate: failure,
-          parallelCalls: getRequestClassValueOr<number>(edge.fanout, segmentId, 1),
+          parallelCalls: getRequestClassValueOr<number>(edge.fanout, requestClassId, 1),
         },
         designIndex.retriedWaits,
       );
 
       return {
-        segmentId,
+        requestClassId,
         baseRps,
         attemptedRps:
           baseRps *
           getAmplification(
             failure,
-            getEdgeAttempts(edge, segmentId),
-            getEdgeRetryBudgetShare(edge, segmentId),
+            getEdgeAttempts(edge, requestClassId),
+            getEdgeRetryBudgetShare(edge, requestClassId),
           ),
-        timeoutRate: getEdgeTimeoutRate(edge, segmentId, target),
+        timeoutRate: getEdgeTimeoutRate(edge, requestClassId, target),
         waitMs: { p50: waitAt(TRACKS.p50), p99: waitAt(TRACKS.p99) },
         reach: getEdgeReach(
           edge,
-          segmentId,
+          requestClassId,
           sourceEntry?.component,
           sourceEntry?.resolved,
-          designIndex.writeSegmentIds.has(segmentId),
+          designIndex.writeSegmentIds.has(requestClassId),
         ),
       };
     });
@@ -666,7 +671,7 @@ const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeSegme
  * The cost used to be stated and unpayable: an edge that sets the critical
  * path for a quiet segment, while a louder segment waits longer on it and
  * loses to a sibling, reports `false` — and there was nowhere to read the
- * other answer. `bySegment` carries `waitMs` and `setsCallerWait` per segment
+ * other answer. `byRequestClass` carries `waitMs` and `setsCallerWait` per segment
  * now, so the headline is a collapse rather than the only figure. One number
  * is still what a BOARD has room for; a panel has room for the rest.
  */
@@ -691,8 +696,8 @@ const getWeightedTimeoutRate = (loads: readonly EdgeSegmentLoad[], attemptedRps:
     : 0;
 
 /** `(edge, segment, track)`, the grain the argmax is decided at. */
-const buildCriticalKey = (edgeId: string, segmentId: string, track: Track): string =>
-  `${edgeId} ${segmentId} ${track}`;
+const buildCriticalKey = (edgeId: string, requestClassId: string, track: Track): string =>
+  `${edgeId} ${requestClassId} ${track}`;
 
 /**
  * Which edges set their caller's downstream wait — the argmax `getLongestWaitMs` throws away.
@@ -723,15 +728,17 @@ const findCriticalEdgeIds = (
     );
 
   bySource.forEach((siblings) => {
-    const segmentIds = new Set(
-      siblings.flatMap((edge) => (loadsByEdge.get(edge.id) ?? []).map((load) => load.segmentId)),
+    const requestClassIds = new Set(
+      siblings.flatMap((edge) =>
+        (loadsByEdge.get(edge.id) ?? []).map((load) => load.requestClassId),
+      ),
     );
 
-    segmentIds.forEach((segmentId) => {
+    requestClassIds.forEach((requestClassId) => {
       (Object.keys(TRACKS) as Track[]).forEach((track) => {
         const candidates = siblings.flatMap((edge) => {
           const load = (loadsByEdge.get(edge.id) ?? []).find(
-            (each) => each.segmentId === segmentId,
+            (each) => each.requestClassId === requestClassId,
           );
           // `reach > 1 − q`: the q-quantile of a mixture cannot live on a path
           // fewer than 1 − q of requests take.
@@ -743,7 +750,7 @@ const findCriticalEdgeIds = (
 
         candidates
           .filter(({ load }) => load.waitMs[track] === worst)
-          .forEach(({ edge }) => marked.add(buildCriticalKey(edge.id, segmentId, track)));
+          .forEach(({ edge }) => marked.add(buildCriticalKey(edge.id, requestClassId, track)));
       });
     });
   });
@@ -771,8 +778,8 @@ const toEdgeState = (
       ? {
           callerWaitMs: { p50: worstP50.waitMs.p50, p99: worstP99.waitMs.p99 },
           setsCallerWait: {
-            p50: critical.has(buildCriticalKey(edge.id, worstP50.segmentId, "p50")),
-            p99: critical.has(buildCriticalKey(edge.id, worstP99.segmentId, "p99")),
+            p50: critical.has(buildCriticalKey(edge.id, worstP50.requestClassId, "p50")),
+            p99: critical.has(buildCriticalKey(edge.id, worstP99.requestClassId, "p99")),
           },
         }
       : {};
@@ -780,9 +787,9 @@ const toEdgeState = (
   return {
     attemptedRps,
     baseRps,
-    bySegment: Object.fromEntries(
+    byRequestClass: Object.fromEntries(
       loads.map((load) => [
-        load.segmentId,
+        load.requestClassId,
         {
           attemptedRps: load.attemptedRps,
           baseRps: load.baseRps,
@@ -799,8 +806,8 @@ const toEdgeState = (
             ? {
                 waitMs: load.waitMs,
                 setsCallerWait: {
-                  p50: critical.has(buildCriticalKey(edge.id, load.segmentId, "p50")),
-                  p99: critical.has(buildCriticalKey(edge.id, load.segmentId, "p99")),
+                  p50: critical.has(buildCriticalKey(edge.id, load.requestClassId, "p50")),
+                  p99: critical.has(buildCriticalKey(edge.id, load.requestClassId, "p99")),
                 },
               }
             : {}),

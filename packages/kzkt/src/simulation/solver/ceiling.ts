@@ -91,7 +91,7 @@ export function serveIteration(
   designIndex: DesignIndex,
   offered: ReadonlyMap<string, SegmentRates>,
   entries: ReadonlyMap<string, SegmentRates>,
-  segmentIds: readonly string[],
+  requestClassIds: readonly string[],
   previous: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>> | undefined,
   startAt: ReadonlyMap<string, CeilingSearchRoot> = EMPTY_STARTS,
 ): ServedIteration {
@@ -111,7 +111,7 @@ export function serveIteration(
     facts: capacityOnlyFacts,
     holds,
     walked,
-  } = resolveIterationFactsAndHolds(designIndex, capacityOnlyState, segmentIds, pooled);
+  } = resolveIterationFactsAndHolds(designIndex, capacityOnlyState, requestClassIds, pooled);
   const next = designIndex.callersFirst
     ? getNextLoads(designIndex, entries, EMPTY_POOL_CEILINGS, capacityOnlyFacts)
     : undefined;
@@ -158,8 +158,8 @@ export function serveIteration(
     stepWaits,
     hasCallerHeldAtFullNode,
     facts: designIndex.callersFirst
-      ? resolveIterationFactsAfterChange(walked, ceilingState, segmentIds, changedNodeIds)
-      : resolveIterationFacts(designIndex, ceilingState, segmentIds),
+      ? resolveIterationFactsAfterChange(walked, ceilingState, requestClassIds, changedNodeIds)
+      : resolveIterationFacts(designIndex, ceilingState, requestClassIds),
   };
 }
 
@@ -179,8 +179,12 @@ const isSameLoad = (
       Math.abs(rate - other) <= SAME_LOAD * Math.max(rate, other);
 
     return (
-      [...nextRates].every(([segmentId, rate]) => isNear(rate, offeredRates.get(segmentId) ?? 0)) &&
-      [...offeredRates].every(([segmentId, rate]) => isNear(rate, nextRates.get(segmentId) ?? 0))
+      [...nextRates].every(([requestClassId, rate]) =>
+        isNear(rate, offeredRates.get(requestClassId) ?? 0),
+      ) &&
+      [...offeredRates].every(([requestClassId, rate]) =>
+        isNear(rate, nextRates.get(requestClassId) ?? 0),
+      )
     );
   });
 
@@ -235,19 +239,19 @@ const isEveryNodeClearOfSteps = (
  */
 export const getEdgeAttemptedRps = (
   edge: Edge,
-  segmentId: string,
+  requestClassId: string,
   sourceRate: number,
   designIndex: DesignIndex,
   facts: IterationFacts,
 ): number => {
-  const base = getBaseRps(edge, segmentId, sourceRate, designIndex);
+  const base = getBaseRps(edge, requestClassId, sourceRate, designIndex);
 
-  return base === 0 ? 0 : base * getEdgeAmplification(edge, segmentId, facts);
+  return base === 0 ? 0 : base * getEdgeAmplification(edge, requestClassId, facts);
 };
 
 const getBaseRps = (
   edge: Edge,
-  segmentId: string,
+  requestClassId: string,
   sourceRate: number,
   designIndex: DesignIndex,
 ): number => {
@@ -255,30 +259,34 @@ const getBaseRps = (
 
   return getEdgeBaseRps(
     edge,
-    segmentId,
+    requestClassId,
     sourceRate,
     sourceEntry?.component,
     sourceEntry?.resolved,
-    designIndex.writeSegmentIds.has(segmentId),
+    designIndex.writeSegmentIds.has(requestClassId),
   );
 };
 
 /** The attempts one request on this edge becomes, from the failures of this round. */
-const getEdgeAmplification = (edge: Edge, segmentId: string, facts: IterationFacts): number => {
-  const target99 = facts.latencyByNodeSegment.get(edge.to.nodeId)?.get(segmentId) ?? 0;
-  const target50 = facts.latencyP50ByNodeSegment.get(edge.to.nodeId)?.get(segmentId) ?? 0;
-  const targetFailure = facts.failureByNodeSegment.get(edge.to.nodeId)?.get(segmentId) ?? 0;
+const getEdgeAmplification = (
+  edge: Edge,
+  requestClassId: string,
+  facts: IterationFacts,
+): number => {
+  const target99 = facts.latencyByNodeSegment.get(edge.to.nodeId)?.get(requestClassId) ?? 0;
+  const target50 = facts.latencyP50ByNodeSegment.get(edge.to.nodeId)?.get(requestClassId) ?? 0;
+  const targetFailure = facts.failureByNodeSegment.get(edge.to.nodeId)?.get(requestClassId) ?? 0;
   const failure = getEdgeErrorRate(
     edge,
-    segmentId,
+    requestClassId,
     { p50Ms: target50, p99Ms: target99 },
     targetFailure,
   );
 
   return getAmplification(
     failure,
-    getEdgeAttempts(edge, segmentId),
-    getEdgeRetryBudgetShare(edge, segmentId),
+    getEdgeAttempts(edge, requestClassId),
+    getEdgeRetryBudgetShare(edge, requestClassId),
   );
 };
 
@@ -320,7 +328,7 @@ const getOfferedLoads = (
   designIndex: DesignIndex,
   entries: ReadonlyMap<string, SegmentRates>,
   ceilings: ReadonlyMap<string, number>,
-  loadOf: (edge: Edge, segmentId: string, sourceRate: number) => number,
+  loadOf: (edge: Edge, requestClassId: string, sourceRate: number) => number,
 ): Map<string, SegmentRates> | undefined => {
   const order = designIndex.callersFirst;
   if (!order) return undefined;
@@ -330,9 +338,9 @@ const getOfferedLoads = (
   order.forEach((nodeId) => {
     const offeredHere = new Map(entries.get(nodeId) ?? []);
     (designIndex.incomingEdges.get(nodeId) ?? []).forEach((edge) => {
-      getRatesAt(edge.from.nodeId, served).forEach((rate, segmentId) => {
-        const load = loadOf(edge, segmentId, rate);
-        if (load !== 0) addSegmentRate(offeredHere, segmentId, load);
+      getRatesAt(edge.from.nodeId, served).forEach((rate, requestClassId) => {
+        const load = loadOf(edge, requestClassId, rate);
+        if (load !== 0) addSegmentRate(offeredHere, requestClassId, load);
       });
     });
     offered.set(nodeId, offeredHere);
@@ -356,8 +364,8 @@ export const getFirstAttemptLoads = (
   designIndex: DesignIndex,
   entries: ReadonlyMap<string, SegmentRates>,
 ): Map<string, SegmentRates> | undefined =>
-  getOfferedLoads(designIndex, entries, EMPTY_POOL_CEILINGS, (edge, segmentId, sourceRate) =>
-    getBaseRps(edge, segmentId, sourceRate, designIndex),
+  getOfferedLoads(designIndex, entries, EMPTY_POOL_CEILINGS, (edge, requestClassId, sourceRate) =>
+    getBaseRps(edge, requestClassId, sourceRate, designIndex),
   );
 
 /** The load each node is offered next, from the ceilings and the attempts a round found. */
@@ -367,8 +375,8 @@ export const getNextLoads = (
   ceilings: ReadonlyMap<string, number>,
   facts: IterationFacts,
 ): Map<string, SegmentRates> | undefined =>
-  getOfferedLoads(designIndex, entries, ceilings, (edge, segmentId, sourceRate) =>
-    getEdgeAttemptedRps(edge, segmentId, sourceRate, designIndex, facts),
+  getOfferedLoads(designIndex, entries, ceilings, (edge, requestClassId, sourceRate) =>
+    getEdgeAttemptedRps(edge, requestClassId, sourceRate, designIndex, facts),
   );
 
 interface CapacityOnlyState {
@@ -413,13 +421,13 @@ function solveCeilings(
   const searches = new Map<string, PoolSearch>();
   const searching = new Set<string>();
   const multipliers = new Map<Edge, Map<string, number>>();
-  const getCachedAmplification = (edge: Edge, segmentId: string): number => {
-    const bySegment = multipliers.get(edge) ?? new Map<string, number>();
-    multipliers.set(edge, bySegment);
-    const known = bySegment.get(segmentId);
+  const getCachedAmplification = (edge: Edge, requestClassId: string): number => {
+    const byRequestClass = multipliers.get(edge) ?? new Map<string, number>();
+    multipliers.set(edge, byRequestClass);
+    const known = byRequestClass.get(requestClassId);
     if (known !== undefined) return known;
-    const multiplier = getEdgeAmplification(edge, segmentId, capacityOnlyFacts);
-    bySegment.set(segmentId, multiplier);
+    const multiplier = getEdgeAmplification(edge, requestClassId, capacityOnlyFacts);
+    byRequestClass.set(requestClassId, multiplier);
     return multiplier;
   };
   const cycling = designIndex.waitCycleNodeIds;
@@ -448,10 +456,14 @@ function solveCeilings(
 
     const offeredHere = new Map(entries.get(nodeId) ?? []);
     (designIndex.incomingEdges.get(nodeId) ?? []).forEach((edge) => {
-      getThroughputUnderCallers(edge.from.nodeId).forEach((rate, segmentId) => {
-        const base = getBaseRps(edge, segmentId, rate, designIndex);
+      getThroughputUnderCallers(edge.from.nodeId).forEach((rate, requestClassId) => {
+        const base = getBaseRps(edge, requestClassId, rate, designIndex);
         if (base !== 0)
-          addSegmentRate(offeredHere, segmentId, base * getCachedAmplification(edge, segmentId));
+          addSegmentRate(
+            offeredHere,
+            requestClassId,
+            base * getCachedAmplification(edge, requestClassId),
+          );
       });
     });
     const letThrough = getThroughputAt(nodeId, designIndex, offeredHere);
@@ -745,10 +757,10 @@ function solveCeilings(
       },
       getLoadOn: (edge, sourceRates) =>
         [...sourceRates].reduce(
-          (sum, [segmentId, rate]) =>
+          (sum, [requestClassId, rate]) =>
             sum +
-            getBaseRps(edge, segmentId, rate, designIndex) *
-              getCachedAmplification(edge, segmentId),
+            getBaseRps(edge, requestClassId, rate, designIndex) *
+              getCachedAmplification(edge, requestClassId),
           0,
         ),
       walked: {
@@ -841,7 +853,7 @@ const buildTrialState = (
   designIndex: DesignIndex,
   entries: ReadonlyMap<string, SegmentRates>,
   capacityOnlyState: CapacityOnlyState,
-  edgeMultiplier: (edge: Edge, segmentId: string) => number,
+  edgeMultiplier: (edge: Edge, requestClassId: string) => number,
   { served, ceilingBelow, nodeId, nodeRates, waitedOn }: TrialRequest,
 ) => {
   const trialServed = new Overlay(served).set(nodeId, nodeRates);
@@ -853,10 +865,10 @@ const buildTrialState = (
   waitedOn.forEach((calleeId) => {
     const offeredHere = new Map(entries.get(calleeId) ?? []);
     (designIndex.incomingEdges.get(calleeId) ?? []).forEach((edge) => {
-      getRatesAt(edge.from.nodeId, trialServed).forEach((rate, segmentId) => {
-        const base = getBaseRps(edge, segmentId, rate, designIndex);
+      getRatesAt(edge.from.nodeId, trialServed).forEach((rate, requestClassId) => {
+        const base = getBaseRps(edge, requestClassId, rate, designIndex);
         if (base !== 0)
-          addSegmentRate(offeredHere, segmentId, base * edgeMultiplier(edge, segmentId));
+          addSegmentRate(offeredHere, requestClassId, base * edgeMultiplier(edge, requestClassId));
       });
     });
     trialOffered.set(calleeId, offeredHere);

@@ -45,9 +45,9 @@ export const buildRequestClassReach = (
   const recordArrival = (
     arrivals: Map<string, Set<string>>,
     id: string,
-    segmentId: string,
+    requestClassId: string,
   ): void => {
-    arrivals.set(id, (arrivals.get(id) ?? new Set()).add(segmentId));
+    arrivals.set(id, (arrivals.get(id) ?? new Set()).add(requestClassId));
   };
 
   workload.requestClasses

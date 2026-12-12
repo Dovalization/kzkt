@@ -52,7 +52,7 @@ const LEVEL_DETAIL: Partial<
  * The board draws a track only when traffic is moving and colours it by health,
  * which is exactly the sentence a user cannot get without opening the
  * inspector and reading the blended, edge-wide numbers off it —
- * `state.bySegment` has always had this broken out by kind, `getFlowTracks`
+ * `state.byRequestClass` has always had this broken out by kind, `getFlowTracks`
  * already does the per-kind reduction for the render loop, and until now
  * nothing on the board surfaced it. `interaction-store` carried an unread
  * `edge` hover for exactly this reason: "the hit test already distinguishes
@@ -136,7 +136,7 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
 
   // The same gate `renderEdges` checks before it draws a single dash: the
   // single-segment branch of `getFlowTracks` reports one track unconditionally,
-  // since it has no `bySegment` breakdown to find zero traffic in. Without
+  // since it has no `byRequestClass` breakdown to find zero traffic in. Without
   // this, an idle single-segment edge would raise a panel for a track nothing
   // drew.
   if (state.attemptedRps <= 0) return null;

@@ -195,11 +195,11 @@ export interface IterationFacts {
 const record = <T>(
   table: Map<string, Map<string, T>>,
   nodeId: string,
-  segmentId: string,
+  requestClassId: string,
   value: T,
 ): void => {
   const forNode = table.get(nodeId) ?? new Map<string, T>();
-  forNode.set(segmentId, value);
+  forNode.set(requestClassId, value);
   table.set(nodeId, forNode);
 };
 
@@ -207,9 +207,9 @@ const record = <T>(
 export function resolveIterationFacts(
   designIndex: DesignIndex,
   state: IterationState,
-  segmentIds: readonly string[],
+  requestClassIds: readonly string[],
 ): IterationFacts {
-  return buildIterationFacts(toIterationWalk(designIndex, state), segmentIds);
+  return buildIterationFacts(toIterationWalk(designIndex, state), requestClassIds);
 }
 
 export interface IterationFactsAndHolds {
@@ -222,11 +222,11 @@ export interface IterationFactsAndHolds {
 export function resolveIterationFactsAndHolds(
   designIndex: DesignIndex,
   state: IterationState,
-  segmentIds: readonly string[],
+  requestClassIds: readonly string[],
   nodeIds: readonly string[],
 ): IterationFactsAndHolds {
   const iteration = toIterationWalk(designIndex, state);
-  const facts = buildIterationFacts(iteration, segmentIds);
+  const facts = buildIterationFacts(iteration, requestClassIds);
 
   return {
     facts,
@@ -249,7 +249,7 @@ export function resolveIterationFactsAndHolds(
 export function resolveIterationFactsAfterChange(
   walked: IterationWalk,
   state: IterationState,
-  segmentIds: readonly string[],
+  requestClassIds: readonly string[],
   changedNodeIds: ReadonlySet<string>,
 ): IterationFacts {
   const { designIndex } = walked;
@@ -271,8 +271,8 @@ export function resolveIterationFactsAfterChange(
     const poolWaitP99Ms = walked.poolWaitP99ByNode.get(nodeId);
     if (poolWaitP99Ms !== undefined) iteration.poolWaitP99ByNode.set(nodeId, poolWaitP99Ms);
     if (walked.fullPoolNodeIds.has(nodeId)) iteration.fullPoolNodeIds.add(nodeId);
-    segmentIds.forEach((segmentId) => {
-      const memoKey = `${nodeId} ${segmentId}`;
+    requestClassIds.forEach((requestClassId) => {
+      const memoKey = `${nodeId} ${requestClassId}`;
       const result = walked.memo.get(memoKey);
       if (result) iteration.memo.set(memoKey, result);
       const downstream = walked.downstream.get(memoKey);
@@ -280,12 +280,12 @@ export function resolveIterationFactsAfterChange(
     });
   });
 
-  return buildIterationFacts(iteration, segmentIds);
+  return buildIterationFacts(iteration, requestClassIds);
 }
 
 function buildIterationFacts(
   iteration: IterationWalk,
-  segmentIds: readonly string[],
+  requestClassIds: readonly string[],
 ): IterationFacts {
   const { designIndex } = iteration;
   const latencyByNodeSegment = new Map<string, Map<string, number>>();
@@ -297,16 +297,16 @@ function buildIterationFacts(
   const cycleSeeds = new Map<string, Map<string, CycleSeed>>();
 
   designIndex.nodes.forEach((_entry, nodeId) => {
-    segmentIds.forEach((segmentId) => {
-      const result = walkNode(iteration, nodeId, segmentId, new Set());
+    requestClassIds.forEach((requestClassId) => {
+      const result = walkNode(iteration, nodeId, requestClassId, new Set());
       if (result.enteredCycle) cycleNodeIds.add(nodeId);
 
-      record(latencyByNodeSegment, nodeId, segmentId, result.latencyMs);
-      record(latencySplitByNodeSegment, nodeId, segmentId, result.breakdown);
-      record(latencyP50ByNodeSegment, nodeId, segmentId, result.latencyP50Ms);
-      record(failureByNodeSegment, nodeId, segmentId, result.failureRate);
-      record(failureBreakdownByNodeSegment, nodeId, segmentId, result.failureBreakdown);
-      record(cycleSeeds, nodeId, segmentId, {
+      record(latencyByNodeSegment, nodeId, requestClassId, result.latencyMs);
+      record(latencySplitByNodeSegment, nodeId, requestClassId, result.breakdown);
+      record(latencyP50ByNodeSegment, nodeId, requestClassId, result.latencyP50Ms);
+      record(failureByNodeSegment, nodeId, requestClassId, result.failureRate);
+      record(failureBreakdownByNodeSegment, nodeId, requestClassId, result.failureBreakdown);
+      record(cycleSeeds, nodeId, requestClassId, {
         callWaitP99Ms: result.breakdown.callWaitMs,
         callWaitP50Ms: result.callWaitP50Ms,
         inheritedErrorRate: result.failureBreakdown.inheritedErrorRate,

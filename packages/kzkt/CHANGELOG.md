@@ -63,6 +63,9 @@ figure moves.
   `ceiling = threads ÷ (ownWork + callWait + poolWait)`. The two terms split the mean holding time
   in the proportion of their own means, so their sum is the old `meanHold`, and the ceiling does
   not change.
+- **What a node, an edge or a system reports for each request class is `byRequestClass`**, not
+  `bySegment`. The id of a request class in the output, as in `contributors`, is
+  `requestClassId`, not `segmentId`. A request class is what a design file calls it already.
 
 ### Renamed in the registry and the solver modules
 
@@ -155,6 +158,8 @@ moves, and a design file does not change.
 - **The finding `solve.still-settling` is now `solve.still-converging`, and its title is "Solve still
   converging".** A finding of the solver is not a rule, so `ignore` cannot name it, as before.
   A program that reads `--format sarif` reads the new id and title.
+- **The finding `solve.segment-source-missing` is now `solve.request-class-source-missing`.** Its
+  title and text do not change. It is a finding of the solver too, so `ignore` cannot name it.
 - **An `ignore` entry of `kzkt.config.yaml` may name an old id.** An id that a rule had before this
   version is read as the id of that rule, and `kzkt check` writes one line to stderr for each such
   entry. The line says what the id is now. stdout stays a report in every format. An id that no
@@ -364,7 +369,7 @@ version, they count under `failOn`. Each one is a warning.
 
 ### The solve
 
-- **`system.bySegment` gives the p50 and the p99 of each request type**, at the entry nodes
+- **`system.byRequestClass` gives the p50 and the p99 of each request type**, at the entry nodes
   where the type enters. The headline pair takes each maximum on its own, so its p50 and its
   p99 can come from two types. No number moves.
 

@@ -129,13 +129,13 @@ export function DerivationPanel({
           */}
             {derivation.contributors.map((contributor) => {
               const segmentLabel =
-                contributor.segmentId === undefined
+                contributor.requestClassId === undefined
                   ? "All traffic"
-                  : (segmentLabels.get(contributor.segmentId) ?? contributor.segmentId);
+                  : (segmentLabels.get(contributor.requestClassId) ?? contributor.requestClassId);
               return (
                 <button
                   type="button"
-                  key={`${contributor.edgeId}:${contributor.segmentId ?? ""}`}
+                  key={`${contributor.edgeId}:${contributor.requestClassId ?? ""}`}
                   onClick={() => {
                     interaction.getState().setSelection(buildEdgeSelection(contributor.edgeId));
                   }}

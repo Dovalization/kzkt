@@ -477,10 +477,13 @@ export function toWorkload(document: DesignDocument): WorkloadInput | undefined 
             ...(profile.requestClasses === undefined
               ? {}
               : {
-                  requestClasses: buildElementList(profile.requestClasses, (segmentId, value) => ({
-                    id: segmentId,
-                    ...value,
-                  })),
+                  requestClasses: buildElementList(
+                    profile.requestClasses,
+                    (requestClassId, value) => ({
+                      id: requestClassId,
+                      ...value,
+                    }),
+                  ),
                 }),
           })),
         }),

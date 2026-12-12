@@ -51,9 +51,9 @@ const mapBySegment = <T>(
   if (isUniform(value)) return map(value);
 
   const byRequestClass = Object.fromEntries(
-    Object.entries(value.byRequestClass).flatMap(([segmentId, inner]): [string, T][] => {
+    Object.entries(value.byRequestClass).flatMap(([requestClassId, inner]): [string, T][] => {
       const mapped = map(inner);
-      return mapped === undefined ? [] : [[segmentId, mapped]];
+      return mapped === undefined ? [] : [[requestClassId, mapped]];
     }),
   );
   const fallback = value.default === undefined ? undefined : map(value.default);

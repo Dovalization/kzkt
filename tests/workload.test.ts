@@ -56,7 +56,7 @@ describe("segment entry rates", () => {
     // reading has to show this holding still, which is why the flag is carried
     // rather than re-derived by whoever draws it.
     const rateAt = (factor: number) =>
-      toSegmentEntryRates(mixed, factor).find((each) => each.segmentId === "batch");
+      toSegmentEntryRates(mixed, factor).find((each) => each.requestClassId === "batch");
 
     expect(rateAt(1)?.rps).toBe(500);
     expect(rateAt(8)?.rps).toBe(500);
@@ -64,7 +64,9 @@ describe("segment entry rates", () => {
   });
 
   it("defaults to 1×, so an unset slider is the workload as written", () => {
-    expect(toSegmentEntryRates(mixed).find((each) => each.segmentId === "user")?.rps).toBe(2000);
+    expect(toSegmentEntryRates(mixed).find((each) => each.requestClassId === "user")?.rps).toBe(
+      2000,
+    );
   });
 
   /**
@@ -81,10 +83,9 @@ describe("segment entry rates", () => {
     const entries = toSegmentEntryRates(mixed, 3);
 
     entries.forEach((entry) => {
-      expect(result.nodes[entry.source]?.bySegment?.[entry.segmentId]?.offeredRps).toBeCloseTo(
-        entry.rps,
-        6,
-      );
+      expect(
+        result.nodes[entry.source]?.byRequestClass?.[entry.requestClassId]?.offeredRps,
+      ).toBeCloseTo(entry.rps, 6);
     });
 
     const declared = entries.reduce((sum, entry) => sum + entry.rps, 0);

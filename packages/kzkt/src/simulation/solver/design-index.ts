@@ -442,7 +442,7 @@ export const getEntryRates = (
     .filter((entry) => designIndex.nodes.has(entry.source))
     .forEach((entry) => {
       const atSource = entries.get(entry.source) ?? new Map<string, number>();
-      addSegmentRate(atSource, entry.segmentId, entry.rps);
+      addSegmentRate(atSource, entry.requestClassId, entry.rps);
       entries.set(entry.source, atSource);
     });
 

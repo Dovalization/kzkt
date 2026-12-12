@@ -130,7 +130,7 @@ export type WorkloadInput = z.infer<typeof WorkloadInput>;
  * wants it.
  */
 export interface SegmentEntryRate {
-  segmentId: string;
+  requestClassId: string;
   label: string;
   /** The node this segment enters at. */
   source: string;
@@ -162,7 +162,7 @@ export function toSegmentEntryRates(
     const scalesWithTraffic = "share" in rate;
 
     return {
-      segmentId: requestClass.id,
+      requestClassId: requestClass.id,
       label: requestClass.label,
       source: requestClass.entryNodeId,
       rps: scalesWithTraffic ? workload.rps * rate.share * trafficFactor : rate.rps,
@@ -177,7 +177,7 @@ export function toSegmentEntryRates(
  * decided, so the solver and the rule matcher cannot disagree about it.
  *
  * Ids and kinds rather than the segments themselves, because both consumers
- * key on `segmentId` and handing them whole `RequestClass` objects would put
+ * key on `requestClassId` and handing them whole `RequestClass` objects would put
  * `label` and `color` — language-layer fields — inside the engine
  * (invariant 10).
  */
@@ -223,7 +223,7 @@ export const toWriteSegmentIds = (workload: WorkloadInput): ReadonlySet<string> 
   new Set(
     [...toSegmentKinds(workload)]
       .filter(([, kind]) => kind === "write")
-      .map(([segmentId]) => segmentId),
+      .map(([requestClassId]) => requestClassId),
   );
 
 /**

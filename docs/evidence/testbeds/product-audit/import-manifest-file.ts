@@ -57,7 +57,7 @@ console.log(
 edges
   .filter((edge) => edge.from.nodeId === client.id)
   .forEach((edge) => {
-    const offeredRps = Object.values(solution.edges[edge.id]?.bySegment ?? {}).reduce(
+    const offeredRps = Object.values(solution.edges[edge.id]?.byRequestClass ?? {}).reduce(
       (sum, reading) => sum + reading.baseRps,
       0,
     );

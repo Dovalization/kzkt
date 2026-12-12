@@ -73,7 +73,7 @@ export function advanceIteration(
   offered: ReadonlyMap<string, SegmentRates>,
   designIndex: DesignIndex,
   entries: ReadonlyMap<string, SegmentRates>,
-  segmentIds: readonly string[],
+  requestClassIds: readonly string[],
   previousSeeds?: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>>,
   startAt?: ReadonlyMap<string, CeilingSearchRoot>,
 ): IterationResult {
@@ -84,7 +84,7 @@ export function advanceIteration(
     ceilingSearchRoots,
     hasCallerHeldAtFullNode,
     next: known,
-  } = serveIteration(designIndex, offered, entries, segmentIds, previousSeeds, startAt);
+  } = serveIteration(designIndex, offered, entries, requestClassIds, previousSeeds, startAt);
 
   const swept = known ?? getNextLoads(designIndex, entries, ceilings, facts);
   if (swept) return { offered: swept, facts, ceilingSearchRoots, hasCallerHeldAtFullNode };
@@ -98,9 +98,9 @@ export function advanceIteration(
     const target = next.get(edge.to.nodeId);
     if (!sourceServed || !target) return;
 
-    sourceServed.forEach((rate, segmentId) => {
-      const load = getEdgeAttemptedRps(edge, segmentId, rate, designIndex, facts);
-      if (load !== 0) addSegmentRate(target, segmentId, load);
+    sourceServed.forEach((rate, requestClassId) => {
+      const load = getEdgeAttemptedRps(edge, requestClassId, rate, designIndex, facts);
+      if (load !== 0) addSegmentRate(target, requestClassId, load);
     });
   });
 
@@ -153,8 +153,8 @@ const hasConverged = (
     const before = getRatesAt(nodeId, offered);
 
     return [...getRatesAt(nodeId, undampedDelta)].every(
-      ([segmentId, delta]) =>
-        Math.abs(delta) / Math.max(before.get(segmentId) ?? 0, CONVERGENCE_FLOOR_RPS) <
+      ([requestClassId, delta]) =>
+        Math.abs(delta) / Math.max(before.get(requestClassId) ?? 0, CONVERGENCE_FLOOR_RPS) <
         RELATIVE_CONVERGENCE_EPSILON,
     );
   });
@@ -185,11 +185,11 @@ const hasLatencyConverged = (
   return cycleNodeIds.every((nodeId) => {
     const before = getRatesAt(nodeId, previous.latencyByNodeSegment);
     const after = getRatesAt(nodeId, current.latencyByNodeSegment);
-    const segmentIds = new Set([...before.keys(), ...after.keys()]);
+    const requestClassIds = new Set([...before.keys(), ...after.keys()]);
 
-    return [...segmentIds].every((segmentId) => {
-      const beforeValue = before.get(segmentId) ?? 0;
-      const afterValue = after.get(segmentId) ?? 0;
+    return [...requestClassIds].every((requestClassId) => {
+      const beforeValue = before.get(requestClassId) ?? 0;
+      const afterValue = after.get(requestClassId) ?? 0;
       return (
         Math.abs(afterValue - beforeValue) / Math.max(beforeValue, CONVERGENCE_FLOOR_MS) <
         RELATIVE_CONVERGENCE_EPSILON
@@ -387,14 +387,15 @@ const buildFlippedNodeIds = (
   offered?: ReadonlyMap<string, SegmentRates>,
 ): Set<string> => {
   if (previous === undefined) return new Set();
-  const getRelativeDelta = (nodeId: string, segmentId: string, delta: number): number =>
+  const getRelativeDelta = (nodeId: string, requestClassId: string, delta: number): number =>
     offered === undefined
       ? Infinity
-      : Math.abs(delta) / Math.max(offered.get(nodeId)?.get(segmentId) ?? 0, CONVERGENCE_FLOOR_RPS);
+      : Math.abs(delta) /
+        Math.max(offered.get(nodeId)?.get(requestClassId) ?? 0, CONVERGENCE_FLOOR_RPS);
   const largest = Math.max(
     0,
     ...[...current].flatMap(([nodeId, deltas]) =>
-      [...deltas].map(([segmentId, delta]) => getRelativeDelta(nodeId, segmentId, delta)),
+      [...deltas].map(([requestClassId, delta]) => getRelativeDelta(nodeId, requestClassId, delta)),
     ),
   );
   const counts = Math.max(RELATIVE_CONVERGENCE_EPSILON, FLIP_SHARE * largest);
@@ -402,10 +403,10 @@ const buildFlippedNodeIds = (
   return new Set(
     [...current]
       .filter(([nodeId, deltas]) =>
-        [...deltas].some(([segmentId, delta]) => {
-          const previousValue = previous.get(nodeId)?.get(segmentId) ?? 0;
+        [...deltas].some(([requestClassId, delta]) => {
+          const previousValue = previous.get(nodeId)?.get(requestClassId) ?? 0;
           return (
-            getRelativeDelta(nodeId, segmentId, delta) >= counts &&
+            getRelativeDelta(nodeId, requestClassId, delta) >= counts &&
             previousValue !== 0 &&
             delta !== 0 &&
             Math.sign(delta) !== Math.sign(previousValue)
@@ -448,11 +449,11 @@ const CALM_ROUNDS_TO_EASE = 1;
 const getRequestClassDeltas = (before: SegmentRates, after: SegmentRates): SegmentRates => {
   const deltas: SegmentRates = new Map();
 
-  before.forEach((beforeValue, segmentId) => {
-    deltas.set(segmentId, (after.get(segmentId) ?? 0) - beforeValue);
+  before.forEach((beforeValue, requestClassId) => {
+    deltas.set(requestClassId, (after.get(requestClassId) ?? 0) - beforeValue);
   });
-  after.forEach((afterValue, segmentId) => {
-    if (!deltas.has(segmentId)) deltas.set(segmentId, afterValue);
+  after.forEach((afterValue, requestClassId) => {
+    if (!deltas.has(requestClassId)) deltas.set(requestClassId, afterValue);
   });
 
   return deltas;
@@ -489,7 +490,7 @@ const applyDamping = (
   undamped: ReadonlyMap<string, SegmentRates>,
   alphaByNode: ReadonlyMap<string, number>,
   nodeIds: readonly string[],
-  segmentIds: readonly string[],
+  requestClassIds: readonly string[],
 ): Map<string, SegmentRates> =>
   new Map(
     nodeIds.map((nodeId) => {
@@ -498,10 +499,10 @@ const applyDamping = (
       const after = undamped.get(nodeId) ?? new Map<string, number>();
       if (alpha === 1) return [nodeId, after] as const;
       const damped: SegmentRates = new Map(
-        segmentIds.map((segmentId) => {
-          const beforeValue = before.get(segmentId) ?? 0;
-          const afterValue = after.get(segmentId) ?? 0;
-          return [segmentId, beforeValue + alpha * (afterValue - beforeValue)];
+        requestClassIds.map((requestClassId) => {
+          const beforeValue = before.get(requestClassId) ?? 0;
+          const afterValue = after.get(requestClassId) ?? 0;
+          return [requestClassId, beforeValue + alpha * (afterValue - beforeValue)];
         }),
       );
       return [nodeId, damped] as const;
@@ -697,7 +698,7 @@ interface SettleResult {
 const settle = (
   designIndex: DesignIndex,
   entries: Map<string, SegmentRates>,
-  segmentIds: readonly string[],
+  requestClassIds: readonly string[],
   offered: Map<string, SegmentRates>,
   iteration: number,
   state: SettleState,
@@ -744,7 +745,7 @@ const settle = (
     offered,
     designIndex,
     entries,
-    segmentIds,
+    requestClassIds,
     state.previousFacts?.cycleSeeds,
     state.previousCeilingSearchRoots,
   );
@@ -769,7 +770,7 @@ const settle = (
       ];
     }),
   );
-  const next = applyDamping(offered, undamped, alphaByNode, nodeIds, segmentIds);
+  const next = applyDamping(offered, undamped, alphaByNode, nodeIds, requestClassIds);
 
   // Converged means the RESIDUAL is small — offered against F(offered), not
   // against the damped step. See the note on the epsilon above.
@@ -796,7 +797,7 @@ const settle = (
         seeds: facts.cycleSeeds,
         ceilingSearchRoots,
       }
-    : settle(designIndex, entries, segmentIds, next, iteration + 1, {
+    : settle(designIndex, entries, requestClassIds, next, iteration + 1, {
         alphaByNode,
         previousDelta: undampedDelta,
         previousFacts: facts,
@@ -822,10 +823,10 @@ const settle = (
 const settleInPasses = (
   declaredIndex: DesignIndex,
   entries: Map<string, SegmentRates>,
-  segmentIds: readonly string[],
+  requestClassIds: readonly string[],
   start: Map<string, SegmentRates>,
 ): SettleResult & { designIndex: DesignIndex } => {
-  const declared = settle(declaredIndex, entries, segmentIds, start, 0, INITIAL_SETTLE_STATE);
+  const declared = settle(declaredIndex, entries, requestClassIds, start, 0, INITIAL_SETTLE_STATE);
   if (declared.settled.status !== "oscillating") return { ...declared, designIndex: declaredIndex };
 
   const firstCallerFloors = buildFirstCallerFloors(declaredIndex, declared.straddledFloors);
@@ -837,7 +838,7 @@ const settleInPasses = (
       pass: settle(
         flooredIndex,
         entries,
-        segmentIds,
+        requestClassIds,
         declared.settled.offered,
         0,
         INITIAL_SETTLE_STATE,
@@ -873,7 +874,7 @@ const settleInPasses = (
 
   const searchedIndex = { ...declaredIndex, shouldKeepSearchCeilingAtFullNode: true };
   const searched = declared.hasCallerHeldAtFullNode
-    ? settle(searchedIndex, entries, segmentIds, start, 0, INITIAL_SETTLE_STATE)
+    ? settle(searchedIndex, entries, requestClassIds, start, 0, INITIAL_SETTLE_STATE)
     : undefined;
   const iterations = flooredIterations + (searched?.settled.iterations ?? 0);
 
@@ -896,7 +897,7 @@ export type SolveStart = "calm" | "storm";
 export function propagate(
   declaredIndex: DesignIndex,
   entries: Map<string, SegmentRates>,
-  segmentIds: readonly string[],
+  requestClassIds: readonly string[],
   from: SolveStart = "calm",
 ): Flow {
   const calm =
@@ -910,7 +911,9 @@ export function propagate(
       : new Map(
           [...calm].map(([nodeId, rates]): [string, SegmentRates] => [
             nodeId,
-            new Map([...rates].map(([segmentId, rate]) => [segmentId, rate * STORM_FACTOR])),
+            new Map(
+              [...rates].map(([requestClassId, rate]) => [requestClassId, rate * STORM_FACTOR]),
+            ),
           ]),
         );
 
@@ -919,7 +922,7 @@ export function propagate(
     designIndex,
     seeds,
     ceilingSearchRoots,
-  } = settleInPasses(declaredIndex, entries, segmentIds, start);
+  } = settleInPasses(declaredIndex, entries, requestClassIds, start);
   const previous = result.unsettledCycleNodeIds.length > 0 ? undefined : seeds;
   const {
     served,
@@ -943,7 +946,7 @@ export function propagate(
     designIndex,
     result.offered,
     entries,
-    segmentIds,
+    requestClassIds,
     previous,
     ceilingSearchRoots,
   );

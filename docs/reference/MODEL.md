@@ -711,15 +711,15 @@ only unsettled outputs.
 
 ## 5. The headline
 
-| Figure         | Definition                                                          | Reason                                                                                                                               |
-| -------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `totalRps`     | sum of every entry rate                                             |                                                                                                                                      |
-| `p50`, `p99`   | max over **entry** nodes, each already a max over segments          | the slowest path is what a caller waits for; a nightly batch at half a percent owns the tail on purpose — overstating a tail is safe |
-| `p95`          | max over entry nodes of each segment's own fitted p95               | nothing states a p95; fitted per pair so the curve describes a path that exists                                                      |
-| `bySegment`    | per segment, its `p50` and `p99` at the entry nodes where it enters | the two maxima above can come from two segments, and the header names one segment and shows its own pair (A28)                       |
-| `errorRate`    | entry-rate-weighted walked failure at entry nodes                   | replaced hop-weighted shedding that counted a request three times                                                                    |
-| `availability` | `1 − errorRate`                                                     |                                                                                                                                      |
-| `costUnits`    | straight sum over nodes, every node once                            | provisioned, not served; three weights are a published price, the rest a rule of thumb (§5.1)                                        |
+| Figure           | Definition                                                          | Reason                                                                                                                               |
+| ---------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `totalRps`       | sum of every entry rate                                             |                                                                                                                                      |
+| `p50`, `p99`     | max over **entry** nodes, each already a max over segments          | the slowest path is what a caller waits for; a nightly batch at half a percent owns the tail on purpose — overstating a tail is safe |
+| `p95`            | max over entry nodes of each segment's own fitted p95               | nothing states a p95; fitted per pair so the curve describes a path that exists                                                      |
+| `byRequestClass` | per segment, its `p50` and `p99` at the entry nodes where it enters | the two maxima above can come from two segments, and the header names one segment and shows its own pair (A28)                       |
+| `errorRate`      | entry-rate-weighted walked failure at entry nodes                   | replaced hop-weighted shedding that counted a request three times                                                                    |
+| `availability`   | `1 − errorRate`                                                     |                                                                                                                                      |
+| `costUnits`      | straight sum over nodes, every node once                            | provisioned, not served; three weights are a published price, the rest a rule of thumb (§5.1)                                        |
 
 The p50 and the p99 are maxed independently, so **the `p95` is fitted per (entry, segment) pair
 and maxed after** — fitting one curve across those two maxima described no path, and gave
@@ -765,7 +765,7 @@ SQL Store is a managed relational instance rather than a self-hosted one is an a
 how you deploy, and it is the whole of the judgement in these three figures.
 
 A segment whose `source` names no node in the design is **dropped by `getEntryRates` and raises
-`solve.segment-source-missing`**. It used to be injected, dropped by propagation, and counted in
+`solve.request-class-source-missing`**. It used to be injected, dropped by propagation, and counted in
 both denominators anyway — a phantom half of the traffic diluting availability to 0.95 on a design
 where every real request succeeded. Deleting a node repoints no workload, so this is reachable by
 ordinary use rather than by malformed input. `docs/evidence/scope-simulation-audit.md` P1.

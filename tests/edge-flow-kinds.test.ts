@@ -5,20 +5,23 @@ import { getFlowKinds, getFlowTracks } from "@/board/edge-badges";
 import type { EdgeState } from "kzkt/simulation/output";
 
 /**
- * Rates only. `bySegment` also carries a per-segment `timeoutRate`, and these
+ * Rates only. `byRequestClass` also carries a per-segment `timeoutRate`, and these
  * cases are about which segments are MOVING — filling it in at every call
  * site would put a number in the fixture that no assertion here reads.
  */
 type SegmentRates = Record<string, { attemptedRps: number; baseRps: number }>;
 
-const stateWith = (bySegment: SegmentRates | undefined): EdgeState => ({
-  attemptedRps: Object.values(bySegment ?? {}).reduce((sum, each) => sum + each.attemptedRps, 0),
+const stateWith = (byRequestClass: SegmentRates | undefined): EdgeState => ({
+  attemptedRps: Object.values(byRequestClass ?? {}).reduce(
+    (sum, each) => sum + each.attemptedRps,
+    0,
+  ),
   baseRps: 0,
-  ...(bySegment
+  ...(byRequestClass
     ? {
-        bySegment: Object.fromEntries(
-          Object.entries(bySegment).map(([segmentId, rates]) => [
-            segmentId,
+        byRequestClass: Object.fromEntries(
+          Object.entries(byRequestClass).map(([requestClassId, rates]) => [
+            requestClassId,
             { ...rates, timeoutRate: 0 },
           ]),
         ),
@@ -138,7 +141,7 @@ describe("the tracks an edge draws", () => {
     });
     const withLosses: EdgeState = {
       ...state,
-      bySegment: {
+      byRequestClass: {
         default: { attemptedRps: 700, baseRps: 700, timeoutRate: 0 },
         writes: { attemptedRps: 300, baseRps: 300, timeoutRate: 0.4 },
       },
@@ -157,7 +160,7 @@ describe("the tracks an edge draws", () => {
       amplification: 1,
       timeoutRate: 0,
       holdsCallerPool: false,
-      bySegment: {
+      byRequestClass: {
         default: { attemptedRps: 750, baseRps: 750, timeoutRate: 0.2 },
         analytics: { attemptedRps: 250, baseRps: 250, timeoutRate: 0.6 },
         writes: { attemptedRps: 1000, baseRps: 1000, timeoutRate: 1 },
@@ -175,7 +178,7 @@ describe("the tracks an edge draws", () => {
       amplification: 1.4,
       timeoutRate: 0,
       holdsCallerPool: false,
-      bySegment: {
+      byRequestClass: {
         default: { attemptedRps: 500, baseRps: 500, timeoutRate: 0 },
         writes: { attemptedRps: 900, baseRps: 500, timeoutRate: 0 },
       },
@@ -194,7 +197,7 @@ describe("the tracks an edge draws", () => {
       amplification: 1,
       timeoutRate: 0,
       holdsCallerPool: false,
-      bySegment: {
+      byRequestClass: {
         default: { attemptedRps: 500, baseRps: 500, timeoutRate: 0 },
         writes: { attemptedRps: 0, baseRps: 0, timeoutRate: 0 },
       },

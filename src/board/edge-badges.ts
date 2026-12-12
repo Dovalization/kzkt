@@ -57,13 +57,13 @@ export const getFlowKinds = (
 ): FlowKinds => {
   // No breakdown is the single-segment case, which is a read unless told
   // otherwise — the same default `RequestClass.kind` itself takes.
-  if (!state.bySegment) return { hasReads: true, hasWrites: false };
+  if (!state.byRequestClass) return { hasReads: true, hasWrites: false };
 
-  return Object.entries(state.bySegment).reduce<FlowKinds>(
-    (kinds, [segmentId, rates]) =>
+  return Object.entries(state.byRequestClass).reduce<FlowKinds>(
+    (kinds, [requestClassId, rates]) =>
       rates.attemptedRps <= 0
         ? kinds
-        : writeRequestClassIds.has(segmentId)
+        : writeRequestClassIds.has(requestClassId)
           ? { ...kinds, hasWrites: true }
           : { ...kinds, hasReads: true },
     { hasReads: false, hasWrites: false },
@@ -119,7 +119,7 @@ export const getFlowTracks = (
 ): FlowTrack[] => {
   // The single-segment case carries no breakdown, so the edge's own headline
   // IS the one track's health — there is nothing to average over.
-  if (!state.bySegment) {
+  if (!state.byRequestClass) {
     return [
       {
         kind: "read",
@@ -130,12 +130,12 @@ export const getFlowTracks = (
     ];
   }
 
-  const entries = Object.entries(state.bySegment);
+  const entries = Object.entries(state.byRequestClass);
 
   return (["read", "write"] as const).flatMap((kind) => {
     const ofKind = entries.filter(
-      ([segmentId, rates]) =>
-        rates.attemptedRps > 0 && writeRequestClassIds.has(segmentId) === (kind === "write"),
+      ([requestClassId, rates]) =>
+        rates.attemptedRps > 0 && writeRequestClassIds.has(requestClassId) === (kind === "write"),
     );
     const attempted = ofKind.reduce((sum, [, rates]) => sum + rates.attemptedRps, 0);
     if (attempted <= 0) return [];

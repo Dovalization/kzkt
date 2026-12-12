@@ -53,8 +53,8 @@ interface SegmentField {
   step?: number;
   hint: string;
   placeholder?: string;
-  read: (segmentId: string) => number | "";
-  onValueChange: (segmentId: string, raw: string) => void;
+  read: (requestClassId: string) => number | "";
+  onValueChange: (requestClassId: string, raw: string) => void;
 }
 
 interface SegmentFieldProps {
@@ -96,7 +96,7 @@ const criticalSegmentLabel = (
   segments: readonly RequestClass[],
 ): string | undefined => {
   const critical = segments.filter(
-    (each) => state.bySegment?.[each.id]?.setsCallerWait?.p99 === true,
+    (each) => state.byRequestClass?.[each.id]?.setsCallerWait?.p99 === true,
   );
   if (critical.length === 0 || critical.length === segments.length) return undefined;
 
@@ -139,7 +139,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   };
 
   const segments = workload.requestClasses;
-  const segmentIds = segments.map((each) => each.id);
+  const requestClassIds = segments.map((each) => each.id);
   const simpleWorkload = segments.length === 1 ? toSimpleWorkload(workload) : undefined;
   const unsplitPair = simpleWorkload
     ? readWriteSegmentsFrom(simpleWorkload.source, simpleWorkload.writeShare)
@@ -184,34 +184,35 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
    * percents, which is where that panel loses a three-way split: `1/3`
    * survives here as `33.33` and comes back as `0.3333`.
    */
-  const setShare = (segmentId: string, percentOfCallerTraffic: number) => {
+  const setShare = (requestClassId: string, percentOfCallerTraffic: number) => {
     const share = mergeBySegment<number>(
       edge.trafficShare,
-      segmentId,
+      requestClassId,
       percentOfCallerTraffic / 100,
-      segmentIds,
+      requestClassIds,
     );
-    patchEdge({ trafficShare: share }, "changed share", `share:${edge.id}:${segmentId}`);
+    patchEdge({ trafficShare: share }, "changed share", `share:${edge.id}:${requestClassId}`);
   };
 
-  const setFanout = (segmentId: string, value: number) => {
+  const setFanout = (requestClassId: string, value: number) => {
     // `fanout` is required on `Edge`, and `mergeBySegment` only returns
     // `undefined` for an empty result — unreachable here, since `value` is
     // always a number. The fallback keeps the patch well-typed rather than
     // asserting that.
-    const nextFanout = mergeBySegment<number>(edge.fanout, segmentId, value, segmentIds) ?? value;
-    patchEdge({ fanout: nextFanout }, "changed fan-out", `fanout:${edge.id}:${segmentId}`);
+    const nextFanout =
+      mergeBySegment<number>(edge.fanout, requestClassId, value, requestClassIds) ?? value;
+    patchEdge({ fanout: nextFanout }, "changed fan-out", `fanout:${edge.id}:${requestClassId}`);
   };
 
-  const setAttempts = (segmentId: string, attempts: number) => {
-    const current = getRequestClassValue<RetryPolicy>(edge.retry, segmentId);
+  const setAttempts = (requestClassId: string, attempts: number) => {
+    const current = getRequestClassValue<RetryPolicy>(edge.retry, requestClassId);
     const retry = mergeBySegment<RetryPolicy>(
       edge.retry,
-      segmentId,
+      requestClassId,
       { ...current, attempts },
-      segmentIds,
+      requestClassIds,
     );
-    patchEdge({ retry }, "changed retry attempts", `retry-attempts:${edge.id}:${segmentId}`);
+    patchEdge({ retry }, "changed retry attempts", `retry-attempts:${edge.id}:${requestClassId}`);
   };
 
   /**
@@ -221,8 +222,8 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
    * fifteen percent, and a unit that converts at the call site converts twice
    * the day a second caller appears.
    */
-  const setRetryBudget = (segmentId: string, percentOfBaseLoad: number | undefined) => {
-    const current = getRequestClassValue<RetryPolicy>(edge.retry, segmentId);
+  const setRetryBudget = (requestClassId: string, percentOfBaseLoad: number | undefined) => {
+    const current = getRequestClassValue<RetryPolicy>(edge.retry, requestClassId);
     const attempts = current?.attempts ?? 1;
     const policy: RetryPolicy =
       percentOfBaseLoad === undefined
@@ -234,13 +235,18 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     // budget of zero is a policy that never retries.
     if (percentOfBaseLoad === undefined) delete policy.budgetShare;
 
-    const retry = mergeBySegment<RetryPolicy>(edge.retry, segmentId, policy, segmentIds);
-    patchEdge({ retry }, "changed retry budget", `retry-budget:${edge.id}:${segmentId}`);
+    const retry = mergeBySegment<RetryPolicy>(edge.retry, requestClassId, policy, requestClassIds);
+    patchEdge({ retry }, "changed retry budget", `retry-budget:${edge.id}:${requestClassId}`);
   };
 
-  const setTimeoutMs = (segmentId: string, value: number | undefined) => {
-    const timeoutMs = mergeBySegment<number>(edge.timeoutMs, segmentId, value, segmentIds);
-    patchEdge({ timeoutMs }, "changed timeout", `timeout:${edge.id}:${segmentId}`);
+  const setTimeoutMs = (requestClassId: string, value: number | undefined) => {
+    const timeoutMs = mergeBySegment<number>(
+      edge.timeoutMs,
+      requestClassId,
+      value,
+      requestClassIds,
+    );
+    patchEdge({ timeoutMs }, "changed timeout", `timeout:${edge.id}:${requestClassId}`);
   };
 
   /**
@@ -257,14 +263,14 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
    * untick splits the class into the pair at its current mix. `setWorkload`
    * copies the class's edge values to both, so the edge is read again after it.
    */
-  const setCarries = (segmentId: string, isCarried: boolean) => {
+  const setCarries = (requestClassId: string, isCarried: boolean) => {
     if (unsplitPair) store.getState().setWorkload({ ...workload, requestClasses: unsplitPair });
 
     const carriedIds = carriesOptions.map((each) => each.id);
     const current = store.getState().design.edges.find((each) => each.id === edge.id);
     const ticked = new Set(current?.carries ?? carriedIds);
-    if (isCarried) ticked.add(segmentId);
-    else ticked.delete(segmentId);
+    if (isCarried) ticked.add(requestClassId);
+    else ticked.delete(requestClassId);
 
     const carried = carriedIds.filter((id) => ticked.has(id));
     patchEdge(
@@ -289,10 +295,10 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       min: EDGE_BOUNDS.fanout.min,
       max: EDGE_BOUNDS.fanout.max,
       hint: "Downstream calls per inbound request. 1 is pass-through.",
-      read: (segmentId) => getRequestClassValueOr<number>(edge.fanout, segmentId, 1),
-      onValueChange: (segmentId, raw) => {
+      read: (requestClassId) => getRequestClassValueOr<number>(edge.fanout, requestClassId, 1),
+      onValueChange: (requestClassId, raw) => {
         const fanout = clampToBounds(Number(raw), EDGE_BOUNDS.fanout);
-        if (fanout !== undefined) setFanout(segmentId, fanout);
+        if (fanout !== undefined) setFanout(requestClassId, fanout);
       },
     },
     {
@@ -314,10 +320,11 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       min: 0,
       step: 0.01,
       hint: "Fraction of the caller's traffic taking this path. 100 is all of it.",
-      read: (segmentId) =>
-        Math.round(getRequestClassValueOr<number>(edge.trafficShare, segmentId, 1) * 10000) / 100,
-      onValueChange: (segmentId, raw) => {
-        setShare(segmentId, Number(raw));
+      read: (requestClassId) =>
+        Math.round(getRequestClassValueOr<number>(edge.trafficShare, requestClassId, 1) * 10000) /
+        100,
+      onValueChange: (requestClassId, raw) => {
+        setShare(requestClassId, Number(raw));
       },
     },
     {
@@ -325,11 +332,11 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       min: EDGE_BOUNDS.attempts.min,
       max: EDGE_BOUNDS.attempts.max,
       hint: "1 is no retry. Bounds how far a failure can amplify load.",
-      read: (segmentId) =>
-        getRequestClassValueOr<RetryPolicy>(edge.retry, segmentId, { attempts: 1 }).attempts,
-      onValueChange: (segmentId, raw) => {
+      read: (requestClassId) =>
+        getRequestClassValueOr<RetryPolicy>(edge.retry, requestClassId, { attempts: 1 }).attempts,
+      onValueChange: (requestClassId, raw) => {
         const attempts = clampToBounds(Number(raw), EDGE_BOUNDS.attempts);
-        if (attempts !== undefined) setAttempts(segmentId, attempts);
+        if (attempts !== undefined) setAttempts(requestClassId, attempts);
       },
     },
     {
@@ -350,12 +357,12 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       step: 1,
       placeholder: "none",
       hint: "The most extra load retries may add. 10 means this edge never carries more than 1.1× what it would with none.",
-      read: (segmentId) => {
-        const budget = getRequestClassValue<RetryPolicy>(edge.retry, segmentId)?.budgetShare;
+      read: (requestClassId) => {
+        const budget = getRequestClassValue<RetryPolicy>(edge.retry, requestClassId)?.budgetShare;
         return budget === undefined ? "" : Math.round(budget * 10000) / 100;
       },
-      onValueChange: (segmentId, raw) => {
-        setRetryBudget(segmentId, raw === "" ? undefined : Number(raw));
+      onValueChange: (requestClassId, raw) => {
+        setRetryBudget(requestClassId, raw === "" ? undefined : Number(raw));
       },
     },
     {
@@ -363,9 +370,9 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       min: 0,
       placeholder: "none",
       hint: "Empty means the caller waits forever. Lowers p99, raises error rate.",
-      read: (segmentId) => getRequestClassValue<number>(edge.timeoutMs, segmentId) ?? "",
-      onValueChange: (segmentId, raw) => {
-        setTimeoutMs(segmentId, parseTimeoutMs(raw));
+      read: (requestClassId) => getRequestClassValue<number>(edge.timeoutMs, requestClassId) ?? "",
+      onValueChange: (requestClassId, raw) => {
+        setTimeoutMs(requestClassId, parseTimeoutMs(raw));
       },
     },
   ];
@@ -506,12 +513,12 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         Only past one segment, because with one the headline IS the segment and
         a second copy of it would read as a second measurement.
       */}
-      {state?.bySegment && segments.length > 1 && (
+      {state?.byRequestClass && segments.length > 1 && (
         <>
           <Separator />
           <section className="flex flex-col gap-3 p-4">
             {segments.map((requestClass) => {
-              const reading = state.bySegment?.[requestClass.id];
+              const reading = state.byRequestClass?.[requestClass.id];
               if (!reading) return null;
 
               return (

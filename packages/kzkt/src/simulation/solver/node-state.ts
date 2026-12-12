@@ -214,17 +214,17 @@ export const findContributorsTo = (
       const sourceEntry = designIndex.nodes.get(edge.from.nodeId);
 
       return [...getRatesAt(edge.from.nodeId, flow.served)]
-        .filter(([segmentId]) => !edge.carries || edge.carries.includes(segmentId))
-        .map(([segmentId, rate]) => ({
+        .filter(([requestClassId]) => !edge.carries || edge.carries.includes(requestClassId))
+        .map(([requestClassId, rate]) => ({
           edgeId: edge.id,
-          segmentId,
+          requestClassId,
           rps: getEdgeBaseRps(
             edge,
-            segmentId,
+            requestClassId,
             rate,
             sourceEntry?.component,
             sourceEntry?.resolved,
-            designIndex.writeSegmentIds.has(segmentId),
+            designIndex.writeSegmentIds.has(requestClassId),
           ),
         }));
     })
@@ -273,7 +273,8 @@ const getWeightedErrorRate = (
   if (settled.offeredRps <= 0) return 0;
 
   const weighted = [...settled.offeredBySegment].reduce(
-    (sum, [segmentId, rate]) => sum + (errorShareByRequestClass.get(segmentId) ?? 0) * rate,
+    (sum, [requestClassId, rate]) =>
+      sum + (errorShareByRequestClass.get(requestClassId) ?? 0) * rate,
     0,
   );
 
@@ -298,8 +299,8 @@ const getWeightedBreakdown = (
     return { nodeErrorRate: 0, inheritedErrorRate: 0, breakerRejectedRate: 0 };
 
   const weighted = [...settled.offeredBySegment].reduce(
-    (sum, [segmentId, rate]) => {
-      const breakdown = breakdownBySegment.get(segmentId);
+    (sum, [requestClassId, rate]) => {
+      const breakdown = breakdownBySegment.get(requestClassId);
       return breakdown
         ? {
             nodeErrorRate: sum.nodeErrorRate + breakdown.nodeErrorRate * rate,
@@ -321,14 +322,14 @@ const getWeightedBreakdown = (
 const buildRequestClassStates = (
   settled: LastIterationNode,
   errorShareByRequestClass: SegmentRates,
-): NonNullable<NodeState["bySegment"]> =>
+): NonNullable<NodeState["byRequestClass"]> =>
   Object.fromEntries(
-    [...settled.offeredBySegment].map(([segmentId, offeredRps]) => [
-      segmentId,
+    [...settled.offeredBySegment].map(([requestClassId, offeredRps]) => [
+      requestClassId,
       {
         offeredRps,
-        throughputRps: settled.servedBySegment.get(segmentId) ?? 0,
-        errorRate: errorShareByRequestClass.get(segmentId) ?? 0,
+        throughputRps: settled.servedBySegment.get(requestClassId) ?? 0,
+        errorRate: errorShareByRequestClass.get(requestClassId) ?? 0,
       },
     ]),
   );
@@ -464,10 +465,13 @@ const getInFlight = (
   latencyBySegment: SegmentRates,
 ): number =>
   [...servedBySegment].reduce(
-    (sum, [segmentId, throughputRps]) =>
+    (sum, [requestClassId, throughputRps]) =>
       sum +
       (throughputRps *
-        toMean(latencyP50BySegment.get(segmentId) ?? 0, latencyBySegment.get(segmentId) ?? 0)) /
+        toMean(
+          latencyP50BySegment.get(requestClassId) ?? 0,
+          latencyBySegment.get(requestClassId) ?? 0,
+        )) /
         1000,
     0,
   );
@@ -513,7 +517,7 @@ export const toNodeState = (
   return {
     offeredRps: settled.offeredRps,
     throughputRps: settled.throughputRps,
-    bySegment: buildRequestClassStates(settled, errorShareByRequestClass),
+    byRequestClass: buildRequestClassStates(settled, errorShareByRequestClass),
     utilisation: settled.utilisation,
     backlog: toQueueDepth(inFlight, settled),
     // On the resolved ceiling rather than on the archetype, unlike `hitRate`
