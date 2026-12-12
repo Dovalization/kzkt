@@ -4,6 +4,7 @@ import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
+import { BottomPanelProvider } from "@/components/canvas/bottom-panel";
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useInteractionStore } from "@/components/canvas/interaction-provider";
 import { PlacementHint } from "@/components/canvas/placement-hint";
@@ -12,15 +13,25 @@ import { FIXTURE_SCENARIO_ID } from "./scenario-fixture";
 
 import type { CanvasScene } from "@/app/scenes";
 
-const buildScene = (): CanvasScene => {
+const buildScene = (keepsNodeIds?: readonly string[]): CanvasScene => {
   const scenario = buildScenarioRegistry().get(FIXTURE_SCENARIO_ID);
   if (!scenario) throw new Error(`the corpus should carry \`${FIXTURE_SCENARIO_ID}\``);
+
+  const starter = buildScenarioStarterDesign(scenario);
+  const design =
+    keepsNodeIds === undefined
+      ? starter
+      : {
+          ...starter,
+          nodes: starter.nodes.filter((node) => keepsNodeIds.includes(node.id)),
+          edges: [],
+        };
 
   return {
     name: "design",
     design: {
       id: "design-id",
-      design: { ...buildScenarioStarterDesign(scenario), scenarioId: undefined },
+      design: { ...design, scenarioId: undefined },
       workload: scenario.workload,
     },
   };
@@ -48,11 +59,13 @@ function GestureControls() {
   );
 }
 
-const mount = () =>
+const mount = (keepsNodeIds?: readonly string[]) =>
   render(
-    <CanvasProviders scene={buildScene()}>
-      <GestureControls />
-      <PlacementHint />
+    <CanvasProviders scene={buildScene(keepsNodeIds)}>
+      <BottomPanelProvider>
+        <GestureControls />
+        <PlacementHint />
+      </BottomPanelProvider>
     </CanvasProviders>,
   );
 
@@ -72,5 +85,30 @@ describe("the hint while a card is in hand", () => {
 
     await user.click(screen.getByRole("button", { name: "put down" }));
     expect(screen.queryByText("Click to place")).not.toBeInTheDocument();
+  });
+});
+
+describe("the hint on a design that is one card alone", () => {
+  const BUILD_HINT = "Add a component with +, then drag from a port to connect it";
+
+  it("says how to build from it", () => {
+    mount(["client"]);
+
+    expect(screen.getByText(BUILD_HINT)).toBeVisible();
+  });
+
+  it("says what a click does instead while a card is held", async () => {
+    const user = userEvent.setup();
+    mount(["client"]);
+
+    await user.click(screen.getByRole("button", { name: "hold" }));
+    expect(screen.getByText("Click to place")).toBeVisible();
+    expect(screen.queryByText(BUILD_HINT)).not.toBeInTheDocument();
+  });
+
+  it("says nothing once the design has more than one card", () => {
+    mount(["client", "edge"]);
+
+    expect(screen.queryByText(BUILD_HINT)).not.toBeInTheDocument();
   });
 });
