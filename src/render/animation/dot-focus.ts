@@ -177,7 +177,7 @@ export const createDotFocus = () => {
      * the lowest index, so two dots mid-cross-fade never hand the glyph to the
      * one that is almost gone.
      */
-    grownSlot: (): { slot: number; focus: number } | undefined => {
+    getFocusedSlot: (): { slot: number; focus: number } | undefined => {
       const visible = Array.from({ length: MAX_FOCUSED_DOTS }, (_, slot) => ({
         slot,
         focus: focus.get(slot) ?? 0,

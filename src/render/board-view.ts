@@ -189,8 +189,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
    * frame off a wall clock, so they are held beside the loop rather than in it.
    */
   const dotFocusEase = createDotFocus();
-  const growIcons = new Container();
-  const growPool = new Map<string, PooledIcon>();
+  const focusedIcons = new Container();
+  const focusedPool = new Map<string, PooledIcon>();
   world.addChild(
     board,
     groups,
@@ -200,7 +200,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     edgeIcons,
     nodes,
     ports,
-    growIcons,
+    focusedIcons,
     overlay,
   );
   app.stage.addChild(world);
@@ -517,7 +517,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      */
     // The plus offers a click, so no plus is drawn while an end is held — not even on
     // a dot that is still fading back from an earlier hover.
-    const focusedSlot = loop.isHoldingSomething ? undefined : dotFocusEase.grownSlot();
+    const focusedSlot = loop.isHoldingSomething ? undefined : dotFocusEase.getFocusedSlot();
     const focusedDot =
       focusedSlot && focusedNodeId !== undefined && loop.design
         ? toCandidates(focusedNodeId)[focusedSlot.slot]
@@ -525,8 +525,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     const focusedAt = focusedDot?.point;
 
     renderIcons(
-      () => growIcons,
-      growPool,
+      () => focusedIcons,
+      focusedPool,
       focusedAt && focusedSlot && focusedDot
         ? [{ id: "focused", at: focusedAt, focus: focusedSlot.focus, side: focusedDot.side }]
         : [],

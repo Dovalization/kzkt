@@ -32,11 +32,11 @@ describe("the dot the glyph rides", () => {
   it("is the dot the pointer addresses once it starts to come forward", () => {
     const dotFocus = createDotFocus();
     hoverFor(dotFocus, "top", 10);
-    expect(dotFocus.grownSlot()?.slot).toBe(0);
+    expect(dotFocus.getFocusedSlot()?.slot).toBe(0);
 
     hoverFor(dotFocus, "bottom", 1);
 
-    expect(dotFocus.grownSlot()?.slot).toBe(2);
+    expect(dotFocus.getFocusedSlot()?.slot).toBe(2);
   });
 
   it("does not stay on a lower index that is still receding while the next dot rises", () => {
@@ -44,10 +44,10 @@ describe("the dot the glyph rides", () => {
     hoverFor(dotFocus, "right", 10);
     hoverFor(dotFocus, "bottom", 2);
 
-    const grown = dotFocus.grownSlot();
+    const focusedSlot = dotFocus.getFocusedSlot();
 
-    expect(grown?.slot).toBe(2);
-    expect(grown?.focus).toBeGreaterThan(0.01);
+    expect(focusedSlot?.slot).toBe(2);
+    expect(focusedSlot?.focus).toBeGreaterThan(0.01);
   });
 
   it("follows the dot that is still receding once the pointer has left", () => {
@@ -55,7 +55,7 @@ describe("the dot the glyph rides", () => {
     hoverFor(dotFocus, "right", 10);
     hoverFor(dotFocus, undefined, 2);
 
-    expect(dotFocus.grownSlot()?.slot).toBe(1);
+    expect(dotFocus.getFocusedSlot()?.slot).toBe(1);
   });
 
   it("is nothing once every dot is home", () => {
@@ -63,6 +63,6 @@ describe("the dot the glyph rides", () => {
     hoverFor(dotFocus, "right", 10);
     hoverFor(dotFocus, undefined, 20);
 
-    expect(dotFocus.grownSlot()).toBeUndefined();
+    expect(dotFocus.getFocusedSlot()).toBeUndefined();
   });
 });
