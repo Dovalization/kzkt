@@ -146,10 +146,10 @@ describe("properness", () => {
 
   it("routes them clear of the node in between", () => {
     const { routes, down } = spanning();
-    const corridor = (routes["ac"]?.via ?? []).map((point) => -point.y);
+    const route = (routes["ac"]?.via ?? []).map((point) => -point.y);
 
-    expect(corridor.length).toBeGreaterThan(0);
-    corridor.forEach((at) => {
+    expect(route.length).toBeGreaterThan(0);
+    route.forEach((at) => {
       expect(at).not.toBe(down("b"));
     });
   });
@@ -180,10 +180,10 @@ describe("properness", () => {
       ["a", "b", "c", "d"],
       [edge("ab", "a", "b"), edge("bc", "b", "c"), edge("cd", "c", "d"), edge("ad", "a", "d")],
     );
-    const corridor = (routes["ad"]?.via ?? []).map((point) => point.y);
+    const route = (routes["ad"]?.via ?? []).map((point) => point.y);
 
-    expect(corridor.length).toBeGreaterThan(2);
-    expect(new Set(corridor).size).toBe(1);
+    expect(route.length).toBeGreaterThan(2);
+    expect(new Set(route).size).toBe(1);
   });
 
   it("writes nothing for an edge that runs backwards", () => {
@@ -225,8 +225,8 @@ describe("separation", () => {
       ["a", "b", "c"],
       [edge("ab", "a", "b"), edge("bc", "b", "c"), edge("ac", "a", "c")],
     );
-    const corridor = (routes["ac"]?.via ?? []).map((point) => -point.y);
-    const bend = corridor[Math.floor(corridor.length / 2)] ?? 0;
+    const route = (routes["ac"]?.via ?? []).map((point) => -point.y);
+    const bend = route[Math.floor(route.length / 2)] ?? 0;
 
     expect(Math.abs(bend - down("b"))).toBe(snapUp(NODE_HEIGHT / 2 + GAP, GRID_STEP));
     expect(Math.abs(bend - down("b"))).toBeLessThan(snapUp(NODE_HEIGHT + GAP, GRID_STEP));
@@ -263,17 +263,17 @@ describe("on the ladder", () => {
     });
   });
 
-  it("puts a corridor's row on it too, so the route matches the cards that land", () => {
+  it("puts a route's row on it too, so the route matches the cards that land", () => {
     SNAP_STEPS.forEach((step) => {
       const { routes } = laid(
         ["a", "b", "c"],
         [edge("ab", "a", "b"), edge("bc", "b", "c"), edge("ac", "a", "c")],
         step,
       );
-      const corridor = routes["ac"]?.via ?? [];
+      const route = routes["ac"]?.via ?? [];
 
-      expect(corridor.length).toBeGreaterThan(0);
-      corridor.forEach((point) => {
+      expect(route.length).toBeGreaterThan(0);
+      route.forEach((point) => {
         expect(snapTo(point.y, step)).toBe(point.y);
       });
     });

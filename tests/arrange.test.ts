@@ -123,7 +123,7 @@ describe("buildFlowArrangement", () => {
     });
   });
 
-  it("carries a corridor by the same translation as the cards", () => {
+  it("carries a route by the same translation as the cards", () => {
     const spanning: Design = {
       ...design,
       edges: [
@@ -134,11 +134,11 @@ describe("buildFlowArrangement", () => {
 
     SNAP_STEPS.forEach((step) => {
       const { routes } = buildFlowArrangement(spanning, positions, ids, step);
-      const corridor = routes.get("ac")?.via ?? [];
+      const route = routes.get("ac")?.via ?? [];
 
       // A row on the ladder, translated by a delta on the ladder, is still on it.
-      expect(corridor.length).toBeGreaterThan(0);
-      corridor.forEach((point) => {
+      expect(route.length).toBeGreaterThan(0);
+      route.forEach((point) => {
         expect(snapTo(point.y, step)).toBe(point.y);
       });
     });
