@@ -65,7 +65,7 @@ export interface RenderableNode {
    * rather than resolved here, because the fallback is a display decision and
    * this module hands the renderer facts.
    */
-  name: string | undefined;
+  label: string | undefined;
   component: ComponentDefinition | undefined;
   /**
    * The fleet that RAN, which is the declared count unless a policy grew it.
@@ -93,7 +93,7 @@ export interface RenderableNode {
    */
   state: NodeState | undefined;
   /** The node a full pool waits on, which the card names. */
-  waitedOn?: Pick<RenderableNode, "id" | "name" | "component">;
+  waitedOn?: Pick<RenderableNode, "id" | "label" | "component">;
 }
 
 /**
@@ -127,7 +127,7 @@ export const buildRenderableNodes = (
     return {
       id: node.id,
       position,
-      name: node.label,
+      label: node.label,
       component,
       replicas,
       nominalRps,
@@ -137,7 +137,7 @@ export const buildRenderableNodes = (
         ? {
             waitedOn: {
               id: waitedOn.id,
-              name: waitedOn.label,
+              label: waitedOn.label,
               component: components.get(waitedOn.componentId),
             },
           }
