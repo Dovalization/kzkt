@@ -6,7 +6,7 @@ import { createInteractionStore } from "@/board/store";
 import { createDesignStore } from "@/design/store";
 
 /**
- * Escape puts a placed card back and writes nothing (N4, 49.5).
+ * Escape puts a held card back and writes nothing (N4, 49.5).
  *
  * The half a unit test can reach: the DOCUMENT is untouched and the gesture is
  * over. What it cannot reach is that the ghost stops being drawn, which is one
@@ -42,7 +42,7 @@ const escape = () => {
   window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 };
 
-describe("escaping a placed card", () => {
+describe("escaping a held card", () => {
   it("ends the gesture and writes nothing to the document", () => {
     const { interaction, design, detach } = attach();
     const before = design.getState().design;
