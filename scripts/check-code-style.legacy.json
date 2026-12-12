@@ -335,7 +335,6 @@
     },
     "src/board/node-figures.ts": {
       "HELD": 1,
-      "USAGE": 1,
       "WAITING": 1
     },
     "src/board/node-frame.ts": {

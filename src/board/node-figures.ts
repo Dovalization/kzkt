@@ -56,7 +56,7 @@ export const formatIfAbove = (
   format: (value: number) => string,
 ): string | undefined => (value >= floor ? format(value) : undefined);
 
-const USAGE: Figure = {
+const UTILISATION: Figure = {
   // The charged rate over the capacity, as a percentage: a write counts at its
   // write cost on a replicated store, and a hot shard lowers the capacity. `1`
   // is exactly at capacity, so this reads past 100% routinely.
@@ -211,8 +211,8 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
   // `HELD` and `P99` are alternatives rather than additions — each returns
   // `undefined` exactly where the other speaks, so the row count is the same
   // either way and an app server's card is untouched.
-  service: [USAGE, HELD, P99, WAITING],
-  proxy: [USAGE, P99, WAITING],
+  service: [UTILISATION, HELD, P99, WAITING],
+  proxy: [UTILISATION, P99, WAITING],
   /**
    * `skew` leads when it is there at all, ahead of `usage`.
    *
@@ -231,7 +231,7 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
       label: "skew",
       read: (state) => formatIfAbove(state.skewPenalty ?? 0, 1.05, (v) => `×${v.toFixed(1)}`),
     },
-    USAGE,
+    UTILISATION,
     HELD,
     // Not `P99`, which hides the figure where `held` speaks. A store's p99 is a
     // wait its caller pays even where its ceiling is slots: a Cold Storage restore
@@ -246,16 +246,16 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
    */
   cache: [
     { label: "hit rate", read: (state) => formatUtilisation(state.hitRate ?? 0) },
-    USAGE,
+    UTILISATION,
     P99,
   ],
   queue: [
-    USAGE,
+    UTILISATION,
     { label: "backlog", read: (state) => formatIfAbove(state.queueDepth, 1, formatRps) },
     P99,
   ],
   stream: [
-    USAGE,
+    UTILISATION,
     { label: "backlog", read: (state) => formatIfAbove(state.queueDepth, 1, formatRps) },
     P99,
   ],
