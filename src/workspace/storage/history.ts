@@ -1,5 +1,5 @@
 import { type RepositoryId, toRepositoryRoot } from "@/workspace/repository";
-import { flushWorkspace, workspaceFilesystem } from "@/workspace/storage/filesystem";
+import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { loadGit, readChanges } from "@/workspace/storage/working-tree";
 
 /**
@@ -54,7 +54,7 @@ export const commit = async (
   author: CommitAuthor,
 ): Promise<string | undefined> => {
   const { add, commit: writeCommit, remove } = await loadGit();
-  const fs = workspaceFilesystem(workspaceId);
+  const fs = getWorkspaceFilesystem(workspaceId);
   const dir = toRepositoryRoot(id);
 
   const changes = await readChanges(workspaceId, id);
@@ -100,7 +100,7 @@ export const readLog = async (
 ): Promise<Commit[]> => {
   const { log } = await loadGit();
   const entries = await log({
-    fs: workspaceFilesystem(workspaceId),
+    fs: getWorkspaceFilesystem(workspaceId),
     dir: toRepositoryRoot(id),
     ...(depth === undefined ? {} : { depth }),
   }).catch(() => []);
@@ -125,7 +125,7 @@ export const readHeadOid = async (
 ): Promise<string | undefined> => {
   const { resolveRef } = await loadGit();
   return await resolveRef({
-    fs: workspaceFilesystem(workspaceId),
+    fs: getWorkspaceFilesystem(workspaceId),
     dir: toRepositoryRoot(id),
     ref: "HEAD",
   }).catch(() => undefined);
@@ -157,7 +157,7 @@ export const mergeBase = async (
   const { findMergeBase } = await loadGit();
 
   const bases = await findMergeBase({
-    fs: workspaceFilesystem(workspaceId),
+    fs: getWorkspaceFilesystem(workspaceId),
     dir: toRepositoryRoot(id),
     oids: [...oids],
   }).catch(() => []);

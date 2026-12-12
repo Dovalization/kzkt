@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { findEncryptedBackend, workspaceFilesystem } from "@/workspace/storage/filesystem";
+import { findEncryptedBackend, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit, readLog } from "@/workspace/storage/history";
 import { writeOrigin } from "@/workspace/storage/remote";
 import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
@@ -39,7 +39,7 @@ describe("a copy of a repository between the stores of this browser", () => {
       "title: copied, edited\n",
     );
 
-    const stat = await workspaceFilesystem(ACCOUNT).promises.lstat(
+    const stat = await getWorkspaceFilesystem(ACCOUNT).promises.lstat(
       "/local-copied/copied.design.yaml",
     );
     const kind = await findEncryptedBackend(ACCOUNT)?.readStoredKind(Number(stat.ino));
@@ -55,7 +55,7 @@ describe("a copy of a repository between the stores of this browser", () => {
       "There is already a design called payments in that store.",
     );
     await expect(
-      workspaceFilesystem(ACCOUNT).promises.readdir("/local-payments"),
+      getWorkspaceFilesystem(ACCOUNT).promises.readdir("/local-payments"),
     ).rejects.toThrow();
   });
 
@@ -72,7 +72,7 @@ describe("a copy of a repository between the stores of this browser", () => {
 
   it("leaves nothing in the target when the copy stops halfway", async () => {
     await createSharedDesign("local-halfway", "halfway");
-    const target = workspaceFilesystem(ACCOUNT).promises;
+    const target = getWorkspaceFilesystem(ACCOUNT).promises;
     const write = target.writeFile.bind(target);
     const writes = { count: 0 };
     const spy = vi.spyOn(target, "writeFile").mockImplementation(async (...args) => {

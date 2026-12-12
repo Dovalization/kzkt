@@ -73,8 +73,8 @@ describe("the repositories this browser holds", () => {
   it("ignores a directory that is not a repository", async () => {
     const workspace = freshWorkspace();
     await opened(workspace, "acme-platform");
-    const { workspaceFilesystem } = await import("@/workspace/storage/filesystem");
-    await workspaceFilesystem(workspace).promises.mkdir("/not-a-repo");
+    const { getWorkspaceFilesystem } = await import("@/workspace/storage/filesystem");
+    await getWorkspaceFilesystem(workspace).promises.mkdir("/not-a-repo");
 
     expect(listRepositories(await readWorkspace(workspace)).map((each) => each.id)).toEqual([
       "acme-platform",

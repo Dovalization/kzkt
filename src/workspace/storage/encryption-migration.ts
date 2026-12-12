@@ -1,4 +1,4 @@
-import { findEncryptedBackend, workspaceFilesystem } from "@/workspace/storage/filesystem";
+import { findEncryptedBackend, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { toTarArchive } from "@/workspace/tar-archive";
 
 import type { EncryptedBackend, SealBackup } from "@/workspace/storage/encrypted-backend";
@@ -26,7 +26,7 @@ const requireEncryptedBackend = (workspaceId: string): EncryptedBackend => {
 };
 
 const listStoredFiles = async (workspaceId: string): Promise<StoredFile[]> => {
-  const fs = workspaceFilesystem(workspaceId).promises;
+  const fs = getWorkspaceFilesystem(workspaceId).promises;
 
   const walk = async (folder: string): Promise<StoredFile[]> => {
     const names = await fs.readdir(folder);
@@ -58,7 +58,7 @@ export const buildLocalDesignsBackup = async (
   workspaceId: string,
   modifiedSeconds: number,
 ): Promise<Uint8Array<ArrayBuffer>> => {
-  const fs = workspaceFilesystem(workspaceId).promises;
+  const fs = getWorkspaceFilesystem(workspaceId).promises;
   const files = await listStoredFiles(workspaceId);
   const contents = await Promise.all(files.map((file) => fs.readFile(file.path)));
 

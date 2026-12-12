@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { workspaceFilesystem } from "@/workspace/storage/filesystem";
+import { getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit, readHeadOid, readLog } from "@/workspace/storage/history";
 import {
   checkoutBranch,
@@ -264,5 +264,5 @@ describe("keeping a commit on a branch without moving onto it", () => {
 /** The commit a branch points at. */
 const branchTip = async (workspace: string, repo: string, name: string): Promise<string> => {
   const { resolveRef } = await import("isomorphic-git");
-  return await resolveRef({ fs: workspaceFilesystem(workspace), dir: `/${repo}`, ref: name });
+  return await resolveRef({ fs: getWorkspaceFilesystem(workspace), dir: `/${repo}`, ref: name });
 };

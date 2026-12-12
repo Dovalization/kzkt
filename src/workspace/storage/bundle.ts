@@ -1,5 +1,5 @@
 import { type RepositoryId, toRepositoryRoot } from "@/workspace/repository";
-import { workspaceFilesystem } from "@/workspace/storage/filesystem";
+import { getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { loadGit } from "@/workspace/storage/working-tree";
 
 /**
@@ -41,7 +41,7 @@ const findReachableOids = async (
   from: readonly string[],
 ): Promise<string[]> => {
   const { TREE, walk } = await loadGit();
-  const fs = workspaceFilesystem(workspaceId);
+  const fs = getWorkspaceFilesystem(workspaceId);
   const dir = toRepositoryRoot(id);
 
   const perCommit = await Promise.all(
@@ -81,7 +81,7 @@ export const buildBundle = async (
   id: RepositoryId,
 ): Promise<Uint8Array | undefined> => {
   const { listBranches, packObjects, resolveRef } = await loadGit();
-  const fs = workspaceFilesystem(workspaceId);
+  const fs = getWorkspaceFilesystem(workspaceId);
   const dir = toRepositoryRoot(id);
 
   const branches = await listBranches({ fs, dir });

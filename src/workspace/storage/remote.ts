@@ -6,7 +6,7 @@ import {
   toRemoteUrl,
   toRepositoryRoot,
 } from "@/workspace/repository";
-import { flushWorkspace, workspaceFilesystem } from "@/workspace/storage/filesystem";
+import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { loadGit } from "@/workspace/storage/working-tree";
 
 /**
@@ -72,7 +72,7 @@ export const cloneRepository = async (
   const { clone } = await loadGit();
 
   await clone({
-    fs: workspaceFilesystem(workspaceId),
+    fs: getWorkspaceFilesystem(workspaceId),
     http: await loadWebHttp(),
     dir: toRepositoryRoot(id),
     url: toRemoteUrl(origin),
@@ -95,7 +95,7 @@ export const fetchRemote = async (workspaceId: string, id: RepositoryId): Promis
   const { fetch: fetchRefs } = await loadGit();
 
   await fetchRefs({
-    fs: workspaceFilesystem(workspaceId),
+    fs: getWorkspaceFilesystem(workspaceId),
     http: await loadWebHttp(),
     dir: toRepositoryRoot(id),
     corsProxy: GIT_PROXY,
@@ -134,7 +134,7 @@ export const isPreMigration = async (workspaceId: string, id: RepositoryId): Pro
   const { listRefs } = await loadGit();
 
   const refs = await listRefs({
-    fs: workspaceFilesystem(workspaceId),
+    fs: getWorkspaceFilesystem(workspaceId),
     dir: toRepositoryRoot(id),
     filepath: FICTION_NAMESPACE,
   }).catch(() => []);
@@ -164,7 +164,7 @@ export const pushBranch = async (
   const { push } = await loadGit();
 
   await push({
-    fs: workspaceFilesystem(workspaceId),
+    fs: getWorkspaceFilesystem(workspaceId),
     http: await loadWebHttp(),
     dir: toRepositoryRoot(id),
     corsProxy: GIT_PROXY,
@@ -190,7 +190,7 @@ export const deleteRemoteBranch = async (
   const { push } = await loadGit();
 
   await push({
-    fs: workspaceFilesystem(workspaceId),
+    fs: getWorkspaceFilesystem(workspaceId),
     http: await loadWebHttp(),
     dir: toRepositoryRoot(id),
     corsProxy: GIT_PROXY,
@@ -233,7 +233,7 @@ export const writeOrigin = async (
   origin: RepositoryOrigin,
 ): Promise<void> => {
   const { setConfig } = await import("isomorphic-git");
-  const at = { fs: workspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
+  const at = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
 
   await setConfig({ ...at, path: "remote.origin.url", value: toRemoteUrl(origin) });
   await setConfig({ ...at, path: GIT_PROVIDER_KEY, value: origin.gitProvider });
@@ -253,7 +253,7 @@ export const readOrigin = async (
   id: RepositoryId,
 ): Promise<RepositoryOrigin | undefined> => {
   const { getConfig } = await import("isomorphic-git");
-  const at = { fs: workspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
+  const at = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
 
   const [url, gitProvider] = await Promise.all([
     getConfig({ ...at, path: "remote.origin.url" }).catch(() => undefined),

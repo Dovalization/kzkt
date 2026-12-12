@@ -1,6 +1,6 @@
 import { writeRef } from "isomorphic-git";
 
-import { workspaceFilesystem } from "@/workspace/storage/filesystem";
+import { getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit } from "@/workspace/storage/history";
 import { writeOrigin } from "@/workspace/storage/remote";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
@@ -51,7 +51,7 @@ export const asCloned = async (
   if (oid === undefined) throw new Error("the fixture committed nothing");
 
   await writeRef({
-    fs: workspaceFilesystem(workspaceId),
+    fs: getWorkspaceFilesystem(workspaceId),
     dir: `/${id}`,
     ref: `refs/remotes/origin/${branch}`,
     value: oid,

@@ -6,7 +6,7 @@ import {
   type RepositoryOrigin,
   toRepositoryRoot,
 } from "@/workspace/repository";
-import { flushWorkspace, workspaceFilesystem } from "@/workspace/storage/filesystem";
+import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { readHeadOid, readLog } from "@/workspace/storage/history";
 import {
   countCommitsAhead,
@@ -62,7 +62,7 @@ import {
 
 /** A directory is a repository when it has a `.git` in it, and not before. */
 const isRepository = async (workspaceId: string, id: RepositoryId): Promise<boolean> => {
-  const fs = workspaceFilesystem(workspaceId).promises;
+  const fs = getWorkspaceFilesystem(workspaceId).promises;
   return await fs
     .stat(`${toRepositoryRoot(id)}/.git`)
     .then((stats) => stats.isDirectory())
@@ -78,7 +78,7 @@ const isRepository = async (workspaceId: string, id: RepositoryId): Promise<bool
  * property of the surface.
  */
 export const readWorkspace = async (workspaceId: string): Promise<Workspace> => {
-  const fs = workspaceFilesystem(workspaceId).promises;
+  const fs = getWorkspaceFilesystem(workspaceId).promises;
   const names = await fs.readdir("/").catch(() => []);
 
   const found = await Promise.all(
@@ -189,14 +189,14 @@ export const removeRepository = async (workspaceId: string, id: RepositoryId): P
   await removeTree(workspaceId, path);
   await flushWorkspace(workspaceId);
 
-  return await workspaceFilesystem(workspaceId)
+  return await getWorkspaceFilesystem(workspaceId)
     .promises.readdir(path)
     .then(() => false)
     .catch(() => true);
 };
 
 const removeTree = async (workspaceId: string, path: string): Promise<void> => {
-  const fs = workspaceFilesystem(workspaceId).promises;
+  const fs = getWorkspaceFilesystem(workspaceId).promises;
   const names = await fs.readdir(path).catch(() => undefined);
 
   // Not a directory, so it is a file and `unlink` is the whole of it.
@@ -350,7 +350,7 @@ export const copyRepository = async ({
   if ((await readOrigin(fromWorkspaceId, id)) !== undefined) {
     throw new Error("copyRepository: a repository with a remote is not copied between stores");
   }
-  const target = workspaceFilesystem(toWorkspaceId).promises;
+  const target = getWorkspaceFilesystem(toWorkspaceId).promises;
   const root = toRepositoryRoot(id);
   const isTaken = await target.readdir(root).then(
     () => true,
@@ -367,7 +367,7 @@ export const copyRepository = async ({
     throw new Error(`There is already a design called ${takenName} in that store.`);
   }
 
-  const source = workspaceFilesystem(fromWorkspaceId).promises;
+  const source = getWorkspaceFilesystem(fromWorkspaceId).promises;
   const copied: { path: string; content: Uint8Array }[] = [];
   // In order rather than at once: a folder has to exist before the files in it.
   const copyFolder = async (folder: string): Promise<void> => {

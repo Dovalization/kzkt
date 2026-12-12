@@ -154,8 +154,8 @@ describe("committing is an act somebody performs", () => {
     await writeFile(workspace, repo, DESIGN, "schema: sdc/design@2\n");
     await commit(workspace, repo, "first", AUTHOR);
 
-    const { workspaceFilesystem } = await import("@/workspace/storage/filesystem");
-    await workspaceFilesystem(workspace).promises.unlink(`/${repo}/${DESIGN}`);
+    const { getWorkspaceFilesystem } = await import("@/workspace/storage/filesystem");
+    await getWorkspaceFilesystem(workspace).promises.unlink(`/${repo}/${DESIGN}`);
     expect(await readChanges(workspace, repo)).toEqual([{ path: DESIGN, kind: "deleted" }]);
 
     await commit(workspace, repo, "remove it", AUTHOR);

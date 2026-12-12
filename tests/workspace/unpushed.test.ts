@@ -3,7 +3,7 @@ import "fake-indexeddb/auto";
 import { writeRef } from "isomorphic-git";
 import { describe, expect, it } from "vitest";
 
-import { workspaceFilesystem } from "@/workspace/storage/filesystem";
+import { getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit, readHeadOid } from "@/workspace/storage/history";
 import { countCommitsAhead, createBranch, readRemoteReachableOids } from "@/workspace/storage/refs";
 import { writeFile } from "@/workspace/storage/working-tree";
@@ -89,7 +89,7 @@ describe("what a branch owes the remote", () => {
 
     // The remote moved to a commit this repository does not have at all.
     await writeRef({
-      fs: workspaceFilesystem(workspace),
+      fs: getWorkspaceFilesystem(workspace),
       dir: `/${repo}`,
       ref: `refs/remotes/origin/${BRANCH}`,
       value: "f".repeat(40),
@@ -123,7 +123,7 @@ describe("what the remote is known to hold", () => {
      * still call it unpushed; reachability does not.
      */
     await writeRef({
-      fs: workspaceFilesystem(workspace),
+      fs: getWorkspaceFilesystem(workspace),
       dir: `/${repo}`,
       ref: "refs/remotes/origin/sale-prep",
       value: mine ?? "",

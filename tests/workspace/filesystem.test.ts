@@ -4,9 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   flushWorkspace,
+  getWorkspaceDatabaseName,
+  getWorkspaceFilesystem,
   requestPersistentStorage,
-  workspaceFilesystem,
-  workspaceStoreName,
 } from "@/workspace/storage/filesystem";
 
 /**
@@ -21,15 +21,15 @@ describe("the workspace filesystem", () => {
   it("hands back the same filesystem for the same workspace", () => {
     // Not an optimisation. LightningFS keys its IndexedDB store on the name, so
     // two instances over one name are two caches of one disk.
-    expect(workspaceFilesystem("alpha")).toBe(workspaceFilesystem("alpha"));
+    expect(getWorkspaceFilesystem("alpha")).toBe(getWorkspaceFilesystem("alpha"));
   });
 
   it("gives each workspace its own", () => {
-    expect(workspaceFilesystem("alpha")).not.toBe(workspaceFilesystem("beta"));
+    expect(getWorkspaceFilesystem("alpha")).not.toBe(getWorkspaceFilesystem("beta"));
   });
 
   it("is a filesystem that reads back what it writes", async () => {
-    const fs = workspaceFilesystem("roundtrip").promises;
+    const fs = getWorkspaceFilesystem("roundtrip").promises;
     await fs.mkdir("/designs");
     await fs.writeFile("/designs/checkout.design.yaml", "schema: sdc/design@2\n", "utf8");
 
@@ -40,7 +40,7 @@ describe("the workspace filesystem", () => {
   });
 
   it("puts the file index on disk when asked, not 500 ms later", async () => {
-    const fs = workspaceFilesystem("flushed").promises;
+    const fs = getWorkspaceFilesystem("flushed").promises;
     await fs.writeFile("/checkout.design.yaml", "schema: sdc/design@2\n", "utf8");
     // The write is in memory: the index that names it is still on its way to the disk.
     expect(namesIn(await savedIndex("flushed"))).not.toContain("checkout.design.yaml");
@@ -54,7 +54,7 @@ describe("the workspace filesystem", () => {
 /** The file index that LightningFS last saved for a workspace, read straight from IndexedDB. */
 const savedIndex = (workspaceId: string): Promise<unknown> =>
   new Promise((resolve, reject) => {
-    const name = workspaceStoreName(workspaceId);
+    const name = getWorkspaceDatabaseName(workspaceId);
     const opening = indexedDB.open(name);
     opening.onerror = () => reject(opening.error);
     opening.onsuccess = () => {

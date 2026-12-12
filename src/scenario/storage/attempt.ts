@@ -37,7 +37,7 @@ const toAccountAttempts = (accountId: string): string => `kzkt-attempts-${accoun
  *
  * `LightningFS` keys its store on the name, so two instances over one name are
  * two caches of one disk — mutually visible eventually and not predictably.
- * `workspaceFilesystem` memoises for exactly this reason and this is the same
+ * `getWorkspaceFilesystem` memoises for exactly this reason and this is the same
  * hazard, not a copy of an optimisation.
  *
  * A store of its own rather than a directory inside a workspace: a scenario is

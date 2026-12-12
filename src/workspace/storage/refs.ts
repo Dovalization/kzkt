@@ -1,5 +1,5 @@
 import { type RepositoryId, toRepositoryRoot } from "@/workspace/repository";
-import { flushWorkspace, workspaceFilesystem } from "@/workspace/storage/filesystem";
+import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { loadGit, readChanges } from "@/workspace/storage/working-tree";
 
 /**
@@ -44,7 +44,7 @@ export const readCurrentBranch = async (
   const { currentBranch } = await loadGit();
   return (
     (await currentBranch({
-      fs: workspaceFilesystem(workspaceId),
+      fs: getWorkspaceFilesystem(workspaceId),
       dir: toRepositoryRoot(id),
       fullname: false,
     })) ?? undefined
@@ -54,7 +54,7 @@ export const readCurrentBranch = async (
 /** Every branch this repository has, in git's own order. */
 export const listBranches = async (workspaceId: string, id: RepositoryId): Promise<string[]> => {
   const { listBranches: read } = await loadGit();
-  return await read({ fs: workspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) });
+  return await read({ fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) });
 };
 
 /**
@@ -83,7 +83,7 @@ export const createBranch = async (
 
   const { branch } = await loadGit();
   await branch({
-    fs: workspaceFilesystem(workspaceId),
+    fs: getWorkspaceFilesystem(workspaceId),
     dir: toRepositoryRoot(id),
     ref: name,
     /*
@@ -121,7 +121,7 @@ export const ensureBranchAt = async (
 ): Promise<void> => {
   const { branch } = await loadGit();
   await branch({
-    fs: workspaceFilesystem(workspaceId),
+    fs: getWorkspaceFilesystem(workspaceId),
     dir: toRepositoryRoot(id),
     ref: name,
     object: oid,
@@ -148,7 +148,7 @@ export const checkoutBranch = async (
   name: string,
 ): Promise<void> => {
   const { branch, checkout } = await loadGit();
-  const at = { fs: workspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
+  const at = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
 
   /*
    * **A branch this copy does not have yet, but the remote does.** `git checkout
@@ -200,7 +200,7 @@ export const deleteBranch = async (
 
   const { deleteBranch: remove } = await loadGit();
   const removed = await remove({
-    fs: workspaceFilesystem(workspaceId),
+    fs: getWorkspaceFilesystem(workspaceId),
     dir: toRepositoryRoot(id),
     ref: name,
   })
@@ -282,7 +282,7 @@ export const resetToRemoteBranch = async (
   branch: string,
 ): Promise<string | undefined> => {
   const { checkout, resolveRef, writeRef } = await loadGit();
-  const at = { fs: workspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
+  const at = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
 
   const theirs = await resolveRef({ ...at, ref: `refs/remotes/origin/${branch}` }).catch(
     () => undefined,
@@ -321,7 +321,7 @@ export const readRemoteTrackingOid = async (
 ): Promise<string | undefined> => {
   const { resolveRef } = await import("isomorphic-git");
   return await resolveRef({
-    fs: workspaceFilesystem(workspaceId),
+    fs: getWorkspaceFilesystem(workspaceId),
     dir: toRepositoryRoot(id),
     ref: `refs/remotes/origin/${branch}`,
   }).catch(() => undefined);
@@ -345,7 +345,7 @@ export const readRemoteReachableOids = async (
   id: RepositoryId,
 ): Promise<Set<string>> => {
   const { listRefs, log } = await loadGit();
-  const at = { fs: workspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
+  const at = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
 
   const refs = await listRefs({ ...at, filepath: "refs/remotes/origin" }).catch(() => []);
   const histories = await Promise.all(
@@ -375,7 +375,7 @@ export const countCommitsAhead = async (
   const { log } = await loadGit();
 
   const mine = await log({
-    fs: workspaceFilesystem(workspaceId),
+    fs: getWorkspaceFilesystem(workspaceId),
     dir: toRepositoryRoot(id),
     ref: branch,
   }).catch(() => []);
@@ -406,7 +406,7 @@ export const listRemoteTrackingBranches = async (
   const { listBranches } = await loadGit();
 
   const found = await listBranches({
-    fs: workspaceFilesystem(workspaceId),
+    fs: getWorkspaceFilesystem(workspaceId),
     dir: toRepositoryRoot(id),
     remote: "origin",
   }).catch(() => []);
@@ -430,7 +430,7 @@ export const countCommitsBehind = async (
   branch: string,
 ): Promise<number> => {
   const { log } = await loadGit();
-  const at = { fs: workspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
+  const at = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
 
   const remoteTrackingOid = await readRemoteTrackingOid(workspaceId, id, branch);
   if (remoteTrackingOid === undefined) return 0;

@@ -13,7 +13,7 @@ import {
   migrateToEncryption,
   readEncryptionState,
 } from "@/workspace/storage/encryption-migration";
-import { workspaceFilesystem, workspaceStoreName } from "@/workspace/storage/filesystem";
+import { getWorkspaceDatabaseName, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit, readHeadOid } from "@/workspace/storage/history";
 import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
 
@@ -29,7 +29,7 @@ interface StoredFile {
 }
 
 const listFiles = async (workspaceId: string, folder = "/"): Promise<StoredFile[]> => {
-  const fs = workspaceFilesystem(workspaceId).promises;
+  const fs = getWorkspaceFilesystem(workspaceId).promises;
   const nested = await Promise.all(
     (await fs.readdir(folder)).map(async (name) => {
       const path = folder === "/" ? `/${name}` : `${folder}/${name}`;
@@ -42,7 +42,7 @@ const listFiles = async (workspaceId: string, folder = "/"): Promise<StoredFile[
 };
 
 const openStoredFiles = (workspaceId: string) => {
-  const storeName = workspaceStoreName(workspaceId);
+  const storeName = getWorkspaceDatabaseName(workspaceId);
   return new IdbBackend(storeName, `${storeName}_files`);
 };
 
@@ -57,7 +57,7 @@ const createPlainWorkspace = async (workspaceId: string): Promise<StoredFile[]> 
   await writeFile(workspaceId, REPOSITORY, DESIGN, EDITED);
 
   const files = await listFiles(workspaceId);
-  const fs = workspaceFilesystem(workspaceId).promises;
+  const fs = getWorkspaceFilesystem(workspaceId).promises;
   const stored = openStoredFiles(workspaceId);
   for (const file of files) {
     await stored.writeFile(file.inode, new Uint8Array(await fs.readFile(file.path)));
@@ -114,7 +114,7 @@ describe("a workspace kept before its files were encrypted", () => {
   it("finishes a migration that stopped part of the way", async () => {
     const files = await createPlainWorkspace("stopped");
     const [first] = files;
-    const fs = workspaceFilesystem("stopped").promises;
+    const fs = getWorkspaceFilesystem("stopped").promises;
     if (first === undefined) throw new Error("The workspace has no files");
     await fs.writeFile(first.path, await fs.readFile(first.path));
     expect(await readEncryptionState("stopped")).toEqual({
@@ -129,16 +129,18 @@ describe("a workspace kept before its files were encrypted", () => {
   it("refuses a plain file once it is sealed", async () => {
     await createPlainWorkspace("sealed");
     await migrateToEncryption("sealed", "downloaded");
-    const { ino } = await workspaceFilesystem("sealed").promises.stat(`/${REPOSITORY}/${DESIGN}`);
+    const { ino } = await getWorkspaceFilesystem("sealed").promises.stat(
+      `/${REPOSITORY}/${DESIGN}`,
+    );
     await openStoredFiles("sealed").writeFile(Number(ino), new TextEncoder().encode(EDITED));
 
     await expect(
-      workspaceFilesystem("sealed").promises.readFile(`/${REPOSITORY}/${DESIGN}`),
+      getWorkspaceFilesystem("sealed").promises.readFile(`/${REPOSITORY}/${DESIGN}`),
     ).rejects.toThrow(/not encrypted/);
   });
 
   it("keeps a write from another tab that lands while a file is encrypted", async () => {
-    const fs = workspaceFilesystem("concurrent").promises;
+    const fs = getWorkspaceFilesystem("concurrent").promises;
     await fs.writeFile("/note.txt", "before", "utf8");
     const { ino } = await fs.stat("/note.txt");
     await openStoredFiles("concurrent").writeFile(Number(ino), new TextEncoder().encode("before"));

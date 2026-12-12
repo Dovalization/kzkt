@@ -1,6 +1,6 @@
 import { type RepositoryId, toRepositoryRoot, toWorkspacePath } from "@/workspace/repository";
 import { type FileChange, type FileVersions, toChanges } from "@/workspace/status";
-import { flushWorkspace, workspaceFilesystem } from "@/workspace/storage/filesystem";
+import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 
 /**
  * The files of a repository: the ones on disk, and what changed.
@@ -38,7 +38,7 @@ export const loadGit = async () => await import("isomorphic-git");
 export const initRepository = async (workspaceId: string, id: RepositoryId): Promise<void> => {
   const { init } = await loadGit();
   await init({
-    fs: workspaceFilesystem(workspaceId),
+    fs: getWorkspaceFilesystem(workspaceId),
     dir: toRepositoryRoot(id),
     defaultBranch: "main",
   });
@@ -58,7 +58,7 @@ export const writeFile = async (
   path: string,
   text: string,
 ): Promise<void> => {
-  const fs = workspaceFilesystem(workspaceId).promises;
+  const fs = getWorkspaceFilesystem(workspaceId).promises;
   const full = toWorkspacePath(id, path);
 
   const segments = full.split("/").slice(1, -1);
@@ -85,7 +85,7 @@ export const writeFile = async (
  */
 const removeFile = async (workspaceId: string, id: RepositoryId, path: string): Promise<void> => {
   const { remove } = await loadGit();
-  const fs = workspaceFilesystem(workspaceId);
+  const fs = getWorkspaceFilesystem(workspaceId);
 
   await fs.promises.unlink(toWorkspacePath(id, path)).catch((error: unknown) => {
     if ((error as { code?: string }).code !== "ENOENT") throw error;
@@ -144,7 +144,7 @@ export const readFile = async (
   id: RepositoryId,
   path: string,
 ): Promise<string | undefined> => {
-  const contents = await workspaceFilesystem(workspaceId)
+  const contents = await getWorkspaceFilesystem(workspaceId)
     .promises.readFile(toWorkspacePath(id, path), "utf8")
     .catch(() => undefined);
   if (contents === undefined) return undefined;
@@ -189,7 +189,7 @@ export const readFileAt = async (
 ): Promise<string | undefined> => {
   const { readBlob } = await loadGit();
   const found = await readBlob({
-    fs: workspaceFilesystem(workspaceId),
+    fs: getWorkspaceFilesystem(workspaceId),
     dir: toRepositoryRoot(id),
     oid,
     filepath: path,
@@ -222,7 +222,7 @@ const readBlobsAt = async (
   const { TREE, walk } = await loadGit();
 
   const entries = (await walk({
-    fs: workspaceFilesystem(workspaceId),
+    fs: getWorkspaceFilesystem(workspaceId),
     dir: toRepositoryRoot(id),
     trees: [TREE({ ref })],
     map: async (path, nodes) => {
@@ -253,7 +253,7 @@ export const listWorkingPaths = async (
   workspaceId: string,
   id: RepositoryId,
 ): Promise<string[]> => {
-  const fs = workspaceFilesystem(workspaceId).promises;
+  const fs = getWorkspaceFilesystem(workspaceId).promises;
 
   const listFilesUnder = async (prefix: string): Promise<string[]> => {
     const names = await fs.readdir(
@@ -280,7 +280,7 @@ const readWorkingBlobs = async (
   id: RepositoryId,
 ): Promise<Map<string, string>> => {
   const { hashBlob } = await loadGit();
-  const fs = workspaceFilesystem(workspaceId).promises;
+  const fs = getWorkspaceFilesystem(workspaceId).promises;
 
   const paths = await listWorkingPaths(workspaceId, id);
   const hashed = await Promise.all(

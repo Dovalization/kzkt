@@ -36,7 +36,7 @@ vi.mock("@/workspace/storage/remote", async (importActual) => ({
   ...(await importActual<typeof RemoteModule>()),
   cloneRepository: async (workspaceId: string, id: string, _origin: unknown, branch: string) => {
     const { writeRef } = await import("isomorphic-git");
-    const { workspaceFilesystem } = await import("@/workspace/storage/filesystem");
+    const { getWorkspaceFilesystem } = await import("@/workspace/storage/filesystem");
     const { commit } = await import("@/workspace/storage/history");
     const { initRepository, writeFile } = await import("@/workspace/storage/working-tree");
 
@@ -47,7 +47,7 @@ vi.mock("@/workspace/storage/remote", async (importActual) => ({
       email: "ada@example.com",
     });
     await writeRef({
-      fs: workspaceFilesystem(workspaceId),
+      fs: getWorkspaceFilesystem(workspaceId),
       dir: `/${id}`,
       ref: `refs/remotes/origin/${branch}`,
       value: oid ?? "",
@@ -103,8 +103,8 @@ const pushedBranch = () => pushBranch.mock.calls.at(-1)?.[2] as string | undefin
 /** The commit a branch points at. */
 const tipOf = async (workspaceId: string, id: string, branch: string): Promise<string> => {
   const { resolveRef } = await import("isomorphic-git");
-  const { workspaceFilesystem } = await import("@/workspace/storage/filesystem");
-  return await resolveRef({ fs: workspaceFilesystem(workspaceId), dir: `/${id}`, ref: branch });
+  const { getWorkspaceFilesystem } = await import("@/workspace/storage/filesystem");
+  return await resolveRef({ fs: getWorkspaceFilesystem(workspaceId), dir: `/${id}`, ref: branch });
 };
 
 /**
@@ -117,8 +117,8 @@ const tipOf = async (workspaceId: string, id: string, branch: string): Promise<s
  */
 const landsPush = async (workspaceId: string, id: string, branch: string) => {
   const { resolveRef, writeRef } = await import("isomorphic-git");
-  const { workspaceFilesystem } = await import("@/workspace/storage/filesystem");
-  const at = { fs: workspaceFilesystem(workspaceId), dir: `/${id}` };
+  const { getWorkspaceFilesystem } = await import("@/workspace/storage/filesystem");
+  const at = { fs: getWorkspaceFilesystem(workspaceId), dir: `/${id}` };
 
   const tip = await resolveRef({ ...at, ref: branch });
   await writeRef({ ...at, ref: `refs/remotes/origin/${branch}`, value: tip, force: true });
@@ -139,8 +139,8 @@ const remoteMovesTo = async (
 ): Promise<string> => {
   const { resolveRef, writeBlob, writeCommit, writeRef, writeTree } =
     await import("isomorphic-git");
-  const { workspaceFilesystem } = await import("@/workspace/storage/filesystem");
-  const at = { fs: workspaceFilesystem(workspaceId), dir: `/${id}` };
+  const { getWorkspaceFilesystem } = await import("@/workspace/storage/filesystem");
+  const at = { fs: getWorkspaceFilesystem(workspaceId), dir: `/${id}` };
 
   const parent = await resolveRef({ ...at, ref: "refs/remotes/origin/main" });
   const blob = await writeBlob({ ...at, blob: new TextEncoder().encode(text) });

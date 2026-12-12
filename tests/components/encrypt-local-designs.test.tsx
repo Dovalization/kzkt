@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EncryptLocalDesigns } from "@/components/workspace/encrypt-local-designs";
 import { readEncryptionState } from "@/workspace/storage/encryption-migration";
-import { workspaceFilesystem, workspaceStoreName } from "@/workspace/storage/filesystem";
+import { getWorkspaceDatabaseName,getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 
 const saveAsFile = vi.hoisted(() => vi.fn());
 vi.mock("@/components/designs/save-as-file", () => ({ saveAsFile }));
@@ -16,10 +16,10 @@ const storeOf = (workspaceId: string) => ({ workspaceId, addressSegment: "ada" }
 
 /** One file whose content is still plain, as a store from before ADR-047 keeps it. */
 const createPlainFile = async (workspaceId: string) => {
-  const fs = workspaceFilesystem(workspaceId).promises;
+  const fs = getWorkspaceFilesystem(workspaceId).promises;
   await fs.writeFile("/note.txt", "kept before", "utf8");
   const { ino } = await fs.stat("/note.txt");
-  const storeName = workspaceStoreName(workspaceId);
+  const storeName = getWorkspaceDatabaseName(workspaceId);
   await new IdbBackend(storeName, `${storeName}_files`).writeFile(
     Number(ino),
     new TextEncoder().encode("kept before"),
@@ -64,7 +64,7 @@ describe("the encryption of local designs kept before ADR-047", () => {
   });
 
   it("seals a store with nothing to encrypt, and shows nothing", async () => {
-    await workspaceFilesystem("nothing-plain").promises.writeFile("/note.txt", "new", "utf8");
+    await getWorkspaceFilesystem("nothing-plain").promises.writeFile("/note.txt", "new", "utf8");
     const { container } = render(<EncryptLocalDesigns store={storeOf("nothing-plain")} />);
 
     await waitFor(async () => {

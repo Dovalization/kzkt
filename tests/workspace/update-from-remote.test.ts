@@ -15,7 +15,7 @@ vi.mock("@/workspace/storage/remote", async (importActual) => ({
   fetchRemote: async () => undefined,
 }));
 
-import { workspaceFilesystem } from "@/workspace/storage/filesystem";
+import { getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit, readHeadOid } from "@/workspace/storage/history";
 import { readFile, writeFile } from "@/workspace/storage/working-tree";
 import { pullBranch } from "@/workspace/storage/workspace";
@@ -44,7 +44,7 @@ const freshWorkspace = (): string =>
 const remoteMovesTo = async (workspace: string, id: string, text: string): Promise<string> => {
   const { resolveRef, writeBlob, writeCommit, writeRef, writeTree } =
     await import("isomorphic-git");
-  const at = { fs: workspaceFilesystem(workspace), dir: `/${id}` };
+  const at = { fs: getWorkspaceFilesystem(workspace), dir: `/${id}` };
 
   const parent = await resolveRef({ ...at, ref: "refs/remotes/origin/main" });
   const blob = await writeBlob({ ...at, blob: new TextEncoder().encode(text) });

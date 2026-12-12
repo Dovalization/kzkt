@@ -45,14 +45,14 @@ const encryptedBackends = new Map<string, EncryptedBackend>();
  * Every workspace gets its own IndexedDB store, so deleting one deletes cleanly. An account's
  * store is encrypted, and the store this browser shares is not (ADR-047).
  */
-export const workspaceStoreName = (workspaceId: string): string =>
+export const getWorkspaceDatabaseName = (workspaceId: string): string =>
   workspaceId === SHARED_WORKSPACE_ID ? "kzkt-shared" : `kzkt-workspace-${workspaceId}`;
 
-export const workspaceFilesystem = (workspaceId: string): FS => {
+export const getWorkspaceFilesystem = (workspaceId: string): FS => {
   const existing = filesystems.get(workspaceId);
   if (existing !== undefined) return existing;
 
-  const storeName = workspaceStoreName(workspaceId);
+  const storeName = getWorkspaceDatabaseName(workspaceId);
   if (workspaceId === SHARED_WORKSPACE_ID) {
     const filesystem = new FS(storeName);
     filesystems.set(workspaceId, filesystem);
@@ -68,7 +68,7 @@ export const workspaceFilesystem = (workspaceId: string): FS => {
 
 /** The encrypted store under an account's workspace, or `undefined` for the shared one. */
 export const findEncryptedBackend = (workspaceId: string): EncryptedBackend | undefined => {
-  workspaceFilesystem(workspaceId);
+  getWorkspaceFilesystem(workspaceId);
   return encryptedBackends.get(workspaceId);
 };
 
@@ -82,7 +82,7 @@ export const findEncryptedBackend = (workspaceId: string): EncryptedBackend | un
  * this call.
  */
 export const flushWorkspace = (workspaceId: string): Promise<void> =>
-  workspaceFilesystem(workspaceId).promises.flush();
+  getWorkspaceFilesystem(workspaceId).promises.flush();
 
 /**
  * Whether this origin has the `persistent-storage` permission.

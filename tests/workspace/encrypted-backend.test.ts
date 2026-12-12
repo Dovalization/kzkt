@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { fromEncryptedFile, isEncryptedFile, toEncryptedFile } from "@/workspace/encrypted-file";
 import { createEncryptedBackend } from "@/workspace/storage/encrypted-backend";
-import { workspaceFilesystem, workspaceStoreName } from "@/workspace/storage/filesystem";
+import { getWorkspaceDatabaseName, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { SHARED_WORKSPACE_ID } from "@/workspace/workspace";
 
 const CONTENT = "title: Checkout\nnodes: {}\n";
@@ -18,8 +18,8 @@ const createKey = (fill: number): Promise<CryptoKey> =>
 
 /** The bytes IndexedDB holds for a file, read past LightningFS. */
 const readStoredBytes = async (workspaceId: string, path: string) => {
-  const { ino } = await workspaceFilesystem(workspaceId).promises.stat(path);
-  const storeName = workspaceStoreName(workspaceId);
+  const { ino } = await getWorkspaceFilesystem(workspaceId).promises.stat(path);
+  const storeName = getWorkspaceDatabaseName(workspaceId);
   return await new IdbBackend(storeName, `${storeName}_files`).readFile(ino as number);
 };
 
@@ -61,7 +61,7 @@ describe("an encrypted file", () => {
 
 describe("an account's workspace", () => {
   it("keeps only ciphertext on disk, and reads back the content", async () => {
-    const fs = workspaceFilesystem("account-on-disk").promises;
+    const fs = getWorkspaceFilesystem("account-on-disk").promises;
     await fs.writeFile("/design.yaml", CONTENT, "utf8");
 
     const stored = await readStoredBytes("account-on-disk", "/design.yaml");
@@ -72,8 +72,8 @@ describe("an account's workspace", () => {
   });
 
   it("still reads a file written before it was encrypted", async () => {
-    const storeName = workspaceStoreName("account-before");
-    const fs = workspaceFilesystem("account-before").promises;
+    const storeName = getWorkspaceDatabaseName("account-before");
+    const fs = getWorkspaceFilesystem("account-before").promises;
     await fs.writeFile("/design.yaml", CONTENT, "utf8");
     const { ino } = await fs.stat("/design.yaml");
     await new IdbBackend(storeName, `${storeName}_files`).writeFile(
@@ -96,7 +96,7 @@ describe("an account's workspace", () => {
 
 describe("the store this browser shares", () => {
   it("is not encrypted", async () => {
-    const fs = workspaceFilesystem(SHARED_WORKSPACE_ID).promises;
+    const fs = getWorkspaceFilesystem(SHARED_WORKSPACE_ID).promises;
     await fs.writeFile("/design.yaml", CONTENT, "utf8");
 
     expect(toText(await readStoredBytes(SHARED_WORKSPACE_ID, "/design.yaml"))).toBe(CONTENT);
