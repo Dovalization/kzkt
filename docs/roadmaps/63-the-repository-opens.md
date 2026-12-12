@@ -25,7 +25,7 @@ most.
 | The licence                      | Apache-2.0 for every file (ADR-041)                                                                                                                                                             |
 | Contributions                    | Issues are welcome. Pull requests are not accepted yet, so no CLA and no DCO are needed                                                                                                         |
 | A visitor                        | Uses the board with no account, through Phase 62 (ADR-042)                                                                                                                                      |
-| The email in history             | Each of the 1,237 old commits names the personal email. That stays. New commits use the GitHub noreply address                                                                                  |
+| The email in history             | The rewrite maps the author email of each old commit to the GitHub noreply address, and new commits use it too (2026-12-11)                                                                     |
 | The AI workflow                  | The repository shows it openly. A review of `CLAUDE.md` and the docs comes first                                                                                                                |
 | The history                      | No private name is in the public history. A rewrite keeps each commit, and the new history goes to a new repository (2026-12-09)                                                                |
 | The profile of the product owner | The graph of contributions reads the author date and the email of each commit, so a new repository keeps it. The date of the repository is new, and the product owner accepts that (2026-12-09) |
@@ -83,7 +83,7 @@ most.
    from `kzkt` to `kzkt-web`, because the engine package has the same name.
 8. **The CLI release.** npm cannot install a package from a subfolder. A workflow builds the package
    on a version tag and attaches the output of `pnpm pack` to a GitHub Release. The template
-   `Dovalization/designs-starter` must exist, and the gate of the starter installs from that file
+   `Dovalization/kzkt-designs-starter` must exist, and the gate of the starter installs from that file
    (A63). _(Workflow built 2026-12-09: `.github/workflows/release.yml`. The release holds two files,
    and nothing goes to the npm registry. `kzkt.mjs` is the CLI with its dependencies inside, for a
    user with Node and nothing else. The tarball is the package, for `import "kzkt"`. The workflow
@@ -144,8 +144,8 @@ switch.
 - ~~**A solve that throws (A88).**~~ On 2026-12-09 the product owner chose the small error screen
   first. `src/app/error.tsx` shows the error and four ways out. The full repair through the worker
   is still open.
-- **Where the case study lives.** In `docs/`, or on a site with a copy in the repository.
+- **Where the case study lives.** In the repository, in `docs/`, in a file called case-study.md that is not written yet. A copy on a site can come later (decided 2026-12-10).
 - **What points at the new repository.** The Vercel project, the remote of each clone, and the
-  template `Dovalization/designs-starter`.
+  template `Dovalization/kzkt-designs-starter`.
 - **The task of the agent in the fresh pass.** The product audit gave its agent option W of the
   feed.

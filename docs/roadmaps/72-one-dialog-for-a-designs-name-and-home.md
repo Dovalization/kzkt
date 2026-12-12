@@ -1,6 +1,6 @@
 # Phase 72 — one dialog for a design's name and home
 
-**Status:** scoped and agreed on 2026-12-10. It starts after the deploy of Phase 71, and its first task is to size it again. ADR-046 holds the decision.
+**Status:** built. 72a was deployed on 2026-12-12 at `0d17ea93`: Vercel deployed it on the push. ADR-046 holds the decision.
 
 **Goal:** one dialog over the running board holds the name of a design and the place where it
 is kept. It replaces the inline rename, the publish dialog and the old new-design dialog. A

@@ -371,16 +371,15 @@ decomposition of phases 19 to 43.
   `/designs/new` and gets a named design, empty or from a starter. The tab keeps it across a
   reload, and closing the tab discards it. The playground goes. It comes before Phase 63.
 
-- **Phase 71 — scenarios, starters and import with no account** (M). _(**Built 2026-12-10, not
-  deployed**, `docs/roadmaps/71-scenarios-starters-and-import-with-no-account.md`.)_ A visitor
+- **Phase 71 — scenarios, starters and import with no account** (M). _(**Built 2026-12-10, deployed
+  at `9acfe99f`**, `docs/roadmaps/71-scenarios-starters-and-import-with-no-account.md`.)_ A visitor
   opens a scenario, opens its starter as a design, and imports a file. It starts after the
   deploy of Phase 70.
 
-- **Phase 72 — one dialog for a design's name and home** (L). _(**Scoped and agreed
-  2026-12-10**, `docs/roadmaps/72-one-dialog-for-a-designs-name-and-home.md`.)_ One dialog over
+- **Phase 72 — one dialog for a design's name and home** (L). _(**Built. 72a deployed
+  2026-12-12 at `0d17ea93`**, `docs/roadmaps/72-one-dialog-for-a-designs-name-and-home.md`.)_ One dialog over
   the board holds the name of a design and the place where it is kept. A rename changes the
-  address with no reload, and a visitor who signs in keeps the work. It starts after the deploy
-  of Phase 71.
+  address with no reload, and a visitor who signs in keeps the work.
 
 - ~~**Phase 52 — yours or the board's.**~~ _(Queued 2026-09-10, ADR-039. **Closed the same
   day**, `docs/roadmaps/52-yours-or-the-boards.md`.)_ An end is a port you chose, or the board's
@@ -772,7 +771,7 @@ are not mistaken for oversights.
   **The CLI without npm.** npm and `npx` cannot install a package from a subfolder, and
   `packages/kzkt/dist/` is not in git. So a release workflow builds the package on a version tag
   and attaches the `npm pack` output to a GitHub Release. The starter's gate installs from that
-  file (A63). The template `Dovalization/designs-starter` must exist too.
+  file (A63). The template `Dovalization/kzkt-designs-starter` must exist too.
 
   **The licence review.** ADR-016 gives Apache-2.0 to `packages/kzkt/` and AGPL-3.0 to the app,
   and the product owner asked about MIT. The question that decides it: must the licence stop a

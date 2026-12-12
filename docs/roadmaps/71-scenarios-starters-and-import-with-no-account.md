@@ -1,7 +1,7 @@
 # Phase 71 — scenarios, starters and import with no account
 
-**Status:** built on 2026-12-10, and not deployed. The deploy waits for the product owner. ADR-046
-holds the decision.
+**Status:** built on 2026-12-10, and deployed on the night of 2026-12-10 at `9acfe99f`, with the
+product owner's yes. ADR-046 holds the decision.
 
 **Goal:** a visitor opens a scenario and the tab keeps the attempt. A visitor opens the starter
 of a scenario as an ordinary design, and imports a file.
