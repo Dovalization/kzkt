@@ -1,5 +1,7 @@
 "use client";
 
+import { useId } from "react";
+
 import { clampToBounds, EDGE_BOUNDS } from "kzkt/design/edge-bounds";
 import { withoutEntries } from "kzkt/design/provenance";
 import {
@@ -13,9 +15,11 @@ import { ArrowLeftRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { formatRps } from "@/shared/lib/format";
+import { splitFirstSentence } from "@/shared/lib/sentences";
 
 import { useDesign, useDesignStore } from "../design-provider";
 import { edgeLabel, nodeLabel } from "../node-label";
@@ -621,6 +625,22 @@ function RequestClassField({ field, requestClass, isRequestClassNamed }: Request
   );
 }
 
+/** A field's label, with the button for the rest of its help beside it and outside the label. */
+function FieldHeading({ label, inputId, help }: { label: string; inputId: string; help: string }) {
+  return (
+    <span className="flex items-baseline gap-1.5 text-sm text-muted-foreground">
+      <label htmlFor={inputId}>{label}</label>
+      <InfoHint subject={label} text={help} />
+    </span>
+  );
+}
+
+function FieldHelp({ text }: { text: string }) {
+  return (
+    <span className="text-sm text-muted-foreground-subtle">{splitFirstSentence(text).first}</span>
+  );
+}
+
 /**
  * What crossing this link costs, before the far end has done anything.
  *
@@ -638,8 +658,12 @@ function RequestClassField({ field, requestClass, isRequestClassNamed }: Request
  * The open share is the one figure of a breaker that the model reads. A breaker
  * that a file declares with a timing keeps it when the share is cleared.
  */
+const BREAKER_HELP =
+  "Your estimate of how often it is open, as a fraction. That share of calls fails at once and never reaches the far end. The model cannot trip or close a breaker.";
+
 function EdgeBreakerField({ edge }: { edge: Edge }) {
   const store = useDesignStore();
+  const inputId = useId();
   const breaker = edge.circuitBreaker;
   const { text, setText } = useTextBuffer(
     breaker?.openShare === undefined ? "" : String(breaker.openShare),
@@ -668,9 +692,10 @@ function EdgeBreakerField({ edge }: { edge: Edge }) {
   };
 
   return (
-    <label className="flex flex-col gap-1">
-      <span className="text-sm text-muted-foreground">Circuit breaker, open share</span>
+    <div className="flex flex-col gap-1">
+      <FieldHeading label="Circuit breaker, open share" inputId={inputId} help={BREAKER_HELP} />
       <Input
+        id={inputId}
         type="number"
         className="font-mono"
         min={0}
@@ -682,13 +707,13 @@ function EdgeBreakerField({ edge }: { edge: Edge }) {
           commit(event.target.value);
         }}
       />
-      <span className="text-sm text-muted-foreground-subtle">
-        Your estimate of how often it is open, as a fraction. That share of calls fails at once and
-        never reaches the far end. The model cannot trip or close a breaker.
-      </span>
-    </label>
+      <FieldHelp text={BREAKER_HELP} />
+    </div>
   );
 }
+
+const FALLBACK_HELP =
+  "Stale cache and default value count a failed call as answered. The model does not judge how good that answer is. Fail fast changes the wait, not the errors.";
 
 function EdgeFallbackField({ edge }: { edge: Edge }) {
   const store = useDesignStore();
@@ -707,22 +732,26 @@ function EdgeFallbackField({ edge }: { edge: Edge }) {
 
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-sm text-muted-foreground">Fallback</span>
+      <span className="flex items-baseline gap-1.5 text-sm text-muted-foreground">
+        Fallback
+        <InfoHint subject="Fallback" text={FALLBACK_HELP} />
+      </span>
       <FieldSelect
         value={fallbackValue}
         options={FALLBACK_OPTIONS}
         onValueChange={setFallback}
         ariaLabel="Fallback"
       />
-      <span className="text-sm text-muted-foreground-subtle">
-        Stale cache and default value count a failed call as answered. The model does not judge how
-        good that answer is. Fail fast changes the wait, not the errors.
-      </span>
+      <FieldHelp text={FALLBACK_HELP} />
     </div>
   );
 }
 
+const NETWORK_HELP =
+  "Round trip to the far end, before it does any work. Spent inside the timeout, not added to it.";
+
 function EdgeNetworkField({ edge }: { edge: Edge }) {
+  const inputId = useId();
   const store = useDesignStore();
   const { text, setText } = useTextBuffer(
     edge.networkMs === undefined ? "" : String(edge.networkMs),
@@ -744,9 +773,10 @@ function EdgeNetworkField({ edge }: { edge: Edge }) {
   };
 
   return (
-    <label className="flex flex-col gap-1">
-      <span className="text-sm text-muted-foreground">Network (ms)</span>
+    <div className="flex flex-col gap-1">
+      <FieldHeading label="Network (ms)" inputId={inputId} help={NETWORK_HELP} />
       <Input
+        id={inputId}
         type="number"
         className="font-mono"
         min={0}
@@ -757,11 +787,8 @@ function EdgeNetworkField({ edge }: { edge: Edge }) {
           commit(event.target.value);
         }}
       />
-      <span className="text-sm text-muted-foreground-subtle">
-        Round trip to the far end, before it does any work. Spent inside the timeout, not added to
-        it.
-      </span>
-    </label>
+      <FieldHelp text={NETWORK_HELP} />
+    </div>
   );
 }
 
