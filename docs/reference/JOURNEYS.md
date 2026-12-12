@@ -1,6 +1,6 @@
 # Journeys: what each persona must be able to do
 
-_Written 2026-09-11, before the product audit in `docs/evidence/scope-product-audit.md`. §6 was filled on 2026-09-14 and changed again until 2026-12-08. The visitor journey D7 came on 2026-12-11._
+_Written 2026-09-11, before the product audit in `docs/evidence/scope-product-audit.md`. §6 was filled on 2026-09-14 and changed again until 2026-12-08. The visitor journey D7 came on 2026-12-11, and changed for ADR-047 on 2026-12-12._
 
 **Scope: what a user must be able to do, from the user's side.** A story here says what a user
 needs. It does not describe today's app, and it does not say how the UI does it. §6 says where
@@ -322,45 +322,57 @@ Goal: the evidence for my choice, in a form that other engineers can check.
 
 ### D7. Before an account: a design, a scenario, a file
 
-Goal: the first answer of D1 with no account, and the work kept until I close the tab or sign in
-(ADR-046). I am the decision maker, before my first sign-in.
+Goal: the first answer of D1 with no account. This browser keeps the work in "Shared in this
+browser". I need an account for two things: to keep the work private, and to push it (ADR-047).
+I am the decision maker, before my first sign-in.
 
 **D7.1. I start a design with no account, and the board opens at once.**
 
-- From the menu, I start a design. No form asks for an account or for a name.
+- From the menu, I start a design or a starter. No form asks for an account.
+- A dialog shows the title and the location of the new design one time. Escape keeps them as
+  they are.
 - The back control returns me to the menu.
-- Each other route sends me to sign in.
-- Tests: `tests/journeys/t1-a-design-with-no-account.spec.ts`, "starts a design from the menu"
-  and "is still sent to sign in from every other route".
+- Each route that is not for a visitor sends me to sign in.
+- Tests: `tests/journeys/t1-a-design-with-no-account.spec.ts`, "starts a design from the menu, and
+  Back returns to the menu", "starts from a starter, named by its title", "sees the title and
+  location dialog once over a new design, and Escape changes nothing" and "is still sent to sign
+  in from every other route".
 
-**D7.2. A reload keeps my design, and closing the tab discards it.**
+**D7.2. This browser keeps my design.**
 
-- An edit that I made just before a reload is still there.
-- Another tab does not see my design. The list of this tab shows it.
-- Tests: the same spec, "keeps an edit across a reload made at once", "finds the design in another
-  tab is not there" and "sees the design in the list of this tab".
+- An edit is still there after a reload, when the bar says that the edit is in the working tree.
+- Another tab of this browser opens the design.
+- The list of "Shared in this browser" shows the design.
+- I rename the design, and its address follows. The board refuses a name that another design here has.
+- An address from before ADR-047 goes to the shared store.
+- Tests: the same spec, "keeps an edit across a reload once the bar says it is in the working
+  tree", "opens the design in another tab of this browser", "sees the design in the list of the
+  shared store", "renames a design, and its address follows with no reload", "is refused a name
+  that another design here has" and "follows an address from before ADR-047 to the shared store".
 
-**D7.3. I open a scenario with no account, and the tab keeps my attempt.**
+**D7.3. I open a scenario with no account, and this browser keeps my attempt.**
 
-- I open a scenario from the menu, and a reload keeps my attempt. A new tab gets the starter.
+- I open a scenario from the menu. A reload keeps my attempt, and another tab opens it.
 - I submit the attempt, and the findings show.
-- I open the example of a scenario as a new design.
+- I open the starter of a scenario as a new design, with its findings and with no objectives.
 - Tests: `tests/journeys/t2-a-scenario-and-an-import-with-no-account.spec.ts`, "opens a scenario from
-  the menu", "keeps an attempt across a reload", "submits an attempt" and "opens the example as a
-  new design".
+  the menu", "keeps an attempt across a reload once it is written, and another tab opens it",
+  "submits an attempt, and the findings show" and "opens the starter as a new design, with findings
+  and no objectives".
 
 **D7.4. I import a design file with no account.**
 
-- The tab keeps the design under the name of its title.
-- When the tab has no room, the form says why it refused, and I stay on the form.
+- The shared store keeps the design under the name of its title.
 - I can download a plain design file that the import form reads.
-- Tests: the t2 spec, "imports a design file into the tab" and "reads why a full tab refused an
-  import"; the t1 spec, "downloads a plain design file that the import form reads".
+- Tests: the t2 spec, "imports a design file into the shared store, named by its title". The t1
+  spec, "downloads a plain design file that the import form reads".
 
-**D7.5. When I sign in, I keep the work of the tab.**
+**D7.5. When I sign in, I can move my work to a store of my own.**
 
-- Each design of the tab moves into my workspace, and I lose nothing.
-- This story waits for Phase 72. No test covers it.
+- I sign in from a design in the shared store, and I come back to that design.
+- I move the design to "My local designs", which only my account opens and which is encrypted.
+  The shared store no longer has it, and I lose nothing.
+- Tests: the t1 spec, "signs in from a shared design, then moves it to My local designs".
 
 ## 4. The operator: sizes a system that already runs
 
@@ -806,11 +818,11 @@ A table cannot say why a row is `partial`. These rows have a reason that is not 
 | D6.1  | fails   | A47                            | 58                                                        |
 | D6.2  | partial | A48                            | 58                                                        |
 | D6.3  | partial | A47                            | 58                                                        |
-| D7.1  | holds   | —                              | 70 landed                                                 |
-| D7.2  | holds   | —                              | 70 landed                                                 |
-| D7.3  | holds   | —                              | 71 landed                                                 |
-| D7.4  | holds   | —                              | 71 landed                                                 |
-| D7.5  | fails   | —                              | 72                                                        |
+| D7.1  | holds   | —                              | 70, 72 landed                                             |
+| D7.2  | holds   | —                              | 70, 72 landed                                             |
+| D7.3  | holds   | —                              | 71, 72 landed                                             |
+| D7.4  | holds   | —                              | 71, 72 landed                                             |
+| D7.5  | holds   | —                              | 72 landed                                                 |
 
 ### The operator (§4)
 
