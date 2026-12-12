@@ -32,7 +32,7 @@ const allFields: ComponentDefinition = {
   params: [
     numberParam("replicaCapacityRps", ["replicaCapacityRps"]),
     numberParam("concurrency", ["concurrency"]),
-    numberParam("queueDepth", ["queueDepth"]),
+    numberParam("queueCapacity", ["queueCapacity"]),
     numberParam("hitRate", ["hitRate"]),
     numberParam("errorRate", ["errorRate"]),
     numberParam("serviceTimeP50Ms", ["serviceTimeP50Ms"]),
@@ -47,7 +47,7 @@ const allFields: ComponentDefinition = {
     // Not declared, so it resolves to the count held at saturation —
     // `replicaCapacityRps × p50`, which makes the contended share exactly 1.
     parallelServers: 12,
-    queueDepth: 512,
+    queueCapacity: 512,
     hitRate: 0.5,
     baseErrorRate: 0.001,
     costUnits: 2,
@@ -231,7 +231,7 @@ describe("resolveCapacity", () => {
     // Not declared, so it resolves to the count held at saturation —
     // `replicaCapacityRps × p50`, which makes the contended share exactly 1.
     parallelServers: 12,
-    queueDepth: 512,
+    queueCapacity: 512,
     hitRate: 0.5,
     baseErrorRate: 0.001,
     costUnits: 2,
@@ -259,7 +259,7 @@ describe("resolveCapacity", () => {
       concurrency: 0,
       // No throughput and no service time, so nothing is held in flight.
       parallelServers: 0,
-      queueDepth: Infinity,
+      queueCapacity: Infinity,
       shedAbove: 1,
       baseErrorRate: 0,
       hitRate: 0,
@@ -352,12 +352,12 @@ describe("resolveCapacity", () => {
     expect(resolved).not.toHaveProperty("errorRate");
   });
 
-  type DirectField = "replicaCapacityRps" | "concurrency" | "queueDepth" | "hitRate";
+  type DirectField = "replicaCapacityRps" | "concurrency" | "queueCapacity" | "hitRate";
 
   it.each<[DirectField, number]>([
     ["replicaCapacityRps", 5000],
     ["concurrency", 256],
-    ["queueDepth", 1024],
+    ["queueCapacity", 1024],
     ["hitRate", 0.9],
   ])("maps %s directly onto the same-named capacity field", (field, value) => {
     const resolved = resolveCapacity(nodeWith("test.all-fields", { [field]: value }), allFields);

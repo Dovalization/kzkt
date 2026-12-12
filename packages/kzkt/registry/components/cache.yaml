@@ -85,7 +85,7 @@ baseline:
     p99: 4
   concurrency: 4096
   parallelServers: 1
-  queueDepth: 512
+  queueCapacity: 512
   shedAbove: 0.95
   baseErrorRate: 0.0001
   hitRate: 0.85
@@ -104,7 +104,7 @@ baseline:
     hitRate:
       tier: estimate
       note: Depends entirely on working-set size and access pattern. Set per design.
-    queueDepth:
+    queueCapacity:
       tier: vendor-claim
       note: >-
         What Redis actually asks the kernel for: `tcp-backlog` defaults to

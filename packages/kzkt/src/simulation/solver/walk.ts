@@ -555,8 +555,8 @@ const getPoolWaitBelowLimit = (
   const replicaServedRps = sumRpsAt(nodeId, round.served) / replicaCount;
   const replicaCeilingRps = getClosedNetworkRps(network);
   const fullQueueWaitMs =
-    Number.isFinite(resolved.queueDepth) && replicaCeilingRps > 0
-      ? (resolved.queueDepth / replicaCeilingRps) * 1000
+    Number.isFinite(resolved.queueCapacity) && replicaCeilingRps > 0
+      ? (resolved.queueCapacity / replicaCeilingRps) * 1000
       : Infinity;
   if (!round.isTrial && replicaServedRps >= replicaCeilingRps && Number.isFinite(fullQueueWaitMs)) {
     round.fullPoolNodeIds.add(nodeId);
@@ -564,7 +564,7 @@ const getPoolWaitBelowLimit = (
   }
   const closedNetworkWait = getPoolWait(network, {
     offeredRps: replicaServedRps,
-    queueCapacityCount: resolved.queueDepth,
+    queueCapacityCount: resolved.queueCapacity,
   });
   const meanMs = Math.max(
     0,

@@ -23,7 +23,7 @@ baseline:
     p50: 10
     p99: 100
   concurrency: 7
-  queueDepth: 1024
+  queueCapacity: 1024
   costUnits: 3.5
   confidence:
     replicaCapacityRps:
@@ -34,7 +34,7 @@ baseline:
       tier: estimate
     concurrency:
       tier: estimate
-    queueDepth:
+    queueCapacity:
       tier: estimate
     costUnits:
       tier: estimate

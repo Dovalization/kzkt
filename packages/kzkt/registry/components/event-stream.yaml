@@ -128,7 +128,7 @@ baseline:
     p50: 4
     p99: 18
   concurrency: 8192
-  queueDepth: 1000000
+  queueCapacity: 1000000
   shedAbove: 0.99
   baseErrorRate: 0.0002
   sharding:
@@ -146,7 +146,7 @@ baseline:
       note: >-
         An append with the batch already assembled. Fast enough that a producer
         rarely notices it, which is why lag shows up on the consumer instead.
-    queueDepth:
+    queueCapacity:
       tier: estimate
       note: >-
         Retention rather than a buffer — a log holds far more than a queue

@@ -127,7 +127,7 @@ baseline:
     p50: 10
     p99: 60
   concurrency: 64
-  queueDepth: 512
+  queueCapacity: 512
   shedAbove: 0.9
   baseErrorRate: 0.0002
   sharding:
@@ -149,7 +149,7 @@ baseline:
         A graph or cluster walk, not a point lookup — costs more than
         `search-index`'s term match and varies more, since query cost
         depends on how far the walk has to go for the requested recall.
-    queueDepth:
+    queueCapacity:
       tier: estimate
       note: >-
         The socket backlog again, on the reasoning that a vector index

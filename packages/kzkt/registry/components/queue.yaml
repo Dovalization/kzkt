@@ -40,14 +40,14 @@ ports:
       accepts: [service, stream]
 
 params:
-  - key: queueDepth
+  - key: queueCapacity
     label: Max depth
     kind: number
     min: 100
     max: 10000000
     step: 100
     default: 100000
-    affects: [queueDepth]
+    affects: [queueCapacity]
     help: >-
       How many requests a full queue holds, and so how long each one waits
       there. It does not change how many requests are lost.
@@ -116,7 +116,7 @@ baseline:
     p50: 3
     p99: 15
   concurrency: 4096
-  queueDepth: 100000
+  queueCapacity: 100000
   shedAbove: 0.99
   baseErrorRate: 0.0002
   costUnits: 0.6
@@ -132,7 +132,7 @@ baseline:
       note: >-
         Accepting the message and acknowledging it. The work it describes costs
         whatever the consumer costs, and that is a different node.
-    queueDepth:
+    queueCapacity:
       tier: estimate
       note: >-
         Deliberately large, so a backlog shows before a rejection does. It is a

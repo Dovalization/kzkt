@@ -89,7 +89,7 @@ baseline:
     p50: 1
     p99: 6
   concurrency: 16384
-  queueDepth: 8192
+  queueCapacity: 8192
   shedAbove: 0.98
   baseErrorRate: 0.0001
   hitRate: 0.6
@@ -115,7 +115,7 @@ baseline:
         Depends entirely on how much of the traffic is actually cacheable —
         a mostly-static site and a mostly-dynamic API sit at opposite ends
         of this dial. Set per design, the same as `cache`'s own.
-    queueDepth:
+    queueCapacity:
       tier: estimate
       note: >-
         A CDN edge is a fleet behind one address rather than a replica,

@@ -39,7 +39,7 @@ const toComponent = (shape: Shape): ComponentDefinition => {
       ...capacity,
       replicaCapacityRps: shape.replicaCapacityRps,
       serviceTimeMs: { p50, p99: p50 * Math.exp(STANDARD_NORMAL_P99 * sigma) },
-      queueDepth: shape.queueDepth,
+      queueCapacity: shape.queueDepth,
       concurrency: shape.concurrency,
       shedAbove: 1,
       baseErrorRate: 0,

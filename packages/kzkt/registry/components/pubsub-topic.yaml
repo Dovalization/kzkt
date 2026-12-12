@@ -82,7 +82,7 @@ baseline:
   concurrency: 8192
   # An accept buffer, not retention — the field where this and `event-stream`
   # differ by three orders of magnitude, on purpose.
-  queueDepth: 1000
+  queueCapacity: 1000
   shedAbove: 0.98
   baseErrorRate: 0.0002
   costUnits: 0.5
@@ -102,7 +102,7 @@ baseline:
         experiences is that subscriber's own latency plus however long the
         provider took to get there, and this component models only the first
         half — the edge to each subscriber carries the rest.
-    queueDepth:
+    queueCapacity:
       tier: estimate
       note: >-
         Deliberately small, and the contrast is the point: `event-stream` declares

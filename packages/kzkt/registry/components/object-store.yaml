@@ -106,7 +106,7 @@ baseline:
   # The field this component exists to state. Nothing else in the corpus
   # declares zero, and it is what makes the shed cliff arrive with no plateau
   # in front of it.
-  queueDepth: 0
+  queueCapacity: 0
   shedAbove: 0.9
   baseErrorRate: 0.0001
   costUnits: 0.4
@@ -143,7 +143,7 @@ baseline:
         that concurrency never binds — the published ceiling is a REQUEST RATE,
         which the capacity per replica already states. Large enough to stay out of the
         way, and deliberately not a claim about a real limit.
-    queueDepth:
+    queueCapacity:
       tier: vendor-claim
       note: >-
         Zero, and it is the whole point of the component. S3 answers a request

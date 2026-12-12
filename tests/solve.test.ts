@@ -434,7 +434,7 @@ describe("saturation", () => {
       baseline: {
         replicaCapacityRps: 1000,
         serviceTimeMs: { p50: 10, p99: 100 },
-        queueDepth: 100_000,
+        queueCapacity: 100_000,
         confidence: { replicaCapacityRps: { tier: "estimate" } },
       },
     };
@@ -657,7 +657,7 @@ describe("backpressure", () => {
      * Driven past capacity so the queue is actually full and the drain is the
      * number being read, rather than the congestion factor.
      */
-    const skewed = { shardCount: 8, keySkew: 0.9, queueDepth: 200 };
+    const skewed = { shardCount: 8, keySkew: 0.9, queueCapacity: 200 };
     const drainOf = (dbReplicas: number) =>
       solve(at(8, chain({ api: 20, db: dbReplicas }, skewed)), components).nodes.db
         ?.latencyBreakdownMs?.queueingMs ?? 0;

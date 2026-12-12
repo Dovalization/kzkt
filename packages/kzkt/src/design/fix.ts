@@ -221,7 +221,7 @@ const getDrainPlateauMs = (
     writeServiceRatio: writeServiceRatio(resolved),
   });
 
-  return ((resolved.queueDepth * fleet.replicas * queuedRatio) / capacity.nominalRps) * 1000;
+  return ((resolved.queueCapacity * fleet.replicas * queuedRatio) / capacity.nominalRps) * 1000;
 };
 
 /**

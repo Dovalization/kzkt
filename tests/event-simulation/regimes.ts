@@ -96,7 +96,7 @@ export const eventSimulationComponents: ReadonlyMap<string, ComponentDefinition>
     {
       ...appServer,
       id: NO_QUEUE_COMPONENT_ID,
-      baseline: { ...appServer.baseline, queueDepth: 0, shedAbove: 1 },
+      baseline: { ...appServer.baseline, queueCapacity: 0, shedAbove: 1 },
     },
   ],
 ]);

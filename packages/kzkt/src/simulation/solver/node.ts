@@ -68,7 +68,7 @@ export interface ResolvedCapacity {
   /** `0` means unbounded — the in-flight ratio is only computed above zero. */
   concurrency: number;
   /** `Infinity` means an unbounded queue, so `min(waiting, …)` needs no branch. */
-  queueDepth: number;
+  queueCapacity: number;
   /**
    * How many requests are served at once by the resource that queues.
    *
@@ -248,7 +248,7 @@ const withSolverDefaults = (capacity: Baseline): ResolvedCapacity => {
     },
     concurrency: clampToSolverFieldDomain("concurrency", capacity.concurrency ?? 0),
     parallelServers: capacity.parallelServers ?? getServers(capacity, rpsFromConcurrency),
-    queueDepth: clampToSolverFieldDomain("queueDepth", capacity.queueDepth ?? Infinity),
+    queueCapacity: clampToSolverFieldDomain("queueCapacity", capacity.queueCapacity ?? Infinity),
     shedAbove: capacity.shedAbove ?? 1,
     baseErrorRate: clampToSolverFieldDomain("errorRate", capacity.baseErrorRate ?? 0),
     hitRate: clampToSolverFieldDomain("hitRate", capacity.hitRate ?? 0),
@@ -299,8 +299,8 @@ function applyField(
       return { ...capacity, replicaCapacityRps: value };
     case "concurrency":
       return { ...capacity, concurrency: value };
-    case "queueDepth":
-      return { ...capacity, queueDepth: value };
+    case "queueCapacity":
+      return { ...capacity, queueCapacity: value };
     case "hitRate":
       return { ...capacity, hitRate: value };
     case "errorRate":
@@ -660,7 +660,7 @@ export const getChargedRps = (offeredRps: number, writeRps: number, multiplier: 
  * axis. `getChargedRps` counts a write once per copy because a fleet's
  * capacity is the sum of its machines and every copy does the work — a
  * statement about how full the fleet is. A drain is a wall clock on one
- * machine: its queue holds `queueDepth` requests whatever the fleet's size,
+ * machine: its queue holds `queueCapacity` requests whatever the fleet's size,
  * and replication changes WHICH requests are in it — every write, and this
  * machine's share of the reads — not how long each one takes. So the mix is
  * weighted by copies and the service by the ratio, and with no write time

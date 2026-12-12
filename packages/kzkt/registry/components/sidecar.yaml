@@ -92,7 +92,7 @@ baseline:
     p50: 1
     p99: 5
   concurrency: 4096
-  queueDepth: 512
+  queueCapacity: 512
   shedAbove: 0.98
   baseErrorRate: 0.0001
   costUnits: 0.25
@@ -116,7 +116,7 @@ baseline:
         This is the number the component exists to make visible, so it is also
         the one exposed as a param: a user who thinks their mesh costs more
         should be able to say so and watch the chain grow.
-    queueDepth:
+    queueCapacity:
       tier: vendor-claim
       note: >-
         The socket accept queue, the same 511 the kernel grants nginx and Envoy

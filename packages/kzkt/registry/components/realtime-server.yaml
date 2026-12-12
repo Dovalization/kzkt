@@ -103,7 +103,7 @@ baseline:
   serviceTimeMs:
     p50: 900000
     p99: 900000
-  queueDepth: 512
+  queueCapacity: 512
   shedAbove: 0.95
   baseErrorRate: 0.0005
   costUnits: 1.0
@@ -126,7 +126,7 @@ baseline:
         minutes, a chat client runs days, a stream runs as long as the stream.
         Fifteen minutes is round on purpose. Replace it before reading anything
         into the join rate, which is entirely this number and the one above.
-    queueDepth:
+    queueCapacity:
       tier: vendor-claim
       note: >-
         Connections waiting to be ACCEPTED, not messages waiting to be served —

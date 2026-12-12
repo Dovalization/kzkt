@@ -106,7 +106,7 @@ baseline:
     p50: 12
     p99: 64
   concurrency: 128
-  queueDepth: 512
+  queueCapacity: 512
   shedAbove: 0.9
   baseErrorRate: 0.0001
   costUnits: 1.85
@@ -130,7 +130,7 @@ baseline:
         include waiting for a replica to acknowledge — replication is already
         charged as capacity, every replica applying every write, and charging
         it here as well would count it twice.
-    queueDepth:
+    queueCapacity:
       tier: rule-of-thumb
       note: >-
         A relational store admits a bounded number of connections and

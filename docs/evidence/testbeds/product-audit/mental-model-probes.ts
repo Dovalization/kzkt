@@ -172,7 +172,7 @@ components.forEach((component) => {
   console.log(`  ${component.id.padEnd(20)} ${settable.join("; ") || "(no numeric setting)"}`);
 });
 console.log(
-  `  solver fields no component exposes: ${["replicaCapacityRps", "serviceTimeP50Ms", "serviceTimeP99Ms", "concurrency", "queueDepth", "errorRate", "hitRate", "shardCount", "keySkew"].filter((field) => !everyField.has(field)).join(", ")}`,
+  `  solver fields no component exposes: ${["replicaCapacityRps", "serviceTimeP50Ms", "serviceTimeP99Ms", "concurrency", "queueCapacity", "errorRate", "hitRate", "shardCount", "keySkew"].filter((field) => !everyField.has(field)).join(", ")}`,
 );
 
 // ── Compute ────────────────────────────────────────────────────────────────────
@@ -251,7 +251,7 @@ probe("M3", "Worker behind a queue (200 msg/s, one worker of 500)", [
   [
     "at 4×, queue depth 100",
     nodeReading(
-      withParams(workerBehindQueue, "queue", { params: { queueDepth: 100 } }),
+      withParams(workerBehindQueue, "queue", { params: { queueCapacity: 100 } }),
       "worker",
       4,
     ),
@@ -585,12 +585,12 @@ probe("M17", "Message queue in front of 4 workers (3,000 msg/s; the workers hold
   ["worker: depth 100,000", nodeReading(queueInFront(4), "worker")],
   [
     "worker: depth 100",
-    nodeReading(withParams(queueInFront(4), "queue", { params: { queueDepth: 100 } }), "worker"),
+    nodeReading(withParams(queueInFront(4), "queue", { params: { queueCapacity: 100 } }), "worker"),
   ],
   [
     "worker: depth 10,000,000",
     nodeReading(
-      withParams(queueInFront(4), "queue", { params: { queueDepth: 10_000_000 } }),
+      withParams(queueInFront(4), "queue", { params: { queueCapacity: 10_000_000 } }),
       "worker",
     ),
   ],

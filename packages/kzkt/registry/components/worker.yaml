@@ -114,7 +114,7 @@ baseline:
     p50: 50
     p99: 220
   concurrency: 64
-  queueDepth: 256
+  queueCapacity: 256
   shedAbove: 0.95
   baseErrorRate: 0.0005
   costUnits: 1.2
@@ -130,7 +130,7 @@ baseline:
       note: >-
         Placeholder until benchmarked, the same honest label
         `app-server` carries for the same reason.
-    queueDepth:
+    queueCapacity:
       tier: rule-of-thumb
       note: >-
         Not a socket backlog at all: a worker pulls, so its queue is

@@ -31,6 +31,8 @@ export const SDC_RENAMES: readonly SdcRenameRow[] = [
   { where: ["nodes", "*", "provenance"], from: "component", to: "componentId" },
   { where: ["nodes", "*", "params"], from: "rpsPerReplica", to: "replicaCapacityRps" },
   { where: ["nodes", "*", "provenance"], from: "rpsPerReplica", to: "replicaCapacityRps" },
+  { where: ["nodes", "*", "params"], from: "queueDepth", to: "queueCapacity" },
+  { where: ["nodes", "*", "provenance"], from: "queueDepth", to: "queueCapacity" },
   {
     where: ["nodes", "*"],
     key: "componentId",

@@ -135,8 +135,8 @@ const heldByNode = (input: SolveInput): Held[] => {
       getChargedRpsAt(entry, offered, index.writeSegmentIds, offeredRps) >= running.effectiveRps;
     const queuedRatio = getQueuedServiceRatioAt(entry, served, index.writeSegmentIds, offeredRps);
     const backlogMs =
-      isQueueFull && Number.isFinite(entry.resolved.queueDepth) && running.nominalRps > 0
-        ? ((entry.resolved.queueDepth * replicas * queuedRatio) / running.nominalRps) * 1000
+      isQueueFull && Number.isFinite(entry.resolved.queueCapacity) && running.nominalRps > 0
+        ? ((entry.resolved.queueCapacity * replicas * queuedRatio) / running.nominalRps) * 1000
         : 0;
 
     const heldWith = (waitInBacklogMs: number): number =>
@@ -240,7 +240,7 @@ REGIMES.forEach((regime) => {
   const measured = simulate(regime, EVENT_SIMULATION_SEED).get(entryService.id);
   if (!measured) return;
   const ceilingRps = threads / (holdMs / 1000);
-  const queueWaitMs = (((capacity.queueDepth ?? 0) * entryService.replicas) / ceilingRps) * 1000;
+  const queueWaitMs = (((capacity.queueCapacity ?? 0) * entryService.replicas) / ceilingRps) * 1000;
   const errorRate = 1 - (ceilingRps / state.offeredRps) * (1 - state.errorRate);
   const rows: [string, number, number, number][] = [
     [
@@ -290,7 +290,7 @@ const backPressure = (rps: number): Regime => ({
 
 const callerCapacity = components.get(CALLER.component)?.baseline;
 const calleeRps = components.get(CALLEE.component)?.baseline?.replicaCapacityRps ?? 0;
-const callerPlaces = (callerCapacity?.queueDepth ?? 0) + (callerCapacity?.concurrency ?? 0);
+const callerPlaces = (callerCapacity?.queueCapacity ?? 0) + (callerCapacity?.concurrency ?? 0);
 
 console.log("\n4. api (1 App Server, 128 threads) -> index (1 Search Index, 2,000 rps).");
 console.log("   No timeout and no retry. Where the design refuses a request, and how long an");
@@ -355,7 +355,7 @@ console.log(
   const board = solveOnBoard(regime, "share")["only"];
   if (!measured || !board) return;
   const placesMs =
-    (((capacity.queueDepth ?? 0) + (capacity.concurrency ?? 0)) / capacity.replicaCapacityRps) *
+    (((capacity.queueCapacity ?? 0) + (capacity.concurrency ?? 0)) / capacity.replicaCapacityRps) *
     1000;
   console.log(
     `   ${componentId.padEnd(20)} ${pad(rps.toFixed(0), 8)} ${pad(measured.answeredRps.toFixed(0), 26)} ${pad(measured.p50Ms.toFixed(0), 5)} ms ${pad((board.offeredRps * (1 - board.errorRate)).toFixed(0), 15)} ${pad(board.latencyP50Ms.toFixed(0), 5)} ms ${pad(placesMs.toFixed(0), 11)} ms`,

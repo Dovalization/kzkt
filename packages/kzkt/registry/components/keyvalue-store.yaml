@@ -132,7 +132,7 @@ baseline:
     p99: 4
   concurrency: 4096
   parallelServers: 1
-  queueDepth: 512
+  queueCapacity: 512
   shedAbove: 0.95
   baseErrorRate: 0.0001
   costUnits: 1.0
@@ -148,7 +148,7 @@ baseline:
     serviceTimeMs:
       tier: rule-of-thumb
       note: In-memory lookup latency, network round trip included.
-    queueDepth:
+    queueCapacity:
       tier: vendor-claim
       note: >-
         The same engine asking the kernel for the same thing —

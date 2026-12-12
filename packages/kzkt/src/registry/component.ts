@@ -58,7 +58,7 @@ export const SolverField = z.enum([
   "serviceTimeP50Ms",
   "serviceTimeP99Ms",
   "concurrency",
-  "queueDepth",
+  "queueCapacity",
   "errorRate",
   "hitRate",
   "shardCount",
@@ -96,7 +96,7 @@ export const SOLVER_FIELD_DOMAIN: Record<SolverField, { min: number; max: number
   serviceTimeP50Ms: { min: 0, max: Infinity },
   serviceTimeP99Ms: { min: 0, max: Infinity },
   concurrency: { min: 0, max: Infinity },
-  queueDepth: { min: 0, max: Infinity },
+  queueCapacity: { min: 0, max: Infinity },
   /** A rate, not a percentage. */
   errorRate: { min: 0, max: 1 },
   hitRate: { min: 0, max: 1 },
@@ -280,7 +280,7 @@ export const Baseline = z.object({
   parallelServers: NumericValue.optional(),
 
   /** Bounded queue in front of the component. Overflow → rejection, not infinite wait. */
-  queueDepth: NumericValue.optional(),
+  queueCapacity: NumericValue.optional(),
   /** Utilisation at which it begins shedding rather than queueing (0–1). */
   shedAbove: NumericValue.optional(),
   /** Failure rate under no load at all. Nothing is perfect. */
@@ -332,12 +332,12 @@ export type Baseline = z.infer<typeof Baseline>;
  * therefore have to carry a confidence tier. Structural fields (`sharding`,
  * `shedAbove`) describe configuration rather than measured behaviour.
  *
- * **`queueDepth` was added 2026-09-01, and it should have been here from the
+ * **`queueCapacity` was added 2026-09-01, and it should have been here from the
  * start.** It is the number that governs what the board shows at SATURATION —
- * `walkNode` caps latency at `serviceP99 + queueDepth × 1000 / replicaCapacityRps`,
+ * `walkNode` caps latency at `serviceP99 + queueCapacity × 1000 / replicaCapacityRps`,
  * and that plateau takes over from the congestion curve the moment a node
  * sheds — its `shedAbove`, 0.9 to 0.99 across the corpus — on every component a
- * scenario stresses. So past the point the whole product is about, `queueDepth`
+ * scenario stresses. So past the point the whole product is about, `queueCapacity`
  * is the model, and eleven of fourteen components declared one with no
  * justification at all. (It took over at about 0.7 to 0.85 while congestion was
  * `1/(1−ρ)`; where it takes over now is itself under review —
@@ -347,7 +347,7 @@ const CITED_CAPACITY_FIELDS = [
   "replicaCapacityRps",
   "serviceTimeMs",
   "writeServiceTimeMs",
-  "queueDepth",
+  "queueCapacity",
   "parallelServers",
   "hitRate",
   "costUnits",
@@ -394,7 +394,7 @@ const baselineReadersByField: Record<
     { path: ["serviceTimeMs", "p99"], value: baseline.serviceTimeMs?.p99 },
   ],
   concurrency: (baseline) => [{ path: ["concurrency"], value: baseline.concurrency }],
-  queueDepth: (baseline) => [{ path: ["queueDepth"], value: baseline.queueDepth }],
+  queueCapacity: (baseline) => [{ path: ["queueCapacity"], value: baseline.queueCapacity }],
   errorRate: (baseline) => [{ path: ["baseErrorRate"], value: baseline.baseErrorRate }],
   hitRate: (baseline) => [{ path: ["hitRate"], value: baseline.hitRate }],
   shardCount: (baseline) => [
@@ -425,7 +425,7 @@ export const CONFIDENCE_KEY: Record<SolverField, string | undefined> = {
   serviceTimeP50Ms: "serviceTimeMs",
   serviceTimeP99Ms: "serviceTimeMs",
   concurrency: "concurrency",
-  queueDepth: "queueDepth",
+  queueCapacity: "queueCapacity",
   errorRate: "baseErrorRate",
   hitRate: "hitRate",
   shardCount: undefined,

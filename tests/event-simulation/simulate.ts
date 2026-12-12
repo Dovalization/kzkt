@@ -168,7 +168,7 @@ export const serviceShape = (service: ServiceSpec) => {
       Math.max(1, Math.round((capacity.replicaCapacityRps * meanMs) / MS_PER_SECOND)) *
       service.replicas,
     slots: capacity.concurrency > 0 ? capacity.concurrency * service.replicas : Infinity,
-    queueLimit: capacity.queueDepth * service.replicas,
+    queueLimit: capacity.queueCapacity * service.replicas,
     meanMs,
     logMedianMs: Math.log(p50),
     logSpread,

@@ -338,7 +338,7 @@ const buildRequestClassStates = (
  * Work waiting rather than being done — in-flight beyond what the node can hold
  * concurrently, capped by the queue the component declares.
  *
- * `Baseline.queueDepth` says "Bounded queue in front of the component.
+ * `Baseline.queueCapacity` says "Bounded queue in front of the component.
  * Overflow → rejection, not infinite wait", and until now nothing read it: the
  * solver reported 57,344 waiting on a store declaring a 1,024-deep queue. A
  * bound nothing enforces is a bound that reads as a promise.
@@ -353,7 +353,7 @@ const buildRequestClassStates = (
  * exactly 1,000.
  *
  * So the division of labour is complete rather than half-built. `shedAbove`
- * bounds the SERVED RATE; `queueDepth` bounds the WAIT, via the drain-time
+ * bounds the SERVED RATE; `queueCapacity` bounds the WAIT, via the drain-time
  * plateau. What a bounded queue would add beyond that is absorbing a burst,
  * and a closed-form steady-state model has no bursts to absorb — against a
  * persistent excess a finite buffer fills and the reject rate settles at
@@ -363,7 +363,7 @@ const toQueueDepth = (inFlight: number, settled: SettledNode): number => {
   const waiting = Math.max(0, inFlight - settled.concurrencyLimit);
   // An undeclared queue resolves to `Infinity`, so `min(waiting, …)` needs no
   // branch — see `ResolvedCapacity`.
-  const bound = settled.replicas === 0 ? 0 : settled.resolved.queueDepth * settled.replicas;
+  const bound = settled.replicas === 0 ? 0 : settled.resolved.queueCapacity * settled.replicas;
 
   return Math.min(waiting, bound);
 };

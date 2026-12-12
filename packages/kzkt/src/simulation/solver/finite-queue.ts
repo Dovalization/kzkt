@@ -25,7 +25,7 @@ export const getShallowBuffer = (capacity: ResolvedCapacity): ShallowBuffer | un
     1,
     Math.min(capacity.concurrency, Math.round(capacity.parallelServers), MAX_QUEUEING_SERVERS),
   );
-  const bufferCount = capacity.concurrency + capacity.queueDepth - serverCount;
+  const bufferCount = capacity.concurrency + capacity.queueCapacity - serverCount;
   return Number.isFinite(bufferCount) && bufferCount <= MAX_SHALLOW_BUFFER_COUNT
     ? { serverCount, bufferCount }
     : undefined;

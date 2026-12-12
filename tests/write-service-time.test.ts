@@ -30,7 +30,7 @@ const store = (writeServiceTimeMs?: { p50: number; p99: number }): ComponentDefi
     replicaCapacityRps: 1000,
     serviceTimeMs: { p50: 10, p99: 40 },
     concurrency: 256,
-    queueDepth: 512,
+    queueCapacity: 512,
     shedAbove: 0.95,
     ...(writeServiceTimeMs ? { writeServiceTimeMs } : {}),
   },

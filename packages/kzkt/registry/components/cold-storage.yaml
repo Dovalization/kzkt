@@ -92,7 +92,7 @@ baseline:
     p50: 180000
     p99: 300000
   concurrency: 64
-  queueDepth: 256
+  queueCapacity: 256
   shedAbove: 0.9
   baseErrorRate: 0.0002
   costUnits: 0.1
@@ -116,7 +116,7 @@ baseline:
         where the field means "how many jobs may be outstanding" and where
         raising it is a support ticket rather than a slider. No published
         default: the real limits are per account and per tier.
-    queueDepth:
+    queueCapacity:
       tier: estimate
       note: >-
         Restore requests waiting to be accepted. Larger than a socket backlog

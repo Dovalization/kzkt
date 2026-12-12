@@ -145,7 +145,7 @@ baseline:
     p50: 3
     p99: 18
   concurrency: 256
-  queueDepth: 1024
+  queueCapacity: 1024
   shedAbove: 0.9
   baseErrorRate: 0.0001
   sharding:
@@ -162,7 +162,7 @@ baseline:
     serviceTimeMs:
       tier: rule-of-thumb
       note: Point-read latency on a warm cache. Range scans are not modelled.
-    queueDepth:
+    queueCapacity:
       tier: estimate
       note: >-
         Between an app server's accept queue and a broker's buffer, on

@@ -111,7 +111,7 @@ baseline:
     p50: 2
     p99: 8
   concurrency: 8192
-  queueDepth: 512
+  queueCapacity: 512
   shedAbove: 0.98
   baseErrorRate: 0.0001
   costUnits: 0.3
@@ -127,7 +127,7 @@ baseline:
       note: >-
         The hop, not the handling. Small enough that it only shows up in a
         latency budget once several are chained.
-    queueDepth:
+    queueCapacity:
       tier: vendor-claim
       note: >-
         The socket accept queue, and one replica is one nginx process:

@@ -117,7 +117,7 @@ baseline:
     p50: 6
     p99: 20
   concurrency: 4096
-  queueDepth: 512
+  queueCapacity: 512
   shedAbove: 0.97
   baseErrorRate: 0.0002
   costUnits: 0.5
@@ -136,7 +136,7 @@ baseline:
         The policy-evaluation cost, not the hop — three times
         `load-balancer`'s default, reflecting real per-request work
         rather than forwarding alone.
-    queueDepth:
+    queueCapacity:
       tier: vendor-claim
       note: >-
         The socket accept queue. nginx asks the kernel for 511 and

@@ -216,6 +216,30 @@ describe("the capacity key of a node", () => {
   });
 });
 
+describe("the queue key of a node", () => {
+  it("is queueCapacity in the model and queueDepth in the file, in params and in provenance", () => {
+    const file = {
+      nodes: {
+        queue: {
+          params: { queueDepth: 100 },
+          provenance: { queueDepth: { source: "stated" } },
+        },
+      },
+    };
+    const model = readSdcNames(file);
+
+    expect(model).toEqual({
+      nodes: {
+        queue: {
+          params: { queueCapacity: 100 },
+          provenance: { queueCapacity: { source: "stated" } },
+        },
+      },
+    });
+    expect(writeSdcNames(model)).toEqual(file);
+  });
+});
+
 describe("the ids of the components", () => {
   const idRow = SDC_RENAMES.find((row) => "key" in row && row.key === "componentId");
   const fileToModel = idRow !== undefined && "values" in idRow ? idRow.values : {};

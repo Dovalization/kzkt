@@ -124,7 +124,7 @@ baseline:
     p50: 15
     p99: 90
   concurrency: 128
-  queueDepth: 1024
+  queueCapacity: 1024
   shedAbove: 0.9
   baseErrorRate: 0.0002
   sharding:
@@ -147,7 +147,7 @@ baseline:
         does real scoring work `nosql-store`'s service time never pays for, and
         p99 reflects how much a complex query can cost over a
         simple one.
-    queueDepth:
+    queueCapacity:
       tier: vendor-claim
       note: >-
         Elasticsearch's own `thread_pool.search.queue_size`, which was

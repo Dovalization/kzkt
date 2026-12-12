@@ -111,7 +111,7 @@ baseline:
     p50: 12
     p99: 45
   concurrency: 128
-  queueDepth: 512
+  queueCapacity: 512
   shedAbove: 0.95
   baseErrorRate: 0.0005
   costUnits: 1.0
@@ -125,7 +125,7 @@ baseline:
     serviceTimeMs:
       tier: estimate
       note: Placeholder until benchmarked. Honest label beats a confident wrong number.
-    queueDepth:
+    queueCapacity:
       tier: vendor-claim
       note: >-
         The socket accept queue, which is what an app server actually queues in.
