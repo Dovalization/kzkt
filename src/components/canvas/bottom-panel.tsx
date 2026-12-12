@@ -188,7 +188,7 @@ export function BottomPanel() {
   return (
     <section
       className="bottom-panel flex flex-col border-t border-border bg-card"
-      aria-label="Issues, changes and commits"
+      aria-label="Issues and history"
     >
       {/*
         The tab strip and the tablist are not the same element.
