@@ -185,7 +185,7 @@ const isSameLoad = (
   });
 
 /**
- * The pools that are faster than their node's rate by `CERTAINTY_MARGIN`, read
+ * The pools that are faster than their node's capacity by `CERTAINTY_MARGIN`, read
  * from the round's own walk.
  */
 const findPoolsWithRoom = (
@@ -393,7 +393,7 @@ type PoolTrial = (throughputRps: number) => Point;
  * round. The ceiling is a fact about the node and what it waits on, not about
  * how much it is offered now, which is what lets a caller's trial cap a callee
  * it pushes past a ceiling the callee does not reach this round. It binds where
- * the node's rate would let more through.
+ * the node's capacity would let more through.
  */
 function solveCeilings(
   designIndex: DesignIndex,

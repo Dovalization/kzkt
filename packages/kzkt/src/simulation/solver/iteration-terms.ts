@@ -24,9 +24,9 @@ export interface NodeIterationTerms {
   drainMs: number;
   /** The drain time of each place above the servers of a node with a shallow buffer: its threads and its queue. */
   bufferDrainMs: number;
-  /** Every place is full: the queue at the node's rate, or the thread pool at its ceiling. */
+  /** Every place is full: the queue at the node's capacity, or the thread pool at its ceiling. */
   isFull: boolean;
-  /** The rate a full node works at: its fleet's rate, or its ceiling where that is lower. */
+  /** The rate a full node works at: its fleet's capacity, or its ceiling where that is lower. */
   serviceRps: number;
   /** The thread pool across the running fleet. `0` is a component with no pool. */
   threads: number;
