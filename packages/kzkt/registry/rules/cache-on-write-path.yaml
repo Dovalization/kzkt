@@ -16,7 +16,7 @@ explain: >-
   move with the hit rate.
 
   Send the writes straight to the store and let the cache have the reads: on
-  this edge, untick the write request type under Carries. If the writes keep
+  this edge, untick the write request class under Carries. If the writes keep
   the cache warm, that is write-through, a different design. Each write is
   then only as durable as the slower of the two.
 

@@ -1,22 +1,22 @@
 schema: kzkt/rule@1
 id: spof.single-instance-store
 severity: warn
-title: One instance holding state
+title: One replica holding state
 
 message: >-
-  This is the only instance, and it holds state. Losing it loses the data, not
+  This is the only replica, and it holds state. Losing it loses the data, not
   only the capacity.
 
 explain: >-
-  This node holds state, and it has one instance. Losing it loses the data, not
+  This node holds state, and it has one replica. Losing it loses the data, not
   only the capacity.
 
-  Usage says nothing about this. A store at 10% busy is still one restart, one
+  Utilisation says nothing about this. A store at 10% utilisation is still one restart, one
   bad deploy or one disk away from an outage that scaling afterwards does not
   undo. A queue holds work that someone was told was accepted, and a stream
   holds each consumer's place.
 
-  Add replicas, so losing one instance does not lose the data.
+  Add replicas, so losing one replica does not lose the data.
 
   Stateless services and caches are left out on purpose. One App Server is often
   the right call, and a cache can be rebuilt from its source: "Most reads rest

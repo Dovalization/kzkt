@@ -6,13 +6,13 @@ title: Traffic shares over 100%
 
 message: >-
   The declared shares on this node's outgoing edges add up to more than 100%
-  for one request type. A share is a fraction of requests that makes that call,
+  for one request class. A share is a fraction of requests that makes that call,
   set for each edge. It is not a split of this node's traffic.
 
 explain: >-
   The share of an outgoing edge is the fraction of requests that make that
   call. Each edge has its own share, so the shares do not have to add up to
-  100%. For one request type, the shares here add up to more than 100%.
+  100%. For one request class, the shares here add up to more than 100%.
 
   Sometimes that is right, and the rule cannot tell. 80% of checkouts touch the
   ledger and 80% touch orders, independently. Then 160% is two facts, not a

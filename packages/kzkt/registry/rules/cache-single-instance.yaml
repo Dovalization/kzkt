@@ -13,7 +13,7 @@ explain: >-
 
   Restart it, deploy it or lose its host, and that load lands on the store at
   once, with no change in traffic. The data is safe, so this is not "One
-  instance holding state": the risk is to the store behind the cache.
+  replica holding state": the risk is to the store behind the cache.
 
   Add replicas, so a loss is partial. Or give the store enough room to take the
   traffic cold.

@@ -12,7 +12,7 @@ explain: >-
   shard fills while the rest of the store has room.
 
   The store's capacity is the hot shard's, not the total. So the store
-  saturates early, and its usage looks better than what its callers get.
+  saturates early, and its utilisation looks better than what its callers get.
 
   Change the key. More shards do not help, because a hot key stays on one
   shard. More replicas help only until the hot shard's leader has a machine to

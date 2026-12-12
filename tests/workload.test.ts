@@ -299,7 +299,7 @@ describe("withSegmentAdded (A70)", () => {
       { id: "batch", label: "Batch", entryNodeId: "worker", traffic: { rps: 40 } },
     ],
   };
-  const added = { id: "segment-1", label: "New segment", entryNodeId: "client" };
+  const added = { id: "segment-1", label: "New request class", entryNodeId: "client" };
 
   it("takes a third of the shared traffic, and the others keep their ratio", () => {
     const shares = withSegmentAdded(twoClasses, added).requestClasses.map(
