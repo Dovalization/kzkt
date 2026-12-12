@@ -533,7 +533,6 @@
       "countIncoming": 1,
       "countUnpushed": 1,
       "keepBranchAt": 1,
-      "remoteBranches": 1,
       "remoteHeldOids": 1
     },
     "src/workspace/storage/remote.ts": {
@@ -1014,7 +1013,6 @@
       "rememberOpen": 1
     },
     "src/workspace/storage/refs.ts": {
-      "remoteBranches": 1,
       "remoteHeldOids": 1
     },
     "src/workspace/storage/remote.ts": {

@@ -251,7 +251,7 @@ export const ensureOnBranch = async (
    */
   const [held, theirs] = await Promise.all([
     listBranches(workspaceId, id),
-    remoteBranches(workspaceId, id),
+    listRemoteTrackingBranches(workspaceId, id),
   ]);
   if (!held.includes(name) && !theirs.includes(name)) return "missing";
 
@@ -399,7 +399,10 @@ export const countUnpushed = async (
  * rather than a branch of its own, and offering to delete it would be offering
  * to delete whatever it points at.
  */
-export const remoteBranches = async (workspaceId: string, id: RepositoryId): Promise<string[]> => {
+export const listRemoteTrackingBranches = async (
+  workspaceId: string,
+  id: RepositoryId,
+): Promise<string[]> => {
   const { listBranches } = await git();
 
   const found = await listBranches({

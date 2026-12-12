@@ -16,9 +16,9 @@ import {
   createBranch,
   deleteBranch,
   listBranches,
+  listRemoteTrackingBranches,
   readCurrentBranch,
   readRemoteTrackingOid,
-  remoteBranches,
   remoteHeldOids,
   resetToRemoteBranch,
 } from "@/workspace/storage/refs";
@@ -250,7 +250,9 @@ export const bindRepository = (
         head(workspaceId, repositoryId),
         readRemoteTrackingOid(workspaceId, repositoryId, current),
         listBranches(workspaceId, repositoryId),
-        remote === undefined ? Promise.resolve([]) : remoteBranches(workspaceId, repositoryId),
+        remote === undefined
+          ? Promise.resolve([])
+          : listRemoteTrackingBranches(workspaceId, repositoryId),
         readFile(workspaceId, repositoryId, designPath),
       ]);
 
