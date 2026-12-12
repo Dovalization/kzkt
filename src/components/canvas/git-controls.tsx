@@ -28,6 +28,7 @@ import { BranchList } from "@/components/canvas/branch-list";
 import { CHANGE_MARK, CHANGE_TONE } from "@/components/canvas/change-marks";
 import { CommitForm } from "@/components/canvas/commit-form";
 import { useDesignStore } from "@/components/canvas/design-provider";
+import { PushNotConnected } from "@/components/canvas/push-not-connected";
 import { StatusItem } from "@/components/canvas/status-bar";
 import { ExportDesignDialog } from "@/components/designs/export-design-dialog";
 import { saveAsFile } from "@/components/designs/save-as-file";
@@ -92,6 +93,7 @@ const LABEL: Record<LocalRepositoryState, string> = {
   behind: "Branch moved",
   conflicted: "Edits not reapplied",
   unreachable: "Cannot reach the repository",
+  "not-connected": "Not connected",
   absent: "Not on this branch",
 };
 
@@ -134,6 +136,7 @@ const TONE: Record<LocalRepositoryState, Tone | undefined> = {
   behind: "warning",
   conflicted: "status-saturated",
   unreachable: "status-saturated",
+  "not-connected": "status-saturated",
   absent: "status-saturated",
 };
 
@@ -667,6 +670,7 @@ function GitPanel({
         {/* The provider's own words. "Cannot reach the repository" sends people
             to a server log; "Resource not accessible by integration" sends them
             to the App's permissions, which is where the answer is. */}
+        {state === "not-connected" && <PushNotConnected />}
         {failure && (
           <p className={cn("text-xs", needsAttention(state) && TEXT_TONE["status-saturated"])}>
             {failure}

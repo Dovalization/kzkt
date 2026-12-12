@@ -267,6 +267,27 @@ describe("binding a design to its repository", () => {
     expect(seen.at(-1)?.failure).toBe("network");
   });
 
+  it("says not connected, with no raw error, when the git proxy finds no live connection", async () => {
+    // What isomorphic-git throws for the proxy's 404, whose body is the refusal's name.
+    pushBranch.mockImplementation(() =>
+      Promise.reject(
+        Object.assign(new Error("HTTP Error: 404 Not Found"), {
+          code: "HttpError",
+          data: { statusCode: 404, statusMessage: "Not Found", response: "not-connected" },
+        }),
+      ),
+    );
+
+    const { store, binding, seen, nodeId } = await bound();
+    store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 4 }, "scaled it to 4");
+    await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
+
+    await binding.commit("scale the app tier");
+
+    expect(seen.at(-1)?.state).toBe("not-connected");
+    expect(seen.at(-1)?.failure).toBeUndefined();
+  });
+
   /**
    * A35: the draft came from the command log, which nothing on the git path
    * advanced, so a commit on a branch listed its parent's changes again, and

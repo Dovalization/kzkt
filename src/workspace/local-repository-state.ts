@@ -48,7 +48,9 @@ export type PushStatus =
   /** The remote refused it: it holds work this copy does not. */
   | "rejected"
   /** It could not be delivered — an error, a quota, a network. */
-  | "unreachable";
+  | "unreachable"
+  /** The git proxy holds no live connection to the repository's host. */
+  | "not-connected";
 
 export type LocalRepositoryState =
   /** The working tree is the last commit, and the remote has it. Nothing to do. */
@@ -77,6 +79,8 @@ export type LocalRepositoryState =
   | "conflicted"
   /** The last push could not be made. */
   | "unreachable"
+  /** The last push found no live connection to the repository's Git provider. Reconnecting fixes it. */
+  | "not-connected"
   /**
    * This design is not on the branch HEAD is on.
    *
@@ -136,6 +140,7 @@ export const toLocalRepositoryState = (inputs: LocalRepositoryInputs): LocalRepo
   if (inputs.isDesignAbsent) return "absent";
   if (inputs.droppedOnRebase > 0) return "conflicted";
   if (inputs.lastPush === "unreachable") return "unreachable";
+  if (inputs.lastPush === "not-connected") return "not-connected";
 
   if (inputs.isPushing) return "pushing";
   if (inputs.lastPush === "rejected") return "behind";
@@ -155,4 +160,7 @@ export const toLocalRepositoryState = (inputs: LocalRepositoryInputs): LocalRepo
  * replaced it.
  */
 export const needsAttention = (state: LocalRepositoryState): boolean =>
-  state === "conflicted" || state === "unreachable" || state === "absent";
+  state === "conflicted" ||
+  state === "unreachable" ||
+  state === "not-connected" ||
+  state === "absent";

@@ -527,11 +527,18 @@ export const bindRepository = (
        * this copy does not, the other means nobody knows. `isomorphic-git`
        * names the first `PushRejectedError`, so there is nothing to guess.
        */
-      const isRefusal =
-        typeof error === "object" &&
-        error !== null &&
-        (error as { code?: string }).code === "PushRejectedError";
+      const { code, data } = (typeof error === "object" && error !== null ? error : {}) as {
+        code?: string;
+        data?: { response?: string };
+      };
+      const isRefusal = code === "PushRejectedError";
+      // The git proxy's own answer when this session holds no live connection to the host.
+      const isNotConnected = code === "HttpError" && data?.response === "not-connected";
 
+      if (isNotConnected) {
+        publish({ lastPush: "not-connected", failure: undefined });
+        return false;
+      }
       publish({
         lastPush: isRefusal ? "rejected" : "unreachable",
         failure:

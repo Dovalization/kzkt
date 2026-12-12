@@ -96,6 +96,12 @@ describe("where a design's local repository stands", () => {
     ).toBe("unreachable");
   });
 
+  it("says not connected when the last push found no live connection", () => {
+    expect(
+      toLocalRepositoryState(inputs({ hasCommitsAhead: true, lastPush: "not-connected" })),
+    ).toBe("not-connected");
+  });
+
   it("says behind when the remote rejected the push", () => {
     // Git's own account of it: updates were rejected because the remote holds
     // work this copy does not.
@@ -125,5 +131,6 @@ describe("where a design's local repository stands", () => {
     expect(needsAttention("behind")).toBe(false);
     expect(needsAttention("conflicted")).toBe(true);
     expect(needsAttention("unreachable")).toBe(true);
+    expect(needsAttention("not-connected")).toBe(true);
   });
 });
