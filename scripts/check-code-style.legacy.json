@@ -338,14 +338,8 @@
       "getConnectionByHost": 1,
       "getConnectionByKey": 1
     },
-    "src/git-provider/storage/github/adapter.ts": {
-      "createGithubPort": 1
-    },
     "src/git-provider/storage/github/client.ts": {
       "getAll": 2
-    },
-    "src/git-provider/storage/gitlab/adapter.ts": {
-      "createGitlabPort": 1
     },
     "src/git-provider/storage/gitlab/client.ts": {
       "getAll": 2

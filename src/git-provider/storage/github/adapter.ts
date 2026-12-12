@@ -42,7 +42,7 @@ const InstallationRepositories = z.object({ repositories: z.array(RepositoryResp
  * the host decides the base URL. A caller holding a connection never has to
  * think about `api.github.com`.
  */
-export function createGithubPort(connection: GitProviderConnection): GitProviderPort {
+export function createGitHubPort(connection: GitProviderConnection): GitProviderPort {
   if (connection.credential.status !== "active") {
     throw new Error("a port cannot be built on an expired credential");
   }

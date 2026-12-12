@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createGithubPort } from "@/git-provider/storage/github/adapter";
-import { createGitlabPort } from "@/git-provider/storage/gitlab/adapter";
+import { createGitHubPort } from "@/git-provider/storage/github/adapter";
+import { createGitLabPort } from "@/git-provider/storage/gitlab/adapter";
 
 import type { GitProviderConnection } from "@/git-provider/identity";
 
@@ -33,21 +33,21 @@ afterEach(() => {
 describe("a listing whose answer does not match its schema", () => {
   it("is unavailable on GitHub, not an empty account", async () => {
     answerWith({ total_count: 1, items: [] });
-    const listing = await createGithubPort(connectionOn("github", "github.com")).listRepositories();
+    const listing = await createGitHubPort(connectionOn("github", "github.com")).listRepositories();
 
     expect(listing).toEqual({ kind: "unavailable" });
   });
 
   it("is unavailable on GitLab, not an empty account", async () => {
     answerWith({ message: "not a list of projects" });
-    const listing = await createGitlabPort(connectionOn("gitlab", "gitlab.com")).listRepositories();
+    const listing = await createGitLabPort(connectionOn("gitlab", "gitlab.com")).listRepositories();
 
     expect(listing).toEqual({ kind: "unavailable" });
   });
 
   it("is still listed, and empty, when the answer is a real empty account", async () => {
     answerWith({ total_count: 0, installations: [] });
-    const listing = await createGithubPort(connectionOn("github", "github.com")).listRepositories();
+    const listing = await createGitHubPort(connectionOn("github", "github.com")).listRepositories();
 
     expect(listing).toEqual({ kind: "listed", repositories: [] });
   });
