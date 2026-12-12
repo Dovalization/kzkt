@@ -2,7 +2,7 @@ import {
   buildObservedServiceTimes,
   buildSkippedUntimedSpans,
 } from "kzkt/design/otel-import/timing";
-import { parseTraces } from "kzkt/design/otel-import/trace";
+import { parseSpans } from "kzkt/design/otel-import/trace";
 import { describe, expect, it } from "vitest";
 
 import type { OtelSpan, OtelSpanKind } from "kzkt/design/otel-import/trace";
@@ -54,13 +54,13 @@ describe("span durations, off the wire", () => {
     // `fixed64` has no JSON number that holds it, so proto3 writes a decimal
     // string. An importer that only accepted numbers would read nothing at all
     // from a conforming export.
-    const [parsed] = parseTraces(exportWith("1700000000000000000", "1700000000045000000"));
+    const [parsed] = parseSpans(exportWith("1700000000000000000", "1700000000045000000"));
 
     expect(parsed?.durationMs).toBe(45);
   });
 
   it("reads a pair written as numbers, which exporters emit anyway", () => {
-    const [parsed] = parseTraces(exportWith(1_700_000_000_000_000_000, 1_700_000_000_012_000_000));
+    const [parsed] = parseSpans(exportWith(1_700_000_000_000_000_000, 1_700_000_000_012_000_000));
 
     expect(parsed?.durationMs).toBe(12);
   });
@@ -68,7 +68,7 @@ describe("span durations, off the wire", () => {
   it("keeps a sub-millisecond span rather than truncating it to nothing", () => {
     // A load balancer's own work is hundreds of microseconds. Integer
     // milliseconds would report every one of them as zero.
-    const [parsed] = parseTraces(exportWith("1700000000000000000", "1700000000000400000"));
+    const [parsed] = parseSpans(exportWith("1700000000000000000", "1700000000000400000"));
 
     expect(parsed?.durationMs).toBeCloseTo(0.4, 9);
   });
@@ -80,14 +80,14 @@ describe("span durations, off the wire", () => {
      * both to roughly 256ns. Invisible against a millisecond and not against a
      * fast span, which is why the difference is taken in `BigInt`.
      */
-    const [parsed] = parseTraces(exportWith("1700000000000000001", "1700000000000001001"));
+    const [parsed] = parseSpans(exportWith("1700000000000000001", "1700000000000001001"));
 
     expect(parsed?.durationMs).toBeCloseTo(0.001, 12);
   });
 
   it("reports no duration for a span that states none", () => {
     // Absent rather than zero: a span nobody timed did not take no time.
-    const [parsed] = parseTraces(
+    const [parsed] = parseSpans(
       JSON.stringify({
         resourceSpans: [
           {
@@ -106,7 +106,7 @@ describe("span durations, off the wire", () => {
     // several exporters emit anyway — the same split the timestamps have. An
     // unknown spelling lands on `unspecified` rather than throwing, so a
     // future SpanKind cannot make an export unreadable.
-    const kinds = parseTraces(
+    const kinds = parseSpans(
       JSON.stringify({
         resourceSpans: [
           {
@@ -133,14 +133,14 @@ describe("span durations, off the wire", () => {
   it("keeps the start of a span to the microsecond", () => {
     // Whole milliseconds would put two calls inside one millisecond at the same
     // start, and the union of the calls of a request needs to tell them apart.
-    const [parsed] = parseTraces(exportWith("1700000000000123456", "1700000000001000000"));
+    const [parsed] = parseSpans(exportWith("1700000000000123456", "1700000000001000000"));
 
     expect(parsed?.startUnixMs).toBe(1_700_000_000_000.123);
   });
 
   it("refuses a pair that does not go forwards", () => {
     // A negative duration is a clock, not a span.
-    const [parsed] = parseTraces(exportWith("1700000000045000000", "1700000000000000000"));
+    const [parsed] = parseSpans(exportWith("1700000000045000000", "1700000000000000000"));
 
     expect(parsed?.durationMs).toBeUndefined();
   });
@@ -539,7 +539,7 @@ describe("one sample for each request, less the time that its calls cover (T2)",
     });
 
   const ownWorkOf = (spans: ExportedSpan[]) =>
-    buildObservedServiceTimes(parseTraces(exportOf(spans)))[0];
+    buildObservedServiceTimes(parseSpans(exportOf(spans)))[0];
 
   it("subtracts two calls in parallel once, as the time that they cover", () => {
     const spans: ExportedSpan[] = [

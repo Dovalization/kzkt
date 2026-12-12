@@ -11,9 +11,6 @@
       "ObservedServiceTime": 1,
       "TAIL_SAMPLE_FLOOR": 1
     },
-    "packages/kzkt/src/design/otel-import/trace.ts": {
-      "parseTraces": 1
-    },
     "packages/kzkt/src/scenario/objective.ts": {
       "slo": 6,
       "slos": 2

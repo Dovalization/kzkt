@@ -50,7 +50,7 @@ const OtelRawSpan = z.object({
   /**
    * A root span's parent renders as `""`, not as an absent key: proto3
    * serialises an empty `bytes` field rather than omitting it. Normalised to
-   * `undefined` in `parseTraces`, so nothing downstream needs to know that.
+   * `undefined` in `parseSpans`, so nothing downstream needs to know that.
    */
   parentSpanId: z.string().optional(),
   startTimeUnixNano: OtelTimestamp,
@@ -256,7 +256,7 @@ const parseJsonBatches = (text: string): unknown[] => {
  * build-time gate, so the failure mode is "parse what can be read" rather than
  * rejecting a whole upload over one malformed batch.
  */
-export const parseTraces = (traceJsonText: string): OtelSpan[] => readTraces(traceJsonText).spans;
+export const parseSpans = (traceJsonText: string): OtelSpan[] => readTraces(traceJsonText).spans;
 
 export interface TraceReading {
   spans: OtelSpan[];
@@ -264,7 +264,7 @@ export interface TraceReading {
 }
 
 /**
- * `parseTraces`, and how many spans it left out because their resource has no
+ * `parseSpans`, and how many spans it left out because their resource has no
  * `service.name`. Such a span has no node to go to, so the preview gives the
  * count and not a name (A51).
  */
