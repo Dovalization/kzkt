@@ -549,7 +549,7 @@ const getReplicasForTimeoutRate = (context: FixContext): CapacityFix => {
 const findCapacityBySearch = (context: FixContext): CapacityFix => {
   const { rule, subject, design, components, input } = context;
 
-  const { toNode } = requireEdgeSubject(context, "capacitySearch");
+  const { toNode } = requireEdgeSubject(context, "scaleOutSearch");
 
   const threshold = getPredicateThreshold(getPredicateAt("amplification", rule), "amplification");
   const component = components.get(toNode.componentId);
@@ -626,7 +626,7 @@ const getFixedCapacity = (
       return getReplicasForUtilisation(context);
     case "replicasForTimeoutRate":
       return getReplicasForTimeoutRate(context);
-    case "capacitySearch":
+    case "scaleOutSearch":
       return findCapacityBySearch(context);
     default:
       // `downstreamServiceTime` is the only remaining kind, and it names

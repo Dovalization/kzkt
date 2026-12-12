@@ -48,4 +48,4 @@ supersededBy:
 # solver builds for exactly that reason. Phase 13.
 fix:
   field: to.replicas
-  valueFrom: { kind: capacitySearch }
+  valueFrom: { kind: scaleOutSearch }

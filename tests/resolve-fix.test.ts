@@ -58,7 +58,7 @@ const applyFix = (design: Design, commands: readonly Command[]): Design =>
   commands.reduce((current, command) => applyCommand(current, command).design, design);
 
 /** The `SolveInput`/`SolveResult` pair every `resolveFix` call needs now —
- *  `input` only for `capacitySearch`'s own candidate re-solves, but every
+ *  `input` only for `scaleOutSearch`'s own candidate re-solves, but every
  *  caller supplies it regardless, the same way `components` and `solution`
  *  became required for kinds that don't touch them either. */
 const solveDesign = (

@@ -366,7 +366,7 @@ export const Fix = z.object({
    * guessing — Phase 13 has the derivations.
    * `replicasForUtilisation` and `replicasForTimeoutRate` still need no
    * `solve()` beyond the one already sitting in `context.solution`;
-   * `capacitySearch` is the one kind that calls `solve()` again, because
+   * `scaleOutSearch` is the one kind that calls `solve()` again, because
    * what it inverts — retry amplification — is a fixed-point output with
    * no algebraic shortcut through it.
    */
@@ -401,7 +401,7 @@ export const Fix = z.object({
        * boundary — a genuine fixed-point output with no closed form to
        * invert.
        */
-      z.object({ kind: z.literal("capacitySearch") }),
+      z.object({ kind: z.literal("scaleOutSearch") }),
     ])
     .optional(),
 });
