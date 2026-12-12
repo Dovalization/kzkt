@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { signInWithGitHub, signInWithSso } from "@/app/actions";
 import { DevSignInForm } from "@/components/auth/dev-sign-in-form";
+import { AppHeader } from "@/components/ui/app-header";
 import { Button } from "@/components/ui/button";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { toGitProviderClient } from "@/git-provider/config";
@@ -41,36 +42,40 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
   const sso = toSsoConfig(env);
   const isGitHubConfigured = toGitProviderClient(env, "github") !== undefined;
 
+  // The header every page has. Its account slot is empty: a sign-in button there would repeat
+  // the page.
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 px-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-xl font-medium">Sign in</h1>
-        <p className="text-base leading-relaxed text-muted-foreground">
-          Sign in to keep designs that only your account opens. Without an account, a design is kept
-          in this browser, and anybody who uses this browser can open it.
-        </p>
-      </div>
+    <div className="flex min-h-dvh flex-col">
+      <AppHeader account={null} />
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 px-6">
+        <div className="flex flex-col gap-2">
+          <h1 className="text-xl font-medium">Sign in</h1>
+          <p className="text-base leading-relaxed text-muted-foreground">
+            Sign in to keep designs that only your account opens. Without an account, a design is
+            kept in this browser, and anybody who uses this browser can open it.
+          </p>
+        </div>
 
-      {isGitHubConfigured && (
-        <form action={signInWithGitHub.bind(null, callbackUrl ?? "/")}>
-          <Button type="submit" className="w-full">
-            <GitProviderMark gitProvider="github" data-icon="inline-start" />
-            Sign in with GitHub
-          </Button>
-        </form>
-      )}
+        {isGitHubConfigured && (
+          <form action={signInWithGitHub.bind(null, callbackUrl ?? "/")}>
+            <Button type="submit" className="w-full">
+              <GitProviderMark gitProvider="github" data-icon="inline-start" />
+              Sign in with GitHub
+            </Button>
+          </form>
+        )}
 
-      {/* Only on a deployment that configured one. An individual never learns
+        {/* Only on a deployment that configured one. An individual never learns
           that single sign-on is a thing this app has. */}
-      {sso && (
-        <form action={signInWithSso.bind(null, callbackUrl ?? "/")}>
-          <Button type="submit" variant="outline" className="w-full">
-            Sign in with {sso.name}
-          </Button>
-        </form>
-      )}
+        {sso && (
+          <form action={signInWithSso.bind(null, callbackUrl ?? "/")}>
+            <Button type="submit" variant="outline" className="w-full">
+              Sign in with {sso.name}
+            </Button>
+          </form>
+        )}
 
-      {/* The magic link was the second way in and retired with Phase 25 — every
+        {/* The magic link was the second way in and retired with Phase 25 — every
           phase after it assumes a provider identity, and an account with none can
           do nothing the product offers. "Try a scenario without signing in"
           stood here too, and stopped being true when Phase 26 put scenarios
@@ -78,11 +83,15 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
 
           What replaced the link's one useful side effect is below, and only in
           local development: two sessions without two GitHub accounts. */}
-      {devSignInEnabled(env) && <DevSignInForm redirectTo={callbackUrl ?? "/"} />}
+        {devSignInEnabled(env) && <DevSignInForm redirectTo={callbackUrl ?? "/"} />}
 
-      <Link href="/" className="text-base text-muted-foreground underline-offset-4 hover:underline">
-        Back to Home
-      </Link>
-    </main>
+        <Link
+          href="/"
+          className="text-base text-muted-foreground underline-offset-4 hover:underline"
+        >
+          Back to Home
+        </Link>
+      </main>
+    </div>
   );
 }
