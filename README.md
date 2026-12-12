@@ -85,6 +85,8 @@ The output of `kzkt solve` is for people, and its layout can change. A program r
 
 ## Documentation
 
+- [`docs/README.md`](./docs/README.md): a map of the documents, by folder.
+- [`packages/kzkt/README.md`](./packages/kzkt/README.md): the engine and its command line.
 - [`docs/reference/MODEL.md`](./docs/reference/MODEL.md): what the solver models and why, and the
   table of its errors (§9).
 - [`docs/reference/FORMAT.md`](./docs/reference/FORMAT.md): the design file format, normatively.

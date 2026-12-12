@@ -18,6 +18,7 @@ What is true now. When the code and a reference document disagree, one of them h
 | [`PLACEMENT.md`](reference/PLACEMENT.md)         | What the board does when a user places a card or an edge                  |
 | [`JOURNEYS.md`](reference/JOURNEYS.md)           | What each persona must be able to do, and where the app differs today     |
 | [`pixi-notes.md`](reference/pixi-notes.md)       | Traps in Pixi v8 that cost time here and are in no documentation          |
+| [`DOCS.md`](reference/DOCS.md)                   | How a document here is written: its header, its status and its words      |
 
 ## `adr/`
 
@@ -52,4 +53,5 @@ The pictures that the README shows.
 | [`code-style.md`](../code-style.md)                           | The conventions for TypeScript, React and Next. They are binding      |
 | [`CLAUDE.md`](../CLAUDE.md)                                   | The invariants, and the instructions for an AI coding session         |
 | [`ROADMAP.md`](../ROADMAP.md)                                 | The phases, their order and their status                              |
+| [`packages/kzkt/README.md`](../packages/kzkt/README.md)       | The engine and its command line                                       |
 | [`packages/kzkt/CHANGELOG.md`](../packages/kzkt/CHANGELOG.md) | What each version of the engine changes                               |
