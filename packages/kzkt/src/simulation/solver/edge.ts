@@ -227,15 +227,15 @@ export const getBreakerOpenShare = (edge: Edge): number => edge.circuitBreaker?.
  * opaque id. A cache that absorbed 85% of a write segment would have put the
  * model in direct contradiction with the registry copy the finding quotes.
  *
- * `isWriteSegment` is required rather than defaulted, so adding a call site is a
+ * `isWriteRequestClass` is required rather than defaulted, so adding a call site is a
  * decision the compiler makes you state.
  */
 export const getForwardedShare = (
   component: ComponentDefinition | undefined,
   resolved: ResolvedCapacity | undefined,
-  isWriteSegment: boolean,
+  isWriteRequestClass: boolean,
 ): number =>
-  component?.archetype === "cache" && !isWriteSegment ? 1 - (resolved?.hitRate ?? 0) : 1;
+  component?.archetype === "cache" && !isWriteRequestClass ? 1 - (resolved?.hitRate ?? 0) : 1;
 
 /**
  * What fraction of a source's requests for one segment actually go down an edge.
@@ -263,12 +263,12 @@ export function getEdgeReach(
   requestClassId: string,
   sourceComponent: ComponentDefinition | undefined,
   sourceResolved: ResolvedCapacity | undefined,
-  isWriteSegment: boolean,
+  isWriteRequestClass: boolean,
 ): number {
   if (edge.carries && !edge.carries.includes(requestClassId)) return 0;
 
   return (
-    getForwardedShare(sourceComponent, sourceResolved, isWriteSegment) *
+    getForwardedShare(sourceComponent, sourceResolved, isWriteRequestClass) *
     getRequestClassValueOr<number>(edge.trafficShare, requestClassId, 1)
   );
 }
@@ -293,11 +293,11 @@ export function getEdgeBaseRps(
   servedFromSource: number,
   sourceComponent: ComponentDefinition | undefined,
   sourceResolved: ResolvedCapacity | undefined,
-  isWriteSegment: boolean,
+  isWriteRequestClass: boolean,
 ): number {
   if (edge.carries && !edge.carries.includes(requestClassId)) return 0;
 
-  const forwarded = getForwardedShare(sourceComponent, sourceResolved, isWriteSegment);
+  const forwarded = getForwardedShare(sourceComponent, sourceResolved, isWriteRequestClass);
   const fanout = getRequestClassValueOr<number>(edge.fanout, requestClassId, 1);
   const share = getRequestClassValueOr<number>(edge.trafficShare, requestClassId, 1);
 
@@ -569,7 +569,7 @@ export const getEdgeWaitMs = (
 // ── Shaping the public EdgeState ────────────────────────────────────
 
 /** What one segment costs one edge: what it asked for, what it actually sent. */
-interface EdgeSegmentLoad {
+interface EdgeRequestClassLoad {
   requestClassId: string;
   baseRps: number;
   /** `baseRps` inflated by the retries this segment's failure rate provokes. */
@@ -591,7 +591,7 @@ interface EdgeSegmentLoad {
   reach: number;
 }
 
-const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeSegmentLoad[] => {
+const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeRequestClassLoad[] => {
   const sourceEntry = designIndex.nodes.get(edge.from.nodeId);
 
   return [...getRatesAt(edge.from.nodeId, flow.served)]
@@ -676,10 +676,10 @@ const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeSegme
  * is still what a BOARD has room for; a panel has room for the rest.
  */
 const findWorstLoad = (
-  loads: readonly EdgeSegmentLoad[],
+  loads: readonly EdgeRequestClassLoad[],
   track: Track,
-): EdgeSegmentLoad | undefined =>
-  loads.reduce<EdgeSegmentLoad | undefined>(
+): EdgeRequestClassLoad | undefined =>
+  loads.reduce<EdgeRequestClassLoad | undefined>(
     (worst, load) => (worst && worst.waitMs[track] >= load.waitMs[track] ? worst : load),
     undefined,
   );
@@ -690,7 +690,10 @@ const findWorstLoad = (
  * than one contributing equal base traffic but succeeding cleanly. With no
  * `timeoutMs` anywhere every per-segment rate is `0`, so this collapses to zero.
  */
-const getWeightedTimeoutRate = (loads: readonly EdgeSegmentLoad[], attemptedRps: number): number =>
+const getWeightedTimeoutRate = (
+  loads: readonly EdgeRequestClassLoad[],
+  attemptedRps: number,
+): number =>
   attemptedRps > 0
     ? loads.reduce((sum, load) => sum + load.timeoutRate * load.attemptedRps, 0) / attemptedRps
     : 0;
@@ -715,7 +718,7 @@ const buildCriticalKey = (edgeId: string, requestClassId: string, track: Track):
  */
 const findCriticalEdgeIds = (
   edges: readonly Edge[],
-  loadsByEdge: ReadonlyMap<string, readonly EdgeSegmentLoad[]>,
+  loadsByEdge: ReadonlyMap<string, readonly EdgeRequestClassLoad[]>,
 ): ReadonlySet<string> => {
   const marked = new Set<string>();
 
@@ -760,7 +763,7 @@ const findCriticalEdgeIds = (
 
 const toEdgeState = (
   edge: Edge,
-  loads: readonly EdgeSegmentLoad[],
+  loads: readonly EdgeRequestClassLoad[],
   critical: ReadonlySet<string>,
   isCallerPoolBound: boolean,
 ): EdgeState => {

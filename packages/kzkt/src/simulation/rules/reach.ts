@@ -14,7 +14,7 @@ export const buildOutgoingEdgesByNode = (design: Design): ReadonlyMap<string, re
     new Map(),
   );
 
-export interface SegmentReach {
+export interface RequestClassReach {
   /** The types that reach each edge. An edge that no type reaches is absent. */
   byEdge: ReadonlyMap<string, ReadonlySet<string>>;
   /** The types that arrive at each node, the types it is the source of included. */
@@ -36,7 +36,7 @@ export const buildRequestClassReach = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   workload: WorkloadInput,
-): SegmentReach => {
+): RequestClassReach => {
   const designIndex = buildDesignIndex(design, components, toWriteSegmentIds(workload));
   const activeRequestClassKinds = toActiveRequestClassKinds(workload);
   const outgoingEdges = buildOutgoingEdgesByNode(design);
@@ -56,7 +56,7 @@ export const buildRequestClassReach = (
         activeRequestClassKinds.has(segment.id) && designIndex.nodes.has(segment.entryNodeId),
     )
     .forEach((segment) => {
-      const isWriteSegment = designIndex.writeSegmentIds.has(segment.id);
+      const isWriteRequestClass = designIndex.writeSegmentIds.has(segment.id);
       const visited = new Set([segment.entryNodeId]);
       recordArrival(byNode, segment.entryNodeId, segment.id);
 
@@ -69,7 +69,7 @@ export const buildRequestClassReach = (
             segment.id,
             source?.component,
             source?.resolved,
-            isWriteSegment,
+            isWriteRequestClass,
           );
           if (reach <= 0) return;
 

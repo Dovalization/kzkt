@@ -50,7 +50,7 @@ export const RequestClass = z.object({
    * How big one request of this segment is.
    *
    * **The language layer's, like `label` and `color`, and not a gap in the
-   * model.** Nothing below `toSegmentEntryRates` reads it, and there is nothing
+   * model.** Nothing below `toRequestClassEntryRates` reads it, and there is nothing
    * for it to drive: no component states a bandwidth, and `Edge.networkMs` is
    * asserted rather than derived from a size. Wiring it would need a capacity
    * field in bytes that nobody has proposed.
@@ -129,7 +129,7 @@ export type WorkloadInput = z.infer<typeof WorkloadInput>;
  * array is that adding the second one costs nothing when someone actually
  * wants it.
  */
-export interface SegmentEntryRate {
+export interface RequestClassEntryRate {
   requestClassId: string;
   label: string;
   /** The node this segment enters at. */
@@ -153,10 +153,10 @@ export interface SegmentEntryRate {
  * injects. Two copies of this would drift the moment either grew a case, and
  * the symptom would be a breakdown that does not add up to the total beside it.
  */
-export function toSegmentEntryRates(
+export function toRequestClassEntryRates(
   workload: WorkloadInput,
   trafficFactor = 1,
-): readonly SegmentEntryRate[] {
+): readonly RequestClassEntryRate[] {
   return workload.requestClasses.map((requestClass: RequestClass) => {
     const { traffic: rate } = requestClass;
     const scalesWithTraffic = "share" in rate;
@@ -326,22 +326,22 @@ export const toSimpleWorkload = (workload: WorkloadInput): SimpleWorkload | unde
 
   // An absolute-rate segment yields nothing, so the count coming out is short —
   // which is how a batch job gets rejected rather than read as a missing half.
-  const segmentShares = segments.flatMap((segment) =>
+  const requestClassShares = segments.flatMap((segment) =>
     "share" in segment.traffic
       ? [{ kind: segment.kind ?? "read", share: segment.traffic.share }]
       : [],
   );
-  if (segmentShares.length !== segments.length) return undefined;
+  if (requestClassShares.length !== segments.length) return undefined;
 
   // At most one of each kind, which rejects two reads or two writes without the
   // one- and two-segment cases needing separate arms. One segment is then the
   // degenerate pair whose other half is absent, and a missing write is a
   // `writeShare` of zero, which is what the one-read case always meant.
-  const writes = segmentShares.filter((each) => each.kind === "write");
-  const reads = segmentShares.filter((each) => each.kind === "read");
+  const writes = requestClassShares.filter((each) => each.kind === "write");
+  const reads = requestClassShares.filter((each) => each.kind === "read");
   if (writes.length > 1 || reads.length > 1) return undefined;
 
-  const declaredShare = segmentShares.reduce((sum, each) => sum + each.share, 0);
+  const declaredShare = requestClassShares.reduce((sum, each) => sum + each.share, 0);
   if (Math.abs(declaredShare - 1) > FLOAT_TOLERANCE) return undefined;
 
   return { source, writeShare: writes[0]?.share ?? 0 };

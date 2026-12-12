@@ -1,4 +1,4 @@
-import { toSegmentEntryRates } from "../workload";
+import { toRequestClassEntryRates } from "../workload";
 import { addRequestClassRate, type RequestClassRates, sumRps, writeRate } from "./by-segment";
 import { getBurstDropShare } from "./finite-queue";
 import {
@@ -430,7 +430,7 @@ export const getEntryRates = (
 ): Map<string, RequestClassRates> => {
   const entries = new Map<string, RequestClassRates>();
 
-  toSegmentEntryRates(input.workload, input.trafficFactor ?? 1)
+  toRequestClassEntryRates(input.workload, input.trafficFactor ?? 1)
     // A segment whose `source` names no node injects nothing — `advanceIteration`
     // has always dropped it, because the target is not in the map it builds.
     // Keeping it HERE was the defect: `buildSystemMetrics` divides by the entry

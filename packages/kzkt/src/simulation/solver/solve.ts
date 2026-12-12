@@ -249,7 +249,7 @@ const keepArrivingClasses = <T>(
  *
  * Latency is per-segment in the ways the schema is — `carries` zeroes a
  * segment's reach down an edge, and `timeoutMs`/`retry`/`fanout` are all
- * `BySegment` — so segments can walk different waits through the same node, and
+ * `ByRequestClass` — so segments can walk different waits through the same node, and
  * `NodeState.latencyP99Ms` has one line to show for it. The maximum is the honest
  * single answer: a face that showed the first-declared segment's latency would
  * go green the moment the slow traffic was declared second.

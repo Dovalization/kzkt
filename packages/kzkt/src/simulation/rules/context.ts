@@ -47,9 +47,9 @@ export interface RuleContext {
    * over the whole design, and the matcher asks per edge per predicate.
    * `buildRequestClassReach` has the walk, and why no rate enters it.
    */
-  segmentsReaching: ReadonlyMap<string, ReadonlySet<string>>;
+  requestClassesReaching: ReadonlyMap<string, ReadonlySet<string>>;
   /** The same walk, read at the nodes: which types arrive at each one. */
-  segmentsArriving: ReadonlyMap<string, ReadonlySet<string>>;
+  requestClassesArriving: ReadonlyMap<string, ReadonlySet<string>>;
   /** Every edge, grouped by the node it leaves, for `declaredOutboundShare`. */
   outgoingEdges: ReadonlyMap<string, readonly Edge[]>;
   /**
@@ -80,8 +80,8 @@ export const buildRuleContext = (
     components,
     nodesById: new Map(design.nodes.map((node) => [node.id, node])),
     requestClassKinds: toActiveRequestClassKinds(workload),
-    segmentsReaching: reach.byEdge,
-    segmentsArriving: reach.byNode,
+    requestClassesReaching: reach.byEdge,
+    requestClassesArriving: reach.byNode,
     outgoingEdges: buildOutgoingEdgesByNode(design),
     nodesWithDownstream: new Set(design.edges.map((edge) => edge.from.nodeId)),
   };

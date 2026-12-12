@@ -61,7 +61,7 @@ import type { ErrorBreakdown, LatencySplit } from "kzkt/simulation/output";
  *
  * Latency is per-segment, matching the schema: `carries` zeroes an edge's
  * reach when a segment does not use it, and `timeoutMs`/`retry`/`fanout` are
- * all `BySegment`, so two segments can walk different waits through the
+ * all `ByRequestClass`, so two segments can walk different waits through the
  * same node. `NodeState.latencyP99Ms` still shows one number — the worst
  * segment's, taken in `solve.ts` — because the board has one line, not
  * because the walk is segment-blind.

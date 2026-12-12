@@ -4,8 +4,8 @@ import {
   buildDefaultWorkload,
   readWriteSegmentsFrom,
   toActiveRequestClassKinds,
+  toRequestClassEntryRates,
   toRequestClassKinds,
-  toSegmentEntryRates,
   toSimpleWorkload,
   withoutRpsSource,
   withRps,
@@ -45,7 +45,7 @@ const design: Design = {
 
 describe("segment entry rates", () => {
   it("scales a share with the traffic slider", () => {
-    const [user] = toSegmentEntryRates(mixed, 4);
+    const [user] = toRequestClassEntryRates(mixed, 4);
 
     expect(user?.rps).toBe(8000);
     expect(user?.scalesWithTraffic).toBe(true);
@@ -56,7 +56,7 @@ describe("segment entry rates", () => {
     // reading has to show this holding still, which is why the flag is carried
     // rather than re-derived by whoever draws it.
     const rateAt = (factor: number) =>
-      toSegmentEntryRates(mixed, factor).find((each) => each.requestClassId === "batch");
+      toRequestClassEntryRates(mixed, factor).find((each) => each.requestClassId === "batch");
 
     expect(rateAt(1)?.rps).toBe(500);
     expect(rateAt(8)?.rps).toBe(500);
@@ -64,9 +64,9 @@ describe("segment entry rates", () => {
   });
 
   it("defaults to 1×, so an unset slider is the workload as written", () => {
-    expect(toSegmentEntryRates(mixed).find((each) => each.requestClassId === "user")?.rps).toBe(
-      2000,
-    );
+    expect(
+      toRequestClassEntryRates(mixed).find((each) => each.requestClassId === "user")?.rps,
+    ).toBe(2000);
   });
 
   /**
@@ -80,7 +80,7 @@ describe("segment entry rates", () => {
       { design, workload: mixed, registryVersion: "test", trafficFactor: 3 },
       { components: REGISTRY },
     );
-    const entries = toSegmentEntryRates(mixed, 3);
+    const entries = toRequestClassEntryRates(mixed, 3);
 
     entries.forEach((entry) => {
       expect(
@@ -96,7 +96,7 @@ describe("segment entry rates", () => {
 describe("the default workload", () => {
   it("points its only segment at the node it was given", () => {
     const workload = buildDefaultWorkload("seed-node");
-    const [only] = toSegmentEntryRates(workload);
+    const [only] = toRequestClassEntryRates(workload);
 
     expect(workload.requestClasses).toHaveLength(1);
     expect(only?.source).toBe("seed-node");

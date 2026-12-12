@@ -2190,7 +2190,7 @@ describe("solveKey", () => {
   it("ignores what only the language layer reads", () => {
     /*
      * `label`, `color` and `payloadBytes` are never read below
-     * `toSegmentEntryRates`, so renaming a segment or recolouring it was a
+     * `toRequestClassEntryRates`, so renaming a segment or recolouring it was a
      * cache miss for an identical answer — the same argument
      * `toSolverDesign` already makes about text params, one field over.
      * scope-simulation-audit P5.

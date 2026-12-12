@@ -2,7 +2,7 @@
  * Two representations of "a value per traffic segment," and the reads/writes
  * for both.
  *
- * `BySegment<T>` is the DESIGN-time shape — a schema field that is either a
+ * `ByRequestClass<T>` is the DESIGN-time shape — a schema field that is either a
  * plain `T` or a per-segment wrapper, so a uniform value stays a plain number
  * and only a genuinely per-segment one pays for the wrapper. Every read goes
  * through `getRequestClassValue`, because the fallback order — named segment, then
@@ -11,7 +11,7 @@
  *
  * `RequestClassRates` is the SOLVER's live shape — a `Map<string, number>` of
  * request rates the walk carries round to round, never resolved from a
- * schema and never wrapped. Grouped in this file with `BySegment<T>` because
+ * schema and never wrapped. Grouped in this file with `ByRequestClass<T>` because
  * both answer "read or combine a per-segment value," just for two different
  * representations, and both are used everywhere else in `solver/`.
  */
@@ -20,15 +20,15 @@
  * `exactOptionalPropertyTypes`, where `default?: T` and `default?: T | undefined`
  * are different types and refuse to line up.
  */
-export type BySegment<T> = T | { byRequestClass: Record<string, T>; default?: T | undefined };
+export type ByRequestClass<T> = T | { byRequestClass: Record<string, T>; default?: T | undefined };
 
 export const isByRequestClassWrapped = <T>(
-  value: BySegment<T>,
+  value: ByRequestClass<T>,
 ): value is { byRequestClass: Record<string, T>; default?: T | undefined } =>
   typeof value === "object" && value !== null && "byRequestClass" in value;
 
 export function getRequestClassValue<T>(
-  value: BySegment<T> | undefined,
+  value: ByRequestClass<T> | undefined,
   requestClassId: string,
 ): T | undefined {
   if (value === undefined) return undefined;
@@ -39,7 +39,7 @@ export function getRequestClassValue<T>(
 
 /** The same read with a stated fallback, for the many places absence means one. */
 export const getRequestClassValueOr = <T>(
-  value: BySegment<T> | undefined,
+  value: ByRequestClass<T> | undefined,
   requestClassId: string,
   fallback: T,
 ): T => getRequestClassValue(value, requestClassId) ?? fallback;
@@ -56,7 +56,7 @@ export const getRequestClassValueOr = <T>(
  * Empty means the field is absent — which is what `hasTimeout: false` is
  * asking, and why absence has to be readable rather than merely falsy.
  */
-export const listDeclaredValues = <T>(value: BySegment<T> | undefined): T[] => {
+export const listDeclaredValues = <T>(value: ByRequestClass<T> | undefined): T[] => {
   if (value === undefined) return [];
   if (!isByRequestClassWrapped(value)) return [value];
 
@@ -75,7 +75,7 @@ export const listDeclaredValues = <T>(value: BySegment<T> | undefined): T[] => {
  * so about the others rather than let them fall off.
  */
 const spreadAcross = <T>(
-  value: BySegment<T> | undefined,
+  value: ByRequestClass<T> | undefined,
   requestClassIds: readonly string[],
 ): Record<string, T> =>
   Object.fromEntries(
@@ -110,11 +110,11 @@ const spreadAcross = <T>(
  * fire for objects — worse than not doing it.
  */
 export function mergeByRequestClass<T>(
-  current: BySegment<T> | undefined,
+  current: ByRequestClass<T> | undefined,
   requestClassId: string,
   value: T | undefined,
   requestClassIds: readonly string[],
-): BySegment<T> | undefined {
+): ByRequestClass<T> | undefined {
   const merged = spreadAcross(current, requestClassIds);
 
   if (value === undefined) delete merged[requestClassId];

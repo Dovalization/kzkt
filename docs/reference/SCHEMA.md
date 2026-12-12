@@ -66,7 +66,7 @@ Rates are either a `share` of the headline `workload.rps` or an absolute `rps`. 
 traffic slider multiplies the headline, so shares scale with it and absolutes don't —
 which is correct: turning up user traffic doesn't make your nightly rollup busier.
 
-Edges declare `carries: string[]` (omit for all), and `BySegment<T>` handles
+Edges declare `carries: string[]` (omit for all), and `ByRequestClass<T>` handles
 per-segment `fanout`, `share`, `timeoutMs` and `retry`. One helper rather than
 parallel fields. Per-segment fan-out is not a nicety — it's the case that was
 inexpressible before: a timeline write fans out to 150 followers, the analytics
@@ -103,11 +103,11 @@ the design and the workload both carry one.
 never reads it, and `tests/solve.test.ts` holds a solve identical with it present and
 absent. The board shows the figures beside its own.
 
-**`networkMs` is the one numeric field on an edge that is deliberately NOT `BySegment`.**
+**`networkMs` is the one numeric field on an edge that is deliberately NOT `ByRequestClass`.**
 Propagation delay belongs to the link: reads and writes to the same replica in the same
 region pay the same round trip, and a per-segment control would invite somebody to state
 that their writes take a longer route than their reads. Payload size does differ by
-segment, which is what `BySegment` would be right for — that is a bandwidth model, and
+segment, which is what `ByRequestClass` would be right for — that is a bandwidth model, and
 there isn't one.
 
 It exists because the tool claims to find "sync chains that can't meet a latency budget"

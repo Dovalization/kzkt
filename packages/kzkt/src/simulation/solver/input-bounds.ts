@@ -19,7 +19,7 @@ interface NumericBounds {
   isWhole: boolean;
 }
 
-type BySegment<T> = T | { byRequestClass: Record<string, T>; default?: T | undefined };
+type ByRequestClass<T> = T | { byRequestClass: Record<string, T>; default?: T | undefined };
 
 type Note = (given: number, used: number | undefined) => void;
 
@@ -44,10 +44,10 @@ const clampNumber = (
 };
 
 const mapByRequestClass = <T>(
-  value: BySegment<T>,
-  isUniform: (candidate: BySegment<T>) => candidate is T,
+  value: ByRequestClass<T>,
+  isUniform: (candidate: ByRequestClass<T>) => candidate is T,
   map: (inner: T) => T | undefined,
-): BySegment<T> | undefined => {
+): ByRequestClass<T> | undefined => {
   if (isUniform(value)) return map(value);
 
   const byRequestClass = Object.fromEntries(
@@ -60,10 +60,10 @@ const mapByRequestClass = <T>(
   return fallback === undefined ? { byRequestClass } : { byRequestClass, default: fallback };
 };
 
-const isUniformNumber = (candidate: BySegment<number>): candidate is number =>
+const isUniformNumber = (candidate: ByRequestClass<number>): candidate is number =>
   typeof candidate === "number";
 
-const isUniformRetry = (candidate: BySegment<RetryPolicy>): candidate is RetryPolicy =>
+const isUniformRetry = (candidate: ByRequestClass<RetryPolicy>): candidate is RetryPolicy =>
   !("byRequestClass" in candidate);
 
 /** Sets or removes one optional key, so a dropped value leaves no `undefined` behind. */

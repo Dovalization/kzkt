@@ -95,6 +95,10 @@ and no rule fires on more or on less.
   `mergeByRequestClass`, and `isBySegmentWrapped` is `isByRequestClassWrapped`.
 - **The kinds of the request classes of a workload are `toRequestClassKinds` and
   `toActiveRequestClassKinds`**, not `toSegmentKinds` and `toActiveSegmentKinds`.
+- **The type of a value that is a request class map is `ByRequestClass`, not `BySegment`.** The
+  entry rates of a workload are `toRequestClassEntryRates` and `RequestClassEntryRate`, not
+  `toSegmentEntryRates` and `SegmentEntryRate`, and the reach of a request class on a rule is
+  `RequestClassReach`, not `SegmentReach`.
 
 ### Renamed in the scenario modules
 

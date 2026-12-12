@@ -1,5 +1,5 @@
 export {
-  type BySegment,
+  type ByRequestClass,
   getRequestClassValue,
   getRequestClassValueOr,
   isByRequestClassWrapped,

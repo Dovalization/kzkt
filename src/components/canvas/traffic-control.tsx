@@ -5,7 +5,7 @@ import { useState } from "react";
 import { TRAFFIC_STEP } from "kzkt/simulation/traffic-sweep";
 import {
   readWriteSegmentsFrom,
-  toSegmentEntryRates,
+  toRequestClassEntryRates,
   toSimpleWorkload,
 } from "kzkt/simulation/workload";
 import { Activity } from "lucide-react";
@@ -25,7 +25,7 @@ import { LiveFigure } from "./live-figure";
 import { RequestClassLatencies } from "./request-class-latency";
 import { useScenario, useSolution, useSolveInput } from "./solution-provider";
 
-import type { SegmentEntryRate } from "kzkt/simulation/workload";
+import type { RequestClassEntryRate } from "kzkt/simulation/workload";
 
 /**
  * Where the slider can go. 8x is the milestone's own saturation case. The step is the
@@ -36,7 +36,7 @@ const TRAFFIC = { min: 0, max: 16, step: TRAFFIC_STEP };
 const formatFactor = (factor: number) => `${factor.toFixed(2).replace(/\.?0+$/, "")}x`;
 
 interface EntryRatesProps {
-  entries: readonly SegmentEntryRate[];
+  entries: readonly RequestClassEntryRate[];
   /** The declared split, when a ratio expresses this workload. */
   writePercent: number | undefined;
 }
@@ -64,7 +64,7 @@ export function TrafficControl() {
   const { workload } = useSolveInput();
   const [isOpen, setIsOpen] = useState(false);
 
-  const entries = toSegmentEntryRates(workload, trafficFactor);
+  const entries = toRequestClassEntryRates(workload, trafficFactor);
   const simple = toSimpleWorkload(workload);
   const writePercent = simple ? Math.round(simple.writeShare * 100) : 0;
   const split = simple

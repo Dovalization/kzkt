@@ -1,19 +1,12 @@
 {
   "CS016": {
-    "packages/kzkt/src/simulation/rules/context.ts": {
-      "segmentsArriving": 1,
-      "segmentsReaching": 1
-    },
     "packages/kzkt/src/simulation/rules/predicates.ts": {
       "reachingSegmentIds": 1
     },
     "packages/kzkt/src/simulation/rules/reach.ts": {
-      "isWriteSegment": 1,
-      "segment": 2,
-      "SegmentReach": 1
+      "segment": 2
     },
     "packages/kzkt/src/simulation/solver/by-segment.ts": {
-      "BySegment": 1,
       "writeSegmentIds": 1
     },
     "packages/kzkt/src/simulation/solver/ceiling.ts": {
@@ -25,10 +18,6 @@
       "toSegmentIds": 1,
       "writeSegmentIds": 5
     },
-    "packages/kzkt/src/simulation/solver/edge.ts": {
-      "EdgeSegmentLoad": 1,
-      "isWriteSegment": 3
-    },
     "packages/kzkt/src/simulation/solver/graph.ts": {
       "CALM_ROUNDS_TO_EASE": 1,
       "hasSettled": 1,
@@ -38,7 +27,6 @@
     },
     "packages/kzkt/src/simulation/solver/input-bounds.ts": {
       "budget": 1,
-      "BySegment": 1,
       "segment": 1,
       "segments": 1
     },
@@ -71,9 +59,6 @@
     "packages/kzkt/src/simulation/workload.ts": {
       "readWriteSegmentsFrom": 1,
       "segment": 4,
-      "SegmentEntryRate": 1,
-      "segmentShares": 1,
-      "toSegmentEntryRates": 1,
       "toWriteSegmentIds": 1,
       "withSegmentAdded": 1
     },
@@ -445,7 +430,7 @@
       "findBracketBelow(wasOnStep)": 1
     },
     "packages/kzkt/src/simulation/solver/edge.ts": {
-      "getForwardedShare(isWriteSegment)": 1
+      "getForwardedShare(isWriteRequestClass)": 1
     },
     "packages/kzkt/src/simulation/solver/graph.ts": {
       "classifyStalledStatus(hasOscillated)": 1,

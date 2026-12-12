@@ -156,14 +156,14 @@ const isCrossingOwnership = (from: ReadonlySet<string>, to: ReadonlySet<string>)
  * matches nothing.
  */
 const getDeclaredOutboundShare = (nodeId: string, context: RuleContext): number | undefined => {
-  const arriving = [...(context.segmentsArriving.get(nodeId) ?? [])];
+  const arriving = [...(context.requestClassesArriving.get(nodeId) ?? [])];
   if (arriving.length === 0) return undefined;
 
   const outgoing = context.outgoingEdges.get(nodeId) ?? [];
   return Math.max(
     ...arriving.map((requestClassId) =>
       outgoing
-        .filter((edge) => context.segmentsReaching.get(edge.id)?.has(requestClassId) ?? false)
+        .filter((edge) => context.requestClassesReaching.get(edge.id)?.has(requestClassId) ?? false)
         .reduce(
           (sum, edge) =>
             sum + (getRequestClassValue<number>(edge.trafficShare, requestClassId) ?? 0),
@@ -209,7 +209,7 @@ export const matchesNode = (
     isClauseMet(where.autoscales, (want) => (node.autoscale !== undefined) === want) &&
     isClauseMet(
       where.receivesTraffic,
-      (want) => (context.segmentsArriving.get(node.id)?.size ?? 0) > 0 === want,
+      (want) => (context.requestClassesArriving.get(node.id)?.size ?? 0) > 0 === want,
     ) &&
     isClauseMet(
       where.atMaxReplicas,
@@ -297,7 +297,7 @@ export const matchesEdge = (
   // `undefined`, so such an edge fails an amplification clause rather than
   // matching it at zero — the same reading `matchesNode` gives solved state.
   const state = context.solution.edges[edge.id];
-  const reachingSegmentIds = [...(context.segmentsReaching.get(edge.id) ?? [])];
+  const reachingSegmentIds = [...(context.requestClassesReaching.get(edge.id) ?? [])];
 
   return (
     isClauseMet(where.mode, (want) => edge.mode === want) &&

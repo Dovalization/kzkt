@@ -68,7 +68,7 @@ const toSolverDesign = (
  * makes about text params, one field over.
  *
  * `label`, `color` and `payloadBytes` are the language layer's: nothing below
- * `toSegmentEntryRates` reads any of them, so renaming a segment or recolouring
+ * `toRequestClassEntryRates` reads any of them, so renaming a segment or recolouring
  * it produced a different key for an identical answer. `payloadBytes` is here
  * because no reader exists rather than because one was excluded, which is a
  * different fact and worth knowing if one ever appears.

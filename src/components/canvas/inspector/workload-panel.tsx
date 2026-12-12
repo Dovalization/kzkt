@@ -33,7 +33,7 @@ import type { SimpleWorkload } from "kzkt/simulation/workload";
  *
  * The workload was authorable by nobody until now: `buildDefaultWorkload`
  * declared one segment called "User traffic" and nothing could add a second,
- * so `Edge.carries`, every `BySegment` field and the whole per-segment
+ * so `Edge.carries`, every `ByRequestClass` field and the whole per-segment
  * vector were exercised by exactly one value.
  *
  * It edits through `setWorkload` rather than a `Command`, and that is a
