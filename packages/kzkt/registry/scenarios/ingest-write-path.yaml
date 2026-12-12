@@ -116,7 +116,7 @@ starter:
       to: { node: alerts }
       mode: async
       fanout: 0.01
-  # See `checkout-fanout.yaml`: 240 is `FALLBACK_SPACING` and a multiple of the
+  # See `checkout-fanout.yaml`: 240 is `FALLBACK_PITCH` and a multiple of the
   # grid step, so a starter opens already on the lattice it snaps to. Rows at 240
   # rather than 168 for the reason `feed-read-path.yaml` records: a node draws 199
   # tall, so the tighter pitch overlapped by 31 before an edge was drawn.

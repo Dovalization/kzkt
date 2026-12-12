@@ -136,7 +136,7 @@ starter:
       mode: async
       fanout: 1
   # On the grid the board draws, at the spacing an unpositioned node falls to.
-  # 240 is `FALLBACK_SPACING`, and every value here is a multiple of the 24-unit
+  # 240 is `FALLBACK_PITCH`, and every value here is a multiple of the 24-unit
   # step — so the first drag of a starter node moves it one cell rather than
   # jumping it onto a lattice it was never on.
   #

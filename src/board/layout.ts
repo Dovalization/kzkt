@@ -17,7 +17,7 @@ import type { Design, Group, NodeInstance } from "kzkt/design/design";
  * painter with different fallbacks is a bug you chase with a mouse.
  */
 
-const FALLBACK_SPACING = 240;
+const FALLBACK_PITCH = 240;
 
 /**
  * Where an unpositioned node goes. A safety net rather than a layout engine:
@@ -26,7 +26,7 @@ const FALLBACK_SPACING = 240;
  * unpositioned one shifts it; acceptable for a case that should stay rare, and
  * visible enough to notice if it stops being rare.
  */
-const getFallbackPosition = (index: number): Point => ({ x: index * FALLBACK_SPACING, y: 0 });
+const getFallbackPosition = (index: number): Point => ({ x: index * FALLBACK_PITCH, y: 0 });
 
 /** A node paired with where it sits. Every node has one; that is the point. */
 export interface PlacedNode {

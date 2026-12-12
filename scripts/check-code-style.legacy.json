@@ -340,9 +340,6 @@
     "src/board/interaction/wheel-camera.ts": {
       "isZoom": 1
     },
-    "src/board/layout.ts": {
-      "FALLBACK_SPACING": 1
-    },
     "src/board/node-figures.ts": {
       "HELD": 1,
       "USAGE": 1,
