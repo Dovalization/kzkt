@@ -69,9 +69,8 @@ implementations" in `CLAUDE.md`.
 
 ## 6. Checks on the schema
 
-A rule that the shape of a type cannot express goes on the schema as a check, so that it fails
-when a file loads, where the author sees it, and not only in a test. The pattern is the
-`superRefine` on `ComponentDefinition` in `packages/kzkt/src/registry/component.ts`.
+A rule that the shape of a type cannot express goes on the schema as a check, so that a bad file
+fails when it loads: `code-style.md`, "Put A Rule The Shape Cannot Express On The Schema".
 
 ## 7. Tests
 
