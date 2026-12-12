@@ -32,7 +32,8 @@ the traffic up. You do not need an account.
 
 ```bash
 pnpm install
-cp .env.example .env.local   # then set AUTH_SECRET in .env.local
+cp .env.example .env.local
+openssl rand -base64 32      # put the output after AUTH_SECRET= in .env.local
 pnpm dev
 ```
 
@@ -89,6 +90,9 @@ A `kzkt.config.yaml` file at the root of the repository sets what fails a build:
 
 The output of `kzkt solve` is for people, and its layout can change. A program reads
 `kzkt check --format sarif`.
+
+In a clone, give pnpm `--silent`, as in `pnpm --silent kzkt check --format sarif kzkt`. Without
+it, pnpm writes its own lines to standard output before the result.
 
 ## Documentation
 

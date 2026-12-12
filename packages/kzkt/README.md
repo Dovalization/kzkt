@@ -37,8 +37,19 @@ The commands below are written as `kzkt`. Put `node kzkt.mjs` or `pnpm kzkt` in 
 `kzkt diff` takes a directory that holds the base version of the tree, not a git ref. It never
 fails a build. `kzkt check` is the command with a verdict.
 
+The command reads each path in the tree and under `<base>`. To compare `kzkt/` with the same folder on `main`:
+
+```sh
+mkdir -p /tmp/base
+git archive main kzkt | tar -x -C /tmp/base
+kzkt diff /tmp/base kzkt
+```
+
 `kzkt solve` prints text for people, and its layout can change between versions. A program reads
 `kzkt check --format sarif`.
+
+In a clone, give pnpm `--silent`, as in `pnpm --silent kzkt check --format sarif kzkt`. Without
+it, pnpm writes its own lines to standard output before the result.
 
 ## In CI
 
