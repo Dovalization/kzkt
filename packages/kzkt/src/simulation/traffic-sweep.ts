@@ -342,7 +342,7 @@ export const findHighestHoldingRps = (
   input: LadderInput,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): number => {
-  const isHoldingSomething = (rps: number): boolean => {
+  const holdsAt = (rps: number): boolean => {
     const solution = solve(
       { ...input, workload: { ...input.workload, rps }, trafficFactor: 1 },
       { components },
@@ -354,5 +354,5 @@ export const findHighestHoldingRps = (
     );
   };
 
-  return ASSUMED_RATE_LADDER.find(isHoldingSomething) ?? ASSUMED_RATE_LADDER.at(-1) ?? 1;
+  return ASSUMED_RATE_LADDER.find(holdsAt) ?? ASSUMED_RATE_LADDER.at(-1) ?? 1;
 };
