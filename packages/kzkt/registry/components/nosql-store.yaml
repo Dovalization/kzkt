@@ -72,7 +72,7 @@ params:
       - value: range
         label: Range
         help: Range scans work; sequential keys create a hot shard.
-      - value: round_robin
+      - value: round-robin
         label: Round robin
         help: Even by construction, but you cannot route a read to a known shard.
       - value: geo

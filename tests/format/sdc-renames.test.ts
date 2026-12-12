@@ -511,6 +511,26 @@ describe("the trust zone tag of a group", () => {
   });
 });
 
+describe("the partitioning strategy of a nosql store", () => {
+  it("is round-robin in the model and round_robin in the file, for a nosql store only", () => {
+    const file = {
+      nodes: {
+        db: { component: "storage.nosql", params: { strategy: "round_robin" } },
+        other: { component: "net.load_balancer", params: { strategy: "round_robin" } },
+      },
+    };
+    const model = readSdcNames(file);
+
+    expect(model).toEqual({
+      nodes: {
+        db: { componentId: "nosql-store", params: { strategy: "round-robin" } },
+        other: { componentId: "load-balancer", params: { strategy: "round_robin" } },
+      },
+    });
+    expect(writeSdcNames(model)).toEqual(file);
+  });
+});
+
 describe("the ids of the components", () => {
   const idRow = SDC_RENAMES.find((row) => "key" in row && row.key === "componentId");
   const fileToModel = idRow !== undefined && "values" in idRow ? idRow.values : {};

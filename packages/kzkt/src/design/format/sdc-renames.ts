@@ -22,6 +22,11 @@ export interface ValueRenameRow {
   key: string;
   /** File value to model value. The key holds one string or an array of strings. */
   values: Readonly<Record<string, string>>;
+  /**
+   * The row applies only where the object above the holder has this key with this value, in the
+   * model's names. It exists because a value can mean something only for one kind of node.
+   */
+  onlyIfParentHolds?: { key: string; value: string };
 }
 
 export type SdcRenameRow = KeyRenameRow | ValueRenameRow;
@@ -96,6 +101,12 @@ export const SDC_RENAMES: readonly SdcRenameRow[] = [
       "compute.worker": "worker",
     },
   },
+  {
+    where: ["nodes", "*", "params"],
+    key: "strategy",
+    values: { round_robin: "round-robin" },
+    onlyIfParentHolds: { key: "componentId", value: "nosql-store" },
+  },
 ];
 
 type PlainObject = Record<string, unknown>;
@@ -117,17 +128,18 @@ const renameKeyInPlace = (holder: PlainObject, from: string, to: string): PlainO
 const buildTreeWithChangedHolders = (
   value: unknown,
   where: readonly string[],
-  change: (holder: PlainObject) => PlainObject,
+  change: (holder: PlainObject, parent: PlainObject | undefined) => PlainObject,
+  parent?: PlainObject,
 ): unknown => {
   if (!isPlainObject(value)) return value;
 
   const [step, ...rest] = where;
-  if (step === undefined) return change(value);
+  if (step === undefined) return change(value, parent);
 
   const keysToVisit = step === "*" ? Object.keys(value) : [step];
   const visited: PlainObject = { ...value };
   for (const key of keysToVisit) {
-    if (key in value) visited[key] = buildTreeWithChangedHolders(value[key], rest, change);
+    if (key in value) visited[key] = buildTreeWithChangedHolders(value[key], rest, change, value);
   }
   return visited;
 };
@@ -151,9 +163,13 @@ const applyValueRow = (
   row: ValueRenameRow,
   values: Readonly<Record<string, string>>,
 ): unknown =>
-  buildTreeWithChangedHolders(value, row.where, (holder) =>
-    row.key in holder ? { ...holder, [row.key]: mapValue(holder[row.key], values) } : holder,
-  );
+  buildTreeWithChangedHolders(value, row.where, (holder, parent) => {
+    const condition = row.onlyIfParentHolds;
+    const isAllowed = condition === undefined || parent?.[condition.key] === condition.value;
+    return isAllowed && row.key in holder
+      ? { ...holder, [row.key]: mapValue(holder[row.key], values) }
+      : holder;
+  });
 
 /**
  * File names to model names. A key row first drops the model's own key if the file holds it,
