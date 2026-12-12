@@ -553,3 +553,50 @@ hide one.
    to mean "the board chose". `docs/evidence/scope-board-ux.md` §4b
    _Superseded 2026-09-10 by ADR-039. The distinction is back at no schema cost. A dot
    writes a `slot` and a face never does, so `slot` records who chose._
+
+## 12. Labels on an edge
+
+This section replaces the rule "a label sits ON the line". That rule came from the code of
+`src/render/edge-labels.ts` and never had a section here. It failed on a short edge. The label
+was wider than the edge, so its plate hid the whole line and the cards cut off both ends of the
+text. It also failed on a vertical edge, where the line went through the text.
+
+A label is the text that a person typed on an edge, or the network time of the edge. Each edge has
+up to two. The rules below say where the board draws them.
+
+1. **L1. The line stays visible.** A label never sits on a line. The board draws it beside the
+   line, and the line is whole from one card to the other.
+2. **L2. A label never covers another line, another label, a mark on an edge, or the text of a
+   card.** A spot is clear when none of them is under the plate of the label. A mark on an edge
+   is a disc that shows a finding or the mode of the edge. L5 says how far a plate can go onto
+   the frame of a card.
+3. **L3. The longest straight run of the line holds the label.** The board puts the plate in
+   the middle of the run. If the longest run has no clear spot, the board tries the next longest
+   run.
+4. **L4. The plate sits beside the run, at a fixed gap.** On a horizontal run the label sits
+   above the line, or below it if that spot is not clear. On a vertical run it sits to the
+   right of the line, then to the left. The near edge of the plate is the gap from the line. A
+   mark disc on the run lifts the plate: the gap is then the radius of the disc plus 3 pixels.
+5. **L5. A label is never wider than its run, and it can go a little onto a card.** A label
+   that is too long wraps onto two lines of about equal width, never three. The board does
+   not shorten a label or cut off a word. A plate can go past each end of its run by 12 world
+   units, the padding between a card frame and its text (`BODY_INSET`). The plate is above
+   the cards, and it never reaches a title, a figure or a mark.
+6. **L6. A label that does not fit becomes an icon on its line.** The icon is a disc like the
+   other marks on an edge, with a speech bubble in it, for all the text of the edge. L2
+   and L3 place it: first at the middle of the longest run, then along the run. It is never
+   on a card, a mark, a plate or another line. The pointer on the icon opens the edge panel with
+   the complete label.
+7. **L7. A selected edge shows its label.** The board draws the label above the cards at the
+   first spot, up to 200 pixels wide, and it can cover other marks. If no spot is free for the
+   icon, the board also draws the label when the pointer is on the edge.
+8. **L8. Two labels on one edge keep together.** They sit on the same side of the same run, or
+   in one icon. One plate is above the other, and the first label of the edge is the first in
+   the stack.
+9. **L9. Order decides between edges.** A placed label or icon counts as a plate for the next
+   edge, in the order of the edges in the design. The same design always gives the same board.
+
+The text of a label is always complete in the edge panel, whatever the board draws.
+
+`src/board/edge-label-placement.ts` holds the rules and is pure. `src/render/edge-labels.ts`
+measures the text and draws the answer.

@@ -809,7 +809,7 @@ const EDGE_BADGE_ALPHA = 0.95;
  * of in a second pass because at the middle of a curve nothing else lands: two
  * discs can only collide if two edges cross.
  */
-const renderEdgeBadge = (
+export const renderEdgeBadge = (
   graphics: Graphics,
   centre: Point,
   colour: number,

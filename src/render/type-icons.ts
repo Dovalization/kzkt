@@ -17,6 +17,7 @@ import {
   Gauge,
   Hourglass,
   Layers,
+  MessageSquareText,
   Plug2,
   PowerOff,
   Radio,
@@ -575,6 +576,16 @@ export const buildAsyncIcon = (): ResolvedIcon =>
  */
 export const buildAwaitedIcon = (): ResolvedIcon =>
   buildBadgeIcon("hourglass", Hourglass as IconNode);
+
+/**
+ * The mark for a label that does not fit beside its line, and says its words on hover.
+ *
+ * A speech bubble with lines of text in it, because that is what the disc holds: what a
+ * person wrote on the edge. `Tag` was the other candidate and says "a category", which a
+ * label here is not.
+ */
+export const buildLabelIcon = (): ResolvedIcon =>
+  buildBadgeIcon("message-square-text", MessageSquareText as IconNode);
 
 /** Which way each dot's chevron points: away from the card, at what it makes. */
 const GROW_CHEVRON: Record<EdgeSide, Pick<ResolvedIcon, "name" | "node">> = {

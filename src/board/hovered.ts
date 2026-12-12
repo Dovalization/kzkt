@@ -82,7 +82,8 @@ export type Hovered =
   | {
       kind: "edgeBadge";
       edgeId: string;
-      badge: EdgeBadgeKind;
+      /** `label` is the icon of a label that did not fit beside its edge. */
+      badge: EdgeBadgeKind | "label";
       screen: ScreenRect;
       panelSide: PanelSide;
     };

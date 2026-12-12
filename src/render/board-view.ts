@@ -34,6 +34,7 @@ import {
   buildAsyncIcon,
   buildAwaitedIcon,
   buildGrowIcon,
+  buildLabelIcon,
   getFindingIcon,
   type PooledIcon,
   renderIcons,
@@ -41,6 +42,7 @@ import {
 
 import type { BoardView, BoardViewState } from "./board-view-state";
 import type { EdgeBadgeKind } from "@/board/edge-badges";
+import type { EdgeLabelIconSpot } from "@/board/edge-label-placement";
 
 /**
  * The canvas lifecycle and the frame loop.
@@ -139,11 +141,21 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
    */
   const nodes = new Container();
   /**
-   * The names authored on EDGES. Over the lines so a name is never struck
-   * through by its own edge, under the discs so a mark is never covered by one,
-   * and under the cards because a node overlapping a label wins.
+   * The names authored on EDGES, each beside its line where nothing is under it. ABOVE the
+   * cards, because a plate may run a small margin onto the frame of one and has to be legible
+   * there. It never reaches a card's title or figures, so no text is covered.
    */
   const edgeAnnotations = new Container();
+  /**
+   * The discs of the names that became icons, beside the discs of the other marks on edges
+   * and under the cards for the same reason theirs are.
+   */
+  const edgeAnnotationDiscs = new Graphics();
+  /**
+   * A name that no clear spot holds, shown while its edge is hovered or selected. ABOVE the
+   * cards, because it is drawn over what it was kept off and the cards would clip it.
+   */
+  const revealedAnnotations = new Container();
   /**
    * The badges on EDGES, which are not a node's and so cannot live on a node's
    * stage. Under `nodes` rather than over it, beside the discs `renderEdges`
@@ -169,6 +181,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
    * of thing that stops being true quietly.
    */
   const edgeBadgePool = new Map<string, PooledIcon>();
+  const labelIconPool = new Map<string, PooledIcon>();
   /**
    * The plus inside a hovered port dot, in its own layer ABOVE the cards.
    *
@@ -194,17 +207,20 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   const dotFocusEase = createDotFocus();
   const focusedIcons = new Container();
   const focusedPool = new Map<string, PooledIcon>();
+  const labelIcons: { spots: ReadonlyMap<string, EdgeLabelIconSpot> } = { spots: new Map() };
   world.addChild(
     board,
     groups,
     groupLabels,
     stacks,
     edges,
-    edgeAnnotations,
+    edgeAnnotationDiscs,
     edgeIcons,
     nodes,
+    edgeAnnotations,
     ports,
     focusedIcons,
+    revealedAnnotations,
     overlay,
   );
   app.stage.addChild(world);
@@ -487,6 +503,45 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     );
 
     /*
+     * Before the glyphs, because a label that does not fit becomes a disc on its line and the
+     * glyph goes in the disc. The answer is kept for the pointer, which has to hit the disc the
+     * eye last saw.
+     */
+    const hoveredEdgeId =
+      loop.hovered?.kind === "edge" || loop.hovered?.kind === "edgeBadge"
+        ? loop.hovered.edgeId
+        : undefined;
+    labelIcons.spots = loop.design
+      ? renderEdgeAnnotations({
+          container: edgeAnnotations,
+          revealedContainer: revealedAnnotations,
+          discs: edgeAnnotationDiscs,
+          pool: annotationPool,
+          projector,
+          design: loop.design,
+          byId,
+          tier,
+          selectedEdgeIds: loop.selectedEdgeIds,
+          hoveredEdgeId,
+          edgeBadges: loop.edgeBadges,
+        })
+      : new Map();
+
+    renderIcons(
+      () => edgeIcons,
+      labelIconPool,
+      [...labelIcons.spots].map(([id, spot]) => ({ id, ...spot })),
+      (spot) => [
+        {
+          slot: "label",
+          icon: buildLabelIcon(),
+          centre: projector.project(spot.centre),
+          radiusPx: Math.max(2.5, spot.radius * 0.6 * projector.getScaleAt(spot.centre)),
+        },
+      ],
+    );
+
+    /*
      * The icon knocked out of each edge's finding or async disc.
      *
      * `buildEdgeBadges` is the same function `renderEdges` placed the discs from, so an
@@ -573,9 +628,6 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
 
     renderLabels(getStage, labelPool, projector, renderables, tier, loop.nodeFindings);
 
-    if (loop.design) {
-      renderEdgeAnnotations(edgeAnnotations, annotationPool, projector, loop.design, byId, tier);
-    }
     renderOverlay(
       overlay,
       projector,
@@ -602,6 +654,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
 
   return {
     requestRender,
+    getEdgeAnnotationIcons: () => labelIcons.spots,
     applyViewPatch: (patch) => {
       Object.assign(loop, patch);
       requestRender();

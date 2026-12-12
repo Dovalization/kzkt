@@ -160,18 +160,26 @@ const resolve = (
     const attachment = getEdgeAttachment(design, components, hit.edgeId);
     // The slot, from the same list the hit test indexed. Re-deriving the order
     // here would be the second assembly of a packed row that has to match.
-    const slot = (showing.edgeBadges?.get(hit.edgeId) ?? []).indexOf(hit.badge);
+    const slot =
+      hit.badge === "label" ? -1 : (showing.edgeBadges?.get(hit.edgeId) ?? []).indexOf(hit.badge);
+    // A label's icon is not in that row: the renderer put it where its words did not fit.
+    const labelIcon =
+      hit.badge === "label" ? showing.edgeAnnotationIcons?.get(hit.edgeId) : undefined;
+    const world = labelIcon
+      ? {
+          minX: labelIcon.centre.x - labelIcon.radius,
+          maxX: labelIcon.centre.x + labelIcon.radius,
+          minY: labelIcon.centre.y - labelIcon.radius,
+          maxY: labelIcon.centre.y + labelIcon.radius,
+        }
+      : attachment &&
+        getEdgeBadgeBounds(attachment.from, attachment.to, Math.max(0, slot), attachment);
 
     return {
       kind: "edgeBadge",
       edgeId: hit.edgeId,
       badge: hit.badge,
-      screen: buildProjectedRect(
-        projector,
-        attachment &&
-          getEdgeBadgeBounds(attachment.from, attachment.to, Math.max(0, slot), attachment),
-        point,
-      ),
+      screen: buildProjectedRect(projector, world, point),
       // The same side the line's own panel opens on, because they are one panel
       // now — pointing at a disc and pointing at its edge must not put the
       // answer in two different places.

@@ -468,6 +468,9 @@ export const getCrestCentre = (position: Point): Point => ({
 
 export const BODY_GLYPH_RADIUS = BODY.glyphRadius;
 
+/** The padding between a card's frame and what is written in it. */
+export const BODY_INSET = BODY.inset;
+
 /**
  * The name: CENTRED on the card, under the crest's dip.
  *

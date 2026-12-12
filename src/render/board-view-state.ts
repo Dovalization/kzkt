@@ -1,5 +1,6 @@
 import type { PendingConnection } from "./graph-layer";
 import type { EdgeBadgeKind } from "@/board/edge-badges";
+import type { EdgeLabelIconSpot } from "@/board/edge-label-placement";
 import type { Hovered } from "@/board/hovered";
 import type { ScreenRect } from "@/board/picking";
 import type { Camera, Point } from "@/board/projection";
@@ -162,6 +163,11 @@ export interface BoardView {
    * a single render.
    */
   requestRender: () => void;
+  /**
+   * Where the last frame put the icon of each label that does not fit beside its edge, in
+   * world space. The pointer is tested against these, so they are what the eye last saw.
+   */
+  getEdgeAnnotationIcons: () => ReadonlyMap<string, EdgeLabelIconSpot>;
   resize: () => void;
   destroy: () => void;
 }

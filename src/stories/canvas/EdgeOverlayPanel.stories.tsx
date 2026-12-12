@@ -2,7 +2,7 @@ import { expect, waitFor } from "storybook/test";
 
 import { EdgeOverlayPanel } from "@/components/canvas/edge-panel-overlay";
 
-import { BoardHost, canvasHarness, designScene, EDGE, markAt } from "./harness";
+import { BoardHost, canvasHarness, designScene, EDGE, markAt, seededDesign } from "./harness";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
@@ -70,6 +70,41 @@ export const Failing: Story = {
       hovered: {
         kind: "edge",
         edgeId: EDGE.ordersToRecords,
+        screen: markAt(320, 190),
+        panelSide: "top",
+      },
+    }),
+  ],
+  render: onBoard,
+};
+
+/**
+ * The icon of a label that did not fit beside its edge. The panel says the whole label.
+ *
+ * The scene gives the short edge a label that two lines cannot hold, so the board draws an icon
+ * for it. The hover is seeded, because a story has no pointer.
+ */
+export const LabelIcon: Story = {
+  play: async () => {
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="tooltip-content"]')).toHaveTextContent(
+        "fetch every line item for the order",
+      );
+    });
+  },
+  decorators: [
+    canvasHarness({
+      scene: designScene({
+        edges: seededDesign().edges.map((edge) =>
+          edge.id === EDGE.ordersToRecords
+            ? { ...edge, label: "fetch every line item for the order" }
+            : edge,
+        ),
+      }),
+      hovered: {
+        kind: "edgeBadge",
+        edgeId: EDGE.ordersToRecords,
+        badge: "label",
         screen: markAt(320, 190),
         panelSide: "top",
       },

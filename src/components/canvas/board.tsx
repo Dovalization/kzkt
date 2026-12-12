@@ -848,6 +848,7 @@ export function Board() {
       // Likewise: the discs the pointer can hit are exactly the ones being drawn,
       // in exactly the order they were drawn in.
       edgeBadges: () => edgeBadgesRef.current,
+      getEdgeAnnotationIcons: () => viewRef.current?.getEdgeAnnotationIcons() ?? new Map(),
       // The badge row's length depends on it, and the pointer counts those marks.
       nodeFindings: () => nodeFindingsRef.current,
       onEdgeReleased: (at) => {

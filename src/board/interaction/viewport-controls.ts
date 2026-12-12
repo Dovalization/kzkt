@@ -36,6 +36,7 @@ import { buildCameraAfterWheel } from "./wheel-camera";
 
 import type { ClickTarget } from "./click-target";
 import type { EdgeBadgeKind } from "@/board/edge-badges";
+import type { EdgeLabelIconSpot } from "@/board/edge-label-placement";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Finding, SolveResult } from "kzkt/simulation/output";
 
@@ -76,6 +77,11 @@ export interface ViewportControlsOptions {
    * just its contents, or slot 2 means two different marks on the two sides.
    */
   edgeBadges: () => ReadonlyMap<string, readonly EdgeBadgeKind[]>;
+  /**
+   * The icons the renderer drew for labels that did not fit beside their edges, read lazily like
+   * the marks: the pointer has to hit the disc the eye saw.
+   */
+  getEdgeAnnotationIcons?: () => ReadonlyMap<string, EdgeLabelIconSpot>;
   /**
    * The worst finding naming each node, read lazily for the same reason.
    *
@@ -131,6 +137,7 @@ export function attachViewportControls({
   onRefused,
   solution,
   edgeBadges,
+  getEdgeAnnotationIcons,
   nodeFindings,
   onEdgeReleased,
   onBareBoardDoubleClicked,
@@ -196,6 +203,7 @@ export function attachViewportControls({
       design.getState().design,
       components,
       buildWaitsOnRows(),
+      getEdgeAnnotationIcons?.(),
     );
   };
 

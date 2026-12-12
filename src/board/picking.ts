@@ -3,6 +3,7 @@ import { buildEdgeAttachments, buildEndpointLookup, type EdgeAttachment } from "
 import { type EdgeBadgeKind } from "./edge-badges";
 import { getSegmentHandles } from "./edge-bends";
 import { getDistanceToEdge, getEdgeBadgeBounds } from "./edge-geometry";
+import { type EdgeLabelIconSpot, findEdgeLabelIconAt } from "./edge-label-placement";
 import { buildCandidatePortPoints, buildCandidatePorts, collectChosenPorts } from "./edge-slots";
 import { buildPlacedNodes, getGroupBounds } from "./layout";
 import { buildStatusBadgeGroups, toBadgeRowShape } from "./node-badges";
@@ -106,6 +107,11 @@ export interface BoardShowing {
    */
   edgeBadges?: ReadonlyMap<string, readonly EdgeBadgeKind[]>;
   /**
+   * Where the renderer drew the icon of each label that did not fit, in world space. Not in
+   * `edgeBadges`: where a label fits depends on the text and the zoom, which only it knows.
+   */
+  edgeAnnotationIcons?: ReadonlyMap<string, EdgeLabelIconSpot>;
+  /**
    * The edges drawing HANDLES, which is every selected one.
    *
    * Selecting an edge puts it in placement, the way choosing a component from
@@ -153,6 +159,7 @@ export const buildBoardShowing = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   waitsOnRows?: ReadonlyMap<string, number>,
+  edgeAnnotationIcons?: ReadonlyMap<string, EdgeLabelIconSpot>,
 ): BoardShowing => {
   /*
    * The cards themselves at `shape`, plus the end handles, and nothing else.
@@ -204,6 +211,7 @@ export const buildBoardShowing = (
     addressed,
     edgeBadges,
     ...(waitsOnRows === undefined ? {} : { waitsOnRows }),
+    ...(edgeAnnotationIcons === undefined ? {} : { edgeAnnotationIcons }),
     isHoldingSomething: selection.isHoldingSomething === true,
     ...(selection.canOfferPorts === undefined ? {} : { canOfferPorts: selection.canOfferPorts }),
     /*
@@ -316,7 +324,7 @@ export type Hit =
    * marks sit at fixed points on the curve and each means one thing, so naming
    * them is both simpler and stable.
    */
-  | { kind: "edgeBadge"; edgeId: string; badge: EdgeBadgeKind }
+  | { kind: "edgeBadge"; edgeId: string; badge: EdgeBadgeKind | "label" }
   | { kind: "edge"; edgeId: string }
   /**
    * One end of an edge in placement, which can be picked up and put on another
@@ -588,7 +596,12 @@ export function pickAt(
   // A disc is drawn ON the line, so it takes the pointer from it. Without this
   // a mark would be unhoverable everywhere except its outer rim, since the
   // line's own tolerance is more than twice the disc's radius.
+  const iconEdgeId = findEdgeLabelIconAt(world, showing.edgeAnnotationIcons);
+
   return (
+    (iconEdgeId === undefined
+      ? undefined
+      : ({ kind: "edgeBadge", edgeId: iconEdgeId, badge: "label" } as const)) ??
     findEdgeBadgeAt(design, world, showing.edgeBadges, attachments) ??
     findNearestEdge(design, projector, world, attachments) ??
     findGroupAt(design, world)

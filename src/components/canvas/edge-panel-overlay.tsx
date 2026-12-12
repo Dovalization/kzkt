@@ -5,9 +5,9 @@ import { type ReactNode, type RefObject } from "react";
 import { getEdge } from "kzkt/design/lookup";
 import { buildWorstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 import { toWriteRequestClassIds } from "kzkt/simulation/workload";
-import { Hourglass, RotateCwFadingClock } from "lucide-react";
+import { Hourglass, MessageSquareText, RotateCwFadingClock } from "lucide-react";
 
-import { type FlowTrack, getFlowTracks } from "@/board/edge-badges";
+import { buildEdgeAnnotations, type FlowTrack, getFlowTracks } from "@/board/edge-badges";
 import { buildEdgeDeclarationRows, type EdgeDeclarationRow } from "@/board/edge-declaration";
 import { getTrackLevel } from "@/render/edge-layer";
 import {
@@ -126,8 +126,11 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
    * line already draws it broken and `mode async` is a row below; volunteering
    * a paragraph on every async edge is the nagging ADR-033 rules out.
    */
+  const hoveredBadge = hovered.kind === "edgeBadge" ? hovered.badge : undefined;
   const modeMark =
-    hovered.kind === "edgeBadge" && hovered.badge !== "finding" ? hovered.badge : undefined;
+    hoveredBadge === "async" || hoveredBadge === "awaited" ? hoveredBadge : undefined;
+  // The icon of a label that did not fit beside its edge says that label in full.
+  const isLabelIcon = hoveredBadge === "label";
 
   // Gone between the hover and this render — a delete, most often.
   const edge = getEdge(design, subject.edgeId);
@@ -139,12 +142,13 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
   // since it has no `byRequestClass` breakdown to find zero traffic in. Without
   // this, an idle single-request-class edge would raise a panel for a track nothing
   // drew.
-  if (state.attemptedRps <= 0) return null;
+  if (state.attemptedRps <= 0 && !isLabelIcon) return null;
 
   // `attemptedRps > 0` above guarantees at least one kind's sum is positive —
   // every request class is either a read or a write, so the two kinds partition the
   // total rather than merely bounding it.
-  const tracks = getFlowTracks(state, toWriteRequestClassIds(workload));
+  const tracks =
+    state.attemptedRps > 0 ? getFlowTracks(state, toWriteRequestClassIds(workload)) : [];
 
   const worst = tracks.reduce<ReturnType<typeof getTrackLevel>>(
     (level, track) => worseTrack(level, getTrackLevel(track)),
@@ -197,6 +201,16 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
           body={finding.message}
         />
       )}
+
+      {isLabelIcon &&
+        buildEdgeAnnotations(edge).map((annotation) => (
+          <Verdict
+            key={annotation.key}
+            tone={MODE_COLOUR}
+            icon={<MessageSquareText aria-hidden className="size-4" />}
+            title={annotation.text}
+          />
+        ))}
 
       {modeMark !== undefined && edge.mode === "async" && (
         <Verdict
@@ -265,7 +279,7 @@ function Verdict({
   tone: Tone;
   icon: ReactNode;
   title: string;
-  body: string;
+  body?: string;
 }) {
   return (
     <span className="flex items-start gap-2 border-b border-border/60 px-3 pt-2.5 pb-2">
@@ -274,7 +288,9 @@ function Verdict({
       </span>
       <span className="flex flex-col gap-0.5">
         <span className="text-sm font-medium text-foreground">{title}</span>
-        <span className="text-xs leading-relaxed text-muted-foreground">{body}</span>
+        {body !== undefined && (
+          <span className="text-xs leading-relaxed text-muted-foreground">{body}</span>
+        )}
       </span>
     </span>
   );

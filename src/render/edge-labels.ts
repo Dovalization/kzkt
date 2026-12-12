@@ -2,11 +2,21 @@ import { Graphics, Text } from "pixi.js";
 
 import { type DetailTier, showsFigures } from "@/board/detail-tier";
 import { resolveEdgeAttachments } from "@/board/edge-attachments";
-import { buildEdgeAnnotations } from "@/board/edge-badges";
-import { getEdgeApexPoint } from "@/board/edge-geometry";
-import { type Projector } from "@/board/projection";
+import { buildEdgeAnnotations, type EdgeBadgeKind } from "@/board/edge-badges";
+import { buildEdgePath, EDGE_BADGE_RADIUS, getEdgeBadgeBounds } from "@/board/edge-geometry";
+import {
+  buildEdgeLabelPlacements,
+  type EdgeLabelIconSpot,
+  type EdgeLabelRequest,
+} from "@/board/edge-label-placement";
+import { getExtentBounds } from "@/board/node-frame";
+import { BODY_INSET } from "@/board/node-geometry";
+import { type ScreenRect } from "@/board/picking";
+import { type Point, type Projector, type WorldRect } from "@/board/projection";
+import { MODE_COLOUR } from "@/shared/lib/colours";
 
-import { getThemeFont, PALETTE, TEXT_SIZE } from "./theme";
+import { renderEdgeBadge } from "./edge-layer";
+import { getThemeColour, getThemeFont, PALETTE, TEXT_SIZE } from "./theme";
 
 import type { RenderableNode } from "./graph-layer";
 import type { Design } from "kzkt/design/design";
@@ -44,20 +54,30 @@ export interface EdgeAnnotationView {
 /** Padding around the text, in screen pixels, before the plate is drawn. */
 const PLATE_PADDING_PX = { x: 5, y: 2 };
 
-/** One annotation to the next, in unscaled screen pixels. Clears the plate. */
-const ROW_HEIGHT_PX = TEXT_SIZE.nodeLabel + PLATE_PADDING_PX.y * 2 + 2;
+/** From the line to the near edge of a plate, in unscaled screen pixels. */
+const LABEL_GAP_PX = 6;
 
-const build = (): EdgeAnnotationView => ({
-  plate: new Graphics(),
-  text: new Text({
+/** From the rim of a mark on the line to the near edge of a plate, in unscaled screen pixels. */
+const MARK_GAP_PX = 3;
+
+/** From one plate to the next, in unscaled screen pixels. */
+const ROW_GAP_PX = 2;
+
+/** The widest a label shows when a hover or a selection brings it up from under a card. */
+const RELAXED_WIDTH_PX = 200;
+
+const buildText = (): Text =>
+  new Text({
     text: "",
     style: {
       fill: PALETTE.labelDim,
       fontFamily: getThemeFont(),
       fontSize: TEXT_SIZE.nodeLabel,
+      align: "center",
     },
-  }),
-});
+  });
+
+const build = (): EdgeAnnotationView => ({ plate: new Graphics(), text: buildText() });
 
 const destroyEdgeAnnotationView = (annotation: EdgeAnnotationView): void => {
   // `destroy` detaches from the parent itself, so no `removeChild` beside it.
@@ -65,8 +85,56 @@ const destroyEdgeAnnotationView = (annotation: EdgeAnnotationView): void => {
   annotation.plate.destroy();
 };
 
+/*
+ * Measures text the way the visible one is laid out, with a text that is never on the stage.
+ * Made on first use, because a module that builds a `Text` as it loads needs a font first.
+ */
+const probe: { text: Text | undefined } = { text: undefined };
+
+const getProbeText = (text: string): Text => {
+  const probeText = probe.text ?? buildText();
+  probe.text = probeText;
+  probeText.text = text;
+
+  return probeText;
+};
+
+const getTextWidth = (text: string): number => getProbeText(text).width;
+
+const toScreenBox = (bounds: WorldRect, projector: Projector): ScreenRect => {
+  const first = projector.project({ x: bounds.minX, y: bounds.minY });
+  const second = projector.project({ x: bounds.maxX, y: bounds.maxY });
+
+  return {
+    minX: Math.min(first.x, second.x),
+    maxX: Math.max(first.x, second.x),
+    minY: Math.min(first.y, second.y),
+    maxY: Math.max(first.y, second.y),
+  };
+};
+
+const getLineHeight = (): number => getProbeText("M").height;
+
+export interface EdgeAnnotationsRequest {
+  /** The plates and words that sit beside their lines. Above the cards, so a plate can spill onto one. */
+  container: Container;
+  /** A label shown from under a card, above everything. */
+  revealedContainer: Container;
+  /** The discs of the labels that became icons. The glyph on each is drawn by the caller. */
+  discs: Graphics;
+  pool: Map<string, EdgeAnnotationView>;
+  projector: Projector;
+  design: Design;
+  byId: Map<string, RenderableNode>;
+  tier: DetailTier;
+  selectedEdgeIds: ReadonlySet<string>;
+  hoveredEdgeId: string | undefined;
+  edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>;
+}
+
 /**
- * Every named edge's name, pooled by edge id.
+ * Every named edge's name, pooled by edge id. Answers where each edge's label became an icon,
+ * in world space, for the glyph that goes in the disc and for the pointer.
  *
  * Pooled for the reason `renderLabels` is: a `Text` rebuilt per frame costs a
  * font-atlas entry sixty times a second. Nothing is built for an edge with no
@@ -76,30 +144,25 @@ const destroyEdgeAnnotationView = (annotation: EdgeAnnotationView): void => {
  * its own at every distance because identity is the reason to zoom out; this
  * one annotates a line that is itself barely more than a stroke at that tier.
  */
-export const renderEdgeAnnotations = (
-  container: Container,
-  pool: Map<string, EdgeAnnotationView>,
-  projector: Projector,
-  design: Design,
-  byId: Map<string, RenderableNode>,
-  tier: DetailTier,
-): void => {
-  /*
-   * Stacked in SCREEN space rather than placed on opposite sides of the line.
-   * Two sides was tried and breaks on a vertical edge, where left and right put
-   * two pieces of horizontal text at the same height a few units apart. `row`
-   * is the slot each takes, counted per edge so a cost-only edge sits where a
-   * name would rather than leaving a gap for one it does not have.
-   */
-  const drawn = new Map<string, { text: string; row: number; rows: number; edgeId: string }>(
-    design.edges.flatMap((edge) => {
-      const stated = buildEdgeAnnotations(edge);
-
-      return stated.map(
-        ({ key, text }, row) =>
-          [`${edge.id}:${key}`, { text, row, rows: stated.length, edgeId: edge.id }] as const,
-      );
-    }),
+export const renderEdgeAnnotations = ({
+  container,
+  revealedContainer,
+  discs,
+  pool,
+  projector,
+  design,
+  byId,
+  tier,
+  selectedEdgeIds,
+  hoveredEdgeId,
+  edgeBadges,
+}: EdgeAnnotationsRequest): Map<string, EdgeLabelIconSpot> => {
+  const drawn = new Map<string, { key: string; edgeId: string }>(
+    design.edges.flatMap((edge) =>
+      buildEdgeAnnotations(edge).map(
+        ({ key }) => [`${edge.id}:${key}`, { key, edgeId: edge.id }] as const,
+      ),
+    ),
   );
 
   [...pool.entries()].forEach(([id, annotation]) => {
@@ -109,71 +172,131 @@ export const renderEdgeAnnotations = (
     pool.delete(id);
   });
 
+  discs.clear();
+
   if (!showsFigures(tier)) {
     pool.forEach((annotation) => {
       annotation.text.visible = false;
       annotation.plate.clear();
     });
-    return;
+    return new Map();
   }
 
   const getEndpoint = (nodeId: string) => byId.get(nodeId);
 
   const attachments = resolveEdgeAttachments(design, getEndpoint);
+  const originScale = projector.getScaleAt({ x: 0, y: 0 });
+  const scale = Math.max(0.35, originScale);
 
-  drawn.forEach(({ text, row, rows, edgeId }, id) => {
-    const attachment = attachments.get(edgeId);
-    // No attachment means an end is off screen and the line itself draws
-    // nothing, so what it says has nowhere to be either.
-    if (!attachment) return;
+  /*
+   * Placed in screen space, where the text has its size. The lines of EVERY edge and the box of
+   * every card are what a label must keep off, so they are projected once, here.
+   */
+  const paths = new Map<string, Point[]>(
+    design.edges.flatMap((edge) => {
+      const attachment = attachments.get(edge.id);
+      if (!attachment) return [];
 
+      const path = buildEdgePath(attachment.from, attachment.to, attachment);
+      return [[edge.id, path.map((point) => projector.project(point))] as const];
+    }),
+  );
+  const cardBoxes = [...byId.values()].map(({ position }) =>
+    toScreenBox(getExtentBounds(position), projector),
+  );
+
+  const badgeBoxes = design.edges.flatMap((edge) => {
+    const attachment = attachments.get(edge.id);
+    const kinds = edgeBadges.get(edge.id) ?? [];
+    if (!attachment) return [];
+
+    return kinds.map((_, index) =>
+      toScreenBox(getEdgeBadgeBounds(attachment.from, attachment.to, index, attachment), projector),
+    );
+  });
+
+  const requests: EdgeLabelRequest[] = design.edges.flatMap((edge) => {
+    const path = paths.get(edge.id);
+    const rows = buildEdgeAnnotations(edge);
+
+    return path && rows.length > 0 ? [{ edgeId: edge.id, rows, path }] : [];
+  });
+  const lineHeight = getLineHeight() * scale;
+  const iconRadius = Math.max(3.5, EDGE_BADGE_RADIUS * originScale);
+  const placements = buildEdgeLabelPlacements(
+    requests,
+    { lines: [...paths.values()], cards: cardBoxes, boxes: badgeBoxes },
+    {
+      getTextWidth: (text) => getTextWidth(text) * scale,
+      lineHeight,
+      padding: { x: PLATE_PADDING_PX.x * scale, y: PLATE_PADDING_PX.y * scale },
+      gap: LABEL_GAP_PX * scale,
+      markGap: MARK_GAP_PX * scale,
+      rowGap: ROW_GAP_PX * scale,
+      relaxedWidth: RELAXED_WIDTH_PX * scale,
+      spillWidth: BODY_INSET * originScale,
+      iconRadius,
+    },
+  );
+
+  const iconSpots = new Map<string, EdgeLabelIconSpot>();
+  placements.forEach((placement, edgeId) => {
+    if (!placement.icon) return;
+
+    const world = projector.unproject(placement.icon.centre);
+    if (!world) return;
+
+    renderEdgeBadge(discs, placement.icon.centre, getThemeColour(MODE_COLOUR), originScale);
+    iconSpots.set(edgeId, { centre: world, radius: placement.icon.radius / originScale });
+  });
+
+  drawn.forEach(({ key, edgeId }, id) => {
+    const placement = placements.get(edgeId);
+    // An icon is how an edge with a label that does not fit is hovered. The line itself shows
+    // the words only once somebody selects it.
+    const isRevealed =
+      selectedEdgeIds.has(edgeId) || (edgeId === hoveredEdgeId && placement?.icon === undefined);
+    const rows = placement?.clear ?? (isRevealed ? placement?.relaxed : undefined);
+    const row = rows?.find((candidate) => candidate.key === key);
     const existing = pool.get(id);
-    const annotation = existing ?? build();
 
-    if (!existing) {
-      container.addChild(annotation.plate, annotation.text);
-      pool.set(id, annotation);
+    // No spot is clear, or an end is off screen and the line itself draws nothing.
+    if (!row) {
+      if (existing) {
+        existing.text.visible = false;
+        existing.plate.clear();
+      }
+      return;
     }
 
-    const apexPoint = getEdgeApexPoint(attachment.from, attachment.to, attachment);
-    const screen = projector.project(apexPoint);
-    const scale = Math.max(0.35, projector.getScaleAt(apexPoint));
+    const annotation = existing ?? build();
+    if (!existing) pool.set(id, annotation);
 
-    if (annotation.text.text !== text) annotation.text.text = text;
+    // A label that is shown over what it was kept off goes ABOVE the cards, which are what
+    // would clip it.
+    const parent = placement?.clear ? container : revealedContainer;
+    if (annotation.text.parent !== parent) parent.addChild(annotation.plate, annotation.text);
+
+    const wrapped = row.lines.join("\n");
+    if (annotation.text.text !== wrapped) annotation.text.text = wrapped;
     annotation.text.visible = true;
     annotation.text.anchor.set(0.5);
     // Floored like a node's name, so a label on a far edge of a zoomed-out board
-    // stays legible rather than collapsing into a smear. Set before the position
-    // below, which measures the text it has just sized.
+    // stays legible rather than collapsing into a smear.
     annotation.text.scale.set(scale);
-
-    /*
-     * ON the line, not beside it, with the plate below knocking the line out
-     * behind the text.
-     *
-     * Beside was tried twice and read as detached both times — a fixed offset
-     * across the line leaves the text floating in the gap, and clearing the
-     * text's full extent (which a vertical edge needs, since a name is many
-     * times wider than it is tall) pushes it further still. The plate already
-     * exists for text on bare board; letting it cut the line is what makes the
-     * annotation read as belonging to the edge rather than near it.
-     *
-     * A stack of two is centred on the apex rather than hung below it, so one
-     * annotation and two sit in the same place on the line.
-     */
-    const stack = (row - (rows - 1) / 2) * ROW_HEIGHT_PX * scale;
-
-    annotation.text.position.set(screen.x, screen.y + stack);
+    annotation.text.position.set(row.centre.x, row.centre.y);
 
     annotation.plate
       .clear()
       .roundRect(
-        annotation.text.x - annotation.text.width / 2 - PLATE_PADDING_PX.x,
-        annotation.text.y - annotation.text.height / 2 - PLATE_PADDING_PX.y,
-        annotation.text.width + PLATE_PADDING_PX.x * 2,
-        annotation.text.height + PLATE_PADDING_PX.y * 2,
+        row.centre.x - row.width / 2,
+        row.centre.y - row.height / 2,
+        row.width,
+        row.height,
         3,
       )
-      .fill({ color: PALETTE.field, alpha: 0.85 });
+      .fill({ color: PALETTE.field, alpha: placement?.clear ? 0.85 : 1 });
   });
+
+  return iconSpots;
 };
