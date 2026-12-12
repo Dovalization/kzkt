@@ -24,7 +24,7 @@ import type { ProviderRepository } from "@/git-provider/port";
  * that our code matches GitHub.
  */
 
-const NOW = 1_700_000_000_000;
+const NOW_MS = 1_700_000_000_000;
 
 const headers = (entries: Record<string, string>) => ({
   get: (name: string) => entries[name.toLowerCase()] ?? null,
@@ -133,7 +133,7 @@ describe("what is left of the rate-limit budget", () => {
     // The two headers are not interchangeable: `retry-after` is seconds to
     // wait, `x-ratelimit-reset` is a timestamp. Reading one as the other is off
     // by fifty years.
-    expect(getRetryAfterMs(headers({ "retry-after": "60" }), NOW)).toBe(60_000);
+    expect(getRetryAfterMs(headers({ "retry-after": "60" }), NOW_MS)).toBe(60_000);
   });
 
   it("says nothing about waiting while the budget still has room", () => {
@@ -144,7 +144,7 @@ describe("what is left of the rate-limit budget", () => {
           "x-ratelimit-remaining": "10",
           "x-ratelimit-reset": "1700000060",
         }),
-        NOW,
+        NOW_MS,
       ),
     ).toBeUndefined();
   });
@@ -157,7 +157,7 @@ describe("what is left of the rate-limit budget", () => {
           "x-ratelimit-remaining": "0",
           "x-ratelimit-reset": "1700000060",
         }),
-        NOW,
+        NOW_MS,
       ),
     ).toBe(60_000);
   });
@@ -172,7 +172,7 @@ describe("what is left of the rate-limit budget", () => {
    * than a crash and therefore the kind nobody notices.
    */
   it("never returns a negative wait from an absurd `retry-after`", () => {
-    expect(getRetryAfterMs(headers({ "retry-after": "-60" }), NOW)).toBe(0);
+    expect(getRetryAfterMs(headers({ "retry-after": "-60" }), NOW_MS)).toBe(0);
   });
 
   it("never returns a negative wait, however wrong the local clock is", () => {
@@ -183,7 +183,7 @@ describe("what is left of the rate-limit budget", () => {
           "x-ratelimit-remaining": "0",
           "x-ratelimit-reset": "1699999000",
         }),
-        NOW,
+        NOW_MS,
       ),
     ).toBe(0);
   });
@@ -192,9 +192,9 @@ describe("what is left of the rate-limit budget", () => {
     // GitHub answers both with 403, which is the trap: reading an exhausted
     // budget as "you may not read this" sends somebody to fix an installation
     // when they should wait ninety seconds.
-    expect(isRateLimited(403, headers({ "retry-after": "60" }), NOW)).toBe(true);
-    expect(isRateLimited(403, headers({}), NOW)).toBe(false);
-    expect(isRateLimited(404, headers({ "retry-after": "60" }), NOW)).toBe(false);
+    expect(isRateLimited(403, headers({ "retry-after": "60" }), NOW_MS)).toBe(true);
+    expect(isRateLimited(403, headers({}), NOW_MS)).toBe(false);
+    expect(isRateLimited(404, headers({ "retry-after": "60" }), NOW_MS)).toBe(false);
   });
 });
 

@@ -29,7 +29,7 @@ import type { GitProviderConnection, GitProviderConnections } from "@/git-provid
  * written into the `jwt` callback would be a decision nothing could reach.
  */
 
-const NOW = 1_700_000_000_000;
+const NOW_MS = 1_700_000_000_000;
 
 type Active = Extract<GitProviderCredential, { status: "active" }>;
 
@@ -37,7 +37,7 @@ const active = (over: Partial<Active> = {}): Active => {
   const parsed = GitProviderCredential.parse({
     status: "active",
     accessToken: "gho_first",
-    expiresAtMs: NOW + 3_600_000,
+    expiresAtMs: NOW_MS + 3_600_000,
     refreshToken: "ghr_first",
     ...over,
   });
@@ -47,17 +47,19 @@ const active = (over: Partial<Active> = {}): Active => {
 
 describe("when a credential is due for refresh", () => {
   it("is not, while it has time left", () => {
-    expect(shouldRefresh(active(), NOW)).toBe(false);
+    expect(shouldRefresh(active(), NOW_MS)).toBe(false);
   });
 
   it("is, once it is inside the window", () => {
     // A token that expires DURING the request it was fetched for is a token
     // that expired, so the window has to cover the slowest provider round trip.
-    expect(shouldRefresh(active({ expiresAtMs: NOW + REFRESH_WINDOW_MS - 1 }), NOW)).toBe(true);
+    expect(shouldRefresh(active({ expiresAtMs: NOW_MS + REFRESH_WINDOW_MS - 1 }), NOW_MS)).toBe(
+      true,
+    );
   });
 
   it("is, once it has already gone", () => {
-    expect(shouldRefresh(active({ expiresAtMs: NOW - 1 }), NOW)).toBe(true);
+    expect(shouldRefresh(active({ expiresAtMs: NOW_MS - 1 }), NOW_MS)).toBe(true);
   });
 
   /**
@@ -73,30 +75,30 @@ describe("when a credential is due for refresh", () => {
     // treating those as due for a refresh would refresh on every request with nothing to
     // refresh from.
     const forever = GitProviderCredential.parse({ status: "active", accessToken: "gho_forever" });
-    expect(shouldRefresh(forever, NOW + 10 ** 12)).toBe(false);
+    expect(shouldRefresh(forever, NOW_MS + 10 ** 12)).toBe(false);
   });
 
   it("never is, for one already known to be dead", () => {
-    expect(shouldRefresh({ status: "expired" }, NOW)).toBe(false);
+    expect(shouldRefresh({ status: "expired" }, NOW_MS)).toBe(false);
   });
 
   it("never is, when there is no credential", () => {
-    expect(shouldRefresh(undefined, NOW)).toBe(false);
+    expect(shouldRefresh(undefined, NOW_MS)).toBe(false);
   });
 });
 
 describe("what a refresh produces", () => {
   it("takes the new token, and dates it from now rather than from the old expiry", () => {
     const next = buildRefreshedCredential(
-      active({ expiresAtMs: NOW - 1 }),
+      active({ expiresAtMs: NOW_MS - 1 }),
       { access_token: "gho_second", expires_in: 28_800, refresh_token: "ghr_second" },
-      NOW,
+      NOW_MS,
     );
 
     expect(next).toEqual({
       status: "active",
       accessToken: "gho_second",
-      expiresAtMs: NOW + 28_800_000,
+      expiresAtMs: NOW_MS + 28_800_000,
       refreshToken: "ghr_second",
     });
   });
@@ -105,7 +107,7 @@ describe("what a refresh produces", () => {
     // A rotating provider sends a new one; a non-rotating provider sends none.
     // Dropping it on the second turns a working credential into one that can
     // never be refreshed again.
-    const next = buildRefreshedCredential(active(), { access_token: "gho_second" }, NOW);
+    const next = buildRefreshedCredential(active(), { access_token: "gho_second" }, NOW_MS);
 
     expect(next).toEqual({
       status: "active",
@@ -116,7 +118,7 @@ describe("what a refresh produces", () => {
 
   it("carries no expiry when the gitProvider states none", () => {
     expect(
-      buildRefreshedCredential(active(), { access_token: "gho_second" }, NOW),
+      buildRefreshedCredential(active(), { access_token: "gho_second" }, NOW_MS),
     ).not.toHaveProperty("expiresAtMs");
   });
 });
@@ -127,14 +129,14 @@ describe("the credential a sign-in establishes", () => {
     // came from, and every other number here is milliseconds.
     const credential = toCredential({
       access_token: "gho_first",
-      expires_at: NOW / 1000 + 28_800,
+      expires_at: NOW_MS / 1000 + 28_800,
       refresh_token: "ghr_first",
     });
 
     expect(credential).toEqual({
       status: "active",
       accessToken: "gho_first",
-      expiresAtMs: NOW + 28_800_000,
+      expiresAtMs: NOW_MS + 28_800_000,
       refreshToken: "ghr_first",
     });
   });
@@ -326,11 +328,11 @@ describe("when one gitProvider's credential dies", () => {
 
   it("is refreshed alone, so a live connection is not re-fetched", () => {
     const connections = setOf(
-      connection({ credential: active({ expiresAtMs: NOW - 1 }) }),
+      connection({ credential: active({ expiresAtMs: NOW_MS - 1 }) }),
       connection({ gitProvider: "gitlab", host: "gitlab.com" }),
     );
 
-    expect(findRefreshDueKeys(connections, NOW)).toEqual(["github:github.com"]);
+    expect(findRefreshDueKeys(connections, NOW_MS)).toEqual(["github:github.com"]);
   });
 
   it("removing one leaves the rest", () => {
