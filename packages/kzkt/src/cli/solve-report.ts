@@ -161,8 +161,8 @@ const buildNodeRow = (
   return {
     id: node.id,
     label,
-    // A round that did not settle says only where the load grows, which is what served shows.
-    // Its status, usage, p99 and errors would read as figures, and they are not.
+    // A solve that did not converge says only where the load grows, which is what throughput shows.
+    // Its status, utilisation, p99 and errors would read as figures, and they are not.
     status: isConverged ? state.status : "—",
     utilisation: component?.archetype === "client" || !isConverged ? undefined : state.utilisation,
     // Only a node that turned traffic away says how much it was offered.
@@ -282,7 +282,7 @@ const formatTable = (rows: readonly NodeRow[], paint: Paint): string => {
 
 // ── the report ──
 
-/** The settled outcomes come first: a figure from an arbitrary round is not an answer. */
+/** The findings about a solve that did not converge come first: a figure from an arbitrary iteration is not an answer. */
 const UNSETTLED_FINDINGS = new Set([
   "solve.did-not-converge",
   "solve.oscillates",
@@ -388,7 +388,7 @@ export const formatSolvedDesign = (
           "",
         ]),
     formatFigure("Traffic in", formatTrafficIn(workload)),
-    // Traffic in is an input, so it holds whether or not the solve settled. These do not.
+    // Traffic in is an input, so it holds whether or not the solve converged. These do not.
     formatFigure("Throughput", isConverged ? `${formatRate(system.totalRps)} rps` : "—"),
     formatFigure("p50", isConverged ? formatDuration(system.p50) : "—"),
     formatFigure("p99", isConverged ? formatDuration(system.p99) : "—"),
@@ -400,7 +400,7 @@ export const formatSolvedDesign = (
           formatFigure("Converged", `no (${solution.status} after ${formatIterations(solution)})`),
           "red",
         ),
-    // A busiest node in a round that did not settle is not an answer either.
+    // A busiest node in an iteration of a solve that did not converge is not an answer either.
     ...(isConverged && busiest !== undefined ? [formatFigure("Busiest", busiest)] : []),
     "",
     formatTable(rows, paint),

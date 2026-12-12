@@ -32,10 +32,10 @@ match:
         node:
           status: saturated
 
-# Amplification at an unsettled solve is the last pass, not a fixed point, so
-# this claim would be about a number still in flight. `SolveOutcome` is
-# exhaustive and the other three arms each report themselves, so deferring to
-# all three is exactly "only when settled".
+# Amplification at an unconverged solve is the last iteration, not a fixed
+# point, so this claim would be about a number still in flight. `SolveStatus`
+# is exhaustive and the other three arms each report themselves, so deferring
+# to all three is exactly "only when converged".
 supersededBy:
   - solve.did-not-converge
   - solve.oscillates
