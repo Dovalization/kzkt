@@ -10,6 +10,7 @@ import { createDesignStore } from "@/design/store";
 import { readHeadOid } from "@/workspace/storage/history";
 import { listBranches, readCurrentBranch } from "@/workspace/storage/refs";
 
+import type { DesignStore } from "@/design/store";
 import type * as RemoteModule from "@/workspace/storage/remote";
 import type * as WorkingTreeModule from "@/workspace/storage/working-tree";
 
@@ -414,12 +415,16 @@ describe("reopening a design that has uncommitted work", () => {
     binding.stop();
   });
 
-  it("keeps an edit made before the first read lands, on top of the working tree", async () => {
+  /*
+   * The working tree holds replicas 9 and the title "On disk", uncommitted. A second binding opens
+   * a store seeded from the remote, holds its first read of the file, and makes `edit` in that gap.
+   */
+  const reopenWithAnEditInTheGap = async (edit: (store: DesignStore) => void) => {
     const first = await bound();
     const { store, nodeId, home } = first;
     store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 9 }, "scaled it to 9");
-    await vi.waitFor(() => expect(first.seen.at(-1)?.state).toBe("uncommitted"));
-    first.binding.stop();
+    store.getState().dispatch({ op: "setTitle", title: "On disk" }, "renamed design");
+    await first.binding.drain();
 
     const reopened = createDesignStore(store.getState().base, buildDefaultWorkload(nodeId));
     const release = { open: () => {} };
@@ -432,16 +437,46 @@ describe("reopening a design that has uncommitted work", () => {
 
     const binding = bindRepository(reopened, home, () => {});
     await reached;
-    reopened.getState().dispatch({ op: "setTitle", title: "Payments path" }, "renamed design");
+    edit(reopened);
     held.gate = undefined;
     release.open();
     await binding.ready;
     await binding.drain();
 
-    expect(reopened.getState().design.title).toBe("Payments path");
-    expect(reopened.getState().design.nodes[0]?.replicas).toBe(9);
     const onDisk = await readFile(home.workspaceId, home.repositoryId, home.designPath);
+    return { design: reopened.getState().design, onDisk };
+  };
+
+  it("keeps an edit made before the first read lands, on top of the working tree", async () => {
+    const { design, onDisk } = await reopenWithAnEditInTheGap((store) => {
+      store.getState().dispatch({ op: "setTitle", title: "Payments path" }, "renamed design");
+    });
+
+    expect(design.title).toBe("Payments path");
+    expect(design.nodes[0]?.replicas).toBe(9);
     expect(onDisk).toContain("replicas: 9");
+    expect(onDisk).toContain("Payments path");
+  });
+
+  it("opens the working tree as it is when the edit in the gap was undone", async () => {
+    const { design, onDisk } = await reopenWithAnEditInTheGap((store) => {
+      store.getState().dispatch({ op: "setTitle", title: "Payments path" }, "renamed design");
+      store.getState().undo();
+    });
+
+    expect(design.title).toBe("On disk");
+    expect(design.nodes[0]?.replicas).toBe(9);
+    expect(onDisk).toContain("On disk");
+  });
+
+  it("keeps the edit when it was undone and redone in the gap", async () => {
+    const { design, onDisk } = await reopenWithAnEditInTheGap((store) => {
+      store.getState().dispatch({ op: "setTitle", title: "Payments path" }, "renamed design");
+      store.getState().undo();
+      store.getState().redo();
+    });
+
+    expect(design.title).toBe("Payments path");
     expect(onDisk).toContain("Payments path");
   });
 });

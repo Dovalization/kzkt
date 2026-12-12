@@ -83,6 +83,20 @@ export interface RebaseOutcome {
 }
 
 /**
+ * The entries that still have an effect. An undo or a redo cancels the entry it reverses when that
+ * entry is in the list, and itself with it. An edit then its undo leaves nothing, and an edit, its
+ * undo and the redo leave the redo.
+ */
+export const removeCancelledEntries = (entries: readonly HistoryEntry[]): HistoryEntry[] =>
+  entries.reduce<HistoryEntry[]>(
+    (live, entry) =>
+      live.some((kept) => kept.logPosition === entry.undoesLogPosition)
+        ? live.filter((kept) => kept.logPosition !== entry.undoesLogPosition)
+        : [...live, entry],
+    [],
+  );
+
+/**
  * The patch that adopts a newer server document WITHOUT throwing this client's
  * unsaved work away.
  *

@@ -3,6 +3,7 @@ import { toChangeset } from "kzkt/design/changeset";
 import { diffDesigns } from "kzkt/design/diff";
 
 import { conflictAnswers, readMergeBase } from "@/components/canvas/conflict-resolution";
+import { removeCancelledEntries } from "@/design/reconcile";
 import { pendingHistory } from "@/design/store";
 import { buildDraftCommitMessage } from "@/git-provider/commit-message";
 import { markWritePending } from "@/shared/infra/unload-warning";
@@ -468,7 +469,9 @@ export const bindRepository = (
     // bytes with our reading of them.
     if (adopted) {
       const { history, workload } = store.getState();
-      const editsSinceOpening = history.filter((entry) => entry.logPosition > openedAtPosition);
+      const editsSinceOpening = removeCancelledEntries(
+        history.filter((entry) => entry.logPosition > openedAtPosition),
+      );
       const hasNewWorkload = workload !== openedWith.workload;
       if (editsSinceOpening.length === 0 && !hasNewWorkload) {
         store.getState().load(adopted.design, adopted.workload);
