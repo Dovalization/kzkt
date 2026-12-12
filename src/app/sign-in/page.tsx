@@ -81,7 +81,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
       {devSignInEnabled(env) && <DevSignInForm redirectTo={callbackUrl ?? "/"} />}
 
       <Link href="/" className="text-base text-muted-foreground underline-offset-4 hover:underline">
-        Back to the menu
+        Back to Home
       </Link>
     </main>
   );

@@ -44,7 +44,7 @@ export function AppHeader({ account, children, actions }: AppHeaderProps) {
       <Link
         href={sceneHref.menu()}
         className="shrink-0 font-mono text-2xl font-bold tracking-[-0.1em] text-foreground"
-        aria-label="KZKT home"
+        aria-label="Home"
       >
         KZKT
       </Link>
