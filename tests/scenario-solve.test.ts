@@ -113,8 +113,8 @@ describe("solving the feed scenario", () => {
         ),
       );
 
-    expect(at(4)).toEqual({ p99: "pass", errorRate: "pass" });
-    expect(at(8)).toEqual({ p99: "fail", errorRate: "fail" });
+    expect(at(4)).toEqual({ latencyP99Ms: "pass", errorRate: "pass" });
+    expect(at(8)).toEqual({ latencyP99Ms: "fail", errorRate: "fail" });
   });
 });
 
@@ -206,7 +206,7 @@ describe("the scenario that starts from nothing", () => {
     // provisioned cost unit is whatever the user builds, so a budget against
     // zero passes forever, which is worse than not stating one.
     expect(scenario.objectives.length).toBeGreaterThan(0);
-    expect(scenario.objectives.map((slo) => slo.metric)).not.toContain("costMonthly");
+    expect(scenario.objectives.map((slo) => slo.metric)).not.toContain("costUsdPerMonth");
   });
 });
 
@@ -237,7 +237,11 @@ describe("the ingest scenario's starter", () => {
     // `costMonthly` grades `not-modelled` here — `solveStarter` calls
     // `gradeSlos` with no rate, the same as a scenario log nobody has set a
     // rate on yet. See "grades its cost objective" below for the rated case.
-    expect(statuses(slos)).toEqual({ p99: "pass", errorRate: "pass", costMonthly: "not-modelled" });
+    expect(statuses(slos)).toEqual({
+      latencyP99Ms: "pass",
+      errorRate: "pass",
+      costUsdPerMonth: "not-modelled",
+    });
     expect(result.system.p99).toBeLessThan(140);
   });
 
@@ -260,9 +264,9 @@ describe("the ingest scenario's starter", () => {
     const doubling = solveStarter("ingest.write-path", 2);
 
     expect(statuses(doubling.slos)).toEqual({
-      p99: "pass",
+      latencyP99Ms: "pass",
       errorRate: "fail",
-      costMonthly: "not-modelled",
+      costUsdPerMonth: "not-modelled",
     });
     expect(doubling.result.system.p99).toBeCloseTo(84.4, 1);
     expect(doubling.result.system.errorRate).toBeCloseTo(0.0707, 3);
@@ -302,12 +306,12 @@ describe("the ingest scenario's starter", () => {
       );
 
     expect(statuses(gradeSlos(scenario.objectives, at(2).system, 100))).toEqual({
-      p99: "pass",
+      latencyP99Ms: "pass",
       errorRate: "pass",
-      costMonthly: "pass",
+      costUsdPerMonth: "pass",
     });
     expect(statuses(gradeSlos(scenario.objectives, at(3).system, 100))).toMatchObject({
-      costMonthly: "fail",
+      costUsdPerMonth: "fail",
     });
   });
 
@@ -321,10 +325,10 @@ describe("the ingest scenario's starter", () => {
 
     expect(result.system.costUnits).toBeCloseTo(16.7, 6);
     expect(statuses(gradeSlos(scenario.objectives, result.system, 100))).toMatchObject({
-      costMonthly: "pass",
+      costUsdPerMonth: "pass",
     });
     expect(statuses(gradeSlos(scenario.objectives, result.system, 200))).toMatchObject({
-      costMonthly: "fail",
+      costUsdPerMonth: "fail",
     });
   });
 });
@@ -344,7 +348,7 @@ describe("the checkout scenario's starter", () => {
 
   it("is quiet at four times its load, which is the trap", () => {
     expect(statuses(solveStarter("checkout.fan-out", 4).slos)).toEqual({
-      p99: "pass",
+      latencyP99Ms: "pass",
       errorRate: "pass",
     });
   });
@@ -366,7 +370,7 @@ describe("the checkout scenario's starter", () => {
     const { result, slos } = solveStarter("checkout.fan-out", 6);
     const ledger = result.nodes.ledger;
 
-    expect(statuses(slos)).toEqual({ p99: "fail", errorRate: "fail" });
+    expect(statuses(slos)).toEqual({ latencyP99Ms: "fail", errorRate: "fail" });
     expect(ledger?.throughputRps).toBeLessThan(ledger?.offeredRps ?? 0);
     expect(result.system.errorRate).toBeGreaterThan(0.15);
   });
@@ -374,7 +378,7 @@ describe("the checkout scenario's starter", () => {
   it("comes apart at eight", () => {
     const { result, slos } = solveStarter("checkout.fan-out", 8);
 
-    expect(statuses(slos)).toEqual({ p99: "fail", errorRate: "fail" });
+    expect(statuses(slos)).toEqual({ latencyP99Ms: "fail", errorRate: "fail" });
     // Not a gentle slope — under half the errors would still be a passing
     // design at 4x. This is the cliff a retry storm puts in.
     expect(result.system.errorRate).toBeGreaterThan(0.5);
@@ -415,7 +419,7 @@ describe("the timeline scenario's starter", () => {
 
     expect(toFanout?.fanout).toBe(150);
     expect(toFanout?.mode).toBe("async");
-    expect(statuses(slos)).toEqual({ p99: "pass", errorRate: "pass" });
+    expect(statuses(slos)).toEqual({ latencyP99Ms: "pass", errorRate: "pass" });
     expect(result.nodes.delivery?.status).toBe("healthy");
   });
 
@@ -429,7 +433,7 @@ describe("the timeline scenario's starter", () => {
     const delivery = result.nodes.delivery;
 
     expect(delivery?.throughputRps).toBeLessThan(delivery?.offeredRps ?? 0);
-    expect(statuses(slos)).toEqual({ p99: "pass", errorRate: "pass" });
+    expect(statuses(slos)).toEqual({ latencyP99Ms: "pass", errorRate: "pass" });
     // Eight milliseconds and four hundredths of a percent from rest, which is
     // the whole of what the header has to say about a fleet that is gone.
     expect(result.system.p99).toBeLessThan(120);
@@ -439,7 +443,7 @@ describe("the timeline scenario's starter", () => {
   it("still reports met at 2.75x, which is the trap stated as a number", () => {
     const { result, slos } = solveStarter("timeline.fan-out", 2.75);
 
-    expect(statuses(slos)).toEqual({ p99: "pass", errorRate: "pass" });
+    expect(statuses(slos)).toEqual({ latencyP99Ms: "pass", errorRate: "pass" });
     expect(result.nodes.delivery?.status).toBe("saturated");
   });
 
@@ -448,7 +452,7 @@ describe("the timeline scenario's starter", () => {
     // second problem arriving later. Diagnosing that one never finds this one.
     const { result, slos } = solveStarter("timeline.fan-out", 3);
 
-    expect(statuses(slos)).toEqual({ p99: "fail", errorRate: "fail" });
+    expect(statuses(slos)).toEqual({ latencyP99Ms: "fail", errorRate: "fail" });
     expect(result.nodes.api?.status).not.toBe("healthy");
   });
 });
@@ -480,7 +484,7 @@ describe("the region scenario's starter", () => {
     const rest = solveStarter("region.split", 1);
     const busy = solveStarter("region.split", 2);
 
-    expect(statuses(rest.slos)).toEqual({ p99: "fail", errorRate: "pass" });
+    expect(statuses(rest.slos)).toEqual({ latencyP99Ms: "fail", errorRate: "pass" });
     expect(busy.result.system.p99).toBeCloseTo(rest.result.system.p99, 0);
   });
 
@@ -534,7 +538,7 @@ describe("the region scenario's starter", () => {
     );
 
     expect(statuses(gradeSlos(scenario.objectives, result.system))).toEqual({
-      p99: "pass",
+      latencyP99Ms: "pass",
       errorRate: "pass",
     });
   });

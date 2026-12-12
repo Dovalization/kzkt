@@ -51,22 +51,22 @@ import type { Verdict } from "kzkt/scenario/verdict";
 
 /** One word each. `errors` and `uptime` match what the bar says. */
 const SLO_LABEL: Record<Slo["metric"], string> = {
-  p95: "p95",
-  p99: "p99",
+  latencyP95Ms: "p95",
+  latencyP99Ms: "p99",
   availability: "uptime",
   errorRate: "errors",
-  costMonthly: "cost",
+  costUsdPerMonth: "cost",
 };
 
 const formatSloValue = (metric: Slo["metric"], value: number): string => {
   switch (metric) {
-    case "p95":
-    case "p99":
+    case "latencyP95Ms":
+    case "latencyP99Ms":
       return formatLatency(value);
     case "availability":
     case "errorRate":
       return `${value < 10 ? value.toFixed(1) : Math.round(value).toString()}%`;
-    case "costMonthly":
+    case "costUsdPerMonth":
       return `$${Math.round(value).toString()}`;
   }
 };
@@ -101,7 +101,7 @@ export function ScenarioLog() {
   const met = readings.filter((reading) => reading.status === "pass").length;
   const gradable = readings.filter((reading) => reading.status !== "not-modelled").length;
   const isEveryObjectiveMet = met === gradable;
-  const hasCostObjective = scenario.objectives.some((slo) => slo.metric === "costMonthly");
+  const hasCostObjective = scenario.objectives.some((slo) => slo.metric === "costUsdPerMonth");
 
   return (
     <aside className="absolute top-3 left-3 z-10 max-w-72 overflow-hidden rounded-lg bg-card/80 ring-1 ring-foreground/10 backdrop-blur-sm">
@@ -174,7 +174,7 @@ export function ScenarioLog() {
                   Objectives
                 </span>
 
-                {/* Only where a `costMonthly` objective actually needs it — the
+                {/* Only where a `costUsdPerMonth` objective actually needs it — the
                     one assumption the model refuses to make silently. Blank
                     is what makes the row below read `not modelled` rather than
                     a rate nobody chose. */}

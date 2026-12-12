@@ -154,7 +154,7 @@ workload:
 # clock. Each of the four holds to 4x, the two that fail included: each takes
 # work off the API's threads, and that is the second finding, not the first.
 objectives:
-  - metric: p99
+  - metric: latencyP99Ms
     comparison: "<="
     threshold: 120
     unit: ms

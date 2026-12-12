@@ -154,7 +154,7 @@ workload:
 # busiest shard, not by the total, so the aggregate never looks as bad as the
 # experience.
 objectives:
-  - metric: p99
+  - metric: latencyP99Ms
     comparison: "<="
     threshold: 200
     unit: ms

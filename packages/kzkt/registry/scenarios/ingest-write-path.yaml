@@ -184,7 +184,7 @@ workload:
 #     fleet has grown at all. The ceiling on the bill is what makes "enough"
 #     different from "more".
 objectives:
-  - metric: p99
+  - metric: latencyP99Ms
     comparison: "<="
     threshold: 140
     unit: ms
@@ -192,7 +192,7 @@ objectives:
     comparison: "<="
     threshold: 0.5
     unit: percent
-  - metric: costMonthly
+  - metric: costUsdPerMonth
     comparison: "<="
     threshold: 2000
     unit: usd-per-month

@@ -34,7 +34,7 @@ workload:
       traffic: { share: 1 }
 
 objectives:
-  - metric: p99
+  - metric: latencyP99Ms
     comparison: "<="
     threshold: 100
     unit: ms

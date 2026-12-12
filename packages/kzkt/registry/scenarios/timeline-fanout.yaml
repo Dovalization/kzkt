@@ -162,7 +162,7 @@ workload:
 # 3x is the API tier, which is a different problem arriving later — a user who
 # only ever looks at the header will diagnose that one and never see this one.
 objectives:
-  - metric: p99
+  - metric: latencyP99Ms
     comparison: "<="
     threshold: 200
     unit: ms

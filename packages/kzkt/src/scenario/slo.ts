@@ -11,7 +11,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  */
 
 /**
- * `not-modelled` is `costMonthly` until a rate is supplied — `gradeSlo`'s
+ * `not-modelled` is `costUsdPerMonth` until a rate is supplied — `gradeSlo`'s
  * caller has not asked the one question (`usdPerCostUnit`) that would answer it.
  */
 export type SloReading =
@@ -35,15 +35,15 @@ const getMetricValue = (
   usdPerCostUnit: number | undefined,
 ): number | undefined => {
   switch (slo.metric) {
-    case "p95":
+    case "latencyP95Ms":
       return system.p95;
-    case "p99":
+    case "latencyP99Ms":
       return system.p99;
     case "errorRate":
       return system.errorRate * 100;
     case "availability":
       return system.availability * 100;
-    case "costMonthly":
+    case "costUsdPerMonth":
       return usdPerCostUnit === undefined ? undefined : system.costUnits * usdPerCostUnit;
   }
 };

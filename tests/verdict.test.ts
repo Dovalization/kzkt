@@ -91,7 +91,12 @@ describe("a metric solve() does not report", () => {
   const costOnly = {
     ...SCENARIO,
     objectives: [
-      { metric: "costMonthly", comparison: "<=", threshold: 100, unit: "usd-per-month" } as const,
+      {
+        metric: "costUsdPerMonth",
+        comparison: "<=",
+        threshold: 100,
+        unit: "usd-per-month",
+      } as const,
     ],
   };
 

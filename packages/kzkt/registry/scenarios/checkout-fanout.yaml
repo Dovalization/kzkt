@@ -198,7 +198,7 @@ workload:
 # draining at a write's pace, which is why the p99 sits near 900ms rather than
 # the 480ms it read when a write cost a read.
 objectives:
-  - metric: p99
+  - metric: latencyP99Ms
     comparison: "<="
     threshold: 300
     unit: ms

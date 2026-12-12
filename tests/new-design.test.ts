@@ -33,7 +33,7 @@ const SCENARIO: Scenario = {
       },
     ],
   },
-  objectives: [{ metric: "p99", comparison: "<=", threshold: 200, unit: "ms" }],
+  objectives: [{ metric: "latencyP99Ms", comparison: "<=", threshold: 200, unit: "ms" }],
 };
 
 describe("buildSeedDesign", () => {
