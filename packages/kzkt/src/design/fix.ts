@@ -130,9 +130,9 @@ const getPredicateThreshold = (value: unknown, field: string): number => {
 };
 
 /** `resolved`, with the candidate's shard count in place of the declared one. */
-const withShards = (resolved: ResolvedCapacity, shardCount: number): ResolvedCapacity => ({
+const withShards = (resolved: ResolvedCapacity, shards: number): ResolvedCapacity => ({
   ...resolved,
-  sharding: { ...resolved.sharding, shards: shardCount },
+  sharding: { ...resolved.sharding, shards: shards },
 });
 
 /**
@@ -151,11 +151,8 @@ const withShards = (resolved: ResolvedCapacity, shardCount: number): ResolvedCap
  * agree. Calling `toCapacity` is the durable answer — there is one formula now,
  * and no way for the second to drift.
  */
-const getEffectiveRps = (
-  resolved: ResolvedCapacity,
-  replicas: number,
-  shardCount: number,
-): number => toCapacity(replicas, withShards(resolved, shardCount)).effectiveRps;
+const getEffectiveRps = (resolved: ResolvedCapacity, replicas: number, shards: number): number =>
+  toCapacity(replicas, withShards(resolved, shards)).effectiveRps;
 
 /**
  * What share of a node's offered load is writes, from the solved state.
@@ -190,7 +187,7 @@ const writeShareOf = (context: FixContext, nodeId: string): number => {
 const getFleetChargedRps = (
   load: { offeredRps: number; writeShare: number },
   resolved: ResolvedCapacity,
-  fleet: { replicas: number; shardCount: number },
+  fleet: { replicas: number; shards: number },
 ): number =>
   getChargedRps(
     load.offeredRps,
@@ -198,7 +195,7 @@ const getFleetChargedRps = (
     writeChargeMultiplier(
       "datastore",
       fleet.replicas,
-      toCapacity(fleet.replicas, withShards(resolved, fleet.shardCount)),
+      toCapacity(fleet.replicas, withShards(resolved, fleet.shards)),
       resolved,
     ),
   );
@@ -211,9 +208,9 @@ const getFleetChargedRps = (
 const getDrainPlateauMs = (
   load: { offeredRps: number; writeShare: number },
   resolved: ResolvedCapacity,
-  fleet: { replicas: number; shardCount: number },
+  fleet: { replicas: number; shards: number },
 ): number => {
-  const capacity = toCapacity(fleet.replicas, withShards(resolved, fleet.shardCount));
+  const capacity = toCapacity(fleet.replicas, withShards(resolved, fleet.shards));
   const queuedRatio = getQueuedServiceRatio({
     offeredRps: load.offeredRps,
     writeRps: load.offeredRps * load.writeShare,
@@ -294,35 +291,31 @@ interface CapacityFix {
 const findClearingCapacity = (
   rule: Rule,
   subjectId: string,
-  shardCount: number,
+  shards: number,
   shardParamKey: string | undefined,
-  clearsAt: (replicas: number, atShardCount: number) => boolean,
+  clearsAt: (replicas: number, atShards: number) => boolean,
 ): CapacityFix => {
   const buildOutOfReachError = (): Error =>
     new FixUnreachable(
       `resolveFix: "${rule.id}" has no capacity fix within reach for "${subjectId}" — the offered load exceeds what any amount of capacity here can serve`,
     );
 
-  if (shardCount <= 1) {
+  if (shards <= 1) {
     const unbounded = findSmallestClearing(
       1,
-      (n) => clearsAt(n, shardCount),
+      (n) => clearsAt(n, shards),
       CAPACITY_SEARCH_GIVE_UP_AT,
     );
     if (unbounded === undefined) throw buildOutOfReachError();
     return { replicas: unbounded };
   }
 
-  const belowLeaderBound = findSmallestClearing(1, (n) => clearsAt(n, shardCount), shardCount);
+  const belowLeaderBound = findSmallestClearing(1, (n) => clearsAt(n, shards), shards);
   if (belowLeaderBound !== undefined) return { replicas: belowLeaderBound };
 
   if (shardParamKey === undefined) throw buildOutOfReachError();
 
-  const joint = findSmallestClearing(
-    shardCount + 1,
-    (n) => clearsAt(n, n),
-    CAPACITY_SEARCH_GIVE_UP_AT,
-  );
+  const joint = findSmallestClearing(shards + 1, (n) => clearsAt(n, n), CAPACITY_SEARCH_GIVE_UP_AT);
   if (joint === undefined) throw buildOutOfReachError();
   return { replicas: joint, shard: { paramKey: shardParamKey, count: joint } };
 };
@@ -416,12 +409,12 @@ const getReplicasForUtilisation = (context: FixContext): CapacityFix => {
   // crossed, which is the shape scope-sharding §8 records
   // between two copies of one formula.
   const writeShare = writeShareOf(context, node.id);
-  const clearsAt = (replicas: number, atShardCount: number): boolean =>
+  const clearsAt = (replicas: number, atShards: number): boolean =>
     getFleetChargedRps({ offeredRps, writeShare }, resolved, {
       replicas,
-      shardCount: atShardCount,
+      shards: atShards,
     }) /
-      getEffectiveRps(resolved, replicas, atShardCount) <
+      getEffectiveRps(resolved, replicas, atShards) <
     threshold;
 
   return findClearingCapacity(
@@ -490,12 +483,12 @@ const getReplicasForTimeoutRate = (context: FixContext): CapacityFix => {
   // SERVED rate sets the operating point, as in the real walk — and the load is
   // charged for its writes there too, so a write-heavy target is replayed at
   // the utilisation the board shows it at rather than at its raw rate.
-  const clearsAt = (replicas: number, atShardCount: number): boolean => {
-    const effectiveRps = getEffectiveRps(resolved, replicas, atShardCount);
+  const clearsAt = (replicas: number, atShards: number): boolean => {
+    const effectiveRps = getEffectiveRps(resolved, replicas, atShards);
     if (effectiveRps <= 0) return false;
     const charged = getFleetChargedRps({ offeredRps, writeShare }, resolved, {
       replicas,
-      shardCount: atShardCount,
+      shards: atShards,
     });
     const admittedRps = Math.min(charged, effectiveRps * resolved.shedAbove);
     const stretchFactor = getNodeStretchFactor(
@@ -505,13 +498,13 @@ const getReplicasForTimeoutRate = (context: FixContext): CapacityFix => {
     );
     const drainMs = getDrainPlateauMs({ offeredRps, writeShare }, resolved, {
       replicas,
-      shardCount: atShardCount,
+      shards: atShards,
     });
     const isQueueFull = charged >= effectiveRps;
     const poolWait = isQueueFull
       ? getPoolWaitMeanMs(
           resolved.concurrency * replicas,
-          toCapacity(replicas, withShards(resolved, atShardCount)).nominalRps,
+          toCapacity(replicas, withShards(resolved, atShards)).nominalRps,
           ownHoldMs,
         )
       : 0;
@@ -563,14 +556,14 @@ const findCapacityBySearch = (context: FixContext): CapacityFix => {
   const resolved = resolveCapacity(toNode, component);
   const shardParamKey = findParamKeyFor(component, "shards");
 
-  const clearsAt = (replicas: number, atShardCount: number): boolean => {
+  const clearsAt = (replicas: number, atShards: number): boolean => {
     const commands: Command[] = [{ op: "setReplicas", nodeId: toNode.id, replicas }];
-    if (shardParamKey !== undefined && atShardCount !== resolved.sharding.shards) {
+    if (shardParamKey !== undefined && atShards !== resolved.sharding.shards) {
       commands.push({
         op: "setParam",
         nodeId: toNode.id,
         key: shardParamKey,
-        value: atShardCount,
+        value: atShards,
       });
     }
     const { design: candidateDesign } = applyCommands(design, commands);

@@ -455,8 +455,8 @@ export function toCapacity(replicas: number, resolved: ResolvedCapacity): Capaci
 
   // Already defaulted and clamped by `withSolverDefaults`, so the arithmetic
   // below can just be arithmetic.
-  const { shards: shardCount, keySkew } = resolved.sharding;
-  const evenShare = 1 / shardCount;
+  const { shards, keySkew } = resolved.sharding;
+  const evenShare = 1 / shards;
   const hottestShardShare = evenShare + keySkew * (1 - evenShare);
 
   /**
@@ -467,7 +467,7 @@ export function toCapacity(replicas: number, resolved: ResolvedCapacity): Capaci
    * puts two partitions on each, so each partition has exactly one copy and a
    * fractional answer would be a machine that does not exist.
    */
-  const replicationFactor = Math.max(1, replicas / shardCount);
+  const replicationFactor = Math.max(1, replicas / shards);
 
   // The hot partition can use every machine that holds a copy of it, and
   // `nominalRps` is the other bound — a store cannot beat its own fleet.
@@ -475,7 +475,7 @@ export function toCapacity(replicas: number, resolved: ResolvedCapacity): Capaci
 
   return {
     nominalRps,
-    shards: shardCount,
+    shards,
     hottestShardShare,
     effectiveRps: Math.min(nominalRps, oneShardCeiling / hottestShardShare),
     costUnits: resolved.costUnits * replicas,

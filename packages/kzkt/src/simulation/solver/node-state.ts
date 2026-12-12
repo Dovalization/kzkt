@@ -62,7 +62,7 @@ function deriveUtilisation(
   const skewTerm = isSkewed ? " ÷ (shards × hottestShardShare)" : "";
 
   return {
-    equation: `utilisation = ${offeredTerm} / (replicas × rpsPerReplica${skewTerm})`,
+    equation: `utilisation = ${offeredTerm} / (replicas × replicaCapacityRps${skewTerm})`,
     terms: [
       ...(isReplicationBound
         ? [
@@ -78,7 +78,7 @@ function deriveUtilisation(
       // policy grew it. Showing the declared count would print working that
       // does not reach the answer above it.
       { label: "replicas", value: replicas, unit: "count" },
-      { label: "rpsPerReplica", value: resolved.replicaCapacityRps, unit: "rps" },
+      { label: "replicaCapacityRps", value: resolved.replicaCapacityRps, unit: "rps" },
       ...(isSkewed ? [{ label: "shards", value: capacity.shards, unit: "count" as const }] : []),
       ...(isSkewed
         ? [

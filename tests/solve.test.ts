@@ -863,7 +863,7 @@ describe("reads and partitions", () => {
     const bound = solve(at(8, chain({ api: 20, db: 10 })), components);
 
     expect(bound.nodes.db?.trace?.equation).toBe(
-      "utilisation = offered / (replicas × rpsPerReplica)",
+      "utilisation = offered / (replicas × replicaCapacityRps)",
     );
   });
 });
@@ -1278,7 +1278,7 @@ describe("derivations", () => {
     if (!trace) throw new Error("every node should carry a derivation");
 
     expect(trace.equation).toContain("utilisation");
-    expect(trace.terms.map((term) => term.label)).toContain("rpsPerReplica");
+    expect(trace.terms.map((term) => term.label)).toContain("replicaCapacityRps");
     expect(trace.result).toBeCloseTo(result.nodes.db?.utilisation ?? 0, 6);
   });
 
@@ -2512,7 +2512,7 @@ describe("writes do not scale with read replicas", () => {
     ).nodes["db"]?.trace;
 
     expect(trace?.equation).toBe(
-      "utilisation = (reads + writes × writeCost) / (replicas × rpsPerReplica)",
+      "utilisation = (reads + writes × writeCost) / (replicas × replicaCapacityRps)",
     );
     // The trace has to arrive at the figure printed beside it. A derivation
     // that explains a different number than the one shown is worse than none.
@@ -2540,7 +2540,7 @@ describe("writes do not scale with read replicas", () => {
       components,
     ).nodes["db"]?.trace;
 
-    expect(trace?.equation).toBe("utilisation = offered / (replicas × rpsPerReplica)");
+    expect(trace?.equation).toBe("utilisation = offered / (replicas × replicaCapacityRps)");
   });
 });
 
