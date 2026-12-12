@@ -164,12 +164,12 @@ const refineBreakingPoints = (calmAt: (trafficFactor: number) => SolveResult): B
  * worker replies with this rather than the whole `SolveResult`, which is twenty times larger.
  */
 export interface RungSummary {
-  outcome: SolveStatus;
+  status: SolveStatus;
   nodes: Record<string, { status: NodeStatus; utilisation: number; offeredRps: number }>;
 }
 
 export const summariseRung = (solution: SolveResult): RungSummary => ({
-  outcome: solution.outcome,
+  status: solution.status,
   nodes: Object.fromEntries(
     Object.entries(solution.nodes).map(([nodeId, state]) => [
       nodeId,

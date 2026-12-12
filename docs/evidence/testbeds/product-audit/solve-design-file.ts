@@ -31,7 +31,7 @@ const solution = solve(
 const milliseconds = (value: number): string => `${value.toFixed(1)} ms`;
 const percent = (fraction: number): string => `${(fraction * 100).toFixed(1)}%`;
 
-console.log(`${design.title} at ${trafficFactor.toString()}×, ${solution.outcome}`);
+console.log(`${design.title} at ${trafficFactor.toString()}×, ${solution.status}`);
 console.log(
   `headline: p50 ${milliseconds(solution.system.p50)}, p95 ${milliseconds(solution.system.p95)}, p99 ${milliseconds(solution.system.p99)}, errors ${percent(solution.system.errorRate)}, cost ${solution.system.costUnits.toFixed(2)} units`,
 );

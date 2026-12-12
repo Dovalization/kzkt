@@ -192,7 +192,7 @@ export function solve(
   );
 
   return {
-    outcome: flow.outcome,
+    status: flow.outcome,
     iterations: flow.iterations,
     ...(flow.divergence ? { divergence: flow.divergence } : {}),
     nodes,

@@ -1204,7 +1204,7 @@ describe("a fleet that answers the traffic", () => {
       components,
     );
 
-    expect(result.outcome).toBe("converged");
+    expect(result.status).toBe("converged");
     expect(result.nodes.db?.replicas).toBe(2);
     expect(result.nodes.db?.status).toBe("healthy");
   });
@@ -1241,7 +1241,7 @@ describe("a fleet that answers the traffic", () => {
      */
     const result = solveCheckout({ nodeId: "ledger", replicas: 4, trafficFactor: 15 });
 
-    expect(result.outcome).toBe("converged");
+    expect(result.status).toBe("converged");
     expect(result.nodes.orders?.replicas).toBe(9);
     expect(result.nodes.mailer?.replicas).toBe(6);
   });
@@ -1255,7 +1255,7 @@ describe("a fleet that answers the traffic", () => {
      */
     const result = solveCheckout({ nodeId: "edge", replicas: 4, trafficFactor: 22 });
 
-    expect(result.outcome).toBe("converged");
+    expect(result.status).toBe("converged");
     expect(result.iterations).toBeGreaterThan(2 * 64);
     expect(result.iterations).toBeLessThanOrEqual(3 * 64);
     expect(result.nodes.orders?.throughputRps).toBeCloseTo(7050, -1);
@@ -1264,7 +1264,7 @@ describe("a fleet that answers the traffic", () => {
   it("takes a last pass where no fleet moved and a full shared node leaves no steady state", () => {
     const result = solveCheckout({ nodeId: "orders", replicas: 8, trafficFactor: 4.75 });
 
-    expect(result.outcome).toBe("converged");
+    expect(result.status).toBe("converged");
     expect(result.iterations).toBeGreaterThan(64);
     expect(result.iterations).toBeLessThanOrEqual(2 * 64);
   });
@@ -1294,8 +1294,8 @@ describe("a fleet that answers the traffic", () => {
     const scaled = withOrders((node) => ({ ...node, replicas: 16 }));
     const fixed = withOrders(({ autoscale: _autoscale, ...node }) => ({ ...node, replicas: 16 }));
 
-    expect(scaled.outcome).toBe("converged");
-    expect(fixed.outcome).toBe("converged");
+    expect(scaled.status).toBe("converged");
+    expect(fixed.status).toBe("converged");
     expect(scaled.nodes.orders?.replicas).toBe(16);
     expect(scaled.nodes.orders?.throughputRps).toBe(fixed.nodes.orders?.throughputRps);
     expect(scaled.nodes.orders?.throughputRps).toBeLessThan(scaled.nodes.orders?.offeredRps ?? 0);
@@ -1505,7 +1505,7 @@ describe("a cycle", () => {
     const result = solve(at(1, uncapped), components);
 
     expect(isConverged(result)).toBe(false);
-    expect(result.outcome).toBe("diverging");
+    expect(result.status).toBe("diverging");
     expect(result.findings.map((finding) => finding.ruleId)).toContain("solve.did-not-converge");
     // The divergence-reducer fix: neither node in this loop declares a
     // capacity, so the old reducer named nothing (`subjects: []`). It now
@@ -1831,7 +1831,7 @@ describe("retries and timeouts", () => {
       components,
     );
 
-    expect(result.outcome).toBe("converged");
+    expect(result.status).toBe("converged");
     expect(result.nodes.db?.status).toBe("saturated");
     expect(result.edges["api-db"]?.amplification ?? 0).toBeGreaterThan(1.5);
   });

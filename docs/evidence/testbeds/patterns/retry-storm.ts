@@ -73,7 +73,7 @@ for (const retryBudget of [undefined, 0.1]) {
           (db?.offeredRps ?? 0).toFixed(0).padStart(10),
           `${((db?.utilisation ?? 0) * 100).toFixed(0)}%`.padStart(8),
           `${((app?.errorRate ?? 0) * 100).toFixed(1)}%`.padStart(11),
-          String(result.outcome ?? "").padStart(8),
+          String(result.status ?? "").padStart(8),
         ].join(" "),
       );
     }

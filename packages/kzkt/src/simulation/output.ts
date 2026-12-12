@@ -85,13 +85,13 @@ export type Divergence =
  * places to read one fact is one place for them to disagree, and this one was on
  * the package's published surface where the disagreement would have shipped.
  */
-export const isConverged = (result: { outcome: SolveStatus }): boolean =>
-  result.outcome === "converged";
+export const isConverged = (result: { status: SolveStatus }): boolean =>
+  result.status === "converged";
 
 export interface SolveResult {
-  outcome: SolveStatus;
+  status: SolveStatus;
   iterations: number;
-  /** Absent when `outcome` is `"converged"`, or when no node carries any load. */
+  /** Absent when `status` is `"converged"`, or when no node carries any load. */
   divergence?: Divergence;
   nodes: Record<string, NodeState>;
   edges: Record<string, EdgeState>;

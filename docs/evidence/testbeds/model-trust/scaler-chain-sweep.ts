@@ -80,7 +80,7 @@ const solveEachLevel = (): Solve[] => {
       return {
         timeoutMs,
         trafficFactor,
-        outcome: result.outcome,
+        outcome: result.status,
         rounds: result.iterations,
         nodes: Object.fromEntries(
           Object.entries(result.nodes).map(([nodeId, node]): [string, Figures] => [

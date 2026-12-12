@@ -55,10 +55,10 @@ const report = (name: string, design: Design): void => {
       { components },
     );
     const orders = result.nodes.orders;
-    return result.outcome === "converged"
+    return result.status === "converged"
       ? []
       : [
-          `${String(trafficFactor)}× ${result.outcome}, ${String(result.iterations)} rounds, orders ${orders?.status ?? "?"} on ${String(orders?.replicas)}`,
+          `${String(trafficFactor)}× ${result.status}, ${String(result.iterations)} rounds, orders ${orders?.status ?? "?"} on ${String(orders?.replicas)}`,
         ];
   });
   console.log(`${name}: ${String(unsettled.length)} of ${String(TRAFFIC_LEVELS.length)} levels`);

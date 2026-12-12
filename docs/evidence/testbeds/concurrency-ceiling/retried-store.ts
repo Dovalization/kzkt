@@ -138,7 +138,7 @@ if (mode === "board") {
     const { api, db } = result.nodes;
     if (!api || !db) throw new Error("the board has no answer");
     console.log(
-      `${String(rps).padStart(5)} rps ${result.outcome.padEnd(11)} ${String(result.iterations).padStart(3)} rounds | api ${api.status.padEnd(9)} serves ${api.throughputRps.toFixed(0).padStart(5)} errors ${(api.errorRate * 100).toFixed(1).padStart(5)}% p50 ${api.latencyP50Ms.toFixed(0).padStart(4)} | db ${db.status.padEnd(9)} offered ${db.offeredRps.toFixed(0).padStart(5)} serves ${db.throughputRps.toFixed(0).padStart(5)} p50 ${db.latencyP50Ms.toFixed(1).padStart(6)}`,
+      `${String(rps).padStart(5)} rps ${result.status.padEnd(11)} ${String(result.iterations).padStart(3)} rounds | api ${api.status.padEnd(9)} serves ${api.throughputRps.toFixed(0).padStart(5)} errors ${(api.errorRate * 100).toFixed(1).padStart(5)}% p50 ${api.latencyP50Ms.toFixed(0).padStart(4)} | db ${db.status.padEnd(9)} offered ${db.offeredRps.toFixed(0).padStart(5)} serves ${db.throughputRps.toFixed(0).padStart(5)} p50 ${db.latencyP50Ms.toFixed(1).padStart(6)}`,
     );
   });
 } else {

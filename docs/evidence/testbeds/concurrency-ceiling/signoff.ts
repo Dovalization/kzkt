@@ -118,7 +118,7 @@ const dump = (file: string): void => {
       return {
         design: name,
         rung,
-        outcome: result.outcome,
+        outcome: result.status,
         iterations: result.iterations,
         milliseconds,
         nodes,

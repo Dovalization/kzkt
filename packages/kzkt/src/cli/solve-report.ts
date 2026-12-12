@@ -191,7 +191,7 @@ export const buildNodeRows = (
       node,
       solved.solution.nodes[node.id],
       components.get(node.componentId),
-      solved.solution.outcome === "converged",
+      solved.solution.status === "converged",
     ),
   );
 
@@ -361,7 +361,7 @@ export const formatSolvedDesign = (
   paint: Paint = plain,
 ): string => {
   const { design, workload, solution } = solved;
-  const isConverged = solution.outcome === "converged";
+  const isConverged = solution.status === "converged";
   const solverFindings = solution.findings.filter((finding) => finding.ruleId.startsWith("solve."));
   const unsettled = solverFindings.filter((finding) => UNSETTLED_FINDINGS.has(finding.ruleId));
   const others = solverFindings.filter((finding) => !UNSETTLED_FINDINGS.has(finding.ruleId));
@@ -379,7 +379,7 @@ export const formatSolvedDesign = (
       : [
           paint(
             wrap(
-              `NOT SETTLED (${solution.outcome} after ${formatIterations(solution)}). The figures below are from the last iteration and are not an answer.`,
+              `NOT SETTLED (${solution.status} after ${formatIterations(solution)}). The figures below are from the last iteration and are not an answer.`,
               "",
             ),
             "red",
@@ -397,7 +397,7 @@ export const formatSolvedDesign = (
     isConverged
       ? formatFigure("Settled", `after ${formatIterations(solution)}`)
       : paint(
-          formatFigure("Settled", `no (${solution.outcome} after ${formatIterations(solution)})`),
+          formatFigure("Settled", `no (${solution.status} after ${formatIterations(solution)})`),
           "red",
         ),
     // A busiest node in a round that did not settle is not an answer either.

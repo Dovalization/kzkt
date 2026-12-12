@@ -64,10 +64,10 @@ const noted = factors.flatMap((trafficFactor) => {
     { components },
   );
   const dbReplicas = result.nodes.db?.replicas ?? Number.NaN;
-  return result.outcome === "converged" && result.iterations <= MAX_ROUNDS
+  return result.status === "converged" && result.iterations <= MAX_ROUNDS
     ? []
     : [
-        `   ${trafficFactor.toFixed(3)}  ${result.outcome}  ${String(result.iterations)} rounds  db on ${String(dbReplicas)} replicas`,
+        `   ${trafficFactor.toFixed(3)}  ${result.status}  ${String(result.iterations)} rounds  db on ${String(dbReplicas)} replicas`,
       ];
 });
 console.log(noted.length > 0 ? noted.join("\n") : "   Each solve settles in the first pass.");

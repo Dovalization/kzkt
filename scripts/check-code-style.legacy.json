@@ -59,7 +59,6 @@
     },
     "packages/kzkt/src/simulation/output.ts": {
       "bySegment": 3,
-      "outcome": 2,
       "segmentId": 1
     },
     "packages/kzkt/src/simulation/rules/context.ts": {
@@ -223,9 +222,6 @@
       "RoundWalk": 1,
       "segment": 1,
       "segmentId": 4
-    },
-    "packages/kzkt/src/simulation/traffic-sweep.ts": {
-      "outcome": 1
     },
     "packages/kzkt/src/simulation/workload.ts": {
       "readWriteSegmentsFrom": 1,
