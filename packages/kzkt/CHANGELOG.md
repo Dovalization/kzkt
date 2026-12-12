@@ -87,11 +87,11 @@ A program that imports `kzkt/scenario/*` reads these names. No grade changes.
 
 ### Renamed in the design modules
 
-A program that imports `kzkt/design/*` reads these names. No figure moves, and a design file does
-not change.
+A program that imports `kzkt/design/*` or `kzkt/simulation/observed` reads these names. No figure
+moves, and a design file does not change.
 
-- **A starter design is built.** `createStarterDesign` is `buildStarterDesign`. In
-  `kzkt/scenario/scenario`, `buildScenarioSeedDesign` is `buildScenarioStarterDesign`.
+- **A starter design is built.** `createStarterDesign` is `buildStarterDesign`, and
+  `buildScenarioSeedDesign` is `buildScenarioStarterDesign`.
 - **The two sides of a diff are `before` and `after`.** An entry of `diffDesigns` had `from` and
   `to`, and a matched pair had `previous` and `current`.
 - **`NodeName` is `NodeLabelLookup`.** The argument of `toChangeset` that names a node is
