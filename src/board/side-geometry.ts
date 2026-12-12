@@ -4,7 +4,7 @@ import { GRID_STEP } from "@/board/grid";
 import { getCardBounds } from "@/board/node-geometry";
 
 import type { Point } from "@/board/projection";
-import type { EdgeSide as Side } from "kzkt/design/design";
+import type { EdgeSide } from "kzkt/design/design";
 
 /**
  * Where things sit ALONG one side of a card.
@@ -306,7 +306,7 @@ export const buildOffsetsAlong = (span: { low: number; high: number }, count: nu
  * horizontal sides, bottom to top on the vertical ones — so a slot is a
  * fraction rather than an index and a side never runs out.
  */
-export const getPointOnSide = (position: Point, side: Side, along: number): Point => {
+export const getPointOnSide = (position: Point, side: EdgeSide, along: number): Point => {
   /*
    * The CARD, not the wider box the hit test uses.
    *
@@ -353,7 +353,7 @@ export const getPointOnSide = (position: Point, side: Side, along: number): Poin
  * agreement was a comment saying they call the same function, and one of them changing
  * is exactly how that stops being true.
  */
-export const getPointAtOffset = (position: Point, side: Side, offset: number): Point => {
+export const getPointAtOffset = (position: Point, side: EdgeSide, offset: number): Point => {
   const box = getCardBounds(position);
   const isLeftOrRight = side === "left" || side === "right";
 
