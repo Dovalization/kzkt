@@ -1023,7 +1023,7 @@ built there against the case that requires it.
 
 ---
 
-## 12. Decisions this document makes, flagged for the Phase 19 gate
+## 12. Decisions this document makes
 
 Everything above except these follows from `docs/roadmaps/19-the-file-format.md`. These are calls the spec
 had to make to be implementable, and are the ones to argue with:
