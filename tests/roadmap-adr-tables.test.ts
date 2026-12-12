@@ -9,6 +9,7 @@ interface DecisionRecord {
   readonly number: string;
   readonly status: string;
   readonly supersededBy: string | undefined;
+  readonly supersedes: string[];
 }
 
 interface ReversedRow {
@@ -40,6 +41,7 @@ function readDecisionRecords(): DecisionRecord[] {
         number: file.slice(0, 3),
         status: /^status: (\w+)$/m.exec(text)?.[1] ?? "",
         supersededBy: /^superseded_by: "ADR-(\d{3})"$/m.exec(text)?.[1],
+        supersedes: /^supersedes: "([^"]*)"$/m.exec(text)?.[1]?.match(/\d{3}/g) ?? [],
       };
     });
 }
@@ -98,6 +100,23 @@ describe("the ADR tables of ROADMAP.md against the decision records", () => {
     const listed = reversedRows.map((row) => `${row.reversed} by ${row.supersededBy}`);
 
     expect([...listed].sort()).toEqual([...superseded].sort());
+  });
+
+  it("says the same thing on both records of a replacement", () => {
+    const missingOnReplacement = records
+      .filter((record) => record.supersededBy !== undefined)
+      .filter(
+        (record) =>
+          !recordByNumber.get(record.supersededBy ?? "")?.supersedes.includes(record.number),
+      )
+      .map((record) => `${record.number} names ${record.supersededBy}, which does not name it`);
+    const missingOnOriginal = records.flatMap((record) =>
+      record.supersedes
+        .filter((original) => recordByNumber.get(original)?.supersededBy !== record.number)
+        .map((original) => `${record.number} supersedes ${original}, which does not name it`),
+    );
+
+    expect([...missingOnReplacement, ...missingOnOriginal]).toEqual([]);
   });
 
   it("says in the sentence above the reversed table how many rows it has", () => {
