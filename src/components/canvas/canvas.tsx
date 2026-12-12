@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 import { Sidebar, SidebarContent, SidebarProvider } from "@/components/ui/sidebar";
 
 import { setOpensInspectorOnSelect, useOpensInspectorOnSelect } from "./board-preferences";
-import { BottomPanel, BottomPanelProvider } from "./bottom-panel";
+import { BottomPanel, BottomPanelProvider, useBottomPanel } from "./bottom-panel";
 import { CanvasHeader } from "./canvas-header";
 import { CanvasProviders } from "./canvas-providers";
 import { Inspector } from "./inspector";
@@ -91,44 +91,7 @@ export function Canvas({ account, actions, scene, provenance, readOnly = false }
             <TrafficBar />
             <Board />
 
-            {/*
-            A child of the grid, and placed into the board's own cell by
-            `globals.css` — which is what makes it overlay the canvas without
-            reaching the traffic bar above it or the bottom panel below.
-
-            `floating` for the same reason: a panel that hovers over the board
-            reads as being *about* what is under it, where one flush to three
-            edges reads as a wall the board stops at. It is also what supplies
-            the inset and the rounded corners — the variant's own `p-2` around
-            a `rounded-lg` inner card.
-
-            `offcanvas` rather than `icon`: an inspector has no meaningful
-            icon-only state — it is a stack of fields about a selection, not a
-            nav menu whose entries survive as glyphs.
-
-            `absolute h-full` replaces the `fixed … h-svh` the component ships
-            with, so it fills that cell rather than the viewport. No `!`
-            needed: both are single-value Tailwind groups, so the merge drops
-            the defaults outright instead of leaving two rules to fight.
-          */}
-            <Sidebar
-              side="right"
-              variant="floating"
-              collapsible="offcanvas"
-              className="absolute h-full"
-            >
-              {/* Outside the scrolling region below, so it stays put rather
-                than scrolling away with the fields. */}
-              <InspectorToggle />
-
-              {/*
-              One scrolling region: the findings left the sidebar for the
-              traffic bar and then, in Phase 18, for the panel at the bottom.
-              `min-h-0` is still what lets it shrink below its content instead
-              of growing the panel.
-            */}
-              <InspectorScroll />
-            </Sidebar>
+            <InspectorPanel />
 
             <BottomPanel />
             <StatusBar provenance={provenance} />
@@ -226,5 +189,47 @@ function InspectorSidebar({ children }: InspectorSidebarProps) {
     >
       {children}
     </SidebarProvider>
+  );
+}
+
+/**
+ * The inspector, over the board's cell and above the bottom panel.
+ *
+ * A child of the grid, and placed into the board's own cell by `globals.css`, which is what makes
+ * it overlay the canvas without reaching the traffic bar above it. The bottom panel overlays the
+ * foot of the same cell, so the height stops at the top of that panel.
+ *
+ * `floating` for the same reason: a panel that hovers over the board reads as being *about* what
+ * is under it, where one flush to three edges reads as a wall the board stops at. It is also what
+ * supplies the inset and the rounded corners — the variant's own `p-2` around a `rounded-lg` inner
+ * card.
+ *
+ * `offcanvas` rather than `icon`: an inspector has no meaningful icon-only state — it is a stack of
+ * fields about a selection, not a nav menu whose entries survive as glyphs.
+ *
+ * `absolute` replaces the `fixed` the component ships with, so it sits in that cell rather than the
+ * viewport.
+ */
+function InspectorPanel() {
+  const { panelHeight } = useBottomPanel();
+  const size = { height: `calc(100% - ${String(panelHeight)}px)` };
+
+  return (
+    <Sidebar
+      side="right"
+      variant="floating"
+      collapsible="offcanvas"
+      className="absolute"
+      style={size}
+    >
+      {/* Outside the scrolling region below, so it stays put rather than scrolling away with the
+          fields. */}
+      <InspectorToggle />
+
+      {/* One scrolling region: the findings left the sidebar for the traffic bar and then, in
+          Phase 18, for the panel at the bottom. `min-h-0` is still what lets it shrink below its
+          content instead of growing the panel. */}
+      <InspectorScroll />
+    </Sidebar>
   );
 }

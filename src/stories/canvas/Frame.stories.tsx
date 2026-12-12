@@ -1,4 +1,4 @@
-import { expect } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import { Canvas } from "@/components/canvas/canvas";
 
@@ -45,5 +45,20 @@ export const DoesNotScroll: Story = {
 
     expect(grid.scrollLeft).toBe(0);
     expect(grid.scrollTop).toBe(0);
+  },
+};
+
+/** The inspector stops where the bottom panel starts, so the panel is not covered at the right. */
+export const InspectorStopsAboveThePanel: Story = {
+  play: async ({ canvasElement }) => {
+    await waitFor(() => {
+      const inspector = canvasElement.querySelector('[data-slot="sidebar-container"]');
+      const panel = canvasElement.querySelector(".bottom-panel");
+      if (!inspector || !panel) throw new Error("The frame has no inspector or no bottom panel");
+
+      const panelTop = panel.getBoundingClientRect().top;
+      expect(panel.getBoundingClientRect().height).toBeGreaterThan(0);
+      expect(inspector.getBoundingClientRect().bottom).toBeCloseTo(panelTop, 0);
+    });
   },
 };
