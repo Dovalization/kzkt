@@ -164,8 +164,8 @@ export function TrafficBar() {
         <span className="flex items-center gap-1.5">
           <Timer aria-hidden className="size-3.5" />
           {slowestName && (
-            <span className="text-foreground" title="The request class with the slowest p99">
-              {slowestName}
+            <span className="text-muted-foreground" title="The request class with the slowest p99">
+              Slowest: <span className="text-foreground">{slowestName}</span>
             </span>
           )}
           <span title={noTrafficTitle}>

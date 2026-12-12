@@ -62,6 +62,20 @@ describe("the figures of the traffic bar, with no traffic on a server", () => {
   });
 });
 
+describe("the headline latency, with two request classes", () => {
+  it("says the class it names is the slowest one", () => {
+    render(
+      <CanvasProviders scene={buildStarterScene()}>
+        <TrafficBar />
+      </CanvasProviders>,
+    );
+
+    expect(screen.getByTitle("The request class with the slowest p99").textContent).toMatch(
+      /^Slowest: \S/,
+    );
+  });
+});
+
 describe("the errors figure, with traffic on a server", () => {
   it("says on hover that it includes each component's base error rate", () => {
     render(
