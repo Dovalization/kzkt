@@ -46,7 +46,7 @@ match:
 supersededBy:
   - solve.did-not-converge
   - solve.oscillates
-  - solve.still-settling
+  - solve.still-converging
   - solve.sync-cycle-latency-unbounded
 
 # Same value source as retry.without-timeout, for the same reason — the

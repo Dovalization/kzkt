@@ -47,7 +47,7 @@ match:
 supersededBy:
   - solve.did-not-converge
   - solve.oscillates
-  - solve.still-settling
+  - solve.still-converging
   - solve.sync-cycle-latency-unbounded
 
 # Capacity clears `utilisation`, and only past the partition count. A hot

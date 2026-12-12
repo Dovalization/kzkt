@@ -47,5 +47,5 @@ match:
 supersededBy:
   - solve.did-not-converge
   - solve.oscillates
-  - solve.still-settling
+  - solve.still-converging
   - solve.sync-cycle-latency-unbounded

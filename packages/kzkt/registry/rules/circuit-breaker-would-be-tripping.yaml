@@ -43,7 +43,7 @@ match:
 supersededBy:
   - solve.did-not-converge
   - solve.oscillates
-  - solve.still-settling
+  - solve.still-converging
   - solve.sync-cycle-latency-unbounded
 
 # Provably correct only when the dependency's own latency explains the

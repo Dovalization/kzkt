@@ -143,6 +143,9 @@ moves, and a design file does not change.
 - **The rule `scale.autoscaler-at-ceiling` is now `scale.autoscaler-at-max-replicas`.** Every
   report shows the new id, and so does `kzkt explain`. The node clause that the rule reads is
   `atMaxReplicas`, not `atAutoscaleCeiling`. It is a key of the registry, not of a design.
+- **The finding `solve.still-settling` is now `solve.still-converging`, and its title is "Solve still
+  converging".** A finding of the solver is not a rule, so `ignore` cannot name it, as before.
+  A program that reads `--format sarif` reads the new id and title.
 - **Two rule titles changed.** `realtime.held-connection-sync` is "Held connection that the
   caller waits on", not "Held connection on the latency budget". `spof.single-instance-store` is
   "One replica holding state", not "One instance holding state". The titles reach

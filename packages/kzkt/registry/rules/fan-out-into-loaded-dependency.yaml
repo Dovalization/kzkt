@@ -40,7 +40,7 @@ match:
 supersededBy:
   - solve.did-not-converge
   - solve.oscillates
-  - solve.still-settling
+  - solve.still-converging
   - solve.sync-cycle-latency-unbounded
 
 # Clearing value comes from the `gt: 1` above — 1 is pass-through, the

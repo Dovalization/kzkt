@@ -49,7 +49,7 @@ match:
 supersededBy:
   - solve.did-not-converge
   - solve.oscillates
-  - solve.still-settling
+  - solve.still-converging
   - solve.sync-cycle-latency-unbounded
 # No `fix`, deliberately. The repair is consumer capacity and the three
 # capacity value sources cannot prove it here: `replicasForUtilisation` needs a

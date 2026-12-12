@@ -546,15 +546,15 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     subjects: listDivergentSubjects,
   },
   {
-    ruleId: "solve.still-settling",
+    ruleId: "solve.still-converging",
     severity: "warn",
-    title: "Solve still settling",
+    title: "Solve still converging",
     message: (facts) =>
       `The solve reached its iteration limit while still closing in, so these figures are close, not exact.${formatWorstClause(facts)}`,
     explain: [
       "The solve reached its iteration limit while the load was still closing in on an answer. The movement between iterations was small and shrinking.",
-      "The figures are close to settled, not exact. This is about the solve, not a problem in the design.",
-      "Nothing needs to change. A very deep design settles sooner with a shorter chain.",
+      "The figures are close to converged, not exact. This is about the solve, not a problem in the design.",
+      "Nothing needs to change. A very deep design converges sooner with a shorter chain.",
     ].join("\n"),
     // Stands down for `solve.sync-cycle-latency-unbounded`, which reaches the
     // cap the same way and says something sharper about why. Load movement

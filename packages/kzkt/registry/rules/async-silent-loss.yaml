@@ -67,7 +67,7 @@ match:
 supersededBy:
   - solve.did-not-converge
   - solve.oscillates
-  - solve.still-settling
+  - solve.still-converging
   - solve.sync-cycle-latency-unbounded
 
 # No `fix`, for the reason `queue.consumer-cannot-keep-up` states: the repair is

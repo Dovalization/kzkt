@@ -289,7 +289,7 @@ const formatTable = (rows: readonly NodeRow[], paint: Paint): string => {
 const UNSETTLED_FINDINGS = new Set([
   "solve.did-not-converge",
   "solve.oscillates",
-  "solve.still-settling",
+  "solve.still-converging",
 ]);
 
 const formatFindingLines = (findings: readonly Finding[], paint: Paint): string[] =>
