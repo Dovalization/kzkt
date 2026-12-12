@@ -60,11 +60,9 @@
     "packages/kzkt/src/simulation/output.ts": {
       "bySegment": 3,
       "growthPerRound": 1,
-      "inheritedRate": 1,
       "isSettled": 1,
       "latencyBreakdownMs": 1,
       "latencyMs": 1,
-      "nodeRate": 1,
       "outcome": 2,
       "queueDepth": 1,
       "segmentId": 1
@@ -393,9 +391,7 @@
       "breakerRejectedRate": 1,
       "evenlyDistributedUtilisation": 1,
       "growthPerRound": 1,
-      "inheritedRate": 1,
       "limit": 1,
-      "nodeRate": 1,
       "p50": 2,
       "p95": 1,
       "p99": 2,

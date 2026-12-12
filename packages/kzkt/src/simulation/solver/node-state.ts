@@ -294,15 +294,16 @@ const getWeightedBreakdown = (
   settled: SettledNode,
   breakdownBySegment: ReadonlyMap<string, ErrorBreakdown>,
 ): ErrorBreakdown => {
-  if (settled.offeredRps <= 0) return { nodeRate: 0, inheritedRate: 0, breakerRejectedRate: 0 };
+  if (settled.offeredRps <= 0)
+    return { nodeErrorRate: 0, inheritedErrorRate: 0, breakerRejectedRate: 0 };
 
   const weighted = [...settled.offeredBySegment].reduce(
     (sum, [segmentId, rate]) => {
       const breakdown = breakdownBySegment.get(segmentId);
       return breakdown
         ? {
-            nodeRate: sum.nodeRate + breakdown.nodeRate * rate,
-            inheritedRate: sum.inheritedRate + breakdown.inheritedRate * rate,
+            nodeRate: sum.nodeRate + breakdown.nodeErrorRate * rate,
+            inheritedRate: sum.inheritedRate + breakdown.inheritedErrorRate * rate,
             breakerRejectedRate: sum.breakerRejectedRate + breakdown.breakerRejectedRate * rate,
           }
         : sum;
@@ -311,8 +312,8 @@ const getWeightedBreakdown = (
   );
 
   return {
-    nodeRate: weighted.nodeRate / settled.offeredRps,
-    inheritedRate: weighted.inheritedRate / settled.offeredRps,
+    nodeErrorRate: weighted.nodeRate / settled.offeredRps,
+    inheritedErrorRate: weighted.inheritedRate / settled.offeredRps,
     breakerRejectedRate: weighted.breakerRejectedRate / settled.offeredRps,
   };
 };

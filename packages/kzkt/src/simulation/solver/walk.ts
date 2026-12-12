@@ -660,8 +660,8 @@ export function walkNode(
       callWaitP50Ms,
       failureRate: combineFailures(nodeErrorRate, inheritedRate),
       failureBreakdown: {
-        nodeRate: nodeErrorRate,
-        inheritedRate,
+        nodeErrorRate,
+        inheritedErrorRate: inheritedRate,
         breakerRejectedRate: seed?.breakerRejectedRate ?? 0,
       },
       enteredCycle: true,
@@ -742,8 +742,8 @@ export function walkNode(
     callWaitP50Ms,
     failureRate,
     failureBreakdown: {
-      nodeRate: nodeErrorRate,
-      inheritedRate: inheritedErrorRate,
+      nodeErrorRate,
+      inheritedErrorRate,
       breakerRejectedRate: combineFailures(...breakerResiduals),
     },
     enteredCycle: hasEnteredCycle,

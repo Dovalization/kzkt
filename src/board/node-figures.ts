@@ -164,11 +164,11 @@ const formatWaitedOnLabel = (label: string): string =>
  */
 const describeErrors = (state: NodeState): string => {
   const breakdown = state.errorBreakdown;
-  if (!breakdown || breakdown.inheritedRate < ERROR_FLOOR) {
+  if (!breakdown || breakdown.inheritedErrorRate < ERROR_FLOOR) {
     return "Requests that did not get an answer — failures from this node plus whatever it inherited from what it calls.";
   }
 
-  return `Requests that did not get an answer — ${formatErrorRate(breakdown.nodeRate)} from this node, ${formatErrorRate(breakdown.inheritedRate)} inherited from what it calls, amplified by fan-out.`;
+  return `Requests that did not get an answer — ${formatErrorRate(breakdown.nodeErrorRate)} from this node, ${formatErrorRate(breakdown.inheritedErrorRate)} inherited from what it calls, amplified by fan-out.`;
 };
 
 export const FAULT_BADGES: readonly (Figure & { description: (state: NodeState) => string })[] = [

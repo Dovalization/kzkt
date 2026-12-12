@@ -293,7 +293,7 @@ function buildIterationFacts(round: RoundWalk, segmentIds: readonly string[]): R
       record(cycleSeeds, nodeId, segmentId, {
         callWaitP99Ms: result.breakdown.callWaitMs,
         callWaitP50Ms: result.callWaitP50Ms,
-        inheritedErrorRate: result.failureBreakdown.inheritedRate,
+        inheritedErrorRate: result.failureBreakdown.inheritedErrorRate,
         breakerRejectedRate: result.failureBreakdown.breakerRejectedRate,
       });
     });

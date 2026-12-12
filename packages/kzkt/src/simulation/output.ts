@@ -150,18 +150,18 @@ export interface LatencySplit {
  *
  * Unlike `LatencySplit`, this does not SUM to `errorRate` — failure combines as
  * `1 - (1-a)(1-b)`, not by addition, because two independent chances to fail are
- * not additive. `combineFailures(nodeRate, inheritedRate)` reconstructs the total
+ * not additive. `combineFailures(nodeErrorRate, inheritedErrorRate)` reconstructs the total
  * instead, the same function that produced it.
  */
 export interface ErrorBreakdown {
   /** This node's own failures: its declared baseline, plus whatever it sheds at the door. */
-  nodeRate: number;
+  nodeErrorRate: number;
   /** Inherited from what it calls synchronously — reach-weighted, retry- and fan-out-amplified. */
-  inheritedRate: number;
+  inheritedErrorRate: number;
   /**
-   * Already counted inside `inheritedRate` — this is not a third thing to add
-   * on top, it is `inheritedRate` broken open one level further. A struggling
-   * dependency and a breaker that has given up on it both raise `inheritedRate`
+   * Already counted inside `inheritedErrorRate` — this is not a third thing to add
+   * on top, it is `inheritedErrorRate` broken open one level further. A struggling
+   * dependency and a breaker that has given up on it both raise `inheritedErrorRate`
    * the same way, and a user staring at one number cannot tell which is
    * happening. `0` on every node with no synchronous call through an edge that
    * declares `circuitBreaker.openShare` — most designs, so this is a plain
@@ -226,8 +226,8 @@ export interface NodeState {
    * inherited from what it calls. Absent only before the first solve.
    *
    * Saturation drives failure via shedding, so the two correlate, but not
-   * one-to-one: a generous `shedAbove` keeps `nodeRate` low even while saturated,
-   * and a struggling dependency can push `inheritedRate` up while this node's own
+   * one-to-one: a generous `shedAbove` keeps `nodeErrorRate` low even while saturated,
+   * and a struggling dependency can push `inheritedErrorRate` up while this node's own
    * capacity is fine. Reading `errorRate` alone cannot tell those apart.
    */
   errorBreakdown?: ErrorBreakdown;
@@ -497,7 +497,7 @@ export interface EdgeState {
  * OPEN NOW; restoring the boolean would be worse than before, since a `breakerOpen: false`
  * sitting beside an `openShare: 0.2` reads as a contradiction rather than as an absence.
  * What is real is the thing underneath the question — with a fraction declared, the
- * caller's error rate has a source `ErrorBreakdown.nodeRate`/`inheritedRate` cannot name on
+ * caller's error rate has a source `ErrorBreakdown.nodeErrorRate`/`inheritedErrorRate` cannot name on
  * their own, so `ErrorBreakdown.breakerRejectedRate` names it directly, as its own rate
  * rather than a state about a moment. Phase 5 §4, `CLAUDE.md` "Circuit
  * breaking, and where it belongs".

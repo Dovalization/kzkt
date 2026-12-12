@@ -2031,7 +2031,10 @@ describe("circuit breakers", () => {
     // Still reconstructs errorRate exactly, the same identity the plain
     // own/inherited split holds — a third named field is not a third thing
     // to add on top of the first two.
-    const reconstructed = combineFailures(breakdown?.nodeRate ?? 0, breakdown?.inheritedRate ?? 0);
+    const reconstructed = combineFailures(
+      breakdown?.nodeErrorRate ?? 0,
+      breakdown?.inheritedErrorRate ?? 0,
+    );
     expect(reconstructed).toBeCloseTo(result.nodes.api?.errorRate ?? -1, 9);
   });
 
@@ -2359,7 +2362,10 @@ describe("the error breakdown", () => {
         const breakdown = state.errorBreakdown;
         if (!breakdown) return;
 
-        const reconstructed = combineFailures(breakdown.nodeRate, breakdown.inheritedRate);
+        const reconstructed = combineFailures(
+          breakdown.nodeErrorRate,
+          breakdown.inheritedErrorRate,
+        );
         expect(reconstructed, `${nodeId} at ${factor.toString()}x`).toBeCloseTo(state.errorRate, 9);
       });
     });
@@ -2368,13 +2374,13 @@ describe("the error breakdown", () => {
   it("charges a leaf's whole failure to its own term, because it calls nothing", () => {
     const db = solve(at(1), components).nodes.db?.errorBreakdown;
 
-    expect(db?.inheritedRate).toBe(0);
+    expect(db?.inheritedErrorRate).toBe(0);
   });
 
   it("gives a caller a nonzero inherited term when its downstream service is struggling", () => {
     const api = solve(at(8), components).nodes.api?.errorBreakdown;
 
-    expect(api?.inheritedRate).toBeGreaterThan(0);
+    expect(api?.inheritedErrorRate).toBeGreaterThan(0);
   });
 
   it("holds a node's own rate steady while its dependency's failure grows", () => {
@@ -2391,8 +2397,8 @@ describe("the error breakdown", () => {
     const strained = solve(at(8, chain({ api: 6, db: 1 }, undefined, wideWorkers)), components)
       .nodes.api?.errorBreakdown;
 
-    expect(strained?.nodeRate).toBeCloseTo(comfortable?.nodeRate ?? -1, 6);
-    expect(strained?.inheritedRate ?? 0).toBeGreaterThan(comfortable?.inheritedRate ?? 0);
+    expect(strained?.nodeErrorRate).toBeCloseTo(comfortable?.nodeErrorRate ?? -1, 6);
+    expect(strained?.inheritedErrorRate ?? 0).toBeGreaterThan(comfortable?.inheritedErrorRate ?? 0);
   });
 
   it("counts a full pool's refusals as the node's own errors", () => {
@@ -2403,9 +2409,9 @@ describe("the error breakdown", () => {
     const comfortable = solve(at(8, chain({ api: 6, db: 6 })), components).nodes.api;
     const strained = solve(at(8, chain({ api: 6, db: 6 }, slowStore)), components).nodes.api;
 
-    expect(comfortable?.errorBreakdown?.nodeRate).toBeCloseTo(0.0005, 6);
+    expect(comfortable?.errorBreakdown?.nodeErrorRate).toBeCloseTo(0.0005, 6);
     expect(strained?.throughputRps).toBeLessThan(strained?.offeredRps ?? 0);
-    expect(strained?.errorBreakdown?.nodeRate ?? 0).toBeGreaterThan(0.25);
+    expect(strained?.errorBreakdown?.nodeErrorRate ?? 0).toBeGreaterThan(0.25);
   });
 });
 
