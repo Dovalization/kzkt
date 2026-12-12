@@ -108,6 +108,9 @@ export const headline = (system: SolveResult["system"]): Headline => ({
   throughputRps: system.totalRps * (1 - system.errorRate),
 });
 
+/** The most decimals the served rates are printed with. A drop below that is not one. */
+const SERVED_DECIMALS = 2;
+
 /**
  * Whether applying this would leave the system doing LESS work than it does
  * now, which is the one outcome a control labelled "Apply fix" must not present
@@ -119,8 +122,32 @@ export const headline = (system: SolveResult["system"]): Headline => ({
  * separates a trade from a regression is whether fewer requests come back at
  * the end of it.
  */
-export const servesLess = (before: SolveResult["system"], after: SolveResult["system"]): boolean =>
-  headline(after).throughputRps < headline(before).throughputRps;
+export const servesLess = (
+  before: SolveResult["system"],
+  after: SolveResult["system"],
+): boolean => {
+  const beforeRps = headline(before).throughputRps;
+  const afterRps = headline(after).throughputRps;
+  return (
+    afterRps < beforeRps && afterRps.toFixed(SERVED_DECIMALS) !== beforeRps.toFixed(SERVED_DECIMALS)
+  );
+};
+
+/**
+ * The served rates before and after, precise enough to show the drop that `servesLess` reads:
+ * the compact form when it already tells them apart, otherwise the fewest decimals that do.
+ */
+export const formatServedChange = (beforeRps: number, afterRps: number): string => {
+  const compactBefore = formatRps(beforeRps);
+  const compactAfter = formatRps(afterRps);
+  const decimals = [0, 1, SERVED_DECIMALS].find(
+    (count) => beforeRps.toFixed(count) !== afterRps.toFixed(count),
+  );
+  if (compactBefore !== compactAfter || decimals === undefined) {
+    return `${compactBefore} → ${compactAfter}`;
+  }
+  return `${beforeRps.toFixed(decimals)} → ${afterRps.toFixed(decimals)}`;
+};
 
 /** What clicking "Preview fix" found — a resolved preview, or the message a
  *  caught `FixUnreachable` carries. */
@@ -371,6 +398,7 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
 function PreviewReadings({ preview }: { preview: Preview }) {
   const before = headline(preview.currentSystem);
   const after = headline(preview.resultingSystem);
+  const servedChange = formatServedChange(before.throughputRps, after.throughputRps);
 
   return (
     <div className="flex flex-col gap-1">
@@ -386,7 +414,7 @@ function PreviewReadings({ preview }: { preview: Preview }) {
       />
       <Reading
         label="served"
-        value={`${formatRps(before.throughputRps)} → ${formatRps(after.throughputRps)}`}
+        value={servedChange}
         isWorse={servesLess(preview.currentSystem, preview.resultingSystem)}
       />
     </div>

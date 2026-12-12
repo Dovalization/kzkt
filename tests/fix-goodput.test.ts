@@ -84,4 +84,11 @@ describe("a fix that clears its finding and serves less", () => {
       servesLess(solution.system, { ...solution.system, errorRate: solution.system.errorRate / 2 }),
     ).toBe(false);
   });
+
+  it("does not call a drop that no printed figure can show a regression", () => {
+    const { solution } = saturatedCheckout();
+    const nearlyAll = { ...solution.system, totalRps: solution.system.totalRps - 1e-6 };
+
+    expect(servesLess(solution.system, nearlyAll)).toBe(false);
+  });
 });
