@@ -290,7 +290,7 @@ export const Baseline = z.object({
    * Dimensionless weight, per replica, comparable across components but not
    * meant to be read as a price. `solve()` totals it into `system.costUnits`;
    * one user-set rate converts that to a currency at the grading boundary
-   * (`scenario/slo.ts`), which is the one place a dollar figure is allowed to
+   * (`scenario/objective.ts`), which is the one place a dollar figure is allowed to
    * appear. Omit for `client` — nothing is provisioned for a traffic source.
    *
    * Phase 5 has the reasoning: pricing each component carries

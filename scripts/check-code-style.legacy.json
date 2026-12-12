@@ -24,7 +24,7 @@
     "packages/kzkt/src/scenario/attempt.ts": {
       "Attempt": 2
     },
-    "packages/kzkt/src/scenario/slo.ts": {
+    "packages/kzkt/src/scenario/objective.ts": {
       "slo": 6,
       "slos": 2
     },
@@ -236,7 +236,7 @@
       "samples": 1,
       "TAIL_SAMPLE_FLOOR": 1
     },
-    "packages/kzkt/src/scenario/slo.ts": {
+    "packages/kzkt/src/scenario/objective.ts": {
       "actual": 1
     },
     "packages/kzkt/src/scenario/verdict.ts": {

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { gradeDesign } from "kzkt/scenario/slo";
+import { gradeDesign } from "kzkt/scenario/objective";
 import { Check, ChevronDown, DollarSign, Target, X } from "lucide-react";
 
 import { DifficultyBadge } from "@/components/scenarios/difficulty-badge";
@@ -17,8 +17,8 @@ import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { useScenario, useSolution, useSolveInput } from "./solution-provider";
 import { useTextBuffer } from "./use-text-buffer";
 
+import type { ObjectiveReading } from "kzkt/scenario/objective";
 import type { Objective } from "kzkt/scenario/scenario";
-import type { ObjectiveReading } from "kzkt/scenario/slo";
 import type { Verdict } from "kzkt/scenario/verdict";
 
 /**

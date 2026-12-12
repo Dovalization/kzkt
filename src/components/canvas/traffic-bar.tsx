@@ -1,6 +1,6 @@
 "use client";
 
-import { carriesItsTraffic } from "kzkt/scenario/slo";
+import { carriesItsTraffic } from "kzkt/scenario/objective";
 import { Frame, Pause, Play, Plus, Timer, X, ZoomIn, ZoomOut } from "lucide-react";
 
 import { ZOOM_STEP_FACTOR } from "@/board/camera";
@@ -149,7 +149,7 @@ export function TrafficBar() {
         other rule about this surface.
 
         The predicate is the grading layer's own rather than a second reading of
-        it. `slo.ts` has the argument, including why it is topological: no
+        it. `objective.ts` has the argument, including why it is topological: no
         solver output can be tuned into accidentally satisfying it.
       */}
       <div className="ml-auto flex items-center gap-4 font-mono text-sm text-muted-foreground">

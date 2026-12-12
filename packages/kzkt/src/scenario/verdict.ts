@@ -1,7 +1,7 @@
 import { solve } from "kzkt/simulation/solver";
 
 import { type Attempt, toSolveInput } from "./attempt";
-import { gradeDesign, type ObjectiveReading } from "./slo";
+import { gradeDesign, type ObjectiveReading } from "./objective";
 
 import type { Scenario } from "./scenario";
 import type { ComponentDefinition } from "kzkt/registry/component";

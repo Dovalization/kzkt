@@ -118,7 +118,7 @@ export interface SolveResult {
      * a projection.
      *
      * No `costMonthly` sits beside it. `solve()` never sees a currency —
-     * `scenario/slo.ts` is where `costUnits × a user-set rate` happens, the
+     * `scenario/objective.ts` is where `costUnits × a user-set rate` happens, the
      * one place a dollar figure is allowed to appear. A field here that
      * converted it would be a second place doing the same job, quietly.
      */

@@ -1,6 +1,6 @@
 "use client";
 
-import { carriesItsTraffic } from "kzkt/scenario/slo";
+import { carriesItsTraffic } from "kzkt/scenario/objective";
 
 import { formatLatency } from "@/shared/lib/format";
 

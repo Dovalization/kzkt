@@ -7,7 +7,7 @@ import type { SolveInput } from "kzkt/simulation/output";
 /**
  * A user's answer to a scenario, frozen at the moment they submitted it.
  *
- * Here beside `slo.ts` and `findings-gate.ts` rather than with the code that
+ * Here beside `objective.ts` and `findings-gate.ts` rather than with the code that
  * stores it: those three are what a scenario MEANS — what it grades, what it
  * withholds, and what finishing one produces — and none of them cares where the
  * bytes end up. `src/scenario/storage/attempt.ts` is the half that knows where

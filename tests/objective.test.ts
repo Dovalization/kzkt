@@ -1,5 +1,10 @@
+import {
+  carriesItsTraffic,
+  gradeDesign,
+  gradeObjective,
+  gradeObjectives,
+} from "kzkt/scenario/objective";
 import { Objective } from "kzkt/scenario/scenario";
-import { carriesItsTraffic, gradeDesign, gradeObjective, gradeObjectives } from "kzkt/scenario/slo";
 import { describe, expect, it } from "vitest";
 
 import type { Design, NodeInstance } from "kzkt/design/design";

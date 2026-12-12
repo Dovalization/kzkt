@@ -4,7 +4,7 @@ import { WorkloadInput } from "kzkt/simulation/workload";
 import { z } from "zod";
 
 /**
- * The unit each metric has to be written in, which is what makes `slo.ts`
+ * The unit each metric has to be written in, which is what makes `objective.ts`
  * total: it converts fractions to percent, and that is only right if those two
  * cannot arrive spelled any other way. `errorRate: 0.01, unit: count` is the
  * failure — it parses, reads as one percent, and grades against a threshold a

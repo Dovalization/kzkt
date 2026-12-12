@@ -1,6 +1,6 @@
 import { buildScenarioSeedDesign, SCENARIO_ENTRY_NODE_ID } from "kzkt/design/new-design";
 import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
-import { gradeObjectives } from "kzkt/scenario/slo";
+import { gradeObjectives } from "kzkt/scenario/objective";
 import { isConverged } from "kzkt/simulation/output";
 import { solve } from "kzkt/simulation/solver";
 import { interpolateP95 } from "kzkt/simulation/solver/lognormal";
