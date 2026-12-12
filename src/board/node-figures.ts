@@ -138,7 +138,7 @@ const formatWaitedOnLabel = (label: string): string =>
  * `combineFailures(baseErrorRate, shedRate)` in `solver/edge.ts` — so showing both was the
  * whole and a piece of the whole side by side, and the `shedding` status word already
  * says a rule is refusing early. `queued` overlapped the same way with `queueing`: one
- * of that status's two triggers, `inFlightRatio >= 1`, is the exact point `queueDepth`
+ * of that status's two triggers, `inFlightRatio >= 1`, is the exact point `backlog`
  * turns positive, so the badge and the status were reading the same buildup twice.
  *
  * Silent on a healthy design, so the band is empty until something is wrong, and a card

@@ -104,7 +104,7 @@ function deriveUtilisation(
  *
  * Derived for every node before any `NodeState` is shaped, because several of
  * these need each other — `utilisation` feeds `status`, `concurrencyLimit`
- * feeds `queueDepth`, and both need the resolved capacity rather than the
+ * feeds `backlog`, and both need the resolved capacity rather than the
  * registry's.
  */
 export interface SettledNode {

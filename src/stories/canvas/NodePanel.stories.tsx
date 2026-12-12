@@ -80,7 +80,7 @@ export const Unsolved: Story = {
  * `in queue` is the node's own wait, the half of `LatencySplit` that had no
  * surface at all — the face draws `call wait`, which is the DOWNSTREAM half, so
  * the one part of a node's latency that is this node's own fault was the
- * invisible one. `backlog` is `NodeState.queueDepth`, in-flight work past
+ * invisible one. `backlog` is the in-flight work past
  * `concurrency`, which `Baseline` calls the queue in FRONT of the
  * component. Two different queues, and until this pair they read as one word
  * and one absent number. scope-simulation-audit N4.
