@@ -232,7 +232,7 @@ drain and the pool wait.
 | "throughput headroom", in `MODEL.md`                                                                                 | "spare capacity"                                                              | 6    |
 | `copiesPerShard`                                                                                                     | `replicationFactor`                                                           | 4    |
 | `nodeFailureRate`, `inheritedFailureRate`, `nodeErrorShare`, `inheritedErrorShare`                                   | `nodeErrorRate`, `inheritedErrorRate`                                         | 4    |
-| `failureBySegment`                                                                                                   | `errorRateByRequestClass`                                                     | 4    |
+| `failureBySegment`, `failureByNodeSegment`, `errorShareByRequestClass`                                               | `errorRateByRequestClass`, `errorRateByNodeRequestClass`                      | 4    |
 | `nodeRate`, `inheritedRate`, in `ErrorBreakdown`                                                                     | `nodeErrorRate`, `inheritedErrorRate`                                         | 6    |
 | `attemptBudget`                                                                                                      | `attempts`                                                                    | 5    |
 | "skew", on the node face                                                                                             | "skew penalty"                                                                | 6    |

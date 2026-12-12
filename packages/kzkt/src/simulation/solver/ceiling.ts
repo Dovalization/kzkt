@@ -281,7 +281,7 @@ const getEdgeAmplification = (
   const target99 = facts.latencyByNodeRequestClass.get(edge.to.nodeId)?.get(requestClassId) ?? 0;
   const target50 = facts.latencyP50ByNodeRequestClass.get(edge.to.nodeId)?.get(requestClassId) ?? 0;
   const targetFailure =
-    facts.failureByNodeRequestClass.get(edge.to.nodeId)?.get(requestClassId) ?? 0;
+    facts.errorRateByNodeRequestClass.get(edge.to.nodeId)?.get(requestClassId) ?? 0;
   const failure = getEdgeErrorRate(
     edge,
     requestClassId,

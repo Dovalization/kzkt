@@ -677,7 +677,7 @@ export interface Flow extends LastIteration {
   latencyByNodeRequestClass: Map<string, Map<string, number>>;
   latencySplitByNodeRequestClass: Map<string, Map<string, LatencySplit>>;
   latencyP50ByNodeRequestClass: Map<string, Map<string, number>>;
-  failureByNodeRequestClass: Map<string, Map<string, number>>;
+  errorRateByNodeRequestClass: Map<string, Map<string, number>>;
   failureBreakdownByNodeRequestClass: Map<string, Map<string, ErrorBreakdown>>;
   /** Every node the walk found on a synchronous cycle, settled or not. */
   cycleNodeIds: readonly string[];
@@ -941,7 +941,7 @@ export function propagate(
       latencyByNodeRequestClass,
       latencySplitByNodeRequestClass,
       latencyP50ByNodeRequestClass,
-      failureByNodeRequestClass,
+      errorRateByNodeRequestClass,
       failureBreakdownByNodeRequestClass,
       cycleNodeIds,
       fullPoolNodeIds,
@@ -971,7 +971,7 @@ export function propagate(
     latencyByNodeRequestClass,
     latencySplitByNodeRequestClass,
     latencyP50ByNodeRequestClass,
-    failureByNodeRequestClass,
+    errorRateByNodeRequestClass,
     failureBreakdownByNodeRequestClass,
     cycleNodeIds,
     fullPoolNodeIds,

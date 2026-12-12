@@ -164,7 +164,7 @@ export interface IterationFacts {
   latencySplitByNodeRequestClass: Map<string, Map<string, LatencySplit>>;
   /** The same walk on the registry's stated p50 — see `WalkResult`. */
   latencyP50ByNodeRequestClass: Map<string, Map<string, number>>;
-  failureByNodeRequestClass: Map<string, Map<string, number>>;
+  errorRateByNodeRequestClass: Map<string, Map<string, number>>;
   /** Per node per request class, same reasoning as `latencySplitByNodeRequestClass`. */
   failureBreakdownByNodeRequestClass: Map<string, Map<string, ErrorBreakdown>>;
   /**
@@ -291,7 +291,7 @@ function buildIterationFacts(
   const latencyByNodeRequestClass = new Map<string, Map<string, number>>();
   const latencySplitByNodeRequestClass = new Map<string, Map<string, LatencySplit>>();
   const latencyP50ByNodeRequestClass = new Map<string, Map<string, number>>();
-  const failureByNodeRequestClass = new Map<string, Map<string, number>>();
+  const errorRateByNodeRequestClass = new Map<string, Map<string, number>>();
   const failureBreakdownByNodeRequestClass = new Map<string, Map<string, ErrorBreakdown>>();
   const cycleNodeIds = new Set<string>();
   const cycleSeeds = new Map<string, Map<string, CycleSeed>>();
@@ -304,7 +304,7 @@ function buildIterationFacts(
       record(latencyByNodeRequestClass, nodeId, requestClassId, result.latencyMs);
       record(latencySplitByNodeRequestClass, nodeId, requestClassId, result.breakdown);
       record(latencyP50ByNodeRequestClass, nodeId, requestClassId, result.latencyP50Ms);
-      record(failureByNodeRequestClass, nodeId, requestClassId, result.failureRate);
+      record(errorRateByNodeRequestClass, nodeId, requestClassId, result.failureRate);
       record(failureBreakdownByNodeRequestClass, nodeId, requestClassId, result.failureBreakdown);
       record(cycleSeeds, nodeId, requestClassId, {
         callWaitP99Ms: result.breakdown.callWaitMs,
@@ -319,7 +319,7 @@ function buildIterationFacts(
     latencyByNodeRequestClass,
     latencySplitByNodeRequestClass,
     latencyP50ByNodeRequestClass,
-    failureByNodeRequestClass,
+    errorRateByNodeRequestClass,
     failureBreakdownByNodeRequestClass,
     cycleNodeIds: [...cycleNodeIds],
     fullPoolNodeIds: [...iteration.fullPoolNodeIds],

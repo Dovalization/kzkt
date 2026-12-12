@@ -187,7 +187,7 @@ export function solve(
         latencyMs: getWorstValue(latencyByNodeRequestClass, nodeId),
         latencyP50Ms: getLatencyP50Ms(nodeId),
         latencySplit: getLatencySplit(nodeId),
-        errorShareByRequestClass: getRatesAt(nodeId, flow.failureByNodeRequestClass),
+        errorRateByRequestClass: getRatesAt(nodeId, flow.errorRateByNodeRequestClass),
         failureBreakdownByRequestClass:
           flow.failureBreakdownByNodeRequestClass.get(nodeId) ?? new Map(),
         latencyByRequestClass: getRatesAt(nodeId, latencyByNodeRequestClass),
@@ -211,7 +211,7 @@ export function solve(
       entries,
       latencyByNodeRequestClass,
       latencyP50ByNodeRequestClass,
-      flow.failureByNodeRequestClass,
+      flow.errorRateByNodeRequestClass,
     ),
     findings: solveFindings({ flow, unreachedRequestClassIds: unreached, boundedValues }),
   };
@@ -303,7 +303,7 @@ const buildSystemMetrics = (
   entries: Map<string, Map<string, number>>,
   latencyByNodeRequestClass: ReadonlyMap<string, RequestClassRates>,
   latencyP50ByNodeRequestClass: ReadonlyMap<string, RequestClassRates>,
-  failureByNodeRequestClass: ReadonlyMap<string, RequestClassRates>,
+  errorRateByNodeRequestClass: ReadonlyMap<string, RequestClassRates>,
 ): SolveResult["system"] => {
   const totalRps = [...entries.values()].reduce((sum, rates) => sum + sumRps(rates), 0);
 
@@ -384,7 +384,8 @@ const buildSystemMetrics = (
       sum +
       [...rates].reduce(
         (nodeSum, [requestClassId, rps]) =>
-          nodeSum + rps * (getRatesAt(nodeId, failureByNodeRequestClass).get(requestClassId) ?? 0),
+          nodeSum +
+          rps * (getRatesAt(nodeId, errorRateByNodeRequestClass).get(requestClassId) ?? 0),
         0,
       ),
     0,

@@ -617,7 +617,7 @@ const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeReque
           stepWaitMs,
       };
       const targetFailure =
-        getRatesAt(edge.to.nodeId, flow.failureByNodeRequestClass).get(requestClassId) ?? 0;
+        getRatesAt(edge.to.nodeId, flow.errorRateByNodeRequestClass).get(requestClassId) ?? 0;
       const failure = getEdgeErrorRate(edge, requestClassId, target, targetFailure);
 
       // A fanned-out edge waits for the slowest of its N parallel calls, so the
