@@ -35,6 +35,51 @@ signed-in session gets. On 2026-12-11 the product owner added three decisions:
 The deploy needs `WORKSPACE_KEY_SECRET` in each environment, before the first deploy of this
 step.
 
+## 72a, the part in this browser
+
+ADR-047 split the phase on 2026-12-11. 72a holds the designs in this browser. 72b holds the
+designs with a remote. Some rows of the first table above are for the tab store of ADR-046,
+which ADR-047 removed. A visitor's design is now kept in "Shared in this browser", and a
+sign-in does not move it.
+
+72a built these steps:
+
+1. A file moves in the working tree, and the pointers to it follow.
+2. The binding can wait for its last write.
+3. The place where a design is kept is state, so a rename or a move can change it.
+4. The two stores in this browser, and the encryption of "My local designs" (4b).
+5. A rename in this browser. The title, the file and the address change together, with no
+   reload. The dialog refuses a name that another design in the same store has.
+6. A copy or a move from "Shared in this browser" to "My local designs", with the history of the
+   design.
+7. The dialog. It replaces the inline rename in the header.
+8. The tab store of Phases 70 and 71 goes.
+
+The product owner decided the dialog on 2026-12-11:
+
+| Subject                          | Decision                                                                                                                                                             |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The title of the dialog          | "Title and location", and its field is "Title". The sitting said "Name and location", and the product owner corrected it the same day: it is the title of the design |
+| A change of store                | "Move" is the primary button, and "Save a copy" is the second button                                                                                                 |
+| The board after a copy           | It stays on the original. The message has an action, "Open the copy"                                                                                                 |
+| A move out of "My local designs" | Not in 72a                                                                                                                                                           |
+| A visitor in the dialog          | One line says where the design is kept, and has a link to sign in                                                                                                    |
+| A rename                         | It is not a commit. It stays a change in the working tree, the same as an edit                                                                                       |
+
+72b keeps the move to a repository and the rename of a design with a remote. It also removes the
+publish dialog and the old new-design dialog on `/designs`. Today, that dialog is the only
+way to start a design in a repository.
+
+**72a is done when** the deployed app does these things:
+
+- It renames a design in each store with no reload.
+- It moves a shared design to "My local designs" with no reload, and a copy stays readable.
+- It encrypts the files of "My local designs" at rest, and a sign-out in one tab closes them in
+  each tab.
+
+The deploy needs `WORKSPACE_KEY_SECRET` in each Vercel environment first. The product owner
+sets it.
+
 ## Steps
 
 1. A file moves in the working tree, and the pointers to it follow.
