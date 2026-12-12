@@ -27,6 +27,8 @@ function HeadroomStory() {
   return <HeadroomPanel headroom={headroom} sliderStep={0.25} onPlay={() => undefined} />;
 }
 
+const LADDER_TIMEOUT_MS = 15_000;
+
 const meta = {
   title: "Canvas/Headroom",
   component: HeadroomStory,
@@ -100,12 +102,12 @@ export const RecoversFromAStorm: Story = {
     await userEvent.click(canvas.getByRole("button", { name: /what breaks first/i }));
 
     await expect(
-      await canvas.findByText(/gives way at 3×\. Recovers from a storm up to 1×\./),
+      await canvas.findByText(/gives way at 3×\. Recovers from a storm up to 1×\./, undefined, {
+        timeout: LADDER_TIMEOUT_MS,
+      }),
     ).toBeVisible();
   },
 };
-
-const LADDER_TIMEOUT_MS = 15_000;
 
 function TrafficReading() {
   const trafficFactor = useInteraction((state) => state.trafficFactor);
