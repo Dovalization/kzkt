@@ -15,7 +15,7 @@ import { ArrangeControl } from "./arrange-control";
 import { BoardSettings } from "./board-settings";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { LiveFigure } from "./live-figure";
-import { requestTypeLatencies } from "./request-type-latency";
+import { requestClassLatencies } from "./request-class-latency";
 import { useSolution, useSolveInput } from "./solution-provider";
 import { SweepTransport } from "./sweep-transport";
 import { TrafficControl } from "./traffic-control";
@@ -63,7 +63,7 @@ export function TrafficBar() {
 
   // One type's pair, so the p50 and the p99 describe one path (A28). Named only
   // when a second type could be confused with it.
-  const latencies = requestTypeLatencies(solution.system, workload);
+  const latencies = requestClassLatencies(solution.system, workload);
   const slowest = latencies[0];
   const slowestName = latencies.length > 1 ? slowest?.label : undefined;
   const p50Text = isMeasurable && slowest ? formatLatency(slowest.p50) : NOTHING_MEASURED;

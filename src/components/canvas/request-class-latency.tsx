@@ -9,7 +9,7 @@ import { useSolution, useSolveInput } from "./solution-provider";
 import type { SolveResult } from "kzkt/simulation/output";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
-export interface RequestTypeLatency {
+export interface RequestClassLatency {
   segmentId: string;
   label: string;
   p50: number;
@@ -22,10 +22,10 @@ export interface RequestTypeLatency {
  * The label joins here, at the surface that shows it: a solve carries segment ids and no
  * language (invariant 10).
  */
-export const requestTypeLatencies = (
+export const requestClassLatencies = (
   system: SolveResult["system"],
   workload: WorkloadInput,
-): RequestTypeLatency[] =>
+): RequestClassLatency[] =>
   workload.requestClasses
     .flatMap((segment) => {
       const pair = system.bySegment[segment.id];
@@ -39,11 +39,11 @@ export const requestTypeLatencies = (
  * The header has room for one type's pair, so it shows the slowest. This is where the others
  * are (A28).
  */
-export function RequestTypeLatencies() {
+export function RequestClassLatencies() {
   const solution = useSolution();
   const { design, workload } = useSolveInput();
   const rows = carriesItsTraffic(design, workload)
-    ? requestTypeLatencies(solution.system, workload).map((row) => ({
+    ? requestClassLatencies(solution.system, workload).map((row) => ({
         segmentId: row.segmentId,
         label: row.label,
         figures: `p50 ${formatLatency(row.p50)} · p99 ${formatLatency(row.p99)}`,

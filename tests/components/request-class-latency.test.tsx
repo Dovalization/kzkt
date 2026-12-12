@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { requestTypeLatencies } from "@/components/canvas/request-type-latency";
+import { requestClassLatencies } from "@/components/canvas/request-class-latency";
 
 import type { SolveResult } from "kzkt/simulation/output";
 import type { WorkloadInput } from "kzkt/simulation/workload";
@@ -29,9 +29,9 @@ const systemWith = (bySegment: SolveResult["system"]["bySegment"]): SolveResult[
   costUnits: 0,
 });
 
-describe("requestTypeLatencies", () => {
+describe("requestClassLatencies", () => {
   it("puts the slowest tail first, under the name the user gave the type", () => {
-    const latencies = requestTypeLatencies(
+    const latencies = requestClassLatencies(
       systemWith({ status: { p50: 5, p99: 20 }, checkout: { p50: 40, p99: 900 } }),
       WORKLOAD,
     );
@@ -42,7 +42,7 @@ describe("requestTypeLatencies", () => {
 
   it("leaves out a type that the solve gave no pair", () => {
     // A segment whose source names no node enters nowhere, so it has no pair.
-    const latencies = requestTypeLatencies(systemWith({ status: { p50: 5, p99: 20 } }), WORKLOAD);
+    const latencies = requestClassLatencies(systemWith({ status: { p50: 5, p99: 20 } }), WORKLOAD);
 
     expect(latencies.map((row) => row.segmentId)).toEqual(["status"]);
   });

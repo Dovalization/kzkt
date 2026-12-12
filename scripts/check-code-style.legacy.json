@@ -384,7 +384,7 @@
       "droppedOnRebase": 1,
       "incoming": 1
     },
-    "src/components/canvas/request-type-latency.tsx": {
+    "src/components/canvas/request-class-latency.tsx": {
       "p50": 1,
       "p99": 1
     },
