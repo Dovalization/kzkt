@@ -114,7 +114,9 @@ const listInFlowOrder = (design: Design, workload: WorkloadInput): NodeInstance[
     callees.set(edge.from.nodeId, [...(callees.get(edge.from.nodeId) ?? []), edge.to.nodeId]);
   });
 
-  const entries = [...new Set(workload.requestClasses.map((segment) => segment.entryNodeId))];
+  const entries = [
+    ...new Set(workload.requestClasses.map((requestClass) => requestClass.entryNodeId)),
+  ];
   const reached: string[] = [];
   const queue = entries.filter((id) => byId.has(id));
   while (queue.length > 0) {
@@ -311,12 +313,12 @@ const formatFigure = (label: string, value: string): string =>
   wrap(value, `  ${label.padEnd(LABEL_WIDTH)}`, " ".repeat(2 + LABEL_WIDTH));
 
 const formatTrafficIn = (workload: WorkloadInput): string => {
-  const segments = workload.requestClasses.map((segment) =>
-    "share" in segment.traffic
-      ? `${segment.label} ${formatPct(segment.traffic.share, 0)}`
-      : `${segment.label} ${formatRate(segment.traffic.rps)} rps`,
+  const requestClasses = workload.requestClasses.map((requestClass) =>
+    "share" in requestClass.traffic
+      ? `${requestClass.label} ${formatPct(requestClass.traffic.share, 0)}`
+      : `${requestClass.label} ${formatRate(requestClass.traffic.rps)} rps`,
   );
-  return `${formatRate(workload.rps)} rps (${segments.join(", ")})`;
+  return `${formatRate(workload.rps)} rps (${requestClasses.join(", ")})`;
 };
 
 const formatList = (items: readonly string[]): string =>

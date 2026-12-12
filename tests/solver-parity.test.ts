@@ -27,7 +27,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * unsharded datastores only — `writeCostMultiplier`. Every figure below is
  * unchanged for three independent reasons, any one of which would have been
  * enough: this corpus holds no unsharded datastore, `buildDefaultWorkload`
- * declares a single READ segment so there are no writes to charge, and every
+ * declares a single READ request class so there are no writes to charge, and every
  * case runs its store at one replica, where a write has nowhere else to be.
  *
  * `withSolverDefaults` derives `replicaCapacityRps` from `concurrency / hold` when a
@@ -61,7 +61,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * **The corpus retune (2026-09-03): `sql-store` declares a write at twice a
  * read, and `checkout.fan-out`'s mix flips to 35% orders. Nothing here moved**
  * — no case in this file uses `sql-store`, and none declares a write
- * segment. In the registry corpus the two together move 700 figures, every one
+ * request class. In the registry corpus the two together move 700 figures, every one
  * of them `checkout.fan-out`: it rests at 117ms rather than 89, is quiet at 4×
  * with the ledger at 89.9% against a 90% threshold, and comes apart from 4.5×
  * — 6× goes from 492ms and 19% errors to 910ms and 17%, 8× from 495ms and 71%
@@ -71,14 +71,14 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * shape, and it was the number that was wrong.
  * scope-corpus-retune
  *
- * **A node's headline latency is over the segments that reach it
+ * **A node's headline latency is over the request classes that reach it
  * (2026-09-03), and nothing here moved.** The walk answers every (node,
- * segment) pair and the card took the maximum over all of them, so a segment
+ * request class) pair and the card took the maximum over all of them, so a request class
  * `carries` keeps off a node could own its figure. Harmless while every
- * segment saw one service time at a node; with `sql-store` declaring a
+ * request class saw one service time at a node; with `sql-store` declaring a
  * write time, `feed.read-path`'s `authors` — reads only, by `carries` —
  * reported the write's 64ms. Eighteen figures in the registry corpus, all that
- * node, and no grade. Every case here declares one segment, which reaches
+ * node, and no grade. Every case here declares one request class, which reaches
  * everything it is walked at. scope-simulation-audit §5
  * item 20
  *
@@ -92,7 +92,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * `checkout.fan-out`, its headline p50 at 8× from 397 to 767ms on a store
  * that had declared no write time. The landed form is 1 for every such store,
  * so the registry corpus was byte-identical until `sql-store` declared one
- * above. Every case here declares a single READ segment, where the ratio is 1
+ * above. Every case here declares a single READ request class, where the ratio is 1
  * by construction. `design/fix.ts` replays the same drain now: it had kept the
  * fleet-sized queue over the reachable rate that the walk gave up the same
  * day, and a charge with no duration axis.
@@ -110,11 +110,11 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * after and no grade moves with it.
  * scope-simulation-audit N5, §5 item 7
  *
- * **The headline `p95` is fitted per segment rather than across them
+ * **The headline `p95` is fitted per request class rather than across them
  * (2026-09-03), and nothing here moved.** `system.p50` and `system.p99` each
- * take their own maximum, so on a design where different segments own them a
+ * take their own maximum, so on a design where different request classes own them a
  * single log-normal fitted to that pair described neither population. Every
- * case below declares one segment through `buildDefaultWorkload`, where the
+ * case below declares one request class through `buildDefaultWorkload`, where the
  * two owners cannot differ and the fit is the same fit. In the registry corpus
  * it moves `system.p95` on eleven of 6,762 settled figures and nothing else —
  * `feed.read-path` by up to 16%, `checkout.fan-out` by up to 1% — and no
@@ -270,7 +270,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * (`chargedLoad`).
  *
  * Unchanged here for the reason the multiplier itself was: this corpus holds no
- * unsharded datastore, `buildDefaultWorkload` declares a single READ segment
+ * unsharded datastore, `buildDefaultWorkload` declares a single READ request class
  * so there are no writes to charge, and every case runs its store at one
  * replica, where a write has nowhere else to be. Where the corpus DOES write,
  * it moves — `checkout.fan-out`'s `ledger` sheds from 6x rather than serving
@@ -314,10 +314,10 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  *
  * ── A deliberate move that moves nothing here, recorded anyway ──
  *
- * A cache no longer absorbs a WRITE segment: `forwardedFraction` returns 1
+ * A cache no longer absorbs a WRITE request class: `forwardedFraction` returns 1
  * for one, so every write reaches the store behind it. `cache.yaml` has
  * claimed exactly that since it was written — "Does NOT help writes" — while
- * the model absorbed every segment at the read hit rate.
+ * the model absorbed every request class at the read hit rate.
  *
  * Nothing in this file moves, and that is the property worth fixing rather
  * than a symptom of the change being inert: `RequestClass.kind` is optional
@@ -327,8 +327,8 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * workload puts 1,150 rps on a store that a segment-blind cache left at 300.
  *
  * Occupancy is the second of the same shape. Little's Law now sums over
- * segments — `L = Σ λ_c W_c` — where it paired the TOTAL served rate with the
- * WORST segment's wait, so a slow segment carrying a tenth of the traffic
+ * request classes — `L = Σ λ_c W_c` — where it paired the TOTAL served rate with the
+ * WORST request class's wait, so a slow request class carrying a tenth of the traffic
  * charged its wait to all of it. A one-term sum is exactly the old product,
  * so every `queueDepth` and every `status` here is unchanged;
  * `tests/solve.test.ts` holds a store's load fixed and varies only the mix,
@@ -392,7 +392,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * The product owner signed that off on the event simulation: 51 services with
  * parallel calls, 60 s at 10000 rps and 30 s at 20000 rps, show the root at its
  * ceiling, each child at 0.0–0.1% errors and no storm. That is one design, two
- * seeds, one segment and a client that does not retry. The event simulation's
+ * seeds, one request class and a client that does not retry. The event simulation's
  * root answers about 6800 rps where the figure here is 8933, and the sign-off
  * does not cover that level. The same sign-off covers what the change moves in
  * the registry corpus against the first build: 0.011 points of error rate at
@@ -620,14 +620,14 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  *
  * **The importers write a uniform fan-out as the bare value (2026-12-11), and
  * nothing in this file moved.** The old form, `{ byRequestClass: { default: x } }`,
- * names a segment with the id `default`, and only the default workload has
- * one. Under a workload with other segment ids, such as the scenario
- * workloads, that fan-out read as 1. The bare value reaches each segment, as
+ * names a request class with the id `default`, and only the default workload has
+ * one. Under a workload with other request class ids, such as the scenario
+ * workloads, that fan-out read as 1. The bare value reaches each request class, as
  * FORMAT §5.8 says a writer should write it.
  *
  * What moves: an OpenTelemetry import with a measured fan-out other than 1,
- * once its workload has a segment that is not named `default`, for example
- * after a user changes the traffic segments.
+ * once its workload has a request class that is not named `default`, for example
+ * after a user changes the traffic request classes.
  * `tests/otel-import-traces.test.ts` pins it, and the test fails on the old
  * importer.
  *

@@ -29,11 +29,11 @@ import type { RequestClass, WorkloadInput } from "kzkt/simulation/workload";
 import type { SimpleWorkload } from "kzkt/simulation/workload";
 
 /**
- * Where a traffic segment comes from.
+ * Where a traffic request class comes from.
  *
  * The workload was authorable by nobody until now: `buildDefaultWorkload`
- * declared one segment called "User traffic" and nothing could add a second,
- * so `Edge.carries`, every `ByRequestClass` field and the whole per-segment
+ * declared one request class called "User traffic" and nothing could add a second,
+ * so `Edge.carries`, every `ByRequestClass` field and the whole per request class
  * vector were exercised by exactly one value.
  *
  * It edits through `setWorkload` rather than a `Command`, and that is a
@@ -44,12 +44,12 @@ import type { SimpleWorkload } from "kzkt/simulation/workload";
  *
  * `id` is deliberately not editable. It is what `carries` and every
  * `byRequestClass` key point at, so renaming one would silently unhook an edge's
- * restriction and a per-segment timeout from the segment they were written
+ * restriction and a per request class timeout from the request class they were written
  * for. Minted once on add and never shown; `label` is what appears everywhere
  * a human reads.
  */
 
-interface SegmentRowProps {
+interface RequestClassRowProps {
   requestClass: RequestClass;
   index: number;
   sourceOptions: readonly { id: string; label: string }[];
@@ -132,7 +132,7 @@ export function WorkloadPanel() {
   const simple = toSimpleWorkload(workload);
   // The full editor whenever the shape can't be a ratio, or the user asked
   // for it — never the reverse: a shape that stops being simple mid-edit (a
-  // third segment added) does not snap back on its own.
+  // third request class added) does not snap back on its own.
   const useAdvanced = userWantsAdvanced || !simple;
 
   const setSimpleSource = (source: string) => {
@@ -140,22 +140,22 @@ export function WorkloadPanel() {
     commit({ ...workload, requestClasses: readWriteRequestClassesFrom(source, simple.writeShare) });
   };
 
-  const setSegmentAt = (index: number, next: RequestClass) => {
+  const setRequestClassAt = (index: number, next: RequestClass) => {
     commit({
       ...workload,
       requestClasses: workload.requestClasses.map((each, at) => (at === index ? next : each)),
     });
   };
 
-  const removeSegmentAt = (index: number) => {
+  const removeRequestClassAt = (index: number) => {
     commit({
       ...workload,
       requestClasses: workload.requestClasses.filter((_, at) => at !== index),
     });
   };
 
-  const addSegment = () => {
-    // Entering at the first node rather than at nothing. A segment whose
+  const addRequestClass = () => {
+    // Entering at the first node rather than at nothing. A request class whose
     // source names no node injects no traffic at all, which reads as a
     // broken solver rather than an unfinished edit — and there is no
     // "finish configuring this" step anywhere else in this tool either.
@@ -179,12 +179,12 @@ export function WorkloadPanel() {
         <>
           {workload.requestClasses.map((requestClass, index) => (
             <div key={requestClass.id} className="flex flex-col gap-1">
-              <SegmentRow
+              <RequestClassRow
                 requestClass={requestClass}
                 index={index}
                 sourceOptions={sourceOptions}
-                onChange={setSegmentAt}
-                onRemove={removeSegmentAt}
+                onChange={setRequestClassAt}
+                onRemove={removeRequestClassAt}
               />
               {copiedFrom?.requestClassId === requestClass.id && (
                 <p className="text-sm text-muted-foreground">
@@ -201,7 +201,7 @@ export function WorkloadPanel() {
             </p>
           )}
 
-          <Button variant="outline" size="sm" onClick={addSegment} className="self-start">
+          <Button variant="outline" size="sm" onClick={addRequestClass} className="self-start">
             Add a request class
           </Button>
 
@@ -338,7 +338,13 @@ function SimpleWorkloadFields({
   );
 }
 
-function SegmentRow({ requestClass, index, sourceOptions, onChange, onRemove }: SegmentRowProps) {
+function RequestClassRow({
+  requestClass,
+  index,
+  sourceOptions,
+  onChange,
+  onRemove,
+}: RequestClassRowProps) {
   const isShare = "share" in requestClass.traffic;
 
   // Carrying the number across would read 0.2 as 0.2 rps. A share and a rate

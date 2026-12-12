@@ -396,16 +396,16 @@ describe("matchesEdge", () => {
   });
 
   it("reads fan-out through the byRequestClass wrapper", () => {
-    const bySegmentDesign = design(CHAIN.nodes, [
+    const byRequestClassDesign = design(CHAIN.nodes, [
       edge("client-api", "client", "api"),
       edge("api-db", "api", "db", { fanout: { byRequestClass: { default: 3 } } }),
     ]);
 
     expect(
       matchesEdge(
-        edgeIn(bySegmentDesign, "api-db"),
+        edgeIn(byRequestClassDesign, "api-db"),
         { edge: { fanout: { gt: 1 } } },
-        contextFor(bySegmentDesign),
+        contextFor(byRequestClassDesign),
       ),
     ).toBe(true);
   });
@@ -622,7 +622,7 @@ describe("matchesEdge", () => {
 
   it("reads an unrestricted edge as carrying each type that reaches it", () => {
     // The solver's own convention: absent `carries` means it carries everything,
-    // so a predicate naming a segment matches — because the edge does carry it.
+    // so a predicate naming a request class matches — because the edge does carry it.
     expect(match("api-db", { edge: { carries: "default" } })).toBe(true);
   });
 
@@ -876,7 +876,7 @@ describe("carriesKind", () => {
   };
 
   it("matches an unrestricted edge when a write request class is declared", () => {
-    // Same reading `carries` gets: absent means every segment, so this edge
+    // Same reading `carries` gets: absent means every request class, so this edge
     // does carry the write.
     expect(matchesKindOn(undefined)).toBe(true);
   });

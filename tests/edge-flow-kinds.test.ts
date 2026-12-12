@@ -5,8 +5,8 @@ import { getFlowKinds, getFlowTracks } from "@/board/edge-badges";
 import type { EdgeState } from "kzkt/simulation/output";
 
 /**
- * Rates only. `byRequestClass` also carries a per-segment `timeoutRate`, and these
- * cases are about which segments are MOVING — filling it in at every call
+ * Rates only. `byRequestClass` also carries a per request class `timeoutRate`, and these
+ * cases are about which request classes are MOVING — filling it in at every call
  * site would put a number in the fixture that no assertion here reads.
  */
 type RequestClassRates = Record<string, { attemptedRps: number; baseRps: number }>;
@@ -35,10 +35,10 @@ const stateWith = (byRequestClass: RequestClassRates | undefined): EdgeState => 
 const WRITES = new Set(["writes"]);
 
 /**
- * The edge colour is driven by the solver's per-segment rates rather than by
+ * The edge colour is driven by the solver's per request class rates rather than by
  * `Edge.carries` directly, and these are the three cases that made that the
- * right source: an omitted `carries` means all segments, a declared segment
- * can be carried at zero, and a workload can name its write segment
+ * right source: an omitted `carries` means all request classes, a declared request class
+ * can be carried at zero, and a workload can name its write request class
  * anything.
  */
 describe("the kinds flowing on an edge", () => {
@@ -64,7 +64,7 @@ describe("the kinds flowing on an edge", () => {
   });
 
   it("ignores a request class carried at zero, because nothing is flowing on it", () => {
-    // `carries` can name a segment the branch never routes any of — a
+    // `carries` can name a request class the branch never routes any of — a
     // `share` of zero, or a source that cannot reach this edge. Colouring by
     // set membership would have painted this magenta with no write traffic
     // on it at all.
@@ -80,7 +80,7 @@ describe("the kinds flowing on an edge", () => {
   });
 
   it("treats an unnamed request class as a read, the default `kind` itself takes", () => {
-    // A workload spelling its write segment `mutations` and this set knowing
+    // A workload spelling its write request class `mutations` and this set knowing
     // only `writes` must not fail closed into "no kinds at all" — an edge
     // with no train would look like an edge with no traffic.
     expect(
@@ -99,9 +99,9 @@ describe("the kinds flowing on an edge", () => {
 /**
  * The tracks an edge draws, and the health each one carries.
  *
- * This is the reason the per-segment `timeoutRate` was published. An edge
+ * This is the reason the per request class `timeoutRate` was published. An edge
  * has ONE headline `timeoutRate` and ONE `amplification`, both averaged
- * across every segment it carries — so a cache edge whose writes are timing
+ * across every request class it carries — so a cache edge whose writes are timing
  * out while its reads sail through reports a single blended number. Two
  * tracks, each with its own health, is the only shape that can say which
  * half is which.
@@ -111,7 +111,7 @@ describe("the tracks an edge draws", () => {
     getFlowTracks(state, WRITES).find((track) => track.kind === kind);
 
   it("draws one read track for a workload with no request class breakdown", () => {
-    // The single-segment case: the edge's own headline IS the one track's
+    // The single-request-class case: the edge's own headline IS the one track's
     // health, because there is nothing to average over.
     const tracks = getFlowTracks(
       {
@@ -152,8 +152,8 @@ describe("the tracks an edge draws", () => {
   });
 
   it("weights within a kind rather than across all request classes", () => {
-    // Two read segments of unequal size: the read track's rate is theirs
-    // alone, attempt-weighted, and the write segment does not enter it.
+    // Two read request classes of unequal size: the read track's rate is theirs
+    // alone, attempt-weighted, and the write request class does not enter it.
     const state: EdgeState = {
       attemptedRps: 1000,
       baseRps: 1000,

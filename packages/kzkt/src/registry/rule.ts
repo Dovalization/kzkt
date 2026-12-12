@@ -159,10 +159,10 @@ export type NodePredicate = z.infer<typeof NodePredicate>;
 export const EdgePredicate = z.object({
   edge: z.object({
     mode: Edge.shape.mode.optional(),
-    /** Matches if one of these segments reaches the edge. */
+    /** Matches if one of these request classes reaches the edge. */
     carries: z.union([z.string(), z.array(z.string())]).optional(),
     /**
-     * Matches if a segment of this kind reaches the edge.
+     * Matches if a request class of this kind reaches the edge.
      *
      * The kind and not the name, because `RequestClass.id` is an open set a
      * scenario invents: a rule spelling `carries: "write"` matches a workload
@@ -171,7 +171,7 @@ export const EdgePredicate = z.object({
      * the traffic rather than about someone's naming.
      */
     carriesKind: RequestClass.shape.kind.unwrap().optional(),
-    /** Scalar here, per segment on the edge: the fan-out of a segment that reaches it. */
+    /** Scalar here, per request class on the edge: the fan-out of a request class that reaches it. */
     fanout: NumericPredicate.optional(),
     /**
      * Whether this edge puts what it calls onto the CALLER's latency budget:
@@ -190,7 +190,7 @@ export const EdgePredicate = z.object({
      */
     awaited: z.boolean().optional(),
 
-    /** Whether a segment that reaches the edge declares one. A timeout of `0` is one. */
+    /** Whether a request class that reaches the edge declares one. A timeout of `0` is one. */
     hasRetry: z.boolean().optional(),
     hasTimeout: z.boolean().optional(),
     hasCircuitBreaker: z.boolean().optional(),
@@ -234,9 +234,9 @@ export const EdgePredicate = z.object({
      * circuit breaker unwritable. `hasCircuitBreaker` has matched on the field's
      * presence since Phase 3 and there was nothing to pair it with.
      *
-     * Attempt-weighted across segments, so an edge whose writes time out and
+     * Attempt-weighted across request classes, so an edge whose writes time out and
      * whose reads do not reads somewhere in between — `byRequestClass` carries the
-     * per-segment figures for anything that needs to tell them apart.
+     * per request class figures for anything that needs to tell them apart.
      */
     timeoutRate: NumericPredicate.optional(),
 
@@ -253,7 +253,7 @@ export const EdgePredicate = z.object({
      * alone says it. A 50ms budget is fine or impossible depending entirely on
      * what the hop costs.
      *
-     * Per segment that reaches the edge, because the tightest budget is the
+     * Per request class that reaches the edge, because the tightest budget is the
      * one that fails.
      *
      * An edge with no timeout states no headroom and matches nothing here,

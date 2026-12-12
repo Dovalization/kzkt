@@ -16,12 +16,12 @@ export const RequestClass = z.object({
   label: z.string(),
 
   /**
-   * Where this segment ENTERS the graph — any node, not just the front door.
+   * Where this request class ENTERS the graph — any node, not just the front door.
    *
    * This is the part that's easy to miss: batch and analytics traffic almost
    * never arrives via the client. It comes from a scheduler, a worker, a
    * replication process. If load could only enter at a single entry point,
-   * you couldn't express the most common third segment even after adding it.
+   * you couldn't express the most common third request class even after adding it.
    */
   entryNodeId: z.string(),
 
@@ -32,7 +32,7 @@ export const RequestClass = z.object({
   traffic: z.union([z.object({ share: z.number() }), z.object({ rps: NumericValue })]),
 
   /**
-   * What this segment does to the data, for the archetypes whose behaviour
+   * What this request class does to the data, for the archetypes whose behaviour
    * depends on it.
    *
    * A closed pair, unlike `id`, and deliberately: this is not a label, it is
@@ -47,7 +47,7 @@ export const RequestClass = z.object({
   kind: z.enum(["read", "write"]).optional(),
 
   /**
-   * How big one request of this segment is.
+   * How big one request of this request class is.
    *
    * **The language layer's, like `label` and `color`, and not a gap in the
    * model.** Nothing below `toRequestClassEntryRates` reads it, and there is nothing
@@ -67,20 +67,20 @@ export const RequestClass = z.object({
   color: z.string().optional(),
 });
 export type RequestClass = z.infer<typeof RequestClass>;
-/** Resolved — `kind` is optional on the segment and absent means read. */
+/** Resolved — `kind` is optional on the request class and absent means read. */
 export type RequestClassKind = NonNullable<RequestClass["kind"]>;
 
 export const WorkloadInput = z.object({
   /**
    * Headline user-facing traffic figure. The traffic slider multiplies this,
-   * so share-based segments scale with it and absolute ones don't — which is
+   * so share-based request classes scale with it and absolute ones don't — which is
    * the correct behaviour: turning up user traffic doesn't speed up your
    * nightly batch job.
    */
   rps: NumericValue,
 
   /**
-   * Traffic segments. An open set, not an enum — a scenario declares whatever
+   * Traffic request classes. An open set, not an enum — a scenario declares whatever
    * it needs. Two (read/write) covers most cases; the point is that a third
    * doesn't require a schema change.
    */
@@ -98,7 +98,7 @@ export const WorkloadInput = z.object({
          * it overrides.
          *
          * `.partial()` alone made `id` optional too, and an override naming no
-         * segment is meaningless in memory as well as on disk — there is no key
+         * request class is meaningless in memory as well as on disk — there is no key
          * to file it under and nothing to apply it to. Phase 19
          * left the schema alone and had the WRITER refuse one, under that
          * phase's rule that anything the format wants from a type is a finding
@@ -124,7 +124,7 @@ export type WorkloadInput = z.infer<typeof WorkloadInput>;
  * operations, and embedding it would make each of them surgery — so it is a
  * separate pinned input to `solve()`.
  *
- * One segment rather than a read/write split, because a split nobody chose is
+ * One request class rather than a read/write split, because a split nobody chose is
  * a decision disguised as a default. The point of `requestClasses` being an open
  * array is that adding the second one costs nothing when someone actually
  * wants it.
@@ -132,11 +132,11 @@ export type WorkloadInput = z.infer<typeof WorkloadInput>;
 export interface RequestClassEntryRate {
   requestClassId: string;
   label: string;
-  /** The node this segment enters at. */
+  /** The node this request class enters at. */
   source: string;
   rps: number;
   /**
-   * Whether the traffic slider moves this segment. A share does, an absolute
+   * Whether the traffic slider moves this request class. A share does, an absolute
    * rate does not — which the breakdown has to show, or a user watching one
    * number hold still while the others climb will read it as a bug.
    */
@@ -146,7 +146,7 @@ export interface RequestClassEntryRate {
 }
 
 /**
- * What each segment contributes at its entry point, at a given slider position.
+ * What each request class contributes at its entry point, at a given slider position.
  *
  * The share-versus-absolute rule lives here rather than inside the solver
  * because the reading above the canvas states the same numbers the solver
@@ -173,10 +173,10 @@ export function toRequestClassEntryRates(
 }
 
 /**
- * Every declared segment's resolved kind — the one place absent-means-read is
+ * Every declared request class's resolved kind — the one place absent-means-read is
  * decided, so the solver and the rule matcher cannot disagree about it.
  *
- * Ids and kinds rather than the segments themselves, because both consumers
+ * Ids and kinds rather than the request classes themselves, because both consumers
  * key on `requestClassId` and handing them whole `RequestClass` objects would put
  * `label` and `color` — language-layer fields — inside the engine
  * (invariant 10).
@@ -187,9 +187,9 @@ export const toRequestClassKinds = (
   new Map(workload.requestClasses.map((each) => [each.id, each.kind ?? "read"]));
 
 /**
- * The same map, minus the segments that carry nothing.
+ * The same map, minus the request classes that carry nothing.
  *
- * A segment declared at a rate of zero is a traffic class somebody has parked —
+ * A request class declared at a rate of zero is a traffic class somebody has parked —
  * a real thing to author, and how you turn one on later — but it is not traffic.
  * A RULE asking what an edge carries is asking about traffic, so
  * `cache.on-write-path` fired on a cache that nothing writes through and
@@ -218,7 +218,7 @@ export const toActiveRequestClassKinds = (
   );
 
 /**
- * The segments a cache cannot absorb. Empty for every workload authored before
+ * The request classes a cache cannot absorb. Empty for every workload authored before
  * `kind` existed, so the model behaves exactly as it did.
  */
 export const toWriteRequestClassIds = (workload: WorkloadInput): ReadonlySet<string> =>
@@ -229,7 +229,7 @@ export const toWriteRequestClassIds = (workload: WorkloadInput): ReadonlySet<str
   );
 
 /**
- * Where traffic enters the graph — every node some segment names as its source.
+ * Where traffic enters the graph — every node some request class names as its source.
  *
  * The starting set for any walk that has to begin at the top rather than
  * anywhere: the critical path is a path FROM somewhere, and "every node with no
@@ -279,15 +279,15 @@ export const withRequestClassAdded = (
   workload: WorkloadInput,
   added: Omit<RequestClass, "traffic">,
 ): WorkloadInput => {
-  const shares = workload.requestClasses.flatMap((segment) =>
-    "share" in segment.traffic ? [segment.traffic.share] : [],
+  const shares = workload.requestClasses.flatMap((requestClass) =>
+    "share" in requestClass.traffic ? [requestClass.traffic.share] : [],
   );
   const shareTotal = shares.length === 0 ? 1 : shares.reduce((total, share) => total + share, 0);
   const keptFraction = shares.length / (shares.length + 1);
-  const scaled = workload.requestClasses.map((segment) =>
-    "share" in segment.traffic
-      ? { ...segment, traffic: { share: segment.traffic.share * keptFraction } }
-      : segment,
+  const scaled = workload.requestClasses.map((requestClass) =>
+    "share" in requestClass.traffic
+      ? { ...requestClass, traffic: { share: requestClass.traffic.share * keptFraction } }
+      : requestClass,
   );
   return {
     ...workload,
@@ -295,7 +295,7 @@ export const withRequestClassAdded = (
   };
 };
 
-/** A workload's read/write split, when its segments reduce to exactly that. */
+/** A workload's read/write split, when its request classes reduce to exactly that. */
 export interface SimpleWorkload {
   source: string;
   /** 0 is all reads, 1 is all writes. */
@@ -307,34 +307,37 @@ const FLOAT_TOLERANCE = 1e-6;
 /**
  * Detected from shape rather than carried as its own field on `WorkloadInput` —
  * `requestClasses` stays the one source of truth, so a workload authored by hand as
- * two segments is exactly as "simple" as one the ratio control itself wrote.
+ * two request classes is exactly as "simple" as one the ratio control itself wrote.
  *
- * Matches one segment at full share (the un-split default `buildDefaultWorkload`
+ * Matches one request class at full share (the un-split default `buildDefaultWorkload`
  * still produces) or two — one read, one write, same entry point, sharing the
  * traffic slider and summing to the whole of it. Anything else — a third
- * segment, an absolute rate, two sources, two segments of the same kind — falls
+ * request class, an absolute rate, two sources, two request classes of the same kind — falls
  * through to the full editor, same as it always has.
  */
 export const toSimpleWorkload = (workload: WorkloadInput): SimpleWorkload | undefined => {
-  const { requestClasses: segments } = workload;
-  if (segments.length < 1 || segments.length > 2) return undefined;
+  const { requestClasses: requestClasses } = workload;
+  if (requestClasses.length < 1 || requestClasses.length > 2) return undefined;
 
-  const source = segments[0]?.entryNodeId;
-  if (source === undefined || segments.some((segment) => segment.entryNodeId !== source)) {
+  const source = requestClasses[0]?.entryNodeId;
+  if (
+    source === undefined ||
+    requestClasses.some((requestClass) => requestClass.entryNodeId !== source)
+  ) {
     return undefined;
   }
 
-  // An absolute-rate segment yields nothing, so the count coming out is short —
+  // An absolute-rate request class yields nothing, so the count coming out is short —
   // which is how a batch job gets rejected rather than read as a missing half.
-  const requestClassShares = segments.flatMap((segment) =>
-    "share" in segment.traffic
-      ? [{ kind: segment.kind ?? "read", share: segment.traffic.share }]
+  const requestClassShares = requestClasses.flatMap((requestClass) =>
+    "share" in requestClass.traffic
+      ? [{ kind: requestClass.kind ?? "read", share: requestClass.traffic.share }]
       : [],
   );
-  if (requestClassShares.length !== segments.length) return undefined;
+  if (requestClassShares.length !== requestClasses.length) return undefined;
 
   // At most one of each kind, which rejects two reads or two writes without the
-  // one- and two-segment cases needing separate arms. One segment is then the
+  // one- and two-request-class cases needing separate arms. One request class is then the
   // degenerate pair whose other half is absent, and a missing write is a
   // `writeShare` of zero, which is what the one-read case always meant.
   const writes = requestClassShares.filter((each) => each.kind === "write");
@@ -348,7 +351,7 @@ export const toSimpleWorkload = (workload: WorkloadInput): SimpleWorkload | unde
 };
 
 /**
- * The two segments a read/write ratio expands into.
+ * The two request classes a read/write ratio expands into.
  *
  * Fixed ids rather than minted ones, so moving the slider back and forth is
  * idempotent — `toSimpleWorkload` reads the same pair back out — instead of

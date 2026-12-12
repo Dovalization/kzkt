@@ -16,11 +16,11 @@ import type { SolveInput } from "kzkt/simulation/output";
  * checkable exactly: a node's `callWaitMs` IS the max of its sync children's
  * waits, so the two must agree to the digit.
  *
- * Single-segment designs for the cross-check, deliberately. Both sides
- * collapse to a worst segment independently — `latencyP99BreakdownMs` takes the
- * segment that produced `latencyMs`, and `callerWaitMs` takes the segment
- * that waits longest on that edge — and with two segments those can be
- * different segments, so the identity is only exact when there is one. That
+ * Single-request class designs for the cross-check, deliberately. Both sides
+ * collapse to a worst request class independently — `latencyP99BreakdownMs` takes the
+ * request class that produced `latencyMs`, and `callerWaitMs` takes the request class
+ * that waits longest on that edge — and with two request classes those can be
+ * different request classes, so the identity is only exact when there is one. That
  * collapse is documented on `EdgeState`; this fixes the arithmetic underneath
  * it.
  */
@@ -207,14 +207,14 @@ describe("callerWaitMs", () => {
 });
 
 /**
- * The per-segment timeout rate on `EdgeState.byRequestClass`.
+ * The per request class timeout rate on `EdgeState.byRequestClass`.
  *
  * Published so an edge can say which HALF of its traffic is losing requests —
  * the asymmetry `forwardedFraction` and `cache.on-write-path` are both built
  * around, and the one an attempt-weighted headline averages away.
  *
  * The property worth fixing is that it reconstructs the headline. The total
- * is `attemptWeightedTimeoutRate` over the same per-segment numbers, so if
+ * is `attemptWeightedTimeoutRate` over the same per request class numbers, so if
  * the two ever disagreed it would mean the published figure was not the one
  * the solver actually used.
  */
@@ -260,7 +260,7 @@ describe("per request class timeout rate", () => {
 });
 
 /**
- * The per-segment wait and critical-path flag on `EdgeState.byRequestClass`.
+ * The per request class wait and critical-path flag on `EdgeState.byRequestClass`.
  *
  * Computed by `edgeSegmentLoads` since the walk gained two tracks, then
  * discarded at `worstWaitAt`'s collapse because nothing could read them. A
@@ -268,7 +268,7 @@ describe("per request class timeout rate", () => {
  *
  * The asymmetry is the whole reason the vector exists, so the test makes it
  * real rather than asserting on a corpus design where reads and writes happen
- * to wait the same amount: one timeout per segment, and the two diverge.
+ * to wait the same amount: one timeout per request class, and the two diverge.
  */
 describe("per request class wait", () => {
   const READ_WRITE: SolveInput["workload"] = {
@@ -321,11 +321,11 @@ describe("per request class wait", () => {
 
   it("keeps the headline as the worst request class's, not an average of them", () => {
     const state = solved();
-    const perSegment = Object.values(state?.byRequestClass ?? {}).flatMap((each) =>
+    const perRequestClass = Object.values(state?.byRequestClass ?? {}).flatMap((each) =>
       each.waitMs ? [each.waitMs.p99] : [],
     );
 
-    expect(state?.callerWaitMs?.p99).toBe(Math.max(...perSegment));
+    expect(state?.callerWaitMs?.p99).toBe(Math.max(...perRequestClass));
   });
 
   it("is absent on an unawaited async edge, exactly as the headline is", () => {
@@ -351,7 +351,7 @@ describe("per request class wait", () => {
   it("marks the critical path per request class, so a sibling can win for one only", () => {
     /*
      * Two children of one caller, and a timeout that reverses which is slower
-     * depending on the segment: `slow` is capped at 30ms for writes, so for
+     * depending on the request class: `slow` is capped at 30ms for writes, so for
      * writes the otherwise-quicker `fast` sets the wait instead.
      */
     const reversing = designOf(
@@ -381,7 +381,7 @@ describe("per request class wait", () => {
 
     // Writes: the 3ms timeout puts the store under the cache, and the flag
     // follows — which the headline alone could never have said, because it
-    // reports one segment's answer for the whole edge.
+    // reports one request class's answer for the whole edge.
     expect(slow?.write?.setsCallerWait?.p99).toBe(false);
     expect(fast?.write?.setsCallerWait?.p99).toBe(true);
   });

@@ -130,8 +130,8 @@ export function advanceIteration(
 const MAX_ITERATIONS = 64;
 
 /**
- * Relative and per-segment rather than absolute and segment-blind, over the
- * union of both rounds' segment keys. `0.0001` is chosen so its crossover
+ * Relative and per request class rather than absolute and segment-blind, over the
+ * union of both rounds' request class keys. `0.0001` is chosen so its crossover
  * against the old flat `0.5` sits at exactly 5,000 rps — tighter below that,
  * looser above it, which is the tradeoff `tests/solver-parity.test.ts` exists
  * to check. The floor exists only so the check stays finite near zero
@@ -215,8 +215,8 @@ const hasLatencyConverged = (
  * is non-decreasing, so started from the minimum state a design that never
  * oscillates reaches a non-decreasing, convergent sequence on its own —
  * damping exists for the non-monotonicity this model was built with:
- * per-segment `fanout`/`share`/`carries` combined with proportional
- * shedding, where one segment's growth can push another's served share down
+ * per request class `fanout`/`share`/`carries` combined with proportional
+ * shedding, where one request class's growth can push another's served share down
  * enough that a downstream total falls while an upstream one rises.
  *
  * It is no longer the only one. Autoscaling (`getCapacityAt`) makes
@@ -370,11 +370,11 @@ export const withScaleFloors = (
       };
 
 /**
- * A sign flip in any node's, for any segment's, iteration-over-iteration delta.
+ * A sign flip in any node's, for any request class's, iteration-over-iteration delta.
  *
- * Per segment rather than on node totals, because the model's one
- * oscillation source IS per-segment — share/`carries`/fan-out against
- * proportional shedding — and that mechanism can flip two segments in
+ * Per request class rather than on node totals, because the model's one
+ * oscillation source IS per request class — share/`carries`/fan-out against
+ * proportional shedding — and that mechanism can flip two request classes in
  * antiphase while their node's total holds perfectly flat. Watching totals
  * would let exactly the oscillation damping exists for walk past the
  * detector, and the cap would then misreport it as `unfinished` rather than
@@ -386,7 +386,7 @@ export const isOscillating = (
   offered?: ReadonlyMap<string, RequestClassRates>,
 ): boolean => buildFlippedNodeIds(previous, current, offered).size > 0;
 
-/** The nodes with a sign flip in any segment, by the test of `isOscillating`. */
+/** The nodes with a sign flip in any request class, by the test of `isOscillating`. */
 const buildFlippedNodeIds = (
   previous: ReadonlyMap<string, RequestClassRates> | undefined,
   current: ReadonlyMap<string, RequestClassRates>,
@@ -447,8 +447,8 @@ const getNextDampingFactor = (
 const CALM_ROUNDS_TO_EASE = 1;
 
 /**
- * `after − before` per segment, over the union of both maps' keys — every
- * segment `before` names first, in its order, then any `after` introduced.
+ * `after − before` per request class, over the union of both maps' keys — every
+ * request class `before` names first, in its order, then any `after` introduced.
  * Key order is load-bearing: `classifyStalledStatus` and `getDivergence` sum
  * these, and a floating-point sum depends on the order of its terms.
  */
@@ -484,7 +484,7 @@ const toUndampedDelta = (
   );
 
 /**
- * `offered + α(F(offered) − offered)`, elementwise over every segment, with each
+ * `offered + α(F(offered) − offered)`, elementwise over every request class, with each
  * node's own α.
  *
  * A node at `α === 1` takes `undamped` directly rather than through this
@@ -546,7 +546,7 @@ export const classifyStalledStatus = (
 
   const totalOffered = nodeIds.reduce((sum, nodeId) => sum + sumRpsAt(nodeId, offered), 0);
   // Net per node — the growth question is about load still arriving, and a
-  // per-segment rebalance that cancels within a node is not growth.
+  // per request class rebalance that cancels within a node is not growth.
   const totalDelta = previousDelta
     ? [...previousDelta.values()].reduce((sum, deltas) => sum + Math.abs(sumRps(deltas)), 0)
     : 0;

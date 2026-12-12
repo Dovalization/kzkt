@@ -257,10 +257,10 @@ const toEvenlyDistributedUtilisation = (capacity: Capacity, offeredRps: number):
   capacity.nominalRps > 0 ? offeredRps / capacity.nominalRps : 0;
 
 /**
- * One failure rate for a node that has one per segment, weighted by how much
- * load each segment carries.
+ * One failure rate for a node that has one per request class, weighted by how much
+ * load each request class carries.
  *
- * `NodeState.errorRate` has no segment dimension to key off, so a segment
+ * `NodeState.errorRate` has no request class dimension to key off, so a request class
  * carrying most of the traffic should dominate it — the same weighting
  * `edgeStates` uses for `EdgeState.timeoutRate`, for the same reason. An
  * unweighted mean would let a trickle of failing batch traffic read as though
@@ -286,9 +286,9 @@ const getWeightedErrorRate = (
  *
  * Weighting `nodeErrorRate` and `inheritedErrorRate` separately and combining the two
  * results afterward is not the same number `combineFailures` on each
- * segment's total would give — that product does not distribute over an
+ * request class's total would give — that product does not distribute over an
  * average — so `errorBreakdown` on the card is an approximation of
- * `errorRate`'s own segment mix, not a reconstruction of it. Each half is
+ * `errorRate`'s own request class mix, not a reconstruction of it. Each half is
  * still an honest offered-weighted reading of what it names.
  */
 const getWeightedBreakdown = (
@@ -370,14 +370,14 @@ const toQueueDepth = (inFlight: number, settled: LastIterationNode): number => {
 
 /** What the walk found for this node, which the fixed point alone cannot say. */
 interface WalkedFacts {
-  /** The worst segment's tail — the one number a node face has room for. */
+  /** The worst request class's tail — the one number a node face has room for. */
   latencyMs: number;
-  /** That same segment's median. */
+  /** That same request class's median. */
   latencyP50Ms: number;
-  /** That same segment's attribution, so the parts sum to the whole. */
+  /** That same request class's attribution, so the parts sum to the whole. */
   latencySplit: LatencySplit | undefined;
   /**
-   * Per segment, the chance a request through this node ultimately fails —
+   * Per request class, the chance a request through this node ultimately fails —
    * the node's own base-error-and-shed term combined with what every
    * synchronous downstream call still fails after its retries are spent. Real
    * whether or not any edge declares a retry: at `attempts: 1` the load
@@ -386,12 +386,12 @@ interface WalkedFacts {
    * emergent.
    */
   errorShareByRequestClass: RequestClassRates;
-  /** Per segment, `errorShareByRequestClass` split into own and inherited — see `ErrorBreakdown`. */
+  /** Per request class, `errorShareByRequestClass` split into own and inherited — see `ErrorBreakdown`. */
   failureBreakdownByRequestClass: ReadonlyMap<string, ErrorBreakdown>;
   /**
-   * Both tracks per segment, uncollapsed. Occupancy sums over segments and
+   * Both tracks per request class, uncollapsed. Occupancy sums over request classes and
    * needs each one's own pair; collapsing to the worst first is what made a
-   * slow minority segment charge its wait to all the traffic.
+   * slow minority request class charge its wait to all the traffic.
    */
   latencyByRequestClass: RequestClassRates;
   latencyP50ByRequestClass: RequestClassRates;
@@ -450,12 +450,12 @@ const derivePoolCeiling = ({
 };
 
 /**
- * Little's Law summed over segments: `L = Σ λ_c W_c`, not `(Σ λ_c) × max_c W_c`.
+ * Little's Law summed over request classes: `L = Σ λ_c W_c`, not `(Σ λ_c) × max_c W_c`.
  *
- * The scalar form paired the TOTAL served rate with the WORST segment's wait,
- * so a slow segment carrying a tenth of the traffic charged its wait to all
- * of it. Identical while one segment exists — a one-term sum is the product —
- * and off by the ratio between the segments the moment a second one is
+ * The scalar form paired the TOTAL served rate with the WORST request class's wait,
+ * so a slow request class carrying a tenth of the traffic charged its wait to all
+ * of it. Identical while one request class exists — a one-term sum is the product —
+ * and off by the ratio between the request classes the moment a second one is
  * declared, on the same field the audit just finished correcting for the
  * tail's width.
  */

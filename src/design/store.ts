@@ -462,8 +462,8 @@ export function createDesignStore(
         set({ workload });
 
         const change = toRequestClassChange(
-          before.map((segment) => segment.id),
-          workload.requestClasses.map((segment) => segment.id),
+          before.map((requestClass) => requestClass.id),
+          workload.requestClasses.map((requestClass) => requestClass.id),
         );
         const commands = planRequestClassChange(get().design, change);
         if (commands.length === 0) return;
@@ -555,9 +555,10 @@ export const pendingHistory = (state: DesignStoreState): HistoryEntry[] =>
 
 const toRequestClassLabel = (
   change: RequestClassChange,
-  segments: readonly RequestClass[],
+  requestClasses: readonly RequestClass[],
 ): string => {
-  const getClassLabel = (id: string) => segments.find((segment) => segment.id === id)?.label ?? id;
+  const getClassLabel = (id: string) =>
+    requestClasses.find((requestClass) => requestClass.id === id)?.label ?? id;
   const added = change.added.map(getClassLabel).join(" and ");
   if (change.copiedFrom !== undefined && added !== "") {
     return `copied the edge settings of ${getClassLabel(change.copiedFrom)} to ${added}`;

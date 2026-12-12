@@ -157,9 +157,9 @@ const getEffectiveRps = (resolved: ResolvedCapacity, replicas: number, shards: n
 /**
  * What share of a node's offered load is writes, from the solved state.
  *
- * The walk reads a per-segment map; a fix has one scalar `offeredRps` off
- * `NodeState` and the segment split beside it, so the share is what carries
- * the same fact across. Zero for a design with no write segment, which is
+ * The walk reads a per request class map; a fix has one scalar `offeredRps` off
+ * `NodeState` and the request class split beside it, so the share is what carries
+ * the same fact across. Zero for a design with no write request class, which is
  * every design authored before `RequestClass.kind` and so keeps them
  * identical to the digit.
  */

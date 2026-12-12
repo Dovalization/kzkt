@@ -26,16 +26,16 @@ export interface RuleContext {
   /** Built once per evaluation; `from`/`to` resolve an endpoint per edge. */
   nodesById: ReadonlyMap<string, NodeInstance>;
   /**
-   * What each segment CARRYING TRAFFIC is, for `carriesKind`.
+   * What each request class CARRYING TRAFFIC is, for `carriesKind`.
    *
-   * Kinds and not the segments, on the same reasoning as `DesignIndex`: a
+   * Kinds and not the request classes, on the same reasoning as `DesignIndex`: a
    * rule asks whether an edge carries a write, never what the write is
    * called. The `label` a message would want is the language layer's, and
    * this layer's messages are authored in the registry rather than assembled
    * from data.
    *
    * `toActiveRequestClassKinds` rather than the solver's `toRequestClassKinds`, so a
-   * segment declared at a rate of zero is absent here. A rule asking what an
+   * request class declared at a rate of zero is absent here. A rule asking what an
    * edge carries is asking about traffic, and a parked traffic class is not
    * traffic — see that function for the failure it fixes.
    */

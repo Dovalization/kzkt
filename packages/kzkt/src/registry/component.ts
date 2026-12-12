@@ -211,7 +211,7 @@ export const Baseline = z.object({
    * What a WRITE costs instead, when it is not what a read costs — true of
    * most stores and inexpressible until now.
    *
-   * **A kind, never a segment id.** `RequestClass.kind` is closed at
+   * **A kind, never a request class id.** `RequestClass.kind` is closed at
    * `read | write` and absent means read, so `serviceTimeMs` above IS the read
    * figure and this is the only other thing a component can say. Keying on an
    * id was never an option: an id is an open set a design invents, and a
@@ -222,11 +222,11 @@ export const Baseline = z.object({
    * every component said before this existed and still says until it declares
    * otherwise. Nothing in the corpus moves by the field existing.
    *
-   * **What this does NOT reach**, and it is the larger half: two segments of
+   * **What this does NOT reach**, and it is the larger half: two request classes of
    * the same KIND cannot differ. An analytics query and a user request are both
    * reads, so "the reporting job costs a hundred times a page view" — one of
    * the most common ways a production database dies — still cannot be said.
-   * That wants a per-DESIGN override keyed on segment id, which is a different
+   * That wants a per-DESIGN override keyed on request class id, which is a different
    * feature with a different home.
    */
   writeServiceTimeMs: z.object({ p50: NumericValue, p99: NumericValue }).optional(),

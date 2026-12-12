@@ -33,7 +33,7 @@ import type { Edge } from "kzkt/design/design";
 import type { ErrorBreakdown, LatencySplit } from "kzkt/simulation/output";
 
 /**
- * One round's answer: every node, every segment, walked once.
+ * One round's answer: every node, every request class, walked once.
  *
  * **Split from `graph.ts` when that file crossed its line budget, and the seam
  * was the one its own module doc already named** — it said it tied the pieces
@@ -52,7 +52,7 @@ import type { ErrorBreakdown, LatencySplit } from "kzkt/simulation/output";
  */
 
 /**
- * One node, for one segment, in one round: its own latency and failure rate,
+ * One node, for one request class, in one round: its own latency and failure rate,
  * folded together with the downstream services it waits on.
  *
  * A node's failure rate is the LAST thing computed at it, not the first —
@@ -64,11 +64,11 @@ import type { ErrorBreakdown, LatencySplit } from "kzkt/simulation/output";
  * as two separate walks would need a second pass with a circular dependency
  * between them.
  *
- * Latency is per-segment, matching the schema: `carries` zeroes an edge's
- * reach when a segment does not use it, and `timeoutMs`/`retry`/`fanout` are
- * all `ByRequestClass`, so two segments can walk different waits through the
+ * Latency is per request class, matching the schema: `carries` zeroes an edge's
+ * reach when a request class does not use it, and `timeoutMs`/`retry`/`fanout` are
+ * all `ByRequestClass`, so two request classes can walk different waits through the
  * same node. `NodeState.latencyP99Ms` still shows one number — the worst
- * segment's, taken in `solve.ts` — because the board has one line, not
+ * request class's, taken in `solve.ts` — because the board has one line, not
  * because the walk is segment-blind.
  *
  * Memoized on `(nodeId, requestClassId)`, but only when the walk did not hit its own
@@ -78,7 +78,7 @@ import type { ErrorBreakdown, LatencySplit } from "kzkt/simulation/output";
  *
  * Everything fixed for the whole round travels in `IterationWalk`, so the recursive
  * call carries only what actually varies down the graph: which node, which
- * segment, and what is already on the stack.
+ * request class, and what is already on the stack.
  */
 export interface WalkResult {
   latencyMs: number;
@@ -170,11 +170,11 @@ export interface IterationWalk {
    * A node absent from it is held by its rate or by nothing.
    */
   ceilings: ReadonlyMap<string, number>;
-  /** Shared across every node and segment in the round; see the note above. */
+  /** Shared across every node and request class in the round; see the note above. */
   memo: Map<string, WalkResult>;
-  /** One node's own terms, derived once per round and read by every segment's walk. */
+  /** One node's own terms, derived once per round and read by every request class's walk. */
   nodeTerms: Map<string, NodeIterationTerms>;
-  /** What a node's callers wait for beyond it, per segment — see `walkDownstream`. */
+  /** What a node's callers wait for beyond it, per request class — see `walkDownstream`. */
   downstream: Map<string, Downstream>;
   /** The wait in a full node for a thread beyond the mean hold, once per node. */
   poolWaits: Map<string, number>;
@@ -203,11 +203,11 @@ export interface Downstream {
 }
 
 /**
- * What a node waits for beyond itself, for one segment: each synchronous child
+ * What a node waits for beyond itself, for one request class: each synchronous child
  * walked, and the slowest of them per quantile. `seen` already holds the node.
  *
  * Its own function because two readers need it: the node's latency, and the
- * mean hold of a full node, which reads every segment before any one is done.
+ * mean hold of a full node, which reads every request class before any one is done.
  */
 /** The call's step wait, where the walk does not already see its target's queue full. */
 export const getStepWaitMs = (round: IterationWalk, edge: Edge): number => {
@@ -254,10 +254,10 @@ function walkDownstream(
     );
     return {
       edge,
-      // What fraction of this node's requests, for this segment, actually make
+      // What fraction of this node's requests, for this request class, actually make
       // the call down this edge: the node's own forwarded fraction (a cache
       // sends only its misses), times the edge's share, and zero outright when
-      // `carries` excludes the segment. One number drives both halves below,
+      // `carries` excludes the request class. One number drives both halves below,
       // because the wait a request might suffer and the failure it might
       // inherit are both conditional on the same event — the request actually
       // going down the edge.
@@ -351,7 +351,7 @@ function walkDownstream(
   return downstream;
 }
 
-/** The service time of one segment: the node's own, unless a write costs more. */
+/** The service time of one request class: the node's own, unless a write costs more. */
 const getServiceTimeMs = (
   designIndex: DesignIndex,
   entry: DesignIndexEntry | undefined,
@@ -695,7 +695,7 @@ export function walkNode(
   const { entry, stretchFactor, drainMs, bufferDrainMs, isFull, nodeErrorRate } = terms;
 
   /*
-   * The service time for THIS segment, which is the node's default unless the
+   * The service time for THIS request class, which is the node's default unless the
    * component said a write costs more.
    *
    * Only the latency reads it. Everything that sizes the node — `parallelServers`,

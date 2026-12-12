@@ -52,13 +52,14 @@ export const buildRequestClassReach = (
 
   workload.requestClasses
     .filter(
-      (segment) =>
-        activeRequestClassKinds.has(segment.id) && designIndex.nodes.has(segment.entryNodeId),
+      (requestClass) =>
+        activeRequestClassKinds.has(requestClass.id) &&
+        designIndex.nodes.has(requestClass.entryNodeId),
     )
-    .forEach((segment) => {
-      const isWriteRequestClass = designIndex.writeRequestClassIds.has(segment.id);
-      const visited = new Set([segment.entryNodeId]);
-      recordArrival(byNode, segment.entryNodeId, segment.id);
+    .forEach((requestClass) => {
+      const isWriteRequestClass = designIndex.writeRequestClassIds.has(requestClass.id);
+      const visited = new Set([requestClass.entryNodeId]);
+      recordArrival(byNode, requestClass.entryNodeId, requestClass.id);
 
       const visit = (nodeId: string): void => {
         const source = designIndex.nodes.get(nodeId);
@@ -66,23 +67,23 @@ export const buildRequestClassReach = (
         (outgoingEdges.get(nodeId) ?? []).forEach((edge) => {
           const reach = getEdgeReach(
             edge,
-            segment.id,
+            requestClass.id,
             source?.component,
             source?.resolved,
             isWriteRequestClass,
           );
           if (reach <= 0) return;
 
-          recordArrival(byEdge, edge.id, segment.id);
+          recordArrival(byEdge, edge.id, requestClass.id);
           if (visited.has(edge.to.nodeId)) return;
 
           visited.add(edge.to.nodeId);
-          recordArrival(byNode, edge.to.nodeId, segment.id);
+          recordArrival(byNode, edge.to.nodeId, requestClass.id);
           visit(edge.to.nodeId);
         });
       };
 
-      visit(segment.entryNodeId);
+      visit(requestClass.entryNodeId);
     });
 
   return { byEdge, byNode };

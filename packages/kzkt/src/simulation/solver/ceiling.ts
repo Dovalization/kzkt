@@ -239,7 +239,7 @@ const isEveryNodeClearOfSteps = (
   });
 
 /**
- * The load one edge carries into its target for one segment: what its source
+ * The load one edge carries into its target for one request class: what its source
  * serves through it, times the attempts its target's failures cause.
  */
 export const getEdgeAttemptedRps = (

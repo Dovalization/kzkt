@@ -36,13 +36,13 @@ interface EdgePanelProps {
 }
 
 /**
- * One per-segment number on an edge: what to call it, how to read it off the
+ * One per request class number on an edge: what to call it, how to read it off the
  * edge, and what to do when it changes.
  *
  * `read` returning `""` renders the placeholder — which is how "no timeout"
  * stays reachable from the UI rather than only from the initial state.
  */
-interface SegmentField {
+interface RequestClassField {
   label: string;
   min: number;
   max?: number;
@@ -57,11 +57,11 @@ interface SegmentField {
   onValueChange: (requestClassId: string, raw: string) => void;
 }
 
-interface SegmentFieldProps {
-  field: SegmentField;
+interface RequestClassFieldProps {
+  field: RequestClassField;
   requestClass: RequestClass;
-  /** Names the segment in the label. Pointless, and noisy, with only one. */
-  isSegmentNamed: boolean;
+  /** Names the request class in the label. Pointless, and noisy, with only one. */
+  isRequestClassNamed: boolean;
 }
 
 const MODE_OPTIONS = [
@@ -82,23 +82,23 @@ const FALLBACK_OPTIONS = [
 const parseTimeoutMs = (raw: string): number | undefined => (raw === "" ? undefined : Number(raw));
 
 /**
- * Which segment this edge is critical FOR, when that is not all of them.
+ * Which request class this edge is critical FOR, when that is not all of them.
  *
  * The sentence above it is true of the edge and vague about the traffic:
- * `setsCallerWait` on the headline is the worst segment's answer, so an edge
+ * `setsCallerWait` on the headline is the worst request class's answer, so an edge
  * that sets the wait for writes and not for reads has always said "this is the
- * call it is waiting on" without saying which call. Per-segment flags make the
+ * call it is waiting on" without saying which call. Per request class flags make the
  * qualifier available, and it is added only when it narrows something —
- * naming every segment would be the same sentence with a list stapled on.
+ * naming every request class would be the same sentence with a list stapled on.
  */
-const criticalSegmentLabel = (
+const getCriticalRequestClassLabel = (
   state: EdgeState,
-  segments: readonly RequestClass[],
+  requestClasses: readonly RequestClass[],
 ): string | undefined => {
-  const critical = segments.filter(
+  const critical = requestClasses.filter(
     (each) => state.byRequestClass?.[each.id]?.setsCallerWait?.p99 === true,
   );
-  if (critical.length === 0 || critical.length === segments.length) return undefined;
+  if (critical.length === 0 || critical.length === requestClasses.length) return undefined;
 
   return ` for ${critical.map((each) => each.label).join(" and ")}`;
 };
@@ -138,13 +138,13 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       );
   };
 
-  const segments = workload.requestClasses;
-  const requestClassIds = segments.map((each) => each.id);
-  const simpleWorkload = segments.length === 1 ? toSimpleWorkload(workload) : undefined;
+  const requestClasses = workload.requestClasses;
+  const requestClassIds = requestClasses.map((each) => each.id);
+  const simpleWorkload = requestClasses.length === 1 ? toSimpleWorkload(workload) : undefined;
   const unsplitPair = simpleWorkload
     ? readWriteRequestClassesFrom(simpleWorkload.source, simpleWorkload.writeShare)
     : undefined;
-  const carriesOptions = unsplitPair ?? (segments.length > 1 ? segments : []);
+  const carriesOptions = unsplitPair ?? (requestClasses.length > 1 ? requestClasses : []);
 
   const modeValue = edge.mode === "async" && edge.awaited === true ? "awaited" : edge.mode;
 
@@ -178,7 +178,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   /**
    * `share` is a FRACTION on the document and a percentage in the field.
    *
-   * The workload panel already made that choice for a segment's own share, so
+   * The workload panel already made that choice for a request class's own share, so
    * an edge asking for `0.5` beside a panel asking for `50` would be one
    * concept with two spellings. Rounded to two places rather than to whole
    * percents, which is where that panel loses a three-way split: `1/3`
@@ -255,13 +255,13 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   };
 
   /**
-   * Absent `carries` means every segment, so the edit is expressed as the set
-   * of segments still ticked and collapses back to absent when that is all
+   * Absent `carries` means every request class, so the edit is expressed as the set
+   * of request classes still ticked and collapses back to absent when that is all
    * of them.
    *
    * Writing out the full list instead would be equivalent today and wrong
-   * tomorrow: an edge that named every segment explicitly would silently
-   * stop carrying the next segment anyone declares, which is the opposite of
+   * tomorrow: an edge that named every request class explicitly would silently
+   * stop carrying the next request class anyone declares, which is the opposite of
    * what ticking every box says.
    *
    * With one plain class the boxes are Reads and Writes (A71), and the first
@@ -287,14 +287,14 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   const modelLimits = toModelLimits(edge);
 
   /**
-   * The three per-segment numbers, as data.
+   * The three per request class numbers, as data.
    *
    * Written out three times they diverged: fan-out wrote a scalar and
-   * collapsed whatever wrapper was there, so with a second traffic segment
+   * collapsed whatever wrapper was there, so with a second traffic request class
    * editing one would have silently overwritten both. One shape means one
    * place for that to be right.
    */
-  const numericFields: SegmentField[] = [
+  const numericFields: RequestClassField[] = [
     {
       label: "Fan-out",
       min: EDGE_BOUNDS.fanout.min,
@@ -458,12 +458,12 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         )}
 
         {numericFields.map((field) =>
-          segments.map((requestClass) => (
-            <SegmentField
+          requestClasses.map((requestClass) => (
+            <RequestClassField
               key={`${field.label}:${requestClass.id}`}
               field={field}
               requestClass={requestClass}
-              isSegmentNamed={segments.length > 1}
+              isRequestClassNamed={requestClasses.length > 1}
             />
           )),
         )}
@@ -518,11 +518,11 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         Only past one segment, because with one the headline IS the segment and
         a second copy of it would read as a second measurement.
       */}
-      {state?.byRequestClass && segments.length > 1 && (
+      {state?.byRequestClass && requestClasses.length > 1 && (
         <>
           <Separator />
           <section className="flex flex-col gap-3 p-4">
-            {segments.map((requestClass) => {
+            {requestClasses.map((requestClass) => {
               const reading = state.byRequestClass?.[requestClass.id];
               if (!reading) return null;
 
@@ -561,7 +561,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
             <p className="text-sm leading-relaxed text-muted-foreground">
               This is the call {nodeLabel(edge.from.nodeId, design, components)} is waiting on. Of
               everything it calls synchronously, this one sets its p99
-              {criticalSegmentLabel(state, segments) ?? ""}.
+              {getCriticalRequestClassLabel(state, requestClasses) ?? ""}.
             </p>
           </section>
         </>
@@ -590,7 +590,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   );
 }
 
-function SegmentField({ field, requestClass, isSegmentNamed }: SegmentFieldProps) {
+function RequestClassField({ field, requestClass, isRequestClassNamed }: RequestClassFieldProps) {
   const { text, setText } = useTextBuffer(String(field.read(requestClass.id)));
 
   const handleChange = (raw: string): void => {
@@ -602,7 +602,7 @@ function SegmentField({ field, requestClass, isSegmentNamed }: SegmentFieldProps
     <label className="flex flex-col gap-1">
       <span className="text-sm text-muted-foreground">
         {field.label}
-        {isSegmentNamed ? ` · ${requestClass.label}` : ""}
+        {isRequestClassNamed ? ` · ${requestClass.label}` : ""}
       </span>
       <Input
         type="number"
@@ -625,8 +625,8 @@ function SegmentField({ field, requestClass, isSegmentNamed }: SegmentFieldProps
  * What crossing this link costs, before the far end has done anything.
  *
  * **Beside `Mode` rather than in `numericFields`, because it is not per
- * segment.** Every other number on an edge is rendered once per traffic
- * segment; this one is a property of the link, and a "Network · Reads" box
+ * request class.** Every other number on an edge is rendered once per traffic
+ * request class; this one is a property of the link, and a "Network · Reads" box
  * next to a "Network · Writes" box would be inviting somebody to state that
  * their writes take a longer route than their reads to the same replica.
  *

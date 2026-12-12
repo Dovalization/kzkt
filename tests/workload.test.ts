@@ -107,7 +107,7 @@ describe("the default workload", () => {
 describe("the read/write split", () => {
   it("reads the un-split default as 0% writes, without touching it", () => {
     // The point of the whole detection: a workload nobody has split yet stays
-    // exactly the one segment `buildDefaultWorkload` wrote, and the panel can
+    // exactly the one request class `buildDefaultWorkload` wrote, and the panel can
     // still show it as a ratio.
     const workload = buildDefaultWorkload("client");
 
@@ -127,8 +127,8 @@ describe("the read/write split", () => {
   });
 
   it("round-trips a ratio through the two request classes it expands into", () => {
-    const segments = readWriteRequestClassesFrom("client", 0.3);
-    const workload: WorkloadInput = { rps: 2000, requestClasses: segments };
+    const requestClasses = readWriteRequestClassesFrom("client", 0.3);
+    const workload: WorkloadInput = { rps: 2000, requestClasses: requestClasses };
 
     expect(toSimpleWorkload(workload)).toEqual({ source: "client", writeShare: 0.3 });
   });
@@ -179,7 +179,7 @@ describe("the read/write split", () => {
   });
 
   it("is not simple when the two request classes enter at different nodes", () => {
-    // The exact case the open segment array exists for — batch traffic
+    // The exact case the open request class array exists for — batch traffic
     // entering from a scheduler rather than the client — and it has to fall
     // through to the full editor rather than silently collapsing to one
     // entry point.
@@ -304,7 +304,7 @@ describe("withRequestClassAdded (A70)", () => {
 
   it("takes a third of the shared traffic, and the others keep their ratio", () => {
     const shares = withRequestClassAdded(twoClasses, added).requestClasses.map(
-      (segment) => segment.traffic,
+      (requestClass) => requestClass.traffic,
     );
 
     expect(shares).toEqual([{ share: 0.5 }, { share: 0.25 / 1.5 }, { rps: 40 }, { share: 1 / 3 }]);
@@ -312,7 +312,8 @@ describe("withRequestClassAdded (A70)", () => {
 
   it("leaves the total share where it was, so the headline rate does not move", () => {
     const total = withRequestClassAdded(twoClasses, added).requestClasses.reduce(
-      (sum, segment) => sum + ("share" in segment.traffic ? segment.traffic.share : 0),
+      (sum, requestClass) =>
+        sum + ("share" in requestClass.traffic ? requestClass.traffic.share : 0),
       0,
     );
 

@@ -156,16 +156,16 @@ export const getStepWaitMsByEdge = (
 export interface IterationFacts {
   latencyByNodeRequestClass: Map<string, Map<string, number>>;
   /**
-   * Per node per segment, so the split shown beside a node's `latencyMs`
-   * comes from the SAME segment that produced it. Collapsing to the worst
-   * segment here instead would let one segment's total carry another's
+   * Per node per request class, so the split shown beside a node's `latencyMs`
+   * comes from the SAME request class that produced it. Collapsing to the worst
+   * request class here instead would let one request class's total carry another's
    * attribution.
    */
   latencySplitByNodeRequestClass: Map<string, Map<string, LatencySplit>>;
   /** The same walk on the registry's stated p50 — see `WalkResult`. */
   latencyP50ByNodeRequestClass: Map<string, Map<string, number>>;
   failureByNodeRequestClass: Map<string, Map<string, number>>;
-  /** Per node per segment, same reasoning as `latencySplitByNodeRequestClass`. */
+  /** Per node per request class, same reasoning as `latencySplitByNodeRequestClass`. */
   failureBreakdownByNodeRequestClass: Map<string, Map<string, ErrorBreakdown>>;
   /**
    * Nodes whose walk, this iteration, re-entered a node already on the stack — the
@@ -182,7 +182,7 @@ export interface IterationFacts {
   fullPoolNodeIds: readonly string[];
   /**
    * What the NEXT iteration's re-entries read: the downstream half of each node's
-   * answer, per segment.
+   * answer, per request class.
    *
    * Recorded for every node rather than only for those on a cycle, because a
    * re-entry lands on whichever node the stack came back to and that set is not
@@ -191,7 +191,7 @@ export interface IterationFacts {
   cycleSeeds: Map<string, Map<string, CycleSeed>>;
 }
 
-/** Writes into a node→segment→value table, creating the inner map on first use. */
+/** Writes into a node→request class→value table, creating the inner map on first use. */
 const record = <T>(
   table: Map<string, Map<string, T>>,
   nodeId: string,
@@ -203,7 +203,7 @@ const record = <T>(
   table.set(nodeId, forNode);
 };
 
-/** Every node, every segment, walked once — the derived facts one iteration produces. */
+/** Every node, every request class, walked once — the derived facts one iteration produces. */
 export function resolveIterationFacts(
   designIndex: DesignIndex,
   state: IterationState,

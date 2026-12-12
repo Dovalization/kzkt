@@ -216,7 +216,7 @@ export function TrafficControl() {
  * load is MADE of, rather than how much of it there is. From the declared split
  * rather than from the rps, so they hold still at 0x where every rate is zero.
  *
- * A workload of three segments, or one mixing shares with absolute rates, has
+ * A workload of three request classes, or one mixing shares with absolute rates, has
  * no single split to report — those keep their rates, and `fixed` stays
  * spelled out on the ones the slider does not move.
  */

@@ -568,7 +568,7 @@ export function getNextScaleRps(
  * two.
  *
  * Returns 1 for every single-replica node and every design with no write
- * segment, which together are why this moved nothing in the parity corpus.
+ * request class, which together are why this moved nothing in the parity corpus.
  *
  * **It reaches `utilisation` and `status` and nothing else.** `getThroughputShare`
  * and the walk divide uncharged rates by capacity, so a primary the face

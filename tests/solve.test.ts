@@ -218,7 +218,7 @@ describe("saturation", () => {
   });
 
   /**
-   * Two replicas of an UNSHARDED relational store, and one segment that can be
+   * Two replicas of an UNSHARDED relational store, and one request class that can be
    * read or written. A read is served by one copy and a write by both, so the
    * same offered rate costs twice as much when it writes — which is what
    * `sql-store` means by calling itself a single-writer store.
@@ -296,9 +296,9 @@ describe("saturation", () => {
 
   it("sheds every request class in proportion rather than choosing between them", () => {
     // `servedFraction` computes one fraction and applies it to the whole
-    // vector, which was a decision — "picking which segment to sacrifice is
-    // priority shedding, a different feature" — and, with one segment, a
-    // decision nothing could tell apart from any other. Two segments at 3:1
+    // vector, which was a decision — "picking which request class to sacrifice is
+    // priority shedding, a different feature" — and, with one request class, a
+    // decision nothing could tell apart from any other. Two request classes at 3:1
     // come out the far side still at 3:1.
     const skewed: SolveInput = {
       ...at(8),
@@ -696,12 +696,12 @@ describe("backpressure", () => {
   });
 
   it("charges a slow minority request class only the traffic it carries", () => {
-    // Little's Law summed over segments, `L = Σ λ_c W_c`, rather than the
-    // total served rate against the worst segment's wait.
+    // Little's Law summed over request classes, `L = Σ λ_c W_c`, rather than the
+    // total served rate against the worst request class's wait.
     //
-    // The api below serves 16,000 rps on 640 threads, and its worst segment
+    // The api below serves 16,000 rps on 640 threads, and its worst request class
     // waits more than 40ms at the median. On the total rate that is more than
-    // 640 requests held, and the node would read full. Summed over segments
+    // 640 requests held, and the node would read full. Summed over request classes
     // it holds fewer than 640, because nine in ten of its requests carry a 5ms
     // timeout on the store. With every request slow, the same node does fill
     // its pool, and then it serves less: a full pool caps what its node serves.
@@ -713,12 +713,12 @@ describe("backpressure", () => {
       ...base,
       edges: [base.edges[0] as Edge, { ...storeEdge, timeoutMs: { byRequestClass: { fast: 5 } } }],
     };
-    const slowSegment = { id: "slow", label: "Slow", entryNodeId: "client" };
+    const slowRequestClass = { id: "slow", label: "Slow", entryNodeId: "client" };
 
     const allSlow = solve(
       {
         ...at(8, design),
-        workload: { rps: 2000, requestClasses: [{ ...slowSegment, traffic: { share: 1 } }] },
+        workload: { rps: 2000, requestClasses: [{ ...slowRequestClass, traffic: { share: 1 } }] },
       },
       components,
     );
@@ -729,7 +729,7 @@ describe("backpressure", () => {
           rps: 2000,
           requestClasses: [
             { id: "fast", label: "Fast", entryNodeId: "client", traffic: { share: 0.9 } },
-            { ...slowSegment, traffic: { share: 0.1 } },
+            { ...slowRequestClass, traffic: { share: 0.1 } },
           ],
         },
       },
@@ -795,8 +795,8 @@ describe("a cache on the read path", () => {
   it("does not absorb a write request class", () => {
     // `cache.yaml`'s own words: "Does NOT help writes — every write still
     // reaches the datastore behind it." The model said otherwise for as long
-    // as a segment was an opaque id and `hitRate` was one number — a write
-    // segment would have been absorbed at the read hit rate, and the rule
+    // as a request class was an opaque id and `hitRate` was one number — a write
+    // request class would have been absorbed at the read hit rate, and the rule
     // that quotes that line would have fired on a board whose numbers
     // contradicted it.
     const halfWrites: WorkloadInput = {
@@ -1009,7 +1009,7 @@ describe("the median of a node", () => {
 
 describe("the headline availability", () => {
   it("is the walked failure at the entry, not hop-counted shedding", () => {
-    // One entry, one segment: the system's error rate IS the client's — the
+    // One entry, one request class: the system's error rate IS the client's — the
     // chance a request that entered ultimately failed. The old headline
     // summed offered−served over every node, which counted a request once
     // per hop and never saw baseErrorRate or timeouts at all.
@@ -2190,7 +2190,7 @@ describe("solveKey", () => {
   it("ignores what only the language layer reads", () => {
     /*
      * `label`, `color` and `payloadBytes` are never read below
-     * `toRequestClassEntryRates`, so renaming a segment or recolouring it was a
+     * `toRequestClassEntryRates`, so renaming a request class or recolouring it was a
      * cache miss for an identical answer — the same argument
      * `toSolverDesign` already makes about text params, one field over.
      * scope-simulation-audit P5.
@@ -2295,7 +2295,7 @@ describe("the latency breakdown", () => {
   };
 
   it("sums to the latency it explains, at every node and every load", () => {
-    // The one property the card depends on: three segments drawn as fractions of
+    // The one property the card depends on: three request classes drawn as fractions of
     // `latencyMs` have to fill it exactly. Checked across a range because the
     // terms trade off — congestion grows the queueing term, timeouts truncate the
     // downstream one — and a reconciliation that held at 1x could fail at 8x.
@@ -2356,11 +2356,11 @@ describe("the latency breakdown", () => {
 });
 
 describe("the error breakdown", () => {
-  // `buildDefaultWorkload` puts every request in one segment, so the
-  // offered weighting `errorBreakdown` combines across segments with is a
-  // no-op here — there is only one segment to weight.
+  // `buildDefaultWorkload` puts every request in one request class, so the
+  // offered weighting `errorBreakdown` combines across request classes with is a
+  // no-op here — there is only one request class to weight.
   // `combineFailures(own, inherited)` can therefore reconstruct `errorRate`
-  // exactly, which is not true in general once a second segment is
+  // exactly, which is not true in general once a second request class is
   // declared; see `offeredWeightedBreakdown`.
   it("reconstructs the error rate it explains, at every node and every load", () => {
     [1, 4, 8, 16].forEach((factor) => {
@@ -2726,7 +2726,7 @@ describe("occupancy, where the ceiling is slots", () => {
 describe("traffic the design cannot carry", () => {
   it("does not count a request class whose source is not in the design", () => {
     /*
-     * `advanceIteration` has always dropped such a segment — the node it names is
+     * `advanceIteration` has always dropped such a request class — the node it names is
      * not in the map it builds — but `entryRates` still injected it, and
      * `systemMetrics` divides by the entry rates. So a phantom half of the
      * traffic diluted availability to 0.95 on a design where every real

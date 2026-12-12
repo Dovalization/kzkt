@@ -172,7 +172,7 @@ export interface ErrorBreakdown {
 }
 
 export interface NodeState {
-  /** Totals across all segments. */
+  /** Totals across all request classes. */
   offeredRps: number;
   throughputRps: number;
   /**
@@ -210,7 +210,7 @@ export interface NodeState {
   latencyP50Ms: number;
   /**
    * Where `latencyP99Ms` went. Sums to `latencyP99Ms`, and taken from the same
-   * segment that produced it rather than collapsed separately.
+   * request class that produced it rather than collapsed separately.
    *
    * "343ms" cannot answer the question a user actually has, which is whether
    * this node is slow or WAITING on something slow — and those have different
@@ -362,8 +362,8 @@ export interface EdgeState {
   attemptedRps: number; // includes retries
   baseRps: number; // excludes retries
   /**
-   * Per segment, and `timeoutRate` is here for the same reason `callerWaitMs`
-   * is: `edge.ts` computes it per segment and then collapses it.
+   * Per request class, and `timeoutRate` is here for the same reason `callerWaitMs`
+   * is: `edge.ts` computes it per request class and then collapses it.
    *
    * The collapse is attempt-weighted and stays — an edge has one headline. What
    * it costs is the ASYMMETRY, and that asymmetry is central to this model
@@ -373,11 +373,11 @@ export interface EdgeState {
    * through has one blended number and no way to say which half is which.
    *
    * `amplification` is not repeated here because it already falls out —
-   * `attemptedRps / baseRps` for the segment is the segment's amplification.
+   * `attemptedRps / baseRps` for the request class is the request class's amplification.
    *
    * `waitMs` and `setsCallerWait` joined it once there was somewhere to read
-   * them: the edge panel breaks the segments out, where the board keeps one
-   * line. They were computed per segment and discarded at the collapse for
+   * them: the edge panel breaks the request classes out, where the board keeps one
+   * line. They were computed per request class and discarded at the collapse for
    * three phases, which is the same shape as a bound nothing enforces.
    */
   byRequestClass?: Record<
@@ -394,7 +394,7 @@ export interface EdgeState {
        * counterparts: an unawaited async edge is outside the caller's budget,
        * so there is no wait to report rather than a wait of zero.
        *
-       * The headline keeps the worst segment's, which is one number because a
+       * The headline keeps the worst request class's, which is one number because a
        * board has room for one. These are what that collapse discards — and
        * the asymmetry is the reason the vector exists: behind a cache, reads
        * are absorbed and writes go through, so the two can wait wildly

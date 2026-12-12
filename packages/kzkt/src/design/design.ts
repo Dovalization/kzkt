@@ -135,14 +135,14 @@ export const Edge = z.object({
   awaited: z.boolean().optional(),
 
   /**
-   * Which traffic segments traverse this edge. Omit for all of them.
-   * Segment ids are declared in WorkloadInput.requestClasses — an open set, not an enum.
+   * Which traffic request classes traverse this edge. Omit for all of them.
+   * Request class ids are declared in WorkloadInput.requestClasses — an open set, not an enum.
    */
   carries: z.array(z.string()).optional(),
 
   /**
    * Downstream calls per inbound request. 1 = pass-through, 150 = fan-out.
-   * Per-segment because this is exactly where segments diverge: a timeline write
+   * Per request class because this is exactly where request classes diverge: a timeline write
    * fans out to every follower; the read of the same data does not.
    */
   fanout: buildByRequestClass(NumericValue),
@@ -175,7 +175,7 @@ export const Edge = z.object({
   networkMs: NumericValue.min(0).optional(),
 
   timeoutMs: buildByRequestClass(NumericValue).optional(),
-  /** Per-segment because reads are safe to retry and writes usually aren't. */
+  /** Per request class because reads are safe to retry and writes usually aren't. */
   retry: buildByRequestClass(RetryPolicy).optional(),
   /**
    * Lives on the caller side, as it does in reality.

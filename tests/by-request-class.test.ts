@@ -8,17 +8,17 @@ import type { RetryPolicy } from "kzkt/design/design";
  * lived in a component and no component here is tested. It moved into the
  * engine for that reason: it is a rule about the schema's shape, not about a
  * panel, and the bug it carried was only reachable once a second traffic
- * segment existed.
+ * request class existed.
  */
 
 const SEGMENTS = ["read", "write"];
 
 describe("mergeByRequestClass", () => {
   it("keeps the other request classes at the uniform scalar rather than dropping them", () => {
-    // The bug, reproduced in the browser the day a second segment could exist:
+    // The bug, reproduced in the browser the day a second request class could exist:
     // an edge declaring `fanout: 3` and a fan-out edit on reads left writes
     // falling back to 1, because the scalar was replaced by a wrapper naming
-    // only the segment being edited.
+    // only the request class being edited.
     const merged = mergeByRequestClass<number>(3, "read", 5, SEGMENTS);
 
     expect(getRequestClassValue(merged, "read")).toBe(5);
@@ -87,7 +87,7 @@ describe("mergeByRequestClass", () => {
   });
 
   it("ignores a request class the workload no longer declares", () => {
-    // A segment removed in the workload panel leaves its key behind on every
+    // A request class removed in the workload panel leaves its key behind on every
     // edge that named it. Spreading across the DECLARED ids drops it rather
     // than preserving a value nothing can read.
     const merged = mergeByRequestClass<number>(

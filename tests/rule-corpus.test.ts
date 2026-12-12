@@ -817,7 +817,7 @@ describe("what the rules deliberately do not say", () => {
 
   it("cache.on-write-path: nothing about a cache in front of reads", () => {
     // The whole point of a cache. Same topology as the tripping case, one
-    // segment, and it is a good design rather than a repaired bad one.
+    // request class, and it is a good design rather than a repaired bad one.
     const readsOnly = cachedStore(cache(3));
 
     expect(firedOn(readsOnly, 1)).not.toContain("cache.on-write-path");
@@ -825,7 +825,7 @@ describe("what the rules deliberately do not say", () => {
 
   it("cache.on-write-path: nothing about a write request class that carries no traffic", () => {
     /*
-     * A traffic class somebody has parked. Declaring a segment at a rate of
+     * A traffic class somebody has parked. Declaring a request class at a rate of
      * zero is a real thing to author — it is how you turn one on later — and
      * the rule promised the user that "every one of those writes still
      * reaches the datastore behind it" when there were none of them.
@@ -848,7 +848,7 @@ describe("what the rules deliberately do not say", () => {
     };
 
     expect(firedOn(cachedStore(cache(3)), 1, parked)).not.toContain("cache.on-write-path");
-    // The same segment with traffic in it still trips, or this passes for the
+    // The same request class with traffic in it still trips, or this passes for the
     // wrong reason — a topology that could never have fired either way.
     expect(firedOn(cachedStore(cache(3)), 1, READ_WRITE)).toContain("cache.on-write-path");
   });
@@ -932,7 +932,7 @@ describe("what the rules deliberately do not say", () => {
   });
 
   it("cache.on-write-path: nothing when the workload declares no writes", () => {
-    // `carriesKind` reads an absent `carries` as every declared segment, so an
+    // `carriesKind` reads an absent `carries` as every declared request class, so an
     // unrestricted edge into a cache would match a write if one existed. None
     // does here, and "no writes to misroute" is the honest silence.
     const unrestricted = cachedStore(cache(3));
@@ -1231,7 +1231,9 @@ describe("the request types that reach an edge, on the audit's designs", () => {
   it("A34: cache.on-write-path says nothing on option R, where no write reaches the cache", () => {
     const optionR = auditDesign("home-feed-fan-out-on-read.design.yaml");
 
-    expect(optionR.workload.requestClasses.some((segment) => segment.kind === "write")).toBe(true);
+    expect(
+      optionR.workload.requestClasses.some((requestClass) => requestClass.kind === "write"),
+    ).toBe(true);
     expect(firedOn(optionR.design, 1, optionR.workload)).not.toContain("cache.on-write-path");
   });
 

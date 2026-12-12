@@ -7,14 +7,14 @@ import type { Design } from "kzkt/design/design";
 
 const REGISTRY = buildComponentRegistry();
 
-/** No segment here is a write, and none of these designs has a cache to care. */
+/** No request class here is a write, and none of these designs has a cache to care. */
 const NO_WRITE_SEGMENTS: ReadonlySet<string> = new Set();
 
 /**
  * Direct tests of the classification helpers, in the tradition of
  * `tests/edge.test.ts`'s failure-arithmetic cases — the end-to-end designs that would exercise
  * `oscillating` specifically are hard to construct (the model's one
- * oscillation source is a narrow per-segment shedding interaction), so the
+ * oscillation source is a narrow per request class shedding interaction), so the
  * classifier is proven against synthetic input instead of a full solve.
  */
 describe("classifyStalledStatus", () => {
@@ -69,9 +69,9 @@ describe("classifyStalledStatus", () => {
 
 describe("isOscillating", () => {
   it("sees two request classes flipping in antiphase under a flat node total", () => {
-    // The model's one oscillation source IS per-segment — share and carries
+    // The model's one oscillation source IS per request class — share and carries
     // against proportional shedding — and that mechanism can flip two
-    // segments in opposite directions while the node's total never moves.
+    // request classes in opposite directions while the node's total never moves.
     // A detector on totals would let exactly the oscillation damping exists
     // for walk straight past it.
     const previous = new Map([

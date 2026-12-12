@@ -4,7 +4,7 @@ import { z } from "zod";
  * The shared kernel: the vocabulary every context is built from.
  *
  * Four things and no more, which is what makes it a kernel rather than a
- * dumping ground — a unit, a number, a per-segment value, and the header every
+ * dumping ground — a unit, a number, a per request class value, and the header every
  * contributed file carries. Everything else that used to sit beside them is
  * owned by exactly one context and has gone there.
  *
@@ -48,10 +48,10 @@ export const NumericValue = z.number();
 export type NumericValue = z.infer<typeof NumericValue>;
 
 /**
- * A value that is either uniform across traffic segments, or specified per segment.
+ * A value that is either uniform across traffic request classes, or specified per request class.
  *
- * One helper rather than parallel fields, so adding a segment never means adding
- * a property. Omitted segments fall back to the uniform value.
+ * One helper rather than parallel fields, so adding a request class never means adding
+ * a property. Omitted request classes fall back to the uniform value.
  */
 export const buildByRequestClass = <T extends z.ZodType>(inner: T) =>
   z.union([

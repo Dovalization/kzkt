@@ -16,7 +16,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 import type { EdgeState } from "kzkt/simulation/output";
 
 /**
- * Everything about crossing one edge, for one segment, once.
+ * Everything about crossing one edge, for one request class, once.
  *
  * Four questions, answered in this order: how much of a source's load
  * actually goes down this edge (`getEdgeReach`/`getEdgeBaseRps`, absorbing a
@@ -86,7 +86,7 @@ export const combineFailures = (...rates: number[]): number =>
  *
  * **Per edge, because that is what the schema can say.** The practice is
  * fleet-wide per client — one budget across every caller of a dependency —
- * and `RetryPolicy` hangs off one edge for one segment. The two agree
+ * and `RetryPolicy` hangs off one edge for one request class. The two agree
  * wherever a target has a single caller and diverge where it has several;
  * naming it here rather than in a milestone doc because the divergence is
  * invisible from a call site.
@@ -223,8 +223,8 @@ export const getBreakerOpenShare = (edge: Edge): number => edge.circuitBreaker?.
  *
  * It absorbs READS. `cache.yaml` has said so since it was written — _"Does NOT
  * help writes — every write still reaches the datastore behind it"_ — and this
- * function ignored it, because `hitRate` is one number and a segment was an
- * opaque id. A cache that absorbed 85% of a write segment would have put the
+ * function ignored it, because `hitRate` is one number and a request class was an
+ * opaque id. A cache that absorbed 85% of a write request class would have put the
  * model in direct contradiction with the registry copy the finding quotes.
  *
  * `isWriteRequestClass` is required rather than defaulted, so adding a call site is a
@@ -238,10 +238,10 @@ export const getForwardedShare = (
   component?.archetype === "cache" && !isWriteRequestClass ? 1 - (resolved?.hitRate ?? 0) : 1;
 
 /**
- * What fraction of a source's requests for one segment actually go down an edge.
+ * What fraction of a source's requests for one request class actually go down an edge.
  *
  * The forwarded fraction — a cache sends only its misses — times the edge's
- * `share`, and zero outright when `carries` excludes the segment. Deliberately
+ * `share`, and zero outright when `carries` excludes the request class. Deliberately
  * NOT multiplied by `fanout`: reach is the probability a request takes this
  * path, and a request that fans out to 150 calls still took the path once.
  *
@@ -274,9 +274,9 @@ export function getEdgeReach(
 }
 
 /**
- * One edge's contribution to its target's offered load, for one segment —
+ * One edge's contribution to its target's offered load, for one request class —
  * forwarded fraction × fan-out × share, `0` when `carries` excludes the
- * segment. The single site the propagation round and the readings
+ * request class. The single site the propagation round and the readings
  * (`findContributorsTo`, `buildEdgeStates`) all go through, so a cache's hit rate is
  * applied exactly once rather than risking three copies of the formula
  * drifting apart. Before this extraction, `findContributorsTo` and `buildEdgeStates`
@@ -310,12 +310,12 @@ export const getEdgeAttempts = (edge: Edge, requestClassId: string): number =>
   getRequestClassValue<RetryPolicy>(edge.retry, requestClassId)?.attempts ?? 1;
 
 /**
- * The retry budget declared for this segment, or nothing.
+ * The retry budget declared for this request class, or nothing.
  *
  * A sibling of `getEdgeAttempts` rather than folded into it, because the two
  * answer different questions and one of them has a meaningful `0` — see
  * `getRetriedShare`. Both read through `getRequestClassValue`, so a budget can be
- * per-segment exactly as the attempt count already is: a design may cap
+ * per request class exactly as the attempt count already is: a design may cap
  * retries on analytics traffic and leave checkout alone.
  */
 export const getEdgeRetryBudgetShare = (edge: Edge, requestClassId: string): number | undefined =>
@@ -337,7 +337,7 @@ export interface LatencyPair {
 }
 
 /**
- * The fraction of calls on this edge, for this segment, that time out — derived
+ * The fraction of calls on this edge, for this request class, that time out — derived
  * from the TARGET's total latency (its own work plus whatever is behind it),
  * because that is what the caller is actually waiting on.
  *
@@ -529,7 +529,7 @@ const memoiseByLevel = (read: (level: number) => number): QuantileFunction => {
 };
 
 /**
- * The fit of one retried call, made once for one solve. Within one design, the edge, the segment,
+ * The fit of one retried call, made once for one solve. Within one design, the edge, the request class,
  * the target's pair and the failure rate fix everything the fit reads. The numbers are keys as
  * they are, so a hit needs the same double, and a −0 is fitted fresh.
  */
@@ -568,15 +568,15 @@ export const getEdgeWaitMs = (
 
 // ── Shaping the public EdgeState ────────────────────────────────────
 
-/** What one segment costs one edge: what it asked for, what it actually sent. */
+/** What one request class costs one edge: what it asked for, what it actually sent. */
 interface EdgeRequestClassLoad {
   requestClassId: string;
   baseRps: number;
-  /** `baseRps` inflated by the retries this segment's failure rate provokes. */
+  /** `baseRps` inflated by the retries this request class's failure rate provokes. */
   attemptedRps: number;
   timeoutRate: number;
   /**
-   * What the caller waits on this edge for this segment, per track.
+   * What the caller waits on this edge for this request class, per track.
    *
    * Reconstructed here rather than plumbed out of the recursive walk, and the
    * ingredients are the ones this function already had: the target's two walked
@@ -659,19 +659,19 @@ const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeReque
 };
 
 /**
- * The segment whose wait is the edge's headline, at one track.
+ * The request class whose wait is the edge's headline, at one track.
  *
- * The worst segment, exactly as `NodeState.latencyP99Ms` takes the worst
- * segment's walk and `latencyP99BreakdownMs` takes that same segment's split.
- * The number and the critical-path flag are then read off ONE segment and
+ * The worst request class, exactly as `NodeState.latencyP99Ms` takes the worst
+ * request class's walk and `latencyP99BreakdownMs` takes that same request class's split.
+ * The number and the critical-path flag are then read off ONE request class and
  * cannot contradict each other — an edge saying "40 ms, and not what your
- * caller waits on" is a coherent sentence about one segment, where mixing the
+ * caller waits on" is a coherent sentence about one request class, where mixing the
  * two would be a sentence about none.
  *
  * The cost used to be stated and unpayable: an edge that sets the critical
- * path for a quiet segment, while a louder segment waits longer on it and
+ * path for a quiet request class, while a louder request class waits longer on it and
  * loses to a sibling, reports `false` — and there was nowhere to read the
- * other answer. `byRequestClass` carries `waitMs` and `setsCallerWait` per segment
+ * other answer. `byRequestClass` carries `waitMs` and `setsCallerWait` per request class
  * now, so the headline is a collapse rather than the only figure. One number
  * is still what a BOARD has room for; a panel has room for the rest.
  */
@@ -685,10 +685,10 @@ const findWorstLoad = (
   );
 
 /**
- * Weighted by attempted rps rather than base: a segment being retried more
+ * Weighted by attempted rps rather than base: a request class being retried more
  * (because it is failing more) should dominate the edge's headline number more
  * than one contributing equal base traffic but succeeding cleanly. With no
- * `timeoutMs` anywhere every per-segment rate is `0`, so this collapses to zero.
+ * `timeoutMs` anywhere every per request class rate is `0`, so this collapses to zero.
  */
 const getWeightedTimeoutRate = (
   loads: readonly EdgeRequestClassLoad[],
@@ -698,7 +698,7 @@ const getWeightedTimeoutRate = (
     ? loads.reduce((sum, load) => sum + load.timeoutRate * load.attemptedRps, 0) / attemptedRps
     : 0;
 
-/** `(edge, segment, track)`, the grain the argmax is decided at. */
+/** `(edge, request class, track)`, the grain the argmax is decided at. */
 const buildCriticalKey = (edgeId: string, requestClassId: string, track: Track): string =>
   `${edgeId} ${requestClassId} ${track}`;
 
@@ -798,13 +798,13 @@ const toEdgeState = (
           baseRps: load.baseRps,
           // Already computed above and collapsed into the headline by
           // `attemptWeightedTimeoutRate`. Published rather than recomputed, so
-          // the per-segment figure and the total cannot disagree about one segment.
+          // the per request class figure and the total cannot disagree about one request class.
           timeoutRate: load.timeoutRate,
           // The same two, on the same terms the headline takes them: absent on
           // an unawaited async edge, because a caller outside the budget waits
-          // no amount rather than zero. `worstWaitAt` keeps ONE segment for the
+          // no amount rather than zero. `worstWaitAt` keeps ONE request class for the
           // headline and this is what it discards — the wait every other
-          // segment pays, and which of them this edge is actually critical for.
+          // request class pays, and which of them this edge is actually critical for.
           ...(isAwaited(edge)
             ? {
                 waitMs: load.waitMs,

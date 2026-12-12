@@ -135,14 +135,14 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
   if (!edge || !state) return null;
 
   // The same gate `renderEdges` checks before it draws a single dash: the
-  // single-segment branch of `getFlowTracks` reports one track unconditionally,
+  // single-request-class branch of `getFlowTracks` reports one track unconditionally,
   // since it has no `byRequestClass` breakdown to find zero traffic in. Without
-  // this, an idle single-segment edge would raise a panel for a track nothing
+  // this, an idle single-request-class edge would raise a panel for a track nothing
   // drew.
   if (state.attemptedRps <= 0) return null;
 
   // `attemptedRps > 0` above guarantees at least one kind's sum is positive —
-  // every segment is either a read or a write, so the two kinds partition the
+  // every request class is either a read or a write, so the two kinds partition the
   // total rather than merely bounding it.
   const tracks = getFlowTracks(state, toWriteRequestClassIds(workload));
 

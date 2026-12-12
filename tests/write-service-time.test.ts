@@ -12,9 +12,9 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 /**
  * A write costing more than a read, which no component could say until now.
  *
- * The field is keyed on KIND rather than on a segment id, because a component
+ * The field is keyed on KIND rather than on a request class id, because a component
  * in the registry cannot know what this design calls its writes — so what it
- * reaches is read-versus-write and nothing finer. Two segments of the same kind
+ * reaches is read-versus-write and nothing finer. Two request classes of the same kind
  * still cannot differ, which is the larger half and a different feature.
  */
 const store = (writeServiceTimeMs?: { p50: number; p99: number }): ComponentDefinition => ({
@@ -142,8 +142,8 @@ describe("a write that costs more than a read", () => {
   });
 
   it("lengthens the latency the write path reports", () => {
-    // `system.p99` is a max over segments, so a slower write shows there while
-    // the read segment is untouched — which the read-only case below fixes.
+    // `system.p99` is a max over request classes, so a slower write shows there while
+    // the read request class is untouched — which the read-only case below fixes.
     expect(at({ p50: 30, p99: 120 }).system.p99).toBeGreaterThan(at().system.p99);
   });
 
@@ -215,7 +215,7 @@ describe("a write that costs more than a read", () => {
 
   it("reports the latency of the request classes that reach a node, not of every request class walked", () => {
     // `carries` keeps the writes off the only edge into the store, so the card
-    // shows a read's service time. The walk still answers the write segment at
+    // shows a read's service time. The walk still answers the write request class at
     // that node — a retry path may need it — and the maximum over every answer
     // put a 120ms tail on a store whose writes never arrive.
     const readsOnly = {

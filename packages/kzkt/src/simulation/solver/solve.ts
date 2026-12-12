@@ -38,8 +38,8 @@ import type {
  * re-derive results) and what makes a diff meaningful (any difference in the
  * output is attributable to a difference in the input).
  *
- * Per segment from the first line, because retrofitting segments onto a
- * scalar solver means touching every line of it — and the per-segment
+ * Per request class from the first line, because retrofitting request classes onto a
+ * scalar solver means touching every line of it — and the per request class
  * breakdown is the whole payoff: "at 320%, of which 78% is analytics reads"
  * points at a fix, where "at 320%" points at a shrug.
  */
@@ -128,10 +128,10 @@ export function solve(
   );
 
   /**
-   * The split belonging to the segment that PRODUCED `latencyMs`, not a split
+   * The split belonging to the request class that PRODUCED `latencyMs`, not a split
    * collapsed on its own.
    *
-   * Per-term maxima would not sum to the total — the slowest segment
+   * Per-term maxima would not sum to the total — the slowest request class
    * downstream need not be the one queueing hardest — so the card would show
    * three bars adding up to more than the number beside them.
    */
@@ -151,7 +151,7 @@ export function solve(
       : latencySplitByNodeRequestClass.get(nodeId)?.get(requestClassId);
   };
 
-  /** The median of the same segment, so that the pair of a node is the pair of one request type. */
+  /** The median of the same request class, so that the pair of a node is the pair of one request type. */
   const getLatencyP50Ms = (nodeId: string): number => {
     const requestClassId = findSlowestRequestClassId(nodeId);
     return requestClassId === undefined
@@ -218,16 +218,16 @@ export function solve(
 }
 
 /**
- * Each node's walked values, cut down to the segments that actually arrive
+ * Each node's walked values, cut down to the request classes that actually arrive
  * there.
  *
- * The walk answers every (node, segment) pair, and has to: a retry path or a
- * cycle seed may need a segment nothing currently flows through. A node's
+ * The walk answers every (node, request class) pair, and has to: a retry path or a
+ * cycle seed may need a request class nothing currently flows through. A node's
  * HEADLINE is over the traffic it carries. Taking the maximum over every
- * segment was harmless while each saw the same service time at a node; once a
+ * request class was harmless while each saw the same service time at a node; once a
  * write costs more than a read, `feed.read-path`'s `authors` reported the
  * write figure on a store its writes never reach — `carries` keeps them off
- * the one edge into it. A node nothing reaches keeps every segment, so an idle
+ * the one edge into it. A node nothing reaches keeps every request class, so an idle
  * card still shows a service time rather than a zero.
  */
 const keepArrivingClasses = <T>(
@@ -245,13 +245,13 @@ const keepArrivingClasses = <T>(
   );
 
 /**
- * The worst segment's walk, as the node's one number.
+ * The worst request class's walk, as the node's one number.
  *
- * Latency is per-segment in the ways the schema is — `carries` zeroes a
- * segment's reach down an edge, and `timeoutMs`/`retry`/`fanout` are all
- * `ByRequestClass` — so segments can walk different waits through the same node, and
+ * Latency is per request class in the ways the schema is — `carries` zeroes a
+ * request class's reach down an edge, and `timeoutMs`/`retry`/`fanout` are all
+ * `ByRequestClass` — so request classes can walk different waits through the same node, and
  * `NodeState.latencyP99Ms` has one line to show for it. The maximum is the honest
- * single answer: a face that showed the first-declared segment's latency would
+ * single answer: a face that showed the first-declared request class's latency would
  * go green the moment the slow traffic was declared second.
  */
 const getWorstValue = (
@@ -260,16 +260,16 @@ const getWorstValue = (
 ): number => Math.max(0, ...getRatesAt(nodeId, byNodeRequestClass).values());
 
 /**
- * The worst segment's p95, fitted where it was walked.
+ * The worst request class's p95, fitted where it was walked.
  *
  * The other two headline quantiles each take their own maximum, which is
  * right: the slowest path at the median need not be the slowest at the tail.
  * Fitting a curve ACROSS those two maxima is what was wrong — a p50 of 20 from
- * one segment under a p99 of 36 from another gave a p95 of 30.3 describing
+ * one request class under a p99 of 36 from another gave a p95 of 30.3 describing
  * neither. Each pair is read at 95 where the walk produced it, and the
  * maximum comes after. scope-simulation-audit P4
  *
- * The union of both maps rather than either one, because a segment missing
+ * The union of both maps rather than either one, because a request class missing
  * from one of them is a pair with a zero half, not a pair to skip — which is
  * the reading `getRatesAt`'s own `?? 0` already takes everywhere else.
  */
@@ -313,14 +313,14 @@ const buildSystemMetrics = (
   // slowest path at the median need not be the slowest at the tail.
   //
   // A maximum over SEGMENTS as well, because `NodeState.latencyP99Ms` is already
-  // the worst segment's. Stated rather than left to be discovered: with a
-  // second segment this headline is the slowest segment's tail regardless of
+  // the worst request class's. Stated rather than left to be discovered: with a
+  // second request class this headline is the slowest request class's tail regardless of
   // how little traffic it carries, so a nightly batch at half a percent of
   // the load owns the number the header shows.
   //
   // Left as the maximum on purpose. The walk gates a child out of a quantile
   // when its reach falls under 1−q, and the same gate applied here would be
-  // consistent — but it needs a rule for the case where no segment clears the
+  // consistent — but it needs a rule for the case where no request class clears the
   // bar, it puts a second step-change into a headline number, and overstating
   // a tail is the safe direction for a tool whose whole claim is that it does
   // not overclaim. A real decision, not an oversight.
@@ -435,7 +435,7 @@ const buildSystemMetrics = (
 /** Everything an iteration fact may look at. Read-only: nothing here changes a number. */
 interface SolveFacts {
   flow: Flow;
-  /** Segments whose `source` names no node in this design — see `getEntryRates`. */
+  /** Request classes whose `source` names no node in this design — see `getEntryRates`. */
   unreachedRequestClassIds: readonly string[];
   /** Values the solve read differently from the design — see `boundSolveInput`. */
   boundedValues: readonly BoundedValue[];

@@ -50,7 +50,7 @@ describe("solving the feed scenario", () => {
 
   it("fits the headline p95 per request class rather than across them", () => {
     /*
-     * This scenario's two segments do not agree on which is slowest, and the
+     * This scenario's two request classes do not agree on which is slowest, and the
      * headline takes each quantile's own maximum — so `system.p50` came from
      * one of them and `system.p99` from the other, and one log-normal fitted
      * across that pair described neither population: 55.7ms between a 17ms
@@ -66,7 +66,7 @@ describe("solving the feed scenario", () => {
     expect(result.system.p95).toBeCloseTo(46.7083714117, 9);
     // The guard, and the reason this is asserted as a comparison rather than
     // only as a literal: the day the corpus stops splitting the two quantiles
-    // across segments, these two agree and this test would pass without
+    // across request classes, these two agree and this test would pass without
     // exercising anything.
     expect(result.system.p95).toBeLessThan(
       interpolateP95(result.system.p50, result.system.p99) - 1e-9,
@@ -156,7 +156,7 @@ const statuses = (readings: ReturnType<typeof gradeObjectives>) =>
  * traffic bar reads.
  *
  * Fixed per scenario rather than once, because the arithmetic is the point: a
- * share that stopped scaling, or a segment whose `source` drifted off the entry
+ * share that stopped scaling, or a request class whose `source` drifted off the entry
  * node, produces a smaller number rather than an error. `feed.read-path` has
  * had this since Phase 4; the two that arrived with starters get it now.
  */

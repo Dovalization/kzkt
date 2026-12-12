@@ -19,7 +19,7 @@ export interface RequestClassLatency {
 /**
  * Each request type's p50 and p99, the slowest tail first, under the name the user gave it.
  *
- * The label joins here, at the surface that shows it: a solve carries segment ids and no
+ * The label joins here, at the surface that shows it: a solve carries request class ids and no
  * language (invariant 10).
  */
 export const requestClassLatencies = (
@@ -27,9 +27,9 @@ export const requestClassLatencies = (
   workload: WorkloadInput,
 ): RequestClassLatency[] =>
   workload.requestClasses
-    .flatMap((segment) => {
-      const pair = system.byRequestClass[segment.id];
-      return pair ? [{ requestClassId: segment.id, label: segment.label, ...pair }] : [];
+    .flatMap((requestClass) => {
+      const pair = system.byRequestClass[requestClass.id];
+      return pair ? [{ requestClassId: requestClass.id, label: requestClass.label, ...pair }] : [];
     })
     .sort((left, right) => right.p99 - left.p99);
 

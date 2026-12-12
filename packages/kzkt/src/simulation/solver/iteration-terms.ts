@@ -8,14 +8,14 @@ import type { DesignIndexEntry } from "./design-index";
 import type { IterationWalk } from "./walk";
 
 /**
- * What a node is this iteration, before any segment is asked about: how congested
+ * What a node is this iteration, before any request class is asked about: how congested
  * its queue is, how long that queue takes to drain, whether it is full, and
  * what share of arrivals it fails on its own account.
  *
- * None of it depends on the segment. The operating point is set by the node's
+ * None of it depends on the request class. The operating point is set by the node's
  * TOTAL served and offered load, and every term here is a function of that
- * total and of the fleet — so deriving them inside the per-segment walk did the
- * same work once per segment, which was a quarter of the solve on a two-segment
+ * total and of the fleet — so deriving them inside the per request class walk did the
+ * same work once per request class, which was a quarter of the solve on a two-request-class
  * workload. scope-solver-performance
  */
 export interface NodeIterationTerms {

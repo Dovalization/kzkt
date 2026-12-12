@@ -1,18 +1,18 @@
 /**
- * Two representations of "a value per traffic segment," and the reads/writes
+ * Two representations of "a value per traffic request class," and the reads/writes
  * for both.
  *
  * `ByRequestClass<T>` is the DESIGN-time shape — a schema field that is either a
- * plain `T` or a per-segment wrapper, so a uniform value stays a plain number
- * and only a genuinely per-segment one pays for the wrapper. Every read goes
- * through `getRequestClassValue`, because the fallback order — named segment, then
+ * plain `T` or a per request class wrapper, so a uniform value stays a plain number
+ * and only a genuinely per request class one pays for the wrapper. Every read goes
+ * through `getRequestClassValue`, because the fallback order — named request class, then
  * `default`, then nothing — is the sort of thing three call sites would each
  * get slightly wrong.
  *
  * `RequestClassRates` is the SOLVER's live shape — a `Map<string, number>` of
  * request rates the walk carries round to round, never resolved from a
  * schema and never wrapped. Grouped in this file with `ByRequestClass<T>` because
- * both answer "read or combine a per-segment value," just for two different
+ * both answer "read or combine a per request class value," just for two different
  * representations, and both are used everywhere else in `solver/`.
  */
 /**
@@ -45,13 +45,13 @@ export const getRequestClassValueOr = <T>(
 ): T => getRequestClassValue(value, requestClassId) ?? fallback;
 
 /**
- * Every value declared, regardless of wrapping, with no segment to key on.
+ * Every value declared, regardless of wrapping, with no request class to key on.
  *
- * For the questions that are about the field rather than about a segment: does
- * this edge declare a retry at all, does any segment fan out past one, is
+ * For the questions that are about the field rather than about a request class: does
+ * this edge declare a retry at all, does any request class fan out past one, is
  * there a timeout anywhere. Answering those through `getRequestClassValue` means
- * inventing a segment id to ask about, which is how "declared for some
- * segment" quietly becomes "declared for the segment I happened to name".
+ * inventing a request class id to ask about, which is how "declared for some
+ * request class" quietly becomes "declared for the request class I happened to name".
  *
  * Empty means the field is absent — which is what `hasTimeout: false` is
  * asking, and why absence has to be readable rather than merely falsy.
@@ -67,11 +67,11 @@ export const listDeclaredValues = <T>(value: ByRequestClass<T> | undefined): T[]
 };
 
 /**
- * Every segment's EFFECTIVE value, materialised — whatever `getRequestClassValue` would
- * answer for each, with the segments it answers nothing for left out.
+ * Every request class's EFFECTIVE value, materialised — whatever `getRequestClassValue` would
+ * answer for each, with the request classes it answers nothing for left out.
  *
- * The inverse of the read, and the thing writing one segment correctly needs:
- * a uniform scalar means "3 for everyone", so editing one segment has to say
+ * The inverse of the read, and the thing writing one request class correctly needs:
+ * a uniform scalar means "3 for everyone", so editing one request class has to say
  * so about the others rather than let them fall off.
  */
 const spreadAcross = <T>(
@@ -87,23 +87,23 @@ const spreadAcross = <T>(
   );
 
 /**
- * One segment's value, changed, with every other segment left exactly as it
- * read before. `undefined` clears the segment rather than setting it.
+ * One request class's value, changed, with every other request class left exactly as it
+ * read before. `undefined` clears the request class rather than setting it.
  *
  * This lived in the edge inspector and dropped a uniform scalar on the floor:
  * editing fan-out for reads on an edge declaring `fanout: 3` left writes
  * falling back to 1, silently, because a scalar was replaced by a wrapper that
- * mentioned only the segment being edited. Invisible with one segment, and
+ * mentioned only the request class being edited. Invisible with one request class, and
  * reproducible in the browser the day a second one could exist.
  *
- * The scalar is materialised across the declared segments rather than kept as
+ * The scalar is materialised across the declared request classes rather than kept as
  * `default`, and that is the whole design. `default` looks like the tidier
- * answer and makes clearing a single segment impossible: `getRequestClassValue` reads
+ * answer and makes clearing a single request class impossible: `getRequestClassValue` reads
  * an absent key AS the default, so removing one would restore the value the
  * removal was meant to take away — which is the difference between "no
  * timeout on reads" and "the old timeout on reads".
  *
- * No collapse back to a scalar when every segment agrees. It would keep
+ * No collapse back to a scalar when every request class agrees. It would keep
  * documents smaller and make an edited-then-restored edge hash identical to
  * an untouched one, but a correct uniformity test needs deep equality for
  * `RetryPolicy` and a shallow one would work for numbers and quietly never
@@ -124,12 +124,12 @@ export function mergeByRequestClass<T>(
 }
 
 /**
- * Per-segment request rates at a node — the vector this solver never collapses
+ * Per request class request rates at a node — the vector this solver never collapses
  * to a scalar, per invariant 2.
  */
 export type RequestClassRates = Map<string, number>;
 
-/** Every segment's rate in the map, summed to one number. */
+/** Every request class's rate in the map, summed to one number. */
 export const sumRps = (rates: RequestClassRates): number => {
   const total = { rps: 0 };
   rates.forEach((rate) => {
@@ -154,7 +154,7 @@ export const writeRate = (
 };
 
 /**
- * One node's per-segment rates, empty when the map does not mention it.
+ * One node's per request class rates, empty when the map does not mention it.
  *
  * These maps are keyed by node and total over the design in practice, but
  * `Map.get` cannot say so, so call sites were spelling `x.get(id) ?? new Map()`
@@ -166,14 +166,14 @@ export const getRatesAt = (
   byNode: ReadonlyMap<string, RequestClassRates>,
 ): RequestClassRates => byNode.get(nodeId) ?? new Map<string, number>();
 
-/** Every segment's rate at one node, summed. `0` for a node nothing reaches. */
+/** Every request class's rate at one node, summed. `0` for a node nothing reaches. */
 export const scaleRates = (rates: RequestClassRates, factor: number): RequestClassRates =>
   new Map([...rates].map(([requestClassId, rate]) => [requestClassId, rate * factor]));
 
 export const sumRpsAt = (nodeId: string, byNode: ReadonlyMap<string, RequestClassRates>): number =>
   sumRps(getRatesAt(nodeId, byNode));
 
-/** Adds `amount` to one segment's entry in `rates`, starting from `0` if it has none yet. */
+/** Adds `amount` to one request class's entry in `rates`, starting from `0` if it has none yet. */
 export const addRequestClassRate = (
   rates: RequestClassRates,
   requestClassId: string,

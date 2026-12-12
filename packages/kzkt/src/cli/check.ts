@@ -70,7 +70,7 @@ const withProfile = (workload: WorkloadInput, profileId: string): WorkloadInput 
   if (profile === undefined) return undefined;
 
   // Keyed by the id the override names, which the schema now guarantees is
-  // there — `id` is required on a profile's segment override, so the skip this
+  // there — `id` is required on a profile's request class override, so the skip this
   // carried for an id-less one is unreachable. A parsed file could never
   // produce one anyway: the id is the KEY under `workload.profiles`, and
   // `toWorkload` reads it back off that key.
@@ -79,16 +79,16 @@ const withProfile = (workload: WorkloadInput, profileId: string): WorkloadInput 
   return {
     ...workload,
     rps: profile.rps,
-    requestClasses: workload.requestClasses.map((segment) => {
-      const override = overrides.get(segment.id);
-      if (override === undefined) return segment;
+    requestClasses: workload.requestClasses.map((requestClass) => {
+      const override = overrides.get(requestClass.id);
+      if (override === undefined) return requestClass;
       // Only the keys the override actually STATES. A plain spread would put
       // `label: undefined` over a required field, because a partial's absent
       // members are present-and-undefined once it has been parsed.
       const stated = Object.fromEntries(
         Object.entries(override).filter(([, value]) => value !== undefined),
       );
-      return { ...segment, ...stated, id: segment.id };
+      return { ...requestClass, ...stated, id: requestClass.id };
     }),
   };
 };

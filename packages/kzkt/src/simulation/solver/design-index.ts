@@ -51,7 +51,7 @@ export interface DesignIndexEntry {
   stretchFactorByUtilisation: Map<number, number>;
 }
 
-/** Retried waits by edge and segment, then by the target's p50, its p99, and the failure rate. */
+/** Retried waits by edge and request class, then by the target's p50, its p99, and the failure rate. */
 export type RetriedWaits = Map<
   string,
   Map<number, Map<number, Map<number, (level: number) => number>>>
@@ -303,8 +303,8 @@ const getThroughputShare = (
    */
   const chargedOffered = getChargedRpsAt(entry, rates, writeRequestClassIds, offeredTotal);
 
-  // Proportional: a node under pressure drops segments evenly rather than
-  // choosing between them. Picking which segment to sacrifice is a real
+  // Proportional: a node under pressure drops request classes evenly rather than
+  // choosing between them. Picking which request class to sacrifice is a real
   // feature (priority shedding) and a different one.
   const admittedShare = chargedOffered > admittedRps ? admittedRps / chargedOffered : 1;
   const burstDropShare = getBurstDropShare(entry.resolved, chargedOffered / effectiveRps);
@@ -416,7 +416,7 @@ export const getThroughputByNode = (
   );
 
 /**
- * Where each segment enters, and at what rate.
+ * Where each request class enters, and at what rate.
  *
  * A share scales with the traffic slider and an absolute rate does not, which
  * is the correct behaviour rather than a simplification: turning up user
@@ -450,7 +450,7 @@ export const getEntryRates = (
 };
 
 /**
- * Segments the design cannot carry, because nothing in it answers to the node
+ * Request classes the design cannot carry, because nothing in it answers to the node
  * they name.
  *
  * Dropping them silently is what `getEntryRates` used to do by accident and now
@@ -462,10 +462,10 @@ export const findUnreachedRequestClassIds = (
   designIndex: DesignIndex,
 ): readonly string[] =>
   input.workload.requestClasses
-    .filter((segment) => !designIndex.nodes.has(segment.entryNodeId))
-    .map((segment) => segment.id);
+    .filter((requestClass) => !designIndex.nodes.has(requestClass.entryNodeId))
+    .map((requestClass) => requestClass.id);
 
-/** Every traffic segment id the workload declares, in declaration order. */
+/** Every traffic request class id the workload declares, in declaration order. */
 export const toRequestClassIds = (input: SolveInput): readonly string[] =>
   input.workload.requestClasses.map((each) => each.id);
 

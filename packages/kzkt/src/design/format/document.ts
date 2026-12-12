@@ -137,7 +137,7 @@ type RequestClassValue = z.infer<typeof RequestClassValue>;
 type ProfileRequestClassValue = z.infer<typeof ProfileRequestClassValue>;
 type Profile = NonNullable<WorkloadSection["profiles"]>[string];
 
-/** A value that is uniform across traffic segments, or stated per segment. */
+/** A value that is uniform across traffic request classes, or stated per request class. */
 type PerRequestClass<T> = { byRequestClass: Record<string, T>; default?: T | undefined };
 type UniformOrPerRequestClass<T> = T | PerRequestClass<T>;
 
@@ -341,20 +341,20 @@ const toRoundedRoute = (route: EdgeRoute): EdgeRoute => ({
       }),
 });
 
-const buildRequestClassValue = (segment: RequestClass): RequestClassValue => ({
-  label: segment.label,
-  entryNodeId: segment.entryNodeId,
-  traffic: segment.traffic,
-  ...(segment.kind === undefined ? {} : { kind: segment.kind }),
-  ...(segment.payloadBytes === undefined ? {} : { payloadBytes: segment.payloadBytes }),
-  ...(segment.color === undefined ? {} : { color: segment.color }),
+const buildRequestClassValue = (requestClass: RequestClass): RequestClassValue => ({
+  label: requestClass.label,
+  entryNodeId: requestClass.entryNodeId,
+  traffic: requestClass.traffic,
+  ...(requestClass.kind === undefined ? {} : { kind: requestClass.kind }),
+  ...(requestClass.payloadBytes === undefined ? {} : { payloadBytes: requestClass.payloadBytes }),
+  ...(requestClass.color === undefined ? {} : { color: requestClass.color }),
 });
 
 /**
  * An override has to name what it overrides, and the TYPE says so now.
  *
  * This carried a refusal — `WorkloadInput` made `id` optional on a profile's
- * segments, so a writer could be handed an override naming no segment, and
+ * request classes, so a writer could be handed an override naming no request class, and
  * there is no key to file that under. Phase 19 filed it for its gate rather
  * than editing the schema mid-phase; the gate decided on 2026-08-25 that the
  * schema was the wrong shape, `id` became required, and the throw became

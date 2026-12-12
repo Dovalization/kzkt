@@ -1,14 +1,8 @@
 {
   "CS016": {
-    "packages/kzkt/src/simulation/rules/reach.ts": {
-      "segment": 2
-    },
     "packages/kzkt/src/simulation/solver/ceiling.ts": {
       "holdMs": 2,
       "settled": 1
-    },
-    "packages/kzkt/src/simulation/solver/design-index.ts": {
-      "segment": 2
     },
     "packages/kzkt/src/simulation/solver/graph.ts": {
       "CALM_ROUNDS_TO_EASE": 1,
@@ -18,9 +12,7 @@
       "settledState": 1
     },
     "packages/kzkt/src/simulation/solver/input-bounds.ts": {
-      "budget": 1,
-      "segment": 1,
-      "segments": 1
+      "budget": 1
     },
     "packages/kzkt/src/simulation/solver/iteration-facts.ts": {
       "downstream": 1
@@ -35,9 +27,6 @@
       "holdMs": 1,
       "settled": 1
     },
-    "packages/kzkt/src/simulation/solver/solve-key.ts": {
-      "segment": 1
-    },
     "packages/kzkt/src/simulation/solver/solve.ts": {
       "latencyMs": 1,
       "settledNodes": 1
@@ -47,9 +36,6 @@
       "inheritedRate": 1,
       "latencyMs": 2,
       "round": 8
-    },
-    "packages/kzkt/src/simulation/workload.ts": {
-      "segment": 4
     },
     "src/board/auto-layout.ts": {
       "via": 1
@@ -288,8 +274,7 @@
     "src/components/canvas/inspector/edge-panel.tsx": {
       "confirm": 1,
       "confirmDirection": 1,
-      "confirmMode": 1,
-      "criticalSegmentLabel": 1
+      "confirmMode": 1
     },
     "src/components/canvas/inspector/node-panel.tsx": {
       "changeSource": 1,
@@ -686,7 +671,7 @@
       "ParamField": 2
     },
     "src/components/canvas/inspector/workload-panel.tsx": {
-      "SegmentRow": 1,
+      "RequestClassRow": 1,
       "SimpleWorkloadFields": 1
     },
     "src/components/git-provider/designs-in-repository.tsx": {
