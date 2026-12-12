@@ -51,7 +51,7 @@ export interface ClickOutcome {
 export const buildSelectionAfterClick = (
   target: ClickTarget,
   selection: Selection,
-  shiftKey: boolean,
+  shouldToggle: boolean,
 ): Selection => {
   if (target.kind === "group") return buildGroupSelection(target.groupId);
 
@@ -61,7 +61,7 @@ export const buildSelectionAfterClick = (
    * Shift always toggles just the one node; a plain click only collapses the
    * selection down to it when it was not already part of one.
    */
-  if (shiftKey) return withToggledNode(selection, target.nodeId);
+  if (shouldToggle) return withToggledNode(selection, target.nodeId);
   return selection.nodes.has(target.nodeId) ? selection : buildNodeSelection([target.nodeId]);
 };
 
@@ -157,10 +157,10 @@ export function buildClickOutcome(
   target: ClickTarget,
   design: Design,
   selection: Selection,
-  shiftKey: boolean,
+  shouldToggle: boolean,
   world: Point | null,
 ): ClickOutcome {
-  const next = buildSelectionAfterClick(target, selection, shiftKey);
+  const next = buildSelectionAfterClick(target, selection, shouldToggle);
 
   return target.kind === "group"
     ? buildGroupOutcome(next, target.groupId, design, world)

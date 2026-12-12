@@ -230,9 +230,6 @@
       "isHorizontal": 2,
       "via": 2
     },
-    "src/board/interaction/click-target.ts": {
-      "shiftKey": 2
-    },
     "src/board/interaction/segment-drag.ts": {
       "via": 1
     },
@@ -721,7 +718,7 @@
       "buildZigZagPoints(vertical)": 1
     },
     "src/board/interaction/click-target.ts": {
-      "buildSelectionAfterClick(shiftKey)": 1
+      "buildSelectionAfterClick(shouldToggle)": 1
     },
     "src/board/interaction/context-target.ts": {
       "getRightClickSelection(isInsideSelectionBounds)": 1
