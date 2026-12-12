@@ -130,7 +130,7 @@ export function zoomCamera(
  * showed what half a zoom actually costs — a four-node chain, which fits a
  * laptop viewport at 0.8, framed at 0.4 with its own labels unreadable.
  */
-const FIT_MARGIN = 0.9;
+const FIT_SHARE = 0.9;
 
 /**
  * Frame a set of world bounds.
@@ -148,6 +148,6 @@ export function fitCamera(camera: Camera, bounds: WorldRect, screen: ScreenSize)
     ...camera,
     focusX: (bounds.minX + bounds.maxX) / 2,
     focusY: (bounds.minY + bounds.maxY) / 2,
-    zoom: clampZoom(Math.min(screen.width / width, screen.height / height) * FIT_MARGIN),
+    zoom: clampZoom(Math.min(screen.width / width, screen.height / height) * FIT_SHARE),
   };
 }
