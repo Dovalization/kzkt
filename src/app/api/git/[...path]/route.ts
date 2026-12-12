@@ -45,6 +45,7 @@ const limiter = createRateLimiter(120, 60_000);
 const REFUSAL_STATUS: Record<ProxyRefusal, number> = {
   "bad-path": 400,
   "not-git": 400,
+  "not-signed-in": 404,
   "not-connected": 404,
   "too-large": 413,
   "too-many-requests": 429,
@@ -58,12 +59,12 @@ const forward = async (request: Request, raw: unknown): Promise<Response> => {
 
   /*
    * Signed in first, and the session is also the rate-limit key. An unsigned
-   * caller gets `not-connected` rather than a 401 for the reason the rest of
+   * caller gets `not-signed-in` rather than a 401 for the reason the rest of
    * this codebase gives: anything you cannot reach answers the same way as
    * something that is not there.
    */
   const session = await auth();
-  if (!session?.user?.id) return refuse("not-connected");
+  if (!session?.user?.id) return refuse("not-signed-in");
   if (!limiter.tryAcquire(session.user.id, Date.now())) return refuse("too-many-requests");
 
   const hasBody = request.method === "POST";

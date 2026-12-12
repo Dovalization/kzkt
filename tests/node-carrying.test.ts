@@ -97,7 +97,7 @@ describe("settling a carry", () => {
     releaseMove(held({ x: 480, y: 0 }));
 
     expect(refusals).toEqual([
-      "No room there — that would land on another card. The card is still in your hand. Click a clear spot, or press Esc.",
+      "No room there — that would land on another node. The node is still in your hand. Click a clear spot, or press Esc.",
     ]);
   });
 

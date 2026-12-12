@@ -319,7 +319,7 @@ export function attachViewportControls({
 
       if (!isClear) {
         onRefused(
-          "No room there — that card would sit on another. The card is still in your hand. Click a clear spot, or press Esc.",
+          "No room there — that node would sit on another. The node is still in your hand. Click a clear spot, or press Esc.",
         );
         return;
       }

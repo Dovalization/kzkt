@@ -255,7 +255,7 @@ export const STATUS_MEANING: Record<NodeStatus, string> = {
   healthy: "Inside every limit it declares.",
   queueing:
     "Every thread is busy or waiting on a call, so it refuses the requests that do not fit. The card names the node its threads wait on.",
-  shedding: "Past its shedAbove threshold, so it is refusing some requests to protect the rest.",
+  shedding: "Past its shed threshold, so it is refusing some requests to protect the rest.",
   saturated: "Offered more than it can serve. Latency has plateaued and what grows now is loss.",
   down: "No replicas, so nothing here can serve at all.",
 };

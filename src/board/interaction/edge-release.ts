@@ -246,7 +246,7 @@ export const createEdgeRelease = ({
      * One batch, so a re-point and the side it landed on are one undo — and so
      * an undo can never leave a route fixing an end that moved back.
      */
-    const label = hasMovedNode ? "reconnected edge" : "fixed the edge";
+    const label = hasMovedNode ? "reconnected edge" : "moved an edge end";
     design.getState().dispatch(
       {
         op: "batch",

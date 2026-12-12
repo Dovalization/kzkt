@@ -72,9 +72,9 @@ export const createNodeCarrying = ({
 
     if (landing.size > 0 && findCrowdings(resolvePositions(document), landing).length > 0) {
       const stillHeld =
-        landing.size > 1 ? "The cards are still in your hand." : "The card is still in your hand.";
+        landing.size > 1 ? "The nodes are still in your hand." : "The node is still in your hand.";
       onRefused(
-        `No room there — that would land on another card. ${stillHeld} Click a clear spot, or press Esc.`,
+        `No room there — that would land on another node. ${stillHeld} Click a clear spot, or press Esc.`,
       );
       return;
     }

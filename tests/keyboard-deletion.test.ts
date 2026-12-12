@@ -112,13 +112,13 @@ describe("planRemoveSelection", () => {
     const deletion = planRemoveSelection(design(), selection([], [], ["zone"]));
 
     expect(deletion?.commands).toEqual([{ op: "removeGroup", groupId: "zone" }]);
-    expect(deletion?.label).toBe("dissolved 1 group");
+    expect(deletion?.label).toBe("ungrouped 1 group");
   });
 
   it("words a mixed selection with both verbs", () => {
     const deletion = planRemoveSelection(design(), selection(["api"], [], ["zone"]));
 
-    expect(deletion?.label).toBe("deleted 1 node, dissolved 1 group");
+    expect(deletion?.label).toBe("deleted 1 node, ungrouped 1 group");
   });
 
   it("drops a stale group id the same way it drops stale nodes and edges", () => {
@@ -198,7 +198,7 @@ describe("planUngroup", () => {
     const dissolution = planUngroup(design(), selection(["api"], [], ["zone"]));
 
     expect(dissolution?.commands).toEqual([{ op: "removeGroup", groupId: "zone" }]);
-    expect(dissolution?.label).toBe("dissolved 1 group");
+    expect(dissolution?.label).toBe("ungrouped 1 group");
   });
 
   it("does nothing for a selection that touches no group", () => {
@@ -223,7 +223,7 @@ describe("planUngroup", () => {
       { op: "removeGroup", groupId: "zone" },
       { op: "removeGroup", groupId: "edge" },
     ]);
-    expect(dissolution?.label).toBe("dissolved 2 groups");
+    expect(dissolution?.label).toBe("ungrouped 2 groups");
   });
 
   it("produces commands the reducer accepts", () => {

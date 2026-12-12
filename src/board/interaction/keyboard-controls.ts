@@ -76,7 +76,7 @@ const describeDeletion = (nodes: number, edges: number, groups: number): string 
 
   const parts = [
     removed.length > 0 ? `deleted ${removed.join(" · ")}` : "",
-    groups > 0 ? `dissolved ${plural(groups, "group", "groups")}` : "",
+    groups > 0 ? `ungrouped ${plural(groups, "group", "groups")}` : "",
   ].filter(Boolean);
 
   return parts.join(", ");
@@ -182,7 +182,7 @@ export const planUngroup = (
     // would answer "ungroup these" by handing back nothing, and the nodes are
     // the only thing left that the group used to be.
     nodeIds: dissolving.flatMap((group) => collectGroupMemberNodeIds(design, group)),
-    label: `dissolved ${plural(dissolving.length, "group", "groups")}`,
+    label: `ungrouped ${plural(dissolving.length, "group", "groups")}`,
   };
 };
 

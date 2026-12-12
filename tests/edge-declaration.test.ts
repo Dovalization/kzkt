@@ -25,7 +25,7 @@ describe("buildEdgeDeclarationRows", () => {
     const rows = rowsBy(edge({ fanout: 3, retry: { attempts: 3 } }));
 
     expect(rows["fan-out"]?.isDeclared).toBe(true);
-    expect(rows["retry"]?.isDeclared).toBe(true);
+    expect(rows["attempts"]?.isDeclared).toBe(true);
     expect(rows["share"]?.isDeclared).toBe(false);
     expect(rows["timeout"]?.isDeclared).toBe(false);
   });
@@ -65,8 +65,8 @@ describe("buildEdgeDeclarationRows", () => {
   });
 
   it("says when an async edge is awaited", () => {
-    expect(rowsBy(edge({ mode: "async" }))["mode"]?.value).toBe("async");
-    expect(rowsBy(edge({ mode: "async", awaited: true }))["mode"]?.value).toBe("async, awaited");
+    expect(rowsBy(edge({ mode: "async" }))["call"]?.value).toBe("async");
+    expect(rowsBy(edge({ mode: "async", awaited: true }))["call"]?.value).toBe("async, awaited");
   });
 
   // Absent optional fields get no row at all, unlike the five that are always
@@ -74,14 +74,14 @@ describe("buildEdgeDeclarationRows", () => {
   it("omits a breaker, fallback and carries that are not declared", () => {
     const bare = buildEdgeDeclarationRows(edge(), undefined).map((row) => row.label);
     expect(bare).toEqual([
-      "mode",
+      "call",
       "fan-out",
       "share",
-      "retry",
+      "attempts",
       "network",
       "timeout",
       "ports",
-      "bends",
+      "waypoints",
     ]);
 
     const full = buildEdgeDeclarationRows(
@@ -174,16 +174,16 @@ describe("who shaped the line", () => {
   });
 
   it("counts the bends, whoever wrote them", () => {
-    expect(rowsWith({ waypoints: [{ x: 1, y: 2 }] })["bends"]?.value).toBe("1");
+    expect(rowsWith({ waypoints: [{ x: 1, y: 2 }] })["waypoints"]?.value).toBe("1");
     expect(
       rowsWith({
         waypoints: [
           { x: 1, y: 2 },
           { x: 3, y: 2 },
         ],
-      })["bends"]?.value,
+      })["waypoints"]?.value,
     ).toBe("2");
-    expect(rowsWith({ from: { side: "right" } })["bends"]?.value).toBe("none");
-    expect(rowsWith(undefined)["bends"]?.isDeclared).toBe(false);
+    expect(rowsWith({ from: { side: "right" } })["waypoints"]?.value).toBe("none");
+    expect(rowsWith(undefined)["waypoints"]?.isDeclared).toBe(false);
   });
 });

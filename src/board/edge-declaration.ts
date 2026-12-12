@@ -116,7 +116,7 @@ export const buildEdgeDeclarationRows = (
 
   return [
     {
-      label: "mode",
+      label: "call",
       value: edge.mode === "async" && edge.awaited ? "async, awaited" : edge.mode,
       isDeclared: true,
     },
@@ -131,7 +131,7 @@ export const buildEdgeDeclarationRows = (
       isDeclared: share.length > 0,
     },
     {
-      label: "retry",
+      label: "attempts",
       value: hasRetries ? describeMultiplier(attempts) : "none",
       isDeclared: hasRetries,
     },
@@ -187,7 +187,7 @@ export const buildEdgeDeclarationRows = (
       isDeclared: route?.from?.slot !== undefined || route?.to?.slot !== undefined,
     },
     {
-      label: "bends",
+      label: "waypoints",
       value: bendCount > 0 ? String(bendCount) : "none",
       isDeclared: hasWaypoints(route),
     },

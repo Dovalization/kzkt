@@ -14,7 +14,7 @@ import { GitProviderHost } from "./identity";
 
 /** Why the proxy said no. Named, because three of these are not errors. */
 export type ProxyRefusal =
-  "bad-path" | "not-connected" | "too-large" | "too-many-requests" | "not-git";
+  "bad-path" | "not-signed-in" | "not-connected" | "too-large" | "too-many-requests" | "not-git";
 
 /**
  * The largest request body the proxy will forward.

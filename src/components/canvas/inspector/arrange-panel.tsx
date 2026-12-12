@@ -68,7 +68,7 @@ const ALIGNMENTS: { edge: Alignment; label: string; icon: ReactNode }[] = [
 ];
 
 const ARRANGE_REFUSED =
-  "No clear place near these cards — the layout would land on another card. Move them somewhere roomier first.";
+  "No clear place near these nodes — the layout would land on another node. Move them somewhere roomier first.";
 
 const DISTRIBUTIONS: { axis: DistributeAxis; label: string; icon: ReactNode }[] = [
   {
