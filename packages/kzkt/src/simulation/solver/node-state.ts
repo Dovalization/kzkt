@@ -423,7 +423,7 @@ const derivePoolCeiling = ({
   terms,
   waitedOnEdgeId,
 }: NonNullable<WalkedFacts["ceiling"]>): Derivation => {
-  const hasPoolWait = terms.poolWaitMs > POOL_WAIT_SHARE * terms.meanHoldMs;
+  const hasPoolWait = terms.poolWaitMeanMs > POOL_WAIT_SHARE * terms.meanHoldMs;
 
   return {
     equation: hasPoolWait
@@ -436,7 +436,7 @@ const derivePoolCeiling = ({
         ? [
             {
               label: "poolWait",
-              value: terms.poolWaitMs,
+              value: terms.poolWaitMeanMs,
               unit: "ms" as const,
               ...(waitedOnEdgeId === undefined ? {} : { fromEdge: waitedOnEdgeId }),
             },

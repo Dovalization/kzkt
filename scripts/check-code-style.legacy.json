@@ -91,7 +91,6 @@
       "latencySplitByNodeSegment": 2,
       "meanHold": 1,
       "meanHoldMs": 1,
-      "poolWaitMs": 1,
       "segmentId": 3,
       "segmentIds": 4
     },

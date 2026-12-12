@@ -103,7 +103,7 @@ export const listEffectiveHoldingTimeMeanMs = (
 export interface CeilingTerms {
   threads: number;
   meanHoldMs: number;
-  poolWaitMs: number;
+  poolWaitMeanMs: number;
 }
 
 /** The terms of each of these nodes' ceilings in one iteration, all read from one walk. */
@@ -123,7 +123,7 @@ export const getPoolCeilingTerms = (
         {
           threads: terms.threads,
           meanHoldMs: meanHold,
-          poolWaitMs: getPoolWaitMeanMs(terms.threads, terms.serviceRps, meanHold),
+          poolWaitMeanMs: getPoolWaitMeanMs(terms.threads, terms.serviceRps, meanHold),
         },
       ];
     }),
