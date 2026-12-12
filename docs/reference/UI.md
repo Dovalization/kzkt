@@ -107,14 +107,14 @@ change cannot do that silently.
 
 **What the face carries.**
 
-| Part              | Says                                        | Costs a figure slot |
-| ----------------- | ------------------------------------------- | ------------------- |
-| Crest             | what kind of thing this is                  | no                  |
-| Title strip       | which one it is                             | no                  |
-| Meter             | served against capacity, coloured by status | no                  |
-| Status            | shares the row of the figure that IS it     | no                  |
-| Finding marks     | below the card, as now                      | no                  |
-| Three figure rows | the mechanism                               | yes                 |
+| Part              | Says                                       | Costs a figure slot |
+| ----------------- | ------------------------------------------ | ------------------- |
+| Crest             | what kind of thing this is                 | no                  |
+| Title strip       | which one it is                            | no                  |
+| Meter             | served against capacity, in a neutral fill | no                  |
+| Status            | shares the row of the figure that IS it    | no                  |
+| Finding marks     | below the card, as now                     | no                  |
+| Three figure rows | the mechanism                              | yes                 |
 
 **The title strip is where identity lives, and the label line above the card is gone**
 _(2026-09-09)_. It held the type mark and the name; the crest took that band, so the name
@@ -169,8 +169,8 @@ the LABEL of the figure that is it, so a loud node says what it is in words and 
 figure at all. `STATUS_SHARES` in `node-figures.ts` is the table, and it is total over
 `NodeStatus` so a seventh status has to say which row it takes before it compiles.
 
-It matters because the other three status channels are all colour — the card's outline, the
-meter, and the badge disc — and hue alone is a three-luminance difference: against a
+It matters because the other two status channels are colour — the card's outline and the badge
+disc. The meter's fill is neutral: its length says how full (`node-card.ts`). Hue alone is a three-luminance difference: against a
 deuteranope response `healthy` is 157 and `saturated` is 154. The word is what makes the
 state readable rather than merely present.
 
@@ -256,8 +256,9 @@ broken in a second, accidental way that masked the defect it exists to test.
 archetype rather than on archetype alone — today `storage.sql`, `storage.search`,
 `storage.vector` and `storage.nosql` all read the same three, where a search index would
 rather lead with staleness and cold storage with restore time. And whether a WORD may be a
-figure's value, which is what would make a breaker or an autoscaler readable at all. Both
-are lookup changes rather than engine changes.
+figure's value is half answered: at a full pool, the `waits on` row shows the name of a node
+(above). A word for a breaker or an autoscaler is still open. Both are lookup changes rather
+than engine changes.
 
 ### A value with parts gets one field for each part
 
@@ -266,6 +267,8 @@ When a value has parts, the frame gives each part its own control. A user never 
 A commit message is a subject and a body, and git joins them with a blank line. `commit-form.tsx` shows an `Input` for the subject and a `Textarea` for the body. `buildCommitMessage` in `src/git-provider/commit-message.ts` adds the blank line, and nothing else knows about it. The first version had one box for the whole message. There, the blank line was invisible, and one keystroke deleted it.
 
 The rule applies to each value with an internal format, not only to commit messages. Keep the parts separate while the user edits them. Join them in the one function that needs a single string.
+
+The same rule covers an address and a list. An owner and a repository are two fields, not one `owner/repo` box. A list of names is one entry for each name, not a box of names with commas between them: `owners-field.tsx` takes one owner at a time, and shows each one as its own item. The product owner restated the rule on 2026-12-12.
 
 ---
 
@@ -299,8 +302,8 @@ decoration:
   backwards.
 - **Edge width is the rate**, on a log ramp. Width has no aliasing cliff, which is why the
   rate lives there and not in speed.
-- **The node face is the instrument** — meter, status in words, five numbers, no click to
-  reveal them.
+- **The node face is the instrument** — meter, status in words, the replicas and up to three
+  figures, no click to reveal them.
 
 **Rendering has two modes**: dirty-set and render-on-demand while editing, ticker while
 simulating.
