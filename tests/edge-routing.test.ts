@@ -568,7 +568,7 @@ describe("a fan arriving on one side", () => {
 describe("what cannot move is routed first", () => {
   /*
    * An edge carrying declared waypoints does not consult the lanes at all — its
-   * shape was decided by a layout that reserved it a lane. Walking the
+   * shape was decided by a layout that reserved it a route. Walking the
    * document in order let a FREE edge take that lane before the fixed one
    * had claimed it, and the fixed edge then drew straight through, because by
    * then it was not choosing anything.

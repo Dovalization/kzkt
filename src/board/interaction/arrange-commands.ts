@@ -49,7 +49,7 @@ export const planArrange = (
   const isArranged = (nodeId: string): boolean => within.has(nodeId);
   const moves = planMoves(design, positions, moved, step);
 
-  // What each edge keeps before the board chooses: an interior edge its lane, a
+  // What each edge keeps before the board chooses: an interior edge its route, a
   // crossing edge its outside end.
   const kept = new Map(
     design.edges.flatMap((edge) => {

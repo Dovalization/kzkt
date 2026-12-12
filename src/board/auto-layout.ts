@@ -57,9 +57,9 @@ import type { Design, Edge, EdgeRoute, LayoutHint } from "kzkt/design/design";
  *
  * **The output is on the ladder, at the step it was asked for.** An arrange is
  * applied through `planMoves`, which snaps — and it used to snap each node on its
- * own, after this had fixed lanes for the unsnapped positions. Two rows 223
+ * own, after this had fixed routes for the unsnapped positions. Two rows 223
  * apart then landed 192 apart at step 48 or 96 whenever their phase rounded them
- * inward, seven units INTO each other's drawn extent, and every lane
+ * inward, seven units INTO each other's drawn extent, and every route
  * described cards that had since moved. So the snap is here, before anything is
  * committed to: each separation is rounded UP to the step, the balanced
  * coordinate is rounded onto it, and the column pitch and band offset with them.

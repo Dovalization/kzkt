@@ -574,7 +574,7 @@ export function resolveEdgeAttachments(
    * The edges with nowhere else to go, FIRST.
    *
    * An edge carrying declared waypoints does not consult the lanes at all — its
-   * shape is already decided, by a layout that reserved it a lane. Walking
+   * shape is already decided, by a layout that reserved it a route. Walking
    * the document in order let a free edge pick a lane before a fixed one
    * had claimed it, and the fixed edge then drew straight through, because by
    * then it was not choosing anything. 288 units of an async edge came out

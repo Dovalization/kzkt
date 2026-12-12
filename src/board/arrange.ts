@@ -133,7 +133,7 @@ export function distributeNodes(
  *
  * **The translation is snapped once, as a delta.** The layout is on the ladder
  * at the step it was given, and a delta on the ladder keeps every node there —
- * so `planMoves` finds nothing further to snap, and the lanes, shifted by the
+ * so `planMoves` finds nothing further to snap, and the routes, shifted by the
  * same delta, describe exactly the cards that land. Snapping each node instead
  * is what used to happen downstream, and two rows a pitch apart rounded onto
  * different lines whenever their phase differed. The cluster's centre therefore

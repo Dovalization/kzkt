@@ -41,7 +41,7 @@ const design = (routes: Record<string, EdgeRoute>): Design => ({
     { id: "ab", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 },
     { id: "bc", from: { node: "b" }, to: { node: "c" }, mode: "sync", fanout: 1 },
     { id: "cd", from: { node: "c" }, to: { node: "d" }, mode: "sync", fanout: 1 },
-    // Spans three columns, so an arrange of all four writes it a lane.
+    // Spans three columns, so an arrange of all four writes it a route.
     { id: "ad", from: { node: "a" }, to: { node: "d" }, mode: "sync", fanout: 1 },
   ],
   layout,
@@ -139,7 +139,7 @@ describe("a selection the arrange cannot lay out", () => {
 /**
  * The answer the layout computed is the answer that gets applied.
  *
- * It was not: `planMoves` snapped each node after the layout had fixed its lanes,
+ * It was not: `planMoves` snapped each node after the layout had fixed its routes,
  * and a 223 pitch became 192 at step 48 or 96 whenever the phase rounded inward.
  * The layout lands on the ladder now, so the moves ARE its positions, and a second
  * arrange of an arranged board has nothing to say.

@@ -241,7 +241,7 @@ export function planSpliceNode({
   /*
    * The two hops' ends, from the one function every release asks.
    *
-   * The near hop keeps `A`'s end and its bend goes: the lane it shaped ended at `B`,
+   * The near hop keeps `A`'s end and its bend goes: the route it shaped ended at `B`,
    * and this hop ends at `N`. The far hop keeps `B`'s end verbatim — a fixed port there is the
    * user's and `B` did not move. The two ends at `N` are the board's, at the sides the
    * wire was flowing through where it was dropped on, or chosen from the geometry when
