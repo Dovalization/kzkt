@@ -193,6 +193,10 @@ moves, and a design file does not change.
   and `scale.autoscaler-at-ceiling`.
 - **`kzkt explain` takes an old rule id too.** It explains the rule under its new id, and it writes
   the same kind of notice to stderr.
+- **A proposed timeout counts the network time of the call.** `sync.without-timeout-into-saturated`
+  and `retry.without-timeout` propose two times the p99 of the target, plus the `networkMs` of the
+  edge, once. The network time is spent inside the timeout. Before, a hop longer than the proposal
+  timed out every call, as 36 ms did on the 70 ms hop of `region.split`.
 - **Two rule titles changed.** `realtime.held-connection-sync` is "Held connection that the
   caller waits on", not "Held connection on the latency budget". `spof.single-instance-store` is
   "One replica holding state", not "One instance holding state". The titles reach

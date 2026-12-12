@@ -335,6 +335,40 @@ describe("resolveFix", () => {
     expect(findingsAt(rule, repaired)).toEqual([]);
   });
 
+  it("sync.without-timeout-into-saturated: adds the edge's network time once, after the margin", () => {
+    const rule = ruleFor("sync.without-timeout-into-saturated");
+    const design: Design = {
+      title: "Saturated downstream across a hop",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 6 },
+        { id: "db", componentId: "nosql-store", replicas: 1 },
+      ],
+      edges: [
+        edge("client-api", "client", "api"),
+        edge("api-db", "api", "db", { fanout: 3, networkMs: 70 }),
+      ],
+    };
+    const { input, solution } = solveDesign(design, 8);
+
+    const [finding] = findingsAt(rule, design, 8);
+    if (!finding) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = finding.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the finding");
+    const commands = resolveFix(rule, subject, design, COMPONENTS, solution, input);
+
+    expect(commands).toEqual([
+      {
+        op: "patchEdge",
+        edgeId: "api-db",
+        patch: { timeoutMs: 106 }, // 18 * 2.0 margin factor + the 70 ms hop
+      },
+    ]);
+    // At rest the database answers inside the timeout. Without the hop, 36 ms timed out every call.
+    const atRest = solveDesign(applyFix(design, commands), 1).solution;
+    expect(atRest.edges["api-db"]?.timeoutRate).toBeLessThan(0.01);
+  });
+
   it("sync.without-timeout-into-saturated: sets timeoutMs from the downstream service's own declared p99, not its solved (saturated) one", () => {
     const rule = ruleFor("sync.without-timeout-into-saturated");
     const design: Design = {

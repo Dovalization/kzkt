@@ -1,7 +1,7 @@
 import { findParamKeyFor } from "kzkt/registry/component";
 import { solve } from "kzkt/simulation/solver";
 import { getPoolWaitMeanMs } from "kzkt/simulation/solver/closed-network";
-import { isAwaited } from "kzkt/simulation/solver/edge";
+import { getEdgeNetworkMs, isAwaited } from "kzkt/simulation/solver/edge";
 import { exceedance, toMean } from "kzkt/simulation/solver/lognormal";
 import {
   getChargedRps,
@@ -582,16 +582,21 @@ const findCapacityBySearch = (context: FixContext): CapacityFix => {
  * The edge's `to` node's own DECLARED `serviceTimeMs`, never solved state: a
  * saturated downstream service's solved p99 is exactly what this rule fires on,
  * so a timeout derived from it would be "however slow it is while broken".
+ *
+ * The edge's network time is added once, after the margin. It is spent inside the
+ * timeout, so a timeout below it fails every call: 2 × 18 ms on a 70 ms hop did.
  */
 const getDownstreamServiceTimeMs = (
   context: FixContext,
   valueFrom: Extract<NonNullable<Fix["valueFrom"]>, { kind: "downstreamServiceTime" }>,
 ): number => {
   const { components } = context;
-  const { toNode } = requireEdgeSubject(context, "downstreamServiceTime");
+  const { edge, toNode } = requireEdgeSubject(context, "downstreamServiceTime");
 
   const resolved = resolveCapacity(toNode, components.get(toNode.componentId));
-  return Math.round(resolved.serviceTimeMs[valueFrom.percentile] * valueFrom.marginFactor);
+  const serviceTimeWithMarginMs =
+    resolved.serviceTimeMs[valueFrom.percentile] * valueFrom.marginFactor;
+  return Math.round(serviceTimeWithMarginMs + getEdgeNetworkMs(edge));
 };
 
 type MutationTarget = { kind: "node"; nodeId: string } | { kind: "edge"; edgeId: string };
