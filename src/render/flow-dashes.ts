@@ -29,41 +29,9 @@ import type { Graphics } from "pixi.js";
  */
 export const FLOW_DASH = { length: 3, gap: 9 };
 
-const DASH = { ...FLOW_DASH, samples: 28 };
+const FLOW_DASH_ALPHA = 0.95;
 
-/**
- * The pattern the WRITE track draws with — short ticks against the read track's
- * long dashes.
- *
- * Texture is what tells the two tracks apart, and it has to be, because the
- * other channels are spent: colour is health on both, and position alone is a
- * convention nobody can read off the board. A different weave is self-evident
- * where "the outer one is writes" has to be taught.
- *
- * ── Its own period, and deliberately OUT of step ─────────────
- *
- * This was half the read period for a while, so the two trains held lockstep —
- * exactly two dots per dash, all the way along. That is reversed on purpose. In
- * perfect step the two tracks read as ONE striped ribbon: the eye groups marks
- * that hold a fixed relationship, which is precisely the grouping this pair must
- * not have. Slightly out of step, they read as two flows that share an edge,
- * which is what they are.
- *
- * `WRITE_SPEED_FACTOR` does the same work from the other side. Speed carries no
- * meaning on an edge any more — the rate left the channel entirely — so a small
- * difference is free of semantic content and buys the drift for nothing. SLOWER
- * rather than faster because it is cheaper: the aliasing bound below scales with
- * speed, so a faster short pattern would pull `FLOW_SPEED_PX_PER_S` down further for
- * every edge on the board.
- *
- * LIGHTER than the read track, not heavier: 33% ink against 65%. Writes are
- * usually the smaller share, and rate is no longer encoded anywhere on an edge —
- * so a denser weave could only be misread as "more traffic", never confirmed.
- *
- * Four units is a dot rather than a dash at the width these draw, which is the
- * point: the two tracks differ in KIND of mark, not merely in length.
- */
-const FLOW_PERIOD = DASH.length + DASH.gap;
+const FLOW_PERIOD = FLOW_DASH.length + FLOW_DASH.gap;
 
 /** Frames the pattern has to survive per second. */
 const FRAMES_PER_SECOND = 60;
@@ -134,9 +102,6 @@ export interface DashStyle {
   dashOffsetPx: number;
   color: number;
   width: number;
-  /** Defaults to the read track's weave; `WRITE_DASH` is the write track's. */
-  pattern?: { length: number; gap: number };
-  alpha?: number;
   /** Distance to leave clear at the end of the path, in the path's own units. */
   trimEnd?: number;
 }
@@ -177,31 +142,26 @@ export const strokeFlowDashes = (
   const total = (cumulative[cumulative.length - 1] ?? 0) - (style.trimEnd ?? 0);
   if (total <= 0) return;
 
-  const pattern = style.pattern ?? DASH;
-  const period = pattern.length + pattern.gap;
   // Modulo twice, so a negative offset still lands in [0, period).
-  const offset = ((style.dashOffsetPx % period) + period) % period;
+  const offset = ((style.dashOffsetPx % FLOW_PERIOD) + FLOW_PERIOD) % FLOW_PERIOD;
 
   Array.from(
-    { length: Math.ceil((total + offset) / period) },
-    (_, index) => index * period - offset,
+    { length: Math.ceil((total + offset) / FLOW_PERIOD) },
+    (_, index) => index * FLOW_PERIOD - offset,
   )
-    .map((from) => ({ from: Math.max(0, from), to: Math.min(total, from + pattern.length) }))
+    .map((from) => ({ from: Math.max(0, from), to: Math.min(total, from + FLOW_DASH.length) }))
     .filter((dash) => dash.to > dash.from)
     .forEach((dash) => {
       const head = getPointAtDistance(points, cumulative, dash.from);
       const tail = getPointAtDistance(points, cumulative, dash.to);
       if (!head || !tail) return;
 
-      graphics
-        .moveTo(head.x, head.y)
-        .lineTo(tail.x, tail.y)
-        .stroke({
-          color: style.color,
-          width: style.width,
-          alpha: style.alpha ?? 0.95,
-          cap: "round",
-        });
+      graphics.moveTo(head.x, head.y).lineTo(tail.x, tail.y).stroke({
+        color: style.color,
+        width: style.width,
+        alpha: FLOW_DASH_ALPHA,
+        cap: "round",
+      });
     });
 };
 

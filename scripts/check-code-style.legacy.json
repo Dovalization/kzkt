@@ -692,7 +692,6 @@
       "p99": 1
     },
     "src/render/flow-dashes.ts": {
-      "alpha": 1,
       "color": 1,
       "trimEnd": 1,
       "width": 1
