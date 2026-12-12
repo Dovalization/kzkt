@@ -22,7 +22,7 @@ import {
   readOrigin,
   recordOrigin,
 } from "@/workspace/storage/remote";
-import { changes, workingPaths } from "@/workspace/storage/working-tree";
+import { listWorkingPaths, readChanges } from "@/workspace/storage/working-tree";
 import {
   EMPTY_WORKSPACE,
   repositoriesIn,
@@ -50,7 +50,7 @@ import {
  * **There is no manifest, and that is the decision rather than an omission.**
  * Every field a workspace row needs is already somewhere git keeps it — the
  * repositories are directories, the remote is `remote.origin.url`, the designs
- * are the files, and what is uncommitted or unpushed is what `changes` and
+ * are the files, and what is uncommitted or unpushed is what `readChanges` and
  * `countCommitsAhead` already answer. A file listing all of that would be a second
  * copy of each, and a second copy is a thing that drifts. Phase 33
  *
@@ -111,8 +111,8 @@ export const readRepositories = async (workspaceId: string): Promise<WorkspaceRe
     repositories.map(async (repository): Promise<WorkspaceRepository> => {
       const branch = await readCurrentBranch(workspaceId, repository.id);
       const [paths, pending, commitsAhead, origin] = await Promise.all([
-        workingPaths(workspaceId, repository.id),
-        changes(workspaceId, repository.id),
+        listWorkingPaths(workspaceId, repository.id),
+        readChanges(workspaceId, repository.id),
         branch === undefined
           ? Promise.resolve(0)
           : countCommitsAhead(workspaceId, repository.id, branch),
@@ -149,7 +149,7 @@ export const findLocalDesign = async (
   for (const repository of repositoriesIn(await readWorkspace(workspaceId))) {
     const [origin, paths] = await Promise.all([
       readOrigin(workspaceId, repository.id),
-      workingPaths(workspaceId, repository.id),
+      listWorkingPaths(workspaceId, repository.id),
     ]);
     if (origin === undefined && paths.includes(designPath)) return repository.id;
   }
@@ -279,7 +279,7 @@ export const updateFromRemote = async (
   const [remoteTrackingOid, mine, pending, held] = await Promise.all([
     readRemoteTrackingOid(workspaceId, id, branch),
     head(workspaceId, id),
-    changes(workspaceId, id),
+    readChanges(workspaceId, id),
     readRemoteReachableOids(workspaceId, id),
   ]);
   if (remoteTrackingOid === undefined || remoteTrackingOid === mine) return "current";
@@ -361,7 +361,9 @@ export const copyRepository = async ({
   );
   if (isTaken) throw new Error(`copyRepository: ${id} is in that store already`);
 
-  const designs = (await workingPaths(fromWorkspaceId, id)).filter(isDesignPath).map(toDesignName);
+  const designs = (await listWorkingPaths(fromWorkspaceId, id))
+    .filter(isDesignPath)
+    .map(toDesignName);
   const taken = await Promise.all(designs.map((name) => findLocalDesign(toWorkspaceId, name)));
   const takenName = designs.find((_, index) => taken[index] !== undefined);
   if (takenName !== undefined) {

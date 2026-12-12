@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { DesignListSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
 import { scanDesigns } from "@/git-provider/design-scan";
-import { readFile, workingPaths } from "@/workspace/storage/working-tree";
+import { listWorkingPaths, readFile } from "@/workspace/storage/working-tree";
 import { openWorkingCopy, updateFromRemote } from "@/workspace/storage/workspace";
 
 import type { RepositoryScan } from "@/git-provider/design-scan";
@@ -99,7 +99,7 @@ export function RepositoryDesigns({
     const list = async (): Promise<void> => {
       await openWorkingCopy(workspaceId, repositoryId, origin, defaultBranch);
 
-      const paths = (await workingPaths(workspaceId, repositoryId)).filter(isDesignPath);
+      const paths = (await listWorkingPaths(workspaceId, repositoryId)).filter(isDesignPath);
       const files = await Promise.all(
         paths.map(async (path) => ({
           path,

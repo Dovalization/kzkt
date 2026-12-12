@@ -1,6 +1,6 @@
 import { type RepositoryId, repositoryRoot } from "@/workspace/repository";
 import { flushWorkspace, workspaceFilesystem } from "@/workspace/storage/filesystem";
-import { changes, git } from "@/workspace/storage/working-tree";
+import { git, readChanges } from "@/workspace/storage/working-tree";
 
 /**
  * A repository's history: making commits, and reading them back.
@@ -57,7 +57,7 @@ export const commit = async (
   const fs = workspaceFilesystem(workspaceId);
   const dir = repositoryRoot(id);
 
-  const pending = await changes(workspaceId, id);
+  const pending = await readChanges(workspaceId, id);
   if (pending.length === 0) return undefined;
 
   await pending.reduce(async (done, change) => {

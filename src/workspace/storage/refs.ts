@@ -1,6 +1,6 @@
 import { type RepositoryId, repositoryRoot } from "@/workspace/repository";
 import { flushWorkspace, workspaceFilesystem } from "@/workspace/storage/filesystem";
-import { changes, git } from "@/workspace/storage/working-tree";
+import { git, readChanges } from "@/workspace/storage/working-tree";
 
 /**
  * Refs: where a repository is pointing, and how far it has drifted.
@@ -136,7 +136,7 @@ export const keepBranchAt = async (
  * Move to a branch, rewriting the working tree to match it.
  *
  * **This overwrites uncommitted work, exactly as `git checkout` does.** The
- * caller is responsible for asking first — `changes()` answers whether there is
+ * caller is responsible for asking first — `readChanges()` answers whether there is
  * anything to lose, and the panel that offers this has to use it. Making the
  * operation refuse instead was the alternative and was declined: a checkout that
  * silently does something other than what git's does is a worse surprise than
@@ -255,9 +255,9 @@ export const ensureOnBranch = async (
   ]);
   if (!held.includes(name) && !theirs.includes(name)) return "missing";
 
-  // `changes`, and not `statusMatrix`: the checkout below is forced, and `working-tree.ts` says
+  // `readChanges`, and not `statusMatrix`: the checkout below is forced, and `working-tree.ts` says
   // why `statusMatrix` can call an edit clean.
-  if ((await changes(workspaceId, id)).length > 0) return "dirty";
+  if ((await readChanges(workspaceId, id)).length > 0) return "dirty";
 
   await checkoutBranch(workspaceId, id, name);
   return "moved";

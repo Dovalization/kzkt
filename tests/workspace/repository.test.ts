@@ -3,7 +3,7 @@ import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 
 import { commit, commits } from "@/workspace/storage/history";
-import { changes, initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
+import { initRepository, readChanges, readFile, writeFile } from "@/workspace/storage/working-tree";
 
 /**
  * A real repository, in a real filesystem, with no network and no server.
@@ -64,7 +64,7 @@ describe("saving is not committing", () => {
     // The whole phase, in one assertion.
     expect(await commits(workspace, repo)).toEqual([]);
     expect(await readFile(workspace, repo, DESIGN)).toBe("schema: sdc/design@2\n");
-    expect(await changes(workspace, repo)).toEqual([{ path: DESIGN, kind: "added" }]);
+    expect(await readChanges(workspace, repo)).toEqual([{ path: DESIGN, kind: "added" }]);
   });
 
   it("keeps the last write, however many there were", async () => {
@@ -108,7 +108,7 @@ describe("committing is an act somebody performs", () => {
     await writeFile(workspace, repo, DESIGN, "schema: sdc/design@2\n");
     await commit(workspace, repo, "first", AUTHOR);
 
-    expect(await changes(workspace, repo)).toEqual([]);
+    expect(await readChanges(workspace, repo)).toEqual([]);
   });
 
   it("refuses to make an empty commit", async () => {
@@ -134,7 +134,7 @@ describe("committing is an act somebody performs", () => {
     // impossible to commit while the disk plainly disagreed.
     await writeFile(workspace, repo, DESIGN, "replicas: 3\n");
 
-    expect(await changes(workspace, repo)).toEqual([{ path: DESIGN, kind: "modified" }]);
+    expect(await readChanges(workspace, repo)).toEqual([{ path: DESIGN, kind: "modified" }]);
     expect(await commit(workspace, repo, "scale up", AUTHOR)).toMatch(/^[0-9a-f]{40}$/);
     expect(await commits(workspace, repo)).toHaveLength(2);
   });
@@ -146,7 +146,7 @@ describe("committing is an act somebody performs", () => {
 
     await writeFile(workspace, repo, DESIGN, "schema: sdc/design@2\ntitle: Checkout\n");
 
-    expect(await changes(workspace, repo)).toEqual([{ path: DESIGN, kind: "modified" }]);
+    expect(await readChanges(workspace, repo)).toEqual([{ path: DESIGN, kind: "modified" }]);
   });
 
   it("commits a deletion, which `add` alone cannot stage", async () => {
@@ -156,11 +156,11 @@ describe("committing is an act somebody performs", () => {
 
     const { workspaceFilesystem } = await import("@/workspace/storage/filesystem");
     await workspaceFilesystem(workspace).promises.unlink(`/${repo}/${DESIGN}`);
-    expect(await changes(workspace, repo)).toEqual([{ path: DESIGN, kind: "deleted" }]);
+    expect(await readChanges(workspace, repo)).toEqual([{ path: DESIGN, kind: "deleted" }]);
 
     await commit(workspace, repo, "remove it", AUTHOR);
 
-    expect(await changes(workspace, repo)).toEqual([]);
+    expect(await readChanges(workspace, repo)).toEqual([]);
     expect(await commits(workspace, repo)).toHaveLength(2);
   });
 

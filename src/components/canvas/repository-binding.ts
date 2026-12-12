@@ -31,9 +31,9 @@ import {
   recordOrigin,
 } from "@/workspace/storage/remote";
 import {
-  branchesHolding,
-  changes,
+  findBranchesHolding,
   initRepository,
+  readChanges,
   readFile,
   readFileAt,
   writeFile,
@@ -246,7 +246,7 @@ export const bindRepository = (
     const current = (await readCurrentBranch(workspaceId, repositoryId)) ?? openedAt;
     const [pending, localHead, remoteTrackingOid, allBranches, theirBranches, onDisk] =
       await Promise.all([
-        changes(workspaceId, repositoryId),
+        readChanges(workspaceId, repositoryId),
         head(workspaceId, repositoryId),
         readRemoteTrackingOid(workspaceId, repositoryId, current),
         listBranches(workspaceId, repositoryId),
@@ -290,7 +290,7 @@ export const bindRepository = (
       // Asked only when it is absent: a tree walk per branch is the wrong cost
       // for a question nobody usually has.
       designOn: isDesignAbsent
-        ? await branchesHolding(workspaceId, repositoryId, designPath, allBranches)
+        ? await findBranchesHolding(workspaceId, repositoryId, designPath, allBranches)
         : [],
       hasCommitsAhead,
       // The commit the branch you are ON was last seen at, which is what the
@@ -564,7 +564,7 @@ export const bindRepository = (
     if (remoteTrackingOid === undefined) return;
 
     const [pending, mine, held] = await Promise.all([
-      changes(workspaceId, repositoryId),
+      readChanges(workspaceId, repositoryId),
       commits(workspaceId, repositoryId),
       readRemoteReachableOids(workspaceId, repositoryId),
     ]);
@@ -676,7 +676,7 @@ export const bindRepository = (
    * at which they could have complied.
    */
   const migrate = async (from: RepositoryOrigin) => {
-    const isDirty = (await changes(workspaceId, repositoryId)).length > 0;
+    const isDirty = (await readChanges(workspaceId, repositoryId)).length > 0;
 
     await forgetRepository(workspaceId, repositoryId);
     await cloneRepository(workspaceId, repositoryId, from, openedAt);

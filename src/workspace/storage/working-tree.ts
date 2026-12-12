@@ -79,7 +79,7 @@ export const writeFile = async (
 /**
  * Take a file out of the working tree and out of the index.
  *
- * The unlink is what `changes` sees, because it compares HEAD with the disk.
+ * The unlink is what `readChanges` sees, because it compares HEAD with the disk.
  * The `remove` stages the deletion, so the index agrees with the disk before a
  * commit. A file that is already gone from the disk is not an error.
  */
@@ -161,7 +161,7 @@ export const readFile = async (
  * turns out to be absent — `refresh` runs on every edit and this is N tree
  * walks, which is the wrong cost to pay for a question nobody usually has.
  */
-export const branchesHolding = async (
+export const findBranchesHolding = async (
   workspaceId: string,
   id: RepositoryId,
   path: string,
@@ -169,7 +169,7 @@ export const branchesHolding = async (
 ): Promise<string[]> => {
   const found = await Promise.all(
     branches.map(async (branch) =>
-      (await blobsAt(workspaceId, id, branch)).has(path) ? branch : undefined,
+      (await readBlobsAt(workspaceId, id, branch)).has(path) ? branch : undefined,
     ),
   );
   return found.filter((branch) => branch !== undefined);
@@ -214,7 +214,7 @@ export const readFileAt = async (
  * which is this map twice with `toChanges` between them. A packfile carries the
  * objects, so nothing outside this file has needed it since Phase 39.5.
  */
-const blobsAt = async (
+const readBlobsAt = async (
   workspaceId: string,
   id: RepositoryId,
   ref: string,
@@ -238,7 +238,7 @@ const blobsAt = async (
 /**
  * Every file in the working tree, by path, relative to the repository root.
  *
- * Walked rather than read off the index, which is the same reason `changes`
+ * Walked rather than read off the index, which is the same reason `readChanges`
  * hashes both sides: the index is not consulted anywhere in this context, and a
  * caller asking what is on disk should be told what is on disk.
  *
@@ -249,10 +249,13 @@ const blobsAt = async (
  * `[]` for a repository that is not there, which is what a caller enumerating
  * a filesystem needs rather than a throw.
  */
-export const workingPaths = async (workspaceId: string, id: RepositoryId): Promise<string[]> => {
+export const listWorkingPaths = async (
+  workspaceId: string,
+  id: RepositoryId,
+): Promise<string[]> => {
   const fs = workspaceFilesystem(workspaceId).promises;
 
-  const filesUnder = async (prefix: string): Promise<string[]> => {
+  const listFilesUnder = async (prefix: string): Promise<string[]> => {
     const names = await fs.readdir(prefix === "" ? repositoryRoot(id) : pathIn(id, prefix));
     const nested = await Promise.all(
       names.map(async (name) => {
@@ -260,24 +263,24 @@ export const workingPaths = async (workspaceId: string, id: RepositoryId): Promi
         // The repository's own storage is not part of its working tree.
         if (relative === ".git") return [];
         const stats = await fs.stat(pathIn(id, relative));
-        return stats.isDirectory() ? await filesUnder(relative) : [relative];
+        return stats.isDirectory() ? await listFilesUnder(relative) : [relative];
       }),
     );
     return nested.flat();
   };
 
-  return await filesUnder("").catch(() => []);
+  return await listFilesUnder("").catch(() => []);
 };
 
 /** Every file actually on disk, hashed as git would hash it. */
-const workingBlobs = async (
+const readWorkingBlobs = async (
   workspaceId: string,
   id: RepositoryId,
 ): Promise<Map<string, string>> => {
   const { hashBlob } = await git();
   const fs = workspaceFilesystem(workspaceId).promises;
 
-  const paths = await workingPaths(workspaceId, id);
+  const paths = await listWorkingPaths(workspaceId, id);
   const hashed = await Promise.all(
     paths.map(async (path) => {
       const contents = await fs.readFile(pathIn(id, path));
@@ -312,10 +315,10 @@ const workingBlobs = async (
  * the lie was only ever in the gate that decides whether there is anything to
  * write.
  */
-export const changes = async (workspaceId: string, id: RepositoryId): Promise<FileChange[]> => {
+export const readChanges = async (workspaceId: string, id: RepositoryId): Promise<FileChange[]> => {
   const [committed, working] = await Promise.all([
-    blobsAt(workspaceId, id, "HEAD"),
-    workingBlobs(workspaceId, id),
+    readBlobsAt(workspaceId, id, "HEAD"),
+    readWorkingBlobs(workspaceId, id),
   ]);
 
   const paths = [...new Set([...committed.keys(), ...working.keys()])];

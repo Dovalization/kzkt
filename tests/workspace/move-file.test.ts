@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 
 import { commit, commits } from "@/workspace/storage/history";
 import {
-  changes,
   initRepository,
   moveFile,
+  readChanges,
   readFile,
   readFileAt,
   writeFile,
@@ -49,7 +49,7 @@ describe("moving a file in the working tree", () => {
     await moveFile(workspace, repo, { from: FROM, to: TO, text: "title: Checkout\n" });
 
     expect(await commits(workspace, repo)).toHaveLength(1);
-    expect(await changes(workspace, repo)).toEqual(
+    expect(await readChanges(workspace, repo)).toEqual(
       expect.arrayContaining([
         { path: FROM, kind: "deleted" },
         { path: TO, kind: "added" },
@@ -57,7 +57,7 @@ describe("moving a file in the working tree", () => {
     );
 
     await commit(workspace, repo, "Rename checkout to checkout-v2", AUTHOR);
-    expect(await changes(workspace, repo)).toEqual([]);
+    expect(await readChanges(workspace, repo)).toEqual([]);
     const [tip] = await commits(workspace, repo);
     expect(await readFileAt(workspace, repo, tip?.oid ?? "", TO)).toBe("title: Checkout\n");
     expect(await readFileAt(workspace, repo, tip?.oid ?? "", FROM)).toBeUndefined();
@@ -69,7 +69,7 @@ describe("moving a file in the working tree", () => {
 
     await moveFile(workspace, repo, { from: FROM, to: `systems/${TO}`, text: "title: Checkout\n" });
 
-    expect(await changes(workspace, repo)).toEqual([{ path: `systems/${TO}`, kind: "added" }]);
+    expect(await readChanges(workspace, repo)).toEqual([{ path: `systems/${TO}`, kind: "added" }]);
   });
 
   it("refuses a move onto its own path, which would remove the file it wrote", async () => {
