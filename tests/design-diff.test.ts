@@ -69,7 +69,9 @@ describe("diffDesigns", () => {
   it("reports a replica count moving, with both sides", () => {
     const scaled = after({ op: "setReplicas", nodeId: "db", replicas: 4 });
 
-    expect(diffDesigns(CHAIN, scaled).replicasChanged).toEqual([{ nodeId: "db", from: 1, to: 4 }]);
+    expect(diffDesigns(CHAIN, scaled).replicasChanged).toEqual([
+      { nodeId: "db", before: 1, after: 4 },
+    ]);
   });
 
   it("reports a param set, and a param cleared back to its default", () => {
@@ -79,10 +81,10 @@ describe("diffDesigns", () => {
     const skewed = after({ op: "setParam", nodeId: "db", key: "keySkew", value: 0.6 });
 
     expect(diffDesigns(CHAIN, skewed).paramsChanged).toEqual([
-      { nodeId: "db", key: "keySkew", from: undefined, to: 0.6 },
+      { nodeId: "db", key: "keySkew", before: undefined, after: 0.6 },
     ]);
     expect(diffDesigns(skewed, CHAIN).paramsChanged).toEqual([
-      { nodeId: "db", key: "keySkew", from: 0.6, to: undefined },
+      { nodeId: "db", key: "keySkew", before: 0.6, after: undefined },
     ]);
   });
 
@@ -95,10 +97,10 @@ describe("diffDesigns", () => {
     const cleared = applyCommand(changed, { op: "setObserved", nodeId: "db", observed: {} }).design;
 
     expect(diffDesigns(CHAIN, changed).observedChanged).toEqual([
-      { nodeId: "db", from: undefined, to: { rps: 900, latencyP50Ms: 4 } },
+      { nodeId: "db", before: undefined, after: { rps: 900, latencyP50Ms: 4 } },
     ]);
     expect(diffDesigns(changed, cleared).observedChanged).toEqual([
-      { nodeId: "db", from: { rps: 900, latencyP50Ms: 4 }, to: undefined },
+      { nodeId: "db", before: { rps: 900, latencyP50Ms: 4 }, after: undefined },
     ]);
     expect(diffDesigns(changed, changed).observedChanged).toEqual([]);
   });
@@ -136,7 +138,7 @@ describe("diffDesigns", () => {
     const changed = after({ op: "setComponent", nodeId: "db", component: "sql-store" });
 
     expect(diffDesigns(CHAIN, changed).componentsChanged).toEqual([
-      { nodeId: "db", from: "nosql-store", to: "sql-store" },
+      { nodeId: "db", before: "nosql-store", after: "sql-store" },
     ]);
     expect(diffDesigns(CHAIN, changed).nodesAdded).toEqual([]);
   });
@@ -151,10 +153,10 @@ describe("diffDesigns", () => {
     const typed = after({ op: "setParam", nodeId: "api", key: "replicaCapacityRps", value: 900 });
 
     expect(diffDesigns(CHAIN, marked).provenanceChanged).toEqual([
-      { nodeId: "db", field: "replicas", from: undefined, to: "assumed" },
+      { nodeId: "db", field: "replicas", before: undefined, after: "assumed" },
     ]);
     expect(diffDesigns(CHAIN, typed).provenanceChanged).toEqual([
-      { nodeId: "api", field: "replicaCapacityRps", from: "measured", to: undefined },
+      { nodeId: "api", field: "replicaCapacityRps", before: "measured", after: undefined },
     ]);
   });
 

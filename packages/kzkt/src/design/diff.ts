@@ -48,8 +48,8 @@ const toParamChanges = (before: NodeInstance, after: NodeInstance): DesignDiff["
     .map((key) => ({
       nodeId: after.id,
       key,
-      from: before.params?.[key],
-      to: after.params?.[key],
+      before: before.params?.[key],
+      after: after.params?.[key],
     }));
 };
 
@@ -66,10 +66,10 @@ const toProvenanceChanges = (
     .map((field) => ({
       nodeId: after.id,
       field,
-      from: before.provenance?.[field]?.source,
-      to: after.provenance?.[field]?.source,
+      before: before.provenance?.[field]?.source,
+      after: after.provenance?.[field]?.source,
     }))
-    .filter(({ from, to }) => from !== to);
+    .filter(({ before, after }) => before !== after);
 };
 
 /**
@@ -90,8 +90,8 @@ const toEdgePatch = (before: Edge, after: Edge): EdgePatch => {
 };
 
 interface MatchedPair<T> {
-  previous: T;
-  current: T;
+  before: T;
+  after: T;
 }
 
 /**
@@ -102,16 +102,16 @@ const findCommonPairs = <T extends { id: string }>(
   before: ReadonlyMap<string, T>,
   after: ReadonlyMap<string, T>,
 ): MatchedPair<T>[] =>
-  [...after.values()].flatMap((current) => {
-    const previous = before.get(current.id);
-    return previous ? [{ previous, current }] : [];
+  [...after.values()].flatMap((afterItem) => {
+    const beforeItem = before.get(afterItem.id);
+    return beforeItem ? [{ before: beforeItem, after: afterItem }] : [];
   });
 
 const findChangedPairs = <T extends { id: string }>(
   before: ReadonlyMap<string, T>,
   after: ReadonlyMap<string, T>,
 ): MatchedPair<T>[] =>
-  findCommonPairs(before, after).filter(({ previous, current }) => differs(previous, current));
+  findCommonPairs(before, after).filter(({ before, after }) => differs(before, after));
 
 /**
  * Complete with respect to `toCanonicalDesignForm`, and tested as a property
@@ -132,23 +132,23 @@ export interface DesignDiff {
    * list that arrives empty rather than absent, and this is the scalar version
    * of the same promise.
    */
-  titleChanged: { from: string; to: string } | undefined;
+  titleChanged: { before: string; after: string } | undefined;
   nodesAdded: string[];
   nodesRemoved: string[];
-  componentsChanged: { nodeId: string; from: string; to: string }[];
-  paramsChanged: { nodeId: string; key: string; from: unknown; to: unknown }[];
-  replicasChanged: { nodeId: string; from: number; to: number }[];
+  componentsChanged: { nodeId: string; before: string; after: string }[];
+  paramsChanged: { nodeId: string; key: string; before: unknown; after: unknown }[];
+  replicasChanged: { nodeId: string; before: number; after: number }[];
   /**
    * A node renamed, cleared back to its component's name, or given a name for
    * the first time. `undefined` on either side is the absent label rather than a
    * missing answer, which is what distinguishes the three.
    */
-  labelsChanged: { nodeId: string; from: string | undefined; to: string | undefined }[];
+  labelsChanged: { nodeId: string; before: string | undefined; after: string | undefined }[];
   /**
    * A node given owners of its own, given other ones, or taken back to its group's. Compared by
    * value, in order. `undefined` on either side is a node with no owners of its own.
    */
-  ownersChanged: { nodeId: string; from: string[] | undefined; to: string[] | undefined }[];
+  ownersChanged: { nodeId: string; before: string[] | undefined; after: string[] | undefined }[];
   /**
    * A fleet given a scaling policy, taken off one, or moved to a different
    * ceiling. `undefined` on either side is a fixed fleet, which is a real answer
@@ -160,21 +160,21 @@ export interface DesignDiff {
    */
   autoscaleChanged: {
     nodeId: string;
-    from: AutoscalePolicy | undefined;
-    to: AutoscalePolicy | undefined;
+    before: AutoscalePolicy | undefined;
+    after: AutoscalePolicy | undefined;
   }[];
   /** The observed figures of a node, as the whole set on each side. Absent means none. */
   observedChanged: {
     nodeId: string;
-    from: ObservedFigures | undefined;
-    to: ObservedFigures | undefined;
+    before: ObservedFigures | undefined;
+    after: ObservedFigures | undefined;
   }[];
   /** Nodes only. The entries of an edge move inside its `edgesChanged` patch. */
   provenanceChanged: {
     nodeId: string;
     field: string;
-    from: ProvenanceSource | undefined;
-    to: ProvenanceSource | undefined;
+    before: ProvenanceSource | undefined;
+    after: ProvenanceSource | undefined;
   }[];
   edgesAdded: string[];
   edgesRemoved: string[];
@@ -193,37 +193,34 @@ export interface DesignDiff {
  * exists to prevent.
  */
 const isSameOwners = (
-  previous: readonly string[] | undefined,
-  current: readonly string[] | undefined,
+  before: readonly string[] | undefined,
+  after: readonly string[] | undefined,
 ): boolean => {
-  if (previous === undefined || current === undefined) return previous === current;
-  return (
-    previous.length === current.length && previous.every((owner, index) => owner === current[index])
-  );
+  if (before === undefined || after === undefined) return before === after;
+  return before.length === after.length && before.every((owner, index) => owner === after[index]);
 };
 
 const isSameAutoscale = (
-  previous: AutoscalePolicy | undefined,
-  current: AutoscalePolicy | undefined,
+  before: AutoscalePolicy | undefined,
+  after: AutoscalePolicy | undefined,
 ): boolean => {
-  if (previous === undefined || current === undefined) return previous === current;
+  if (before === undefined || after === undefined) return before === after;
 
   return (
-    previous.maxReplicas === current.maxReplicas &&
-    previous.targetUtilisation === current.targetUtilisation
+    before.maxReplicas === after.maxReplicas && before.targetUtilisation === after.targetUtilisation
   );
 };
 
 const isSameObserved = (
-  previous: ObservedFigures | undefined,
-  current: ObservedFigures | undefined,
+  before: ObservedFigures | undefined,
+  after: ObservedFigures | undefined,
 ): boolean =>
-  previous?.rps === current?.rps &&
-  previous?.latencyP50Ms === current?.latencyP50Ms &&
-  previous?.latencyP50LowMs === current?.latencyP50LowMs &&
-  previous?.latencyP50HighMs === current?.latencyP50HighMs &&
-  previous?.latencyP99Ms === current?.latencyP99Ms &&
-  previous?.requestCount === current?.requestCount;
+  before?.rps === after?.rps &&
+  before?.latencyP50Ms === after?.latencyP50Ms &&
+  before?.latencyP50LowMs === after?.latencyP50LowMs &&
+  before?.latencyP50HighMs === after?.latencyP50HighMs &&
+  before?.latencyP99Ms === after?.latencyP99Ms &&
+  before?.requestCount === after?.requestCount;
 
 export function diffDesigns(before: Design, after: Design): DesignDiff {
   const beforeNodes = buildById(before.nodes);
@@ -239,76 +236,74 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
 
   return {
     titleChanged:
-      before.title === after.title ? undefined : { from: before.title, to: after.title },
+      before.title === after.title ? undefined : { before: before.title, after: after.title },
 
     nodesAdded: findAddedIds(beforeNodes, afterNodes),
     nodesRemoved: findRemovedIds(beforeNodes, afterNodes),
 
     componentsChanged: commonNodes
-      .filter(({ previous, current }) => previous.componentId !== current.componentId)
-      .map(({ previous, current }) => ({
-        nodeId: current.id,
-        from: previous.componentId,
-        to: current.componentId,
+      .filter(({ before, after }) => before.componentId !== after.componentId)
+      .map(({ before, after }) => ({
+        nodeId: after.id,
+        before: before.componentId,
+        after: after.componentId,
       })),
 
-    paramsChanged: commonNodes.flatMap(({ previous, current }) =>
-      toParamChanges(previous, current),
-    ),
+    paramsChanged: commonNodes.flatMap(({ before, after }) => toParamChanges(before, after)),
     replicasChanged: commonNodes
-      .filter(({ previous, current }) => previous.replicas !== current.replicas)
-      .map(({ previous, current }) => ({
-        nodeId: current.id,
-        from: previous.replicas,
-        to: current.replicas,
+      .filter(({ before, after }) => before.replicas !== after.replicas)
+      .map(({ before, after }) => ({
+        nodeId: after.id,
+        before: before.replicas,
+        after: after.replicas,
       })),
 
     labelsChanged: commonNodes
-      .filter(({ previous, current }) => previous.label !== current.label)
-      .map(({ previous, current }) => ({
-        nodeId: current.id,
-        from: previous.label,
-        to: current.label,
+      .filter(({ before, after }) => before.label !== after.label)
+      .map(({ before, after }) => ({
+        nodeId: after.id,
+        before: before.label,
+        after: after.label,
       })),
 
     ownersChanged: commonNodes
-      .filter(({ previous, current }) => !isSameOwners(previous.owners, current.owners))
-      .map(({ previous, current }) => ({
-        nodeId: current.id,
-        from: previous.owners,
-        to: current.owners,
+      .filter(({ before, after }) => !isSameOwners(before.owners, after.owners))
+      .map(({ before, after }) => ({
+        nodeId: after.id,
+        before: before.owners,
+        after: after.owners,
       })),
 
     autoscaleChanged: commonNodes
-      .filter(({ previous, current }) => !isSameAutoscale(previous.autoscale, current.autoscale))
-      .map(({ previous, current }) => ({
-        nodeId: current.id,
-        from: previous.autoscale,
-        to: current.autoscale,
+      .filter(({ before, after }) => !isSameAutoscale(before.autoscale, after.autoscale))
+      .map(({ before, after }) => ({
+        nodeId: after.id,
+        before: before.autoscale,
+        after: after.autoscale,
       })),
 
     observedChanged: commonNodes
-      .filter(({ previous, current }) => !isSameObserved(previous.observed, current.observed))
-      .map(({ previous, current }) => ({
-        nodeId: current.id,
-        from: previous.observed,
-        to: current.observed,
+      .filter(({ before, after }) => !isSameObserved(before.observed, after.observed))
+      .map(({ before, after }) => ({
+        nodeId: after.id,
+        before: before.observed,
+        after: after.observed,
       })),
 
-    provenanceChanged: commonNodes.flatMap(({ previous, current }) =>
-      toProvenanceChanges(previous, current),
+    provenanceChanged: commonNodes.flatMap(({ before, after }) =>
+      toProvenanceChanges(before, after),
     ),
 
     edgesAdded: findAddedIds(beforeEdges, afterEdges),
     edgesRemoved: findRemovedIds(beforeEdges, afterEdges),
-    edgesChanged: findChangedPairs(beforeEdges, afterEdges).map(({ previous, current }) => ({
-      edgeId: current.id,
-      patch: toEdgePatch(previous, current),
+    edgesChanged: findChangedPairs(beforeEdges, afterEdges).map(({ before, after }) => ({
+      edgeId: after.id,
+      patch: toEdgePatch(before, after),
     })),
 
     groupsAdded: findAddedIds(beforeGroups, afterGroups),
     groupsRemoved: findRemovedIds(beforeGroups, afterGroups),
-    groupsChanged: findChangedPairs(beforeGroups, afterGroups).map(({ current }) => current.id),
+    groupsChanged: findChangedPairs(beforeGroups, afterGroups).map(({ after }) => after.id),
   };
 }
 

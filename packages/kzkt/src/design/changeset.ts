@@ -22,7 +22,7 @@ import type { LabelledCommand } from "./history";
  * it reaches the timeline as edits rather than as an arrival.
  *
  * The diff says WHICH elements moved and the documents say what they became —
- * `nodesAdded` carries ids, so the node itself is read out of `after`.
+ * `nodesAdded` carries ids, so the node itself is read out of `afterDesign`.
  *
  * Nothing here is a text merge. A design file is `toCanonicalDesignForm` rendered
  * by a writer and has no reader who could resolve a conflict marker; markers
@@ -57,15 +57,15 @@ const formatStated = (value: unknown): string => (value === undefined ? "default
  * - **Nodes before everything that names one.** `addEdge` and `setGroup` both
  *   refuse a reference the design does not hold.
  * - **`index` is never carried.** Array position is not semantic
- *   (`toCanonicalDesignForm` sorts), and a position from `after` means nothing in
+ *   (`toCanonicalDesignForm` sorts), and a position from `afterDesign` means nothing in
  *   the document this replays onto.
  */
 export const toChangeset = (
   base: Design,
-  after: Design,
+  afterDesign: Design,
   nodeName: NodeName = getLabelOrId,
 ): LabelledCommand[] => {
-  const diff = diffDesigns(base, after);
+  const diff = diffDesigns(base, afterDesign);
 
   const formatEdgeName = (design: Design, edgeId: string): string => {
     const edge = getEdge(design, edgeId);
@@ -89,85 +89,85 @@ export const toChangeset = (
   ];
 
   const additions: LabelledCommand[] = diff.nodesAdded.flatMap((nodeId) => {
-    const node = getNode(after, nodeId);
+    const node = getNode(afterDesign, nodeId);
     if (!node) return [];
 
-    const layout = after.layout?.[nodeId];
+    const layout = afterDesign.layout?.[nodeId];
     return [
       {
         command: { op: "addNode" as const, node, ...(layout ? { layout } : {}) },
-        label: `added ${nodeName(nodeId, after)}`,
+        label: `added ${nodeName(nodeId, afterDesign)}`,
       },
     ];
   });
 
   const settings: LabelledCommand[] = [
-    ...diff.componentsChanged.map(({ nodeId, from, to }) => ({
-      command: { op: "setComponent" as const, nodeId, component: to },
-      label: `${nodeName(nodeId, after)} — ${from} → ${to}`,
+    ...diff.componentsChanged.map(({ nodeId, before, after }) => ({
+      command: { op: "setComponent" as const, nodeId, component: after },
+      label: `${nodeName(nodeId, afterDesign)} — ${before} → ${after}`,
     })),
-    ...diff.replicasChanged.map(({ nodeId, from, to }) => ({
-      command: { op: "setReplicas" as const, nodeId, replicas: to },
-      label: `${nodeName(nodeId, after)} ×${from.toString()} → ×${to.toString()}`,
+    ...diff.replicasChanged.map(({ nodeId, before, after }) => ({
+      command: { op: "setReplicas" as const, nodeId, replicas: after },
+      label: `${nodeName(nodeId, afterDesign)} ×${before.toString()} → ×${after.toString()}`,
     })),
-    ...diff.paramsChanged.map(({ nodeId, key, from, to }) => ({
+    ...diff.paramsChanged.map(({ nodeId, key, before, after }) => ({
       command:
-        to === undefined
+        after === undefined
           ? ({ op: "unsetParam", nodeId, key } as const)
           : // The diff's own value, which came out of a sparse `params` record
             // and so is already one of the three a param can hold.
-            ({ op: "setParam", nodeId, key, value: to as number | string | boolean } as const),
-      label: `${nodeName(nodeId, after)} ${key} ${formatStated(from)} → ${formatStated(to)}`,
+            ({ op: "setParam", nodeId, key, value: after as number | string | boolean } as const),
+      label: `${nodeName(nodeId, afterDesign)} ${key} ${formatStated(before)} → ${formatStated(after)}`,
     })),
-    ...diff.labelsChanged.map(({ nodeId, from, to }) => ({
+    ...diff.labelsChanged.map(({ nodeId, before, after }) => ({
       command:
-        to === undefined
+        after === undefined
           ? ({ op: "unsetNodeLabel", nodeId } as const)
-          : ({ op: "setNodeLabel", nodeId, label: to } as const),
-      // `nodeName` reads `after`, which already holds the new name, so a rename
+          : ({ op: "setNodeLabel", nodeId, label: after } as const),
+      // `nodeName` reads `afterDesign`, which already holds the new name, so a rename
       // would otherwise read "Mobile → Mobile". The id is what both sides agree
       // on and what the user has to reconcile the two halves by.
       label:
-        to === undefined
+        after === undefined
           ? `${nodeId} — name cleared`
-          : `${nodeId} — named ${to}${from === undefined ? "" : `, was ${from}`}`,
+          : `${nodeId} — named ${after}${before === undefined ? "" : `, was ${before}`}`,
     })),
-    ...diff.ownersChanged.map(({ nodeId, to }) => ({
+    ...diff.ownersChanged.map(({ nodeId, after }) => ({
       command:
-        to === undefined
+        after === undefined
           ? ({ op: "unsetNodeOwners", nodeId } as const)
-          : ({ op: "setNodeOwners", nodeId, owners: to } as const),
+          : ({ op: "setNodeOwners", nodeId, owners: after } as const),
       label:
-        to === undefined
-          ? `${nodeName(nodeId, after)} — owners from its group`
-          : `${nodeName(nodeId, after)} — owned by ${to.join(", ")}`,
+        after === undefined
+          ? `${nodeName(nodeId, afterDesign)} — owners from its group`
+          : `${nodeName(nodeId, afterDesign)} — owned by ${after.join(", ")}`,
     })),
-    ...diff.autoscaleChanged.map(({ nodeId, from, to }) => ({
+    ...diff.autoscaleChanged.map(({ nodeId, before, after }) => ({
       command:
-        to === undefined
+        after === undefined
           ? ({ op: "unsetAutoscale", nodeId } as const)
-          : ({ op: "setAutoscale", nodeId, autoscale: to } as const),
+          : ({ op: "setAutoscale", nodeId, autoscale: after } as const),
       // A fixed fleet is the thing on the other side of this change, so both
       // directions name it — "fixed" rather than an absence the user has to
       // infer from a missing number.
       label:
-        to === undefined
-          ? `${nodeName(nodeId, after)} — autoscaling off, fixed fleet`
-          : `${nodeName(nodeId, after)} — autoscales to ×${to.maxReplicas.toString()}${
-              from === undefined ? "" : `, was ×${from.maxReplicas.toString()}`
+        after === undefined
+          ? `${nodeName(nodeId, afterDesign)} — autoscaling off, fixed fleet`
+          : `${nodeName(nodeId, afterDesign)} — autoscales to ×${after.maxReplicas.toString()}${
+              before === undefined ? "" : `, was ×${before.maxReplicas.toString()}`
             }`,
     })),
-    ...diff.observedChanged.map(({ nodeId, to }) => ({
-      command: { op: "setObserved" as const, nodeId, observed: to ?? {} },
+    ...diff.observedChanged.map(({ nodeId, after }) => ({
+      command: { op: "setObserved" as const, nodeId, observed: after ?? {} },
       label:
-        to === undefined
-          ? `${nodeName(nodeId, after)} — observed figures removed`
-          : `${nodeName(nodeId, after)} — observed figures changed`,
+        after === undefined
+          ? `${nodeName(nodeId, afterDesign)} — observed figures removed`
+          : `${nodeName(nodeId, afterDesign)} — observed figures changed`,
     })),
   ];
 
   // A command that writes a value removes the entry of its field, so a removal
-  // beside one is already done. An entry that `after` holds comes after the
+  // beside one is already done. An entry that `afterDesign` holds comes after the
   // value, or the value command would remove it.
   const fieldsWithNewValue = new Set([
     ...diff.paramsChanged.map(({ nodeId, key }) => `${nodeId}:${key}`),
@@ -176,45 +176,46 @@ export const toChangeset = (
   ]);
   const provenance: LabelledCommand[] = diff.provenanceChanged
     .filter(
-      ({ nodeId, field, to }) => to !== undefined || !fieldsWithNewValue.has(`${nodeId}:${field}`),
+      ({ nodeId, field, after }) =>
+        after !== undefined || !fieldsWithNewValue.has(`${nodeId}:${field}`),
     )
-    .map(({ nodeId, field, to }) => ({
+    .map(({ nodeId, field, after }) => ({
       command:
-        to === undefined
+        after === undefined
           ? ({ op: "unsetProvenance", nodeId, field } as const)
-          : ({ op: "setProvenance", nodeId, field, source: to } as const),
+          : ({ op: "setProvenance", nodeId, field, source: after } as const),
       label:
-        to === undefined
-          ? `${nodeName(nodeId, after)} ${field} — source removed`
-          : `${nodeName(nodeId, after)} ${field} — ${to}`,
+        after === undefined
+          ? `${nodeName(nodeId, afterDesign)} ${field} — source removed`
+          : `${nodeName(nodeId, afterDesign)} ${field} — ${after}`,
     }));
 
   const connections: LabelledCommand[] = [
     ...diff.edgesAdded.flatMap((edgeId) => {
-      const edge = getEdge(after, edgeId);
+      const edge = getEdge(afterDesign, edgeId);
       return edge
         ? [
             {
               command: { op: "addEdge" as const, edge },
-              label: `connected ${formatEdgeName(after, edgeId)}`,
+              label: `connected ${formatEdgeName(afterDesign, edgeId)}`,
             },
           ]
         : [];
     }),
     ...diff.edgesChanged.map(({ edgeId, patch }) => ({
       command: { op: "patchEdge" as const, edgeId, patch },
-      label: `${formatEdgeName(after, edgeId)} — ${Object.keys(patch).join(", ")}`,
+      label: `${formatEdgeName(afterDesign, edgeId)} — ${Object.keys(patch).join(", ")}`,
     })),
   ];
 
   /*
-   * In `after`'s own array order, which is the one order that can satisfy a
+   * In `afterDesign`'s own array order, which is the one order that can satisfy a
    * group naming another as a child: nesting is schema-legal, and a group made
    * after its child sits after it here. A cycle no order can satisfy is
    * dropped and reported, which is the mechanism working rather than failing.
    */
   const grouped = new Set([...diff.groupsAdded, ...diff.groupsChanged]);
-  const groups: LabelledCommand[] = (after.groups ?? [])
+  const groups: LabelledCommand[] = (afterDesign.groups ?? [])
     .filter((group) => grouped.has(group.id))
     .map((group) => ({
       command: { op: "setGroup" as const, group },
@@ -226,8 +227,8 @@ export const toChangeset = (
       ? []
       : [
           {
-            command: { op: "setTitle" as const, title: diff.titleChanged.to },
-            label: `renamed to “${diff.titleChanged.to}”`,
+            command: { op: "setTitle" as const, title: diff.titleChanged.after },
+            label: `renamed to “${diff.titleChanged.after}”`,
           },
         ];
 

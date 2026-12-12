@@ -33,12 +33,12 @@ const observedText = ({ rps, latencyP50Ms: p50Ms, latencyP99Ms: p99Ms }: Observe
  */
 export const describeChanges = (
   diff: DesignDiff,
-  before: Design,
-  after: Design,
+  beforeDesign: Design,
+  afterDesign: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): string[] => {
-  const labelBefore = (id: string) => nodeLabel(id, before, components);
-  const labelAfter = (id: string) => nodeLabel(id, after, components);
+  const labelBefore = (id: string) => nodeLabel(id, beforeDesign, components);
+  const labelAfter = (id: string) => nodeLabel(id, afterDesign, components);
 
   // A typed figure loses its source, and the line for the figure says enough.
   const fieldsWithNewValue = new Set([
@@ -48,43 +48,45 @@ export const describeChanges = (
   ]);
   const componentName = (id: string) => components.get(id)?.title ?? id;
   const sourcesChanged = diff.provenanceChanged.filter(
-    ({ nodeId, field, to }) => to !== undefined || !fieldsWithNewValue.has(`${nodeId}:${field}`),
+    ({ nodeId, field, after }) =>
+      after !== undefined || !fieldsWithNewValue.has(`${nodeId}:${field}`),
   );
 
   return [
     ...(diff.titleChanged === undefined
       ? []
-      : [`renamed “${diff.titleChanged.from}” → “${diff.titleChanged.to}”`]),
+      : [`renamed “${diff.titleChanged.before}” → “${diff.titleChanged.after}”`]),
     ...diff.nodesAdded.map((id) => `added ${labelAfter(id)}`),
     ...diff.nodesRemoved.map((id) => `removed ${labelBefore(id)}`),
     ...diff.componentsChanged.map(
-      ({ nodeId, from, to }) =>
-        `${labelAfter(nodeId)} — ${componentName(from)} → ${componentName(to)}`,
+      ({ nodeId, before, after }) =>
+        `${labelAfter(nodeId)} — ${componentName(before)} → ${componentName(after)}`,
     ),
     ...diff.replicasChanged.map(
-      ({ nodeId, from, to }) => `${labelAfter(nodeId)} ×${from.toString()} → ×${to.toString()}`,
+      ({ nodeId, before, after }) =>
+        `${labelAfter(nodeId)} ×${before.toString()} → ×${after.toString()}`,
     ),
-    ...diff.observedChanged.map(({ nodeId, to }) =>
-      to === undefined
+    ...diff.observedChanged.map(({ nodeId, after }) =>
+      after === undefined
         ? `${labelAfter(nodeId)} — observed figures removed`
-        : `${labelAfter(nodeId)} — observed ${observedText(to)}`,
+        : `${labelAfter(nodeId)} — observed ${observedText(after)}`,
     ),
     ...diff.paramsChanged.map(
-      ({ nodeId, key, from, to }) =>
-        `${labelAfter(nodeId)} ${key} ${from === undefined ? "default" : String(from)} → ${
-          to === undefined ? "default" : String(to)
+      ({ nodeId, key, before, after }) =>
+        `${labelAfter(nodeId)} ${key} ${before === undefined ? "default" : String(before)} → ${
+          after === undefined ? "default" : String(after)
         }`,
     ),
-    ...sourcesChanged.map(({ nodeId, field, from, to }) =>
-      to === undefined
-        ? `${labelAfter(nodeId)} ${field} — no longer ${String(from)}`
-        : `${labelAfter(nodeId)} ${field} — ${to}`,
+    ...sourcesChanged.map(({ nodeId, field, before, after }) =>
+      after === undefined
+        ? `${labelAfter(nodeId)} ${field} — no longer ${String(before)}`
+        : `${labelAfter(nodeId)} ${field} — ${after}`,
     ),
-    ...diff.edgesAdded.map((id) => `connected ${edgeLabel(id, after, components)}`),
-    ...diff.edgesRemoved.map((id) => `disconnected ${edgeLabel(id, before, components)}`),
+    ...diff.edgesAdded.map((id) => `connected ${edgeLabel(id, afterDesign, components)}`),
+    ...diff.edgesRemoved.map((id) => `disconnected ${edgeLabel(id, beforeDesign, components)}`),
     ...diff.edgesChanged.map(
       ({ edgeId, patch }) =>
-        `${edgeLabel(edgeId, after, components)} — ${Object.keys(patch).join(", ")}`,
+        `${edgeLabel(edgeId, afterDesign, components)} — ${Object.keys(patch).join(", ")}`,
     ),
     ...diff.groupsAdded.map((id) => `grouped ${id}`),
     ...diff.groupsRemoved.map((id) => `ungrouped ${id}`),
