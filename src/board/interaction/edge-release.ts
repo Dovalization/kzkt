@@ -46,11 +46,11 @@ export const createEdgeRelease = ({
    * at an edge that no longer exists.
    *
    * `planConnect` holds the rule about which end a release fixes. Two ends
-   * rather than four strings: `connect(fromPort, fromNode, …)` compiles and
+   * rather than four strings: `connect(fromPort, fromNodeId, …)` compiles and
    * draws an edge between the wrong things (CS015).
    */
   const connect = (
-    from: { fromNode: string; fromPortName: string | undefined },
+    from: { fromNodeId: string; fromPortName: string | undefined },
     to: {
       node: string;
       port: string | undefined;
@@ -59,11 +59,11 @@ export const createEdgeRelease = ({
     },
   ) => {
     const document = design.getState().design;
-    const source = getNode(document, from.fromNode);
+    const source = getNode(document, from.fromNodeId);
     const target = getNode(document, to.node);
     const connection = {
       edgeId: crypto.randomUUID(),
-      from: { node: from.fromNode, port: from.fromPortName },
+      from: { node: from.fromNodeId, port: from.fromPortName },
       to,
       source: source ? components.get(source.component) : undefined,
       target: target ? components.get(target.component) : undefined,
@@ -114,7 +114,7 @@ export const createEdgeRelease = ({
       const lands = getLandingSpot(
         document,
         components,
-        gesture.fromNode,
+        gesture.fromNodeId,
         gesture.fromSide,
         interaction.getState().snapStep,
       );
@@ -129,7 +129,7 @@ export const createEdgeRelease = ({
     // path is the primary way nodes get added, so it must not read as a failed
     // connection.
     const targetNode = getHitNodeId(target);
-    if (targetNode !== undefined && targetNode !== gesture.fromNode) {
+    if (targetNode !== undefined && targetNode !== gesture.fromNodeId) {
       const landingPort = target?.kind === "port" ? target : undefined;
       interaction.getState().setGesture({ kind: "idle" });
       connect(gesture, {

@@ -72,7 +72,7 @@ const attach = () => {
 
 const NEW_EDGE_FROM_API: Gesture = {
   kind: "newEdge",
-  fromNode: "api",
+  fromNodeId: "api",
   fromPortName: undefined,
   fromSide: "right",
   startScreenPoint: { x: 400, y: 300 },

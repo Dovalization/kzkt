@@ -29,7 +29,7 @@ import type { Finding, NodeState, SolveResult } from "kzkt/simulation/output";
 
 export interface PendingConnection {
   /** The card the drag came out of, which goes on offering its dots. */
-  fromNode: string;
+  fromNodeId: string;
   pinnedEndPoint: Point;
   /** The side it was pulled from, which the finished edge will fix. */
   fromSide: EdgeSide;

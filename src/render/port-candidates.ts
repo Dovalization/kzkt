@@ -60,7 +60,7 @@ export const buildPortCandidates = (
    * on screen, and the dot that end left from vanishing the moment you drag
    * clear of it leaves the line coming out of nothing.
    */
-  const isSource = state.pending?.fromNode === nodeId;
+  const isSource = state.pending?.fromNodeId === nodeId;
 
   /*
    * The SOURCE card draws the one port its line leaves from, and no others.

@@ -118,7 +118,7 @@ export type Gesture =
    */
   | {
       kind: "newEdge";
-      fromNode: string;
+      fromNodeId: string;
       /**
        * The component's own name for the port the edge leaves by, where it declares one.
        *

@@ -298,9 +298,6 @@
     "src/board/interaction/click-target.ts": {
       "shiftKey": 2
     },
-    "src/board/interaction/edge-release.ts": {
-      "fromNode": 1
-    },
     "src/board/interaction/node-carrying.ts": {
       "dragNodes": 1,
       "releaseCarry": 1
@@ -335,7 +332,6 @@
     "src/board/store.ts": {
       "CarryGesture": 1,
       "costRate": 1,
-      "fromNode": 1,
       "grabbedWorld": 1,
       "isHorizontal": 1,
       "isRunning": 1,
@@ -436,7 +432,6 @@
     },
     "src/render/graph-layer.ts": {
       "appearance": 1,
-      "fromNode": 1,
       "selection": 2
     },
     "src/render/node-labels.ts": {

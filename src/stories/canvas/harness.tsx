@@ -290,7 +290,7 @@ function Seed({
     if (connectingFrom) {
       interaction.getState().setGesture({
         kind: "newEdge",
-        fromNode: connectingFrom.node,
+        fromNodeId: connectingFrom.node,
         fromPortName: connectingFrom.port,
         fromSide: connectingFrom.side,
         startScreenPoint: { x: 40, y: 40 },

@@ -335,7 +335,7 @@ describe("dismissing the palette", () => {
     const store = createInteractionStore();
     store.getState().setGesture({
       kind: "newEdge",
-      fromNode: "api",
+      fromNodeId: "api",
       fromPortName: "calls",
       fromSide: "right",
       startScreenPoint: { x: 10, y: 10 },

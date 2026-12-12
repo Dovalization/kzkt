@@ -292,7 +292,7 @@ const aimingState = (
   const from =
     gesture.kind === "newEdge"
       ? {
-          node: gesture.fromNode,
+          node: gesture.fromNodeId,
           side: gesture.fromSide,
           // Unprojected here, because the router works in world units — the same
           // ones a committed edge is routed in.
@@ -304,7 +304,7 @@ const aimingState = (
               edgeId: undefined,
               end: "to",
               pinnedEnd: {
-                node: gesture.fromNode,
+                node: gesture.fromNodeId,
                 port: gesture.fromPortName,
               },
             },
@@ -375,7 +375,7 @@ const aimingState = (
 
   return {
     pending: {
-      fromNode: from.node,
+      fromNodeId: from.node,
       pinnedEndPoint: anchor?.point ?? position,
       fromSide: from.side,
       heldEndPoint: from.toWorld,

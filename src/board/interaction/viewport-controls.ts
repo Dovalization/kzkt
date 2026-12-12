@@ -446,7 +446,7 @@ export function attachViewportControls({
     if (hit.kind === "port" && arrangesGeometry()) {
       interaction.getState().setGesture({
         kind: "newEdge",
-        fromNode: hit.nodeId,
+        fromNodeId: hit.nodeId,
         fromPortName: hit.portName,
         fromSide: hit.side,
         startScreenPoint: point,
@@ -641,7 +641,7 @@ export function attachViewportControls({
     }
 
     if (gesture.kind === "newEdge") {
-      const candidateNodeId = holdCandidateNode(point, gesture.candidateNodeId, gesture.fromNode);
+      const candidateNodeId = holdCandidateNode(point, gesture.candidateNodeId, gesture.fromNodeId);
       setGesture({ ...gesture, currentScreenPoint: point, candidateNodeId });
       return;
     }
