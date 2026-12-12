@@ -7,6 +7,7 @@ import { toDesignPath } from "kzkt/design/format/discover";
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 
+import { DesignLocationProvider } from "@/components/canvas/design-location";
 import { Workspace } from "@/components/canvas/workspace";
 import { BoardSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
@@ -16,6 +17,7 @@ import { readFile } from "@/workspace/storage/working-tree";
 import { findLocalDesign } from "@/workspace/storage/workspace";
 
 import type { CanvasScene } from "@/app/scenes";
+import type { LocalStore } from "@/workspace/local-store";
 import type { ReactNode } from "react";
 
 /**
@@ -47,6 +49,8 @@ interface LocalDesignProps {
   author: { name: string; email: string };
   /** `AccountPanel`, server-rendered and handed through — see `Workspace`. */
   account: ReactNode;
+  /** The signed-in account's own store, which a design in the shared store can move to. */
+  accountStore: LocalStore | undefined;
 }
 
 /** What the read produced, or that it has not finished, or that there is none, or that it failed. */
@@ -56,7 +60,13 @@ type Opened =
   | { kind: "missing" }
   | { kind: "failed"; reason: string };
 
-export function LocalDesign({ workspaceId, design, author, account }: LocalDesignProps) {
+export function LocalDesign({
+  workspaceId,
+  design,
+  author,
+  account,
+  accountStore,
+}: LocalDesignProps) {
   const [opened, setOpened] = useState<Opened>({ kind: "reading" });
   /*
    * The branch is part of the address, so it is read here rather than pushed
@@ -207,5 +217,9 @@ export function LocalDesign({ workspaceId, design, author, account }: LocalDesig
     );
   }
 
-  return <Workspace scene={opened.scene} account={account} />;
+  return (
+    <DesignLocationProvider accountStore={accountStore}>
+      <Workspace scene={opened.scene} account={account} />
+    </DesignLocationProvider>
+  );
 }

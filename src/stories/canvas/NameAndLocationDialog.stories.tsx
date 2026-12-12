@@ -1,0 +1,116 @@
+import { expect, userEvent, within } from "storybook/test";
+
+import { CanvasProviders } from "@/components/canvas/canvas-providers";
+import { writeDesignFile } from "@/components/canvas/design-file";
+import { DesignLocationProvider } from "@/components/canvas/design-location";
+import { NameAndLocationDialog } from "@/components/canvas/name-and-location-dialog";
+import { initRepository, writeFile } from "@/workspace/storage/working-tree";
+import { SHARED_WORKSPACE_ID, toAccountWorkspaceId } from "@/workspace/workspace";
+
+import { designScene } from "./harness";
+
+import type { LocalStore } from "@/workspace/local-store";
+import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import type { ReactNode } from "react";
+
+/**
+ * The name of a design and where it is kept, in one dialog over the board. A visitor is told where
+ * the design is kept, a design in My local designs stays there, and a signed-in user can move a
+ * shared design to My local designs or save a copy there.
+ *
+ * Each story seeds a real repository in IndexedDB, in a workspace of its own.
+ */
+const MINE: LocalStore = { workspaceId: toAccountWorkspaceId("story"), addressSegment: "ada" };
+
+const toLocalScene = (workspaceId: string, repositoryId: string) => {
+  const scene = designScene();
+  if (scene.name !== "design") throw new Error("designScene should be a design");
+  return {
+    ...scene,
+    design: {
+      ...scene.design,
+      repository: {
+        repositoryId,
+        workspaceId,
+        designPath: "checkout.design.yaml",
+        author: { name: "Ada Lovelace", email: "ada@example.com" },
+      },
+    },
+  };
+};
+
+const seedLocalDesign = async (workspaceId: string, repositoryId: string) => {
+  const scene = designScene();
+  if (scene.name !== "design" || scene.design.workload === undefined) {
+    throw new Error("designScene should be a design with a workload");
+  }
+  await initRepository(workspaceId, repositoryId);
+  await writeFile(
+    workspaceId,
+    repositoryId,
+    "checkout.design.yaml",
+    writeDesignFile(scene.design.design, scene.design.workload),
+  );
+  return {};
+};
+
+const inLocalDesign = (
+  workspaceId: string,
+  repositoryId: string,
+  accountStore: LocalStore | undefined,
+) => {
+  const scene = toLocalScene(workspaceId, repositoryId);
+  const InLocalDesign = (Story: () => ReactNode) => (
+    <DesignLocationProvider accountStore={accountStore}>
+      <CanvasProviders scene={scene} readOnly={false}>
+        <Story />
+      </CanvasProviders>
+    </DesignLocationProvider>
+  );
+  return InLocalDesign;
+};
+
+const meta = {
+  title: "Canvas/NameAndLocationDialog",
+  component: NameAndLocationDialog,
+  tags: ["autodocs"],
+  args: { title: "Checkout", isOpen: true, onOpenChange: () => {} },
+} satisfies Meta<typeof NameAndLocationDialog>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+/** A visitor: no choice of location, and one line that offers a sign-in. */
+export const Visitor: Story = {
+  decorators: [inLocalDesign(SHARED_WORKSPACE_ID, "local-story-visitor", undefined)],
+  loaders: [async () => await seedLocalDesign(SHARED_WORKSPACE_ID, "local-story-visitor")],
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await expect(await page.findByText(/Kept in this browser/)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+  },
+};
+
+/** A design in My local designs stays there: there is no move out of it. */
+export const MyLocalDesigns: Story = {
+  decorators: [inLocalDesign(MINE.workspaceId, "local-story-mine", MINE)],
+  loaders: [async () => await seedLocalDesign(MINE.workspaceId, "local-story-mine")],
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await expect(await page.findByText(/Kept in: My local designs/)).toBeVisible();
+  },
+};
+
+/** A shared design, signed in: choose My local designs, and Move and "Save a copy" appear. */
+export const SharedSignedIn: Story = {
+  decorators: [inLocalDesign(SHARED_WORKSPACE_ID, "local-story-shared", MINE)],
+  loaders: [async () => await seedLocalDesign(SHARED_WORKSPACE_ID, "local-story-shared")],
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await page.findByRole("radio", { name: "My local designs" }));
+    await expect(page.getByRole("button", { name: "Move" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save a copy" })).toBeVisible();
+    await expect(page.getByText("Address: /designs/local/ada/checkout")).toBeVisible();
+  },
+};

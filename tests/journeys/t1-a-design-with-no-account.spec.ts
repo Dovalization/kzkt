@@ -2,7 +2,13 @@ import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
 import { selectEdge } from "./board";
-import { emptyWorkspace, expectEmptyWorkspace, waitForBoard } from "./workspace";
+import {
+  closeFirstOpenDialog,
+  emptyWorkspace,
+  expectEmptyWorkspace,
+  locationDialog,
+  waitForBoard,
+} from "./workspace";
 
 import type { Page } from "@playwright/test";
 
@@ -27,12 +33,15 @@ const addReplicas = (page: Page, count: number): Promise<void> =>
       .dispatch({ op: "setReplicas", nodeId: node.id, replicas: node.replicas + extra }, "scale");
   }, count);
 
-const renameInHeader = async (page: Page, title: string): Promise<void> => {
+const openLocationDialog = async (page: Page): Promise<void> => {
   const current = await page.title();
   await page.locator("header").getByTitle(current.replace(" · KZKT", "")).click();
-  const field = page.getByRole("textbox", { name: "Design name" });
-  await field.fill(title);
-  await field.press("Enter");
+  await expect(locationDialog(page)).toBeVisible();
+};
+
+const renameInDialog = async (page: Page, title: string, button = "Save"): Promise<void> => {
+  await locationDialog(page).getByRole("textbox", { name: "Name" }).fill(title);
+  await locationDialog(page).getByRole("button", { name: button, exact: true }).click();
 };
 
 /** A mark on `window` and on the store, which a reload or a new opening of the board would lose. */
@@ -73,6 +82,7 @@ test.describe("a visitor", () => {
     await page.goto("/designs/new");
     await expect(page).toHaveURL(SHARED_ADDRESS);
     await waitForBoard(page);
+    await closeFirstOpenDialog(page);
 
     const before = (await firstNodeReplicas(page)) ?? 0;
     await addReplicas(page, 2);
@@ -122,6 +132,7 @@ test.describe("a visitor", () => {
     await page.goto("/designs/new?starter=checkout.fan-out");
     await expect(page).toHaveURL(new RegExp(`${STARTER_ADDRESS}$`));
     await waitForBoard(page);
+    await closeFirstOpenDialog(page);
 
     await page.getByRole("button", { name: /— main$/ }).click();
     await page.getByRole("button", { name: "Export design file" }).click();
@@ -140,6 +151,7 @@ test.describe("a visitor", () => {
   }) => {
     await page.goto("/designs/new?starter=checkout.fan-out");
     await waitForBoard(page);
+    await closeFirstOpenDialog(page);
     await selectEdge(page, "orders-records");
 
     await page
@@ -212,9 +224,11 @@ test.describe("a visitor", () => {
     await page.goto("/designs/new");
     await expect(page).toHaveURL(SHARED_ADDRESS);
     await waitForBoard(page);
+    await closeFirstOpenDialog(page);
     await markThePage(page);
 
-    await renameInHeader(page, "Payments Flow");
+    await openLocationDialog(page);
+    await renameInDialog(page, "Payments Flow");
 
     await expect(page).toHaveURL(/\/designs\/local\/public\/payments-flow$/);
     await expect(page.getByText(/at a new address/)).toBeVisible();
@@ -232,11 +246,30 @@ test.describe("a visitor", () => {
     await expect(page).toHaveURL(SHARED_ADDRESS);
     await waitForBoard(page);
     const address = page.url();
+    await closeFirstOpenDialog(page);
 
-    await renameInHeader(page, "The checkout that retries itself down");
+    await openLocationDialog(page);
+    await renameInDialog(page, "The checkout that retries itself down");
 
     await expect(page.getByText(/There is already a design called/)).toBeVisible();
     expect(page.url()).toBe(address);
+  });
+
+  test("sees the name and location dialog once over a new design, and Escape changes nothing", async ({
+    page,
+  }) => {
+    await page.goto("/designs/new");
+    await expect(page).toHaveURL(SHARED_ADDRESS);
+    const address = page.url();
+    await waitForBoard(page);
+    await expect(locationDialog(page).getByText(/Kept in this browser/)).toBeVisible();
+    await expect(locationDialog(page).getByRole("link", { name: "Sign in" })).toBeVisible();
+
+    await closeFirstOpenDialog(page);
+    expect(page.url()).toBe(address);
+    await page.reload();
+    await waitForBoard(page);
+    await expect(locationDialog(page)).toBeHidden();
   });
 
   test("is still sent to sign in from every other route", async ({ page }) => {
@@ -262,15 +295,45 @@ test.describe("a signed-in user", () => {
     await waitForBoard(page);
   });
 
+  test("signs in from a shared design, then moves it to My local designs", async ({
+    page,
+    context,
+  }) => {
+    await context.clearCookies();
+    await page.goto("/designs/new");
+    await expect(page).toHaveURL(SHARED_ADDRESS);
+    const name = new URL(page.url()).pathname.split("/").at(-1) ?? "no name";
+    await waitForBoard(page);
+    await locationDialog(page).getByRole("link", { name: "Sign in" }).click();
+    await page.getByLabel("Sign in as this email address").fill("journeys@example.test");
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/designs/local/public/${name}$`));
+    await waitForBoard(page);
+    await markThePage(page);
+
+    await openLocationDialog(page);
+    await locationDialog(page).getByRole("radio", { name: "My local designs" }).click();
+    await expect(locationDialog(page).getByText(/Encrypted, and opens only/)).toBeVisible();
+    await locationDialog(page).getByRole("button", { name: "Move", exact: true }).click();
+
+    await expect(page).toHaveURL(new RegExp(`/designs/local/(?!public/)[^/]+/${name}$`));
+    await expect(page.getByText("Moved to My local designs")).toBeVisible();
+    expect(await isPageMarked(page)).toBe(true);
+    await page.goto(`/designs/local/public/${name}`);
+    await expect(page.getByText(`This browser has no design called ${name}.`)).toBeVisible();
+  });
+
   test("renames a design in My local designs, and its address follows with no reload", async ({
     page,
   }) => {
     await page.goto("/designs/new");
     await expect(page).toHaveURL(/\/designs\/local\/[^/]+\/[a-z]+-[a-z]+$/);
     await waitForBoard(page);
+    await closeFirstOpenDialog(page);
     await markThePage(page);
 
-    await renameInHeader(page, "Payments Flow");
+    await openLocationDialog(page);
+    await renameInDialog(page, "Payments Flow");
 
     await expect(page).toHaveURL(/\/designs\/local\/(?!public\/)[^/]+\/payments-flow$/);
     expect(await isPageMarked(page)).toBe(true);

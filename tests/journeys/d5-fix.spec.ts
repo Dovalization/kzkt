@@ -1,6 +1,11 @@
 import { expect, test } from "@playwright/test";
 
-import { emptyWorkspace, expectEmptyWorkspace, waitForBoard } from "./workspace";
+import {
+  closeFirstOpenDialog,
+  emptyWorkspace,
+  expectEmptyWorkspace,
+  waitForBoard,
+} from "./workspace";
 
 import type { Page } from "@playwright/test";
 
@@ -21,6 +26,7 @@ test.describe("a visitor with a warning", () => {
     await waitForBoard(page);
     await page.getByRole("link", { name: "New design from this example" }).click();
     await waitForBoard(page);
+    await closeFirstOpenDialog(page);
     await expect(page.getByText(FINDING_TITLE).first()).toBeVisible();
   });
 

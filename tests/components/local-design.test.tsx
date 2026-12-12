@@ -47,7 +47,13 @@ describe("a local design", () => {
 
     // A new element each time, so the second render is a real one, as a change of route makes it.
     const page = () => (
-      <LocalDesign workspaceId={workspaceId} design="checkout" author={AUTHOR} account={null} />
+      <LocalDesign
+        workspaceId={workspaceId}
+        design="checkout"
+        author={AUTHOR}
+        account={null}
+        accountStore={undefined}
+      />
     );
     const { rerender } = render(page());
     expect(await screen.findByText("board for checkout.design.yaml")).toBeInTheDocument();
@@ -73,7 +79,13 @@ describe("a local design", () => {
     }
 
     render(
-      <LocalDesign workspaceId={workspaceId} design="checkout" author={AUTHOR} account={null} />,
+      <LocalDesign
+        workspaceId={workspaceId}
+        design="checkout"
+        author={AUTHOR}
+        account={null}
+        accountStore={undefined}
+      />,
     );
 
     expect(await screen.findByText("board for checkout.design.yaml")).toBeInTheDocument();
@@ -88,6 +100,7 @@ describe("a local design", () => {
   it("says so when no repository in the store holds the name", async () => {
     render(
       <LocalDesign
+        accountStore={undefined}
         workspaceId="local-design-none"
         design="checkout"
         author={AUTHOR}

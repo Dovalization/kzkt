@@ -97,6 +97,16 @@ export const waitForBoard = async (page: Page): Promise<void> => {
   await page.waitForFunction(() => window.designStore !== undefined);
 };
 
+export const locationDialog = (page: Page) =>
+  page.getByRole("dialog", { name: "Name and location" });
+
+/** A new design opens the name and location dialog once by itself. Escape closes it and changes nothing. */
+export const closeFirstOpenDialog = async (page: Page): Promise<void> => {
+  await expect(locationDialog(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(locationDialog(page)).toBeHidden();
+};
+
 export interface OpenedDesign {
   /** The path of the design's board. */
   address: string;

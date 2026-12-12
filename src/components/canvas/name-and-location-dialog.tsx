@@ -1,0 +1,292 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+
+import { toDesignName } from "kzkt/design/format/discover";
+
+import { sceneHref } from "@/app/scenes";
+import { type DesignLocation, useDesignLocation } from "@/components/canvas/design-location";
+import { useDesignStore, useRepositoryBinding } from "@/components/canvas/design-provider";
+import { type StoreChange, useChangeDesignStore } from "@/components/canvas/move-design";
+import { useRenameDesign } from "@/components/canvas/rename-design";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
+import { toast } from "@/components/ui/toast";
+import { toFileName } from "@/git-provider/design-path";
+import { SHARED_STORE } from "@/workspace/local-store";
+import { findLocalDesign } from "@/workspace/storage/workspace";
+
+import type { RepositoryHome } from "@/app/scenes";
+import type { DesignStore } from "@/design/store";
+import type { LocalStore } from "@/workspace/local-store";
+import type { FormEvent } from "react";
+
+/** `sessionStorage` key: the address of a new design, so the dialog opens once on its first open. */
+export const OPEN_ON_FIRST_LOAD_KEY = "kzkt.name-and-location.first-open";
+
+const SHARED_DESCRIPTION = "Anybody who uses this browser profile can open it.";
+const MINE_DESCRIPTION = "Encrypted, and opens only when you are signed in.";
+
+type Place = "shared" | "mine";
+
+/** What the dialog can offer for where the design is kept. */
+type LocationChoice =
+  | { kind: "none" }
+  | { kind: "visitor" }
+  | { kind: "mine" }
+  | { kind: "shared"; accountStore: LocalStore };
+
+const findLocationChoice = (
+  location: DesignLocation | null,
+  home: RepositoryHome | undefined,
+): LocationChoice => {
+  const isLocalDesign = location !== null && home?.remote === undefined;
+  if (!isLocalDesign || home === undefined) return { kind: "none" };
+  const { accountStore } = location;
+  if (accountStore === undefined) return { kind: "visitor" };
+  if (home.workspaceId === accountStore.workspaceId) return { kind: "mine" };
+  return { kind: "shared", accountStore };
+};
+
+/** The rename's hold is released once the board has bound again at the new path. */
+const waitForHoldRelease = (store: DesignStore): Promise<void> =>
+  new Promise((resolve) => {
+    if (store.getState().hold === null) {
+      resolve();
+      return;
+    }
+    const unsubscribe = store.subscribe((state) => {
+      if (state.hold !== null) return;
+      unsubscribe();
+      resolve();
+    });
+  });
+
+/** Opens the dialog once, when `/designs/new` has just sent the browser to this design. */
+export const useOpenOnFirstLoad = (open: () => void): void => {
+  useEffect(() => {
+    const address = sessionStorage.getItem(OPEN_ON_FIRST_LOAD_KEY);
+    if (address !== window.location.pathname) return;
+    sessionStorage.removeItem(OPEN_ON_FIRST_LOAD_KEY);
+    open();
+  }, [open]);
+};
+
+interface NameAndLocationDialogProps {
+  title: string;
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
+}
+
+/**
+ * The name of a design and where it is kept, in one dialog over the board, which solves under it.
+ * Escape and "Keep" change nothing.
+ */
+export function NameAndLocationDialog({ title, isOpen, onOpenChange }: NameAndLocationDialogProps) {
+  return (
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+      <DialogContent className="flex flex-col gap-4">
+        <DialogHeader>
+          <DialogTitle>Name and location</DialogTitle>
+        </DialogHeader>
+        {isOpen && (
+          <NameAndLocationForm
+            title={title}
+            onDone={() => {
+              onOpenChange(false);
+            }}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function NameAndLocationForm({ title, onDone }: { title: string; onDone: () => void }) {
+  const store = useDesignStore();
+  const repository = useRepositoryBinding();
+  const location = useDesignLocation();
+  const renameDesign = useRenameDesign();
+  const changeDesignStore = useChangeDesignStore();
+  const router = useRouter();
+  const [draft, setDraft] = useState(title);
+  const [place, setPlace] = useState<Place>("shared");
+  const [failure, setFailure] = useState<string>();
+  const [isSaving, setIsSaving] = useState(false);
+
+  const home = repository?.home;
+  const choice = findLocationChoice(location, home);
+  const target = choice.kind === "shared" && place === "mine" ? choice.accountStore : undefined;
+  const addressStore =
+    target ?? (choice.kind === "mine" ? location?.accountStore : undefined) ?? SHARED_STORE;
+  const isTitleKept = draft.trim() === title;
+  const addressName =
+    isTitleKept && home !== undefined ? toDesignName(home.designPath) : toFileName(draft.trim());
+  const address = sceneHref.localDesign(addressStore.addressSegment, addressName);
+
+  const submitChange = async (change: StoreChange | undefined) => {
+    const next = draft.trim();
+    if (next === "") {
+      setFailure("A design needs a name.");
+      return;
+    }
+    setIsSaving(true);
+    setFailure(undefined);
+    const outcome = await writeNameAndLocation(next, change);
+    setIsSaving(false);
+    if (outcome === undefined) onDone();
+    else setFailure(outcome);
+  };
+
+  /** Gives the reason when something was refused, or nothing when it is done. */
+  const writeNameAndLocation = async (
+    next: string,
+    change: StoreChange | undefined,
+  ): Promise<string | undefined> => {
+    const isRenamed = next !== title;
+    if (target !== undefined && isRenamed) {
+      const isTaken = (await findLocalDesign(target.workspaceId, toFileName(next))) !== undefined;
+      if (isTaken) {
+        return `There is already a design called ${toFileName(next)} in My local designs. Give this one another name.`;
+      }
+    }
+
+    if (isRenamed) {
+      const renamed = await renameDesign(next);
+      if (renamed.kind === "refused") return `${renamed.reason} Nothing was changed.`;
+      if (target === undefined) {
+        const where = renamed.kind === "renamed" ? ", at a new address" : "";
+        toast.add({
+          title: "Renamed",
+          description: `This design is now "${next}"${where}.`,
+          type: "success",
+        });
+      }
+    }
+    if (target === undefined || change === undefined) return undefined;
+
+    await waitForHoldRelease(store);
+    const changed = await changeDesignStore(target, change);
+    if (changed.kind === "refused") {
+      const kept = isRenamed
+        ? " The new name is kept, and the design stays where it was."
+        : " Nothing was changed.";
+      return `${changed.reason}${kept}`;
+    }
+    if (changed.kind === "copied") {
+      const copyAddress = changed.address;
+      toast.add({
+        title: "Copied to My local designs",
+        type: "success",
+        actionProps: {
+          children: "Open the copy",
+          onClick: () => {
+            router.push(copyAddress);
+          },
+        },
+      });
+      return undefined;
+    }
+    toast.add(
+      changed.isSourceKept
+        ? { title: "Moved, but the copy in Shared in this browser could not be removed." }
+        : {
+            title: "Moved to My local designs",
+            description: `Its address is now ${changed.address}.`,
+            type: "success",
+          },
+    );
+    return undefined;
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void submitChange(target === undefined ? undefined : "move");
+  };
+  const handlePlaceChange = (value: unknown) => {
+    setPlace(value === "mine" ? "mine" : "shared");
+  };
+  const handleCopy = () => {
+    void submitChange("copy");
+  };
+  const signInHref = `/sign-in?callbackUrl=${encodeURIComponent(window.location.pathname)}`;
+  const description = place === "mine" ? MINE_DESCRIPTION : SHARED_DESCRIPTION;
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <label className="flex flex-col gap-1.5 text-sm">
+        Name
+        <Input
+          autoFocus
+          value={draft}
+          onFocus={(event) => {
+            event.currentTarget.select();
+          }}
+          onChange={(event) => {
+            setDraft(event.target.value);
+          }}
+        />
+      </label>
+      {choice.kind !== "none" && (
+        <p className="text-xs text-muted-foreground">Address: {address}</p>
+      )}
+
+      {choice.kind === "visitor" && (
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          Kept in this browser. {SHARED_DESCRIPTION}{" "}
+          <a href={signInHref} className="text-foreground underline underline-offset-4">
+            Sign in
+          </a>{" "}
+          to keep designs that only you can open.
+        </p>
+      )}
+      {choice.kind === "mine" && (
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          Kept in: My local designs. {MINE_DESCRIPTION}
+        </p>
+      )}
+      {choice.kind === "shared" && (
+        <div className="flex flex-col gap-1.5 text-sm">
+          <span id="kept-in">Kept in</span>
+          <SegmentedControl
+            aria-labelledby="kept-in"
+            value={place}
+            onValueChange={handlePlaceChange}
+          >
+            <SegmentedControlItem value="shared">Shared in this browser</SegmentedControlItem>
+            <SegmentedControlItem value="mine">My local designs</SegmentedControlItem>
+          </SegmentedControl>
+          <p className="text-muted-foreground">{description}</p>
+        </div>
+      )}
+
+      {failure !== undefined && (
+        <p role="alert" className="text-sm text-destructive">
+          {failure}
+        </p>
+      )}
+
+      <DialogFooter>
+        <DialogClose render={<Button type="button" variant="outline" />}>Keep</DialogClose>
+        {target !== undefined && (
+          <Button type="button" variant="outline" disabled={isSaving} onClick={handleCopy}>
+            Save a copy
+          </Button>
+        )}
+        <Button type="submit" isPending={isSaving} pendingLabel="Saving…">
+          {target === undefined ? "Save" : "Move"}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}

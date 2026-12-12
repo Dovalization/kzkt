@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { sceneHref } from "@/app/scenes";
+import { OPEN_ON_FIRST_LOAD_KEY } from "@/components/canvas/name-and-location-dialog";
 import { scenarios } from "@/components/canvas/registry";
 import { BoardSkeleton } from "@/components/ui/skeletons";
 import { createScratchDesignFrom } from "@/workspace/storage/scratch";
@@ -54,6 +55,7 @@ export function StartDesign({ starterId, store, author }: StartDesignProps) {
 
     void start()
       .then((href) => {
+        sessionStorage.setItem(OPEN_ON_FIRST_LOAD_KEY, href);
         router.replace(href);
       })
       .catch((error: unknown) => {

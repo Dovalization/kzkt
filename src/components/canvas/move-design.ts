@@ -45,12 +45,14 @@ export const useChangeDesignStore = (): ((
     if (home.workspaceId === to.workspaceId) {
       return { kind: "refused", reason: "This design is in that store already." };
     }
-    const name = toDesignName(home.designPath);
-    const address = sceneHref.localDesign(to.addressSegment, name);
-    const moved = { isSourceKept: false };
+    // Read from the home that the move is given, which a rename just before may have changed.
+    const moved = { isSourceKept: false, address: "" };
 
     const outcome = await repository.moveHome(change, async (from) => {
       const { workspaceId, repositoryId, designPath } = from;
+      const name = toDesignName(designPath);
+      const address = sceneHref.localDesign(to.addressSegment, name);
+      moved.address = address;
       await copyRepository({
         fromWorkspaceId: workspaceId,
         toWorkspaceId: to.workspaceId,
@@ -79,7 +81,7 @@ export const useChangeDesignStore = (): ((
       };
     }
     return change === "copy"
-      ? { kind: "copied", address }
-      : { kind: "moved", address, isSourceKept: moved.isSourceKept };
+      ? { kind: "copied", address: moved.address }
+      : { kind: "moved", address: moved.address, isSourceKept: moved.isSourceKept };
   };
 };

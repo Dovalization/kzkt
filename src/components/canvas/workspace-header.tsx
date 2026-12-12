@@ -1,15 +1,14 @@
-import { type KeyboardEvent, type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 
 import { Pencil } from "lucide-react";
 import { Eye } from "lucide-react";
 
 import { AppHeader } from "@/components/ui/app-header";
 import { Badge } from "@/components/ui/badge";
-import { toast } from "@/components/ui/toast";
 
 import { useDesign } from "./design-provider";
 import { LegendPopover } from "./legend-popover";
-import { useRenameDesign } from "./rename-design";
+import { NameAndLocationDialog, useOpenOnFirstLoad } from "./name-and-location-dialog";
 
 import type { ReactNode } from "react";
 
@@ -135,7 +134,7 @@ const useClearOfControls = (band: RefObject<HTMLDivElement | null>): number => {
 };
 
 /**
- * The document's name, and the place it gets changed.
+ * The document's name. A click opens the dialog that changes the name and the location.
  *
  * Absolutely centred on the HEADER rather than laid out between the wordmark
  * and the controls: those two groups have different widths, and one that grows
@@ -147,21 +146,17 @@ const useClearOfControls = (band: RefObject<HTMLDivElement | null>): number => {
  * control: the band spans the full width to centre in, and without this it
  * would sit over the board and swallow clicks meant for a node.
  *
- * Committed on Enter or blur rather than on every keystroke, which is where
- * this parts company with the inspector's group rename. That one dispatches as
- * you type under a coalesce key, and it is right to: the label is one field
- * among many and the change is visible in place. A rename here is a discrete
- * act with a confirmation attached, and a toast per keystroke is not a
- * confirmation, it is a stutter.
- *
  * Gated on `readOnly` rather than on ownership. The title lives in the `Design`
  * and travels as a `Command`, so it is the same class of thing as a replica
  * count -- anyone trusted to change what the system IS is trusted to say what
  * it is called.
  */
 function DocumentTitle({ title, readOnly }: { title: string; readOnly: boolean }) {
-  const renameDesign = useRenameDesign();
-  const [draft, setDraft] = useState<string | undefined>();
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const openDialog = useCallback(() => {
+    setIsDialogOpen(true);
+  }, []);
+  useOpenOnFirstLoad(openDialog);
   const band = useRef<HTMLDivElement>(null);
   const inset = useClearOfControls(band);
 
@@ -183,69 +178,21 @@ function DocumentTitle({ title, readOnly }: { title: string; readOnly: boolean }
     );
   }
 
-  /**
-   * Escape clears the draft BEFORE the blur it causes, so the blur handler
-   * finds nothing to commit rather than committing the edit being abandoned.
-   */
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Enter") event.currentTarget.blur();
-    if (event.key === "Escape") setDraft(undefined);
-  };
-
-  const commitDraft = async () => {
-    const next = draft?.trim() ?? "";
-    setDraft(undefined);
-    // Blank and unchanged are both no-ops, and neither deserves a toast: one is
-    // a rejection the person can see for themselves, the other is not an event.
-    if (next === "" || next === title) return;
-
-    const outcome = await renameDesign(next);
-    if (outcome.kind === "refused") {
-      toast.add({ title: "Not renamed", description: outcome.reason, type: "error" });
-      return;
-    }
-    const where = outcome.kind === "renamed" ? ", at a new address" : "";
-    toast.add({
-      title: "Renamed",
-      description: `This design is now "${next}"${where}.`,
-      type: "success",
-    });
-  };
-
-  const handleBlur = () => {
-    void commitDraft();
-  };
-
   return (
     <div ref={band} className={centred} style={insetStyle}>
-      {draft === undefined ? (
-        <button
-          type="button"
-          title={title}
-          onClick={() => {
-            setDraft(title);
-          }}
-          className="group/title flex min-w-0 items-center gap-1.5 rounded-md border border-transparent px-1.5 py-0.5 text-base font-medium text-foreground transition-colors hover:bg-accent focus-ring"
-        >
-          <span className="truncate">{title}</span>
-          <Pencil
-            aria-hidden
-            className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/title:opacity-100 group-focus-visible/title:opacity-100"
-          />
-        </button>
-      ) : (
-        <input
-          autoFocus
-          aria-label="Design name"
-          value={draft}
-          onChange={(event) => {
-            setDraft(event.target.value);
-          }}
-          onBlur={handleBlur}
-          onKeyDown={onKeyDown}
-          className="min-w-0 rounded-md border border-input bg-transparent px-1.5 py-0.5 text-center text-base font-medium text-foreground transition-colors focus-ring"
+      <button
+        type="button"
+        title={title}
+        onClick={openDialog}
+        className="group/title flex min-w-0 items-center gap-1.5 rounded-md border border-transparent px-1.5 py-0.5 text-base font-medium text-foreground transition-colors hover:bg-accent focus-ring"
+      >
+        <span className="truncate">{title}</span>
+        <Pencil
+          aria-hidden
+          className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/title:opacity-100 group-focus-visible/title:opacity-100"
         />
-      )}
+      </button>
+      <NameAndLocationDialog title={title} isOpen={isDialogOpen} onOpenChange={setIsDialogOpen} />
     </div>
   );
 }
