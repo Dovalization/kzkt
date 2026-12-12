@@ -39,7 +39,7 @@ const NAME_BY_ID = Object.fromEntries(EVERY_COMPONENT.map((each) => [each.id, ea
 export function ComponentField({ node, component }: ComponentFieldProps) {
   const store = useDesignStore();
   const source = node.provenance?.componentId?.source;
-  const nodeName = node.label ?? component.title;
+  const nodeLabel = node.label ?? component.title;
 
   const change = (next: unknown): void => {
     const chosen = components.get(String(next));
@@ -47,7 +47,7 @@ export function ComponentField({ node, component }: ComponentFieldProps) {
 
     store
       .getState()
-      .dispatch(toComponentChange(node, chosen), `changed ${nodeName} to ${chosen.title}`);
+      .dispatch(toComponentChange(node, chosen), `changed ${nodeLabel} to ${chosen.title}`);
   };
 
   const confirm = (): void => {
@@ -55,7 +55,7 @@ export function ComponentField({ node, component }: ComponentFieldProps) {
       .getState()
       .dispatch(
         { op: "unsetProvenance", nodeId: node.id, field: "componentId" },
-        `confirmed the component of ${nodeName}`,
+        `confirmed the component of ${nodeLabel}`,
       );
   };
 

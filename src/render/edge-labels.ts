@@ -45,7 +45,7 @@ export interface EdgeLabel {
 const PLATE_PADDING_PX = { x: 5, y: 2 };
 
 /** One annotation to the next, in unscaled screen pixels. Clears the plate. */
-const ROW_HEIGHT_PX = TEXT_SIZE.nodeName + PLATE_PADDING_PX.y * 2 + 2;
+const ROW_HEIGHT_PX = TEXT_SIZE.nodeLabel + PLATE_PADDING_PX.y * 2 + 2;
 
 const build = (): EdgeLabel => ({
   plate: new Graphics(),
@@ -54,7 +54,7 @@ const build = (): EdgeLabel => ({
     style: {
       fill: PALETTE.labelDim,
       fontFamily: getThemeFont(),
-      fontSize: TEXT_SIZE.nodeName,
+      fontSize: TEXT_SIZE.nodeLabel,
     },
   }),
 });

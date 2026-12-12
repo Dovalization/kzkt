@@ -253,9 +253,6 @@
       "appearance": 1,
       "selection": 2
     },
-    "src/render/node-labels.ts": {
-      "getNodeName": 1
-    },
     "src/render/type-icons.ts": {
       "FIGURE_ICON_SCALE": 1
     },

@@ -203,8 +203,8 @@ export const Scale: Story = {
  * since a `TextStyle` sets weight per use and there is no token for that.
  */
 const BOARD_SIZES = [
-  { px: TEXT_SIZE.nodeName, weight: 700, what: "node name" },
-  { px: TEXT_SIZE.nodeName, weight: 400, what: "replica count" },
+  { px: TEXT_SIZE.nodeLabel, weight: 700, what: "node name" },
+  { px: TEXT_SIZE.nodeLabel, weight: 400, what: "replica count" },
   { px: TEXT_SIZE.nodeRow, weight: 700, what: "first figure label" },
   { px: TEXT_SIZE.nodeRow, weight: 400, what: "figure label and value" },
   { px: TEXT_SIZE.nodeMeter, weight: 400, what: "usage meter" },

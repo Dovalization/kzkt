@@ -140,7 +140,7 @@ export const waitForTheme = async (): Promise<void> => {
  */
 export const TEXT_SIZE = {
   /** The node's name, and the replica count beside it. */
-  nodeName: 13,
+  nodeLabel: 13,
   /** A body row's label and its value — the five figures under the name. */
   nodeRow: 11,
   /** The percentage inside the usage meter. */

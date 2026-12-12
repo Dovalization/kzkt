@@ -15,7 +15,7 @@ import {
   getCrestCentre,
 } from "@/board/node-geometry";
 
-import { getNodeName } from "./node-labels";
+import { getNodeLabel } from "./node-labels";
 import {
   buildTypeIconResolver,
   getRowIcon,
@@ -128,7 +128,7 @@ export const renderCardIcons = (
       renderable.state,
       renderable.component?.archetype,
       renderable.component?.baseline.shedAbove,
-      renderable.waitedOn && getNodeName(renderable.waitedOn),
+      renderable.waitedOn && getNodeLabel(renderable.waitedOn),
     ).flatMap((row, index) => {
       const slot = layout.rows[index];
       const icon = getRowIcon(row);

@@ -79,13 +79,13 @@ const buildLabels = (): NodeLabels => {
       style: {
         fill: PALETTE.label,
         fontFamily: getThemeFont(),
-        fontSize: TEXT_SIZE.nodeName,
+        fontSize: TEXT_SIZE.nodeLabel,
         fontWeight: "700",
       },
     }),
     replicas: new Text({
       text: "",
-      style: { fill: PALETTE.labelDim, fontFamily: getThemeFont(), fontSize: TEXT_SIZE.nodeName },
+      style: { fill: PALETTE.labelDim, fontFamily: getThemeFont(), fontSize: TEXT_SIZE.nodeLabel },
     }),
     meter: createText(PALETTE.label, TEXT_SIZE.nodeMeter),
     /*
@@ -211,14 +211,14 @@ export const renderLabels = (
       getTexts(labels).forEach((text) => {
         text.visible = false;
       });
-      place(labels.label, getLabelPoint(position), getNodeName(renderable));
+      place(labels.label, getLabelPoint(position), getNodeLabel(renderable));
       return;
     }
 
     // Outside the card, so it has no width budget and needs no measuring — the
     // ellipsise machinery this replaced existed only because the name had to stop short
     // of the count, and the count is not up here any more.
-    place(labels.label, getLabelPoint(position), getNodeName(renderable));
+    place(labels.label, getLabelPoint(position), getNodeLabel(renderable));
 
     // Between the plates, in row zero. Centred on a FIXED-width slot rather than fitted
     // to its text, so `×9` becoming `×10` does not shift the plate beside it.
@@ -270,7 +270,7 @@ export const renderLabels = (
       state,
       renderable.component?.archetype,
       renderable.component?.baseline.shedAbove,
-      renderable.waitedOn && getNodeName(renderable.waitedOn),
+      renderable.waitedOn && getNodeLabel(renderable.waitedOn),
     );
 
     /*
@@ -322,7 +322,7 @@ export const renderLabels = (
  * board with a mobile and a web client reads "Client" twice. The id is the last resort,
  * for a node naming a component the registry does not have.
  */
-export const getNodeName = (node: Pick<RenderableNode, "id" | "label" | "component">): string =>
+export const getNodeLabel = (node: Pick<RenderableNode, "id" | "label" | "component">): string =>
   node.label ?? node.component?.title ?? node.id;
 
 /** Every pooled `Text`, for adding and destroying them as one set. */
