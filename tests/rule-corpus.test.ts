@@ -263,7 +263,7 @@ const CASES: RuleCase[] = [
      * either side of the rule's 20%. At 5ms, which this case had first, the
      * timeout fires on a healthy store too and no amount of capacity clears it.
      */
-    ruleId: "breaker.would-be-tripping",
+    ruleId: "circuit-breaker.would-be-tripping",
     repair: "give the downstream service room, so the calls stop timing out",
     trips: {
       design: chain(6, 1, { timeoutMs: 40, circuitBreaker: BREAKER }),

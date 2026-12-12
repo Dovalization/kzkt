@@ -183,7 +183,7 @@ export const Edge = z.object({
    * `openShare` is the one field of the four the solver reads. The other
    * three describe timing, and a closed-form steady state with no clock
    * (invariant 1) cannot answer a question about a moment — `simulation/output.ts`
-   * has the long version, and `breaker.would-be-tripping` is what a clockless
+   * has the long version, and `circuit-breaker.would-be-tripping` is what a clockless
    * model can say instead.
    */
   circuitBreaker: z

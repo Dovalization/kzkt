@@ -1,5 +1,5 @@
 schema: kzkt/rule@1
-id: breaker.would-be-tripping
+id: circuit-breaker.would-be-tripping
 severity: warn
 title: Breaker would be open
 

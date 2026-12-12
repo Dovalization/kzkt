@@ -829,7 +829,7 @@ const rows: [string, string][] = [
     "same, edge awaited",
   ),
   ruleProbe(
-    "breaker.would-be-tripping",
+    "circuit-breaker.would-be-tripping",
     saturatingPair({ timeoutMs: 10, circuitBreaker: { errorRateThreshold: 0.5, openMs: 30_000 } }),
     saturatingPair({ timeoutMs: 10 }),
     "same, no breaker",

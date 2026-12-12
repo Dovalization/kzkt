@@ -134,6 +134,8 @@ moves, and a design file does not change.
   to `retry.storm`.
 - **The rule `datastore.hot-partition` is now `datastore.hot-shard`.** Every report shows the new
   id, and so does `kzkt explain`.
+- **The rule `breaker.would-be-tripping` is now `circuit-breaker.would-be-tripping`.** Every report
+  shows the new id, and so does `kzkt explain`.
 - **Two rule titles changed.** `realtime.held-connection-sync` is "Held connection that the
   caller waits on", not "Held connection on the latency budget". `spof.single-instance-store` is
   "One replica holding state", not "One instance holding state". The titles reach

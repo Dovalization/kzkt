@@ -19,7 +19,7 @@ import type { Finding, SolveInput, SolveResult } from "kzkt/simulation/output";
  * clearing value is computable from their own `match`, nothing authored.
  * Tier 1b, Phase 12 step 2 — the two rules that read a declared value
  * instead. Phase 13 steps 1–2 add `datastore.hot-shard` and
- * `breaker.would-be-tripping` — both closed-form capacity, resolved by a
+ * `circuit-breaker.would-be-tripping` — both closed-form capacity, resolved by a
  * local search over a pure formula rather than solved by hand. Phase 13
  * step 3 adds `retry.storm` — the one rule whose fix genuinely calls
  * `solve()`, because `amplification` is a fixed-point output no local
@@ -450,8 +450,8 @@ describe("resolveFix", () => {
 
   const BREAKER = { errorRateThreshold: 0.5, openMs: 5000 };
 
-  it("breaker.would-be-tripping: bumps replicas alone, no downstream dependency", () => {
-    const rule = ruleFor("breaker.would-be-tripping");
+  it("circuit-breaker.would-be-tripping: bumps replicas alone, no downstream dependency", () => {
+    const rule = ruleFor("circuit-breaker.would-be-tripping");
     const design: Design = {
       title: "Timing out",
       nodes: [
@@ -485,8 +485,8 @@ describe("resolveFix", () => {
     expect(findingsAt(rule, twoReplicas, 4)).not.toEqual([]);
   });
 
-  it("breaker.would-be-tripping: raises shards too, past the leader bound", () => {
-    const rule = ruleFor("breaker.would-be-tripping");
+  it("circuit-breaker.would-be-tripping: raises shards too, past the leader bound", () => {
+    const rule = ruleFor("circuit-breaker.would-be-tripping");
     const design: Design = {
       title: "Timing out, sharded downstream",
       nodes: [
@@ -519,10 +519,10 @@ describe("resolveFix", () => {
     expect(findingsAt(rule, repaired, 8)).toEqual([]);
   });
 
-  it("breaker.would-be-tripping: throws rather than returning a fix that would not clear it", () => {
+  it("circuit-breaker.would-be-tripping: throws rather than returning a fix that would not clear it", () => {
     // A 2ms timeout is tighter than app-server's own baseline p50
     // (12ms) — no amount of capacity brings latency below the threshold.
-    const rule = ruleFor("breaker.would-be-tripping");
+    const rule = ruleFor("circuit-breaker.would-be-tripping");
     const design: Design = {
       title: "Timeout tighter than baseline latency",
       nodes: [
@@ -543,8 +543,8 @@ describe("resolveFix", () => {
     );
   });
 
-  it("breaker.would-be-tripping: throws when the downstream service waits on something of its own", () => {
-    const rule = ruleFor("breaker.would-be-tripping");
+  it("circuit-breaker.would-be-tripping: throws when the downstream service waits on something of its own", () => {
+    const rule = ruleFor("circuit-breaker.would-be-tripping");
     const design: Design = {
       title: "Callee has its own downstream call",
       nodes: [
@@ -569,8 +569,8 @@ describe("resolveFix", () => {
     );
   });
 
-  it("breaker.would-be-tripping: throws when the edge itself declares a retry", () => {
-    const rule = ruleFor("breaker.would-be-tripping");
+  it("circuit-breaker.would-be-tripping: throws when the edge itself declares a retry", () => {
+    const rule = ruleFor("circuit-breaker.would-be-tripping");
     const design: Design = {
       title: "Retried edge",
       nodes: [
@@ -597,8 +597,8 @@ describe("resolveFix", () => {
     );
   });
 
-  it("breaker.would-be-tripping: throws when timeoutMs is declared per segment", () => {
-    const rule = ruleFor("breaker.would-be-tripping");
+  it("circuit-breaker.would-be-tripping: throws when timeoutMs is declared per segment", () => {
+    const rule = ruleFor("circuit-breaker.would-be-tripping");
     const design: Design = {
       title: "Per-segment timeout",
       nodes: [

@@ -225,7 +225,7 @@ const R_PROBES: RuleProbe[] = [
     nearMissLabel: "the same, with the edge awaited",
   },
   {
-    ruleId: "breaker.would-be-tripping",
+    ruleId: "circuit-breaker.would-be-tripping",
     fires: saturatingPair({
       timeoutMs: 10,
       circuitBreaker: { errorRateThreshold: 0.5, openMs: 30_000 },
