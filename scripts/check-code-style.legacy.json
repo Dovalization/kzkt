@@ -329,9 +329,7 @@
       "DraftMessage": 1
     },
     "src/git-provider/identity.ts": {
-      "findStaleKeys": 1,
       "GitProviderConnectionSnapshot": 1,
-      "isStale": 1,
       "needsRefresh": 1,
       "readConnections": 1,
       "summariseConnections": 1

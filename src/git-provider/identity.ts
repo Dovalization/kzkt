@@ -189,7 +189,7 @@ export const REFRESH_WINDOW_MS = 60_000;
  * accident, unobservable to any test, and exactly the kind of thing that stops
  * being true when somebody rearranges the comparison.
  */
-export const isStale = (credential: GitProviderCredential, nowMs: number): boolean => {
+export const isRefreshDue = (credential: GitProviderCredential, nowMs: number): boolean => {
   if (credential.status !== "active") return false;
   if (credential.expiresAtMs === undefined) return false;
   return credential.expiresAtMs - REFRESH_WINDOW_MS <= nowMs;
@@ -206,7 +206,7 @@ export const needsRefresh = (
   credential: GitProviderCredential | undefined,
   nowMs: number,
 ): credential is Extract<GitProviderCredential, { status: "active" }> =>
-  credential !== undefined && credential.status === "active" && isStale(credential, nowMs);
+  credential !== undefined && credential.status === "active" && isRefreshDue(credential, nowMs);
 
 /**
  * True when the access token has run out and the refresh token is still held.
@@ -432,7 +432,7 @@ export const withCredential = (
 };
 
 /** Which connections are due a refresh, so the caller fetches only those. */
-export const findStaleKeys = (connections: GitProviderConnections, nowMs: number): string[] =>
+export const findRefreshDueKeys = (connections: GitProviderConnections, nowMs: number): string[] =>
   Object.entries(connections)
     .filter(([, connection]) => needsRefresh(connection.credential, nowMs))
     .map(([key]) => key);

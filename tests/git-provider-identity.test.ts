@@ -6,7 +6,7 @@ import {
   buildRefreshedCredential,
   buildSignInConnection,
   canDisconnect,
-  findStaleKeys,
+  findRefreshDueKeys,
   GitProviderCredential,
   GitProviderHost,
   needsRefresh,
@@ -64,7 +64,7 @@ describe("when a credential is due for refresh", () => {
    * Pins the behaviour, and deliberately cannot pin the guard that states it:
    * removing `expiresAtMs !== undefined` leaves this passing, because
    * `undefined - 60000` is `NaN` and `NaN <= now` is false. Checked by
-   * mutation, which is how the accident was found — `isStale` is three
+   * mutation, which is how the accident was found — `isRefreshDue` is three
    * refusals now rather than one expression that is right by luck.
    */
   it("never is, for a token with no expiry at all", () => {
@@ -330,7 +330,7 @@ describe("when one gitProvider's credential dies", () => {
       connection({ gitProvider: "gitlab", host: "gitlab.com" }),
     );
 
-    expect(findStaleKeys(connections, NOW)).toEqual(["github:github.com"]);
+    expect(findRefreshDueKeys(connections, NOW)).toEqual(["github:github.com"]);
   });
 
   it("removing one leaves the rest", () => {

@@ -3,7 +3,7 @@ import "server-only";
 import { buildEndpoints, toGitProviderClient } from "@/git-provider/config";
 import {
   buildRefreshedCredential,
-  findStaleKeys,
+  findRefreshDueKeys,
   needsRefresh,
   TokenResponse,
   withCredential,
@@ -88,7 +88,7 @@ export async function refreshConnections(
   connections: GitProviderConnections,
   nowMs: number,
 ): Promise<GitProviderConnections> {
-  const stale = findStaleKeys(connections, nowMs);
+  const stale = findRefreshDueKeys(connections, nowMs);
   if (stale.length === 0) return connections;
 
   return stale.reduce(async (pending, key) => {
