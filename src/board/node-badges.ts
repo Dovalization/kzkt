@@ -1,6 +1,7 @@
 import { ERROR_FLOOR, formatErrorRate, getShedShare, isFailing } from "@/shared/lib/format";
 
 import { type CardRow, FAULT_BADGES, formatIfAbove } from "./node-figures";
+import { type BadgeRowShape, getStatusWordWidth } from "./node-frame";
 
 import type { NodeStatus } from "kzkt/primitives";
 import type { Severity } from "kzkt/registry/rule";
@@ -201,6 +202,35 @@ export const buildStatusBadgeGroups = (
     const inLevel = badges.filter((badge) => getBadgeLevel(badge) === level);
     return inLevel.length > 0 ? [{ level, badges: inLevel }] : [];
   });
+};
+
+/** The status mark: the one badge with a `status` and no `severity`. Its label is the status word. */
+export const isStatusBadge = (badge: StatusBadge): boolean =>
+  badge.status !== undefined && badge.severity === undefined;
+
+/**
+ * The row's shape, for the geometry: the size of each group, and the status mark with its word.
+ *
+ * No word when a body row already writes the status, as a saturated node's usage row does, so
+ * the card says it one time. `bodyRows` is what `buildBodyRows` gives the same card.
+ */
+export const toBadgeRowShape = (
+  groups: readonly StatusBadgeGroup[],
+  bodyRows: readonly CardRow[],
+): BadgeRowShape => {
+  const isStatusInBody = bodyRows.some((row) => row.status !== undefined);
+  const statusWord = groups.flatMap((group, groupIndex) =>
+    group.badges.flatMap((badge, indexInGroup) =>
+      isStatusBadge(badge)
+        ? [{ groupIndex, memberIndex: indexInGroup, width: getStatusWordWidth(badge.label) }]
+        : [],
+    ),
+  )[0];
+
+  return {
+    groupCounts: groups.map((group) => group.badges.length),
+    ...(statusWord === undefined || isStatusInBody ? {} : { statusWord }),
+  };
 };
 
 /**

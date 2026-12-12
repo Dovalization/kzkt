@@ -626,10 +626,12 @@ describe("picking up an edge's end", () => {
       new Map(),
       new Map(),
       "shape",
+      wired(),
+      REGISTRY,
     );
 
     expect(showing.edgeIdsWithHandles).toEqual(new Set(["left-right"]));
-    expect(showing.badgeGroupCounts).toBeUndefined();
+    expect(showing.badgeRows).toBeUndefined();
   });
 });
 

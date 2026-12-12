@@ -1,5 +1,6 @@
 import { showsFigures } from "@/board/detail-tier";
-import { buildStatusBadgeGroups } from "@/board/node-badges";
+import { buildStatusBadgeGroups, toBadgeRowShape } from "@/board/node-badges";
+import { buildBodyRows } from "@/board/node-figures";
 import { getStatusBadgeCentre, STATUS_BADGE_RADIUS } from "@/board/node-frame";
 import {
   buildCardBodyLayout,
@@ -166,7 +167,7 @@ export const renderCard = (
   if (state) {
     renderUtilisationBar(graphics, projector, position, state, component, nominalRps, scale);
     if (showsFigures(tier)) {
-      renderStatusBadges(graphics, projector, position, state, scale, finding);
+      renderStatusBadges(graphics, projector, position, state, scale, finding, component);
     }
   }
 
@@ -387,9 +388,13 @@ const renderStatusBadges = (
   state: NodeState,
   scale: number,
   finding: Finding | undefined,
+  component: ComponentDefinition | undefined,
 ): void => {
   const groups = buildStatusBadgeGroups(state, finding);
-  const sizes = groups.map((group) => group.badges.length);
+  const row = toBadgeRowShape(
+    groups,
+    buildBodyRows(state, component?.archetype, component?.baseline.shedAbove),
+  );
 
   groups.forEach((group, groupIndex) => {
     // ONE colour for the run, from the level rather than from each badge — that is
@@ -397,22 +402,9 @@ const renderStatusBadges = (
     // badges that happen to match.
     const colour = getThemeColour(BADGE_LEVEL_COLOUR[group.level]);
 
-    /*
-     * Drawn RIGHT to left, so the leftmost disc ends up on top.
-     *
-     * Order is z-order in a single `Graphics`, and the natural loop put the last
-     * badge over the first — which reads as the run being stacked backwards, away
-     * from where the eye enters it. Reversed, the group fans out to the right
-     * from the badge that leads it, and the leading badge is the one whose icon is
-     * never clipped.
-     *
-     * The icons need no equivalent: the overlap is bounded so their shapes never
-     * touch, which is what `STATUS_BADGE_GLYPH_RATIO` is doing beside the spacing.
-     */
-    group.badges.forEach((_, offset) => {
-      const indexInGroup = group.badges.length - 1 - offset;
+    group.badges.forEach((_, indexInGroup) => {
       const centre = projector.project(
-        getStatusBadgeCentre(position, sizes, groupIndex, indexInGroup),
+        getStatusBadgeCentre(position, row, groupIndex, indexInGroup),
       );
 
       graphics

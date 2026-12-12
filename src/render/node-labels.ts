@@ -1,7 +1,14 @@
 import { Text } from "pixi.js";
 
 import { type DetailTier, showsFigures } from "@/board/detail-tier";
+import {
+  buildStatusBadgeGroups,
+  getBadgeLevel,
+  isStatusBadge,
+  toBadgeRowShape,
+} from "@/board/node-badges";
 import { buildBodyRows, ROWS } from "@/board/node-figures";
+import { getStatusWordPoint, STATUS_WORD } from "@/board/node-frame";
 import { getLabelPoint } from "@/board/node-geometry";
 import {
   buildCardBodyLayout,
@@ -9,12 +16,13 @@ import {
   getMeterReadingPoint,
 } from "@/board/node-geometry";
 import { type Point, type Projector } from "@/board/projection";
-import { STATUS_COLOUR } from "@/shared/lib/colours";
+import { BADGE_LEVEL_COLOUR, STATUS_COLOUR } from "@/shared/lib/colours";
 import { capitaliseLabel, formatRps } from "@/shared/lib/format";
 
 import { getThemeColour, getThemeFont, IDLE_ALPHA, PALETTE, TEXT_SIZE } from "./theme";
 
 import type { RenderableNode } from "./graph-layer";
+import type { Finding } from "kzkt/simulation/output";
 import type { Container } from "pixi.js";
 
 /**
@@ -44,6 +52,8 @@ export interface NodeLabels {
   replicas: Text;
   /** `used / total`, on the meter. What a percentage never said it was OF. */
   meter: Text;
+  /** The status word, beside the status badge under the card. */
+  statusWord: Text;
   /**
    * One label/value pair per body row, pooled whether the row is used or not.
    *
@@ -88,6 +98,7 @@ const buildLabels = (): NodeLabels => {
       style: { fill: PALETTE.labelDim, fontFamily: getThemeFont(), fontSize: TEXT_SIZE.nodeLabel },
     }),
     meter: createText(PALETTE.label, TEXT_SIZE.nodeMeter),
+    statusWord: createText(PALETTE.label, STATUS_WORD.fontSize),
     /*
      * Row zero's label is BOLD and full-strength, because that row is different in kind
      * from the four below it: `replicas` is the one value on the card you can change,
@@ -119,6 +130,7 @@ const buildLabels = (): NodeLabels => {
   labels.label.anchor.set(0.5, 0.5);
   labels.replicas.anchor.set(0.5, 0.5);
   labels.meter.anchor.set(0.5, 0.5);
+  labels.statusWord.anchor.set(0, 0.5);
   labels.rows.forEach(({ label, value }) => {
     label.anchor.set(0, 0.5);
     // Right-anchored, so a column of values lines up on its last digit — down a card
@@ -148,6 +160,8 @@ export const renderLabels = (
   renderables: RenderableNode[],
   /** How much this zoom lets a card say. Nothing here is drawn at `shape`. */
   tier: DetailTier,
+  /** The worst finding on each node, which leads its badge row and so moves the word. */
+  nodeFindings: ReadonlyMap<string, Finding>,
 ): void => {
   const live = new Set(renderables.map((renderable) => renderable.id));
 
@@ -273,6 +287,18 @@ export const renderLabels = (
       renderable.waitedOn && getNodeLabel(renderable.waitedOn),
     );
 
+    const badgeGroups = buildStatusBadgeGroups(state, nodeFindings.get(renderable.id));
+    const statusBadge = badgeGroups.flatMap((group) => group.badges).find(isStatusBadge);
+    const statusWordPoint = getStatusWordPoint(position, toBadgeRowShape(badgeGroups, rows));
+    place(
+      labels.statusWord,
+      statusWordPoint ?? position,
+      statusWordPoint && statusBadge ? statusBadge.label : "",
+    );
+    if (statusBadge) {
+      labels.statusWord.style.fill = getThemeColour(BADGE_LEVEL_COLOUR[getBadgeLevel(statusBadge)]);
+    }
+
     /*
      * A node nothing reaches shows what a request WOULD cost, dimmed to say so.
      *
@@ -330,5 +356,6 @@ const getTexts = (labels: NodeLabels): Text[] => [
   labels.label,
   labels.replicas,
   labels.meter,
+  labels.statusWord,
   ...labels.rows.flatMap(({ label, value }) => [label, value]),
 ];

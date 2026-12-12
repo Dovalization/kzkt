@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { buildStatusBadgeGroups, buildStatusBadges } from "@/board/node-badges";
+import { buildStatusBadgeGroups, buildStatusBadges, toBadgeRowShape } from "@/board/node-badges";
 import { buildBodyRows, findWaitsOnRowIndex, formatWaitedOnLabel } from "@/board/node-figures";
+import { getStatusWordWidth } from "@/board/node-frame";
 import { getIconScale, getRowIcon } from "@/render/type-icons";
 
 import type { Archetype } from "kzkt/registry/component";
@@ -454,6 +455,43 @@ describe("badge groups", () => {
     buildStatusBadgeGroups(state({ status: "saturated", errorRate: 0.4 })).forEach((group) => {
       expect(group.badges.length).toBeGreaterThan(0);
     });
+  });
+
+  it("gives the geometry the status mark's place and word, not a finding's", () => {
+    const errorFinding: Finding = { ...warnFinding, severity: "error" };
+    const shape = toBadgeRowShape(
+      buildStatusBadgeGroups(state({ status: "saturated", errorRate: 0.4 }), errorFinding),
+      [],
+    );
+
+    expect(shape.groupCounts).toEqual([3]);
+    expect(shape.statusWord).toEqual({
+      groupIndex: 0,
+      memberIndex: 1,
+      width: getStatusWordWidth("saturated"),
+    });
+  });
+
+  it("gives no word to a healthy node, which has no status mark", () => {
+    expect(toBadgeRowShape(buildStatusBadgeGroups(state()), []).statusWord).toBeUndefined();
+  });
+
+  it("gives no word when the body already writes the status, so a saturated card says it one time", () => {
+    const saturated = state({ status: "saturated", utilisation: 1.4, errorRate: 0.3 });
+
+    expect(
+      toBadgeRowShape(buildStatusBadgeGroups(saturated), buildBodyRows(saturated, "service"))
+        .statusWord,
+    ).toBeUndefined();
+  });
+
+  it("keeps the word for a status the body has no row for", () => {
+    const fullPool = state({ status: "queueing", utilisation: 0.4, errorRate: 0.2 });
+
+    expect(
+      toBadgeRowShape(buildStatusBadgeGroups(fullPool), buildBodyRows(fullPool, "service"))
+        .statusWord,
+    ).toBeDefined();
   });
 
   it("keeps every mark — grouping reorders, it does not drop", () => {

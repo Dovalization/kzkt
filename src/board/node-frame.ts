@@ -80,24 +80,14 @@ const BADGE_ROW = {
   radius: 11,
   gap: 7,
   /**
-   * Between two discs' edges INSIDE a group, and negative: they overlap.
+   * Between two discs' edges INSIDE a group. One fixed pitch, and the discs do not touch.
    *
-   * Overlapping makes the run one object — stacked coins rather than a queue —
-   * which is what the group is: three reds are one claim about the node, and
-   * the hover answers for all of them at once.
-   *
-   * The overlap is legible rather than muddy because every disc is stroked in the
-   * FIELD colour, so each one cuts a clean edge out of the one behind it. Drawn
-   * right to left, so the LEFTMOST sits on top and the run fans out away from the
-   * mark that leads it — `graph-layer` says why that direction.
-   *
-   * Radius went from 9 to 11 and this from -5 to -4 together — real icons
-   * (`ArrowBigDownDash`, `FlagTriangleRight`) need more room than a bare mark did, and
-   * tightening the overlap alone hits `STATUS_BADGE_GLYPH_RATIO`'s 0.55 cap without buying
-   * anything further. Past about -6 here the icon starts spilling onto the
-   * neighbouring disc — see the ratio's own derivation just below.
+   * It was -4, an overlap that made a run read as stacked coins. Two marks with the same
+   * glyph then read as one wide mark: a failing node's status and its errors drew as "××"
+   * _(changed 2026-12-12)_. The group still reads as a run, because the gap between groups
+   * is three times this one.
    */
-  overlap: -4,
+  spacing: 3,
   /**
    * Between two GROUPS, against 3 within one.
    *
@@ -116,21 +106,54 @@ const BADGE_ROW = {
 export const STATUS_BADGE_RADIUS = BADGE_ROW.radius;
 
 /**
- * How much of a disc its glyph takes up, DERIVED from how far the discs overlap.
+ * How much of a disc its glyph takes up.
  *
- * Two numbers in two files could each look reasonable and together produce a
- * smear, which is exactly what happened: the overlap tightened, the ratio stayed
- * where it was, and every glyph began spilling over the disc to its right.
- *
- * `radius + overlap` is the exposed width of a covered disc measured from its
- * centre — the leftmost mark is drawn last, so each one is eaten into from the
- * left by the overlap. Capped at 0.55 so a row with no overlap at all does not
- * grow a glyph bigger than the mark it sits in.
+ * It was derived from the overlap, the width of a covered disc that stayed in view.
+ * No disc covers another now, so the glyph takes the cap that the derivation had:
+ * more than this and the glyph is bigger than the mark that it sits in.
  */
-export const STATUS_BADGE_GLYPH_RATIO = Math.min(
-  0.55,
-  (BADGE_ROW.radius + BADGE_ROW.overlap) / BADGE_ROW.radius,
-);
+export const STATUS_BADGE_GLYPH_RATIO = 0.55;
+
+/**
+ * The status word: the status badge's name, written beside its disc.
+ *
+ * The statuses that pair with no figure (`STATUS_SHARES` in `node-figures.ts`) left the
+ * card with no word in the worst trouble: a red card at "Utilisation 7%" said nothing
+ * about why. The word goes in the badge row, so the body keeps its three figures
+ * _(2026-12-12, UI.md)_.
+ *
+ * The board's text is one monospace face, so a word's width is its length times one
+ * advance. Martian Mono's advance is 0.70 of its size, measured in the browser, and the
+ * system monospace faces after it are narrower. A narrower face leaves a gap before the
+ * next disc, which is safe. A wider face would run the word into it.
+ */
+export const STATUS_WORD = {
+  fontSize: 10,
+  /** The advance of one character, as a share of the font size. */
+  advance: 0.7,
+  /** Between the disc's edge and the word, and between the word and the next disc. */
+  gap: 4,
+};
+
+/** How wide a status word is, in world units. */
+export const getStatusWordWidth = (word: string): number =>
+  word.length * STATUS_WORD.fontSize * STATUS_WORD.advance;
+
+/**
+ * What a node's badge row holds, which is everything its layout reads.
+ *
+ * The group sizes, worst group first, and where the status mark sits with the width of
+ * the word beside it. The picker, the hover, the discs, the glyphs and the word all read
+ * this one shape, so no two of them can put a mark in different places.
+ */
+export interface BadgeRowShape {
+  groupCounts: readonly number[];
+  statusWord?: { groupIndex: number; memberIndex: number; width: number };
+}
+
+/** The room that the status word takes in the row: the word and a gap on each side. */
+const getStatusWordRoom = (shape: BadgeRowShape, groupIndex: number): number =>
+  shape.statusWord?.groupIndex === groupIndex ? shape.statusWord.width + STATUS_WORD.gap * 2 : 0;
 
 /**
  * The status badge row: a row of badges under the card, GROUPED by how bad they are.
@@ -147,49 +170,65 @@ export const STATUS_BADGE_GLYPH_RATIO = Math.min(
  * Left to right from the card's own left edge, so the row grows rightward into empty
  * board and a node with one mark starts at the same x as a node with four.
  */
-const BADGE_PITCH = BADGE_ROW.radius * 2 + BADGE_ROW.overlap;
+const BADGE_PITCH = BADGE_ROW.radius * 2 + BADGE_ROW.spacing;
 
 /**
- * How wide a run of `size` discs actually is.
+ * How wide one group actually is: its discs, and the status word if the group holds it.
  *
- * Written out rather than `size * BADGE_PITCH`, which was close enough while the
- * step exceeded a diameter and became wrong the moment the discs overlapped: a
- * single disc is `2r` across, not one step, and with a negative spacing the
- * shorthand under-measures every group and slid the next one on top of it.
+ * Written out rather than `size * BADGE_PITCH`: a single disc is `2r` across, not one
+ * step, and the shorthand slid the next group on top of this one while the discs overlapped.
  */
-const getGroupWidth = (size: number): number => (size - 1) * BADGE_PITCH + BADGE_ROW.radius * 2;
+const getGroupWidth = (shape: BadgeRowShape, groupIndex: number): number =>
+  ((shape.groupCounts[groupIndex] ?? 1) - 1) * BADGE_PITCH +
+  BADGE_ROW.radius * 2 +
+  getStatusWordRoom(shape, groupIndex);
 
 /** How far into the row a group starts, in world units from the card's left edge. */
-const getGroupOffset = (badgeGroupCounts: readonly number[], groupIndex: number): number =>
-  badgeGroupCounts
+const getGroupOffset = (shape: BadgeRowShape, groupIndex: number): number =>
+  shape.groupCounts
     .slice(0, groupIndex)
-    .reduce((offset, size) => offset + getGroupWidth(size) + BADGE_ROW.groupGap, 0);
+    .reduce((offset, _, index) => offset + getGroupWidth(shape, index) + BADGE_ROW.groupGap, 0);
 
 /**
  * Where one mark sits, given the shape of the row it belongs to.
  *
- * Takes the GROUP SIZES rather than a flat index, because the row is no longer
- * evenly spaced — marks close up inside a group and the gap widens between them,
- * which is the whole of what makes the grouping legible. A flat index cannot
- * express that, and two callers each deriving the offsets would put the discs
- * and their glyphs in different places.
+ * Takes the row's SHAPE rather than a flat index, because the row is not evenly
+ * spaced: the gap widens between groups, which is what makes the grouping legible, and
+ * the marks after the status word make room for it. Two callers each deriving the
+ * offsets would put the discs and their glyphs in different places.
  */
 export const getStatusBadgeCentre = (
   position: Point,
-  badgeGroupCounts: readonly number[],
+  shape: BadgeRowShape,
   groupIndex: number,
   indexInGroup: number,
 ): Point => {
   const card = getCardBounds(position);
+  const { statusWord } = shape;
+  const isAfterTheWord =
+    statusWord?.groupIndex === groupIndex && indexInGroup > statusWord.memberIndex;
 
   return {
     x:
       card.minX +
       BADGE_ROW.radius +
-      getGroupOffset(badgeGroupCounts, groupIndex) +
-      indexInGroup * BADGE_PITCH,
+      getGroupOffset(shape, groupIndex) +
+      indexInGroup * BADGE_PITCH +
+      (isAfterTheWord ? getStatusWordRoom(shape, groupIndex) : 0),
     y: card.minY - (BADGE_ROW.gap + BADGE_ROW.radius),
   };
+};
+
+/**
+ * Where the status word starts: its left end, on the line through the discs' centres.
+ * Undefined when the row has no status mark.
+ */
+export const getStatusWordPoint = (position: Point, shape: BadgeRowShape): Point | undefined => {
+  const { statusWord } = shape;
+  if (statusWord === undefined) return undefined;
+
+  const disc = getStatusBadgeCentre(position, shape, statusWord.groupIndex, statusWord.memberIndex);
+  return { x: disc.x + BADGE_ROW.radius + STATUS_WORD.gap, y: disc.y };
 };
 
 /**
@@ -202,15 +241,14 @@ export const getStatusBadgeCentre = (
  */
 export const getStatusBadgeGroupBounds = (
   position: Point,
-  badgeGroupCounts: readonly number[],
+  shape: BadgeRowShape,
   groupIndex: number,
 ): WorldRect => {
-  const first = getStatusBadgeCentre(position, badgeGroupCounts, groupIndex, 0);
-  const size = badgeGroupCounts[groupIndex] ?? 1;
+  const first = getStatusBadgeCentre(position, shape, groupIndex, 0);
 
   return {
     minX: first.x - BADGE_ROW.radius,
-    maxX: first.x + BADGE_ROW.radius + (size - 1) * BADGE_PITCH,
+    maxX: first.x - BADGE_ROW.radius + getGroupWidth(shape, groupIndex),
     minY: first.y - BADGE_ROW.radius,
     maxY: first.y + BADGE_ROW.radius,
   };

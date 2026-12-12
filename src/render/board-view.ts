@@ -571,7 +571,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       ],
     );
 
-    renderLabels(getStage, labelPool, projector, renderables, tier);
+    renderLabels(getStage, labelPool, projector, renderables, tier, loop.nodeFindings);
 
     if (loop.design) {
       renderEdgeAnnotations(edgeAnnotations, annotationPool, projector, loop.design, byId, tier);

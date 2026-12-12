@@ -2,12 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import { GRID_STEP } from "@/board/grid";
 import {
+  type BadgeRowShape,
   getExtentBounds,
   getExtentSize,
   getStatusBadgeCentre,
   getStatusBadgeGroupBounds,
+  getStatusWordPoint,
+  getStatusWordWidth,
   STATUS_BADGE_GLYPH_RATIO,
   STATUS_BADGE_RADIUS,
+  STATUS_WORD,
 } from "@/board/node-frame";
 import {
   BODY_GLYPH_RADIUS,
@@ -265,41 +269,35 @@ describe("the status badge row", () => {
     // of the layout already has. From `minX` so a node with one badge and a node with four
     // both start at the same x, and the row grows rightward into empty board.
     const node = getCardBounds(AT);
-    const first = getStatusBadgeCentre(AT, [4], 0, 0);
+    const first = getStatusBadgeCentre(AT, { groupCounts: [4] }, 0, 0);
 
     expect(first.y).toBeLessThan(node.minY);
     expect(first.x - STATUS_BADGE_RADIUS).toBeCloseTo(node.minX, 9);
   });
 
-  it("overlaps the discs inside a group, but leaves them countable", () => {
-    /*
-     * This asserted the OPPOSITE — "their discs cannot overlap" — and the intent
-     * is deliberately reversed. Spaced apart, three reds read as three marks that
-     * happen to line up; overlapped they read as one object, which is what a
-     * group is: three reds are one claim, and the hover answers for all of them.
-     *
-     * Bounded on both sides. Overlapping at all is the point; overlapping past
-     * about a third buries the glyphs, which are `radius * 0.62` and centred, and
-     * the run stops being countable.
-     */
-    const marks = [0, 1, 2, 3].map((index) => getStatusBadgeCentre(AT, [4], 0, index));
+  it("spaces the discs inside a group at one pitch, with no disc over another", () => {
+    // Overlapped, two marks with the same glyph read as one wide mark: a failing node's
+    // status and its errors drew as "××".
+    const marks = [0, 1, 2, 3].map((index) =>
+      getStatusBadgeCentre(AT, { groupCounts: [4] }, 0, index),
+    );
+    const steps = marks.slice(1).map((mark, index) => mark.x - (marks[index]?.x ?? 0));
 
-    marks.forEach((mark, index) => {
-      if (index === 0) return;
-      const step = mark.x - (marks[index - 1]?.x ?? 0);
-      expect(step).toBeLessThan(STATUS_BADGE_RADIUS * 2);
-      // The real bound, rather than a ratio someone picked: a step under one
-      // glyph diameter buries the shapes and the run stops being countable.
-      expect(step).toBeGreaterThan(STATUS_BADGE_RADIUS * 2 * STATUS_BADGE_GLYPH_RATIO);
+    steps.forEach((step) => {
+      expect(step).toBeGreaterThan(STATUS_BADGE_RADIUS * 2);
+      expect(step).toBeCloseTo(steps[0] ?? 0, 9);
+    });
+    marks.forEach((mark) => {
       expect(mark.y).toBe(marks[0]?.y);
     });
+    expect(STATUS_BADGE_GLYPH_RATIO).toBeLessThan(1);
   });
 
   it("opens a WIDER gap between groups than within one", () => {
     // The whole of what makes grouping legible. Three reds spaced like everything
     // else are three marks that share a colour; closed up, with air before the
     // amber one, they read as a run — and a run is what the hover targets.
-    const sizes = [2, 1];
+    const sizes = { groupCounts: [2, 1] };
     const withinGroup =
       getStatusBadgeCentre(AT, sizes, 0, 1).x - getStatusBadgeCentre(AT, sizes, 0, 0).x;
     const betweenGroups =
@@ -311,7 +309,7 @@ describe("the status badge row", () => {
   it("gives a group one box spanning every disc in it", () => {
     // The hover target is the run, not the disc: three reds are one claim, so
     // pointing at any of them has to answer for all three.
-    const sizes = [3, 1];
+    const sizes = { groupCounts: [3, 1] };
     const bounds = getStatusBadgeGroupBounds(AT, sizes, 0);
 
     [0, 1, 2].forEach((indexInGroup) => {
@@ -322,7 +320,7 @@ describe("the status badge row", () => {
   });
 
   it("leaves no overlap between one group's box and the next", () => {
-    const sizes = [2, 2];
+    const sizes = { groupCounts: [2, 2] };
 
     expect(getStatusBadgeGroupBounds(AT, sizes, 0).maxX).toBeLessThan(
       getStatusBadgeGroupBounds(AT, sizes, 1).minX,
@@ -332,7 +330,7 @@ describe("the status badge row", () => {
   it("puts every badge inside the node's hit area, so clicking one selects the node", () => {
     // And so hovering one can raise a tooltip without the pointer leaving the node.
     [0, 1].forEach((groupIndex) => {
-      const bounds = getStatusBadgeGroupBounds(AT, [2, 2], groupIndex);
+      const bounds = getStatusBadgeGroupBounds(AT, { groupCounts: [2, 2] }, groupIndex);
       expect(getExtentBounds(AT).minY).toBeLessThanOrEqual(bounds.minY);
     });
   });
@@ -350,9 +348,72 @@ describe("the status badge row", () => {
     expect(STATUS_BADGE_RADIUS).toBeGreaterThan(0);
   });
 
+  describe("the status word", () => {
+    // A finding and the errors fault lead in one group, and the status with its word
+    // follows in the next: the widest row the board draws.
+    const withWord = (word: string): BadgeRowShape => ({
+      groupCounts: [2, 2],
+      statusWord: { groupIndex: 1, memberIndex: 0, width: getStatusWordWidth(word) },
+    });
+
+    it("sits beside the status disc, and the marks after it make room", () => {
+      const shape = withWord("shedding");
+      const status = getStatusBadgeCentre(AT, shape, 1, 0);
+      const next = getStatusBadgeCentre(AT, shape, 1, 1);
+      const word = getStatusWordPoint(AT, shape);
+      if (!word) throw new Error("no word point");
+
+      expect(word.y).toBe(status.y);
+      expect(word.x).toBeCloseTo(status.x + STATUS_BADGE_RADIUS + STATUS_WORD.gap, 9);
+      expect(next.x - STATUS_BADGE_RADIUS).toBeGreaterThanOrEqual(
+        word.x + getStatusWordWidth("shedding") + STATUS_WORD.gap,
+      );
+    });
+
+    it("leaves the groups before it where they were", () => {
+      expect(getStatusBadgeCentre(AT, withWord("shedding"), 0, 1)).toEqual(
+        getStatusBadgeCentre(AT, { groupCounts: [2, 2] }, 0, 1),
+      );
+    });
+
+    it("is inside its group's box, so hovering the word answers for the group", () => {
+      const shape = withWord("shedding");
+      const bounds = getStatusBadgeGroupBounds(AT, shape, 1);
+      const word = getStatusWordPoint(AT, shape);
+      if (!word) throw new Error("no word point");
+
+      expect(word.x).toBeGreaterThan(bounds.minX);
+      expect(word.x + getStatusWordWidth("shedding")).toBeLessThan(bounds.maxX);
+    });
+
+    it("keeps the widest rows inside the card's width", () => {
+      // A full pool's status is alone at its level, behind a finding and the errors. A
+      // saturated status shares the errors' level, so it sits between them.
+      const fullPool: BadgeRowShape = {
+        groupCounts: [2, 1],
+        statusWord: { groupIndex: 1, memberIndex: 0, width: getStatusWordWidth("pool exhausted") },
+      };
+      const saturated: BadgeRowShape = {
+        groupCounts: [3],
+        statusWord: { groupIndex: 0, memberIndex: 1, width: getStatusWordWidth("saturated") },
+      };
+
+      expect(getStatusBadgeGroupBounds(AT, fullPool, 1).maxX).toBeLessThanOrEqual(
+        getCardBounds(AT).maxX,
+      );
+      expect(getStatusBadgeGroupBounds(AT, saturated, 0).maxX).toBeLessThanOrEqual(
+        getCardBounds(AT).maxX,
+      );
+    });
+
+    it("has no point when the row has no status mark", () => {
+      expect(getStatusWordPoint(AT, { groupCounts: [1] })).toBeUndefined();
+    });
+  });
+
   it("tracks the node when it moves", () => {
-    const moved = getStatusBadgeCentre({ x: 500, y: -200 }, [1], 0, 0);
-    const origin = getStatusBadgeCentre(AT, [1], 0, 0);
+    const moved = getStatusBadgeCentre({ x: 500, y: -200 }, { groupCounts: [1] }, 0, 0);
+    const origin = getStatusBadgeCentre(AT, { groupCounts: [1] }, 0, 0);
 
     expect(moved.x - origin.x).toBeCloseTo(500, 6);
     expect(moved.y - origin.y).toBeCloseTo(-200, 6);

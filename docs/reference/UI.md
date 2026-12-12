@@ -191,6 +191,18 @@ mark already draw, so the face keeps three figures on every card in every state.
 card's own words go quiet exactly when the node is in the worst trouble, and the marks below
 it are what speak instead.
 
+**The badge row writes the status word** _(2026-12-12)_. This makes the cost of 2026-09-07
+smaller. The status badge draws its word beside its disc, for example "failing" or "pool
+exhausted", so a red card at a low usage says why. The body keeps its three figures. A
+status that the body writes, `saturated` in the usage row, gets no word in the badge row, so
+the card says it one time (`toBadgeRowShape`).
+
+The discs in a group are at one fixed pitch and do not touch. Before, they overlapped, and two
+marks with the same glyph, a failing status and its errors, read as one mark "××". The
+widest row, a finding and the errors before a full pool's word, stays inside the width of
+the card. The word is hidden at the zoom where the figures are hidden
+(`node-frame.ts`, `STATUS_WORD`).
+
 **The figures, by kind.** A figure that resolves to nothing draws no row, which `buildBodyRows`
 already does, so an unsharded store shows two figures rather than a dash. The card shows the
 count of replicas, then the first three figures of its kind that resolve

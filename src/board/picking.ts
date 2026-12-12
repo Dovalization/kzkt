@@ -5,8 +5,9 @@ import { getSegmentHandles } from "./edge-bends";
 import { getDistanceToEdge, getEdgeBadgeBounds } from "./edge-geometry";
 import { buildCandidatePortPoints, buildCandidatePorts, collectChosenPorts } from "./edge-slots";
 import { buildPlacedNodes, getGroupBounds } from "./layout";
-import { buildStatusBadgeGroups } from "./node-badges";
-import { getExtentBounds, getStatusBadgeGroupBounds } from "./node-frame";
+import { buildStatusBadgeGroups, toBadgeRowShape } from "./node-badges";
+import { buildBodyRows } from "./node-figures";
+import { type BadgeRowShape, getExtentBounds, getStatusBadgeGroupBounds } from "./node-frame";
 import { buildStepperLayout, containsPoint } from "./node-geometry";
 import { getTargetScale } from "./pointer-targets";
 import { DOT_RADIUS, getOutPortName } from "./port-geometry";
@@ -43,13 +44,14 @@ import type { Finding, NodeState } from "kzkt/simulation/output";
  */
 export interface BoardShowing {
   /**
-   * The SHAPE of each node's badge row: how many marks in each group, in order.
+   * The SHAPE of each node's badge row: how many marks in each group, in order, and the
+   * status word.
    *
    * A count was enough while every mark was its own target. Grouped, the pointer
    * has to know where each run starts and ends — the row is not evenly spaced —
-   * so it takes the same sizes the renderer laid the discs out from.
+   * so it takes the same shape the renderer laid the discs out from.
    */
-  badgeGroupCounts?: ReadonlyMap<string, readonly number[]>;
+  badgeRows?: ReadonlyMap<string, BadgeRowShape>;
   addressed?: ReadonlySet<string>;
   /**
    * Whether an edge is in the air, so every card offers its four sides.
@@ -147,6 +149,9 @@ export const buildBoardShowing = (
   edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>,
   /** How much the board is drawing, which decides how much is there to hit. */
   tier: DetailTier,
+  /** Which component each node is, which decides whether its body writes its status. */
+  design: Design,
+  components: ReadonlyMap<string, ComponentDefinition>,
   waitsOnRows?: ReadonlyMap<string, number>,
 ): BoardShowing => {
   /*
@@ -177,13 +182,23 @@ export const buildBoardShowing = (
 
   const addressed = new Set(selection.nodes);
   if (hoveredNodeId !== undefined) addressed.add(hoveredNodeId);
+  const componentByNodeId = new Map(
+    design.nodes.map((node) => [node.id, components.get(node.componentId)]),
+  );
 
   return {
     edgeIdsWithHandles: selection.edges,
-    badgeGroupCounts: new Map(
+    badgeRows: new Map(
       Object.entries(nodeStates).map(([id, state]) => [
         id,
-        buildStatusBadgeGroups(state, nodeFindings.get(id)).map((group) => group.badges.length),
+        toBadgeRowShape(
+          buildStatusBadgeGroups(state, nodeFindings.get(id)),
+          buildBodyRows(
+            state,
+            componentByNodeId.get(id)?.archetype,
+            componentByNodeId.get(id)?.baseline.shedAbove,
+          ),
+        ),
       ]),
     ),
     addressed,
@@ -391,8 +406,8 @@ const pickInNode = (
   position: Point,
   component: ComponentDefinition | undefined,
   world: Point,
-  /** The group sizes this node's band is drawing, so only drawn runs are hittable. */
-  badgeGroupCounts: readonly number[],
+  /** The row this node's band is drawing, so only drawn runs are hittable. */
+  badgeRow: BadgeRowShape,
   /**
    * Whether this node's stepper is drawn: hovered or selected, AND running a
    * fixed fleet.
@@ -443,8 +458,8 @@ const pickInNode = (
 
   // The GROUP is the target, not the disc. Three reds are one claim about the
   // node, so pointing at any of them answers for all three.
-  const group = badgeGroupCounts.findIndex((_, index) =>
-    containsPoint(getStatusBadgeGroupBounds(position, badgeGroupCounts, index), world),
+  const group = badgeRow.groupCounts.findIndex((_, index) =>
+    containsPoint(getStatusBadgeGroupBounds(position, badgeRow, index), world),
   );
   if (group !== -1) return { kind: "badgeGroup", nodeId, index: group };
 
@@ -526,7 +541,7 @@ export function pickAt(
         position,
         components.get(node.componentId),
         world,
-        showing.badgeGroupCounts?.get(node.id) ?? [],
+        showing.badgeRows?.get(node.id) ?? { groupCounts: [] },
         (showing.addressed?.has(node.id) ?? false) && node.autoscale === undefined,
         /*
          * What `graph-layer` draws, on its own condition. While an edge is in
