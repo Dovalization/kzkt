@@ -533,7 +533,7 @@ describe("icon sizing", () => {
    * every icon quietly inherits.
    */
   it("nudges held and nothing else", () => {
-    expect(getRowIcon({ label: "in flight" })?.scale).toBeGreaterThan(1);
+    expect(getRowIcon({ label: "in flight" })?.sizeRatio).toBeGreaterThan(1);
 
     [
       "utilisation",
@@ -545,7 +545,7 @@ describe("icon sizing", () => {
       "errors",
       "skew penalty",
     ].forEach((label) => {
-      expect(getRowIcon({ label })?.scale).toBeUndefined();
+      expect(getRowIcon({ label })?.sizeRatio).toBeUndefined();
     });
   });
 

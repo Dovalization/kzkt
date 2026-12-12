@@ -240,7 +240,7 @@ export interface ResolvedIcon {
    * A multiplier on the shared size, for a glyph whose own geometry does not
    * fill the 24-unit grid the way its neighbours do. Absent means 1.
    */
-  scale?: number;
+  sizeRatio?: number;
 }
 
 /** One icon to draw: what it is, where, and how big. */
@@ -454,7 +454,7 @@ export const FIGURE_ICON: Record<string, IconNode> = {
  * wrong glyph, and the table is here so the next one is a line rather than a
  * special case in the draw loop.
  */
-const FIGURE_ICON_SCALE: Record<string, number> = { "in flight": 1.15 };
+const FIGURE_ICON_SIZE_RATIO: Record<string, number> = { "in flight": 1.15 };
 
 /**
  * A placement's radius turned into a Pixi scale, times whatever correction the
@@ -465,7 +465,7 @@ const FIGURE_ICON_SCALE: Record<string, number> = { "in flight": 1.15 };
  * step of this that no test could reach.
  */
 export const getIconScale = (radius: number, icon: ResolvedIcon): number =>
-  ((radius * 2) / LUCIDE_VIEWBOX) * (icon.scale ?? 1);
+  ((radius * 2) / LUCIDE_VIEWBOX) * (icon.sizeRatio ?? 1);
 
 /**
  * The mark beside one body row.
@@ -485,12 +485,12 @@ export const getRowIcon = (row: {
   const node = FIGURE_ICON[row.label];
   if (!node) return undefined;
 
-  const scale = FIGURE_ICON_SCALE[row.label];
+  const sizeRatio = FIGURE_ICON_SIZE_RATIO[row.label];
   return {
     name: row.label,
     node,
     colour: "canvas-label-dim",
-    ...(scale === undefined ? {} : { scale }),
+    ...(sizeRatio === undefined ? {} : { sizeRatio }),
   };
 };
 
