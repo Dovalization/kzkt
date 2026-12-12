@@ -37,11 +37,13 @@ malware on the machine.
 
 A report about the proxy, the sign-in, or a route that needs no account is the most useful.
 `src/proxy-exemptions.ts` holds the full list of routes that need no account, and
-`tests/proxy-exemptions.test.ts` tests it. The list has these routes (ADR-046):
+`tests/proxy-exemptions.test.ts` tests it. The list has these routes (ADR-047):
 
 - `/`, the menu, and `/opengraph-image.jpg`, the picture of a link preview.
 - `/sign-in`, and each route below it.
-- `/designs/new`, `/designs/import`, `/designs/unsaved`, and one name below it.
+- `/designs/new` and `/designs/import`.
+- `/designs/local/public`, the shared store in this browser, and one name below it.
+- `/designs/unsaved`, and one name below it. These old addresses go to the shared store.
 - `/scenarios`, and one scenario id below it.
 
 ## Out of scope
