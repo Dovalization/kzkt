@@ -59,8 +59,8 @@ export const findCriticalPathEdgeIds = (
    * what the loop reads as if it were already doing.
    */
   const outgoing = design.edges.reduce<Map<string, Edge[]>>((byNode, edge) => {
-    const fromNodeId = byNode.get(edge.from.node);
-    if (fromNodeId) fromNodeId.push(edge);
+    const outgoingEdges = byNode.get(edge.from.node);
+    if (outgoingEdges) outgoingEdges.push(edge);
     else byNode.set(edge.from.node, [edge]);
 
     return byNode;
