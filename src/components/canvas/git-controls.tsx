@@ -294,6 +294,8 @@ export function GitControls() {
 
   const { state, failure, changes, branch, branches, remoteBranches, unpushed, hasRemote } =
     repository.snapshot;
+  // Nothing was pushed when there is nowhere to push to.
+  const stateLabel = state === "saved" && !hasRemote ? "Saved" : LABEL[state];
 
   const onSwitch = (name: string) => {
     setIsListOpen(false);
@@ -365,7 +367,7 @@ export function GitControls() {
               "transition-[background-color,box-shadow] duration-150 motion-reduce:transition-none",
               isOpen && "bg-accent ring-1 ring-foreground/15",
             )}
-            aria-label={`${LABEL[state]} — ${branch}`}
+            aria-label={`${stateLabel} — ${branch}`}
           />
         }
       >
