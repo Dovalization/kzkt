@@ -1,4 +1,7 @@
 schema: kzkt/design@1
+meta:
+  writtenBy: kzkt@0.3.0
+  migratedFrom: sdc/design@2
 title: The checkout that retries itself down
 scenarioId: checkout.fan-out
 nodes:
@@ -144,6 +147,3 @@ layout:
   records:
     x: 288
     "y": 0
-meta:
-  writtenBy: kzkt@0.3.0
-  migratedFrom: sdc/design@2
