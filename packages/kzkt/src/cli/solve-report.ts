@@ -229,7 +229,7 @@ const COLUMNS: readonly Column[] = [
     cell: (row) => ({ text: row.status, tone: row.tone }),
   },
   { heading: "Usage", isRightAligned: false, cell: buildUtilisationCell },
-  { heading: "Served", isRightAligned: true, cell: (row) => ({ text: row.served }) },
+  { heading: "Throughput", isRightAligned: true, cell: (row) => ({ text: row.served }) },
   { heading: "p99", isRightAligned: true, cell: (row) => ({ text: row.p99 }) },
   { heading: "Errors", isRightAligned: true, cell: (row) => ({ text: row.errors }) },
 ];
@@ -389,7 +389,7 @@ export const formatSolvedDesign = (
         ]),
     formatFigure("Traffic in", formatTrafficIn(workload)),
     // Traffic in is an input, so it holds whether or not the solve settled. These do not.
-    formatFigure("Served", isConverged ? `${formatRate(system.totalRps)} rps` : "—"),
+    formatFigure("Throughput", isConverged ? `${formatRate(system.totalRps)} rps` : "—"),
     formatFigure("p50", isConverged ? formatDuration(system.p50) : "—"),
     formatFigure("p99", isConverged ? formatDuration(system.p99) : "—"),
     formatFigure("Errors", isConverged ? formatPct(system.errorRate, 2) : "—"),
@@ -406,7 +406,10 @@ export const formatSolvedDesign = (
     formatTable(rows, paint),
     ...(isConverged
       ? []
-      : ["", wrap("Served is the last iteration's load. It shows where the load grows.", "  ")]),
+      : [
+          "",
+          wrap("Throughput is the last iteration's load. It shows where the load grows.", "  "),
+        ]),
     "",
     paint(wrap(formatInputsLine(rows), "  "), "dim"),
     ...(others.length === 0

@@ -40,7 +40,9 @@ const formatMovementLines = (comparison: SolveComparison, paint: Paint): string[
   ...(comparison.availability === 0 || comparison.errorRate !== 0
     ? []
     : [`availability ${formatSigned(comparison.availability * 100, 2, "%")}`]),
-  ...(comparison.totalRps === 0 ? [] : [`served ${formatSigned(comparison.totalRps, 0, " rps")}`]),
+  ...(comparison.totalRps === 0
+    ? []
+    : [`throughput ${formatSigned(comparison.totalRps, 0, " rps")}`]),
   ...(comparison.appeared.length === 0 ? [] : [`added ${comparison.appeared.join(", ")}`]),
   ...(comparison.disappeared.length === 0 ? [] : [`removed ${comparison.disappeared.join(", ")}`]),
   ...comparison.affected.map((impact) => formatNodeMovement(impact, paint)),

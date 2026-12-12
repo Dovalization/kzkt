@@ -161,7 +161,7 @@ describe("kzkt solve", () => {
     expect(exitCode).toBe(OK);
     expect(output).toContain("NOT SETTLED (diverging");
     expect(output).toContain("(solve.did-not-converge)");
-    expect(output.indexOf("NOT SETTLED")).toBeLessThan(output.indexOf("  Served "));
+    expect(output.indexOf("NOT SETTLED")).toBeLessThan(output.indexOf("  Throughput "));
     expect(asProse(output)).toContain("Settled no (diverging after");
     expect(output).not.toContain("Busiest");
     // The last iteration says where the load grows, and nothing else.
@@ -169,10 +169,10 @@ describe("kzkt solve", () => {
     expect([client.status, client.p99, client.errors]).toEqual(["—", "—", "—"]);
     expect(client.utilisation).toBeUndefined();
     expect(asNumber(client.served)).toBeGreaterThan(1e9);
-    ["Served", "p50", "p99", "Errors", "Cost"].forEach((label) => {
+    ["Throughput", "p50", "p99", "Errors", "Cost"].forEach((label) => {
       expect(output).toMatch(new RegExp(`^ {2}${label} +—$`, "m"));
     });
-    expect(output).toContain("Served is the last iteration's load.");
+    expect(output).toContain("Throughput is the last iteration's load.");
   });
 
   it("names a value the solve read differently from the design", () => {
