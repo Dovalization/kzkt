@@ -768,11 +768,12 @@ export function attachViewportControls({
     event.preventDefault();
 
     const { camera, setCamera } = interaction.getState();
+    const wheelKind = event.ctrlKey || event.metaKey ? "zoom" : "pan";
     setCamera(
       buildCameraAfterWheel(camera, buildCurrentProjector(), getScreenSize(), {
         deltaX: event.deltaX,
         deltaY: event.deltaY,
-        isZoom: event.ctrlKey || event.metaKey,
+        kind: wheelKind,
         at: getLocalPoint(event),
       }),
     );

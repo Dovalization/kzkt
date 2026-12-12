@@ -152,9 +152,6 @@
     "src/board/interaction/segment-drag.ts": {
       "via": 1
     },
-    "src/board/interaction/wheel-camera.ts": {
-      "isZoom": 1
-    },
     "src/board/picking.ts": {
       "isHorizontal": 1
     },

@@ -23,7 +23,7 @@ const afterWheel = (wheel: Partial<WheelInput>, camera: Camera = DEFAULT_CAMERA)
   buildCameraAfterWheel(camera, buildProjector(camera, SCREEN), SCREEN, {
     deltaX: 0,
     deltaY: 0,
-    isZoom: false,
+    kind: "pan",
     at: CENTRE,
     ...wheel,
   });
@@ -91,14 +91,14 @@ describe("a plain wheel", () => {
 
 describe("a zoom wheel", () => {
   it("zooms rather than panning", () => {
-    const zoomed = afterWheel({ deltaY: -100, isZoom: true });
+    const zoomed = afterWheel({ deltaY: -100, kind: "zoom" });
 
     expect(zoomed.zoom).toBeGreaterThan(DEFAULT_CAMERA.zoom);
   });
 
   it("scrolling up zooms in and down zooms out", () => {
-    expect(afterWheel({ deltaY: -100, isZoom: true }).zoom).toBeGreaterThan(DEFAULT_CAMERA.zoom);
-    expect(afterWheel({ deltaY: 100, isZoom: true }).zoom).toBeLessThan(DEFAULT_CAMERA.zoom);
+    expect(afterWheel({ deltaY: -100, kind: "zoom" }).zoom).toBeGreaterThan(DEFAULT_CAMERA.zoom);
+    expect(afterWheel({ deltaY: 100, kind: "zoom" }).zoom).toBeLessThan(DEFAULT_CAMERA.zoom);
   });
 
   /**
@@ -107,8 +107,8 @@ describe("a zoom wheel", () => {
    * comment claims, asserted through the branch that uses it.
    */
   it("returns to the zoom it left after an equal and opposite scroll", () => {
-    const out = afterWheel({ deltaY: 240, isZoom: true });
-    const back = afterWheel({ deltaY: -240, isZoom: true }, out);
+    const out = afterWheel({ deltaY: 240, kind: "zoom" });
+    const back = afterWheel({ deltaY: -240, kind: "zoom" }, out);
 
     expect(back.zoom).toBeCloseTo(DEFAULT_CAMERA.zoom, 10);
   });
@@ -119,7 +119,7 @@ describe("a zoom wheel", () => {
     const pointer = { x: 200, y: 150 };
     const before = buildProjector(camera, SCREEN).unproject(pointer);
 
-    const zoomed = afterWheel({ deltaY: -200, isZoom: true, at: pointer }, camera);
+    const zoomed = afterWheel({ deltaY: -200, kind: "zoom", at: pointer }, camera);
     const after = buildProjector(zoomed, SCREEN).unproject(pointer);
 
     expect(after?.x).toBeCloseTo(before?.x ?? Number.NaN, 6);
@@ -127,7 +127,7 @@ describe("a zoom wheel", () => {
   });
 
   it("uses the same factor the camera module states", () => {
-    const zoomed = afterWheel({ deltaY: -100, isZoom: true });
+    const zoomed = afterWheel({ deltaY: -100, kind: "zoom" });
 
     expect(zoomed.zoom).toBeCloseTo(DEFAULT_CAMERA.zoom * getWheelZoomFactor(-100), 10);
   });

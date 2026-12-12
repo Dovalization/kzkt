@@ -18,7 +18,7 @@ export interface WheelInput {
   deltaX: number;
   deltaY: number;
   /** A trackpad pinch arrives as a ctrl-wheel; cmd is the mouse-user's zoom. */
-  isZoom: boolean;
+  kind: "zoom" | "pan";
   /** Where the pointer is, which is what a zoom is anchored on. */
   at: Point;
 }
@@ -29,7 +29,7 @@ export const buildCameraAfterWheel = (
   screenSize: { width: number; height: number },
   wheel: WheelInput,
 ): Camera => {
-  if (wheel.isZoom) {
+  if (wheel.kind === "zoom") {
     return zoomCamera(camera, screenSize, wheel.at, getWheelZoomFactor(wheel.deltaY));
   }
 
