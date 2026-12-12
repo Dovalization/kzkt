@@ -69,7 +69,7 @@ export function InteractionProvider({ children }: InteractionProviderProps) {
   useEffect(
     () =>
       onReducedMotion(() => {
-        store.getState().setRunning(false);
+        store.getState().setAnimating(false);
       }),
     [store],
   );

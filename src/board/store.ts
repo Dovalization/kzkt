@@ -461,7 +461,7 @@ export interface InteractionState {
   /** Turn looping on or off, including mid-ramp. */
   setSweepLoop: (loop: boolean) => void;
   setCostRate: (rate: number | undefined) => void;
-  setRunning: (running: boolean) => void;
+  setAnimating: (running: boolean) => void;
   setSelection: (selection: Selection) => void;
   setMode: (mode: BoardMode) => void;
   setHovered: (hovered: Hovered | undefined) => void;
@@ -593,7 +593,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       },
 
       setCostRate: (rate) => set({ costRate: rate !== undefined && rate < 0 ? 0 : rate }),
-      setRunning: (running) => set({ isAnimating: running }),
+      setAnimating: (running) => set({ isAnimating: running }),
       setSelection: (selection) => set({ selection }),
       /*
        * Changing mode ends any gesture. A half-dragged node finishing under

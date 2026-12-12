@@ -69,7 +69,7 @@ export function TrafficBar() {
   const p50Text = isMeasurable && slowest ? formatLatency(slowest.p50) : NOTHING_MEASURED;
   const p99Text = isMeasurable && slowest ? formatLatency(slowest.p99) : NOTHING_MEASURED;
 
-  const { setRunning } = interaction.getState();
+  const { setAnimating: setAnimating } = interaction.getState();
   const flowLabel = isAnimating ? "Freeze the flow animation" : "Animate the flow";
 
   return (
@@ -114,7 +114,7 @@ export function TrafficBar() {
                 size="icon-sm"
                 className="shrink-0"
                 onClick={() => {
-                  setRunning(!isAnimating);
+                  setAnimating(!isAnimating);
                 }}
               />
             }
