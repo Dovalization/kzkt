@@ -1,0 +1,55 @@
+# The documents
+
+A map of the documents in this repository, by folder. Each folder holds one kind of document.
+
+## `reference/`
+
+What is true now. When the code and a reference document disagree, one of them has a defect.
+
+| File                                             | Subject                                                                   |
+| ------------------------------------------------ | ------------------------------------------------------------------------- |
+| [`MODEL.md`](reference/MODEL.md)                 | What the solver models and why, its known defects, and its measured error |
+| [`FORMAT.md`](reference/FORMAT.md)               | The design file format, normatively. It is public API                     |
+| [`SCHEMA.md`](reference/SCHEMA.md)               | How the schema works, and why                                             |
+| [`GLOSSARY.md`](reference/GLOSSARY.md)           | One name for each thing, in the code, on the screen and in the docs       |
+| [`STE-TERMS.md`](reference/STE-TERMS.md)         | The project terms of the controlled English that the docs use             |
+| [`strategic-ddd.md`](reference/strategic-ddd.md) | The bounded contexts, the subdomains and the context map                  |
+| [`UI.md`](reference/UI.md)                       | The visual language: surfaces, colour, motion, and the frame              |
+| [`PLACEMENT.md`](reference/PLACEMENT.md)         | What the board does when a user places a card or an edge                  |
+| [`JOURNEYS.md`](reference/JOURNEYS.md)           | What each persona must be able to do, and where the app differs today     |
+| [`pixi-notes.md`](reference/pixi-notes.md)       | Traps in Pixi v8 that cost time here and are in no documentation          |
+
+## `adr/`
+
+One decision for each file, with the options that lost and why. [`adr/README.md`](adr/README.md) is
+the index. A decision that changes gets a new record that supersedes the old one, and the old one
+stays as it was.
+
+## `roadmaps/`
+
+One record for each phase: what shipped, what the project decided, and what the build found.
+[`roadmaps/interludes.md`](roadmaps/interludes.md) holds the work between the phases. The plan
+and the status of each phase are in [`ROADMAP.md`](../ROADMAP.md).
+
+## `evidence/`
+
+The measurements, and the ones that changed a plan. A note here is not a decision.
+[`evidence/README.md`](evidence/README.md) indexes the notes and says what came of each.
+[`evidence/testbeds/`](evidence/testbeds/) holds the scripts and the designs that made the
+measurements, so that each one can run again.
+
+## `media/`
+
+The pictures that the README shows.
+
+## Outside `docs/`
+
+| File                                                          | Subject                                                               |
+| ------------------------------------------------------------- | --------------------------------------------------------------------- |
+| [`README.md`](../README.md)                                   | What KZKT is, and how to run it                                       |
+| [`CONTRIBUTING.md`](../CONTRIBUTING.md)                       | How to set up, test and propose a change                              |
+| [`SECURITY.md`](../SECURITY.md)                               | How to report a problem, and the parts of the server that matter most |
+| [`code-style.md`](../code-style.md)                           | The conventions for TypeScript, React and Next. They are binding      |
+| [`CLAUDE.md`](../CLAUDE.md)                                   | The invariants, and the instructions for an AI coding session         |
+| [`ROADMAP.md`](../ROADMAP.md)                                 | The phases, their order and their status                              |
+| [`packages/kzkt/CHANGELOG.md`](../packages/kzkt/CHANGELOG.md) | What each version of the engine changes                               |
