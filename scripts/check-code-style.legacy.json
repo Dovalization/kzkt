@@ -331,9 +331,6 @@
     "src/git-provider/identity.ts": {
       "readConnections": 1
     },
-    "src/git-provider/storage/connection-repositories.ts": {
-      "readConnectionRepositories": 1
-    },
     "src/git-provider/storage/connections.ts": {
       "getConnectionByHost": 1,
       "getConnectionByKey": 1

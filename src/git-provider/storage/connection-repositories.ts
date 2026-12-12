@@ -33,7 +33,7 @@ export interface ConnectionRepositories {
   installUrl: string | undefined;
 }
 
-export async function readConnectionRepositories(
+export async function fetchConnectionRepositories(
   connection: GitProviderConnection,
 ): Promise<ConnectionRepositories> {
   /*
