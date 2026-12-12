@@ -59,7 +59,7 @@ export type Hovered =
        * no projector and must never hold one — the cost that killed the HTML
        * overlay. `getEdgePanelSide` decides it where the geometry already lives.
        */
-      side: PanelSide;
+      panelSide: PanelSide;
     }
   /** A badge in a node's status badge row, and the box it occupies. */
   | { kind: "badge"; nodeId: string; index: number; screen: ScreenRect }
@@ -78,7 +78,13 @@ export type Hovered =
    * node's badge row is packed and only an index can say which fault the third
    * disc is.
    */
-  | { kind: "edgeBadge"; edgeId: string; mark: EdgeBadgeKind; screen: ScreenRect; side: PanelSide };
+  | {
+      kind: "edgeBadge";
+      edgeId: string;
+      mark: EdgeBadgeKind;
+      screen: ScreenRect;
+      panelSide: PanelSide;
+    };
 
 /**
  * Whether two hovers are the same THING, ignoring the geometry that came with it.

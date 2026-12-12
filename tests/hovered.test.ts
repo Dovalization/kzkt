@@ -12,20 +12,20 @@ describe("two hovers are the same", () => {
   });
 
   it("when they are the same kind and name the same edge", () => {
-    const left: Hovered = { kind: "edge", edgeId: "a-b", screen: SCREEN, side: "top" };
-    const right: Hovered = { kind: "edge", edgeId: "a-b", screen: SCREEN, side: "top" };
+    const left: Hovered = { kind: "edge", edgeId: "a-b", screen: SCREEN, panelSide: "top" };
+    const right: Hovered = { kind: "edge", edgeId: "a-b", screen: SCREEN, panelSide: "top" };
     expect(isSameHovered(left, right)).toBe(true);
   });
 
   it("not when a node and an edge share an id string", () => {
     const node: Hovered = { kind: "node", nodeId: "api" };
-    const edge: Hovered = { kind: "edge", edgeId: "api", screen: SCREEN, side: "top" };
+    const edge: Hovered = { kind: "edge", edgeId: "api", screen: SCREEN, panelSide: "top" };
     expect(isSameHovered(node, edge)).toBe(false);
   });
 
   it("not when they are the same kind and name different edges", () => {
-    const left: Hovered = { kind: "edge", edgeId: "a-b", screen: SCREEN, side: "top" };
-    const right: Hovered = { kind: "edge", edgeId: "a-c", screen: SCREEN, side: "top" };
+    const left: Hovered = { kind: "edge", edgeId: "a-b", screen: SCREEN, panelSide: "top" };
+    const right: Hovered = { kind: "edge", edgeId: "a-c", screen: SCREEN, panelSide: "top" };
     expect(isSameHovered(left, right)).toBe(false);
   });
 

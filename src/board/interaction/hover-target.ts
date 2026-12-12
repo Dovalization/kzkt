@@ -149,7 +149,7 @@ const resolve = (
       screen: toScreenRect(anchor, anchor),
       // Across the chord, away from the bow: the cards sit at the edge's ENDS,
       // so the along-chord axis is exactly where they are.
-      side: span ? getEdgePanelSide(span.from, span.to, span) : "top",
+      panelSide: span ? getEdgePanelSide(span.from, span.to, span) : "top",
     };
   }
 
@@ -171,7 +171,7 @@ const resolve = (
       // The same side the line's own panel opens on, because they are one panel
       // now — pointing at a disc and pointing at its edge must not put the
       // answer in two different places.
-      side: span ? getEdgePanelSide(span.from, span.to, span) : "top",
+      panelSide: span ? getEdgePanelSide(span.from, span.to, span) : "top",
     };
   }
 
