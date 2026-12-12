@@ -280,6 +280,11 @@ decomposition of phases 19 to 43.
   read-only Sonnet agents, all seven at once. The checks of step 3 can start now. Phase 56 closed
   on 2026-12-09, so the solver, the solve output and the node card can take their new names.
 
+  **Deployed on 2026-12-12**, at `28023ee2`: the format line `kzkt/design@1`, the rule ids with
+  the notice for an old id, the names of the solve output and the words on the screen. Still to
+  come, inside the package: segment becomes request class, and failure becomes error rate where
+  the value is a rate.
+
 - **Phase 62 — a board anyone can run** (M). _(**Scoped and agreed 2026-12-07**,
   `docs/roadmaps/62-a-board-anyone-can-run.md`, ADR-042.)_ A visitor with no account edits a
   starter or a shared design on the real board, and a reload discards it. It starts after

@@ -240,6 +240,14 @@ rate over capacity, so the qualifier "charged" repeats the row. The figure of th
 figure. The sign-off harness of Phase 56, `docs/evidence/testbeds/concurrency-ceiling/signoff.ts`,
 writes 108 solves to a file, and the file is the same before and after each rename.
 
+## What went to production
+
+- **2026-12-12, at `28023ee2`.** The public names are deployed. They are the format line
+  `kzkt/design@1`, the rule ids with the notice for an old id, the names of the solve output and
+  the words on the screen.
+- **Still to come.** Inside the package, the word segment becomes request class. The word failure
+  becomes error rate, where the value is a rate.
+
 ## Done when
 
 - `docs/reference/GLOSSARY.md` has a section for each of the eight contexts. Each thing that has
