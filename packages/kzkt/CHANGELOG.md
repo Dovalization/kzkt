@@ -89,8 +89,8 @@ A program that imports `kzkt/scenario/*` reads these names. No grade changes.
 - **An SLO is an objective.** The module `slo` is `kzkt/scenario/objective`. `Slo`, `SloReading`,
   `gradeSlo` and `gradeSlos` are `Objective`, `ObjectiveReading`, `gradeObjective` and
   `gradeObjectives`. The graded figure of a reading is `value`, not `actual`.
-  The objective of a reading is `objective`, not `slo`, and so are the parameters of the grade
-  functions.
+  The key `slo` of a reading is `objective`. `slo` and `slos`, the parameters of the grade
+  functions, are `objective` and `objectives`.
 - **What the user submits is a submission.** The module `attempt` is `kzkt/scenario/submission`,
   and its type `Attempt` is `Submission`. Its time is `submittedAtMs`,
   not `submittedAt`, so data with the old key does not parse.
