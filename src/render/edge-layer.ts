@@ -174,7 +174,7 @@ const getAlpha = (state: EdgeState | undefined): number => {
  * tool, and "some of this is failing" is the claim it can support. The figures
  * are in the panel.
  */
-const TRACK = { losingShare: 0.01, amplifying: AMPLIFICATION.floor };
+const TRACK = { timeoutRate: 0.01, amplification: AMPLIFICATION.floor };
 
 /**
  * Where a track sits on the health ramp, as the key rather than the colour.
@@ -185,8 +185,8 @@ const TRACK = { losingShare: 0.01, amplifying: AMPLIFICATION.floor };
  * `callerWaitMs` situation; the thresholds live here once.
  */
 export const getTrackLevel = (track: FlowTrack): keyof typeof TRACK_COLOUR => {
-  if (track.timeoutRate >= TRACK.losingShare) return "failing";
-  if (track.amplification >= TRACK.amplifying) return "degraded";
+  if (track.timeoutRate >= TRACK.timeoutRate) return "failing";
+  if (track.amplification >= TRACK.amplification) return "degraded";
 
   return "healthy";
 };
