@@ -1315,7 +1315,7 @@ The column "Step" has the meaning that it has in the Registry section.
 | `SelectionDrivenSidebar`, the inspector's wrapper around the shadcn sidebar               | `InspectorSidebar`                                                                                      | 4    |
 | `GitSummary`                                                                              | `GitPanel`                                                                                              | 4    |
 | `ScenarioLog`                                                                             | `ScenarioPanel`                                                                                         | 4    |
-| `starredSnapshot`, `subscribeToStarred`                                                   | `favouritesSnapshot`, `subscribeToFavourites`. The stored key stays                                     | 4    |
+| `starredSnapshot`, `subscribeToStarred`                                                   | `getFavouritesSnapshot`, `subscribeToFavourites`. The stored key stays                                  | 4    |
 | `readDesignFile()`, `readTheirs()`, `readBase()`, which parse text                        | `parseDesignFile`, `parseTheirs`, `parseBase`                                                           | 4    |
 | `writeDesignFile()`, `readDesignText()`, which make text                                  | `buildDesignFile`, `buildDesignText`                                                                    | 4    |
 | `listPublishTargets()`, which calls the Git provider                                      | `fetchPublishTargets`                                                                                   | 4    |

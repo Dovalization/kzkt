@@ -26,9 +26,9 @@ import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/shared/utils/cn";
 
 import {
-  starredServerSnapshot,
-  starredSnapshot,
-  subscribeToStarred,
+  getFavouritesServerSnapshot,
+  getFavouritesSnapshot,
+  subscribeToFavourites,
   toggleStar,
 } from "./component-preferences";
 import { readInsertionCounts } from "./component-preferences";
@@ -223,10 +223,14 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
   // `localStorage` is an external system, so this is the primitive for reading
   // one: no effect, no hydration mismatch, and a second tab's star arrives here
   // rather than sitting stale. See `component-preferences.ts`.
-  const starred = useSyncExternalStore(subscribeToStarred, starredSnapshot, starredServerSnapshot);
+  const favourites = useSyncExternalStore(
+    subscribeToFavourites,
+    getFavouritesSnapshot,
+    getFavouritesServerSnapshot,
+  );
 
   const all = [...components.values()];
-  const starredComponents = all.filter((component) => starred.has(component.id));
+  const favouriteComponents = all.filter((component) => favourites.has(component.id));
   /*
    * Either the whole catalogue by category, or the scope — never both.
    *
@@ -364,7 +368,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
   const groups: [string, ComponentDefinition[]][] = source
     ? suggested.filter(([, list]) => list.length > 0)
     : isScoped
-      ? [[FAVOURITES, starredComponents]]
+      ? [[FAVOURITES, favouriteComponents]]
       : byCategory(all);
 
   /**
@@ -557,7 +561,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
       <div className="flex min-h-0 flex-1">
         <CommandList ref={listRef} className="max-h-none min-h-0 flex-1">
           <CommandEmpty>
-            {isScoped && starredComponents.length === 0
+            {isScoped && favouriteComponents.length === 0
               ? "Nothing in favourites yet. ⇧⏎ on a component adds it."
               : "No component matches."}
           </CommandEmpty>
@@ -574,7 +578,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
                   // What the star says visually. A screen reader gets it here
                   // rather than from the mark, since the mark is decoration.
                   aria-label={
-                    starred.has(component.id) ? `${component.title}, favourite` : component.title
+                    favourites.has(component.id) ? `${component.title}, favourite` : component.title
                   }
                   onSelect={() => {
                     carry(component);
@@ -603,7 +607,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
                   CHANGES what is listed pops; the marks it leaves behind are
                   drawn the way a hairline is.
                 */}
-                  {starred.has(component.id) && (
+                  {favourites.has(component.id) && (
                     <Star aria-hidden className="size-3.5 text-muted-foreground" />
                   )}
                 </CommandItem>

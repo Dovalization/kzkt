@@ -58,7 +58,7 @@ const toCurrentCounts = (counts: Record<string, number>): Record<string, number>
     return { ...current, [currentId]: (current[currentId] ?? 0) + count };
   }, {});
 
-const STARRED_KEY = "kzkt.palette.starred";
+const FAVOURITES_KEY = "kzkt.palette.starred";
 const INSERTIONS_KEY = "kzkt.palette.insertions";
 
 /**
@@ -88,7 +88,7 @@ const write = (key: string, value: unknown): void => {
 };
 
 /**
- * The starred components, as an external store React can subscribe to.
+ * The favourite components, as an external store React can subscribe to.
  *
  * `useSyncExternalStore` rather than reading into state in an effect, which is
  * the shape the hooks rule rejects and rejects correctly: `localStorage` is an
@@ -107,7 +107,7 @@ const EMPTY: ReadonlySet<string> = new Set();
  * which is also the honest shape: the cache is one mutable slot, and naming it
  * as one keeps the mutation in a single place.
  */
-const cache: { starred: ReadonlySet<string> | undefined } = { starred: undefined };
+const cache: { favourites: ReadonlySet<string> | undefined } = { favourites: undefined };
 const listeners = new Set<() => void>();
 
 const announce = (): void => {
@@ -119,12 +119,12 @@ const announce = (): void => {
  * starring something in a second window is reflected here rather than sitting
  * stale until a reload.
  */
-export const subscribeToStarred = (listener: () => void): (() => void) => {
+export const subscribeToFavourites = (listener: () => void): (() => void) => {
   listeners.add(listener);
 
   const onStorage = (event: StorageEvent) => {
-    if (event.key !== STARRED_KEY) return;
-    cache.starred = undefined;
+    if (event.key !== FAVOURITES_KEY) return;
+    cache.favourites = undefined;
     announce();
   };
   window.addEventListener("storage", onStorage);
@@ -135,22 +135,22 @@ export const subscribeToStarred = (listener: () => void): (() => void) => {
   };
 };
 
-/** The component ids starred in this browser. */
-export const starredSnapshot = (): ReadonlySet<string> => {
-  cache.starred ??= new Set(read<string[]>(STARRED_KEY, []).map(toCurrentComponentId));
-  return cache.starred;
+/** The ids of the components marked as favourites in this browser. */
+export const getFavouritesSnapshot = (): ReadonlySet<string> => {
+  cache.favourites ??= new Set(read<string[]>(FAVOURITES_KEY, []).map(toCurrentComponentId));
+  return cache.favourites;
 };
 
-/** Nothing is starred anywhere the store cannot be read — the server included. */
-export const starredServerSnapshot = (): ReadonlySet<string> => EMPTY;
+/** No component is a favourite anywhere the store cannot be read — the server included. */
+export const getFavouritesServerSnapshot = (): ReadonlySet<string> => EMPTY;
 
-/** Starred becomes unstarred and back. */
+/** A favourite stops being one, and back. */
 export const toggleStar = (componentId: string): void => {
-  const next = new Set(starredSnapshot());
+  const next = new Set(getFavouritesSnapshot());
   if (!next.delete(componentId)) next.add(componentId);
 
-  cache.starred = next;
-  write(STARRED_KEY, [...next]);
+  cache.favourites = next;
+  write(FAVOURITES_KEY, [...next]);
   announce();
 };
 

@@ -255,10 +255,6 @@
     "src/components/canvas/auto-layout-control.tsx": {
       "AutoLayoutControl": 1
     },
-    "src/components/canvas/component-preferences.ts": {
-      "starredSnapshot": 1,
-      "subscribeToStarred": 1
-    },
     "src/components/canvas/design-provider.tsx": {
       "HomeMoveOutcome": 1
     },
@@ -531,10 +527,6 @@
       "rowValue": 1,
       "sourceComponent": 1,
       "targetComponent": 1
-    },
-    "src/components/canvas/component-preferences.ts": {
-      "starredServerSnapshot": 1,
-      "starredSnapshot": 1
     },
     "src/components/canvas/conflict-resolution.ts": {
       "branch": 1,

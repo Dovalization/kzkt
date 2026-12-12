@@ -13,9 +13,9 @@ beforeEach(() => {
 describe("palette favourites kept under the format's earlier component ids", () => {
   it("gives a component starred under its old id back under its new id", async () => {
     localStorage.setItem("kzkt.palette.starred", JSON.stringify(["cache.redis", "worker"]));
-    const { starredSnapshot } = await loadPreferences();
+    const { getFavouritesSnapshot } = await loadPreferences();
 
-    expect([...starredSnapshot()].sort()).toEqual(["cache", "worker"]);
+    expect([...getFavouritesSnapshot()].sort()).toEqual(["cache", "worker"]);
   });
 
   it("counts insertions under the new id, and adds an old id's count to the new one's", async () => {
@@ -38,8 +38,8 @@ describe("palette favourites kept under the format's earlier component ids", () 
 
   it("keeps an id that the format never renamed", async () => {
     localStorage.setItem("kzkt.palette.starred", JSON.stringify(["someone.elses"]));
-    const { starredSnapshot } = await loadPreferences();
+    const { getFavouritesSnapshot } = await loadPreferences();
 
-    expect([...starredSnapshot()]).toEqual(["someone.elses"]);
+    expect([...getFavouritesSnapshot()]).toEqual(["someone.elses"]);
   });
 });
