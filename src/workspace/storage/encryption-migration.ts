@@ -1,7 +1,7 @@
-import { findEncryptedStore, workspaceFilesystem } from "@/workspace/storage/filesystem";
+import { findEncryptedBackend, workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { toTarArchive } from "@/workspace/tar-archive";
 
-import type { EncryptedStore, SealBackup } from "@/workspace/storage/encrypted-store";
+import type { EncryptedBackend, SealBackup } from "@/workspace/storage/encrypted-backend";
 
 /**
  * The one-time encryption of an account's local designs that were kept before ADR-047.
@@ -19,8 +19,8 @@ interface StoredFile {
 export type EncryptionState =
   { kind: "sealed" } | { kind: "encrypted-only" } | { kind: "plain-files"; count: number };
 
-const requireEncryptedStore = (workspaceId: string): EncryptedStore => {
-  const store = findEncryptedStore(workspaceId);
+const requireEncryptedBackend = (workspaceId: string): EncryptedBackend => {
+  const store = findEncryptedBackend(workspaceId);
   if (store === undefined) throw new Error("The store this browser shares is not encrypted.");
   return store;
 };
@@ -44,7 +44,7 @@ const listStoredFiles = async (workspaceId: string): Promise<StoredFile[]> => {
 };
 
 export const readEncryptionState = async (workspaceId: string): Promise<EncryptionState> => {
-  const store = requireEncryptedStore(workspaceId);
+  const store = requireEncryptedBackend(workspaceId);
   if (await store.isSealed()) return { kind: "sealed" };
 
   const files = await listStoredFiles(workspaceId);
@@ -73,7 +73,7 @@ export const buildLocalDesignsBackup = async (
 const MAXIMUM_TRIES = 3;
 
 const writeEncryptedUntilDone = async (
-  store: EncryptedStore,
+  store: EncryptedBackend,
   inode: number,
   tries = 1,
 ): Promise<void> => {
@@ -88,7 +88,7 @@ export const migrateToEncryption = async (
   workspaceId: string,
   backup: SealBackup,
 ): Promise<void> => {
-  const store = requireEncryptedStore(workspaceId);
+  const store = requireEncryptedBackend(workspaceId);
   const files = await listStoredFiles(workspaceId);
 
   await files.reduce(

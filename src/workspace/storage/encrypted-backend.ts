@@ -12,7 +12,7 @@ export type SealBackup = "downloaded" | "nothing-to-copy";
 
 export type StoredKind = "encrypted" | "plain";
 
-export interface EncryptedStore extends FS.IDB, Pick<IdbBackend, "unlink"> {
+export interface EncryptedBackend extends FS.IDB, Pick<IdbBackend, "unlink"> {
   /** What a file's bytes are on disk, read past the decryption. */
   readStoredKind: (inode: number) => Promise<StoredKind>;
   /**
@@ -85,10 +85,10 @@ const writeIfUnchanged = (
  * A file that is not encrypted is still read until the store is sealed, so a store that the
  * migration has not finished still opens. After the seal, such a file is an error.
  */
-export const createEncryptedStore = (
+export const createEncryptedBackend = (
   storeName: string,
   readKey: () => Promise<CryptoKey>,
-): EncryptedStore => {
+): EncryptedBackend => {
   const inner = new IdbBackend(storeName, `${storeName}_files`);
   const seal = { isKnown: false, isSealed: false };
 

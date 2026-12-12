@@ -4,7 +4,7 @@ import IdbBackend from "@isomorphic-git/lightning-fs/src/IdbBackend.js";
 import { describe, expect, it } from "vitest";
 
 import { fromEncryptedFile, isEncryptedFile, toEncryptedFile } from "@/workspace/encrypted-file";
-import { createEncryptedStore } from "@/workspace/storage/encrypted-store";
+import { createEncryptedBackend } from "@/workspace/storage/encrypted-backend";
 import { workspaceFilesystem, workspaceStoreName } from "@/workspace/storage/filesystem";
 import { SHARED_WORKSPACE_ID } from "@/workspace/workspace";
 
@@ -86,8 +86,8 @@ describe("an account's workspace", () => {
 
   it("cannot be read with another account's key", async () => {
     const storeName = "kzkt-workspace-two-keys";
-    const writer = createEncryptedStore(storeName, () => createKey(1));
-    const reader = createEncryptedStore(storeName, () => createKey(2));
+    const writer = createEncryptedBackend(storeName, () => createKey(1));
+    const reader = createEncryptedBackend(storeName, () => createKey(2));
     await writer.writeFile(1, new TextEncoder().encode(CONTENT));
 
     await expect(reader.readFile(1)).rejects.toThrow(/another key/);

@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { findEncryptedStore, workspaceFilesystem } from "@/workspace/storage/filesystem";
+import { findEncryptedBackend, workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit, readLog } from "@/workspace/storage/history";
 import { writeOrigin } from "@/workspace/storage/remote";
 import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
@@ -42,7 +42,7 @@ describe("a copy of a repository between the stores of this browser", () => {
     const stat = await workspaceFilesystem(ACCOUNT).promises.lstat(
       "/local-copied/copied.design.yaml",
     );
-    const kind = await findEncryptedStore(ACCOUNT)?.readStoredKind(Number(stat.ino));
+    const kind = await findEncryptedBackend(ACCOUNT)?.readStoredKind(Number(stat.ino));
     expect(kind).toBe("encrypted");
   });
 
