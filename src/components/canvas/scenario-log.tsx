@@ -199,7 +199,7 @@ export function ScenarioLog() {
             <div className="flex flex-col gap-2 border-t border-border pt-3">
               {verdict && <VerdictSnapshot verdict={verdict} />}
 
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-2">
                 {/* Always reachable, which is the whole point. `Hide the
                     findings` only appears once the gate is open, so a scenario
                     reopened in a later visit — where `readAttempt` has quietly
