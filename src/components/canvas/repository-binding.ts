@@ -12,7 +12,7 @@ import { commit, commits, head } from "@/workspace/storage/history";
 import {
   checkoutBranch,
   countCommitsAhead,
-  countIncoming,
+  countCommitsBehind,
   createBranch,
   deleteBranch,
   listBranches,
@@ -304,7 +304,7 @@ export const bindRepository = (
         : 0,
       // Cheap in the same way and for the same reason: both walk refs that are
       // already on disk, and neither reaches the network to do it.
-      incoming: await countIncoming(workspaceId, repositoryId, current),
+      incoming: await countCommitsBehind(workspaceId, repositoryId, current),
     });
   };
 

@@ -424,7 +424,7 @@ export const listRemoteTrackingBranches = async (
  * Zero for a branch the remote does not have, which is a local-only branch —
  * there is nothing to be behind.
  */
-export const countIncoming = async (
+export const countCommitsBehind = async (
   workspaceId: string,
   id: RepositoryId,
   branch: string,

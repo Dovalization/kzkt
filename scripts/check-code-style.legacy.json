@@ -527,7 +527,6 @@
       "rememberOpen": 1
     },
     "src/workspace/storage/refs.ts": {
-      "countIncoming": 1,
       "keepBranchAt": 1
     },
     "src/workspace/storage/remote.ts": {
