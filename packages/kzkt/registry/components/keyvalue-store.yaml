@@ -41,7 +41,7 @@ params:
     affects: [shards]
     help: >-
       How many shards the keyspace is split across. One is a single
-      instance holding everything — and leaving it at one asserts a single
+      replica holding everything — and leaving it at one asserts a single
       writer, so writes will not get faster however many replicas you add.
       Running a clustered deployment? Set this to the number of shards,
       and writes scale with it.

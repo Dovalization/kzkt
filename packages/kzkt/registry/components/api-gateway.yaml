@@ -21,7 +21,7 @@ caveats:
     caller is who they say they are, not what they are allowed to do
   - Does NOT cache responses — every request still reaches whatever sits
     behind it (that is `cdn`'s job, not this one's)
-  - Does NOT survive being a single instance any better than a load
+  - Does NOT survive being a single replica any better than a load
     balancer does
 
 icon: proxy
