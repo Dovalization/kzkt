@@ -352,7 +352,7 @@ describe("the dots on the card being aimed at", () => {
         nodes: new Set<string>(),
         edges: new Set<string>(),
         isHoldingSomething: true,
-        offersPorts: true,
+        canOfferPorts: true,
         candidateNodeId: "queue",
       },
       undefined,

@@ -779,7 +779,7 @@ describe("candidate anchors while an edge is in the air", () => {
  */
 describe("a dot reached from outside its card", () => {
   const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
-  const atRest = { addressed: new Set<string>(), offersPorts: true };
+  const atRest = { addressed: new Set<string>(), canOfferPorts: true };
 
   const rightAnchor = (design: Design, nodeId: string) => {
     const positions = resolvePositions(design);
@@ -813,9 +813,9 @@ describe("a dot reached from outside its card", () => {
   });
 
   it.each([
-    ["in Edit", { ...atRest, offersPorts: false }],
+    ["in Edit", { ...atRest, canOfferPorts: false }],
     ["while a line is in the air", { ...atRest, isHoldingSomething: true }],
-    ["at a tier that draws no figures", { offersPorts: true }],
+    ["at a tier that draws no figures", { canOfferPorts: true }],
   ])("offers no dot %s", (_, showing) => {
     const design = board();
 

@@ -72,7 +72,7 @@ export interface BoardShowing {
    * Separate from `addressed`, which also reveals the stepper plates — those go
    * on working in Edit, which is where somebody is tuning the numbers.
    */
-  offersPorts?: boolean;
+  canOfferPorts?: boolean;
   /**
    * The one node offering its ports, while a line is in the air.
    *
@@ -132,8 +132,8 @@ export const buildBoardShowing = (
     nodes: ReadonlySet<string>;
     edges: ReadonlySet<string>;
     isHoldingSomething?: boolean;
-    /** Layout only — see `BoardShowing.offersPorts`. */
-    offersPorts?: boolean;
+    /** Layout only — see `BoardShowing.canOfferPorts`. */
+    canOfferPorts?: boolean;
     /** The one node offering its ports — see `BoardShowing.candidateNodeId`. */
     candidateNodeId?: string;
     /** The edge being re-pointed — see `BoardShowing.heldEdgeId`. */
@@ -165,7 +165,7 @@ export const buildBoardShowing = (
     return {
       edgeIdsWithHandles: selection.edges,
       isHoldingSomething: selection.isHoldingSomething === true,
-      ...(selection.offersPorts === undefined ? {} : { offersPorts: selection.offersPorts }),
+      ...(selection.canOfferPorts === undefined ? {} : { canOfferPorts: selection.canOfferPorts }),
       ...(selection.candidateNodeId === undefined
         ? {}
         : { candidateNodeId: selection.candidateNodeId }),
@@ -186,7 +186,7 @@ export const buildBoardShowing = (
     addressed,
     edgeBadges,
     isHoldingSomething: selection.isHoldingSomething === true,
-    ...(selection.offersPorts === undefined ? {} : { offersPorts: selection.offersPorts }),
+    ...(selection.canOfferPorts === undefined ? {} : { canOfferPorts: selection.canOfferPorts }),
     /*
      * The card offering its ports, which this return DROPPED and the one above kept.
      *
@@ -531,7 +531,7 @@ export function pickAt(
          * produces. Merely hovered, it offers one per side: the question then is
          * which side to pull FROM, and a side has one answer to that.
          */
-        showing.offersPorts === false
+        showing.canOfferPorts === false
           ? []
           : showing.isHoldingSomething === true && showing.candidateNodeId === node.id
             ? buildCandidatePortPoints(
@@ -597,7 +597,9 @@ const findApproachedPort = (
 ): Hit | undefined => {
   const { addressed } = showing;
   const isOfferingHoverDots =
-    addressed !== undefined && showing.offersPorts !== false && showing.isHoldingSomething !== true;
+    addressed !== undefined &&
+    showing.canOfferPorts !== false &&
+    showing.isHoldingSomething !== true;
   if (!isOfferingHoverDots) return undefined;
 
   const dots = buildPlacedNodes(design)

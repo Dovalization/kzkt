@@ -302,8 +302,7 @@
     },
     "src/board/picking.ts": {
       "groupSizes": 1,
-      "isHorizontal": 1,
-      "offersPorts": 2
+      "isHorizontal": 1
     },
     "src/board/store.ts": {
       "isHorizontal": 1
