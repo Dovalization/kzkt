@@ -134,7 +134,7 @@ describe("getDivergence", () => {
     // `NodeState.utilisation` reports, so 1_000_000 offered against six
     // replicas is comfortably past 1 rather than merely "greater than 0".
     expect(result?.kind).toBe("over-capacity");
-    expect(result?.kind === "over-capacity" && result.utilisation).toBeGreaterThan(1);
+    expect(result?.kind === "over-capacity" && result.trafficIntensity).toBeGreaterThan(1);
   });
 
   it("falls back to the largest offered total when nothing has a ceiling to divide against", () => {

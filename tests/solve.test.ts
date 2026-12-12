@@ -1552,7 +1552,7 @@ describe("a cycle", () => {
     // pass does not have. `divergenceAt` still reports the real number; this is
     // the message declining to print all of it.
     expect(
-      result.divergence?.kind === "over-capacity" && result.divergence.utilisation,
+      result.divergence?.kind === "over-capacity" && result.divergence.trafficIntensity,
     ).toBeGreaterThan(1000);
     expect(finding?.message).toMatch(/past 1000× its own capacity\.$/);
   });

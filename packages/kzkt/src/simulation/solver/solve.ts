@@ -493,7 +493,7 @@ const formatWorstClause = ({ flow }: SolveFacts): string => {
   if (!flow.divergence) return "";
 
   return flow.divergence.kind === "over-capacity"
-    ? ` The worst is ${formatMultiple(flow.divergence.utilisation)} its own capacity.`
+    ? ` The worst is ${formatMultiple(flow.divergence.trafficIntensity)} its own capacity.`
     : ` The busiest is still moving ${formatPct(flow.divergence.growthPerRound)} per pass.`;
 };
 

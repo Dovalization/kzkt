@@ -66,7 +66,7 @@ export type Divergence =
        * `NodeState.utilisation`, and `3` means it was asked for three times
        * what it can do.
        */
-      utilisation: number;
+      trafficIntensity: number;
     }
   | {
       kind: "growth-per-round";

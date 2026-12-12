@@ -611,7 +611,7 @@ export const getDivergence = (
     return {
       kind: "over-capacity",
       nodeId: mostOverCapacity.nodeId,
-      utilisation: mostOverCapacity.score,
+      trafficIntensity: mostOverCapacity.score,
     };
   }
 
