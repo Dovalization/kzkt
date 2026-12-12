@@ -5,7 +5,7 @@ import { createGitProviderPort } from "@/git-provider/storage/git-provider-port"
 import { env } from "@/shared/infra/env";
 
 import type { GitProviderCapability, GitProviderConnection } from "@/git-provider/identity";
-import type { RepositoryListing, RepositorySnapshot } from "@/git-provider/port";
+import type { ProviderRepository, RepositoryListing } from "@/git-provider/port";
 
 /**
  * What one connection can reach, resolved once.
@@ -18,7 +18,7 @@ import type { RepositoryListing, RepositorySnapshot } from "@/git-provider/port"
  */
 export interface ConnectionRepositories {
   connection: GitProviderConnection;
-  repositories: RepositorySnapshot[];
+  repositories: ProviderRepository[];
   listing: RepositoryListing["kind"];
   /**
    * Derived, never believed: a connection can read repositories exactly when it
@@ -46,7 +46,7 @@ export async function readConnectionRepositories(
   const listing: RepositoryListing = port
     ? await port.listRepositories()
     : { kind: "unauthorized" };
-  const repositories: RepositorySnapshot[] = listing.kind === "listed" ? listing.repositories : [];
+  const repositories: ProviderRepository[] = listing.kind === "listed" ? listing.repositories : [];
 
   return {
     connection,

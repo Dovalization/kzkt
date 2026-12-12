@@ -19,7 +19,7 @@ import type { Repository } from "@/git-provider/repository";
  */
 
 /** A repository the caller may read, as the provider describes it. */
-export interface RepositorySnapshot {
+export interface ProviderRepository {
   repository: Repository;
   /** Where a clone lands, and what a proposal targets. */
   defaultBranch: string;
@@ -41,7 +41,7 @@ export interface RepositorySnapshot {
  * meant: connected, nothing granted.
  */
 export type RepositoryListing =
-  | { kind: "listed"; repositories: RepositorySnapshot[] }
+  | { kind: "listed"; repositories: ProviderRepository[] }
   /** The credential was rejected. Reconnecting is the only thing that helps. */
   | { kind: "unauthorized" }
   /** The provider could not answer — rate limit, outage, a bad gateway. */

@@ -11,7 +11,7 @@ import { toRepositoryId } from "@/workspace/repository";
 import { removeRecentDesigns } from "@/workspace/storage/recent";
 import { readRepositories, removeRepository } from "@/workspace/storage/workspace";
 
-import type { RepositorySnapshot } from "@/git-provider/port";
+import type { ProviderRepository } from "@/git-provider/port";
 import type { LocalStore } from "@/workspace/local-store";
 import type { WorkspaceRepository } from "@/workspace/workspace";
 
@@ -33,7 +33,7 @@ import type { WorkspaceRepository } from "@/workspace/workspace";
 
 interface RemoteRepositoryRowsProps {
   store: LocalStore;
-  repositories: RepositorySnapshot[];
+  repositories: ProviderRepository[];
 }
 
 export function RemoteRepositoryRows({ store, repositories }: RemoteRepositoryRowsProps) {

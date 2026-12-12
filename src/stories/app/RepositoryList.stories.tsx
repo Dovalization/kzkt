@@ -2,7 +2,7 @@ import { expect } from "storybook/test";
 
 import { RepositoryList } from "@/components/git-provider/repository-list";
 
-import type { RepositorySnapshot } from "@/git-provider/port";
+import type { ProviderRepository } from "@/git-provider/port";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 /**
@@ -32,13 +32,13 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-const repository = (projectPath: string, over: Partial<RepositorySnapshot> = {}) =>
+const repository = (projectPath: string, over: Partial<ProviderRepository> = {}) =>
   ({
     repository: { gitProvider: "github", host: "github.com", projectPath },
     defaultBranch: "main",
     isPrivate: false,
     ...over,
-  }) satisfies RepositorySnapshot;
+  }) satisfies ProviderRepository;
 
 const INSTALL_URL = "https://github.com/apps/kzkt/installations/new";
 

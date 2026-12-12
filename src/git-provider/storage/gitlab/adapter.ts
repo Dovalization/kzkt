@@ -6,7 +6,7 @@ import { buildEndpoints } from "@/git-provider/config";
 import { createGitLabClient } from "@/git-provider/storage/gitlab/client";
 
 import type { GitProviderConnection } from "@/git-provider/identity";
-import type { GitProviderPort, RepositorySnapshot } from "@/git-provider/port";
+import type { GitProviderPort, ProviderRepository } from "@/git-provider/port";
 
 /**
  * GitLab, as the port sees it.
@@ -81,7 +81,7 @@ export function createGitlabPort(connection: GitProviderConnection): GitProvider
     accessToken: connection.credential.accessToken,
   });
 
-  const toRepository = (project: z.infer<typeof ProjectResponse>): RepositorySnapshot => ({
+  const toRepository = (project: z.infer<typeof ProjectResponse>): ProviderRepository => ({
     repository: {
       gitProvider: connection.gitProvider,
       host: connection.host,

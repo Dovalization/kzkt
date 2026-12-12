@@ -12,7 +12,7 @@ import {
   Repository,
 } from "@/git-provider/repository";
 
-import type { RepositorySnapshot } from "@/git-provider/port";
+import type { ProviderRepository } from "@/git-provider/port";
 
 /**
  * The pure half of the Git provider port.
@@ -69,13 +69,13 @@ describe("a repository as a value", () => {
 });
 
 describe("whether a connection can see a repository", () => {
-  const repository = (projectPath: string): RepositorySnapshot => ({
+  const repository = (projectPath: string): ProviderRepository => ({
     repository: { gitProvider: "github", host: "github.com", projectPath },
     defaultBranch: "main",
     isPrivate: false,
   });
 
-  const listed = (repositories: RepositorySnapshot[]) =>
+  const listed = (repositories: ProviderRepository[]) =>
     ({ kind: "listed", repositories }) as const;
 
   it("is `repos` exactly when it can see one", () => {

@@ -333,9 +333,6 @@
       "readConnections": 1,
       "summariseConnections": 1
     },
-    "src/git-provider/port.ts": {
-      "RepositorySnapshot": 1
-    },
     "src/git-provider/storage/connection-repositories.ts": {
       "readConnectionRepositories": 1
     },

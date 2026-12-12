@@ -6,7 +6,7 @@ import { buildEndpoints } from "@/git-provider/config";
 import { createGitHubClient } from "@/git-provider/storage/github/client";
 
 import type { GitProviderConnection } from "@/git-provider/identity";
-import type { GitProviderPort, RepositorySnapshot } from "@/git-provider/port";
+import type { GitProviderPort, ProviderRepository } from "@/git-provider/port";
 
 /**
  * GitHub, as the port sees it.
@@ -52,7 +52,7 @@ export function createGithubPort(connection: GitProviderConnection): GitProvider
     accessToken: connection.credential.accessToken,
   });
 
-  const toRepository = (response: z.infer<typeof RepositoryResponse>): RepositorySnapshot => ({
+  const toRepository = (response: z.infer<typeof RepositoryResponse>): ProviderRepository => ({
     repository: {
       gitProvider: connection.gitProvider,
       host: connection.host,

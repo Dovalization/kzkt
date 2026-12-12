@@ -3,7 +3,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/shared/utils/cn";
 
 import type { GitProviderCapability } from "@/git-provider/identity";
-import type { RepositoryListing, RepositorySnapshot } from "@/git-provider/port";
+import type { ProviderRepository, RepositoryListing } from "@/git-provider/port";
 import type { LocalStore } from "@/workspace/local-store";
 
 /**
@@ -31,7 +31,7 @@ import type { LocalStore } from "@/workspace/local-store";
 interface RepositoryListProps {
   /** Whose browser to check for a working copy of each of these. */
   store: LocalStore;
-  repositories: RepositorySnapshot[];
+  repositories: ProviderRepository[];
   capability: GitProviderCapability;
   /**
    * Whether the provider could answer at all.
