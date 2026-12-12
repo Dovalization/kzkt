@@ -36,7 +36,7 @@ export const getClearanceBetween = (one: Point, other: Point): number => {
 
 /** A carried card, and the one it would land too close to. */
 export interface Crowding {
-  carried: string;
+  moving: string;
   blocking: string;
   /** What the gap would be, so a refusal can say how far off it is. */
   gap: number;
@@ -96,18 +96,18 @@ export const findCrowdings = (
   positions: ReadonlyMap<string, Point>,
   landing: ReadonlyMap<string, Point>,
 ): Crowding[] =>
-  [...landing].flatMap(([carried, to]) => {
-    const from = positions.get(carried);
+  [...landing].flatMap(([moving, to]) => {
+    const from = positions.get(moving);
 
     return [...positions].flatMap<Crowding>(([blocking, at]) => {
-      if (blocking === carried || landing.has(blocking)) return [];
+      if (blocking === moving || landing.has(blocking)) return [];
 
       const gap = getClearanceBetween(to, at);
       if (gap >= MIN_CLEARANCE) return [];
 
       // A card that was already somewhere may return to a crowding it had; a new
       // one has never occupied anything, so there is nothing to grandfather.
-      return !from || gap < getClearanceBetween(from, at) ? [{ carried, blocking, gap }] : [];
+      return !from || gap < getClearanceBetween(from, at) ? [{ moving, blocking, gap }] : [];
     });
   });
 
