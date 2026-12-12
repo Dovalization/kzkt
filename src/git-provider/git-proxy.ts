@@ -122,7 +122,7 @@ export const isWithinSizeCap = (contentLength: string | null, hasBody: boolean):
 
 export interface RateLimiter {
   /** Whether this caller may make another request now. Records it if so. */
-  allow: (key: string, nowMs: number) => boolean;
+  tryAcquire: (key: string, nowMs: number) => boolean;
 }
 
 /**
@@ -142,7 +142,7 @@ export const createRateLimiter = (limit: number, windowMs: number): RateLimiter 
   const seen = new Map<string, { count: number; until: number }>();
 
   return {
-    allow: (key, nowMs) => {
+    tryAcquire: (key, nowMs) => {
       const window = seen.get(key);
 
       if (window === undefined || nowMs >= window.until) {

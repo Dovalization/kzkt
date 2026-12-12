@@ -64,7 +64,7 @@ const forward = async (request: Request, raw: unknown): Promise<Response> => {
    */
   const session = await auth();
   if (!session?.user?.id) return refuse("not-connected");
-  if (!limiter.allow(session.user.id, Date.now())) return refuse("too-many-requests");
+  if (!limiter.tryAcquire(session.user.id, Date.now())) return refuse("too-many-requests");
 
   const hasBody = request.method === "POST";
   if (!isWithinSizeCap(request.headers.get("content-length"), hasBody)) return refuse("too-large");

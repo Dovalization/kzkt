@@ -155,26 +155,26 @@ describe("the rate limiter", () => {
   it("allows up to the limit and then refuses", () => {
     const limiter = createRateLimiter(3, 1000);
 
-    expect(limiter.allow("a", 0)).toBe(true);
-    expect(limiter.allow("a", 10)).toBe(true);
-    expect(limiter.allow("a", 20)).toBe(true);
-    expect(limiter.allow("a", 30)).toBe(false);
+    expect(limiter.tryAcquire("a", 0)).toBe(true);
+    expect(limiter.tryAcquire("a", 10)).toBe(true);
+    expect(limiter.tryAcquire("a", 20)).toBe(true);
+    expect(limiter.tryAcquire("a", 30)).toBe(false);
   });
 
   it("counts each caller separately", () => {
     const limiter = createRateLimiter(1, 1000);
 
-    expect(limiter.allow("a", 0)).toBe(true);
-    expect(limiter.allow("a", 1)).toBe(false);
-    expect(limiter.allow("b", 1)).toBe(true);
+    expect(limiter.tryAcquire("a", 0)).toBe(true);
+    expect(limiter.tryAcquire("a", 1)).toBe(false);
+    expect(limiter.tryAcquire("b", 1)).toBe(true);
   });
 
   it("opens again once the window has passed", () => {
     const limiter = createRateLimiter(1, 1000);
 
-    expect(limiter.allow("a", 0)).toBe(true);
-    expect(limiter.allow("a", 999)).toBe(false);
-    expect(limiter.allow("a", 1000)).toBe(true);
+    expect(limiter.tryAcquire("a", 0)).toBe(true);
+    expect(limiter.tryAcquire("a", 999)).toBe(false);
+    expect(limiter.tryAcquire("a", 1000)).toBe(true);
   });
 
   /*
@@ -185,8 +185,8 @@ describe("the rate limiter", () => {
   it("forgets a caller whose window has passed", () => {
     const limiter = createRateLimiter(1, 100);
 
-    expect(limiter.allow("gone", 0)).toBe(true);
-    expect(limiter.allow("other", 500)).toBe(true);
-    expect(limiter.allow("gone", 501)).toBe(true);
+    expect(limiter.tryAcquire("gone", 0)).toBe(true);
+    expect(limiter.tryAcquire("other", 500)).toBe(true);
+    expect(limiter.tryAcquire("gone", 501)).toBe(true);
   });
 });
