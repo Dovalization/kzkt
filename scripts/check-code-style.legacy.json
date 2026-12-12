@@ -270,7 +270,6 @@
       "isHorizontal": 1
     },
     "src/board/auto-layout.ts": {
-      "depths": 4,
       "via": 1
     },
     "src/board/edge-attachments.ts": {

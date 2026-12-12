@@ -158,12 +158,12 @@ const buildRankByNode = (
 const buildSwimlaneByNode = (
   design: Design,
   callers: ReadonlyMap<string, Edge[]>,
-  depths: ReadonlyMap<string, number>,
+  rankByNode: ReadonlyMap<string, number>,
 ): Map<string, number> => {
   const swimlanes = new Map<string, number>();
 
   [...design.nodes]
-    .sort((left, right) => (depths.get(left.id) ?? 0) - (depths.get(right.id) ?? 0))
+    .sort((left, right) => (rankByNode.get(left.id) ?? 0) - (rankByNode.get(right.id) ?? 0))
     .forEach((node) => {
       const inbound = callers.get(node.id) ?? [];
       const isOnRequestPath =
@@ -186,11 +186,11 @@ const buildSwimlaneByNode = (
  */
 const buildChainsByEdge = (
   design: Design,
-  depths: ReadonlyMap<string, number>,
+  rankByNode: ReadonlyMap<string, number>,
 ): Map<string, Item[]> =>
   new Map(
     design.edges.map((edge) => {
-      const span = (depths.get(edge.to.node) ?? 0) - (depths.get(edge.from.node) ?? 0);
+      const span = (rankByNode.get(edge.to.node) ?? 0) - (rankByNode.get(edge.from.node) ?? 0);
       const dummyNodes = Array.from({ length: Math.max(0, span - 1) }, (_, index): Item => ({
         kind: "dummyNode",
         edgeId: edge.id,
@@ -233,7 +233,7 @@ interface Placement {
  */
 const placeItems = (
   design: Design,
-  depths: ReadonlyMap<string, number>,
+  rankByNode: ReadonlyMap<string, number>,
   swimlanes: ReadonlyMap<string, number>,
   chains: ReadonlyMap<string, Item[]>,
 ): Placement => {
@@ -242,7 +242,7 @@ const placeItems = (
   const order = new Map<string, number>();
 
   design.nodes.forEach((node, index) => {
-    rankByKey.set(buildKey({ kind: "node", id: node.id }), depths.get(node.id) ?? 0);
+    rankByKey.set(buildKey({ kind: "node", id: node.id }), rankByNode.get(node.id) ?? 0);
     swimlaneByKey.set(
       buildKey({ kind: "node", id: node.id }),
       swimlanes.get(node.id) ?? REQUEST_PATH,
@@ -251,7 +251,7 @@ const placeItems = (
   });
 
   design.edges.forEach((edge, edgeIndex) => {
-    const from = depths.get(edge.from.node) ?? 0;
+    const from = rankByNode.get(edge.from.node) ?? 0;
     // A bend belongs to the band its edge is heading INTO: an edge crossing into
     // the async band takes its detour there rather than through the spine.
     const swimlane = swimlanes.get(edge.to.node) ?? REQUEST_PATH;
@@ -460,12 +460,12 @@ export const buildLayeredLayout = (
 ): LayeredLayout => {
   const options: LayoutMetrics = { nodeSize: nodeSize(), rowGap, columnGap: COLUMN_GAP, step };
   const callers = buildCallersByNode(design);
-  const depths = buildRankByNode(design, callers);
-  const swimlanes = buildSwimlaneByNode(design, callers, depths);
-  const chains = buildChainsByEdge(design, depths);
+  const rankByNode = buildRankByNode(design, callers);
+  const swimlanes = buildSwimlaneByNode(design, callers, rankByNode);
+  const chains = buildChainsByEdge(design, rankByNode);
   const { columns, rankByKey, swimlaneByKey, links } = placeItems(
     design,
-    depths,
+    rankByNode,
     swimlanes,
     chains,
   );
