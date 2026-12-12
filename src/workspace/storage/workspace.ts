@@ -128,7 +128,7 @@ export const readRepositories = async (workspaceId: string): Promise<WorkspaceRe
         origin,
         designs,
         branch,
-        uncommitted: pending.length,
+        changedFileCount: pending.length,
         commitsAhead,
       };
     }),

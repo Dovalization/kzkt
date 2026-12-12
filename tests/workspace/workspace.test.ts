@@ -109,7 +109,7 @@ describe("what a repository holds, without opening it", () => {
     // Two facts, two numbers — the same split the status bar draws as `main*`
     // and `↑1`, because a single state word has to pick one of them to show.
     expect(found?.branch).toBe("main");
-    expect(found?.uncommitted).toBe(1);
+    expect(found?.changedFileCount).toBe(1);
     expect(found?.commitsAhead).toBe(1);
   });
 

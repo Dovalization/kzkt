@@ -183,7 +183,7 @@ export function WorkspaceList({ store }: WorkspaceListProps) {
  * to learn a second vocabulary for the same facts.
  */
 export function RepositoryRow({ repository, onForget, store, href }: RepositoryRowProps) {
-  const { designs, branch, uncommitted, commitsAhead, origin } = repository;
+  const { designs, branch, changedFileCount, commitsAhead, origin } = repository;
   const { name } = repository.repository;
 
   return (
@@ -262,7 +262,7 @@ export function RepositoryRow({ repository, onForget, store, href }: RepositoryR
           <RowMeta>
             <GitBranch aria-hidden className="size-3.5" />
             {branch}
-            {uncommitted > 0 && "*"}
+            {changedFileCount > 0 && "*"}
           </RowMeta>
         ) : undefined
       }
@@ -340,10 +340,10 @@ function DesignExport({ repository, design, store }: DesignLinkProps) {
  * recoverable."
  */
 export function ForgetRepository({ repository, onForget }: ForgetRepositoryProps) {
-  const { uncommitted, commitsAhead, designs, origin } = repository;
+  const { changedFileCount, commitsAhead, designs, origin } = repository;
   const { id, name } = repository.repository;
 
-  const isOnlyCopy = origin === undefined || commitsAhead > 0 || uncommitted > 0;
+  const isOnlyCopy = origin === undefined || commitsAhead > 0 || changedFileCount > 0;
 
   return (
     <DestructiveDialog

@@ -64,7 +64,7 @@ export interface WorkspaceRepository {
   /** The branch HEAD is on, or `undefined` for a repository with no commits. */
   branch: string | undefined;
   /** Files the working tree has that the last commit does not. */
-  uncommitted: number;
+  changedFileCount: number;
   /** Commits the remote has not seen. */
   commitsAhead: number;
 }

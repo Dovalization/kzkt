@@ -555,8 +555,7 @@
       "updateFromRemote": 1
     },
     "src/workspace/workspace.ts": {
-      "repositoriesIn": 1,
-      "uncommitted": 1
+      "repositoriesIn": 1
     }
   },
   "CS017": {
@@ -688,9 +687,6 @@
     },
     "src/workspace/storage/history.ts": {
       "timestamp": 1
-    },
-    "src/workspace/workspace.ts": {
-      "uncommitted": 1
     }
   },
   "CS018": {
