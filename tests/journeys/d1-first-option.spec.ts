@@ -14,9 +14,9 @@ import type { Page } from "@playwright/test";
 /**
  * D1 of `docs/reference/JOURNEYS.md`: the first option, from nothing to a design that runs.
  *
- * Each test makes its own design, so each starts from an empty workspace and leaves one. A story
- * that the audit found failing is marked with `test.fail` and the observation behind it, so the
- * suite passes today and says so the day the story holds.
+ * Each test makes its own design, so each starts from an empty workspace and leaves one. There are
+ * no `test.fail` markers: §6 of `docs/reference/JOURNEYS.md` is the only record of a story that
+ * fails today.
  */
 test.beforeEach(async ({ page }) => {
   await expectEmptyWorkspace(page);

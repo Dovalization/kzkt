@@ -70,7 +70,7 @@ sharper when the disclaimer went, not weaker.
 | `docs/reference/PLACEMENT.md`                                  | **Canonical for what the board should DO when you place things.** User stories for node and edge layout; §9 is where today differs.       |
 | `docs/reference/JOURNEYS.md`                                   | **Canonical for what a user must be able to do.** Three personas and their journeys, as numbered stories; §6 is where today differs.      |
 | `ROADMAP.md`                                                   | **Sequencing and status.** Phases, and what is locked.                                                                                    |
-| `docs/roadmaps/`                                               | One record per phase — what shipped, what was decided, what the build found. `interludes.md` holds the work between them.                 |
+| `docs/roadmaps/`                                               | One record per phase, and `interludes.md` between them. Rows below stop at Phase 52; `ROADMAP.md` indexes every record.                   |
 | `docs/roadmaps/01-the-thing-runs.md`                           | Phase 1 in detail — tasks and acceptance criteria. Closed.                                                                                |
 | `docs/roadmaps/02-retries.md`                                  | Phase 2 in detail — retries and the fixed point. Closed.                                                                                  |
 | `docs/roadmaps/03-rules.md`                                    | Phase 3 in detail — rules, the matcher, interrogation. Closed.                                                                            |
@@ -146,7 +146,7 @@ disagreement, it's rework.
 
 1. **`solve()` is pure.** Same input, same output. No clock, no ambient state, no
    unseeded RNG. Run history, diff and the solve cache all depend on this.
-2. **Load propagates as a per-segment vector**, never a scalar — from the very
+2. **Load propagates as a per-request-class vector**, never a scalar — from the very
    first commit. Scalar→vector is the one retrofit that touches every line of
    the solver.
 3. **Design params are sparse.** Only what the user touched. Never write a resolved
@@ -163,7 +163,7 @@ disagreement, it's rework.
    in the SEMANTIC model — and the tempting version of that, reordering `design.nodes`,
    is also the broken one: `toCanonicalDesignForm` sorts arrays of id-bearing elements,
    so a pure reorder produces an identical form and the diff would report no change to
-   a document that had changed. `placedNodes` is the one place a layer becomes an
+   a document that had changed. `buildPlacedNodes` is the one place a layer becomes an
    order, which is what stops the painter and the picker disagreeing.
    `docs/roadmaps/17-presence.md`
 
@@ -258,12 +258,12 @@ disagreement, it's rework.
 
     **Nothing claims that exception any more, and both claimants went the same way.**
     The import flow's sessionStorage handoff was read this way and then turned out
-    not to need it at all: with both ends behind a session, `/import` hands its
+    not to need it at all: with both ends behind a session, `/designs/import` hands its
     design straight to the repository and the relay was deleted. This text then named
     a pending-attempt module as "the shape that survives", bridging an attempt across
     the OAuth round trip — and Phase 26 had already deleted it, in the commit called
-    _an attempt dies with the tab_. A scenario attempt is a file in a scratch
-    repository now (`src/scenario/storage/attempt.ts`). `sessionStorage` came back at
+    _an attempt dies with the tab_. A scenario attempt is a file in a store of its own
+    now, with no commits, branches or remote (`src/scenario/storage/attempt.ts`). `sessionStorage` came back at
     Phase 70 for a visitor's work (ADR-046), under the test below rather than as an
     exception to it, and went again at Phase 72 (ADR-047).
 
@@ -323,7 +323,7 @@ disagreement, it's rework.
   the same reason — importing IndexedDB from a Server Component should be a build error
   rather than a crash at request time. `docs/roadmaps/32-the-working-tree.md`
 
-  **Two of its traps have cost real time here and are in no documentation.**
+  **Two of its traps have cost real time here.**
   `statusMatrix` reads a file's oid out of the index whenever stats match, comparing mtime at
   SECOND granularity with none of git's "racily clean" re-check — so two writes in one second
   with same-LENGTH contents are invisible, which `replicas: 2` becoming `3` is exactly.
@@ -365,11 +365,11 @@ disagreement, it's rework.
 
   **One exception, and the test it has to pass.** A hover panel naming a Pixi-drawn mark is
   HTML over the canvas — `status-badge-tooltip.tsx` for a node's status badge,
-  `edge-status-tooltip.tsx` for the discs on an edge. They qualify because they
+  `edge-panel-overlay.tsx` for a hovered edge. They qualify because they
   break none of the three things that killed the overlay: each is **one** element rather
   than N, anchored to a **screen** point captured on hover rather than to a world position,
   and it exists only while hovering — which is never while the camera moves, since
-  `viewport-controls` clears hover the moment a gesture starts. `sameHovered` also excludes
+  `viewport-controls` clears hover the moment a gesture starts. `isSameHovered` also excludes
   the pointer position, so the state driving it changes once per mark entered rather than
   at pointer rate. Anything anchored to a node fails that test; a transient panel at the
   pointer passes it.
@@ -406,8 +406,8 @@ disagreement, it's rework.
   Two consequences to keep in mind before proposing board work. **Extruded faces are not
   expressible** — from directly above there is no side to see, and `height` survives only
   as a scale change. And **depth carries no information**: every ground point shares one
-  depth, so overlap resolves by draw order rather than by distance, and `depthAt` is a
-  constant no visual channel can be keyed on. That last one bit twice — `picking.ts` had
+  depth, so overlap resolves by draw order rather than by distance, and no visual channel
+  can be keyed on depth. That last one bit twice — `picking.ts` had
   to change its tie-break to prefer the later node, and the grid's depth fade silently
   became a function returning its own `bright` argument. The grid fades on **distance from
   the camera focus** now, and its minor lines fade by **screen spacing** rather than by
@@ -456,34 +456,36 @@ packages/kzkt/                                     ← the engine, imported as `
   src/
     simulation/  solver/ rules/ workload output solve-diff critical-path
     design/      the document — commands, diff, integrity, canonical form, history, format
-    scenario/    scenario slo attempt findings-gate
+    scenario/    scenario objective submission verdict findings-gate
     registry/    ComponentDefinition, Rule + loader yaml validate generated
-    cli/         check fmt version — the ONE place allowed to touch a disk
+    cli/         main check diff explain config — the ONE place allowed to touch a disk
     primitives.ts  the shared kernel — Unit, NodeStatus, NumericValue, SchemaFileBase
 
 src/                                               ← the app
   app/           routes, layouts, server actions   ← global CSS lives here, only here
                  scenes.ts    every route in one place — sceneHref
-  components/    ALL React, by feature             ← ui/ canvas/ inspector/ scenarios/ designs/ auth/
-  board/         projection camera picking layout *-geometry node-* edge-marks
-                 interaction/  store.ts            ← impure: DOM, zustand
-  design/        store.ts reconcile.ts             ← impure: zustand — the document's client state
+  components/    ALL React, by feature             ← ui/ canvas/ scenarios/ designs/ auth/ git-provider/ workspace/
+  board/         projection camera picking layout *-geometry node-* edge-*
+                 interaction/ and store.ts         ← impure: DOM, zustand — two seams
+  design/        store.ts reconcile.ts design-name ← store.ts impure: zustand — the document's client state
   simulation/    cache.ts                          ← impure: memoises solves
-  git-provider/  the port — identity config port repository rate-limit
+  git-provider/  the port — identity config port repository rate-limit git-proxy propose
                  install provenance template design-path commit-message
                  design-scan  what a repository's files say — pure, no credential
                  storage/     github/ gitlab/ credential-exchange connect-state
-                              connections connection-repositories provider-port
+                              connections connection-repositories git-provider-port
                                                      ← impure: fetch, next/headers
                  ONE port method: listRepositories. See below.
   workspace/     git in the browser — repository workspace status
                  storage/     filesystem working-tree history refs remote
                               workspace bundle design-without-remote last-branch
+                              recent new-design sign-out
+                              encrypted-backend encryption-migration workspace-key
                                                      ← impure: IndexedDB. client-only
                               one module per git noun — see below
   render/        Pixi — draws a resolved BoardViewState and nothing else
   scenario/      storage/     attempt autosave      ← impure: IndexedDB. client-only
-  shared/  lib/    the frame's vocabulary — colours, format, initials, icons
+  shared/  lib/    the frame's vocabulary — colours, format, initials, component-icons
            utils/  liftable anywhere — result, cn
            infra/  talks to the outside — env, auth
   stories/       Storybook — design-system/ ui/ canvas/ app/, plus two helpers
@@ -511,18 +513,23 @@ described a substrate that no longer existed, and a `push.ts` that could not pus
 same failure mode as an ESLint glob matching nothing. The nouns now are the working
 tree, the history, the refs, the remote, and the repositories themselves:
 
-| Module            | Subject                                                                |
-| ----------------- | ---------------------------------------------------------------------- |
-| `filesystem.ts`   | the disk — LightningFS over IndexedDB                                  |
-| `working-tree.ts` | files                                                                  |
-| `history.ts`      | commits                                                                |
-| `refs.ts`         | branches, tracking refs, and how far a branch has drifted              |
-| `remote.ts`       | the origin: who it is, and every operation that reaches it             |
-| `workspace.ts`    | the repositories in a workspace — opened, listed, published, forgotten |
+| Module            | Subject                                                              |
+| ----------------- | -------------------------------------------------------------------- |
+| `filesystem.ts`   | the disk — LightningFS over IndexedDB                                |
+| `working-tree.ts` | files                                                                |
+| `history.ts`      | commits                                                              |
+| `refs.ts`         | branches, tracking refs, and how far a branch has drifted            |
+| `remote.ts`       | the origin: who it is, and every operation that reaches it           |
+| `workspace.ts`    | the repositories in a workspace — opened, listed, published, removed |
 
-**`remote.ts` is the only module in this context that touches the wire**, which is what
-lets every other one be a pure local-disk operation and what lets a test stub exactly one
-thing. Keeping it that way is the rule; `publishTo` lives in `workspace.ts` rather than
+The folder also holds modules that are not git nouns: the pointers `last-branch.ts` and
+`recent.ts`, `bundle.ts`, `design-without-remote.ts`, `new-design.ts`, `sign-out.ts`, and the
+encryption at rest in `encrypted-backend.ts`, `encryption-migration.ts` and `workspace-key.ts`.
+
+**`remote.ts` is the only module in this context that reaches a Git remote**, which is what
+lets every other one be a local-disk operation and what lets a test stub exactly one
+thing. The one other request is `workspace-key.ts`, which asks this app's own server for the
+key that encrypts a store. Keeping it that way is the rule; `publishTo` lives in `workspace.ts` rather than
 beside `pushBranch` because it needs `removeRepository`, and the other direction needs
 `readOrigin` — putting it in `remote.ts` makes the two import each other.
 
@@ -540,7 +547,7 @@ makes it the one starter that fires a rule with nothing broken by hand.
 `server-only` and `@/shared/infra/auth`. A canvas component reaches
 `CanvasProviders`, that nest imports the Server Actions it persists through, and
 the whole server half of the app arrives behind an import no story calls. The
-LEAVES are stubbed rather than the seventeen Server Actions above them, so a new
+LEAVES are stubbed rather than the six Server Actions above them, so a new
 action needs no new stub.
 
 There were three, and the third taught the shape: `@/shared/infra/prisma` was
@@ -566,10 +573,8 @@ connection to the suite's server partway through (ADR-043).
 (`playwright.config.ts`) against the dev server, signed in with the developer
 sign-in, so it needs `DEV_SIGN_IN=1` and is in neither `pnpm test` nor CI.
 `tests/journeys/` holds a spec per journey of `docs/reference/JOURNEYS.md` and a
-test per story that a browser can check. A story the audit found failing is
-`test.fail` with its observation id, so the suite passes today and flags itself
-the day the story holds — and each one was checked to fail at the step it names,
-because `test.fail` hides a broken test as readily as a real gap.
+test per story that a browser can check. There are no `test.fail` markers: §6 of
+`JOURNEYS.md` is the only record of a story that fails today.
 
 **Every suite owns its data.** Designs live only in the browser, so a spec seeds
 what it needs in `beforeAll` or `beforeEach`, from a committed design file
@@ -605,7 +610,7 @@ When a benchmark moves and nobody knows why, the drill-down is
 which is how the solver's hot path was found to have no hotspot at all: the cost
 is spread across `node.ts` and `walk.ts` roughly evenly. **What a profile does
 not show is redundancy**, and there was a quarter of the solve's worth — the
-walk re-derived a node's segment-independent terms once per segment, found by
+walk re-derived a node's request-class-independent terms once per request class, found by
 reading the loop rather than the profile. And a profile is of the DESIGN it ran
 on: that one had no retries, and a design with them costs five times per round
 in a mixture inversion the bench never timed until it gained `retriedTree`.
@@ -624,7 +629,9 @@ ROOT, because a custom property is substituted where it is DECLARED, so
 becomes guaranteed-invalid, and the system tail never gets its turn either.
 
 **Every context is pure except at four named seams.** `storage/`, `interaction/`,
-`store.ts` and `cache.ts` — plus `shared/infra` and `render/`, which are impure whole.
+`store.ts` and `cache.ts` — plus `shared/infra`, `render/` and the App frame (`components/`
+and `app/`), which are impure whole. The App frame has no fence: it is React, and nothing
+outside the app imports it.
 There is no top-level `src/storage/` any more: a `storage/` is a folder INSIDE the context
 that owns it, which `src/*/storage/**` is the glob for. It was app-side whole from Phase 22
 because it spoke Prisma and an engine depending on the app's database singleton is a
@@ -651,7 +658,9 @@ headlessly or tested without Pixi, and the fence is the only thing that stops th
 
 Two boundaries ESLint structurally cannot see live in `scripts/check-code-style.ts`
 instead, because they depend on file _content_ rather than paths: a server component
-importing `@/render` (BD001), and a server-only module missing its marker (BD002).
+importing `@/render` (BD001), and a server-only module missing its marker (BD002). Two more
+rules guard the guards: the allow-lists name files that exist (BD003), and only `env.ts`
+reads `process.env` (BD004).
 
 **When a glob's subject stops existing, delete the rule.** `engine/**` and `store/**` were
 removed the moment their folders were, rather than left as reassurance — a glob that
@@ -688,16 +697,14 @@ matches nothing enforces nothing, silently.
   plain interfaces: they erase at build time, keeping the solver free of a runtime
   import. Schema and inferred type share a name (`const ComponentDefinition` /
   `type ComponentDefinition`); no `Schema` suffix
-- **A client is not a trust boundary.** Every Server Action re-parses what it was handed
-  before it writes, and scopes the query by `session.user.id`. Single-row writes use
-  `updateMany`/`deleteMany` so the ownership filter and the write are one statement —
-  `update`/`delete` need a unique where clause, which cannot express "and it is theirs"
+- **A client is not a trust boundary.** Every Server Action re-parses what it was handed,
+  and reads the account from its own session: it acts only on what that session holds
 - Anything owned by another user returns 404, never 403. A 403 confirms the row exists
 - A rule the shape cannot express belongs on the schema as a check, not in a test. It
   then fails at load, where a contributor sees it, rather than only in CI
 - The solver emits a `Derivation` per node from the start — equation, named terms,
   contributing edges. Not just the final number. Retrofitting means re-running
-  instrumented, by which point trace and computation have drifted apart
+  instrumented, by which point derivation and computation have drifted apart
 - Prefer editing `packages/kzkt/registry/` over inventing new fixtures; it's the corpus, and
   `tests/registry-corpus.test.ts` guards it. The one exception is deliberately
   malformed files, which live in `tests/fixtures/broken/` — a corpus that fails to
@@ -710,8 +717,9 @@ matches nothing enforces nothing, silently.
 
 - Do not add a "configure before you can run" step anywhere
 - Do not put node properties in a modal. Sidebar, selection-driven, nodes _and_ edges.
-  Nor behind a per-node disclosure: the face is 192×120 and carries its own figures —
-  meter, status in words, five numbers — with no click to reveal them. A popover and a
+  Nor behind a per-node disclosure: the face is 192×192 and carries its own figures —
+  a meter, then four rows: the replicas and up to three figures, with the status in words
+  on the row of the figure it concerns — with no click to reveal them. A popover and a
   toggling card were both built and both removed; `node-geometry.ts` records why
 - Do not build a discrete-event simulation as the solver. Closed-form propagation plus a fixed
   point. The event simulation in `tests/event-simulation/` is one, and it is a test instrument:
@@ -771,10 +779,6 @@ settled them. What is left below is what is genuinely still open.
   status and faults, and orders that row **by stability** — "everything after it comes and
   goes with the traffic slider… at slot 0 it holds still." So the board's answer today is
   yes, most-stable first.
-
-- **Reconciling `Group.tags`'s `"ownership"` with `NodeInstance.owners`.** Two ways to say
-  who owns a thing. Decided at the Phase 6 gate to stay open rather than be settled there.
-  `docs/roadmaps/06-group-authoring.md`
 
 - **`kzkt.config.yaml` has no `schema:` line, and that is a trigger rather than a task.**
   The registry files are not the subject and never were: components, rules and scenarios

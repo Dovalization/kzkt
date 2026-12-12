@@ -10,7 +10,8 @@ import type { Page } from "@playwright/test";
  * checkout of the product audit.
  *
  * Each test seeds its own copy, because D3.5 changes the design, and the workspace is emptied after
- * each test. A story that the audit found failing is marked with `test.fail` and its observation.
+ * each test. There are no `test.fail` markers: §6 of `docs/reference/JOURNEYS.md` is the only
+ * record of a story that fails today.
  */
 test.beforeEach(async ({ page }) => {
   await expectEmptyWorkspace(page);

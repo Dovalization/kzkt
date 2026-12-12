@@ -11,8 +11,8 @@ import type { Page } from "@playwright/test";
  * reads, and only the checkout writes call the payments service.
  *
  * Each test seeds its own copy, because each one changes the workload, and the workspace is emptied
- * after each test. A story that the audit found failing is marked with `test.fail` and its
- * observation.
+ * after each test. There are no `test.fail` markers: §6 of `docs/reference/JOURNEYS.md` is the
+ * only record of a story that fails today.
  */
 test.beforeEach(async ({ page }) => {
   await expectEmptyWorkspace(page);
