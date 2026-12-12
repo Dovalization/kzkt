@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
-import { COMPONENT_REGISTRY, buildScenarioRegistry } from "kzkt/registry/loader";
+import { buildScenarioRegistry, COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { ZOOM_STEP_FACTOR } from "@/board/camera";
