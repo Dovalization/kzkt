@@ -75,7 +75,7 @@ describe("compareObserved", () => {
   it("holds back the p50 difference when fewer than 5 requests are behind it (T3)", () => {
     const rows = compareObserved({ rps: 8.75, latencyP50Ms: 5.3, requestCount: 4 }, board());
 
-    expect(rows.latencyP50Ms).toEqual({ kind: "tooFewRequests", requests: 4 });
+    expect(rows.latencyP50Ms).toEqual({ kind: "tooFewRequests", requestCount: 4 });
   });
 
   it("holds back the p50 difference when the board's p50 is inside the interval", () => {

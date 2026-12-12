@@ -154,7 +154,7 @@ export const getObservedFigures = (
 export interface MeasuredRate {
   rps: number;
   /** How many requests entered the entry service. */
-  requests: number;
+  requestCount: number;
   /** The time that the spans cover. */
   seconds: number;
   entryService: string;
@@ -171,12 +171,12 @@ export const getMeasuredRate = (spans: readonly OtelSpan[]): MeasuredRate | unde
   const seconds = getCoveredSeconds(spans);
   if (entryService === undefined || seconds === undefined || seconds <= 0) return undefined;
 
-  const requests = buildEntrySpansByService(spans).get(entryService)?.length ?? 0;
-  if (requests === 0) return undefined;
+  const requestCount = buildEntrySpansByService(spans).get(entryService)?.length ?? 0;
+  if (requestCount === 0) return undefined;
 
   return {
-    rps: toTraceFigure(requests / seconds),
-    requests,
+    rps: toTraceFigure(requestCount / seconds),
+    requestCount,
     seconds: toTraceFigure(seconds),
     entryService,
   };

@@ -186,7 +186,7 @@ export function importTraces(
           },
           measuredRate: {
             rps: rate.rps,
-            requests: rate.requests,
+            requestCount: rate.requestCount,
             seconds: rate.seconds,
             entryLabel: rate.entryService,
           },
@@ -238,7 +238,7 @@ const withMeasuredServiceTimes = (
 
       const stated: Record<string, number> = {
         ...(timing.measured.p50Ms > 0 ? { serviceTimeP50Ms: timing.measured.p50Ms } : {}),
-        ...(timing.measured.p99Ms > 0 && timing.samples >= TAIL_SAMPLE_FLOOR
+        ...(timing.measured.p99Ms > 0 && timing.requestCount >= TAIL_SAMPLE_FLOOR
           ? { serviceTimeP99Ms: timing.measured.p99Ms }
           : {}),
       };
@@ -288,7 +288,7 @@ const getObservedTimings = (
       {
         nodeId: node.id,
         label: observed.serviceName,
-        samples: observed.samples,
+        requestCount: observed.requestCount,
         measured: { p50Ms: observed.p50Ms, p99Ms: observed.p99Ms },
         assumed: { p50Ms: assumed.p50, p99Ms: assumed.p99 },
         p99Operation: observed.p99Operation,

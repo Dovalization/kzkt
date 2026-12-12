@@ -162,9 +162,9 @@ describe("observedServiceTimes", () => {
     ];
 
     expect(buildObservedServiceTimes(spans)).toEqual([
-      { serviceName: "records", samples: 1, p50Ms: 18, p99Ms: 18, p99Operation: "" },
-      { serviceName: "orders", samples: 1, p50Ms: 7, p99Ms: 7, p99Operation: "" },
-      { serviceName: "gateway", samples: 1, p50Ms: 5, p99Ms: 5, p99Operation: "" },
+      { serviceName: "records", requestCount: 1, p50Ms: 18, p99Ms: 18, p99Operation: "" },
+      { serviceName: "orders", requestCount: 1, p50Ms: 7, p99Ms: 7, p99Operation: "" },
+      { serviceName: "gateway", requestCount: 1, p50Ms: 5, p99Ms: 5, p99Operation: "" },
     ]);
   });
 
@@ -191,7 +191,7 @@ describe("observedServiceTimes", () => {
 
     // 30 less its two children, and nothing else. Were the client spans
     // counted, the three samples would be [1, 9, 20] and the median 9.
-    expect(api?.samples).toBe(1);
+    expect(api?.requestCount).toBe(1);
     expect(api?.p50Ms).toBe(9);
   });
 
@@ -215,7 +215,7 @@ describe("observedServiceTimes", () => {
 
     const [worker] = buildObservedServiceTimes(spans);
 
-    expect(worker?.samples).toBe(1);
+    expect(worker?.requestCount).toBe(1);
     expect(worker?.p50Ms).toBe(40);
   });
 
@@ -225,7 +225,7 @@ describe("observedServiceTimes", () => {
     // mis-measurement it replaces.
     const spans = [span("a", "api", undefined, 12, "unspecified")];
 
-    expect(buildObservedServiceTimes(spans)[0]?.samples).toBe(1);
+    expect(buildObservedServiceTimes(spans)[0]?.requestCount).toBe(1);
   });
 
   it("subtracts direct children only, never a grandchild twice", () => {
@@ -298,7 +298,7 @@ describe("observedServiceTimes", () => {
 
     const gateway = buildObservedServiceTimes(spans).find((each) => each.serviceName === "gateway");
 
-    expect(gateway?.samples).toBe(400);
+    expect(gateway?.requestCount).toBe(400);
     expect(gateway?.p50Ms).toBe(5);
     expect(gateway?.p99Ms).toBe(41);
   });
@@ -337,7 +337,7 @@ describe("service time from request work only (A56)", () => {
       span("work", "billing", "process", 10, "internal"),
     ];
 
-    expect(timeOf(spans, "billing")).toMatchObject({ samples: 1, p50Ms: 30, p99Ms: 30 });
+    expect(timeOf(spans, "billing")).toMatchObject({ requestCount: 1, p50Ms: 30, p99Ms: 30 });
   });
 
   it("takes one sample for a request, through internal spans below its entry (T2)", () => {
@@ -347,7 +347,7 @@ describe("service time from request work only (A56)", () => {
       span("inner", "api", "outer", 5, "internal"),
     ];
 
-    expect(timeOf(spans, "api")).toMatchObject({ samples: 1, p50Ms: 30 });
+    expect(timeOf(spans, "api")).toMatchObject({ requestCount: 1, p50Ms: 30 });
   });
 
   it("takes a request span below another in the same service as part of that request", () => {
@@ -356,7 +356,7 @@ describe("service time from request work only (A56)", () => {
       span("inner", "flagd", "outer", 20, "server"),
     ];
 
-    expect(timeOf(spans, "flagd")).toMatchObject({ samples: 1, p50Ms: 30 });
+    expect(timeOf(spans, "flagd")).toMatchObject({ requestCount: 1, p50Ms: 30 });
   });
 
   it("does not count a server span that is a stream, and counts the call beside it", () => {
@@ -369,7 +369,7 @@ describe("service time from request work only (A56)", () => {
       span("unary", "flagd", undefined, 4, "server", { name: "ResolveBoolean" }),
     ];
 
-    expect(timeOf(spans, "flagd")).toMatchObject({ samples: 1, p50Ms: 4, p99Ms: 4 });
+    expect(timeOf(spans, "flagd")).toMatchObject({ requestCount: 1, p50Ms: 4, p99Ms: 4 });
   });
 
   it("does not count an internal span below a call that the service made", () => {
@@ -379,7 +379,7 @@ describe("service time from request work only (A56)", () => {
       span("lookup", "api", "call", 5, "internal"),
     ];
 
-    expect(timeOf(spans, "api")?.samples).toBe(1);
+    expect(timeOf(spans, "api")?.requestCount).toBe(1);
   });
 
   it("does not count an internal span whose parent is in a different service", () => {
@@ -397,7 +397,7 @@ describe("service time from request work only (A56)", () => {
       span("work", "legacy", "root", 10, "internal"),
     ];
 
-    expect(timeOf(spans, "legacy")).toMatchObject({ samples: 1, p50Ms: 30 });
+    expect(timeOf(spans, "legacy")).toMatchObject({ requestCount: 1, p50Ms: 30 });
   });
 
   it("stops on internal spans that name each other as parent", () => {
@@ -561,7 +561,7 @@ describe("one sample for each request, less the time that its calls cover (T2)",
     ];
 
     // The calls cover 5 ms to 30 ms. Their sum, 40 ms, would leave no own work.
-    expect(ownWorkOf(spans)).toMatchObject({ samples: 1, p50Ms: 15 });
+    expect(ownWorkOf(spans)).toMatchObject({ requestCount: 1, p50Ms: 15 });
   });
 
   it("tells apart two calls that start inside one millisecond", () => {

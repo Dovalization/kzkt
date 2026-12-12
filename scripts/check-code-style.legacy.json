@@ -203,23 +203,18 @@
       "latest": 1
     },
     "packages/kzkt/src/design/import-result.ts": {
-      "requests": 1,
-      "samples": 1,
       "seconds": 1
     },
     "packages/kzkt/src/design/otel-import/observed.ts": {
-      "requests": 1,
       "seconds": 1
     },
     "packages/kzkt/src/design/otel-import/timing.ts": {
-      "samples": 1,
       "TAIL_SAMPLE_FLOOR": 1
     },
     "packages/kzkt/src/simulation/observed.ts": {
       "FEWEST_REQUESTS_FOR_INTERVAL": 1,
       "fraction": 1,
-      "RATE_AGREEMENT": 1,
-      "requests": 1
+      "RATE_AGREEMENT": 1
     },
     "packages/kzkt/src/simulation/output.ts": {
       "breakerRejectedRate": 1,

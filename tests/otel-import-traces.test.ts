@@ -599,14 +599,14 @@ describe("importTraces on the traces of the OpenTelemetry demo (A56, A58)", () =
     const byLabel = new Map(observed.map((timing) => [timing.label, timing]));
 
     expect(byLabel.get("recommendation")).toMatchObject({
-      samples: 4,
+      requestCount: 4,
       measured: { p50Ms: 2 },
     });
     expect(byLabel.get("frontend")).toMatchObject({
-      samples: 48,
+      requestCount: 48,
       measured: { p50Ms: 4.27 },
     });
-    expect(byLabel.get("flagd")).toMatchObject({ samples: 27, measured: { p50Ms: 0.0933 } });
+    expect(byLabel.get("flagd")).toMatchObject({ requestCount: 27, measured: { p50Ms: 0.0933 } });
   });
 
   it("writes the count behind each observed median, and the interval from 5 requests (T3)", () => {
@@ -673,7 +673,12 @@ describe("importTraces reads the rate and the observed figures (A59)", () => {
     // 21 requests. The last one starts at 20 s and takes 40 ms.
     expect(workload?.rps).toBe(1.05);
     expect(workload?.provenance).toEqual({ rps: { source: "measured" } });
-    expect(measuredRate).toEqual({ rps: 1.05, requests: 21, seconds: 20, entryLabel: "gateway" });
+    expect(measuredRate).toEqual({
+      rps: 1.05,
+      requestCount: 21,
+      seconds: 20,
+      entryLabel: "gateway",
+    });
   });
 
   it("sends the traffic of the workload into the client of the design", () => {
@@ -758,7 +763,7 @@ describe("importTraces reads the rate and the observed figures (A59)", () => {
 
     expect(measuredRate).toEqual({
       rps: 1.72,
-      requests: 55,
+      requestCount: 55,
       seconds: 32,
       entryLabel: "frontend-proxy",
     });

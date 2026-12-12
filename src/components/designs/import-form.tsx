@@ -532,7 +532,7 @@ function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
   // A rate from 30 seconds of spans is a different claim from a rate from a day, so the basis is stated.
   const rateSentence =
     rate &&
-    `The rate is ${rate.rps.toString()} rps: ${plural(rate.requests, "request", "requests")} entered ${rate.entryLabel} in ${rate.seconds.toString()} s.`;
+    `The rate is ${rate.rps.toString()} rps: ${plural(rate.requestCount, "request", "requests")} entered ${rate.entryLabel} in ${rate.seconds.toString()} s.`;
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
@@ -565,9 +565,9 @@ function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
                 <span>
                   assumed {timing.assumed.p50Ms}/{timing.assumed.p99Ms}ms
                 </span>
-                <span>from {plural(timing.samples, "request", "requests")}</span>
+                <span>from {plural(timing.requestCount, "request", "requests")}</span>
                 {timing.p99Operation !== "" && <span>p99 from {timing.p99Operation}</span>}
-                {timing.samples < TAIL_SAMPLE_FLOOR && (
+                {timing.requestCount < TAIL_SAMPLE_FLOOR && (
                   <span className="text-muted-foreground-subtle">tail not applied</span>
                 )}
               </li>

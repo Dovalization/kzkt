@@ -358,7 +358,7 @@ buildObservedServiceTimes(parseSpans(text)).forEach((timing) => {
   const requests = requestsByService.get(timing.serviceName) ?? [];
   if (requests.length === 0 || timing.p50Ms === 0) return;
   console.log(
-    `    ${timing.serviceName.padEnd(16)} ${pad(timing.p50Ms, 13)} (${pad(timing.samples, 3)})      ${pad(median(requests.map((request) => request.ownMs)).toPrecision(3), 22)} (${pad(requests.length, 3)})`,
+    `    ${timing.serviceName.padEnd(16)} ${pad(timing.p50Ms, 13)} (${pad(timing.requestCount, 3)})      ${pad(median(requests.map((request) => request.ownMs)).toPrecision(3), 22)} (${pad(requests.length, 3)})`,
   );
 });
 

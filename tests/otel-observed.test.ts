@@ -72,7 +72,7 @@ describe("measuredRate", () => {
 
     expect(getMeasuredRate(spans)).toEqual({
       rps: 1.05,
-      requests: 21,
+      requestCount: 21,
       seconds: 20,
       entryService: "gateway",
     });
@@ -85,7 +85,7 @@ describe("measuredRate", () => {
       span("from-load", "gateway", { atMs: 500, parentSpanId: "load" }),
     ];
 
-    expect(getMeasuredRate(spans)).toMatchObject({ requests: 5, entryService: "gateway" });
+    expect(getMeasuredRate(spans)).toMatchObject({ requestCount: 5, entryService: "gateway" });
   });
 
   it("does not count the work below a request", () => {
@@ -95,7 +95,7 @@ describe("measuredRate", () => {
       span("call", "gateway", { parentSpanId: "gateway-0", kind: "client" }),
     ];
 
-    expect(getMeasuredRate(spans)?.requests).toBe(4);
+    expect(getMeasuredRate(spans)?.requestCount).toBe(4);
   });
 
   it("gives a rate of three significant digits", () => {

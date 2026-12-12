@@ -13,14 +13,14 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * The measured half is now WRITTEN onto the node as well as reported, so this
  * is a record of what the import did rather than an offer. It still earns its
  * place: the assumed half is the only thing that tells a user whether the
- * registry was close, and `samples` is the only thing that says why a tail was
+ * registry was close, and `requestCount` is the only thing that says why a tail was
  * sometimes withheld — a p99 from too few requests is the sample's maximum, and
  * `import-traces.ts` declines to write one.
  */
 export interface ObservedNodeTiming {
   nodeId: string;
   label: string;
-  samples: number;
+  requestCount: number;
   measured: { p50Ms: number; p99Ms: number };
   assumed: { p50Ms: number; p99Ms: number };
   /**
@@ -99,7 +99,7 @@ export interface ImportResult {
    * because a rate from 30 seconds of spans is a different claim from a rate
    * from a day.
    */
-  measuredRate?: { rps: number; requests: number; seconds: number; entryLabel: string };
+  measuredRate?: { rps: number; requestCount: number; seconds: number; entryLabel: string };
   /** Named once each, however many times the source mentioned them. */
   skipped: Skipped[];
   /**

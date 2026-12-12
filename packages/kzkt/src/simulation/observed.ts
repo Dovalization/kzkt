@@ -31,7 +31,7 @@ export type ObservedComparison =
   /** Nobody observed a rate, or the observed figure is zero. */
   | { kind: "noRate" }
   /** The observed p50 rests on too few requests for an interval, so no difference holds. */
-  | { kind: "tooFewRequests"; requests: number }
+  | { kind: "tooFewRequests"; requestCount: number }
   /** The board's p50 is inside the 90% interval of the observed median. */
   | { kind: "insideInterval" };
 
@@ -75,7 +75,7 @@ export const compareObserved = (
       observed.requestCount !== undefined &&
       observed.requestCount < FEWEST_REQUESTS_FOR_INTERVAL
     ) {
-      return { kind: "tooFewRequests", requests: observed.requestCount };
+      return { kind: "tooFewRequests", requestCount: observed.requestCount };
     }
     const { latencyP50LowMs: p50LowMs, latencyP50HighMs: p50HighMs } = observed;
     const isInsideInterval =

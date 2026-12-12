@@ -247,7 +247,7 @@ export const quantile = <Sample>(
 export interface ObservedServiceTime {
   serviceName: string;
   /** How many requests the pair was taken from, one sample each. One is not a distribution. */
-  samples: number;
+  requestCount: number;
   p50Ms: number;
   p99Ms: number;
   /** The name of the span that is the p99. A stream that the import did not prove shows here. */
@@ -268,7 +268,7 @@ export const buildObservedServiceTimes = (spans: readonly OtelSpan[]): ObservedS
 
       return {
         serviceName,
-        samples: sorted.length,
+        requestCount: sorted.length,
         p50Ms: toTraceFigure(quantile(sorted, 0.5)?.ms ?? 0),
         p99Ms: toTraceFigure(tail?.ms ?? 0),
         p99Operation: tail?.operation ?? "",
