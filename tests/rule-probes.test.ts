@@ -353,10 +353,10 @@ const R_PROBES: RuleProbe[] = [
   },
   {
     ruleId: "sync.without-timeout-into-saturated",
-    // The store is held just below its rate: the app's threads are all held on
-    // the call, so the app refuses first and the store reads "shedding".
-    fires: saturatingPair({}, 9000),
-    nearMiss: saturatingPair({ timeoutMs: 100 }, 9000),
+    // The store is past its rate. Below it, the app's threads fill first: see
+    // "a caller whose threads all wait on a store below its rate".
+    fires: saturatingPair({}, 20_000),
+    nearMiss: saturatingPair({ timeoutMs: 100 }, 20_000),
     nearMissLabel: "a timeout",
   },
   {
@@ -450,6 +450,15 @@ describe("probe G: where a developer expects a warning", () => {
     };
 
     expect(firedRuleIds(queueWithNoConsumer)).toContain("queue.no-consumer");
+  });
+
+  it("a caller whose threads all wait on a store below its rate", () => {
+    // The app refuses first and the store reads "shedding". The caller is the node to
+    // repair, so the finding names it, and the call into a store with room is not one.
+    const heldPool = saturatingPair({}, 9000);
+
+    expect(firedRuleIds(heldPool)).toContain("service.blocked-not-busy");
+    expect(firedRuleIds(heldPool)).not.toContain("sync.without-timeout-into-saturated");
   });
 
   it("A20: an autoscaler at its ceiling that still saturates", () => {

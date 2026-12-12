@@ -197,9 +197,9 @@ moves, and a design file does not change.
   caller waits on", not "Held connection on the latency budget". `spof.single-instance-store` is
   "One replica holding state", not "One instance holding state". The titles reach
   `--format sarif`. No rule id changed, so a `kzkt.config.yaml` needs no change.
-- **`sync.without-timeout-into-saturated` also fires where the call holds each thread of its
-  caller.** The target is then just below its rate, and the caller refuses before the target
-  does. The message says "at or past capacity", not "past capacity".
+- **`kzkt explain service.blocked-not-busy` gives two more repairs.** Make the call asynchronous,
+  or move the data nearer to the node. The finding names the caller whose threads all wait on a
+  call, and these repairs stop the wait.
 
 ### The text for people
 
@@ -267,7 +267,7 @@ red with no change to the design.
 - `scale.autoscaler-at-max-replicas`
 - `traffic.shares-over-100`
 
-No rule is new in 0.3.0. One rule fires on more, and "Rules" names it.
+No rule is new in 0.3.0, and no rule fires on more.
 
 ### The solve
 

@@ -19,6 +19,9 @@ explain: >-
   replica hold more requests at the same time. When that node is at its
   capacity, give it room first, because more threads only wait behind it.
 
+  Or stop holding a thread on the call: make the call asynchronous, or move
+  the data nearer to this node.
+
 # `toStatus` marks a node `queueing` on `inFlightRatio >= 1` and nothing else,
 # so the status alone IS the case of a full thread pool. The bound keeps the
 # MESSAGE true: "not busy" is false about a node at 89% of its capacity.

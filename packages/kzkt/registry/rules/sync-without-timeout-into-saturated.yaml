@@ -4,12 +4,12 @@ severity: error
 title: Waiting forever on a saturated node
 
 message: >-
-  This synchronous call has no timeout, and its target is at or past capacity.
-  The caller waits as long as the target takes.
+  This synchronous call has no timeout, and its target is past capacity. The
+  caller waits as long as the target takes.
 
 explain: >-
-  This synchronous call has no timeout, and the node it calls is at or past
-  capacity. The caller waits as long as that node takes.
+  This synchronous call has no timeout, and the node it calls is past capacity.
+  The caller waits as long as that node takes.
 
   The saturation spreads: the caller's workers fill up holding requests open,
   and its own callers queue behind it. This is how one overloaded node takes
@@ -20,25 +20,15 @@ explain: >-
   Retries make it worse, and "Retries with no timeout" and "Retry storm" name
   those cases. This finding fires with no retry at all.
 
-# The second arm is a node held just below its rate: the caller's threads are
-# all held on this call, so the caller refuses before the node does.
 match:
-  kind: any
-  of:
-    - kind: edge
-      where:
-        edge:
-          mode: sync
-          hasTimeout: false
-          to:
-            node:
-              status: saturated
-    - kind: edge
-      where:
-        edge:
-          mode: sync
-          hasTimeout: false
-          holdsCallerPool: true
+  kind: edge
+  where:
+    edge:
+      mode: sync
+      hasTimeout: false
+      to:
+        node:
+          status: saturated
 
 # The dependency's own status is a last-pass number at an unsettled
 # solve, the same reasoning `retry.storm` applies to its own solved-state
