@@ -310,7 +310,7 @@ export const buildOffsetsAlong = (span: { min: number; max: number }, count: num
  * horizontal sides, bottom to top on the vertical ones — so a slot is a
  * fraction rather than an index and a side never runs out.
  */
-export const getPointOnSide = (position: Point, side: EdgeSide, along: number): Point => {
+export const getPointOnSide = (position: Point, side: EdgeSide, alongShare: number): Point => {
   /*
    * The CARD, not the wider box the hit test uses.
    *
@@ -333,13 +333,13 @@ export const getPointOnSide = (position: Point, side: EdgeSide, along: number): 
 
   switch (side) {
     case "top":
-      return { x: box.minX + (box.maxX - box.minX) * along, y: box.maxY };
+      return { x: box.minX + (box.maxX - box.minX) * alongShare, y: box.maxY };
     case "bottom":
-      return { x: box.minX + (box.maxX - box.minX) * along, y: box.minY };
+      return { x: box.minX + (box.maxX - box.minX) * alongShare, y: box.minY };
     case "left":
-      return { x: box.minX, y: box.minY + (box.maxY - box.minY) * along };
+      return { x: box.minX, y: box.minY + (box.maxY - box.minY) * alongShare };
     case "right":
-      return { x: box.maxX, y: box.minY + (box.maxY - box.minY) * along };
+      return { x: box.maxX, y: box.minY + (box.maxY - box.minY) * alongShare };
   }
 };
 

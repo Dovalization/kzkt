@@ -396,14 +396,14 @@ export const getFlowThrough = (
 
       const span = { x: to.x - from.x, y: to.y - from.y };
       const length = span.x * span.x + span.y * span.y;
-      const along =
+      const alongShare =
         length === 0
           ? 0
           : Math.max(
               0,
               Math.min(1, ((at.x - from.x) * span.x + (at.y - from.y) * span.y) / length),
             );
-      const closest = { x: from.x + span.x * along, y: from.y + span.y * along };
+      const closest = { x: from.x + span.x * alongShare, y: from.y + span.y * alongShare };
       const away = Math.hypot(closest.x - at.x, closest.y - at.y);
 
       return best && best.away <= away ? best : { away, from, to };
