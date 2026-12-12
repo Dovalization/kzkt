@@ -295,9 +295,6 @@
     "src/board/interaction/click-target.ts": {
       "shiftKey": 2
     },
-    "src/board/interaction/place-node.ts": {
-      "sourceAt": 1
-    },
     "src/board/interaction/segment-drag.ts": {
       "via": 1
     },

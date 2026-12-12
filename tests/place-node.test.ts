@@ -44,7 +44,7 @@ const place = (
     at,
     from,
     source: from ? componentNamed(sourceId) : undefined,
-    sourceAt: from ? SOURCE_AT : undefined,
+    sourcePoint: from ? SOURCE_AT : undefined,
   });
 
 describe("placing a carried component", () => {

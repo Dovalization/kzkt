@@ -33,7 +33,7 @@ export interface Placement {
   /** The component the edge was pulled from, which decides `mode` when it is a buffer. */
   source: ComponentDefinition | undefined;
   /** Where the source node sits, which is what the pulled side is measured against. */
-  sourceAt: Point | undefined;
+  sourcePoint: Point | undefined;
 }
 
 /**
@@ -76,10 +76,11 @@ export function planPlaceNode({
   at,
   from,
   source,
-  sourceAt,
+  sourcePoint: sourcePoint,
 }: Placement): Command[] {
   const inbound = component.ports.in?.[0]?.key;
-  const isFixed = from && sourceAt && !from.repoints && agreesWithPull(from.side, sourceAt, at);
+  const isFixed =
+    from && sourcePoint && !from.repoints && agreesWithPull(from.side, sourcePoint, at);
 
   const added: Command = {
     op: "addNode",

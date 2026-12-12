@@ -603,7 +603,7 @@ export function Board() {
                   at,
                   from,
                   source,
-                  sourceAt: from ? positions.get(from.node) : undefined,
+                  sourcePoint: from ? positions.get(from.node) : undefined,
                 }),
         },
         label,
