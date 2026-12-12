@@ -1,8 +1,5 @@
 import "client-only";
 
-import { SDC_RENAMES } from "kzkt/design/format/sdc-renames";
-
-import type { SdcRenameRow, ValueRenameRow } from "kzkt/design/format/sdc-renames";
 import type { Archetype } from "kzkt/registry/component";
 
 /**
@@ -28,13 +25,28 @@ import type { Archetype } from "kzkt/registry/component";
  * it across accounts on one machine is the behaviour somebody would expect.
  */
 
-const isComponentIdRow = (row: SdcRenameRow): row is ValueRenameRow =>
-  "values" in row && row.key === "componentId";
-
-/** The ids of the format's earlier names, so a component starred under one keeps its star. */
-const RENAMED_COMPONENT_IDS: ReadonlyMap<string, string> = new Map(
-  Object.entries(SDC_RENAMES.find(isComponentIdRow)?.values ?? {}),
-);
+/** The ids the 19 components had before they took the names of their files, so a component starred under one keeps its star. */
+const RENAMED_COMPONENT_IDS: ReadonlyMap<string, string> = new Map([
+  ["net.api_gateway", "api-gateway"],
+  ["compute.app_server", "app-server"],
+  ["cache.redis", "cache"],
+  ["cache.cdn", "cdn"],
+  ["traffic.client", "client"],
+  ["storage.archive", "cold-storage"],
+  ["stream.log", "event-stream"],
+  ["storage.keyvalue", "keyvalue-store"],
+  ["net.load_balancer", "load-balancer"],
+  ["storage.nosql", "nosql-store"],
+  ["storage.object", "object-store"],
+  ["stream.topic", "pubsub-topic"],
+  ["queue.broker", "queue"],
+  ["compute.realtime", "realtime-server"],
+  ["storage.search", "search-index"],
+  ["net.sidecar", "sidecar"],
+  ["storage.sql", "sql-store"],
+  ["storage.vector", "vector-store"],
+  ["compute.worker", "worker"],
+]);
 
 const toCurrentComponentId = (componentId: string): string =>
   RENAMED_COMPONENT_IDS.get(componentId) ?? componentId;
