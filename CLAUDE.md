@@ -132,6 +132,7 @@ sharper when the disclaimer went, not weaker.
 | `packages/kzkt/registry/`                                      | Real files that parse. Keep them valid — they're the test corpus.                                                                         |
 | `code-style.md`                                                | TypeScript, React and Next conventions. Binding, not aspirational.                                                                        |
 | `docs/reference/pixi-notes.md`                                 | Pixi v8 traps found here. Not an API reference — use `context7`.                                                                          |
+| `docs/reference/DOCS.md`                                       | **Canonical for how to write and keep a doc.** The header of each kind, superseded text, numbers, names, and the language.                |
 
 **`docs/adr/` records decisions and the reasoning behind them**, including what was
 considered and rejected. If something looks arbitrary, the rationale is in there — check
