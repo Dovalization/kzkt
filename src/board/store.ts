@@ -84,7 +84,7 @@ export type Gesture =
    * _(2026-09-08)_. A per-frame delta snapped each card to its own nearest cell
    * independently, so two cards at different phases converged — half a card
    * width at the coarsest step, from a gesture that said "move these together".
-   * `origins` is what makes the selection rigid, and `grabbedWorld` is what the
+   * `origins` is what makes the selection rigid, and `grabbedPoint` is what the
    * travel is measured against. `carry-nodes.ts` has the formula and its price.
    *
    * **Nothing is written until it lands** _(2026-09-08)_, which is the rule the
@@ -102,7 +102,7 @@ export type Gesture =
       /** The card under the pointer at the grab; its travel is the one the rest follow. */
       grabbed: string;
       /** The ground under the cursor at the grab, which every frame measures from. */
-      grabbedWorld: Point;
+      grabbedPoint: Point;
       /**
        * How far the ground under the cursor has travelled since the grab.
        *

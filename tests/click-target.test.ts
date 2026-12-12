@@ -45,7 +45,7 @@ describe("buildClickOutcome — node target", () => {
       nodeIds: ["left"],
       origins: new Map([["left", { x: 0, y: 0 }]]),
       grabbed: "left",
-      grabbedWorld: WORLD,
+      grabbedPoint: WORLD,
       travel: { x: 0, y: 0 },
     });
   });

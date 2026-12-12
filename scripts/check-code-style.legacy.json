@@ -316,7 +316,6 @@
     },
     "src/board/store.ts": {
       "costRate": 1,
-      "grabbedWorld": 1,
       "isHorizontal": 1,
       "lastScreen": 1,
       "setCostRate": 1

@@ -47,7 +47,7 @@ export const createNodeCarrying = ({
     const world = buildCurrentProjector().unproject(point);
     if (!world) return;
 
-    const travel = { x: world.x - gesture.grabbedWorld.x, y: world.y - gesture.grabbedWorld.y };
+    const travel = { x: world.x - gesture.grabbedPoint.x, y: world.y - gesture.grabbedPoint.y };
     if (travel.x === gesture.travel.x && travel.y === gesture.travel.y) return;
 
     interaction.getState().setGesture({ ...gesture, travel });

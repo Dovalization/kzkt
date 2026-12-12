@@ -59,7 +59,7 @@ const held = (travel: { x: number; y: number }): MoveGesture => ({
   nodeIds: ["api"],
   origins: new Map([["api", { x: 0, y: 0 }]]),
   grabbed: "api",
-  grabbedWorld: { x: 0, y: 0 },
+  grabbedPoint: { x: 0, y: 0 },
   travel,
 });
 

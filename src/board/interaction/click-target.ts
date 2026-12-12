@@ -126,7 +126,7 @@ const buildGroupOutcome = (
             kind: "move",
             nodeIds: members,
             ...carried,
-            grabbedWorld: world,
+            grabbedPoint: world,
             travel: { x: 0, y: 0 },
           }
         : undefined,
@@ -147,7 +147,7 @@ const buildNodeOutcome = (
   const carried = world ? toCarry(design, nodeIds, world) : undefined;
   const gesture: Gesture | undefined =
     world && carried
-      ? { kind: "move", nodeIds, ...carried, grabbedWorld: world, travel: { x: 0, y: 0 } }
+      ? { kind: "move", nodeIds, ...carried, grabbedPoint: world, travel: { x: 0, y: 0 } }
       : undefined;
 
   return { selection, gesture };
