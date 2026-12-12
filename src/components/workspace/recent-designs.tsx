@@ -7,6 +7,7 @@ import { List, ListRow, RowSecondary, RowTitle } from "@/components/ui/list-row"
 import { PageSection } from "@/components/ui/page-shell";
 import { DesignListSkeleton } from "@/components/ui/skeletons";
 import { useDesignHref } from "@/components/workspace/design-href";
+import { SHARED_STORE } from "@/workspace/local-store";
 import { readRecentDesigns } from "@/workspace/storage/recent";
 import { readRepositories } from "@/workspace/storage/workspace";
 
@@ -116,16 +117,18 @@ export function RecentDesigns({ store, count = 5 }: RecentDesignsProps) {
  */
 function RecentRow({ opened, store }: RecentRowProps) {
   const href = useDesignHref(opened.repository, opened.design, store);
+  const isShared = store.workspaceId === SHARED_STORE.workspaceId;
+  const keptIn =
+    opened.repository.origin?.projectPath ?? (isShared ? "Shared in this browser" : "This browser");
 
   return (
     <ListRow
       href={href}
       icon={<DesignIcon aria-hidden className="size-4" />}
       title={<RowTitle>{opened.design}</RowTitle>}
-      // Where it lives, because a design's name is not unique across
-      // repositories and a row that did not say would be ambiguous the first
-      // time two of them shared one.
-      secondary={<RowSecondary>{opened.repository.repository.name}</RowSecondary>}
+      // Where it is kept, because two places can hold a design of one name. The repository's own
+      // name is the design's for a design in this browser, so it said the title twice.
+      secondary={<RowSecondary>{keptIn}</RowSecondary>}
     />
   );
 }
