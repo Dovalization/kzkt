@@ -26,6 +26,7 @@ import type { Design, EdgeRoute } from "kzkt/design/design";
 /** Which edge of the selection to line up on, or which centreline. */
 export type Alignment = "left" | "centreX" | "right" | "top" | "middleY" | "bottom";
 
+/** The axis that the cards move along. */
 export type Axis = "horizontal" | "vertical";
 
 /**
@@ -35,11 +36,6 @@ export type Axis = "horizontal" | "vertical";
  * every card here is, so it would have gone unnoticed until the first time one
  * was not.
  */
-const getCardSizeAlong = (alignment: Alignment): number =>
-  alignment === "right" || alignment === "left" || alignment === "centreX"
-    ? CARD_SIZE.width
-    : CARD_SIZE.height;
-
 const AXIS_OF_ALIGNMENT: Record<Alignment, Axis> = {
   left: "horizontal",
   centreX: "horizontal",
@@ -48,6 +44,9 @@ const AXIS_OF_ALIGNMENT: Record<Alignment, Axis> = {
   middleY: "vertical",
   bottom: "vertical",
 };
+
+const getCardSizeAlong = (alignment: Alignment): number =>
+  AXIS_OF_ALIGNMENT[alignment] === "horizontal" ? CARD_SIZE.width : CARD_SIZE.height;
 
 export function alignNodes(
   positions: ReadonlyMap<string, Point>,
@@ -207,7 +206,7 @@ export function buildFlowArrangement(
     ...design,
     nodes: design.nodes.filter((node) => within.has(node.id)),
     edges: design.edges.filter(
-      (alignment) => within.has(alignment.from.nodeId) && within.has(alignment.to.nodeId),
+      (edge) => within.has(edge.from.nodeId) && within.has(edge.to.nodeId),
     ),
   };
 
@@ -227,21 +226,21 @@ export function buildFlowArrangement(
         { x: hint.x + delta.x + shift.x, y: hint.y + delta.y + shift.y },
       ]),
     );
-  const clear = findNearestClearShift(positions, landedAt, step);
-  if (!clear) return { moved: new Map(), routes: new Map(), refused: true };
+  const clearShift = findNearestClearShift(positions, landedAt, step);
+  if (!clearShift) return { moved: new Map(), routes: new Map(), refused: true };
 
-  const shiftPoint = (point: Point): Point => ({
-    x: point.x + delta.x + clear.x,
-    y: point.y + delta.y + clear.y,
+  const toLandedPoint = (point: Point): Point => ({
+    x: point.x + delta.x + clearShift.x,
+    y: point.y + delta.y + clearShift.y,
   });
 
   return {
     refused: false,
-    moved: new Map(Object.entries(laid.layout).map(([id, hint]) => [id, shiftPoint(hint)])),
+    moved: new Map(Object.entries(laid.layout).map(([id, hint]) => [id, toLandedPoint(hint)])),
     routes: new Map(
       Object.entries(laid.routes).map(([id, route]) => [
         id,
-        { ...route, ...(route.waypoints ? { waypoints: route.waypoints.map(shiftPoint) } : {}) },
+        { ...route, ...(route.waypoints ? { waypoints: route.waypoints.map(toLandedPoint) } : {}) },
       ]),
     ),
   };
