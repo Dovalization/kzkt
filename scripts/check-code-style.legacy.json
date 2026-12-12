@@ -37,18 +37,11 @@
       "latencyMs": 2,
       "round": 8
     },
-    "src/board/auto-layout.ts": {
-      "via": 1
-    },
     "src/board/edge-attachments.ts": {
       "isHorizontal": 3
     },
     "src/board/edge-bends.ts": {
-      "isHorizontal": 2,
-      "via": 2
-    },
-    "src/board/interaction/segment-drag.ts": {
-      "via": 1
+      "isHorizontal": 2
     },
     "src/board/picking.ts": {
       "isHorizontal": 1

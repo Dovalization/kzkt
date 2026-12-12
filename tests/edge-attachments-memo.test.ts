@@ -11,7 +11,7 @@ import type { Design } from "kzkt/design/design";
  * It exists because `pickAt` runs on `pointermove` with no throttle and was
  * recomputing every anchor in the design each time — 29.8ms per move on 201
  * nodes, which is nearly two frames to answer what the pointer is over. The
- * routing cannot be skipped (a hit test needs the same `via` the renderer
+ * routing cannot be skipped (a hit test needs the same `waypoints` the renderer
  * strokes), so what changed is how often it runs.
  *
  * Keyed on the design OBJECT, which is sound for one reason worth stating: every

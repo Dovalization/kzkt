@@ -637,9 +637,9 @@ describe("declared waypoints", () => {
    */
   const positions: Record<string, Point> = { a: { x: 0, y: 0 }, b: { x: 900, y: 0 } };
 
-  const withVia = (via?: Point[]): Design => ({
+  const withWaypoints = (waypoints?: Point[]): Design => ({
     ...design(positions),
-    ...(via ? { routes: { "a-b": { waypoints: via } } } : {}),
+    ...(waypoints ? { routes: { "a-b": { waypoints } } } : {}),
   });
 
   const pathOf = (document: Design): Point[] => {
@@ -654,7 +654,7 @@ describe("declared waypoints", () => {
 
   it("takes the drawn line through a declared point", () => {
     const detour = { x: 450, y: -400 };
-    const path = pathOf(withVia([detour]));
+    const path = pathOf(withWaypoints([detour]));
 
     expect(path).toContainEqual(detour);
   });
@@ -663,7 +663,7 @@ describe("declared waypoints", () => {
     // Every segment on one axis, which is what the staircase construction is
     // for: a waypoint off both stubs' lines needs a turn before it, not a
     // diagonal.
-    const path = pathOf(withVia([{ x: 450, y: -400 }]));
+    const path = pathOf(withWaypoints([{ x: 450, y: -400 }]));
 
     path.forEach((point, index) => {
       const previous = path[index - 1];
@@ -680,7 +680,7 @@ describe("declared waypoints", () => {
      * lane exit was placed for. Walking to the waypoint and back to the stub
      * draws a reversal: right, then left, then in.
      */
-    const past = pathOf(withVia([{ x: 900, y: 0 }]));
+    const past = pathOf(withWaypoints([{ x: 900, y: 0 }]));
     const reversals = past.filter((point, index) => {
       const a = past[index - 2];
       const b = past[index - 1];
@@ -691,7 +691,7 @@ describe("declared waypoints", () => {
   });
 
   it("leaves an edge with none to the router", () => {
-    expect(pathOf(withVia())).toEqual(pathOf(withVia([])));
+    expect(pathOf(withWaypoints())).toEqual(pathOf(withWaypoints([])));
   });
 });
 

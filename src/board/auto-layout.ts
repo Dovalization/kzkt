@@ -544,13 +544,13 @@ export const buildLayeredLayout = (
       const last = points[points.length - 1];
       if (!first || !last) return [];
 
-      const via = [
+      const waypoints = [
         { x: first.x - columnPitch / 2, y: first.y },
         ...points,
         { x: last.x + columnPitch / 2, y: last.y },
       ];
 
-      return [[edge.id, { waypoints: via }] as const];
+      return [[edge.id, { waypoints }] as const];
     }),
   );
 

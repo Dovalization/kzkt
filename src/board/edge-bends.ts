@@ -9,7 +9,7 @@ import type { Point, Projector } from "@/board/projection";
  *
  * **A segment moves along its own normal, and that is the whole interaction.**
  * The obvious alternative — a handle on each bend, dragged anywhere — was built
- * first and is wrong for an orthogonal route: `EdgeRoute.via` is a list of
+ * first and is wrong for an orthogonal route: `EdgeRoute.waypoints` is a list of
  * points the line must PASS THROUGH, so a point dragged off the segment it came
  * from makes the path detour to it and come straight back, drawing a spike.
  * That is not a mistake in the drag, it is what "go through here" means, and no
@@ -34,10 +34,10 @@ export const SEGMENT_HANDLE_RADIUS_PX = 4.5;
  */
 const HANDLE_CLEARANCE_PX = SEGMENT_HANDLE_RADIUS_PX * 8;
 
-/** What one corner of a slid segment becomes, in the edge's declared `via`. */
+/** What one corner of a slid segment becomes, in the edge's declared `waypoints`. */
 export interface BendEnd {
   at: Point;
-  /** The entry of `via` this corner writes. */
+  /** The entry of `waypoints` this corner writes. */
   index: number;
   /** Whether it replaces the entry there, or is inserted before it. */
   replaces: boolean;
@@ -94,7 +94,7 @@ export const getSegmentHandles = (
    * holds exactly until a turn lands on a point already there and `dedupe` drops
    * it, which is the case its own docstring calls free ("a waypoint already on
    * the path costs nothing") and which would silently shift every handle after
-   * it onto the wrong entry of `via`.
+   * it onto the wrong entry of `waypoints`.
    *
    * Read off the shape rather than searched for by coordinate: two waypoints on
    * one line are indistinguishable by value, so a search would pick whichever
@@ -115,7 +115,7 @@ export const getSegmentHandles = (
 
   /*
    * A corner that is not a declared waypoint is INSERTED before the first
-   * survivor further along the path, which is what keeps `via` in the order the
+   * survivor further along the path, which is what keeps `waypoints` in the order the
    * line walks it. A corner past every survivor appends.
    */
   const buildBendEndAt = (index: number, point: Point): BendEnd => {
@@ -142,7 +142,7 @@ export const getSegmentHandles = (
    * **Neither stub is a segment.** A stub's near corner IS the anchor, so
    * sliding one writes a waypoint at the card's own edge, the trim removes it,
    * and the line goes out to the new coordinate and comes straight back. That
-   * is not a tuning question: `via` cannot express a moved anchor, so a stub has
+   * is not a tuning question: `waypoints` cannot express a moved anchor, so a stub has
    * nothing to write. It reached the board because the fallback below takes the
    * longest segment and a straight edge's segments are all one stub long.
    *
@@ -150,9 +150,9 @@ export const getSegmentHandles = (
    * it. `getClearBends` returns a degenerate Z for a straight line — two turns at
    * the same point — which cut a 48-unit run into 24, 0 and 24 and sent the tie
    * for longest to whichever came first. The turns inside a run are the router's
-   * and are recomputed on the next resolve; only the two ends reach `via`.
+   * and are recomputed on the next resolve; only the two ends reach `waypoints`.
    *
-   * A DECLARED waypoint stops a run, because it does reach `via`. Sliding across
+   * A DECLARED waypoint stops a run, because it does reach `waypoints`. Sliding across
    * one would move the ends and leave it behind, drawing a spike out to a point
    * the drag never touched.
    */
@@ -219,7 +219,7 @@ export const getSegmentHandles = (
 };
 
 /**
- * The edge's declared `via` with one segment slid onto a new line.
+ * The edge's declared `waypoints` with one segment slid onto a new line.
  *
  * **The far corner is written first**, so the near one's index is still valid
  * when it lands: every write here is at or before the one after it in path
@@ -257,21 +257,24 @@ export const withMovedSegment = (
   declared: readonly Point[],
   handle: SegmentHandle,
   coordinate: number,
-): { via: Point[]; waypointIndices: [number, number] } => {
+): { waypoints: Point[]; waypointIndices: [number, number] } => {
   const [first, second] = handle.ends;
-  const via = [...declared];
+  const waypoints = [...declared];
 
   const place = (end: BendEnd): number => {
     const at = withAcross(end.at, handle.isHorizontal, coordinate);
-    if (end.replaces) via[end.index] = at;
-    else via.splice(end.index, 0, at);
+    if (end.replaces) waypoints[end.index] = at;
+    else waypoints.splice(end.index, 0, at);
     return end.index;
   };
 
   const secondIndex = place(second);
   const firstIndex = place(first);
 
-  return { via, waypointIndices: [firstIndex, first.replaces ? secondIndex : secondIndex + 1] };
+  return {
+    waypoints,
+    waypointIndices: [firstIndex, first.replaces ? secondIndex : secondIndex + 1],
+  };
 };
 
 /**

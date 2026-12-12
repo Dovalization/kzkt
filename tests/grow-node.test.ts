@@ -231,9 +231,11 @@ describe("a fixed edge is an occupant", () => {
     // a test of the declared points alone refuses nothing here — and refuses
     // nothing anywhere in the corpus, because a waypoint sits in the gap
     // between two rows by construction.
-    const via = fixed.routes?.["a-b"]?.waypoints ?? [];
+    const waypoints = fixed.routes?.["a-b"]?.waypoints ?? [];
     const landed = { x: 0, y: -240 };
-    expect(via.some((point) => Math.abs(point.y - landed.y) < CARD_SIZE.height / 2)).toBe(false);
+    expect(waypoints.some((point) => Math.abs(point.y - landed.y) < CARD_SIZE.height / 2)).toBe(
+      false,
+    );
   });
 
   it("lets the same direction through once the fixed side is gone", () => {

@@ -881,7 +881,7 @@ const findNearestEdge = (
       const line = toLine(attachments.get(edge.id));
       if (!line) return nearest;
 
-      // The ATTACHMENT, not two sides rebuilt from it: `via` is part of the
+      // The ATTACHMENT, not two sides rebuilt from it: `waypoints` is part of the
       // shape, so a hit test given only the sides walks a path the router
       // already moved off the cards.
       const distance = getDistanceToEdge(...line, world, attachments.get(edge.id));

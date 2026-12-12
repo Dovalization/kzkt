@@ -82,7 +82,7 @@ export interface EdgeSides {
    * further off than the last nests the approaches instead, which is what
    * `libavoid` calls nudging.
    *
-   * On the attachment for the reason `via` is: the offset depends on which
+   * On the attachment for the reason `waypoints` is: the offset depends on which
    * OTHER edges chose that side, which `buildEdgePath` cannot know from two points —
    * and the renderer and the hit test have to agree about it to the world unit.
    */
@@ -510,7 +510,7 @@ export function resolveEdgeAttachments(
   /**
    * The turns that walk a path through a set of declared waypoints.
    *
-   * `EdgeRoute.via` has been in the schema since Phase 45, is written by the
+   * `EdgeRoute.waypoints` has been in the schema since Phase 45, is written by the
    * file format, and until now was read by nothing — the field existed and the
    * board drew as though it did not. It is what `buildLayeredLayout` writes for an
    * edge it had to subdivide, and it is the one thing that can put a line
@@ -942,7 +942,7 @@ const getClearBends = (
  * remembered against the design that produced them.
  *
  * **This is the pointer path, and it was recomputing everything on every move.**
- * `pickAt` runs on `pointermove` with no throttle, and it genuinely needs `via`:
+ * `pickAt` runs on `pointermove` with no throttle, and it genuinely needs `waypoints`:
  * a hit test given only the two sides walks a path the router already moved off
  * the cards. So the routing cannot be skipped — but a design does not change
  * while a mouse crosses it, and the store replaces the object on every edit, so

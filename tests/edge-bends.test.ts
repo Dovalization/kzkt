@@ -27,7 +27,7 @@ const REGISTRY = buildComponentRegistry();
 const SCREEN = { width: 1200, height: 800 };
 const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
 
-const design = (via?: Point[]): Design => ({
+const design = (waypoints?: Point[]): Design => ({
   title: "Bends",
   nodes: [
     { id: "api", componentId: "app-server", replicas: 1 },
@@ -35,7 +35,7 @@ const design = (via?: Point[]): Design => ({
   ],
   edges: [{ id: "api-db", from: { nodeId: "api" }, to: { nodeId: "db" }, mode: "sync", fanout: 1 }],
   layout: { api: { x: 0, y: 0 }, db: { x: 720, y: 240 } },
-  ...(via ? { routes: { "api-db": { waypoints: via } } } : {}),
+  ...(waypoints ? { routes: { "api-db": { waypoints } } } : {}),
 });
 
 const attachmentIn = (document: Design) => {
@@ -151,8 +151,8 @@ describe("the segments an edge offers", () => {
     const handle = handlesIn(straight)[0];
     if (!handle) throw new Error("a straight edge offered nothing to slide");
 
-    const { via } = withMovedSegment([], handle, 96);
-    const slid = pathOf({ ...straight, routes: { "api-db": { waypoints: via } } });
+    const { waypoints } = withMovedSegment([], handle, 96);
+    const slid = pathOf({ ...straight, routes: { "api-db": { waypoints } } });
 
     expect(slid.some(({ y }) => y === 96)).toBe(true);
     expect(doublesBack(slid)).toBe(false);
@@ -177,7 +177,7 @@ describe("the segments an edge offers", () => {
   });
 });
 
-describe("which entry of `via` a corner names", () => {
+describe("which entry of `waypoints` a corner names", () => {
   /*
    * The subtlest thing in the module and the one nothing else can see. A
    * corner that sits ON a declared waypoint has to name THAT waypoint's entry,
@@ -235,26 +235,26 @@ describe("sliding a segment", () => {
   };
 
   it("writes both of the segment's corners onto the new line", () => {
-    const { handle, via, waypointIndices } = slide(design(), 300);
+    const { handle, waypoints, waypointIndices } = slide(design(), 300);
     const [first, second] = waypointIndices;
 
-    expect(via[first]).toBeDefined();
-    expect(via[second]).toBeDefined();
-    expect(handle.isHorizontal ? via[first]?.y : via[first]?.x).toBe(300);
-    expect(handle.isHorizontal ? via[second]?.y : via[second]?.x).toBe(300);
+    expect(waypoints[first]).toBeDefined();
+    expect(waypoints[second]).toBeDefined();
+    expect(handle.isHorizontal ? waypoints[first]?.y : waypoints[first]?.x).toBe(300);
+    expect(handle.isHorizontal ? waypoints[second]?.y : waypoints[second]?.x).toBe(300);
   });
 
   it("keeps the corner the segment does not move", () => {
     // The whole difference from a free waypoint: only the coordinate ACROSS the
     // segment changes, so the path arrives and leaves where it always did and no
     // spike is expressible.
-    const { handle, via, waypointIndices } = slide(design(), 300);
+    const { handle, waypoints, waypointIndices } = slide(design(), 300);
     const [first, second] = waypointIndices;
     const along = (point: Point | undefined) =>
       point === undefined ? undefined : handle.isHorizontal ? point.x : point.y;
 
-    expect(along(via[first])).toBe(along(handle.ends[0].at));
-    expect(along(via[second])).toBe(along(handle.ends[1].at));
+    expect(along(waypoints[first])).toBe(along(handle.ends[0].at));
+    expect(along(waypoints[second])).toBe(along(handle.ends[1].at));
   });
 
   it("puts the two corners in the order the line walks them", () => {
@@ -267,10 +267,10 @@ describe("sliding a segment", () => {
     // What the gesture's latch is for: the first frame may INSERT, and asking
     // the handles again would be asking about a route this drag already moved.
     const first = slide(design(), 300);
-    const document = design(first.via);
-    const second = withMovedSegment(first.via, first.handle, 360);
+    const document = design(first.waypoints);
+    const second = withMovedSegment(first.waypoints, first.handle, 360);
 
-    expect(second.via).toHaveLength(first.via.length + 2);
+    expect(second.waypoints).toHaveLength(first.waypoints.length + 2);
     // Which is exactly why the drag does NOT do this — it writes `ends` instead.
     expect(handlesIn(document).length).toBeGreaterThan(0);
   });
@@ -292,10 +292,10 @@ describe("sliding a segment", () => {
     const handle = handlesIn(document).find(({ ends }) => !ends[0].replaces && !ends[1].replaces);
     if (!handle) throw new Error("the fixture offered no segment between two generated corners");
 
-    const { via, waypointIndices } = withMovedSegment(untouched, handle, 300);
-    const kept = via.filter((_, index) => !waypointIndices.includes(index));
+    const { waypoints, waypointIndices } = withMovedSegment(untouched, handle, 300);
+    const kept = waypoints.filter((_, index) => !waypointIndices.includes(index));
 
-    expect(via).toHaveLength(untouched.length + 2);
+    expect(waypoints).toHaveLength(untouched.length + 2);
     expect(kept).toEqual(untouched);
   });
 });
@@ -334,7 +334,7 @@ describe("a route with no room", () => {
 
   it("offers nothing once the two stubs meet, rather than a stub that draws a spur", () => {
     // Two stubs of 24 into a 48-unit gap: they land on the same point, and the
-    // whole drawn line is the two stubs. `via` cannot move an anchor, so there is
+    // whole drawn line is the two stubs. `waypoints` cannot move an anchor, so there is
     // no coordinate a drag could write that does not double back.
     expect(handlesIn(apart(ORTHOGONAL_STUB * 2))).toHaveLength(0);
   });
@@ -350,7 +350,8 @@ describe("a route with no room", () => {
  * only the stored document said they were there.
  */
 describe("settling a route once the segment is put down", () => {
-  const settledIn = (via: Point[]) => findBendingWaypoints(attachmentIn(design(via)), via);
+  const settledIn = (waypoints: Point[]) =>
+    findBendingWaypoints(attachmentIn(design(waypoints)), waypoints);
 
   /**
    * The coordinate the stub leaves on, read rather than written down.
@@ -363,12 +364,12 @@ describe("settling a route once the segment is put down", () => {
    */
   const home = attachmentIn(design()).from.y;
 
-  /** Slide one of a document's segments, and hand back the `via` that produces. */
+  /** Slide one of a document's segments, and hand back the `waypoints` that produces. */
   const slid = (document: Design, segment: number, to: number): Point[] => {
     const handle = handlesIn(document)[segment];
     if (!handle) throw new Error("the fixture offered no such segment");
 
-    return withMovedSegment(document.routes?.["api-db"]?.waypoints ?? [], handle, to).via;
+    return withMovedSegment(document.routes?.["api-db"]?.waypoints ?? [], handle, to).waypoints;
   };
 
   it("drops the whole detour when a segment is pushed out and put back", () => {
@@ -400,7 +401,7 @@ describe("settling a route once the segment is put down", () => {
   });
 
   it("judges the first waypoint against the stub rather than keeping it for free", () => {
-    // Nothing precedes it in `via`, so the only thing that can say whether it
+    // Nothing precedes it in `waypoints`, so the only thing that can say whether it
     // turns anything is where the stub already left off.
     expect(settledIn([{ x: 120, y: home }])).toEqual([]);
   });

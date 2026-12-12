@@ -14,7 +14,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * Its own module because it is one self-contained gesture over three steps —
  * which segment was grabbed, what each frame writes, and what the release
  * tidies — and because `viewport-controls` is at its line budget. Nothing else
- * in that file touches `EdgeRoute.via`.
+ * in that file touches `EdgeRoute.waypoints`.
  *
  * A factory over the stores rather than free functions taking them, because all
  * three need the same four and the caller holds them once.
@@ -73,7 +73,7 @@ export const createSegmentDragging = ({
      */
     const written = draggedWaypointIndices
       ? {
-          via: declared.map((corner, index) =>
+          waypoints: declared.map((corner, index) =>
             draggedWaypointIndices.includes(index)
               ? gesture.isHorizontal
                 ? { x: corner.x, y: across }
@@ -89,13 +89,15 @@ export const createSegmentDragging = ({
     if (!written) return;
 
     const label = "moved edge";
-    design
-      .getState()
-      .dispatch(
-        { op: "setEdgeRoute", edgeId: gesture.edgeId, route: { ...route, waypoints: written.via } },
-        label,
-        { coalesceKey: gesture.coalesceKey },
-      );
+    design.getState().dispatch(
+      {
+        op: "setEdgeRoute",
+        edgeId: gesture.edgeId,
+        route: { ...route, waypoints: written.waypoints },
+      },
+      label,
+      { coalesceKey: gesture.coalesceKey },
+    );
 
     interaction.getState().setGesture({ ...gesture, waypointIndices: written.waypointIndices });
   };
@@ -119,12 +121,12 @@ export const createSegmentDragging = ({
     const attachment = buildEdgeAttachments(document, components).get(gesture.edgeId);
     if (!attachment) return;
 
-    const via = findBendingWaypoints(attachment, declared);
-    if (via.length === declared.length) return;
+    const waypoints = findBendingWaypoints(attachment, declared);
+    if (waypoints.length === declared.length) return;
 
     const settled: EdgeRoute = { ...route };
-    if (via.length === 0) delete settled.waypoints;
-    else settled.waypoints = via;
+    if (waypoints.length === 0) delete settled.waypoints;
+    else settled.waypoints = waypoints;
 
     design.getState().dispatch(planRoute(gesture.edgeId, settled), "moved edge", {
       coalesceKey: gesture.coalesceKey,
