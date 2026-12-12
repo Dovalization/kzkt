@@ -299,7 +299,6 @@
       "via": 1
     },
     "src/board/interaction/viewport-controls.ts": {
-      "arrangesGeometry": 1,
       "isHolding": 1
     },
     "src/board/interaction/wheel-camera.ts": {

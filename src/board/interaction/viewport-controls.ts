@@ -169,12 +169,12 @@ export function attachViewportControls({
 
     // No handle is offered where none is drawn — `renderEdges` gates on the
     // same thing, and a control the eye cannot see must never be a target.
-    const controls = arrangesGeometry();
+    const isInLayoutMode = isLayoutMode();
 
     return buildBoardShowing(
       {
         ...selection,
-        edges: controls ? placing : new Set<string>(),
+        edges: isInLayoutMode ? placing : new Set<string>(),
         isHolding,
         // The one node offering its ports, decided once rather than by each
         // node for itself — `findCandidateNodeAt`.
@@ -184,7 +184,7 @@ export function attachViewportControls({
         })(),
         // `board-view` draws them on this exact reading — a dot the eye cannot
         // see must never be a target, and in Edit there is nothing to see.
-        offersPorts: controls,
+        offersPorts: isInLayoutMode,
         ...(held === undefined ? {} : { heldEdgeId: held }),
       },
       getHoveredNodeId(hovered),
@@ -230,7 +230,7 @@ export function attachViewportControls({
    * is not arranging, and a replica count is a value rather than a position.
    * The visual language, UI §6.
    */
-  const arrangesGeometry = () => interaction.getState().mode === "layout";
+  const isLayoutMode = () => interaction.getState().mode === "layout";
 
   /**
    * Where the pointer is on the board, on the grid.
@@ -393,7 +393,7 @@ export function attachViewportControls({
      * the same rule a held component follows, and what lets a dismissal put
      * the edge back by doing nothing at all.
      */
-    if (hit.kind === "edgeEnd" && arrangesGeometry()) {
+    if (hit.kind === "edgeEnd" && isLayoutMode()) {
       const edge = design.getState().design.edges.find((each) => each.id === hit.edgeId);
       const pinnedEndNodeId = edge && (hit.end === "from" ? edge.to.node : edge.from.node);
       // The side the edge already leaves the OTHER end by, so the line being
@@ -418,7 +418,7 @@ export function attachViewportControls({
      * A bend, picked up. Unlike an end, this writes as it moves — see the
      * gesture's own note for why a route cannot be previewed any other way.
      */
-    if (hit.kind === "edgeSegment" && arrangesGeometry()) {
+    if (hit.kind === "edgeSegment" && isLayoutMode()) {
       interaction.getState().setGesture({
         kind: "edgeSegment",
         edgeId: hit.edgeId,
@@ -443,7 +443,7 @@ export function attachViewportControls({
     // A dot starts a connection. Every dot a card draws at rest is a place an edge
     // can be pulled from; which port the edge records leaving by is the component's
     // own vocabulary, and a card that declares none still offers its dots.
-    if (hit.kind === "port" && arrangesGeometry()) {
+    if (hit.kind === "port" && isLayoutMode()) {
       interaction.getState().setGesture({
         kind: "newEdge",
         fromNodeId: hit.nodeId,
@@ -486,7 +486,7 @@ export function attachViewportControls({
      * UI §6 — which also ends the standing annoyance of nudging a node
      * when you meant to click it.
      */
-    if (outcome.gesture && arrangesGeometry()) setGesture(outcome.gesture);
+    if (outcome.gesture && isLayoutMode()) setGesture(outcome.gesture);
   };
 
   /** A right-click addresses what it lands on; `context-target` decides what that is. */
@@ -594,7 +594,7 @@ export function attachViewportControls({
       // Straight onto the element rather than through the store: it is not board
       // state, nothing else reads it, and routing it through React would put a
       // re-render on every pointer move to set a style the DOM can set itself.
-      host.style.cursor = arrangesGeometry() ? getBoardCursorName(hit) : "default";
+      host.style.cursor = isLayoutMode() ? getBoardCursorName(hit) : "default";
 
       const next =
         point && hit
