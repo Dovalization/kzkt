@@ -1,7 +1,6 @@
 import { isDesignPath, toDesignName, toDesignPath } from "kzkt/design/format/discover";
 
 import {
-  originUrl,
   type Repository,
   type RepositoryId,
   type RepositoryOrigin,
@@ -90,7 +89,6 @@ export const readWorkspace = async (workspaceId: string): Promise<Workspace> => 
       return {
         id,
         name: origin === undefined ? id : origin.projectPath,
-        ...(origin === undefined ? {} : { remote: originUrl(origin) }),
       };
     }),
   );

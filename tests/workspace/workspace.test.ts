@@ -53,7 +53,6 @@ describe("the repositories this browser holds", () => {
     const [found] = repositoriesIn(await readWorkspace(workspace));
 
     expect(found?.name).toBe("acme/platform");
-    expect(found?.remote).toBe("https://github.com/acme/platform.git");
   });
 
   it("keeps a repository with no remote, and says it has none", async () => {
@@ -62,13 +61,13 @@ describe("the repositories this browser holds", () => {
     await writeFile(workspace, "scratch", DESIGN, TEXT);
     await commit(workspace, "scratch", "start", AUTHOR);
 
-    const [found] = repositoriesIn(await readWorkspace(workspace));
+    const [found] = await readRepositories(workspace);
 
     // Absent is a real state — `git init` with no remote is a repository with
     // zero destinations, and it is the case where clearing this browser's
     // storage loses the work outright.
-    expect(found?.id).toBe("scratch");
-    expect(found?.remote).toBeUndefined();
+    expect(found?.repository.id).toBe("scratch");
+    expect(found?.origin).toBeUndefined();
   });
 
   it("ignores a directory that is not a repository", async () => {

@@ -79,7 +79,6 @@ describe("a design with no remote", () => {
 
     // Absent is a real state, and the surface that shows it says so loudly:
     // clearing this browser's storage takes the work with it.
-    expect(found?.repository.remote).toBeUndefined();
     expect(found?.origin).toBeUndefined();
     expect(found?.designs).toEqual(["scratch"]);
     expect(found?.branch).toBe("main");

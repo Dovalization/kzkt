@@ -131,7 +131,7 @@ export const Creates: Story = {
         const [found] = await readRepositories("story-new-design-creates");
         expect(found?.designs).toEqual(["payments-fan-out"]);
         // Absent is a real state, and this is the surface that produces it.
-        expect(found?.repository.remote).toBeUndefined();
+        expect(found?.origin).toBeUndefined();
       },
       { timeout: 8000 },
     );

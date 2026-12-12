@@ -215,7 +215,7 @@ export const Opens: Story = {
       async () => {
         const [found] = await readRepositories("story-import-opens");
         expect(found?.designs).toHaveLength(1);
-        expect(found?.repository.remote).toBeUndefined();
+        expect(found?.origin).toBeUndefined();
       },
       { timeout: 10000 },
     );

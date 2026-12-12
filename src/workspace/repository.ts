@@ -21,15 +21,6 @@ export interface Repository {
   id: RepositoryId;
   /** What a person calls it. Free text; not a path. */
   name: string;
-  /**
-   * Where it pushes, when it has one.
-   *
-   * **Absent is a real state, not a missing value** — `git init` with no remote
-   * is a repository with zero destinations, which `ROADMAP.md` records as the
-   * case that makes a first run good. It is also the case where a browser
-   * evicting storage loses work outright.
-   */
-  remote?: string;
 }
 
 /**

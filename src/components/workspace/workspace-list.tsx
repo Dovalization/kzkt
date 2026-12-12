@@ -144,7 +144,7 @@ export function WorkspaceList({ store }: WorkspaceListProps) {
     exists in this browser and on no server, which is also the only kind whose
     removal is irreversible.
   */
-  const local = listing.repositories.filter((each) => each.repository.remote === undefined);
+  const local = listing.repositories.filter((each) => each.origin === undefined);
   if (local.length === 0) return null;
 
   /*
@@ -184,7 +184,7 @@ export function WorkspaceList({ store }: WorkspaceListProps) {
  */
 export function RepositoryRow({ repository, onForget, store, href }: RepositoryRowProps) {
   const { designs, branch, uncommitted, unpushed, origin } = repository;
-  const { name, remote } = repository.repository;
+  const { name } = repository.repository;
 
   return (
     <ListRow
@@ -229,7 +229,7 @@ export function RepositoryRow({ repository, onForget, store, href }: RepositoryR
             with nowhere to push is the case where clearing this browser's
             storage loses the work outright.
           */}
-          {remote === undefined && (
+          {origin === undefined && (
             <span
               className={`flex items-center gap-1.5 text-sm ${TEXT_TONE["status-saturated"]}`}
               title="Nothing outside this browser has a copy of this."
@@ -340,10 +340,10 @@ function DesignExport({ repository, design, store }: DesignLinkProps) {
  * recoverable."
  */
 export function ForgetRepository({ repository, onForget }: ForgetRepositoryProps) {
-  const { uncommitted, unpushed, designs } = repository;
-  const { id, name, remote } = repository.repository;
+  const { uncommitted, unpushed, designs, origin } = repository;
+  const { id, name } = repository.repository;
 
-  const isOnlyCopy = remote === undefined || unpushed > 0 || uncommitted > 0;
+  const isOnlyCopy = origin === undefined || unpushed > 0 || uncommitted > 0;
 
   return (
     <DestructiveDialog
@@ -357,7 +357,7 @@ export function ForgetRepository({ repository, onForget }: ForgetRepositoryProps
         icon: <HardDrive aria-hidden className="size-7" />,
         name,
         meta: `${designs.length === 1 ? "1 design" : `${designs.length.toString()} designs`}${
-          remote === undefined ? " · no remote" : ""
+          origin === undefined ? " · no remote" : ""
         }`,
       }}
       warning={
