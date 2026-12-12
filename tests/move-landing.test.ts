@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { GRID_STEP, SNAP_STEPS, snapPoint } from "@/board/grid";
-import { buildLandingPositions, withCarriedNodes } from "@/board/interaction/carry-nodes";
+import { buildLandingPositions, withMovedNodes } from "@/board/interaction/move-landing";
 
 import type { Point } from "@/board/projection";
 import type { Design } from "kzkt/design/design";
@@ -29,7 +29,7 @@ const offsetIn = (landed: ReadonlyMap<string, Point>, from: string, to: string):
   return { x: other.x - one.x, y: other.y - one.y };
 };
 
-describe("a carried selection keeps its shape", () => {
+describe("a moved selection keeps its shape", () => {
   it("preserves every relative offset, even off-phase and at the coarsest step", () => {
     /*
      * `b` sits at a position no snap step lands on. Under a per-frame snapped
@@ -65,7 +65,7 @@ describe("a carried selection keeps its shape", () => {
   });
 });
 
-describe("what a carry does not do", () => {
+describe("what a move does not do", () => {
   it("lands nothing at all until the GRABBED card crosses a cell", () => {
     /*
      * The trap this rule leaves. At a zero snapped delta the formula still reads
@@ -118,9 +118,9 @@ const design = (): Design => ({
   layout: { api: { x: 0, y: 0 }, store: { x: 480, y: 0 }, cache: { x: 0, y: 300, layer: 4 } },
 });
 
-describe("the design a carry provisionally leaves", () => {
+describe("the design a move provisionally leaves", () => {
   it("moves the carried cards and leaves every other one alone", () => {
-    const shown = withCarriedNodes(design(), new Map([["api", { x: 96, y: 48 }]]), GRID_STEP);
+    const shown = withMovedNodes(design(), new Map([["api", { x: 96, y: 48 }]]), GRID_STEP);
 
     expect(shown.layout?.api).toMatchObject({ x: 96, y: 48 });
     expect(shown.layout?.store).toEqual({ x: 480, y: 0 });
@@ -129,7 +129,7 @@ describe("the design a carry provisionally leaves", () => {
   });
 
   it("lifts the carried cards above everything, whatever layer the board is on", () => {
-    const shown = withCarriedNodes(design(), new Map([["api", { x: 96, y: 48 }]]), GRID_STEP);
+    const shown = withMovedNodes(design(), new Map([["api", { x: 96, y: 48 }]]), GRID_STEP);
     const lifted = shown.layout?.api?.layer;
 
     // `cache` is on layer 4, so a carried card has to clear that and not merely
@@ -138,7 +138,7 @@ describe("the design a carry provisionally leaves", () => {
   });
 
   it("keeps a multi-card carry in the paint order it already had", () => {
-    const shown = withCarriedNodes(
+    const shown = withMovedNodes(
       design(),
       new Map([
         ["cache", { x: 0, y: 600 }],
@@ -152,7 +152,7 @@ describe("the design a carry provisionally leaves", () => {
   });
 
   it("puts the landing on the ladder, so nothing jumps when the drop commits", () => {
-    const shown = withCarriedNodes(design(), new Map([["api", { x: 7, y: 19 }]]), GRID_STEP);
+    const shown = withMovedNodes(design(), new Map([["api", { x: 7, y: 19 }]]), GRID_STEP);
 
     expect(shown.layout?.api).toMatchObject(snapPoint({ x: 7, y: 19 }, GRID_STEP));
   });
@@ -160,9 +160,7 @@ describe("the design a carry provisionally leaves", () => {
   it("hands back the design itself when nothing is carried", () => {
     const document = design();
 
-    expect(withCarriedNodes(document, new Map(), GRID_STEP)).toBe(document);
-    expect(withCarriedNodes(document, new Map([["gone", { x: 0, y: 0 }]]), GRID_STEP)).toBe(
-      document,
-    );
+    expect(withMovedNodes(document, new Map(), GRID_STEP)).toBe(document);
+    expect(withMovedNodes(document, new Map([["gone", { x: 0, y: 0 }]]), GRID_STEP)).toBe(document);
   });
 });

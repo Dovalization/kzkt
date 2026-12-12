@@ -13,7 +13,7 @@ import type { Design, LayoutHint } from "kzkt/design/design";
  * that is answerable without a canvas, a store or a pointer.
  */
 
-export interface Carry {
+export interface MoveGrab {
   /** Where each carried card was when the gesture began, not last frame. */
   origins: ReadonlyMap<string, Point>;
   /** The card under the pointer at the grab. Its travel is what the rest follow. */
@@ -63,7 +63,7 @@ export interface Carry {
  * frame with a real delta, never on the grab.
  */
 export const buildLandingPositions = (
-  carry: Carry,
+  carry: MoveGrab,
   travel: Point,
   step: SnapStep,
 ): Map<string, Point> => {
@@ -127,7 +127,7 @@ export const buildNudgedPositions = (
  * Nothing here reaches a command: the commit is built against the REAL design,
  * so the lift lasts exactly as long as the gesture does.
  */
-export const withCarriedNodes = (
+export const withMovedNodes = (
   design: Design,
   landing: ReadonlyMap<string, Point>,
   step: SnapStep,

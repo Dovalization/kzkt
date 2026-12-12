@@ -1,7 +1,7 @@
 import { findCrowdings } from "@/board/clearance";
 import { resolvePositions } from "@/board/layout";
 
-import { buildLandingPositions } from "./carry-nodes";
+import { buildLandingPositions } from "./move-landing";
 import { buildMoveDesign, planNodeMove } from "./move-nodes";
 
 import type { Point, Projector } from "@/board/projection";
@@ -15,7 +15,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * Its own module for the reason `segment-drag.ts` is one: a self-contained
  * gesture over two steps — what each frame changes, and what a release decides —
  * and `viewport-controls` is at its line budget. It is the impure half;
- * `carry-nodes.ts` beside it is the pure landing, and answers the same question
+ * `move-landing.ts` beside it is the pure landing, and answers the same question
  * for the renderer without a store to ask.
  *
  * A factory over the stores rather than free functions taking them, because both
@@ -40,7 +40,7 @@ export const createNodeCarrying = ({
    *
    * The travel is measured from the GRAB, and the anchor never walks forward: by
    * a world delta rather than snapping each card's centre to the cursor, so a
-   * card grabbed by its corner keeps that grip. `carry-nodes.ts` has the
+   * card grabbed by its corner keeps that grip. `move-landing.ts` has the
    * formula, its price and the zero-delta trap; `releaseMove` is where it lands.
    */
   const moveNodes = (gesture: MoveGesture, point: Point) => {

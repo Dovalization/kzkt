@@ -85,7 +85,7 @@ export type Gesture =
    * independently, so two cards at different phases converged — half a card
    * width at the coarsest step, from a gesture that said "move these together".
    * `origins` is what makes the selection rigid, and `grabbedPoint` is what the
-   * travel is measured against. `carry-nodes.ts` has the formula and its price.
+   * travel is measured against. `move-landing.ts` has the formula and its price.
    *
    * **Nothing is written until it lands** _(2026-09-08)_, which is the rule the
    * palette's carry and a held edge end already follow. It used to dispatch a

@@ -74,7 +74,7 @@ export const buildSelectionAfterClick = (
  * What a carry has to remember at the grab, so a selection stays rigid.
  *
  * Rigid needs each card's START, not its last frame — a per-frame snapped delta
- * rounds each card to its own cell and converges them. `carry-nodes.ts` has the
+ * rounds each card to its own cell and converges them. `move-landing.ts` has the
  * formula and its price.
  *
  * The reference card is the one NEAREST the grab, so the card the pointer is on

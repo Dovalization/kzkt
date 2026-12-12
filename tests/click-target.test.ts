@@ -37,7 +37,7 @@ describe("buildClickOutcome — node target", () => {
     /*
      * `origins` and `grabbed` rather than a running anchor, as of 2026-09-08:
      * a carry measures its travel from the GRAB so the selection stays rigid.
-     * `carry-nodes.ts` has why a per-frame delta converged two cards.
+     * `move-landing.ts` has why a per-frame delta converged two cards.
      */
     expect(outcome.gesture).toEqual({
       kind: "move",

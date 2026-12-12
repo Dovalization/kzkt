@@ -365,7 +365,7 @@ describe("what a move does to a coordinate", () => {
  * the interesting part of a drag is which frames produce a command and which do
  * not, and that was previously only reachable through a real pointer gesture.
  *
- * The travel arithmetic moved to `carry-nodes.ts` on 2026-09-08, so it is tested
+ * The travel arithmetic moved to `move-landing.ts` on 2026-09-08, so it is tested
  * there — a landing map arrives here already decided, and what is left is which
  * of those landings is worth a command.
  */

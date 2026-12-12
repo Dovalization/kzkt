@@ -22,8 +22,8 @@ import {
   withPendingEnd,
 } from "@/board/edge-preview";
 import { buildCandidatePorts } from "@/board/edge-slots";
-import { buildLandingPositions, withCarriedNodes } from "@/board/interaction/carry-nodes";
 import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
+import { buildLandingPositions, withMovedNodes } from "@/board/interaction/move-landing";
 import { planPlaceNode, planSpliceNode } from "@/board/interaction/place-node";
 import { attachViewportControls } from "@/board/interaction/viewport-controls";
 import { getDesignExtentBounds, resolvePositions } from "@/board/layout";
@@ -130,7 +130,7 @@ const carriedBoard = (
   if (landing.size === 0) return { design: document, move: undefined };
 
   return {
-    design: withCarriedNodes(document, landing, step),
+    design: withMovedNodes(document, landing, step),
     move: {
       nodeIds: new Set(landing.keys()),
       isRefused: findCrowdings(resolvePositions(document), landing).length > 0,

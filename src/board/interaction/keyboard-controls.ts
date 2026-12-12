@@ -1,6 +1,6 @@
 import { ZOOM_STEP_FACTOR } from "@/board/camera";
 import { snapPoint } from "@/board/grid";
-import { buildNudgedPositions } from "@/board/interaction/carry-nodes";
+import { buildNudgedPositions } from "@/board/interaction/move-landing";
 import { buildMoveDesign, planNodeMove } from "@/board/interaction/move-nodes";
 import { collectGroupMemberNodeIds } from "@/board/layout";
 import {
