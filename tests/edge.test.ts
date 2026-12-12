@@ -349,7 +349,7 @@ describe("edgeContribution with a declared breaker", () => {
 
   it("removes exactly the asserted fraction from what reaches the target", () => {
     const contribution = getEdgeBaseRps(
-      edge({ circuitBreaker: { ...CIRCUIT_BREAKER, openFraction: 0.3 } }),
+      edge({ circuitBreaker: { ...CIRCUIT_BREAKER, openShare: 0.3 } }),
       "default",
       100,
       undefined,
@@ -362,7 +362,7 @@ describe("edgeContribution with a declared breaker", () => {
 
   it("sends nothing downstream once the breaker is asserted open 100% of the time", () => {
     const contribution = getEdgeBaseRps(
-      edge({ circuitBreaker: { ...CIRCUIT_BREAKER, openFraction: 1 } }),
+      edge({ circuitBreaker: { ...CIRCUIT_BREAKER, openShare: 1 } }),
       "default",
       100,
       undefined,
@@ -711,7 +711,7 @@ describe("getEdgeWaitMs", () => {
      * scope-simulation-audit E1.
      */
     const withBreaker = edge({
-      circuitBreaker: { errorThreshold: 0.5, openMs: 5000, openFraction: 0.25 },
+      circuitBreaker: { errorThreshold: 0.5, openMs: 5000, openShare: 0.25 },
     });
     const waitAt = (quantile: number) =>
       getEdgeWaitMs(withBreaker, "default", {
@@ -730,7 +730,7 @@ describe("getEdgeWaitMs", () => {
 
   it("pays nothing once the breaker is asserted open 100% of the time", () => {
     const alwaysOpen = edge({
-      circuitBreaker: { errorThreshold: 0.5, openMs: 5000, openFraction: 1 },
+      circuitBreaker: { errorThreshold: 0.5, openMs: 5000, openShare: 1 },
       retry: { attempts: 3 },
     });
 

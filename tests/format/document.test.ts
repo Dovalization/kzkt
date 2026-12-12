@@ -440,8 +440,8 @@ describe("the version a document declares", () => {
         ],
       }).schema;
 
-    expect(breakerWith({ openFraction: 0.2 })).toBe("sdc/design@7");
-    expect(breakerWith({ errorThreshold: 0.5, openFraction: 0.2 })).toBe("sdc/design@7");
+    expect(breakerWith({ openShare: 0.2 })).toBe("sdc/design@7");
+    expect(breakerWith({ errorThreshold: 0.5, openShare: 0.2 })).toBe("sdc/design@7");
     expect(breakerWith({ errorThreshold: 0.5, openMs: 5000 })).toBe("sdc/design@2");
   });
 

@@ -261,7 +261,7 @@ const EDGE_FIELDS: { field: string; label: string; set: (edge: Edge, value: numb
     label: "Open fraction",
     set: (edge, value) => ({
       ...edge,
-      circuitBreaker: { errorThreshold: 0.5, openFraction: value },
+      circuitBreaker: { errorThreshold: 0.5, openShare: value },
     }),
   },
 ];

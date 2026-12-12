@@ -337,7 +337,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  *
  * ── Phase 5, steps 3 and 4: fallbacks and breakers, and what moved here (nothing) ──
  *
- * `fallback` attenuates a residual and `circuitBreaker.openFraction` discounts
+ * `fallback` attenuates a residual and `circuitBreaker.openShare` discounts
  * load and wait and adds a residual of its own — both are opt-in per edge, and
  * no fixture in this file declares either. `NodePin` doesn't carry cost either,
  * so the registry's `costUnits` rollout (step 0) has nothing here to move —
@@ -348,7 +348,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * suite covers `system.costUnits`. This is the re-pin Phase 5
  * calls for at the close of step 5 — recorded once both moves had landed,
  * naming both, per the convention above: a design with no `fallback` and no
- * `openFraction` produces the numbers it always has, to the last digit.
+ * `openShare` produces the numbers it always has, to the last digit.
  *
  * ── Phase 56, step 2: a full thread pool caps what its node serves (signed off 2026-12-07) ──
  *

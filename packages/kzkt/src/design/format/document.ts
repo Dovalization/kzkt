@@ -278,7 +278,7 @@ const buildBreakerValue = (
   ...(breaker.errorThreshold === undefined ? {} : { errorThreshold: breaker.errorThreshold }),
   ...(breaker.openMs === undefined ? {} : { openMs: breaker.openMs }),
   ...(breaker.halfOpenProbes === undefined ? {} : { halfOpenProbes: breaker.halfOpenProbes }),
-  ...(breaker.openFraction === undefined ? {} : { openFraction: breaker.openFraction }),
+  ...(breaker.openShare === undefined ? {} : { openShare: breaker.openShare }),
 });
 
 const buildNodeValue = (node: NodeInstance): NodeValue => ({

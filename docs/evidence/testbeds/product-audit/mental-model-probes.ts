@@ -738,7 +738,7 @@ probe("M21", "Edge settings on a call into a SQL store at 112% (9,000 reads/s in
     "breaker, openFraction 0.3",
     headline(
       overloadedStore({
-        circuitBreaker: { errorThreshold: 0.5, openMs: 30_000, openFraction: 0.3 },
+        circuitBreaker: { errorThreshold: 0.5, openMs: 30_000, openShare: 0.3 },
       }),
       "store",
     ),

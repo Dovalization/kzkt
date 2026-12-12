@@ -113,7 +113,7 @@ const failing = argsFor(EDGE.ordersToRecords, 1);
 export const BreakerAndFallback: Story = {
   args: {
     ...failing,
-    edge: { ...failing.edge, circuitBreaker: { openFraction: 0.2 }, fallback: "stale_cache" },
+    edge: { ...failing.edge, circuitBreaker: { openShare: 0.2 }, fallback: "stale_cache" },
   },
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);

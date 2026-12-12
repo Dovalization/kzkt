@@ -630,7 +630,7 @@ function EdgeBreakerField({ edge }: { edge: Edge }) {
   const store = useDesignStore();
   const breaker = edge.circuitBreaker;
   const { text, setText } = useTextBuffer(
-    breaker?.openFraction === undefined ? "" : String(breaker.openFraction),
+    breaker?.openShare === undefined ? "" : String(breaker.openShare),
   );
 
   const commit = (raw: string): void => {
@@ -639,10 +639,14 @@ function EdgeBreakerField({ edge }: { edge: Edge }) {
     const openFraction = raw === "" ? undefined : Number(raw);
     if (openFraction !== undefined && !(openFraction >= 0 && openFraction <= 1)) return;
 
-    const { openFraction: _cleared, ...timing } = breaker ?? {};
+    const { openShare: _cleared, ...timing } = breaker ?? {};
     const hasTiming = Object.keys(timing).length > 0;
     const next =
-      openFraction !== undefined ? { ...timing, openFraction } : hasTiming ? timing : undefined;
+      openFraction !== undefined
+        ? { ...timing, openShare: openFraction }
+        : hasTiming
+          ? timing
+          : undefined;
 
     store
       .getState()

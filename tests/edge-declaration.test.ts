@@ -103,7 +103,7 @@ describe("buildEdgeDeclarationRows", () => {
         (row) => row.label === "breaker",
       )?.value;
 
-    expect(breakerRow({ openFraction: 0.2 })).toBe("open share 20%");
+    expect(breakerRow({ openShare: 0.2 })).toBe("open share 20%");
     expect(breakerRow({ errorThreshold: 0.5, openMs: 1000 })).toBe("opens at 50%");
     expect(breakerRow({})).toBe("declared");
   });

@@ -105,12 +105,12 @@ describe("the open share of a circuit breaker (A13)", () => {
 
     await user.type(screen.getByLabelText(/^Circuit breaker, open share/), "0.2");
 
-    expect(written().circuitBreaker).toEqual({ openFraction: 0.2 });
+    expect(written().circuitBreaker).toEqual({ openShare: 0.2 });
   });
 
   it("removes the breaker when the share is cleared and nothing else declares it", async () => {
     const user = userEvent.setup();
-    open({ circuitBreaker: { openFraction: 0.2 } });
+    open({ circuitBreaker: { openShare: 0.2 } });
 
     await user.clear(screen.getByLabelText(/^Circuit breaker, open share/));
 
@@ -119,7 +119,7 @@ describe("the open share of a circuit breaker (A13)", () => {
 
   it("keeps a timing that the file declares when the share is cleared", async () => {
     const user = userEvent.setup();
-    open({ circuitBreaker: { errorThreshold: 0.5, openMs: 5000, openFraction: 0.2 } });
+    open({ circuitBreaker: { errorThreshold: 0.5, openMs: 5000, openShare: 0.2 } });
 
     await user.clear(screen.getByLabelText(/^Circuit breaker, open share/));
 

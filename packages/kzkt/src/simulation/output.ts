@@ -164,7 +164,7 @@ export interface ErrorBreakdown {
    * dependency and a breaker that has given up on it both raise `inheritedRate`
    * the same way, and a user staring at one number cannot tell which is
    * happening. `0` on every node with no synchronous call through an edge that
-   * declares `circuitBreaker.openFraction` — most designs, so this is a plain
+   * declares `circuitBreaker.openShare` — most designs, so this is a plain
    * number rather than optional, the same reasoning `EdgeState.timeoutRate` uses.
    */
   breakerRejectedRate: number;
@@ -490,9 +490,9 @@ export interface EdgeState {
  * read `timeoutRate` and the walked failure rate, and half of it exists —
  * `hasCircuitBreaker` is already a predicate. See `CLAUDE.md`, "Open, deliberately".
  *
- * **Re-asked at the Phase 5 gate, once `openFraction` made a fraction assertable, and
+ * **Re-asked at the Phase 5 gate, once `openShare` made a fraction assertable, and
  * settled the same way.** The obvious move once a number exists is to bring the boolean
- * back — it should not come back, and the reason it went is untouched. `openFraction` lets
+ * back — it should not come back, and the reason it went is untouched. `openShare` lets
  * you assert HOW OFTEN, which is a different question with a different shape than IS IT
  * OPEN NOW; restoring the boolean would be worse than before, since a `breakerOpen: false`
  * sitting beside an `openFraction: 0.2` reads as a contradiction rather than as an absence.

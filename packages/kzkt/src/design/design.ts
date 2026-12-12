@@ -180,7 +180,7 @@ export const Edge = z.object({
   /**
    * Lives on the caller side, as it does in reality.
    *
-   * `openFraction` is the one field of the four the solver reads. The other
+   * `openShare` is the one field of the four the solver reads. The other
    * three describe timing, and a closed-form steady state with no clock
    * (invariant 1) cannot answer a question about a moment — `simulation/output.ts`
    * has the long version, and `breaker.would-be-tripping` is what a clockless
@@ -197,7 +197,7 @@ export const Edge = z.object({
        * a clock. That share of calls fails fast rather than reaching the
        * downstream service. Absent behaves like `0`.
        */
-      openFraction: z.number().min(0).max(1).optional(),
+      openShare: z.number().min(0).max(1).optional(),
     })
     .optional(),
   /**

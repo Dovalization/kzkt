@@ -371,6 +371,18 @@ describe("the retry budget of an edge", () => {
   });
 });
 
+describe("the circuit breaker of an edge", () => {
+  it("is openShare in the model and openFraction in the file", () => {
+    const file = { edges: { e1: { circuitBreaker: { errorThreshold: 0.5, openFraction: 0.2 } } } };
+    const model = readSdcNames(file);
+
+    expect(model).toEqual({
+      edges: { e1: { circuitBreaker: { errorThreshold: 0.5, openShare: 0.2 } } },
+    });
+    expect(writeSdcNames(model)).toEqual(file);
+  });
+});
+
 describe("the ids of the components", () => {
   const idRow = SDC_RENAMES.find((row) => "key" in row && row.key === "componentId");
   const fileToModel = idRow !== undefined && "values" in idRow ? idRow.values : {};

@@ -1962,7 +1962,7 @@ describe("circuit breakers", () => {
         circuitBreaker: {
           errorThreshold: 0.5,
           openMs: 5000,
-          ...(openFraction !== undefined ? { openFraction } : {}),
+          ...(openFraction !== undefined ? { openShare: openFraction } : {}),
         },
         ...patch,
       },
@@ -2036,7 +2036,7 @@ describe("circuit breakers", () => {
     }).find((limit) => limit.id === "circuit-breaker");
     const asserted = toModelLimits({
       ...edge("api-db", "api", "db", 3),
-      circuitBreaker: { errorThreshold: 0.5, openMs: 5000, openFraction: 0.4 },
+      circuitBreaker: { errorThreshold: 0.5, openMs: 5000, openShare: 0.4 },
     }).find((limit) => limit.id === "circuit-breaker");
 
     expect(declared?.caption).toContain("none of it is modelled");

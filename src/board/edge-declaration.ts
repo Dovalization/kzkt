@@ -86,8 +86,7 @@ const describeShare = (values: readonly number[]): string => {
  * on the board it would be silence.
  */
 const describeBreaker = (breaker: NonNullable<Edge["circuitBreaker"]>): string => {
-  if (breaker.openFraction !== undefined)
-    return `open share ${format(breaker.openFraction * 100)}%`;
+  if (breaker.openShare !== undefined) return `open share ${format(breaker.openShare * 100)}%`;
   if (breaker.errorThreshold !== undefined)
     return `opens at ${format(breaker.errorThreshold * 100)}%`;
   return "declared";

@@ -161,7 +161,7 @@ const clampCircuitBreaker = (
     ["errorThreshold", "Error threshold", UNBOUNDED],
     ["openMs", "Open for", UNBOUNDED],
     ["halfOpenProbes", "Probes", UNBOUNDED],
-    ["openFraction", "Open fraction", FRACTION],
+    ["openShare", "Open fraction", FRACTION],
   ] as const;
 
   return fields.reduce((bounded, [key, label, bounds]) => {
