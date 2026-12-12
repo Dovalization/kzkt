@@ -1,8 +1,8 @@
 # The visual language
 
-**Canonical for how KZKT looks and how its frame behaves.** `docs/evidence/design-doc.md` is canonical
-for what the product is and why; this is canonical for the surface. Where the two disagree,
-this one is right about pixels and that one is right about strategy.
+**Canonical for how KZKT looks and how its frame behaves.** The ADRs and `ROADMAP.md` are
+canonical for what the product is and why; this is canonical for the surface. Where this and an
+ADR disagree, this one is right about pixels and the ADR is right about strategy.
 
 It exists because the direction was real and filed in four places at once: an art-direction
 section inside the system design doc, the live rules in `CLAUDE.md`, the palette in
