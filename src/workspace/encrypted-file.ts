@@ -8,11 +8,11 @@
  */
 
 const MAGIC = [0x00, 0x4b, 0x5a, 0x4b, 0x54, 0x45]; // 0x00 "KZKTE"
-const FORMAT_VERSION = 1;
+const ENCRYPTED_FILE_VERSION = 1;
 const KEY_ID = 1;
-const HEADER = Uint8Array.from([...MAGIC, FORMAT_VERSION, KEY_ID]);
+const HEADER = Uint8Array.from([...MAGIC, ENCRYPTED_FILE_VERSION, KEY_ID]);
 const IV_BYTES = 12;
-const PREFIX_BYTES = HEADER.length + IV_BYTES;
+const ENCRYPTED_PREFIX_BYTES = HEADER.length + IV_BYTES;
 
 export const isEncryptedFile = (stored: Uint8Array): boolean =>
   stored.length >= HEADER.length && MAGIC.every((byte, index) => stored[index] === byte);
@@ -28,10 +28,10 @@ export const toEncryptedFile = async (
     content,
   );
 
-  const stored = new Uint8Array(PREFIX_BYTES + ciphertext.byteLength);
+  const stored = new Uint8Array(ENCRYPTED_PREFIX_BYTES + ciphertext.byteLength);
   stored.set(HEADER, 0);
   stored.set(iv, HEADER.length);
-  stored.set(new Uint8Array(ciphertext), PREFIX_BYTES);
+  stored.set(new Uint8Array(ciphertext), ENCRYPTED_PREFIX_BYTES);
   return stored;
 };
 
@@ -41,7 +41,7 @@ export const fromEncryptedFile = async (
   stored: Uint8Array<ArrayBuffer>,
 ): Promise<Uint8Array<ArrayBuffer>> => {
   const header = stored.subarray(0, HEADER.length);
-  if (header[MAGIC.length] !== FORMAT_VERSION || header[MAGIC.length + 1] !== KEY_ID) {
+  if (header[MAGIC.length] !== ENCRYPTED_FILE_VERSION || header[MAGIC.length + 1] !== KEY_ID) {
     throw new Error(
       "This file was encrypted by a newer kzkt, or with a key this one does not have.",
     );
@@ -49,9 +49,13 @@ export const fromEncryptedFile = async (
 
   try {
     const content = await crypto.subtle.decrypt(
-      { name: "AES-GCM", iv: stored.subarray(HEADER.length, PREFIX_BYTES), additionalData: header },
+      {
+        name: "AES-GCM",
+        iv: stored.subarray(HEADER.length, ENCRYPTED_PREFIX_BYTES),
+        additionalData: header,
+      },
       key,
-      stored.subarray(PREFIX_BYTES),
+      stored.subarray(ENCRYPTED_PREFIX_BYTES),
     );
     return new Uint8Array(content);
   } catch {

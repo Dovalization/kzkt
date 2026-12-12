@@ -397,10 +397,6 @@
     "src/workspace/commit-author.ts": {
       "toCommitAuthor": 1
     },
-    "src/workspace/encrypted-file.ts": {
-      "FORMAT_VERSION": 1,
-      "PREFIX_BYTES": 1
-    },
     "src/workspace/storage/encrypted-store.ts": {
       "createEncryptedStore": 1,
       "EncryptedStore": 1
