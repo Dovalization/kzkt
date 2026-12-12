@@ -134,7 +134,7 @@ export function TrafficBar() {
         <TrafficControl />
       </div>
 
-      {/* Nothing at rest. While a ramp runs it takes the width the readings
+      {/* Nothing at rest. While a sweep runs it takes the width the readings
           below give up, because a progress bar three centimetres wide is a
           decoration rather than a position. */}
       <SweepTransport />

@@ -47,7 +47,7 @@ import { useLadderPool } from "./use-ladder-pool";
  */
 
 /**
- * How long the ramp takes, and how long it sits at the top before returning.
+ * How long the sweep takes, and how long it sits at the top before returning.
  *
  * A duration for READING a board, not for animating a widget: the first pass at
  * this stepped the nine rungs at 260ms each and the thing being demonstrated
@@ -89,7 +89,7 @@ export interface Headroom {
 interface HeadroomPanelProps {
   headroom: Headroom;
   /**
-   * The slider's own granularity. A ramp quantised to it asks for exactly the
+   * The slider's own granularity. A sweep quantised to it asks for exactly the
    * values a drag would, so nothing downstream sees traffic it could not
    * already have been handed.
    */
@@ -119,7 +119,7 @@ interface HeadroomBarProps {
  * The sweep itself, ungated.
  *
  * Split out of `useHeadroom` so the transport can draw the same marks while a
- * ramp runs without owning an ask of its own — by then somebody has asked, and
+ * sweep runs without owning an ask of its own — by then somebody has asked, and
  * a second `hasAsked` in a second component would answer "no" to a question
  * already answered.
  */

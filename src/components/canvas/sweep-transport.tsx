@@ -13,7 +13,7 @@ import { LiveFigure } from "./live-figure";
 import type { CSSProperties } from "react";
 
 /**
- * The controls for a ramp that is running, in the bar rather than over the
+ * The controls for a sweep that is running, in the bar rather than over the
  * board.
  *
  * **Because the board is the readout.** Playing the ladder closes the traffic
@@ -28,14 +28,14 @@ import type { CSSProperties } from "react";
  * where it can be watched: the fill passes each mark at the moment the node it
  * names gives way on the board below.
  *
- * Present only while a ramp is in flight, so the bar is unchanged at rest.
+ * Present only while a sweep is in flight, so the bar is unchanged at rest.
  */
 export function SweepTransport() {
   const interaction = useInteractionStore();
   const sweep = useInteraction((state) => state.sweep);
   const trafficFactor = useInteraction((state) => state.trafficFactor);
 
-  // By the time a ramp is running somebody has asked, so computing the marks
+  // By the time a sweep is running somebody has asked, so computing the marks
   // here volunteers nothing that was not already on screen.
   const reading = useLadderReading(sweep !== undefined);
 

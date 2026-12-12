@@ -299,12 +299,12 @@ export const buildGroupSelection = (id: string): Selection => ({
   groups: new Set([id]),
 });
 
-/** Every number a traffic ramp needs, so the store decides none of them. */
+/** Every number a traffic sweep needs, so the store decides none of them. */
 export interface TrafficSweepOptions {
   fromTrafficFactor: number;
   toTrafficFactor: number;
   durationMs: number;
-  /** The slider's own granularity, so a ramp asks for values a drag would. */
+  /** The slider's own granularity, so a sweep asks for values a drag would. */
   trafficFactorStep: number;
   /** How long to sit at the top before returning. */
   holdMs: number;
@@ -373,10 +373,10 @@ export interface InteractionState {
    */
   trafficFactor: number;
   /**
-   * The ramp in flight, or nothing.
+   * The sweep in flight, or nothing.
    *
    * The whole options object rather than a boolean, because the transport that
-   * appears while this runs has to draw WHERE the ramp is — which needs its
+   * appears while this runs has to draw WHERE the sweep is — which needs its
    * bounds, not just the fact that it is going. The slider is disabled
    * meanwhile: two things driving one value is a fight the user loses.
    */
@@ -442,11 +442,11 @@ export interface InteractionState {
   setContextMenuAt: (at: Point | undefined) => void;
   setTrafficFactor: (factor: number) => void;
   /**
-   * Ramp the traffic up and come back, so the board can be the readout.
+   * Sweep the traffic up and come back, so the board can be the readout.
    *
    * Here rather than in the control that triggers it, for one concrete reason:
    * the control lives in a popover, and watching the board is the whole point —
-   * so the popover is closed before the ramp starts and the component that
+   * so the popover is closed before the sweep starts and the component that
    * began it is already gone. A timer owned by a component that unmounts
    * mid-sweep leaves the traffic wherever the last tick put it.
    *
@@ -454,11 +454,11 @@ export interface InteractionState {
    * legible or how finely the slider moves.
    */
   sweepTraffic: (options: TrafficSweepOptions) => void;
-  /** Cancel a ramp and put the slider back where it was found. */
+  /** Cancel a sweep and put the slider back where it was found. */
   stopSweep: () => void;
-  /** Run the ramp in flight again from its start. */
+  /** Run the sweep in flight again from its start. */
   restartSweep: () => void;
-  /** Turn looping on or off, including mid-ramp. */
+  /** Turn looping on or off, including mid-sweep. */
   setSweepLoop: (loop: boolean) => void;
   setUsdPerCostUnit: (rate: number | undefined) => void;
   setAnimating: (running: boolean) => void;
@@ -476,7 +476,7 @@ export type InteractionStore = StoreApi<InteractionState>;
 
 export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): InteractionStore {
   /*
-   * The ramp's own bookkeeping, in the factory's closure rather than in state:
+   * The sweep's own bookkeeping, in the factory's closure rather than in state:
    * a frame handle and a timer are things to CANCEL, not things to render, and
    * putting them in state would invalidate every subscriber twice a frame. Per
    * store rather than per module, so two canvases cannot cancel each other.
@@ -526,7 +526,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
           return;
         }
 
-        // Hold at the top before going anywhere, so the end of the ramp is
+        // Hold at the top before going anywhere, so the end of the sweep is
         // something you can read rather than a flicker.
         running.timer = setTimeout(() => {
           if (get().sweep?.loop === true) {
