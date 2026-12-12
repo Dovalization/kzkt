@@ -45,6 +45,14 @@ const figuresOf = (node: NodeState | undefined, archetype: Archetype | undefined
   labelsOf(node, archetype).slice(1);
 
 describe("the figures a card shows", () => {
+  it("gives a client that calls nothing a dash for its p99, as the headline does", () => {
+    const valueOf = (node: NodeState) =>
+      buildBodyRows(node, "client").find((row) => row.label === "p99")?.value;
+
+    expect(valueOf(state({ latencyP99Ms: 0 }))).toBe("—");
+    expect(valueOf(state({ latencyP99Ms: 79.7 }))).toBe("79.7ms");
+  });
+
   it("gives a client neither a usage figure nor a queue depth", () => {
     // `client.yaml` says both in its own words: no capacity ceiling, and it does not
     // appear in the latency budget as a hop. The card printed it a usage figure and a

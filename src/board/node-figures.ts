@@ -80,6 +80,12 @@ const P99: Figure = {
   read: (state) => (state.inFlight ? undefined : formatLatency(state.latencyP99Ms)),
 };
 
+/** A client does no work, so with nothing below it there is no wait to state. */
+const CLIENT_P99: Figure = {
+  label: "p99",
+  read: (state) => (state.latencyP99Ms > 0 ? formatLatency(state.latencyP99Ms) : "—"),
+};
+
 /**
  * Slots filled against slots available — what actually fills up on a component
  * whose ceiling is connections rather than a rate.
@@ -207,7 +213,7 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
    * `baseline: {}` has no concurrency to subtract — so the 48 a client used to report
    * was its in-flight count wearing the word "queued".
    */
-  client: [P99],
+  client: [CLIENT_P99],
   // `IN_FLIGHT` and `P99` are alternatives rather than additions — each returns
   // `undefined` exactly where the other speaks, so the row count is the same
   // either way and an app server's card is untouched.
