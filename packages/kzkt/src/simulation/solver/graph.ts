@@ -542,7 +542,7 @@ export const classifyStalledOutcome = (
     : 0;
 
   return totalOffered > 0 && totalDelta / totalOffered > GROWTH_THRESHOLD_RATIO
-    ? "growing"
+    ? "diverging"
     : "unfinished";
 };
 

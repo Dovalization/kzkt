@@ -514,7 +514,7 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
       "Give a node in the cycle a capacity limit, or break the cycle. A cycle between nodes with limits settles on its own, into shared saturation.",
       "Where a design has a cycle, load moves one hop per iteration, so a chain longer than the iteration limit runs out of iterations before the load reaches its end.",
     ].join("\n"),
-    when: ({ flow }) => flow.outcome === "growing",
+    when: ({ flow }) => flow.outcome === "diverging",
     subjects: listDivergentSubjects,
   },
   {

@@ -1505,7 +1505,7 @@ describe("a cycle", () => {
     const result = solve(at(1, uncapped), components);
 
     expect(isSettled(result)).toBe(false);
-    expect(result.outcome).toBe("growing");
+    expect(result.outcome).toBe("diverging");
     expect(result.findings.map((finding) => finding.ruleId)).toContain("solve.did-not-converge");
     // The divergence-reducer fix: neither node in this loop declares a
     // capacity, so the old reducer named nothing (`subjects: []`). It now

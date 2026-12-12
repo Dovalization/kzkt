@@ -39,10 +39,10 @@ export interface SolveInput {
  * trace — but it is not the retry storm either. Bounded attempts and bounded
  * capacity mean a retry storm converges, to a terrible fixed point:
  * `retry.storm` fires on amplification at a SETTLED solution, not on
- * `converged: false`. `growing` is the narrower, less interesting case a
+ * `converged: false`. `diverging` is the narrower, less interesting case a
  * cycle with no ceiling anywhere produces. See Phase 2 §4.
  */
-export type SolveStatus = "settled" | "growing" | "oscillating" | "unfinished";
+export type SolveStatus = "settled" | "diverging" | "oscillating" | "unfinished";
 
 /**
  * Which node to blame when the iteration did not settle, and in what sense.

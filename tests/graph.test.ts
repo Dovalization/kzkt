@@ -44,7 +44,7 @@ describe("classifyStalledOutcome", () => {
       ["b", new Map([["default", 0]])],
     ]);
 
-    expect(classifyStalledOutcome(false, offered, previousDelta, nodeIds)).toBe("growing");
+    expect(classifyStalledOutcome(false, offered, previousDelta, nodeIds)).toBe("diverging");
   });
 
   it("reports unfinished when it never flipped and is nearly flat", () => {

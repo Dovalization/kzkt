@@ -159,10 +159,10 @@ describe("kzkt solve", () => {
     const { exitCode, output } = solveCommand([path]);
 
     expect(exitCode).toBe(OK);
-    expect(output).toContain("NOT SETTLED (growing");
+    expect(output).toContain("NOT SETTLED (diverging");
     expect(output).toContain("(solve.did-not-converge)");
     expect(output.indexOf("NOT SETTLED")).toBeLessThan(output.indexOf("  Served "));
-    expect(asProse(output)).toContain("Settled no (growing after");
+    expect(asProse(output)).toContain("Settled no (diverging after");
     expect(output).not.toContain("Busiest");
     // The last iteration says where the load grows, and nothing else.
     const client = rowOf(rowsFor(readFileSync(path, "utf8")), "client");
