@@ -399,11 +399,11 @@ const SELECTION_BOUNDS_DASH = { length: 7, gap: 6 };
 const renderDashSide = (graphics: Graphics, from: Point, to: Point): void => {
   const spanX = to.x - from.x;
   const spanY = to.y - from.y;
-  const span = Math.hypot(spanX, spanY);
-  if (span < 1) return;
+  const length = Math.hypot(spanX, spanY);
+  if (length < 1) return;
 
   const period = SELECTION_BOUNDS_DASH.length + SELECTION_BOUNDS_DASH.gap;
-  const marks = Math.max(1, Math.round(span / period));
+  const marks = Math.max(1, Math.round(length / period));
   const markFraction = SELECTION_BOUNDS_DASH.length / period / marks;
 
   Array.from({ length: marks }, (_, index) => index / marks).forEach((start) => {

@@ -180,8 +180,8 @@ const getPointAtDistance = (
   const end = points[index];
   if (before === undefined || after === undefined || !start || !end) return undefined;
 
-  const span = after - before;
-  const t = span > 0 ? (distance - before) / span : 0;
+  const length = after - before;
+  const t = length > 0 ? (distance - before) / length : 0;
 
   return { x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t };
 };

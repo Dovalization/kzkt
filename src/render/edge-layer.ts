@@ -108,8 +108,8 @@ const getWidth = (state: EdgeState | undefined): number => {
 export const getAmplificationRamp = (state: EdgeState | undefined): number => {
   if (!state) return 0;
 
-  const span = AMPLIFICATION.full - AMPLIFICATION.floor;
-  return Math.min(1, Math.max(0, (state.amplification - AMPLIFICATION.floor) / span));
+  const length = AMPLIFICATION.full - AMPLIFICATION.floor;
+  return Math.min(1, Math.max(0, (state.amplification - AMPLIFICATION.floor) / length));
 };
 
 /**
