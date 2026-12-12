@@ -2252,9 +2252,18 @@ function glossaryContext(
   { name, homes }: ContextHome,
 ): GlossaryContext {
   const renameRows = renameTables.flatMap((table) => table.rows);
-  const retiredTokens = new Set(
-    renameRows.flatMap(({ cells }) => retiredTokensOfCell(cells[0] ?? "")),
-  );
+  /*
+   * A swap: `Repository` becomes `LocalRepository`, and `RepositoryOrigin` becomes `Repository`. A
+   * name that another row of the section takes is in use again, so it is not retired.
+   */
+  const retiredTokensOfRow = (row: MarkdownTableRow): string[] =>
+    retiredTokensOfCell(row.cells[0] ?? "").filter(
+      (token) =>
+        !renameRows.some(
+          (other) => other !== row && backtickedIdentifiers(other.cells[1] ?? "").includes(token),
+        ),
+    );
+  const retiredTokens = new Set(renameRows.flatMap(retiredTokensOfRow));
   const tableCellText = allTables
     .flatMap((table) => table.rows)
     .flatMap(({ cells }) => cells)
@@ -2264,13 +2273,14 @@ function glossaryContext(
   );
   const currentNameWords = Array.from(currentNames, identifierWords);
 
-  const retiredNames = renameRows.flatMap(({ header, cells }) => {
+  const retiredNames = renameRows.flatMap((row) => {
+    const { header, cells } = row;
     const [todayCell = "", becomesCell = ""] = cells;
     const replacements = backtickedIdentifiers(becomesCell);
     if (replacements.length === 0) return [];
 
     const isWordList = !header.includes("Where") && isPlainNameList(todayCell);
-    return retiredTokensOfCell(todayCell).map((retired) => {
+    return retiredTokensOfRow(row).map((retired) => {
       const words = identifierWords(retired);
       const isKeptByCurrentName = currentNameWords.some((current) =>
         containsWordRun(current, words),

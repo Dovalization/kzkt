@@ -748,6 +748,15 @@ const SIMULATION_SECTION = `## Simulation
 | \`replicas\` | \`replicaCount\` | A node     |
 `;
 
+const SWAP_SECTION = `## Simulation
+
+| Today               | Becomes             | Step |
+| ------------------- | ------------------- | ---- |
+| \`Repository\`       | \`LocalRepository\`  | 4    |
+| \`RepositoryOrigin\` | \`Repository\`       | 4    |
+| \`Cache\`            | \`Memo\`             | 4    |
+`;
+
 function writeGlossaryRepo(glossary: string, contextMap: string = CONTEXT_MAP): string {
   const repoRoot = createBareRepo();
   writeRepoFile(repoRoot, "docs/reference/strategic-ddd.md", contextMap);
@@ -793,6 +802,35 @@ describe("CS016 — a retired word in a name", () => {
     const flagged = csFindings(repoRoot, "CS016").map((item) => item.legacyKey);
 
     expect(flagged).toEqual(["utilisation", "downstreamMs", "replicas"]);
+  });
+
+  it("leaves a name alone that another row of the section takes, as in a swap", () => {
+    const repoRoot = writeGlossaryRepo(SWAP_SECTION);
+    writeRepoFile(
+      repoRoot,
+      "packages/kzkt/src/sim/a.ts",
+      [
+        "export interface Repository {}",
+        "export interface LocalRepository {}",
+        "export const repositoryKey = 1;",
+      ].join("\n"),
+    );
+
+    expect(csFindings(repoRoot, "CS016")).toEqual([]);
+  });
+
+  it("still finds a retired name that no other row of its section takes", () => {
+    const takenElsewhere = `${SWAP_SECTION}\n## Board\n\n| Today | Becomes |\n| ----- | ------- |\n| \`Pick\` | \`Cache\` |\n`;
+    const repoRoot = writeGlossaryRepo(takenElsewhere);
+    writeRepoFile(
+      repoRoot,
+      "packages/kzkt/src/sim/a.ts",
+      ["export interface RepositoryOrigin {}", "export const Cache = 1;"].join("\n"),
+    );
+
+    const flagged = csFindings(repoRoot, "CS016").map((item) => item.legacyKey);
+
+    expect(flagged).toEqual(["RepositoryOrigin", "Cache"]);
   });
 
   it("reads each folder of a home cell that names two", () => {
