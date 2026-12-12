@@ -123,7 +123,9 @@ const getLowestSchemaLine = (document: {
 /** An element's value once its `id` has become the key it is filed under. */
 const NodeValue = NodeInstance.omit({ id: true });
 const EdgeValue = Edge.omit({ id: true });
-const GroupValue = Group.omit({ id: true });
+// `owners` reaches the file with the next schema line. An older reader drops an unknown key, so
+// a file at today's line that carried it would lose it in silence (FORMAT.md §4.6).
+const GroupValue = Group.omit({ id: true, owners: true });
 const SegmentValue = TrafficSegment.omit({ id: true });
 const ProfileSegmentValue = SegmentValue.partial();
 

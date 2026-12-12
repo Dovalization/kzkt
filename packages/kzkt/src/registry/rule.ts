@@ -205,6 +205,12 @@ export const EdgePredicate = z.object({
      * other does not, or they belong to different groups that both carry it.
      */
     crossesGroup: z.string().optional(),
+    /**
+     * Matches if the two endpoints share no owner. A node that names no `owners` takes those of
+     * the nearest group around it that names some. An end with no owners shares none with an
+     * end that has some, and two ends with none do not cross (ADR-048).
+     */
+    crossesOwnership: z.boolean().optional(),
 
     /**
      * Solver output — `EdgeState.amplification`, attempted over base. `1` is a

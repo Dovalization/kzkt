@@ -752,6 +752,105 @@ describe("matchesEdge", () => {
       ).toBe(false);
     });
   });
+
+  describe("crossesOwnership", () => {
+    const crossesOwnership = (
+      owners: { api?: string[]; db?: string[] },
+      groups?: Design["groups"],
+    ): boolean => {
+      const owned: Design = {
+        ...CHAIN,
+        nodes: CHAIN.nodes.map((node) => {
+          const nodeOwners =
+            node.id === "api" ? owners.api : node.id === "db" ? owners.db : undefined;
+          return nodeOwners === undefined ? node : { ...node, owners: nodeOwners };
+        }),
+        ...(groups ? { groups } : {}),
+      };
+
+      return matchesEdge(
+        edgeIn(owned, "api-db"),
+        { edge: { crossesOwnership: true } },
+        contextFor(owned),
+      );
+    };
+
+    it("matches when the two endpoints name different owners", () => {
+      expect(crossesOwnership({ api: ["checkout"], db: ["payments"] })).toBe(true);
+    });
+
+    it("matches when the two endpoints name several owners and share none", () => {
+      expect(crossesOwnership({ api: ["checkout", "search"], db: ["payments", "ledger"] })).toBe(
+        true,
+      );
+    });
+
+    it("does not match when the endpoints share one owner and differ in another", () => {
+      expect(crossesOwnership({ api: ["payments"], db: ["payments", "ledger"] })).toBe(false);
+    });
+
+    it("does not match when they name the same owners, in any order", () => {
+      expect(
+        crossesOwnership({ api: ["checkout", "payments"], db: ["payments", "checkout"] }),
+      ).toBe(false);
+    });
+
+    it("matches when only one endpoint has owners", () => {
+      expect(crossesOwnership({ db: ["payments"] })).toBe(true);
+    });
+
+    it("does not match when neither endpoint has owners", () => {
+      expect(crossesOwnership({})).toBe(false);
+    });
+
+    it("gives a node with no owners those of the group that holds it", () => {
+      expect(
+        crossesOwnership({ api: ["payments"] }, [
+          { id: "team", label: "Payments", tags: [], childIds: ["db"], owners: ["payments"] },
+        ]),
+      ).toBe(false);
+    });
+
+    it("keeps a node's own owners over those of its group", () => {
+      expect(
+        crossesOwnership({ api: ["payments"], db: ["search"] }, [
+          { id: "team", label: "Payments", tags: [], childIds: ["db"], owners: ["payments"] },
+        ]),
+      ).toBe(true);
+    });
+
+    it("takes the nearest group that names owners, through a group that names none", () => {
+      expect(
+        crossesOwnership({ api: ["platform"] }, [
+          { id: "vpc", label: "VPC", tags: [], childIds: ["subnet"], owners: ["platform"] },
+          { id: "subnet", label: "Subnet", tags: [], childIds: ["db"], parentId: "vpc" },
+        ]),
+      ).toBe(false);
+    });
+
+    it("reads an empty list as no owners", () => {
+      expect(
+        crossesOwnership({ api: ["platform"], db: [] }, [
+          { id: "vpc", label: "VPC", tags: [], childIds: ["db"], owners: ["platform"] },
+        ]),
+      ).toBe(false);
+    });
+
+    it("matches an edge inside one team when it asks for false", () => {
+      const sameTeam: Design = {
+        ...CHAIN,
+        groups: [{ id: "team", label: "Team", tags: [], childIds: ["api", "db"], owners: ["a"] }],
+      };
+
+      expect(
+        matchesEdge(
+          edgeIn(sameTeam, "api-db"),
+          { edge: { crossesOwnership: false } },
+          contextFor(sameTeam),
+        ),
+      ).toBe(true);
+    });
+  });
 });
 
 describe("carriesKind", () => {

@@ -92,6 +92,17 @@ describe("the document's shape", () => {
     expect(document.groups?.["g0"]).not.toHaveProperty("id");
   });
 
+  it("keeps a group's owners out of the file until the schema line that carries them", () => {
+    const owned: Design = {
+      ...MAXIMAL,
+      groups: (MAXIMAL.groups ?? []).map((group) => ({ ...group, owners: ["payments"] })),
+    };
+
+    const document = toDesignDocument(owned);
+
+    expect(Object.values(document.groups ?? {}).some((group) => "owners" in group)).toBe(false);
+  });
+
   it("has no id of its own — a design is identified by where it lives", () => {
     expect(document).not.toHaveProperty("id");
   });

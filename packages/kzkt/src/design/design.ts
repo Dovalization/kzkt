@@ -244,6 +244,8 @@ export const Group = z.object({
   tags: z.array(z.string()),
   childIds: z.array(z.string()),
   parentId: z.string().optional(),
+  /** The owners of each member that names none of its own (ADR-048). */
+  owners: z.array(z.string()).optional(),
 });
 export type Group = z.infer<typeof Group>;
 

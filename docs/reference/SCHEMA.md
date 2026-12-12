@@ -194,13 +194,13 @@ Two formulas preceded this one and neither could say the difference: the first l
 replicas relieve skew all the way, the second let them relieve it not at all.
 `docs/evidence/scope-sharding.md`.
 
-**Rule predicates are local, and `hasDownstream` is the second exception.** Every clause
+**Rule predicates are local, and `hasDownstream` is the third exception.** Every clause
 on `NodePredicate`/`EdgePredicate` asks about one node or one edge — a document field, or
-a figure the solver put on it. Two ask about a relationship: `crossesGroup`, which
-compares the groups its two endpoints belong to, and `hasDownstream`, which asks whether
-a node has an outgoing edge at all.
+a figure the solver put on it. Three ask about a relationship: `crossesGroup`, which
+compares the groups its two endpoints belong to, `crossesOwnership`, which asks whether they
+share an owner (ADR-048), and `hasDownstream`, which asks whether a node has an outgoing edge at all.
 
-`crossesGroup` reads a document field, so it never touches the graph. `hasDownstream`
+`crossesGroup` and `crossesOwnership` read document fields, so they never touch the graph. `hasDownstream`
 does, and it is the one predicate about SHAPE — which is why it is a boolean rather than
 the `outDegree` a generaliser would reach for. Nothing has asked for the number; what the
 asks after a number would be are reachability and path length, and the matcher is set

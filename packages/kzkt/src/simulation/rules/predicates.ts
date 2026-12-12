@@ -103,7 +103,7 @@ const matchesParams = (
   });
 
 /**
- * The nearest group carrying this tag that holds the node, directly or through a nested group.
+ * The nearest group that holds the node, directly or through a nested group, and passes the test.
  *
  * Nested groups count (A11): a store in a subnet group inside a trust zone is in the trust zone.
  * Phase 6 kept this to direct membership "until a rule actually needs to ask that question", and
@@ -113,25 +113,42 @@ const matchesParams = (
  * A group holds a nested group in `childIds`, or the nested group names it in `parentId`, and
  * `setGroup` accepts both, so the walk reads both. The visited set stops a cycle.
  */
-const toGroup = (nodeId: string, tag: string, groups: Group[]): string | undefined => {
+const findNearestGroup = (
+  nodeId: string,
+  groups: Group[],
+  isWanted: (group: Group) => boolean,
+): Group | undefined => {
   const visited = new Set<string>();
   const toHolders = (memberId: string): Group[] => {
     const parentId = groups.find((group) => group.id === memberId)?.parentId;
     return groups.filter((group) => group.childIds.includes(memberId) || group.id === parentId);
   };
-  const findNearestGroup = (memberIds: readonly string[]): string | undefined => {
+  const findAmong = (memberIds: readonly string[]): Group | undefined => {
     const holders = memberIds.flatMap(toHolders).filter((group) => !visited.has(group.id));
     if (holders.length === 0) return undefined;
 
     holders.forEach((group) => visited.add(group.id));
-    return (
-      holders.find((group) => group.tags.includes(tag))?.id ??
-      findNearestGroup(holders.map((group) => group.id))
-    );
+    return holders.find(isWanted) ?? findAmong(holders.map((group) => group.id));
   };
 
-  return findNearestGroup([nodeId]);
+  return findAmong([nodeId]);
 };
+
+/** A node's own `owners`, or else those of the nearest group around it that names some (ADR-048). */
+const toOwners = (nodeId: string, context: RuleContext): ReadonlySet<string> => {
+  const ownOwners = context.nodesById.get(nodeId)?.owners ?? [];
+  if (ownOwners.length > 0) return new Set(ownOwners);
+
+  const owningGroup = findNearestGroup(
+    nodeId,
+    context.design.groups ?? [],
+    (group) => (group.owners ?? []).length > 0,
+  );
+  return new Set(owningGroup?.owners);
+};
+
+const isCrossingOwnership = (from: ReadonlySet<string>, to: ReadonlySet<string>): boolean =>
+  (from.size > 0 || to.size > 0) && ![...from].some((owner) => to.has(owner));
 
 /**
  * `NodePredicate.declaredOutboundShare`: the largest sum, over the types that arrive at this node,
@@ -178,7 +195,10 @@ export const matchesNode = (
     isClauseMet(where.params, (want) => matchesParams(node, component, want)) &&
     isClauseMet(
       where.inGroup,
-      (want) => toGroup(node.id, want.tag, context.design.groups ?? []) !== undefined,
+      (want) =>
+        findNearestGroup(node.id, context.design.groups ?? [], (group) =>
+          group.tags.includes(want.tag),
+        ) !== undefined,
     ) &&
     // Topology rather than solved state, so an unreached node still answers
     // with the edges it was drawn with — see `NodePredicate.hasDownstream`.
@@ -289,9 +309,20 @@ export const matchesEdge = (
     isClauseMet(where.amplification, (want) => matchesPredicate(state?.amplification, want)) &&
     isClauseMet(where.timeoutRate, (want) => matchesPredicate(state?.timeoutRate, want)) &&
     isClauseMet(where.holdsCallerPool, (want) => state?.holdsCallerPool === want) &&
+    isClauseMet(where.crossesGroup, (tag) => {
+      const hasTag = (group: Group): boolean => group.tags.includes(tag);
+      return (
+        findNearestGroup(edge.from.nodeId, groups, hasTag) !==
+        findNearestGroup(edge.to.nodeId, groups, hasTag)
+      );
+    }) &&
     isClauseMet(
-      where.crossesGroup,
-      (tag) => toGroup(edge.from.nodeId, tag, groups) !== toGroup(edge.to.nodeId, tag, groups),
+      where.crossesOwnership,
+      (want) =>
+        isCrossingOwnership(
+          toOwners(edge.from.nodeId, context),
+          toOwners(edge.to.nodeId, context),
+        ) === want,
     ) &&
     matchesEndpoint(edge.from.nodeId, where.from, context) &&
     matchesEndpoint(edge.to.nodeId, where.to, context)
