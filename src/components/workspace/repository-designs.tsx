@@ -52,7 +52,7 @@ type Listing =
   { kind: "reading" } | { kind: "listed"; scan: RepositoryScan } | { kind: "unreachable" };
 
 /** What a fetch did, in the words the git button uses for the same outcomes. */
-const FETCH_SAID: Record<RemoteUpdate, Parameters<typeof toast.add>[0]> = {
+const PULL_SAID: Record<RemoteUpdate, Parameters<typeof toast.add>[0]> = {
   updated: { title: "Took the repository's newer version" },
   current: { title: "Already up to date" },
   kept: {
@@ -69,7 +69,7 @@ export function RepositoryDesigns({
   repository,
 }: RepositoryDesignsProps) {
   const [listing, setListing] = useState<Listing>({ kind: "reading" });
-  const [isFetching, setIsFetching] = useState(false);
+  const [isPulling, setIsPulling] = useState(false);
   // Bumped after a fetch, so the listing effect reads the tree again.
   const [fetchedAt, setFetchedAt] = useState(0);
 
@@ -78,18 +78,18 @@ export function RepositoryDesigns({
    * when it opens, and a list nobody opens a design from lists what the clone
    * held the day it was made (A39).
    */
-  const onFetch = () => {
-    setIsFetching(true);
+  const onPull = () => {
+    setIsPulling(true);
     void updateFromRemote(workspaceId, repositoryId)
       .then((outcome) => {
-        toast.add(FETCH_SAID[outcome]);
+        toast.add(PULL_SAID[outcome]);
         setFetchedAt(Date.now());
       })
       .catch(() => {
         toast.add({ title: "Could not reach the repository", type: "error" });
       })
       .finally(() => {
-        setIsFetching(false);
+        setIsPulling(false);
       });
   };
 
@@ -139,13 +139,13 @@ export function RepositoryDesigns({
         <Button
           variant="outline"
           size="sm"
-          onClick={onFetch}
-          isPending={isFetching}
-          pendingLabel="Fetching…"
-          title="Fetch the repository, and take its newer version when this copy has no work of its own."
+          onClick={onPull}
+          isPending={isPulling}
+          pendingLabel="Pulling…"
+          title="Pull the repository, and take its newer version when this copy has no work of its own."
         >
           <RefreshCw aria-hidden data-icon="inline-start" />
-          Fetch
+          Pull
         </Button>
       </div>
       <DesignsInRepository scan={listing.scan} repository={repository} />
