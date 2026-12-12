@@ -270,7 +270,7 @@ describe("planMove", () => {
     expect(moved.layout?.third).toEqual({ x: 12, y: 24 });
   });
 
-  /** The shape `dragNodes` builds — a batch of moves under one gesture. */
+  /** The shape `moveNodes` builds — a batch of moves under one gesture. */
   it("survives a whole drag, not just one frame", () => {
     const frames = [36, 84, 120].reduce(
       (document, x) =>

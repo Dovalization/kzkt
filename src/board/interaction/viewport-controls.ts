@@ -629,7 +629,7 @@ export function attachViewportControls({
     }
 
     if (gesture.kind === "move") {
-      dragNodes(gesture, point);
+      moveNodes(gesture, point);
       return;
     }
 
@@ -734,7 +734,7 @@ export function attachViewportControls({
     });
   };
 
-  const { dragNodes, releaseCarry } = createNodeCarrying({
+  const { moveNodes, releaseCarry } = createNodeCarrying({
     design,
     interaction,
     buildCurrentProjector,

@@ -43,7 +43,7 @@ export const createNodeCarrying = ({
    * card grabbed by its corner keeps that grip. `carry-nodes.ts` has the
    * formula, its price and the zero-delta trap; `releaseCarry` is where it lands.
    */
-  const dragNodes = (gesture: MoveGesture, point: Point) => {
+  const moveNodes = (gesture: MoveGesture, point: Point) => {
     const world = buildCurrentProjector().unproject(point);
     if (!world) return;
 
@@ -88,5 +88,5 @@ export const createNodeCarrying = ({
     design.getState().dispatch({ op: "batch", label, commands: moves }, label);
   };
 
-  return { dragNodes, releaseCarry };
+  return { moveNodes: moveNodes, releaseCarry };
 };

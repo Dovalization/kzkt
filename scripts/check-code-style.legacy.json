@@ -299,7 +299,6 @@
       "shiftKey": 2
     },
     "src/board/interaction/node-carrying.ts": {
-      "dragNodes": 1,
       "releaseCarry": 1
     },
     "src/board/interaction/place-node.ts": {
