@@ -1284,7 +1284,7 @@ One row for each surface. The word on the screen is the name that a screen reade
 | Term           | Standard term | Meaning                                                                                   | In code                                                    | On screen                         | Step |
 | -------------- | ------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------- | --------------------------------- | ---- |
 | canvas         | —             | The whole page of a scene with a board: the header, the bars, the board and the panels    | `Workspace` → `Canvas`                                     | —                                 | 4    |
-| header         | —             | The bar at the top of each page. On a board it holds the design title                     | `AppHeader`, `WorkspaceHeader` → `CanvasHeader`            | "Design title", the title field   | 4, 6 |
+| header         | —             | The bar at the top of each page. On a board it holds the design title                     | `AppHeader`, `WorkspaceHeader` → `CanvasHeader`            | "Title", the title field          | 4, 6 |
 | traffic bar    | —             | The bar above the board: board mode, the flow, the palette, arrange, traffic and headroom | `TrafficBar`                                               | —                                 | —    |
 | inspector      | —             | The panel at the side that shows the selection, and the design when nothing is selected   | `Inspector`, `SelectionDrivenSidebar` → `InspectorSidebar` | "inspector"                       | 4    |
 | palette        | —             | The dialog that lists the components, to add one or to change one                         | `ComponentPalette`, `isPaletteOpen`                        | "Components", "Add a component"   | —    |
@@ -1344,7 +1344,9 @@ The column "Step" has the meaning that it has in the Registry section.
 | "Start a fresh attempt"                                                                   | "Hide the findings"                                                                                     | 6    |
 | "Lay the design out by flow"                                                              | "Arrange by flow"                                                                                       | 6    |
 | "Issues, changes and commits", the name of the bottom panel                               | "Issues and history"                                                                                    | 6    |
-| "Design name", the field that changes the title                                           | "Design title"                                                                                          | 6    |
+| "Design name", the field that changes the title                                           | "Title"                                                                                                 | 6    |
+| `NameAndLocationDialog`, `name-and-location-dialog.tsx`                                   | `TitleAndLocationDialog`, `title-and-location-dialog.tsx`                                               | 4    |
+| "Name and location", the dialog that holds the title and the location of a design         | "Title and location"                                                                                    | 6    |
 
 ### What the glossary found
 
