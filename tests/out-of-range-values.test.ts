@@ -1,4 +1,4 @@
-import { createStarterDesign } from "kzkt/design/new-design";
+import { buildStarterDesign } from "kzkt/design/new-design";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES, SCENARIOS } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
@@ -69,7 +69,7 @@ const namesTheValue = (testCase: Case, result: SolveResult): boolean =>
 
 const checkoutScenario = SCENARIOS.get("checkout.fan-out");
 if (!checkoutScenario) throw new Error("the corpus should carry checkout.fan-out");
-const checkout = createStarterDesign(checkoutScenario);
+const checkout = buildStarterDesign(checkoutScenario);
 const checkoutWorkload = checkoutScenario.workload;
 
 const withNode = (

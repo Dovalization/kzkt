@@ -1,4 +1,4 @@
-import { createStarterDesign } from "kzkt/design/new-design";
+import { buildStarterDesign } from "kzkt/design/new-design";
 import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
@@ -63,7 +63,7 @@ describe("a design from a starter", () => {
 });
 
 describe("an imported design", () => {
-  const imported = { ...createStarterDesign(starter), title: "Checkout" };
+  const imported = { ...buildStarterDesign(starter), title: "Checkout" };
 
   it("keeps a design file's title, and is named by its slug", () => {
     const named = buildImportedDesign({

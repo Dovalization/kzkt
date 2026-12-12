@@ -7,8 +7,7 @@
       "ObservedNodeTiming": 1
     },
     "packages/kzkt/src/design/new-design.ts": {
-      "buildScenarioSeedDesign": 1,
-      "createStarterDesign": 1
+      "buildScenarioSeedDesign": 1
     },
     "packages/kzkt/src/design/otel-import/observed.ts": {
       "getCoveredSeconds": 1

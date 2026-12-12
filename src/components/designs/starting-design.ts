@@ -1,4 +1,4 @@
-import { buildSeedDesign, createStarterDesign } from "kzkt/design/new-design";
+import { buildSeedDesign, buildStarterDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
 import { drawDesignName, freeName, titleFromName } from "@/design/design-name";
@@ -40,7 +40,7 @@ export const startingDesign = ({
   }
 
   const { name, title } = buildNameFromTitle(starter.title, isTaken);
-  return { name, design: { ...createStarterDesign(starter), title }, workload: starter.workload };
+  return { name, design: { ...buildStarterDesign(starter), title }, workload: starter.workload };
 };
 
 /** The slug of a title, numbered on a clash, and the title numbered the same way. */
