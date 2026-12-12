@@ -29,6 +29,7 @@ their home did.
 | **Render**       | `src/render`                   | Pixi. Draws a fully-resolved view state and nothing else                                    |
 | **Git provider** | `src/git-provider`             | GitHub and GitLab: identity, connections, and the repositories that an installation grants  |
 | **Workspace**    | `src/workspace`                | Repositories on the user's own disk: the working tree, the history, the working copy        |
+| **App frame**    | `src/components` and `src/app` | The pages, bars, panels and dialogs around the board, and the routes and Server Actions     |
 
 `board/` looks like it belongs in the package and does not: it is pure and fenced, but it
 is canvas geometry, and a CLI has no camera.
@@ -39,8 +40,10 @@ barrel: `Design` comes from `kzkt/design/design`, `ComponentDefinition` from
 three of them is three lines, and that is the point — it shows a reach across three
 contexts that a single barrel import concealed.
 
-Plus `shared/` (not a context — what contexts stand on), `components/` (all React) and
-`app/` (Next routes).
+Plus `shared/`, which is not a context: it is what contexts stand on. The App frame has two
+folders: `components/` holds all React, and `app/` holds the Next routes. It became a context on
+2026-12-11, so that the glossary check reads its section. It is React, so the purity fence of ESLint does not
+cover it.
 
 ### Render is a context, not an adapter of Board
 

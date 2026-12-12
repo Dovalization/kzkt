@@ -1281,22 +1281,22 @@ of this section in an interview on 2026-12-11.
 
 One row for each surface. The word on the screen is the name that a screen reader hears.
 
-| Term           | Standard term | Meaning                                                                                   | In code                                         | On screen                         | Step |
-| -------------- | ------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------- | --------------------------------- | ---- |
-| canvas         | —             | The whole page of a scene with a board: the header, the bars, the board and the panels    | `Workspace` → `Canvas`                          | —                                 | 4    |
-| header         | —             | The bar at the top of each page. On a board it holds the design title                     | `AppHeader`, `WorkspaceHeader` → `CanvasHeader` | "Design title", the title field   | 4, 6 |
-| traffic bar    | —             | The bar above the board: board mode, the flow, the palette, arrange, traffic and headroom | `TrafficBar`                                    | —                                 | —    |
-| inspector      | —             | The panel at the side that shows the selection, and the design when nothing is selected   | `Inspector`, `Sidebar` → `InspectorSidebar`     | "inspector"                       | 4    |
-| palette        | —             | The dialog that lists the components, to add one or to change one                         | `ComponentPalette`, `isPaletteOpen`             | "Components", "Add a component"   | —    |
-| favourite      | —             | A component that the user marked, to find it first in the palette                         | `starred` → `favourite`                         | "favourites"                      | 4    |
-| legend         | —             | The popover that says what the marks mean, and lists the shortcuts                        | `LegendPopover`                                 | "Legend and shortcuts", "Legend"  | —    |
-| bottom panel   | —             | The panel below the board, with the tabs Issues and History                               | `BottomPanel`                                   | "Issues and history"              | 6    |
-| status bar     | —             | The bar at the bottom: the counts of findings, and the git item                           | `StatusBar`                                     | "Status"                          | —    |
-| git item       | —             | The item of the status bar that shows the local repository state and opens the git panel  | `GitControls`                                   | the state, then the branch        | —    |
-| git panel      | —             | The popover that the git item opens: branch, commit, push, pull and publish               | `GitSummary` → `GitPanel`                       | "Repository", or the project path | 4    |
-| fix preview    | —             | The dialog that shows what a fix changes, before the user applies it                      | `FixPreview`                                    | "Preview fix", "Apply fix"        | 6    |
-| scenario panel | —             | The panel at the top left of a scenario: the brief, the objectives and Submit             | `ScenarioLog` → `ScenarioPanel`                 | the scenario title                | 4    |
-| hover panel    | tooltip       | The one HTML panel over the board. It shows at the pointer, on a mark                     | `HoverPanel`, `MarkTooltip`                     | —                                 | —    |
+| Term           | Standard term | Meaning                                                                                   | In code                                                    | On screen                         | Step |
+| -------------- | ------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------- | --------------------------------- | ---- |
+| canvas         | —             | The whole page of a scene with a board: the header, the bars, the board and the panels    | `Workspace` → `Canvas`                                     | —                                 | 4    |
+| header         | —             | The bar at the top of each page. On a board it holds the design title                     | `AppHeader`, `WorkspaceHeader` → `CanvasHeader`            | "Design title", the title field   | 4, 6 |
+| traffic bar    | —             | The bar above the board: board mode, the flow, the palette, arrange, traffic and headroom | `TrafficBar`                                               | —                                 | —    |
+| inspector      | —             | The panel at the side that shows the selection, and the design when nothing is selected   | `Inspector`, `SelectionDrivenSidebar` → `InspectorSidebar` | "inspector"                       | 4    |
+| palette        | —             | The dialog that lists the components, to add one or to change one                         | `ComponentPalette`, `isPaletteOpen`                        | "Components", "Add a component"   | —    |
+| favourite      | —             | A component that the user marked, to find it first in the palette                         | `starred` → `favourite`                                    | "favourites"                      | 4    |
+| legend         | —             | The popover that says what the marks mean, and lists the shortcuts                        | `LegendPopover`                                            | "Legend and shortcuts", "Legend"  | —    |
+| bottom panel   | —             | The panel below the board, with the tabs Issues and History                               | `BottomPanel`                                              | "Issues and history"              | 6    |
+| status bar     | —             | The bar at the bottom: the counts of findings, and the git item                           | `StatusBar`                                                | "Status"                          | —    |
+| git item       | —             | The item of the status bar that shows the local repository state and opens the git panel  | `GitControls`                                              | the state, then the branch        | —    |
+| git panel      | —             | The popover that the git item opens: branch, commit, push, pull and publish               | `GitSummary` → `GitPanel`                                  | "Repository", or the project path | 4    |
+| fix preview    | —             | The dialog that shows what a fix changes, before the user applies it                      | `FixPreview`                                               | "Preview fix", "Apply fix"        | 6    |
+| scenario panel | —             | The panel at the top left of a scenario: the brief, the objectives and Submit             | `ScenarioLog` → `ScenarioPanel`                            | the scenario title                | 4    |
+| hover panel    | tooltip       | The one HTML panel over the board. It shows at the pointer, on a mark                     | `HoverPanel`, `MarkTooltip`                                | —                                 | —    |
 
 ### Project terms, and why
 
@@ -1311,36 +1311,40 @@ One row for each surface. The word on the screen is the name that a screen reade
 
 The column "Step" has the meaning that it has in the Registry section.
 
-| Today                                                                                | Becomes                                                                                                 | Step |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- | ---- |
-| the React component `Workspace`, `WorkspaceHeader`, and the CSS class `.workspace`   | `Canvas`, `CanvasHeader`, `.canvas`                                                                     | 4    |
-| `Sidebar` and `SelectionDrivenSidebar` in `src/components/canvas/workspace.tsx`      | `InspectorSidebar`                                                                                      | 4    |
-| `GitSummary`                                                                         | `GitPanel`                                                                                              | 4    |
-| `ScenarioLog`                                                                        | `ScenarioPanel`                                                                                         | 4    |
-| `starredSnapshot`, `subscribeToStarred`                                              | `favouritesSnapshot`, `subscribeToFavourites`. The stored key stays                                     | 4    |
-| `readDesignFile()`, `readTheirs()`, `readBase()`, which parse text                   | `parseDesignFile`, `parseTheirs`, `parseBase`                                                           | 4    |
-| `writeDesignFile()`, `readDesignText()`, which make text                             | `buildDesignFile`, `buildDesignText`                                                                    | 4    |
-| `listPublishTargets()`, which calls the Git provider                                 | `fetchPublishTargets`                                                                                   | 4    |
-| `RenameOutcome`, `HomeMoveOutcome`                                                   | `RenameResult`, `StoreMoveResult`                                                                       | 4    |
-| `moveHome()`                                                                         | `moveToStore`                                                                                           | 4    |
-| `SessionHome`, `requireSessionHome()`, `requireAccountHome()`                        | `SessionStore`, `requireSessionStore`, `requireAccountStore`                                            | 4    |
-| `layOut()`, `AutoLayoutControl`, `auto-layout-control.tsx`                           | `arrangeByFlow`, `ArrangeControl`, `arrange-control.tsx`                                                | 4    |
-| `TrafficSegment`, and the local that holds one in the workload panel                 | `RequestClass`, `requestClass`                                                                          | 4    |
-| `requestTypeLatencies()`, `request-type-latency.tsx`                                 | `requestClassLatencies`, `request-class-latency.tsx`                                                    | 4    |
-| `StarterOffer`, `src/git-provider/starter.ts`, for the template repository           | `TemplateOffer`, `template.ts`                                                                          | 4    |
-| the comments that say Timeline, Problems, Changes or Commits for the bottom panel    | Issues, History                                                                                         | 4    |
-| "Home", "the menu", "KZKT home"                                                      | "Home"                                                                                                  | 6    |
-| "Segment name", "Remove this segment?", "Unnamed segment", "Latency by request type" | "Request class name", "Remove this request class?", "Unnamed request class", "Latency by request class" | 6    |
-| "Only on this device", "Remove this from your browser?"                              | "Only in this browser", "Remove this from this browser?"                                                | 6    |
-| "Pushed", for a repository with no remote                                            | "Saved". A repository with a remote keeps "Pushed"                                                      | 6    |
-| "Servers", "A server you host", "hostname", "GitProvider hostname"                   | "Hosts", "A host you run", "host", "Git provider host"                                                  | 6    |
-| "Continue with GitHub", on the sign-in page                                          | "Sign in with GitHub"                                                                                   | 6    |
-| "Or start from an example", "New design from this example"                           | "starter"                                                                                               | 6    |
-| "the KZKT starter", for the template repository                                      | "the KZKT template"                                                                                     | 6    |
-| "Fix <finding>", the button of a row; "Apply", in the dialog                         | "Preview fix"; "Apply fix"                                                                              | 6    |
-| "Lay the design out by flow"                                                         | "Arrange by flow"                                                                                       | 6    |
-| "Issues, changes and commits", the name of the bottom panel                          | "Issues and history"                                                                                    | 6    |
-| "Design name", the field that changes the title                                      | "Design title"                                                                                          | 6    |
+| Today                                                                                     | Becomes                                                                                                 | Step |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ---- |
+| the React component `Workspace`, `WorkspaceHeader`, and the CSS class `.workspace`        | `Canvas`, `CanvasHeader`, `.canvas`                                                                     | 4    |
+| `SelectionDrivenSidebar`, the inspector's wrapper around the shadcn sidebar               | `InspectorSidebar`                                                                                      | 4    |
+| `GitSummary`                                                                              | `GitPanel`                                                                                              | 4    |
+| `ScenarioLog`                                                                             | `ScenarioPanel`                                                                                         | 4    |
+| `starredSnapshot`, `subscribeToStarred`                                                   | `favouritesSnapshot`, `subscribeToFavourites`. The stored key stays                                     | 4    |
+| `readDesignFile()`, `readTheirs()`, `readBase()`, which parse text                        | `parseDesignFile`, `parseTheirs`, `parseBase`                                                           | 4    |
+| `writeDesignFile()`, `readDesignText()`, which make text                                  | `buildDesignFile`, `buildDesignText`                                                                    | 4    |
+| `listPublishTargets()`, which calls the Git provider                                      | `fetchPublishTargets`                                                                                   | 4    |
+| `RenameOutcome`, `HomeMoveOutcome`                                                        | `RenameResult`, `StoreMoveResult`                                                                       | 4    |
+| `moveHome()`                                                                              | `moveToStore`                                                                                           | 4    |
+| `SessionHome`, `requireSessionHome()`, `requireAccountHome()`                             | `SessionStore`, `requireSessionStore`, `requireAccountStore`                                            | 4    |
+| `layOut()`, `AutoLayoutControl`, `auto-layout-control.tsx`                                | `arrangeByFlow`, `ArrangeControl`, `arrange-control.tsx`                                                | 4    |
+| `TrafficSegment`, and the local that holds one in the workload panel                      | `RequestClass`, `requestClass`                                                                          | 4    |
+| `requestTypeLatencies()`, `request-type-latency.tsx`                                      | `requestClassLatencies`, `request-class-latency.tsx`                                                    | 4    |
+| `StarterOffer`, `src/git-provider/starter.ts`, for the template repository                | `TemplateOffer`, `template.ts`                                                                          | 4    |
+| the comments that say Timeline, Problems, Changes or Commits for the bottom panel         | Issues, History                                                                                         | 4    |
+| "Home", "the menu", "KZKT home"                                                           | "Home"                                                                                                  | 6    |
+| "Segment name", "Remove this segment?", "Unnamed segment", "Latency by request type"      | "Request class name", "Remove this request class?", "Unnamed request class", "Latency by request class" | 6    |
+| "Only on this device", "Remove this from your browser?"                                   | "Only in this browser", "Remove this from this browser?"                                                | 6    |
+| "Pushed", for a repository with no remote                                                 | "Saved". A repository with a remote keeps "Pushed"                                                      | 6    |
+| "Servers", "A server you host", "hostname", "GitProvider hostname"                        | "Hosts", "A host you run", "host", "Git provider host"                                                  | 6    |
+| "Continue with GitHub", on the sign-in page                                               | "Sign in with GitHub"                                                                                   | 6    |
+| "Or start from an example", "New design from this example"                                | "starter"                                                                                               | 6    |
+| "the KZKT starter", for the template repository                                           | "the KZKT template"                                                                                     | 6    |
+| "Fix <finding>", the button of a row; "Apply", in the dialog                              | "Preview fix"; "Apply fix"                                                                              | 6    |
+| `startOver()`, `StartOverDialog`, which put the starter of the scenario back on the board | `resetToStarter`, `ResetToStarterDialog`                                                                | 4    |
+| `startFresh()`, which only hides the findings again                                       | `hideFindings`                                                                                          | 4    |
+| "Start over", "Start over?", "Starting over…"                                             | "Reset to the starter", "Reset to the starter?", "Resetting…"                                           | 6    |
+| "Start a fresh attempt"                                                                   | "Hide the findings"                                                                                     | 6    |
+| "Lay the design out by flow"                                                              | "Arrange by flow"                                                                                       | 6    |
+| "Issues, changes and commits", the name of the bottom panel                               | "Issues and history"                                                                                    | 6    |
+| "Design name", the field that changes the title                                           | "Design title"                                                                                          | 6    |
 
 ### What the glossary found
 
@@ -1358,10 +1362,6 @@ The column "Step" has the meaning that it has in the Registry section.
 - **`src/app/scenes.ts` still describes Postgres.** It says that each document lives in Postgres,
   and it calls the design id a row id. No scene sets `OpenDesignDocument.history` after Phase 36.
 - **`/designs/unsaved` only redirects.** No screen uses the word "unsaved" now.
-- **"Start over" and "Start a fresh attempt" do different things.** "Start over" replaces the
-  design and the workload with the starter of the scenario, and it has no undo. "Start a fresh
-  attempt" only hides the findings again, and the design stays. The product owner decides their
-  words.
 
 ## The other contexts
 
