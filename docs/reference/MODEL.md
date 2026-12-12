@@ -825,7 +825,8 @@ the event simulation. The product owner agreed this on 2026-12-06.
 The audit that produced this document found the defects below. Each is reproduced with numbers
 in `docs/evidence/scope-simulation-audit.md`, which also holds the options and the recommendation
 for each one that moves a solver number. The standing rule is that a solver number move is
-signed off, not landed, so all but the last of these are still open.
+signed off before it lands. Of the 36 items, 22 have a repair, and the repair of item 12 was
+declined. The other 13 are open. Items 26 and 33 each have a repair for one of their forms.
 
 1. ~~Write cost reaches status only.~~ **Fixed** — §1.4.
 2. ~~The drain plateau fires at the shed threshold.~~ **Fixed** — §2.4.
@@ -1425,7 +1426,8 @@ percent. The table above shows where that holds today, and where it does not.
 - **It holds** for the served rate at a full thread pool. It also holds for the congestion of one
   node with 64 servers, up to ρ = 0.9.
 - **It does not hold** for three kinds of figure:
-  - the p99 of a node with few servers. With 16 servers it is 14% high at ρ = 0.8 (§9.5)
+  - the p99 of a node with few servers. With 16 servers it is 7.6% high at ρ = 0.8, and 22.5%
+    high at ρ = 0.9 (§9.5)
   - the quantiles of a path
   - the answered rate and the error share of a node at its rate.
 
