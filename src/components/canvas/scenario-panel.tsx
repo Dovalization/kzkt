@@ -333,7 +333,7 @@ function ObjectiveRow({ reading }: ObjectiveRowProps) {
       <span className={cn("ml-auto font-mono", colour)}>
         {reading.status === "not-modelled"
           ? "not modelled"
-          : formatSloValue(slo.metric, reading.actual)}
+          : formatSloValue(slo.metric, reading.value)}
       </span>
     </div>
   );

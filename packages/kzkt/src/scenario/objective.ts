@@ -15,7 +15,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * caller has not asked the one question (`usdPerCostUnit`) that would answer it.
  */
 export type ObjectiveReading =
-  | { slo: Objective; status: "pass" | "fail"; actual: number }
+  | { slo: Objective; status: "pass" | "fail"; value: number }
   | { slo: Objective; status: "not-modelled" };
 
 /**
@@ -54,11 +54,11 @@ export const gradeObjective = (
   system: SolveResult["system"],
   usdPerCostUnit?: number,
 ): ObjectiveReading => {
-  const actual = getMetricValue(slo, system, usdPerCostUnit);
-  if (actual === undefined) return { slo, status: "not-modelled" };
+  const value = getMetricValue(slo, system, usdPerCostUnit);
+  if (value === undefined) return { slo, status: "not-modelled" };
 
-  const holds = slo.comparison === "<=" ? actual <= slo.threshold : actual >= slo.threshold;
-  return { slo, status: holds ? "pass" : "fail", actual };
+  const holds = slo.comparison === "<=" ? value <= slo.threshold : value >= slo.threshold;
+  return { slo, status: holds ? "pass" : "fail", value };
 };
 
 export const gradeObjectives = (

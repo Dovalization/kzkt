@@ -41,7 +41,7 @@ describe("grading one SLO", () => {
     ).toEqual({
       slo: expect.anything(),
       status: "pass",
-      actual: 150,
+      value: 150,
     });
     expect(
       gradeObjective(
@@ -73,11 +73,11 @@ describe("grading one SLO", () => {
       unit: "percent",
     });
 
-    expect(gradeObjective(budget, state)).toEqual({ slo: budget, status: "pass", actual: 0.4 });
+    expect(gradeObjective(budget, state)).toEqual({ slo: budget, status: "pass", value: 0.4 });
 
     // 2% against a 1% budget. Ungraded, `0.02 <= 1` would have passed.
     const failing = gradeObjective(budget, system({ errorRate: 0.02 }));
-    expect(failing).toEqual({ slo: budget, status: "fail", actual: 2 });
+    expect(failing).toEqual({ slo: budget, status: "fail", value: 2 });
   });
 
   it("reads availability as percent too, and honours `>=`", () => {
@@ -92,7 +92,7 @@ describe("grading one SLO", () => {
     expect(gradeObjective(target, system({ availability: 0.996 }))).toEqual({
       slo: target,
       status: "fail",
-      actual: 99.6,
+      value: 99.6,
     });
   });
 
