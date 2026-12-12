@@ -328,7 +328,7 @@ export const buildSignInConnection = (
  * thing a throw would achieve is a signed-in user who cannot load a page — for
  * a field whose worst case is reconnecting a provider.
  */
-export const readConnections = (value: unknown): GitProviderConnections => {
+export const parseConnections = (value: unknown): GitProviderConnections => {
   const parsed = GitProviderConnections.safeParse(value);
   return parsed.success ? parsed.data : {};
 };

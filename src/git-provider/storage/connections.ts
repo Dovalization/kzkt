@@ -3,7 +3,7 @@ import "server-only";
 import { headers } from "next/headers";
 import { getToken } from "next-auth/jwt";
 
-import { readConnections } from "@/git-provider/identity";
+import { parseConnections } from "@/git-provider/identity";
 import { env } from "@/shared/infra/env";
 
 import type { GitProviderConnection, GitProviderConnections } from "@/git-provider/identity";
@@ -64,7 +64,7 @@ export async function readCurrentConnections(): Promise<GitProviderConnections> 
     secureCookie: isSecure,
   });
 
-  return readConnections(token?.["connections"]);
+  return parseConnections(token?.["connections"]);
 }
 
 /** One connection by key, or nothing. The key comes from a URL, so it is data. */

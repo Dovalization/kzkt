@@ -10,7 +10,7 @@ import {
   findRefreshDueKeys,
   GitProviderCredential,
   GitProviderHost,
-  readConnections,
+  parseConnections,
   REFRESH_WINDOW_MS,
   shouldRefresh,
   toCredential,
@@ -401,16 +401,16 @@ describe("the set as it comes off a cookie", () => {
       connection({ gitProvider: "gitlab", host: "gitlab.com" }),
     );
 
-    expect(readConnections(JSON.parse(JSON.stringify(connections)))).toEqual(connections);
+    expect(parseConnections(JSON.parse(JSON.stringify(connections)))).toEqual(connections);
   });
 
   it("drops a shape it cannot parse rather than throwing", () => {
     // What reaches here is a cookie the browser has been carrying since
     // whenever. A throw would be a signed-in user who cannot load a page, over
     // a field whose worst case is reconnecting a provider.
-    expect(readConnections({ "github:github.com": { gitProvider: "bitbucket" } })).toEqual({});
-    expect(readConnections(undefined)).toEqual({});
-    expect(readConnections("not an object")).toEqual({});
+    expect(parseConnections({ "github:github.com": { gitProvider: "bitbucket" } })).toEqual({});
+    expect(parseConnections(undefined)).toEqual({});
+    expect(parseConnections("not an object")).toEqual({});
   });
 
   it("reads an old-shaped cookie as an empty set, not an error", () => {
@@ -425,8 +425,8 @@ describe("the set as it comes off a cookie", () => {
       gitProviders: { "github:github.com": oldConnection },
     };
 
-    expect(readConnections(oldToken["connections"])).toEqual({});
-    expect(readConnections({ "github:github.com": oldConnection })).toEqual({});
+    expect(parseConnections(oldToken["connections"])).toEqual({});
+    expect(parseConnections({ "github:github.com": oldConnection })).toEqual({});
   });
 
   it("refuses an update it cannot parse, rather than emptying the set", () => {

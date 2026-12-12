@@ -325,9 +325,6 @@
     "src/components/git-provider/starter-offer.tsx": {
       "StarterOffer": 1
     },
-    "src/git-provider/identity.ts": {
-      "readConnections": 1
-    },
     "src/git-provider/storage/github/client.ts": {
       "getAll": 2
     },

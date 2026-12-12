@@ -5,7 +5,7 @@ import {
   applyConnectionUpdate,
   buildPublicConnections,
   buildSignInConnection,
-  readConnections,
+  parseConnections,
   SignedInAccount,
   withConnection,
 } from "@/git-provider/identity";
@@ -188,7 +188,7 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
       // refused, is `applyConnectionUpdate`.
       if (trigger === "update") {
         token["connections"] = applyConnectionUpdate(
-          readConnections(token["connections"]),
+          parseConnections(token["connections"]),
           session,
         );
         return token;
@@ -212,7 +212,7 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
         return token;
       }
 
-      const connections = readConnections(token["connections"]);
+      const connections = parseConnections(token["connections"]);
       if (Object.keys(connections).length === 0) return token;
 
       token["connections"] = await refreshConnections(connections, Date.now());
@@ -236,7 +236,7 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
       const login = token["login"];
       if (typeof login === "string") session.login = login;
 
-      session.connections = buildPublicConnections(readConnections(token["connections"]));
+      session.connections = buildPublicConnections(parseConnections(token["connections"]));
       return session;
     },
   },
