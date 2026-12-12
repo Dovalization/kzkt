@@ -161,11 +161,11 @@ export function attachViewportControls({
      * position takes the `edgeEnd` arm, which names no node, and the release
      * quietly does nothing.
      */
-    const held = gesture.kind === "edgeEnd" ? gesture.edgeId : undefined;
+    const liftedEdgeId = gesture.kind === "edgeEnd" ? gesture.edgeId : undefined;
     const placing =
-      held === undefined
+      liftedEdgeId === undefined
         ? selection.edges
-        : new Set([...selection.edges].filter((edgeId) => edgeId !== held));
+        : new Set([...selection.edges].filter((edgeId) => edgeId !== liftedEdgeId));
 
     // No handle is offered where none is drawn — `renderEdges` gates on the
     // same thing, and a control the eye cannot see must never be a target.
@@ -185,7 +185,7 @@ export function attachViewportControls({
         // `board-view` draws them on this exact reading — a dot the eye cannot
         // see must never be a target, and in Edit there is nothing to see.
         canOfferPorts: isInLayoutMode,
-        ...(held === undefined ? {} : { heldEdgeId: held }),
+        ...(liftedEdgeId === undefined ? {} : { heldEdgeId: liftedEdgeId }),
       },
       getHoveredNodeId(hovered),
       solution()?.nodes ?? {},
@@ -266,26 +266,26 @@ export function attachViewportControls({
      * middle of the view rather than under their cursor. A click states a
      * position; the ghost is a preview of one.
      */
-    const held = interaction.getState().gesture;
+    const gesture = interaction.getState().gesture;
 
     /*
-     * A click while a REFUSED landing is still in hand tries to land it again.
+     * A click while a refused card is still in hand tries to land it again.
      *
      * Ahead of the hit test for the reason a held component is: this click is
      * about the cards already in hand, not about whatever they are hovering
      * over. A card in hand only reaches a pointer-down at all after a release refused
      * it, since the one that started it holds the button down.
      */
-    if (held.kind === "move") {
+    if (gesture.kind === "move") {
       event.preventDefault();
-      releaseMove(held);
+      releaseMove(gesture);
       return;
     }
 
-    if (held.kind === "placement") {
+    if (gesture.kind === "placement") {
       event.preventDefault();
 
-      const at = getWorldPointUnder(event) ?? held.at;
+      const at = getWorldPointUnder(event) ?? gesture.at;
       const landed = pickAt(
         design.getState().design,
         components,
@@ -300,7 +300,7 @@ export function attachViewportControls({
        * port already has an edge of its own to attach, so splicing would leave
        * it holding two.
        */
-      const onto = landed?.kind === "edge" && !held.from ? landed.edgeId : undefined;
+      const onto = landed?.kind === "edge" && !gesture.from ? landed.edgeId : undefined;
 
       /*
        * N4, on the gestures that already hold a card.
@@ -325,7 +325,7 @@ export function attachViewportControls({
       }
 
       interaction.getState().setGesture({ kind: "idle" });
-      onPlaced(held.component, at, held.from, onto);
+      onPlaced(gesture.component, at, gesture.from, onto);
       return;
     }
 

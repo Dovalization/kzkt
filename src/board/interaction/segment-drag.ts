@@ -63,7 +63,7 @@ export const createSegmentDragging = ({
     const across = gesture.isHorizontal ? at.y : at.x;
     const route = design.getState().design.routes?.[gesture.edgeId];
     const declared = route?.waypoints ?? [];
-    const held = gesture.waypointIndices;
+    const draggedWaypointIndices = gesture.waypointIndices;
 
     /*
      * The first frame asks the handles where this segment's corners go; every frame
@@ -71,16 +71,16 @@ export const createSegmentDragging = ({
      * asking about a route this same drag has already moved, which inserts a
      * third corner and a fourth.
      */
-    const written = held
+    const written = draggedWaypointIndices
       ? {
           via: declared.map((corner, index) =>
-            held.includes(index)
+            draggedWaypointIndices.includes(index)
               ? gesture.isHorizontal
                 ? { x: corner.x, y: across }
                 : { x: across, y: corner.y }
               : corner,
           ),
-          waypointIndices: held,
+          waypointIndices: draggedWaypointIndices,
         }
       : (() => {
           const handle = getSegmentHandle(gesture.edgeId, gesture.segmentIndex);
