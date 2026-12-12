@@ -4,9 +4,9 @@ Assemble a system from typed blocks — app servers, caches, databases, queues,
 proxies — connect them, and then **run it**. Turn traffic up and watch what
 saturates, what queues, what cascades.
 
-Read "Kaskat". Design files carry the `sdc/` prefix — `sdc/design@2` — which
-predates the name and is the committed identifier. Registry files carry `kzkt/`, as in
-`kzkt/component@1`.
+Read "Kaskat". Design files carry the `kzkt/` prefix, as in `kzkt/design@1`, and registry
+files carry it too, as in `kzkt/component@1`. A file from before that line, `sdc/design@2`
+to `@7`, converts on read: see `docs/reference/FORMAT.md` §8.3.
 
 A tool for **real systems, not interview practice**. It **sizes to the accuracy
 of the numbers you give it**: on the bundled component defaults it reasons —
@@ -74,42 +74,42 @@ it describes, so a design change meets the same pull request, the same
 reviewers and the same CI as everything else.
 
 ```yaml
-schema: sdc/design@2
+schema: kzkt/design@1
 title: Checkout write path
 nodes:
   client:
-    component: traffic.client
+    componentId: client
     replicas: 1
   orders:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   records:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 2
 edges:
   client-orders:
     from:
-      node: client
+      nodeId: client
     to:
-      node: orders
+      nodeId: orders
     mode: sync
     fanout: 1
   orders-records:
     from:
-      node: orders
+      nodeId: orders
     to:
-      node: records
+      nodeId: records
     mode: sync
     fanout: 3
     retry:
       attempts: 3
 workload:
   rps: 1200
-  segments:
+  requestClasses:
     orders:
       label: Orders
-      source: client
-      rate:
+      entryNodeId: client
+      traffic:
         share: 1
       kind: write
 ```

@@ -1,273 +1,273 @@
-schema: sdc/design@2
+schema: kzkt/design@1
 title: "Stress: a tree of 25 nodes"
 nodes:
   client:
-    component: traffic.client
+    componentId: client
     replicas: 1
   n0:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n1:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n10:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n11:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n12:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n13:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n14:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n15:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n16:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n17:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n18:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n19:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n2:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n20:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n21:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n22:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n23:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n24:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n3:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n4:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n5:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n6:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n7:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n8:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n9:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
 edges:
   e0:
     from:
-      node: client
+      nodeId: client
     to:
-      node: n0
+      nodeId: n0
     mode: sync
     fanout: 1
   e1:
     from:
-      node: n0
+      nodeId: n0
     to:
-      node: n1
+      nodeId: n1
     mode: sync
     fanout: 1
   e10:
     from:
-      node: n3
+      nodeId: n3
     to:
-      node: n10
+      nodeId: n10
     mode: sync
     fanout: 1
   e11:
     from:
-      node: n3
+      nodeId: n3
     to:
-      node: n11
+      nodeId: n11
     mode: sync
     fanout: 1
   e12:
     from:
-      node: n3
+      nodeId: n3
     to:
-      node: n12
+      nodeId: n12
     mode: sync
     fanout: 1
   e13:
     from:
-      node: n4
+      nodeId: n4
     to:
-      node: n13
+      nodeId: n13
     mode: sync
     fanout: 1
   e14:
     from:
-      node: n4
+      nodeId: n4
     to:
-      node: n14
+      nodeId: n14
     mode: sync
     fanout: 1
   e15:
     from:
-      node: n4
+      nodeId: n4
     to:
-      node: n15
+      nodeId: n15
     mode: sync
     fanout: 1
   e16:
     from:
-      node: n5
+      nodeId: n5
     to:
-      node: n16
+      nodeId: n16
     mode: sync
     fanout: 1
   e17:
     from:
-      node: n5
+      nodeId: n5
     to:
-      node: n17
+      nodeId: n17
     mode: sync
     fanout: 1
   e18:
     from:
-      node: n5
+      nodeId: n5
     to:
-      node: n18
+      nodeId: n18
     mode: sync
     fanout: 1
   e19:
     from:
-      node: n6
+      nodeId: n6
     to:
-      node: n19
+      nodeId: n19
     mode: sync
     fanout: 1
   e2:
     from:
-      node: n0
+      nodeId: n0
     to:
-      node: n2
+      nodeId: n2
     mode: sync
     fanout: 1
   e20:
     from:
-      node: n6
+      nodeId: n6
     to:
-      node: n20
+      nodeId: n20
     mode: sync
     fanout: 1
   e21:
     from:
-      node: n6
+      nodeId: n6
     to:
-      node: n21
+      nodeId: n21
     mode: sync
     fanout: 1
   e22:
     from:
-      node: n7
+      nodeId: n7
     to:
-      node: n22
+      nodeId: n22
     mode: sync
     fanout: 1
   e23:
     from:
-      node: n7
+      nodeId: n7
     to:
-      node: n23
+      nodeId: n23
     mode: sync
     fanout: 1
   e24:
     from:
-      node: n7
+      nodeId: n7
     to:
-      node: n24
+      nodeId: n24
     mode: sync
     fanout: 1
   e3:
     from:
-      node: n0
+      nodeId: n0
     to:
-      node: n3
+      nodeId: n3
     mode: sync
     fanout: 1
   e4:
     from:
-      node: n1
+      nodeId: n1
     to:
-      node: n4
+      nodeId: n4
     mode: sync
     fanout: 1
   e5:
     from:
-      node: n1
+      nodeId: n1
     to:
-      node: n5
+      nodeId: n5
     mode: sync
     fanout: 1
   e6:
     from:
-      node: n1
+      nodeId: n1
     to:
-      node: n6
+      nodeId: n6
     mode: sync
     fanout: 1
   e7:
     from:
-      node: n2
+      nodeId: n2
     to:
-      node: n7
+      nodeId: n7
     mode: sync
     fanout: 1
   e8:
     from:
-      node: n2
+      nodeId: n2
     to:
-      node: n8
+      nodeId: n8
     mode: sync
     fanout: 1
   e9:
     from:
-      node: n2
+      nodeId: n2
     to:
-      node: n9
+      nodeId: n9
     mode: sync
     fanout: 1
 workload:
   rps: 5000
-  segments:
+  requestClasses:
     reads:
       label: Reads
-      source: client
-      rate:
+      entryNodeId: client
+      traffic:
         share: 0.7
       kind: read
     writes:
       label: Writes
-      source: client
-      rate:
+      entryNodeId: client
+      traffic:
         share: 0.3
       kind: write
 layout:
@@ -349,3 +349,6 @@ layout:
   n9:
     x: 1440
     "y": 648
+meta:
+  writtenBy: kzkt@0.3.0
+  migratedFrom: sdc/design@2

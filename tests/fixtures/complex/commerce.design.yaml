@@ -1,331 +1,432 @@
-schema: sdc/design@2
+schema: kzkt/design@1
 title: Storefront on a peak day
 nodes:
-  shoppers:
-    component: traffic.client
-    label: Shoppers
-    replicas: 1
-  cdn:
-    component: cache.cdn
-    label: CDN
-    replicas: 1
-  edge:
-    component: net.load_balancer
-    replicas: 3
-  gateway:
-    component: net.api_gateway
-    label: API gateway
-    replicas: 3
-
-  catalog:
-    component: compute.app_server
-    label: Catalog
-    replicas: 6
-  catalog_cache:
-    component: cache.redis
-    label: Catalog cache
-    replicas: 3
-  products:
-    component: storage.nosql
-    label: Products
-    replicas: 4
-
-  discovery:
-    component: compute.app_server
-    label: Search API
-    replicas: 3
-  index:
-    component: storage.search
-    label: Product index
-    replicas: 4
-  similar:
-    component: storage.vector
-    label: Similar items
-    replicas: 3
-
+  accounts:
+    componentId: app-server
+    label: Accounts
+    replicas: 2
   cart:
-    component: compute.app_server
+    componentId: app-server
     label: Cart
     replicas: 4
   carts:
-    component: cache.redis
+    componentId: cache
     label: Cart cache
     replicas: 3
   cartstore:
-    component: storage.nosql
+    componentId: nosql-store
     label: Carts
     replicas: 3
-
+  catalog:
+    componentId: app-server
+    label: Catalog
+    replicas: 6
+  catalog_cache:
+    componentId: cache
+    label: Catalog cache
+    replicas: 3
+  cdn:
+    componentId: cdn
+    label: CDN
+    replicas: 1
   checkout:
-    component: compute.app_server
+    componentId: app-server
     label: Checkout
     replicas: 4
+  discovery:
+    componentId: app-server
+    label: Search API
+    replicas: 3
+  edge:
+    componentId: load-balancer
+    replicas: 3
+  events:
+    componentId: queue
+    label: Order events
+    replicas: 3
+  firehose:
+    componentId: event-stream
+    label: Clickstream
+    replicas: 3
+  fulfilment:
+    componentId: worker
+    label: Fulfilment
+    replicas: 8
+  gateway:
+    componentId: api-gateway
+    label: API gateway
+    replicas: 3
+  index:
+    componentId: search-index
+    label: Product index
+    replicas: 4
+  inventory:
+    componentId: app-server
+    label: Inventory
+    replicas: 3
+  mailer:
+    componentId: worker
+    label: Mailer
+    replicas: 8
   orders:
-    component: storage.sql
+    componentId: sql-store
     label: Order ledger
     replicas: 2
   payments:
-    component: compute.app_server
+    componentId: app-server
     label: Payments
     replicas: 3
-  inventory:
-    component: compute.app_server
-    label: Inventory
+  products:
+    componentId: nosql-store
+    label: Products
+    replicas: 4
+  shoppers:
+    componentId: client
+    label: Shoppers
+    replicas: 1
+  similar:
+    componentId: vector-store
+    label: Similar items
     replicas: 3
   stock:
-    component: storage.sql
+    componentId: sql-store
     label: Stock levels
     replicas: 2
-
-  accounts:
-    component: compute.app_server
-    label: Accounts
-    replicas: 2
   users:
-    component: storage.sql
+    componentId: sql-store
     label: Users
     replicas: 2
-
-  events:
-    component: queue.broker
-    label: Order events
-    replicas: 3
-  fulfilment:
-    component: compute.worker
-    label: Fulfilment
-    replicas: 8
-  mailer:
-    component: compute.worker
-    label: Mailer
-    replicas: 8
-  firehose:
-    component: stream.log
-    label: Clickstream
-    replicas: 3
   warehouse:
-    component: storage.nosql
+    componentId: nosql-store
     label: Analytics store
     replicas: 3
-
 edges:
-  # Browsing goes through the CDN. Checkout does not — a cache in front of a
-  # write path absorbs nothing and `cache.on-write-path` says so.
-  shoppers-cdn:
-    from: { node: shoppers }
-    to: { node: cdn }
+  accounts-users:
+    from:
+      nodeId: accounts
+    to:
+      nodeId: users
     mode: sync
     fanout: 1
-    carries: [browse]
-  shoppers-edge:
-    label: checkout bypasses the edge cache
-    from: { node: shoppers }
-    to: { node: edge }
-    mode: sync
-    fanout: 1
-    carries: [buy]
-  cdn-edge:
-    from: { node: cdn }
-    to: { node: edge }
-    mode: sync
-    fanout: 1
-    carries: [browse]
-  edge-gateway:
-    from: { node: edge }
-    to: { node: gateway }
-    mode: sync
-    fanout: 1
-
-  gateway-catalog:
-    from: { node: gateway }
-    to: { node: catalog }
-    mode: sync
-    fanout: 1
-    carries: [browse]
-    share: 0.55
-  gateway-discovery:
-    from: { node: gateway }
-    to: { node: discovery }
-    mode: sync
-    fanout: 1
-    carries: [browse]
-    share: 0.2
-  gateway-cart:
-    from: { node: gateway }
-    to: { node: cart }
-    mode: sync
-    fanout: 1
-    carries: [browse, buy]
-    share: 0.15
-  gateway-checkout:
-    from: { node: gateway }
-    to: { node: checkout }
-    mode: sync
-    fanout: 1
-    carries: [buy]
-  gateway-accounts:
-    from: { node: gateway }
-    to: { node: accounts }
-    mode: sync
-    fanout: 1
-    carries: [browse]
-    share: 0.1
-
-  catalog-cache:
-    label: read through
-    from: { node: catalog }
-    to: { node: catalog_cache }
-    mode: sync
-    fanout: 1
-    carries: [browse]
   cache-products:
-    from: { node: catalog_cache }
-    to: { node: products }
+    from:
+      nodeId: catalog_cache
+    to:
+      nodeId: products
     mode: sync
+    carries:
+      - browse
     fanout: 1
-    carries: [browse]
-
-  discovery-index:
-    from: { node: discovery }
-    to: { node: index }
-    mode: sync
-    fanout: 1
-    retry:
-      attempts: 2
-    timeoutMs: 250
-  discovery-similar:
-    label: more like this
-    from: { node: discovery }
-    to: { node: similar }
-    mode: sync
-    fanout: 1
-    share: 0.4
-
   cart-carts:
+    from:
+      nodeId: cart
+    to:
+      nodeId: carts
+    mode: sync
+    carries:
+      - browse
+    fanout: 1
     label: read the cart
-    from: { node: cart }
-    to: { node: carts }
-    mode: sync
-    fanout: 1
-    carries: [browse]
-  carts-cartstore:
-    from: { node: carts }
-    to: { node: cartstore }
-    mode: sync
-    fanout: 1
-    carries: [browse]
   cart-cartstore:
+    from:
+      nodeId: cart
+    to:
+      nodeId: cartstore
+    mode: sync
+    carries:
+      - buy
+    fanout: 1
     label: write the cart
-    from: { node: cart }
-    to: { node: cartstore }
+  carts-cartstore:
+    from:
+      nodeId: carts
+    to:
+      nodeId: cartstore
     mode: sync
+    carries:
+      - browse
     fanout: 1
-    carries: [buy]
-
+  catalog-cache:
+    from:
+      nodeId: catalog
+    to:
+      nodeId: catalog_cache
+    mode: sync
+    carries:
+      - browse
+    fanout: 1
+    label: read through
+  cdn-edge:
+    from:
+      nodeId: cdn
+    to:
+      nodeId: edge
+    mode: sync
+    carries:
+      - browse
+    fanout: 1
+  checkout-events:
+    from:
+      nodeId: checkout
+    to:
+      nodeId: events
+    mode: async
+    carries:
+      - buy
+    fanout: 1
+    label: order placed
+  checkout-inventory:
+    from:
+      nodeId: checkout
+    to:
+      nodeId: inventory
+    mode: sync
+    carries:
+      - buy
+    fanout: 2
   checkout-orders:
+    from:
+      nodeId: checkout
+    to:
+      nodeId: orders
+    mode: sync
+    carries:
+      - buy
+    fanout: 1
     label: record the sale
-    from: { node: checkout }
-    to: { node: orders }
-    mode: sync
-    fanout: 1
-    carries: [buy]
   checkout-payments:
-    from: { node: checkout }
-    to: { node: payments }
+    from:
+      nodeId: checkout
+    to:
+      nodeId: payments
     mode: sync
+    carries:
+      - buy
     fanout: 1
-    carries: [buy]
     retry:
       attempts: 3
-  checkout-inventory:
-    from: { node: checkout }
-    to: { node: inventory }
-    mode: sync
-    fanout: 2
-    carries: [buy]
-  inventory-stock:
-    from: { node: inventory }
-    to: { node: stock }
+  discovery-index:
+    from:
+      nodeId: discovery
+    to:
+      nodeId: index
     mode: sync
     fanout: 1
-  accounts-users:
-    from: { node: accounts }
-    to: { node: users }
+    timeoutMs: 250
+    retry:
+      attempts: 2
+  discovery-similar:
+    from:
+      nodeId: discovery
+    to:
+      nodeId: similar
     mode: sync
     fanout: 1
-
-  checkout-events:
-    label: order placed
-    from: { node: checkout }
-    to: { node: events }
-    mode: async
+    trafficShare: 0.4
+    label: more like this
+  edge-gateway:
+    from:
+      nodeId: edge
+    to:
+      nodeId: gateway
+    mode: sync
     fanout: 1
-    carries: [buy]
   events-fulfilment:
-    from: { node: events }
-    to: { node: fulfilment }
+    from:
+      nodeId: events
+    to:
+      nodeId: fulfilment
     mode: async
     fanout: 1
   events-mailer:
-    from: { node: events }
-    to: { node: mailer }
-    mode: async
-    fanout: 1
-
-  gateway-firehose:
-    label: page views
-    from: { node: gateway }
-    to: { node: firehose }
+    from:
+      nodeId: events
+    to:
+      nodeId: mailer
     mode: async
     fanout: 1
   firehose-warehouse:
-    from: { node: firehose }
-    to: { node: warehouse }
+    from:
+      nodeId: firehose
+    to:
+      nodeId: warehouse
     mode: async
     fanout: 1
-
-layout:
-  shoppers: { x: -1152, y: 0 }
-  cdn: { x: -864, y: -240 }
-  edge: { x: -576, y: 0 }
-  gateway: { x: -288, y: 0 }
-
-  catalog: { x: 0, y: -480 }
-  catalog_cache: { x: 288, y: -480 }
-  products: { x: 576, y: -480 }
-
-  discovery: { x: 0, y: -240 }
-  index: { x: 288, y: -240 }
-  similar: { x: 576, y: -240 }
-
-  cart: { x: 0, y: 0 }
-  carts: { x: 288, y: 0 }
-  cartstore: { x: 576, y: 0 }
-
-  checkout: { x: 0, y: 240 }
-  orders: { x: 288, y: 240 }
-  payments: { x: 288, y: 480 }
-  inventory: { x: 576, y: 240 }
-  stock: { x: 864, y: 240 }
-
-  accounts: { x: 0, y: -720 }
-  users: { x: 288, y: -720 }
-
-  events: { x: 0, y: 720 }
-  fulfilment: { x: 288, y: 720 }
-  mailer: { x: 288, y: 960 }
-  firehose: { x: -288, y: 720 }
-  warehouse: { x: -576, y: 720 }
-
+  gateway-accounts:
+    from:
+      nodeId: gateway
+    to:
+      nodeId: accounts
+    mode: sync
+    carries:
+      - browse
+    fanout: 1
+    trafficShare: 0.1
+  gateway-cart:
+    from:
+      nodeId: gateway
+    to:
+      nodeId: cart
+    mode: sync
+    carries:
+      - browse
+      - buy
+    fanout: 1
+    trafficShare: 0.15
+  gateway-catalog:
+    from:
+      nodeId: gateway
+    to:
+      nodeId: catalog
+    mode: sync
+    carries:
+      - browse
+    fanout: 1
+    trafficShare: 0.55
+  gateway-checkout:
+    from:
+      nodeId: gateway
+    to:
+      nodeId: checkout
+    mode: sync
+    carries:
+      - buy
+    fanout: 1
+  gateway-discovery:
+    from:
+      nodeId: gateway
+    to:
+      nodeId: discovery
+    mode: sync
+    carries:
+      - browse
+    fanout: 1
+    trafficShare: 0.2
+  gateway-firehose:
+    from:
+      nodeId: gateway
+    to:
+      nodeId: firehose
+    mode: async
+    fanout: 1
+    label: page views
+  inventory-stock:
+    from:
+      nodeId: inventory
+    to:
+      nodeId: stock
+    mode: sync
+    fanout: 1
+  shoppers-cdn:
+    from:
+      nodeId: shoppers
+    to:
+      nodeId: cdn
+    mode: sync
+    carries:
+      - browse
+    fanout: 1
+  shoppers-edge:
+    from:
+      nodeId: shoppers
+    to:
+      nodeId: edge
+    mode: sync
+    carries:
+      - buy
+    fanout: 1
+    label: checkout bypasses the edge cache
 workload:
   rps: 8000
-  segments:
+  requestClasses:
     browse:
       label: Browsing
-      source: shoppers
+      entryNodeId: shoppers
+      traffic:
+        share: 0.92
       kind: read
-      rate: { share: 0.92 }
     buy:
       label: Checkout
-      source: shoppers
+      entryNodeId: shoppers
+      traffic:
+        share: 0.08
       kind: write
-      rate: { share: 0.08 }
+layout:
+  accounts:
+    x: 0
+    "y": -720
+  cart:
+    x: 0
+    "y": 0
+  carts:
+    x: 288
+    "y": 0
+  cartstore:
+    x: 576
+    "y": 0
+  catalog:
+    x: 0
+    "y": -480
+  catalog_cache:
+    x: 288
+    "y": -480
+  cdn:
+    x: -864
+    "y": -240
+  checkout:
+    x: 0
+    "y": 240
+  discovery:
+    x: 0
+    "y": -240
+  edge:
+    x: -576
+    "y": 0
+  events:
+    x: 0
+    "y": 720
+  firehose:
+    x: -288
+    "y": 720
+  fulfilment:
+    x: 288
+    "y": 720
+  gateway:
+    x: -288
+    "y": 0
+  index:
+    x: 288
+    "y": -240
+  inventory:
+    x: 576
+    "y": 240
+  mailer:
+    x: 288
+    "y": 960
+  orders:
+    x: 288
+    "y": 240
+  payments:
+    x: 288
+    "y": 480
+  products:
+    x: 576
+    "y": -480
+  shoppers:
+    x: -1152
+    "y": 0
+  similar:
+    x: 576
+    "y": -240
+  stock:
+    x: 864
+    "y": 240
+  users:
+    x: 288
+    "y": -720
+  warehouse:
+    x: -576
+    "y": 720
+meta:
+  writtenBy: kzkt@0.3.0
+  migratedFrom: sdc/design@2

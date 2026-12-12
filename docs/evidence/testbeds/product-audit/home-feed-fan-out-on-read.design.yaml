@@ -1,45 +1,45 @@
-schema: sdc/design@5
+schema: kzkt/design@1
 title: "Home feed, fan-out on read"
 nodes:
   1b5baca8-46cc-4a81-9b79-e50a15b1511a:
-    component: storage.nosql
+    componentId: nosql-store
     label: Follows
     replicas: 3
   1f7f29db-b633-471e-930f-6a9297024fb5:
-    component: traffic.client
+    componentId: client
     replicas: 1
   2cc05a3e-b1da-4396-bedd-2fd2bcbe2480:
-    component: cache.redis
+    componentId: cache
     label: Recent posts
     replicas: 32
     params:
       hitRate: 0.9
   317074fc-3045-4696-bf6a-68371fef8807:
-    component: compute.app_server
+    componentId: app-server
     label: Post API
     replicas: 2
   3a2a116b-68f8-408c-8990-2b7fd06e1c17:
-    component: net.load_balancer
+    componentId: load-balancer
     replicas: 2
   d6a2c873-d571-4f59-8a9f-51a7555575fb:
-    component: compute.app_server
+    componentId: app-server
     label: Timeline API
     replicas: 4
     autoscale:
       maxReplicas: 16
   ee446cc2-b7fd-4c90-bc83-a6b117478284:
-    component: storage.nosql
+    componentId: nosql-store
     label: Posts by author
     replicas: 14
     params:
-      shardCount: 6
+      shards: 6
 edges:
   163601cc-df6e-4500-aa43-496366a75988:
     from:
-      node: 3a2a116b-68f8-408c-8990-2b7fd06e1c17
+      nodeId: 3a2a116b-68f8-408c-8990-2b7fd06e1c17
       port: upstream
     to:
-      node: 317074fc-3045-4696-bf6a-68371fef8807
+      nodeId: 317074fc-3045-4696-bf6a-68371fef8807
       port: requests
     mode: sync
     carries:
@@ -47,10 +47,10 @@ edges:
     fanout: 1
   500e628f-9297-499e-8fe7-ab545d00f86c:
     from:
-      node: 3a2a116b-68f8-408c-8990-2b7fd06e1c17
+      nodeId: 3a2a116b-68f8-408c-8990-2b7fd06e1c17
       port: upstream
     to:
-      node: d6a2c873-d571-4f59-8a9f-51a7555575fb
+      nodeId: d6a2c873-d571-4f59-8a9f-51a7555575fb
       port: requests
     mode: sync
     carries:
@@ -58,62 +58,62 @@ edges:
     fanout: 1
   7237d4b9-a822-4fb2-8ce2-3376f6922718:
     from:
-      node: 1f7f29db-b633-471e-930f-6a9297024fb5
+      nodeId: 1f7f29db-b633-471e-930f-6a9297024fb5
       port: requests
     to:
-      node: 3a2a116b-68f8-408c-8990-2b7fd06e1c17
+      nodeId: 3a2a116b-68f8-408c-8990-2b7fd06e1c17
       port: requests
     mode: sync
     fanout: 1
   9b8830c7-67f1-4ac6-a826-b5e4c9b2c9a7:
     from:
-      node: d6a2c873-d571-4f59-8a9f-51a7555575fb
+      nodeId: d6a2c873-d571-4f59-8a9f-51a7555575fb
       port: calls
     to:
-      node: 1b5baca8-46cc-4a81-9b79-e50a15b1511a
+      nodeId: 1b5baca8-46cc-4a81-9b79-e50a15b1511a
     mode: sync
     fanout: 1
   a5b52aa6-6cf6-43a3-b3d7-419f55b68c62:
     from:
-      node: d6a2c873-d571-4f59-8a9f-51a7555575fb
+      nodeId: d6a2c873-d571-4f59-8a9f-51a7555575fb
       port: calls
     to:
-      node: 2cc05a3e-b1da-4396-bedd-2fd2bcbe2480
+      nodeId: 2cc05a3e-b1da-4396-bedd-2fd2bcbe2480
       port: reads
     mode: sync
     fanout:
-      bySegment:
+      byRequestClass:
         default: 150
         segment-1: 1
   a928672d-1575-4967-aec0-169e8990b158:
     from:
-      node: 317074fc-3045-4696-bf6a-68371fef8807
+      nodeId: 317074fc-3045-4696-bf6a-68371fef8807
       port: calls
     to:
-      node: ee446cc2-b7fd-4c90-bc83-a6b117478284
+      nodeId: ee446cc2-b7fd-4c90-bc83-a6b117478284
     mode: sync
     fanout: 1
   eaaead01-da92-40ff-9f2a-686630ac557c:
     from:
-      node: 2cc05a3e-b1da-4396-bedd-2fd2bcbe2480
+      nodeId: 2cc05a3e-b1da-4396-bedd-2fd2bcbe2480
       port: misses
     to:
-      node: ee446cc2-b7fd-4c90-bc83-a6b117478284
+      nodeId: ee446cc2-b7fd-4c90-bc83-a6b117478284
       port: queries
     mode: sync
     fanout: 1
 workload:
   rps: 10000
-  segments:
+  requestClasses:
     default:
       label: Timeline reads
-      source: 1f7f29db-b633-471e-930f-6a9297024fb5
-      rate:
+      entryNodeId: 1f7f29db-b633-471e-930f-6a9297024fb5
+      traffic:
         share: 0.98
     segment-1:
       label: Posts
-      source: 1f7f29db-b633-471e-930f-6a9297024fb5
-      rate:
+      entryNodeId: 1f7f29db-b633-471e-930f-6a9297024fb5
+      traffic:
         share: 0.02
       kind: write
 layout:
@@ -161,3 +161,6 @@ routes:
   eaaead01-da92-40ff-9f2a-686630ac557c:
     from:
       side: bottom
+meta:
+  writtenBy: kzkt@0.3.0
+  migratedFrom: sdc/design@5

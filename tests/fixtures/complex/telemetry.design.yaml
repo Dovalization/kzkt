@@ -1,233 +1,298 @@
-schema: sdc/design@2
-title: Telemetry, ingested and queried
+schema: kzkt/design@1
+title: "Telemetry, ingested and queried"
 nodes:
   agents:
-    component: traffic.client
+    componentId: client
     label: Fleet agents
     replicas: 1
-  operators:
-    component: traffic.client
-    label: Operators
-    replicas: 1
-
-  intake:
-    component: net.api_gateway
-    label: Ingest gateway
-    replicas: 4
-  ingest:
-    component: compute.app_server
-    label: Ingest
-    replicas: 10
-  recent:
-    component: storage.nosql
-    label: Recent window
-    replicas: 6
-  firehose:
-    component: stream.log
-    label: Event log
-    replicas: 6
-
-  rollups:
-    component: compute.worker
-    label: Rollups
-    replicas: 48
-  metrics:
-    component: storage.nosql
-    label: Metric store
-    replicas: 4
-
   alerting:
-    component: compute.app_server
+    componentId: app-server
     label: Alert evaluator
     replicas: 10
-  rules:
-    component: storage.sql
-    label: Alert rules
-    replicas: 2
-  pages:
-    component: queue.broker
-    label: Page queue
-    replicas: 2
-  pager:
-    component: compute.worker
-    label: Pager
-    replicas: 2
-
   archiver:
-    component: compute.worker
+    componentId: worker
     label: Archiver
     replicas: 48
   cold:
-    component: storage.nosql
+    componentId: nosql-store
     label: Cold store
     replicas: 3
-
   console:
-    component: net.load_balancer
+    componentId: load-balancer
     label: Console edge
     replicas: 2
+  firehose:
+    componentId: event-stream
+    label: Event log
+    replicas: 6
+  ingest:
+    componentId: app-server
+    label: Ingest
+    replicas: 10
+  intake:
+    componentId: api-gateway
+    label: Ingest gateway
+    replicas: 4
+  logsearch:
+    componentId: search-index
+    label: Log search
+    replicas: 4
+  metrics:
+    componentId: nosql-store
+    label: Metric store
+    replicas: 4
+  operators:
+    componentId: client
+    label: Operators
+    replicas: 1
+  pager:
+    componentId: worker
+    label: Pager
+    replicas: 2
+  pages:
+    componentId: queue
+    label: Page queue
+    replicas: 2
   query:
-    component: compute.app_server
+    componentId: app-server
     label: Query API
     replicas: 6
   querycache:
-    component: cache.redis
+    componentId: cache
     label: Query cache
     replicas: 3
-  logsearch:
-    component: storage.search
-    label: Log search
-    replicas: 4
-
+  recent:
+    componentId: nosql-store
+    label: Recent window
+    replicas: 6
+  rollups:
+    componentId: worker
+    label: Rollups
+    replicas: 48
+  rules:
+    componentId: sql-store
+    label: Alert rules
+    replicas: 2
 edges:
   agents-intake:
-    from: { node: agents }
-    to: { node: intake }
+    from:
+      nodeId: agents
+    to:
+      nodeId: intake
     mode: sync
     fanout: 1
-  intake-ingest:
-    from: { node: intake }
-    to: { node: ingest }
-    mode: sync
-    fanout: 1
-
-  # The lesson: the agent waits for the durable write, so the store's latency is
-  # the agent's latency. The firehose beside it is fire-and-forget, and the
-  # contrast between the two is the thing the board can draw.
-  ingest-recent:
-    label: durable write
-    from: { node: ingest }
-    to: { node: recent }
-    mode: sync
-    fanout: 1
-    carries: [events]
-  ingest-firehose:
-    from: { node: ingest }
-    to: { node: firehose }
+  alerting-pages:
+    from:
+      nodeId: alerting
+    to:
+      nodeId: pages
     mode: async
     fanout: 1
-    carries: [events]
-
-  firehose-rollups:
-    from: { node: firehose }
-    to: { node: rollups }
-    mode: async
-    fanout: 1
-  rollups-metrics:
-    from: { node: rollups }
-    to: { node: metrics }
+    trafficShare: 0.002
+    label: an alert fires
+  alerting-rules:
+    from:
+      nodeId: alerting
+    to:
+      nodeId: rules
     mode: sync
     fanout: 1
-  firehose-archiver:
-    from: { node: firehose }
-    to: { node: archiver }
-    mode: async
-    fanout: 1
+    trafficShare: 0.001
+    label: refresh the rules
   archiver-cold:
-    from: { node: archiver }
-    to: { node: cold }
+    from:
+      nodeId: archiver
+    to:
+      nodeId: cold
     mode: sync
+    fanout: 1
+  cache-metrics:
+    from:
+      nodeId: querycache
+    to:
+      nodeId: metrics
+    mode: sync
+    carries:
+      - dashboards
+    fanout: 1
+  console-query:
+    from:
+      nodeId: console
+    to:
+      nodeId: query
+    mode: sync
+    carries:
+      - dashboards
     fanout: 1
   firehose-alerting:
-    from: { node: firehose }
-    to: { node: alerting }
+    from:
+      nodeId: firehose
+    to:
+      nodeId: alerting
     mode: async
     fanout: 1
-  # An evaluator loads its rules on a schedule and evaluates in memory. Read
-  # per event it was a 20k-rps SELECT against a single-writer store, which is
-  # not what any alerting system does and was the whole of `rules` at 500%.
-  alerting-rules:
-    label: refresh the rules
-    from: { node: alerting }
-    to: { node: rules }
+  firehose-archiver:
+    from:
+      nodeId: firehose
+    to:
+      nodeId: archiver
+    mode: async
+    fanout: 1
+  firehose-rollups:
+    from:
+      nodeId: firehose
+    to:
+      nodeId: rollups
+    mode: async
+    fanout: 1
+  ingest-firehose:
+    from:
+      nodeId: ingest
+    to:
+      nodeId: firehose
+    mode: async
+    carries:
+      - events
+    fanout: 1
+  ingest-recent:
+    from:
+      nodeId: ingest
+    to:
+      nodeId: recent
+    mode: sync
+    carries:
+      - events
+    fanout: 1
+    label: durable write
+  intake-ingest:
+    from:
+      nodeId: intake
+    to:
+      nodeId: ingest
     mode: sync
     fanout: 1
-    share: 0.001
-  alerting-pages:
-    label: an alert fires
-    from: { node: alerting }
-    to: { node: pages }
-    mode: async
-    fanout: 1
-    share: 0.002
-  pages-pager:
-    from: { node: pages }
-    to: { node: pager }
-    mode: async
-    fanout: 1
-
   operators-console:
-    from: { node: operators }
-    to: { node: console }
+    from:
+      nodeId: operators
+    to:
+      nodeId: console
     mode: sync
+    carries:
+      - dashboards
     fanout: 1
-    carries: [dashboards]
-  console-query:
-    from: { node: console }
-    to: { node: query }
-    mode: sync
+  pages-pager:
+    from:
+      nodeId: pages
+    to:
+      nodeId: pager
+    mode: async
     fanout: 1
-    carries: [dashboards]
   query-cache:
-    from: { node: query }
-    to: { node: querycache }
+    from:
+      nodeId: query
+    to:
+      nodeId: querycache
     mode: sync
+    carries:
+      - dashboards
     fanout: 1
-    carries: [dashboards]
-  cache-metrics:
-    from: { node: querycache }
-    to: { node: metrics }
-    mode: sync
-    fanout: 1
-    carries: [dashboards]
-  # A dashboard asks for several panels at once, and waits for the slowest.
-  query-recent:
-    label: last 15 minutes
-    from: { node: query }
-    to: { node: recent }
-    mode: sync
-    fanout: 4
-    carries: [dashboards]
   query-logsearch:
-    from: { node: query }
-    to: { node: logsearch }
+    from:
+      nodeId: query
+    to:
+      nodeId: logsearch
+    mode: sync
+    carries:
+      - dashboards
+    fanout: 1
+    trafficShare: 0.3
+    timeoutMs: 800
+  query-recent:
+    from:
+      nodeId: query
+    to:
+      nodeId: recent
+    mode: sync
+    carries:
+      - dashboards
+    fanout: 4
+    label: last 15 minutes
+  rollups-metrics:
+    from:
+      nodeId: rollups
+    to:
+      nodeId: metrics
     mode: sync
     fanout: 1
-    share: 0.3
-    timeoutMs: 800
-    carries: [dashboards]
-
-layout:
-  agents: { x: -864, y: 0 }
-  intake: { x: -576, y: 0 }
-  ingest: { x: -288, y: 0 }
-  recent: { x: 0, y: -240 }
-  firehose: { x: 0, y: 240 }
-
-  rollups: { x: 288, y: 240 }
-  metrics: { x: 576, y: 240 }
-  alerting: { x: 288, y: 480 }
-  rules: { x: 576, y: 480 }
-  pages: { x: 288, y: 720 }
-  pager: { x: 576, y: 720 }
-  archiver: { x: 288, y: 960 }
-  cold: { x: 576, y: 960 }
-
-  operators: { x: -864, y: -720 }
-  console: { x: -576, y: -720 }
-  query: { x: -288, y: -720 }
-  querycache: { x: 0, y: -720 }
-  logsearch: { x: 288, y: -720 }
-
 workload:
   rps: 20000
-  segments:
-    events:
-      label: Agent events
-      source: agents
-      kind: write
-      rate: { share: 1 }
+  requestClasses:
     dashboards:
       label: Dashboards
-      source: operators
-      rate: { rps: 400 }
+      entryNodeId: operators
+      traffic:
+        rps: 400
+    events:
+      label: Agent events
+      entryNodeId: agents
+      traffic:
+        share: 1
+      kind: write
+layout:
+  agents:
+    x: -864
+    "y": 0
+  alerting:
+    x: 288
+    "y": 480
+  archiver:
+    x: 288
+    "y": 960
+  cold:
+    x: 576
+    "y": 960
+  console:
+    x: -576
+    "y": -720
+  firehose:
+    x: 0
+    "y": 240
+  ingest:
+    x: -288
+    "y": 0
+  intake:
+    x: -576
+    "y": 0
+  logsearch:
+    x: 288
+    "y": -720
+  metrics:
+    x: 576
+    "y": 240
+  operators:
+    x: -864
+    "y": -720
+  pager:
+    x: 576
+    "y": 720
+  pages:
+    x: 288
+    "y": 720
+  query:
+    x: -288
+    "y": -720
+  querycache:
+    x: 0
+    "y": -720
+  recent:
+    x: 0
+    "y": -240
+  rollups:
+    x: 288
+    "y": 240
+  rules:
+    x: 576
+    "y": 480
+meta:
+  writtenBy: kzkt@0.3.0
+  migratedFrom: sdc/design@2

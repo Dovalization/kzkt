@@ -1,32 +1,35 @@
-schema: sdc/design@2
+schema: kzkt/design@1
 title: Two clients that call each other
 nodes:
   client:
-    component: traffic.client
+    componentId: client
     replicas: 1
   echo:
-    component: traffic.client
+    componentId: client
     replicas: 1
 edges:
   client-echo:
     from:
-      node: client
+      nodeId: client
     to:
-      node: echo
+      nodeId: echo
     mode: sync
     fanout: 2
   echo-client:
     from:
-      node: echo
+      nodeId: echo
     to:
-      node: client
+      nodeId: client
     mode: sync
     fanout: 2
 workload:
   rps: 1
-  segments:
+  requestClasses:
     all:
       label: All
-      source: client
-      rate:
+      entryNodeId: client
+      traffic:
         share: 1
+meta:
+  writtenBy: kzkt@0.3.0
+  migratedFrom: sdc/design@2

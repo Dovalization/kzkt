@@ -1,37 +1,37 @@
-schema: sdc/design@5
+schema: kzkt/design@1
 title: "Checkout, payment through a queue"
 nodes:
   checkout:
-    component: compute.app_server
+    componentId: app-server
     label: Checkout API
     replicas: 4
     autoscale:
       maxReplicas: 16
   client:
-    component: traffic.client
+    componentId: client
     label: Shoppers
     replicas: 1
   gateway:
-    component: net.api_gateway
+    componentId: api-gateway
     label: API gateway
     replicas: 2
   orders:
-    component: storage.sql
+    componentId: sql-store
     label: Orders
     replicas: 2
   provider:
-    component: compute.app_server
+    componentId: app-server
     label: Payment provider
     replicas: 10
     params:
       serviceTimeP50Ms: 300
       serviceTimeP99Ms: 1200
   requests:
-    component: queue.broker
+    componentId: queue
     label: Payment requests
     replicas: 2
   worker:
-    component: compute.worker
+    componentId: worker
     label: Payment worker
     replicas: 4
     autoscale:
@@ -39,53 +39,53 @@ nodes:
 edges:
   checkout-orders:
     from:
-      node: checkout
+      nodeId: checkout
     to:
-      node: orders
+      nodeId: orders
     mode: sync
     fanout: 1
   checkout-requests:
     from:
-      node: checkout
+      nodeId: checkout
     to:
-      node: requests
+      nodeId: requests
     mode: async
     carries:
       - checkout
     fanout: 1
   client-gateway:
     from:
-      node: client
+      nodeId: client
     to:
-      node: gateway
+      nodeId: gateway
     mode: sync
     fanout: 1
   gateway-checkout:
     from:
-      node: gateway
+      nodeId: gateway
     to:
-      node: checkout
+      nodeId: checkout
     mode: sync
     fanout: 1
   requests-worker:
     from:
-      node: requests
+      nodeId: requests
     to:
-      node: worker
+      nodeId: worker
     mode: sync
     fanout: 1
   worker-orders:
     from:
-      node: worker
+      nodeId: worker
     to:
-      node: orders
+      nodeId: orders
     mode: sync
     fanout: 1
   worker-provider:
     from:
-      node: worker
+      nodeId: worker
     to:
-      node: provider
+      nodeId: provider
     mode: sync
     fanout: 1
     timeoutMs: 2500
@@ -93,17 +93,17 @@ edges:
       attempts: 2
 workload:
   rps: 1000
-  segments:
+  requestClasses:
     checkout:
       label: Checkout
-      source: client
-      rate:
+      entryNodeId: client
+      traffic:
         share: 0.3
       kind: write
     status:
       label: Order status
-      source: client
-      rate:
+      entryNodeId: client
+      traffic:
         share: 0.7
       kind: read
 layout:
@@ -128,3 +128,6 @@ layout:
   worker:
     x: 576
     "y": -264
+meta:
+  writtenBy: kzkt@0.3.0
+  migratedFrom: sdc/design@5

@@ -1,83 +1,83 @@
-schema: sdc/design@2
+schema: kzkt/design@1
 title: The checkout that retries itself down
 scenarioId: checkout.fan-out
 nodes:
   client:
-    component: traffic.client
+    componentId: client
     label: Shoppers
     replicas: 1
   edge:
-    component: net.load_balancer
+    componentId: load-balancer
     replicas: 2
   history:
-    component: cache.redis
+    componentId: cache
     label: History cache
     replicas: 2
   ledger:
-    component: storage.sql
+    componentId: sql-store
     label: Order ledger
     replicas: 2
   mailer:
-    component: compute.worker
+    componentId: worker
     label: Receipt mailer
     replicas: 3
   notify:
-    component: queue.broker
+    componentId: queue
     label: Receipts
     replicas: 2
   orders:
-    component: compute.app_server
+    componentId: app-server
     label: Checkout API
     replicas: 4
   records:
-    component: storage.nosql
+    componentId: nosql-store
     label: Order records
     replicas: 2
 edges:
   client-edge:
     from:
-      node: client
+      nodeId: client
     to:
-      node: edge
+      nodeId: edge
     mode: sync
     fanout: 1
   edge-orders:
     from:
-      node: edge
+      nodeId: edge
     to:
-      node: orders
+      nodeId: orders
     mode: sync
     fanout: 1
   history-ledger:
     from:
-      node: history
+      nodeId: history
     to:
-      node: ledger
+      nodeId: ledger
     mode: sync
     carries:
       - browse
     fanout: 1
   notify-mailer:
     from:
-      node: notify
+      nodeId: notify
     to:
-      node: mailer
+      nodeId: mailer
     mode: async
     fanout: 1
   orders-history:
     from:
-      node: orders
+      nodeId: orders
     to:
-      node: history
+      nodeId: history
     mode: sync
     carries:
       - browse
     fanout: 1
   orders-ledger:
     from:
-      node: orders
+      nodeId: orders
     to:
-      node: ledger
+      nodeId: ledger
     mode: sync
     carries:
       - orders
@@ -87,18 +87,18 @@ edges:
       attempts: 3
   orders-notify:
     from:
-      node: orders
+      nodeId: orders
     to:
-      node: notify
+      nodeId: notify
     mode: async
     carries:
       - orders
     fanout: 1
   orders-records:
     from:
-      node: orders
+      nodeId: orders
     to:
-      node: records
+      nodeId: records
     mode: sync
     fanout: 3
     timeoutMs: 36
@@ -106,17 +106,17 @@ edges:
       attempts: 3
 workload:
   rps: 1200
-  segments:
+  requestClasses:
     browse:
       label: Order history
-      source: client
-      rate:
+      entryNodeId: client
+      traffic:
         share: 0.35
       kind: read
     orders:
       label: Orders
-      source: client
-      rate:
+      entryNodeId: client
+      traffic:
         share: 0.65
       kind: write
 layout:
@@ -144,3 +144,6 @@ layout:
   records:
     x: 288
     "y": 0
+meta:
+  writtenBy: kzkt@0.3.0
+  migratedFrom: sdc/design@2

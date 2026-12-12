@@ -177,8 +177,8 @@ describe("kzkt solve", () => {
 
   it("names a value the solve read differently from the design", () => {
     const text = readFileSync(CHECKOUT, "utf8").replace(
-      "      node: orders\n    mode: sync\n    fanout: 1\n",
-      "      node: orders\n    mode: sync\n    fanout: 1\n    retry:\n      attempts: 1000000000000000000\n",
+      "      nodeId: orders\n    mode: sync\n    fanout: 1\n",
+      "      nodeId: orders\n    mode: sync\n    fanout: 1\n    retry:\n      attempts: 1000000000000000000\n",
     );
     const { output } = solveCommand([planted("checkout.design.yaml", text)]);
 
@@ -190,7 +190,7 @@ describe("kzkt solve", () => {
   it("counts a stated setting and a measured one apart from the defaults", () => {
     const text = readFileSync(CHECKOUT, "utf8").replace(
       "    label: Order ledger\n    replicas: 2\n",
-      "    label: Order ledger\n    replicas: 2\n    params:\n      rpsPerReplica: 900\n      serviceTimeP50Ms: 14\n    provenance:\n      serviceTimeP50Ms:\n        source: measured\n",
+      "    label: Order ledger\n    replicas: 2\n    params:\n      replicaCapacityRps: 900\n      serviceTimeP50Ms: 14\n    provenance:\n      serviceTimeP50Ms:\n        source: measured\n",
     );
 
     const { output } = solveCommand([planted("checkout.design.yaml", text)]);

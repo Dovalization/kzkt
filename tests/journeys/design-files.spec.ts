@@ -20,7 +20,7 @@ import type { Page } from "@playwright/test";
 
 interface DesignFile {
   nodes: Record<string, unknown>;
-  workload: { rps: number; segments: Record<string, { rate: { share: number } }> };
+  workload: { rps: number; requestClasses: Record<string, { traffic: { share: number } }> };
 }
 
 const readDesignFile = (text: string): DesignFile => parse(text) as DesignFile;

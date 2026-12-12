@@ -1,2523 +1,2523 @@
-schema: sdc/design@2
+schema: kzkt/design@1
 title: "Stress: a tree of 250 nodes"
 nodes:
   client:
-    component: traffic.client
+    componentId: client
     replicas: 1
   n0:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n1:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n10:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n100:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n101:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n102:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n103:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n104:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n105:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n106:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n107:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n108:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n109:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n11:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n110:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n111:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n112:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n113:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n114:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n115:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n116:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n117:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n118:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n119:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n12:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n120:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n121:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n122:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n123:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n124:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n125:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n126:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n127:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n128:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n129:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n13:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n130:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n131:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n132:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n133:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n134:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n135:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n136:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n137:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n138:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n139:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n14:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n140:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n141:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n142:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n143:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n144:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n145:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n146:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n147:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n148:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n149:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n15:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n150:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n151:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n152:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n153:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n154:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n155:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n156:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n157:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n158:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n159:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n16:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n160:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n161:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n162:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n163:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n164:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n165:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n166:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n167:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n168:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n169:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n17:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n170:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n171:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n172:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n173:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n174:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n175:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n176:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n177:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n178:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n179:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n18:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n180:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n181:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n182:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n183:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n184:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n185:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n186:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n187:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n188:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n189:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n19:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n190:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n191:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n192:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n193:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n194:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n195:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n196:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n197:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n198:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n199:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n2:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n20:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n200:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n201:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n202:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n203:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n204:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n205:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n206:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n207:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n208:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n209:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n21:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n210:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n211:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n212:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n213:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n214:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n215:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n216:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n217:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n218:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n219:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n22:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n220:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n221:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n222:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n223:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n224:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n225:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n226:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n227:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n228:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n229:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n23:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n230:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n231:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n232:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n233:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n234:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n235:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n236:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n237:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n238:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n239:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n24:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n240:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n241:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n242:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n243:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n244:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n245:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n246:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n247:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n248:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n249:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n25:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n26:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n27:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n28:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n29:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n3:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n30:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n31:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n32:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n33:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n34:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n35:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n36:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n37:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n38:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n39:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n4:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n40:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n41:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n42:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n43:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n44:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n45:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n46:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n47:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n48:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n49:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n5:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n50:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n51:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n52:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n53:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n54:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n55:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n56:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n57:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n58:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n59:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n6:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n60:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n61:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n62:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n63:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n64:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n65:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n66:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n67:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n68:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n69:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n7:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n70:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n71:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n72:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n73:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n74:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n75:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n76:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n77:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n78:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n79:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n8:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n80:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n81:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n82:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n83:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n84:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n85:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n86:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n87:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n88:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n89:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n9:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n90:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n91:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n92:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n93:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n94:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n95:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n96:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
   n97:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n98:
-    component: compute.app_server
+    componentId: app-server
     replicas: 4
   n99:
-    component: storage.nosql
+    componentId: nosql-store
     replicas: 4
 edges:
   e0:
     from:
-      node: client
+      nodeId: client
     to:
-      node: n0
+      nodeId: n0
     mode: sync
     fanout: 1
   e1:
     from:
-      node: n0
+      nodeId: n0
     to:
-      node: n1
+      nodeId: n1
     mode: sync
     fanout: 1
   e10:
     from:
-      node: n3
+      nodeId: n3
     to:
-      node: n10
+      nodeId: n10
     mode: sync
     fanout: 1
   e100:
     from:
-      node: n33
+      nodeId: n33
     to:
-      node: n100
+      nodeId: n100
     mode: sync
     fanout: 1
   e101:
     from:
-      node: n33
+      nodeId: n33
     to:
-      node: n101
+      nodeId: n101
     mode: sync
     fanout: 1
   e102:
     from:
-      node: n33
+      nodeId: n33
     to:
-      node: n102
+      nodeId: n102
     mode: sync
     fanout: 1
   e103:
     from:
-      node: n34
+      nodeId: n34
     to:
-      node: n103
+      nodeId: n103
     mode: sync
     fanout: 1
   e104:
     from:
-      node: n34
+      nodeId: n34
     to:
-      node: n104
+      nodeId: n104
     mode: sync
     fanout: 1
   e105:
     from:
-      node: n34
+      nodeId: n34
     to:
-      node: n105
+      nodeId: n105
     mode: sync
     fanout: 1
   e106:
     from:
-      node: n35
+      nodeId: n35
     to:
-      node: n106
+      nodeId: n106
     mode: sync
     fanout: 1
   e107:
     from:
-      node: n35
+      nodeId: n35
     to:
-      node: n107
+      nodeId: n107
     mode: sync
     fanout: 1
   e108:
     from:
-      node: n35
+      nodeId: n35
     to:
-      node: n108
+      nodeId: n108
     mode: sync
     fanout: 1
   e109:
     from:
-      node: n36
+      nodeId: n36
     to:
-      node: n109
+      nodeId: n109
     mode: sync
     fanout: 1
   e11:
     from:
-      node: n3
+      nodeId: n3
     to:
-      node: n11
+      nodeId: n11
     mode: sync
     fanout: 1
   e110:
     from:
-      node: n36
+      nodeId: n36
     to:
-      node: n110
+      nodeId: n110
     mode: sync
     fanout: 1
   e111:
     from:
-      node: n36
+      nodeId: n36
     to:
-      node: n111
+      nodeId: n111
     mode: sync
     fanout: 1
   e112:
     from:
-      node: n37
+      nodeId: n37
     to:
-      node: n112
+      nodeId: n112
     mode: sync
     fanout: 1
   e113:
     from:
-      node: n37
+      nodeId: n37
     to:
-      node: n113
+      nodeId: n113
     mode: sync
     fanout: 1
   e114:
     from:
-      node: n37
+      nodeId: n37
     to:
-      node: n114
+      nodeId: n114
     mode: sync
     fanout: 1
   e115:
     from:
-      node: n38
+      nodeId: n38
     to:
-      node: n115
+      nodeId: n115
     mode: sync
     fanout: 1
   e116:
     from:
-      node: n38
+      nodeId: n38
     to:
-      node: n116
+      nodeId: n116
     mode: sync
     fanout: 1
   e117:
     from:
-      node: n38
+      nodeId: n38
     to:
-      node: n117
+      nodeId: n117
     mode: sync
     fanout: 1
   e118:
     from:
-      node: n39
+      nodeId: n39
     to:
-      node: n118
+      nodeId: n118
     mode: sync
     fanout: 1
   e119:
     from:
-      node: n39
+      nodeId: n39
     to:
-      node: n119
+      nodeId: n119
     mode: sync
     fanout: 1
   e12:
     from:
-      node: n3
+      nodeId: n3
     to:
-      node: n12
+      nodeId: n12
     mode: sync
     fanout: 1
   e120:
     from:
-      node: n39
+      nodeId: n39
     to:
-      node: n120
+      nodeId: n120
     mode: sync
     fanout: 1
   e121:
     from:
-      node: n40
+      nodeId: n40
     to:
-      node: n121
+      nodeId: n121
     mode: sync
     fanout: 1
   e122:
     from:
-      node: n40
+      nodeId: n40
     to:
-      node: n122
+      nodeId: n122
     mode: sync
     fanout: 1
   e123:
     from:
-      node: n40
+      nodeId: n40
     to:
-      node: n123
+      nodeId: n123
     mode: sync
     fanout: 1
   e124:
     from:
-      node: n41
+      nodeId: n41
     to:
-      node: n124
+      nodeId: n124
     mode: sync
     fanout: 1
   e125:
     from:
-      node: n41
+      nodeId: n41
     to:
-      node: n125
+      nodeId: n125
     mode: sync
     fanout: 1
   e126:
     from:
-      node: n41
+      nodeId: n41
     to:
-      node: n126
+      nodeId: n126
     mode: sync
     fanout: 1
   e127:
     from:
-      node: n42
+      nodeId: n42
     to:
-      node: n127
+      nodeId: n127
     mode: sync
     fanout: 1
   e128:
     from:
-      node: n42
+      nodeId: n42
     to:
-      node: n128
+      nodeId: n128
     mode: sync
     fanout: 1
   e129:
     from:
-      node: n42
+      nodeId: n42
     to:
-      node: n129
+      nodeId: n129
     mode: sync
     fanout: 1
   e13:
     from:
-      node: n4
+      nodeId: n4
     to:
-      node: n13
+      nodeId: n13
     mode: sync
     fanout: 1
   e130:
     from:
-      node: n43
+      nodeId: n43
     to:
-      node: n130
+      nodeId: n130
     mode: sync
     fanout: 1
   e131:
     from:
-      node: n43
+      nodeId: n43
     to:
-      node: n131
+      nodeId: n131
     mode: sync
     fanout: 1
   e132:
     from:
-      node: n43
+      nodeId: n43
     to:
-      node: n132
+      nodeId: n132
     mode: sync
     fanout: 1
   e133:
     from:
-      node: n44
+      nodeId: n44
     to:
-      node: n133
+      nodeId: n133
     mode: sync
     fanout: 1
   e134:
     from:
-      node: n44
+      nodeId: n44
     to:
-      node: n134
+      nodeId: n134
     mode: sync
     fanout: 1
   e135:
     from:
-      node: n44
+      nodeId: n44
     to:
-      node: n135
+      nodeId: n135
     mode: sync
     fanout: 1
   e136:
     from:
-      node: n45
+      nodeId: n45
     to:
-      node: n136
+      nodeId: n136
     mode: sync
     fanout: 1
   e137:
     from:
-      node: n45
+      nodeId: n45
     to:
-      node: n137
+      nodeId: n137
     mode: sync
     fanout: 1
   e138:
     from:
-      node: n45
+      nodeId: n45
     to:
-      node: n138
+      nodeId: n138
     mode: sync
     fanout: 1
   e139:
     from:
-      node: n46
+      nodeId: n46
     to:
-      node: n139
+      nodeId: n139
     mode: sync
     fanout: 1
   e14:
     from:
-      node: n4
+      nodeId: n4
     to:
-      node: n14
+      nodeId: n14
     mode: sync
     fanout: 1
   e140:
     from:
-      node: n46
+      nodeId: n46
     to:
-      node: n140
+      nodeId: n140
     mode: sync
     fanout: 1
   e141:
     from:
-      node: n46
+      nodeId: n46
     to:
-      node: n141
+      nodeId: n141
     mode: sync
     fanout: 1
   e142:
     from:
-      node: n47
+      nodeId: n47
     to:
-      node: n142
+      nodeId: n142
     mode: sync
     fanout: 1
   e143:
     from:
-      node: n47
+      nodeId: n47
     to:
-      node: n143
+      nodeId: n143
     mode: sync
     fanout: 1
   e144:
     from:
-      node: n47
+      nodeId: n47
     to:
-      node: n144
+      nodeId: n144
     mode: sync
     fanout: 1
   e145:
     from:
-      node: n48
+      nodeId: n48
     to:
-      node: n145
+      nodeId: n145
     mode: sync
     fanout: 1
   e146:
     from:
-      node: n48
+      nodeId: n48
     to:
-      node: n146
+      nodeId: n146
     mode: sync
     fanout: 1
   e147:
     from:
-      node: n48
+      nodeId: n48
     to:
-      node: n147
+      nodeId: n147
     mode: sync
     fanout: 1
   e148:
     from:
-      node: n49
+      nodeId: n49
     to:
-      node: n148
+      nodeId: n148
     mode: sync
     fanout: 1
   e149:
     from:
-      node: n49
+      nodeId: n49
     to:
-      node: n149
+      nodeId: n149
     mode: sync
     fanout: 1
   e15:
     from:
-      node: n4
+      nodeId: n4
     to:
-      node: n15
+      nodeId: n15
     mode: sync
     fanout: 1
   e150:
     from:
-      node: n49
+      nodeId: n49
     to:
-      node: n150
+      nodeId: n150
     mode: sync
     fanout: 1
   e151:
     from:
-      node: n50
+      nodeId: n50
     to:
-      node: n151
+      nodeId: n151
     mode: sync
     fanout: 1
   e152:
     from:
-      node: n50
+      nodeId: n50
     to:
-      node: n152
+      nodeId: n152
     mode: sync
     fanout: 1
   e153:
     from:
-      node: n50
+      nodeId: n50
     to:
-      node: n153
+      nodeId: n153
     mode: sync
     fanout: 1
   e154:
     from:
-      node: n51
+      nodeId: n51
     to:
-      node: n154
+      nodeId: n154
     mode: sync
     fanout: 1
   e155:
     from:
-      node: n51
+      nodeId: n51
     to:
-      node: n155
+      nodeId: n155
     mode: sync
     fanout: 1
   e156:
     from:
-      node: n51
+      nodeId: n51
     to:
-      node: n156
+      nodeId: n156
     mode: sync
     fanout: 1
   e157:
     from:
-      node: n52
+      nodeId: n52
     to:
-      node: n157
+      nodeId: n157
     mode: sync
     fanout: 1
   e158:
     from:
-      node: n52
+      nodeId: n52
     to:
-      node: n158
+      nodeId: n158
     mode: sync
     fanout: 1
   e159:
     from:
-      node: n52
+      nodeId: n52
     to:
-      node: n159
+      nodeId: n159
     mode: sync
     fanout: 1
   e16:
     from:
-      node: n5
+      nodeId: n5
     to:
-      node: n16
+      nodeId: n16
     mode: sync
     fanout: 1
   e160:
     from:
-      node: n53
+      nodeId: n53
     to:
-      node: n160
+      nodeId: n160
     mode: sync
     fanout: 1
   e161:
     from:
-      node: n53
+      nodeId: n53
     to:
-      node: n161
+      nodeId: n161
     mode: sync
     fanout: 1
   e162:
     from:
-      node: n53
+      nodeId: n53
     to:
-      node: n162
+      nodeId: n162
     mode: sync
     fanout: 1
   e163:
     from:
-      node: n54
+      nodeId: n54
     to:
-      node: n163
+      nodeId: n163
     mode: sync
     fanout: 1
   e164:
     from:
-      node: n54
+      nodeId: n54
     to:
-      node: n164
+      nodeId: n164
     mode: sync
     fanout: 1
   e165:
     from:
-      node: n54
+      nodeId: n54
     to:
-      node: n165
+      nodeId: n165
     mode: sync
     fanout: 1
   e166:
     from:
-      node: n55
+      nodeId: n55
     to:
-      node: n166
+      nodeId: n166
     mode: sync
     fanout: 1
   e167:
     from:
-      node: n55
+      nodeId: n55
     to:
-      node: n167
+      nodeId: n167
     mode: sync
     fanout: 1
   e168:
     from:
-      node: n55
+      nodeId: n55
     to:
-      node: n168
+      nodeId: n168
     mode: sync
     fanout: 1
   e169:
     from:
-      node: n56
+      nodeId: n56
     to:
-      node: n169
+      nodeId: n169
     mode: sync
     fanout: 1
   e17:
     from:
-      node: n5
+      nodeId: n5
     to:
-      node: n17
+      nodeId: n17
     mode: sync
     fanout: 1
   e170:
     from:
-      node: n56
+      nodeId: n56
     to:
-      node: n170
+      nodeId: n170
     mode: sync
     fanout: 1
   e171:
     from:
-      node: n56
+      nodeId: n56
     to:
-      node: n171
+      nodeId: n171
     mode: sync
     fanout: 1
   e172:
     from:
-      node: n57
+      nodeId: n57
     to:
-      node: n172
+      nodeId: n172
     mode: sync
     fanout: 1
   e173:
     from:
-      node: n57
+      nodeId: n57
     to:
-      node: n173
+      nodeId: n173
     mode: sync
     fanout: 1
   e174:
     from:
-      node: n57
+      nodeId: n57
     to:
-      node: n174
+      nodeId: n174
     mode: sync
     fanout: 1
   e175:
     from:
-      node: n58
+      nodeId: n58
     to:
-      node: n175
+      nodeId: n175
     mode: sync
     fanout: 1
   e176:
     from:
-      node: n58
+      nodeId: n58
     to:
-      node: n176
+      nodeId: n176
     mode: sync
     fanout: 1
   e177:
     from:
-      node: n58
+      nodeId: n58
     to:
-      node: n177
+      nodeId: n177
     mode: sync
     fanout: 1
   e178:
     from:
-      node: n59
+      nodeId: n59
     to:
-      node: n178
+      nodeId: n178
     mode: sync
     fanout: 1
   e179:
     from:
-      node: n59
+      nodeId: n59
     to:
-      node: n179
+      nodeId: n179
     mode: sync
     fanout: 1
   e18:
     from:
-      node: n5
+      nodeId: n5
     to:
-      node: n18
+      nodeId: n18
     mode: sync
     fanout: 1
   e180:
     from:
-      node: n59
+      nodeId: n59
     to:
-      node: n180
+      nodeId: n180
     mode: sync
     fanout: 1
   e181:
     from:
-      node: n60
+      nodeId: n60
     to:
-      node: n181
+      nodeId: n181
     mode: sync
     fanout: 1
   e182:
     from:
-      node: n60
+      nodeId: n60
     to:
-      node: n182
+      nodeId: n182
     mode: sync
     fanout: 1
   e183:
     from:
-      node: n60
+      nodeId: n60
     to:
-      node: n183
+      nodeId: n183
     mode: sync
     fanout: 1
   e184:
     from:
-      node: n61
+      nodeId: n61
     to:
-      node: n184
+      nodeId: n184
     mode: sync
     fanout: 1
   e185:
     from:
-      node: n61
+      nodeId: n61
     to:
-      node: n185
+      nodeId: n185
     mode: sync
     fanout: 1
   e186:
     from:
-      node: n61
+      nodeId: n61
     to:
-      node: n186
+      nodeId: n186
     mode: sync
     fanout: 1
   e187:
     from:
-      node: n62
+      nodeId: n62
     to:
-      node: n187
+      nodeId: n187
     mode: sync
     fanout: 1
   e188:
     from:
-      node: n62
+      nodeId: n62
     to:
-      node: n188
+      nodeId: n188
     mode: sync
     fanout: 1
   e189:
     from:
-      node: n62
+      nodeId: n62
     to:
-      node: n189
+      nodeId: n189
     mode: sync
     fanout: 1
   e19:
     from:
-      node: n6
+      nodeId: n6
     to:
-      node: n19
+      nodeId: n19
     mode: sync
     fanout: 1
   e190:
     from:
-      node: n63
+      nodeId: n63
     to:
-      node: n190
+      nodeId: n190
     mode: sync
     fanout: 1
   e191:
     from:
-      node: n63
+      nodeId: n63
     to:
-      node: n191
+      nodeId: n191
     mode: sync
     fanout: 1
   e192:
     from:
-      node: n63
+      nodeId: n63
     to:
-      node: n192
+      nodeId: n192
     mode: sync
     fanout: 1
   e193:
     from:
-      node: n64
+      nodeId: n64
     to:
-      node: n193
+      nodeId: n193
     mode: sync
     fanout: 1
   e194:
     from:
-      node: n64
+      nodeId: n64
     to:
-      node: n194
+      nodeId: n194
     mode: sync
     fanout: 1
   e195:
     from:
-      node: n64
+      nodeId: n64
     to:
-      node: n195
+      nodeId: n195
     mode: sync
     fanout: 1
   e196:
     from:
-      node: n65
+      nodeId: n65
     to:
-      node: n196
+      nodeId: n196
     mode: sync
     fanout: 1
   e197:
     from:
-      node: n65
+      nodeId: n65
     to:
-      node: n197
+      nodeId: n197
     mode: sync
     fanout: 1
   e198:
     from:
-      node: n65
+      nodeId: n65
     to:
-      node: n198
+      nodeId: n198
     mode: sync
     fanout: 1
   e199:
     from:
-      node: n66
+      nodeId: n66
     to:
-      node: n199
+      nodeId: n199
     mode: sync
     fanout: 1
   e2:
     from:
-      node: n0
+      nodeId: n0
     to:
-      node: n2
+      nodeId: n2
     mode: sync
     fanout: 1
   e20:
     from:
-      node: n6
+      nodeId: n6
     to:
-      node: n20
+      nodeId: n20
     mode: sync
     fanout: 1
   e200:
     from:
-      node: n66
+      nodeId: n66
     to:
-      node: n200
+      nodeId: n200
     mode: sync
     fanout: 1
   e201:
     from:
-      node: n66
+      nodeId: n66
     to:
-      node: n201
+      nodeId: n201
     mode: sync
     fanout: 1
   e202:
     from:
-      node: n67
+      nodeId: n67
     to:
-      node: n202
+      nodeId: n202
     mode: sync
     fanout: 1
   e203:
     from:
-      node: n67
+      nodeId: n67
     to:
-      node: n203
+      nodeId: n203
     mode: sync
     fanout: 1
   e204:
     from:
-      node: n67
+      nodeId: n67
     to:
-      node: n204
+      nodeId: n204
     mode: sync
     fanout: 1
   e205:
     from:
-      node: n68
+      nodeId: n68
     to:
-      node: n205
+      nodeId: n205
     mode: sync
     fanout: 1
   e206:
     from:
-      node: n68
+      nodeId: n68
     to:
-      node: n206
+      nodeId: n206
     mode: sync
     fanout: 1
   e207:
     from:
-      node: n68
+      nodeId: n68
     to:
-      node: n207
+      nodeId: n207
     mode: sync
     fanout: 1
   e208:
     from:
-      node: n69
+      nodeId: n69
     to:
-      node: n208
+      nodeId: n208
     mode: sync
     fanout: 1
   e209:
     from:
-      node: n69
+      nodeId: n69
     to:
-      node: n209
+      nodeId: n209
     mode: sync
     fanout: 1
   e21:
     from:
-      node: n6
+      nodeId: n6
     to:
-      node: n21
+      nodeId: n21
     mode: sync
     fanout: 1
   e210:
     from:
-      node: n69
+      nodeId: n69
     to:
-      node: n210
+      nodeId: n210
     mode: sync
     fanout: 1
   e211:
     from:
-      node: n70
+      nodeId: n70
     to:
-      node: n211
+      nodeId: n211
     mode: sync
     fanout: 1
   e212:
     from:
-      node: n70
+      nodeId: n70
     to:
-      node: n212
+      nodeId: n212
     mode: sync
     fanout: 1
   e213:
     from:
-      node: n70
+      nodeId: n70
     to:
-      node: n213
+      nodeId: n213
     mode: sync
     fanout: 1
   e214:
     from:
-      node: n71
+      nodeId: n71
     to:
-      node: n214
+      nodeId: n214
     mode: sync
     fanout: 1
   e215:
     from:
-      node: n71
+      nodeId: n71
     to:
-      node: n215
+      nodeId: n215
     mode: sync
     fanout: 1
   e216:
     from:
-      node: n71
+      nodeId: n71
     to:
-      node: n216
+      nodeId: n216
     mode: sync
     fanout: 1
   e217:
     from:
-      node: n72
+      nodeId: n72
     to:
-      node: n217
+      nodeId: n217
     mode: sync
     fanout: 1
   e218:
     from:
-      node: n72
+      nodeId: n72
     to:
-      node: n218
+      nodeId: n218
     mode: sync
     fanout: 1
   e219:
     from:
-      node: n72
+      nodeId: n72
     to:
-      node: n219
+      nodeId: n219
     mode: sync
     fanout: 1
   e22:
     from:
-      node: n7
+      nodeId: n7
     to:
-      node: n22
+      nodeId: n22
     mode: sync
     fanout: 1
   e220:
     from:
-      node: n73
+      nodeId: n73
     to:
-      node: n220
+      nodeId: n220
     mode: sync
     fanout: 1
   e221:
     from:
-      node: n73
+      nodeId: n73
     to:
-      node: n221
+      nodeId: n221
     mode: sync
     fanout: 1
   e222:
     from:
-      node: n73
+      nodeId: n73
     to:
-      node: n222
+      nodeId: n222
     mode: sync
     fanout: 1
   e223:
     from:
-      node: n74
+      nodeId: n74
     to:
-      node: n223
+      nodeId: n223
     mode: sync
     fanout: 1
   e224:
     from:
-      node: n74
+      nodeId: n74
     to:
-      node: n224
+      nodeId: n224
     mode: sync
     fanout: 1
   e225:
     from:
-      node: n74
+      nodeId: n74
     to:
-      node: n225
+      nodeId: n225
     mode: sync
     fanout: 1
   e226:
     from:
-      node: n75
+      nodeId: n75
     to:
-      node: n226
+      nodeId: n226
     mode: sync
     fanout: 1
   e227:
     from:
-      node: n75
+      nodeId: n75
     to:
-      node: n227
+      nodeId: n227
     mode: sync
     fanout: 1
   e228:
     from:
-      node: n75
+      nodeId: n75
     to:
-      node: n228
+      nodeId: n228
     mode: sync
     fanout: 1
   e229:
     from:
-      node: n76
+      nodeId: n76
     to:
-      node: n229
+      nodeId: n229
     mode: sync
     fanout: 1
   e23:
     from:
-      node: n7
+      nodeId: n7
     to:
-      node: n23
+      nodeId: n23
     mode: sync
     fanout: 1
   e230:
     from:
-      node: n76
+      nodeId: n76
     to:
-      node: n230
+      nodeId: n230
     mode: sync
     fanout: 1
   e231:
     from:
-      node: n76
+      nodeId: n76
     to:
-      node: n231
+      nodeId: n231
     mode: sync
     fanout: 1
   e232:
     from:
-      node: n77
+      nodeId: n77
     to:
-      node: n232
+      nodeId: n232
     mode: sync
     fanout: 1
   e233:
     from:
-      node: n77
+      nodeId: n77
     to:
-      node: n233
+      nodeId: n233
     mode: sync
     fanout: 1
   e234:
     from:
-      node: n77
+      nodeId: n77
     to:
-      node: n234
+      nodeId: n234
     mode: sync
     fanout: 1
   e235:
     from:
-      node: n78
+      nodeId: n78
     to:
-      node: n235
+      nodeId: n235
     mode: sync
     fanout: 1
   e236:
     from:
-      node: n78
+      nodeId: n78
     to:
-      node: n236
+      nodeId: n236
     mode: sync
     fanout: 1
   e237:
     from:
-      node: n78
+      nodeId: n78
     to:
-      node: n237
+      nodeId: n237
     mode: sync
     fanout: 1
   e238:
     from:
-      node: n79
+      nodeId: n79
     to:
-      node: n238
+      nodeId: n238
     mode: sync
     fanout: 1
   e239:
     from:
-      node: n79
+      nodeId: n79
     to:
-      node: n239
+      nodeId: n239
     mode: sync
     fanout: 1
   e24:
     from:
-      node: n7
+      nodeId: n7
     to:
-      node: n24
+      nodeId: n24
     mode: sync
     fanout: 1
   e240:
     from:
-      node: n79
+      nodeId: n79
     to:
-      node: n240
+      nodeId: n240
     mode: sync
     fanout: 1
   e241:
     from:
-      node: n80
+      nodeId: n80
     to:
-      node: n241
+      nodeId: n241
     mode: sync
     fanout: 1
   e242:
     from:
-      node: n80
+      nodeId: n80
     to:
-      node: n242
+      nodeId: n242
     mode: sync
     fanout: 1
   e243:
     from:
-      node: n80
+      nodeId: n80
     to:
-      node: n243
+      nodeId: n243
     mode: sync
     fanout: 1
   e244:
     from:
-      node: n81
+      nodeId: n81
     to:
-      node: n244
+      nodeId: n244
     mode: sync
     fanout: 1
   e245:
     from:
-      node: n81
+      nodeId: n81
     to:
-      node: n245
+      nodeId: n245
     mode: sync
     fanout: 1
   e246:
     from:
-      node: n81
+      nodeId: n81
     to:
-      node: n246
+      nodeId: n246
     mode: sync
     fanout: 1
   e247:
     from:
-      node: n82
+      nodeId: n82
     to:
-      node: n247
+      nodeId: n247
     mode: sync
     fanout: 1
   e248:
     from:
-      node: n82
+      nodeId: n82
     to:
-      node: n248
+      nodeId: n248
     mode: sync
     fanout: 1
   e249:
     from:
-      node: n82
+      nodeId: n82
     to:
-      node: n249
+      nodeId: n249
     mode: sync
     fanout: 1
   e25:
     from:
-      node: n8
+      nodeId: n8
     to:
-      node: n25
+      nodeId: n25
     mode: sync
     fanout: 1
   e26:
     from:
-      node: n8
+      nodeId: n8
     to:
-      node: n26
+      nodeId: n26
     mode: sync
     fanout: 1
   e27:
     from:
-      node: n8
+      nodeId: n8
     to:
-      node: n27
+      nodeId: n27
     mode: sync
     fanout: 1
   e28:
     from:
-      node: n9
+      nodeId: n9
     to:
-      node: n28
+      nodeId: n28
     mode: sync
     fanout: 1
   e29:
     from:
-      node: n9
+      nodeId: n9
     to:
-      node: n29
+      nodeId: n29
     mode: sync
     fanout: 1
   e3:
     from:
-      node: n0
+      nodeId: n0
     to:
-      node: n3
+      nodeId: n3
     mode: sync
     fanout: 1
   e30:
     from:
-      node: n9
+      nodeId: n9
     to:
-      node: n30
+      nodeId: n30
     mode: sync
     fanout: 1
   e31:
     from:
-      node: n10
+      nodeId: n10
     to:
-      node: n31
+      nodeId: n31
     mode: sync
     fanout: 1
   e32:
     from:
-      node: n10
+      nodeId: n10
     to:
-      node: n32
+      nodeId: n32
     mode: sync
     fanout: 1
   e33:
     from:
-      node: n10
+      nodeId: n10
     to:
-      node: n33
+      nodeId: n33
     mode: sync
     fanout: 1
   e34:
     from:
-      node: n11
+      nodeId: n11
     to:
-      node: n34
+      nodeId: n34
     mode: sync
     fanout: 1
   e35:
     from:
-      node: n11
+      nodeId: n11
     to:
-      node: n35
+      nodeId: n35
     mode: sync
     fanout: 1
   e36:
     from:
-      node: n11
+      nodeId: n11
     to:
-      node: n36
+      nodeId: n36
     mode: sync
     fanout: 1
   e37:
     from:
-      node: n12
+      nodeId: n12
     to:
-      node: n37
+      nodeId: n37
     mode: sync
     fanout: 1
   e38:
     from:
-      node: n12
+      nodeId: n12
     to:
-      node: n38
+      nodeId: n38
     mode: sync
     fanout: 1
   e39:
     from:
-      node: n12
+      nodeId: n12
     to:
-      node: n39
+      nodeId: n39
     mode: sync
     fanout: 1
   e4:
     from:
-      node: n1
+      nodeId: n1
     to:
-      node: n4
+      nodeId: n4
     mode: sync
     fanout: 1
   e40:
     from:
-      node: n13
+      nodeId: n13
     to:
-      node: n40
+      nodeId: n40
     mode: sync
     fanout: 1
   e41:
     from:
-      node: n13
+      nodeId: n13
     to:
-      node: n41
+      nodeId: n41
     mode: sync
     fanout: 1
   e42:
     from:
-      node: n13
+      nodeId: n13
     to:
-      node: n42
+      nodeId: n42
     mode: sync
     fanout: 1
   e43:
     from:
-      node: n14
+      nodeId: n14
     to:
-      node: n43
+      nodeId: n43
     mode: sync
     fanout: 1
   e44:
     from:
-      node: n14
+      nodeId: n14
     to:
-      node: n44
+      nodeId: n44
     mode: sync
     fanout: 1
   e45:
     from:
-      node: n14
+      nodeId: n14
     to:
-      node: n45
+      nodeId: n45
     mode: sync
     fanout: 1
   e46:
     from:
-      node: n15
+      nodeId: n15
     to:
-      node: n46
+      nodeId: n46
     mode: sync
     fanout: 1
   e47:
     from:
-      node: n15
+      nodeId: n15
     to:
-      node: n47
+      nodeId: n47
     mode: sync
     fanout: 1
   e48:
     from:
-      node: n15
+      nodeId: n15
     to:
-      node: n48
+      nodeId: n48
     mode: sync
     fanout: 1
   e49:
     from:
-      node: n16
+      nodeId: n16
     to:
-      node: n49
+      nodeId: n49
     mode: sync
     fanout: 1
   e5:
     from:
-      node: n1
+      nodeId: n1
     to:
-      node: n5
+      nodeId: n5
     mode: sync
     fanout: 1
   e50:
     from:
-      node: n16
+      nodeId: n16
     to:
-      node: n50
+      nodeId: n50
     mode: sync
     fanout: 1
   e51:
     from:
-      node: n16
+      nodeId: n16
     to:
-      node: n51
+      nodeId: n51
     mode: sync
     fanout: 1
   e52:
     from:
-      node: n17
+      nodeId: n17
     to:
-      node: n52
+      nodeId: n52
     mode: sync
     fanout: 1
   e53:
     from:
-      node: n17
+      nodeId: n17
     to:
-      node: n53
+      nodeId: n53
     mode: sync
     fanout: 1
   e54:
     from:
-      node: n17
+      nodeId: n17
     to:
-      node: n54
+      nodeId: n54
     mode: sync
     fanout: 1
   e55:
     from:
-      node: n18
+      nodeId: n18
     to:
-      node: n55
+      nodeId: n55
     mode: sync
     fanout: 1
   e56:
     from:
-      node: n18
+      nodeId: n18
     to:
-      node: n56
+      nodeId: n56
     mode: sync
     fanout: 1
   e57:
     from:
-      node: n18
+      nodeId: n18
     to:
-      node: n57
+      nodeId: n57
     mode: sync
     fanout: 1
   e58:
     from:
-      node: n19
+      nodeId: n19
     to:
-      node: n58
+      nodeId: n58
     mode: sync
     fanout: 1
   e59:
     from:
-      node: n19
+      nodeId: n19
     to:
-      node: n59
+      nodeId: n59
     mode: sync
     fanout: 1
   e6:
     from:
-      node: n1
+      nodeId: n1
     to:
-      node: n6
+      nodeId: n6
     mode: sync
     fanout: 1
   e60:
     from:
-      node: n19
+      nodeId: n19
     to:
-      node: n60
+      nodeId: n60
     mode: sync
     fanout: 1
   e61:
     from:
-      node: n20
+      nodeId: n20
     to:
-      node: n61
+      nodeId: n61
     mode: sync
     fanout: 1
   e62:
     from:
-      node: n20
+      nodeId: n20
     to:
-      node: n62
+      nodeId: n62
     mode: sync
     fanout: 1
   e63:
     from:
-      node: n20
+      nodeId: n20
     to:
-      node: n63
+      nodeId: n63
     mode: sync
     fanout: 1
   e64:
     from:
-      node: n21
+      nodeId: n21
     to:
-      node: n64
+      nodeId: n64
     mode: sync
     fanout: 1
   e65:
     from:
-      node: n21
+      nodeId: n21
     to:
-      node: n65
+      nodeId: n65
     mode: sync
     fanout: 1
   e66:
     from:
-      node: n21
+      nodeId: n21
     to:
-      node: n66
+      nodeId: n66
     mode: sync
     fanout: 1
   e67:
     from:
-      node: n22
+      nodeId: n22
     to:
-      node: n67
+      nodeId: n67
     mode: sync
     fanout: 1
   e68:
     from:
-      node: n22
+      nodeId: n22
     to:
-      node: n68
+      nodeId: n68
     mode: sync
     fanout: 1
   e69:
     from:
-      node: n22
+      nodeId: n22
     to:
-      node: n69
+      nodeId: n69
     mode: sync
     fanout: 1
   e7:
     from:
-      node: n2
+      nodeId: n2
     to:
-      node: n7
+      nodeId: n7
     mode: sync
     fanout: 1
   e70:
     from:
-      node: n23
+      nodeId: n23
     to:
-      node: n70
+      nodeId: n70
     mode: sync
     fanout: 1
   e71:
     from:
-      node: n23
+      nodeId: n23
     to:
-      node: n71
+      nodeId: n71
     mode: sync
     fanout: 1
   e72:
     from:
-      node: n23
+      nodeId: n23
     to:
-      node: n72
+      nodeId: n72
     mode: sync
     fanout: 1
   e73:
     from:
-      node: n24
+      nodeId: n24
     to:
-      node: n73
+      nodeId: n73
     mode: sync
     fanout: 1
   e74:
     from:
-      node: n24
+      nodeId: n24
     to:
-      node: n74
+      nodeId: n74
     mode: sync
     fanout: 1
   e75:
     from:
-      node: n24
+      nodeId: n24
     to:
-      node: n75
+      nodeId: n75
     mode: sync
     fanout: 1
   e76:
     from:
-      node: n25
+      nodeId: n25
     to:
-      node: n76
+      nodeId: n76
     mode: sync
     fanout: 1
   e77:
     from:
-      node: n25
+      nodeId: n25
     to:
-      node: n77
+      nodeId: n77
     mode: sync
     fanout: 1
   e78:
     from:
-      node: n25
+      nodeId: n25
     to:
-      node: n78
+      nodeId: n78
     mode: sync
     fanout: 1
   e79:
     from:
-      node: n26
+      nodeId: n26
     to:
-      node: n79
+      nodeId: n79
     mode: sync
     fanout: 1
   e8:
     from:
-      node: n2
+      nodeId: n2
     to:
-      node: n8
+      nodeId: n8
     mode: sync
     fanout: 1
   e80:
     from:
-      node: n26
+      nodeId: n26
     to:
-      node: n80
+      nodeId: n80
     mode: sync
     fanout: 1
   e81:
     from:
-      node: n26
+      nodeId: n26
     to:
-      node: n81
+      nodeId: n81
     mode: sync
     fanout: 1
   e82:
     from:
-      node: n27
+      nodeId: n27
     to:
-      node: n82
+      nodeId: n82
     mode: sync
     fanout: 1
   e83:
     from:
-      node: n27
+      nodeId: n27
     to:
-      node: n83
+      nodeId: n83
     mode: sync
     fanout: 1
   e84:
     from:
-      node: n27
+      nodeId: n27
     to:
-      node: n84
+      nodeId: n84
     mode: sync
     fanout: 1
   e85:
     from:
-      node: n28
+      nodeId: n28
     to:
-      node: n85
+      nodeId: n85
     mode: sync
     fanout: 1
   e86:
     from:
-      node: n28
+      nodeId: n28
     to:
-      node: n86
+      nodeId: n86
     mode: sync
     fanout: 1
   e87:
     from:
-      node: n28
+      nodeId: n28
     to:
-      node: n87
+      nodeId: n87
     mode: sync
     fanout: 1
   e88:
     from:
-      node: n29
+      nodeId: n29
     to:
-      node: n88
+      nodeId: n88
     mode: sync
     fanout: 1
   e89:
     from:
-      node: n29
+      nodeId: n29
     to:
-      node: n89
+      nodeId: n89
     mode: sync
     fanout: 1
   e9:
     from:
-      node: n2
+      nodeId: n2
     to:
-      node: n9
+      nodeId: n9
     mode: sync
     fanout: 1
   e90:
     from:
-      node: n29
+      nodeId: n29
     to:
-      node: n90
+      nodeId: n90
     mode: sync
     fanout: 1
   e91:
     from:
-      node: n30
+      nodeId: n30
     to:
-      node: n91
+      nodeId: n91
     mode: sync
     fanout: 1
   e92:
     from:
-      node: n30
+      nodeId: n30
     to:
-      node: n92
+      nodeId: n92
     mode: sync
     fanout: 1
   e93:
     from:
-      node: n30
+      nodeId: n30
     to:
-      node: n93
+      nodeId: n93
     mode: sync
     fanout: 1
   e94:
     from:
-      node: n31
+      nodeId: n31
     to:
-      node: n94
+      nodeId: n94
     mode: sync
     fanout: 1
   e95:
     from:
-      node: n31
+      nodeId: n31
     to:
-      node: n95
+      nodeId: n95
     mode: sync
     fanout: 1
   e96:
     from:
-      node: n31
+      nodeId: n31
     to:
-      node: n96
+      nodeId: n96
     mode: sync
     fanout: 1
   e97:
     from:
-      node: n32
+      nodeId: n32
     to:
-      node: n97
+      nodeId: n97
     mode: sync
     fanout: 1
   e98:
     from:
-      node: n32
+      nodeId: n32
     to:
-      node: n98
+      nodeId: n98
     mode: sync
     fanout: 1
   e99:
     from:
-      node: n32
+      nodeId: n32
     to:
-      node: n99
+      nodeId: n99
     mode: sync
     fanout: 1
 workload:
   rps: 5000
-  segments:
+  requestClasses:
     reads:
       label: Reads
-      source: client
-      rate:
+      entryNodeId: client
+      traffic:
         share: 0.7
       kind: read
     writes:
       label: Writes
-      source: client
-      rate:
+      entryNodeId: client
+      traffic:
         share: 0.3
       kind: write
 layout:
@@ -3274,3 +3274,6 @@ layout:
   n99:
     x: 14400
     "y": 1080
+meta:
+  writtenBy: kzkt@0.3.0
+  migratedFrom: sdc/design@2

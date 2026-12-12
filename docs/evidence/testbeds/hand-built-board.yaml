@@ -1,31 +1,83 @@
-schema: sdc/design@2
+schema: kzkt/design@1
 title: Placement testbed
 nodes:
-  sql: { component: storage.sql, replicas: 1 }
-  client: { component: traffic.client, replicas: 1 }
-  lb: { component: net.load_balancer, replicas: 1 }
-  app: { component: compute.app_server, replicas: 1 }
-  cache: { component: cache.redis, replicas: 1 }
+  app:
+    componentId: app-server
+    replicas: 1
+  cache:
+    componentId: cache
+    replicas: 1
+  client:
+    componentId: client
+    replicas: 1
+  lb:
+    componentId: load-balancer
+    replicas: 1
+  sql:
+    componentId: sql-store
+    replicas: 1
 edges:
-  lb-app:
-    { from: { node: lb, port: upstream }, to: { node: app, port: requests }, mode: sync, fanout: 1 }
   app-cache:
-    { from: { node: app, port: calls }, to: { node: cache, port: reads }, mode: sync, fanout: 1 }
-  client-lb:
-    {
-      from: { node: client, port: requests },
-      to: { node: lb, port: requests },
-      mode: sync,
-      fanout: 1,
-    }
+    from:
+      nodeId: app
+      port: calls
+    to:
+      nodeId: cache
+      port: reads
+    mode: sync
+    fanout: 1
   app-sql:
-    { from: { node: app, port: calls }, to: { node: sql, port: queries }, mode: sync, fanout: 1 }
+    from:
+      nodeId: app
+      port: calls
+    to:
+      nodeId: sql
+      port: queries
+    mode: sync
+    fanout: 1
+  client-lb:
+    from:
+      nodeId: client
+      port: requests
+    to:
+      nodeId: lb
+      port: requests
+    mode: sync
+    fanout: 1
+  lb-app:
+    from:
+      nodeId: lb
+      port: upstream
+    to:
+      nodeId: app
+      port: requests
+    mode: sync
+    fanout: 1
 layout:
-  sql: { x: 720, y: 0 }
-  client: { x: -144, y: -120 }
-  lb: { x: 144, y: -120 }
-  app: { x: 432, y: -120 }
-  cache: { x: 720, y: -240 }
+  app:
+    x: 432
+    "y": -120
+  cache:
+    x: 720
+    "y": -240
+  client:
+    x: -144
+    "y": -120
+  lb:
+    x: 144
+    "y": -120
+  sql:
+    x: 720
+    "y": 0
 routes:
   app-cache:
-    via: [{ x: 624, y: -132 }, { x: 624, y: -240 }, { x: 600, y: -132 }]
+    waypoints:
+      - x: 624
+        "y": -132
+      - x: 624
+        "y": -240
+      - x: 600
+        "y": -132
+meta:
+  writtenBy: kzkt@0.3.0
+  migratedFrom: sdc/design@2
