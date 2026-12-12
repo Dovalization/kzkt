@@ -51,7 +51,7 @@ A commit that changes a Markdown file runs the tests that read Markdown by path.
 names them, and `CONTRIBUTING.md` lists them.
 
 - `tests/docs-links.test.ts`: each relative link resolves.
-- `tests/docs-citations.test.ts`: a citation such as "`MODEL.md` §8.3" names a section that exists.
+- `tests/docs-citations.test.ts`: a citation such as "`MODEL.md` §9.3" names a section that exists.
   This is one reason never to renumber (DOCS.md §3).
 - `tests/event-simulation/error-table.test.ts` reads `MODEL.md` §7 and §9.2.
 - `scripts/check-ste-terms.test.ts` and `scripts/check-code-style.test.ts` read the glossary and
