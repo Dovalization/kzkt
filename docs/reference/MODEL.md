@@ -346,8 +346,12 @@ congestion.
 virtual-clock M/G/c with the log-normal service of each component. At 20 to 587 servers and ρ from
 0.5 to 0.95, the old factor `1/(1−ρ)` gives a p99 100% to 1,900% high. This factor gives a
 p99 −0.2% to +41% off, and a p50 −3.8% to +9% off. The figure is for the factor alone, with no
-thread pool, no queue limit and no shed (§2.4). `docs/evidence/testbeds/erlang-c/old-and-new-factor.ts`
-measures it.
+thread pool, no queue limit and no shed (§2.4).
+
+The measurement covers the 15 server counts of the registry, with three seeds at each point. The
+servers come from the mean service time (§1.1). `docs/evidence/testbeds/erlang-c/old-and-new-factor.ts`
+prints the table and the ranges in about 35 s, and writes no file. The ranges of 2026-09-01 were
++96% to +1,920% and −2% to +40%, and the message of commit `bee2fab` is their one record.
 
 **A shallow buffer is an M/M/c/K queue** _(2026-12-09)_. A replica has a shallow buffer where its
 threads and its queue leave 64 places or fewer above its servers. There, `waitRatio` is the mean
