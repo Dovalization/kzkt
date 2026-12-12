@@ -1148,7 +1148,7 @@ Validate ids before using them in file paths. Allowlist characters; never trust 
 
 A request for something the caller may not have answers 404, never 403. A 403 says that the thing exists, and that is already more than the caller may know.
 
-`src/app/api/workspace-key/route.ts` answers 404 with no session, and a design address that the caller's Git provider does not reach calls `notFound()` (`src/app/designs/[...address]/page.tsx`).
+`src/app/api/workspace-key/route.ts` answers 404 to a session with no account id, behind the proxy's 401 for a request with no session. A design address that the caller's Git provider does not reach calls `notFound()` (`src/app/designs/[...address]/page.tsx`).
 
 ## Styling And Layout
 
