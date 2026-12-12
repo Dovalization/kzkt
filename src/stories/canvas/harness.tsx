@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { toDesignDocument } from "kzkt/design/format/document";
 import { toDesignText } from "kzkt/design/format/text";
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
-import { loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
@@ -52,7 +52,7 @@ import type { ReactNode, RefObject } from "react";
 export const FIXTURE_SCENARIO_ID = "checkout.fan-out";
 
 const scenarioOrThrow = () => {
-  const scenario = loadScenarioRegistry().get(FIXTURE_SCENARIO_ID);
+  const scenario = buildScenarioRegistry().get(FIXTURE_SCENARIO_ID);
   if (!scenario) {
     throw new Error(
       `the corpus should carry \`${FIXTURE_SCENARIO_ID}\` — every canvas story is seeded from it`,

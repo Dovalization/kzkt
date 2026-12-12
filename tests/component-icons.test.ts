@@ -1,4 +1,4 @@
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { TYPE_ICON } from "@/components/ui/icons";
@@ -33,7 +33,7 @@ describe("the component icon bindings", () => {
   });
 
   it("names a mark for every component in the corpus", () => {
-    const components = [...loadComponentRegistry().values()];
+    const components = [...buildComponentRegistry().values()];
     expect(components.length).toBeGreaterThan(0);
 
     components.forEach((component) => {

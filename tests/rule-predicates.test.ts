@@ -1,4 +1,4 @@
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { matchesEdge, matchesNode, matchesPredicate } from "kzkt/simulation/rules/predicates";
 import { solve } from "kzkt/simulation/solver";
@@ -19,7 +19,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * neither.
  */
 
-const REGISTRY = loadComponentRegistry();
+const REGISTRY = buildComponentRegistry();
 
 const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): Edge => ({
   id,

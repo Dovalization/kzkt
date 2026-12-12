@@ -1,4 +1,4 @@
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
@@ -7,7 +7,7 @@ import { createSolveCache } from "@/simulation/cache";
 import type { Design } from "kzkt/design/design";
 import type { SolveInput } from "kzkt/simulation/output";
 
-const REGISTRY = loadComponentRegistry();
+const REGISTRY = buildComponentRegistry();
 
 const CHAIN: Design = {
   title: "Chain",

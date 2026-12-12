@@ -1,11 +1,11 @@
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { buildDesignIndex } from "kzkt/simulation/solver/design-index";
 import { classifyStalledOutcome, getDivergence, isOscillating } from "kzkt/simulation/solver/graph";
 import { describe, expect, it } from "vitest";
 
 import type { Design } from "kzkt/design/design";
 
-const REGISTRY = loadComponentRegistry();
+const REGISTRY = buildComponentRegistry();
 
 /** No segment here is a write, and none of these designs has a cache to care. */
 const NO_WRITE_SEGMENTS: ReadonlySet<string> = new Set();

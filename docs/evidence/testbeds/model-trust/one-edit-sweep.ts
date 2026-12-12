@@ -16,7 +16,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
-import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { resolveCapacity } from "kzkt/simulation/solver";
 import { solve } from "kzkt/simulation/solver/solve";
 
@@ -131,9 +131,9 @@ const editsOf = (starter: Design, registry: Components): Edit[] => {
 };
 
 const dump = (): Solve[] => {
-  const registry = loadComponentRegistry();
+  const registry = buildComponentRegistry();
 
-  return [...loadScenarioRegistry()].flatMap(([scenarioId, scenario]) =>
+  return [...buildScenarioRegistry()].flatMap(([scenarioId, scenario]) =>
     editsOf(buildScenarioSeedDesign(scenario), registry).flatMap(({ name, design, components }) =>
       TRAFFIC_LEVELS.map((trafficFactor) => {
         const result = solve(

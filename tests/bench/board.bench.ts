@@ -1,4 +1,4 @@
-import { loadComponentRegistry, loadRuleRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { findCriticalPathEdgeIds } from "kzkt/simulation/critical-path";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import {
@@ -26,8 +26,8 @@ import { benchWorkload, tree } from "./designs";
  * Read `mean` and `p75`. See `solver.bench.ts` for why the tail columns are not
  * trustworthy in this harness.
  */
-const components = loadComponentRegistry();
-const rules = loadRuleRegistry();
+const components = buildComponentRegistry();
+const rules = buildRuleRegistry();
 const MIN_SAMPLES = { iterations: 200 } as const;
 
 for (const size of [50, 250]) {

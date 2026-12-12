@@ -21,11 +21,6 @@
     "packages/kzkt/src/design/otel-import/trace.ts": {
       "parseTraces": 1
     },
-    "packages/kzkt/src/registry/loader.ts": {
-      "loadComponentRegistry": 1,
-      "loadRuleRegistry": 1,
-      "loadScenarioRegistry": 1
-    },
     "packages/kzkt/src/scenario/attempt.ts": {
       "Attempt": 2
     },

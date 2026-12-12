@@ -3,7 +3,7 @@ import { Edge, NodeInstance } from "kzkt/design/design";
 import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { FormatError } from "kzkt/design/format/errors";
 import { buildScenarioSeedDesign, buildSeedDesign } from "kzkt/design/new-design";
-import { loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { WorkloadInput } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
@@ -33,7 +33,7 @@ import type { DesignDocument } from "kzkt/design/format/document";
 /** Every design the corpus can produce, plus one built to use every field. */
 const corpusDesigns = (): { name: string; design: Design }[] => [
   { name: "a seed design", design: buildSeedDesign(() => "seed-node") },
-  ...[...loadScenarioRegistry().values()].map((scenario) => ({
+  ...[...buildScenarioRegistry().values()].map((scenario) => ({
     name: `the ${scenario.id} starter`,
     design: buildScenarioSeedDesign(scenario),
   })),

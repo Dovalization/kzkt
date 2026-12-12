@@ -1,7 +1,7 @@
 import { toCanonicalDesignForm } from "kzkt/design/canonical-form";
 import { applyCommands } from "kzkt/design/commands";
 import { normaliseParamCommand } from "kzkt/design/param-command";
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { buildDefaultWorkload, readWriteSegmentsFrom } from "kzkt/simulation/workload";
 import { describe, expect, it, vi } from "vitest";
 
@@ -52,7 +52,7 @@ const scaleClient = (replicas: number): Command => ({
  * actually authored. `app-server` declares `serviceTimeMs` at 12 and
  * `concurrency` at 128.
  */
-const COMPONENTS = loadComponentRegistry();
+const COMPONENTS = buildComponentRegistry();
 
 const normalisingStore = (design: Design = chain()) =>
   createDesignStore(design, buildDefaultWorkload("client"), {

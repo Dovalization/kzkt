@@ -1,5 +1,5 @@
 import { DesignDocument, fromDesignDocument, toDesignDocument } from "kzkt/design/format/document";
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAttachments } from "@/board/edge-attachments";
@@ -26,7 +26,7 @@ import type { Design } from "kzkt/design/design";
  * `EdgeRoute.slot` says why, and the resolver inverts it once.
  */
 
-const REGISTRY = loadComponentRegistry();
+const REGISTRY = buildComponentRegistry();
 const PROJECTOR = buildProjector(DEFAULT_CAMERA, { width: 1200, height: 800 });
 
 const design = (routes?: Design["routes"]): Design => ({

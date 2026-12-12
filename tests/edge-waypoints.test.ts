@@ -1,4 +1,4 @@
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { buildEdgeAttachments, findKeptWaypoints } from "@/board/edge-attachments";
@@ -67,7 +67,7 @@ describe("findKeptWaypoints, on every side", () => {
  * so this is the case a user actually hits rather than the predicate alone.
  */
 describe("a route fixed off a vertical port", () => {
-  const REGISTRY = loadComponentRegistry();
+  const REGISTRY = buildComponentRegistry();
 
   const design = (route: EdgeRoute): Design => ({
     title: "Bent",
@@ -121,7 +121,7 @@ describe("a route fixed off a vertical port", () => {
  * plain stub now, whatever its slot.
  */
 describe("a bend, as neighbours join the side", () => {
-  const REGISTRY = loadComponentRegistry();
+  const REGISTRY = buildComponentRegistry();
   const corner = [
     { x: 132, y: 0 },
     { x: 132, y: 240 },
@@ -200,7 +200,7 @@ describe("a bend, as neighbours join the side", () => {
  * reverse. P8 in `scope-edge-model.md`.
  */
 describe("a bend past the stub it now arrives at", () => {
-  const REGISTRY = loadComponentRegistry();
+  const REGISTRY = buildComponentRegistry();
   const document: Design = {
     title: "Spur",
     nodes: [

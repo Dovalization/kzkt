@@ -15,7 +15,7 @@ import { z } from "zod";
 import { importTraces } from "kzkt/design/otel-import/import-traces";
 import { buildObservedServiceTimes } from "kzkt/design/otel-import/timing";
 import { parseTraces } from "kzkt/design/otel-import/trace";
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 
 import type { Design } from "kzkt/design/design";
@@ -364,7 +364,7 @@ buildObservedServiceTimes(parseTraces(text)).forEach((timing) => {
 
 // ── P6 and P7 ───────────────────────────────────────────────────────────────────────────────
 
-const baseComponents = loadComponentRegistry();
+const baseComponents = buildComponentRegistry();
 const appServer = baseComponents.get("app-server");
 if (!appServer) throw new Error("the registry has no app-server");
 const components: ReadonlyMap<string, ComponentDefinition> = new Map([

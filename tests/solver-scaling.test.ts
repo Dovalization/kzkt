@@ -1,4 +1,4 @@
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import { describe, expect, it } from "vitest";
 
@@ -25,7 +25,7 @@ import { benchWorkload, tree } from "./bench/designs";
  * 12x rather than near 5x because it is guarding against 24x, and a tight bound
  * on a timing test is how a suite starts flaking.
  */
-const components = loadComponentRegistry();
+const components = buildComponentRegistry();
 
 const costOf = (nodeCount: number): number => {
   const design = tree(nodeCount);

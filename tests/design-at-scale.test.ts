@@ -1,7 +1,7 @@
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { findIntegrityProblems } from "kzkt/design/integrity";
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { isConverged } from "kzkt/simulation/output";
 import { solve } from "kzkt/simulation/solver";
 import { readdirSync, readFileSync } from "node:fs";
@@ -33,7 +33,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * is not there.
  */
 
-const REGISTRY = loadComponentRegistry();
+const REGISTRY = buildComponentRegistry();
 const FIXTURES = path.join(import.meta.dirname, "fixtures", "complex");
 const LADDER = [1, 2, 4, 8, 16] as const;
 

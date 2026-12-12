@@ -2,9 +2,9 @@ import { applyCommand } from "kzkt/design/commands";
 import { resolveFixForFinding } from "kzkt/design/fix";
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
 import {
-  loadComponentRegistry,
-  loadRuleRegistry,
-  loadScenarioRegistry,
+  buildComponentRegistry,
+  buildRuleRegistry,
+  buildScenarioRegistry,
 } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
@@ -31,11 +31,11 @@ import { servesLess } from "@/components/canvas/fix-preview";
  * sends the ledger less than the ledger can serve, and the ledger sheds a tenth
  * of its load rather than being saturated.
  */
-const components = loadComponentRegistry();
-const rules = loadRuleRegistry();
+const components = buildComponentRegistry();
+const rules = buildRuleRegistry();
 
 const saturatedCheckout = () => {
-  const scenario = loadScenarioRegistry().get("checkout.fan-out");
+  const scenario = buildScenarioRegistry().get("checkout.fan-out");
   if (!scenario) throw new Error("the corpus should carry `checkout.fan-out`");
 
   const design = buildScenarioSeedDesign(scenario);

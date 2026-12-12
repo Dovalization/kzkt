@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
 import { act, render, screen } from "@testing-library/react";
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { readLadder, TRAFFIC_LADDER } from "kzkt/simulation/traffic-sweep";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -25,7 +25,7 @@ const { CanvasProviders } = await import("@/components/canvas/canvas-providers")
 const { useDesignStore } = await import("@/components/canvas/design-provider");
 const { useHeadroom } = await import("@/components/canvas/headroom");
 
-const components = loadComponentRegistry();
+const components = buildComponentRegistry();
 
 type DesignStore = ReturnType<typeof useDesignStore>;
 

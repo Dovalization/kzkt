@@ -1,4 +1,4 @@
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { buildEdgeAttachments } from "@/board/edge-attachments";
@@ -23,7 +23,7 @@ import type { Design } from "kzkt/design/design";
  * turn.
  */
 
-const REGISTRY = loadComponentRegistry();
+const REGISTRY = buildComponentRegistry();
 const SCREEN = { width: 1200, height: 800 };
 const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
 

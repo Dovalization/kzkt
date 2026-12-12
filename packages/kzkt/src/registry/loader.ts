@@ -23,7 +23,7 @@ import type { Scenario } from "kzkt/scenario/scenario";
  * to care whether a `ComponentDefinition` came from a file, a fixture or a bundle,
  * because they all pass through the same Zod gate.
  */
-export const loadComponentRegistry = (): Map<string, ComponentDefinition> =>
+export const buildComponentRegistry = (): Map<string, ComponentDefinition> =>
   buildIndexById(
     Object.entries(COMPONENT_DOCUMENTS).map(([name, document]) =>
       parseComponent(document, `registry/components/${name}`),
@@ -42,7 +42,7 @@ export const loadComponentRegistry = (): Map<string, ComponentDefinition> =>
  * but it is deterministic, and a rules list that reordered between runs would
  * break run history the same way an unseeded RNG would.
  */
-export const loadRuleRegistry = (): Rule[] => {
+export const buildRuleRegistry = (): Rule[] => {
   const rules = [
     ...buildIndexById(
       Object.entries(RULE_DOCUMENTS).map(([name, document]) =>
@@ -69,7 +69,7 @@ export const loadRuleRegistry = (): Rule[] => {
  * one a design names in `scenarioId`, not walked in full the way the matcher
  * walks every rule.
  */
-export const loadScenarioRegistry = (): Map<string, Scenario> =>
+export const buildScenarioRegistry = (): Map<string, Scenario> =>
   buildIndexById(
     Object.entries(SCENARIO_DOCUMENTS).map(([name, document]) =>
       parseScenario(document, `registry/scenarios/${name}`),
@@ -88,7 +88,7 @@ export const loadScenarioRegistry = (): Map<string, Scenario> =>
  * just `REGISTRY_VERSION` — validates all three registries as a side effect,
  * and a malformed document fails during prerender rather than lazily at the
  * first solve with a NaN three layers from its cause. Three route files used to
- * call `loadComponentRegistry()` bare at module scope for exactly that reason,
+ * call `buildComponentRegistry()` bare at module scope for exactly that reason,
  * one line under an import that had already done it; the call could not fail if
  * the import succeeded, so it documented a gate that lives here instead. The
  * build script validates the same files first, making this the second of two.
@@ -96,12 +96,12 @@ export const loadScenarioRegistry = (): Map<string, Scenario> =>
  * Not `CLIENT_`-prefixed, which the first three of these were: the prefix
  * claimed a runtime they do not have, since any server module importing this
  * evaluates them too. That is also how `app/page.tsx` ended up calling
- * `loadComponentRegistry()` for its own copy rather than sharing this one.
+ * `buildComponentRegistry()` for its own copy rather than sharing this one.
  */
-export const COMPONENT_REGISTRY: Map<string, ComponentDefinition> = loadComponentRegistry();
+export const COMPONENT_REGISTRY: Map<string, ComponentDefinition> = buildComponentRegistry();
 
 /** Same reasoning, same lifetime — static for the life of the bundle. */
-export const RULES: Rule[] = loadRuleRegistry();
+export const RULES: Rule[] = buildRuleRegistry();
 
 /**
  * Same reasoning, same lifetime — static for the life of the bundle.
@@ -113,10 +113,10 @@ export const RULES: Rule[] = loadRuleRegistry();
  * one of its documents against a specific design is a different question,
  * and now has a different home.
  */
-export const SCENARIOS: Map<string, Scenario> = loadScenarioRegistry();
+export const SCENARIOS: Map<string, Scenario> = buildScenarioRegistry();
 
 // The one scenario check that needs a second registry, so it cannot live on the
-// schema and cannot live inside `loadScenarioRegistry` either — that function
+// schema and cannot live inside `buildScenarioRegistry` either — that function
 // takes no components, and giving it some would change twenty call sites to
 // carry an argument only this line needs. A bare statement rather than a wrapper
 // because evaluating this module IS the gate, which is the same reason the three

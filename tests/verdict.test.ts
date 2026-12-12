@@ -1,5 +1,5 @@
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
-import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { type Attempt } from "kzkt/scenario/attempt";
 import { toVerdict } from "kzkt/scenario/verdict";
 import { describe, expect, it } from "vitest";
@@ -13,10 +13,10 @@ import { describe, expect, it } from "vitest";
  * after the fact against a scenario's own SLOs.
  */
 
-const COMPONENTS = loadComponentRegistry();
+const COMPONENTS = buildComponentRegistry();
 
 const scenarioOrThrow = (id: string) => {
-  const scenario = loadScenarioRegistry().get(id);
+  const scenario = buildScenarioRegistry().get(id);
   if (!scenario) throw new Error(`the corpus should carry \`${id}\``);
   return scenario;
 };

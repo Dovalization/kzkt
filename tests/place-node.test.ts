@@ -1,4 +1,4 @@
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { GRID_STEP } from "@/board/grid";
@@ -17,7 +17,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * the assertion pass.
  */
 
-const components = loadComponentRegistry();
+const components = buildComponentRegistry();
 
 const componentNamed = (id: string): ComponentDefinition => {
   const component = components.get(id);

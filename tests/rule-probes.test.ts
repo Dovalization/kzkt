@@ -1,4 +1,4 @@
-import { loadComponentRegistry, loadRuleRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
@@ -16,8 +16,8 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * passes today and fails on the day the repair lands with the mark still on.
  */
 
-const COMPONENTS = loadComponentRegistry();
-const RULES = loadRuleRegistry();
+const COMPONENTS = buildComponentRegistry();
+const RULES = buildRuleRegistry();
 
 interface Harness {
   design: Design;

@@ -1,4 +1,4 @@
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import {
   buildDefaultWorkload,
@@ -16,7 +16,7 @@ import { describe, expect, it } from "vitest";
 import type { Design } from "kzkt/design/design";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
-const REGISTRY = loadComponentRegistry();
+const REGISTRY = buildComponentRegistry();
 
 /**
  * A share and an absolute rate entering at different nodes — the case the

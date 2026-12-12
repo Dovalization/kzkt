@@ -1,4 +1,4 @@
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAttachments } from "@/board/edge-attachments";
@@ -21,7 +21,7 @@ import { buildProjector, type Camera, DEFAULT_CAMERA, type Projector } from "@/b
 import type { Design } from "kzkt/design/design";
 
 const SCREEN = { width: 1200, height: 800 };
-const REGISTRY = loadComponentRegistry();
+const REGISTRY = buildComponentRegistry();
 
 /** The node under a point, ignoring edge hits — what these assertions are about. */
 const pickNodeAt = (design: Design, projector: Projector, point: { x: number; y: number }) =>

@@ -12,7 +12,7 @@
 // does not settle, or that took more than 64 rounds because it solved again with a floor.
 // Part 2 holds `api` at its settled load, offers the db a load `x`, and gives the load that the
 // next round offers it, `F(x)`, with the nominal rate of the db at `x`.
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import {
   buildDesignIndex,
   getCapacityAt,
@@ -28,7 +28,7 @@ import { benchWorkload } from "../../../../tests/bench/designs";
 import type { Design } from "kzkt/design/design";
 import type { SegmentRates } from "kzkt/simulation/solver/by-segment";
 
-const components = loadComponentRegistry();
+const components = buildComponentRegistry();
 const design: Design = {
   title: "An autoscaled chain with retries",
   nodes: [

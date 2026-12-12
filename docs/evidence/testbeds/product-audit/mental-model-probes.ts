@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
-import { loadComponentRegistry, loadRuleRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
@@ -21,8 +21,8 @@ import type { Design, Edge, Group, NodeInstance } from "kzkt/design/design";
 import type { SolveResult } from "kzkt/simulation/output";
 import type { TrafficSegment, WorkloadInput } from "kzkt/simulation/workload";
 
-const components = loadComponentRegistry();
-const rules = loadRuleRegistry();
+const components = buildComponentRegistry();
+const rules = buildRuleRegistry();
 
 interface Harness {
   design: Design;

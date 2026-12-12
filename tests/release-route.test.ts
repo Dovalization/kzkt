@@ -1,4 +1,4 @@
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { getRouteAfterRelease } from "@/board/release-route";
@@ -14,7 +14,7 @@ import type { Design, Edge } from "kzkt/design/design";
  * board, the other end is not touched, and a bend stays.
  */
 
-const REGISTRY = loadComponentRegistry();
+const REGISTRY = buildComponentRegistry();
 
 /** `a` on the left, `b` to its right, `c` below `a`. */
 const board = (routes?: Design["routes"]): Design => ({

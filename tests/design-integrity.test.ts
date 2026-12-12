@@ -4,12 +4,12 @@ import {
   findIntegrityProblems,
 } from "kzkt/design/integrity";
 import { buildSeedDesign } from "kzkt/design/new-design";
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import type { Design } from "kzkt/design/design";
 
-const REGISTRY = loadComponentRegistry();
+const REGISTRY = buildComponentRegistry();
 
 const problems = (design: Design) => findIntegrityProblems(design, REGISTRY);
 

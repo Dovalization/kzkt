@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { FilePlus, FolderOpen, Target, Upload } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
@@ -29,9 +29,9 @@ interface StartCardProps {
  * session, so a visitor does not see it.
  */
 export default async function MenuPage() {
-  const scenarios = [...loadScenarioRegistry().values()];
+  const scenarios = [...buildScenarioRegistry().values()];
   const starters = scenarios.map(({ id, title }) => ({ id, title }));
-  const components = loadComponentRegistry();
+  const components = buildComponentRegistry();
   const isSignedIn = (await currentUser()) !== null;
 
   return (

@@ -1,5 +1,5 @@
 import { buildScenarioSeedDesign, SCENARIO_ENTRY_NODE_ID } from "kzkt/design/new-design";
-import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { gradeSlos } from "kzkt/scenario/slo";
 import { isConverged } from "kzkt/simulation/output";
 import { solve } from "kzkt/simulation/solver";
@@ -19,10 +19,10 @@ import { describe, expect, it } from "vitest";
  * solver reports a serene, entirely wrong zero.
  */
 
-const COMPONENTS = loadComponentRegistry();
+const COMPONENTS = buildComponentRegistry();
 
 const scenarioOrThrow = (id: string) => {
-  const scenario = loadScenarioRegistry().get(id);
+  const scenario = buildScenarioRegistry().get(id);
   if (!scenario) throw new Error(`the corpus should carry \`${id}\``);
   return scenario;
 };
@@ -554,7 +554,7 @@ describe("every starter the corpus ships", () => {
       { length: Math.round(topRung / TRAFFIC_STEP) },
       (_, index) => (index + 1) * TRAFFIC_STEP,
     );
-    const unsettled = [...loadScenarioRegistry().values()].flatMap((scenario) => {
+    const unsettled = [...buildScenarioRegistry().values()].flatMap((scenario) => {
       const design = buildScenarioSeedDesign(scenario);
 
       return positions

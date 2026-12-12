@@ -1,5 +1,5 @@
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
-import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 
 import { ScenarioWorkloadPanel } from "@/components/canvas/inspector/scenario-workload-panel";
 import { nodeLabel } from "@/components/canvas/node-label";
@@ -35,7 +35,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const scenarioOrThrow = (id: string): Scenario => {
-  const scenario = loadScenarioRegistry().get(id);
+  const scenario = buildScenarioRegistry().get(id);
   if (!scenario) throw new Error(`the corpus should carry \`${id}\``);
   return scenario;
 };
@@ -47,7 +47,7 @@ const scenarioOrThrow = (id: string): Scenario => {
  * drift independently of the scenario, and both of which did.
  */
 const sourceOptionsFor = (scenario: Scenario) => {
-  const components = loadComponentRegistry();
+  const components = buildComponentRegistry();
   const design = buildScenarioSeedDesign(scenario);
 
   return design.nodes.map((node) => ({

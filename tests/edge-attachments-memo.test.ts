@@ -1,4 +1,4 @@
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { buildEdgeAttachments } from "@/board/edge-attachments";
@@ -19,7 +19,7 @@ import type { Design } from "kzkt/design/design";
  * changed document is always a changed reference. A design mutated in place
  * would go stale, and nothing in this codebase does that.
  */
-const components = loadComponentRegistry();
+const components = buildComponentRegistry();
 
 const design = (nodes: [string, string][], edges: [string, string, string][]): Design => ({
   title: "Anchors",

@@ -12,7 +12,7 @@
 import { readFileSync } from "node:fs";
 
 import { importTraces } from "kzkt/design/otel-import/import-traces";
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { listDeclaredValues } from "kzkt/simulation/solver/by-segment";
 import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
@@ -25,7 +25,7 @@ const keptLines =
   lineLimitArgument && lineLimitArgument !== "all"
     ? allLines.slice(0, Number(lineLimitArgument))
     : allLines;
-const components = loadComponentRegistry();
+const components = buildComponentRegistry();
 
 let nextNodeNumber = 0;
 const result = importTraces(

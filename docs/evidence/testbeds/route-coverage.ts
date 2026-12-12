@@ -13,7 +13,7 @@
 // their own drawn extents plus `rowGap`, which is what this sweeps instead. See
 // scope-layered-layout, and note that its §2 table is the
 // BEFORE — taken against the constant this replaced.
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 
 import { buildLayeredLayout } from "@/board/auto-layout";
 import { resolveEdgeAttachments } from "@/board/edge-attachments";
@@ -62,7 +62,7 @@ const BASE: Design = {
   ],
 };
 
-const components = loadComponentRegistry();
+const components = buildComponentRegistry();
 
 const atRowSpacing = (rowGap: number): Design => {
   const laid = buildLayeredLayout(BASE, { rowGap });

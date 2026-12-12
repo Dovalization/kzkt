@@ -1,5 +1,5 @@
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
-import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
@@ -26,7 +26,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * `MODEL.md` §8, so the suite flags itself the day the repair lands.
  */
 
-const components = loadComponentRegistry();
+const components = buildComponentRegistry();
 const RELATIVE_TOLERANCE = 1e-9;
 /** The ceiling search stops within this of its step, which is noise to a relation. */
 const MONOTONE_TOLERANCE = 1e-6;
@@ -381,7 +381,7 @@ const STARTER_HEADLINES_AT_1X: Readonly<Record<string, number[]>> = {
 };
 
 describe("with no target that refuses, a refused call changes no figure", () => {
-  const starters = [...loadScenarioRegistry().values()].flatMap((scenario) =>
+  const starters = [...buildScenarioRegistry().values()].flatMap((scenario) =>
     scenario.starter
       ? [
           {

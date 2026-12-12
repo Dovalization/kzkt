@@ -1,5 +1,5 @@
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
-import { loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { buildLayeredLayout, ROW_GAP } from "@/board/auto-layout";
@@ -297,7 +297,7 @@ describe("on the ladder", () => {
 });
 
 describe("over the corpus", () => {
-  const starters = [...loadScenarioRegistry().values()]
+  const starters = [...buildScenarioRegistry().values()]
     .filter((scenario) => scenario.starter !== undefined)
     .map(buildScenarioSeedDesign);
 

@@ -1,4 +1,4 @@
-import { loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildScenarioRegistry } from "kzkt/registry/loader";
 
 import type { CanvasScene } from "@/app/scenes";
 
@@ -22,7 +22,7 @@ import type { CanvasScene } from "@/app/scenes";
  */
 export const FIXTURE_SCENARIO_ID = "checkout.fan-out";
 
-if (!loadScenarioRegistry().has(FIXTURE_SCENARIO_ID)) {
+if (!buildScenarioRegistry().has(FIXTURE_SCENARIO_ID)) {
   throw new Error(
     `The component tests mount \`${FIXTURE_SCENARIO_ID}\` and the corpus no longer carries it. ` +
       `Either restore the scenario or point these tests at another one that ships a finding in its starter.`,

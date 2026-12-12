@@ -15,7 +15,7 @@
 // Nothing here asserts; the numbers go in the note.
 
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
-import { loadComponentRegistry, SCENARIOS } from "kzkt/registry/loader";
+import { buildComponentRegistry, SCENARIOS } from "kzkt/registry/loader";
 
 import { buildLayeredLayout } from "@/board/auto-layout";
 import { resolveEdgeAttachments } from "@/board/edge-attachments";
@@ -28,7 +28,7 @@ import type { EndpointLookup } from "@/board/edge-attachments";
 import type { Point, WorldRect } from "@/board/projection";
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
 
-const components = loadComponentRegistry();
+const components = buildComponentRegistry();
 
 const lookupIn = (design: Design): EndpointLookup => {
   const positions = resolvePositions(design);

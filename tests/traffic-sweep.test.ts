@@ -1,4 +1,4 @@
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import {
   ASSUMED_RATE_LADDER,
@@ -21,7 +21,7 @@ import type { Design, Edge } from "kzkt/design/design";
  * at 2×" — so most of what is asserted here is what the sweep leaves OUT.
  */
 
-const REGISTRY = loadComponentRegistry();
+const REGISTRY = buildComponentRegistry();
 
 const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): Edge => ({
   id,

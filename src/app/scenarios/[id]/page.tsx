@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { FilePlus } from "lucide-react";
 import { z } from "zod";
 
@@ -24,7 +24,7 @@ const Params = z.object({ id: z.string().min(1) });
 
 export async function generateMetadata({ params }: ScenarioPageProps): Promise<Metadata> {
   const parsed = Params.safeParse(await params);
-  const title = parsed.success ? loadScenarioRegistry().get(parsed.data.id)?.title : undefined;
+  const title = parsed.success ? buildScenarioRegistry().get(parsed.data.id)?.title : undefined;
   return { title: title ?? "Scenario" };
 }
 
@@ -42,7 +42,7 @@ export async function generateMetadata({ params }: ScenarioPageProps): Promise<M
  */
 export default async function ScenarioPage({ params }: ScenarioPageProps) {
   const parsed = Params.safeParse(await params);
-  if (!parsed.success || !loadScenarioRegistry().has(parsed.data.id)) notFound();
+  if (!parsed.success || !buildScenarioRegistry().has(parsed.data.id)) notFound();
   const { id } = parsed.data;
 
   const accountId = (await currentUser())?.id;

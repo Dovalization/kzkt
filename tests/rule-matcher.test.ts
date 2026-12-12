@@ -1,4 +1,4 @@
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { isEmpty, matchSubjects } from "kzkt/simulation/rules/matcher";
 import { solve } from "kzkt/simulation/solver";
@@ -13,7 +13,7 @@ import type { Matcher } from "kzkt/registry/rule";
  * predicate matches, only about what the combinators do with the answers.
  */
 
-const REGISTRY = loadComponentRegistry();
+const REGISTRY = buildComponentRegistry();
 
 const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): Edge => ({
   id,

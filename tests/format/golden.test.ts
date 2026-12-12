@@ -1,7 +1,7 @@
 import { toDesignDocument } from "kzkt/design/format/document";
 import { toDesignText } from "kzkt/design/format/text";
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
-import { loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -49,7 +49,7 @@ interface GoldenDesign {
 }
 
 const cases = (): GoldenDesign[] => [
-  ...[...loadScenarioRegistry().values()].map((scenario) => ({
+  ...[...buildScenarioRegistry().values()].map((scenario) => ({
     name: scenario.id,
     design: buildScenarioSeedDesign(scenario),
     workload: scenario.workload,
@@ -94,7 +94,7 @@ describe("the golden corpus", () => {
   it("covers every scenario the registry ships", () => {
     // A golden corpus that quietly stopped covering a scenario is a corpus that
     // reports agreement it never checked.
-    const scenarios = [...loadScenarioRegistry().keys()];
+    const scenarios = [...buildScenarioRegistry().keys()];
     expect(scenarios.length).toBeGreaterThan(0);
     expect(cases().map((each) => each.name)).toEqual([...scenarios, "maximal"]);
   });

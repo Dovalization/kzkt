@@ -1,6 +1,6 @@
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
-import { loadComponentRegistry, loadRuleRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
@@ -24,14 +24,14 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * fan-out — rather than a differently-shaped design that happens not to match.
  *
  * **The coverage is enforced rather than assumed.** `CASES` is checked against
- * `loadRuleRegistry()`, so a seventh rule added without a case fails here
+ * `buildRuleRegistry()`, so a seventh rule added without a case fails here
  * instead of shipping untested. A hand-maintained list of `describe` blocks was
  * the first version of this file and it had exactly the defect the rules
  * themselves are written to avoid: it looked like coverage.
  */
 
-const COMPONENTS = loadComponentRegistry();
-const RULES = loadRuleRegistry();
+const COMPONENTS = buildComponentRegistry();
+const RULES = buildRuleRegistry();
 
 const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): Edge => ({
   id,

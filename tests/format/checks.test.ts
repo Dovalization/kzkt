@@ -2,7 +2,7 @@ import { assertNoSecretKeys, isSecretShaped } from "kzkt/design/format/checks";
 import { toDesignDocument } from "kzkt/design/format/document";
 import { FormatError } from "kzkt/design/format/errors";
 import { parseDesignText, toDesignText } from "kzkt/design/format/text";
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { MAXIMAL } from "./maximal";
@@ -100,7 +100,7 @@ describe("a key that merely contains one of those words", () => {
     // The corpus is the evidence for the tiers, so it is also the regression
     // test for them: a word added to the list that breaks a shipped component
     // fails here rather than in somebody's repository.
-    const components = [...loadComponentRegistry().values()];
+    const components = [...buildComponentRegistry().values()];
     expect(components.length).toBeGreaterThan(0);
 
     const declared = components.flatMap((component) =>

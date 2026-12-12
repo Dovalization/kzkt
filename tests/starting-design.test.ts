@@ -1,11 +1,11 @@
 import { createStarterDesign } from "kzkt/design/new-design";
-import { loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { buildImportedDesign, startingDesign } from "@/components/designs/starting-design";
 import { toFileName } from "@/git-provider/design-path";
 
-const starter = loadScenarioRegistry().get("checkout.fan-out");
+const starter = buildScenarioRegistry().get("checkout.fan-out");
 if (starter === undefined) throw new Error("the corpus should have checkout.fan-out");
 
 const ids = (): (() => string) => {

@@ -1,4 +1,4 @@
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { isConverged } from "kzkt/simulation/output";
 import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
@@ -638,7 +638,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * this off on 2026-12-11, item 84.
  */
 
-const REGISTRY = loadComponentRegistry();
+const REGISTRY = buildComponentRegistry();
 const components = { components: REGISTRY };
 
 const edge = (id: string, from: string, to: string, fanout = 1): Edge => ({

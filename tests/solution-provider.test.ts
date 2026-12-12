@@ -1,5 +1,5 @@
 import { buildScenarioSeedDesign, SCENARIO_ENTRY_NODE_ID } from "kzkt/design/new-design";
-import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
@@ -9,8 +9,8 @@ import { scenarioById, workloadForSolve } from "@/components/canvas/solution-pro
 import type { Design } from "kzkt/design/design";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
-const REGISTRY = loadComponentRegistry();
-const SCENARIOS = loadScenarioRegistry();
+const REGISTRY = buildComponentRegistry();
+const SCENARIOS = buildScenarioRegistry();
 
 /**
  * The real corpus scenario rather than a hand-rolled fixture. `scenarioById`

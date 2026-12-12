@@ -1,12 +1,12 @@
 import { toComponentChange } from "kzkt/design/change-component";
 import { applyCommand } from "kzkt/design/commands";
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import type { Design, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
-const REGISTRY = loadComponentRegistry();
+const REGISTRY = buildComponentRegistry();
 
 const definition = (id: string): ComponentDefinition => {
   const found = REGISTRY.get(id);

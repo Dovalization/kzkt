@@ -3,7 +3,7 @@ import { toDesignDocument } from "kzkt/design/format/document";
 import { toDesignText } from "kzkt/design/format/text";
 import { assertDesignIntegrity } from "kzkt/design/integrity";
 import { importManifests } from "kzkt/design/kubernetes-import/import-manifests";
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { readFileSync } from "node:fs";
@@ -18,7 +18,7 @@ import type { Design, NodeInstance } from "kzkt/design/design";
  * here solve the result rather than only inspecting its shape.
  */
 
-const COMPONENTS = loadComponentRegistry();
+const COMPONENTS = buildComponentRegistry();
 
 /** A fresh, deterministic id sequence, called once per test — so one test's
  *  id count can never shift another's expectations. */

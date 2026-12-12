@@ -1,4 +1,4 @@
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAttachments } from "@/board/edge-attachments";
@@ -22,7 +22,7 @@ import type { Design } from "kzkt/design/design";
  * mechanism.
  */
 
-const REGISTRY = loadComponentRegistry();
+const REGISTRY = buildComponentRegistry();
 
 const at: NonNullable<Design["layout"]> = {
   a: { x: 0, y: 0 },

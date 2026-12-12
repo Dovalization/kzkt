@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
-import { COMPONENT_REGISTRY, loadScenarioRegistry } from "kzkt/registry/loader";
+import { COMPONENT_REGISTRY, buildScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { ZOOM_STEP_FACTOR } from "@/board/camera";
@@ -27,7 +27,7 @@ import type { CanvasScene } from "@/app/scenes";
  * why `framingRequest` is a counter on the store instead of a camera write.
  */
 const scene = (): CanvasScene => {
-  const scenario = loadScenarioRegistry().get(FIXTURE_SCENARIO_ID);
+  const scenario = buildScenarioRegistry().get(FIXTURE_SCENARIO_ID);
   if (!scenario) throw new Error(`the corpus should carry \`${FIXTURE_SCENARIO_ID}\``);
 
   return {

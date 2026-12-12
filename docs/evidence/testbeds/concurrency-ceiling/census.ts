@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
-import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import {
   buildDesignIndex,
   getCapacityAt,
@@ -41,7 +41,7 @@ import type { Design } from "kzkt/design/design";
 import type { SolveInput } from "kzkt/simulation/output";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
-const components = loadComponentRegistry();
+const components = buildComponentRegistry();
 const RUNGS = [1, 1.5, 2, 3, 4, 6, 8, 12, 16];
 
 const total = (rates: ReadonlyMap<string, number> | undefined): number =>
@@ -92,7 +92,7 @@ const auditDesign = (file: string): Shipped => {
 };
 
 const shipped: Shipped[] = [
-  ...[...loadScenarioRegistry().values()].map((scenario) => ({
+  ...[...buildScenarioRegistry().values()].map((scenario) => ({
     name: `scenario: ${scenario.id}`,
     design: buildScenarioSeedDesign(scenario),
     workload: scenario.workload,

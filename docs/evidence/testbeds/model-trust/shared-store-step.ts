@@ -16,7 +16,7 @@
 // the search of `orders` closes, and the ceiling that the round gives `orders` after the pass
 // that shares the ledger.
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
-import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { serveIteration } from "kzkt/simulation/solver/ceiling";
 import { buildDesignIndex, getEntryRates, toSegmentIds } from "kzkt/simulation/solver/design-index";
 import { advanceIteration } from "kzkt/simulation/solver/graph";
@@ -28,8 +28,8 @@ import type { SegmentRates } from "kzkt/simulation/solver/by-segment";
 
 type Change = (design: Design) => Design;
 
-const components = loadComponentRegistry();
-const scenario = loadScenarioRegistry().get("checkout.fan-out");
+const components = buildComponentRegistry();
+const scenario = buildScenarioRegistry().get("checkout.fan-out");
 if (!scenario) throw new Error("the corpus no longer carries checkout.fan-out");
 const starter = buildScenarioSeedDesign(scenario);
 

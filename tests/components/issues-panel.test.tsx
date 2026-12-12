@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
-import { loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
@@ -26,7 +26,7 @@ import type { Design } from "kzkt/design/design";
 const SCENARIO_ID = FIXTURE_SCENARIO_ID;
 
 const scenarioOrThrow = () => {
-  const scenario = loadScenarioRegistry().get(SCENARIO_ID);
+  const scenario = buildScenarioRegistry().get(SCENARIO_ID);
   if (!scenario) throw new Error(`the corpus should carry \`${SCENARIO_ID}\``);
   return scenario;
 };

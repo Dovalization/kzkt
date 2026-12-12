@@ -1,6 +1,6 @@
 import { applyCommand } from "kzkt/design/commands";
 import { resolveFix, resolveFixForFinding } from "kzkt/design/fix";
-import { loadComponentRegistry, loadRuleRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
@@ -32,8 +32,8 @@ import type { Finding, SolveInput, SolveResult } from "kzkt/simulation/output";
  * rule against the result.
  */
 
-const COMPONENTS = loadComponentRegistry();
-const RULES = loadRuleRegistry();
+const COMPONENTS = buildComponentRegistry();
+const RULES = buildRuleRegistry();
 
 const ruleFor = (id: string): Rule => {
   const rule = RULES.find((candidate) => candidate.id === id);

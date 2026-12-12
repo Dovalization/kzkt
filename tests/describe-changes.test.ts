@@ -1,6 +1,6 @@
 import { applyCommand } from "kzkt/design/commands";
 import { diffDesigns } from "kzkt/design/diff";
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { describeChanges } from "@/components/canvas/describe-changes";
@@ -8,7 +8,7 @@ import { describeChanges } from "@/components/canvas/describe-changes";
 import type { Design } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
 
-const COMPONENTS = loadComponentRegistry();
+const COMPONENTS = buildComponentRegistry();
 
 const MEASURED: Design = {
   title: "Measured",

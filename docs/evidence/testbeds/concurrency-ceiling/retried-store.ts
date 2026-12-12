@@ -10,7 +10,7 @@
 // `board` solves each level from 3,300 rps to 4,400 rps. `simulate` runs the event simulation at
 // five levels, from an empty start and with a stall of the store, and reads both from the same
 // second. A timeout and a count of attempts as the next two words change the call.
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver/solve";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
@@ -129,7 +129,7 @@ const ratesFrom = (measured: Measured, fromSecond: number) => {
 console.log(`Timeout ${String(timeoutMs)} ms, ${String(attempts)} attempts.\n`);
 
 if (mode === "board") {
-  const components = loadComponentRegistry();
+  const components = buildComponentRegistry();
   BOARD_LEVELS_RPS.forEach((rps) => {
     const result = solve(
       { design, workload: { ...buildDefaultWorkload("client"), rps }, registryVersion: "probe" },

@@ -1,5 +1,5 @@
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
-import { loadComponentRegistry, SCENARIOS } from "kzkt/registry/loader";
+import { buildComponentRegistry, SCENARIOS } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import { readLadder } from "kzkt/simulation/traffic-sweep";
 import { bench, describe } from "vitest";
@@ -18,7 +18,7 @@ import type { LadderInput } from "kzkt/simulation/traffic-sweep";
  * likely to break on, and a solve past its break takes the most rounds.
  */
 const MIN_SAMPLES = { iterations: 20 } as const;
-const components = loadComponentRegistry();
+const components = buildComponentRegistry();
 
 const checkout = SCENARIOS.get("checkout.fan-out");
 if (checkout === undefined) throw new Error("the corpus has no checkout.fan-out scenario");

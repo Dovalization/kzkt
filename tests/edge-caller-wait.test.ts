@@ -1,4 +1,4 @@
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
@@ -25,7 +25,7 @@ import type { SolveInput } from "kzkt/simulation/output";
  * it.
  */
 
-const REGISTRY = loadComponentRegistry();
+const REGISTRY = buildComponentRegistry();
 const components = { components: REGISTRY };
 
 const edge = (id: string, from: string, to: string, patch: Partial<Edge> = {}): Edge => ({

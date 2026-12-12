@@ -1,6 +1,6 @@
 import { assertDesignIntegrity } from "kzkt/design/integrity";
 import { importTraces } from "kzkt/design/otel-import/import-traces";
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import { resolveCapacity } from "kzkt/simulation/solver/node";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
@@ -17,7 +17,7 @@ import type { Design, Edge, NodeInstance } from "kzkt/design/design";
  * cases here solve the result rather than only inspecting its shape.
  */
 
-const COMPONENTS = loadComponentRegistry();
+const COMPONENTS = buildComponentRegistry();
 
 /** A fresh, deterministic id sequence, called once per test — so one test's
  *  id count can never shift another's expectations. */

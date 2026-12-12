@@ -1,4 +1,4 @@
-import { loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { Target } from "lucide-react";
 
 import { sceneHref } from "@/app/scenes";
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
  * browsing one needs no account and no network.
  */
 export default function ScenariosPage() {
-  const scenarios = [...loadScenarioRegistry().values()];
+  const scenarios = [...buildScenarioRegistry().values()];
 
   return (
     <PageShell account={<AccountPanel />}>

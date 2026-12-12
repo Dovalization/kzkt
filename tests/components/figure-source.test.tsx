@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
@@ -10,7 +10,7 @@ import { NodePanel } from "@/components/canvas/inspector/node-panel";
 import type { CanvasScene } from "@/app/scenes";
 import type { Design, NodeInstance } from "kzkt/design/design";
 
-const components = loadComponentRegistry();
+const components = buildComponentRegistry();
 
 const design = (api: Partial<NodeInstance> = {}): Design => ({
   title: "Sources",

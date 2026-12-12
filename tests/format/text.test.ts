@@ -3,7 +3,7 @@ import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/fo
 import { FormatError } from "kzkt/design/format/errors";
 import { parseDesignText, toDesignText } from "kzkt/design/format/text";
 import { buildScenarioSeedDesign, buildSeedDesign } from "kzkt/design/new-design";
-import { loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { MAXIMAL, MAXIMAL_WORKLOAD } from "./maximal";
@@ -22,7 +22,7 @@ import type { ParsedDocument } from "kzkt/design/format/text";
 
 const corpusDesigns = (): { name: string; design: Design }[] => [
   { name: "a seed design", design: buildSeedDesign(() => "seed-node") },
-  ...[...loadScenarioRegistry().values()].map((scenario) => ({
+  ...[...buildScenarioRegistry().values()].map((scenario) => ({
     name: `the ${scenario.id} starter`,
     design: buildScenarioSeedDesign(scenario),
   })),

@@ -1,11 +1,11 @@
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { buildEndpointLookup } from "@/board/edge-attachments";
 
 import type { Design } from "kzkt/design/design";
 
-const components = loadComponentRegistry();
+const components = buildComponentRegistry();
 
 const design: Design = {
   title: "Endpoints",

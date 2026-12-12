@@ -1,4 +1,4 @@
-import { loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { isApiRoute, isExemptRoute } from "@/proxy-exemptions";
@@ -84,9 +84,12 @@ describe("isExemptRoute", () => {
     },
   );
 
-  it.each([...loadScenarioRegistry().keys()])("exempts the scenario %s from the registry", (id) => {
-    expect(isExemptRoute(`/scenarios/${id}`)).toBe(true);
-  });
+  it.each([...buildScenarioRegistry().keys()])(
+    "exempts the scenario %s from the registry",
+    (id) => {
+      expect(isExemptRoute(`/scenarios/${id}`)).toBe(true);
+    },
+  );
 
   it("does not exempt anything the app actually does", () => {
     expect(isExemptRoute("/designs")).toBe(false);

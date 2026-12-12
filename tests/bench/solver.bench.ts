@@ -1,5 +1,5 @@
 import { toCanonicalDesignForm } from "kzkt/design/canonical-form";
-import { loadComponentRegistry, loadRuleRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
@@ -47,8 +47,8 @@ import { benchWorkload, fullPoolTree, retriedTree, tree } from "./designs";
  * has to be measured somewhere quieter than a vitest worker.
  */
 const MIN_SAMPLES = { iterations: 200 } as const;
-const components = loadComponentRegistry();
-const rules = loadRuleRegistry();
+const components = buildComponentRegistry();
+const rules = buildRuleRegistry();
 
 for (const size of [50, 250]) {
   const design = tree(size);

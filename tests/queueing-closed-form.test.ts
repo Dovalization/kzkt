@@ -1,4 +1,4 @@
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import {
   getNodeStretchFactor,
   getServiceVariability,
@@ -324,7 +324,7 @@ describe("what the gate does to the corpus as it stands", () => {
      * fails because a component became `benchmarked`, that is the feature
      * working: check the new figure and move it here deliberately.
      */
-    const measured = [...loadComponentRegistry().values()].filter((component) => {
+    const measured = [...buildComponentRegistry().values()].filter((component) => {
       const serviceTimeMs = component.baseline?.serviceTimeMs;
       if (!serviceTimeMs) return false;
       const measured = hasMeasuredServiceTime({}, component);
@@ -337,7 +337,7 @@ describe("what the gate does to the corpus as it stands", () => {
 });
 
 describe("what counts as measured", () => {
-  const appServer = [...loadComponentRegistry().values()].find(
+  const appServer = [...buildComponentRegistry().values()].find(
     (component) => component.id === "app-server",
   );
 
@@ -387,7 +387,7 @@ describe("what counts as measured", () => {
 });
 
 describe("the share of service time that actually queues", () => {
-  const componentsById = loadComponentRegistry();
+  const componentsById = buildComponentRegistry();
   const capacityOf = (componentId: string) =>
     resolveCapacity(
       { id: "n", componentId: componentId, replicas: 1 },

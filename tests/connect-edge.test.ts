@@ -1,4 +1,4 @@
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { planConnect } from "@/board/interaction/connect-edge";
@@ -15,7 +15,7 @@ import type { Design } from "kzkt/design/design";
  * `connect-edge.ts` has the measurement behind writing the board's picks down.
  */
 
-const REGISTRY = loadComponentRegistry();
+const REGISTRY = buildComponentRegistry();
 
 /** `api` on the left, `db` to its right: a face drop arrives at `db`'s left. */
 const design: Design = {

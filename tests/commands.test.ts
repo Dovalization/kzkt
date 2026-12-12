@@ -2,7 +2,7 @@ import { toCanonicalDesignForm } from "kzkt/design/canonical-form";
 import { CommandError } from "kzkt/design/command-result";
 import { applyCommands } from "kzkt/design/commands";
 import { findIntegrityProblems } from "kzkt/design/integrity";
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
@@ -13,7 +13,7 @@ import type { Command } from "kzkt/design/history";
  * That is the whole return on the `engine/` fence, and the reason to keep it.
  */
 
-const REGISTRY = loadComponentRegistry();
+const REGISTRY = buildComponentRegistry();
 
 const node = (id: string, component: string): NodeInstance => ({
   id,

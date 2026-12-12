@@ -6,7 +6,7 @@
 // Part 1: an App Server with 4 threads and a measured service time with a mean of 30 ms, on the
 // board and in the event simulation. Part 2: the same server with 36 threads and no queue, on
 // the board, beside the congestion that §2 gives for its load.
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import { getStretchFactor } from "kzkt/simulation/solver/node";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
@@ -70,7 +70,7 @@ console.log("   load   board refused   p50     p99   | event simulation refused 
 console.log("\n2. 36 threads and no queue. 'congestion' is what §2 gives at the load.\n");
 console.log("   load   p50     p99   congestion");
 
-const components = loadComponentRegistry();
+const components = buildComponentRegistry();
 const appServer = components.get("app-server");
 if (!appServer) throw new Error("no App Server in the registry");
 const noQueue = {

@@ -10,7 +10,7 @@
 import { readFileSync } from "node:fs";
 
 import { importManifests } from "kzkt/design/kubernetes-import/import-manifests";
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
@@ -49,7 +49,7 @@ if (!client) throw new Error(`${path} imported to no node`);
 const workload = buildDefaultWorkload(client.id);
 const solution = solve(
   { design, workload, registryVersion: "audit", trafficFactor: 1 },
-  { components: loadComponentRegistry() },
+  { components: buildComponentRegistry() },
 );
 console.log(
   `at 1× on the default workload of ${workload.rps.toString()} rps: p99 ${solution.system.p99.toFixed(1)} ms, errors ${(solution.system.errorRate * 100).toFixed(1)}%`,

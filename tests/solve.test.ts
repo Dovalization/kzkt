@@ -1,5 +1,5 @@
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
-import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { isConverged } from "kzkt/simulation/output";
 import { solve, toModelLimits } from "kzkt/simulation/solver";
 import { combineFailures } from "kzkt/simulation/solver/edge";
@@ -14,7 +14,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 import type { NodeState, SolveInput } from "kzkt/simulation/output";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
-const REGISTRY = loadComponentRegistry();
+const REGISTRY = buildComponentRegistry();
 const components = { components: REGISTRY };
 
 const edge = (id: string, from: string, to: string, fanout = 1): Edge => ({
@@ -1109,7 +1109,7 @@ describe("a fleet that answers the traffic", () => {
   });
 
   it("charges the checkout starter more at 8× than at 1×, because its load balancer, API tier and mailer autoscale", () => {
-    const scenario = loadScenarioRegistry().get("checkout.fan-out");
+    const scenario = buildScenarioRegistry().get("checkout.fan-out");
     if (!scenario) throw new Error("the corpus no longer carries checkout.fan-out");
     const design = buildScenarioSeedDesign(scenario);
     const solveAt = (trafficFactor: number) =>
@@ -1211,7 +1211,7 @@ describe("a fleet that answers the traffic", () => {
 
   /** `checkout.fan-out` with one node at another count of replicas. */
   const solveCheckout = (edit: { nodeId: string; replicas: number; trafficFactor: number }) => {
-    const scenario = loadScenarioRegistry().get("checkout.fan-out");
+    const scenario = buildScenarioRegistry().get("checkout.fan-out");
     if (!scenario) throw new Error("the corpus no longer carries checkout.fan-out");
     const seed = buildScenarioSeedDesign(scenario);
 
@@ -1275,7 +1275,7 @@ describe("a fleet that answers the traffic", () => {
      * `orders` waits on two stores that shed, and it lets through less than it
      * is offered. MODEL.md §8 item 31.
      */
-    const scenario = loadScenarioRegistry().get("checkout.fan-out");
+    const scenario = buildScenarioRegistry().get("checkout.fan-out");
     if (!scenario) throw new Error("the corpus no longer carries checkout.fan-out");
     const seed = buildScenarioSeedDesign(scenario);
     const withOrders = (orders: (node: Design["nodes"][number]) => Design["nodes"][number]) =>

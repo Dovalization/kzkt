@@ -2,9 +2,9 @@ import { findIntegrityProblems } from "kzkt/design/integrity";
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
 import { Archetype, SOLVER_FIELD_DOMAIN } from "kzkt/registry/component";
 import {
-  loadComponentRegistry,
-  loadRuleRegistry,
-  loadScenarioRegistry,
+  buildComponentRegistry,
+  buildRuleRegistry,
+  buildScenarioRegistry,
 } from "kzkt/registry/loader";
 import { parseComponentFile, parseRuleFile, parseScenarioFile } from "kzkt/registry/yaml";
 import { readFileSync } from "node:fs";
@@ -33,7 +33,7 @@ const parseBrokenScenario = (file: string) =>
   parseScenarioFile(readFileSync(join(BROKEN, file), "utf8"), `tests/fixtures/broken/${file}`);
 
 describe("registry/components", () => {
-  const registry = loadComponentRegistry();
+  const registry = buildComponentRegistry();
 
   it("ships a seed corpus", () => {
     expect(registry.size).toBeGreaterThanOrEqual(3);
@@ -279,11 +279,11 @@ describe("registry/rules", () => {
     // build emits `RULE_DOCUMENTS`, the loader re-validates it, and an empty
     // corpus is an empty corpus rather than a throw. The "ships six rules"
     // assertion arrives with the rules.
-    expect(() => loadRuleRegistry()).not.toThrow();
+    expect(() => buildRuleRegistry()).not.toThrow();
   });
 
   it("keeps rule ids unique, because supersededBy names them", () => {
-    const rules = loadRuleRegistry();
+    const rules = buildRuleRegistry();
     expect(new Set(rules.map((rule) => rule.id)).size).toBe(rules.length);
   });
 });
@@ -316,14 +316,14 @@ describe("a malformed rule", () => {
 });
 
 const scenarioOrThrow = (id: string) => {
-  const scenario = loadScenarioRegistry().get(id);
+  const scenario = buildScenarioRegistry().get(id);
   if (!scenario) throw new Error(`the corpus should carry \`${id}\``);
   return scenario;
 };
 
 describe("registry/scenarios", () => {
   it("ships the exercise set, not just the one that proved the pipeline", () => {
-    const scenarios = loadScenarioRegistry();
+    const scenarios = buildScenarioRegistry();
 
     expect([...scenarios.keys()].sort()).toEqual([
       "checkout.fan-out",
@@ -344,7 +344,9 @@ describe("registry/scenarios", () => {
     // `feed.read-path` held that role until it gained a starter of its own. The
     // part that matters is that SOME scenario builds from nothing, not which
     // one, so the replacement was authored before the starter was added.
-    const starters = [...loadScenarioRegistry().values()].map((each) => each.starter !== undefined);
+    const starters = [...buildScenarioRegistry().values()].map(
+      (each) => each.starter !== undefined,
+    );
 
     expect(starters.filter(Boolean).length).toBeGreaterThan(0);
     expect(starters.filter((has) => !has).length).toBeGreaterThan(0);
@@ -354,7 +356,7 @@ describe("registry/scenarios", () => {
     // The schema refuses a scenario that fails this, so it cannot regress
     // silently — asserted anyway because the failure it guards is a confident
     // zero rather than an error, and that is the kind worth stating twice.
-    [...loadScenarioRegistry().values()].forEach((scenario) => {
+    [...buildScenarioRegistry().values()].forEach((scenario) => {
       const reachable = new Set(scenario.starter?.nodes.map((node) => node.id) ?? ["client"]);
 
       scenario.workload.requestClasses.forEach((trafficSegment) =>
@@ -368,9 +370,9 @@ describe("registry/scenarios", () => {
     // the same "asserted anyway" as the reachability case above: a dangling edge
     // or a typo'd component id draws nothing and reports nothing, so the design
     // is quietly smaller than it looks.
-    const components = loadComponentRegistry();
+    const components = buildComponentRegistry();
 
-    [...loadScenarioRegistry().values()].forEach((scenario) =>
+    [...buildScenarioRegistry().values()].forEach((scenario) =>
       expect(findIntegrityProblems(buildScenarioSeedDesign(scenario), components)).toEqual([]),
     );
   });
@@ -412,7 +414,7 @@ describe("registry/scenarios", () => {
      * unnoticed for that reason. A corpus that quietly lost its last route
      * would be back there.
      */
-    const routed = [...loadScenarioRegistry().values()].filter((scenario) => {
+    const routed = [...buildScenarioRegistry().values()].filter((scenario) => {
       const routes = Object.values(scenario.starter?.routes ?? {});
       return routes.some((route) => (route.waypoints?.length ?? 0) > 0 && route.from !== undefined);
     });
@@ -421,7 +423,9 @@ describe("registry/scenarios", () => {
   });
 
   it("keys every scenario by its own id", () => {
-    [...loadScenarioRegistry().entries()].forEach(([id, scenario]) => expect(scenario.id).toBe(id));
+    [...buildScenarioRegistry().entries()].forEach(([id, scenario]) =>
+      expect(scenario.id).toBe(id),
+    );
   });
 });
 

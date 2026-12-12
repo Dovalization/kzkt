@@ -8,7 +8,7 @@
 // `concurrency-ceiling/` solves 9 of them. Run this on a prototype before its sign-off.
 // `tests/scenario-solve.test.ts` guards the positions of the slider.
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
-import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { isConverged } from "kzkt/simulation/output";
 import { solve } from "kzkt/simulation/solver/solve";
 import { TRAFFIC_LADDER, TRAFFIC_STEP } from "kzkt/simulation/traffic-sweep";
@@ -16,7 +16,7 @@ import { TRAFFIC_LADDER, TRAFFIC_STEP } from "kzkt/simulation/traffic-sweep";
 const LEVELS_PER_UNIT = 100;
 const HIGHEST_LEVEL = 24;
 
-const components = loadComponentRegistry();
+const components = buildComponentRegistry();
 const levels = Array.from(
   { length: HIGHEST_LEVEL * LEVELS_PER_UNIT },
   (_, index) => (index + 1) / LEVELS_PER_UNIT,
@@ -33,7 +33,7 @@ const toBands = (unsettled: readonly number[]): (readonly [number, number])[] =>
       : [...bands, [level, level]];
   }, []);
 
-[...loadScenarioRegistry().values()].forEach((scenario) => {
+[...buildScenarioRegistry().values()].forEach((scenario) => {
   const design = buildScenarioSeedDesign(scenario);
   const unsettled = levels.filter(
     (trafficFactor) =>

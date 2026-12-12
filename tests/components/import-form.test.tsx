@@ -178,13 +178,13 @@ describe("ImportForm", () => {
    * here rather than by quietly showing a preview of nothing again.
    */
   it("both importers seed exactly one node and no edges for nothing", async () => {
-    const [{ importTraces }, { importManifests }, { loadComponentRegistry }] = await Promise.all([
+    const [{ importTraces }, { importManifests }, { buildComponentRegistry }] = await Promise.all([
       import("kzkt/design/otel-import/import-traces"),
       import("kzkt/design/kubernetes-import/import-manifests"),
       import("kzkt/registry/loader"),
     ]);
 
-    const traced = importTraces(() => "id", "", loadComponentRegistry());
+    const traced = importTraces(() => "id", "", buildComponentRegistry());
     const declared = importManifests(() => "id", "");
 
     expect(traced.design.nodes).toHaveLength(1);

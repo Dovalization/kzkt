@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
@@ -15,7 +15,7 @@ import type { Design } from "kzkt/design/design";
  * ADR-048 puts `owners` on a node and on a group, and the inspector shows it for both. Each
  * change is one command, so one undo takes it back, and none of them writes an empty list.
  */
-const components = loadComponentRegistry();
+const components = buildComponentRegistry();
 
 const START: Design = {
   title: "Owners",

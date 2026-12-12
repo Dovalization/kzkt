@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
-import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { buildDesignIndex, getEntryRates, toSegmentIds } from "kzkt/simulation/solver/design-index";
 import { advanceIteration } from "kzkt/simulation/solver/graph";
 import { buildDefaultWorkload, toWriteSegmentIds } from "kzkt/simulation/workload";
@@ -21,7 +21,7 @@ import type { Design } from "kzkt/design/design";
 import type { SolveInput } from "kzkt/simulation/output";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
-const components = loadComponentRegistry();
+const components = buildComponentRegistry();
 const STORM_FACTOR = 20;
 const MOST_ROUNDS = 600;
 /** The size of a step, by round. A shorter step has the same fixed points, and settles a design that swings. */
@@ -191,7 +191,7 @@ const auditDesign = (file: string): Shipped => {
 };
 
 const shipped: Shipped[] = [
-  ...[...loadScenarioRegistry().values()].map((scenario) => ({
+  ...[...buildScenarioRegistry().values()].map((scenario) => ({
     name: `scenario: ${scenario.id}`,
     design: buildScenarioSeedDesign(scenario),
     workload: scenario.workload,

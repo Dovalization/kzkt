@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
-import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
@@ -24,12 +24,12 @@ const scene = (design: Design): CanvasScene => ({
 });
 
 const seeded = (): Design => {
-  const scenario = loadScenarioRegistry().get(FIXTURE_SCENARIO_ID);
+  const scenario = buildScenarioRegistry().get(FIXTURE_SCENARIO_ID);
   if (!scenario) throw new Error(`the corpus should carry \`${FIXTURE_SCENARIO_ID}\``);
   return { ...buildScenarioSeedDesign(scenario), scenarioId: undefined };
 };
 
-const components = loadComponentRegistry();
+const components = buildComponentRegistry();
 
 /** Reads the live document, so an assertion cannot pass against a stale mount. */
 /**

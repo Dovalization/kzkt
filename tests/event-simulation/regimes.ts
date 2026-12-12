@@ -1,4 +1,4 @@
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 
 import type { NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -81,7 +81,7 @@ export interface Regime {
   correlation?: number;
 }
 
-const registryComponents = loadComponentRegistry();
+const registryComponents = buildComponentRegistry();
 const appServer = registryComponents.get("app-server");
 if (!appServer) throw new Error("the registry has no app-server");
 

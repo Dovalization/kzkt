@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { z } from "zod";
 
 import { requireSessionStore } from "@/app/designs/session-store";
@@ -30,7 +30,7 @@ export default async function NewDesignPage({ searchParams }: NewDesignPageProps
   const parsed = SearchParams.safeParse(await searchParams);
   if (!parsed.success) notFound();
   const { starter } = parsed.data;
-  if (starter !== undefined && !loadScenarioRegistry().has(starter)) notFound();
+  if (starter !== undefined && !buildScenarioRegistry().has(starter)) notFound();
 
   const { store, author } = await requireSessionStore();
 

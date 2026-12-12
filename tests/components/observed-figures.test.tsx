@@ -1,6 +1,6 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
@@ -13,7 +13,7 @@ import type { CanvasScene } from "@/app/scenes";
 import type { Design, NodeInstance, ObservedFigures } from "kzkt/design/design";
 import type { NodeState } from "kzkt/simulation/output";
 
-const components = loadComponentRegistry();
+const components = buildComponentRegistry();
 
 /** One service behind a client, at 100 rps: the board rate of the service is 100. */
 const design = (observed?: ObservedFigures): Design => ({

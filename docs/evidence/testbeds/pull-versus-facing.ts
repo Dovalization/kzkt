@@ -18,7 +18,7 @@
 //
 // Nothing here asserts; the numbers go in the note.
 
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 
 import { buildEdgeAttachments } from "@/board/edge-attachments";
 import { GRID_STEP } from "@/board/grid";
@@ -29,7 +29,7 @@ import type { EdgeSide } from "kzkt/design/design";
 import type { Design } from "kzkt/design/design";
 import type { Point } from "@/board/projection";
 
-const components = loadComponentRegistry();
+const components = buildComponentRegistry();
 const SIDES: EdgeSide[] = ["right", "left", "top", "bottom"];
 
 const boardWith = (grownAt: Point): Design => ({

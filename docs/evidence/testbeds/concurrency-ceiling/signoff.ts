@@ -16,7 +16,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
-import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver/solve";
 import { solveBreakingPoints } from "kzkt/simulation/traffic-sweep";
 
@@ -25,7 +25,7 @@ import { benchWorkload, retriedTree } from "../../../../tests/bench/designs";
 import type { Design } from "kzkt/design/design";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
-const components = loadComponentRegistry();
+const components = buildComponentRegistry();
 const RUNGS = [1, 1.5, 2, 3, 4, 6, 8, 12, 16];
 
 interface Shipped {
@@ -44,7 +44,7 @@ const auditDesign = (file: string): Shipped => {
 };
 
 const shipped: Shipped[] = [
-  ...[...loadScenarioRegistry().values()].map((scenario) => ({
+  ...[...buildScenarioRegistry().values()].map((scenario) => ({
     name: `scenario: ${scenario.id}`,
     design: buildScenarioSeedDesign(scenario),
     workload: scenario.workload,

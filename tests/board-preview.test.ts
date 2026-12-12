@@ -1,4 +1,4 @@
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { resolveEdgeAttachments } from "@/board/edge-attachments";
@@ -42,7 +42,7 @@ import type { Design } from "kzkt/design/design";
  * does not, and picking one by hand is picking the answer.
  */
 
-const REGISTRY = loadComponentRegistry();
+const REGISTRY = buildComponentRegistry();
 const projector = buildProjector(DEFAULT_CAMERA, { width: 1400, height: 900 });
 
 /**

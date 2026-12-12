@@ -7,7 +7,7 @@
 // 60 ms on the call to the db. It gives the solves that do not settle and the solves that took a
 // second pass. Run it on the solver before a change to the rule of `MODEL.md` §8 item 30 and
 // after it. `compare` then counts the solves whose outcome, rounds or figures differ.
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver/solve";
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -66,7 +66,7 @@ const chainWith = (timeoutMs: number): Design => ({
 });
 
 const solveEachLevel = (): Solve[] => {
-  const components = loadComponentRegistry();
+  const components = buildComponentRegistry();
 
   return TIMEOUTS_MS.flatMap((timeoutMs) => {
     const design = chainWith(timeoutMs);

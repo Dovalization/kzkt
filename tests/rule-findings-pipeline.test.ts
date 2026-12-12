@@ -1,4 +1,4 @@
-import { loadComponentRegistry, loadRuleRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { assertNoSupersessionCycle } from "kzkt/registry/validate";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import {
@@ -26,7 +26,7 @@ const SOLVER_FINDING_IDS = ["solve.did-not-converge"];
  * failing whenever someone edits a `message`.
  */
 
-const REGISTRY = loadComponentRegistry();
+const REGISTRY = buildComponentRegistry();
 
 const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): Edge => ({
   id,
@@ -311,7 +311,7 @@ describe("supersededBy", () => {
   });
 
   it("resolves every deferral in the shipped corpus", () => {
-    expect(() => loadRuleRegistry()).not.toThrow();
+    expect(() => buildRuleRegistry()).not.toThrow();
   });
 
   it("catches a longer cycle, not just a mutual pair", () => {

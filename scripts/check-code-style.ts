@@ -1364,7 +1364,7 @@ function resultShapeFindings(file: SourceFile): Finding[] {
  *
  * Restatement is checkable directly. A narration comment is short and its words
  * reappear in the line beneath it — `// Load the registry` over
- * `loadComponentRegistry()`. A comment that explains *why* says something the
+ * `buildComponentRegistry()`. A comment that explains *why* says something the
  * code does not, so it shares almost nothing with it.
  */
 const NARRATION_STOP_WORDS = new Set([

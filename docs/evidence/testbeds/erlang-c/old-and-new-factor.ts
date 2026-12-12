@@ -10,7 +10,7 @@
  * ranges, and writes no file. The reference is the one `docs/evidence/scope-queueing-discipline.md`
  * used. It checks the factor alone: no thread pool, no queue limit and no shed (MODEL.md §2.4).
  */
-import { loadComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry } from "kzkt/registry/loader";
 import { resolveCapacity } from "kzkt/simulation/solver";
 import { getContendedShareOfMean, getNodeStretchFactor } from "kzkt/simulation/solver/node";
 
@@ -100,7 +100,7 @@ interface Row {
 
 const onlyComponentId = process.argv[2];
 const rows: Row[] = [];
-for (const [componentId, component] of loadComponentRegistry()) {
+for (const [componentId, component] of buildComponentRegistry()) {
   if (onlyComponentId !== undefined && onlyComponentId !== componentId) continue;
   const capacity = resolveCapacity(
     { id: "n", component: componentId, replicas: 1 } as never,

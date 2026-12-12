@@ -1,5 +1,5 @@
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
-import { loadComponentRegistry, loadScenarioRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import {
   type ClosedNetwork,
@@ -113,7 +113,7 @@ const solvedNode = (
 ) => {
   const node = solve(
     { design, workload, registryVersion: "pool-wait", trafficFactor },
-    { components: loadComponentRegistry() },
+    { components: buildComponentRegistry() },
   ).nodes[nodeId];
   if (!node) throw new Error(`the solve has no ${nodeId}`);
 
@@ -125,7 +125,7 @@ describe("a caller of a store that declares its servers", () => {
   const LEVELS_ACROSS_THE_RATE_OF_THE_STORE = [12, 12.25, 12.5, 12.75, 13];
 
   it("does not serve less as traffic rises past the rate of the store", () => {
-    const scenario = loadScenarioRegistry().get("timeline.fan-out");
+    const scenario = buildScenarioRegistry().get("timeline.fan-out");
     if (!scenario) throw new Error("the registry has no timeline.fan-out");
     const starter = buildScenarioSeedDesign(scenario);
     const design = {
@@ -336,7 +336,7 @@ describe("a full node with a shallow buffer", () => {
   };
 
   const solvedAt = (shareOfTheStoreRate: number) => {
-    const registry = loadComponentRegistry();
+    const registry = buildComponentRegistry();
     const appServer = registry.get("app-server");
     if (!appServer) throw new Error("the registry has no app-server");
     const noQueue = {

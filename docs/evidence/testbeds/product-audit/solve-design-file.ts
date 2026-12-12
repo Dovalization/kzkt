@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
-import { loadComponentRegistry, loadRuleRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
@@ -18,7 +18,7 @@ const [path, multiplierArgument] = process.argv.slice(2);
 if (!path) throw new Error("usage: solve-design-file.ts <file> [traffic multiplier]");
 
 const trafficFactor = multiplierArgument ? Number(multiplierArgument) : 1;
-const components = loadComponentRegistry();
+const components = buildComponentRegistry();
 const document = parseDesignText(readFileSync(path, "utf8")).document;
 const design = fromDesignDocument(document);
 const workload = toWorkload(document);
@@ -60,7 +60,7 @@ design.nodes.forEach((node) => {
 });
 
 const findings = collectFindings(
-  loadRuleRegistry(),
+  buildRuleRegistry(),
   buildRuleContext(design, solution, components, workload),
 );
 console.log(`findings: ${findings.map((finding) => finding.ruleId).join(", ") || "none"}`);
