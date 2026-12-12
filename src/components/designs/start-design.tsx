@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { sceneHref } from "@/app/scenes";
-import { OPEN_ON_FIRST_LOAD_KEY } from "@/components/canvas/name-and-location-dialog";
 import { scenarios } from "@/components/canvas/registry";
+import { OPEN_ON_FIRST_LOAD_KEY } from "@/components/canvas/title-and-location-dialog";
 import { BoardSkeleton } from "@/components/ui/skeletons";
 import { createScratchDesignFrom } from "@/workspace/storage/scratch";
 

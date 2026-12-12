@@ -3,7 +3,7 @@ import { expect, userEvent, within } from "storybook/test";
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { writeDesignFile } from "@/components/canvas/design-file";
 import { DesignLocationProvider } from "@/components/canvas/design-location";
-import { NameAndLocationDialog } from "@/components/canvas/name-and-location-dialog";
+import { TitleAndLocationDialog } from "@/components/canvas/title-and-location-dialog";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 import { SHARED_WORKSPACE_ID, toAccountWorkspaceId } from "@/workspace/workspace";
 
@@ -14,7 +14,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import type { ReactNode } from "react";
 
 /**
- * The name of a design and where it is kept, in one dialog over the board. A visitor is told where
+ * The title of a design and where it is kept, in one dialog over the board. A visitor is told where
  * the design is kept, a design in My local designs stays there, and a signed-in user can move a
  * shared design to My local designs or save a copy there.
  *
@@ -71,11 +71,11 @@ const inLocalDesign = (
 };
 
 const meta = {
-  title: "Canvas/NameAndLocationDialog",
-  component: NameAndLocationDialog,
+  title: "Canvas/TitleAndLocationDialog",
+  component: TitleAndLocationDialog,
   tags: ["autodocs"],
   args: { title: "Checkout", isOpen: true, onOpenChange: () => {} },
-} satisfies Meta<typeof NameAndLocationDialog>;
+} satisfies Meta<typeof TitleAndLocationDialog>;
 
 export default meta;
 

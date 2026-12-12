@@ -40,7 +40,7 @@ const openLocationDialog = async (page: Page): Promise<void> => {
 };
 
 const renameInDialog = async (page: Page, title: string, button = "Save"): Promise<void> => {
-  await locationDialog(page).getByRole("textbox", { name: "Name" }).fill(title);
+  await locationDialog(page).getByRole("textbox", { name: "Title" }).fill(title);
   await locationDialog(page).getByRole("button", { name: button, exact: true }).click();
 };
 
@@ -255,7 +255,7 @@ test.describe("a visitor", () => {
     expect(page.url()).toBe(address);
   });
 
-  test("sees the name and location dialog once over a new design, and Escape changes nothing", async ({
+  test("sees the title and location dialog once over a new design, and Escape changes nothing", async ({
     page,
   }) => {
     await page.goto("/designs/new");

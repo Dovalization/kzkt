@@ -20,7 +20,7 @@ import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { writeDesignFile } from "@/components/canvas/design-file";
 import { DesignLocationProvider } from "@/components/canvas/design-location";
-import { NameAndLocationDialog } from "@/components/canvas/name-and-location-dialog";
+import { TitleAndLocationDialog } from "@/components/canvas/title-and-location-dialog";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 import { SHARED_WORKSPACE_ID, toAccountWorkspaceId } from "@/workspace/workspace";
 
@@ -55,11 +55,11 @@ const openDialog = async (
         scene={{ name: "design", design: { id: name, design, workload, repository: home } }}
         readOnly={false}
       >
-        <NameAndLocationDialog title={name} isOpen onOpenChange={onOpenChange} />
+        <TitleAndLocationDialog title={name} isOpen onOpenChange={onOpenChange} />
       </CanvasProviders>
     </DesignLocationProvider>,
   );
-  await screen.findByRole("dialog", { name: "Name and location" });
+  await screen.findByRole("dialog", { name: "Title and location" });
   return { onOpenChange };
 };
 
@@ -67,7 +67,7 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/designs/local/public/x");
 });
 
-describe("the name and location dialog", () => {
+describe("the title and location dialog", () => {
   it("tells a visitor where the design is kept, with a sign-in link and no choice", async () => {
     await openDialog("visited", { workspaceId: SHARED_WORKSPACE_ID, accountStore: undefined });
 
@@ -93,8 +93,8 @@ describe("the name and location dialog", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeVisible();
 
     await userEvent.click(screen.getByRole("radio", { name: "My local designs" }));
-    await userEvent.clear(screen.getByRole("textbox", { name: "Name" }));
-    await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Payments Flow");
+    await userEvent.clear(screen.getByRole("textbox", { name: "Title" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Title" }), "Payments Flow");
 
     expect(screen.getByRole("button", { name: "Move" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Save a copy" })).toBeVisible();
@@ -106,7 +106,7 @@ describe("the name and location dialog", () => {
       workspaceId: SHARED_WORKSPACE_ID,
       accountStore: undefined,
     });
-    await userEvent.type(screen.getByRole("textbox", { name: "Name" }), " more");
+    await userEvent.type(screen.getByRole("textbox", { name: "Title" }), " more");
 
     await userEvent.click(screen.getByRole("button", { name: "Keep" }));
 

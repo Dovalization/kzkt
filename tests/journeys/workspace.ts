@@ -98,9 +98,9 @@ export const waitForBoard = async (page: Page): Promise<void> => {
 };
 
 export const locationDialog = (page: Page) =>
-  page.getByRole("dialog", { name: "Name and location" });
+  page.getByRole("dialog", { name: "Title and location" });
 
-/** A new design opens the name and location dialog once by itself. Escape closes it and changes nothing. */
+/** A new design opens the title and location dialog once by itself. Escape closes it and changes nothing. */
 export const closeFirstOpenDialog = async (page: Page): Promise<void> => {
   await expect(locationDialog(page)).toBeVisible();
   await page.keyboard.press("Escape");
@@ -154,7 +154,7 @@ export const suiteState = <State extends object>() => {
 export const newDesign = async (page: Page, title: string): Promise<OpenedDesign> => {
   await page.goto("/designs");
   await page.getByRole("button", { name: "New design" }).click();
-  await page.getByRole("textbox", { name: "Design name" }).fill(title);
+  await page.getByRole("textbox", { name: "Title" }).fill(title);
   await page.getByRole("radio", { name: /This browser/ }).click();
   await page.getByRole("button", { name: "Create" }).click();
   return openedDesign(page);

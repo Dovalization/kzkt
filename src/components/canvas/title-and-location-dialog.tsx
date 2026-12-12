@@ -32,7 +32,7 @@ import type { LocalStore } from "@/workspace/local-store";
 import type { FormEvent } from "react";
 
 /** `sessionStorage` key: the address of a new design, so the dialog opens once on its first open. */
-export const OPEN_ON_FIRST_LOAD_KEY = "kzkt.name-and-location.first-open";
+export const OPEN_ON_FIRST_LOAD_KEY = "kzkt.title-and-location.first-open";
 
 const SHARED_DESCRIPTION = "Anybody who uses this browser profile can open it.";
 const MINE_DESCRIPTION = "Encrypted, and opens only when you are signed in.";
@@ -82,25 +82,29 @@ export const useOpenOnFirstLoad = (open: () => void): void => {
   }, [open]);
 };
 
-interface NameAndLocationDialogProps {
+interface TitleAndLocationDialogProps {
   title: string;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
 }
 
 /**
- * The name of a design and where it is kept, in one dialog over the board, which solves under it.
+ * The title of a design and where it is kept, in one dialog over the board, which solves under it.
  * Escape and "Keep" change nothing.
  */
-export function NameAndLocationDialog({ title, isOpen, onOpenChange }: NameAndLocationDialogProps) {
+export function TitleAndLocationDialog({
+  title,
+  isOpen,
+  onOpenChange,
+}: TitleAndLocationDialogProps) {
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="flex flex-col gap-4">
         <DialogHeader>
-          <DialogTitle>Name and location</DialogTitle>
+          <DialogTitle>Title and location</DialogTitle>
         </DialogHeader>
         {isOpen && (
-          <NameAndLocationForm
+          <TitleAndLocationForm
             title={title}
             onDone={() => {
               onOpenChange(false);
@@ -112,7 +116,7 @@ export function NameAndLocationDialog({ title, isOpen, onOpenChange }: NameAndLo
   );
 }
 
-function NameAndLocationForm({ title, onDone }: { title: string; onDone: () => void }) {
+function TitleAndLocationForm({ title, onDone }: { title: string; onDone: () => void }) {
   const store = useDesignStore();
   const repository = useRepositoryBinding();
   const location = useDesignLocation();
@@ -137,19 +141,19 @@ function NameAndLocationForm({ title, onDone }: { title: string; onDone: () => v
   const submitChange = async (change: StoreChange | undefined) => {
     const next = draft.trim();
     if (next === "") {
-      setFailure("A design needs a name.");
+      setFailure("A design needs a title.");
       return;
     }
     setIsSaving(true);
     setFailure(undefined);
-    const outcome = await writeNameAndLocation(next, change);
+    const outcome = await writeTitleAndLocation(next, change);
     setIsSaving(false);
     if (outcome === undefined) onDone();
     else setFailure(outcome);
   };
 
   /** Gives the reason when something was refused, or nothing when it is done. */
-  const writeNameAndLocation = async (
+  const writeTitleAndLocation = async (
     next: string,
     change: StoreChange | undefined,
   ): Promise<string | undefined> => {
@@ -157,7 +161,7 @@ function NameAndLocationForm({ title, onDone }: { title: string; onDone: () => v
     if (target !== undefined && isRenamed) {
       const isTaken = (await findLocalDesign(target.workspaceId, toFileName(next))) !== undefined;
       if (isTaken) {
-        return `There is already a design called ${toFileName(next)} in My local designs. Give this one another name.`;
+        return `There is already a design called ${toFileName(next)} in My local designs. Give this one another title.`;
       }
     }
 
@@ -225,7 +229,7 @@ function NameAndLocationForm({ title, onDone }: { title: string; onDone: () => v
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <label className="flex flex-col gap-1.5 text-sm">
-        Name
+        Title
         <Input
           autoFocus
           value={draft}

@@ -196,7 +196,7 @@ export function NewDesign({ store, author, storage }: NewDesignProps) {
             onChange={(event) => {
               setTitle(event.target.value);
             }}
-            aria-label="Design name"
+            aria-label="Title"
             placeholder="Checkout write path"
             autoFocus
             onKeyDown={onKeyDown}

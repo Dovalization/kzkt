@@ -9,7 +9,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  * The wordmark, the document's name, and the slots either side of it.
  *
  * The title is centred rather than sitting beside the logo. Hovering reveals a
- * pencil, and a click opens the name and location dialog. A rename dispatches
+ * pencil, and a click opens the title and location dialog. A rename dispatches
  * `setTitle` like any other command — but deliberately does NOT enter the undo
  * stack, because nobody reaches for undo after mistyping a name; they type it
  * again.
@@ -67,7 +67,7 @@ export const ReadOnly: Story = {
 };
 
 /**
- * The name and location dialog, which the pencil leads to.
+ * The title and location dialog, which the pencil leads to.
  *
  * Queried by the TITLE, because that is the control's whole accessible name —
  * the pencil is `aria-hidden`, so a screen reader hears the document's name on

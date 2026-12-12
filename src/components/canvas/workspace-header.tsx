@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 
 import { useDesign } from "./design-provider";
 import { LegendPopover } from "./legend-popover";
-import { NameAndLocationDialog, useOpenOnFirstLoad } from "./name-and-location-dialog";
+import { TitleAndLocationDialog, useOpenOnFirstLoad } from "./title-and-location-dialog";
 
 import type { ReactNode } from "react";
 
@@ -192,7 +192,7 @@ function DocumentTitle({ title, readOnly }: { title: string; readOnly: boolean }
           className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/title:opacity-100 group-focus-visible/title:opacity-100"
         />
       </button>
-      <NameAndLocationDialog title={title} isOpen={isDialogOpen} onOpenChange={setIsDialogOpen} />
+      <TitleAndLocationDialog title={title} isOpen={isDialogOpen} onOpenChange={setIsDialogOpen} />
     </div>
   );
 }

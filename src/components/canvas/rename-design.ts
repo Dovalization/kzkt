@@ -82,7 +82,7 @@ export const useRenameDesign = (): ((title: string) => Promise<RenameOutcome>) =
     if ((await findLocalDesign(home.workspaceId, to)) !== undefined) {
       return {
         kind: "refused",
-        reason: `There is already a design called ${to} here. Give this one another name.`,
+        reason: `There is already a design called ${to} here. Give this one another title.`,
       };
     }
 

@@ -103,7 +103,7 @@ export function NewDesignInRepository({
             onChange={(event) => {
               setTitle(event.target.value);
             }}
-            aria-label="Design name"
+            aria-label="Title"
             placeholder="Checkout write path"
             autoFocus
           />
