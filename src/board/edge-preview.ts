@@ -167,8 +167,8 @@ export const getPreviewPath = (
 /**
  * What a drop here lands on: a dot, a card's face, or nothing.
  *
- * **A face is a landing, because the release says so.** `finishNewEdge` and
- * `finishEdgeEnd` connect on any hit that names a node, and only a dot names a
+ * **A face is a landing, because the release says so.** `releaseNewEdge` and
+ * `releaseEdgeEnd` connect on any hit that names a node, and only a dot names a
  * side. When this answered nothing over a face, the preview drew the line to the
  * pointer and the release attached it at the port the board chose, so the line
  * jumped on let-go (E1).

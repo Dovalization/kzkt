@@ -27,7 +27,7 @@ import type { Design } from "kzkt/design/design";
  * What the dragged line points at, and what letting go of it does.
  *
  * **These are one question and they were answered twice.** `board.tsx` walked
- * the nodes with `buildCandidatePorts`; `finishNewEdge` called `pickAt`, which
+ * the nodes with `buildCandidatePorts`; `releaseNewEdge` called `pickAt`, which
  * while an edge is in the air offers `buildCandidatePortPoints` instead — a different set,
  * so a different catchment. On a four-card fixture they disagreed at 345 of the
  * 510 sampled positions where either had an answer: 235 where the line snapped
@@ -310,7 +310,7 @@ describe("the dots on the card being aimed at", () => {
 
   it("resolves a drop on every dot it draws to that dot, side and all", () => {
     /*
-     * The contract the release reads. `finishEdgeEnd` resolved the dropped side
+     * The contract the release reads. `releaseEdgeEnd` resolved the dropped side
      * with a second walk over the four side MIDPOINTS, and on a side already
      * carrying an edge the dots sit a grid step either side of the midpoint,
      * outside its hit radius — the witness is the next test. It reads the hit now,

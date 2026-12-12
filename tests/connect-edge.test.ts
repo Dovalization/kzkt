@@ -71,7 +71,7 @@ describe("the port a new edge lands on", () => {
     /*
      * **It kept only the side until 2026-09-09.** A card draws its ports while a line is
      * in the air, so the user aimed at one of five and the router put the line wherever
-     * it liked on that side — the same gap `finishEdgeEnd` had for an end being moved,
+     * it liked on that side — the same gap `releaseEdgeEnd` had for an end being moved,
      * on the gesture people use most.
      */
     const route = routeIn(connect({ side: "top", slot: 3 }));

@@ -28,7 +28,7 @@ export interface Connection {
    *
    * `slot` says WHICH port on that side. A card draws its ports while a line is in the
    * air, so landing on one names a place — and until 2026-09-09 this kept the side and
-   * threw the place away, which is the same gap `finishEdgeEnd` had.
+   * threw the place away, which is the same gap `releaseEdgeEnd` had.
    */
   to: {
     node: string;
