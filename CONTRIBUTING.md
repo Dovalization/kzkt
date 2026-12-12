@@ -33,26 +33,116 @@ pnpm dev
 `DEV_SIGN_IN=1`, which the example sets, lets you sign in locally with any address. A GitHub
 App is necessary only to sign in with GitHub or to push to a repository there.
 
-```bash
-pnpm check          # format, lint, typecheck, test, style rules, build
-pnpm test:stories   # each story in Chromium, with axe
-pnpm test:journeys  # the user journeys in Playwright, against the dev server
-```
+## The checks
 
-## The hooks
+| Check                               | What runs it                                             |
+| ----------------------------------- | -------------------------------------------------------- |
+| `pnpm check`, the full gate         | you, and CI on each push to `main` and each pull request |
+| lint-staged                         | the pre-commit hook                                      |
+| the typecheck                       | the pre-commit hook, and `pnpm check`                    |
+| the style rules                     | the pre-commit hook, and `pnpm check`                    |
+| the tests of the change             | the pre-commit hook                                      |
+| the whole test suite                | the pre-push hook, and `pnpm check`                      |
+| the story suite, with axe           | the pre-push hook                                        |
+| the prose check                     | `pnpm check`                                             |
+| the journeys                        | you, with `pnpm test:journeys`                           |
+| the parity test and the error table | the test suite                                           |
 
 The hooks install with `pnpm install`.
 
-- **Before a commit:** lint-staged, the typecheck and the style check. Then the tests that import
-  a staged `.ts` or `.tsx` file.
-- **Before a commit, for a change that no import reaches:** a commit that changes or deletes a
-  Markdown file also runs three tests. They read Markdown by path: the link check, the style-rule
-  check and the term check. A commit that deletes a `.ts` or `.tsx` file runs no test for it,
-  because the typecheck fails on each file that imports it. A commit that changes or deletes any
-  other file runs the whole suite. A registry file, a manifest or a config reaches its tests
-  through no import.
-- **Before a push:** the whole test suite, then the story suite in Chromium. The story suite needs
-  a Playwright browser: `pnpm exec playwright install chromium`.
+### `pnpm check`
+
+`pnpm check` is the full gate. First it compiles the registry. Then it runs these steps in this
+order, and it stops at the first step that fails:
+
+1. `pnpm format:check`: `prettier --check .`
+2. `pnpm lint`: `eslint .`
+3. `pnpm typecheck`: `tsc --noEmit`
+4. `pnpm test`: the `node` and `dom` projects of Vitest
+5. `pnpm check:style-rules`: the style rules
+6. `pnpm check:ste`: the prose check
+7. `pnpm build`: the registry, Storybook, then `next build`
+
+CI runs `pnpm check` and nothing else, in `.github/workflows/check.yml`. It runs on Node 24, with
+a limit of 30 minutes.
+
+### Before a commit
+
+`.husky/pre-commit` runs these steps:
+
+1. **lint-staged.** It applies `eslint --fix` and `prettier --write` to the staged files.
+2. **The typecheck and the style rules,** on the whole project. A staged file can break a file
+   that it does not touch.
+3. **The tests of the change.** Vitest runs the tests that import a staged `.ts` or `.tsx` file.
+   Three kinds of change reach their tests through no import:
+   - A Markdown file runs five tests, which read Markdown by path: the link check, the citation
+     check, the error table of `MODEL.md`, the style-rule check and the term check.
+   - Any other file that is not code, such as a registry file, a manifest, the lockfile or a
+     config, runs the whole suite. A deleted file of that kind does the same.
+   - A deleted `.ts` or `.tsx` file runs no test, because the typecheck fails on each file that
+     imports it.
+
+### Before a push
+
+`.husky/pre-push` runs the whole test suite, then the story suite.
+
+The story suite, `pnpm test:stories`, renders each story in headless Chromium. Each `play`
+function becomes a test. Axe runs on each story at `"error"`, so an accessibility violation fails
+the suite. CI does not run this suite (ADR-043). It needs a Playwright browser on disk:
+
+```bash
+pnpm exec playwright install chromium
+```
+
+### The prose check
+
+`pnpm check:ste` runs `scripts/check-ste-terms.ts`. The docs use Simplified Technical English, with
+the project terms of `docs/reference/STE-TERMS.md`. The script makes the checks that need no word
+list:
+
+- a word from the table "Words to avoid in prose" in `docs/reference/GLOSSARY.md`
+- a Latin abbreviation (rule KZ-5)
+- a heading of more than 10 words
+
+It checks each tracked `.md` file, except the records in `docs/adr/`, `docs/roadmaps/` and
+`docs/evidence/`, and the two plain English files. The full ASD-STE100 checker is the
+`simplifying-technical-english` skill, which you install apart from this repository.
+
+### The style rules
+
+`pnpm check:style-rules` runs `scripts/check-code-style.ts`. It checks the rules of `code-style.md`
+that ESLint cannot express.
+
+`scripts/check-code-style.legacy.json` is the legacy list. It holds what a rule found on the day
+that the rule landed. A listed finding prints as `info`, with `[legacy list]` after it. A finding
+past the count of its entry fails.
+
+The legacy list only gets shorter. An entry that its rule now finds fewer times fails the check.
+`pnpm check:style-rules --prune-legacy` lowers each entry to what the tree has. It cannot add an
+entry or raise a count. Only an edit by hand can do that, and review sees it.
+
+### The journeys
+
+`pnpm test:journeys` runs Playwright on `tests/journeys/`, a spec for each journey of
+`docs/reference/JOURNEYS.md`. It needs the developer sign-in. Playwright starts `pnpm dev -p 3000`
+with `DEV_SIGN_IN=1`. If a server already runs on port 3000, Playwright uses it, and that server
+must also have `DEV_SIGN_IN=1`.
+
+The journeys are not in `pnpm check`, in a hook or in CI. A story that fails today has no
+`test.fail` marker. Section 6 of `JOURNEYS.md` is the only record of it.
+
+### The parity test and its sign-off
+
+`tests/solver-parity.test.ts` holds solver output, captured, not calculated by hand. The tests in
+`tests/event-simulation/` read the error table in `docs/reference/MODEL.md` §9. Both run in
+`pnpm test`.
+
+A solver change that moves a figure fails them. To move a figure on purpose, change it in the same
+commit. Record the reason and the sign-off of the product owner in the header of the parity test.
+Then add a line to the changelog (`docs/reference/DOCS.md` §6).
+
+`pnpm check:engines` compares each figure of the solver in Node with the same figure in Chromium,
+WebKit and Firefox. It is not in `pnpm check`, because it needs the three browsers on disk.
 
 ## What to read first
 
