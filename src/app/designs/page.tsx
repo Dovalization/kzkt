@@ -81,7 +81,7 @@ export default async function DesignsPage() {
       {/*
         The control sits beside the heading rather than above the list, which is
         where the repository page already puts "New design". What was on the
-        page — a name field, a paragraph about what a local design is, and a
+        page — a name field, a paragraph about what a design with no remote is, and a
         standing warning about storage — is in the dialog now: it is all about
         the design you are ABOUT to make, and none of it was true of the ones
         already listed underneath it.

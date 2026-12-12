@@ -378,7 +378,7 @@ export function GitControls() {
           **The icon says what KIND of repository this is; the colour says
           whether anything is at risk.** Separate channels is what solves `No
           remote`, which is a permanent property rather than an alarm — painting
-          it red for the life of every local design is an indicator always lit,
+          it red for the life of every design with no remote is an indicator always lit,
           which ADR-033 rules out and nobody reads by the time it means
           something. The risk is already computed: a repository with no remote
           counts its commits as unpushed, so one with work in it takes the amber
