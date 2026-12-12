@@ -126,7 +126,6 @@
       "latencyByNodeSegment": 1,
       "latencyP50ByNodeSegment": 1,
       "latencySplitByNodeSegment": 1,
-      "outcome": 2,
       "segmentId": 6,
       "segmentIds": 6,
       "settled": 1,

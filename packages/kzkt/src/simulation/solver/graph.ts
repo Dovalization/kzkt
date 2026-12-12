@@ -637,7 +637,7 @@ export const getDivergence = (
 export interface Settled {
   offered: Map<string, SegmentRates>;
   iterations: number;
-  outcome: SolveStatus;
+  status: SolveStatus;
   /** Which node to blame, and in what sense. Absent when it settled. */
   divergence?: Divergence;
   /**
@@ -645,7 +645,7 @@ export interface Settled {
    *
    * Empty when the iteration settled, and empty on every acyclic design. It is
    * a second fixed point rather than a second opinion about the first:
-   * `outcome` is about load, and a cycle's latency can climb for ever while its
+   * `status` is about load, and a cycle's latency can climb for ever while its
    * load sits perfectly still — which is what happens when nothing on the loop
    * declares a timeout, since a caller waits for a callee that is waiting for
    * it.
@@ -705,7 +705,7 @@ const settle = (
   const nodeIds = [...designIndex.nodes.keys()];
 
   if (iteration >= MAX_ITERATIONS) {
-    const outcome = classifyStalledOutcome(
+    const status = classifyStalledOutcome(
       state.hasOscillated,
       offered,
       state.previousDelta,
@@ -717,8 +717,8 @@ const settle = (
       settled: {
         offered,
         iterations: iteration,
-        outcome,
-        // Only when the LOAD half was already settled. Otherwise `outcome` and
+        status,
+        // Only when the LOAD half was already settled. Otherwise `status` and
         // `getDivergence` are already reporting why this ran out, and naming the
         // cycle again would put two findings on one fact.
         unsettledCycleNodeIds: state.loadConvergedLastIteration
@@ -728,8 +728,8 @@ const settle = (
         scaleFloors: new Map(),
       },
       straddledFloors:
-        outcome === "oscillating" ? getReplicaFloors(state.replicaHistory) : new Map(),
-      hasCallerHeldAtFullNode: outcome === "oscillating" && state.hasCallerHeldAtFullNode,
+        status === "oscillating" ? getReplicaFloors(state.replicaHistory) : new Map(),
+      hasCallerHeldAtFullNode: status === "oscillating" && state.hasCallerHeldAtFullNode,
       seeds: state.previousFacts?.cycleSeeds,
       ceilingSearchRoots: state.previousCeilingSearchRoots,
     };
@@ -787,7 +787,7 @@ const settle = (
         settled: {
           offered: next,
           iterations: iteration + 1,
-          outcome: "converged",
+          status: "converged",
           unsettledCycleNodeIds: [],
           scaleFloors: new Map(),
         },
@@ -826,8 +826,7 @@ const settleInPasses = (
   start: Map<string, SegmentRates>,
 ): SettleResult & { designIndex: DesignIndex } => {
   const declared = settle(declaredIndex, entries, segmentIds, start, 0, INITIAL_SETTLE_STATE);
-  if (declared.settled.outcome !== "oscillating")
-    return { ...declared, designIndex: declaredIndex };
+  if (declared.settled.status !== "oscillating") return { ...declared, designIndex: declaredIndex };
 
   const firstCallerFloors = buildFirstCallerFloors(declaredIndex, declared.straddledFloors);
   const settleWith = (floors: ReadonlyMap<string, number>) => {
@@ -850,7 +849,7 @@ const settleInPasses = (
       ? settleWith(firstCallerFloors)
       : undefined;
   const allFleetsPass =
-    declared.straddledFloors.size > 0 && firstCallersPass?.pass.settled.outcome !== "converged"
+    declared.straddledFloors.size > 0 && firstCallersPass?.pass.settled.status !== "converged"
       ? settleWith(declared.straddledFloors)
       : undefined;
   const flooredIterations =
@@ -858,7 +857,7 @@ const settleInPasses = (
     (firstCallersPass?.pass.settled.iterations ?? 0) +
     (allFleetsPass?.pass.settled.iterations ?? 0);
   const floored = [firstCallersPass, allFleetsPass].find(
-    (candidate) => candidate?.pass.settled.outcome === "converged",
+    (candidate) => candidate?.pass.settled.status === "converged",
   );
   if (floored) {
     return {
@@ -878,7 +877,7 @@ const settleInPasses = (
     : undefined;
   const iterations = flooredIterations + (searched?.settled.iterations ?? 0);
 
-  return searched?.settled.outcome === "converged"
+  return searched?.settled.status === "converged"
     ? { ...searched, settled: { ...searched.settled, iterations }, designIndex: searchedIndex }
     : { ...declared, settled: { ...declared.settled, iterations }, designIndex: declaredIndex };
 };

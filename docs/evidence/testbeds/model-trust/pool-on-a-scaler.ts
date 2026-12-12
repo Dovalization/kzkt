@@ -111,7 +111,7 @@ TRAFFIC_LEVELS.filter((trafficFactor) => trafficFactor >= 5.5 && trafficFactor <
       orders.resolved.concurrency * getScaledReplicas(orders.node, orders.resolved, offeredRps);
     const letThrough = (threads * 1000) / holdMs;
     console.log(
-      `   ${`${String(trafficFactor)}×`.padStart(5)}  ${flow.outcome.padEnd(8)} ${servedRps.toFixed(0).padStart(7)}  ${holdMs.toFixed(1).padStart(8)}  ${String(threads).padStart(7)}  ${letThrough.toFixed(0).padStart(8)}${servedRps > letThrough * 1.001 ? "  more than the pool lets through" : ""}`,
+      `   ${`${String(trafficFactor)}×`.padStart(5)}  ${flow.status.padEnd(8)} ${servedRps.toFixed(0).padStart(7)}  ${holdMs.toFixed(1).padStart(8)}  ${String(threads).padStart(7)}  ${letThrough.toFixed(0).padStart(8)}${servedRps > letThrough * 1.001 ? "  more than the pool lets through" : ""}`,
     );
   },
 );

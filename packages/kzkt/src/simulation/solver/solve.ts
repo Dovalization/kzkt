@@ -192,7 +192,7 @@ export function solve(
   );
 
   return {
-    status: flow.outcome,
+    status: flow.status,
     iterations: flow.iterations,
     ...(flow.divergence ? { divergence: flow.divergence } : {}),
     nodes,
@@ -514,7 +514,7 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
       "Give a node in the cycle a capacity limit, or break the cycle. A cycle between nodes with limits settles on its own, into shared saturation.",
       "Where a design has a cycle, load moves one hop per iteration, so a chain longer than the iteration limit runs out of iterations before the load reaches its end.",
     ].join("\n"),
-    when: ({ flow }) => flow.outcome === "diverging",
+    when: ({ flow }) => flow.status === "diverging",
     subjects: listDivergentSubjects,
   },
   {
@@ -542,7 +542,7 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
       "The figures on the board are the last iteration, not an answer.",
       "Look for a Fan-out, Share or Carries that differs by request class on a node that sheds, where one class's growth pushes another's share down. An autoscaling fleet that steps up and down is the other usual cause. Change one of them, and the solve usually settles.",
     ].join("\n"),
-    when: ({ flow }) => flow.outcome === "oscillating",
+    when: ({ flow }) => flow.status === "oscillating",
     subjects: listDivergentSubjects,
   },
   {
@@ -562,7 +562,7 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     // so both are true at once and "close to settled" would be the half a
     // user acts on. `supersededBy` is the registry's spelling of this; the
     // solver's own findings are a hardcoded list, so it is spelled in `when`.
-    when: ({ flow }) => flow.outcome === "unfinished" && flow.unsettledCycleNodeIds.length === 0,
+    when: ({ flow }) => flow.status === "unfinished" && flow.unsettledCycleNodeIds.length === 0,
     subjects: listDivergentSubjects,
   },
   {
