@@ -79,7 +79,7 @@ const forward = async (request: Request, raw: unknown): Promise<Response> => {
    * forward, which makes the strongest version of the guard also the simplest.
    */
   const connection = await findConnectionByHost(upstream.host);
-  if (connection?.credential.status !== "active") return refuse("not-connected");
+  if (connection?.credential.kind !== "active") return refuse("not-connected");
 
   const credential = Buffer.from(`x-access-token:${connection.credential.accessToken}`).toString(
     "base64",

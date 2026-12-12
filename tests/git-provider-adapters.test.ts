@@ -18,7 +18,7 @@ const connectionOn = (gitProvider: "github" | "gitlab", host: string): GitProvid
   host,
   capability: "repositories",
   source: "connect",
-  credential: { status: "active", accessToken: "token" },
+  credential: { kind: "active", accessToken: "token" },
 });
 
 const answerWith = (body: unknown) => {
@@ -63,7 +63,7 @@ describe("a listing refused while the refresh of its credential waits", () => {
     const awaitingRefresh: GitProviderConnection = {
       ...connectionOn("gitlab", "gitlab.com"),
       credential: {
-        status: "active",
+        kind: "active",
         accessToken: "run-out",
         expiresAtMs: Date.now() - 60_000,
         refreshToken: "refresh",

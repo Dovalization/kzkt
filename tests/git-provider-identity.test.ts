@@ -31,17 +31,17 @@ import type { GitProviderConnection, GitProviderConnections } from "@/git-provid
 
 const NOW_MS = 1_700_000_000_000;
 
-type Active = Extract<GitProviderCredential, { status: "active" }>;
+type Active = Extract<GitProviderCredential, { kind: "active" }>;
 
 const active = (over: Partial<Active> = {}): Active => {
   const parsed = GitProviderCredential.parse({
-    status: "active",
+    kind: "active",
     accessToken: "gho_first",
     expiresAtMs: NOW_MS + 3_600_000,
     refreshToken: "ghr_first",
     ...over,
   });
-  if (parsed.status !== "active") throw new Error("built an expired credential");
+  if (parsed.kind !== "active") throw new Error("built an expired credential");
   return parsed;
 };
 
@@ -74,12 +74,12 @@ describe("when a credential is due for refresh", () => {
     // no lifetime, and an App without expiring user tokens issues the same —
     // treating those as due for a refresh would refresh on every request with nothing to
     // refresh from.
-    const forever = GitProviderCredential.parse({ status: "active", accessToken: "gho_forever" });
+    const forever = GitProviderCredential.parse({ kind: "active", accessToken: "gho_forever" });
     expect(shouldRefresh(forever, NOW_MS + 10 ** 12)).toBe(false);
   });
 
   it("never is, for one already known to be dead", () => {
-    expect(shouldRefresh({ status: "expired" }, NOW_MS)).toBe(false);
+    expect(shouldRefresh({ kind: "expired" }, NOW_MS)).toBe(false);
   });
 
   it("never is, when there is no credential", () => {
@@ -96,7 +96,7 @@ describe("what a refresh produces", () => {
     );
 
     expect(next).toEqual({
-      status: "active",
+      kind: "active",
       accessToken: "gho_second",
       expiresAtMs: NOW_MS + 28_800_000,
       refreshToken: "ghr_second",
@@ -110,7 +110,7 @@ describe("what a refresh produces", () => {
     const next = buildRefreshedCredential(active(), { access_token: "gho_second" }, NOW_MS);
 
     expect(next).toEqual({
-      status: "active",
+      kind: "active",
       accessToken: "gho_second",
       refreshToken: "ghr_first",
     });
@@ -134,7 +134,7 @@ describe("the credential a sign-in establishes", () => {
     });
 
     expect(credential).toEqual({
-      status: "active",
+      kind: "active",
       accessToken: "gho_first",
       expiresAtMs: NOW_MS + 28_800_000,
       refreshToken: "ghr_first",
@@ -153,7 +153,7 @@ describe("the credential a sign-in establishes", () => {
   });
 
   it("refuses a shape that is not a credential, which is what a stale cookie is", () => {
-    expect(GitProviderCredential.safeParse({ status: "active" }).success).toBe(false);
+    expect(GitProviderCredential.safeParse({ kind: "active" }).success).toBe(false);
     expect(GitProviderCredential.safeParse(undefined).success).toBe(false);
   });
 });
@@ -228,7 +228,7 @@ describe("the connection a sign-in establishes", () => {
       host: "github.com",
       capability: "identity",
       source: "sign-in",
-      credential: { status: "active", accessToken: "gho_first" },
+      credential: { kind: "active", accessToken: "gho_first" },
     });
   });
 
@@ -296,7 +296,7 @@ describe("reconnecting the gitProvider you signed in with", () => {
     // which arrives as `source: "connect"`. If that stuck, the next click
     // would disconnect the session's own identity provider.
     const reconnected = withConnection(
-      setOf(connection({ source: "sign-in", credential: { status: "expired" } })),
+      setOf(connection({ source: "sign-in", credential: { kind: "expired" } })),
       connection({ source: "connect", credential: active({ accessToken: "gho_second" }) }),
     );
 
@@ -320,9 +320,9 @@ describe("when one gitProvider's credential dies", () => {
       connection({ gitProvider: "gitlab", host: "gitlab.com", capability: "repositories" }),
     );
 
-    const after = withCredential(connections, "gitlab:gitlab.com", { status: "expired" });
+    const after = withCredential(connections, "gitlab:gitlab.com", { kind: "expired" });
 
-    expect(after["gitlab:gitlab.com"]?.credential).toEqual({ status: "expired" });
+    expect(after["gitlab:gitlab.com"]?.credential).toEqual({ kind: "expired" });
     expect(after["github:github.com"]).toEqual(connections["github:github.com"]);
   });
 
@@ -421,7 +421,7 @@ describe("the set as it comes off a cookie", () => {
       host: "github.com",
       capability: "repos",
       origin: "connected",
-      credential: { status: "active", accessToken: "gho_old" },
+      credential: { kind: "active", accessToken: "gho_old" },
     };
     const oldToken: Record<string, unknown> = {
       gitProviders: { "github:github.com": oldConnection },

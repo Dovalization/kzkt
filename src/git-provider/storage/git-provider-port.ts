@@ -32,7 +32,7 @@ const ADAPTERS: Record<GitProvider, (connection: GitProviderConnection) => GitPr
 export const createGitProviderPort = (
   connection: GitProviderConnection,
 ): GitProviderPort | undefined => {
-  if (connection.credential.status !== "active") return undefined;
+  if (connection.credential.kind !== "active") return undefined;
 
   const port = ADAPTERS[connection.gitProvider](connection);
   return {

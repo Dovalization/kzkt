@@ -75,6 +75,12 @@ function ConnectionRow({ connection, installUrl }: ConnectionRowProps) {
 
   const gitProviderName = GIT_PROVIDER_NAME[connection.gitProvider];
   const isSignInConnection = connection.source === "sign-in";
+  const isReconnectable =
+    connection.credentialStatus === "expired" || connection.credentialStatus === "revoked";
+  const isRepositoryChoiceOffered =
+    connection.credentialStatus === "active" &&
+    connection.capability === "identity" &&
+    installUrl !== undefined;
 
   const handleDisconnect = () => {
     startTransition(async () => {
@@ -111,7 +117,7 @@ function ConnectionRow({ connection, installUrl }: ConnectionRowProps) {
         </span>
       }
       action={
-        connection.credentialStatus === "expired" ? (
+        isReconnectable ? (
           /*
            * An anchor wearing `buttonVariants`, rather than a `Button` rendering
            * as one. Both look identical and only one is honest: `Button` with
@@ -137,7 +143,7 @@ function ConnectionRow({ connection, installUrl }: ConnectionRowProps) {
             has installed, and a button that repeats a completed step reads as
             the product not paying attention.
           */}
-            {connection.capability === "identity" && installUrl && (
+            {isRepositoryChoiceOffered && (
               <a
                 href={installUrl}
                 className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
@@ -172,7 +178,13 @@ const connectHref = (connection: PublicConnection): string =>
  */
 const describe = (connection: PublicConnection, isSignInConnection: boolean): string => {
   if (connection.credentialStatus === "expired") {
-    return "The credential expired or was revoked. Reconnect to use it again.";
+    return "The credential expired. Reconnect to use it again.";
+  }
+  if (connection.credentialStatus === "revoked") {
+    return "The Git provider refused the credential. Reconnect to use it again.";
+  }
+  if (connection.credentialStatus === "unavailable") {
+    return "This Git provider is not available on this deployment now.";
   }
 
   const capability =

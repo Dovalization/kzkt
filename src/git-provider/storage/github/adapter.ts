@@ -43,7 +43,7 @@ const InstallationRepositories = z.object({ repositories: z.array(RepositoryResp
  * think about `api.github.com`.
  */
 export function createGitHubPort(connection: GitProviderConnection): GitProviderPort {
-  if (connection.credential.status !== "active") {
+  if (connection.credential.kind !== "active") {
     throw new Error("a port cannot be built on an expired credential");
   }
 

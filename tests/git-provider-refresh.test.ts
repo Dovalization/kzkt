@@ -17,7 +17,7 @@ const dueConnection: GitProviderConnection = {
   capability: "repositories",
   source: "connect",
   credential: {
-    status: "active",
+    kind: "active",
     accessToken: "old-access",
     expiresAtMs: NOW_MS - 1,
     refreshToken: "refresh",
@@ -58,11 +58,37 @@ describe("a refresh that the token endpoint did not judge", () => {
     expect(afterRateLimit).toEqual(dueConnection.credential);
   });
 
-  it("expires the credential when the Git provider refuses the refresh token", async () => {
+  it("revokes the credential when the Git provider refuses the refresh token", async () => {
     const credential = await refreshWith(
       async () => new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 }),
     );
 
-    expect(credential).toEqual({ status: "expired" });
+    expect(credential).toEqual({ kind: "revoked" });
+  });
+});
+
+describe("a refresh that cannot start", () => {
+  it("expires a credential that has no refresh token", async () => {
+    const { refreshCredential } = await import("@/git-provider/storage/credential-exchange");
+    const { refreshToken: _refreshToken, ...noRefreshToken } = dueConnection.credential as Extract<
+      GitProviderConnection["credential"],
+      { kind: "active" }
+    >;
+
+    const credential = await refreshCredential(
+      { ...dueConnection, credential: noRefreshToken },
+      NOW_MS,
+    );
+
+    expect(credential).toEqual({ kind: "expired" });
+  });
+
+  it("makes the credential unavailable when its Git provider is not configured here", async () => {
+    vi.stubEnv("AUTH_GITLAB_ID", undefined);
+    vi.stubEnv("AUTH_GITLAB_SECRET", undefined);
+
+    const credential = await refreshWith(async () => new Response("", { status: 200 }));
+
+    expect(credential).toEqual({ kind: "unavailable" });
   });
 });

@@ -72,7 +72,7 @@ const PROJECTS_PATH = `/projects?membership=true&min_access_level=${String(
 )}&per_page=100&order_by=path&sort=asc`;
 
 export function createGitLabPort(connection: GitProviderConnection): GitProviderPort {
-  if (connection.credential.status !== "active") {
+  if (connection.credential.kind !== "active") {
     throw new Error("a port cannot be built on an expired credential");
   }
 

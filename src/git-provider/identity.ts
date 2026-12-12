@@ -99,22 +99,23 @@ export const ConnectionSource = z.enum(["sign-in", "connect"]);
 export type ConnectionSource = z.infer<typeof ConnectionSource>;
 
 /**
- * A credential, or the reason there is not one.
+ * A credential, or the reason there is not one: `expired` (its time ran out), `revoked` (the Git
+ * provider refused it) or `unavailable` (the Git provider is not configured here).
  *
- * `expired` is a state rather than an absence, and the distinction is the whole
- * point: a user whose refresh token was revoked — by uninstalling the App —
- * still has an account, still has designs, and still uses most of the tool. The
- * fix is a re-authorisation prompt, not a sign-out.
+ * Each is a state rather than an absence: a user whose refresh token was revoked, by uninstalling
+ * the App, still has an account and designs. The fix is to reconnect, not to sign out.
  */
 export const GitProviderCredential = z.union([
   z.object({
-    status: z.literal("active"),
+    kind: z.literal("active"),
     accessToken: z.string(),
     /** Epoch milliseconds. Absent for a token that does not expire. */
     expiresAtMs: z.number().optional(),
     refreshToken: z.string().optional(),
   }),
-  z.object({ status: z.literal("expired") }),
+  z.object({ kind: z.literal("expired") }),
+  z.object({ kind: z.literal("revoked") }),
+  z.object({ kind: z.literal("unavailable") }),
 ]);
 export type GitProviderCredential = z.infer<typeof GitProviderCredential>;
 
@@ -190,7 +191,7 @@ export const REFRESH_WINDOW_MS = 60_000;
  * being true when somebody rearranges the comparison.
  */
 export const isRefreshDue = (credential: GitProviderCredential, nowMs: number): boolean => {
-  if (credential.status !== "active") return false;
+  if (credential.kind !== "active") return false;
   if (credential.expiresAtMs === undefined) return false;
   return credential.expiresAtMs - REFRESH_WINDOW_MS <= nowMs;
 };
@@ -205,8 +206,8 @@ export const isRefreshDue = (credential: GitProviderCredential, nowMs: number): 
 export const shouldRefresh = (
   credential: GitProviderCredential | undefined,
   nowMs: number,
-): credential is Extract<GitProviderCredential, { status: "active" }> =>
-  credential !== undefined && credential.status === "active" && isRefreshDue(credential, nowMs);
+): credential is Extract<GitProviderCredential, { kind: "active" }> =>
+  credential !== undefined && credential.kind === "active" && isRefreshDue(credential, nowMs);
 
 /**
  * True when the access token has run out and the refresh token is still held.
@@ -217,7 +218,7 @@ export const shouldRefresh = (
  * refusal of its access token says nothing about the connection.
  */
 export const isAwaitingRefresh = (credential: GitProviderCredential, nowMs: number): boolean =>
-  credential.status === "active" &&
+  credential.kind === "active" &&
   credential.refreshToken !== undefined &&
   credential.expiresAtMs !== undefined &&
   credential.expiresAtMs <= nowMs;
@@ -240,11 +241,11 @@ export type TokenResponse = z.infer<typeof TokenResponse>;
  * refreshed again.
  */
 export const buildRefreshedCredential = (
-  previous: Extract<GitProviderCredential, { status: "active" }>,
+  previous: Extract<GitProviderCredential, { kind: "active" }>,
   response: TokenResponse,
   nowMs: number,
 ): GitProviderCredential => ({
-  status: "active",
+  kind: "active",
   accessToken: response.access_token,
   ...(response.expires_in === undefined ? {} : { expiresAtMs: nowMs + response.expires_in * 1000 }),
   ...((response.refresh_token ?? previous.refreshToken)
@@ -275,7 +276,7 @@ export const toCredential = (account: SignedInAccount): GitProviderCredential | 
   if (account.access_token === undefined) return undefined;
 
   return {
-    status: "active",
+    kind: "active",
     accessToken: account.access_token,
     ...(account.expires_at === undefined ? {} : { expiresAtMs: account.expires_at * 1000 }),
     ...(account.refresh_token === undefined ? {} : { refreshToken: account.refresh_token }),
@@ -452,7 +453,7 @@ export interface PublicConnection {
   host: string;
   capability: GitProviderCapability;
   source: ConnectionSource;
-  credentialStatus: GitProviderCredential["status"];
+  credentialStatus: GitProviderCredential["kind"];
 }
 
 /**
@@ -470,7 +471,7 @@ export const buildPublicConnections = (connections: GitProviderConnections): Pub
       host: connection.host,
       capability: connection.capability,
       source: connection.source,
-      credentialStatus: connection.credential.status,
+      credentialStatus: connection.credential.kind,
     }))
     .sort((left, right) => {
       if (left.source !== right.source) return left.source === "sign-in" ? -1 : 1;

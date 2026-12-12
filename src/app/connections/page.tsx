@@ -232,7 +232,7 @@ const EMPTY_CONNECTION = {
   host: "github.com",
   capability: "identity",
   source: "connect",
-  credential: { status: "expired" },
+  credential: { kind: "expired" },
 } as const;
 
 /**

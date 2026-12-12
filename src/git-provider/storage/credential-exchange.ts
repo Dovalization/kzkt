@@ -30,7 +30,8 @@ import type { ConnectIntent } from "@/git-provider/storage/connect-state";
 
 /**
  * A refresh, the credential unchanged when the token endpoint could not answer,
- * or `expired` when the provider refused.
+ * `revoked` when the provider refused, `expired` when there is no refresh token,
+ * or `unavailable` when the provider is not configured here.
  *
  * Unreachable is not refused. A network error, a server error or a rate limit
  * says nothing about the refresh token, so the credential stays as it was and
@@ -47,13 +48,10 @@ export async function refreshCredential(
 ): Promise<GitProviderCredential> {
   const { credential } = connection;
   if (!shouldRefresh(credential, nowMs)) return credential;
-  if (credential.refreshToken === undefined) return { status: "expired" };
+  if (credential.refreshToken === undefined) return { kind: "expired" };
 
   const client = toGitProviderClient(env, connection.gitProvider);
-  // A connection whose provider is no longer configured cannot be refreshed and
-  // cannot be told that from a revoked one. Expired is the reading that
-  // prompts, which is the right end to fail towards.
-  if (!client) return { status: "expired" };
+  if (!client) return { kind: "unavailable" };
 
   const parsed = await postForToken(
     buildEndpoints(connection.gitProvider, connection.host).tokenUrl,
@@ -68,7 +66,7 @@ export async function refreshCredential(
   if (parsed.kind === "unreachable") return credential;
   return parsed.kind === "token"
     ? buildRefreshedCredential(credential, parsed.token, nowMs)
-    : { status: "expired" };
+    : { kind: "revoked" };
 }
 
 /**
@@ -129,7 +127,7 @@ export async function exchangeCode(
 
   const { token } = parsed;
   return {
-    status: "active",
+    kind: "active",
     accessToken: token.access_token,
     ...(token.expires_in === undefined ? {} : { expiresAtMs: nowMs + token.expires_in * 1000 }),
     ...(token.refresh_token === undefined ? {} : { refreshToken: token.refresh_token }),

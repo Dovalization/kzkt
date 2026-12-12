@@ -112,6 +112,32 @@ export const Expired: Story = {
   },
 };
 
+/** Refused by the Git provider, as after somebody uninstalls the App. Reconnecting fixes it. */
+export const Revoked: Story = {
+  args: {
+    connections: [SIGNED_IN_WITH, { ...SECOND, credentialStatus: "revoked" }],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/refused the credential/i)).toBeVisible();
+    await expect(canvas.getByRole("link", { name: /reconnect/i })).toBeVisible();
+  },
+};
+
+/**
+ * Its Git provider is not configured on this deployment, so a reconnect would only fail. The row
+ * says so, and offers to disconnect.
+ */
+export const Unavailable: Story = {
+  args: {
+    connections: [SIGNED_IN_WITH, { ...SECOND, credentialStatus: "unavailable" }],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/not available on this deployment/i)).toBeVisible();
+    expect(canvas.queryByRole("link", { name: /reconnect/i })).toBeNull();
+    await expect(canvas.getByRole("button", { name: /disconnect/i })).toBeVisible();
+  },
+};
+
 /**
  * The one connection with no Disconnect, asserted rather than eyeballed.
  *
