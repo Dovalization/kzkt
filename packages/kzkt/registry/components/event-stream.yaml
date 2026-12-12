@@ -1,6 +1,6 @@
 schema: kzkt/component@1
 id: event-stream
-title: Event Stream
+title: Event stream
 archetype: stream
 category: async
 summary: >-

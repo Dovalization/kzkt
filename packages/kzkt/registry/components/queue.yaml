@@ -1,6 +1,6 @@
 schema: kzkt/component@1
 id: queue
-title: Message Queue
+title: Message queue
 archetype: queue
 category: async
 summary: >-

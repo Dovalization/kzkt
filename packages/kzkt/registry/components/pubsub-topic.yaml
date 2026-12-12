@@ -1,6 +1,6 @@
 schema: kzkt/component@1
 id: pubsub-topic
-title: Pub/Sub Topic
+title: Pub/Sub topic
 archetype: stream
 category: async
 summary: >-

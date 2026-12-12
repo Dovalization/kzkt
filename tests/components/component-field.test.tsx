@@ -98,7 +98,7 @@ describe("the component of a node, in the inspector (A54)", () => {
   it("names the component that the node has", () => {
     open();
 
-    expect(screen.getByRole("combobox", { name: "Component" })).toHaveTextContent("App Server");
+    expect(screen.getByRole("combobox", { name: "Component" })).toHaveTextContent("App server");
   });
 
   it("lists each component of the registry, by category", async () => {

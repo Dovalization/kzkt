@@ -151,8 +151,8 @@ export const Searched: Story = {
       await screen.findByRole("combobox", { name: "Search components" }),
       "queue",
     );
-    await expect(screen.getByRole("option", { name: "Message Queue" })).toBeVisible();
-    await expect(screen.queryByRole("option", { name: "App Server" })).toBeNull();
+    await expect(screen.getByRole("option", { name: "Message queue" })).toBeVisible();
+    await expect(screen.queryByRole("option", { name: "App server" })).toBeNull();
   },
 };
 
@@ -165,10 +165,10 @@ export const SearchedByProduct: Story = {
       await screen.findByRole("combobox", { name: "Search components" }),
       "Postgres",
     );
-    const sqlStore = screen.getByRole("option", { name: "SQL Store" });
+    const sqlStore = screen.getByRole("option", { name: "SQL store" });
     await expect(sqlStore).toBeVisible();
-    await expect(sqlStore).toHaveTextContent("SQL Store · PostgreSQL");
-    await expect(screen.queryByRole("option", { name: "App Server" })).toBeNull();
+    await expect(sqlStore).toHaveTextContent("SQL store · PostgreSQL");
+    await expect(screen.queryByRole("option", { name: "App server" })).toBeNull();
   },
 };
 
@@ -238,7 +238,7 @@ export const Favourites: Story = {
     const row = await screen.findByRole("option", { name: "Cache, favourite" });
     await expect(row.querySelector(".lucide-star")).not.toBeNull();
     await expect(
-      screen.getByRole("option", { name: "Object Store" }).querySelector(".lucide-star"),
+      screen.getByRole("option", { name: "Object store" }).querySelector(".lucide-star"),
     ).toBeNull();
 
     // Once, under Storage. Nothing is copied to the top of the list.
@@ -368,7 +368,7 @@ export const PreviewFollowsTheHighlight: Story = {
       await screen.findByText(/In-memory key-value cache in front of a datastore/),
     ).toBeVisible();
 
-    await userEvent.hover(screen.getByRole("option", { name: "SQL Store" }));
+    await userEvent.hover(screen.getByRole("option", { name: "SQL store" }));
     await expect(
       await screen.findByText(/Does NOT serve more writes when you add replicas/),
     ).toBeVisible();

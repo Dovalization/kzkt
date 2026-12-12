@@ -46,7 +46,7 @@ test("D1.3: the palette finds a component by the name of a product", async ({ pa
   await page.getByPlaceholder(/^Search/).fill("Postgres");
 
   await expect(page.getByRole("option").first()).toBeVisible({ timeout: 3_000 });
-  await expect(page.getByRole("option", { name: "SQL Store" })).toContainText("PostgreSQL");
+  await expect(page.getByRole("option", { name: "SQL store" })).toContainText("PostgreSQL");
 });
 
 interface EdgeKind {

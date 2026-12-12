@@ -68,7 +68,7 @@ describe("describeChanges, on the source of a figure", () => {
 
   it("names both components when a node becomes a different one", () => {
     expect(linesAfter({ op: "setComponent", nodeId: "api", component: "cache" })).toEqual([
-      "Orders — App Server → Cache",
+      "Orders — App server → Cache",
     ]);
   });
 

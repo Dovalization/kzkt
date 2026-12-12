@@ -1,6 +1,6 @@
 schema: kzkt/component@1
 id: app-server
-title: App Server
+title: App server
 archetype: service
 category: compute
 summary: >-
