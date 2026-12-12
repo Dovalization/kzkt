@@ -32,7 +32,7 @@ import { components } from "./registry";
  * target moves to the right, and then runs backwards under its own card. Asking
  * the calls to decide the positions and not the routes is half an answer.
  */
-const LABEL = "Lay the design out by flow";
+const LABEL = "Arrange by flow";
 
 export function AutoLayoutControl() {
   const store = useDesignStore();

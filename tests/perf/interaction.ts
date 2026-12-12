@@ -389,9 +389,7 @@ export const arrangeTime = async (page: Page): Promise<number> => {
     () =>
       new Promise<number>((resolve, reject) => {
         const store = window.__perfStores?.design;
-        const button = document.querySelector<HTMLButtonElement>(
-          '[aria-label="Lay the design out by flow"]',
-        );
+        const button = document.querySelector<HTMLButtonElement>('[aria-label="Arrange by flow"]');
         if (!store || !button) {
           reject(new Error("No design store, or no arrange button"));
           return;
