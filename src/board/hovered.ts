@@ -63,6 +63,7 @@ export type Hovered =
     }
   /** A badge in a node's status badge row, and the box it occupies. */
   | { kind: "badgeGroup"; nodeId: string; index: number; screen: ScreenRect }
+  | { kind: "waitsOn"; nodeId: string; screen: ScreenRect }
   /**
    * One OUT port dot on a card. `nodeId` is the NODE's.
    *
@@ -137,6 +138,7 @@ export const getHoveredNodeId = (hovered: Hovered | undefined): string | undefin
     // which is what goes on drawing the other three dots to point at next.
     case "node":
     case "badgeGroup":
+    case "waitsOn":
     case "port":
       return hovered.nodeId;
     case "edge":

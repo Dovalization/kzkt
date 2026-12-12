@@ -120,7 +120,7 @@ const CALL_WAIT: Figure = {
 /** What fits beside "waits on" in a body row at the row's type size, measured on the board. */
 const MAX_WAITED_ON_CHARACTER_COUNT = 10;
 
-const formatWaitedOnLabel = (label: string): string =>
+export const formatWaitedOnLabel = (label: string): string =>
   label.length > MAX_WAITED_ON_CHARACTER_COUNT
     ? `${label.slice(0, MAX_WAITED_ON_CHARACTER_COUNT - 1).trimEnd()}…`
     : label;
@@ -367,4 +367,18 @@ export const buildBodyRows = (
   });
 
   return [replicas, ...figures].slice(0, ROWS);
+};
+
+/** Which body row names the node this one waits on, if it has one. */
+export const findWaitsOnRowIndex = (
+  state: NodeState | undefined,
+  archetype: Archetype | undefined,
+  shedAbove?: number,
+): number | undefined => {
+  if (state?.waitedOnEdgeId === undefined) return undefined;
+
+  const index = buildBodyRows(state, archetype, shedAbove, "").findIndex(
+    (row) => row.label === "waits on",
+  );
+  return index < 0 ? undefined : index;
 };

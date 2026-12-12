@@ -4,6 +4,7 @@ import { buildEdgeAttachments, type EdgeAttachment } from "@/board/edge-attachme
 import { getEdgeApexPoint, getEdgeBadgeBounds, getEdgePanelSide } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
 import { getStatusBadgeGroupBounds } from "@/board/node-frame";
+import { containsPoint, getBodyRowBounds } from "@/board/node-geometry";
 import { type BoardShowing, type Hit, toScreenRect } from "@/board/picking";
 import { type Point, type Projector, type WorldRect } from "@/board/projection";
 
@@ -204,6 +205,23 @@ const resolve = (
    * handler gives it. `grow-node.ts` has why a dot needs announcing at all.
    */
   if (hit.kind === "port") return { kind: "port", nodeId: hit.nodeId, side: hit.side };
+
+  const waitsOnRowIndex = showing.waitsOnRows?.get(hit.nodeId);
+  const at = resolvePositions(design).get(hit.nodeId);
+  const waitsOnRow =
+    waitsOnRowIndex === undefined || !at ? undefined : getBodyRowBounds(at, waitsOnRowIndex);
+  const world = projector.unproject(point);
+  const isOverWaitsOnRow =
+    hit.kind === "node" &&
+    waitsOnRow !== undefined &&
+    world !== null &&
+    containsPoint(waitsOnRow, world);
+  if (isOverWaitsOnRow)
+    return {
+      kind: "waitsOn",
+      nodeId: hit.nodeId,
+      screen: buildProjectedRect(projector, waitsOnRow, point),
+    };
 
   return { kind: "node", nodeId: hit.nodeId };
 };

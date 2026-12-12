@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildStatusBadgeGroups, buildStatusBadges } from "@/board/node-badges";
-import { buildBodyRows } from "@/board/node-figures";
+import { buildBodyRows, findWaitsOnRowIndex, formatWaitedOnLabel } from "@/board/node-figures";
 import { getIconScale, getRowIcon } from "@/render/type-icons";
 
 import type { Archetype } from "kzkt/registry/component";
@@ -559,5 +559,48 @@ describe("icon sizing", () => {
     expect(getIconScale(8, held)).toBeCloseTo(getIconScale(8, usage) * 1.15, 10);
     // Radius still does the work; the correction only multiplies it.
     expect(getIconScale(16, usage)).toBeCloseTo(getIconScale(8, usage) * 2, 10);
+  });
+});
+
+describe("the name a waits-on row shows", () => {
+  it("keeps a name that fits", () => {
+    expect(formatWaitedOnLabel("Ledger")).toBe("Ledger");
+    expect(formatWaitedOnLabel("Order book")).toBe("Order book");
+  });
+
+  it("cuts a two-word name at the row's budget", () => {
+    expect(formatWaitedOnLabel("Order records")).toBe("Order rec…");
+  });
+
+  it("drops the space a cut leaves before the ellipsis", () => {
+    expect(formatWaitedOnLabel("Customer accounts")).toBe("Customer…");
+  });
+
+  it("cuts one long word at the budget", () => {
+    expect(formatWaitedOnLabel("Authorization")).toBe("Authoriza…");
+  });
+
+  it("keeps names that share a first word apart", () => {
+    const cut = ["Order records", "Order ledger", "Order database"].map(formatWaitedOnLabel);
+
+    expect(cut).toEqual(["Order rec…", "Order led…", "Order dat…"]);
+    expect(new Set(cut).size).toBe(3);
+  });
+});
+
+describe("which row names what a node waits on", () => {
+  it("is the row the call wait gives up", () => {
+    const waiting = state({ waitedOnEdgeId: "api-ledger" });
+    const index = findWaitsOnRowIndex(waiting, "service");
+
+    expect(index).toBeDefined();
+    expect(buildBodyRows(waiting, "service", undefined, "Ledger")[index ?? -1]?.label).toBe(
+      "waits on",
+    );
+  });
+
+  it("is none for a node that waits on nothing", () => {
+    expect(findWaitsOnRowIndex(state(), "service")).toBeUndefined();
+    expect(findWaitsOnRowIndex(undefined, "service")).toBeUndefined();
   });
 });

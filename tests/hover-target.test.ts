@@ -7,6 +7,7 @@ import { buildCandidatePorts } from "@/board/edge-slots";
 import { buildHoverTarget } from "@/board/interaction/hover-target";
 import { resolvePositions } from "@/board/layout";
 import { getStatusBadgeGroupBounds } from "@/board/node-frame";
+import { getBodyRowBounds } from "@/board/node-geometry";
 import { pickAt } from "@/board/picking";
 import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
 
@@ -183,5 +184,49 @@ describe("where a tooltip anchors", () => {
       groupId: "box",
     });
     expect(hoverAt(design, insideTheBox)).toBeUndefined();
+  });
+});
+
+describe("a waits-on row", () => {
+  const overWaitsOnRow = (design: Design): Point => {
+    const position = resolvePositions(design).get("left");
+    if (!position) throw new Error("fixture: no position");
+    const row = getBodyRowBounds(position, 3);
+    if (!row) throw new Error("fixture: no row");
+    return PROJECTOR.project({ x: (row.minX + row.maxX) / 2, y: (row.minY + row.maxY) / 2 });
+  };
+
+  it("is its own hover, anchored on the row, so the panel can give the whole name", () => {
+    const design = board();
+    const hovered = hoverAt(design, overWaitsOnRow(design), {
+      waitsOnRows: new Map([["left", 3]]),
+    });
+
+    expect(hovered?.kind).toBe("waitsOn");
+    if (hovered?.kind !== "waitsOn") return;
+    expect(hovered.nodeId).toBe("left");
+    expect(hovered.screen.maxX - hovered.screen.minX).toBeGreaterThan(100);
+  });
+
+  it("is the node, on the rest of the card", () => {
+    const design = board();
+    const position = resolvePositions(design).get("left");
+    const otherRow = position && getBodyRowBounds(position, 1);
+    if (!otherRow) throw new Error("fixture: no row");
+    const point = PROJECTOR.project({
+      x: otherRow.minX + 4,
+      y: (otherRow.minY + otherRow.maxY) / 2,
+    });
+
+    expect(hoverAt(design, point, { waitsOnRows: new Map([["left", 3]]) })).toEqual({
+      kind: "node",
+      nodeId: "left",
+    });
+  });
+
+  it("is the node, where the node waits on nothing", () => {
+    const design = board();
+
+    expect(hoverAt(design, overWaitsOnRow(design))).toEqual({ kind: "node", nodeId: "left" });
   });
 });

@@ -113,6 +113,8 @@ export interface BoardShowing {
    * hittable — the rule this whole type exists for.
    */
   edgeIdsWithHandles?: ReadonlySet<string>;
+  /** The body row that names what each node waits on, by node id. */
+  waitsOnRows?: ReadonlyMap<string, number>;
 }
 
 /**
@@ -145,6 +147,7 @@ export const buildBoardShowing = (
   edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>,
   /** How much the board is drawing, which decides how much is there to hit. */
   tier: DetailTier,
+  waitsOnRows?: ReadonlyMap<string, number>,
 ): BoardShowing => {
   /*
    * The cards themselves at `shape`, plus the end handles, and nothing else.
@@ -185,6 +188,7 @@ export const buildBoardShowing = (
     ),
     addressed,
     edgeBadges,
+    ...(waitsOnRows === undefined ? {} : { waitsOnRows }),
     isHoldingSomething: selection.isHoldingSomething === true,
     ...(selection.canOfferPorts === undefined ? {} : { canOfferPorts: selection.canOfferPorts }),
     /*

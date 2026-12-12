@@ -8,6 +8,7 @@ import { findCandidateNodeAt } from "@/board/edge-slots";
 import { snapPoint } from "@/board/grid";
 import { getHoveredNodeId, isSameHovered } from "@/board/hovered";
 import { resolvePositions } from "@/board/layout";
+import { findWaitsOnRowIndex } from "@/board/node-figures";
 import {
   buildBoardShowing,
   findNodesInScreenRect,
@@ -192,7 +193,22 @@ export function attachViewportControls({
       nodeFindings(),
       edgeBadges(),
       toDetailTier(interaction.getState().camera.zoom),
+      buildWaitsOnRows(),
     );
+  };
+
+  const buildWaitsOnRows = (): ReadonlyMap<string, number> => {
+    const nodeStates = solution()?.nodes ?? {};
+    const rows = design.getState().design.nodes.flatMap((node) => {
+      const component = components.get(node.componentId);
+      const index = findWaitsOnRowIndex(
+        nodeStates[node.id],
+        component?.archetype,
+        component?.baseline.shedAbove,
+      );
+      return index === undefined ? [] : [[node.id, index] as const];
+    });
+    return new Map(rows);
   };
 
   const getLocalPoint = (event: MouseEvent): Point => {

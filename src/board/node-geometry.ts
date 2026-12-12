@@ -595,3 +595,17 @@ export const buildCardBodyLayout = (position: Point): CardBodyLayout => {
     },
   };
 };
+
+/** The band one body row occupies, across the card between its insets. */
+export const getBodyRowBounds = (position: Point, index: number): WorldRect | undefined => {
+  const row = buildCardBodyLayout(position).rows[index];
+  if (!row) return undefined;
+
+  const card = getCardBounds(position);
+  return {
+    minX: card.minX + BODY.inset,
+    maxX: card.maxX - BODY.inset,
+    minY: row.label.y - BODY.rowHeight / 2,
+    maxY: row.label.y + BODY.rowHeight / 2,
+  };
+};
