@@ -532,8 +532,6 @@ The column "Step" has the meaning that it has in the Registry section.
 | `DraftMessage`                                                                     | `DraftCommitMessage`                          | 4    |
 | the slug length `60`                                                               | `MAX_SLUG_LENGTH`                             | 4    |
 | the file `storage/session.ts`                                                      | `storage/credential-exchange.ts`              | 4    |
-| `isHosted`, an argument that is always true                                        | nothing: it goes                              | 4    |
-| the field `origin` of a connection                                                 | —                                             | 4    |
 | `RepositoryOrigin`, in the Workspace context                                       | `Repository`                                  | 4    |
 | `now`, for the current time                                                        | `nowMs`                                       | 4    |
 | `unpushed`                                                                         | `commitsAhead`                                | 4    |
