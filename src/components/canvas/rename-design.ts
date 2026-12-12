@@ -16,7 +16,7 @@ import { findDesignRepository } from "@/workspace/storage/workspace";
 
 import type { RepositoryHome } from "@/app/scenes";
 
-export type RenameOutcome =
+export type RenameResult =
   { kind: "renamed"; address: string } | { kind: "retitled" } | { kind: "refused"; reason: string };
 
 const LOCAL_DESIGN_ADDRESS = /^\/designs\/local\/[^/]+\/[^/]+$/;
@@ -61,7 +61,7 @@ const findLocalRename = (
  * has is refused. Any other design changes its title only: the rename of a design with a remote is
  * Phase 72b's.
  */
-export const useRenameDesign = (): ((title: string) => Promise<RenameOutcome>) => {
+export const useRenameDesign = (): ((title: string) => Promise<RenameResult>) => {
   const store = useDesignStore();
   const repository = useRepositoryBinding();
 

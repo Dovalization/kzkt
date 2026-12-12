@@ -69,13 +69,13 @@ export interface BoundRepository extends RepositoryActions {
    * `moveFiles` throws, the old home is bound again, the same way. The hold lasts until that bind
    * has bound, after the outcome is given.
    */
-  moveHome: (holder: string, moveFiles: HomeMove) => Promise<HomeMoveOutcome>;
+  moveHome: (holder: string, moveFiles: HomeMove) => Promise<StoreMoveResult>;
 }
 
 /** Moves the files of a drained design, and gives the home they are in now. */
 export type HomeMove = (from: RepositoryHome) => Promise<RepositoryHome>;
 
-export type HomeMoveOutcome =
+export type StoreMoveResult =
   | { kind: "moved"; home: RepositoryHome }
   | { kind: "held"; holder: string }
   | { kind: "failed"; reason: string };
@@ -491,7 +491,7 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
     };
   }, [store, shouldExposeStoreOnWindow]);
 
-  const moveHome = async (holder: string, moveFiles: HomeMove): Promise<HomeMoveOutcome> => {
+  const moveHome = async (holder: string, moveFiles: HomeMove): Promise<StoreMoveResult> => {
     const from = bindingHome.current;
     if (from === undefined) {
       return { kind: "failed", reason: "This design is not in a repository." };

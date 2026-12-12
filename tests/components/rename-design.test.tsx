@@ -32,7 +32,7 @@ import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { buildDesignFile } from "@/components/canvas/design-file";
-import { type RenameOutcome, useRenameDesign } from "@/components/canvas/rename-design";
+import { type RenameResult, useRenameDesign } from "@/components/canvas/rename-design";
 import { readRecentDesigns, writeRecentDesign } from "@/workspace/storage/recent";
 import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
 
@@ -41,7 +41,7 @@ import type * as WorkingTree from "@/workspace/storage/working-tree";
 
 const ADDRESS = "/designs/local/ada/checkout";
 
-const held: { rename: ((title: string) => Promise<RenameOutcome>) | null } = { rename: null };
+const held: { rename: ((title: string) => Promise<RenameResult>) | null } = { rename: null };
 
 function Probe() {
   const rename = useRenameDesign();
