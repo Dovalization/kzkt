@@ -165,6 +165,16 @@ export const formatErrorRate = (errorRate: number): string => {
 };
 
 /**
+ * The share answered, written so that it and `formatErrorRate` of the same rate add to 100%:
+ * `98.8%` beside `1.2%`, and `14%` beside `86%`.
+ */
+export const formatAnsweredRate = (errorRate: number): string => {
+  const answeredPercent = 100 - roundedErrorPercent(errorRate);
+  const hasDecimal = errorRate * 100 < 10;
+  return `${hasDecimal ? answeredPercent.toFixed(1) : answeredPercent.toString()}%`;
+};
+
+/**
  * Whether a signed delta actually moved the number a user sees.
  *
  * Not a threshold anybody chose. These deltas print through `toFixed(digits)`,

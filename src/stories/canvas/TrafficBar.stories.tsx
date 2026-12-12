@@ -1,4 +1,4 @@
-import { expect, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { TrafficBar } from "@/components/canvas/traffic-bar";
 
@@ -35,6 +35,37 @@ export const Default: Story = {
 /** Turned up until it gives way, so the reading carries errors and the badge grows. */
 export const UnderLoad: Story = {
   decorators: [canvasHarness({ scene: designScene(), trafficFactor: 12 })],
+};
+
+/**
+ * Past the point where the system refuses requests, the latency has a population: the p99
+ * beside it is of the traffic that the system is still answering. The share says how much
+ * that is, so a p99 that falls while the errors climb reads as what it is.
+ */
+export const SaysWhatShareIsAnswered: Story = {
+  decorators: [canvasHarness({ scene: designScene(), trafficFactor: 16 })],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    // The traffic factor is applied by an effect, so the share arrives a render after the bar.
+    await waitFor(() =>
+      expect(canvas.getByTitle(/The share of requests that are answered/)).toHaveTextContent(
+        /^of the \d+(\.\d)?% answered$/,
+      ),
+    );
+    // The share qualifies the p99, so the p50 steps aside while it shows.
+    await expect(canvas.getByText(/^p99 \S+ ?$/)).toBeVisible();
+    await expect(canvas.queryByText(/^p50/)).toBeNull();
+  },
+};
+
+/** And at rest the bar does not claim a share, and gives both latencies: nothing is refused. */
+export const SaysNothingAtRest: Story = {
+  decorators: [canvasHarness({ scene: designScene() })],
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByText(/answered/)).toBeNull();
+    await expect(within(canvasElement).getByText(/^p50/)).toBeVisible();
+  },
 };
 
 /**

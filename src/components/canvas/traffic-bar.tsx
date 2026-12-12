@@ -8,7 +8,12 @@ import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { ERROR_FLOOR, formatErrorRate, formatLatency } from "@/shared/lib/format";
+import {
+  ERROR_FLOOR,
+  formatAnsweredRate,
+  formatErrorRate,
+  formatLatency,
+} from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import { ArrangeControl } from "./arrange-control";
@@ -74,6 +79,8 @@ export function TrafficBar() {
   const p99Text = isMeasurable && slowest ? formatLatency(slowest.p99) : NOTHING_MEASURED;
   const noTrafficTitle = isMeasurable ? undefined : NO_TRAFFIC_TITLE;
   const errorsTitle = isMeasurable ? ERRORS_TITLE : NO_TRAFFIC_TITLE;
+  const hasVisibleErrors = isMeasurable && solution.system.errorRate >= ERROR_FLOOR;
+  const answeredText = formatAnsweredRate(solution.system.errorRate);
 
   const { setAnimating: setAnimating } = interaction.getState();
   const flowLabel = isAnimating ? "Freeze the flow animation" : "Animate the flow";
@@ -169,12 +176,24 @@ export function TrafficBar() {
               Slowest: <span className="text-foreground">{slowestName}</span>
             </span>
           )}
-          <span title={noTrafficTitle}>
-            p50 <LiveFigure width={7}>{p50Text}</LiveFigure>
-          </span>
-          <span title={noTrafficTitle}>
-            p99 <LiveFigure width={7}>{p99Text}</LiveFigure>
-          </span>
+          {hasVisibleErrors ? (
+            // One sentence in one slot, 33 characters: "p99 " 4, the latency 7, " of the " 8, the share 5, " answered" 9.
+            <LiveFigure width={33}>
+              p99 {p99Text}{" "}
+              <span title="The share of requests that are answered at this traffic">
+                of the {answeredText} answered
+              </span>
+            </LiveFigure>
+          ) : (
+            <>
+              <span title={noTrafficTitle}>
+                p50 <LiveFigure width={7}>{p50Text}</LiveFigure>
+              </span>
+              <span title={noTrafficTitle}>
+                p99 <LiveFigure width={7}>{p99Text}</LiveFigure>
+              </span>
+            </>
+          )}
         </span>
         {/* Entry failure, not shed fraction — the headline changed meaning
             when it moved to the walked failure rate, and it now includes the
@@ -183,10 +202,7 @@ export function TrafficBar() {
             not do, and 1 in 100 requests failing is where a user should look
             up. */}
         <span
-          className={cn(
-            "flex items-center gap-1.5",
-            isMeasurable && solution.system.errorRate >= ERROR_FLOOR && "text-destructive",
-          )}
+          className={cn("flex items-center gap-1.5", hasVisibleErrors && "text-destructive")}
           title={errorsTitle}
         >
           <X aria-hidden className="size-3.5" />

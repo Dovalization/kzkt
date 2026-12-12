@@ -99,3 +99,76 @@ describe("the errors figure, with traffic on a server", () => {
     expect(errors?.getAttribute("title")).toMatch(/base error rate of each component/);
   });
 });
+
+const ANSWERED_TITLE = "The share of requests that are answered at this traffic";
+
+/** The starter with 16 times its traffic, which is past what its first store can answer. */
+const buildOverloadedScene = (): CanvasScene => {
+  const scenario = buildScenarioRegistry().get(FIXTURE_SCENARIO_ID);
+  if (!scenario) throw new Error(`the corpus should carry \`${FIXTURE_SCENARIO_ID}\``);
+
+  return {
+    name: "design",
+    design: {
+      id: "design-id",
+      design: { ...buildScenarioStarterDesign(scenario), scenarioId: undefined },
+      workload: { ...scenario.workload, rps: scenario.workload.rps * 16 },
+    },
+  };
+};
+
+describe("the share answered, beside the latency", () => {
+  it("says what share of the requests is answered once the system refuses some", () => {
+    render(
+      <CanvasProviders scene={buildOverloadedScene()}>
+        <TrafficBar />
+      </CanvasProviders>,
+    );
+
+    expect(screen.getByTitle(ANSWERED_TITLE).textContent).toBe("of the 28% answered");
+    expect(screen.getByText(/72% errors/)).toBeTruthy();
+  });
+
+  it("gives only the p99, the figure the share qualifies, while some requests are refused", () => {
+    render(
+      <CanvasProviders scene={buildOverloadedScene()}>
+        <TrafficBar />
+      </CanvasProviders>,
+    );
+
+    expect(screen.getByText(/^p99 \S+ ?$/)).toBeTruthy();
+    expect(screen.queryByText(/^p50/)).toBeNull();
+  });
+
+  it("gives the p50 and the p99 both while the errors are below the floor", () => {
+    render(
+      <CanvasProviders scene={buildStarterScene()}>
+        <TrafficBar />
+      </CanvasProviders>,
+    );
+
+    expect(screen.getByText(/^p50/)).toBeTruthy();
+    expect(screen.getByText(/^p99/)).toBeTruthy();
+  });
+
+  it("says nothing about it while the errors are below the floor", () => {
+    const scenario = buildScenarioRegistry().get(FIXTURE_SCENARIO_ID);
+    if (!scenario) throw new Error(`the corpus should carry \`${FIXTURE_SCENARIO_ID}\``);
+    const calmScene: CanvasScene = {
+      name: "design",
+      design: {
+        id: "design-id",
+        design: { ...buildScenarioStarterDesign(scenario), scenarioId: undefined },
+        workload: scenario.workload,
+      },
+    };
+
+    render(
+      <CanvasProviders scene={calmScene}>
+        <TrafficBar />
+      </CanvasProviders>,
+    );
+
+    expect(screen.queryByTitle(ANSWERED_TITLE)).toBeNull();
+  });
+});

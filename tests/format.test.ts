@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   capitaliseLabel,
   ERROR_FLOOR,
+  formatAnsweredRate,
   formatCostUnits,
   formatErrorRate,
   formatLatency,
@@ -245,6 +246,26 @@ describe("formatErrorRate", () => {
     // not the no-decimal `10` a caller re-checking the ROUNDED value against
     // the same threshold would print instead.
     expect(formatErrorRate(0.0996)).toBe("10.0%");
+  });
+});
+
+describe("formatAnsweredRate", () => {
+  it("keeps the decimal that the errors keep, below ten percent", () => {
+    expect(formatAnsweredRate(0.012)).toBe("98.8%");
+    expect(formatAnsweredRate(0.001)).toBe("99.9%");
+  });
+
+  it("is whole where the errors are whole", () => {
+    expect(formatAnsweredRate(0.86)).toBe("14%");
+    expect(formatAnsweredRate(0.717)).toBe("28%");
+  });
+
+  it("adds to 100% with the errors printed for the same rate", () => {
+    for (const errorRate of [0.001, 0.012, 0.0996, 0.1, 0.26, 0.717, 0.86, 0.995, 1]) {
+      const answered = Number.parseFloat(formatAnsweredRate(errorRate));
+      const errors = Number.parseFloat(formatErrorRate(errorRate));
+      expect(answered + errors).toBeCloseTo(100, 9);
+    }
   });
 });
 
