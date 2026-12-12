@@ -78,5 +78,10 @@ export const getRetryAfterMs = (headers: HeaderLike, nowMs: number): number | un
  * should wait ninety seconds. The two are told apart by whether the response
  * says anything about waiting.
  */
-export const isRateLimited = (status: number, headers: HeaderLike, nowMs: number): boolean =>
-  (status === 403 || status === 429) && getRetryAfterMs(headers, nowMs) !== undefined;
+export const isRateLimited = (
+  httpStatusCode: number,
+  headers: HeaderLike,
+  nowMs: number,
+): boolean =>
+  (httpStatusCode === 403 || httpStatusCode === 429) &&
+  getRetryAfterMs(headers, nowMs) !== undefined;
