@@ -215,10 +215,10 @@ export const deleteBranch = async (
  *
  * Named rather than a boolean because the three failures want three different
  * answers: a branch that does not exist is a bad address and the caller sends
- * you back to the default, a dirty tree is a refusal to destroy work and the
+ * you back to the default, uncommitted work is a refusal to destroy it and the
  * caller says so, and being there already is not a failure at all.
  */
-export type BranchArrival = "moved" | "already" | "missing" | "dirty";
+export type BranchArrival = "moved" | "already" | "missing" | "uncommitted";
 
 /**
  * Put the working copy on the branch an address names, if it can.
@@ -229,7 +229,7 @@ export type BranchArrival = "moved" | "already" | "missing" | "dirty";
  * What it costs is that HEAD stops being the authority, which is why this
  * exists rather than the working copy simply staying where it was.
  *
- * **A dirty tree is refused rather than honoured.** Checking out rewrites the
+ * **Uncommitted work is refused rather than honoured.** Checking out rewrites the
  * files, so obeying the address there would discard uncommitted work to satisfy
  * a query string. The canvas stays where the work is, and the caller says which
  * branch that actually is.
@@ -257,7 +257,7 @@ export const ensureOnBranch = async (
 
   // `readChanges`, and not `statusMatrix`: the checkout below is forced, and `working-tree.ts` says
   // why `statusMatrix` can call an edit clean.
-  if ((await readChanges(workspaceId, id)).length > 0) return "dirty";
+  if ((await readChanges(workspaceId, id)).length > 0) return "uncommitted";
 
   await checkoutBranch(workspaceId, id, name);
   return "moved";

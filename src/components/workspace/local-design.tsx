@@ -144,7 +144,7 @@ export function LocalDesign({
         router.replace(window.location.pathname, { scroll: false });
       }
 
-      if (arrival === "dirty") {
+      if (arrival === "uncommitted") {
         toast.add({
           title: "Staying on this branch",
           description: `Uncommitted work here would be overwritten by ${branch}. Commit first.`,

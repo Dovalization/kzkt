@@ -111,7 +111,7 @@ export function RepositoryDesign({
         // Replacing an address with itself ran this effect again (A84).
         if (wanted !== null) router.replace(pathname, { scroll: false });
       }
-      if (arrival === "dirty") {
+      if (arrival === "uncommitted") {
         toast.add({
           title: "Staying on this branch",
           description: `Uncommitted work here would be overwritten by ${branch}. Commit first.`,

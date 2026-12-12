@@ -57,10 +57,10 @@ export const commit = async (
   const fs = workspaceFilesystem(workspaceId);
   const dir = repositoryRoot(id);
 
-  const pending = await readChanges(workspaceId, id);
-  if (pending.length === 0) return undefined;
+  const changes = await readChanges(workspaceId, id);
+  if (changes.length === 0) return undefined;
 
-  await pending.reduce(async (done, change) => {
+  await changes.reduce(async (done, change) => {
     await done;
     return change.kind === "deleted"
       ? await remove({ fs, dir, filepath: change.path })
@@ -91,12 +91,6 @@ const toAuthoredMessage = (stored: string): string => stored.replace(/\n$/, "");
  *
  * `commits` rather than `log`, which was the first name because `const log =
  * await log(...)` is what every call site wants to write.
- *
- * **That did not actually fix it, and the file below proves so.** `commit`
- * writes `const pending = await changes(...)` because `changes` was already
- * bound by the import — the same shadow, one word over. Renaming the query
- * moves the collision rather than removing it, and the general fix is a
- * convention for query names that this codebase has not settled yet.
  *
  * Returns `[]` for a repository with no commits rather than throwing, which is
  * what `isomorphic-git` does when `HEAD` resolves to nothing — a repository

@@ -171,7 +171,7 @@ describe("honouring the branch an address names", () => {
     await checkoutBranch(workspace, repo, "main");
     await writeFile(workspace, repo, DESIGN, "replicas: 99\n");
 
-    expect(await ensureOnBranch(workspace, repo, "scale-up")).toBe("dirty");
+    expect(await ensureOnBranch(workspace, repo, "scale-up")).toBe("uncommitted");
 
     expect(await readCurrentBranch(workspace, repo)).toBe("main");
     expect(await readFile(workspace, repo, DESIGN)).toBe("replicas: 99\n");
@@ -202,7 +202,7 @@ describe("honouring the branch an address names", () => {
 
     expect(await readFile(workspace, repo, DESIGN)).toBe("replicas: 3\n");
     expect(await readCurrentBranch(workspace, repo)).toBe("main");
-    expect(arrival).toBe("dirty");
+    expect(arrival).toBe("uncommitted");
   });
 });
 
