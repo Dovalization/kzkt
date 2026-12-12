@@ -106,7 +106,7 @@ describe("where a tooltip anchors", () => {
   it("puts a badge hover on the run's box rather than under the pointer", () => {
     const design = board();
     const showing: BoardShowing = {
-      badgeGroupSizes: new Map([["left", [2]]]),
+      badgeGroupCounts: new Map([["left", [2]]]),
       addressed: new Set(),
     };
     const position = resolvePositions(design).get("left");

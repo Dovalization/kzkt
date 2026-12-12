@@ -622,7 +622,7 @@ describe("picking up an edge's end", () => {
     );
 
     expect(showing.placingEdges).toEqual(new Set(["left-right"]));
-    expect(showing.badgeGroupSizes).toBeUndefined();
+    expect(showing.badgeGroupCounts).toBeUndefined();
   });
 });
 

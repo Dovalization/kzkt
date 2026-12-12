@@ -353,7 +353,6 @@
       "groupSizes": 3
     },
     "src/board/picking.ts": {
-      "badgeGroupSizes": 1,
       "candidateNode": 2,
       "groupSizes": 1,
       "heldEdge": 2,

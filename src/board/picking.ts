@@ -49,7 +49,7 @@ export interface BoardShowing {
    * has to know where each run starts and ends — the row is not evenly spaced —
    * so it takes the same sizes the renderer laid the discs out from.
    */
-  badgeGroupSizes?: ReadonlyMap<string, readonly number[]>;
+  badgeGroupCounts?: ReadonlyMap<string, readonly number[]>;
   addressed?: ReadonlySet<string>;
   /**
    * Whether an edge is in the air, so every card offers its four sides.
@@ -175,7 +175,7 @@ export const buildBoardShowing = (
 
   return {
     placingEdges: selection.edges,
-    badgeGroupSizes: new Map(
+    badgeGroupCounts: new Map(
       Object.entries(nodeStates).map(([id, state]) => [
         id,
         buildStatusBadgeGroups(state, nodeFindings.get(id)).map((group) => group.badges.length),
@@ -518,7 +518,7 @@ export function pickAt(
         position,
         components.get(node.component),
         world,
-        showing.badgeGroupSizes?.get(node.id) ?? [],
+        showing.badgeGroupCounts?.get(node.id) ?? [],
         (showing.addressed?.has(node.id) ?? false) && node.autoscale === undefined,
         /*
          * What `graph-layer` draws, on its own condition. While an edge is in
