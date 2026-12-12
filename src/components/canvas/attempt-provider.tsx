@@ -86,7 +86,7 @@ export function AttemptProvider({ children }: AttemptProviderProps) {
      * number and a computed one could drift.
      *
      * `Date.now()` is read HERE rather than anywhere below: `engine`-side code
-     * may not touch a clock (invariant 1), which is why `Submission.submittedAt`
+     * may not touch a clock (invariant 1), which is why `Submission.submittedAtMs`
      * arrives as data.
      */
     const attempt: Submission = {
@@ -94,7 +94,7 @@ export function AttemptProvider({ children }: AttemptProviderProps) {
       workload: input.workload,
       trafficFactor: input.trafficFactor ?? 1,
       registryVersion: input.registryVersion,
-      submittedAt: Date.now(),
+      submittedAtMs: Date.now(),
     };
 
     setIsRevealed(true);

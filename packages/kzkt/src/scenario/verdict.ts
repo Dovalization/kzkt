@@ -24,7 +24,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 export interface SubmissionVerdict {
   attempt: Submission;
   /** 1-based, and shown — "attempt 3" is what a user is counting. */
-  ordinal: number;
+  submissionNumber: number;
   readings: ObjectiveReading[];
   met: number;
   /** Objectives the solver can answer. `costMonthly` is not one of them. */
@@ -55,7 +55,7 @@ const gradeAttempt = (
 
   return {
     attempt,
-    ordinal,
+    submissionNumber: ordinal,
     readings,
     met: readings.filter((reading) => reading.status === "pass").length,
     gradable: readings.filter((reading) => reading.status !== "not-modelled").length,

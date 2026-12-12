@@ -355,7 +355,7 @@ function VerdictSnapshot({ verdict }: { verdict: Verdict }) {
     <div className="flex flex-col gap-1">
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-sm tracking-wide text-muted-foreground uppercase">
-          Attempt {latest.ordinal}
+          Attempt {latest.submissionNumber}
         </span>
         <span
           className={cn(
@@ -370,8 +370,8 @@ function VerdictSnapshot({ verdict }: { verdict: Verdict }) {
       {previous && (
         <span className="text-sm text-muted-foreground">
           {previous.met === latest.met
-            ? `Same as attempt ${previous.ordinal.toString()}.`
-            : `Attempt ${previous.ordinal.toString()} met ${previous.met.toString()}.`}
+            ? `Same as attempt ${previous.submissionNumber.toString()}.`
+            : `Attempt ${previous.submissionNumber.toString()} met ${previous.met.toString()}.`}
         </span>
       )}
     </div>

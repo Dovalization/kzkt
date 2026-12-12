@@ -29,7 +29,7 @@ const attemptAt = (trafficFactor: number, submittedAt: number): Submission => ({
   workload: SCENARIO.workload,
   trafficFactor,
   registryVersion: "test",
-  submittedAt,
+  submittedAtMs: submittedAt,
 });
 
 describe("grading a submission", () => {
@@ -42,7 +42,7 @@ describe("grading a submission", () => {
 
     expect(verdict?.latest.met).toBe(2);
     expect(verdict?.latest.gradable).toBe(2);
-    expect(verdict?.latest.ordinal).toBe(1);
+    expect(verdict?.latest.submissionNumber).toBe(1);
   });
 
   it("grades the same design as failing at eight times the load", () => {
@@ -66,9 +66,9 @@ describe("comparing two attempts", () => {
   it("reads the last two, newest as latest", () => {
     const verdict = toVerdict(attempts, SCENARIO, COMPONENTS);
 
-    expect(verdict?.latest.ordinal).toBe(2);
-    expect(verdict?.latest.attempt.submittedAt).toBe(2_000);
-    expect(verdict?.previous?.ordinal).toBe(1);
+    expect(verdict?.latest.submissionNumber).toBe(2);
+    expect(verdict?.latest.attempt.submittedAtMs).toBe(2_000);
+    expect(verdict?.previous?.submissionNumber).toBe(1);
   });
 
   it("shows the improvement, which is the sentence the phase exists for", () => {
@@ -82,8 +82,8 @@ describe("comparing two attempts", () => {
     const many = [attemptAt(8, 1_000), attemptAt(8, 2_000), attemptAt(1, 3_000)];
     const verdict = toVerdict(many, SCENARIO, COMPONENTS);
 
-    expect(verdict?.latest.ordinal).toBe(3);
-    expect(verdict?.previous?.ordinal).toBe(2);
+    expect(verdict?.latest.submissionNumber).toBe(3);
+    expect(verdict?.previous?.submissionNumber).toBe(2);
   });
 });
 

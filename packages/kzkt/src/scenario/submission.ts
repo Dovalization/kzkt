@@ -33,7 +33,7 @@ import type { SolveInput } from "kzkt/simulation/output";
  * nothing stored is wrong. Keeping the hash makes that detectable rather than
  * invisible; nothing reads it yet, and it costs a string.
  *
- * `submittedAt` is epoch milliseconds rather than an ISO string: it sorts as a
+ * `submittedAtMs` is epoch milliseconds rather than an ISO string: it sorts as a
  * number and carries no timezone to be misread. It arrives as data because
  * invariant 1 forbids reading a clock here — the caller stamps it, the
  * same way `idFactory` is a parameter rather than a `crypto.randomUUID()` call.
@@ -43,7 +43,7 @@ export const Submission = z.object({
   workload: WorkloadInput,
   trafficFactor: z.number().nonnegative(),
   registryVersion: z.string(),
-  submittedAt: z.number().int().nonnegative(),
+  submittedAtMs: z.number().int().nonnegative(),
 });
 export type Submission = z.infer<typeof Submission>;
 
