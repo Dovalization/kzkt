@@ -5,9 +5,9 @@ import {
   buildIndexById,
   checkStarters,
   checkSupersession,
-  validateComponent,
-  validateRule,
-  validateScenario,
+  parseComponent,
+  parseRule,
+  parseScenario,
 } from "./validate";
 
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -26,7 +26,7 @@ import type { Scenario } from "kzkt/scenario/scenario";
 export const loadComponentRegistry = (): Map<string, ComponentDefinition> =>
   buildIndexById(
     Object.entries(COMPONENT_DOCUMENTS).map(([name, document]) =>
-      validateComponent(document, `registry/components/${name}`),
+      parseComponent(document, `registry/components/${name}`),
     ),
     "registry/components",
   );
@@ -46,7 +46,7 @@ export const loadRuleRegistry = (): Rule[] => {
   const rules = [
     ...buildIndexById(
       Object.entries(RULE_DOCUMENTS).map(([name, document]) =>
-        validateRule(document, `registry/rules/${name}`),
+        parseRule(document, `registry/rules/${name}`),
       ),
       "registry/rules",
     ).values(),
@@ -72,7 +72,7 @@ export const loadRuleRegistry = (): Rule[] => {
 export const loadScenarioRegistry = (): Map<string, Scenario> =>
   buildIndexById(
     Object.entries(SCENARIO_DOCUMENTS).map(([name, document]) =>
-      validateScenario(document, `registry/scenarios/${name}`),
+      parseScenario(document, `registry/scenarios/${name}`),
     ),
     "registry/scenarios",
   );

@@ -29,10 +29,10 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
+  parseComponent,
+  parseRule,
+  parseScenario,
   RegistryError,
-  validateComponent,
-  validateRule,
-  validateScenario,
 } from "../packages/kzkt/src/registry/validate";
 import { parseYamlDocument } from "../packages/kzkt/src/registry/yaml";
 
@@ -40,9 +40,9 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUTPUT_FILE = join(ROOT, "packages", "kzkt", "src", "registry", "generated.ts");
 
 const SOURCES = [
-  { dir: "components", constant: "COMPONENT_DOCUMENTS", validate: validateComponent },
-  { dir: "rules", constant: "RULE_DOCUMENTS", validate: validateRule },
-  { dir: "scenarios", constant: "SCENARIO_DOCUMENTS", validate: validateScenario },
+  { dir: "components", constant: "COMPONENT_DOCUMENTS", validate: parseComponent },
+  { dir: "rules", constant: "RULE_DOCUMENTS", validate: parseRule },
+  { dir: "scenarios", constant: "SCENARIO_DOCUMENTS", validate: parseScenario },
 ] as const;
 
 /**

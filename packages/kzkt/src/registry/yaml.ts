@@ -1,6 +1,6 @@
 import { parse as parseYaml } from "yaml";
 
-import { RegistryError, validateComponent, validateRule, validateScenario } from "./validate";
+import { parseComponent, parseRule, parseScenario, RegistryError } from "./validate";
 
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Rule } from "kzkt/registry/rule";
@@ -36,10 +36,10 @@ export const parseYamlDocument = (text: string, filename: string): unknown => {
  * `registry/`, which is also the corpus and has to stay valid.
  */
 export const parseComponentFile = (text: string, filename: string): ComponentDefinition =>
-  validateComponent(parseYamlDocument(text, filename), filename);
+  parseComponent(parseYamlDocument(text, filename), filename);
 
 export const parseRuleFile = (text: string, filename: string): Rule =>
-  validateRule(parseYamlDocument(text, filename), filename);
+  parseRule(parseYamlDocument(text, filename), filename);
 
 export const parseScenarioFile = (text: string, filename: string): Scenario =>
-  validateScenario(parseYamlDocument(text, filename), filename);
+  parseScenario(parseYamlDocument(text, filename), filename);

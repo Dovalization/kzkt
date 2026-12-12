@@ -39,7 +39,7 @@ export class RegistryError extends Error {
   }
 }
 
-const validateAgainst = <T>(schema: z.ZodType<T>, input: unknown, filename: string): T => {
+const parseWithSchema = <T>(schema: z.ZodType<T>, input: unknown, filename: string): T => {
   const result = schema.safeParse(input);
 
   if (!result.success) {
@@ -49,8 +49,8 @@ const validateAgainst = <T>(schema: z.ZodType<T>, input: unknown, filename: stri
   return result.data;
 };
 
-export const validateComponent = (input: unknown, filename: string): ComponentDefinition =>
-  validateAgainst(ComponentDefinition, input, filename);
+export const parseComponent = (input: unknown, filename: string): ComponentDefinition =>
+  parseWithSchema(ComponentDefinition, input, filename);
 
 /**
  * Same gate, same failure shape. A rule is data too, and the reason it matters
@@ -58,8 +58,8 @@ export const validateComponent = (input: unknown, filename: string): ComponentDe
  * match — an empty comparison, a matcher arm that no longer exists — produces a
  * rule that validates and then quietly never fires, which reads as coverage.
  */
-export const validateRule = (input: unknown, filename: string): Rule =>
-  validateAgainst(Rule, input, filename);
+export const parseRule = (input: unknown, filename: string): Rule =>
+  parseWithSchema(Rule, input, filename);
 
 /**
  * Same gate again. A scenario is data too — a `Slo.metric` outside the closed
@@ -67,8 +67,8 @@ export const validateRule = (input: unknown, filename: string): Rule =>
  * silently wherever it is first read rather than at the boundary everything
  * else already fails at.
  */
-export const validateScenario = (input: unknown, filename: string): Scenario =>
-  validateAgainst(Scenario, input, filename);
+export const parseScenario = (input: unknown, filename: string): Scenario =>
+  parseWithSchema(Scenario, input, filename);
 
 /**
  * Ids are how documents get named from elsewhere, so a collision is not a merge
