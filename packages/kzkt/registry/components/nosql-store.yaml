@@ -17,10 +17,10 @@ products:
   - Cosmos DB
 
 caveats:
-  - Does NOT get faster by adding replicas when one partition is hot
+  - Does NOT get faster by adding replicas when one shard is hot
   - Does NOT give you cross-shard transactions
   - Does NOT absorb read load the way a cache does; every read costs capacity
-  - Does NOT model the partitioning strategy yet; that setting changes no figure
+  - Does NOT model the sharding strategy yet; that setting changes no figure
 
 icon: database
 
@@ -41,10 +41,10 @@ params:
     default: 4
     affects: [shards]
     help: >-
-      How many partitions the keyspace is cut into. This is the WRITE ceiling:
-      each partition has one leader, so the fleet sustains this many machines'
+      How many shards the keyspace is cut into. This is the WRITE ceiling:
+      each shard has one leader, so the fleet sustains this many machines'
       worth of writes however large it grows. Reads are not bounded by it —
-      every machine holding a copy of a partition can answer for it.
+      every machine holding a copy of a shard can answer for it.
 
   - key: keySkew
     label: Key skew
@@ -57,11 +57,11 @@ params:
     help: >-
       Fraction of traffic landing on the hottest shard beyond an even split.
       Turn this up and watch adding replicas stop helping — until the fleet
-      passes the shard count, where each partition gets a second copy and they
+      passes the shard count, where each shard gets a second copy and they
       start counting again.
 
   - key: strategy
-    label: Partitioning strategy
+    label: Sharding strategy
     kind: enum
     default: hash
     help: Not modelled yet. This setting changes no figure.

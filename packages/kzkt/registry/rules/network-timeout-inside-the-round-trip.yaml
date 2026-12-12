@@ -17,7 +17,7 @@ explain: >-
   timeout set in one region and then deployed across an ocean.
 
   Raise Timeout (ms) above Network (ms). Or make the call asynchronous, so the
-  hop is off the caller's latency budget.
+  caller does not wait on the hop.
 
 # Deliberately `lte: 0` and not a margin. A budget one millisecond clear of the
 # wire is a terrible configuration and a DIFFERENT finding: it can still

@@ -35,7 +35,7 @@ type Story = StoryObj<typeof meta>;
 
 const MODE = [
   { value: "sync", label: "Synchronous — the caller waits" },
-  { value: "async", label: "Asynchronous — outside the caller's budget" },
+  { value: "async", label: "Asynchronous — the caller does not wait" },
 ];
 
 export const Default: Story = {

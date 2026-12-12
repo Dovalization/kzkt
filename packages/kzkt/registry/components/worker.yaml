@@ -18,7 +18,7 @@ products:
 caveats:
   - Does NOT accept client-facing requests — it has no route in from
     outside; everything it does starts from a queue or a stream
-  - Does NOT get freed from a latency budget just by sitting behind async
+  - Does NOT get freed from the caller's call wait just by sitting behind async
     work — an edge into it marked `awaited` still counts against the caller
   - Does NOT scale by adding replicas if what feeds it is the actual
     bottleneck — check the queue or stream in front of it first

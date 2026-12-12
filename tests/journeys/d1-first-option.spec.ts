@@ -73,7 +73,7 @@ test("D1.4: an edge says which of three kinds it is, and the kind changes in one
   await kindControl.click();
   await expect(page.getByRole("option")).toHaveText([
     "Synchronous — the caller waits",
-    "Asynchronous — outside the caller’s budget",
+    "Asynchronous — the caller does not wait",
     "Asynchronous — the caller waits for a reply",
   ]);
 

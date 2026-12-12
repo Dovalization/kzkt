@@ -18,7 +18,7 @@ products:
 
 caveats:
   - Does NOT state a request rate; the rate it sustains is the ceiling divided by how long a connection stays
-  - Does NOT belong on a sync edge — a caller HOLDS one of these, it does not wait for it, and a sync edge puts the whole session on the caller's latency budget
+  - Does NOT belong on a sync edge — a caller HOLDS one of these, it does not wait for it, and a sync edge makes the caller wait on the whole session
   - Does NOT model what travels over the connection; a busy room and an idle one cost the same here
 
 icon: server

@@ -100,7 +100,9 @@ describe("the source of an edge's mode and direction, in the inspector (A52, ADR
     open("call");
 
     await user.click(screen.getByRole("combobox", { name: "Mode" }));
-    await user.click(await screen.findByRole("option", { name: /^Asynchronous — outside/ }));
+    await user.click(
+      await screen.findByRole("option", { name: /^Asynchronous — the caller does not/ }),
+    );
 
     expect(written().mode).toBe("async");
     expect(written()).not.toHaveProperty("provenance");

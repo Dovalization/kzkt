@@ -212,8 +212,8 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
           title={modeMark === "awaited" ? "Asynchronous, awaited" : "Asynchronous"}
           body={
             modeMark === "awaited"
-              ? "The caller hands this off over a queue and then waits for the reply — so it sits on the latency budget exactly as a synchronous call does, and can be the thing the system's p99 is waiting on."
-              : "The caller hands this off and does not wait, so it sits outside the latency budget entirely — and never on the critical path."
+              ? "The caller hands this off over a queue and then waits for the reply — so the caller waits on it exactly as it does on a synchronous call, and can be the thing the system's p99 is waiting on."
+              : "The caller hands this off and does not wait, so the caller does not wait on it at all — and never on the critical path."
           }
         />
       )}

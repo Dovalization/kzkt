@@ -1,7 +1,7 @@
 schema: kzkt/rule@1
 id: realtime.held-connection-sync
 severity: warn
-title: Held connection on the latency budget
+title: Held connection that the caller waits on
 
 message: >-
   The caller waits on a connection that stays open, so its whole lifetime

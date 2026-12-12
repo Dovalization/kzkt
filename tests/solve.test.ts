@@ -601,8 +601,8 @@ describe("async, awaited", () => {
       (limit) => limit.id === "async-latency",
     )?.caption;
 
-    expect(unawaitedCaption).toContain("outside the caller's latency budget");
-    expect(awaitedCaption).toContain("ARE on the caller's budget");
+    expect(unawaitedCaption).toContain("the caller does not wait on this");
+    expect(awaitedCaption).toContain("ARE in the caller's call wait");
   });
 });
 

@@ -38,7 +38,7 @@ type Story = StoryObj<typeof meta>;
 
 const MODES = {
   sync: "Synchronous — the caller waits",
-  async: "Asynchronous — outside the caller's budget",
+  async: "Asynchronous — the caller does not wait",
 };
 
 function ModeSelect({ size }: { size?: "sm" | "default" }) {

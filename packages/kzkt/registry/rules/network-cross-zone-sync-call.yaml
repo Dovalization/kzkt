@@ -16,7 +16,7 @@ explain: >-
   the crossing at zero, so this path reads as if it ran in one rack.
 
   Set Network (ms) on this edge to what the hop costs, and the finding goes. Or
-  make the call asynchronous, so the hop is off the caller's latency budget.
+  make the call asynchronous, so the caller does not wait on the hop.
 
   The rule reads the trust-zone tags on the groups, not the real network. The
   finding is as true as the tags are.

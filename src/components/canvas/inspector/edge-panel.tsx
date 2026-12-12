@@ -66,7 +66,7 @@ interface SegmentFieldProps {
 
 const MODE_OPTIONS = [
   { value: "sync", label: "Synchronous — the caller waits" },
-  { value: "async", label: "Asynchronous — outside the caller’s budget" },
+  { value: "async", label: "Asynchronous — the caller does not wait" },
   { value: "awaited", label: "Asynchronous — the caller waits for a reply" },
 ] as const;
 

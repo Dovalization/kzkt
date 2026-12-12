@@ -91,7 +91,7 @@ describe("an asynchronous call that the caller waits on (A13)", () => {
   it("removes awaited when the edge becomes plain asynchronous", async () => {
     open({ mode: "async", awaited: true });
 
-    await choose("Mode", /outside the caller/);
+    await choose("Mode", /the caller does not wait/);
 
     expect(written().mode).toBe("async");
     expect(written()).not.toHaveProperty("awaited");

@@ -18,7 +18,7 @@ products:
 
 caveats:
   - Does NOT come for free at scale — one is nothing, and one per hop of a deep
-    chain is a latency budget you did not plan for
+    chain is path latency you did not plan for
   - Does NOT make a dependency more reliable by itself; it makes retries and
     timeouts CONFIGURABLE, which is only an improvement if you configure them
   - Does NOT reduce the calls being made — it is on the path of every one of

@@ -32,7 +32,7 @@ ports:
 
 params:
   - key: shards
-    label: Partitions
+    label: Shards
     kind: number
     min: 1
     max: 4096
@@ -40,10 +40,10 @@ params:
     default: 1
     affects: [shards]
     help: >-
-      How many partitions the keyspace is split across. One is a single
+      How many shards the keyspace is split across. One is a single
       instance holding everything — and leaving it at one asserts a single
       writer, so writes will not get faster however many replicas you add.
-      Running a clustered deployment? Set this to the number of partitions,
+      Running a clustered deployment? Set this to the number of shards,
       and writes scale with it.
 
   - key: keySkew
@@ -55,9 +55,9 @@ params:
     default: 0
     affects: [keySkew]
     help: >-
-      Fraction of traffic landing on the hottest partition beyond an even
-      split. At 0 every partition takes the same share; at 1 one partition takes
-      all of it, and only the machines holding THAT partition can serve it.
+      Fraction of traffic landing on the hottest shard beyond an even
+      split. At 0 every shard takes the same share; at 1 one shard takes
+      all of it, and only the machines holding THAT shard can serve it.
 
   - key: replicaCapacityRps
     label: Capacity per replica
