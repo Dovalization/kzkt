@@ -95,7 +95,7 @@ const chain = (
  * how many replicas it has, so a repair spelled `replicas: 8` alone would be
  * exactly the non-fix the bound exists to expose.
  */
-const ROOMY_STORE = { replicas: 8, params: { shardCount: 8 } };
+const ROOMY_STORE = { replicas: 8, params: { shards: 8 } };
 
 /**
  * A store that answers each call in 40ms and refuses none. A store at its rate

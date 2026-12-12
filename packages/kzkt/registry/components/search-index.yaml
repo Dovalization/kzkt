@@ -33,14 +33,14 @@ ports:
       accepts: [service, cache]
 
 params:
-  - key: shardCount
+  - key: shards
     label: Shards
     kind: number
     min: 1
     max: 1024
     step: 1
     default: 4
-    affects: [shardCount]
+    affects: [shards]
     help: >-
       How many shards the index is cut into. Queries are not bounded by it —
       every replica holding a shard can answer from it — but indexing is: each
@@ -128,7 +128,7 @@ baseline:
   shedAbove: 0.9
   baseErrorRate: 0.0002
   sharding:
-    shardCount: 4
+    shards: 4
     keySkew: 0
   costUnits: 3.5
   confidence:

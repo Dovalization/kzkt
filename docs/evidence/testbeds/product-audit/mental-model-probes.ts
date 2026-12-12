@@ -172,7 +172,7 @@ components.forEach((component) => {
   console.log(`  ${component.id.padEnd(20)} ${settable.join("; ") || "(no numeric setting)"}`);
 });
 console.log(
-  `  solver fields no component exposes: ${["replicaCapacityRps", "serviceTimeP50Ms", "serviceTimeP99Ms", "concurrency", "queueCapacity", "errorRate", "hitRate", "shardCount", "keySkew"].filter((field) => !everyField.has(field)).join(", ")}`,
+  `  solver fields no component exposes: ${["replicaCapacityRps", "serviceTimeP50Ms", "serviceTimeP99Ms", "concurrency", "queueCapacity", "errorRate", "hitRate", "shards", "keySkew"].filter((field) => !everyField.has(field)).join(", ")}`,
 );
 
 // ── Compute ────────────────────────────────────────────────────────────────────
@@ -456,7 +456,7 @@ probe("M12", "NoSQL store (4 shards by default)", [
   ["30,000 reads, 4 replicas", reading(nosql(reads(30_000), 4), "store")],
   [
     "30,000 reads, 4 replicas, 16 shards",
-    reading(nosql(reads(30_000), 4, { shardCount: 16 }), "store"),
+    reading(nosql(reads(30_000), 4, { shards: 16 }), "store"),
   ],
   [
     "30,000 reads, 4 replicas, skew 0.3",
@@ -477,7 +477,7 @@ probe("M12", "NoSQL store (4 shards by default)", [
   ],
   [
     "30,000 at 50% writes, 12 replicas, 12 shards",
-    reading(nosql(readsAndWrites(30_000, 0.5), 12, { shardCount: 12 }), "store"),
+    reading(nosql(readsAndWrites(30_000, 0.5), 12, { shards: 12 }), "store"),
   ],
 ]);
 
@@ -492,7 +492,7 @@ probe("M13", "Key-value store (40,000 ops/s at 50% writes)", [
   ["2 replicas, 1 partition", reading(keyvalue(readsAndWrites(40_000, 0.5), 2), "store")],
   [
     "2 replicas, 2 partitions",
-    reading(keyvalue(readsAndWrites(40_000, 0.5), 2, { shardCount: 2 }), "store"),
+    reading(keyvalue(readsAndWrites(40_000, 0.5), 2, { shards: 2 }), "store"),
   ],
 ]);
 
@@ -509,7 +509,7 @@ probe("M14", "Search index and vector store (reads, then 20% index writes)", [
     "search, same, 1 shard",
     reading(
       withParams(storeBehindApp("search-index", readsAndWrites(3000, 0.2), 4), "store", {
-        params: { shardCount: 1 },
+        params: { shards: 1 },
       }),
       "store",
     ),

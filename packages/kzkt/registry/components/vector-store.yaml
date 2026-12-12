@@ -34,14 +34,14 @@ ports:
       accepts: [service, cache]
 
 params:
-  - key: shardCount
+  - key: shards
     label: Shards
     kind: number
     min: 1
     max: 1024
     step: 1
     default: 4
-    affects: [shardCount]
+    affects: [shards]
     help: >-
       Vector indexes are commonly sharded across nodes for scale the same way a
       document store is — this is that dial, not a recall setting. It bounds
@@ -131,7 +131,7 @@ baseline:
   shedAbove: 0.9
   baseErrorRate: 0.0002
   sharding:
-    shardCount: 4
+    shards: 4
     keySkew: 0
   costUnits: 4
   confidence:

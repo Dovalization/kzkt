@@ -176,8 +176,7 @@
     },
     "packages/kzkt/src/simulation/solver/node.ts": {
       "holdMs": 1,
-      "oneShardCeiling": 1,
-      "shardCount": 2
+      "oneShardCeiling": 1
     },
     "packages/kzkt/src/simulation/solver/round-facts.ts": {
       "downstream": 1,

@@ -40,7 +40,7 @@ function deriveUtilisation(
   contributors: NonNullable<Derivation["contributors"]>,
 ): Derivation {
   const { offeredRps, writeRps, capacity, replicas, resolved } = settled;
-  const isSkewed = capacity.shardCount > 1 && capacity.hottestShardShare > 1 / capacity.shardCount;
+  const isSkewed = capacity.shards > 1 && capacity.hottestShardShare > 1 / capacity.shards;
 
   const writeCost = writeChargeMultiplier(settled.archetype, replicas, capacity, resolved);
   const isReplicationBound = writeCost > 1 && writeRps > 0;
@@ -79,9 +79,7 @@ function deriveUtilisation(
       // does not reach the answer above it.
       { label: "replicas", value: replicas, unit: "count" },
       { label: "rpsPerReplica", value: resolved.replicaCapacityRps, unit: "rps" },
-      ...(isSkewed
-        ? [{ label: "shards", value: capacity.shardCount, unit: "count" as const }]
-        : []),
+      ...(isSkewed ? [{ label: "shards", value: capacity.shards, unit: "count" as const }] : []),
       ...(isSkewed
         ? [
             {
@@ -546,7 +544,7 @@ export const toNodeState = (
     ...(settled.archetype === "cache" ? { hitRate: settled.resolved.hitRate } : {}),
     replicas: settled.replicas,
     costUnits: settled.capacity.costUnits,
-    ...(settled.capacity.shardCount > 1
+    ...(settled.capacity.shards > 1
       ? {
           evenlyDistributedUtilisation: toEvenlyDistributedUtilisation(
             settled.capacity,

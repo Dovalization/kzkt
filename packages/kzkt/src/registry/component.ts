@@ -61,7 +61,7 @@ export const SolverField = z.enum([
   "queueCapacity",
   "errorRate",
   "hitRate",
-  "shardCount",
+  "shards",
   "keySkew",
 ]);
 export type SolverField = z.infer<typeof SolverField>;
@@ -101,7 +101,7 @@ export const SOLVER_FIELD_DOMAIN: Record<SolverField, { min: number; max: number
   errorRate: { min: 0, max: 1 },
   hitRate: { min: 0, max: 1 },
   /** One shard is unsharded; zero shards is not a thing. */
-  shardCount: { min: 1, max: Infinity },
+  shards: { min: 1, max: Infinity },
   /** Share of traffic on the hottest shard BEYOND an even split. Not a ratio. */
   keySkew: { min: 0, max: 1 },
 };
@@ -314,7 +314,7 @@ export const Baseline = z.object({
   /** datastore archetype only */
   sharding: z
     .object({
-      shardCount: NumericValue,
+      shards: NumericValue,
       /**
        * Fraction of traffic landing on the hottest shard beyond an even
        * split (0–1). This is the parameter that makes "just add replicas"
@@ -397,9 +397,7 @@ const baselineReadersByField: Record<
   queueCapacity: (baseline) => [{ path: ["queueCapacity"], value: baseline.queueCapacity }],
   errorRate: (baseline) => [{ path: ["baseErrorRate"], value: baseline.baseErrorRate }],
   hitRate: (baseline) => [{ path: ["hitRate"], value: baseline.hitRate }],
-  shardCount: (baseline) => [
-    { path: ["sharding", "shardCount"], value: baseline.sharding?.shardCount },
-  ],
+  shards: (baseline) => [{ path: ["sharding", "shards"], value: baseline.sharding?.shards }],
   keySkew: (baseline) => [{ path: ["sharding", "keySkew"], value: baseline.sharding?.keySkew }],
 };
 
@@ -428,7 +426,7 @@ export const CONFIDENCE_KEY: Record<SolverField, string | undefined> = {
   queueCapacity: "queueCapacity",
   errorRate: "baseErrorRate",
   hitRate: "hitRate",
-  shardCount: undefined,
+  shards: undefined,
   keySkew: undefined,
 };
 

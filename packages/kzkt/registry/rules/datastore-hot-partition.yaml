@@ -52,10 +52,10 @@ supersededBy:
 
 # Capacity clears `utilisation`, and only past the partition count. A hot
 # partition is readable from every machine holding a COPY of it, and copies are
-# `replicas / shardCount` — so on a four-partition store the second, third and
+# `replicas / shards` — so on a four-partition store the second, third and
 # fourth machine do nothing for the hot one, and the eighth is the first that
 # gives it a second copy. `skewPenalty` moves with the fleet too now, where it
-# used to reduce to `1 + keySkew × (shardCount − 1)` and ignore `replicas`
+# used to reduce to `1 + keySkew × (shards − 1)` and ignore `replicas`
 # entirely.
 #
 # Which makes SCHEMA's claim for `keySkew` — "the parameter that makes

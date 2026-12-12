@@ -94,7 +94,7 @@ export interface ResolvedCapacity {
    */
   costUnits: number;
   /** One shard, evenly keyed — the shape every unsharded component has. */
-  sharding: { shardCount: number; keySkew: number };
+  sharding: { shards: number; keySkew: number };
   /**
    * Whether `replicaCapacityRps` above was DERIVED from `concurrency` rather than
    * stated — see `rateFromConcurrency`.
@@ -217,7 +217,7 @@ const getServers = (capacity: Baseline, derivedRps: number | undefined): number 
  * `buildBaseline` — so one clamp here defends against both.
  *
  * The bounds come from `SOLVER_FIELD_DOMAIN` rather than being spelled here.
- * They used to be spelled here, for `shardCount` and `keySkew` only, and that
+ * They used to be spelled here, for `shards` and `keySkew` only, and that
  * was exactly the problem: the clamp knew `keySkew` was a fraction and the
  * registry did not, so `event-stream.yaml` authored a 1–20 ratio that silently
  * pinned to 1 and cost the component 92% of its throughput. Now the clamp and
@@ -254,7 +254,7 @@ const withSolverDefaults = (capacity: Baseline): ResolvedCapacity => {
     hitRate: clampToSolverFieldDomain("hitRate", capacity.hitRate ?? 0),
     costUnits: capacity.costUnits ?? 0,
     sharding: {
-      shardCount: clampToSolverFieldDomain("shardCount", capacity.sharding?.shardCount ?? 1),
+      shards: clampToSolverFieldDomain("shards", capacity.sharding?.shards ?? 1),
       keySkew: clampToSolverFieldDomain("keySkew", capacity.sharding?.keySkew ?? 0),
     },
   };
@@ -278,7 +278,7 @@ const withSolverDefaults = (capacity: Baseline): ResolvedCapacity => {
  * scaling overwrite a stated tail. Both labels compute the complete pair from
  * the same two inputs, so whichever runs last produces the same answer.
  *
- * `shardCount`/`keySkew` only apply when the component already declares a
+ * `shards`/`keySkew` only apply when the component already declares a
  * `sharding` block. A component with the param but no `sharding` in its
  * capacity is a registry bug; fabricating a `sharding` block to hold the
  * override would hide it instead of leaving it visibly inert.
@@ -308,9 +308,9 @@ function applyField(
     case "serviceTimeP50Ms":
     case "serviceTimeP99Ms":
       return { ...capacity, serviceTimeMs: resolveServiceTime(overrides, registryDefault) };
-    case "shardCount":
+    case "shards":
       return capacity.sharding
-        ? { ...capacity, sharding: { ...capacity.sharding, shardCount: value } }
+        ? { ...capacity, sharding: { ...capacity.sharding, shards: value } }
         : capacity;
     case "keySkew":
       return capacity.sharding
@@ -394,7 +394,7 @@ export interface Capacity {
   nominalRps: number;
   /** Share of traffic landing on the busiest shard. `1` when unsharded. */
   hottestShardShare: number;
-  shardCount: number;
+  shards: number;
   /**
    * The registry's per-replica weight, multiplied out across the fleet — the
    * same shape as `nominalRps`. Unaffected by skew: cost is what is
@@ -408,13 +408,13 @@ export interface Capacity {
  * A skewed key does not reduce total capacity — it reduces the capacity you can
  * actually reach, because the hottest shard saturates while the others idle.
  *
- * At `keySkew` 0 the hottest shard takes `1/shardCount`. At 1 it takes
+ * At `keySkew` 0 the hottest shard takes `1/shards`. At 1 it takes
  * everything, and the effective capacity is a single shard's.
  *
  * **What a single shard's is, is the machine it lives on.** This divided
- * `evenKeyRps` by `shardCount` instead — the fleet's throughput split evenly
+ * `evenKeyRps` by `shards` instead — the fleet's throughput split evenly
  * among partitions — which is the same number exactly where the leader bound
- * binds, because there `evenKeyRps / shardCount` IS `replicaCapacityRps`. Where it
+ * binds, because there `evenKeyRps / shards` IS `replicaCapacityRps`. Where it
  * does not bind, which is every deployment with more partitions than machines,
  * it handed the hot partition a slice of the fleet: a four-shard store on two
  * replicas gave its hot shard 6,000 rps when the box it sits on can serve
@@ -430,13 +430,13 @@ export interface Capacity {
  * everywhere would be a no-op. scope-sharding §3.
  *
  * One consequence to know before reading `skewPenalty`: it used to reduce to
- * `1 + keySkew × (shardCount − 1)`, independent of `replicas` entirely, and it
+ * `1 + keySkew × (shards − 1)`, independent of `replicas` entirely, and it
  * no longer does. It grows with replicas now — add machines a hot partition
  * cannot reach and the unreachable share genuinely grows.
  *
  * **A shard is a unit of serialisation for WRITES, and only for writes.** That
  * used to be a bound on the fleet's whole throughput — an even key capped at
- * `shardCount × replicaCapacityRps`, replicas helping only up to one machine per
+ * `shards × replicaCapacityRps`, replicas helping only up to one machine per
  * shard — and it was applied to reads as well, while the unsharded case was
  * exempted from it entirely. Two readings of who serves a read, in one
  * function: splitting a store into two partitions quartered its read capacity
@@ -447,7 +447,7 @@ export interface Capacity {
  * leader serialises is the write, and `writeCostMultiplier` charges that — as
  * `replicationFactor`, because a write is applied to every copy. The two are the
  * same quantity read in opposite directions, which is why the old
- * `shardCount === 1` special case existed twice and now exists nowhere.
+ * `shards === 1` special case existed twice and now exists nowhere.
  * scope-sharding §8.
  */
 export function toCapacity(replicas: number, resolved: ResolvedCapacity): Capacity {
@@ -455,7 +455,7 @@ export function toCapacity(replicas: number, resolved: ResolvedCapacity): Capaci
 
   // Already defaulted and clamped by `withSolverDefaults`, so the arithmetic
   // below can just be arithmetic.
-  const { shardCount, keySkew } = resolved.sharding;
+  const { shards: shardCount, keySkew } = resolved.sharding;
   const evenShare = 1 / shardCount;
   const hottestShardShare = evenShare + keySkew * (1 - evenShare);
 
@@ -463,7 +463,7 @@ export function toCapacity(replicas: number, resolved: ResolvedCapacity): Capaci
    * How many machines hold each partition, which is the one quantity the rest
    * of this reduces to.
    *
-   * `replicas / shardCount`, floored at one: four partitions on two machines
+   * `replicas / shards`, floored at one: four partitions on two machines
    * puts two partitions on each, so each partition has exactly one copy and a
    * fractional answer would be a machine that does not exist.
    */
@@ -475,7 +475,7 @@ export function toCapacity(replicas: number, resolved: ResolvedCapacity): Capaci
 
   return {
     nominalRps,
-    shardCount,
+    shards: shardCount,
     hottestShardShare,
     effectiveRps: Math.min(nominalRps, oneShardCeiling / hottestShardShare),
     costUnits: resolved.costUnits * replicas,
@@ -547,7 +547,7 @@ export function getNextScaleRps(
  *
  * A read is served by one replica. A write is applied by every copy of the
  * partition it lands on, so it costs `replicationFactor` reads — `replicas /
- * shardCount`, floored at one. Unsharded that is the whole fleet however large
+ * shards`, floored at one. Unsharded that is the whole fleet however large
  * it is, which is exactly what `sql-store` says about itself ("a
  * single-writer relational store") while the arithmetic here scaled its writes
  * with `replicas` anyway. Both halves of that contradiction shipped in one
@@ -579,7 +579,7 @@ export const writeCostMultiplier = (
   archetype: Archetype | undefined,
   replicas: number,
   capacity: Capacity,
-): number => (archetype === "datastore" ? Math.max(1, replicas / capacity.shardCount) : 1);
+): number => (archetype === "datastore" ? Math.max(1, replicas / capacity.shards) : 1);
 
 /**
  * Offered load with each write charged what it actually costs the fleet.

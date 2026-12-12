@@ -149,7 +149,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  *
  * **A hot shard's ceiling became the machine it lives on (2026-08-31), and
  * nothing here moved.** `toCapacity` took one shard's ceiling as
- * `evenKeyRps / shardCount` — the fleet's throughput split evenly among
+ * `evenKeyRps / shards` — the fleet's throughput split evenly among
  * partitions — which is the same number wherever the leader bound binds and
  * wrong wherever there are more partitions than machines. This corpus is
  * untouched for the reason it was untouched by `writeCostMultiplier`: it holds

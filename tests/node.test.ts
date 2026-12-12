@@ -37,7 +37,7 @@ const allFields: ComponentDefinition = {
     numberParam("errorRate", ["errorRate"]),
     numberParam("serviceTimeP50Ms", ["serviceTimeP50Ms"]),
     numberParam("serviceTimeP99Ms", ["serviceTimeP99Ms"]),
-    numberParam("shardCount", ["shardCount"]),
+    numberParam("shards", ["shards"]),
     numberParam("keySkew", ["keySkew"]),
   ],
   baseline: {
@@ -51,7 +51,7 @@ const allFields: ComponentDefinition = {
     hitRate: 0.5,
     baseErrorRate: 0.001,
     costUnits: 2,
-    sharding: { shardCount: 4, keySkew: 0 },
+    sharding: { shards: 4, keySkew: 0 },
   },
 };
 
@@ -164,16 +164,12 @@ describe("what a write costs once replication is counted", () => {
    * because the interesting cases are the ones that must return exactly 1: each
    * is a different reason, and a solve would let them all pass as "unchanged".
    */
-  const costFor = (
-    archetype: Archetype | undefined,
-    replicas: number,
-    shardCount: number,
-  ): number => {
+  const costFor = (archetype: Archetype | undefined, replicas: number, shards: number): number => {
     const node: NodeInstance = { id: "n", componentId: "c", replicas };
     const capacity = toCapacity(replicas, {
       ...resolveCapacity(node, undefined),
       replicaCapacityRps: 1000,
-      sharding: { shardCount, keySkew: 0 },
+      sharding: { shards: shards, keySkew: 0 },
     });
 
     return writeCostMultiplier(archetype, replicas, capacity);
@@ -188,7 +184,7 @@ describe("what a write costs once replication is counted", () => {
   });
 
   /**
-   * **A write goes to every COPY of its partition**, and `replicas / shardCount`
+   * **A write goes to every COPY of its partition**, and `replicas / shards`
    * is how many copies there are. Eight machines over four partitions is two
    * copies each, so a write costs two — where an unsharded store's every
    * replica is a copy and the multiplier is the whole fleet.
@@ -236,7 +232,7 @@ describe("resolveCapacity", () => {
     baseErrorRate: 0.001,
     costUnits: 2,
     shedAbove: 1,
-    sharding: { shardCount: 4, keySkew: 0 },
+    sharding: { shards: 4, keySkew: 0 },
     // States its own rate, so nothing was derived from its concurrency.
     ceilingFromConcurrency: false,
   };
@@ -264,26 +260,26 @@ describe("resolveCapacity", () => {
       baseErrorRate: 0,
       hitRate: 0,
       costUnits: 0,
-      sharding: { shardCount: 1, keySkew: 0 },
+      sharding: { shards: 1, keySkew: 0 },
       ceilingFromConcurrency: false,
     });
   });
 
-  it("overrides shardCount, leaving keySkew at its registry default", () => {
-    const resolved = resolveCapacity(nodeWith("test.all-fields", { shardCount: 16 }), allFields);
-    expect(resolved.sharding).toEqual({ shardCount: 16, keySkew: 0 });
+  it("overrides shards, leaving keySkew at its registry default", () => {
+    const resolved = resolveCapacity(nodeWith("test.all-fields", { shards: 16 }), allFields);
+    expect(resolved.sharding).toEqual({ shards: 16, keySkew: 0 });
   });
 
-  it("overrides keySkew, leaving shardCount at its registry default", () => {
+  it("overrides keySkew, leaving shards at its registry default", () => {
     const resolved = resolveCapacity(nodeWith("test.all-fields", { keySkew: 0.7 }), allFields);
-    expect(resolved.sharding).toEqual({ shardCount: 4, keySkew: 0.7 });
+    expect(resolved.sharding).toEqual({ shards: 4, keySkew: 0.7 });
   });
 
   it("clamps a nonsensical shard count and skew rather than passing them on", () => {
     // The clamps used to live in `toCapacity`, which meant every other reader
     // was trusting a number nobody had checked.
-    const wild = resolveCapacity(nodeWith("test.all-fields", { shardCount: 0 }), allFields);
-    expect(wild.sharding.shardCount).toBe(1);
+    const wild = resolveCapacity(nodeWith("test.all-fields", { shards: 0 }), allFields);
+    expect(wild.sharding.shards).toBe(1);
 
     const overskewed = resolveCapacity(nodeWith("test.all-fields", { keySkew: 4 }), allFields);
     expect(overskewed.sharding.keySkew).toBe(1);
@@ -375,17 +371,17 @@ describe("resolveCapacity", () => {
     expect(resolveCapacity(malformed, allFields).replicaCapacityRps).toBe(1000);
   });
 
-  it("ignores a shardCount override when the component declares no sharding block", () => {
+  it("ignores a shards override when the component declares no sharding block", () => {
     // Still inert, just spelled as "one shard" rather than as absence — a
     // component with the param and no `sharding` is a registry bug, and the
     // override staying visibly ineffective is what surfaces it.
-    const resolved = resolveCapacity(nodeWith("test.unsharded", { shardCount: 8 }), unsharded);
-    expect(resolved.sharding).toEqual({ shardCount: 1, keySkew: 0 });
+    const resolved = resolveCapacity(nodeWith("test.unsharded", { shards: 8 }), unsharded);
+    expect(resolved.sharding).toEqual({ shards: 1, keySkew: 0 });
   });
 
   it("ignores a keySkew override when the component declares no sharding block", () => {
     const resolved = resolveCapacity(nodeWith("test.unsharded", { keySkew: 0.5 }), unsharded);
-    expect(resolved.sharding).toEqual({ shardCount: 1, keySkew: 0 });
+    expect(resolved.sharding).toEqual({ shards: 1, keySkew: 0 });
   });
 });
 
@@ -499,7 +495,7 @@ describe("getScaledReplicas", () => {
      * A planner does not have that number. It sizes for the traffic, assuming
      * it lands evenly, which is exactly the assumption a hot key breaks.
      */
-    const skewed = { ...bounded, sharding: { shardCount: 4, keySkew: 0.85 } };
+    const skewed = { ...bounded, sharding: { shards: 4, keySkew: 0.85 } };
 
     expect(getScaledReplicas(node(1, { maxReplicas: 100 }), skewed, 10_000)).toBe(15);
     // The fleet it sized is nowhere near enough, and that is the point: the

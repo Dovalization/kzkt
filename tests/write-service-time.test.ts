@@ -160,7 +160,7 @@ describe("a write that costs more than a read", () => {
   it("multiplies with replication rather than replacing it", () => {
     // Two independent axes: a write lands on every replica AND takes longer.
     const resolved = resolveCapacity(storeInstance(4), store({ p50: 30, p99: 120 }));
-    const capacity = { shardCount: 1, hottestShardShare: 1, effectiveRps: 4000 };
+    const capacity = { shards: 1, hottestShardShare: 1, effectiveRps: 4000 };
 
     // 4 replicas / 1 shard = 4, times a 3x service ratio.
     expect(writeChargeMultiplier("datastore", 4, capacity as never, resolved)).toBeCloseTo(12, 6);

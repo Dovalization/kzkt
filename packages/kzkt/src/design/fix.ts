@@ -132,11 +132,11 @@ const getPredicateThreshold = (value: unknown, field: string): number => {
 /** `resolved`, with the candidate's shard count in place of the declared one. */
 const withShards = (resolved: ResolvedCapacity, shardCount: number): ResolvedCapacity => ({
   ...resolved,
-  sharding: { ...resolved.sharding, shardCount },
+  sharding: { ...resolved.sharding, shards: shardCount },
 });
 
 /**
- * What a node WOULD reach at a hypothetical `replicas`/`shardCount`, through
+ * What a node WOULD reach at a hypothetical `replicas`/`shards`, through
  * the solver's own arithmetic rather than a copy of it.
  *
  * **It was a copy until 2026-08-31, and the copy went stale the moment the
@@ -184,7 +184,7 @@ const writeShareOf = (context: FixContext, nodeId: string): number => {
  * `getChargedRpsAt`, for a caller that has a rate and a share rather than a map.
  *
  * Recomputed per candidate rather than once, because the multiplier moves with
- * `replicas` and `shardCount`: those are the two things the search is varying,
+ * `replicas` and `shards`: those are the two things the search is varying,
  * and a write's cost is a function of both.
  */
 const getFleetChargedRps = (
@@ -284,8 +284,8 @@ interface CapacityFix {
 /**
  * The smallest capacity that clears, in the shape every capacity-based fix here
  * shares: unbounded if the node is not sharded, `replicas` alone below the
- * leader bound, `replicas = shardCount = N` jointly past it — raising
- * `shardCount` moves `hottestShardShare` too, so the two cannot be searched
+ * leader bound, `replicas = shards = N` jointly past it — raising
+ * `shards` moves `hottestShardShare` too, so the two cannot be searched
  * independently. `clearsAt` is the only thing that differs between fixes.
  *
  * Without a `shardParamKey` the joint branch has no command to issue, so the
@@ -383,7 +383,7 @@ const requireEdgeSubject = (context: FixContext, valueSource: string): EdgeSubje
 };
 
 /**
- * The minimum `replicas` — and, past the leader bound, `shardCount` too — that
+ * The minimum `replicas` — and, past the leader bound, `shards` too — that
  * brings a node's `utilisation` under the threshold its rule states.
  *
  * Reading the solved `offeredRps` once is safe because it is
@@ -427,15 +427,15 @@ const getReplicasForUtilisation = (context: FixContext): CapacityFix => {
   return findClearingCapacity(
     rule,
     subject.id,
-    resolved.sharding.shardCount,
-    findParamKeyFor(component, "shardCount"),
+    resolved.sharding.shards,
+    findParamKeyFor(component, "shards"),
     clearsAt,
   );
 };
 
 /**
  * The minimum `replicas` on an edge's `to` node — and, past the leader bound,
- * `shardCount` too — that brings the edge's own `timeoutRate` under the
+ * `shards` too — that brings the edge's own `timeoutRate` under the
  * threshold its rule states. Searched rather than inverted: every stage is easy
  * to evaluate forward, hard to invert as one expression, and the composition
  * stays monotonic (Phase 13).
@@ -536,15 +536,15 @@ const getReplicasForTimeoutRate = (context: FixContext): CapacityFix => {
   return findClearingCapacity(
     rule,
     subject.id,
-    resolved.sharding.shardCount,
-    findParamKeyFor(components.get(toNode.componentId), "shardCount"),
+    resolved.sharding.shards,
+    findParamKeyFor(components.get(toNode.componentId), "shards"),
     clearsAt,
   );
 };
 
 /**
  * The minimum `replicas` on an edge's `to` node — and, past the leader bound,
- * `shardCount` too — that brings the edge's own `amplification` under the
+ * `shards` too — that brings the edge's own `amplification` under the
  * threshold its rule states.
  *
  * The one `valueFrom` kind that calls `solve()`: `amplification` is a genuine
@@ -561,11 +561,11 @@ const findCapacityBySearch = (context: FixContext): CapacityFix => {
   const threshold = getPredicateThreshold(getPredicateAt("amplification", rule), "amplification");
   const component = components.get(toNode.componentId);
   const resolved = resolveCapacity(toNode, component);
-  const shardParamKey = findParamKeyFor(component, "shardCount");
+  const shardParamKey = findParamKeyFor(component, "shards");
 
   const clearsAt = (replicas: number, atShardCount: number): boolean => {
     const commands: Command[] = [{ op: "setReplicas", nodeId: toNode.id, replicas }];
-    if (shardParamKey !== undefined && atShardCount !== resolved.sharding.shardCount) {
+    if (shardParamKey !== undefined && atShardCount !== resolved.sharding.shards) {
       commands.push({
         op: "setParam",
         nodeId: toNode.id,
@@ -581,13 +581,7 @@ const findCapacityBySearch = (context: FixContext): CapacityFix => {
     return amplification !== undefined && amplification < threshold;
   };
 
-  return findClearingCapacity(
-    rule,
-    subject.id,
-    resolved.sharding.shardCount,
-    shardParamKey,
-    clearsAt,
-  );
+  return findClearingCapacity(rule, subject.id, resolved.sharding.shards, shardParamKey, clearsAt);
 };
 
 /**
@@ -652,7 +646,7 @@ const getFixedCapacity = (
 
 /**
  * What a fix on a node changes. `replicas` is the only node field any shipped
- * rule names, and a capacity search may raise `shardCount` with it when the
+ * rule names, and a capacity search may raise `shards` with it when the
  * leader bound puts the answer past what replicas alone can reach.
  */
 const planNodeFix = (context: FixContext, fix: Fix, nodeId: string): readonly Command[] => {
@@ -777,7 +771,7 @@ export const resolveFix = (
  * One rule firing on four edges is one claim, so it is one history entry —
  * `batch`, rather than N edits a single undo would only half reverse.
  * Flattened before deduplicating because `resolveFix` returns more than one
- * command for a single subject when the leader bound forces `shardCount` to
+ * command for a single subject when the leader bound forces `shards` to
  * move too, and two subjects can resolve to the identical `setReplicas`.
  */
 export const resolveFixForFinding = (

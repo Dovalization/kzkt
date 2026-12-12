@@ -45,7 +45,7 @@ params:
     max: 1024
     step: 1
     default: 12
-    affects: [shardCount]
+    affects: [shards]
     help: >-
       With a key skew above zero, this sets how much load the hottest partition
       takes. With no skew it changes no figure. It does not limit how many
@@ -132,7 +132,7 @@ baseline:
   shedAbove: 0.99
   baseErrorRate: 0.0002
   sharding:
-    shardCount: 12
+    shards: 12
     keySkew: 0
   costUnits: 1.2
   confidence:

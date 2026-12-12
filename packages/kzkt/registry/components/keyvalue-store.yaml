@@ -31,14 +31,14 @@ ports:
       accepts: [service, proxy, queue]
 
 params:
-  - key: shardCount
+  - key: shards
     label: Partitions
     kind: number
     min: 1
     max: 4096
     step: 1
     default: 1
-    affects: [shardCount]
+    affects: [shards]
     help: >-
       How many partitions the keyspace is split across. One is a single
       instance holding everything — and leaving it at one asserts a single
@@ -137,7 +137,7 @@ baseline:
   baseErrorRate: 0.0001
   costUnits: 1.0
   sharding:
-    shardCount: 1
+    shards: 1
     keySkew: 0
   confidence:
     replicaCapacityRps:

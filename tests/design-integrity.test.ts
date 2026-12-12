@@ -220,7 +220,7 @@ describe("a param that resolves to nothing", () => {
   });
 
   it("reports every one, not the first", () => {
-    expect(problems(withParams({ keySkew: 0.72, shardCount: 8, hitRate: "high" }))).toHaveLength(3);
+    expect(problems(withParams({ keySkew: 0.72, shards: 8, hitRate: "high" }))).toHaveLength(3);
   });
 
   it("stays quiet on a node whose component is not in the registry", () => {

@@ -240,6 +240,22 @@ describe("the queue key of a node", () => {
   });
 });
 
+describe("the shard key of a node", () => {
+  it("is shards in the model and shardCount in the file, in params and in provenance", () => {
+    const file = {
+      nodes: {
+        db: { params: { shardCount: 8 }, provenance: { shardCount: { source: "stated" } } },
+      },
+    };
+    const model = readSdcNames(file);
+
+    expect(model).toEqual({
+      nodes: { db: { params: { shards: 8 }, provenance: { shards: { source: "stated" } } } },
+    });
+    expect(writeSdcNames(model)).toEqual(file);
+  });
+});
+
 describe("the ids of the components", () => {
   const idRow = SDC_RENAMES.find((row) => "key" in row && row.key === "componentId");
   const fileToModel = idRow !== undefined && "values" in idRow ? idRow.values : {};

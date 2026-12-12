@@ -32,14 +32,14 @@ ports:
       accepts: [service, cache]
 
 params:
-  - key: shardCount
+  - key: shards
     label: Shards
     kind: number
     min: 1
     max: 1024
     step: 1
     default: 4
-    affects: [shardCount]
+    affects: [shards]
     help: >-
       How many partitions the keyspace is cut into. This is the WRITE ceiling:
       each partition has one leader, so the fleet sustains this many machines'
@@ -149,7 +149,7 @@ baseline:
   shedAbove: 0.9
   baseErrorRate: 0.0001
   sharding:
-    shardCount: 4
+    shards: 4
     keySkew: 0
   costUnits: 2.5
   confidence:

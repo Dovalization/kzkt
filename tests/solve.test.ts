@@ -657,7 +657,7 @@ describe("backpressure", () => {
      * Driven past capacity so the queue is actually full and the drain is the
      * number being read, rather than the congestion factor.
      */
-    const skewed = { shardCount: 8, keySkew: 0.9, queueCapacity: 200 };
+    const skewed = { shards: 8, keySkew: 0.9, queueCapacity: 200 };
     const drainOf = (dbReplicas: number) =>
       solve(at(8, chain({ api: 20, db: dbReplicas }, skewed)), components).nodes.db
         ?.latencyBreakdownMs?.queueingMs ?? 0;
@@ -845,8 +845,8 @@ describe("reads and partitions", () => {
   it("does not change what reads can reach when the shard count moves", () => {
     // Partitioning is a write-side decision. The same eight machines answer the
     // same reads whether the keyspace is cut into four pieces or eight.
-    expect(utilisationAt(8, { shardCount: 8 })).toBeCloseTo(utilisationAt(8), 6);
-    expect(utilisationAt(8, { shardCount: 64 })).toBeCloseTo(utilisationAt(8), 6);
+    expect(utilisationAt(8, { shards: 8 })).toBeCloseTo(utilisationAt(8), 6);
+    expect(utilisationAt(8, { shards: 64 })).toBeCloseTo(utilisationAt(8), 6);
   });
 
   it("scales a stateless service with replicas too, which it always did", () => {
@@ -2056,13 +2056,13 @@ describe("param overrides", () => {
     nodes: chain().nodes.map((node) => (node.id === "api" ? { ...node, params } : node)),
   });
 
-  it("resolves shardCount and keySkew identically to editing the registry", () => {
-    // keySkew must be nonzero: toCapacity's formula makes shardCount alone a
+  it("resolves shards and keySkew identically to editing the registry", () => {
+    // keySkew must be nonzero: toCapacity's formula makes shards alone a
     // no-op at keySkew 0 (nominalRps is not shard-scaled), so a
-    // shardCount-only override would correctly assert nothing changed and
+    // shards-only override would correctly assert nothing changed and
     // prove nothing about the wiring.
     const overridden = solve(
-      { ...at(1), design: withDbParams({ shardCount: 8, keySkew: 0.4 }) },
+      { ...at(1), design: withDbParams({ shards: 8, keySkew: 0.4 }) },
       components,
     );
 
@@ -2073,7 +2073,7 @@ describe("param overrides", () => {
       ...dbDefault,
       baseline: {
         ...dbDefault.baseline,
-        sharding: { shardCount: 8, keySkew: 0.4 },
+        sharding: { shards: 8, keySkew: 0.4 },
       },
     };
 
@@ -2138,7 +2138,7 @@ describe("param overrides", () => {
   });
 
   it("changes the solve key when a node's params differ", () => {
-    const withParams: SolveInput = { ...at(1), design: withDbParams({ shardCount: 8 }) };
+    const withParams: SolveInput = { ...at(1), design: withDbParams({ shards: 8 }) };
     expect(solveKey(at(1), {}, REGISTRY)).not.toBe(solveKey(withParams, {}, REGISTRY));
   });
 });
@@ -2222,10 +2222,10 @@ describe("solveKey", () => {
   });
 
   it("still separates a numeric param the solver does read", () => {
-    const sharded = { ...at(1), design: withNodeParams("db", { shardCount: 8 }) };
+    const sharded = { ...at(1), design: withNodeParams("db", { shards: 8 }) };
     const alsoNoted = {
       ...at(1),
-      design: withNodeParams("db", { shardCount: 8, notes: "irrelevant" }),
+      design: withNodeParams("db", { shards: 8, notes: "irrelevant" }),
     };
 
     expect(solveKey(sharded, snapshot, REGISTRY)).not.toBe(solveKey(at(1), snapshot, REGISTRY));

@@ -52,7 +52,7 @@ const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): E
 
 /** Applies every `Command` `resolveFix` returned for one subject, in order —
  *  one today for every Tier 1a/1b rule, two for `datastore.hot-partition`
- *  once the leader bound forces `replicas` and `shardCount` to move
+ *  once the leader bound forces `replicas` and `shards` to move
  *  together. */
 const applyFix = (design: Design, commands: readonly Command[]): Design =>
   commands.reduce((current, command) => applyCommand(current, command).design, design);
@@ -377,7 +377,7 @@ describe("resolveFix", () => {
      * machines relieve a hot partition only once there are more of them than
      * partitions.
      *
-     * `replicas / shardCount` is how many copies each partition has, and a hot
+     * `replicas / shards` is how many copies each partition has, and a hot
      * partition is readable from every copy of it. Four machines over four
      * partitions is one copy each, so the hot one is confined to a single box
      * and a second, third and fourth machine do nothing for it. The eighth
@@ -415,10 +415,10 @@ describe("resolveFix", () => {
     });
   });
 
-  it("datastore.hot-partition: raises shardCount too, past the leader bound", () => {
-    // The default shardCount (4) caps effectiveRps at ~25263rps no matter
+  it("datastore.hot-partition: raises shards too, past the leader bound", () => {
+    // The default shards (4) caps effectiveRps at ~25263rps no matter
     // how many replicas it has — trafficFactor 15 offers 30000, past that
-    // ceiling, so replicas alone cannot clear it; shardCount has to rise
+    // ceiling, so replicas alone cannot clear it; shards has to rise
     // alongside it.
     const rule = ruleFor("datastore.hot-partition");
     const design: Design = {
@@ -438,7 +438,7 @@ describe("resolveFix", () => {
 
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
       { op: "setReplicas", nodeId: "db", replicas: 8 },
-      { op: "setParam", nodeId: "db", key: "shardCount", value: 8 },
+      { op: "setParam", nodeId: "db", key: "shards", value: 8 },
     ]);
 
     const repaired = applyFix(
@@ -485,7 +485,7 @@ describe("resolveFix", () => {
     expect(findingsAt(rule, twoReplicas, 4)).not.toEqual([]);
   });
 
-  it("breaker.would-be-tripping: raises shardCount too, past the leader bound", () => {
+  it("breaker.would-be-tripping: raises shards too, past the leader bound", () => {
     const rule = ruleFor("breaker.would-be-tripping");
     const design: Design = {
       title: "Timing out, sharded downstream",
@@ -509,7 +509,7 @@ describe("resolveFix", () => {
 
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
       { op: "setReplicas", nodeId: "db", replicas: 5 },
-      { op: "setParam", nodeId: "db", key: "shardCount", value: 5 },
+      { op: "setParam", nodeId: "db", key: "shards", value: 5 },
     ]);
 
     const repaired = applyFix(
@@ -625,7 +625,7 @@ describe("resolveFix", () => {
   });
 
   it("datastore.hot-partition: throws rather than returning a fix that would not clear it", () => {
-    // keySkew 0.6 puts a hard ceiling on effectiveRps no finite shardCount
+    // keySkew 0.6 puts a hard ceiling on effectiveRps no finite shards
     // can cross (hottestShardShare approaches keySkew, never below it) —
     // trafficFactor 30 offers well past that ceiling, so no capacity fix
     // exists at all.
@@ -773,7 +773,7 @@ describe("resolveFix", () => {
     expect(findingsAt(rule, repaired, 4)).toEqual([]);
   });
 
-  it("retry.storm: raises shardCount too, past the leader bound", () => {
+  it("retry.storm: raises shards too, past the leader bound", () => {
     const rule = ruleFor("retry.storm");
     const design: Design = {
       title: "Retry storm, sharded downstream",
@@ -797,7 +797,7 @@ describe("resolveFix", () => {
 
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
       { op: "setReplicas", nodeId: "db", replicas: 5 },
-      { op: "setParam", nodeId: "db", key: "shardCount", value: 5 },
+      { op: "setParam", nodeId: "db", key: "shards", value: 5 },
     ]);
 
     const repaired = applyFix(
@@ -927,7 +927,7 @@ describe("resolveFixForFinding", () => {
       label: rule.title,
       commands: [
         { op: "setReplicas", nodeId: "db", replicas: 8 },
-        { op: "setParam", nodeId: "db", key: "shardCount", value: 8 },
+        { op: "setParam", nodeId: "db", key: "shards", value: 8 },
       ],
     });
 
