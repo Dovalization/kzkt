@@ -42,9 +42,9 @@ import type { LabelledCommand } from "./history";
  * reach the commit-message draft as `01e4c4a3-3baf-478e-… ×4 → ×7`, which names
  * nothing a user can find on the board.
  */
-export type NodeName = (nodeId: string, design: Design) => string;
+export type NodeLabelLookup = (nodeId: string, design: Design) => string;
 
-const getLabelOrId: NodeName = (nodeId, design) => getNode(design, nodeId)?.label ?? nodeId;
+const getLabelOrId: NodeLabelLookup = (nodeId, design) => getNode(design, nodeId)?.label ?? nodeId;
 
 const formatStated = (value: unknown): string => (value === undefined ? "default" : String(value));
 
@@ -63,14 +63,14 @@ const formatStated = (value: unknown): string => (value === undefined ? "default
 export const toChangeset = (
   base: Design,
   afterDesign: Design,
-  nodeName: NodeName = getLabelOrId,
+  nodeLabel: NodeLabelLookup = getLabelOrId,
 ): LabelledCommand[] => {
   const diff = diffDesigns(base, afterDesign);
 
   const formatEdgeName = (design: Design, edgeId: string): string => {
     const edge = getEdge(design, edgeId);
     if (!edge) return edgeId;
-    return `${nodeName(edge.from.nodeId, design)} → ${nodeName(edge.to.nodeId, design)}`;
+    return `${nodeLabel(edge.from.nodeId, design)} → ${nodeLabel(edge.to.nodeId, design)}`;
   };
 
   const removals: LabelledCommand[] = [
@@ -80,7 +80,7 @@ export const toChangeset = (
     })),
     ...diff.nodesRemoved.map((nodeId) => ({
       command: { op: "removeNode" as const, nodeId },
-      label: `removed ${nodeName(nodeId, base)}`,
+      label: `removed ${nodeLabel(nodeId, base)}`,
     })),
     ...diff.groupsRemoved.map((groupId) => ({
       command: { op: "removeGroup" as const, groupId },
@@ -96,7 +96,7 @@ export const toChangeset = (
     return [
       {
         command: { op: "addNode" as const, node, ...(layout ? { layout } : {}) },
-        label: `added ${nodeName(nodeId, afterDesign)}`,
+        label: `added ${nodeLabel(nodeId, afterDesign)}`,
       },
     ];
   });
@@ -104,11 +104,11 @@ export const toChangeset = (
   const settings: LabelledCommand[] = [
     ...diff.componentsChanged.map(({ nodeId, before, after }) => ({
       command: { op: "setComponent" as const, nodeId, component: after },
-      label: `${nodeName(nodeId, afterDesign)} — ${before} → ${after}`,
+      label: `${nodeLabel(nodeId, afterDesign)} — ${before} → ${after}`,
     })),
     ...diff.replicasChanged.map(({ nodeId, before, after }) => ({
       command: { op: "setReplicas" as const, nodeId, replicas: after },
-      label: `${nodeName(nodeId, afterDesign)} ×${before.toString()} → ×${after.toString()}`,
+      label: `${nodeLabel(nodeId, afterDesign)} ×${before.toString()} → ×${after.toString()}`,
     })),
     ...diff.paramsChanged.map(({ nodeId, key, before, after }) => ({
       command:
@@ -117,14 +117,14 @@ export const toChangeset = (
           : // The diff's own value, which came out of a sparse `params` record
             // and so is already one of the three a param can hold.
             ({ op: "setParam", nodeId, key, value: after as number | string | boolean } as const),
-      label: `${nodeName(nodeId, afterDesign)} ${key} ${formatStated(before)} → ${formatStated(after)}`,
+      label: `${nodeLabel(nodeId, afterDesign)} ${key} ${formatStated(before)} → ${formatStated(after)}`,
     })),
     ...diff.labelsChanged.map(({ nodeId, before, after }) => ({
       command:
         after === undefined
           ? ({ op: "unsetNodeLabel", nodeId } as const)
           : ({ op: "setNodeLabel", nodeId, label: after } as const),
-      // `nodeName` reads `afterDesign`, which already holds the new name, so a rename
+      // `nodeLabel` reads `afterDesign`, which already holds the new name, so a rename
       // would otherwise read "Mobile → Mobile". The id is what both sides agree
       // on and what the user has to reconcile the two halves by.
       label:
@@ -139,8 +139,8 @@ export const toChangeset = (
           : ({ op: "setNodeOwners", nodeId, owners: after } as const),
       label:
         after === undefined
-          ? `${nodeName(nodeId, afterDesign)} — owners from its group`
-          : `${nodeName(nodeId, afterDesign)} — owned by ${after.join(", ")}`,
+          ? `${nodeLabel(nodeId, afterDesign)} — owners from its group`
+          : `${nodeLabel(nodeId, afterDesign)} — owned by ${after.join(", ")}`,
     })),
     ...diff.autoscaleChanged.map(({ nodeId, before, after }) => ({
       command:
@@ -152,8 +152,8 @@ export const toChangeset = (
       // infer from a missing number.
       label:
         after === undefined
-          ? `${nodeName(nodeId, afterDesign)} — autoscaling off, fixed fleet`
-          : `${nodeName(nodeId, afterDesign)} — autoscales to ×${after.maxReplicas.toString()}${
+          ? `${nodeLabel(nodeId, afterDesign)} — autoscaling off, fixed fleet`
+          : `${nodeLabel(nodeId, afterDesign)} — autoscales to ×${after.maxReplicas.toString()}${
               before === undefined ? "" : `, was ×${before.maxReplicas.toString()}`
             }`,
     })),
@@ -161,8 +161,8 @@ export const toChangeset = (
       command: { op: "setObserved" as const, nodeId, observed: after ?? {} },
       label:
         after === undefined
-          ? `${nodeName(nodeId, afterDesign)} — observed figures removed`
-          : `${nodeName(nodeId, afterDesign)} — observed figures changed`,
+          ? `${nodeLabel(nodeId, afterDesign)} — observed figures removed`
+          : `${nodeLabel(nodeId, afterDesign)} — observed figures changed`,
     })),
   ];
 
@@ -186,8 +186,8 @@ export const toChangeset = (
           : ({ op: "setProvenance", nodeId, field, source: after } as const),
       label:
         after === undefined
-          ? `${nodeName(nodeId, afterDesign)} ${field} — source removed`
-          : `${nodeName(nodeId, afterDesign)} ${field} — ${after}`,
+          ? `${nodeLabel(nodeId, afterDesign)} ${field} — source removed`
+          : `${nodeLabel(nodeId, afterDesign)} ${field} — ${after}`,
     }));
 
   const connections: LabelledCommand[] = [

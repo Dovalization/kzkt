@@ -59,7 +59,7 @@ import type { LocalRepositorySnapshot } from "./repository-snapshot";
 import type { RepositoryHome } from "@/app/scenes";
 import type { DesignStore } from "@/design/store";
 import type { RepositoryOrigin } from "@/workspace/repository";
-import type { NodeName } from "kzkt/design/changeset";
+import type { NodeLabelLookup } from "kzkt/design/changeset";
 
 export type { LocalRepositorySnapshot } from "./repository-snapshot";
 export { initialSnapshot } from "./repository-snapshot";
@@ -703,7 +703,7 @@ export const bindRepository = (
    * ×7`. `toChangeset` takes the namer rather than the registry, the same way
    * everything else in the engine takes definitions as arguments.
    */
-  const name: NodeName = (nodeId, design) => nodeLabel(nodeId, design, components);
+  const name: NodeLabelLookup = (nodeId, design) => nodeLabel(nodeId, design, components);
 
   /**
    * Whether replaying would carry anything across.

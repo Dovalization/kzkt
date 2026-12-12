@@ -1,8 +1,5 @@
 {
   "CS016": {
-    "packages/kzkt/src/design/changeset.ts": {
-      "NodeName": 1
-    },
     "packages/kzkt/src/design/import-result.ts": {
       "ObservedNodeTiming": 1
     },
