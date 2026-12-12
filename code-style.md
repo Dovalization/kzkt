@@ -135,7 +135,7 @@ a candidate for it, it is probably a mechanism word.
 cannot be named for the thing that was deliberately not built.
 
 **A query whose name is the natural name for its result.** `const log = await log(...)`
-is what every caller wants to write, and cannot. It is `commits` now. This one announces
+is what every caller wants to write, and cannot. It is `readLog` now. This one announces
 itself the first time the function is used, so write the call site before settling the
 name.
 
