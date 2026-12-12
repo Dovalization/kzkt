@@ -761,8 +761,8 @@ The column "Step" has the meaning that it has in the Registry section.
 | "low" and "high", "floor" and "ceiling", and "from" and "to", for the ends of an interval   | `min`, `max`                                                          | 4    |
 | `costRate`, `setCostRate`                                                                   | `usdPerCostUnit`, `setUsdPerCostUnit`                                 | 4    |
 | `losing`, `amplifying`                                                                      | `timeoutRate`, `amplification`                                        | 4    |
-| `isZoom`                                                                                    | `kind`, with the values `"zoom"` and `"pan"`, and two functions       | 4    |
-| "vertical", `isHorizontal`                                                                  | `axis`                                                                | 4    |
+| `isZoom`                                                                                    | `kind`, with the values `"zoom"` and `"pan"`, in one function         | 4    |
+| "vertical", `isHorizontal`                                                                  | `Axis`, and `AXIS_OF_ALIGNMENT` for an alignment                      | 4    |
 | `shiftKey`                                                                                  | `shouldToggle`                                                        | 4    |
 | `drawsFigures`                                                                              | `showsFigures`                                                        | 4    |
 | `offersPorts`, a field in `BoardShowing`                                                    | `canOfferPorts`                                                       | 4    |
