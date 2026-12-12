@@ -1,4 +1,4 @@
-# `Slo.metric` is a closed five-value set — latencyP95Ms, latencyP99Ms, availability, errorRate,
+# `Objective.metric` is a closed five-value set — latencyP95Ms, latencyP99Ms, availability, errorRate,
 # costUsdPerMonth. "latency" is the natural word to reach for and not one of them;
 # a percentile names which one, and the general concept is not a value here.
 schema: kzkt/scenario@1

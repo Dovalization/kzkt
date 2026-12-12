@@ -1,4 +1,4 @@
-import type { Slo } from "./scenario";
+import type { Objective } from "./scenario";
 import type { Design } from "kzkt/design/design";
 import type { SolveResult } from "kzkt/simulation/output";
 import type { WorkloadInput } from "kzkt/simulation/workload";
@@ -11,11 +11,12 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  */
 
 /**
- * `not-modelled` is `costUsdPerMonth` until a rate is supplied — `gradeSlo`'s
+ * `not-modelled` is `costUsdPerMonth` until a rate is supplied — `gradeObjective`'s
  * caller has not asked the one question (`usdPerCostUnit`) that would answer it.
  */
-export type SloReading =
-  { slo: Slo; status: "pass" | "fail"; actual: number } | { slo: Slo; status: "not-modelled" };
+export type ObjectiveReading =
+  | { slo: Objective; status: "pass" | "fail"; actual: number }
+  | { slo: Objective; status: "not-modelled" };
 
 /**
  * The solver reports `errorRate` and `availability` as fractions of one and an
@@ -26,11 +27,11 @@ export type SloReading =
  * argument rather than a field on `system` — `solve()` never computes a
  * dollar figure, so there is nothing on `SolveResult` for this to read.
  * `undefined` — no rate has been set — reports as `undefined` here the same
- * way an unmodelled metric would, which `gradeSlo` below turns into
+ * way an unmodelled metric would, which `gradeObjective` below turns into
  * `not-modelled` without needing to know why.
  */
 const getMetricValue = (
-  slo: Slo,
+  slo: Objective,
   system: SolveResult["system"],
   usdPerCostUnit: number | undefined,
 ): number | undefined => {
@@ -48,11 +49,11 @@ const getMetricValue = (
   }
 };
 
-export const gradeSlo = (
-  slo: Slo,
+export const gradeObjective = (
+  slo: Objective,
   system: SolveResult["system"],
   usdPerCostUnit?: number,
-): SloReading => {
+): ObjectiveReading => {
   const actual = getMetricValue(slo, system, usdPerCostUnit);
   if (actual === undefined) return { slo, status: "not-modelled" };
 
@@ -60,11 +61,11 @@ export const gradeSlo = (
   return { slo, status: holds ? "pass" : "fail", actual };
 };
 
-export const gradeSlos = (
-  slos: readonly Slo[],
+export const gradeObjectives = (
+  slos: readonly Objective[],
   system: SolveResult["system"],
   usdPerCostUnit?: number,
-): SloReading[] => slos.map((slo) => gradeSlo(slo, system, usdPerCostUnit));
+): ObjectiveReading[] => slos.map((slo) => gradeObjective(slo, system, usdPerCostUnit));
 
 /**
  * Whether this design does anything at all with the traffic it is given.
@@ -100,19 +101,19 @@ export const carriesItsTraffic = (design: Design, workload: WorkloadInput): bool
 /**
  * The reading every surface should show, design included.
  *
- * One function rather than a predicate each caller pairs with `gradeSlos`,
+ * One function rather than a predicate each caller pairs with `gradeObjectives`,
  * because there are two of them — the live quest log and a submitted verdict —
  * and a caller that forgot the pairing would report a pass the other called
- * unmeasurable. `gradeSlos` stays exported for what it is: the pure grading of
+ * unmeasurable. `gradeObjectives` stays exported for what it is: the pure grading of
  * a solve, with no opinion about the design behind it.
  */
 export const gradeDesign = (
-  slos: readonly Slo[],
+  slos: readonly Objective[],
   design: Design,
   workload: WorkloadInput,
   system: SolveResult["system"],
   usdPerCostUnit?: number,
-): SloReading[] =>
+): ObjectiveReading[] =>
   carriesItsTraffic(design, workload)
-    ? gradeSlos(slos, system, usdPerCostUnit)
+    ? gradeObjectives(slos, system, usdPerCostUnit)
     : slos.map((slo) => ({ slo, status: "not-modelled" as const }));

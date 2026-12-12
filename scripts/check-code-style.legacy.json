@@ -24,15 +24,8 @@
     "packages/kzkt/src/scenario/attempt.ts": {
       "Attempt": 2
     },
-    "packages/kzkt/src/scenario/scenario.ts": {
-      "Slo": 2,
-      "SLO_UNIT": 1
-    },
     "packages/kzkt/src/scenario/slo.ts": {
-      "gradeSlo": 1,
-      "gradeSlos": 1,
       "slo": 6,
-      "SloReading": 1,
       "slos": 2
     },
     "packages/kzkt/src/scenario/verdict.ts": {

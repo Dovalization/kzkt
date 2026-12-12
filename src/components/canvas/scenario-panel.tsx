@@ -17,8 +17,8 @@ import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { useScenario, useSolution, useSolveInput } from "./solution-provider";
 import { useTextBuffer } from "./use-text-buffer";
 
-import type { Slo } from "kzkt/scenario/scenario";
-import type { SloReading } from "kzkt/scenario/slo";
+import type { Objective } from "kzkt/scenario/scenario";
+import type { ObjectiveReading } from "kzkt/scenario/slo";
 import type { Verdict } from "kzkt/scenario/verdict";
 
 /**
@@ -50,7 +50,7 @@ import type { Verdict } from "kzkt/scenario/verdict";
  */
 
 /** One word each. `errors` and `uptime` match what the bar says. */
-const SLO_LABEL: Record<Slo["metric"], string> = {
+const SLO_LABEL: Record<Objective["metric"], string> = {
   latencyP95Ms: "p95",
   latencyP99Ms: "p99",
   availability: "uptime",
@@ -58,7 +58,7 @@ const SLO_LABEL: Record<Slo["metric"], string> = {
   costUsdPerMonth: "cost",
 };
 
-const formatSloValue = (metric: Slo["metric"], value: number): string => {
+const formatSloValue = (metric: Objective["metric"], value: number): string => {
   switch (metric) {
     case "latencyP95Ms":
     case "latencyP99Ms":
@@ -72,7 +72,7 @@ const formatSloValue = (metric: Slo["metric"], value: number): string => {
 };
 
 interface ObjectiveRowProps {
-  reading: SloReading;
+  reading: ObjectiveReading;
 }
 
 interface CostRateFieldProps {

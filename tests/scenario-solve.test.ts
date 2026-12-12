@@ -1,6 +1,6 @@
 import { buildScenarioSeedDesign, SCENARIO_ENTRY_NODE_ID } from "kzkt/design/new-design";
 import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
-import { gradeSlos } from "kzkt/scenario/slo";
+import { gradeObjectives } from "kzkt/scenario/slo";
 import { isConverged } from "kzkt/simulation/output";
 import { solve } from "kzkt/simulation/solver";
 import { interpolateP95 } from "kzkt/simulation/solver/lognormal";
@@ -104,7 +104,7 @@ describe("solving the feed scenario", () => {
     // `datastore.hot-partition`'s argument.
     const at = (trafficFactor: number) =>
       statuses(
-        gradeSlos(
+        gradeObjectives(
           scenario.objectives,
           solve(
             { design, workload: scenario.workload, registryVersion: "test", trafficFactor },
@@ -140,10 +140,10 @@ const solveStarter = (id: string, trafficFactor: number) => {
     { components: COMPONENTS },
   );
 
-  return { scenario, design, result, slos: gradeSlos(scenario.objectives, result.system) };
+  return { scenario, design, result, slos: gradeObjectives(scenario.objectives, result.system) };
 };
 
-const statuses = (readings: ReturnType<typeof gradeSlos>) =>
+const statuses = (readings: ReturnType<typeof gradeObjectives>) =>
   Object.fromEntries(readings.map((reading) => [reading.slo.metric, reading.status]));
 
 /**
@@ -235,7 +235,7 @@ describe("the ingest scenario's starter", () => {
     const { result, slos } = solveStarter("ingest.write-path", 1);
 
     // `costMonthly` grades `not-modelled` here — `solveStarter` calls
-    // `gradeSlos` with no rate, the same as a scenario log nobody has set a
+    // `gradeObjectives` with no rate, the same as a scenario log nobody has set a
     // rate on yet. See "grades its cost objective" below for the rated case.
     expect(statuses(slos)).toEqual({
       latencyP99Ms: "pass",
@@ -305,12 +305,12 @@ describe("the ingest scenario's starter", () => {
         { components: COMPONENTS },
       );
 
-    expect(statuses(gradeSlos(scenario.objectives, at(2).system, 100))).toEqual({
+    expect(statuses(gradeObjectives(scenario.objectives, at(2).system, 100))).toEqual({
       latencyP99Ms: "pass",
       errorRate: "pass",
       costUsdPerMonth: "pass",
     });
-    expect(statuses(gradeSlos(scenario.objectives, at(3).system, 100))).toMatchObject({
+    expect(statuses(gradeObjectives(scenario.objectives, at(3).system, 100))).toMatchObject({
       costUsdPerMonth: "fail",
     });
   });
@@ -324,10 +324,10 @@ describe("the ingest scenario's starter", () => {
     const { result, scenario } = solveStarter("ingest.write-path", 1);
 
     expect(result.system.costUnits).toBeCloseTo(16.7, 6);
-    expect(statuses(gradeSlos(scenario.objectives, result.system, 100))).toMatchObject({
+    expect(statuses(gradeObjectives(scenario.objectives, result.system, 100))).toMatchObject({
       costUsdPerMonth: "pass",
     });
-    expect(statuses(gradeSlos(scenario.objectives, result.system, 200))).toMatchObject({
+    expect(statuses(gradeObjectives(scenario.objectives, result.system, 200))).toMatchObject({
       costUsdPerMonth: "fail",
     });
   });
@@ -537,7 +537,7 @@ describe("the region scenario's starter", () => {
       { components: COMPONENTS },
     );
 
-    expect(statuses(gradeSlos(scenario.objectives, result.system))).toEqual({
+    expect(statuses(gradeObjectives(scenario.objectives, result.system))).toEqual({
       latencyP99Ms: "pass",
       errorRate: "pass",
     });

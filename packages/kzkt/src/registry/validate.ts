@@ -62,7 +62,7 @@ export const parseRule = (input: unknown, filename: string): Rule =>
   parseWithSchema(Rule, input, filename);
 
 /**
- * Same gate again. A scenario is data too — a `Slo.metric` outside the closed
+ * Same gate again. A scenario is data too — a `Objective.metric` outside the closed
  * five-value set, or a `difficulty` outside its three, would otherwise fail
  * silently wherever it is first read rather than at the boundary everything
  * else already fails at.

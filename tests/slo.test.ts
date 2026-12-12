@@ -1,5 +1,5 @@
-import { Slo } from "kzkt/scenario/scenario";
-import { carriesItsTraffic, gradeDesign, gradeSlo, gradeSlos } from "kzkt/scenario/slo";
+import { Objective } from "kzkt/scenario/scenario";
+import { carriesItsTraffic, gradeDesign, gradeObjective, gradeObjectives } from "kzkt/scenario/slo";
 import { describe, expect, it } from "vitest";
 
 import type { Design, NodeInstance } from "kzkt/design/design";
@@ -29,8 +29,8 @@ describe("grading one SLO", () => {
     const state = system({ p99: 150, p95: 90 });
 
     expect(
-      gradeSlo(
-        Slo.parse({ metric: "latencyP99Ms", comparison: "<=", threshold: 200, unit: "ms" }),
+      gradeObjective(
+        Objective.parse({ metric: "latencyP99Ms", comparison: "<=", threshold: 200, unit: "ms" }),
         state,
       ),
     ).toEqual({
@@ -39,21 +39,21 @@ describe("grading one SLO", () => {
       actual: 150,
     });
     expect(
-      gradeSlo(
-        Slo.parse({ metric: "latencyP99Ms", comparison: "<=", threshold: 100, unit: "ms" }),
+      gradeObjective(
+        Objective.parse({ metric: "latencyP99Ms", comparison: "<=", threshold: 100, unit: "ms" }),
         state,
       ).status,
     ).toBe("fail");
 
     expect(
-      gradeSlo(
-        Slo.parse({ metric: "latencyP95Ms", comparison: "<=", threshold: 100, unit: "ms" }),
+      gradeObjective(
+        Objective.parse({ metric: "latencyP95Ms", comparison: "<=", threshold: 100, unit: "ms" }),
         state,
       ).status,
     ).toBe("pass");
     expect(
-      gradeSlo(
-        Slo.parse({ metric: "latencyP95Ms", comparison: "<=", threshold: 50, unit: "ms" }),
+      gradeObjective(
+        Objective.parse({ metric: "latencyP95Ms", comparison: "<=", threshold: 50, unit: "ms" }),
         state,
       ).status,
     ).toBe("fail");
@@ -61,30 +61,30 @@ describe("grading one SLO", () => {
 
   it("reads an error budget as percent, not as the fraction the solver reports", () => {
     const state = system({ errorRate: 0.004 });
-    const budget = Slo.parse({
+    const budget = Objective.parse({
       metric: "errorRate",
       comparison: "<=",
       threshold: 1,
       unit: "percent",
     });
 
-    expect(gradeSlo(budget, state)).toEqual({ slo: budget, status: "pass", actual: 0.4 });
+    expect(gradeObjective(budget, state)).toEqual({ slo: budget, status: "pass", actual: 0.4 });
 
     // 2% against a 1% budget. Ungraded, `0.02 <= 1` would have passed.
-    const failing = gradeSlo(budget, system({ errorRate: 0.02 }));
+    const failing = gradeObjective(budget, system({ errorRate: 0.02 }));
     expect(failing).toEqual({ slo: budget, status: "fail", actual: 2 });
   });
 
   it("reads availability as percent too, and honours `>=`", () => {
-    const target = Slo.parse({
+    const target = Objective.parse({
       metric: "availability",
       comparison: ">=",
       threshold: 99.9,
       unit: "percent",
     });
 
-    expect(gradeSlo(target, system({ availability: 0.9995 })).status).toBe("pass");
-    expect(gradeSlo(target, system({ availability: 0.996 }))).toEqual({
+    expect(gradeObjective(target, system({ availability: 0.9995 })).status).toBe("pass");
+    expect(gradeObjective(target, system({ availability: 0.996 }))).toEqual({
       slo: target,
       status: "fail",
       actual: 99.6,
@@ -92,7 +92,7 @@ describe("grading one SLO", () => {
   });
 
   it("grades cost as costUnits times the rate the caller supplies", () => {
-    const budget = Slo.parse({
+    const budget = Objective.parse({
       metric: "costUsdPerMonth",
       comparison: "<=",
       threshold: 500,
@@ -100,21 +100,21 @@ describe("grading one SLO", () => {
     });
 
     // 42 units at $10/unit-month is $420 — under budget; at $900 it is not.
-    expect(gradeSlo(budget, system({ costUnits: 42 }), 10).status).toBe("pass");
-    expect(gradeSlo(budget, system({ costUnits: 90 }), 10).status).toBe("fail");
+    expect(gradeObjective(budget, system({ costUnits: 42 }), 10).status).toBe("pass");
+    expect(gradeObjective(budget, system({ costUnits: 90 }), 10).status).toBe("fail");
   });
 
   it("says a cost SLO is not modelled without a rate, rather than passing it", () => {
     // The wrong answer is `pass` — a green tick for a number never computed.
     // `solve()` never reports a currency, so no rate is the honest default.
-    const budget = Slo.parse({
+    const budget = Objective.parse({
       metric: "costUsdPerMonth",
       comparison: "<=",
       threshold: 500,
       unit: "usd-per-month",
     });
 
-    expect(gradeSlo(budget, system({ costUnits: 42 }))).toEqual({
+    expect(gradeObjective(budget, system({ costUnits: 42 }))).toEqual({
       slo: budget,
       status: "not-modelled",
     });
@@ -124,14 +124,19 @@ describe("grading one SLO", () => {
     const state = system({ p99: 200, availability: 0.999 });
 
     expect(
-      gradeSlo(
-        Slo.parse({ metric: "latencyP99Ms", comparison: "<=", threshold: 200, unit: "ms" }),
+      gradeObjective(
+        Objective.parse({ metric: "latencyP99Ms", comparison: "<=", threshold: 200, unit: "ms" }),
         state,
       ).status,
     ).toBe("pass");
     expect(
-      gradeSlo(
-        Slo.parse({ metric: "availability", comparison: ">=", threshold: 99.9, unit: "percent" }),
+      gradeObjective(
+        Objective.parse({
+          metric: "availability",
+          comparison: ">=",
+          threshold: 99.9,
+          unit: "percent",
+        }),
         state,
       ).status,
     ).toBe("pass");
@@ -141,11 +146,11 @@ describe("grading one SLO", () => {
 describe("grading a scenario's whole list", () => {
   it("keeps the declared order, so a reading does not reshuffle between solves", () => {
     const slos = [
-      Slo.parse({ metric: "latencyP99Ms", comparison: "<=", threshold: 200, unit: "ms" }),
-      Slo.parse({ metric: "errorRate", comparison: "<=", threshold: 1, unit: "percent" }),
+      Objective.parse({ metric: "latencyP99Ms", comparison: "<=", threshold: 200, unit: "ms" }),
+      Objective.parse({ metric: "errorRate", comparison: "<=", threshold: 1, unit: "percent" }),
     ];
 
-    expect(gradeSlos(slos, system()).map((reading) => reading.slo.metric)).toEqual([
+    expect(gradeObjectives(slos, system()).map((reading) => reading.slo.metric)).toEqual([
       "latencyP99Ms",
       "errorRate",
     ]);
@@ -154,7 +159,7 @@ describe("grading a scenario's whole list", () => {
 
 describe("the unit a metric has to be written in", () => {
   it("refuses an error rate written as a bare fraction", () => {
-    const parsed = Slo.safeParse({
+    const parsed = Objective.safeParse({
       metric: "errorRate",
       comparison: "<=",
       threshold: 0.01,
@@ -168,27 +173,35 @@ describe("the unit a metric has to be written in", () => {
 
   it("refuses a latency budget that is not in milliseconds", () => {
     expect(
-      Slo.safeParse({ metric: "latencyP99Ms", comparison: "<=", threshold: 200, unit: "count" })
-        .success,
+      Objective.safeParse({
+        metric: "latencyP99Ms",
+        comparison: "<=",
+        threshold: 200,
+        unit: "count",
+      }).success,
     ).toBe(false);
   });
 
   it("accepts the four spellings the corpus actually uses", () => {
     expect(
-      Slo.safeParse({ metric: "latencyP95Ms", comparison: "<=", threshold: 90, unit: "ms" })
+      Objective.safeParse({ metric: "latencyP95Ms", comparison: "<=", threshold: 90, unit: "ms" })
         .success,
     ).toBe(true);
     expect(
-      Slo.safeParse({ metric: "latencyP99Ms", comparison: "<=", threshold: 200, unit: "ms" })
+      Objective.safeParse({ metric: "latencyP99Ms", comparison: "<=", threshold: 200, unit: "ms" })
         .success,
     ).toBe(true);
     expect(
-      Slo.safeParse({ metric: "errorRate", comparison: "<=", threshold: 1, unit: "percent" })
+      Objective.safeParse({ metric: "errorRate", comparison: "<=", threshold: 1, unit: "percent" })
         .success,
     ).toBe(true);
     expect(
-      Slo.safeParse({ metric: "availability", comparison: ">=", threshold: 99.9, unit: "percent" })
-        .success,
+      Objective.safeParse({
+        metric: "availability",
+        comparison: ">=",
+        threshold: 99.9,
+        unit: "percent",
+      }).success,
     ).toBe(true);
   });
 });
@@ -224,7 +237,7 @@ describe("a design that carries none of its traffic", () => {
     fanout: 1,
   };
 
-  const slos: Slo[] = [
+  const slos: Objective[] = [
     { metric: "latencyP99Ms", comparison: "<=", threshold: 200, unit: "ms" },
     { metric: "errorRate", comparison: "<=", threshold: 1, unit: "percent" },
   ];

@@ -1,7 +1,7 @@
 import { solve } from "kzkt/simulation/solver";
 
 import { type Attempt, toSolveInput } from "./attempt";
-import { gradeDesign, type SloReading } from "./slo";
+import { gradeDesign, type ObjectiveReading } from "./slo";
 
 import type { Scenario } from "./scenario";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -25,7 +25,7 @@ export interface AttemptVerdict {
   attempt: Attempt;
   /** 1-based, and shown — "attempt 3" is what a user is counting. */
   ordinal: number;
-  readings: SloReading[];
+  readings: ObjectiveReading[];
   met: number;
   /** Objectives the solver can answer. `costMonthly` is not one of them. */
   gradable: number;

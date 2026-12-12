@@ -10,7 +10,7 @@ import { z } from "zod";
  * failure — it parses, reads as one percent, and grades against a threshold a
  * hundred times too large.
  */
-const SLO_UNIT = {
+const OBJECTIVE_UNIT = {
   latencyP95Ms: "ms",
   latencyP99Ms: "ms",
   availability: "percent",
@@ -29,7 +29,7 @@ const SLO_UNIT = {
  */
 export const SCENARIO_ENTRY_NODE_ID = "client";
 
-export const Slo = z
+export const Objective = z
   .object({
     metric: z.enum([
       "latencyP95Ms",
@@ -43,7 +43,7 @@ export const Slo = z
     unit: Unit,
   })
   .superRefine((value, context) => {
-    const expected = SLO_UNIT[value.metric];
+    const expected = OBJECTIVE_UNIT[value.metric];
     if (value.unit === expected) return;
 
     context.addIssue({
@@ -52,7 +52,7 @@ export const Slo = z
       message: `An objective on \`${value.metric}\` is written in \`${expected}\`, not \`${value.unit}\`.`,
     });
   });
-export type Slo = z.infer<typeof Slo>;
+export type Objective = z.infer<typeof Objective>;
 
 /**
  * The system as it already stands, for a scenario handing over something that
@@ -103,7 +103,7 @@ export const Scenario = SchemaFileBase.extend({
   brief: z.string(),
   requirements: z.array(z.string()),
   workload: WorkloadInput,
-  objectives: z.array(Slo),
+  objectives: z.array(Objective),
 
   /**
    * A system that already exists. Absent means the board opens on the entry
