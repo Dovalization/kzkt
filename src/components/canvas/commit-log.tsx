@@ -9,7 +9,7 @@ import { parseDesignText } from "kzkt/design/format/text";
 import { formatErrorRate, formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 import { createSolveCache } from "@/simulation/cache";
-import { type Commit, commits as readCommits } from "@/workspace/storage/history";
+import { type Commit, readLog } from "@/workspace/storage/history";
 import { readRemoteReachableOids } from "@/workspace/storage/refs";
 import { readFileAt } from "@/workspace/storage/working-tree";
 
@@ -25,7 +25,7 @@ import type { Design } from "kzkt/design/design";
  *
  * **The thing that was missing rather than untidy.** A repository-backed design
  * could be committed to, pushed, branched and reverted since Phase 32, and
- * never showed any of it: `workspace/storage/history.ts` has exported `commits`
+ * never showed any of it: `workspace/storage/history.ts` has exported `readLog`
  * that whole time with nothing reading it. Phase 37
  *
  * **It reads a LIST, not a repository**, which is why it survives the question
@@ -151,7 +151,7 @@ export function CommitLog() {
     if (workspaceId === undefined || repositoryId === undefined) return;
 
     const live = { mounted: true };
-    void readCommits(workspaceId, repositoryId)
+    void readLog(workspaceId, repositoryId)
       .then(async (found) => ({
         found,
         held: await readRemoteReachableOids(workspaceId, repositoryId),

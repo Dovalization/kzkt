@@ -14,7 +14,7 @@ import {
   readEncryptionState,
 } from "@/workspace/storage/encryption-migration";
 import { workspaceFilesystem, workspaceStoreName } from "@/workspace/storage/filesystem";
-import { commit, head } from "@/workspace/storage/history";
+import { commit, readHeadOid } from "@/workspace/storage/history";
 import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
 
 const REPOSITORY = "local-0f8e4c2a-1b3d-4e5f-8a9b-0c1d2e3f4a5b";
@@ -101,14 +101,14 @@ describe("a workspace kept before its files were encrypted", () => {
 
   it("is encrypted in place and sealed, and still opens with its history and its edit", async () => {
     const files = await createPlainWorkspace("migrated");
-    const before = await head("migrated", REPOSITORY);
+    const before = await readHeadOid("migrated", REPOSITORY);
 
     await migrateToEncryption("migrated", "downloaded");
 
     expect(new Set(await readStoredKinds("migrated", files))).toEqual(new Set(["encrypted"]));
     expect(await readEncryptionState("migrated")).toEqual({ kind: "sealed" });
     expect(await readFile("migrated", REPOSITORY, DESIGN)).toBe(EDITED);
-    expect(await head("migrated", REPOSITORY)).toBe(before);
+    expect(await readHeadOid("migrated", REPOSITORY)).toBe(before);
   });
 
   it("finishes a migration that stopped part of the way", async () => {

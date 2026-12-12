@@ -6,7 +6,7 @@ import { parseDesignText } from "kzkt/design/format/text";
 import { describe, expect, it } from "vitest";
 
 import { createBundle } from "@/workspace/storage/bundle";
-import { commits } from "@/workspace/storage/history";
+import { readLog } from "@/workspace/storage/history";
 import { countCommitsAhead } from "@/workspace/storage/refs";
 import { createScratchDesign } from "@/workspace/storage/scratch";
 import { readFile } from "@/workspace/storage/working-tree";
@@ -47,7 +47,7 @@ describe("a design with no remote", () => {
     });
 
     expect(design).toBe("checkout-write-path");
-    const log = await commits(workspace, repositoryId);
+    const log = await readLog(workspace, repositoryId);
     expect(log).toHaveLength(1);
     expect(log[0]?.message).toBe("Add design: Checkout write path");
     expect(log[0]?.author.name).toBe("Ada");

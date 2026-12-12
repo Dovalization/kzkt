@@ -1,4 +1,4 @@
-import { commit, head, mergeBase } from "@/workspace/storage/history";
+import { commit, mergeBase, readHeadOid } from "@/workspace/storage/history";
 import {
   createBranch,
   keepBranchAt,
@@ -163,7 +163,7 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
    * to keep when the remote holds HEAD: the reset then drops no commit.
    */
   const keepMineAside = async (): Promise<string | undefined> => {
-    const mine = await head(workspaceId, repositoryId);
+    const mine = await readHeadOid(workspaceId, repositoryId);
     if (mine === undefined) return undefined;
     if ((await readRemoteReachableOids(workspaceId, repositoryId)).has(mine)) return undefined;
 

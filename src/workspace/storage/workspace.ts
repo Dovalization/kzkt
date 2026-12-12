@@ -7,7 +7,7 @@ import {
   repositoryRoot,
 } from "@/workspace/repository";
 import { flushWorkspace, workspaceFilesystem } from "@/workspace/storage/filesystem";
-import { commits, head } from "@/workspace/storage/history";
+import { readHeadOid, readLog } from "@/workspace/storage/history";
 import {
   countCommitsAhead,
   readCurrentBranch,
@@ -243,7 +243,7 @@ export const openWorkingCopy = async (
   origin: RepositoryOrigin,
   branch: string,
 ): Promise<OpenedWorkingCopy> => {
-  if ((await commits(workspaceId, id, 1)).length > 0) return { created: false };
+  if ((await readLog(workspaceId, id, 1)).length > 0) return { created: false };
 
   await cloneRepository(workspaceId, id, origin, branch);
   return { created: true };
@@ -278,7 +278,7 @@ export const updateFromRemote = async (
 
   const [remoteTrackingOid, mine, pending, held] = await Promise.all([
     readRemoteTrackingOid(workspaceId, id, branch),
-    head(workspaceId, id),
+    readHeadOid(workspaceId, id),
     readChanges(workspaceId, id),
     readRemoteReachableOids(workspaceId, id),
   ]);

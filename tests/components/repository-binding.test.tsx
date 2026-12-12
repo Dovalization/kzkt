@@ -7,7 +7,7 @@ import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createDesignStore } from "@/design/store";
-import { head } from "@/workspace/storage/history";
+import { readHeadOid } from "@/workspace/storage/history";
 import { listBranches, readCurrentBranch } from "@/workspace/storage/refs";
 
 import type * as RemoteModule from "@/workspace/storage/remote";
@@ -295,8 +295,8 @@ describe("binding a design to its repository", () => {
      * the shape of every assertion this file lost: a packfile carries the
      * commit, so the commit IS the evidence.
      */
-    const { commits } = await import("@/workspace/storage/history");
-    const log = await commits(home.workspaceId, home.repositoryId);
+    const { readLog } = await import("@/workspace/storage/history");
+    const log = await readLog(home.workspaceId, home.repositoryId);
     expect(log.at(0)?.message).toBe("raise checkout capacity");
   });
 });
@@ -507,7 +507,9 @@ describe("when the remote has moved", () => {
      * both sides here, and its bytes are what the design said before either of
      * them touched it. Phase 39
      */
-    expect(seen.at(-1)?.diverged?.base?.sha).toBe(await head(home.workspaceId, home.repositoryId));
+    expect(seen.at(-1)?.diverged?.base?.sha).toBe(
+      await readHeadOid(home.workspaceId, home.repositoryId),
+    );
     expect(seen.at(-1)?.diverged?.base?.text).toBe(home.remote.text);
   });
 
@@ -541,7 +543,7 @@ describe("when the remote has moved", () => {
 
     expect(binding.hasReplayable()).toBe(true);
 
-    const mine = await head(home.workspaceId, home.repositoryId);
+    const mine = await readHeadOid(home.workspaceId, home.repositoryId);
     const outcome = await binding.replayOntoTheirs();
 
     expect(outcome?.dropped).toEqual([]);
@@ -592,7 +594,7 @@ describe("when the remote has moved", () => {
     store.getState().dispatch({ op: "setReplicas", nodeId, replicas: 8 }, "scaled it to 8");
     await vi.waitFor(() => expect(seen.at(-1)?.state).toBe("uncommitted"));
     await binding.commit("scale the app tier");
-    const mine = await head(home.workspaceId, home.repositoryId);
+    const mine = await readHeadOid(home.workspaceId, home.repositoryId);
 
     const sha = await remoteMoved(binding, home, remote);
     const taken = await binding.takeTheirs();
@@ -600,7 +602,7 @@ describe("when the remote has moved", () => {
     const backup = `main-mine-${mine?.slice(0, 7) ?? ""}`;
     expect(taken?.kept).toBe(backup);
     expect(store.getState().design.title).toBe("Theirs");
-    expect(await head(home.workspaceId, home.repositoryId)).toBe(sha);
+    expect(await readHeadOid(home.workspaceId, home.repositoryId)).toBe(sha);
     expect(await listBranches(home.workspaceId, home.repositoryId)).toContain(backup);
     expect(await tipOf(home.workspaceId, home.repositoryId, backup)).toBe(mine);
 

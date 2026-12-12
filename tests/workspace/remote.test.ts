@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { commits } from "@/workspace/storage/history";
+import { readLog } from "@/workspace/storage/history";
 import { readRemoteTrackingOid } from "@/workspace/storage/refs";
 import { readOrigin, recordOrigin } from "@/workspace/storage/remote";
 import { readFile, writeFile } from "@/workspace/storage/working-tree";
@@ -82,7 +82,7 @@ describe("opening a working copy of a remote design", () => {
 
     await openWorkingCopy(workspace, "designs", ORIGIN, BRANCH);
 
-    expect((await commits(workspace, "designs")).length).toBe(1);
+    expect((await readLog(workspace, "designs")).length).toBe(1);
   });
 });
 

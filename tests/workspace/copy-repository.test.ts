@@ -3,7 +3,7 @@ import "fake-indexeddb/auto";
 import { describe, expect, it, vi } from "vitest";
 
 import { findEncryptedStore, workspaceFilesystem } from "@/workspace/storage/filesystem";
-import { commit, commits } from "@/workspace/storage/history";
+import { commit, readLog } from "@/workspace/storage/history";
 import { recordOrigin } from "@/workspace/storage/remote";
 import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
 import { copyRepository, findLocalDesign } from "@/workspace/storage/workspace";
@@ -32,7 +32,7 @@ describe("a copy of a repository between the stores of this browser", () => {
     expect(await readFile(ACCOUNT, "local-copied", "copied.design.yaml")).toBe(
       "title: copied, edited\n",
     );
-    const history = await commits(ACCOUNT, "local-copied");
+    const history = await readLog(ACCOUNT, "local-copied");
     expect(history.map((entry) => entry.message.trim())).toEqual(["Add copied"]);
     expect(await findLocalDesign(ACCOUNT, "copied")).toBe("local-copied");
     expect(await readFile(SHARED_WORKSPACE_ID, "local-copied", "copied.design.yaml")).toBe(

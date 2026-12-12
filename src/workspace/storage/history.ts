@@ -89,14 +89,11 @@ const toAuthoredMessage = (stored: string): string => stored.replace(/\n$/, "");
 /**
  * The log, newest first.
  *
- * `commits` rather than `log`, which was the first name because `const log =
- * await log(...)` is what every call site wants to write.
- *
  * Returns `[]` for a repository with no commits rather than throwing, which is
  * what `isomorphic-git` does when `HEAD` resolves to nothing — a repository
  * somebody just created is an ordinary state, not an error.
  */
-export const commits = async (
+export const readLog = async (
   workspaceId: string,
   id: RepositoryId,
   depth?: number,
@@ -122,7 +119,10 @@ export const commits = async (
  * Cheaper than reading the log for its head, and says what it wants rather than
  * taking the first of something.
  */
-export const head = async (workspaceId: string, id: RepositoryId): Promise<string | undefined> => {
+export const readHeadOid = async (
+  workspaceId: string,
+  id: RepositoryId,
+): Promise<string | undefined> => {
   const { resolveRef } = await git();
   return await resolveRef({
     fs: workspaceFilesystem(workspaceId),

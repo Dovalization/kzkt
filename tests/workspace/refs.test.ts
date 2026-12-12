@@ -3,7 +3,7 @@ import "fake-indexeddb/auto";
 import { describe, expect, it, vi } from "vitest";
 
 import { workspaceFilesystem } from "@/workspace/storage/filesystem";
-import { commit, commits, head } from "@/workspace/storage/history";
+import { commit, readHeadOid, readLog } from "@/workspace/storage/history";
 import {
   checkoutBranch,
   createBranch,
@@ -66,7 +66,7 @@ describe("branching", () => {
     // The working tree is rewritten to match the branch, which is the whole
     // reason a branch is worth having rather than being a metaphor for one.
     expect(await readFile(workspace, repo, DESIGN)).toBe("replicas: 2\n");
-    expect(await commits(workspace, repo)).toHaveLength(1);
+    expect(await readLog(workspace, repo)).toHaveLength(1);
   });
 
   it("keeps each branch's history to itself", async () => {
@@ -75,9 +75,9 @@ describe("branching", () => {
     await writeFile(workspace, repo, DESIGN, "replicas: 9\n");
     await commit(workspace, repo, "scale up", AUTHOR);
 
-    expect(await commits(workspace, repo)).toHaveLength(2);
+    expect(await readLog(workspace, repo)).toHaveLength(2);
     await checkoutBranch(workspace, repo, "main");
-    expect(await commits(workspace, repo)).toHaveLength(1);
+    expect(await readLog(workspace, repo)).toHaveLength(1);
   });
 });
 
@@ -254,7 +254,7 @@ describe("keeping a commit on a branch without moving onto it", () => {
 
   it("is content with a branch that already holds it", async () => {
     const { workspace, repo } = await freshRepository();
-    const oid = (await head(workspace, repo)) ?? "";
+    const oid = (await readHeadOid(workspace, repo)) ?? "";
 
     await keepBranchAt(workspace, repo, "main-mine-backup", oid);
     await expect(keepBranchAt(workspace, repo, "main-mine-backup", oid)).resolves.toBeUndefined();

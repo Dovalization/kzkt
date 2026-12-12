@@ -4,7 +4,7 @@ import { writeRef } from "isomorphic-git";
 import { describe, expect, it } from "vitest";
 
 import { workspaceFilesystem } from "@/workspace/storage/filesystem";
-import { commit, head } from "@/workspace/storage/history";
+import { commit, readHeadOid } from "@/workspace/storage/history";
 import { countCommitsAhead, createBranch, readRemoteReachableOids } from "@/workspace/storage/refs";
 import { writeFile } from "@/workspace/storage/working-tree";
 
@@ -113,7 +113,7 @@ describe("what the remote is known to hold", () => {
     expect((await readRemoteReachableOids(workspace, repo)).size).toBe(1);
 
     await editAndCommit(workspace, repo, 9, "on another line");
-    const mine = await head(workspace, repo);
+    const mine = await readHeadOid(workspace, repo);
     expect(await countCommitsAhead(workspace, repo, BRANCH)).toBe(1);
 
     /*

@@ -16,7 +16,7 @@ vi.mock("@/workspace/storage/remote", async (importActual) => ({
 }));
 
 import { workspaceFilesystem } from "@/workspace/storage/filesystem";
-import { commit, head } from "@/workspace/storage/history";
+import { commit, readHeadOid } from "@/workspace/storage/history";
 import { readFile, writeFile } from "@/workspace/storage/working-tree";
 import { updateFromRemote } from "@/workspace/storage/workspace";
 
@@ -70,7 +70,7 @@ describe("updating a clone from its remote", () => {
 
     expect(await updateFromRemote(workspace, "acme-platform")).toBe("updated");
 
-    expect(await head(workspace, "acme-platform")).toBe(theirs);
+    expect(await readHeadOid(workspace, "acme-platform")).toBe(theirs);
     expect(await readFile(workspace, "acme-platform", DESIGN)).toBe(AFTER);
   });
 
@@ -84,13 +84,13 @@ describe("updating a clone from its remote", () => {
   it("keeps uncommitted work, and the branch with it", async () => {
     const workspace = freshWorkspace();
     await asCloned(workspace, "acme-platform", "main", [{ path: DESIGN, text: BEFORE }]);
-    const mine = await head(workspace, "acme-platform");
+    const mine = await readHeadOid(workspace, "acme-platform");
     await writeFile(workspace, "acme-platform", DESIGN, `${BEFORE}replicas: 3\n`);
     await remoteMovesTo(workspace, "acme-platform", AFTER);
 
     expect(await updateFromRemote(workspace, "acme-platform")).toBe("kept");
 
-    expect(await head(workspace, "acme-platform")).toBe(mine);
+    expect(await readHeadOid(workspace, "acme-platform")).toBe(mine);
     expect(await readFile(workspace, "acme-platform", DESIGN)).toBe(`${BEFORE}replicas: 3\n`);
   });
 
@@ -103,6 +103,6 @@ describe("updating a clone from its remote", () => {
 
     expect(await updateFromRemote(workspace, "acme-platform")).toBe("kept");
 
-    expect(await head(workspace, "acme-platform")).toBe(mine);
+    expect(await readHeadOid(workspace, "acme-platform")).toBe(mine);
   });
 });

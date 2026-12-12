@@ -8,7 +8,7 @@ import { buildDraftCommitMessage } from "@/git-provider/commit-message";
 import { markWritePending } from "@/shared/infra/unload-warning";
 import { type PushStatus, toLocalRepositoryState } from "@/workspace/local-repository-state";
 import { createBundle } from "@/workspace/storage/bundle";
-import { commit, commits, head } from "@/workspace/storage/history";
+import { commit, readHeadOid, readLog } from "@/workspace/storage/history";
 import {
   checkoutBranch,
   countCommitsAhead,
@@ -247,7 +247,7 @@ export const bindRepository = (
     const [pending, localHead, remoteTrackingOid, allBranches, theirBranches, onDisk] =
       await Promise.all([
         readChanges(workspaceId, repositoryId),
-        head(workspaceId, repositoryId),
+        readHeadOid(workspaceId, repositoryId),
         readRemoteTrackingOid(workspaceId, repositoryId, current),
         listBranches(workspaceId, repositoryId),
         remote === undefined
@@ -565,7 +565,7 @@ export const bindRepository = (
 
     const [pending, mine, held] = await Promise.all([
       readChanges(workspaceId, repositoryId),
-      commits(workspaceId, repositoryId),
+      readLog(workspaceId, repositoryId),
       readRemoteReachableOids(workspaceId, repositoryId),
     ]);
 

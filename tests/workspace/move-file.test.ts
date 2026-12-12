@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 
 import { describe, expect, it } from "vitest";
 
-import { commit, commits } from "@/workspace/storage/history";
+import { commit, readLog } from "@/workspace/storage/history";
 import {
   initRepository,
   moveFile,
@@ -48,7 +48,7 @@ describe("moving a file in the working tree", () => {
 
     await moveFile(workspace, repo, { from: FROM, to: TO, text: "title: Checkout\n" });
 
-    expect(await commits(workspace, repo)).toHaveLength(1);
+    expect(await readLog(workspace, repo)).toHaveLength(1);
     expect(await readChanges(workspace, repo)).toEqual(
       expect.arrayContaining([
         { path: FROM, kind: "deleted" },
@@ -58,7 +58,7 @@ describe("moving a file in the working tree", () => {
 
     await commit(workspace, repo, "Rename checkout to checkout-v2", AUTHOR);
     expect(await readChanges(workspace, repo)).toEqual([]);
-    const [tip] = await commits(workspace, repo);
+    const [tip] = await readLog(workspace, repo);
     expect(await readFileAt(workspace, repo, tip?.oid ?? "", TO)).toBe("title: Checkout\n");
     expect(await readFileAt(workspace, repo, tip?.oid ?? "", FROM)).toBeUndefined();
   });
