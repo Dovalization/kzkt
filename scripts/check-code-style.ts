@@ -181,7 +181,7 @@ function environmentReadFindings(file: SourceFile): Finding[] {
   if (!file.path.startsWith("src/") || file.path === ENV_MODULE || isTestOrStoryFile(file))
     return [];
 
-  return Array.from(walkAst(file)).flatMap((node) => {
+  return walkAst(file).flatMap((node) => {
     const isProcessEnv =
       ts.isPropertyAccessExpression(node) &&
       ts.isIdentifier(node.expression) &&
@@ -369,11 +369,25 @@ function nodeEndLine(file: SourceFile, node: ts.Node): number {
   return file.ast.getLineAndCharacterOfPosition(node.getEnd()).line + 1;
 }
 
-function* walkAst(file: SourceFile, node: ts.Node = file.ast): Generator<ts.Node> {
-  yield node;
-  for (const child of node.getChildren(file.ast)) {
-    yield* walkAst(file, child);
-  }
+const nodesOfFile = new WeakMap<SourceFile, readonly ts.Node[]>();
+
+const collectNodes = (file: SourceFile, node: ts.Node): readonly ts.Node[] => [
+  node,
+  ...node.getChildren(file.ast).flatMap((child) => collectNodes(file, child)),
+];
+
+/**
+ * Every node under `node`, the node first and then each child's subtree. The walk of a
+ * whole file is made once and kept, because 25 rules read it and a recursive generator
+ * costs more than the checks that it feeds.
+ */
+function walkAst(file: SourceFile, node: ts.Node = file.ast): readonly ts.Node[] {
+  if (node !== file.ast) return collectNodes(file, node);
+  const kept = nodesOfFile.get(file);
+  if (kept !== undefined) return kept;
+  const nodes = collectNodes(file, node);
+  nodesOfFile.set(file, nodes);
+  return nodes;
 }
 
 function hasExportModifier(node: ts.Node): boolean {
@@ -586,7 +600,7 @@ function reactNamespaceFindings(file: SourceFile): Finding[] {
 function exportedComponentPropsFindings(file: SourceFile): Finding[] {
   if (isRouteFile(file) || file.path.startsWith("src/components/ui/")) return [];
 
-  return Array.from(walkAst(file)).flatMap((node) => {
+  return walkAst(file).flatMap((node) => {
     if (!ts.isFunctionDeclaration(node) || !node.name || !hasExportModifier(node)) return [];
     const componentName = node.name.text;
     if (!/^[A-Z]/.test(componentName)) return [];
@@ -689,7 +703,7 @@ const BOOLEAN_LOCAL_EXCEPTIONS = new Set(
 );
 
 function propsSignatureFindings(file: SourceFile): Finding[] {
-  return Array.from(walkAst(file)).flatMap((node) => {
+  return walkAst(file).flatMap((node) => {
     if (!isPropsShape(node)) return [];
 
     return propMembers(node).flatMap((member) => {
@@ -732,7 +746,7 @@ function propsSignatureFindings(file: SourceFile): Finding[] {
 function localBooleanNameFindings(file: SourceFile): Finding[] {
   if (isTestOrStoryFile(file)) return [];
 
-  return Array.from(walkAst(file)).flatMap((node) => {
+  return walkAst(file).flatMap((node) => {
     if (!ts.isVariableDeclaration(node) || !ts.isIdentifier(node.name) || !node.initializer)
       return [];
 
@@ -786,7 +800,7 @@ function branchCondition(node: ts.Node): ts.Expression | undefined {
 function complexConditionFindings(file: SourceFile): Finding[] {
   if (isTestOrStoryFile(file)) return [];
 
-  return Array.from(walkAst(file)).flatMap((node) => {
+  return walkAst(file).flatMap((node) => {
     const condition = branchCondition(node);
     if (!condition || conditionTermCount(condition) < 3) return [];
 
@@ -808,7 +822,7 @@ function complexConditionFindings(file: SourceFile): Finding[] {
 function inlineCallbackFindings(file: SourceFile): Finding[] {
   if (!file.path.endsWith(".tsx") || isTestOrStoryFile(file)) return [];
 
-  return Array.from(walkAst(file)).flatMap((node) => {
+  return walkAst(file).flatMap((node) => {
     if (!ts.isJsxAttribute(node)) return [];
     const attributeName = jsxAttributeName(node);
     if (!attributeName || !/^on[A-Z]/.test(attributeName)) return [];
@@ -856,7 +870,7 @@ function isCallToName(expression: ts.Expression): boolean {
 function propCallFindings(file: SourceFile): Finding[] {
   if (!file.path.endsWith(".tsx") || isTestOrStoryFile(file)) return [];
 
-  return Array.from(walkAst(file)).flatMap((node) => {
+  return walkAst(file).flatMap((node) => {
     if (!ts.isJsxAttribute(node)) return [];
     if (!node.initializer || !ts.isJsxExpression(node.initializer)) return [];
     const expression = node.initializer.expression;
@@ -876,7 +890,7 @@ function propCallFindings(file: SourceFile): Finding[] {
 }
 
 function exportedInlineParamTypeFindings(file: SourceFile): Finding[] {
-  return Array.from(walkAst(file)).flatMap((node) => {
+  return walkAst(file).flatMap((node) => {
     if (!ts.isFunctionDeclaration(node) || !isExportedNonComponentFunction(file, node)) return [];
 
     return node.parameters.flatMap((parameter) =>
@@ -897,7 +911,7 @@ function exportedInlineParamTypeFindings(file: SourceFile): Finding[] {
 }
 
 function exportedReturnTypeFindings(file: SourceFile): Finding[] {
-  return Array.from(walkAst(file)).flatMap((node) => {
+  return walkAst(file).flatMap((node) => {
     if (!ts.isFunctionDeclaration(node) || !isExportedNonComponentFunction(file, node)) return [];
     if (node.type) return [];
 
@@ -1045,7 +1059,7 @@ function fileLineBudgetFindings(file: SourceFile): Finding[] {
 function functionLineBudgetFindings(file: SourceFile): Finding[] {
   if (isExemptFromSizeBudget(file)) return [];
 
-  return Array.from(walkAst(file)).flatMap((node) => {
+  return walkAst(file).flatMap((node) => {
     if (!isTopLevelStatement(node)) return [];
     if (!ts.isFunctionDeclaration(node) || !node.name) return [];
 
@@ -1135,7 +1149,7 @@ function transposablePrimitive(node: ts.TypeNode | undefined): string | undefine
  * like its siblings.
  */
 function positionalParameterFindings(file: SourceFile): Finding[] {
-  return Array.from(walkAst(file)).flatMap((node) => {
+  return walkAst(file).flatMap((node) => {
     if (
       !ts.isFunctionDeclaration(node) &&
       !ts.isArrowFunction(node) &&
@@ -1191,12 +1205,12 @@ function declaredFunctionName(node: ts.Node): string | undefined {
 function hookTupleReturnFindings(file: SourceFile): Finding[] {
   if (isTestOrStoryFile(file)) return [];
 
-  return Array.from(walkAst(file)).flatMap((node) => {
+  return walkAst(file).flatMap((node) => {
     if (!ts.isFunctionDeclaration(node) || !node.name || !/^use[A-Z]/.test(node.name.text)) {
       return [];
     }
 
-    return Array.from(walkAst(file, node)).flatMap((child) => {
+    return walkAst(file, node).flatMap((child) => {
       if (!ts.isReturnStatement(child) || !child.expression) return [];
       const expression = ts.isAsExpression(child.expression)
         ? child.expression.expression
@@ -1238,7 +1252,7 @@ function todoCommentFindings(file: SourceFile): Finding[] {
 function magicLiteralFindings(file: SourceFile): Finding[] {
   if (isTestOrStoryFile(file)) return [];
 
-  return Array.from(walkAst(file)).flatMap((node) => {
+  return walkAst(file).flatMap((node) => {
     if (
       ts.isCallExpression(node) &&
       ts.isIdentifier(node.expression) &&
@@ -1289,7 +1303,7 @@ function branchExtensibilityFindings(file: SourceFile): Finding[] {
     return [];
   }
 
-  return Array.from(walkAst(file)).flatMap((node) => {
+  return walkAst(file).flatMap((node) => {
     if (
       ts.isSwitchStatement(node) &&
       /(module|mode|challenge_type)/.test(expressionName(node.expression))
@@ -1500,7 +1514,7 @@ function isInteractiveNativeTag(tagName: string): boolean {
 function accessibilityFindings(file: SourceFile): Finding[] {
   if (!file.path.endsWith(".tsx") || isTestOrStoryFile(file)) return [];
 
-  return Array.from(walkAst(file)).flatMap((node) => {
+  return walkAst(file).flatMap((node) => {
     if (!isJsxOpeningLikeElement(node)) return [];
 
     const tagName = jsxTagNameText(node.tagName);
@@ -1632,7 +1646,7 @@ function clientMutationFetchFindings(file: SourceFile): Finding[] {
     return [];
   }
 
-  return Array.from(walkAst(file)).flatMap((node) => {
+  return walkAst(file).flatMap((node) => {
     if (!ts.isCallExpression(node) || expressionName(node.expression) !== "fetch") return [];
     const [, init] = node.arguments;
     if (!init || !ts.isObjectLiteralExpression(init)) return [];
@@ -1656,7 +1670,7 @@ function clientMutationFetchFindings(file: SourceFile): Finding[] {
 function derivedStateEffectFindings(file: SourceFile): Finding[] {
   if (!file.path.endsWith(".tsx") || isTestOrStoryFile(file)) return [];
 
-  return Array.from(walkAst(file)).flatMap((node) => {
+  return walkAst(file).flatMap((node) => {
     if (!ts.isCallExpression(node) || expressionName(node.expression) !== "useEffect") return [];
     const callback = node.arguments[0];
     if (!callback || (!ts.isArrowFunction(callback) && !ts.isFunctionExpression(callback)))
@@ -1706,7 +1720,7 @@ const callsUseTransition = (scope: ts.Node): boolean =>
 function manualPendingStateFindings(file: SourceFile): Finding[] {
   if (!file.path.endsWith(".tsx") || isTestOrStoryFile(file)) return [];
 
-  return Array.from(walkAst(file)).flatMap((node) => {
+  return walkAst(file).flatMap((node) => {
     if (
       (!ts.isFunctionDeclaration(node) &&
         !ts.isFunctionExpression(node) &&
@@ -1723,7 +1737,7 @@ function manualPendingStateFindings(file: SourceFile): Finding[] {
     }
     if (!ts.isBlock(node.body)) return [];
 
-    const setterCalls = Array.from(walkAst(file, node.body)).filter((child) => isSetterCall(child));
+    const setterCalls = walkAst(file, node.body).filter((child) => isSetterCall(child));
     const pendingSetters = setterCalls.flatMap((child) => {
       if (!ts.isCallExpression(child) || !ts.isIdentifier(child.expression)) return [];
       const [value] = child.arguments;
@@ -1965,7 +1979,7 @@ interface DeclaredName {
  * allowlist would be the thing that rots into an inventory nobody trusts.
  */
 function declaredNames(file: SourceFile): DeclaredName[] {
-  return Array.from(walkAst(file)).flatMap((node) => {
+  return walkAst(file).flatMap((node) => {
     const isNamed =
       ts.isFunctionDeclaration(node) ||
       ts.isInterfaceDeclaration(node) ||
@@ -2376,7 +2390,7 @@ interface NamedDeclaration {
  * declared elsewhere, so it is not one.
  */
 function namedDeclarations(file: SourceFile): NamedDeclaration[] {
-  return Array.from(walkAst(file)).flatMap((node) => {
+  return walkAst(file).flatMap((node) => {
     const isDeclaration =
       ts.isFunctionDeclaration(node) ||
       ts.isVariableDeclaration(node) ||
@@ -2532,7 +2546,7 @@ function unitOrKindFindings(
   const context = contextForFile(file, contexts);
   if (!context || isTestOrStoryFile(file)) return [];
 
-  return Array.from(walkAst(file)).flatMap((node) => {
+  return walkAst(file).flatMap((node) => {
     const isSubject = isExportedNumberConstant(node) || isExportedNumberField(node);
     if (!isSubject || !ts.isIdentifier(node.name)) return [];
     const name = node.name.text;
@@ -2593,7 +2607,7 @@ function switchesOn(body: ts.Node, file: SourceFile, parameterName: string): boo
   const isTheParameter = (term: ts.Expression): boolean =>
     ts.isIdentifier(term) && term.text === parameterName;
 
-  return Array.from(walkAst(file, body)).some((node) => {
+  return walkAst(file, body).some((node) => {
     if (ts.isConditionalExpression(node))
       return conditionTerms(node.condition).some(isTheParameter);
     if (!ts.isIfStatement(node) || !returnsValue(node.thenStatement)) return false;
@@ -2618,7 +2632,7 @@ function soleReturnedExpression(
 function lookupWrapperFindings(file: SourceFile): Finding[] {
   if (isTestOrStoryFile(file)) return [];
 
-  return Array.from(walkAst(file)).flatMap((node) => {
+  return walkAst(file).flatMap((node) => {
     const isFunction =
       ts.isArrowFunction(node) || ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node);
     if (!isFunction || node.parameters.length !== 1) return [];
@@ -2649,7 +2663,7 @@ function lookupWrapperFindings(file: SourceFile): Finding[] {
 function flagParameterFindings(file: SourceFile): Finding[] {
   if (isTestOrStoryFile(file)) return [];
 
-  return Array.from(walkAst(file)).flatMap((node) => {
+  return walkAst(file).flatMap((node) => {
     const isFunctionWithBody =
       (ts.isFunctionDeclaration(node) ||
         ts.isFunctionExpression(node) ||
@@ -2881,7 +2895,7 @@ const RETIRED_LEADING_WORDS = new Map([
 function leadingVerbFindings(file: SourceFile): Finding[] {
   if (isTestOrStoryFile(file) || VERB_BOUNDARY_FILES.has(file.path)) return [];
 
-  return Array.from(walkAst(file)).flatMap((node) => {
+  return walkAst(file).flatMap((node) => {
     const declared = declaredFunction(node);
     if (!declared) return [];
 
