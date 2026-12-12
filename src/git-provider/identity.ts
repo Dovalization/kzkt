@@ -173,7 +173,7 @@ export const buildConnectionKey = (gitProvider: GitProvider, host: string): stri
   `${gitProvider}:${normaliseHost(host)}`;
 
 /**
- * How long before expiry a token counts as stale.
+ * How long before expiry a token is due for a refresh.
  *
  * A token that expires during the request it was fetched for is a token that
  * expired, so the window has to cover the slowest thing done with one. A minute
@@ -196,7 +196,7 @@ export const isRefreshDue = (credential: GitProviderCredential, nowMs: number): 
 };
 
 /**
- * A token with no expiry never goes stale, which is not an oversight: a GitHub
+ * A token with no expiry is never due for a refresh, which is not an oversight: a GitHub
  * OAuth App token has no lifetime at all, and an App that has not turned on
  * expiring user tokens issues the same. Treating absent-expiry as
  * expire-immediately would refresh on every request with nothing to refresh

@@ -70,7 +70,7 @@ describe("when a credential is due for refresh", () => {
   it("never is, for a token with no expiry at all", () => {
     // Absent expiry is not "expire immediately". A GitHub OAuth App token has
     // no lifetime, and an App without expiring user tokens issues the same —
-    // treating those as stale would refresh on every request with nothing to
+    // treating those as due for a refresh would refresh on every request with nothing to
     // refresh from.
     const forever = GitProviderCredential.parse({ status: "active", accessToken: "gho_forever" });
     expect(shouldRefresh(forever, NOW + 10 ** 12)).toBe(false);

@@ -160,7 +160,7 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
      * `account` is present only on the sign-in call, which is the only moment
      * the provider hands over a token at all. Every request after that arrives
      * with the credential already on the token, and the job is to notice when
-     * it has gone stale.
+     * it is due for a refresh.
      *
      * **The rules are in `git-provider/identity.ts`, not here.** This module is
      * stubbed wholesale in tests — `tests/stubs/auth.ts` — so anything with a

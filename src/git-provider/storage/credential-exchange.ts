@@ -80,7 +80,7 @@ export async function refreshCredential(
  * its own key rather than rebuilding the set.
  *
  * Sequential rather than concurrent, deliberately: this runs inside the `jwt`
- * callback on requests that find something stale, a user has one or two
+ * callback on requests that find a credential due for a refresh, a user has one or two
  * connections, and a `Promise.all` here would buy microseconds in exchange for
  * a partial-failure story.
  */
@@ -88,10 +88,10 @@ export async function refreshConnections(
   connections: GitProviderConnections,
   nowMs: number,
 ): Promise<GitProviderConnections> {
-  const stale = findRefreshDueKeys(connections, nowMs);
-  if (stale.length === 0) return connections;
+  const refreshDueKeys = findRefreshDueKeys(connections, nowMs);
+  if (refreshDueKeys.length === 0) return connections;
 
-  return stale.reduce(async (pending, key) => {
+  return refreshDueKeys.reduce(async (pending, key) => {
     const soFar = await pending;
     const connection = soFar[key];
     if (!connection) return soFar;
