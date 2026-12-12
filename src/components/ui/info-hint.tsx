@@ -24,7 +24,8 @@ interface InfoHintProps {
  *
  * Focus stays on the button when the popover opens, so Tab walks on from where it was and moving
  * focus away closes it. Focus that arrives by a press does not open it on its own: the press does,
- * and opening it twice would close it.
+ * and opening it twice would close it. A press ends at its click, which Safari sends without any
+ * focus, so the next focus is the keyboard's and opens it.
  */
 export function InfoHint({ subject, text, className }: InfoHintProps) {
   const [isOpen, setOpen] = useState(false);
@@ -36,6 +37,9 @@ export function InfoHint({ subject, text, className }: InfoHintProps) {
   };
   const handleFocus = () => {
     if (!isPressedByPointer.current) setOpen(true);
+  };
+  const handleClick = () => {
+    isPressedByPointer.current = false;
   };
   const handleBlur = () => {
     isPressedByPointer.current = false;
@@ -49,6 +53,7 @@ export function InfoHint({ subject, text, className }: InfoHintProps) {
         delay={300}
         closeDelay={100}
         onPointerDown={handlePointerDown}
+        onClick={handleClick}
         onFocus={handleFocus}
         onBlur={handleBlur}
         render={

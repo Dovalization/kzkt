@@ -1,4 +1,4 @@
-import { expect, screen, waitFor } from "storybook/test";
+import { expect, fireEvent, screen, waitFor } from "storybook/test";
 
 import { HelpText, InfoHint } from "@/components/ui/info-hint";
 
@@ -54,6 +54,27 @@ export const OpensOnKeyboardFocus: Story = {
 
     await userEvent.tab();
     await waitFor(() => expect(screen.queryByText(/Every replica applies every write/)).toBeNull());
+  },
+};
+
+/** Safari sends a click and no focus, so nothing blurs the button before the keyboard reaches it. */
+export const OpensOnFocusAfterAPressWithNoFocus: Story = {
+  render: (args) => (
+    <div className="p-16 text-sm">
+      <InfoHint {...args} />
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    const button = canvas.getByRole("button", { name: "More about Shards" });
+    fireEvent.pointerDown(button);
+    fireEvent.pointerUp(button);
+    fireEvent.click(button);
+    fireEvent.keyDown(button, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByText(/Every replica applies every write/)).toBeNull());
+
+    button.focus();
+
+    await expect(await screen.findByText(/Every replica applies every write/)).toBeVisible();
   },
 };
 
