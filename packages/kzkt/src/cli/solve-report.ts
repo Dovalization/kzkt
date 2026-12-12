@@ -228,7 +228,7 @@ const COLUMNS: readonly Column[] = [
     isRightAligned: false,
     cell: (row) => ({ text: row.status, tone: row.tone }),
   },
-  { heading: "Usage", isRightAligned: false, cell: buildUtilisationCell },
+  { heading: "Utilisation", isRightAligned: false, cell: buildUtilisationCell },
   { heading: "Throughput", isRightAligned: true, cell: (row) => ({ text: row.served }) },
   { heading: "p99", isRightAligned: true, cell: (row) => ({ text: row.p99 }) },
   { heading: "Errors", isRightAligned: true, cell: (row) => ({ text: row.errors }) },
@@ -379,7 +379,7 @@ export const formatSolvedDesign = (
       : [
           paint(
             wrap(
-              `NOT SETTLED (${solution.status} after ${formatIterations(solution)}). The figures below are from the last iteration and are not an answer.`,
+              `NOT CONVERGED (${solution.status} after ${formatIterations(solution)}). The figures below are from the last iteration and are not an answer.`,
               "",
             ),
             "red",
@@ -395,9 +395,9 @@ export const formatSolvedDesign = (
     formatFigure("Errors", isConverged ? formatPct(system.errorRate, 2) : "—"),
     formatFigure("Cost", isConverged ? `${system.costUnits.toFixed(1)} units` : "—"),
     isConverged
-      ? formatFigure("Settled", `after ${formatIterations(solution)}`)
+      ? formatFigure("Converged", `after ${formatIterations(solution)}`)
       : paint(
-          formatFigure("Settled", `no (${solution.status} after ${formatIterations(solution)})`),
+          formatFigure("Converged", `no (${solution.status} after ${formatIterations(solution)})`),
           "red",
         ),
     // A busiest node in a round that did not settle is not an answer either.
