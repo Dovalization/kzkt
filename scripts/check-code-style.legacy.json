@@ -104,9 +104,6 @@
       "settled": 7,
       "toQueueDepth": 1
     },
-    "packages/kzkt/src/simulation/solver/node.ts": {
-      "oneShardCeiling": 1
-    },
     "packages/kzkt/src/simulation/solver/shared-wait.ts": {
       "BISECTION_ROUNDS": 1,
       "holdMs": 1,

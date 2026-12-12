@@ -471,13 +471,13 @@ export function toCapacity(replicas: number, resolved: ResolvedCapacity): Capaci
 
   // The hot partition can use every machine that holds a copy of it, and
   // `nominalRps` is the other bound — a store cannot beat its own fleet.
-  const oneShardCeiling = replicationFactor * resolved.replicaCapacityRps;
+  const oneShardCapacity = replicationFactor * resolved.replicaCapacityRps;
 
   return {
     nominalRps,
     shards,
     hottestShardShare,
-    effectiveRps: Math.min(nominalRps, oneShardCeiling / hottestShardShare),
+    effectiveRps: Math.min(nominalRps, oneShardCapacity / hottestShardShare),
     costUnits: resolved.costUnits * replicas,
   };
 }
