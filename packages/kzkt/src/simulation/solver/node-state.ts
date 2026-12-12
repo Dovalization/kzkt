@@ -283,7 +283,7 @@ const getWeightedErrorRate = (
 /**
  * `offeredWeightedFailure`, on both halves of `ErrorBreakdown` at once.
  *
- * Weighting `nodeRate` and `inheritedRate` separately and combining the two
+ * Weighting `nodeErrorRate` and `inheritedErrorRate` separately and combining the two
  * results afterward is not the same number `combineFailures` on each
  * segment's total would give — that product does not distribute over an
  * average — so `errorBreakdown` on the card is an approximation of
@@ -302,18 +302,18 @@ const getWeightedBreakdown = (
       const breakdown = breakdownBySegment.get(segmentId);
       return breakdown
         ? {
-            nodeRate: sum.nodeRate + breakdown.nodeErrorRate * rate,
-            inheritedRate: sum.inheritedRate + breakdown.inheritedErrorRate * rate,
+            nodeErrorRate: sum.nodeErrorRate + breakdown.nodeErrorRate * rate,
+            inheritedErrorRate: sum.inheritedErrorRate + breakdown.inheritedErrorRate * rate,
             breakerRejectedRate: sum.breakerRejectedRate + breakdown.breakerRejectedRate * rate,
           }
         : sum;
     },
-    { nodeRate: 0, inheritedRate: 0, breakerRejectedRate: 0 },
+    { nodeErrorRate: 0, inheritedErrorRate: 0, breakerRejectedRate: 0 },
   );
 
   return {
-    nodeErrorRate: weighted.nodeRate / settled.offeredRps,
-    inheritedErrorRate: weighted.inheritedRate / settled.offeredRps,
+    nodeErrorRate: weighted.nodeErrorRate / settled.offeredRps,
+    inheritedErrorRate: weighted.inheritedErrorRate / settled.offeredRps,
     breakerRejectedRate: weighted.breakerRejectedRate / settled.offeredRps,
   };
 };
@@ -529,8 +529,8 @@ export const toNodeState = (
     // This once said the split "needs a second latency field, and nothing reads
     // one yet". It does not. The shed population is already published, and by
     // the field that means it — `shedRate` combines into `nodeErrorRate`, so
-    // `errorBreakdown.nodeRate` IS the share refused here, separated from what
-    // this node inherited. A store at 4x reports 55% and `nodeRate` carries all
+    // `errorBreakdown.nodeErrorRate` IS the share refused here, separated from what
+    // this node inherited. A store at 4x reports 55% and `nodeErrorRate` carries all
     // of it. A second latency field would report roughly zero for requests that
     // never entered, which is a number with nothing in it.
     latencyP99Ms: latencyMs,
