@@ -335,6 +335,36 @@ describe("resolveFix", () => {
     expect(findingsAt(rule, repaired)).toEqual([]);
   });
 
+  it("retry.without-timeout: adds the edge's network time once, after the margin", () => {
+    const rule = ruleFor("retry.without-timeout");
+    const design: Design = {
+      title: "Retries across a hop, no timeout",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 6 },
+      ],
+      edges: [edge("client-api", "client", "api", { retry: { attempts: 3 }, networkMs: 70 })],
+    };
+    const { input, solution } = solveDesign(design);
+
+    const [finding] = findingsAt(rule, design);
+    if (!finding) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = finding.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the finding");
+    const commands = resolveFix(rule, subject, design, COMPONENTS, solution, input);
+
+    expect(commands).toEqual([
+      {
+        op: "patchEdge",
+        edgeId: "client-api",
+        patch: { timeoutMs: 160 }, // 45 * 2.0 margin factor + the 70 ms hop
+      },
+    ]);
+    // At rest the app server answers inside the timeout. Without the hop, 90 ms timed out every call.
+    const atRest = solveDesign(applyFix(design, commands), 1).solution;
+    expect(atRest.edges["client-api"]?.timeoutRate).toBeLessThan(0.01);
+  });
+
   it("sync.without-timeout-into-saturated: adds the edge's network time once, after the margin", () => {
     const rule = ruleFor("sync.without-timeout-into-saturated");
     const design: Design = {
