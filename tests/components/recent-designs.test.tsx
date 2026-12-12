@@ -38,7 +38,7 @@ describe("the second line of a recent design", () => {
   it("says the account store by its name, not the title again", async () => {
     await openedIn(ACCOUNT_STORE);
 
-    render(<RecentDesigns store={ACCOUNT_STORE} />);
+    render(<RecentDesigns stores={[ACCOUNT_STORE]} />);
 
     expect(await screen.findByText("My local designs")).toBeInTheDocument();
     expect(screen.getAllByText("checkout")).toHaveLength(1);
@@ -47,7 +47,7 @@ describe("the second line of a recent design", () => {
   it("says the shared store by its name", async () => {
     await openedIn(SHARED_STORE);
 
-    render(<RecentDesigns store={SHARED_STORE} />);
+    render(<RecentDesigns stores={[SHARED_STORE]} />);
 
     expect(await screen.findByText("Shared in this browser")).toBeInTheDocument();
   });
@@ -56,8 +56,24 @@ describe("the second line of a recent design", () => {
     const store = toAccountStore({ accountId: "recent-remote-test", login: "grace" });
     await openedIn(store, "acme/platform");
 
-    render(<RecentDesigns store={store} />);
+    render(<RecentDesigns stores={[store]} />);
 
     expect(await screen.findByText("acme/platform")).toBeInTheDocument();
+  });
+});
+
+describe("the recent designs of two stores", () => {
+  it("lists the opens of both, newest first", async () => {
+    const older = toAccountStore({ accountId: "recent-older-test", login: "lin" });
+    const newer = toAccountStore({ accountId: "recent-newer-test", login: "mo" });
+    await openedIn(older, "acme/older");
+    await openedIn(newer, "acme/newer");
+    writeRecentDesign(newer.workspaceId, "checkout-home", "checkout", OPENED_AT_MS + 1);
+
+    render(<RecentDesigns stores={[older, newer]} />);
+
+    await screen.findByText("acme/older");
+    const keptIn = screen.getAllByText(/^acme\//).map((element) => element.textContent);
+    expect(keptIn).toEqual(["acme/newer", "acme/older"]);
   });
 });

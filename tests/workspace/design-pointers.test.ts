@@ -45,8 +45,8 @@ describe("the recent designs, after a rename", () => {
     renameRecent(WORKSPACE, REPOSITORY, { from: "checkout", to: "checkout-v2" });
 
     expect(readRecentDesigns(WORKSPACE, 5)).toEqual([
-      { repositoryId: REPOSITORY, design: "payments" },
-      { repositoryId: REPOSITORY, design: "checkout-v2" },
+      { repositoryId: REPOSITORY, design: "payments", openedAtMs: 2 },
+      { repositoryId: REPOSITORY, design: "checkout-v2", openedAtMs: 1 },
     ]);
   });
 
@@ -57,7 +57,7 @@ describe("the recent designs, after a rename", () => {
     renameRecent(WORKSPACE, REPOSITORY, { from: "checkout", to: "checkout-v2" });
 
     expect(readRecentDesigns(WORKSPACE, 5)).toEqual([
-      { repositoryId: REPOSITORY, design: "checkout-v2" },
+      { repositoryId: REPOSITORY, design: "checkout-v2", openedAtMs: 2 },
     ]);
   });
 
@@ -68,8 +68,8 @@ describe("the recent designs, after a rename", () => {
     renameRecent(WORKSPACE, REPOSITORY, { from: "checkout", to: "checkout-v2" });
 
     expect(readRecentDesigns(WORKSPACE, 5)).toEqual([
-      { repositoryId: REPOSITORY, design: "checkout-v2" },
-      { repositoryId: "github.com/acme/other", design: "checkout" },
+      { repositoryId: REPOSITORY, design: "checkout-v2", openedAtMs: 2 },
+      { repositoryId: "github.com/acme/other", design: "checkout", openedAtMs: 1 },
     ]);
   });
 });

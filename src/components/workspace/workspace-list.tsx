@@ -6,6 +6,7 @@ import Link from "next/link";
 import { toDesignPath } from "kzkt/design/format/discover";
 import { ArrowUp, FileDown, GitBranch, HardDrive, Trash2 } from "lucide-react";
 
+import { sceneHref } from "@/app/scenes";
 import { ExportDesignDialog } from "@/components/designs/export-design-dialog";
 import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
@@ -51,6 +52,8 @@ type Listing = { kind: "reading" } | { kind: "read"; repositories: WorkspaceRepo
 interface WorkspaceListProps {
   /** One per signed-in person, so two accounts never share a disk. */
   store: LocalStore;
+  /** What the section says when the store holds nothing. Absent, an empty store shows no section. */
+  emptyText?: string;
 }
 
 interface RepositoryRowProps {
@@ -82,9 +85,10 @@ interface DesignLinkProps {
   store: LocalStore;
 }
 
-export function WorkspaceList({ store }: WorkspaceListProps) {
+export function WorkspaceList({ store, emptyText }: WorkspaceListProps) {
   const { workspaceId } = store;
   const title = toStoreTitle(store);
+  const storeHref = sceneHref.localStore(store.addressSegment);
   const [listing, setListing] = useState<Listing>({ kind: "reading" });
 
   useEffect(() => {
@@ -102,7 +106,7 @@ export function WorkspaceList({ store }: WorkspaceListProps) {
 
   if (listing.kind === "reading") {
     return (
-      <PageSection title={title}>
+      <PageSection title={title} href={storeHref}>
         <WorkspaceListSkeleton label="Reading this browser’s storage" />
       </PageSection>
     );
@@ -147,7 +151,14 @@ export function WorkspaceList({ store }: WorkspaceListProps) {
     removal is irreversible.
   */
   const local = listing.repositories.filter((each) => each.origin === undefined);
-  if (local.length === 0) return null;
+  if (local.length === 0 && emptyText === undefined) return null;
+  if (local.length === 0) {
+    return (
+      <PageSection title={title} href={storeHref}>
+        <p className="py-6 text-sm leading-relaxed text-muted-foreground">{emptyText}</p>
+      </PageSection>
+    );
+  }
 
   /*
     **A place, listed beside the other places.** This was "Local only", which
@@ -162,7 +173,7 @@ export function WorkspaceList({ store }: WorkspaceListProps) {
     the page's own heading, where it does not depend on this.
   */
   return (
-    <PageSection title={title}>
+    <PageSection title={title} href={storeHref}>
       <List>
         {local.map((each) => (
           <RepositoryRow

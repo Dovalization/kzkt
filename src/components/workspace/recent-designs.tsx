@@ -34,57 +34,65 @@ import type { WorkspaceRepository } from "@/workspace/workspace";
  */
 
 interface RecentDesignsProps {
-  store: LocalStore;
-  /** How many to show. The repositories below hold the rest. */
+  /** Every store whose opens are listed, newest first across all of them. */
+  stores: LocalStore[];
+  /** How many to show. The sections below hold the rest. */
   count?: number;
 }
 
 interface RecentRowProps {
   opened: Opened;
-  store: LocalStore;
 }
 
-/** A design, resolved against the workspace that holds it. */
+/** A design, resolved against the workspace of the store that holds it. */
 interface Opened {
+  store: LocalStore;
   repository: WorkspaceRepository;
   design: string;
+  openedAtMs: number;
 }
 
 type Listing = { kind: "reading" } | { kind: "read"; designs: Opened[] };
 
-export function RecentDesigns({ store, count = 5 }: RecentDesignsProps) {
-  const { workspaceId } = store;
+/** A store's last opens whose design is still in its workspace. */
+const readOpened = async (store: LocalStore, count: number): Promise<Opened[]> => {
+  const held = await readRepositories(store.workspaceId);
+  const byId = new Map(held.map((each) => [each.repository.id, each]));
+
+  return readRecentDesigns(store.workspaceId, count)
+    .map((entry) => {
+      const repository = byId.get(entry.repositoryId);
+      // Still listed as a design of that repository, rather than trusted:
+      // a working copy can lose a file without the history hearing.
+      return repository && repository.designs.includes(entry.design)
+        ? { store, repository, design: entry.design, openedAtMs: entry.openedAtMs }
+        : undefined;
+    })
+    .filter((each) => each !== undefined);
+};
+
+export function RecentDesigns({ stores, count = 5 }: RecentDesignsProps) {
   const [listing, setListing] = useState<Listing>({ kind: "reading" });
 
   useEffect(() => {
     const mounted = { isCurrent: true };
 
-    void readRepositories(workspaceId)
-      .then((held) => {
+    void Promise.all(stores.map((store) => readOpened(store, count).catch(() => []))).then(
+      (perStore) => {
         if (!mounted.isCurrent) return;
 
-        const byId = new Map(held.map((each) => [each.repository.id, each]));
-        const designs = readRecentDesigns(workspaceId, count)
-          .map((entry) => {
-            const repository = byId.get(entry.repositoryId);
-            // Still listed as a design of that repository, rather than trusted:
-            // a working copy can lose a file without the history hearing.
-            return repository && repository.designs.includes(entry.design)
-              ? { repository, design: entry.design }
-              : undefined;
-          })
-          .filter((each) => each !== undefined);
-
+        const designs = perStore
+          .flat()
+          .sort((a, b) => b.openedAtMs - a.openedAtMs)
+          .slice(0, count);
         setListing({ kind: "read", designs });
-      })
-      .catch(() => {
-        if (mounted.isCurrent) setListing({ kind: "read", designs: [] });
-      });
+      },
+    );
 
     return () => {
       mounted.isCurrent = false;
     };
-  }, [workspaceId, count]);
+  }, [stores, count]);
 
   if (listing.kind === "reading") {
     return (
@@ -101,9 +109,8 @@ export function RecentDesigns({ store, count = 5 }: RecentDesignsProps) {
       <List>
         {listing.designs.map((opened) => (
           <RecentRow
-            key={`${opened.repository.repository.id}:${opened.design}`}
+            key={`${opened.store.workspaceId}:${opened.repository.repository.id}:${opened.design}`}
             opened={opened}
-            store={store}
           />
         ))}
       </List>
@@ -115,9 +122,9 @@ export function RecentDesigns({ store, count = 5 }: RecentDesignsProps) {
  * Its own component because the href is a hook, and a hook cannot be called in
  * a `map` callback inside another component.
  */
-function RecentRow({ opened, store }: RecentRowProps) {
-  const href = useDesignHref(opened.repository, opened.design, store);
-  const keptIn = opened.repository.origin?.projectPath ?? toStoreTitle(store);
+function RecentRow({ opened }: RecentRowProps) {
+  const href = useDesignHref(opened.repository, opened.design, opened.store);
+  const keptIn = opened.repository.origin?.projectPath ?? toStoreTitle(opened.store);
 
   return (
     <ListRow

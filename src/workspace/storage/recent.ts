@@ -28,11 +28,12 @@ interface Opened {
   openedAtMs: number;
 }
 
-/** A design, and where it lives. */
+/** A design, where it lives, and when it was last opened. */
 export interface RecentDesign {
   repositoryId: string;
   /** The design's name — its path without the extension. §3 */
   design: string;
+  openedAtMs: number;
 }
 
 const toRecentStorageKey = (workspaceId: string): string => `kzkt.recent.${workspaceId}`;
@@ -119,7 +120,7 @@ export const readRecentDesigns = (workspaceId: string, maxCount: number): Recent
   [...read(workspaceId)]
     .sort((a, b) => b.openedAtMs - a.openedAtMs)
     .slice(0, maxCount)
-    .map(({ repositoryId, design }) => ({ repositoryId, design }));
+    .map(({ repositoryId, design, openedAtMs }) => ({ repositoryId, design, openedAtMs }));
 
 /** Drop a repository's opens — for one that has left this browser. */
 export const removeRecentDesigns = (workspaceId: string, repositoryId: string): void => {

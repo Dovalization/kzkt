@@ -66,6 +66,21 @@ export const Empty: Story = {
   },
 };
 
+/** A store that the page always lists, as it lists the shared one, says that it is empty. */
+export const EmptyWithText: Story = {
+  args: {
+    store: { workspaceId: "story-workspace-empty-listed", addressSegment: "ada" },
+    emptyText: "Nothing shared in this browser.",
+  },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText("Nothing shared in this browser.")).toBeVisible();
+    await expect(canvas.getByRole("link", { name: "My local designs" })).toHaveAttribute(
+      "href",
+      "/designs/local/ada",
+    );
+  },
+};
+
 /**
  * Two repositories that live only here, each with its own state.
  *

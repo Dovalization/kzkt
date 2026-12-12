@@ -16,7 +16,7 @@ import { RecentDesigns } from "@/components/workspace/recent-designs";
 import { WorkspaceList } from "@/components/workspace/workspace-list";
 import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
 import { readCurrentConnections } from "@/git-provider/storage/connections";
-import { hasOwnAddress } from "@/workspace/local-store";
+import { hasOwnAddress, SHARED_STORE } from "@/workspace/local-store";
 
 import type { Metadata } from "next";
 
@@ -50,6 +50,7 @@ export default async function DesignsPage() {
   const connections = Object.values(await readCurrentConnections());
   const isAddressed = hasOwnAddress(store);
   const newDesign = isAddressed ? <NewDesign store={store} author={author} /> : undefined;
+  const recentStores = [store, SHARED_STORE];
 
   return (
     <PageShell account={<AccountPanel />}>
@@ -76,7 +77,7 @@ export default async function DesignsPage() {
         rule.
       */}
       {isAddressed && <EncryptLocalDesigns store={store} />}
-      {isAddressed ? <RecentDesigns store={store} /> : <NoAddressNotice />}
+      {isAddressed ? <RecentDesigns stores={recentStores} /> : <NoAddressNotice />}
 
       {/*
         The control sits beside the heading rather than above the list, which is
@@ -91,6 +92,7 @@ export default async function DesignsPage() {
         renders nothing when this browser holds no design of its own.
       */}
       {isAddressed && <WorkspaceList store={store} />}
+      <WorkspaceList store={SHARED_STORE} emptyText="Nothing shared in this browser." />
 
       {connections.length === 0 ? (
         <PageSection title="Hosts">
