@@ -89,7 +89,7 @@ export function createGitHubPort(connection: GitProviderConnection): GitProvider
       // as "you have not chosen repositories yet" — so a dead token sent
       // somebody to GitHub to redo a consent step that was already correct, and
       // redoing it could not help. A GitHub App with expiring user tokens
-      // turned OFF issues no refresh token, so there is nothing to renew and
+      // turned OFF issues no refresh token, so there is nothing to refresh and
       // reconnecting really is the only remedy: the answer has to say so.
       if (installations.kind === "failed" && installations.httpStatusCode === 401) {
         return { kind: "unauthorized" };

@@ -50,7 +50,7 @@ export async function refreshCredential(
   if (credential.refreshToken === undefined) return { status: "expired" };
 
   const client = toGitProviderClient(env, connection.gitProvider);
-  // A connection whose provider is no longer configured cannot be renewed and
+  // A connection whose provider is no longer configured cannot be refreshed and
   // cannot be told that from a revoked one. Expired is the reading that
   // prompts, which is the right end to fail towards.
   if (!client) return { status: "expired" };
@@ -72,7 +72,7 @@ export async function refreshCredential(
 }
 
 /**
- * Every stale connection renewed, and only the stale ones.
+ * Every connection due for a refresh is refreshed, and only those.
  *
  * **Per connection, and it does not cascade.** A revoked GitLab token must not
  * disturb GitHub, and a design whose origin is reachable stays editable while a

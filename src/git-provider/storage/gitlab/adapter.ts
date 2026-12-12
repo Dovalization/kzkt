@@ -106,7 +106,7 @@ export function createGitLabPort(connection: GitProviderConnection): GitProvider
       // GitLab differs from GitHub in what to do about it, and the difference
       // is worth stating. GitHub Apps with expiring user tokens turned off
       // issue no refresh token, so reconnecting is the only remedy there.
-      // GitLab's OAuth does refresh — `identity.ts` renews it — so a 401 here
+      // GitLab's OAuth does refresh — `identity.ts` refreshes it — so a 401 here
       // means the refresh has already failed, and reconnecting is the remedy
       // for the same reason by a different route.
       if (projects.kind === "failed" && projects.httpStatusCode === 401) {

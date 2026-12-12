@@ -104,7 +104,7 @@ describe("what a refresh produces", () => {
   it("keeps the old refresh token when the gitProvider sends no new one", () => {
     // A rotating provider sends a new one; a non-rotating provider sends none.
     // Dropping it on the second turns a working credential into one that can
-    // never be renewed again.
+    // never be refreshed again.
     const next = buildRefreshedCredential(active(), { access_token: "gho_second" }, NOW);
 
     expect(next).toEqual({

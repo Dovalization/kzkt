@@ -61,7 +61,7 @@ export function RepositoryList({
    * It used to fall through to the message below, which tells somebody to grant
    * repository access — a step they may already have completed perfectly, and
    * one that cannot help when the token itself is dead. A GitHub App with
-   * expiring user tokens turned off issues no refresh token, so nothing renews
+   * expiring user tokens turned off issues no refresh token, so nothing refreshes
    * in the background either: signing in again is the whole of the fix, and the
    * page has to say so rather than send them to the wrong screen.
    */

@@ -212,7 +212,7 @@ export const shouldRefresh = (
  * True when the access token has run out and the refresh token is still held.
  *
  * The session refreshes a due credential on each request, and a refresh that
- * reaches the Git provider either renews it or expires it. So a credential in
+ * reaches the Git provider either refreshes it or expires it. So a credential in
  * this state is one whose refresh could not reach the token endpoint, and a
  * refusal of its access token says nothing about the connection.
  */
@@ -237,7 +237,7 @@ export type TokenResponse = z.infer<typeof TokenResponse>;
  * The old refresh token is kept when the response omits one, because a rotating
  * provider sends a new one and a non-rotating provider sends none — and dropping it
  * on the second would turn a working credential into one that can never be
- * renewed again.
+ * refreshed again.
  */
 export const buildRefreshedCredential = (
   previous: Extract<GitProviderCredential, { status: "active" }>,
