@@ -256,9 +256,9 @@ describe("the workload section", () => {
   it("files segments under their ids in code-unit order", () => {
     const workload = documentWith(MAXIMAL_WORKLOAD).workload;
 
-    expect(Object.keys(workload?.segments ?? {})).toEqual(["read", "write"]);
-    expect(workload?.segments["read"]).not.toHaveProperty("id");
-    expect(Object.keys(workload?.segments["read"] ?? {})).toEqual([
+    expect(Object.keys(workload?.requestClasses ?? {})).toEqual(["read", "write"]);
+    expect(workload?.requestClasses["read"]).not.toHaveProperty("id");
+    expect(Object.keys(workload?.requestClasses["read"] ?? {})).toEqual([
       "label",
       "source",
       "rate",
@@ -275,12 +275,12 @@ describe("the workload section", () => {
     // this is where that is fixed. Phase 19.
     const nameless = {
       ...MAXIMAL_WORKLOAD,
-      profiles: [{ id: "peak", label: "Peak", rps: 1, segments: [{ rate: { share: 1 } }] }],
+      profiles: [{ id: "peak", label: "Peak", rps: 1, requestClasses: [{ rate: { share: 1 } }] }],
     };
 
     const parsed = WorkloadInput.safeParse(nameless);
     expect(parsed.success).toBe(false);
-    expect(parsed.error?.issues[0]?.path.join(".")).toBe("profiles.0.segments.0.id");
+    expect(parsed.error?.issues[0]?.path.join(".")).toBe("profiles.0.requestClasses.0.id");
   });
 });
 
@@ -479,7 +479,7 @@ describe("the version a document declares", () => {
   it("takes @6 when the workload says where its rate came from", () => {
     const workload: WorkloadInput = {
       rps: 200,
-      segments: [{ id: "all", label: "All", source: "alpha", rate: { share: 1 } }],
+      requestClasses: [{ id: "all", label: "All", source: "alpha", rate: { share: 1 } }],
       provenance: { rps: { source: "assumed" } },
     };
 
@@ -563,7 +563,7 @@ describe("the observed figures of a node", () => {
 describe("the provenance of a workload", () => {
   const workload: WorkloadInput = {
     rps: 1.72,
-    segments: [{ id: "all", label: "All", source: "alpha", rate: { share: 1 } }],
+    requestClasses: [{ id: "all", label: "All", source: "alpha", rate: { share: 1 } }],
     provenance: { rps: { source: "measured" } },
   };
 

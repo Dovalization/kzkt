@@ -186,7 +186,7 @@ export function TrafficControl() {
                   onChange={(event) => {
                     store.getState().setWorkload({
                       ...workload,
-                      segments: readWriteSegmentsFrom(
+                      requestClasses: readWriteSegmentsFrom(
                         simple.source,
                         event.target.valueAsNumber / 100,
                       ),

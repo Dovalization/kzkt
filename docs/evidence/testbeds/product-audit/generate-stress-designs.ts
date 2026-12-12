@@ -132,7 +132,7 @@ const retriedCycle = (size: number): Design => {
 
 const manyRequestTypes = (count: number): WorkloadInput => ({
   rps: benchWorkload.rps,
-  segments: Array.from({ length: count }, (_, index) => ({
+  requestClasses: Array.from({ length: count }, (_, index) => ({
     id: `type-${(index + 1).toString()}`,
     label: `Request type ${(index + 1).toString()}`,
     source: "client",

@@ -122,7 +122,7 @@ describe("the rate that an import assumed, in the header (A50, ADR-040)", () => 
     split.focus();
     await user.keyboard("{ArrowRight}");
 
-    expect(written().segments.length).toBeGreaterThan(0);
+    expect(written().requestClasses.length).toBeGreaterThan(0);
     expect(written().provenance).toEqual({ rps: { source: "assumed" } });
   });
 });

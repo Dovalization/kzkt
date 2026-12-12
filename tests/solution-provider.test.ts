@@ -64,7 +64,7 @@ describe("solving a scenario-seeded design", () => {
   const design = buildScenarioSeedDesign(scenario());
   const decoyWorkload: WorkloadInput = {
     rps: 999_999,
-    segments: [
+    requestClasses: [
       {
         id: "decoy",
         label: "Decoy",

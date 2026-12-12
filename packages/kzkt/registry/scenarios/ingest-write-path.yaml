@@ -138,7 +138,7 @@ starter:
 # an exercise.
 workload:
   rps: 6000
-  segments:
+  requestClasses:
     - id: events
       label: Events
       source: client

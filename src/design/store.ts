@@ -246,14 +246,14 @@ export const designAt = (
  */
 const repointedWorkload = (workload: WorkloadInput, design: Design): WorkloadInput => {
   const known = new Set(design.nodes.map((node) => node.id));
-  if (workload.segments.every((each) => known.has(each.source))) return workload;
+  if (workload.requestClasses.every((each) => known.has(each.source))) return workload;
 
   const fallback = design.nodes[0]?.id;
   if (!fallback) return workload;
 
   return {
     ...workload,
-    segments: workload.segments.map((each) =>
+    requestClasses: workload.requestClasses.map((each) =>
       known.has(each.source) ? each : { ...each, source: fallback },
     ),
   };
@@ -458,16 +458,16 @@ export function createDesignStore(
           rejectReadOnly("change the traffic model");
           return;
         }
-        const before = get().workload.segments;
+        const before = get().workload.requestClasses;
         set({ workload });
 
         const change = toRequestClassChange(
           before.map((segment) => segment.id),
-          workload.segments.map((segment) => segment.id),
+          workload.requestClasses.map((segment) => segment.id),
         );
         const commands = planRequestClassChange(get().design, change);
         if (commands.length === 0) return;
-        const label = toRequestClassLabel(change, [...before, ...workload.segments]);
+        const label = toRequestClassLabel(change, [...before, ...workload.requestClasses]);
         get().dispatch({ op: "batch", label, commands }, label);
       },
 

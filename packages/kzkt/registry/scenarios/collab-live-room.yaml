@@ -27,7 +27,7 @@ requirements:
 # already async would answer the question before it was asked.
 workload:
   rps: 500
-  segments:
+  requestClasses:
     - id: joins
       label: People opening the room
       source: client

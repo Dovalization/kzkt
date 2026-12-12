@@ -431,7 +431,7 @@ describe("matchesEdge", () => {
   describe("a clause about types, on an edge that two types reach", () => {
     const READS_AND_WRITES: WorkloadInput = {
       rps: 1000,
-      segments: [
+      requestClasses: [
         { id: "reads", label: "Reads", source: "client", rate: { share: 0.8 } },
         { id: "writes", label: "Writes", source: "client", rate: { share: 0.2 }, kind: "write" },
       ],
@@ -546,7 +546,7 @@ describe("matchesEdge", () => {
       );
     const reads: WorkloadInput = {
       rps: 9000,
-      segments: [{ id: "reads", label: "Reads", source: "client", rate: { share: 1 } }],
+      requestClasses: [{ id: "reads", label: "Reads", source: "client", rate: { share: 1 } }],
     };
     const held = pairWith({ id: "api", componentId: "app-server", replicas: 4 });
     const wide = pairWith({
@@ -621,7 +621,7 @@ describe("matchesEdge", () => {
   it("respects an edge that does restrict itself", () => {
     const readsAndWrites: WorkloadInput = {
       rps: 1000,
-      segments: [
+      requestClasses: [
         { id: "reads", label: "Reads", source: "client", rate: { share: 0.8 } },
         { id: "writes", label: "Writes", source: "client", rate: { share: 0.2 }, kind: "write" },
       ],
@@ -743,7 +743,7 @@ describe("matchesEdge", () => {
 describe("carriesKind", () => {
   const READ_WRITE: WorkloadInput = {
     rps: 1000,
-    segments: [
+    requestClasses: [
       { id: "r", label: "Reads", source: "client", rate: { share: 0.5 } },
       { id: "w", label: "Writes", source: "client", rate: { share: 0.5 }, kind: "write" },
     ],
@@ -781,7 +781,7 @@ describe("carriesKind", () => {
   it("does not match when the workload declares no write segment", () => {
     const readsOnly: WorkloadInput = {
       rps: 1000,
-      segments: [{ id: "r", label: "Reads", source: "client", rate: { share: 1 } }],
+      requestClasses: [{ id: "r", label: "Reads", source: "client", rate: { share: 1 } }],
     };
 
     expect(matchesKindOn(undefined, readsOnly)).toBe(false);
@@ -792,7 +792,7 @@ describe("carriesKind", () => {
     // what it meant.
     const untyped: WorkloadInput = {
       rps: 1000,
-      segments: [{ id: "legacy", label: "Traffic", source: "client", rate: { share: 1 } }],
+      requestClasses: [{ id: "legacy", label: "Traffic", source: "client", rate: { share: 1 } }],
     };
 
     expect(matchesKindOn(undefined, untyped)).toBe(false);

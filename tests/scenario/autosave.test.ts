@@ -125,14 +125,14 @@ describe("startAutosave", () => {
 
     design.getState().setWorkload({
       rps: 5000,
-      segments: [
+      requestClasses: [
         { id: "read", label: "Reads", source: nodeId(design), rate: { share: 0.8 } },
         { id: "write", label: "Writes", source: nodeId(design), rate: { share: 0.2 } },
       ],
     });
     vi.advanceTimersByTime(500);
 
-    expect(save.mock.calls[0]?.[0].workload.segments).toHaveLength(2);
+    expect(save.mock.calls[0]?.[0].workload.requestClasses).toHaveLength(2);
     stop();
   });
 
@@ -143,7 +143,7 @@ describe("startAutosave", () => {
     const save = vi.fn<(document: AutosaveDocument) => Promise<void>>(() => Promise.resolve());
     const stop = startAutosave(design, save, { debounceMs: 500 });
 
-    design.getState().setWorkload({ rps: 9000, segments: [] });
+    design.getState().setWorkload({ rps: 9000, requestClasses: [] });
     vi.advanceTimersByTime(500);
 
     expect(save.mock.calls[0]?.[0].workload.rps).toBe(9000);

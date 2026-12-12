@@ -357,7 +357,7 @@ describe("registry/scenarios", () => {
     [...loadScenarioRegistry().values()].forEach((scenario) => {
       const reachable = new Set(scenario.starter?.nodes.map((node) => node.id) ?? ["client"]);
 
-      scenario.workload.segments.forEach((trafficSegment) =>
+      scenario.workload.requestClasses.forEach((trafficSegment) =>
         expect(reachable.has(trafficSegment.source)).toBe(true),
       );
     });
@@ -437,7 +437,7 @@ describe("a malformed scenario", () => {
     // or fails to solve; this one parses, solves, and reports zero traffic and
     // passing SLOs on a design nothing ever reached.
     expect(() => parseBrokenScenario("scenario-unreachable-source.yaml")).toThrow(
-      /workload\.segments\.0\.source[\s\S]*enters nowhere/,
+      /workload\.requestClasses\.0\.source[\s\S]*enters nowhere/,
     );
   });
 

@@ -94,7 +94,7 @@ const withIsolatedNode = (design: Design): Design => ({
 /** The read segment as two halves that are the same in each other respect. */
 const splitWorkload: WorkloadInput = {
   rps: benchWorkload.rps,
-  segments: [
+  requestClasses: [
     { id: "reads-a", label: "Reads A", source: "client", kind: "read", rate: { share: 0.35 } },
     { id: "reads-b", label: "Reads B", source: "client", kind: "read", rate: { share: 0.35 } },
     { id: "writes", label: "Writes", source: "client", kind: "write", rate: { share: 0.3 } },
@@ -103,8 +103,8 @@ const splitWorkload: WorkloadInput = {
 
 const withSilentSegment: WorkloadInput = {
   ...benchWorkload,
-  segments: [
-    ...benchWorkload.segments,
+  requestClasses: [
+    ...benchWorkload.requestClasses,
     { id: "silent", label: "Silent", source: "client", kind: "read", rate: { share: 0 } },
   ],
 };
@@ -222,7 +222,7 @@ const narrowPool: Design = {
 
 const narrowWorkload: WorkloadInput = {
   rps: NARROW_RATE_RPS,
-  segments: [{ id: "all", label: "All", source: "client", kind: "read", rate: { share: 1 } }],
+  requestClasses: [{ id: "all", label: "All", source: "client", kind: "read", rate: { share: 1 } }],
 };
 
 const NARROW_RATIOS = [0.5, 0.75, 0.9, 1, 1.2] as const;

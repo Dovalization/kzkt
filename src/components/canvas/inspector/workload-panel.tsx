@@ -137,18 +137,21 @@ export function WorkloadPanel() {
 
   const setSimpleSource = (source: string) => {
     if (!simple) return;
-    commit({ ...workload, segments: readWriteSegmentsFrom(source, simple.writeShare) });
+    commit({ ...workload, requestClasses: readWriteSegmentsFrom(source, simple.writeShare) });
   };
 
   const setSegmentAt = (index: number, next: TrafficSegment) => {
     commit({
       ...workload,
-      segments: workload.segments.map((each, at) => (at === index ? next : each)),
+      requestClasses: workload.requestClasses.map((each, at) => (at === index ? next : each)),
     });
   };
 
   const removeSegmentAt = (index: number) => {
-    commit({ ...workload, segments: workload.segments.filter((_, at) => at !== index) });
+    commit({
+      ...workload,
+      requestClasses: workload.requestClasses.filter((_, at) => at !== index),
+    });
   };
 
   const addSegment = () => {
@@ -159,10 +162,10 @@ export function WorkloadPanel() {
     const source = nodes[0]?.id;
     if (!source) return;
 
-    const id = mintSegmentId(workload.segments);
+    const id = mintSegmentId(workload.requestClasses);
     commit(withSegmentAdded(workload, { id, label: "New request class", source }));
 
-    const first = workload.segments[0];
+    const first = workload.requestClasses[0];
     if (first) setCopiedFrom({ segmentId: id, label: first.label });
   };
 
@@ -172,7 +175,7 @@ export function WorkloadPanel() {
 
       {useAdvanced ? (
         <>
-          {workload.segments.map((trafficSegment, index) => (
+          {workload.requestClasses.map((trafficSegment, index) => (
             <div key={trafficSegment.id} className="flex flex-col gap-1">
               <SegmentRow
                 trafficSegment={trafficSegment}
@@ -189,7 +192,7 @@ export function WorkloadPanel() {
             </div>
           ))}
 
-          {workload.segments.length === 0 && (
+          {workload.requestClasses.length === 0 && (
             <p className="text-sm leading-relaxed text-muted-foreground">
               No request classes, so nothing enters the graph and every node reads idle. Add one to
               put traffic back on the board.

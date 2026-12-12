@@ -100,7 +100,9 @@ const figuresThatFall = (figures: readonly number[], tolerance: number): number[
 
 const oneSegmentOfReads = (rps: number): WorkloadInput => ({
   rps,
-  segments: [{ id: "reads", label: "Reads", source: "client", kind: "read", rate: { share: 1 } }],
+  requestClasses: [
+    { id: "reads", label: "Reads", source: "client", kind: "read", rate: { share: 1 } },
+  ],
 });
 
 const solvedNode = (

@@ -50,7 +50,7 @@ export const buildRequestClassReach = (
     arrivals.set(id, (arrivals.get(id) ?? new Set()).add(segmentId));
   };
 
-  workload.segments
+  workload.requestClasses
     .filter(
       (segment) => activeSegmentKinds.has(segment.id) && designIndex.nodes.has(segment.source),
     )

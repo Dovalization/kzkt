@@ -14,7 +14,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 
 const ONE_CLASS: WorkloadInput = {
   rps: 2000,
-  segments: [{ id: "default", label: "User traffic", source: "client", rate: { share: 1 } }],
+  requestClasses: [{ id: "default", label: "User traffic", source: "client", rate: { share: 1 } }],
 };
 
 const scene: CanvasScene = {
@@ -46,7 +46,10 @@ function PanelOf({ edgeId }: { edgeId: string }) {
   const workload = useDesign((state) => state.workload);
   if (!edge) throw new Error("the design should hold the edge");
 
-  const written = JSON.stringify({ edge, classIds: workload.segments.map((each) => each.id) });
+  const written = JSON.stringify({
+    edge,
+    classIds: workload.requestClasses.map((each) => each.id),
+  });
 
   return (
     <>

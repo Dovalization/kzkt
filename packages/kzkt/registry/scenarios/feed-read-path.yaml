@@ -131,7 +131,7 @@ starter:
 # produced by the design rather than by an under-reported store.
 workload:
   rps: 4000
-  segments:
+  requestClasses:
     - id: read
       label: Reads
       source: client

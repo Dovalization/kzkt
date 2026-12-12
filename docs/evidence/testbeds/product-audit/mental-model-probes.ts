@@ -54,7 +54,7 @@ const design = (nodes: NodeInstance[], edges: Edge[], groups: Group[] = []): Des
 
 const reads = (rps: number, source = "client"): WorkloadInput => ({
   rps,
-  segments: [{ id: "reads", label: "Reads", source, kind: "read", rate: { share: 1 } }],
+  requestClasses: [{ id: "reads", label: "Reads", source, kind: "read", rate: { share: 1 } }],
 });
 
 const readsAndWrites = (rps: number, writeShare: number, source = "client"): WorkloadInput => {
@@ -62,7 +62,7 @@ const readsAndWrites = (rps: number, writeShare: number, source = "client"): Wor
     { id: "reads", label: "Reads", source, kind: "read", rate: { share: 1 - writeShare } },
     { id: "writes", label: "Writes", source, kind: "write", rate: { share: writeShare } },
   ];
-  return { rps, segments };
+  return { rps, requestClasses: segments };
 };
 
 const solveAt = ({ design: probed, workload }: Harness, trafficFactor = 1): SolveResult =>

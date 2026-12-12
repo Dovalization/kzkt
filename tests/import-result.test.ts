@@ -79,10 +79,13 @@ describe("summariseAssumed", () => {
       { id: "default", label: "User traffic", source: "client", rate: { share: 1 } },
     ];
 
-    expect(summariseAssumed(design, { rps: 200, segments, provenance: { rps: ASSUMED } }).rps).toBe(
-      200,
+    expect(
+      summariseAssumed(design, { rps: 200, requestClasses: segments, provenance: { rps: ASSUMED } })
+        .rps,
+    ).toBe(200);
+    expect(summariseAssumed(design, { rps: 200, requestClasses: segments })).not.toHaveProperty(
+      "rps",
     );
-    expect(summariseAssumed(design, { rps: 200, segments })).not.toHaveProperty("rps");
   });
 
   it("is empty for a design that an import did not make", () => {

@@ -48,12 +48,14 @@ const design = (nodes: NodeInstance[], edges: Edge[]): Design => ({
 
 const reads = (rps: number): WorkloadInput => ({
   rps,
-  segments: [{ id: "reads", label: "Reads", source: "client", kind: "read", rate: { share: 1 } }],
+  requestClasses: [
+    { id: "reads", label: "Reads", source: "client", kind: "read", rate: { share: 1 } },
+  ],
 });
 
 const readsAndWrites = (rps: number, writeShare: number): WorkloadInput => ({
   rps,
-  segments: [
+  requestClasses: [
     {
       id: "reads",
       label: "Reads",

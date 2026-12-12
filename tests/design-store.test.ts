@@ -742,7 +742,7 @@ describe("load", () => {
 
     design.getState().load(other);
 
-    expect(design.getState().workload.segments[0]?.source).toBe("elsewhere");
+    expect(design.getState().workload.requestClasses[0]?.source).toBe("elsewhere");
   });
 
   it("leaves a workload alone when its source still resolves", () => {
@@ -757,7 +757,7 @@ describe("load", () => {
   it("takes an incoming workload over the one already here", () => {
     const design = store();
 
-    design.getState().load(chain(), { rps: 7500, segments: [] });
+    design.getState().load(chain(), { rps: 7500, requestClasses: [] });
 
     expect(design.getState().workload.rps).toBe(7500);
   });
@@ -771,10 +771,12 @@ describe("load", () => {
 
     design.getState().load(chain(), {
       rps: 2000,
-      segments: [{ id: "default", label: "User traffic", source: "deleted", rate: { share: 1 } }],
+      requestClasses: [
+        { id: "default", label: "User traffic", source: "deleted", rate: { share: 1 } },
+      ],
     });
 
-    expect(design.getState().workload.segments[0]?.source).toBe(chain().nodes[0]?.id);
+    expect(design.getState().workload.requestClasses[0]?.source).toBe(chain().nodes[0]?.id);
   });
 });
 
@@ -1332,7 +1334,7 @@ describe("an edit that stays off the undo stack", () => {
 describe("setWorkload keeps each edge's values when the classes change (A70)", () => {
   const splitAt = (writeShare: number) => ({
     ...buildDefaultWorkload("client"),
-    segments: readWriteSegmentsFrom("client", writeShare),
+    requestClasses: readWriteSegmentsFrom("client", writeShare),
   });
 
   it("gives reads and writes the fan-out of the one class, in one undoable batch", () => {

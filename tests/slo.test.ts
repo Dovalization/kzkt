@@ -151,7 +151,9 @@ describe("a design that carries none of its traffic", () => {
    */
   const workload: WorkloadInput = {
     rps: 500,
-    segments: [{ id: "reads", label: "Reads", source: "client", kind: "read", rate: { share: 1 } }],
+    requestClasses: [
+      { id: "reads", label: "Reads", source: "client", kind: "read", rate: { share: 1 } },
+    ],
   };
 
   const client: NodeInstance = { id: "client", componentId: "client", replicas: 1 };

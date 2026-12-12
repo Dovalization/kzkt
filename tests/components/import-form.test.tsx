@@ -392,7 +392,7 @@ describe("ImportForm", () => {
     };
     const peak: WorkloadInput = {
       rps: 1234,
-      segments: [
+      requestClasses: [
         { id: "reads", label: "Reads", source: "client", kind: "read", rate: { share: 1 } },
       ],
     };

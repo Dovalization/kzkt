@@ -108,7 +108,7 @@ interface DesignProviderProps {
  * The document each kind opens with.
  *
  * A design brings its own. A scenario is seeded with the fixed entry node id
- * its `workload.segments[].source` was written against, and takes the
+ * its `workload.requestClasses[].source` was written against, and takes the
  * scenario's workload rather than a default — that is what makes the traffic
  * panel read the problem's split from the first frame. Whether a signed-in
  * visitor actually has progress beyond this starter is resolved later, by the

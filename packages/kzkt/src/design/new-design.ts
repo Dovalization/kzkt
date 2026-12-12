@@ -37,7 +37,7 @@ export function buildSeedDesign(idFactory: () => string, title = "Untitled desig
 /**
  * The lone entry node, for a scenario that states a problem and no system. Its
  * id is FIXED where `buildSeedDesign`'s is minted, because a `Scenario`'s
- * `workload.segments[].source` is written ahead of any design answering it.
+ * `workload.requestClasses[].source` is written ahead of any design answering it.
  */
 const buildLoneEntryNode = (): Design["nodes"] => [
   { id: SCENARIO_ENTRY_NODE_ID, componentId: "client", replicas: 1 },

@@ -12,7 +12,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 
 const WORKLOAD: WorkloadInput = {
   rps: 1000,
-  segments: [
+  requestClasses: [
     { id: "checkout", label: "Checkout", source: "client", rate: { share: 0.3 } },
     { id: "status", label: "Order status", source: "client", rate: { share: 0.7 } },
   ],

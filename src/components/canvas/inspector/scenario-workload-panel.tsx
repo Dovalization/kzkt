@@ -32,7 +32,7 @@ export function ScenarioWorkloadPanel({ scenario, sourceOptions }: ScenarioWorkl
       {simple ? (
         <Row label="Enters at">{sourceLabel(simple.source)}</Row>
       ) : (
-        workload.segments.map((trafficSegment) => (
+        workload.requestClasses.map((trafficSegment) => (
           <div
             key={trafficSegment.id}
             className="flex items-center gap-2 rounded-sm border border-border/60 p-2"

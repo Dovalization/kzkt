@@ -28,7 +28,7 @@ const attach = () => {
       edges: [],
       layout: { api: { x: 0, y: 0 } },
     },
-    { rps: 100, segments: [] },
+    { rps: 100, requestClasses: [] },
   );
 
   return {

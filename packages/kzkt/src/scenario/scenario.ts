@@ -125,12 +125,12 @@ export const Scenario = SchemaFileBase.extend({
       scenario.starter ? scenario.starter.nodes.map((node) => node.id) : [SCENARIO_ENTRY_NODE_ID],
     );
 
-    scenario.workload.segments.forEach((trafficSegment, index) => {
+    scenario.workload.requestClasses.forEach((trafficSegment, index) => {
       if (reachable.has(trafficSegment.source)) return;
 
       context.addIssue({
         code: "custom",
-        path: ["workload", "segments", index, "source"],
+        path: ["workload", "requestClasses", index, "source"],
         message: scenario.starter
           ? `\`${trafficSegment.source}\` is not a node in this scenario's starter, so this segment enters nowhere and its traffic is silently dropped. The starter has: ${[...reachable].join(", ")}.`
           : `A scenario with no starter opens on the entry node alone, so \`source\` has to be \`${SCENARIO_ENTRY_NODE_ID}\` — \`${trafficSegment.source}\` enters nowhere and its traffic is silently dropped.`,

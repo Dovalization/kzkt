@@ -30,7 +30,7 @@ const attach = () => {
       edges: [],
       layout: { api: { x: 0, y: 0 }, store: { x: 300, y: 0 } },
     },
-    { rps: 100, segments: [] },
+    { rps: 100, requestClasses: [] },
   );
 
   const host = document.createElement("div");

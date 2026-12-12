@@ -136,7 +136,7 @@ export const Edge = z.object({
 
   /**
    * Which traffic segments traverse this edge. Omit for all of them.
-   * Segment ids are declared in WorkloadInput.segments — an open set, not an enum.
+   * Segment ids are declared in WorkloadInput.requestClasses — an open set, not an enum.
    */
   carries: z.array(z.string()).optional(),
 

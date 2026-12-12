@@ -134,7 +134,7 @@ starter:
 # posts are too small a share of the headline to move it however badly they go.
 workload:
   rps: 8000
-  segments:
+  requestClasses:
     - id: read
       label: Timeline reads
       source: client

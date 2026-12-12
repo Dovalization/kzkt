@@ -26,7 +26,7 @@ export const requestTypeLatencies = (
   system: SolveResult["system"],
   workload: WorkloadInput,
 ): RequestTypeLatency[] =>
-  workload.segments
+  workload.requestClasses
     .flatMap((segment) => {
       const pair = system.bySegment[segment.id];
       return pair ? [{ segmentId: segment.id, label: segment.label, ...pair }] : [];

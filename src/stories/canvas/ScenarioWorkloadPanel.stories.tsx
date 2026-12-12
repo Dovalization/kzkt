@@ -84,7 +84,7 @@ export const Segmented: Story = {
         workload: {
           ...scenario.workload,
           segments: [
-            ...scenario.workload.segments,
+            ...scenario.workload.requestClasses,
             {
               id: "nightly",
               label: "Nightly batch",

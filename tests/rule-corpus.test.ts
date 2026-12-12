@@ -154,7 +154,7 @@ const cachedStore = (cacheNode: ReturnType<typeof cache>) =>
 /** Reads and writes, both entering at the client. */
 const READ_WRITE: WorkloadInput = {
   rps: 2000,
-  segments: [
+  requestClasses: [
     { id: "reads", label: "Reads", source: "client", rate: { share: 0.8 } },
     { id: "writes", label: "Writes", source: "client", rate: { share: 0.2 }, kind: "write" },
   ],
@@ -811,7 +811,7 @@ describe("what the rules deliberately do not say", () => {
      */
     const parked: WorkloadInput = {
       rps: 2000,
-      segments: [
+      requestClasses: [
         { id: "reads", label: "Reads", source: "client", rate: { share: 1 } },
         { id: "writes", label: "Writes", source: "client", rate: { share: 0 }, kind: "write" },
       ],
@@ -908,7 +908,7 @@ describe("what the rules deliberately do not say", () => {
     const unrestricted = cachedStore(cache(3));
     const readsOnly: WorkloadInput = {
       rps: 2000,
-      segments: [{ id: "reads", label: "Reads", source: "client", rate: { share: 1 } }],
+      requestClasses: [{ id: "reads", label: "Reads", source: "client", rate: { share: 1 } }],
     };
 
     expect(firedOn(unrestricted, 1, readsOnly)).not.toContain("cache.on-write-path");
@@ -1173,7 +1173,7 @@ describe("the request types that reach an edge, on the audit's designs", () => {
   it("A34: cache.on-write-path says nothing on option R, where no write reaches the cache", () => {
     const optionR = auditDesign("home-feed-fan-out-on-read.design.yaml");
 
-    expect(optionR.workload.segments.some((segment) => segment.kind === "write")).toBe(true);
+    expect(optionR.workload.requestClasses.some((segment) => segment.kind === "write")).toBe(true);
     expect(firedOn(optionR.design, 1, optionR.workload)).not.toContain("cache.on-write-path");
   });
 

@@ -133,14 +133,14 @@ const ProfileSegmentValue = SegmentValue.partial();
  */
 const WorkloadSection = z.object({
   rps: NumericValue,
-  segments: z.record(z.string(), SegmentValue),
+  requestClasses: z.record(z.string(), SegmentValue),
   profiles: z
     .record(
       z.string(),
       z.object({
         label: z.string(),
         rps: NumericValue,
-        segments: z.record(z.string(), ProfileSegmentValue).optional(),
+        requestClasses: z.record(z.string(), ProfileSegmentValue).optional(),
       }),
     )
     .optional(),
@@ -425,16 +425,18 @@ const buildRequestClassValue = (segment: TrafficSegment): SegmentValue => ({
 const buildProfileValue = (profile: NonNullable<WorkloadInput["profiles"]>[number]) => ({
   label: profile.label,
   rps: profile.rps,
-  ...(profile.segments === undefined
+  ...(profile.requestClasses === undefined
     ? {}
     : {
-        segments: buildSortedRecord(profile.segments.map(({ id, ...rest }) => [id, rest] as const)),
+        requestClasses: buildSortedRecord(
+          profile.requestClasses.map(({ id, ...rest }) => [id, rest] as const),
+        ),
       }),
 });
 
 const buildWorkloadSection = (workload: WorkloadInput): WorkloadSection => ({
   rps: workload.rps,
-  segments: buildRecordById(workload.segments, buildRequestClassValue),
+  requestClasses: buildRecordById(workload.requestClasses, buildRequestClassValue),
   ...(workload.profiles === undefined
     ? {}
     : {
@@ -526,7 +528,7 @@ export function toWorkload(document: DesignDocument): WorkloadInput | undefined 
 
   return {
     rps: section.rps,
-    segments: buildElementList(section.segments, (id, value) => ({ id, ...value })),
+    requestClasses: buildElementList(section.requestClasses, (id, value) => ({ id, ...value })),
     ...(profiles === undefined
       ? {}
       : {
@@ -534,10 +536,10 @@ export function toWorkload(document: DesignDocument): WorkloadInput | undefined 
             id,
             label: profile.label,
             rps: profile.rps,
-            ...(profile.segments === undefined
+            ...(profile.requestClasses === undefined
               ? {}
               : {
-                  segments: buildElementList(profile.segments, (segmentId, value) => ({
+                  requestClasses: buildElementList(profile.requestClasses, (segmentId, value) => ({
                     id: segmentId,
                     ...value,
                   })),

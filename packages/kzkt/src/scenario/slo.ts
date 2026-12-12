@@ -89,7 +89,7 @@ export const gradeSlos = (
  * something it never saw.
  */
 export const carriesItsTraffic = (design: Design, workload: WorkloadInput): boolean =>
-  workload.segments.some((segment) =>
+  workload.requestClasses.some((segment) =>
     design.edges.some(
       (edge) =>
         edge.from.nodeId === segment.source &&

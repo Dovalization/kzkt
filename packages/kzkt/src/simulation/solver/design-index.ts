@@ -461,13 +461,13 @@ export const findUnreachedRequestClassIds = (
   input: SolveInput,
   designIndex: DesignIndex,
 ): readonly string[] =>
-  input.workload.segments
+  input.workload.requestClasses
     .filter((segment) => !designIndex.nodes.has(segment.source))
     .map((segment) => segment.id);
 
 /** Every traffic segment id the workload declares, in declaration order. */
 export const toSegmentIds = (input: SolveInput): readonly string[] =>
-  input.workload.segments.map((each) => each.id);
+  input.workload.requestClasses.map((each) => each.id);
 
 /**
  * Whether a ceiling can limit what a node serves: the node has a pool beside

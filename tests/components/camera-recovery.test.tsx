@@ -91,7 +91,7 @@ describe("the Shift+1 shortcut", () => {
     const interaction = createInteractionStore();
     const design = createDesignStore(
       { title: "Empty", nodes: [], edges: [] },
-      { rps: 100, segments: [] },
+      { rps: 100, requestClasses: [] },
     );
     const detach = attachKeyboardControls({ interaction, design, components: COMPONENT_REGISTRY });
     return { interaction, detach };
@@ -147,7 +147,7 @@ describe("zoom from a button or a key (A76)", () => {
     const interaction = createInteractionStore();
     const design = createDesignStore(
       { title: "Empty", nodes: [], edges: [] },
-      { rps: 100, segments: [] },
+      { rps: 100, requestClasses: [] },
     );
     const detach = attachKeyboardControls({ interaction, design, components: COMPONENT_REGISTRY });
     return { interaction, detach };

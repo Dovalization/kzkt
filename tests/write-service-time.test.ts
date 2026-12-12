@@ -67,7 +67,7 @@ const design: Design = {
 
 const workload = {
   rps: 100,
-  segments: [
+  requestClasses: [
     { id: "r", label: "Reads", source: "client", kind: "read" as const, rate: { share: 0.5 } },
     { id: "w", label: "Writes", source: "client", kind: "write" as const, rate: { share: 0.5 } },
   ],
@@ -138,7 +138,7 @@ describe("a write that costs more than a read", () => {
   it("leaves a design with no write traffic exactly where it was", () => {
     const readsOnly = {
       rps: 100,
-      segments: [
+      requestClasses: [
         { id: "r", label: "Reads", source: "client", kind: "read" as const, rate: { share: 1 } },
       ],
     };

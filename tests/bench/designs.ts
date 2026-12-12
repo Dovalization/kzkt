@@ -111,7 +111,7 @@ export const fullPoolTree = (nodeCount: number): Design => {
 /** Two segments, because one hides every per-segment cost in the solver. */
 export const benchWorkload: WorkloadInput = {
   rps: 5000,
-  segments: [
+  requestClasses: [
     { id: "reads", label: "Reads", source: "client", kind: "read", rate: { share: 0.7 } },
     { id: "writes", label: "Writes", source: "client", kind: "write", rate: { share: 0.3 } },
   ],

@@ -84,7 +84,7 @@ export const WorkloadInput = z.object({
    * it needs. Two (read/write) covers most cases; the point is that a third
    * doesn't require a schema change.
    */
-  segments: z.array(TrafficSegment),
+  requestClasses: z.array(TrafficSegment),
 
   /** Named presets the user can flip between. */
   profiles: z
@@ -106,7 +106,7 @@ export const WorkloadInput = z.object({
          * the type should say it instead. Decided 2026-08-25: it should, and
          * the refusal it made unreachable went with it.
          */
-        segments: z.array(TrafficSegment.partial().required({ id: true })).optional(),
+        requestClasses: z.array(TrafficSegment.partial().required({ id: true })).optional(),
       }),
     )
     .optional(),
@@ -125,7 +125,7 @@ export type WorkloadInput = z.infer<typeof WorkloadInput>;
  * separate pinned input to `solve()`.
  *
  * One segment rather than a read/write split, because a split nobody chose is
- * a decision disguised as a default. The point of `segments` being an open
+ * a decision disguised as a default. The point of `requestClasses` being an open
  * array is that adding the second one costs nothing when someone actually
  * wants it.
  */
@@ -157,7 +157,7 @@ export function toSegmentEntryRates(
   workload: WorkloadInput,
   trafficFactor = 1,
 ): readonly SegmentEntryRate[] {
-  return workload.segments.map((trafficSegment: TrafficSegment) => {
+  return workload.requestClasses.map((trafficSegment: TrafficSegment) => {
     const { rate } = trafficSegment;
     const scalesWithTraffic = "share" in rate;
 
@@ -182,7 +182,7 @@ export function toSegmentEntryRates(
  * (invariant 10).
  */
 export const toSegmentKinds = (workload: WorkloadInput): ReadonlyMap<string, TrafficSegmentKind> =>
-  new Map(workload.segments.map((each) => [each.id, each.kind ?? "read"]));
+  new Map(workload.requestClasses.map((each) => [each.id, each.kind ?? "read"]));
 
 /**
  * The same map, minus the segments that carry nothing.
@@ -210,7 +210,7 @@ export const toActiveSegmentKinds = (
   workload: WorkloadInput,
 ): ReadonlyMap<string, TrafficSegmentKind> =>
   new Map(
-    workload.segments
+    workload.requestClasses
       .filter((each) => ("share" in each.rate ? each.rate.share : each.rate.rps) > 0)
       .map((each) => [each.id, each.kind ?? "read"]),
   );
@@ -235,12 +235,12 @@ export const toWriteSegmentIds = (workload: WorkloadInput): ReadonlySet<string> 
  * has cycles.
  */
 export const toSourceNodeIds = (workload: WorkloadInput): ReadonlySet<string> =>
-  new Set(workload.segments.map((each) => each.source));
+  new Set(workload.requestClasses.map((each) => each.source));
 
 export function buildDefaultWorkload(sourceNodeId: string): WorkloadInput {
   return {
     rps: 2000,
-    segments: [
+    requestClasses: [
       {
         id: "default",
         label: "User traffic",
@@ -277,19 +277,19 @@ export const withSegmentAdded = (
   workload: WorkloadInput,
   added: Omit<TrafficSegment, "rate">,
 ): WorkloadInput => {
-  const shares = workload.segments.flatMap((segment) =>
+  const shares = workload.requestClasses.flatMap((segment) =>
     "share" in segment.rate ? [segment.rate.share] : [],
   );
   const shareTotal = shares.length === 0 ? 1 : shares.reduce((total, share) => total + share, 0);
   const keptFraction = shares.length / (shares.length + 1);
-  const scaled = workload.segments.map((segment) =>
+  const scaled = workload.requestClasses.map((segment) =>
     "share" in segment.rate
       ? { ...segment, rate: { share: segment.rate.share * keptFraction } }
       : segment,
   );
   return {
     ...workload,
-    segments: [...scaled, { ...added, rate: { share: shareTotal / (shares.length + 1) } }],
+    requestClasses: [...scaled, { ...added, rate: { share: shareTotal / (shares.length + 1) } }],
   };
 };
 
@@ -304,7 +304,7 @@ const FLOAT_TOLERANCE = 1e-6;
 
 /**
  * Detected from shape rather than carried as its own field on `WorkloadInput` —
- * `segments` stays the one source of truth, so a workload authored by hand as
+ * `requestClasses` stays the one source of truth, so a workload authored by hand as
  * two segments is exactly as "simple" as one the ratio control itself wrote.
  *
  * Matches one segment at full share (the un-split default `buildDefaultWorkload`
@@ -314,7 +314,7 @@ const FLOAT_TOLERANCE = 1e-6;
  * through to the full editor, same as it always has.
  */
 export const toSimpleWorkload = (workload: WorkloadInput): SimpleWorkload | undefined => {
-  const { segments } = workload;
+  const { requestClasses: segments } = workload;
   if (segments.length < 1 || segments.length > 2) return undefined;
 
   const source = segments[0]?.source;

@@ -74,12 +74,12 @@ const withProfile = (workload: WorkloadInput, profileId: string): WorkloadInput 
   // carried for an id-less one is unreachable. A parsed file could never
   // produce one anyway: the id is the KEY under `workload.profiles`, and
   // `toWorkload` reads it back off that key.
-  const overrides = new Map((profile.segments ?? []).map((each) => [each.id, each] as const));
+  const overrides = new Map((profile.requestClasses ?? []).map((each) => [each.id, each] as const));
 
   return {
     ...workload,
     rps: profile.rps,
-    segments: workload.segments.map((segment) => {
+    requestClasses: workload.requestClasses.map((segment) => {
       const override = overrides.get(segment.id);
       if (override === undefined) return segment;
       // Only the keys the override actually STATES. A plain spread would put

@@ -36,7 +36,7 @@ console.log(
   `headline: p50 ${milliseconds(solution.system.p50)}, p95 ${milliseconds(solution.system.p95)}, p99 ${milliseconds(solution.system.p99)}, errors ${percent(solution.system.errorRate)}, cost ${solution.system.costUnits.toFixed(2)} units`,
 );
 
-const sources = new Set(workload.segments.map((segment) => segment.source));
+const sources = new Set(workload.requestClasses.map((segment) => segment.source));
 design.edges
   .filter((edge) => sources.has(edge.from.nodeId))
   .forEach((edge) => {
@@ -44,7 +44,7 @@ design.edges
     Object.entries(state?.bySegment ?? {}).forEach(([segmentId, reading]) => {
       if (!reading.waitMs || reading.baseRps === 0) return;
       const label =
-        workload.segments.find((segment) => segment.id === segmentId)?.label ?? segmentId;
+        workload.requestClasses.find((segment) => segment.id === segmentId)?.label ?? segmentId;
       console.log(
         `entry ${edge.from.nodeId} → ${edge.to.nodeId}, ${label}: p50 ${milliseconds(reading.waitMs.p50)}, p99 ${milliseconds(reading.waitMs.p99)}, ${reading.baseRps.toFixed(0)} rps`,
       );

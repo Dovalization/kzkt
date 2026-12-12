@@ -138,7 +138,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       );
   };
 
-  const segments = workload.segments;
+  const segments = workload.requestClasses;
   const segmentIds = segments.map((each) => each.id);
   const simpleWorkload = segments.length === 1 ? toSimpleWorkload(workload) : undefined;
   const unsplitPair = simpleWorkload
@@ -258,7 +258,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
    * copies the class's edge values to both, so the edge is read again after it.
    */
   const setCarries = (segmentId: string, isCarried: boolean) => {
-    if (unsplitPair) store.getState().setWorkload({ ...workload, segments: unsplitPair });
+    if (unsplitPair) store.getState().setWorkload({ ...workload, requestClasses: unsplitPair });
 
     const carriedIds = carriesOptions.map((each) => each.id);
     const current = store.getState().design.edges.find((each) => each.id === edge.id);

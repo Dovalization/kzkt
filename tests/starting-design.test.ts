@@ -27,7 +27,7 @@ describe("a blank design", () => {
 
     expect(started.name).toMatch(/^[a-z]+-[a-z]+$/);
     expect(toFileName(started.design.title)).toBe(started.name);
-    expect(started.workload.segments.length).toBeGreaterThan(0);
+    expect(started.workload.requestClasses.length).toBeGreaterThan(0);
   });
 });
 

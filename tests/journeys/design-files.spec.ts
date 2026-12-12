@@ -63,7 +63,7 @@ test.describe("a design file", () => {
 
     const workload = await page.evaluate(() => window.designStore?.getState().workload);
     const shares = Object.fromEntries(
-      (workload?.segments ?? []).map((segment) => [
+      (workload?.requestClasses ?? []).map((segment) => [
         segment.id,
         "share" in segment.rate ? segment.rate.share : undefined,
       ]),

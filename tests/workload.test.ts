@@ -24,7 +24,7 @@ const REGISTRY = loadComponentRegistry();
  */
 const mixed: WorkloadInput = {
   rps: 2000,
-  segments: [
+  requestClasses: [
     { id: "user", label: "User traffic", source: "client", rate: { share: 1 } },
     { id: "batch", label: "Nightly batch", source: "worker", rate: { rps: 500 } },
   ],
@@ -97,7 +97,7 @@ describe("the default workload", () => {
     const workload = buildDefaultWorkload("seed-node");
     const [only] = toSegmentEntryRates(workload);
 
-    expect(workload.segments).toHaveLength(1);
+    expect(workload.requestClasses).toHaveLength(1);
     expect(only?.source).toBe("seed-node");
     expect(only?.scalesWithTraffic).toBe(true);
   });
@@ -111,13 +111,15 @@ describe("the read/write split", () => {
     const workload = buildDefaultWorkload("client");
 
     expect(toSimpleWorkload(workload)).toEqual({ source: "client", writeShare: 0 });
-    expect(workload.segments).toHaveLength(1);
+    expect(workload.requestClasses).toHaveLength(1);
   });
 
   it("reads a lone write-only segment as 100% writes", () => {
     const workload: WorkloadInput = {
       rps: 2000,
-      segments: [{ id: "w", label: "Writes", source: "client", kind: "write", rate: { share: 1 } }],
+      requestClasses: [
+        { id: "w", label: "Writes", source: "client", kind: "write", rate: { share: 1 } },
+      ],
     };
 
     expect(toSimpleWorkload(workload)).toEqual({ source: "client", writeShare: 1 });
@@ -125,7 +127,7 @@ describe("the read/write split", () => {
 
   it("round-trips a ratio through the two segments it expands into", () => {
     const segments = readWriteSegmentsFrom("client", 0.3);
-    const workload: WorkloadInput = { rps: 2000, segments };
+    const workload: WorkloadInput = { rps: 2000, requestClasses: segments };
 
     expect(toSimpleWorkload(workload)).toEqual({ source: "client", writeShare: 0.3 });
   });
@@ -141,7 +143,7 @@ describe("the read/write split", () => {
   it("is not simple past two segments", () => {
     const workload: WorkloadInput = {
       rps: 2000,
-      segments: [
+      requestClasses: [
         { id: "read", label: "Reads", source: "client", kind: "read", rate: { share: 0.5 } },
         { id: "write", label: "Writes", source: "client", kind: "write", rate: { share: 0.3 } },
         { id: "batch", label: "Batch", source: "worker", rate: { rps: 500 } },
@@ -154,7 +156,7 @@ describe("the read/write split", () => {
   it("is not simple when both segments are the same kind", () => {
     const workload: WorkloadInput = {
       rps: 2000,
-      segments: [
+      requestClasses: [
         { id: "a", label: "A", source: "client", kind: "read", rate: { share: 0.5 } },
         { id: "b", label: "B", source: "client", kind: "read", rate: { share: 0.5 } },
       ],
@@ -170,7 +172,7 @@ describe("the read/write split", () => {
     // entry point.
     const workload: WorkloadInput = {
       rps: 2000,
-      segments: [
+      requestClasses: [
         { id: "read", label: "Reads", source: "client", kind: "read", rate: { share: 0.7 } },
         { id: "write", label: "Writes", source: "worker", kind: "write", rate: { share: 0.3 } },
       ],
@@ -182,7 +184,7 @@ describe("the read/write split", () => {
   it("is not simple when a segment carries a fixed rate instead of a share", () => {
     const workload: WorkloadInput = {
       rps: 2000,
-      segments: [
+      requestClasses: [
         { id: "read", label: "Reads", source: "client", kind: "read", rate: { share: 0.7 } },
         { id: "write", label: "Writes", source: "client", kind: "write", rate: { rps: 300 } },
       ],
@@ -195,7 +197,7 @@ describe("the read/write split", () => {
 describe("the segments a rule can see", () => {
   const parked: WorkloadInput = {
     rps: 1000,
-    segments: [
+    requestClasses: [
       { id: "reads", label: "Reads", source: "client", rate: { share: 1 } },
       { id: "shares", label: "Parked", source: "client", rate: { share: 0 }, kind: "write" },
       { id: "absolute", label: "Also parked", source: "client", rate: { rps: 0 }, kind: "write" },
@@ -221,7 +223,7 @@ describe("the segments a rule can see", () => {
     // make a slider at zero silence every kind-based rule.
     const live: WorkloadInput = {
       rps: 1000,
-      segments: [
+      requestClasses: [
         { id: "writes", label: "Writes", source: "client", rate: { share: 1 }, kind: "write" },
       ],
     };
@@ -237,7 +239,7 @@ describe("the segments a rule can see", () => {
 describe("withSegmentAdded (A70)", () => {
   const twoClasses: WorkloadInput = {
     rps: 1000,
-    segments: [
+    requestClasses: [
       { id: "checkout", label: "Checkout", source: "client", rate: { share: 0.75 } },
       { id: "status", label: "Order status", source: "client", rate: { share: 0.25 } },
       { id: "batch", label: "Batch", source: "worker", rate: { rps: 40 } },
@@ -246,13 +248,15 @@ describe("withSegmentAdded (A70)", () => {
   const added = { id: "segment-1", label: "New segment", source: "client" };
 
   it("takes a third of the shared traffic, and the others keep their ratio", () => {
-    const shares = withSegmentAdded(twoClasses, added).segments.map((segment) => segment.rate);
+    const shares = withSegmentAdded(twoClasses, added).requestClasses.map(
+      (segment) => segment.rate,
+    );
 
     expect(shares).toEqual([{ share: 0.5 }, { share: 0.25 / 1.5 }, { rps: 40 }, { share: 1 / 3 }]);
   });
 
   it("leaves the total share where it was, so the headline rate does not move", () => {
-    const total = withSegmentAdded(twoClasses, added).segments.reduce(
+    const total = withSegmentAdded(twoClasses, added).requestClasses.reduce(
       (sum, segment) => sum + ("share" in segment.rate ? segment.rate.share : 0),
       0,
     );
@@ -263,10 +267,10 @@ describe("withSegmentAdded (A70)", () => {
   it("takes the whole headline rate when no class is on a share", () => {
     const onlyFixed: WorkloadInput = {
       rps: 100,
-      segments: [{ id: "batch", label: "Batch", source: "worker", rate: { rps: 40 } }],
+      requestClasses: [{ id: "batch", label: "Batch", source: "worker", rate: { rps: 40 } }],
     };
 
-    expect(withSegmentAdded(onlyFixed, added).segments.at(-1)?.rate).toEqual({ share: 1 });
+    expect(withSegmentAdded(onlyFixed, added).requestClasses.at(-1)?.rate).toEqual({ share: 1 });
   });
 });
 

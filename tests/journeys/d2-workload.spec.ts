@@ -34,7 +34,7 @@ const workloadShares = (page: Page): Promise<WorkloadShares | undefined> =>
     if (!workload) return undefined;
     return {
       rps: workload.rps,
-      shares: workload.segments.map((segment) => ({
+      shares: workload.requestClasses.map((segment) => ({
         kind: segment.kind ?? "read",
         share: "share" in segment.rate ? segment.rate.share : undefined,
       })),
@@ -102,7 +102,7 @@ test("D2.3: a fixed rate does not grow with the traffic, and the header shows it
       const segment = await page.evaluate(() =>
         window.designStore
           ?.getState()
-          .workload.segments.find(({ label }) => label === "New request class"),
+          .workload.requestClasses.find(({ label }) => label === "New request class"),
       );
       return segment && "rps" in segment.rate ? segment.rate.rps : undefined;
     })

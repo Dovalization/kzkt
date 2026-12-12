@@ -303,13 +303,13 @@ describe("the traffic share of an edge", () => {
   it("is trafficShare in the model and share in the file, and a request class keeps its own share", () => {
     const file = {
       edges: { e1: { share: { default: 0.4 } } },
-      workload: { segments: [{ rate: { share: 0.5 } }] },
+      workload: { segments: { read: { rate: { share: 0.5 } } } },
     };
     const model = readSdcNames(file);
 
     expect(model).toEqual({
       edges: { e1: { trafficShare: { default: 0.4 } } },
-      workload: { segments: [{ rate: { share: 0.5 } }] },
+      workload: { requestClasses: { read: { rate: { share: 0.5 } } } },
     });
     expect(writeSdcNames(model)).toEqual(file);
   });
@@ -390,6 +390,28 @@ describe("the members of a group", () => {
 
     expect(model).toEqual({
       groups: { g1: { label: "Edge", childIds: ["web", "api"], parentId: "g0" } },
+    });
+    expect(writeSdcNames(model)).toEqual(file);
+  });
+});
+
+describe("the request classes of a workload", () => {
+  it("are requestClasses in the workload and in each profile, and segments in the file", () => {
+    const file = {
+      workload: {
+        rps: 100,
+        segments: { read: { rate: { share: 1 } } },
+        profiles: { peak: { rps: 400, segments: { read: { rate: { share: 1 } } } } },
+      },
+    };
+    const model = readSdcNames(file);
+
+    expect(model).toEqual({
+      workload: {
+        rps: 100,
+        requestClasses: { read: { rate: { share: 1 } } },
+        profiles: { peak: { rps: 400, requestClasses: { read: { rate: { share: 1 } } } } },
+      },
     });
     expect(writeSdcNames(model)).toEqual(file);
   });

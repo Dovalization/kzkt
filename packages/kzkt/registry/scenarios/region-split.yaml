@@ -116,7 +116,7 @@ starter:
 
 workload:
   rps: 6000
-  segments:
+  requestClasses:
     - id: read
       label: Reads
       source: client

@@ -103,7 +103,9 @@ describe("the milestone chain", () => {
       ...at(8),
       workload: {
         rps: 2000,
-        segments: [{ id: "batch", label: "Nightly batch", source: "api", rate: { rps: 500 } }],
+        requestClasses: [
+          { id: "batch", label: "Nightly batch", source: "api", rate: { rps: 500 } },
+        ],
       },
     };
 
@@ -232,7 +234,7 @@ describe("saturation", () => {
   const ledgerAt = (rps: number, kind?: "write"): NodeState | undefined => {
     const workload: WorkloadInput = {
       rps,
-      segments: [
+      requestClasses: [
         { id: "s", label: "S", source: "client", ...(kind ? { kind } : {}), rate: { share: 1 } },
       ],
     };
@@ -296,7 +298,7 @@ describe("saturation", () => {
       ...at(8),
       workload: {
         rps: 2000,
-        segments: [
+        requestClasses: [
           { id: "bulk", label: "Bulk", source: "client", rate: { share: 0.75 } },
           { id: "thin", label: "Thin", source: "client", rate: { share: 0.25 } },
         ],
@@ -707,7 +709,7 @@ describe("backpressure", () => {
     const allSlow = solve(
       {
         ...at(8, design),
-        workload: { rps: 2000, segments: [{ ...slowSegment, rate: { share: 1 } }] },
+        workload: { rps: 2000, requestClasses: [{ ...slowSegment, rate: { share: 1 } }] },
       },
       components,
     );
@@ -716,7 +718,7 @@ describe("backpressure", () => {
         ...at(8, design),
         workload: {
           rps: 2000,
-          segments: [
+          requestClasses: [
             { id: "fast", label: "Fast", source: "client", rate: { share: 0.9 } },
             { ...slowSegment, rate: { share: 0.1 } },
           ],
@@ -790,7 +792,7 @@ describe("a cache on the read path", () => {
     // contradicted it.
     const halfWrites: WorkloadInput = {
       rps: 2000,
-      segments: [
+      requestClasses: [
         { id: "read", label: "Reads", source: "client", rate: { share: 0.5 } },
         { id: "write", label: "Writes", source: "client", rate: { share: 0.5 }, kind: "write" },
       ],
@@ -809,7 +811,7 @@ describe("a cache on the read path", () => {
     // meaning exactly what it meant. Absent is read, not unknown.
     const untyped: WorkloadInput = {
       rps: 2000,
-      segments: [{ id: "legacy", label: "Traffic", source: "client", rate: { share: 1 } }],
+      requestClasses: [{ id: "legacy", label: "Traffic", source: "client", rate: { share: 1 } }],
     };
     const result = solve({ ...at(1, cachedChain(0.85)), workload: untyped }, components);
 
@@ -876,7 +878,7 @@ describe("the pair of each request type", () => {
    */
   const readsAndWrites: WorkloadInput = {
     rps: 1000,
-    segments: [
+    requestClasses: [
       { id: "reads", label: "Reads", source: "client", rate: { share: 0.8 } },
       { id: "writes", label: "Writes", source: "client", rate: { share: 0.2 }, kind: "write" },
     ],
@@ -938,7 +940,7 @@ describe("the median of a node", () => {
   it("is the median of the request type that sets the tail, so the pair is of one type", () => {
     const readsAndWrites: WorkloadInput = {
       rps: 1000,
-      segments: [
+      requestClasses: [
         { id: "reads", label: "Reads", source: "client", rate: { share: 0.8 } },
         { id: "writes", label: "Writes", source: "client", rate: { share: 0.2 }, kind: "write" },
       ],
@@ -1769,7 +1771,7 @@ describe("retries and timeouts", () => {
     // rps) — checks CONVERGENCE_FLOOR_RPS doesn't strand a low-rps design.
     const tinyWorkload: SolveInput["workload"] = {
       rps: 5,
-      segments: [{ id: "default", label: "tiny", source: "client", rate: { share: 1 } }],
+      requestClasses: [{ id: "default", label: "tiny", source: "client", rate: { share: 1 } }],
     };
 
     const result = solve(
@@ -2158,7 +2160,7 @@ describe("solveKey", () => {
       ...at(1),
       workload: {
         rps: 2000,
-        segments: [
+        requestClasses: [
           { id: "s", label, source: "client", rate: { share: 1 }, ...(color ? { color } : {}) },
         ],
       },
@@ -2174,7 +2176,7 @@ describe("solveKey", () => {
           ...at(1),
           workload: {
             rps: 2000,
-            segments: [{ id: "s", label: "Reads", source: "client", rate: { share: 0.5 } }],
+            requestClasses: [{ id: "s", label: "Reads", source: "client", rate: { share: 0.5 } }],
           },
         },
         snapshot,
@@ -2401,7 +2403,7 @@ describe("writes do not scale with read replicas", () => {
 
   const readsAndWrites = (totalRps: number, writeShare: number): WorkloadInput => ({
     rps: totalRps,
-    segments: [
+    requestClasses: [
       {
         id: "reads",
         label: "Reads",
@@ -2573,7 +2575,7 @@ describe("occupancy, where the ceiling is slots", () => {
         },
         workload: {
           rps: joinsPerSecond,
-          segments: [
+          requestClasses: [
             {
               id: "joins",
               label: "Joins",
@@ -2688,7 +2690,7 @@ describe("traffic the design cannot carry", () => {
       ...at(1),
       workload: {
         rps: 4000,
-        segments: [
+        requestClasses: [
           { id: "real", label: "Real", source: "client", rate: { share: 0.5 } },
           { id: "ghost", label: "Ghost", source: "deleted-node", rate: { share: 0.5 } },
         ],
@@ -2708,7 +2710,9 @@ describe("traffic the design cannot carry", () => {
       ...at(1),
       workload: {
         rps: 2000,
-        segments: [{ id: "ghost", label: "Ghost", source: "deleted-node", rate: { share: 1 } }],
+        requestClasses: [
+          { id: "ghost", label: "Ghost", source: "deleted-node", rate: { share: 1 } },
+        ],
       },
     };
     const finding = solve(withGhost, components).findings.find(

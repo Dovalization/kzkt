@@ -210,7 +210,7 @@ const clampEdge = (edge: Edge, record: (field: string) => Note): Edge => {
 
 const clampWorkload = (workload: WorkloadInput, record: (field: string) => Note): WorkloadInput => {
   const rps = clampNumber(workload.rps, UNBOUNDED, 0, record("Traffic (rps)")) ?? 0;
-  const segments = workload.segments.map((segment) => {
+  const segments = workload.requestClasses.map((segment) => {
     const rate =
       "share" in segment.rate
         ? {
@@ -228,7 +228,7 @@ const clampWorkload = (workload: WorkloadInput, record: (field: string) => Note)
           };
     return { ...segment, rate };
   });
-  return { ...workload, rps, segments };
+  return { ...workload, rps, requestClasses: segments };
 };
 
 export interface ClampedInput {

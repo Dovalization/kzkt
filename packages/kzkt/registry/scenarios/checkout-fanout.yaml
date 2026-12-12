@@ -179,7 +179,7 @@ starter:
 # wrong. scope-corpus-retune.
 workload:
   rps: 1200
-  segments:
+  requestClasses:
     - id: orders
       label: Orders
       source: client

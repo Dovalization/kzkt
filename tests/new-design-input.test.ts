@@ -72,7 +72,7 @@ describe("what a new design starts as", () => {
     const { design, workload } = buildNewDesignFrom({ title: "Checkout path", rps: 8000 }, ids);
 
     expect(workload.rps).toBe(8000);
-    expect(workload.segments[0]?.source).toBe(design.nodes[0]?.id);
+    expect(workload.requestClasses[0]?.source).toBe(design.nodes[0]?.id);
   });
 
   it("starts as one client and nothing else, whatever the request said", () => {

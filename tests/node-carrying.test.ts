@@ -30,7 +30,7 @@ const board = () =>
       edges: [],
       layout: { api: { x: 0, y: 0 }, store: { x: 480, y: 0 } },
     },
-    { rps: 100, segments: [] },
+    { rps: 100, requestClasses: [] },
   );
 
 const carrying = () => {

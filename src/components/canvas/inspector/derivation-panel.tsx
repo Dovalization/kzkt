@@ -65,7 +65,9 @@ export function DerivationPanel({
   const interaction = useInteractionStore();
   const design = useSolvedDesign();
   const { workload } = useSolveInput();
-  const segmentLabels = new Map(workload.segments.map((segment) => [segment.id, segment.label]));
+  const segmentLabels = new Map(
+    workload.requestClasses.map((segment) => [segment.id, segment.label]),
+  );
   const edgeNames = new Map(
     derivation.terms.flatMap((term): [string, string][] => {
       if (term.fromEdge === undefined) return [];
