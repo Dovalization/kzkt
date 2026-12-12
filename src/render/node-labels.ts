@@ -238,7 +238,7 @@ export const renderLabels = (
      * is OF, so pressing `+` visibly raises the denominator rather than only
      * shrinking the fill.
      *
-     * Suppressed for a node with no throughput ceiling — a client has no total, so
+     * Suppressed for a node with no capacity — a client has no total, so
      * `2.0k / 0` would be a claim rather than a reading.
      */
     const { nominalRps } = renderable;

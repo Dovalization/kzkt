@@ -282,7 +282,7 @@ const getThroughputShare = (
    * alike: a full queue stays full, so what is lost is the excess arrival rate
    * and the buffer only decides how long the survivors wait.
    *
-   * So loss belongs to the throughput ceiling and the wait belongs to the
+   * So loss belongs to the capacity and the wait belongs to the
    * queue, and the two really are independent here. What `shedAbove` adds on
    * top is a mild pessimism near the knee — at ρ = 1 this loses 5% where
    * M/M/1/K loses 0.2% — which is the safe direction and a fair stand-in for

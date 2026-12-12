@@ -203,7 +203,7 @@ export type Cited = z.infer<typeof Cited>;
 
 /** All values are per replica. The solver multiplies by `replicas`. */
 export const Baseline = z.object({
-  /** Throughput ceiling. Omit for `client`. */
+  /** Capacity. Omit for `client`. */
   replicaCapacityRps: NumericValue.optional(),
   /** Latency when comfortably below saturation. Queueing is derived, not stated. */
   serviceTimeMs: z.object({ p50: NumericValue, p99: NumericValue }).optional(),

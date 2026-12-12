@@ -436,7 +436,7 @@ const renderStatusBadges = (
  * it meant "how full" and "how bad" at once, so a user had to decide which
  * question a colour was answering. Length says how full. The icon says how bad.
  *
- * Not drawn at all for a node with no throughput ceiling. A client cannot
+ * Not drawn at all for a node with no capacity. A client cannot
  * saturate, so an empty track on one is not a meter reading zero — it is a claim
  * that the node is idle, which is false while it passes 8,000 rps. The face's
  * left slot already suppresses the `0%` for the same reason; the gauge was still

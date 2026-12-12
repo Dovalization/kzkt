@@ -45,7 +45,7 @@ import type {
  */
 export interface ResolvedCapacity {
   /**
-   * `0` means no throughput ceiling AT ALL — a traffic source rather than a
+   * `0` means no capacity AT ALL — a traffic source rather than a
    * server. Both `getThroughputShare` and `toStatus` discriminate on exactly this,
    * and it is why a client with zero replicas is not "down": it was never
    * serving.
@@ -87,7 +87,7 @@ export interface ResolvedCapacity {
   /** `0` absorbs nothing. Only a `cache` forwards less than it receives. */
   hitRate: number;
   /**
-   * `0` costs nothing — a `client` has no capacity ceiling either. No
+   * `0` costs nothing — a `client` has no capacity either. No
    * `SolverField` maps to it, the same way none maps to `shedAbove`: a
    * dimensionless weight is not a physics input a design-level param tunes,
    * it is a registry fact multiplied by `replicas` in `toCapacity`.
