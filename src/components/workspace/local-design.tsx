@@ -199,8 +199,8 @@ export function LocalDesign({
       <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
         <p className="text-base">This browser has no design called {design}.</p>
         <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-          A local design lives in one browser. If you cleared this browser&rsquo;s storage, or
-          opened this link somewhere else, there is nothing here to show.
+          A design with no remote lives in one browser. If you cleared this browser&rsquo;s storage,
+          or opened this link somewhere else, there is nothing here to show.
         </p>
       </div>
     );
