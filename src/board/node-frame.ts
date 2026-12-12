@@ -147,17 +147,17 @@ export const STATUS_BADGE_GLYPH_RATIO = Math.min(
  * Left to right from the card's own left edge, so the row grows rightward into empty
  * board and a node with one mark starts at the same x as a node with four.
  */
-const BADGE_STEP = BADGE_ROW.radius * 2 + BADGE_ROW.spacing;
+const BADGE_PITCH = BADGE_ROW.radius * 2 + BADGE_ROW.spacing;
 
 /**
  * How wide a run of `size` discs actually is.
  *
- * Written out rather than `size * BADGE_STEP`, which was close enough while the
+ * Written out rather than `size * BADGE_PITCH`, which was close enough while the
  * step exceeded a diameter and became wrong the moment the discs overlapped: a
  * single disc is `2r` across, not one step, and with a negative spacing the
  * shorthand under-measures every group and slid the next one on top of it.
  */
-const getGroupWidth = (size: number): number => (size - 1) * BADGE_STEP + BADGE_ROW.radius * 2;
+const getGroupWidth = (size: number): number => (size - 1) * BADGE_PITCH + BADGE_ROW.radius * 2;
 
 /** How far into the row a group starts, in world units from the card's left edge. */
 const getGroupOffset = (groupSizes: readonly number[], groupIndex: number): number =>
@@ -187,7 +187,7 @@ export const getStatusBadgeCentre = (
       card.minX +
       BADGE_ROW.radius +
       getGroupOffset(groupSizes, groupIndex) +
-      indexInGroup * BADGE_STEP,
+      indexInGroup * BADGE_PITCH,
     y: card.minY - (BADGE_ROW.gap + BADGE_ROW.radius),
   };
 };
@@ -210,7 +210,7 @@ export const getStatusBadgeGroupBounds = (
 
   return {
     minX: first.x - BADGE_ROW.radius,
-    maxX: first.x + BADGE_ROW.radius + (size - 1) * BADGE_STEP,
+    maxX: first.x + BADGE_ROW.radius + (size - 1) * BADGE_PITCH,
     minY: first.y - BADGE_ROW.radius,
     maxY: first.y + BADGE_ROW.radius,
   };

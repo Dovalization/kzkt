@@ -349,7 +349,6 @@
       "WAITING": 1
     },
     "src/board/node-frame.ts": {
-      "BADGE_STEP": 1,
       "groupSizes": 3
     },
     "src/board/picking.ts": {
