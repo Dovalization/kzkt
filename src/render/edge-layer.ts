@@ -439,11 +439,11 @@ const renderEndHandles = (
 
     const route = design.routes?.[edgeId];
     const ends = [
-      { isChosen: route?.from?.slot !== undefined, at: attachment.from },
-      { isChosen: route?.to?.slot !== undefined, at: attachment.to },
+      { isFixed: route?.from?.slot !== undefined, at: attachment.from },
+      { isFixed: route?.to?.slot !== undefined, at: attachment.to },
     ];
 
-    ends.forEach(({ isChosen, at }) => {
+    ends.forEach(({ isFixed, at }) => {
       const screen = projector.project(at);
 
       /*
@@ -461,13 +461,13 @@ const renderEndHandles = (
        * bend handle and means the opposite of held. It also borrows from the
        * card language, where the square corner is the fixed thing.
        */
-      const size = (END_HANDLE_RADIUS + (isChosen ? 1 : 0)) * getTargetScale();
+      const size = (END_HANDLE_RADIUS + (isFixed ? 1 : 0)) * getTargetScale();
 
-      if (isChosen) graphics.rect(screen.x - size, screen.y - size, size * 2, size * 2);
+      if (isFixed) graphics.rect(screen.x - size, screen.y - size, size * 2, size * 2);
       else graphics.circle(screen.x, screen.y, size);
 
       graphics
-        .fill({ color: isChosen ? PALETTE.edgeFixed : PALETTE.field })
+        .fill({ color: isFixed ? PALETTE.edgeFixed : PALETTE.field })
         .stroke({ color: PALETTE.field, width: 2 });
     });
   });
