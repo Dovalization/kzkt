@@ -50,7 +50,7 @@ const schema = z.object({
    * invisible on a deployment that is one person. `shared/infra/sso.ts` has
    * the rest, including why entitlement is read here and never decided here.
    */
-  SSO_ISSUER: z.string().url("SSO_ISSUER must be the issuer URL").optional(),
+  SSO_ISSUER: z.string().url("must be the issuer URL").optional(),
   SSO_CLIENT_ID: z.string().min(1).optional(),
   SSO_CLIENT_SECRET: z.string().min(1).optional(),
   /** What the button says. Deployments call their own SSO their own name. */
@@ -59,7 +59,7 @@ const schema = z.object({
   SSO_REQUIRED_GROUP: z.string().min(1).optional(),
   // Long enough that a placeholder like "changeme" cannot pass. Auth.js signs
   // session JWTs with this, so a weak value is a forgeable session.
-  AUTH_SECRET: z.string().min(32, "AUTH_SECRET must be at least 32 characters").optional(),
+  AUTH_SECRET: z.string().min(32, "must be at least 32 characters").optional(),
   /**
    * The deployment's stable public origin.
    *
@@ -70,7 +70,7 @@ const schema = z.object({
    * would point its image at a URL that goes stale on the next push. One
    * variable, because it is one fact: where this deployment actually lives.
    */
-  AUTH_URL: z.string().url("AUTH_URL must be the app's origin").optional(),
+  AUTH_URL: z.string().url("must be the app's origin").optional(),
   AUTH_GITHUB_ID: z.string().min(1).optional(),
   AUTH_GITHUB_SECRET: z.string().min(1).optional(),
   /**
@@ -96,10 +96,7 @@ const schema = z.object({
    * Derives the key that encrypts each account's "My local designs" (ADR-047). Its own secret,
    * so a rotation of `AUTH_SECRET` after a leak cannot make those designs unreadable.
    */
-  WORKSPACE_KEY_SECRET: z
-    .string()
-    .min(32, "WORKSPACE_KEY_SECRET must be at least 32 characters")
-    .optional(),
+  WORKSPACE_KEY_SECRET: z.string().min(32, "must be at least 32 characters").optional(),
   /** The commit of a Vercel deployment. Unset in local development, which shows no version. */
   VERCEL_GIT_COMMIT_SHA: z.string().min(1).optional(),
 });
@@ -121,7 +118,7 @@ export type Env = z.infer<typeof schema>;
  * exactly why they stay optional in this schema rather than enforced here.
  */
 const parseEnv = (): Env => {
-  const result = schema.safeParse({
+  const variables = {
     NODE_ENV: process.env.NODE_ENV,
     AUTH_SECRET: process.env.AUTH_SECRET,
     AUTH_URL: process.env.AUTH_URL,
@@ -138,10 +135,19 @@ const parseEnv = (): Env => {
     SSO_CLIENT_SECRET: process.env.SSO_CLIENT_SECRET,
     SSO_NAME: process.env.SSO_NAME,
     SSO_REQUIRED_GROUP: process.env.SSO_REQUIRED_GROUP,
-  });
+  };
+
+  // A copy of `.env.example` has `KEY=` lines, which read as empty strings.
+  // An empty value is an unset one.
+  const setVariables = Object.fromEntries(
+    Object.entries(variables).map(([name, value]) => [name, value === "" ? undefined : value]),
+  );
+  const result = schema.safeParse(setVariables);
 
   if (!result.success) {
-    const messages = result.error.issues.map((issue) => `  - ${issue.message}`).join("\n");
+    const messages = result.error.issues
+      .map((issue) => `  - ${issue.path.join(".")}: ${issue.message}`)
+      .join("\n");
     throw new Error(`Invalid environment:\n${messages}`);
   }
 
