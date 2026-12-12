@@ -123,7 +123,6 @@
     },
     "packages/kzkt/src/simulation/solver/edge.ts": {
       "attemptBudget": 2,
-      "budget": 1,
       "EdgeSegmentLoad": 1,
       "isWaitEligible": 1,
       "isWriteSegment": 3,
@@ -230,7 +229,6 @@
       "downstream": 2,
       "inheritedRate": 1,
       "latencyMs": 2,
-      "openFraction": 1,
       "round": 8,
       "RoundWalk": 1,
       "segment": 1,

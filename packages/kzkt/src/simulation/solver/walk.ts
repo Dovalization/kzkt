@@ -720,10 +720,10 @@ export function walkNode(
   // request was rejected does not compound with fan-out the way a genuine
   // per-call failure does.
   const breakerResiduals = children.map(({ edge, reach }) => {
-    const openFraction = getBreakerOpenShare(edge);
-    if (reach <= 0 || openFraction <= 0) return 0;
+    const openShare = getBreakerOpenShare(edge);
+    if (reach <= 0 || openShare <= 0) return 0;
 
-    return reach * attenuateResidual(openFraction, edge.fallback);
+    return reach * attenuateResidual(openShare, edge.fallback);
   });
 
   // Nested rather than spread directly, so `failureBreakdown` and `failureRate` cannot drift.

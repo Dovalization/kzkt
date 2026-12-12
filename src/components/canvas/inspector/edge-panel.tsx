@@ -636,25 +636,21 @@ function EdgeBreakerField({ edge }: { edge: Edge }) {
   const commit = (raw: string): void => {
     setText(raw);
 
-    const openFraction = raw === "" ? undefined : Number(raw);
-    if (openFraction !== undefined && !(openFraction >= 0 && openFraction <= 1)) return;
+    const openShare = raw === "" ? undefined : Number(raw);
+    if (openShare !== undefined && !(openShare >= 0 && openShare <= 1)) return;
 
     const { openShare: _cleared, ...timing } = breaker ?? {};
     const hasTiming = Object.keys(timing).length > 0;
     const next =
-      openFraction !== undefined
-        ? { ...timing, openShare: openFraction }
-        : hasTiming
-          ? timing
-          : undefined;
+      openShare !== undefined ? { ...timing, openShare } : hasTiming ? timing : undefined;
 
     store
       .getState()
       .dispatch(
         { op: "patchEdge", edgeId: edge.id, patch: { circuitBreaker: next } },
-        openFraction === undefined
+        openShare === undefined
           ? "cleared breaker open share"
-          : `set breaker open share ${openFraction}`,
+          : `set breaker open share ${openShare}`,
         { coalesceKey: `breaker:${edge.id}` },
       );
   };

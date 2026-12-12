@@ -495,7 +495,7 @@ export interface EdgeState {
  * back — it should not come back, and the reason it went is untouched. `openShare` lets
  * you assert HOW OFTEN, which is a different question with a different shape than IS IT
  * OPEN NOW; restoring the boolean would be worse than before, since a `breakerOpen: false`
- * sitting beside an `openFraction: 0.2` reads as a contradiction rather than as an absence.
+ * sitting beside an `openShare: 0.2` reads as a contradiction rather than as an absence.
  * What is real is the thing underneath the question — with a fraction declared, the
  * caller's error rate has a source `ErrorBreakdown.nodeRate`/`inheritedRate` cannot name on
  * their own, so `ErrorBreakdown.breakerRejectedRate` names it directly, as its own rate

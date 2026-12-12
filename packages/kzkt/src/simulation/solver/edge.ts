@@ -94,14 +94,14 @@ export const combineFailures = (...rates: number[]): number =>
  */
 export const getRetriedShare = (
   unbudgetedMultiplier: number,
-  budget: number | undefined,
+  budgetShare: number | undefined,
 ): number => {
-  if (budget === undefined || !Number.isFinite(budget)) return 1;
+  if (budgetShare === undefined || !Number.isFinite(budgetShare)) return 1;
 
   const retries = unbudgetedMultiplier - 1;
   if (retries <= 0) return 1;
 
-  return Math.min(1, Math.max(0, budget) / retries);
+  return Math.min(1, Math.max(0, budgetShare) / retries);
 };
 
 /**
@@ -414,7 +414,7 @@ export const getEdgeErrorRate = (
  * attempts multiplied into the quantile, which is the mean-times-quantile error
  * `retry-wait.ts` exists to remove, reintroduced one line after it. The p99 of a
  * population half of which waits nothing is the 98th percentile of the other
- * half, not half its 99th: a breaker at `openFraction: 0.5` reported 20ms where
+ * half, not half its 99th: a breaker at `openShare: 0.5` reported 20ms where
  * a mixture of 400k draws says 34.
  * scope-simulation-audit E1.
  *
