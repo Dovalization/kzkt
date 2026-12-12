@@ -40,7 +40,7 @@ export const Open: Story = {
     // By its expanded state rather than by a label saying "show the brief". A
     // disclosure's NAME is the section it reveals — the scenario — and
     // `aria-expanded` is what carries open or closed. Both are needed: the
-    // Start over trigger is a button with an `aria-expanded` of its own.
+    // Reset to the starter trigger is a button with an `aria-expanded` of its own.
     await userEvent.click(
       canvas.getByRole("button", {
         expanded: false,
@@ -59,7 +59,7 @@ export const Failing: Story = {
     // By its expanded state rather than by a label saying "show the brief". A
     // disclosure's NAME is the section it reveals — the scenario — and
     // `aria-expanded` is what carries open or closed. Both are needed: the
-    // Start over trigger is a button with an `aria-expanded` of its own.
+    // Reset to the starter trigger is a button with an `aria-expanded` of its own.
     await userEvent.click(
       canvas.getByRole("button", {
         expanded: false,

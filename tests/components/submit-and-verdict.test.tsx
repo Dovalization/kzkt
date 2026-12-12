@@ -169,9 +169,9 @@ describe("starting over", () => {
 
     // The confirm is the guard: `reseed` replaces the log wholesale, so there
     // is no undo behind this and a bare button would be a one-click discard.
-    await userEvent.click(screen.getByRole("button", { name: "Start over" }));
+    await userEvent.click(screen.getByRole("button", { name: "Reset to the starter" }));
     await userEvent.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Start over" }),
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Reset to the starter" }),
     );
 
     expect(screen.getByTestId("nodes").textContent).toBe(authored);
@@ -184,9 +184,9 @@ describe("starting over", () => {
     await userEvent.click(screen.getByRole("button", { name: "Submit" }));
     expect(screen.getByRole("button", { name: "Start a fresh attempt" })).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Start over" }));
+    await userEvent.click(screen.getByRole("button", { name: "Reset to the starter" }));
     await userEvent.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Start over" }),
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Reset to the starter" }),
     );
 
     expect(screen.getByRole("button", { name: "Submit again" })).toBeInTheDocument();

@@ -240,17 +240,17 @@ function StartOverDialog({ title, onStartOver }: { title: string; onStartOver: (
     <DestructiveDialog
       trigger={
         <Button variant="outline" size="sm">
-          Start over
+          Reset to the starter
         </Button>
       }
-      title="Start over?"
+      title="Reset to the starter?"
       subject={{ icon: <Target aria-hidden className="size-7" />, name: title }}
       consequences="This puts the scenario back to the problem as it was authored, at its own traffic. The design on the board is discarded and cannot be recovered."
-      confirmLabel="Start over"
+      confirmLabel="Reset to the starter"
       // Never rendered: `reseed` is a synchronous store write, so `isPending`
       // stays false. Required by the prop type, which was shaped around the
       // async deletes this dialog was built for.
-      pendingLabel="Starting over…"
+      pendingLabel="Resetting…"
       onConfirm={onStartOver}
     />
   );

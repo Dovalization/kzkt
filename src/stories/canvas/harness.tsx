@@ -66,7 +66,7 @@ const scenarioOrThrow = () => {
  *
  * Named here rather than spelled in a story because a disclosure is selected by
  * the section it reveals, and `ScenarioLog` now carries a second button with an
- * `aria-expanded` of its own — the Start over dialog's trigger. Selecting on the
+ * `aria-expanded` of its own — the Reset to the starter dialog's trigger. Selecting on the
  * attribute alone matched both.
  */
 export const FIXTURE_SCENARIO_TITLE = scenarioOrThrow().title;
