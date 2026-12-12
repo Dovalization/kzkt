@@ -466,7 +466,7 @@ function FleetField({ node }: FleetFieldProps) {
 
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="text-sm text-muted-foreground">Fleet</legend>
+      <legend className="text-sm tracking-wide text-muted-foreground uppercase">Fleet</legend>
 
       <div className="flex flex-col gap-1">
         <span className="flex items-center gap-1 text-sm text-muted-foreground">

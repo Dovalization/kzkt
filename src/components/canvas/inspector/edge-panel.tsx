@@ -443,7 +443,9 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         */}
         {carriesOptions.length > 0 && (
           <fieldset className="flex flex-col gap-1">
-            <legend className="text-sm text-muted-foreground">Carries</legend>
+            <legend className="text-sm tracking-wide text-muted-foreground uppercase">
+              Carries
+            </legend>
             {carriesOptions.map((requestClass) => (
               <label key={requestClass.id} className="flex items-center gap-2 text-sm">
                 <Checkbox
