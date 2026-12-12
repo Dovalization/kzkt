@@ -362,7 +362,7 @@ export function attachViewportControls({
     // Middle-drag pans. There is no middle button on a trackpad, which is why
     // two-finger scroll pans as well rather than instead.
     if (event.button === 1) {
-      interaction.getState().setGesture({ kind: "pan", lastScreen: point });
+      interaction.getState().setGesture({ kind: "pan", lastScreenPoint: point });
       return;
     }
 
@@ -623,8 +623,8 @@ export function attachViewportControls({
     const point = getLocalPoint(event);
 
     if (gesture.kind === "pan") {
-      setCamera(panCamera(camera, buildCurrentProjector(), gesture.lastScreen, point));
-      setGesture({ kind: "pan", lastScreen: point });
+      setCamera(panCamera(camera, buildCurrentProjector(), gesture.lastScreenPoint, point));
+      setGesture({ kind: "pan", lastScreenPoint: point });
       return;
     }
 

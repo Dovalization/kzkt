@@ -70,7 +70,7 @@ const IDLE = { kind: "idle" } as const;
 
 export type Gesture =
   | { kind: "idle" }
-  | { kind: "pan"; lastScreen: Point }
+  | { kind: "pan"; lastScreenPoint: Point }
   /**
    * Carrying one or more cards. World rather than screen, because the whole
    * point is that the cards follow the ground under the cursor — the same
