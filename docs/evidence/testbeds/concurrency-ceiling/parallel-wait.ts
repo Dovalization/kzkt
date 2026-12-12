@@ -92,7 +92,7 @@ const runTree = (spec: string): void => {
   };
 
   const healthy = rootOf(HEALTHY_RPS);
-  const boardMeanMs = meanOfPair(healthy.board.latencyP50Ms, healthy.board.latencyMs);
+  const boardMeanMs = meanOfPair(healthy.board.latencyP50Ms, healthy.board.latencyP99Ms);
   const eventSimulationMeanMs = meanOfPair(
     healthy.eventSimulation.p50Ms,
     healthy.eventSimulation.p99Ms,
@@ -107,7 +107,7 @@ const runTree = (spec: string): void => {
     `${String(callsForEach)} calls for each service, ${String(levels)} levels, ${String(services.length)} services`,
   );
   console.log(
-    `  at ${String(HEALTHY_RPS)} rps, root: p50 ${against(healthy.board.latencyP50Ms, healthy.eventSimulation.p50Ms)}, p99 ${against(healthy.board.latencyMs, healthy.eventSimulation.p99Ms)}, mean of the pair ${against(boardMeanMs, eventSimulationMeanMs)} (board ${boardMeanMs.toFixed(1)} ms, event simulation ${eventSimulationMeanMs.toFixed(1)} ms)`,
+    `  at ${String(HEALTHY_RPS)} rps, root: p50 ${against(healthy.board.latencyP50Ms, healthy.eventSimulation.p50Ms)}, p99 ${against(healthy.board.latencyP99Ms, healthy.eventSimulation.p99Ms)}, mean of the pair ${against(boardMeanMs, eventSimulationMeanMs)} (board ${boardMeanMs.toFixed(1)} ms, event simulation ${eventSimulationMeanMs.toFixed(1)} ms)`,
   );
   console.log(
     `  above the ceiling, root: board ${boardCeilingRps.toFixed(0)} rps, event simulation ${(eventSimulationAnsweredRps ?? 0).toFixed(0)} rps of ${String(offeredRps)} offered, ${against(boardCeilingRps, eventSimulationAnsweredRps ?? 0)}`,

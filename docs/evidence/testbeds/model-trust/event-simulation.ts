@@ -68,7 +68,7 @@ REGIMES.filter((regime) => only === undefined || regime.name.startsWith(only)).f
     );
     console.log(cells("errors", eventSimulation.errorRate, (state) => state.errorRate, percent));
     console.log(cells("p50 ms", eventSimulation.p50Ms, (state) => state.latencyP50Ms, figure));
-    console.log(cells("p99 ms", eventSimulation.p99Ms, (state) => state.latencyMs, figure));
+    console.log(cells("p99 ms", eventSimulation.p99Ms, (state) => state.latencyP99Ms, figure));
   });
 
   if (regime.stall) {

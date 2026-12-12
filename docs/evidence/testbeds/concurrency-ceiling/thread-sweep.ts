@@ -53,7 +53,7 @@ const rowFor = (component: string, threads: number, load: number): string => {
   };
   const board = solveOnBoard(regime, "fanout").a;
   if (!board) throw new Error("no answer for a");
-  const boardText = `${percent(1 - board.throughputRps / board.offeredRps)} ${padded(board.latencyP50Ms)} ${padded(board.latencyMs)} ${board.status.padEnd(9)}`;
+  const boardText = `${percent(1 - board.throughputRps / board.offeredRps)} ${padded(board.latencyP50Ms)} ${padded(board.latencyP99Ms)} ${board.status.padEnd(9)}`;
   if (isBoardOnly) return boardText;
 
   const runs = SEEDS.map((seed) => {

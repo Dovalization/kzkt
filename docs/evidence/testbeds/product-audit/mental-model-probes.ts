@@ -103,8 +103,8 @@ const reading = (harness: Harness, targetId: string): string => {
   return [
     `util ${percent(target.utilisation)}`,
     `${target.status}`,
-    `node p99 ${milliseconds(target.latencyMs)}`,
-    `queue ${milliseconds(target.latencyBreakdownMs?.queueingMs ?? 0)}`,
+    `node p99 ${milliseconds(target.latencyP99Ms)}`,
+    `queue ${milliseconds(target.latencyP99BreakdownMs?.queueingMs ?? 0)}`,
     `shed ${percent(shed)}`,
     `replicas ${target.replicas.toString()}`,
     `cost ${target.costUnits.toFixed(2)}`,
@@ -119,7 +119,7 @@ const nodeReading = (harness: Harness, nodeId: string, trafficFactor = 1): strin
   const state = solveAt(harness, trafficFactor).nodes[nodeId];
   if (!state) return `no node ${nodeId}`;
   const shed = state.offeredRps > 0 ? 1 - state.throughputRps / state.offeredRps : 0;
-  return `${nodeId}: offered ${state.offeredRps.toFixed(0)} rps, util ${percent(state.utilisation)}, ${state.status}, p99 ${milliseconds(state.latencyMs)}, shed ${percent(shed)}, backlog ${state.queueDepth.toFixed(0)}, replicas ${state.replicas.toString()}`;
+  return `${nodeId}: offered ${state.offeredRps.toFixed(0)} rps, util ${percent(state.utilisation)}, ${state.status}, p99 ${milliseconds(state.latencyP99Ms)}, shed ${percent(shed)}, backlog ${state.queueDepth.toFixed(0)}, replicas ${state.replicas.toString()}`;
 };
 
 const headline = (harness: Harness, watchedNodeId: string): string => {

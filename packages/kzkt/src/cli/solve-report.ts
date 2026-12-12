@@ -167,7 +167,7 @@ const buildNodeRow = (
     utilisation: component?.archetype === "client" || !isSettled ? undefined : state.utilisation,
     // Only a node that turned traffic away says how much it was offered.
     served: served === offered ? served : `${served} of ${offered}`,
-    p99: isSettled ? formatDuration(state.latencyMs) : "—",
+    p99: isSettled ? formatDuration(state.latencyP99Ms) : "—",
     errors: isSettled ? formatPct(state.errorRate, 2) : "—",
     inputs,
     defaultInputs,

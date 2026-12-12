@@ -52,7 +52,7 @@ const getRelativeDifference = (boardFigure: number, observedFigure: number): num
  */
 export const compareObserved = (
   observed: ObservedFigures,
-  board: Pick<NodeState, "offeredRps" | "latencyP50Ms" | "latencyMs">,
+  board: Pick<NodeState, "offeredRps" | "latencyP50Ms" | "latencyP99Ms">,
 ): Partial<Record<ComparedFigure, ObservedComparison>> => {
   const hasRate = observed.rps !== undefined && observed.rps > 0;
   const rateFraction =
@@ -95,6 +95,6 @@ export const compareObserved = (
       : { latencyP50Ms: median(observed.latencyP50Ms, board.latencyP50Ms) }),
     ...(observed.latencyP99Ms === undefined
       ? {}
-      : { latencyP99Ms: compareLatency(observed.latencyP99Ms, board.latencyMs) }),
+      : { latencyP99Ms: compareLatency(observed.latencyP99Ms, board.latencyP99Ms) }),
   };
 };

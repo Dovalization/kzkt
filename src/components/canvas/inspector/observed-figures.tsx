@@ -86,7 +86,7 @@ export function ObservedSection({ node, state }: ObservedSectionProps) {
   const observed = node.observed ?? {};
   const comparisons = state ? compareObserved(observed, state) : {};
   const boardFigures = state
-    ? { rps: state.offeredRps, latencyP50Ms: state.latencyP50Ms, latencyP99Ms: state.latencyMs }
+    ? { rps: state.offeredRps, latencyP50Ms: state.latencyP50Ms, latencyP99Ms: state.latencyP99Ms }
     : undefined;
   const rows = ROWS.map((row) => ({
     row,

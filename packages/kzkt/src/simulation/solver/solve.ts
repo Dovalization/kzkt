@@ -241,7 +241,7 @@ const keepArrivingClasses = <T>(
  * Latency is per-segment in the ways the schema is — `carries` zeroes a
  * segment's reach down an edge, and `timeoutMs`/`retry`/`fanout` are all
  * `BySegment` — so segments can walk different waits through the same node, and
- * `NodeState.latencyMs` has one line to show for it. The maximum is the honest
+ * `NodeState.latencyP99Ms` has one line to show for it. The maximum is the honest
  * single answer: a face that showed the first-declared segment's latency would
  * go green the moment the slow traffic was declared second.
  */
@@ -297,7 +297,7 @@ const buildSystemMetrics = (
   // nodes carry the whole path. Each quantile takes its own maximum: the
   // slowest path at the median need not be the slowest at the tail.
   //
-  // A maximum over SEGMENTS as well, because `NodeState.latencyMs` is already
+  // A maximum over SEGMENTS as well, because `NodeState.latencyP99Ms` is already
   // the worst segment's. Stated rather than left to be discovered: with a
   // second segment this headline is the slowest segment's tail regardless of
   // how little traffic it carries, so a nightly batch at half a percent of

@@ -108,7 +108,7 @@ const simulatedAt = (regime: Regime): Quantiles => {
 const boardAt = (regime: Regime): Quantiles => {
   const state = solveOnBoard(regime, "fanout").a;
   if (!state) throw new Error(`${regime.name}: no answer for a`);
-  return { p50Ms: state.latencyP50Ms, p99Ms: state.latencyMs };
+  return { p50Ms: state.latencyP50Ms, p99Ms: state.latencyP99Ms };
 };
 
 const signedPercent = (boardValue: number, simulatedValue: number): string => {

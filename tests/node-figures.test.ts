@@ -21,13 +21,13 @@ const state = (over: Partial<NodeState> = {}): NodeState => ({
   throughputRps: 2000,
   utilisation: 0.11,
   queueDepth: 0,
-  latencyMs: 79.7,
+  latencyP99Ms: 79.7,
   latencyP50Ms: 21.3,
   errorRate: 0,
   replicas: 1,
   costUnits: 0,
   status: "healthy",
-  latencyBreakdownMs: { serviceMs: 50.6, queueingMs: 0, callWaitMs: 29.1 },
+  latencyP99BreakdownMs: { serviceMs: 50.6, queueingMs: 0, callWaitMs: 29.1 },
   ...over,
 });
 
@@ -68,7 +68,7 @@ describe("the figures a card shows", () => {
    */
   describe("a component whose ceiling is slots", () => {
     const held = (over: Partial<NodeState> = {}) =>
-      state({ occupancy: { inFlight: 36_000, limit: 50_000 }, latencyMs: 909_220, ...over });
+      state({ occupancy: { inFlight: 36_000, limit: 50_000 }, latencyP99Ms: 909_220, ...over });
 
     it("shows what it is holding instead of a latency it would be read wrong", () => {
       const rows = figuresOf(held(), "service");
@@ -142,7 +142,9 @@ describe("the figures a card shows", () => {
   it("drops the waiting row for a leaf, which is itself the reading", () => {
     // A node that calls nothing has no downstream term. Suppressed rather than printed
     // as `0.0ms`, so the row's absence says "this one is doing its own work".
-    const leaf = state({ latencyBreakdownMs: { serviceMs: 21.6, queueingMs: 0, callWaitMs: 0 } });
+    const leaf = state({
+      latencyP99BreakdownMs: { serviceMs: 21.6, queueingMs: 0, callWaitMs: 0 },
+    });
 
     expect(labelsOf(leaf, "service")).not.toContain("call wait");
     expect(labelsOf(state(), "service")).toContain("call wait");

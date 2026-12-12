@@ -80,7 +80,7 @@ WAITING_PLACES.forEach((waitingPlaces) => {
     const nodes = solveOnBoard(regime, "fanout");
     const { a: entry, b: store } = nodes;
     if (!entry || !store) throw new Error("the board has no a or no b");
-    const boardLine = `${String(Math.round(shareOfTheStoreRate * 100)).padStart(4)}%  board ${figures(entry.errorRate, entry.latencyP50Ms, entry.latencyMs)}  a ${entry.status.padEnd(9)} b ${store.status.padEnd(9)}`;
+    const boardLine = `${String(Math.round(shareOfTheStoreRate * 100)).padStart(4)}%  board ${figures(entry.errorRate, entry.latencyP50Ms, entry.latencyP99Ms)}  a ${entry.status.padEnd(9)} b ${store.status.padEnd(9)}`;
     if (mode === "board") {
       console.log(boardLine);
       return;

@@ -207,14 +207,14 @@ describe("saturation", () => {
     // 95% inflate 18ms to 19.4, which is what a wide queue does.
     expect(shedding?.status).toBe("shedding");
     expect(shedding?.throughputRps).toBeLessThan(shedding?.offeredRps ?? 0);
-    expect(shedding?.latencyMs).toBeCloseTo(19.3974, 3);
+    expect(shedding?.latencyP99Ms).toBeCloseTo(19.3974, 3);
 
     // At capacity the queue genuinely fills, and the plateau is the number the
     // contributor stated: 18ms plus 1,024 slots draining at 12,000 rps, plus the
     // wait for one of its 256 places — 256 over 12,000 rps, less the 4.04ms
     // mean of its own work.
     expect(atCapacity?.utilisation).toBe(1);
-    expect(atCapacity?.latencyMs).toBeCloseTo(120.6308, 3);
+    expect(atCapacity?.latencyP99Ms).toBeCloseTo(120.6308, 3);
   });
 
   /**
@@ -290,8 +290,8 @@ describe("saturation", () => {
     // first queues — on top of the 64ms a write's own tail declares.
     expect(reading?.throughputRps).toBe(writing?.throughputRps);
     expect(reading?.utilisation).toBeCloseTo((writing?.utilisation ?? 0) / 4, 6);
-    expect(reading?.latencyMs).toBeCloseTo(32.0, 3);
-    expect(writing?.latencyMs).toBeCloseTo(67.9815, 3);
+    expect(reading?.latencyP99Ms).toBeCloseTo(32.0, 3);
+    expect(writing?.latencyP99Ms).toBeCloseTo(67.9815, 3);
   });
 
   it("sheds every segment in proportion rather than choosing between them", () => {
@@ -338,9 +338,9 @@ describe("saturation", () => {
     // at 99% as one percent worse than one at 98%.
     // All three below saturation, or the clamp flattens the curve and the test
     // measures nothing. The store saturates at 2×.
-    const gentle = solve(at(0.5), components).nodes.db?.latencyMs ?? 0;
-    const middling = solve(at(1), components).nodes.db?.latencyMs ?? 0;
-    const hard = solve(at(1.5), components).nodes.db?.latencyMs ?? 0;
+    const gentle = solve(at(0.5), components).nodes.db?.latencyP99Ms ?? 0;
+    const middling = solve(at(1), components).nodes.db?.latencyP99Ms ?? 0;
+    const hard = solve(at(1.5), components).nodes.db?.latencyP99Ms ?? 0;
 
     expect(middling - gentle).toBeLessThan(hard - middling);
   });
@@ -358,8 +358,8 @@ describe("saturation", () => {
     // at 4× and 8× is the point — past full, latency saturates and loss grows,
     // which is what a bounded queue does. The old plateau (66.7 × p99) was
     // the end of the display clamp, a number nothing declared.
-    const at4 = solve(at(4), components).nodes.db?.latencyMs ?? 0;
-    const at8 = solve(at(8), components).nodes.db?.latencyMs ?? 0;
+    const at4 = solve(at(4), components).nodes.db?.latencyP99Ms ?? 0;
+    const at8 = solve(at(8), components).nodes.db?.latencyP99Ms ?? 0;
 
     expect(at4).toBeCloseTo(18 + (1024 / 12000) * 1000 + (256 / 12000) * 1000 - 4.0359, 3);
     expect(at8).toBeCloseTo(at4, 6);
@@ -416,7 +416,7 @@ describe("saturation", () => {
     );
 
     expect(result.nodes.svc?.throughputRps).toBeCloseTo(800, 6);
-    expect(result.nodes.svc?.latencyMs).toBeCloseTo(112.68884279555071, 6);
+    expect(result.nodes.svc?.latencyP99Ms).toBeCloseTo(112.68884279555071, 6);
   });
 
   it("gives a bounded queue no throughput of its own", () => {
@@ -472,8 +472,8 @@ describe("saturation", () => {
 describe("latency", () => {
   it("adds a synchronous downstream service's latency to its caller", () => {
     const result = solve(at(1), components);
-    const api = result.nodes.api?.latencyMs ?? 0;
-    const db = result.nodes.db?.latencyMs ?? 0;
+    const api = result.nodes.api?.latencyP99Ms ?? 0;
+    const db = result.nodes.db?.latencyP99Ms ?? 0;
 
     expect(api).toBeGreaterThan(db);
   });
@@ -496,10 +496,10 @@ describe("latency", () => {
     const spread = solve(at(1, direct(3)), components);
     const serial = solve(at(3, direct(1)), components);
 
-    expect(spread.nodes.db?.latencyMs).toBeCloseTo(serial.nodes.db?.latencyMs ?? 0, 6);
-    expect(serial.nodes.client?.latencyMs).toBeCloseTo(serial.nodes.db?.latencyMs ?? 0, 6);
-    expect(spread.nodes.client?.latencyMs ?? 0).toBeGreaterThan(
-      serial.nodes.client?.latencyMs ?? 0,
+    expect(spread.nodes.db?.latencyP99Ms).toBeCloseTo(serial.nodes.db?.latencyP99Ms ?? 0, 6);
+    expect(serial.nodes.client?.latencyP99Ms).toBeCloseTo(serial.nodes.db?.latencyP99Ms ?? 0, 6);
+    expect(spread.nodes.client?.latencyP99Ms ?? 0).toBeGreaterThan(
+      serial.nodes.client?.latencyP99Ms ?? 0,
     );
   });
 
@@ -522,12 +522,12 @@ describe("latency", () => {
       ],
     };
 
-    const synchronous = solve(at(1, syncDesign), components).nodes.api?.latencyMs ?? 0;
+    const synchronous = solve(at(1, syncDesign), components).nodes.api?.latencyP99Ms ?? 0;
     const result = solve(at(1, asyncDesign), components);
-    const asynchronous = result.nodes.api?.latencyMs ?? 0;
+    const asynchronous = result.nodes.api?.latencyP99Ms ?? 0;
 
     expect(asynchronous).toBeLessThan(synchronous);
-    expect(synchronous - asynchronous).toBeCloseTo(result.nodes.db?.latencyMs ?? 0, 6);
+    expect(synchronous - asynchronous).toBeCloseTo(result.nodes.db?.latencyP99Ms ?? 0, 6);
     // And says so on the edge itself. This was a ranked `info` finding until it
     // became a caveat in the inspector — a disclosure that fires forever and
     // that no edit can clear does not belong in a list of things to fix.
@@ -551,9 +551,9 @@ describe("async, awaited", () => {
     // Fan-out 1 on all three, same reasoning as the unawaited test above: the
     // synchronous wait IS the downstream service's latency, so `awaited` should reproduce
     // it exactly rather than approximate it.
-    const sync = solve(at(1, syncDesign), components).nodes.api?.latencyMs;
-    const awaited = solve(at(1, awaitedDesign), components).nodes.api?.latencyMs;
-    const unawaited = solve(at(1, unawaitedDesign), components).nodes.api?.latencyMs;
+    const sync = solve(at(1, syncDesign), components).nodes.api?.latencyP99Ms;
+    const awaited = solve(at(1, awaitedDesign), components).nodes.api?.latencyP99Ms;
+    const unawaited = solve(at(1, unawaitedDesign), components).nodes.api?.latencyP99Ms;
 
     expect(awaited).toBeCloseTo(sync ?? -1, 9);
     expect(unawaited ?? 0).toBeLessThan(sync ?? 0);
@@ -590,7 +590,10 @@ describe("async, awaited", () => {
     const plain = solve(at(1, syncDesign), components);
     const withAwaitedTrue = solve(at(1, designWith({ mode: "sync", awaited: true })), components);
 
-    expect(withAwaitedTrue.nodes.api?.latencyMs).toBeCloseTo(plain.nodes.api?.latencyMs ?? -1, 9);
+    expect(withAwaitedTrue.nodes.api?.latencyP99Ms).toBeCloseTo(
+      plain.nodes.api?.latencyP99Ms ?? -1,
+      9,
+    );
   });
 
   it("narrows the async-latency model limit's caption once awaited", () => {
@@ -668,7 +671,7 @@ describe("backpressure", () => {
     const skewed = { shards: 8, keySkew: 0.9, queueCapacity: 200 };
     const drainOf = (dbReplicas: number) =>
       solve(at(8, chain({ api: 20, db: dbReplicas }, skewed)), components).nodes.db
-        ?.latencyBreakdownMs?.queueingMs ?? 0;
+        ?.latencyP99BreakdownMs?.queueingMs ?? 0;
 
     // Full, or this measures the congestion branch and proves nothing.
     expect(solve(at(8, chain({ api: 20, db: 1 }, skewed)), components).nodes.db?.status).toBe(
@@ -763,7 +766,7 @@ describe("a cache on the read path", () => {
     // p50 charged every request the store's latency, and a cache visibly
     // helped throughput while appearing to buy no latency at all.
     const result = solve(at(1, cachedChain(0.85)), components);
-    const dbP99 = result.nodes.db?.latencyMs ?? 0;
+    const dbP99 = result.nodes.db?.latencyP99Ms ?? 0;
 
     expect(result.system.p99).toBeGreaterThan(dbP99);
     expect(result.system.p50).toBeLessThan(2);
@@ -945,14 +948,14 @@ describe("the median of a node", () => {
     const result = solve(at(1), components);
 
     expect(result.nodes["api"]?.latencyP50Ms).toBe(result.system.p50);
-    expect(result.nodes["api"]?.latencyMs).toBe(result.system.p99);
+    expect(result.nodes["api"]?.latencyP99Ms).toBe(result.system.p99);
   });
 
   it("is below the tail of the same node", () => {
     const result = solve(at(1), components);
 
     Object.values(result.nodes).forEach((node) => {
-      expect(node.latencyP50Ms).toBeLessThanOrEqual(node.latencyMs);
+      expect(node.latencyP50Ms).toBeLessThanOrEqual(node.latencyP99Ms);
     });
     expect(result.nodes["db"]?.latencyP50Ms).toBeGreaterThan(0);
   });
@@ -987,7 +990,7 @@ describe("the median of a node", () => {
     const pairs = Object.values(result.system.bySegment);
     const slowest = pairs.reduce((worst, pair) => (pair.p99 > worst.p99 ? pair : worst));
 
-    expect(result.nodes["cache"]?.latencyMs).toBe(slowest.p99);
+    expect(result.nodes["cache"]?.latencyP99Ms).toBe(slowest.p99);
     expect(result.nodes["cache"]?.latencyP50Ms).toBe(slowest.p50);
   });
 
@@ -1000,7 +1003,7 @@ describe("the median of a node", () => {
     const spare = solve(at(1, idle), components).nodes["spare"];
 
     expect(spare?.latencyP50Ms).toBe(declared?.p50);
-    expect(spare?.latencyMs).toBe(declared?.p99);
+    expect(spare?.latencyP99Ms).toBe(declared?.p99);
   });
 });
 
@@ -1395,7 +1398,7 @@ describe("a cycle", () => {
     // latency is its queue's drain time and the congestion factor barely
     // enters; that it moved at all is the sub-saturation legs of the trip.
     const result = solve(at(1, mutualLoop()), components);
-    expect(result.nodes.client?.latencyMs).toBeCloseTo(543.7007623650696, 9);
+    expect(result.nodes.client?.latencyP99Ms).toBeCloseTo(543.7007623650696, 9);
 
     expect(isSettled(result)).toBe(false);
     expect(result.findings.map((finding) => finding.ruleId)).toContain(
@@ -1419,7 +1422,7 @@ describe("a cycle", () => {
     expect(isSettled(result)).toBe(true);
     expect(result.iterations).toBeLessThan(10);
     expect(result.findings).toEqual([]);
-    expect(result.nodes.client?.latencyMs ?? 0).toBeCloseTo(335.66666666666663, 9);
+    expect(result.nodes.client?.latencyP99Ms ?? 0).toBeCloseTo(335.66666666666663, 9);
 
     // The load figures are the untimed loop's, to the last bit — a timeout
     // changes what the caller waits, not what the callee is asked for.
@@ -1475,16 +1478,16 @@ describe("a cycle", () => {
      * Fifth decimal rather than ninth: the fixed point converges to a
      * tolerance, so the exact value carries a 5.6e-7 tail.
      */
-    expect(result.nodes.a?.latencyMs ?? 0).toBeCloseTo(435, 5);
-    expect(result.nodes.b?.latencyMs ?? 0).toBeCloseTo(390, 5);
-    expect(result.nodes.c?.latencyMs ?? 0).toBeCloseTo(345, 5);
+    expect(result.nodes.a?.latencyP99Ms ?? 0).toBeCloseTo(435, 5);
+    expect(result.nodes.b?.latencyP99Ms ?? 0).toBeCloseTo(390, 5);
+    expect(result.nodes.c?.latencyP99Ms ?? 0).toBeCloseTo(345, 5);
 
     // Each hop is strictly more than the one it waits on — by exactly one
     // service time — which the truncated walk could not produce: it charged
     // `c` nothing for the trip back into the ring, so the three came out
     // nearly equal (280.6 / 278.7 / 278.7).
-    expect(result.nodes.a?.latencyMs ?? 0).toBeGreaterThan(result.nodes.b?.latencyMs ?? 0);
-    expect(result.nodes.b?.latencyMs ?? 0).toBeGreaterThan(result.nodes.c?.latencyMs ?? 0);
+    expect(result.nodes.a?.latencyP99Ms ?? 0).toBeGreaterThan(result.nodes.b?.latencyP99Ms ?? 0);
+    expect(result.nodes.b?.latencyP99Ms ?? 0).toBeGreaterThan(result.nodes.c?.latencyP99Ms ?? 0);
   });
 
   it("gives up rather than hanging when nothing in the loop has a ceiling", () => {
@@ -1721,7 +1724,7 @@ describe("retries and timeouts", () => {
     );
 
     expect(explicitOne.nodes.db?.offeredRps).toBeCloseTo(absent.nodes.db?.offeredRps ?? 0, 6);
-    expect(explicitOne.nodes.api?.latencyMs).toBeCloseTo(absent.nodes.api?.latencyMs ?? 0, 6);
+    expect(explicitOne.nodes.api?.latencyP99Ms).toBeCloseTo(absent.nodes.api?.latencyP99Ms ?? 0, 6);
   });
 
   it("drives a caller's error rate up when its downstream service saturates, with no retry policy anywhere", () => {
@@ -1764,8 +1767,8 @@ describe("retries and timeouts", () => {
     expect(withAsyncRetry.nodes.db?.offeredRps ?? 0).toBeGreaterThan(
       asyncNoRetry.nodes.db?.offeredRps ?? 0,
     );
-    expect(withAsyncRetry.nodes.api?.latencyMs).toBeCloseTo(
-      asyncNoRetry.nodes.api?.latencyMs ?? 0,
+    expect(withAsyncRetry.nodes.api?.latencyP99Ms).toBeCloseTo(
+      asyncNoRetry.nodes.api?.latencyP99Ms ?? 0,
       6,
     );
   });
@@ -1863,8 +1866,8 @@ describe("retries and timeouts", () => {
       withoutTimeout.nodes.db?.offeredRps ?? 0,
       6,
     );
-    expect(withTimeout.nodes.api?.latencyMs ?? 0).toBeLessThan(
-      withoutTimeout.nodes.api?.latencyMs ?? 0,
+    expect(withTimeout.nodes.api?.latencyP99Ms ?? 0).toBeLessThan(
+      withoutTimeout.nodes.api?.latencyP99Ms ?? 0,
     );
     expect(withTimeout.nodes.api?.errorRate ?? 0).toBeGreaterThan(
       withoutTimeout.nodes.api?.errorRate ?? 0,
@@ -1876,11 +1879,11 @@ describe("retries and timeouts", () => {
     // no retry means `attempts × wait === wait`. Already implied by the
     // parity suite staying green, asserted directly here as the property it
     // actually is.
-    const chained = solve(at(1), components).nodes.api?.latencyMs ?? 0;
+    const chained = solve(at(1), components).nodes.api?.latencyP99Ms ?? 0;
     const explicitNoRetry = solve(
       { ...at(1), design: withApiDbEdge({ retry: { attempts: 1 } }) },
       components,
-    ).nodes.api?.latencyMs;
+    ).nodes.api?.latencyP99Ms;
 
     expect(explicitNoRetry).toBeCloseTo(chained, 6);
   });
@@ -2015,8 +2018,8 @@ describe("circuit breakers", () => {
     const withoutBreaker = solve(at(1), components);
     const withBreaker = solve({ ...at(1), design: withApiDbBreaker(0.4) }, components);
 
-    expect(withBreaker.nodes.api?.latencyMs ?? Infinity).toBeLessThan(
-      withoutBreaker.nodes.api?.latencyMs ?? 0,
+    expect(withBreaker.nodes.api?.latencyP99Ms ?? Infinity).toBeLessThan(
+      withoutBreaker.nodes.api?.latencyP99Ms ?? 0,
     );
     expect(withBreaker.nodes.api?.errorRate ?? 0).toBeGreaterThan(
       withoutBreaker.nodes.api?.errorRate ?? 0,
@@ -2144,14 +2147,14 @@ describe("param overrides", () => {
       components,
     );
 
-    const baselineDb = baseline.nodes.db?.latencyMs ?? 0;
-    const doubledDb = doubled.nodes.db?.latencyMs ?? 0;
+    const baselineDb = baseline.nodes.db?.latencyP99Ms ?? 0;
+    const doubledDb = doubled.nodes.db?.latencyP99Ms ?? 0;
     // The override doesn't touch toCapacity, so db's own numbers — and
     // therefore its contribution to api's latency — are untouched.
     expect(doubledDb).toBeCloseTo(baselineDb, 6);
 
-    const baselineOwn = (baseline.nodes.api?.latencyMs ?? 0) - baselineDb;
-    const doubledOwn = (doubled.nodes.api?.latencyMs ?? 0) - doubledDb;
+    const baselineOwn = (baseline.nodes.api?.latencyP99Ms ?? 0) - baselineDb;
+    const doubledOwn = (doubled.nodes.api?.latencyP99Ms ?? 0) - doubledDb;
     // p99 scales by the same 2× the param moved p50, and utilisation — and so
     // queueingFactor — is unchanged, so api's own latency exactly doubles.
     expect(doubledOwn).toBeCloseTo(baselineOwn * 2, 6);
@@ -2278,7 +2281,7 @@ describe("solveKey", () => {
 
 describe("the latency breakdown", () => {
   const partsOf = (state: NodeState | undefined) => {
-    const split = state?.latencyBreakdownMs;
+    const split = state?.latencyP99BreakdownMs;
     return {
       service: split?.serviceMs ?? 0,
       queueing: split?.queueingMs ?? 0,
@@ -2298,7 +2301,7 @@ describe("the latency breakdown", () => {
         const parts = partsOf(state);
         const total = parts.service + parts.queueing + parts.downstream;
 
-        expect(total, `${nodeId} at ${factor.toString()}x`).toBeCloseTo(state.latencyMs, 9);
+        expect(total, `${nodeId} at ${factor.toString()}x`).toBeCloseTo(state.latencyP99Ms, 9);
       });
     });
   });
@@ -2336,7 +2339,7 @@ describe("the latency breakdown", () => {
 
   it("splits a caller's wait between its own queueing and the downstream service's total", () => {
     const api = partsOf(solve(at(8), components).nodes.api);
-    const db = solve(at(8), components).nodes.db?.latencyMs ?? 0;
+    const db = solve(at(8), components).nodes.db?.latencyP99Ms ?? 0;
 
     expect(api.downstream).toBeGreaterThan(0);
     expect(api.queueing).toBeGreaterThan(0);
@@ -2650,7 +2653,7 @@ describe("occupancy, where the ceiling is slots", () => {
 
     // The relation itself, so a change to either side has to move both.
     expect(occupancy?.inFlight).toBeCloseTo(
-      ((node?.throughputRps ?? 0) * (node?.latencyMs ?? 0)) / 1000,
+      ((node?.throughputRps ?? 0) * (node?.latencyP99Ms ?? 0)) / 1000,
       6,
     );
   });

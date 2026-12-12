@@ -73,7 +73,7 @@ for (const servers of SERVERS) {
         load.toFixed(1).padStart(5),
         `| ${exactP50.toFixed(1).padStart(6)} ${exactP99.toFixed(1).padStart(6)}`,
         `| ${error(measured.p50Ms, simulatedP50).padStart(8)} ${error(measured.p99Ms, simulatedP99).padStart(8)}`,
-        `| ${error(board.latencyP50Ms, exactP50).padStart(8)} ${error(board.latencyMs, exactP99).padStart(8)}`,
+        `| ${error(board.latencyP50Ms, exactP50).padStart(8)} ${error(board.latencyP99Ms, exactP99).padStart(8)}`,
         `| ${error(formulaP50, exactP50).padStart(8)} ${error(formulaP99, exactP99).padStart(8)}`,
       ].join(" "),
     );

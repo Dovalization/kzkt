@@ -85,7 +85,7 @@ const callerEdges = (regime: Regime) => {
       throughputRps: state.throughputRps,
       answeredRps: state.offeredRps * (1 - state.errorRate),
       latencyP50Ms: state.latencyP50Ms,
-      latencyMs: state.latencyMs,
+      latencyMs: state.latencyP99Ms,
     };
   });
 };

@@ -233,7 +233,7 @@ REGIMES.forEach((regime) => {
   if (!state || !capacity?.concurrency) return;
   const threads =
     (entryService.params?.["concurrency"] ?? capacity.concurrency) * entryService.replicas;
-  const holdMs = toMean(state.latencyP50Ms, state.latencyMs);
+  const holdMs = toMean(state.latencyP50Ms, state.latencyP99Ms);
   const held = (state.throughputRps * holdMs) / 1000;
   if (held <= threads) return;
 
@@ -251,7 +251,7 @@ REGIMES.forEach((regime) => {
     ],
     ["errors, %", measured.errorRate * 100, state.errorRate * 100, errorRate * 100],
     ["p50, ms", measured.p50Ms, state.latencyP50Ms, state.latencyP50Ms + queueWaitMs],
-    ["p99, ms", measured.p99Ms, state.latencyMs, state.latencyMs + queueWaitMs],
+    ["p99, ms", measured.p99Ms, state.latencyP99Ms, state.latencyP99Ms + queueWaitMs],
   ];
   console.log(
     `   ${regime.name}: ${entryService.id} holds ${held.toFixed(0)} requests on ${String(threads)} threads, each for ${holdMs.toFixed(0)} ms.`,

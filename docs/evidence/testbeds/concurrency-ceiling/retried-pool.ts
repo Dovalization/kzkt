@@ -157,7 +157,7 @@ const boardLine = (rps: number): string => {
   const { front, mid } = solveOnBoard(regimeAt(rps, false), "fanout");
   if (!front || !mid) throw new Error("the board has no answer");
   const answeredRps = front.offeredRps * (1 - front.errorRate);
-  return `front ${front.status.padEnd(9)} answers ${answeredRps.toFixed(0).padStart(5)} | mid ${mid.status.padEnd(9)} offered ${mid.offeredRps.toFixed(0).padStart(5)}, ${(mid.offeredRps / front.offeredRps).toFixed(3)} for each request, p50 ${mid.latencyP50Ms.toFixed(1).padStart(5)} p99 ${mid.latencyMs.toFixed(1).padStart(6)}`;
+  return `front ${front.status.padEnd(9)} answers ${answeredRps.toFixed(0).padStart(5)} | mid ${mid.status.padEnd(9)} offered ${mid.offeredRps.toFixed(0).padStart(5)}, ${(mid.offeredRps / front.offeredRps).toFixed(3)} for each request, p50 ${mid.latencyP50Ms.toFixed(1).padStart(5)} p99 ${mid.latencyP99Ms.toFixed(1).padStart(6)}`;
 };
 
 console.log(

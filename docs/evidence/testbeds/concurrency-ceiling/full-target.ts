@@ -111,6 +111,6 @@ console.log(
   // Each request that a admits calls b once, so what a admits is what b is offered.
   const measuredTurnedAway = 1 - measuredB.offeredRps / measuredA.offeredRps;
   console.log(
-    `  ${String(rps).padStart(3)} | ${percent(boardTurnedAway).padStart(18)} ${boardB.offeredRps.toFixed(1).padStart(10)} ${percent(boardA.errorRate).padStart(7)} ${boardA.latencyP50Ms.toFixed(0).padStart(5)} ${boardA.latencyMs.toFixed(0).padStart(6)}  ${`${boardA.status} / ${boardB.status}`.padEnd(20)} | ${percent(Math.max(0, measuredTurnedAway)).padStart(29)} ${measuredB.offeredRps.toFixed(1).padStart(10)} ${percent(measuredA.errorRate).padStart(7)} ${measuredA.p50Ms.toFixed(0).padStart(5)} ${measuredA.p99Ms.toFixed(0).padStart(6)}`,
+    `  ${String(rps).padStart(3)} | ${percent(boardTurnedAway).padStart(18)} ${boardB.offeredRps.toFixed(1).padStart(10)} ${percent(boardA.errorRate).padStart(7)} ${boardA.latencyP50Ms.toFixed(0).padStart(5)} ${boardA.latencyP99Ms.toFixed(0).padStart(6)}  ${`${boardA.status} / ${boardB.status}`.padEnd(20)} | ${percent(Math.max(0, measuredTurnedAway)).padStart(29)} ${measuredB.offeredRps.toFixed(1).padStart(10)} ${percent(measuredA.errorRate).padStart(7)} ${measuredA.p50Ms.toFixed(0).padStart(5)} ${measuredA.p99Ms.toFixed(0).padStart(6)}`,
   );
 });

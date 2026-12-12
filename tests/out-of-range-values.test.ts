@@ -31,7 +31,7 @@ const NODE_FIGURES = [
   "throughputRps",
   "utilisation",
   "queueDepth",
-  "latencyMs",
+  "latencyP99Ms",
   "errorRate",
 ] as const;
 const SYSTEM_FIGURES = [

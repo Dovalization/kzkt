@@ -79,7 +79,7 @@ GATEWAY_RATES_RPS.forEach((rateRps) => {
     const regime = regimeAt(rateRps, shareOfTheRate);
     const board = solveOnBoard(regime, "fanout").gateway;
     if (!board) throw new Error("the board has no gateway");
-    const boardLine = `${String(Math.round(shareOfTheRate * 100)).padStart(4)}%  board ${board.status.padEnd(9)} ${figures(board.errorRate, board.latencyP50Ms, board.latencyMs)}`;
+    const boardLine = `${String(Math.round(shareOfTheRate * 100)).padStart(4)}%  board ${board.status.padEnd(9)} ${figures(board.errorRate, board.latencyP50Ms, board.latencyP99Ms)}`;
     if (mode === "board" || rateRps > HIGHEST_SIMULATED_RATE_RPS) {
       console.log(boardLine);
       return;

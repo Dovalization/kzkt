@@ -45,7 +45,7 @@ const regimeAt = (rps: number): Regime => ({
 const STANDARD_NORMAL_P99 = 2.3263478740408408;
 const probe = solveOnBoard(regimeAt(10), "fanout").a;
 if (!probe) throw new Error("no answer for a");
-const sigma = Math.log(probe.latencyMs / probe.latencyP50Ms) / STANDARD_NORMAL_P99;
+const sigma = Math.log(probe.latencyP99Ms / probe.latencyP50Ms) / STANDARD_NORMAL_P99;
 const meanHoldSeconds = (probe.latencyP50Ms * Math.exp(sigma ** 2 / 2)) / 1000;
 const ceilingRps = THREADS / meanHoldSeconds;
 console.log(
@@ -62,8 +62,8 @@ console.log(
   const measured = simulate(regime, EVENT_SIMULATION_SEED).get("a");
   if (!board || !measured) throw new Error("no answer for a");
   const lowP50 = 1 - board.latencyP50Ms / measured.p50Ms;
-  const lowP99 = 1 - board.latencyMs / measured.p99Ms;
+  const lowP99 = 1 - board.latencyP99Ms / measured.p99Ms;
   console.log(
-    `  ${`${(share * 100).toFixed(0)}%`.padStart(14)} ${rps.toFixed(0).padStart(6)} | ${board.latencyP50Ms.toFixed(0).padStart(9)} ${board.latencyMs.toFixed(0).padStart(6)}  ${board.status.padEnd(9)} | ${measured.p50Ms.toFixed(0).padStart(20)} ${measured.p99Ms.toFixed(0).padStart(6)} | ${`${(lowP50 * 100).toFixed(0)}%`.padStart(16)} ${`${(lowP99 * 100).toFixed(0)}%`.padStart(6)}`,
+    `  ${`${(share * 100).toFixed(0)}%`.padStart(14)} ${rps.toFixed(0).padStart(6)} | ${board.latencyP50Ms.toFixed(0).padStart(9)} ${board.latencyP99Ms.toFixed(0).padStart(6)}  ${board.status.padEnd(9)} | ${measured.p50Ms.toFixed(0).padStart(20)} ${measured.p99Ms.toFixed(0).padStart(6)} | ${`${(lowP50 * 100).toFixed(0)}%`.padStart(16)} ${`${(lowP99 * 100).toFixed(0)}%`.padStart(6)}`,
   );
 });

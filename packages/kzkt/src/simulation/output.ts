@@ -127,7 +127,7 @@ export interface SolveResult {
 }
 
 /**
- * `latencyMs` attributed to where the time was spent.
+ * `latencyP99Ms` attributed to where the time was spent.
  *
  * Three terms rather than the two the card first wanted, because "own work" is
  * two different facts a user would act on differently: `serviceMs` is what the
@@ -197,18 +197,18 @@ export interface NodeState {
    * occupancy itself; a component at 72% has occupancy and no overflow at all.
    */
   occupancy?: { inFlight: number; limit: number };
-  latencyMs: number;
+  latencyP99Ms: number;
   /**
-   * The median, of the request type that sets `latencyMs`. So the two are the
+   * The median, of the request type that sets `latencyP99Ms`. So the two are the
    * pair of one type, which is the pair a user compares with a dashboard.
    *
    * The walk always computed it and the state published the tail only. It
-   * covers the same wait as `latencyMs`: own work, queueing, and synchronous
+   * covers the same wait as `latencyP99Ms`: own work, queueing, and synchronous
    * downstream work.
    */
   latencyP50Ms: number;
   /**
-   * Where `latencyMs` went. Sums to `latencyMs`, and taken from the same
+   * Where `latencyP99Ms` went. Sums to `latencyP99Ms`, and taken from the same
    * segment that produced it rather than collapsed separately.
    *
    * "343ms" cannot answer the question a user actually has, which is whether
@@ -219,7 +219,7 @@ export interface NodeState {
    *
    * Absent only before the first solve, like every other field here.
    */
-  latencyBreakdownMs?: LatencySplit;
+  latencyP99BreakdownMs?: LatencySplit;
   errorRate: number;
   /**
    * Where `errorRate` came from — this node's own failures against whatever it

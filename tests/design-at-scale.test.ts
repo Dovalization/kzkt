@@ -106,7 +106,7 @@ describe("designs at three times the corpus's size", () => {
             (figure) => expect(Number.isFinite(figure)).toBe(true),
           );
           Object.entries(nodes).forEach(([nodeId, node]) => {
-            expect(Number.isFinite(node.latencyMs), `${nodeId} latency`).toBe(true);
+            expect(Number.isFinite(node.latencyP99Ms), `${nodeId} latency`).toBe(true);
             expect(Number.isFinite(node.utilisation), `${nodeId} utilisation`).toBe(true);
             expect(node.errorRate, `${nodeId} error rate`).toBeGreaterThanOrEqual(0);
             expect(node.errorRate, `${nodeId} error rate`).toBeLessThanOrEqual(1);

@@ -61,7 +61,7 @@ console.log("   load   board refused   p50     p99   | event simulation refused 
   const boardRefused = 1 - board.throughputRps / board.offeredRps;
   const measuredRefused = 1 - measured.answeredRps / measured.offeredRps;
   console.log(
-    `   ${load.toFixed(2)}   ${percent(boardRefused).padStart(13)} ${board.latencyP50Ms.toFixed(0).padStart(6)} ${board.latencyMs.toFixed(0).padStart(7)}   | ${percent(measuredRefused).padStart(24)} ${measured.p50Ms.toFixed(0).padStart(6)} ${measured.p99Ms.toFixed(0).padStart(7)}`,
+    `   ${load.toFixed(2)}   ${percent(boardRefused).padStart(13)} ${board.latencyP50Ms.toFixed(0).padStart(6)} ${board.latencyP99Ms.toFixed(0).padStart(7)}   | ${percent(measuredRefused).padStart(24)} ${measured.p50Ms.toFixed(0).padStart(6)} ${measured.p99Ms.toFixed(0).padStart(7)}`,
   );
 });
 
@@ -118,6 +118,6 @@ const parallelServers = (replicaCapacityRps * serviceTimeP50Ms) / 1000;
   if (!node) throw new Error("no answer for a");
   const congestion = getStretchFactor(parallelServers, load, 1);
   console.log(
-    `   ${load.toFixed(2)}   ${node.latencyP50Ms.toFixed(0).padStart(4)} ${node.latencyMs.toFixed(0).padStart(7)}   ${congestion.toFixed(2).padStart(10)}`,
+    `   ${load.toFixed(2)}   ${node.latencyP50Ms.toFixed(0).padStart(4)} ${node.latencyP99Ms.toFixed(0).padStart(7)}   ${congestion.toFixed(2).padStart(10)}`,
   );
 });

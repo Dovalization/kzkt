@@ -69,7 +69,7 @@ export const measureErrorRows = (regime: Regime, seed: number): ErrorRow[] => {
         answeredPercent: percentDifference(boardAnsweredRps, measured.answeredRps),
         errorPoints: (state.errorRate - measured.errorRate) * 100,
         p50Percent: percentDifference(state.latencyP50Ms, measured.p50Ms),
-        p99Percent: percentDifference(state.latencyMs, measured.p99Ms),
+        p99Percent: percentDifference(state.latencyP99Ms, measured.p99Ms),
       };
     });
   });

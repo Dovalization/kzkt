@@ -113,14 +113,14 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
 
     expect(cells("Rate")[1]).toBe("100");
     expect(cells("p50")[1]).toBe(threeDigits(state.latencyP50Ms));
-    expect(cells("p99")[1]).toBe(threeDigits(state.latencyMs));
+    expect(cells("p99")[1]).toBe(threeDigits(state.latencyP99Ms));
   });
 
   it("shows the difference in percent, with its sign", () => {
     open(design({ rps: 100, latencyP50Ms: 10, latencyP99Ms: 1000 }));
     const { state } = written();
     const p50Percent = Math.round((state.latencyP50Ms / 10 - 1) * 100);
-    const p99Percent = Math.round((1 - state.latencyMs / 1000) * 100);
+    const p99Percent = Math.round((1 - state.latencyP99Ms / 1000) * 100);
 
     expect(cells("Rate")[2]).toBe("0%");
     expect(cells("p50")[2]).toBe(`+${String(p50Percent)}%`);

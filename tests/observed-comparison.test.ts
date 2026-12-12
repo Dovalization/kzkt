@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 const board = (over: Partial<Parameters<typeof compareObserved>[1]> = {}) => ({
   offeredRps: 8.75,
   latencyP50Ms: 13.125,
-  latencyMs: 88.228,
+  latencyP99Ms: 88.228,
   ...over,
 });
 
@@ -42,11 +42,11 @@ describe("compareObserved", () => {
   it("takes two rates within 5% as the same load", () => {
     const near = compareObserved(
       { rps: 100, latencyP99Ms: 50 },
-      board({ offeredRps: 104.9, latencyMs: 55 }),
+      board({ offeredRps: 104.9, latencyP99Ms: 55 }),
     );
     const far = compareObserved(
       { rps: 100, latencyP99Ms: 50 },
-      board({ offeredRps: 105.1, latencyMs: 55 }),
+      board({ offeredRps: 105.1, latencyP99Ms: 55 }),
     );
 
     expect(near.latencyP99Ms).toEqual({ kind: "difference", fraction: expect.closeTo(0.1, 5) });

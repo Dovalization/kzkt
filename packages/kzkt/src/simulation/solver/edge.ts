@@ -657,8 +657,8 @@ const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeSegme
 /**
  * The segment whose wait is the edge's headline, at one track.
  *
- * The worst segment, exactly as `NodeState.latencyMs` takes the worst
- * segment's walk and `latencyBreakdownMs` takes that same segment's split.
+ * The worst segment, exactly as `NodeState.latencyP99Ms` takes the worst
+ * segment's walk and `latencyP99BreakdownMs` takes that same segment's split.
  * The number and the critical-path flag are then read off ONE segment and
  * cannot contradict each other — an edge saying "40 ms, and not what your
  * caller waits on" is a coherent sentence about one segment, where mixing the

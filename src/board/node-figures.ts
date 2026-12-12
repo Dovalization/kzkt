@@ -77,7 +77,7 @@ const UTILISATION: Figure = {
  */
 const P99: Figure = {
   label: "p99",
-  read: (state) => (state.occupancy ? undefined : formatLatency(state.latencyMs)),
+  read: (state) => (state.occupancy ? undefined : formatLatency(state.latencyP99Ms)),
 };
 
 /**
@@ -114,7 +114,7 @@ const IN_FLIGHT: Figure = {
  */
 const CALL_WAIT: Figure = {
   label: "call wait",
-  read: (state) => formatIfAbove(state.latencyBreakdownMs?.callWaitMs ?? 0, 0.05, formatLatency),
+  read: (state) => formatIfAbove(state.latencyP99BreakdownMs?.callWaitMs ?? 0, 0.05, formatLatency),
 };
 
 /** What fits beside "waits on" in a body row at the row's type size, measured on the board. */
@@ -236,7 +236,7 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
     // Not `P99`, which hides the figure where `in flight` speaks. A store's p99 is a
     // wait its caller pays even where its ceiling is slots: a Cold Storage restore
     // takes minutes, and a synchronous caller waits all of it (A17).
-    { label: "p99", read: (state) => formatLatency(state.latencyMs) },
+    { label: "p99", read: (state) => formatLatency(state.latencyP99Ms) },
   ],
   /**
    * Hit rate leads, because it is the number a cache is FOR — and the one that makes

@@ -83,7 +83,7 @@ nodes.forEach((node) => {
   const state = solution.nodes[node.id];
   if (!state || node.id === client.id) return;
   console.log(
-    `  ${labelOf(node.id).padEnd(24)} ${state.status.padEnd(9)} usage ${(state.utilisation * 100).toFixed(1).padStart(6)}%  p99 ${state.latencyMs.toFixed(1).padStart(9)} ms`,
+    `  ${labelOf(node.id).padEnd(24)} ${state.status.padEnd(9)} usage ${(state.utilisation * 100).toFixed(1).padStart(6)}%  p99 ${state.latencyP99Ms.toFixed(1).padStart(9)} ms`,
   );
 });
 

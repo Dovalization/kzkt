@@ -134,7 +134,7 @@ const boardLine = (rps: number): string => {
   } = solveOnBoard(regimeAt(rps, SECONDS, WARM_UP_SECONDS, false), "fanout");
   if (!root || !first || !second) throw new Error("the board has no answer");
   const answeredRps = root.offeredRps * (1 - root.errorRate);
-  return `n0 ${root.status.padEnd(9)} answers ${answeredRps.toFixed(0).padStart(5)} | n1 ${first.status.padEnd(9)} offered ${first.offeredRps.toFixed(0).padStart(5)}, ${(first.offeredRps / root.offeredRps).toFixed(3)} for each request, p50 ${first.latencyP50Ms.toFixed(1)} p99 ${first.latencyMs.toFixed(1)} | n2 ${second.status.padEnd(9)} offered ${second.offeredRps.toFixed(0).padStart(5)}`;
+  return `n0 ${root.status.padEnd(9)} answers ${answeredRps.toFixed(0).padStart(5)} | n1 ${first.status.padEnd(9)} offered ${first.offeredRps.toFixed(0).padStart(5)}, ${(first.offeredRps / root.offeredRps).toFixed(3)} for each request, p50 ${first.latencyP50Ms.toFixed(1)} p99 ${first.latencyP99Ms.toFixed(1)} | n2 ${second.status.padEnd(9)} offered ${second.offeredRps.toFixed(0).padStart(5)}`;
 };
 
 console.log(

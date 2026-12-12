@@ -533,9 +533,9 @@ export const toNodeState = (
     // this node inherited. A store at 4x reports 55% and `nodeRate` carries all
     // of it. A second latency field would report roughly zero for requests that
     // never entered, which is a number with nothing in it.
-    latencyMs,
+    latencyP99Ms: latencyMs,
     latencyP50Ms,
-    ...(latencySplit ? { latencyBreakdownMs: latencySplit } : {}),
+    ...(latencySplit ? { latencyP99BreakdownMs: latencySplit } : {}),
     errorRate: getWeightedErrorRate(settled, errorShareByRequestClass),
     errorBreakdown: getWeightedBreakdown(settled, failureBreakdownBySegment),
     status: toStatus(settled, isPoolBound),

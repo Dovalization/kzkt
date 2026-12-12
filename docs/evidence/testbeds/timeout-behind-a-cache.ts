@@ -93,7 +93,7 @@ const standardNormalTail = (z: number): number => {
     (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
   return z >= 0 ? tail : 1 - tail;
 };
-const sigma = Math.log(cdn.latencyMs / cdn.latencyP50Ms) / STANDARD_NORMAL_P99;
+const sigma = Math.log(cdn.latencyP99Ms / cdn.latencyP50Ms) / STANDARD_NORMAL_P99;
 const fittedExceedance = standardNormalTail(Math.log(TIMEOUT_MS / cdn.latencyP50Ms) / sigma);
 
 const regime: Regime = {
@@ -140,10 +140,10 @@ const originRefusedShare = (origin.offeredRps - origin.throughputRps) / front.of
 console.log(`At ${String(RPS)} rps, the origin is offered ${origin.offeredRps.toFixed(0)} rps.\n`);
 console.log("Board:");
 console.log(
-  `  origin: serves ${origin.throughputRps.toFixed(0)} rps, p50 ${origin.latencyP50Ms.toFixed(0)} ms, p99 ${origin.latencyMs.toFixed(0)} ms`,
+  `  origin: serves ${origin.throughputRps.toFixed(0)} rps, p50 ${origin.latencyP50Ms.toFixed(0)} ms, p99 ${origin.latencyP99Ms.toFixed(0)} ms`,
 );
 console.log(
-  `  cdn: p50 ${cdn.latencyP50Ms.toFixed(1)} ms, p99 ${cdn.latencyMs.toFixed(0)} ms. One log-normal through the two puts ${percent(fittedExceedance)} above ${String(TIMEOUT_MS)} ms`,
+  `  cdn: p50 ${cdn.latencyP50Ms.toFixed(1)} ms, p99 ${cdn.latencyP99Ms.toFixed(0)} ms. One log-normal through the two puts ${percent(fittedExceedance)} above ${String(TIMEOUT_MS)} ms`,
 );
 console.log(
   `  front -> cdn: times out ${percent(frontEdge.timeoutRate)}. The misses that the origin serves are ${percent(originServedShare)} of the requests`,

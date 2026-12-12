@@ -77,7 +77,7 @@ describe("callerWaitMs", () => {
       .map((each) => result.edges[each.id]?.callerWaitMs?.p99 ?? 0);
 
     expect(Math.max(...waits)).toBeCloseTo(
-      result.nodes.api?.latencyBreakdownMs?.callWaitMs ?? -1,
+      result.nodes.api?.latencyP99BreakdownMs?.callWaitMs ?? -1,
       9,
     );
   });
@@ -92,7 +92,7 @@ describe("callerWaitMs", () => {
         .map((each) => result.edges[each.id]?.callerWaitMs?.p99 ?? 0);
 
       expect(Math.max(...waits), `at ${String(factor)}x`).toBeCloseTo(
-        result.nodes.api?.latencyBreakdownMs?.callWaitMs ?? -1,
+        result.nodes.api?.latencyP99BreakdownMs?.callWaitMs ?? -1,
         9,
       );
     });
@@ -151,8 +151,10 @@ describe("callerWaitMs", () => {
     const narrowWait = result.edges["api-narrow"]?.callerWaitMs?.p99 ?? 0;
 
     // The faster node, and the longer wait — which is the whole point.
-    expect(result.nodes.wide?.latencyMs ?? 0).toBeLessThan(result.nodes.narrow?.latencyMs ?? 0);
-    expect(wideWait).toBeGreaterThan(result.nodes.wide?.latencyMs ?? 0);
+    expect(result.nodes.wide?.latencyP99Ms ?? 0).toBeLessThan(
+      result.nodes.narrow?.latencyP99Ms ?? 0,
+    );
+    expect(wideWait).toBeGreaterThan(result.nodes.wide?.latencyP99Ms ?? 0);
     expect(wideWait).toBeGreaterThan(narrowWait);
     // And the flag follows the WAIT, not the target's own latency.
     expect(result.edges["api-wide"]?.setsCallerWait?.p99).toBe(true);

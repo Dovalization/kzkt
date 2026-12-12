@@ -111,7 +111,7 @@ const fullQueueWaitMs = (
   if (!state) throw new Error("the design should carry a `store`");
   if (state.status !== "saturated") throw new Error("the queue should be full");
 
-  return state.latencyBreakdownMs?.queueingMs ?? 0;
+  return state.latencyP99BreakdownMs?.queueingMs ?? 0;
 };
 
 /** The one node every assertion here is about, without an assertion operator. */
@@ -227,8 +227,8 @@ describe("a write that costs more than a read", () => {
       { components: registry({ p50: 30, p99: 120 }) },
     ).nodes.store;
 
-    expect(state?.latencyMs).toBeCloseTo(40, 6);
-    expect(state?.latencyBreakdownMs?.serviceMs).toBe(40);
+    expect(state?.latencyP99Ms).toBeCloseTo(40, 6);
+    expect(state?.latencyP99BreakdownMs?.serviceMs).toBe(40);
   });
 
   it("keeps the reported utilisation and the shed rate on the same number", () => {
