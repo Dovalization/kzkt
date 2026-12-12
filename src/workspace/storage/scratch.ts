@@ -32,7 +32,7 @@ export interface ScratchDesign {
   title: string;
   author: CommitAuthor;
   /** Distinct per design, so two of them are two repositories. */
-  id: () => string;
+  createId: () => string;
 }
 
 /**
@@ -50,7 +50,7 @@ export interface ScratchDocument {
   workload: WorkloadInput | undefined;
   author: CommitAuthor;
   /** Distinct per design, so two of them are two repositories. */
-  id: () => string;
+  createId: () => string;
 }
 
 export interface CreatedDesign {
@@ -77,13 +77,13 @@ export const createScratchDesign = async (
   scratch: ScratchDesign,
 ): Promise<CreatedDesign> => {
   const title = scratch.title.trim() || "Untitled design";
-  const design = buildSeedDesign(scratch.id, title);
+  const design = buildSeedDesign(scratch.createId, title);
 
   return await createScratchDesignFrom(workspaceId, {
     design,
     workload: buildDefaultWorkload(design.nodes[0]?.id ?? "any"),
     author: scratch.author,
-    id: scratch.id,
+    createId: scratch.createId,
   });
 };
 
@@ -108,7 +108,7 @@ export const createScratchDesignFrom = async (
       `This browser already has a design called ${name}. Give this one another name.`,
     );
   }
-  const repositoryId = `local-${scratch.id()}`;
+  const repositoryId = `local-${scratch.createId()}`;
 
   await initRepository(workspaceId, repositoryId);
   await writeFile(

@@ -130,9 +130,11 @@ export function NewDesign({ store, author, storage }: NewDesignProps) {
           title,
           author,
         }).then(({ design }) => sceneHref.repositoryDesign(chosen.host, chosen.projectPath, design))
-      : createScratchDesign(workspaceId, { title, author, id: () => crypto.randomUUID() }).then(
-          ({ design }) => sceneHref.localDesign(store.addressSegment, design),
-        );
+      : createScratchDesign(workspaceId, {
+          title,
+          author,
+          createId: () => crypto.randomUUID(),
+        }).then(({ design }) => sceneHref.localDesign(store.addressSegment, design));
 
     void started
       .then((href) => {

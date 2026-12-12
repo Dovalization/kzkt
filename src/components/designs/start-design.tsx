@@ -48,7 +48,7 @@ export function StartDesign({ starterId, store, author }: StartDesignProps) {
         design: starting.design,
         workload: starting.workload,
         author,
-        id: () => crypto.randomUUID(),
+        createId: () => crypto.randomUUID(),
       });
       return sceneHref.localDesign(store.addressSegment, created.design);
     };

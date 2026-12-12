@@ -43,7 +43,7 @@ describe("a design with no remote", () => {
     const { repositoryId, design } = await createScratchDesign(workspace, {
       title: "Checkout write path",
       author: AUTHOR,
-      id: counted(),
+      createId: counted(),
     });
 
     expect(design).toBe("checkout-write-path");
@@ -58,7 +58,7 @@ describe("a design with no remote", () => {
     const { repositoryId, design } = await createScratchDesign(workspace, {
       title: "Checkout write path",
       author: AUTHOR,
-      id: counted(),
+      createId: counted(),
     });
 
     const text = await readFile(workspace, repositoryId, toDesignPath(design));
@@ -73,7 +73,7 @@ describe("a design with no remote", () => {
 
   it("appears in the workspace with no remote and its design listed", async () => {
     const workspace = freshWorkspace();
-    await createScratchDesign(workspace, { title: "Scratch", author: AUTHOR, id: counted() });
+    await createScratchDesign(workspace, { title: "Scratch", author: AUTHOR, createId: counted() });
 
     const [found] = await readRepositories(workspace);
 
@@ -86,7 +86,7 @@ describe("a design with no remote", () => {
 
   it("is called by the name of its design, not by its id", async () => {
     const workspace = freshWorkspace();
-    await createScratchDesign(workspace, { title: "Scratch", author: AUTHOR, id: counted() });
+    await createScratchDesign(workspace, { title: "Scratch", author: AUTHOR, createId: counted() });
 
     const [found] = await readRepositories(workspace);
 
@@ -99,7 +99,7 @@ describe("a design with no remote", () => {
     const { repositoryId } = await createScratchDesign(workspace, {
       title: "Scratch",
       author: AUTHOR,
-      id: counted(),
+      createId: counted(),
     });
 
     // Nothing of this line has ever been anywhere else, so all of it is
@@ -114,7 +114,7 @@ describe("a design with no remote", () => {
     const { repositoryId } = await createScratchDesign(workspace, {
       title: "Scratch",
       author: AUTHOR,
-      id: counted(),
+      createId: counted(),
     });
 
     const bundle = await buildBundle(workspace, repositoryId);
@@ -129,9 +129,9 @@ describe("a design with no remote", () => {
 
   it("gives each design its own repository", async () => {
     const workspace = freshWorkspace();
-    const id = counted();
-    await createScratchDesign(workspace, { title: "One", author: AUTHOR, id });
-    await createScratchDesign(workspace, { title: "Two", author: AUTHOR, id });
+    const createId = counted();
+    await createScratchDesign(workspace, { title: "One", author: AUTHOR, createId });
+    await createScratchDesign(workspace, { title: "Two", author: AUTHOR, createId });
 
     // One repository per design: a repository somebody already has is a place
     // their designs go together, and one created here has no such shape to fit.
@@ -144,11 +144,11 @@ describe("a design with no remote", () => {
 
   it("refuses a name the store already has, because the name is the design's address", async () => {
     const workspace = freshWorkspace();
-    const id = counted();
-    await createScratchDesign(workspace, { title: "Checkout", author: AUTHOR, id });
+    const createId = counted();
+    await createScratchDesign(workspace, { title: "Checkout", author: AUTHOR, createId });
 
     await expect(
-      createScratchDesign(workspace, { title: "checkout", author: AUTHOR, id }),
+      createScratchDesign(workspace, { title: "checkout", author: AUTHOR, createId }),
     ).rejects.toThrow("This browser already has a design called checkout.");
     expect(await readRepositories(workspace)).toHaveLength(1);
   });

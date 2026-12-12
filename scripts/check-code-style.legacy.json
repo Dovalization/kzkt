@@ -835,9 +835,6 @@
     "src/simulation/cache.ts": {
       "stats": 1
     },
-    "src/workspace/storage/scratch.ts": {
-      "id": 2
-    },
     "src/workspace/storage/workspace.ts": {
       "updateFromRemote": 1
     }

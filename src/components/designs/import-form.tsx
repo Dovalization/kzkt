@@ -371,7 +371,7 @@ export function ImportForm({ home }: ImportFormProps) {
           design,
           workload,
           author: home.author,
-          id: () => crypto.randomUUID(),
+          createId: () => crypto.randomUUID(),
         });
         router.push(sceneHref.localDesign(home.store.addressSegment, created.design));
       } catch (cause) {
