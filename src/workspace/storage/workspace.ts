@@ -121,12 +121,14 @@ export const readRepositories = async (workspaceId: string): Promise<WorkspaceRe
         readOrigin(workspaceId, repository.id),
       ]);
 
+      const designs = paths.filter(isDesignPath).map(toDesignName).sort();
+      // A repository with no remote has no project path, and its id means nothing to a person.
+      const name = origin === undefined ? (designs[0] ?? repository.name) : repository.name;
+
       return {
-        repository,
+        repository: { ...repository, name },
         origin,
-        // The project path names a repository the way somebody would say it out
-        // loud; the directory id is what is left for one with no remote.
-        designs: paths.filter(isDesignPath).map(toDesignName).sort(),
+        designs,
         branch,
         uncommitted: pending.length,
         unpushed,

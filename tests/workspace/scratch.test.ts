@@ -85,6 +85,16 @@ describe("a design with no remote", () => {
     expect(found?.branch).toBe("main");
   });
 
+  it("is called by the name of its design, not by its id", async () => {
+    const workspace = freshWorkspace();
+    await createScratchDesign(workspace, { title: "Scratch", author: AUTHOR, id: counted() });
+
+    const [found] = await readRepositories(workspace);
+
+    expect(found?.repository.id).toMatch(/^local-/);
+    expect(found?.repository.name).toBe("scratch");
+  });
+
   it("offers its whole history to publish, with no parent to build on", async () => {
     const workspace = freshWorkspace();
     const { repositoryId } = await createScratchDesign(workspace, {
