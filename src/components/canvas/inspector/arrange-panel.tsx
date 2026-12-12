@@ -12,7 +12,7 @@ import {
   Workflow,
 } from "lucide-react";
 
-import { type Alignment, alignNodes, type DistributeAxis, distributeNodes } from "@/board/arrange";
+import { type Alignment, alignNodes, type Axis, distributeNodes } from "@/board/arrange";
 import { planArrange } from "@/board/interaction/arrange-commands";
 import { planNodeMove } from "@/board/interaction/drag-nodes";
 import { resolvePositions } from "@/board/layout";
@@ -70,7 +70,7 @@ const ALIGNMENTS: { edge: Alignment; label: string; icon: ReactNode }[] = [
 const ARRANGE_REFUSED =
   "No clear place near these nodes — the layout would land on another node. Move them somewhere roomier first.";
 
-const DISTRIBUTIONS: { axis: DistributeAxis; label: string; icon: ReactNode }[] = [
+const DISTRIBUTIONS: { axis: Axis; label: string; icon: ReactNode }[] = [
   {
     axis: "horizontal",
     label: "Even gaps, left to right",

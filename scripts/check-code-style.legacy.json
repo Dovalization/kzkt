@@ -136,9 +136,6 @@
       "toWriteSegmentIds": 1,
       "withSegmentAdded": 1
     },
-    "src/board/arrange.ts": {
-      "isHorizontal": 1
-    },
     "src/board/auto-layout.ts": {
       "via": 1
     },

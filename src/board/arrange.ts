@@ -26,7 +26,7 @@ import type { Design, EdgeRoute } from "kzkt/design/design";
 /** Which edge of the selection to line up on, or which centreline. */
 export type Alignment = "left" | "centreX" | "right" | "top" | "middleY" | "bottom";
 
-export type DistributeAxis = "horizontal" | "vertical";
+export type Axis = "horizontal" | "vertical";
 
 /**
  * A node's position is its top-left in world terms, so aligning RIGHT edges
@@ -40,8 +40,14 @@ const getCardSizeAlong = (alignment: Alignment): number =>
     ? CARD_SIZE.width
     : CARD_SIZE.height;
 
-const isHorizontal = (alignment: Alignment): boolean =>
-  alignment === "left" || alignment === "centreX" || alignment === "right";
+const AXIS_OF_ALIGNMENT: Record<Alignment, Axis> = {
+  left: "horizontal",
+  centreX: "horizontal",
+  right: "horizontal",
+  top: "vertical",
+  middleY: "vertical",
+  bottom: "vertical",
+};
 
 export function alignNodes(
   positions: ReadonlyMap<string, Point>,
@@ -55,7 +61,8 @@ export function alignNodes(
   if (placed.length < 2) return new Map();
 
   const extent = getCardSizeAlong(alignment);
-  const getAlongCoordinate = (at: Point): number => (isHorizontal(alignment) ? at.x : at.y);
+  const axis = AXIS_OF_ALIGNMENT[alignment];
+  const getAlongCoordinate = (at: Point): number => (axis === "horizontal" ? at.x : at.y);
   const values = placed.map(({ at }) => getAlongCoordinate(at));
 
   const target =
@@ -71,7 +78,7 @@ export function alignNodes(
   return new Map(
     placed.map(({ id, at }) => [
       id,
-      isHorizontal(alignment) ? { x: target, y: at.y } : { x: at.x, y: target },
+      axis === "horizontal" ? { x: target, y: at.y } : { x: at.x, y: target },
     ]),
   );
 }
@@ -87,7 +94,7 @@ export function alignNodes(
 export function distributeNodes(
   positions: ReadonlyMap<string, Point>,
   nodeIds: readonly string[],
-  axis: DistributeAxis,
+  axis: Axis,
 ): Map<string, Point> {
   const placed = nodeIds
     .flatMap((id) => {
