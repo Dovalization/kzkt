@@ -175,7 +175,7 @@ describe("importTraces", () => {
     const { design, skipped } = importTraces(createIdFactory(), withUnrecognized);
 
     expect(skipped).toEqual([
-      { name: "some-future-database", reason: expect.stringMatching(/does not know/) },
+      { label: "some-future-database", reason: expect.stringMatching(/does not know/) },
     ]);
     expect(design.nodes.map((node) => node.componentId)).not.toContain("sql-store");
     expect(() => {
@@ -421,7 +421,7 @@ describe("importTraces lists each span that it did not place (A51)", () => {
     ]);
 
     expect(importTraces(createIdFactory(), withAnonymous).skipped).toEqual([
-      { name: "2 spans", reason: expect.stringMatching(/no service name/) },
+      { label: "2 spans", reason: expect.stringMatching(/no service name/) },
     ]);
   });
 
@@ -431,7 +431,7 @@ describe("importTraces lists each span that it did not place (A51)", () => {
       { resource: { attributes: [] }, scopeSpans: [{ spans: [{ spanId: "a" }] }] },
     ]);
 
-    expect(importTraces(createIdFactory(), withAnonymous).skipped[0]?.name).toBe("1 span");
+    expect(importTraces(createIdFactory(), withAnonymous).skipped[0]?.label).toBe("1 span");
   });
 });
 
@@ -567,11 +567,11 @@ describe("importTraces on the traces of the OpenTelemetry demo (A56, A58)", () =
     const { untimed } = imported();
 
     expect(untimed).toContainEqual({
-      name: "accounting",
+      label: "accounting",
       reason: expect.stringMatching(/wait for a message/),
     });
     expect(untimed).toContainEqual({
-      name: "frontend-web",
+      label: "frontend-web",
       reason: expect.stringMatching(/no span that handles a request/),
     });
   });

@@ -461,14 +461,14 @@ function SourceButton({ current, value, label, onSelect }: SourceButtonProps) {
   );
 }
 
-/** The names that share a reason, in the order that the import gave the reasons. */
-const namesByReason = (entries: readonly Skipped[]): { reason: string; names: string[] }[] =>
+/** The labels that share a reason, in the order that the import gave the reasons. */
+const namesByReason = (entries: readonly Skipped[]): { reason: string; labels: string[] }[] =>
   [...new Set(entries.map((each) => each.reason))].map((reason) => ({
     reason,
-    names: entries.filter((each) => each.reason === reason).map((each) => each.name),
+    labels: entries.filter((each) => each.reason === reason).map((each) => each.label),
   }));
 
-/** What an import left out, as one list of names below each reason. Nothing for an empty list. */
+/** What an import left out, as one list of labels below each reason. Nothing for an empty list. */
 function LeftOut({ heading, entries }: LeftOutProps) {
   const listId = useId();
   const groups = namesByReason(entries);
@@ -477,7 +477,7 @@ function LeftOut({ heading, entries }: LeftOutProps) {
   return (
     <div className="flex flex-col gap-2">
       <p className="text-sm text-muted-foreground">{heading}</p>
-      {groups.map(({ reason, names }, index) => {
+      {groups.map(({ reason, labels }, index) => {
         const reasonId = `${listId}-${String(index)}`;
 
         return (
@@ -489,8 +489,8 @@ function LeftOut({ heading, entries }: LeftOutProps) {
               aria-labelledby={reasonId}
               className="list-inside list-disc font-mono text-sm text-muted-foreground"
             >
-              {names.map((name) => (
-                <li key={name}>{name}</li>
+              {labels.map((label) => (
+                <li key={label}>{label}</li>
               ))}
             </ul>
           </div>

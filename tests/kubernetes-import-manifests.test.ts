@@ -151,7 +151,7 @@ describe("importManifests", () => {
     );
 
     expect(skipped).toEqual([
-      { name: "StatefulSet/orders-db", reason: expect.stringMatching(/no component/i) },
+      { label: "StatefulSet/orders-db", reason: expect.stringMatching(/no component/i) },
     ]);
     expect(nodeByLabel(design, "orders-db")).toBeUndefined();
     // The edge that would have named it is dropped too — it cannot point at
@@ -644,7 +644,7 @@ describe("importManifests lists each object that it did not place (A51)", () => 
   it("names an object of a kind that it does not read, as kind and name", () => {
     const skipped = skippedOf(service("api"), CONFIG_MAP, SERVICE_ACCOUNT);
 
-    expect(skipped.map((each) => each.name)).toEqual([
+    expect(skipped.map((each) => each.label)).toEqual([
       "ConfigMap/grafana-alerting",
       "ServiceAccount/example",
     ]);
@@ -654,7 +654,7 @@ describe("importManifests lists each object that it did not place (A51)", () => 
   it("gives a DaemonSet its own reason", () => {
     const [configMap, daemonSet] = skippedOf(service("api"), CONFIG_MAP, DAEMON_SET);
 
-    expect(daemonSet?.name).toBe("DaemonSet/otel-collector");
+    expect(daemonSet?.label).toBe("DaemonSet/otel-collector");
     expect(daemonSet?.reason).toMatch(/each node/);
     expect(daemonSet?.reason).not.toBe(configMap?.reason);
   });
@@ -665,8 +665,8 @@ describe("importManifests lists each object that it did not place (A51)", () => 
       ORDERS_DB.replace("image: postgres:16", "image: example/custom-thing:1.0"),
     );
 
-    expect(halfWritten?.name).toBe("Deployment/half-written");
-    expect(unmapped?.name).toBe("StatefulSet/orders-db");
+    expect(halfWritten?.label).toBe("Deployment/half-written");
+    expect(unmapped?.label).toBe("StatefulSet/orders-db");
     expect(halfWritten?.reason).not.toBe(unmapped?.reason);
   });
 
@@ -680,7 +680,7 @@ describe("importManifests lists each object that it did not place (A51)", () => 
       readFileSync("tests/journeys/fixtures/otel-demo-manifests.yaml", "utf8"),
     );
 
-    expect(skipped.map((each) => each.name).sort()).toEqual([
+    expect(skipped.map((each) => each.label).sort()).toEqual([
       "ConfigMap/grafana-alerting",
       "ServiceAccount/example",
     ]);

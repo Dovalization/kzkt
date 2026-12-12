@@ -68,7 +68,7 @@ export const summariseAssumed = (design: Design, workload?: WorkloadInput): Assu
  */
 export interface Skipped {
   /** What the source calls it: `kind/name` in a manifest, a system or a service in a trace. */
-  name: string;
+  label: string;
   reason: string;
 }
 

@@ -28,7 +28,7 @@ const buildSkippedSpans = (unnamedSpanCount: number): Skipped[] =>
     ? []
     : [
         {
-          name: `${String(unnamedSpanCount)} ${unnamedSpanCount === 1 ? "span" : "spans"}`,
+          label: `${String(unnamedSpanCount)} ${unnamedSpanCount === 1 ? "span" : "spans"}`,
           reason: NOT_PLACED.unnamedResource,
         },
       ];
@@ -192,7 +192,7 @@ export function importTraces(
           },
         }),
     skipped: [
-      ...skipped.map((system) => ({ name: system, reason: NOT_PLACED.unknownSystem })),
+      ...skipped.map((system) => ({ label: system, reason: NOT_PLACED.unknownSystem })),
       ...buildSkippedSpans(unnamedSpanCount),
     ],
     observed,

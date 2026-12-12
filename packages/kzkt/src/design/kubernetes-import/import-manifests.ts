@@ -41,7 +41,7 @@ const buildSkippedUnread = ({ kind, name, isOfReadKind }: UnreadObject): Skipped
       ? NOT_PLACED.daemonSet
       : NOT_PLACED.unreadKind;
 
-  return { name: name === "" ? kind : `${kind}/${name}`, reason };
+  return { label: name === "" ? kind : `${kind}/${name}`, reason };
 };
 
 /** A reference with its direction and its mode decided, and a mark on each part that is a guess. */
@@ -229,7 +229,7 @@ export function importManifests(
     const component = findWorkloadComponent(workload);
     if (!component) {
       skipped.push({
-        name: `${workload.kind}/${workload.metadata.name}`,
+        label: `${workload.kind}/${workload.metadata.name}`,
         reason: NOT_PLACED.unknownImage,
       });
       return;

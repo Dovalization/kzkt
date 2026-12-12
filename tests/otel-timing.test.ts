@@ -441,7 +441,7 @@ describe("untimedSpans", () => {
     ];
 
     expect(buildSkippedUntimedSpans(spans)).toEqual([
-      { name: "accounting", reason: expect.stringMatching(/wait for a message/) },
+      { label: "accounting", reason: expect.stringMatching(/wait for a message/) },
     ]);
   });
 
@@ -452,7 +452,7 @@ describe("untimedSpans", () => {
     ];
 
     expect(buildSkippedUntimedSpans(spans)).toEqual([
-      { name: "frontend-web", reason: expect.stringMatching(/no span that handles a request/) },
+      { label: "frontend-web", reason: expect.stringMatching(/no span that handles a request/) },
     ]);
   });
 
@@ -460,7 +460,7 @@ describe("untimedSpans", () => {
     const spans = [span("stream", "events", undefined, 600_000, "server", { isStream: true })];
 
     expect(buildSkippedUntimedSpans(spans)).toEqual([
-      { name: "events", reason: expect.stringMatching(/stream/) },
+      { label: "events", reason: expect.stringMatching(/stream/) },
     ]);
   });
 
@@ -468,7 +468,7 @@ describe("untimedSpans", () => {
     const spans = [span("serve", "api", undefined, undefined, "server")];
 
     expect(buildSkippedUntimedSpans(spans)).toEqual([
-      { name: "api", reason: expect.stringMatching(/no time/) },
+      { label: "api", reason: expect.stringMatching(/no time/) },
     ]);
   });
 
@@ -480,7 +480,7 @@ describe("untimedSpans", () => {
     ];
 
     expect(buildSkippedUntimedSpans(spans)).toEqual([
-      { name: "flagd: EventStream, 2 spans", reason: expect.stringMatching(/stream/) },
+      { label: "flagd: EventStream, 2 spans", reason: expect.stringMatching(/stream/) },
     ]);
   });
 
@@ -494,7 +494,7 @@ describe("untimedSpans", () => {
     ];
 
     expect(buildSkippedUntimedSpans(spans)).toEqual([
-      { name: "billing: receive orders, 1 span", reason: expect.stringMatching(/wait/) },
+      { label: "billing: receive orders, 1 span", reason: expect.stringMatching(/wait/) },
     ]);
   });
 

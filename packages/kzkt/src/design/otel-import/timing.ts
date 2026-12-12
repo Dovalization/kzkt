@@ -295,7 +295,7 @@ const buildSkippedByOperation = (
   [...new Set(spans.map((span) => span.name))].map((operation) => {
     const count = spans.filter((span) => span.name === operation).length;
     return {
-      name: `${serviceName}: ${operation}, ${String(count)} ${count === 1 ? "span" : "spans"}`,
+      label: `${serviceName}: ${operation}, ${String(count)} ${count === 1 ? "span" : "spans"}`,
       reason,
     };
   });
@@ -331,6 +331,6 @@ export const buildSkippedUntimedSpans = (spans: readonly OtelSpan[]): Skipped[] 
             ? UNTIMED.serviceStreams
             : UNTIMED.serviceHasNoRequest;
 
-    return [{ name: serviceName, reason }];
+    return [{ label: serviceName, reason }];
   });
 };
