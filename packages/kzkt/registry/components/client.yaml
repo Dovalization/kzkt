@@ -4,7 +4,7 @@ title: Client
 archetype: client
 category: traffic-edge
 summary: >-
-  Where traffic enters the graph. Every traffic segment names a source node,
+  Where traffic enters the graph. Every request class names the node it enters at,
   and a new design is seeded with one of these because contextual insertion
   cannot place the first node.
 
