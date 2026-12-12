@@ -61,7 +61,7 @@ export interface DotFocusFrame {
   /** How addressed each dot on the focused card is, keyed by candidate index. */
   buildDotFocus: (nodeId: string) => ReadonlyMap<number, number>;
   /** How far a card's dots have arrived, 0 when it is not offering any. */
-  appearance: (nodeId: string) => number;
+  getAppearanceShare: (nodeId: string) => number;
   /** The card the focus values describe, held until they settle back to zero. */
   focusedNodeId: string | undefined;
   /** Whether either ease still has somewhere to go, so the loop asks for a frame. */
@@ -162,7 +162,7 @@ export const createDotFocus = () => {
 
       return {
         buildDotFocus: (nodeId) => (held.node === nodeId ? focus : EMPTY_DOT_FOCUS),
-        appearance: (nodeId) => fade.get(nodeId) ?? 0,
+        getAppearanceShare: (nodeId) => fade.get(nodeId) ?? 0,
         focusedNodeId: held.node,
         isMoving: isSettling || isArriving,
       };

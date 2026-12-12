@@ -223,11 +223,7 @@
     "src/board/store.ts": {
       "isHorizontal": 1
     },
-    "src/render/animation/dot-focus.ts": {
-      "appearance": 1
-    },
     "src/render/board-view.ts": {
-      "appearance": 1,
       "edgeLabelPool": 1
     },
     "src/render/edge-labels.ts": {
@@ -240,9 +236,6 @@
     },
     "src/render/flow-dashes.ts": {
       "trimEnd": 1
-    },
-    "src/render/graph-layer.ts": {
-      "appearance": 1
     },
     "src/workspace/commit-author.ts": {
       "toCommitAuthor": 1
@@ -349,9 +342,6 @@
       "color": 1,
       "trimEnd": 1,
       "width": 1
-    },
-    "src/render/graph-layer.ts": {
-      "appearance": 1
     },
     "src/workspace/local-repository-state.ts": {
       "droppedOnRebase": 1
@@ -593,9 +583,6 @@
       "pendingHistory": 1,
       "rejectReadOnly": 1,
       "repointedWorkload": 1
-    },
-    "src/render/animation/dot-focus.ts": {
-      "appearance": 1
     },
     "src/scenario/storage/attempt.ts": {
       "attemptFilesystem": 1,

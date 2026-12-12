@@ -263,7 +263,7 @@ export interface PortDots {
    */
   dotFocus: ReadonlyMap<number, number>;
   /** How far the dots have faded IN, 0 to 1 — see `PORT_APPEAR_MS`. */
-  appearance: number;
+  appearanceShare: number;
 }
 
 /**
@@ -289,7 +289,7 @@ export const renderPortDots = (
 ): void => {
   graphics.clear();
 
-  cards.forEach(({ position, candidates, dotFocus, appearance }) => {
+  cards.forEach(({ position, candidates, dotFocus, appearanceShare }) => {
     const scale = projector.getScaleAt(position);
     /*
      * How far ANY dot has come forward, which is what the others recede against.
@@ -300,7 +300,7 @@ export const renderPortDots = (
      * another.
      */
     const attention = Math.max(0, ...candidates.map((_, index) => dotFocus.get(index) ?? 0));
-    const arriving = easeOutCubic(appearance);
+    const arriving = easeOutCubic(appearanceShare);
 
     candidates.forEach((candidate, index) => {
       const centre = projector.project(candidate.point);

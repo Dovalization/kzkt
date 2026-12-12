@@ -432,8 +432,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       ports,
       projector,
       renderables.flatMap((renderable) => {
-        const appearance = eased.appearance(renderable.id);
-        if (appearance === 0) return [];
+        const appearanceShare = eased.getAppearanceShare(renderable.id);
+        if (appearanceShare === 0) return [];
 
         return [
           {
@@ -443,7 +443,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
             // `focusedSide` above decides WHICH dot; this hands the whole card
             // its four values, so the three receding recede on the same frame.
             dotFocus: eased.buildDotFocus(renderable.id),
-            appearance,
+            appearanceShare,
           },
         ];
       }),
