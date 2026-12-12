@@ -123,14 +123,14 @@ offered ──► servedFraction: refuse (offered − effectiveRps × shedAbove)
          └─ card queueDepth = min(inFlight − concurrency × replicas, queueDepth × replicas)
 ```
 
-| Field             | Acts on                                                                                  |
-| ----------------- | ---------------------------------------------------------------------------------------- |
-| `rpsPerReplica`   | every ρ; the default `c`                                                                 |
-| `serviceTimeMs`   | the default `c` (median); the latency pair; occupancy (mean)                             |
-| `concurrency`     | `inFlightRatio` and the `queueing` status; the thread-pool ceiling; the realtime ceiling |
-| `queueDepth`      | the drain plateau at a full queue; the cap on the card's queue figure                    |
-| `shedAbove`       | the served ceiling, and so the shed rate                                                 |
-| `parallelServers` | congestion width only                                                                    |
+| Field             | Acts on                                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------------------ |
+| `rpsPerReplica`   | every ρ; the default `c`                                                                                     |
+| `serviceTimeMs`   | the default `c` (mean, or the p50 where the rate comes from the threads); the latency pair; occupancy (mean) |
+| `concurrency`     | `inFlightRatio` and the `queueing` status; the thread-pool ceiling; the realtime ceiling                     |
+| `queueDepth`      | the drain plateau at a full queue; the cap on the card's queue figure                                        |
+| `shedAbove`       | the served ceiling, and so the shed rate                                                                     |
+| `parallelServers` | congestion width only                                                                                        |
 
 Coherent as tiers — `c` bounds own service, `concurrency` bounds own service plus everything
 parked waiting downstream, and nothing between them queues, which is physically right — with
