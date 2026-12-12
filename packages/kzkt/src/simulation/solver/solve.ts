@@ -312,7 +312,7 @@ const buildSystemMetrics = (
   // nodes carry the whole path. Each quantile takes its own maximum: the
   // slowest path at the median need not be the slowest at the tail.
   //
-  // A maximum over REQUEST_CLASS_IDS as well, because `NodeState.latencyP99Ms` is already
+  // A maximum over request classes as well, because `NodeState.latencyP99Ms` is already
   // the worst request class's. Stated rather than left to be discovered: with a
   // second request class this headline is the slowest request class's tail regardless of
   // how little traffic it carries, so a nightly batch at half a percent of
@@ -436,7 +436,7 @@ const buildSystemMetrics = (
 /** Everything an iteration fact may look at. Read-only: nothing here changes a number. */
 interface SolveFacts {
   flow: Flow;
-  /** Request classes whose `source` names no node in this design — see `getEntryRates`. */
+  /** Request classes whose `entryNodeId` names no node in this design — see `getEntryRates`. */
   unreachedRequestClassIds: readonly string[];
   /** Values the solve read differently from the design — see `boundSolveInput`. */
   boundedValues: readonly BoundedValue[];

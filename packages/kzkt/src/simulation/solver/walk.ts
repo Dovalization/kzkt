@@ -295,7 +295,7 @@ function walkDownstream(
   // quantiles, requantiled at q^(1/N) — before the timeout truncates it.
   // The timeout side stays per call, deliberately: each of the N calls races
   // the timeout on its own, and what fan-out multiplies about FAILURE is
-  // already `fanoutAmplifiedFailure`'s to say.
+  // already `getFanoutErrorRate`'s to say.
   //
   // Fitted once per child and read at both tracks — the mixture a retried call
   // inverts depends on the edge and its target, not on the level. Only for the
@@ -796,7 +796,7 @@ export function walkNode(
 
   // The SAME shape as `residuals` above, isolating just the breaker's own
   // guaranteed-fail share — `ErrorBreakdown.breakerRejectedRate`'s working. No
-  // `fanoutAmplifiedFailure` here: a breaker gates the logical request once,
+  // `getFanoutErrorRate` here: a breaker gates the logical request once,
   // not each of its fanned-out calls independently, so the probability this
   // request was rejected does not compound with fan-out the way a genuine
   // per-call failure does.

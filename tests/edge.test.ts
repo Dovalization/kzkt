@@ -25,8 +25,8 @@ import type { Edge } from "kzkt/design/design";
  * Direct tests of one edge's arithmetic, isolated from the load/failure
  * coupling and the recursive walk a full `solve()` design would introduce.
  *
- * The retry arithmetic (`combineErrorRates`/`attemptMultiplier`/`residualFailure`/
- * `fanoutAmplifiedFailure`) is where a retry storm either is or is not a real
+ * The retry arithmetic (`combineErrorRates`/`attemptMultiplier`/`getResidualErrorRate`/
+ * `getFanoutErrorRate`) is where a retry storm either is or is not a real
  * number — wrong here, and the graph still draws something plausible. The
  * fitted latency distribution (`normalCdf`/`normalQuantile`/`interpolateP95`/
  * `toMean`/`exceedance`/`maxOfN`) is fixed at the properties the model
@@ -262,7 +262,7 @@ describe("a retry budget", () => {
   it("weighs the two populations with the SAME fraction on both sides", () => {
     // The load side and the failure side must agree about how many calls were
     // made. Recovering the fraction from the multiplier and applying it by hand
-    // to the failure mixture has to reproduce `residualFailure` exactly — if
+    // to the failure mixture has to reproduce `getResidualErrorRate` exactly — if
     // the two ever read different fractions, a design's throughput and its
     // error rate would be describing different systems.
     const probability = 0.6;
@@ -666,7 +666,7 @@ describe("getEdgeWaitMs", () => {
     ).toBe(200);
   });
 
-  it("reads a per request class timeout and retry policy independently", () => {
+  it("reads a per-request-class timeout and retry policy independently", () => {
     const withByRequestClass = edge({
       timeoutMs: { byRequestClass: { reads: 10, writes: 100 } },
       retry: { byRequestClass: { reads: { attempts: 2 }, writes: { attempts: 1 } } },
@@ -832,7 +832,7 @@ describe("getEdgeWaitMs", () => {
   it("retries each of a fan-out's calls, not the batch", () => {
     /*
      * Load and failure have always retried the N calls independently —
-     * `advanceIteration` multiplies the edge's contribution, `fanoutAmplifiedFailure`
+     * `advanceIteration` multiplies the edge's contribution, `getFanoutErrorRate`
      * compounds the residual per call. The WAIT was the one axis modelling
      * something else: it widened the target pair to the slowest of N first and
      * retried THAT, so one attempt was a whole batch. Measured against a

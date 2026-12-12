@@ -157,7 +157,7 @@ const formatWaitedOnLabel = (label: string): string =>
  * `ERROR_FLOOR`, the breakdown IS the actionable fact: an own rate near zero
  * beside a real inherited one says the fix is not on this node.
  *
- * Names fan-out unconditionally once the split is shown: `fanoutAmplifiedFailure`
+ * Names fan-out unconditionally once the split is shown: `getFanoutErrorRate`
  * is `1 − (1 − r)^fanout`, the identity at `fanout: 1`, so the mention costs a
  * node with no fan-out nothing and is the whole reason an inherited share can
  * run past what the dependency itself reports.

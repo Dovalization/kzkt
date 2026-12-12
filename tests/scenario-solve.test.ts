@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
  * has the right node. This one runs the chain —
  * registry to seeded design to `solve()` — because each link can hold while the
  * chain does nothing, and the way that happens is silent. A workload whose
- * `source` names no node in the design injects no traffic at all, and the
+ * `entryNodeId` names no node in the design injects no traffic at all, and the
  * solver reports a serene, entirely wrong zero.
  */
 

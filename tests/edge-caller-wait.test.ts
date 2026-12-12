@@ -260,7 +260,7 @@ describe("per request class timeout rate", () => {
 });
 
 /**
- * The per request class wait and critical-path flag on `EdgeState.byRequestClass`.
+ * The per-request-class wait and critical-path flag on `EdgeState.byRequestClass`.
  *
  * Computed by `buildLoads` since the walk gained two tracks, then
  * discarded at `worstWaitAt`'s collapse because nothing could read them. A

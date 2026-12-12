@@ -431,7 +431,7 @@ export const getEntryRates = (
   const entries = new Map<string, RequestClassRates>();
 
   toRequestClassEntryRates(input.workload, input.trafficFactor ?? 1)
-    // A request class whose `source` names no node injects nothing — `advanceIteration`
+    // A request class whose `entryNodeId` names no node injects nothing — `advanceIteration`
     // has always dropped it, because the target is not in the map it builds.
     // Keeping it HERE was the defect: `buildSystemMetrics` divides by the entry
     // rates, so a phantom half of the traffic diluted availability to 0.95 on

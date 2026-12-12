@@ -72,6 +72,7 @@ figure moves.
 A program that imports `kzkt/registry/*` or `kzkt/simulation/*` reads these names. No figure moves,
 and no rule fires on more or on less.
 
+- **The function that combines error rates is `combineErrorRates`.** It was `combineFailures`.
 - **The registry is built, not loaded.** `loadComponentRegistry`, `loadRuleRegistry` and
   `loadScenarioRegistry` are `buildComponentRegistry`, `buildRuleRegistry` and
   `buildScenarioRegistry`.

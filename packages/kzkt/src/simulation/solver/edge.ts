@@ -618,7 +618,7 @@ const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeReque
       };
       const targetErrorRate =
         getRatesAt(edge.to.nodeId, flow.errorRateByNodeRequestClass).get(requestClassId) ?? 0;
-      const failure = getEdgeErrorRate(edge, requestClassId, target, targetErrorRate);
+      const errorRate = getEdgeErrorRate(edge, requestClassId, target, targetErrorRate);
 
       // A fanned-out edge waits for the slowest of its N parallel calls, so the
       // target's pair is requantiled at q^(1/N) before the timeout truncates
@@ -629,7 +629,7 @@ const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeReque
         requestClassId,
         {
           target,
-          errorRate: failure,
+          errorRate,
           parallelCalls: getRequestClassValueOr<number>(edge.fanout, requestClassId, 1),
         },
         designIndex.retriedWaits,
@@ -641,7 +641,7 @@ const buildLoads = (edge: Edge, designIndex: DesignIndex, flow: Flow): EdgeReque
         attemptedRps:
           baseRps *
           getAmplification(
-            failure,
+            errorRate,
             getEdgeAttempts(edge, requestClassId),
             getEdgeRetryBudgetShare(edge, requestClassId),
           ),

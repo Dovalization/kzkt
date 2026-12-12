@@ -1735,7 +1735,7 @@ describe("retries and timeouts", () => {
   it("drives a caller's error rate up when its downstream service saturates, with no retry policy anywhere", () => {
     // The step 3 acceptance criterion, verbatim: cascading failure is
     // emergent, not scripted, and does not require a retry policy to exist
-    // anywhere in the design — `attempts: 1` still lets `residualFailure`
+    // anywhere in the design — `attempts: 1` still lets `getResidualErrorRate`
     // flow upward even though it leaves the load multiplier at exactly 1.
     const result = solve(at(8), components);
     const api = result.nodes.api;

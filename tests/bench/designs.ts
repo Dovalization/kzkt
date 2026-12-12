@@ -108,7 +108,7 @@ export const fullPoolTree = (nodeCount: number): Design => {
   };
 };
 
-/** Two request classes, because one hides every per request class cost in the solver. */
+/** Two request classes, because one hides every per-request-class cost in the solver. */
 export const benchWorkload: WorkloadInput = {
   rps: 5000,
   requestClasses: [

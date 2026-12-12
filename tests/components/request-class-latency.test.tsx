@@ -43,7 +43,7 @@ describe("requestClassLatencies", () => {
   });
 
   it("leaves out a type that the solve gave no pair", () => {
-    // A request class whose source names no node enters nowhere, so it has no pair.
+    // A request class whose `entryNodeId` names no node enters nowhere, so it has no pair.
     const latencies = requestClassLatencies(systemWith({ status: { p50: 5, p99: 20 } }), WORKLOAD);
 
     expect(latencies.map((row) => row.requestClassId)).toEqual(["status"]);

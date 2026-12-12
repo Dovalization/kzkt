@@ -141,7 +141,7 @@ export function WorkloadPanel() {
 
   const addRequestClass = () => {
     // Entering at the first node rather than at nothing. A request class whose
-    // source names no node injects no traffic at all, which reads as a
+    // `entryNodeId` names no node injects no traffic at all, which reads as a
     // broken solver rather than an unfinished edit — and there is no
     // "finish configuring this" step anywhere else in this tool either.
     const source = nodes[0]?.id;

@@ -243,7 +243,7 @@ describe("the workload section", () => {
 
   it("round-trips, profiles and all", () => {
     // `toCanonicalJson` for the same reason the design uses `toCanonicalDesignForm`
-    // above: `request classes` is an array here and a map on disk, so its order is
+    // above: `requestClasses` is an array here and a map on disk, so its order is
     // what a keyed mapping cannot carry — and the canonical form is where this
     // project already says the order of an id-bearing array is not semantic.
     expect(toCanonicalJson(toWorkload(documentWith(MAXIMAL_WORKLOAD)))).toBe(
