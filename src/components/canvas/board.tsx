@@ -505,7 +505,7 @@ export function Board() {
   const edgeBadgesRef = useRef(edgeBadges);
   const nodeFindingsRef = useRef(nodeFindings);
   const criticalEdgesRef = useRef(criticalEdges);
-  const writeSegmentIdsRef = useRef(writeRequestClassIds);
+  const writeRequestClassIdsRef = useRef(writeRequestClassIds);
 
   // Before the board draws anything, so the first frame is already at the asked size.
   useEffect(readTargetScale, []);
@@ -530,7 +530,7 @@ export function Board() {
   }, [criticalEdges]);
 
   useEffect(() => {
-    writeSegmentIdsRef.current = writeRequestClassIds;
+    writeRequestClassIdsRef.current = writeRequestClassIds;
     viewRef.current?.applyViewPatch({ writeRequestClassIds });
   }, [writeRequestClassIds]);
 
@@ -712,7 +712,7 @@ export function Board() {
         nodeFindings: nodeFindingsRef.current,
         criticalEdges: criticalEdgesRef.current,
         hovered,
-        writeRequestClassIds: writeSegmentIdsRef.current,
+        writeRequestClassIds: writeRequestClassIdsRef.current,
         marquee: marqueeRect(gesture),
         ...aimingState(gesture, designStore, components, toProjector(opening)),
         isHoldingSomething: isHoldingSomething(gesture),
@@ -732,7 +732,7 @@ export function Board() {
 
     // `writeRequestClassIds` used to have its own arm here, resolved straight from
     // the store. It reads through `useSolveInput()` and its own effect now —
-    // see `writeSegmentIdsRef` above — the same path `criticalEdges` and every
+    // see `writeRequestClassIdsRef` above — the same path `criticalEdges` and every
     // other pushed value already took, rather than a second resolution this
     // subscription had to keep in step with theirs by hand.
     /*

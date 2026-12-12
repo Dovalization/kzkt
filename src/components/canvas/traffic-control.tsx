@@ -18,7 +18,7 @@ import { cn } from "@/shared/utils/cn";
 
 import { useDesignStore } from "./design-provider";
 import { HeadroomMarks, HeadroomPanel, useHeadroom } from "./headroom";
-import { SegmentKindTag } from "./inspector/segment-kind-tag";
+import { RequestClassKindTag } from "./inspector/request-class-kind-tag";
 import { ASSUMED_RATE_NOTE, WorkloadPanel } from "./inspector/workload-panel";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { LiveFigure } from "./live-figure";
@@ -175,7 +175,7 @@ export function TrafficControl() {
                 </span>
               </span>
               <span className="flex items-center gap-2">
-                <SegmentKindTag kind="read" className="text-muted-foreground" />
+                <RequestClassKindTag kind="read" className="text-muted-foreground" />
                 <input
                   type="range"
                   min={0}
@@ -194,7 +194,7 @@ export function TrafficControl() {
                   }}
                   className="h-1 flex-1 cursor-pointer appearance-none rounded-full bg-border accent-primary disabled:cursor-not-allowed disabled:opacity-50"
                 />
-                <SegmentKindTag kind="write" className="text-muted-foreground" />
+                <RequestClassKindTag kind="write" className="text-muted-foreground" />
               </span>
             </label>
           )}
@@ -237,7 +237,7 @@ function EntryRates({ entries, writePercent }: EntryRatesProps) {
             title={entry.label}
             className="flex items-center gap-1.5"
           >
-            <SegmentKindTag isNamed kind={entry.kind} />
+            <RequestClassKindTag isNamed kind={entry.kind} />
             {/* Before its own figure, where it cannot read as the next one's (A25). */}
             {!entry.scalesWithTraffic && <span className="text-xs">fixed</span>}
             <span className="font-mono text-foreground">

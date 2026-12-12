@@ -1,7 +1,7 @@
 "use client";
 import { toSimpleWorkload } from "kzkt/simulation/workload";
 
-import { SegmentKindTag } from "./segment-kind-tag";
+import { RequestClassKindTag } from "./request-class-kind-tag";
 
 import type { Scenario } from "kzkt/scenario/scenario";
 import type { ReactNode } from "react";
@@ -37,7 +37,7 @@ export function ScenarioWorkloadPanel({ scenario, sourceOptions }: ScenarioWorkl
             key={requestClass.id}
             className="flex items-center gap-2 rounded-sm border border-border/60 p-2"
           >
-            <SegmentKindTag
+            <RequestClassKindTag
               isNamed
               kind={requestClass.kind ?? "read"}
               className="text-muted-foreground"

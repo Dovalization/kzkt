@@ -22,7 +22,7 @@ import { cn } from "@/shared/utils/cn";
 
 import { useFindings } from "./findings-provider";
 import { MarkTooltip } from "./hover-panel";
-import { SegmentKindTag } from "./inspector/segment-kind-tag";
+import { RequestClassKindTag } from "./inspector/request-class-kind-tag";
 import { useInteraction } from "./interaction-provider";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { StatusIcon } from "./status-icon";
@@ -345,7 +345,7 @@ function TrackRow({ track }: { track: FlowTrack }) {
 
   return (
     <span className="flex items-center gap-2 px-3 py-1.5 text-sm">
-      <SegmentKindTag kind={track.kind} className="text-muted-foreground" />
+      <RequestClassKindTag kind={track.kind} className="text-muted-foreground" />
       <span className="font-medium capitalize">{track.kind === "write" ? "Writes" : "Reads"}</span>
       {detail && <span className="text-xs text-muted-foreground">{detail}</span>}
       <span className={cn("ml-auto font-mono", colour)}>{formatRps(track.attemptedRps)} rps</span>

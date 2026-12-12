@@ -75,7 +75,7 @@ export const Simple: Story = {
  * workload from scratch: the branch is unreachable from the shipped corpus, and
  * a hand-built scenario could easily be a shape the app never produces.
  */
-export const Segmented: Story = {
+export const PerRequestClass: Story = {
   args: {
     scenario: (() => {
       const scenario = scenarioOrThrow("checkout.fan-out");

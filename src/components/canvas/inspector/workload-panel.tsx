@@ -22,8 +22,8 @@ import { useScenario } from "../solution-provider";
 import { useTextBuffer } from "../use-text-buffer";
 import { FieldSelect } from "./field-select";
 import { FigureSourceMenu } from "./figure-source";
+import { RequestClassKindTag } from "./request-class-kind-tag";
 import { ScenarioWorkloadPanel } from "./scenario-workload-panel";
-import { SegmentKindTag } from "./segment-kind-tag";
 
 import type { RequestClass, WorkloadInput } from "kzkt/simulation/workload";
 import type { SimpleWorkload } from "kzkt/simulation/workload";
@@ -392,7 +392,7 @@ function SegmentRow({ requestClass, index, sourceOptions, onChange, onRemove }: 
           every swatch would be identical and say nothing. The R and the W are
           the same tags the edge panel uses.
         */}
-        <SegmentKindTag
+        <RequestClassKindTag
           isNamed
           kind={requestClass.kind ?? "read"}
           className="text-muted-foreground"
