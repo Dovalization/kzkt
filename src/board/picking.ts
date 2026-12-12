@@ -388,7 +388,7 @@ const pickInNode = (
   component: ComponentDefinition | undefined,
   world: Point,
   /** The group sizes this node's band is drawing, so only drawn runs are hittable. */
-  groupSizes: readonly number[],
+  badgeGroupCounts: readonly number[],
   /**
    * Whether this node's stepper is drawn: hovered or selected, AND running a
    * fixed fleet.
@@ -439,8 +439,8 @@ const pickInNode = (
 
   // The GROUP is the target, not the disc. Three reds are one claim about the
   // node, so pointing at any of them answers for all three.
-  const group = groupSizes.findIndex((_, index) =>
-    containsPoint(getStatusBadgeGroupBounds(position, groupSizes, index), world),
+  const group = badgeGroupCounts.findIndex((_, index) =>
+    containsPoint(getStatusBadgeGroupBounds(position, badgeGroupCounts, index), world),
   );
   if (group !== -1) return { kind: "badge", nodeId, index: group };
 

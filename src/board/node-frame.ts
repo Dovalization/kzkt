@@ -160,8 +160,8 @@ const BADGE_PITCH = BADGE_ROW.radius * 2 + BADGE_ROW.spacing;
 const getGroupWidth = (size: number): number => (size - 1) * BADGE_PITCH + BADGE_ROW.radius * 2;
 
 /** How far into the row a group starts, in world units from the card's left edge. */
-const getGroupOffset = (groupSizes: readonly number[], groupIndex: number): number =>
-  groupSizes
+const getGroupOffset = (badgeGroupCounts: readonly number[], groupIndex: number): number =>
+  badgeGroupCounts
     .slice(0, groupIndex)
     .reduce((offset, size) => offset + getGroupWidth(size) + BADGE_ROW.groupGap, 0);
 
@@ -176,7 +176,7 @@ const getGroupOffset = (groupSizes: readonly number[], groupIndex: number): numb
  */
 export const getStatusBadgeCentre = (
   position: Point,
-  groupSizes: readonly number[],
+  badgeGroupCounts: readonly number[],
   groupIndex: number,
   indexInGroup: number,
 ): Point => {
@@ -186,7 +186,7 @@ export const getStatusBadgeCentre = (
     x:
       card.minX +
       BADGE_ROW.radius +
-      getGroupOffset(groupSizes, groupIndex) +
+      getGroupOffset(badgeGroupCounts, groupIndex) +
       indexInGroup * BADGE_PITCH,
     y: card.minY - (BADGE_ROW.gap + BADGE_ROW.radius),
   };
@@ -202,11 +202,11 @@ export const getStatusBadgeCentre = (
  */
 export const getStatusBadgeGroupBounds = (
   position: Point,
-  groupSizes: readonly number[],
+  badgeGroupCounts: readonly number[],
   groupIndex: number,
 ): WorldRect => {
-  const first = getStatusBadgeCentre(position, groupSizes, groupIndex, 0);
-  const size = groupSizes[groupIndex] ?? 1;
+  const first = getStatusBadgeCentre(position, badgeGroupCounts, groupIndex, 0);
+  const size = badgeGroupCounts[groupIndex] ?? 1;
 
   return {
     minX: first.x - BADGE_ROW.radius,
