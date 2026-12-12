@@ -193,12 +193,16 @@ const buildChainsByEdge = (
 ): Map<string, Item[]> =>
   new Map(
     design.edges.map((edge) => {
-      const span = (rankByNode.get(edge.to.nodeId) ?? 0) - (rankByNode.get(edge.from.nodeId) ?? 0);
-      const dummyNodes = Array.from({ length: Math.max(0, span - 1) }, (_, index): Item => ({
-        kind: "dummyNode",
-        edgeId: edge.id,
-        index,
-      }));
+      const rankDistance =
+        (rankByNode.get(edge.to.nodeId) ?? 0) - (rankByNode.get(edge.from.nodeId) ?? 0);
+      const dummyNodes = Array.from(
+        { length: Math.max(0, rankDistance - 1) },
+        (_, index): Item => ({
+          kind: "dummyNode",
+          edgeId: edge.id,
+          index,
+        }),
+      );
 
       return [edge.id, dummyNodes];
     }),
