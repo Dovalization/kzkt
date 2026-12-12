@@ -163,11 +163,11 @@ const LEVEL_BY_FAULT: Record<string, BadgeLevel> = {
  * dependency rejects everything, so trusting it would put a green-ish level on a
  * node losing every request.
  */
-export const getBadgeLevel = (mark: StatusBadge): BadgeLevel => {
-  if (mark.severity) return LEVEL_BY_SEVERITY[mark.severity];
-  if (mark.status) return mark.isFailing ? "lost" : LEVEL_BY_STATUS[mark.status];
+export const getBadgeLevel = (badge: StatusBadge): BadgeLevel => {
+  if (badge.severity) return LEVEL_BY_SEVERITY[badge.severity];
+  if (badge.status) return badge.isFailing ? "lost" : LEVEL_BY_STATUS[badge.status];
 
-  return LEVEL_BY_FAULT[mark.label] ?? "lost";
+  return LEVEL_BY_FAULT[badge.label] ?? "lost";
 };
 
 /** A run of marks that are equally bad, and the level they share. */
