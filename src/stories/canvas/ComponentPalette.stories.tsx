@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 
+import { CATEGORY_LABELS } from "kzkt/registry/component";
 import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import { resolvePositions } from "@/board/layout";
@@ -102,7 +103,7 @@ export const Grouped: Story = {
 
     const categories = new Set([...components.values()].map((each) => each.category));
     for (const category of categories) {
-      await expect(await screen.findByText(category)).toBeVisible();
+      await expect(await screen.findByText(CATEGORY_LABELS[category])).toBeVisible();
     }
 
     // Nothing is starred, so the group above the categories is not there — an
