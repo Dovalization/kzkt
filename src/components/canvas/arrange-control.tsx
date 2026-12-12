@@ -34,7 +34,7 @@ import { components } from "./registry";
  */
 const LABEL = "Arrange by flow";
 
-export function AutoLayoutControl() {
+export function ArrangeControl() {
   const store = useDesignStore();
   const interaction = useInteractionStore();
 

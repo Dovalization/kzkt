@@ -11,7 +11,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { ERROR_FLOOR, formatErrorRate, formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
-import { AutoLayoutControl } from "./auto-layout-control";
+import { ArrangeControl } from "./arrange-control";
 import { BoardSettings } from "./board-settings";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { LiveFigure } from "./live-figure";
@@ -126,7 +126,7 @@ export function TrafficBar() {
       </TooltipProvider>
 
       <PaletteControl />
-      <AutoLayoutControl />
+      <ArrangeControl />
       <BoardSettings />
       <FitControl />
       <ZoomControl />
