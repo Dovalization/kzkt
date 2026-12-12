@@ -40,13 +40,13 @@ export const PinnedByAScenario: Story = {
 };
 
 /**
- * The per-segment editor, which the simple read/write form cannot express.
+ * The request-class editor, which the simple read/write form cannot express.
  *
  * Reached by asking for it, exactly as a user would — the panel starts simple
- * because most workloads are, and multi-segment is the case that needs the
+ * because most workloads are, and several request classes is the case that needs the
  * extra surface rather than the default that pays for it.
  */
-export const Segments: Story = {
+export const RequestClasses: Story = {
   decorators: [canvasHarness({ scene: designScene(), className: PANEL })],
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /customi[sz]e request classes/i }));
@@ -54,21 +54,21 @@ export const Segments: Story = {
 };
 
 /**
- * Removing a segment asks first, and says what it costs.
+ * Removing a request class asks first, and says what it costs.
  *
  * The workload is a pinned INPUT rather than part of the document, so no
- * `Command` can undo this — and every `Edge.carries` naming the segment stops
+ * `Command` can undo this — and every `Edge.carries` naming the request class stops
  * carrying it. That is why this is the one workload edit behind a dialog.
  */
-export const RemovingASegment: Story = {
+export const RemovingARequestClass: Story = {
   decorators: [canvasHarness({ scene: designScene(), className: PANEL })],
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /customi[sz]e request classes/i }));
 
     const [first] = await canvas.findAllByRole("button", { name: /^remove /i });
-    if (!first) throw new Error("expected a remove control per segment");
+    if (!first) throw new Error("expected a remove control per request class");
     await userEvent.click(first);
 
-    await expect(await screen.findByText(/remove this segment\?/i)).toBeVisible();
+    await expect(await screen.findByText(/remove this request class\?/i)).toBeVisible();
   },
 };

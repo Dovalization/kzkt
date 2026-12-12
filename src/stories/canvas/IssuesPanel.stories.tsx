@@ -145,7 +145,7 @@ export const Explained: Story = {
 export const Fixing: Story = {
   decorators: [canvasHarness({ scene: designScene(), trafficFactor: 12 })],
   play: async ({ canvas, userEvent }) => {
-    const [wrench] = await canvas.findAllByRole("button", { name: /^fix /i });
+    const [wrench] = await canvas.findAllByRole("button", { name: /^preview fix for /i });
     if (!wrench) throw new Error("expected a fix control on a rule that ships one");
     await userEvent.click(wrench);
 

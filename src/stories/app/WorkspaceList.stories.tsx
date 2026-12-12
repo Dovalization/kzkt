@@ -39,9 +39,9 @@ const AUTHOR = { name: "Ada Lovelace", email: "ada@example.com" };
  * No `recordOrigin`, which is the whole of what makes it local: the list shows
  * exactly the repositories with nowhere else to be.
  */
-const seedLocal = async (workspaceId: string, id: string) => {
+const seedLocal = async (workspaceId: string, id: string, designPath = DESIGN) => {
   await initRepository(workspaceId, id);
-  await writeFile(workspaceId, id, DESIGN, TEXT);
+  await writeFile(workspaceId, id, designPath, TEXT);
   await commit(workspaceId, id, "Add design", AUTHOR);
 };
 
@@ -84,7 +84,7 @@ export const SeveralRepositories: Story = {
   loaders: [
     async () => {
       const workspaceId = "story-workspace-several";
-      await seedLocal(workspaceId, "acme-platform");
+      await seedLocal(workspaceId, "acme-platform", "systems/platform.design.yaml");
       await seedLocal(workspaceId, "acme-checkout");
 
       await writeFile(workspaceId, "acme-checkout", DESIGN, `${TEXT}# a change\n`);
@@ -95,8 +95,9 @@ export const SeveralRepositories: Story = {
   ],
   play: async ({ canvas }) => {
     await waitFor(async () => {
-      await expect(canvas.getByText("acme-platform")).toBeVisible();
-      await expect(canvas.getByText("acme-checkout")).toBeVisible();
+      // A repository with no remote is called by the name of its design.
+      await expect(canvas.getAllByText("systems/platform")[0]).toBeVisible();
+      await expect(canvas.getAllByText("systems/checkout")[0]).toBeVisible();
     });
 
     // Both facts, on the repository nobody has open. This is the whole point of
@@ -162,7 +163,7 @@ export const RemovingTheOnlyCopy: Story = {
     },
   ],
   play: async ({ canvas, canvasElement }) => {
-    await userEvent.click(await canvas.findByRole("button", { name: /remove scratch/i }));
+    await userEvent.click(await canvas.findByRole("button", { name: /remove systems\/checkout/i }));
 
     const owner = within(canvasElement.ownerDocument.body);
     await expect(await owner.findByRole("dialog")).toBeVisible();
