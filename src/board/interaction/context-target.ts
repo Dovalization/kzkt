@@ -76,12 +76,12 @@ export const getRightClickSelection = (
    * about what you are holding, a left-click changes what you are holding, and
    * clicking into a gap to drop a selection is a gesture people already have.
    */
-  insideSelectionBounds: boolean,
+  isInsideSelectionBounds: boolean,
 ): Selection | undefined => {
   if (!hit) {
     // Bare board. The menu that opens is about the board, and the selection —
     // the lock — is given back.
-    return insideSelectionBounds ? selection : EMPTY_SELECTION;
+    return isInsideSelectionBounds ? selection : EMPTY_SELECTION;
   }
 
   // The disc belongs to its edge, the same reading a left-click gives it.
