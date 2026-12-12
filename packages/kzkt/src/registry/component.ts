@@ -343,7 +343,7 @@ export type Baseline = z.infer<typeof Baseline>;
  * `1/(1−ρ)`; where it takes over now is itself under review —
  * scope-simulation-audit §2.)
  */
-const CITED_CAPACITY_FIELDS = [
+const CITED_BASELINE_FIELDS = [
   "replicaCapacityRps",
   "serviceTimeMs",
   "writeServiceTimeMs",
@@ -411,7 +411,7 @@ const baselineReadersByField: Record<
  * reason.
  *
  * `undefined` is an answer rather than a gap. The sharding fields are
- * structural, deliberately outside `CITED_CAPACITY_FIELDS`, and carry no tier
+ * structural, deliberately outside `CITED_BASELINE_FIELDS`, and carry no tier
  * at all — so a user asking how good a shard count is gets nothing, which is
  * correct: it is the user's topology, not our estimate of a machine.
  *
@@ -536,7 +536,7 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
 
   const cited = component.baseline.confidence ?? {};
 
-  CITED_CAPACITY_FIELDS.filter(
+  CITED_BASELINE_FIELDS.filter(
     (field) => component.baseline[field] !== undefined && cited[field] === undefined,
   ).forEach((field) =>
     ctx.addIssue({
@@ -546,14 +546,14 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
     }),
   );
 
-  const statedCapacityFields = new Set(
+  const statedBaselineFields = new Set(
     Object.entries(component.baseline)
       .filter(([key, value]) => key !== "confidence" && value !== undefined)
       .map(([key]) => key),
   );
 
   Object.keys(cited)
-    .filter((field) => !statedCapacityFields.has(field))
+    .filter((field) => !statedBaselineFields.has(field))
     .forEach((field) =>
       ctx.addIssue({
         code: "custom",

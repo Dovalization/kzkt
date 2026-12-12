@@ -21,10 +21,6 @@
     "packages/kzkt/src/design/otel-import/trace.ts": {
       "parseTraces": 1
     },
-    "packages/kzkt/src/registry/component.ts": {
-      "CITED_CAPACITY_FIELDS": 1,
-      "statedCapacityFields": 1
-    },
     "packages/kzkt/src/registry/loader.ts": {
       "loadComponentRegistry": 1,
       "loadRuleRegistry": 1,
