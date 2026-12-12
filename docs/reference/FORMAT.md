@@ -865,11 +865,13 @@ A formatter that migrates a file and writes it back MUST record it in `meta`
 ```yaml
 meta:
   writtenBy: kzkt@1.4.0
-  migratedFrom: sdc/design@5
+  migratedFrom: kzkt/design@2
 ```
 
 `kzkt fmt` stamps `writtenBy` and `migratedFrom`. The app's save does not, because §5.2
-calls a load, an edit and a save a fresh write.
+calls a load, an edit and a save a fresh write. The example shows a future case: the only version
+today is `kzkt/design@1`, so no build migrates a file yet, and the old `sdc/` line is refused
+(§8.3).
 
 **A step that writes a value that the file did not state MUST name that value in its
 report.** The conversion from `sdc/` was the first such step (§8.5). The tag `ownership` said
