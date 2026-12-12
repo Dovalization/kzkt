@@ -87,7 +87,7 @@ export function Canvas({ account, actions, scene, provenance, readOnly = false }
         {/* The panel's tab state is shared with the status bar, whose issue
             count opens it — the same control an editor puts in the same place. */}
         <BottomPanelProvider>
-          <div className="canvas">
+          <main className="canvas">
             <TrafficBar />
             <Board />
 
@@ -132,7 +132,7 @@ export function Canvas({ account, actions, scene, provenance, readOnly = false }
 
             <BottomPanel />
             <StatusBar provenance={provenance} />
-          </div>
+          </main>
         </BottomPanelProvider>
       </InspectorSidebar>
     </CanvasProviders>
