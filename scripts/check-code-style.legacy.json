@@ -341,8 +341,7 @@
       "isZoom": 1
     },
     "src/board/layout.ts": {
-      "FALLBACK_SPACING": 1,
-      "getDesignBounds": 1
+      "FALLBACK_SPACING": 1
     },
     "src/board/node-figures.ts": {
       "HELD": 1,

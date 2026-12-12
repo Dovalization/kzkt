@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   collectGroupMemberNodeIds,
-  getDesignBounds,
+  getDesignExtentBounds,
   getGroupBounds,
   getSelectionBounds,
 } from "@/board/layout";
@@ -198,32 +198,32 @@ describe("getSelectionBounds", () => {
  * tested it, and the only thing it fed was the one camera the user never
  * chose, so it was invisible in both directions.
  */
-describe("getDesignBounds", () => {
+describe("getDesignExtentBounds", () => {
   const one = design([node("solo")], []);
   const at = { x: 0, y: 0 };
 
   it("is null for a design with no nodes", () => {
-    expect(getDesignBounds(design([], []))).toBeNull();
+    expect(getDesignExtentBounds(design([], []))).toBeNull();
   });
 
   it("reserves room ABOVE the card, where the name is", () => {
     // The witness for the bug: this was equal, because nothing was reserved there.
-    expect(getDesignBounds(one)?.maxY).toBeGreaterThan(getCardBounds(at).maxY);
+    expect(getDesignExtentBounds(one)?.maxY).toBeGreaterThan(getCardBounds(at).maxY);
   });
 
   it("reserves room BELOW the card, where the marks are", () => {
-    expect(getDesignBounds(one)?.minY).toBeLessThan(getCardBounds(at).minY);
+    expect(getDesignExtentBounds(one)?.minY).toBeLessThan(getCardBounds(at).minY);
   });
 
   it("reserves exactly what a node draws, on both sides", () => {
     // Not a number of its own: the frame and the pointer read one extent, so a
     // change to what a node occupies moves both or neither.
-    expect(getDesignBounds(one)).toEqual(getExtentBounds(at));
+    expect(getDesignExtentBounds(one)).toEqual(getExtentBounds(at));
   });
 
   it("unions every node, so an off-centre one is still framed", () => {
     const two = design([node("left"), node("right")], []);
-    const bounds = getDesignBounds(two);
+    const bounds = getDesignExtentBounds(two);
 
     expect(bounds?.minX).toBe(getExtentBounds(at).minX);
     expect(bounds?.maxX).toBe(getExtentBounds({ x: 400, y: 0 }).maxX);

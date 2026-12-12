@@ -93,7 +93,7 @@ export function resolvePositions(design: Design): Map<string, Point> {
  * that plus its gap. Nothing tested it and it fed the one camera the user
  * never chose.
  */
-export function getDesignBounds(design: Pick<Design, "nodes" | "layout">): WorldRect | null {
+export function getDesignExtentBounds(design: Pick<Design, "nodes" | "layout">): WorldRect | null {
   const [first, ...rest] = buildPlacedNodes(design);
   if (!first) return null;
 
@@ -206,7 +206,7 @@ const SELECTION_BOUNDS_PADDING = GRID_STEP;
  * that already has one. That threshold is the whole reason this is not just
  * `getBoundsUnion` at the call site.
  *
- * Labels are excluded, unlike `getDesignBounds` — that one frames a design nobody
+ * Labels are excluded, unlike `getDesignExtentBounds` — that one frames a design nobody
  * has seen and clipping a name reads as a bug, where this is drawn live around
  * cards whose names are already on screen above it.
  *
