@@ -765,7 +765,7 @@ function RemoteActions({ repository }: { repository: BoundRepository }) {
   const onDownloadBundle = () => {
     void repository.bundle().then((bytes) => {
       if (bytes === undefined) {
-        toast.add({ title: "Nothing to bundle yet", description: "Commit something first." });
+        toast.add({ title: "Nothing to back up yet", description: "Commit something first." });
         return;
       }
 
@@ -811,7 +811,7 @@ function RemoteActions({ repository }: { repository: BoundRepository }) {
 
       <ActionRow
         icon={<Package className="size-3.5" />}
-        label="Download bundle"
+        label="Download backup"
         onClick={onDownloadBundle}
       />
     </div>

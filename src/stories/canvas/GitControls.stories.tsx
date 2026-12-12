@@ -80,7 +80,7 @@ export const OneDoorToEverything: Story = {
     // names a person would read.
     const owner = within(canvasElement.ownerDocument.body);
     await expect(await owner.findByRole("button", { name: /create branch/i })).toBeVisible();
-    await expect(await owner.findByRole("button", { name: /download bundle/i })).toBeVisible();
+    await expect(await owner.findByRole("button", { name: /download backup/i })).toBeVisible();
 
     // No Branches disclosure, and that is the assertion rather than an
     // omission: this scene has one branch, and a control offering a choice
