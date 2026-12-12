@@ -55,7 +55,7 @@ Never renumber a section or a numbered item. Tests, code and other docs cite the
 `GLOSSARY.md` decides each domain name, with one row for each term. A doc uses the name of the row
 and does not define the term again. `STE-TERMS.md` keeps the STE rules and the words that are not
 domain terms. Where a word is in both, it gives a link to the glossary row.
-`CLAUDE.md`, "Conventions", decides the names for a person: the user, the reader, the product owner.
+The row "A person has one word" in `GLOSSARY.md` decides the names for a person: the user, the reader, the product owner.
 
 ## 6. Change the doc in the same commit
 
