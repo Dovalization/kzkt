@@ -68,7 +68,7 @@ export async function readCurrentConnections(): Promise<GitProviderConnections> 
 }
 
 /** One connection by key, or nothing. The key comes from a URL, so it is data. */
-export async function getConnectionByKey(key: string): Promise<GitProviderConnection | undefined> {
+export async function findConnectionByKey(key: string): Promise<GitProviderConnection | undefined> {
   return (await readCurrentConnections())[key];
 }
 
@@ -88,7 +88,7 @@ export async function getConnectionByKey(key: string): Promise<GitProviderConnec
  * normalised it in `parseRepositoryAddress`, and comparing normalised to
  * normalised is what stops `GitHub.com` missing a connection that exists.
  */
-export async function getConnectionByHost(
+export async function findConnectionByHost(
   host: string,
 ): Promise<GitProviderConnection | undefined> {
   const connections = await readCurrentConnections();

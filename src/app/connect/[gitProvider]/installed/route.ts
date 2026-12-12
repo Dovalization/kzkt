@@ -4,7 +4,7 @@ import { connectionsWith } from "@/app/connect/redirects";
 import { sceneHref } from "@/app/scenes";
 import { buildConnectionKey, GitProvider } from "@/git-provider/identity";
 import { toCapability } from "@/git-provider/install";
-import { getConnectionByKey } from "@/git-provider/storage/connections";
+import { findConnectionByKey } from "@/git-provider/storage/connections";
 import { createGitProviderPort } from "@/git-provider/storage/git-provider-port";
 import { auth, unstable_update } from "@/shared/infra/auth";
 
@@ -44,7 +44,7 @@ export async function GET(
   // sets its own Setup URL, which is a Phase 43 concern rather than a guess to
   // encode here.
   const key = buildConnectionKey(gitProvider.data, "github.com");
-  const connection = await getConnectionByKey(key);
+  const connection = await findConnectionByKey(key);
   if (!connection) return connectionsWith(request, "unknown-provider");
 
   const port = createGitProviderPort(connection);

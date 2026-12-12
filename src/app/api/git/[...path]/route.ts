@@ -8,7 +8,7 @@ import {
   isWithinSizeCap,
   type ProxyRefusal,
 } from "@/git-provider/git-proxy";
-import { getConnectionByHost } from "@/git-provider/storage/connections";
+import { findConnectionByHost } from "@/git-provider/storage/connections";
 import { auth } from "@/shared/infra/auth";
 
 /**
@@ -77,7 +77,7 @@ const forward = async (request: Request, raw: unknown): Promise<Response> => {
    * session actually holds. A host nobody has connected has no token to
    * forward, which makes the strongest version of the guard also the simplest.
    */
-  const connection = await getConnectionByHost(upstream.host);
+  const connection = await findConnectionByHost(upstream.host);
   if (connection?.credential.status !== "active") return refuse("not-connected");
 
   const credential = Buffer.from(`x-access-token:${connection.credential.accessToken}`).toString(

@@ -23,7 +23,7 @@ import { RepositoryDesign } from "@/components/workspace/repository-design";
 import { RepositoryDesigns } from "@/components/workspace/repository-designs";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { buildRepositoryUrl, parseDesignAddress } from "@/git-provider/repository";
-import { getConnectionByHost } from "@/git-provider/storage/connections";
+import { findConnectionByHost } from "@/git-provider/storage/connections";
 import { createGitProviderPort } from "@/git-provider/storage/git-provider-port";
 import { toRepositoryId } from "@/workspace/repository";
 
@@ -113,7 +113,7 @@ const reach = async (
    * The provider comes back off the connection rather than out of the path — a
    * host serves one provider, so this is a lookup rather than a choice.
    */
-  const connection = await getConnectionByHost(host);
+  const connection = await findConnectionByHost(host);
   if (!connection) return undefined;
 
   const port = createGitProviderPort(connection);
@@ -270,7 +270,7 @@ interface HostViewProps {
 }
 
 async function HostView({ host, store }: HostViewProps) {
-  const connection = await getConnectionByHost(host);
+  const connection = await findConnectionByHost(host);
   if (!connection) notFound();
 
   const gitProviderName = GIT_PROVIDER_NAME[connection.gitProvider];
