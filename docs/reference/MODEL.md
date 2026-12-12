@@ -767,9 +767,9 @@ where every real request succeeded. Deleting a node repoints no workload, so thi
 ordinary use rather than by malformed input. `docs/evidence/scope-simulation-audit.md` P1.
 
 The **breaking point** (`traffic-sweep.ts`) is the first rung of `[1, 1.5, 2, 3, 4, 6, 8, 12,
-16]` at which a node's status is not `idle` or `healthy`, ties broken by utilisation. Under the
-current model a `queueing` at ρ = 0.7 is about one percent of inflation and this reports it as
-"gives way". The **critical path** follows `setsCallerWait.p99` from each workload source.
+16]` at which a node's status is not `idle` or `healthy`, ties broken by utilisation. `queueing`
+fires only when the thread pool is full (§1.5), so each status that it names is a limit. The
+**critical path** follows `setsCallerWait.p99` from each workload source.
 
 ---
 
@@ -812,7 +812,6 @@ is stringified raw, so a segment's `label` or `color` is in the key and renaming
 | The congestion factor is a mean ratio applied to two quantiles                            |                      | `walk.ts`, this document (§2.3)                              | §9, `control-1500`, `control-2400`, `control-2700`, and the table of §2.3                                                                                                   |
 | Requests come from clients that do not wait for an answer                                 |                      | this document (§4)                                           | §9.6, `held-slots`, `held-slots-parallel`, `back-pressure`, `over-rate`, `stall`. The answered rate agrees within 1%. The error share agrees only past what the entry holds |
 | A node's own time does not grow with its count of calls                                   |                      | `docs/evidence/scope-alibaba-traces.md` §9, found 2026-12-08 | `testbeds/alibaba/own-time.py`. In 92% of 66 production endpoints, a second call adds own time: a median of 0.5 ms on 2 ms                                                  |
-| `queueing` at ρ ≥ 0.7 is a headroom label, not a modelled queue                           |                      | this document                                                | Nothing. It is a label                                                                                                                                                      |
 | A `parallelServers` of 50,000 (`compute.realtime`) costs a 50,000-step recursion per call |                      | this document — 105ms for twenty solves, against 1ms         | Nothing. It is a cost in time, and not an error                                                                                                                             |
 
 The last column gives what measures each limitation: rows of the error table in §9, another
