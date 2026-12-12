@@ -113,8 +113,8 @@ export function distributeNodes(
   const last = placed[placed.length - 1];
   if (!first || !last) return new Map();
 
-  const span = at(last) + extent - at(first);
-  const gap = (span - placed.length * extent) / (placed.length - 1);
+  const length = at(last) + extent - at(first);
+  const gap = (length - placed.length * extent) / (placed.length - 1);
 
   return new Map(
     placed.map((entry, index) => [

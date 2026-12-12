@@ -360,7 +360,7 @@ export function resolveEdgeAttachments(
 
     const box = centre ? getCardBounds(centre) : undefined;
     const isLeftOrRight = side === "left" || side === "right";
-    const span = box
+    const usableRange = box
       ? isLeftOrRight
         ? { min: box.minY + PORT_INSET, max: box.maxY - PORT_INSET }
         : { min: box.minX + PORT_INSET, max: box.maxX - PORT_INSET }
@@ -399,10 +399,14 @@ export function resolveEdgeAttachments(
       const end = design.routes?.[claim.edgeId]?.[claim.end];
       if (!end || end.side !== claim.side || end.slot === undefined) return undefined;
 
-      return getLatticeIndex(span, claim.side, end.slot);
+      return getLatticeIndex(usableRange, claim.side, end.slot);
     };
 
-    const offsets = buildAlignedOffsets(span, ordered.map(midpoint), ordered.map(getFixedPort));
+    const offsets = buildAlignedOffsets(
+      usableRange,
+      ordered.map(midpoint),
+      ordered.map(getFixedPort),
+    );
 
     ordered.forEach((entry, index) => {
       const at = lookup(entry.nodeId)?.position;

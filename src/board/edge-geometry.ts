@@ -128,16 +128,16 @@ export const buildPathBetween = (
  */
 export const buildBendCandidates = (from: number, to: number): number[] => {
   const middle = (from + to) / 2;
-  const span = Math.abs(to - from) || ORTHOGONAL_STUB * 4;
+  const length = Math.abs(to - from) || ORTHOGONAL_STUB * 4;
 
   return [
     middle,
     ...[0.15, 0.3, 0.42].flatMap((fraction) => [
-      middle + span * fraction,
-      middle - span * fraction,
+      middle + length * fraction,
+      middle - length * fraction,
     ]),
-    middle + span * 0.85,
-    middle - span * 0.85,
+    middle + length * 0.85,
+    middle - length * 0.85,
   ];
 };
 
