@@ -101,7 +101,9 @@ export function ScenarioPanel() {
   const met = readings.filter((reading) => reading.status === "pass").length;
   const gradable = readings.filter((reading) => reading.status !== "not-modelled").length;
   const isEveryObjectiveMet = met === gradable;
-  const hasCostObjective = scenario.objectives.some((slo) => slo.metric === "costUsdPerMonth");
+  const hasCostObjective = scenario.objectives.some(
+    (objective) => objective.metric === "costUsdPerMonth",
+  );
 
   return (
     <aside className="absolute top-3 left-3 z-10 max-w-72 overflow-hidden rounded-lg bg-card/80 ring-1 ring-foreground/10 backdrop-blur-sm">
@@ -189,7 +191,7 @@ export function ScenarioPanel() {
 
                 {readings.map((reading) => (
                   <ObjectiveRow
-                    key={`${reading.slo.metric}-${reading.slo.comparison}`}
+                    key={`${reading.objective.metric}-${reading.objective.comparison}`}
                     reading={reading}
                   />
                 ))}
@@ -307,8 +309,8 @@ function CostRateField({ usdPerCostUnit, onCostRateChange }: CostRateFieldProps)
 
 /** `value / target`, the card's own idiom, with the mark the Objectives panel earns. */
 function ObjectiveRow({ reading }: ObjectiveRowProps) {
-  const { slo } = reading;
-  const target = `${slo.comparison === "<=" ? "≤" : "≥"} ${formatSloValue(slo.metric, slo.threshold)}`;
+  const { objective } = reading;
+  const target = `${objective.comparison === "<=" ? "≤" : "≥"} ${formatSloValue(objective.metric, objective.threshold)}`;
   const passed = reading.status === "pass";
   const colour =
     reading.status === "not-modelled"
@@ -327,13 +329,13 @@ function ObjectiveRow({ reading }: ObjectiveRowProps) {
         </span>
       )}
 
-      <span className="text-foreground">{SLO_LABEL[slo.metric]}</span>
+      <span className="text-foreground">{SLO_LABEL[objective.metric]}</span>
       <span className="text-muted-foreground">{target}</span>
 
       <span className={cn("ml-auto font-mono", colour)}>
         {reading.status === "not-modelled"
           ? "not modelled"
-          : formatSloValue(slo.metric, reading.value)}
+          : formatSloValue(objective.metric, reading.value)}
       </span>
     </div>
   );

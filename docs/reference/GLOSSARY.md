@@ -1094,6 +1094,7 @@ The column "Step" has the meaning that it has in the Registry section.
 | `submittedAt`, `ordinal`                                                       | `submittedAtMs`, `submissionNumber`                                                                         | 4    |
 | "met" and "gradable", the counts of a submission verdict                       | `metCount`, `gradableCount`                                                                                 | 4    |
 | "actual", the value of an objective reading                                    | `value`                                                                                                     | 4    |
+| `slo` and `slos`, in the grade of an objective                                 | `objective` and `objectives`                                                                                | 4    |
 | `toVerdict`                                                                    | `buildVerdict`                                                                                              | 4    |
 | "attempts", a list of submissions                                              | `submissions`                                                                                               | 4    |
 | "quest log", in prose                                                          | "Objectives panel"                                                                                          | 4    |

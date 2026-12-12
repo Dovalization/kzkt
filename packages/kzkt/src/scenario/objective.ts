@@ -15,8 +15,8 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * caller has not asked the one question (`usdPerCostUnit`) that would answer it.
  */
 export type ObjectiveReading =
-  | { slo: Objective; status: "pass" | "fail"; value: number }
-  | { slo: Objective; status: "not-modelled" };
+  | { objective: Objective; status: "pass" | "fail"; value: number }
+  | { objective: Objective; status: "not-modelled" };
 
 /**
  * The solver reports `errorRate` and `availability` as fractions of one and an
@@ -31,11 +31,11 @@ export type ObjectiveReading =
  * `not-modelled` without needing to know why.
  */
 const getMetricValue = (
-  slo: Objective,
+  objective: Objective,
   system: SolveResult["system"],
   usdPerCostUnit: number | undefined,
 ): number | undefined => {
-  switch (slo.metric) {
+  switch (objective.metric) {
     case "latencyP95Ms":
       return system.p95;
     case "latencyP99Ms":
@@ -50,22 +50,24 @@ const getMetricValue = (
 };
 
 export const gradeObjective = (
-  slo: Objective,
+  objective: Objective,
   system: SolveResult["system"],
   usdPerCostUnit?: number,
 ): ObjectiveReading => {
-  const value = getMetricValue(slo, system, usdPerCostUnit);
-  if (value === undefined) return { slo, status: "not-modelled" };
+  const value = getMetricValue(objective, system, usdPerCostUnit);
+  if (value === undefined) return { objective, status: "not-modelled" };
 
-  const holds = slo.comparison === "<=" ? value <= slo.threshold : value >= slo.threshold;
-  return { slo, status: holds ? "pass" : "fail", value };
+  const holds =
+    objective.comparison === "<=" ? value <= objective.threshold : value >= objective.threshold;
+  return { objective, status: holds ? "pass" : "fail", value };
 };
 
 export const gradeObjectives = (
-  slos: readonly Objective[],
+  objectives: readonly Objective[],
   system: SolveResult["system"],
   usdPerCostUnit?: number,
-): ObjectiveReading[] => slos.map((slo) => gradeObjective(slo, system, usdPerCostUnit));
+): ObjectiveReading[] =>
+  objectives.map((objective) => gradeObjective(objective, system, usdPerCostUnit));
 
 /**
  * Whether this design does anything at all with the traffic it is given.
@@ -108,12 +110,12 @@ export const carriesItsTraffic = (design: Design, workload: WorkloadInput): bool
  * a solve, with no opinion about the design behind it.
  */
 export const gradeDesign = (
-  slos: readonly Objective[],
+  objectives: readonly Objective[],
   design: Design,
   workload: WorkloadInput,
   system: SolveResult["system"],
   usdPerCostUnit?: number,
 ): ObjectiveReading[] =>
   carriesItsTraffic(design, workload)
-    ? gradeObjectives(slos, system, usdPerCostUnit)
-    : slos.map((slo) => ({ slo, status: "not-modelled" as const }));
+    ? gradeObjectives(objectives, system, usdPerCostUnit)
+    : objectives.map((objective) => ({ objective, status: "not-modelled" as const }));

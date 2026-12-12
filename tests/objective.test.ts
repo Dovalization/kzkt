@@ -39,7 +39,7 @@ describe("grading one objective", () => {
         state,
       ),
     ).toEqual({
-      slo: expect.anything(),
+      objective: expect.anything(),
       status: "pass",
       value: 150,
     });
@@ -73,11 +73,15 @@ describe("grading one objective", () => {
       unit: "percent",
     });
 
-    expect(gradeObjective(budget, state)).toEqual({ slo: budget, status: "pass", value: 0.4 });
+    expect(gradeObjective(budget, state)).toEqual({
+      objective: budget,
+      status: "pass",
+      value: 0.4,
+    });
 
     // 2% against a 1% budget. Ungraded, `0.02 <= 1` would have passed.
     const failing = gradeObjective(budget, system({ errorRate: 0.02 }));
-    expect(failing).toEqual({ slo: budget, status: "fail", value: 2 });
+    expect(failing).toEqual({ objective: budget, status: "fail", value: 2 });
   });
 
   it("reads availability as percent too, and honours `>=`", () => {
@@ -90,7 +94,7 @@ describe("grading one objective", () => {
 
     expect(gradeObjective(target, system({ availability: 0.9995 })).status).toBe("pass");
     expect(gradeObjective(target, system({ availability: 0.996 }))).toEqual({
-      slo: target,
+      objective: target,
       status: "fail",
       value: 99.6,
     });
@@ -120,7 +124,7 @@ describe("grading one objective", () => {
     });
 
     expect(gradeObjective(budget, system({ costUnits: 42 }))).toEqual({
-      slo: budget,
+      objective: budget,
       status: "not-modelled",
     });
   });
@@ -150,15 +154,14 @@ describe("grading one objective", () => {
 
 describe("grading a scenario's whole list", () => {
   it("keeps the declared order, so a reading does not reshuffle between solves", () => {
-    const slos = [
+    const objectives = [
       Objective.parse({ metric: "latencyP99Ms", comparison: "<=", threshold: 200, unit: "ms" }),
       Objective.parse({ metric: "errorRate", comparison: "<=", threshold: 1, unit: "percent" }),
     ];
 
-    expect(gradeObjectives(slos, system()).map((reading) => reading.slo.metric)).toEqual([
-      "latencyP99Ms",
-      "errorRate",
-    ]);
+    expect(
+      gradeObjectives(objectives, system()).map((reading) => reading.objective.metric),
+    ).toEqual(["latencyP99Ms", "errorRate"]);
   });
 });
 
@@ -242,7 +245,7 @@ describe("a design that carries none of its traffic", () => {
     fanout: 1,
   };
 
-  const slos: Objective[] = [
+  const objectives: Objective[] = [
     { metric: "latencyP99Ms", comparison: "<=", threshold: 200, unit: "ms" },
     { metric: "errorRate", comparison: "<=", threshold: 1, unit: "percent" },
   ];
@@ -260,7 +263,7 @@ describe("a design that carries none of its traffic", () => {
   };
 
   it("grades as unmeasurable rather than perfect", () => {
-    const readings = gradeDesign(slos, design([client]), workload, perfect);
+    const readings = gradeDesign(objectives, design([client]), workload, perfect);
 
     expect(readings.map((reading) => reading.status)).toEqual(["not-modelled", "not-modelled"]);
     // The point of the change: `gradable` is what the panel counts, and it is
@@ -269,7 +272,7 @@ describe("a design that carries none of its traffic", () => {
   });
 
   it("grades normally the moment one path exists", () => {
-    const readings = gradeDesign(slos, design([client, server], [edge]), workload, perfect);
+    const readings = gradeDesign(objectives, design([client, server], [edge]), workload, perfect);
 
     expect(readings.map((reading) => reading.status)).toEqual(["pass", "pass"]);
   });
