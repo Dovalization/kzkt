@@ -12,6 +12,7 @@ import { Workspace } from "@/components/canvas/workspace";
 import { UnreadableFile } from "@/components/designs/unreadable-file";
 import { BoardSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
+import { writeConvertedFile } from "@/components/workspace/converted-file";
 import { writeRecentDesign } from "@/workspace/storage/recent";
 import { ensureOnBranch } from "@/workspace/storage/refs";
 import { readFile } from "@/workspace/storage/working-tree";
@@ -169,6 +170,8 @@ export function LocalDesign({
         setOpened({ kind: "unreadable", text, reason: parsed.reason });
         return;
       }
+      await writeConvertedFile({ workspaceId, repositoryId, designPath }, parsed);
+      if (!mounted.isCurrent) return;
       const scene: CanvasScene = {
         name: "design",
         design: {

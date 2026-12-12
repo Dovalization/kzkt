@@ -167,6 +167,46 @@ describe("an account's attempt from before ADR-047", () => {
   });
 });
 
+describe("an attempt of the old line", () => {
+  const OLD_TEXT = [
+    "schema: sdc/design@7",
+    "title: Old",
+    "nodes:",
+    "  api:",
+    "    component: compute.app_server",
+    "    replicas: 1",
+    "edges: {}",
+    "",
+  ].join("\n");
+
+  const readSharedText = async (scenarioId: string): Promise<string> => {
+    const { default: FS } = await import("@isomorphic-git/lightning-fs");
+    const fs = new FS("kzkt-shared-attempts").promises;
+    return String(await fs.readFile(`/${scenarioId}.design.yaml`, "utf8"));
+  };
+
+  it("converts on read, and the stored file is in the current format at once", async () => {
+    const scenarioId = freshScenario();
+    await writeSharedText(scenarioId, OLD_TEXT);
+
+    const attempt = await readSaved(scenarioId);
+
+    expect(attempt?.design.nodes.map((node) => node.componentId)).toEqual(["app-server"]);
+    expect(await readSharedText(scenarioId)).toMatch(/^schema: kzkt\/design@1\n/);
+  });
+
+  it("is not written when it is already in the current format", async () => {
+    const scenarioId = freshScenario();
+    const design = seed("Current");
+    const text = toDesignText(toDesignDocument(design));
+    await writeSharedText(scenarioId, text);
+
+    await readSaved(scenarioId);
+
+    expect(await readSharedText(scenarioId)).toBe(text);
+  });
+});
+
 describe("an attempt this build cannot read", () => {
   it("keeps the stored bytes and the reason, so the scenario can offer the file", async () => {
     const scenarioId = freshScenario();
