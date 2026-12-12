@@ -9,14 +9,19 @@ import type { Command } from "./history";
  * keeps the word "segment" until Phase 61 renames it.
  */
 
-type SegmentMap<Value> = { byRequestClass: Record<string, Value>; default?: Value | undefined };
+type RequestClassMap<Value> = {
+  byRequestClass: Record<string, Value>;
+  default?: Value | undefined;
+};
 
 /** A change to one `byRequestClass` field, for any value type. Undefined means no change. */
 type FieldChange = <Value>(
-  value: Value | SegmentMap<Value> | undefined,
-) => SegmentMap<Value> | undefined;
+  value: Value | RequestClassMap<Value> | undefined,
+) => RequestClassMap<Value> | undefined;
 
-const isSegmentMap = <Value>(value: Value | SegmentMap<Value>): value is SegmentMap<Value> =>
+const isRequestClassMap = <Value>(
+  value: Value | RequestClassMap<Value>,
+): value is RequestClassMap<Value> =>
   typeof value === "object" && value !== null && "byRequestClass" in value;
 
 /** Which classes a workload change adds and removes, and the class each added one copies. */
@@ -27,10 +32,10 @@ export interface RequestClassChange {
 }
 
 const withClassesChanged = <Value>(
-  value: Value | SegmentMap<Value> | undefined,
+  value: Value | RequestClassMap<Value> | undefined,
   change: RequestClassChange,
-): SegmentMap<Value> | undefined => {
-  if (value === undefined || !isSegmentMap(value)) return undefined;
+): RequestClassMap<Value> | undefined => {
+  if (value === undefined || !isRequestClassMap(value)) return undefined;
   const kept = Object.entries(value.byRequestClass).filter(
     ([key]) => !change.removed.includes(key),
   );

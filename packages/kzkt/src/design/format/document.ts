@@ -56,8 +56,8 @@ const DESIGN_SCHEMA_LINE = "kzkt/design@1";
 const NodeValue = NodeInstance.omit({ id: true });
 const EdgeValue = Edge.omit({ id: true });
 const GroupValue = Group.omit({ id: true });
-const SegmentValue = RequestClass.omit({ id: true });
-const ProfileSegmentValue = SegmentValue.partial();
+const RequestClassValue = RequestClass.omit({ id: true });
+const ProfileRequestClassValue = RequestClassValue.partial();
 
 /**
  * The workload, as a section rather than a file. No `schema` line of its own —
@@ -65,14 +65,14 @@ const ProfileSegmentValue = SegmentValue.partial();
  */
 const WorkloadSection = z.object({
   rps: NumericValue,
-  requestClasses: z.record(z.string(), SegmentValue),
+  requestClasses: z.record(z.string(), RequestClassValue),
   profiles: z
     .record(
       z.string(),
       z.object({
         label: z.string(),
         rps: NumericValue,
-        requestClasses: z.record(z.string(), ProfileSegmentValue).optional(),
+        requestClasses: z.record(z.string(), ProfileRequestClassValue).optional(),
       }),
     )
     .optional(),
@@ -133,13 +133,13 @@ export type DesignDocument = z.infer<typeof DesignDocument>;
 type NodeValue = z.infer<typeof NodeValue>;
 type EdgeValue = z.infer<typeof EdgeValue>;
 type GroupValue = z.infer<typeof GroupValue>;
-type SegmentValue = z.infer<typeof SegmentValue>;
-type ProfileSegmentValue = z.infer<typeof ProfileSegmentValue>;
+type RequestClassValue = z.infer<typeof RequestClassValue>;
+type ProfileRequestClassValue = z.infer<typeof ProfileRequestClassValue>;
 type Profile = NonNullable<WorkloadSection["profiles"]>[string];
 
 /** A value that is uniform across traffic segments, or stated per segment. */
-type PerSegment<T> = { byRequestClass: Record<string, T>; default?: T | undefined };
-type Segmented<T> = T | PerSegment<T>;
+type PerRequestClass<T> = { byRequestClass: Record<string, T>; default?: T | undefined };
+type UniformOrPerRequestClass<T> = T | PerRequestClass<T>;
 
 // ── Ordering ──
 
@@ -175,14 +175,14 @@ const buildElementList = <V, T>(
 
 // ── Values, each written in its declared order ──
 
-const isPerSegment = <T>(value: Segmented<T>): value is PerSegment<T> =>
+const isPerRequestClass = <T>(value: UniformOrPerRequestClass<T>): value is PerRequestClass<T> =>
   typeof value === "object" && value !== null && "byRequestClass" in value;
 
 const mapByRequestClass = <T>(
-  value: Segmented<T>,
+  value: UniformOrPerRequestClass<T>,
   inner: (each: T) => T = (each) => each,
-): Segmented<T> => {
-  if (!isPerSegment(value)) return inner(value);
+): UniformOrPerRequestClass<T> => {
+  if (!isPerRequestClass(value)) return inner(value);
 
   return {
     byRequestClass: buildSortedRecord(
@@ -341,7 +341,7 @@ const toRoundedRoute = (route: EdgeRoute): EdgeRoute => ({
       }),
 });
 
-const buildRequestClassValue = (segment: RequestClass): SegmentValue => ({
+const buildRequestClassValue = (segment: RequestClass): RequestClassValue => ({
   label: segment.label,
   entryNodeId: segment.entryNodeId,
   traffic: segment.traffic,
