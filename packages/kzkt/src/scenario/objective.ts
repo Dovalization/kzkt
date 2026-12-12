@@ -102,7 +102,7 @@ export const carriesItsTraffic = (design: Design, workload: WorkloadInput): bool
  * The reading every surface should show, design included.
  *
  * One function rather than a predicate each caller pairs with `gradeObjectives`,
- * because there are two of them — the live quest log and a submitted verdict —
+ * because there are two of them — the live Objectives panel and a submitted verdict —
  * and a caller that forgot the pairing would report a pass the other called
  * unmeasurable. `gradeObjectives` stays exported for what it is: the pure grading of
  * a solve, with no opinion about the design behind it.

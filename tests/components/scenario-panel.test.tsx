@@ -11,7 +11,7 @@ import { FIXTURE_SCENARIO } from "./scenario-fixture";
 import type { CanvasScene } from "@/app/scenes";
 
 /**
- * The quest log, which carries three decisions that had comments and no test.
+ * The Objectives panel, which carries three decisions that had comments and no test.
  *
  * Each is the kind a refactor silently reverses: a tick added beside a
  * requirement, a panel that stays readable to a screen reader while clipped to
@@ -25,7 +25,7 @@ const mount = (scene: CanvasScene = FIXTURE_SCENARIO) =>
     </CanvasProviders>,
   );
 
-describe("the quest log", () => {
+describe("the Objectives panel", () => {
   it("shows nothing at all outside a scenario", () => {
     const { container } = mount({
       name: "design",

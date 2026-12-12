@@ -60,7 +60,7 @@ afterEach(cleanup);
  * measure their anchor and ask about the colour scheme — and jsdom implements
  * neither. Without them a component that merely CONTAINS a popover throws at
  * render, so this is not about testing positioning; it is about being able to
- * mount the quest log at all.
+ * mount the Objectives panel at all.
  *
  * Deliberately inert rather than clever. Nothing here asserts on layout: jsdom
  * has no layout engine, every rect is zero, and a polyfill that pretended

@@ -66,7 +66,7 @@ const gradeAttempt = (
  * The verdict for the most recent attempt, or nothing if none has been made.
  *
  * `undefined` rather than an empty verdict, because "not submitted" and
- * "submitted and scored nothing" are different states and the quest log shows
+ * "submitted and scored nothing" are different states and the Objectives panel shows
  * different things for them.
  *
  * `usdPerCostUnit` grades BOTH attempts at today's rate, not whatever was set when

@@ -4,7 +4,7 @@ import type { Design } from "kzkt/design/design";
  * Whether this design's findings are withheld from every surface that shows them.
  *
  * The mechanic Phase 4.5 exists for, and it is a split rather than a blackout:
- * **SLOs say WHETHER you are failing, findings say WHY.** The quest log keeps
+ * **SLOs say WHETHER you are failing, findings say WHY.** The Objectives panel keeps
  * grading live, the node faces keep their utilisation and their status words,
  * and the header keeps the p99. You can see the store is at 320%; you are not
  * told that a rule calls it a hot partition. Finding that out is the exercise.

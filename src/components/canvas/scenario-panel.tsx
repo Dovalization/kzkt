@@ -305,7 +305,7 @@ function CostRateField({ usdPerCostUnit, onCostRateChange }: CostRateFieldProps)
   );
 }
 
-/** `actual / target`, the card's own idiom, with the mark a quest log earns. */
+/** `value / target`, the card's own idiom, with the mark the Objectives panel earns. */
 function ObjectiveRow({ reading }: ObjectiveRowProps) {
   const { slo } = reading;
   const target = `${slo.comparison === "<=" ? "≤" : "≥"} ${formatSloValue(slo.metric, slo.threshold)}`;
