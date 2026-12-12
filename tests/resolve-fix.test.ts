@@ -154,8 +154,8 @@ describe("resolveFix", () => {
     expect(findingsAt(rule, repaired)).toEqual([]);
   });
 
-  it("fanout.into-loaded-dependency: sets fanout to 1, the boundary past gt:1", () => {
-    const rule = ruleFor("fanout.into-loaded-dependency");
+  it("fan-out.into-loaded-dependency: sets fanout to 1, the boundary past gt:1", () => {
+    const rule = ruleFor("fan-out.into-loaded-dependency");
     const design: Design = {
       title: "Fan-out",
       nodes: [

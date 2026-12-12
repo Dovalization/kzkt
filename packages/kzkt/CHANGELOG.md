@@ -138,6 +138,8 @@ moves, and a design file does not change.
   shows the new id, and so does `kzkt explain`.
 - **The rule `sync.no-timeout-into-saturated` is now `sync.without-timeout-into-saturated`.** Every
   report shows the new id, and so does `kzkt explain`.
+- **The rule `fanout.into-loaded-dependency` is now `fan-out.into-loaded-dependency`.** Every
+  report shows the new id, and so does `kzkt explain`.
 - **Two rule titles changed.** `realtime.held-connection-sync` is "Held connection that the
   caller waits on", not "Held connection on the latency budget". `spof.single-instance-store` is
   "One replica holding state", not "One instance holding state". The titles reach

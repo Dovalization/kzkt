@@ -270,7 +270,7 @@ const R_PROBES: RuleProbe[] = [
     nearMissLabel: "an even key, 8 replicas",
   },
   {
-    ruleId: "fanout.into-loaded-dependency",
+    ruleId: "fan-out.into-loaded-dependency",
     fires: saturatingPair({ fanout: 3 }, 2500),
     nearMiss: saturatingPair({ fanout: 3 }, 500),
     nearMissLabel: "the same fan-out, at light load",

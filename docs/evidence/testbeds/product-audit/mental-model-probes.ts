@@ -871,7 +871,7 @@ const rows: [string, string][] = [
     "even key, 8 replicas",
   ),
   ruleProbe(
-    "fanout.into-loaded-dependency",
+    "fan-out.into-loaded-dependency",
     saturatingPair({ fanout: 3 }, 2500),
     saturatingPair({ fanout: 3 }, 500),
     "same fan-out, light load",

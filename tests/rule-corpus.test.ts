@@ -390,7 +390,7 @@ const CASES: RuleCase[] = [
     },
   },
   {
-    ruleId: "fanout.into-loaded-dependency",
+    ruleId: "fan-out.into-loaded-dependency",
     repair: "batch the calls away",
     trips: { design: chain(6, 1), trafficFactor: 8 },
     repaired: { design: chain(6, 1, { fanout: 1 }), trafficFactor: 8 },
@@ -1036,7 +1036,7 @@ describe("what the rules deliberately do not say", () => {
 
   it("fanout: nothing about fan-out into something with room", () => {
     expect(firedOn(chain(6, ROOMY_STORE.replicas, {}, ROOMY_STORE.params), 8)).not.toContain(
-      "fanout.into-loaded-dependency",
+      "fan-out.into-loaded-dependency",
     );
   });
 
