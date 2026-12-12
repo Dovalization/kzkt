@@ -21,7 +21,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * comparison is the entire reason attempts are kept.
  */
 
-export interface AttemptVerdict {
+export interface SubmissionVerdict {
   attempt: Submission;
   /** 1-based, and shown — "attempt 3" is what a user is counting. */
   ordinal: number;
@@ -32,9 +32,9 @@ export interface AttemptVerdict {
 }
 
 export interface Verdict {
-  latest: AttemptVerdict;
+  latest: SubmissionVerdict;
   /** Absent on a first submission, which is the only time there is nothing to compare. */
-  previous?: AttemptVerdict;
+  previous?: SubmissionVerdict;
 }
 
 const gradeAttempt = (
@@ -43,7 +43,7 @@ const gradeAttempt = (
   scenario: Scenario,
   components: ReadonlyMap<string, ComponentDefinition>,
   usdPerCostUnit: number | undefined,
-): AttemptVerdict => {
+): SubmissionVerdict => {
   const solution = solve(toSolveInput(attempt), { components });
   const readings = gradeDesign(
     scenario.objectives,

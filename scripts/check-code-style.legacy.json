@@ -26,7 +26,6 @@
       "slos": 2
     },
     "packages/kzkt/src/scenario/verdict.ts": {
-      "AttemptVerdict": 1,
       "ordinal": 2,
       "toVerdict": 1
     },
