@@ -246,8 +246,7 @@
       "trimEnd": 1
     },
     "src/render/graph-layer.ts": {
-      "appearance": 1,
-      "selection": 2
+      "appearance": 1
     },
     "src/workspace/commit-author.ts": {
       "toCommitAuthor": 1

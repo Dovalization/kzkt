@@ -186,7 +186,7 @@ export const renderNodes = (
   stages: Map<string, NodeStage>,
   projector: Projector,
   renderables: RenderableNode[],
-  selection: ReadonlySet<string>,
+  selectedNodeIds: ReadonlySet<string>,
   /** The node under the pointer, if any — brightens its ports. */
   hoveredNodeId: string | undefined,
   nodeFindings: ReadonlyMap<string, Finding>,
@@ -221,7 +221,7 @@ export const renderNodes = (
       container.setChildIndex(stage.container, index);
     }
 
-    const selected = selection.has(renderable.id);
+    const selected = selectedNodeIds.has(renderable.id);
 
     renderCard(stage.card, projector, renderable, {
       selected,
@@ -538,11 +538,11 @@ export const renderOverlay = (
   rect: ScreenRect | undefined,
   pending: PendingConnection | undefined,
   /** A multi-node selection's region, in WORLD space — it moves with the board. */
-  selection: WorldRect | null,
+  selectionBounds: WorldRect | null,
 ): void => {
   graphics.clear();
 
-  if (selection) renderSelectionBounds(graphics, projector, selection);
+  if (selectionBounds) renderSelectionBounds(graphics, projector, selectionBounds);
 
   if (rect) {
     graphics
