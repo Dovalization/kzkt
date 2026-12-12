@@ -59,7 +59,7 @@ import type { RepositoryActions } from "./repository-actions";
 import type { LocalRepositorySnapshot } from "./repository-snapshot";
 import type { RepositoryHome } from "@/app/scenes";
 import type { DesignStore } from "@/design/store";
-import type { RepositoryOrigin } from "@/workspace/repository";
+import type { Repository } from "@/workspace/repository";
 import type { NodeLabelLookup } from "kzkt/design/changeset";
 
 export type { LocalRepositorySnapshot } from "./repository-snapshot";
@@ -362,7 +362,7 @@ export const bindRepository = (
    * `git init` with no origin is a repository with zero destinations, and
    * `scratch` is exactly that.
    */
-  const origin = (): RepositoryOrigin | undefined =>
+  const origin = (): Repository | undefined =>
     remote === undefined
       ? undefined
       : { gitProvider: remote.gitProvider, host: remote.host, projectPath: remote.projectPath };
@@ -692,7 +692,7 @@ export const bindRepository = (
    * somebody opens the app to FIND the upgrade, so there was no earlier moment
    * at which they could have complied.
    */
-  const migrate = async (from: RepositoryOrigin) => {
+  const migrate = async (from: Repository) => {
     const isDirty = (await readChanges(workspaceId, repositoryId)).length > 0;
 
     await removeRepository(workspaceId, repositoryId);

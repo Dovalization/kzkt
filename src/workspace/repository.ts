@@ -1,10 +1,10 @@
 /**
  * A repository in the workspace, as a value.
  *
- * **`Local`, because `git-provider`'s `Repository` is a different model.**
- * git-provider's is a remote ADDRESS — `{ gitProvider, host, projectPath }`,
- * enough to ask a provider for something — and this is a repository that
- * exists, on a disk, with objects and refs. The context map, strategic-ddd.
+ * **`Local`, because `Repository` is a remote ADDRESS**, below and in
+ * `git-provider` — `{ gitProvider, host, projectPath }`, enough to ask a
+ * provider for something — and this is a repository that exists, on a disk,
+ * with objects and refs. The context map, strategic-ddd.
  *
  * Deliberately thin, because everything durable about a repository is IN the
  * repository. This holds only what git does not: a stable id to key the
@@ -44,14 +44,14 @@ export const toWorkspacePath = (id: RepositoryId, path: string): string =>
  * `gitProvider` is the part a URL cannot carry: `https://git.example.com/t/a.git`
  * could be either provider, and only the connection that opened it knows.
  */
-export interface RepositoryOrigin {
+export interface Repository {
   gitProvider: string;
   host: string;
   projectPath: string;
 }
 
 /** The address as git spells one, so `git remote -v` in a clone reads normally. */
-export const toRemoteUrl = (origin: RepositoryOrigin): string =>
+export const toRemoteUrl = (origin: Repository): string =>
   `https://${origin.host}/${origin.projectPath}.git`;
 
 /**
@@ -64,5 +64,5 @@ export const toRemoteUrl = (origin: RepositoryOrigin): string =>
  *
  * Stable across reloads, which is what makes a working copy findable again.
  */
-export const toRepositoryId = (origin: RepositoryOrigin): RepositoryId =>
+export const toRepositoryId = (origin: Repository): RepositoryId =>
   `${origin.gitProvider}-${origin.host}-${origin.projectPath}`.replace(/[^a-z0-9-]+/gi, "-");

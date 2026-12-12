@@ -17,7 +17,7 @@ import { readFile } from "@/workspace/storage/working-tree";
 import { ensureClone, pullBranch } from "@/workspace/storage/workspace";
 
 import type { CanvasScene } from "@/app/scenes";
-import type { RepositoryOrigin } from "@/workspace/repository";
+import type { Repository } from "@/workspace/repository";
 import type { ReactNode } from "react";
 
 /**
@@ -43,7 +43,7 @@ import type { ReactNode } from "react";
 interface RepositoryDesignProps {
   workspaceId: string;
   repositoryId: string;
-  origin: RepositoryOrigin;
+  origin: Repository;
   /** The design's path in the repository, with its extension. */
   designPath: string;
   /** What a design is called — its path without the extension. §3 */

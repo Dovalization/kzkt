@@ -538,7 +538,6 @@ The column "Step" has the meaning that it has in the Registry section.
 | `DraftMessage`                                                                     | `DraftCommitMessage`                                                                  | 4    |
 | the slug length `60`                                                               | `MAX_SLUG_LENGTH`                                                                     | 4    |
 | the file `storage/session.ts`                                                      | `storage/credential-exchange.ts`                                                      | 4    |
-| `RepositoryOrigin`, in the Workspace context                                       | `Repository`                                                                          | 4    |
 | `now`, for the current time                                                        | `nowMs`                                                                               | 4    |
 | `unpushed`                                                                         | `commitsAhead`                                                                        | 4    |
 | the name of a found design, and the design of a design address                     | `designName`                                                                          | 4    |
@@ -1208,7 +1207,8 @@ The column "Step" has the meaning that it has in the Registry section.
 | `rememberOpen`, `recallRecent`, `forgetRecent`                                                        | `writeRecentDesign`, `readRecentDesigns`, `removeRecentDesigns`                                               | 4    |
 | `rememberBranch`, `recallBranch`, `forgetBranch`                                                      | `writeRememberedBranch`, `readRememberedBranch`, `removeRememberedBranch`                                     | 4    |
 | `key()`, in `last-branch.ts` and in `recent.ts`                                                       | `toBranchStorageKey`, `toRecentStorageKey`                                                                    | 4    |
-| `Repository`, the workspace type                                                                      | `LocalRepository`. The Git provider row moves `RepositoryOrigin` to `Repository`                              | 4    |
+| `Repository`, the workspace type                                                                      | `LocalRepository`                                                                                             | 4    |
+| `RepositoryOrigin`                                                                                    | `Repository`                                                                                                  | 4    |
 | `Repository.remote`, a URL string beside `Repository.origin`                                          | nothing: `origin` is the one field, and "no remote" is one test                                               | 4    |
 | `recordOrigin`                                                                                        | `writeOrigin`                                                                                                 | 4    |
 | `repositoryRoot`, `pathIn`, `originUrl`, `repositoriesIn`                                             | `toRepositoryRoot`, `toWorkspacePath`, `toRemoteUrl`, `listRepositories`                                      | 4    |

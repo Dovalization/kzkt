@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { buildProposalUrl, canPropose, toProposal } from "@/git-provider/propose";
 
-import type { RepositoryOrigin } from "@/workspace/repository";
+import type { Repository } from "@/workspace/repository";
 
 /**
  * The compare URL, and when a card offers one.
@@ -13,7 +13,7 @@ import type { RepositoryOrigin } from "@/workspace/repository";
  * have to re-consent before anything worked. Phase 40 finding 3.
  */
 
-const github: RepositoryOrigin = {
+const github: Repository = {
   gitProvider: "github",
   host: "github.com",
   projectPath: "acme/designs",

@@ -14,8 +14,8 @@ import { listWorkingPaths, readFile } from "@/workspace/storage/working-tree";
 import { ensureClone, pullBranch } from "@/workspace/storage/workspace";
 
 import type { RepositoryScan } from "@/git-provider/design-scan";
-import type { Repository } from "@/git-provider/repository";
-import type { RepositoryOrigin } from "@/workspace/repository";
+import type { Repository as GitProviderRepository } from "@/git-provider/repository";
+import type { Repository } from "@/workspace/repository";
 import type { PullResult } from "@/workspace/storage/workspace";
 
 /**
@@ -42,10 +42,10 @@ import type { PullResult } from "@/workspace/storage/workspace";
 interface RepositoryDesignsProps {
   workspaceId: string;
   repositoryId: string;
-  origin: RepositoryOrigin;
+  origin: Repository;
   defaultBranch: string;
   /** For the links out, which are addresses rather than local ids. */
-  repository: Repository;
+  repository: GitProviderRepository;
 }
 
 type Listing =

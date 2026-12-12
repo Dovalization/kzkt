@@ -2,8 +2,8 @@ import { isDesignPath, toDesignName, toDesignPath } from "kzkt/design/format/dis
 
 import {
   type LocalRepository,
+  type Repository,
   type RepositoryId,
-  type RepositoryOrigin,
   toRepositoryRoot,
 } from "@/workspace/repository";
 import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
@@ -240,7 +240,7 @@ export interface OpenedWorkingCopy {
 export const ensureClone = async (
   workspaceId: string,
   id: RepositoryId,
-  origin: RepositoryOrigin,
+  origin: Repository,
   branch: string,
 ): Promise<OpenedWorkingCopy> => {
   if ((await readLog(workspaceId, id, 1)).length > 0) return { isCloned: false };
@@ -311,7 +311,7 @@ export interface Published {
 export const publishTo = async (
   workspaceId: string,
   id: RepositoryId,
-  origin: RepositoryOrigin,
+  origin: Repository,
   defaultBranch: string,
 ): Promise<Published> => {
   const branch = (await readCurrentBranch(workspaceId, id)) ?? defaultBranch;

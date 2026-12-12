@@ -1,6 +1,6 @@
 import { GitProvider } from "./identity";
 
-import type { RepositoryOrigin } from "@/workspace/repository";
+import type { Repository } from "@/workspace/repository";
 
 /**
  * Where to send somebody to propose the branch they are on.
@@ -75,7 +75,7 @@ export interface ProposedChange {
  */
 export const buildProposalUrl = (
   gitProvider: GitProvider,
-  origin: RepositoryOrigin,
+  origin: Repository,
   change: ProposedChange,
 ): string => {
   const baseBranch = encodeURIComponent(change.baseBranch);

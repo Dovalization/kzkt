@@ -1,8 +1,8 @@
 import "client-only";
 
 import {
+  type Repository,
   type RepositoryId,
-  type RepositoryOrigin,
   toRemoteUrl,
   toRepositoryRoot,
 } from "@/workspace/repository";
@@ -66,7 +66,7 @@ const loadWebHttp = async () => (await import("isomorphic-git/http/web")).defaul
 export const cloneRepository = async (
   workspaceId: string,
   id: RepositoryId,
-  origin: RepositoryOrigin,
+  origin: Repository,
   branch: string,
 ): Promise<void> => {
   const { clone } = await loadGit();
@@ -230,7 +230,7 @@ const GIT_PROVIDER_KEY = "kzkt.gitProvider";
 export const writeOrigin = async (
   workspaceId: string,
   id: RepositoryId,
-  origin: RepositoryOrigin,
+  origin: Repository,
 ): Promise<void> => {
   const { setConfig } = await import("isomorphic-git");
   const at = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
@@ -251,7 +251,7 @@ export const writeOrigin = async (
 export const readOrigin = async (
   workspaceId: string,
   id: RepositoryId,
-): Promise<RepositoryOrigin | undefined> => {
+): Promise<Repository | undefined> => {
   const { getConfig } = await import("isomorphic-git");
   const at = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
 

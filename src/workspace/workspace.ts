@@ -1,8 +1,4 @@
-import {
-  type LocalRepository,
-  type RepositoryId,
-  type RepositoryOrigin,
-} from "@/workspace/repository";
+import { type LocalRepository, type Repository, type RepositoryId } from "@/workspace/repository";
 
 /**
  * The set of repositories somebody is working across.
@@ -62,7 +58,7 @@ export interface WorkspaceRepository {
    * call site would need the provider guessed, and only the connection that
    * opened the repository ever knew it.
    */
-  origin?: RepositoryOrigin | undefined;
+  origin?: Repository | undefined;
   /** Design names — paths without the extension, which §3 makes the identity. */
   designs: string[];
   /** The branch HEAD is on, or `undefined` for a repository with no commits. */

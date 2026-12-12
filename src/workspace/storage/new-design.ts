@@ -6,7 +6,7 @@ import { toDesignText } from "kzkt/design/format/text";
 import { buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
-import { type RepositoryOrigin, toRepositoryId } from "@/workspace/repository";
+import { type Repository, toRepositoryId } from "@/workspace/repository";
 import { commit } from "@/workspace/storage/history";
 import { pushBranch } from "@/workspace/storage/remote";
 import { writeFile } from "@/workspace/storage/working-tree";
@@ -33,7 +33,7 @@ export const createDesignInRepository = async ({
   author,
 }: {
   workspaceId: string;
-  origin: RepositoryOrigin;
+  origin: Repository;
   branch: string;
   /** Where the new design's file goes. */
   designPath: string;
