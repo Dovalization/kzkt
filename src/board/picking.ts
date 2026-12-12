@@ -112,7 +112,7 @@ export interface BoardShowing {
    * that slides. Nothing is drawn for an unselected edge, so nothing is
    * hittable — the rule this whole type exists for.
    */
-  placingEdges?: ReadonlySet<string>;
+  edgeIdsWithHandles?: ReadonlySet<string>;
 }
 
 /**
@@ -163,7 +163,7 @@ export const buildBoardShowing = (
    */
   if (!showsFigures(tier))
     return {
-      placingEdges: selection.edges,
+      edgeIdsWithHandles: selection.edges,
       isHolding: selection.isHolding === true,
       ...(selection.offersPorts === undefined ? {} : { offersPorts: selection.offersPorts }),
       ...(selection.candidateNodeId === undefined
@@ -176,7 +176,7 @@ export const buildBoardShowing = (
   if (hoveredNodeId !== undefined) addressed.add(hoveredNodeId);
 
   return {
-    placingEdges: selection.edges,
+    edgeIdsWithHandles: selection.edges,
     badgeGroupCounts: new Map(
       Object.entries(nodeStates).map(([id, state]) => [
         id,
@@ -492,13 +492,13 @@ export function pickAt(
   const attachments = buildEdgeAttachments(design, components);
   const getEndpoint = buildEndpointLookup(design, components);
 
-  const grabbedEnd = findEdgeEndAt(world, showing.placingEdges, attachments, projector);
+  const grabbedEnd = findEdgeEndAt(world, showing.edgeIdsWithHandles, attachments, projector);
   if (grabbedEnd) return grabbedEnd;
 
   const grabbedSegmentHandle = findSegmentHandleAt(
     design,
     world,
-    showing.placingEdges,
+    showing.edgeIdsWithHandles,
     attachments,
     projector,
   );

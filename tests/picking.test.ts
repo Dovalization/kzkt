@@ -552,7 +552,7 @@ describe("picking up an edge's end", () => {
   const endPixel = (design: Design, projector: Projector, end: "from" | "to") =>
     projector.project(attachmentIn(design, "left-right")[end]);
 
-  const placing = { placingEdges: new Set(["left-right"]) };
+  const placing = { edgeIdsWithHandles: new Set(["left-right"]) };
 
   it("takes each end from its own drawn point, at every camera", () => {
     CAMERAS.forEach(({ name, camera }) => {
@@ -621,7 +621,7 @@ describe("picking up an edge's end", () => {
       "shape",
     );
 
-    expect(showing.placingEdges).toEqual(new Set(["left-right"]));
+    expect(showing.edgeIdsWithHandles).toEqual(new Set(["left-right"]));
     expect(showing.badgeGroupCounts).toBeUndefined();
   });
 });
@@ -879,7 +879,7 @@ describe("a dot reached from outside its card", () => {
     expect(
       pickAt(design, REGISTRY, projector, end, {
         ...atRest,
-        placingEdges: new Set(["middle-right"]),
+        edgeIdsWithHandles: new Set(["middle-right"]),
       }),
     ).toEqual({ kind: "edgeEnd", edgeId: "middle-right", end: "from" });
   });
@@ -980,7 +980,7 @@ describe("segment handles on a selected edge", () => {
 
     expect(
       pickAt(design, REGISTRY, projector, firstSegmentPixel(design), {
-        placingEdges: new Set(["left-right"]),
+        edgeIdsWithHandles: new Set(["left-right"]),
       }),
     ).toMatchObject({ kind: "edgeSegment", edgeId: "left-right" });
   });
@@ -990,7 +990,7 @@ describe("segment handles on a selected edge", () => {
 
     expect(
       pickAt(design, REGISTRY, projector, firstSegmentPixel(design), {
-        placingEdges: new Set(["somebody-else"]),
+        edgeIdsWithHandles: new Set(["somebody-else"]),
       }),
     ).not.toMatchObject({ kind: "edgeSegment" });
   });
@@ -1002,7 +1002,7 @@ describe("segment handles on a selected edge", () => {
 
     expect(
       pickAt(design, REGISTRY, projector, firstSegmentPixel(design), {
-        placingEdges: new Set(["somebody-else", "left-right"]),
+        edgeIdsWithHandles: new Set(["somebody-else", "left-right"]),
       }),
     ).toMatchObject({ kind: "edgeSegment", edgeId: "left-right" });
   });
@@ -1015,7 +1015,7 @@ describe("segment handles on a selected edge", () => {
 
     expect(
       pickAt(design, REGISTRY, projector, projector.project(attachment.to), {
-        placingEdges: new Set(["left-right"]),
+        edgeIdsWithHandles: new Set(["left-right"]),
       }),
     ).toMatchObject({ kind: "edgeEnd", edgeId: "left-right", end: "to" });
   });

@@ -316,8 +316,7 @@
       "groupSizes": 1,
       "isHolding": 2,
       "isHorizontal": 1,
-      "offersPorts": 2,
-      "placingEdges": 1
+      "offersPorts": 2
     },
     "src/board/store.ts": {
       "costRate": 1,

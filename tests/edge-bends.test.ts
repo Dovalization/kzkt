@@ -443,7 +443,7 @@ describe("the cursor a segment bar asks for", () => {
       isHorizontal: handle.isHorizontal,
       cursor: getBoardCursorName(
         pickAt(document, REGISTRY, projector, projector.project(handle.at), {
-          placingEdges: new Set(["api-db"]),
+          edgeIdsWithHandles: new Set(["api-db"]),
         }),
       ),
     };
