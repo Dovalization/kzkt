@@ -64,7 +64,10 @@ export function TrafficControl() {
   const { workload } = useSolveInput();
   const [isOpen, setIsOpen] = useState(false);
 
-  const entries = toRequestClassEntryRates(workload, trafficFactor);
+  // Reads, then writes: a design file keeps its classes in canonical order, not the scenario's.
+  const entries = [...toRequestClassEntryRates(workload, trafficFactor)].sort(
+    (left, right) => Number(left.kind === "write") - Number(right.kind === "write"),
+  );
   const simple = toSimpleWorkload(workload);
   const writePercent = simple ? Math.round(simple.writeShare * 100) : 0;
   const split = simple
