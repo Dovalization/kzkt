@@ -883,6 +883,12 @@ Use `parse` for trusted static/build-time data where failure should be loud.
 
 Parse failures that can reach a user, log, or API response need route-specific or action-specific context, not only raw Zod output.
 
+### Put A Rule The Shape Cannot Express On The Schema
+
+When a rule cannot be written as the shape of a type, write it as a check on the schema, not only in a test. Then a bad file fails when it loads, where its author sees the reason, and not only in CI.
+
+The pattern is the `superRefine` on `ComponentDefinition` in `packages/kzkt/src/registry/component.ts`: it refuses a param whose range leaves the domain that the solver accepts.
+
 ### Keep Schema Ownership Feature-Local
 
 Each context owns its types, and there is no barrel — `CLAUDE.md` names the
@@ -1137,6 +1143,12 @@ Put file/domain work in route-local helpers, or the owning context when reused.
 Local-only filesystem APIs must call a shared guard before any file access.
 
 Validate ids before using them in file paths. Allowlist characters; never trust path segments directly.
+
+### Answer 404 For What Is Not The Caller's
+
+A request for something the caller may not have answers 404, never 403. A 403 says that the thing exists, and that is already more than the caller may know.
+
+`src/app/api/workspace-key/route.ts` answers 404 with no session, and a design address that the caller's Git provider does not reach calls `notFound()` (`src/app/designs/[...address]/page.tsx`).
 
 ## Styling And Layout
 
