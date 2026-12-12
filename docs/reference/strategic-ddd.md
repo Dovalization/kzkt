@@ -137,8 +137,8 @@ functions over plain data. Resisting the urge to DDD everything is part of the d
 - **Conformist.** Render takes the view state as given and never pushes back. It holds no
   second opinion about ranking, never solves, never reads a store.
 - **Customer–supplier.** Scenario is the customer of Simulation: it pins the workload and
-  grades `SolveResult`; it never computes a number. `engine/slo.ts` became `scenario/slo.ts`
-  for exactly this reason.
+  grades `SolveResult`; it never computes a number. `engine/slo.ts` became `scenario/slo.ts`,
+  now `scenario/objective.ts`, for exactly this reason.
 - **Shared kernel.** `kzkt/primitives` — `Unit`, `NodeStatus`, `NumericValue` and `SchemaFileBase`.
 - **One word, two contexts: `Repository`.** Git provider's is a remote ADDRESS —
   `{ gitProvider, host, projectPath }`, enough to ask a provider for something. Workspace's

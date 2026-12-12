@@ -102,7 +102,7 @@ export function AttemptProvider({ children }: AttemptProviderProps) {
     /*
      * Kept for the visit and no longer.
      *
-     * An `Submission` holds a design, a workload and a registry version, which is
+     * A `Submission` holds a design, a workload and a registry version, which is
      * Design data — and invariant 12 leaves it nowhere durable to live. What is
      * lost is comparing against your own past attempts across visits; what is
      * kept is comparing within one, which is what `isRevealed` is already

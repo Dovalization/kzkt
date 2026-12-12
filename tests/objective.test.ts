@@ -29,7 +29,7 @@ const system = (overrides: Partial<SolveResult["system"]> = {}): SolveResult["sy
   ...overrides,
 });
 
-describe("grading one SLO", () => {
+describe("grading one objective", () => {
   it("compares a latency budget in milliseconds, both ways", () => {
     const state = system({ p99: 150, p95: 90 });
 
