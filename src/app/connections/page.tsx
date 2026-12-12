@@ -136,10 +136,10 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
 
       {gitProviders.length > 0 && (
         <form method="get" className="flex flex-col gap-2">
-          <h2 className="text-base">A server you host</h2>
+          <h2 className="text-base">A host you run</h2>
           <p className="text-sm leading-snug text-muted-foreground">
             GitHub Enterprise Server and self-managed GitLab are the ordinary case, not an edge.
-            Give the hostname — no scheme, no path.
+            Give the host — no scheme, no path.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <Input
@@ -147,7 +147,7 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
               name="host"
               required
               placeholder="git.acme.com"
-              aria-label="GitProvider hostname"
+              aria-label="Git provider host"
               className="w-56"
             />
             {/*

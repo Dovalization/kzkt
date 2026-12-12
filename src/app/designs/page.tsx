@@ -93,7 +93,7 @@ export default async function DesignsPage() {
       {isAddressed && <WorkspaceList store={store} />}
 
       {connections.length === 0 ? (
-        <PageSection title="Servers">
+        <PageSection title="Hosts">
           <p className="py-6 text-sm leading-relaxed text-muted-foreground">
             Nothing connected.{" "}
             <Link href={sceneHref.connections()} className="underline underline-offset-4">
