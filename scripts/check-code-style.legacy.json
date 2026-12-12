@@ -356,9 +356,6 @@
     "src/render/graph-layer.ts": {
       "appearance": 1
     },
-    "src/render/type-icons.ts": {
-      "radius": 1
-    },
     "src/workspace/local-repository-state.ts": {
       "droppedOnRebase": 1
     }

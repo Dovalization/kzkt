@@ -255,7 +255,7 @@ export interface IconPlacement {
   slot: string;
   icon: ResolvedIcon;
   centre: Point;
-  radius: number;
+  radiusPx: number;
 }
 
 /**
@@ -307,7 +307,7 @@ export const renderIcons = <TSubject extends { id: string }>(
   });
 
   [...wanted.entries()].forEach(([id, { subjectId, placement }]) => {
-    const { icon, centre, radius } = placement;
+    const { icon, centre, radiusPx } = placement;
     // Resolved before anything is built, so an icon with nowhere to go costs no
     // parsed SVG. It cannot happen — `renderNodes` runs first and stages every
     // renderable — which is exactly why it is cheap to honour.
@@ -340,7 +340,7 @@ export const renderIcons = <TSubject extends { id: string }>(
     }
 
     entry.graphics.position.set(centre.x, centre.y);
-    entry.graphics.scale.set(getIconScale(radius, icon));
+    entry.graphics.scale.set(getIconScale(radiusPx, icon));
   });
 };
 

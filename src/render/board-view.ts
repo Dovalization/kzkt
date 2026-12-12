@@ -501,7 +501,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
                 ? buildAwaitedIcon()
                 : buildAsyncIcon(),
           centre: projector.project(badge.anchor),
-          radius: Math.max(2.5, EDGE_BADGE_RADIUS * 0.6 * projector.getScaleAt(badge.anchor)),
+          radiusPx: Math.max(2.5, EDGE_BADGE_RADIUS * 0.6 * projector.getScaleAt(badge.anchor)),
         },
       ],
     );
@@ -544,7 +544,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
            * closer to 1.2r than 2r. Sizing against the dot rather than against
            * `DOT_RADIUS` is what keeps that from reading as a speck.
            */
-          radius: Math.max(
+          radiusPx: Math.max(
             1,
             DOT_RADIUS *
               DOT_HOVER_GROWTH *

@@ -62,7 +62,7 @@ export const renderCardIcons = (
             slot: "type",
             icon,
             centre: projector.project(getCrestCentre(renderable.position)),
-            radius: Math.max(
+            radiusPx: Math.max(
               4,
               CREST.radius * CREST.glyphRatio * projector.getScaleAt(renderable.position),
             ),
@@ -81,7 +81,7 @@ export const renderCardIcons = (
   renderIcons(getStage, pools.statusBadge, renderables, (renderable) => {
     if (!showsFigures(tier)) return [];
 
-    const radius = Math.max(
+    const radiusPx = Math.max(
       2.5,
       STATUS_BADGE_RADIUS * STATUS_BADGE_GLYPH_RATIO * projector.getScaleAt(renderable.position),
     );
@@ -103,7 +103,7 @@ export const renderCardIcons = (
             centre: projector.project(
               getStatusBadgeCentre(renderable.position, sizes, groupIndex, indexInGroup),
             ),
-            radius,
+            radiusPx,
           },
         ];
       }),
@@ -122,7 +122,7 @@ export const renderCardIcons = (
     if (!showsFigures(tier)) return [];
 
     const layout = buildCardBodyLayout(renderable.position);
-    const radius = Math.max(2.5, BODY_GLYPH_RADIUS * projector.getScaleAt(renderable.position));
+    const radiusPx = Math.max(2.5, BODY_GLYPH_RADIUS * projector.getScaleAt(renderable.position));
 
     return buildBodyRows(
       renderable.state,
@@ -135,7 +135,7 @@ export const renderCardIcons = (
       if (!slot || !icon) return [];
 
       return [
-        { slot: `row${index.toString()}`, icon, centre: projector.project(slot.glyph), radius },
+        { slot: `row${index.toString()}`, icon, centre: projector.project(slot.glyph), radiusPx },
       ];
     });
   });
