@@ -7,7 +7,7 @@ import { findCriticalPathEdgeIds } from "kzkt/simulation/critical-path";
 import { buildWorstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 import { toSourceNodeIds, toWriteRequestClassIds } from "kzkt/simulation/workload";
 
-import { fitCamera, zoomCamera } from "@/board/camera";
+import { fitCamera, moveFocusTo, zoomCamera } from "@/board/camera";
 import { findCrowdings } from "@/board/clearance";
 import { buildEdgeAttachments, buildEndpointLookup } from "@/board/edge-attachments";
 import { resolveEdgeAttachments } from "@/board/edge-attachments";
@@ -37,6 +37,7 @@ import { type BoardView, type BoardViewState } from "@/render/board-view-state";
 import { type PendingConnection } from "@/render/graph-layer";
 
 import { BoardContextMenu } from "./board-context-menu";
+import { useBottomPanel } from "./bottom-panel";
 import { ComponentPalette } from "./component-palette";
 import { recordInsertion } from "./component-preferences";
 import { useDesignStore } from "./design-provider";
@@ -409,21 +410,35 @@ const aimingState = (
  */
 const FIT_PADDING = 24;
 
-const fitToDesign = (camera: Camera, design: Design, host: HTMLElement): Camera | null => {
+const fitToDesign = (
+  camera: Camera,
+  design: Design,
+  host: HTMLElement,
+  panelHeight: number,
+): Camera | null => {
   if (design.nodes.length < 2) return null;
 
   const bounds = getDesignExtentBounds(design);
+  const visibleHeight = host.clientHeight - panelHeight;
   const width = host.clientWidth - FIT_PADDING * 2;
-  const height = host.clientHeight - FIT_PADDING * 2;
+  const height = visibleHeight - FIT_PADDING * 2;
   if (!bounds || width <= 0 || height <= 0) return null;
 
-  return fitCamera(camera, bounds, { width, height });
+  const fitted = fitCamera(camera, bounds, { width, height });
+  const screen = { width: host.clientWidth, height: host.clientHeight };
+  const visibleMiddle = { x: screen.width / 2, y: visibleHeight / 2 };
+
+  return moveFocusTo(fitted, screen, visibleMiddle);
 };
 
 export function Board() {
   const hostRef = useRef<HTMLDivElement>(null);
   const designStore = useDesignStore();
   const interaction = useInteractionStore();
+  const { panelHeight } = useBottomPanel();
+  const panelHeightRef = useRef(panelHeight);
+  // The camera the board last framed. While the store still holds it, nobody has moved the camera.
+  const framedCameraRef = useRef<Camera | null>(null);
   const solution = useSolution();
   const findings = useFindings();
 
@@ -638,9 +653,32 @@ export function Board() {
     const host = hostRef.current;
     if (!host) return;
 
-    const framed = fitToDesign(interaction.getState().camera, designStore.getState().design, host);
-    if (framed) interaction.getState().setCamera(framed);
+    const framed = fitToDesign(
+      interaction.getState().camera,
+      designStore.getState().design,
+      host,
+      panelHeightRef.current,
+    );
+    if (!framed) return;
+
+    framedCameraRef.current = framed;
+    interaction.getState().setCamera(framed);
   }, [framingRequest, interaction, designStore]);
+
+  useEffect(() => {
+    panelHeightRef.current = panelHeight;
+
+    const host = hostRef.current;
+    const { camera, setCamera } = interaction.getState();
+    const isStillFramed = host !== null && camera === framedCameraRef.current;
+    if (!isStillFramed) return;
+
+    const framed = fitToDesign(camera, designStore.getState().design, host, panelHeight);
+    if (!framed) return;
+
+    framedCameraRef.current = framed;
+    setCamera(framed);
+  }, [panelHeight, interaction, designStore]);
 
   const zoomRequest = useInteraction((state) => state.zoomRequest);
   useEffect(() => {
@@ -694,8 +732,11 @@ export function Board() {
       // as a broken board rather than as a camera. Refitting on every insertion
       // would be the opposite mistake, taking the camera away from someone who
       // put it where they wanted it, so this happens once, at open.
-      const framed = fitToDesign(camera, openingDesign, host);
-      if (framed) interaction.getState().setCamera(framed);
+      const framed = fitToDesign(camera, openingDesign, host, panelHeightRef.current);
+      if (framed) {
+        framedCameraRef.current = framed;
+        interaction.getState().setCamera(framed);
+      }
 
       const opening = framed ?? camera;
 

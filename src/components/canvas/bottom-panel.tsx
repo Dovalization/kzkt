@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { ChevronDown } from "lucide-react";
 
@@ -52,6 +52,9 @@ interface BottomPanelState {
   activeId: TabId;
   /** Pick a tab, opening the panel if it was collapsed. */
   select: (id: TabId) => void;
+  /** How much of the foot of the board the panel covers, in screen pixels. */
+  panelHeight: number;
+  setPanelHeight: (height: number) => void;
 }
 
 const BottomPanelContext = createContext<BottomPanelState | null>(null);
@@ -87,6 +90,7 @@ export function BottomPanelProvider({ children }: BottomPanelProviderProps) {
   // Remembered rather than local: collapsing this to see the board did not mean
   // "until I refresh". See `board-preferences.ts`.
   const isCollapsed = !useIsBottomPanelOpen();
+  const [panelHeight, setPanelHeight] = useState(0);
 
   const value = useMemo<BottomPanelState & { isCollapsed: boolean; toggleCollapsed: () => void }>(
     () => ({
@@ -101,8 +105,10 @@ export function BottomPanelProvider({ children }: BottomPanelProviderProps) {
       toggleCollapsed: () => {
         setBottomPanelOpen(isCollapsed);
       },
+      panelHeight,
+      setPanelHeight,
     }),
-    [activeId, isCollapsed],
+    [activeId, isCollapsed, panelHeight],
   );
 
   return <BottomPanelContext value={value}>{children}</BottomPanelContext>;
@@ -135,7 +141,22 @@ interface TabDefinition {
  */
 export function BottomPanel() {
   const findings = useFindings();
-  const { activeId, select, isCollapsed, toggleCollapsed } = usePanelShell();
+  const { activeId, select, isCollapsed, toggleCollapsed, setPanelHeight } = usePanelShell();
+  const panelRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+
+    const watchPanel = new ResizeObserver(() => {
+      setPanelHeight(panel.offsetHeight);
+    });
+    watchPanel.observe(panel);
+
+    return () => {
+      watchPanel.disconnect();
+    };
+  }, [setPanelHeight]);
   const repository = useRepositoryBinding();
 
   /*
@@ -187,6 +208,7 @@ export function BottomPanel() {
 
   return (
     <section
+      ref={panelRef}
       className="bottom-panel flex flex-col border-t border-border bg-card"
       aria-label="Issues and history"
     >

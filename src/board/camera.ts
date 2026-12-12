@@ -151,3 +151,11 @@ export function fitCamera(camera: Camera, bounds: WorldRect, screen: ScreenSize)
     zoom: clampZoom(Math.min(screen.width / width, screen.height / height) * FIT_SHARE),
   };
 }
+
+/** Move the camera so that the world point at the centre of the screen shows at `screenPoint`. */
+export function moveFocusTo(camera: Camera, screen: ScreenSize, screenPoint: Point): Camera {
+  const mirrored = { x: screen.width - screenPoint.x, y: screen.height - screenPoint.y };
+  const focus = buildProjector(camera, screen).unproject(mirrored);
+
+  return focus ? { ...camera, focusX: focus.x, focusY: focus.y } : camera;
+}

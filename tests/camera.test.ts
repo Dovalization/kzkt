@@ -4,6 +4,7 @@ import {
   clampZoom,
   fitCamera,
   getWheelZoomFactor,
+  moveFocusTo,
   panCamera,
   ZOOM_RANGE,
   zoomCamera,
@@ -179,5 +180,26 @@ describe("fitCamera", () => {
 
     expect(tiny.zoom).toBe(clampZoom(tiny.zoom));
     expect(huge.zoom).toBe(ZOOM_RANGE.min);
+  });
+});
+
+describe("moveFocusTo", () => {
+  const camera: Camera = { focusX: 120, focusY: -40, zoom: 0.8 };
+
+  it("shows the old focus at the screen point it was given", () => {
+    const target = { x: 600, y: 330 };
+    const moved = moveFocusTo(camera, SCREEN, target);
+    const shown = projectorFor(moved).project({ x: camera.focusX, y: camera.focusY });
+
+    expect(shown.x).toBeCloseTo(target.x, 9);
+    expect(shown.y).toBeCloseTo(target.y, 9);
+    expect(moved.zoom).toBe(camera.zoom);
+  });
+
+  it("leaves the camera where it was for the centre of the screen", () => {
+    const moved = moveFocusTo(camera, SCREEN, { x: SCREEN.width / 2, y: SCREEN.height / 2 });
+
+    expect(moved.focusX).toBeCloseTo(camera.focusX, 9);
+    expect(moved.focusY).toBeCloseTo(camera.focusY, 9);
   });
 });
