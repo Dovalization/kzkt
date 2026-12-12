@@ -9,7 +9,7 @@ import { notFound } from "next/navigation";
 import { toDesignPath } from "kzkt/design/format/discover";
 import { z } from "zod";
 
-import { requireAccountHome } from "@/app/designs/session-home";
+import { requireAccountStore } from "@/app/designs/session-store";
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { HostRepositories } from "@/components/git-provider/host-repositories";
@@ -151,7 +151,7 @@ export async function generateMetadata({ params }: DesignAddressPageProps): Prom
 }
 
 export default async function DesignAddressPage({ params }: DesignAddressPageProps) {
-  const { store, author } = await requireAccountHome();
+  const { store, author } = await requireAccountStore();
   const { workspaceId } = store;
 
   const parsed = Params.safeParse(await params);

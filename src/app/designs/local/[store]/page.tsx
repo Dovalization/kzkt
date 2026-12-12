@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 
 import { z } from "zod";
 
-import { requireStoreRoute } from "@/app/designs/session-home";
+import { requireStoreRoute } from "@/app/designs/session-store";
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";

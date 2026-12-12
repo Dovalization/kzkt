@@ -14,17 +14,17 @@ import type { CommitAuthor } from "@/workspace/storage/history";
  * Who reads a page that makes or lists designs, and where their new designs go: the shared store
  * for a visitor, and "My local designs" for an account. ADR-047
  */
-export interface SessionHome {
+export interface SessionStore {
   kind: "visitor" | "account";
   store: LocalStore;
   author: CommitAuthor;
 }
 
 /**
- * The home of the session that reads a page. A session from before ADR-047 has no login, so it has
+ * The store of the session that reads a page. A session from before ADR-047 has no login, so it has
  * no address for its store, and signs in again to get one.
  */
-export const requireSessionHome = async (): Promise<SessionHome> => {
+export const requireSessionStore = async (): Promise<SessionStore> => {
   const session = await auth();
   if (!session?.user?.id) {
     return { kind: "visitor", store: SHARED_STORE, author: toCommitAuthor({}) };
@@ -38,11 +38,11 @@ export const requireSessionHome = async (): Promise<SessionHome> => {
   };
 };
 
-/** The account's home, for a page that has nothing for a visitor. */
-export const requireAccountHome = async (): Promise<SessionHome> => {
-  const home = await requireSessionHome();
-  if (home.kind === "visitor") redirect("/sign-in");
-  return home;
+/** The account's store, for a page that has nothing for a visitor. */
+export const requireAccountStore = async (): Promise<SessionStore> => {
+  const sessionStore = await requireSessionStore();
+  if (sessionStore.kind === "visitor") redirect("/sign-in");
+  return sessionStore;
 };
 
 export interface StoreRoute {
@@ -64,11 +64,11 @@ export const requireStoreRoute = async (
   const address = parseStoreSegment(segment);
 
   if (address.kind === "shared") {
-    const home = await requireSessionHome();
-    return { store: SHARED_STORE, author: home.author };
+    const sessionStore = await requireSessionStore();
+    return { store: SHARED_STORE, author: sessionStore.author };
   }
 
-  const { store, author } = await requireAccountHome();
+  const { store, author } = await requireAccountStore();
 
   if (address.kind === "legacy") {
     redirect(

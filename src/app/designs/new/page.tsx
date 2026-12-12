@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { loadScenarioRegistry } from "kzkt/registry/loader";
 import { z } from "zod";
 
-import { requireSessionHome } from "@/app/designs/session-home";
+import { requireSessionStore } from "@/app/designs/session-store";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { NoAddressNotice } from "@/components/designs/no-address-notice";
 import { StartDesign } from "@/components/designs/start-design";
@@ -32,7 +32,7 @@ export default async function NewDesignPage({ searchParams }: NewDesignPageProps
   const { starter } = parsed.data;
   if (starter !== undefined && !loadScenarioRegistry().has(starter)) notFound();
 
-  const { store, author } = await requireSessionHome();
+  const { store, author } = await requireSessionStore();
 
   if (!hasOwnAddress(store)) {
     return (

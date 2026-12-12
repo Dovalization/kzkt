@@ -217,13 +217,6 @@
       "TrafficSegmentKind": 1,
       "withSegmentAdded": 1
     },
-    "src/app/designs/import/page.tsx": {
-      "sessionHome": 1
-    },
-    "src/app/designs/session-home.ts": {
-      "requireSessionHome": 1,
-      "SessionHome": 1
-    },
     "src/board/arrange.ts": {
       "isHorizontal": 1
     },

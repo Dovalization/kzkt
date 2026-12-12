@@ -1,4 +1,4 @@
-import { requireSessionHome } from "@/app/designs/session-home";
+import { requireSessionStore } from "@/app/designs/session-store";
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { ImportForm, type ImportHome } from "@/components/designs/import-form";
@@ -24,10 +24,10 @@ export const metadata: Metadata = {
  * or the shared store for a visitor (ADR-047).
  */
 export default async function ImportPage() {
-  const sessionHome = await requireSessionHome();
-  const home: ImportHome = { store: sessionHome.store, author: sessionHome.author };
+  const sessionStore = await requireSessionStore();
+  const home: ImportHome = { store: sessionStore.store, author: sessionStore.author };
   const back =
-    sessionHome.kind === "account"
+    sessionStore.kind === "account"
       ? { href: sceneHref.designs(), label: "All designs" }
       : { href: sceneHref.menu(), label: "Home" };
 

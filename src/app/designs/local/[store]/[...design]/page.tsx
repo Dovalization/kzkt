@@ -7,7 +7,7 @@ import { notFound } from "next/navigation";
 
 import { z } from "zod";
 
-import { requireSessionHome, requireStoreRoute } from "@/app/designs/session-home";
+import { requireSessionStore, requireStoreRoute } from "@/app/designs/session-store";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { LocalDesign } from "@/components/workspace/local-design";
 import { hasOwnAddress } from "@/workspace/local-store";
@@ -41,7 +41,7 @@ export default async function LocalDesignPage({ params }: LocalDesignPageProps) 
 
   const design = parsed.data.design.join("/");
   const { store, author } = await requireStoreRoute(parsed.data.store, design);
-  const session = await requireSessionHome();
+  const session = await requireSessionStore();
   const hasAccountStore = session.kind === "account" && hasOwnAddress(session.store);
   const accountStore = hasAccountStore ? session.store : undefined;
 

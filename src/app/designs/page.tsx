@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 
-import { requireAccountHome } from "@/app/designs/session-home";
+import { requireAccountStore } from "@/app/designs/session-store";
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { NoAddressNotice } from "@/components/designs/no-address-notice";
@@ -43,7 +43,7 @@ export const metadata: Metadata = {
  * IndexedDB, so the only thing the server contributes to it is who you are.
  */
 export default async function DesignsPage() {
-  const { store, author } = await requireAccountHome();
+  const { store, author } = await requireAccountStore();
 
   // The redacted summary would do here, but the full set is already what
   // `readCurrentConnections` returns and nothing below it leaves the server.
