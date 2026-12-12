@@ -251,12 +251,12 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
   ],
   queue: [
     UTILISATION,
-    { label: "backlog", read: (state) => formatIfAbove(state.queueDepth, 1, formatRps) },
+    { label: "backlog", read: (state) => formatIfAbove(state.backlog, 1, formatRps) },
     P99,
   ],
   stream: [
     UTILISATION,
-    { label: "backlog", read: (state) => formatIfAbove(state.queueDepth, 1, formatRps) },
+    { label: "backlog", read: (state) => formatIfAbove(state.backlog, 1, formatRps) },
     P99,
   ],
 };

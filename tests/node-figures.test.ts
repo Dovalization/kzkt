@@ -20,7 +20,7 @@ const state = (over: Partial<NodeState> = {}): NodeState => ({
   offeredRps: 2000,
   throughputRps: 2000,
   utilisation: 0.11,
-  queueDepth: 0,
+  backlog: 0,
   latencyP99Ms: 79.7,
   latencyP50Ms: 21.3,
   errorRate: 0,
@@ -51,7 +51,7 @@ describe("the figures a card shows", () => {
     // `queued 48` anyway — and the 48 was not a queue. `toQueueDepth` is
     // `inFlight − concurrencyLimit`, and a component declaring `baseline: {}` has no
     // concurrency to subtract, so the figure was its in-flight count wearing the word.
-    const rows = labelsOf(state({ queueDepth: 48, utilisation: 0 }), "client");
+    const rows = labelsOf(state({ backlog: 48, utilisation: 0 }), "client");
 
     expect(rows).not.toContain("utilisation");
     expect(rows).not.toContain("queued");
@@ -172,7 +172,7 @@ describe("what a card says when something is wrong", () => {
       status: "saturated",
       utilisation: 1.4,
       errorRate: 0.59,
-      queueDepth: 1000,
+      backlog: 1000,
     });
 
     expect(buildStatusBadges(state())).toHaveLength(0);
@@ -222,7 +222,7 @@ describe("what a card says when something is wrong", () => {
   });
 
   it("pairs a full pool with no row, because its figure is on the badge", () => {
-    const rows = buildBodyRows(state({ status: "queueing", queueDepth: 4200 }), "queue");
+    const rows = buildBodyRows(state({ status: "queueing", backlog: 4200 }), "queue");
 
     expect(rows.map((row) => row.status)).not.toContain("queueing");
     expect(rows.map((row) => row.label)).toContain("backlog");
@@ -288,7 +288,7 @@ describe("what a card says when something is wrong", () => {
     const full = state({
       status: "queueing",
       utilisation: 0.64,
-      queueDepth: 12,
+      backlog: 12,
       offeredRps: 2000,
       throughputRps: 1500,
     });
@@ -302,7 +302,7 @@ describe("what a card says when something is wrong", () => {
 
   it("leaves a full pool's badge bare when it refuses nothing", () => {
     const [badge] = buildStatusBadges(
-      state({ status: "queueing", utilisation: 0.75, queueDepth: 12 }),
+      state({ status: "queueing", utilisation: 0.75, backlog: 12 }),
     );
 
     expect(badge?.label).toBe("pool exhausted");
@@ -318,7 +318,7 @@ describe("what a card says when something is wrong", () => {
       utilisation: 3.2,
       errorRate: 0.59,
       throughputRps: 500,
-      queueDepth: 1000,
+      backlog: 1000,
       skewPenalty: 4,
     });
 
@@ -433,7 +433,7 @@ describe("badge groups", () => {
   });
 
   it("orders the runs worst first", () => {
-    const failing = state({ status: "saturated", errorRate: 0.4, queueDepth: 12 });
+    const failing = state({ status: "saturated", errorRate: 0.4, backlog: 12 });
     const levels = buildStatusBadgeGroups(failing, warnFinding).map((group) => group.level);
 
     // Whatever fired, `lost` cannot come after `call wait`.
@@ -449,7 +449,7 @@ describe("badge groups", () => {
   });
 
   it("keeps every mark — grouping reorders, it does not drop", () => {
-    const busy = state({ status: "saturated", errorRate: 0.4, queueDepth: 90 });
+    const busy = state({ status: "saturated", errorRate: 0.4, backlog: 90 });
     const flat = buildStatusBadges(busy, warnFinding);
     const grouped = buildStatusBadgeGroups(busy, warnFinding).flatMap((group) => group.badges);
 
@@ -487,7 +487,7 @@ describe("every row a card can draw", () => {
   const everything: NodeState = state({
     occupancy: { inFlight: 36_000, limit: 50_000 },
     hitRate: 0.85,
-    queueDepth: 2_400,
+    backlog: 2_400,
     evenlyDistributedUtilisation: 0.4,
     skewPenalty: 2,
     errorRate: 0.4,

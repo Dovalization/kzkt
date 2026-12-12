@@ -30,7 +30,7 @@ const NODE_FIGURES = [
   "offeredRps",
   "throughputRps",
   "utilisation",
-  "queueDepth",
+  "backlog",
   "latencyP99Ms",
   "errorRate",
 ] as const;

@@ -638,7 +638,7 @@ describe("backpressure", () => {
     expect(api.utilisation).toBeLessThan(REGISTRY.get("app-server")?.baseline?.shedAbove ?? 1);
     // And queueing anyway, because of what it is waiting for.
     expect(api.status).toBe("queueing");
-    expect(api.queueDepth).toBeGreaterThan(0);
+    expect(api.backlog).toBeGreaterThan(0);
   });
 
   it("leaves the same node healthy once the downstream service has room", () => {
@@ -692,7 +692,7 @@ describe("backpressure", () => {
     const few = solve(at(1, chain({ api: 1, db: 1 }, undefined, { concurrency: 4 })), components);
     const many = solve(at(1, chain({ api: 12, db: 1 }, undefined, { concurrency: 4 })), components);
 
-    expect(few.nodes.api?.queueDepth ?? 0).toBeGreaterThan(many.nodes.api?.queueDepth ?? 0);
+    expect(few.nodes.api?.backlog ?? 0).toBeGreaterThan(many.nodes.api?.backlog ?? 0);
   });
 
   it("charges a slow minority segment only the traffic it carries", () => {
@@ -2170,7 +2170,7 @@ describe("param overrides", () => {
     const constrained = solve({ ...at(1), design: withApiParams({ concurrency: 1 }) }, components);
 
     expect(constrained.nodes.api?.status).toBe("queueing");
-    expect(constrained.nodes.api?.queueDepth).toBeGreaterThan(0);
+    expect(constrained.nodes.api?.backlog).toBeGreaterThan(0);
   });
 
   it("changes the solve key when a node's params differ", () => {
@@ -2710,10 +2710,10 @@ describe("occupancy, where the ceiling is slots", () => {
    * with room has the first and none of the second, which is the whole reason
    * this is not the figure the card already had.
    */
-  it("is not queueDepth wearing another name", () => {
+  it("is not backlog wearing another name", () => {
     const comfortable = held(1, 40);
 
-    expect(comfortable?.queueDepth).toBe(0);
+    expect(comfortable?.backlog).toBe(0);
     expect(comfortable?.occupancy?.inFlight).toBeGreaterThan(0);
   });
 });

@@ -181,7 +181,7 @@ export interface NodeState {
    */
   bySegment?: Record<string, { offeredRps: number; throughputRps: number; errorRate: number }>;
   utilisation: number; // >1 means saturated
-  queueDepth: number;
+  backlog: number;
   /**
    * Slots filled against slots available, for a component whose ceiling is
    * stated in connections rather than in requests per second.

@@ -514,7 +514,7 @@ export const toNodeState = (
     throughputRps: settled.throughputRps,
     bySegment: buildRequestClassStates(settled, errorShareByRequestClass),
     utilisation: settled.utilisation,
-    queueDepth: toQueueDepth(inFlight, settled),
+    backlog: toQueueDepth(inFlight, settled),
     // On the resolved ceiling rather than on the archetype, unlike `hitRate`
     // below: `service` covers both an app server and a socket server, and only
     // one of them measures its capacity in slots.

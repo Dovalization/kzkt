@@ -62,7 +62,6 @@
       "growthPerRound": 1,
       "isSettled": 1,
       "outcome": 2,
-      "queueDepth": 1,
       "segmentId": 1
     },
     "packages/kzkt/src/simulation/rules/context.ts": {
@@ -392,8 +391,7 @@
       "limit": 1,
       "p50": 2,
       "p95": 1,
-      "p99": 2,
-      "queueDepth": 1
+      "p99": 2
     },
     "packages/kzkt/src/simulation/solver/ceiling-search.ts": {
       "at": 1,

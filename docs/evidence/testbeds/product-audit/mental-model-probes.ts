@@ -119,7 +119,7 @@ const nodeReading = (harness: Harness, nodeId: string, trafficFactor = 1): strin
   const state = solveAt(harness, trafficFactor).nodes[nodeId];
   if (!state) return `no node ${nodeId}`;
   const shed = state.offeredRps > 0 ? 1 - state.throughputRps / state.offeredRps : 0;
-  return `${nodeId}: offered ${state.offeredRps.toFixed(0)} rps, util ${percent(state.utilisation)}, ${state.status}, p99 ${milliseconds(state.latencyP99Ms)}, shed ${percent(shed)}, backlog ${state.queueDepth.toFixed(0)}, replicas ${state.replicas.toString()}`;
+  return `${nodeId}: offered ${state.offeredRps.toFixed(0)} rps, util ${percent(state.utilisation)}, ${state.status}, p99 ${milliseconds(state.latencyP99Ms)}, shed ${percent(shed)}, backlog ${state.backlog.toFixed(0)}, replicas ${state.replicas.toString()}`;
 };
 
 const headline = (harness: Harness, watchedNodeId: string): string => {

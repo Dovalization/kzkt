@@ -138,13 +138,13 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
               this — a node dropping 40% of its traffic said so on no surface. */}
             <Reading label={capitaliseLabel("shed")} value={formatErrorRate(shedFraction(state))} />
             {/* `backlog`, not `queued`, and the rename is what makes the row
-              above legible. `NodeState.queueDepth` is in-flight work past
+              above legible. `NodeState.backlog` is in-flight work past
               `concurrency` — the accept queue, which `Baseline` calls
               "bounded queue IN FRONT of the component". That is a different
               queue from the one a request waits in once admitted, and two
               adjacent rows both saying `queue` would have made the pair worse
               rather than better. */}
-            <Reading label={capitaliseLabel("backlog")} value={formatRps(state.queueDepth)} />
+            <Reading label={capitaliseLabel("backlog")} value={formatRps(state.backlog)} />
             {/* The fleet's weight, not one replica's — `toCapacity` has already
               multiplied by `replicas`, so this moves when a scaler grows the
               node. Last in the section because it is the one figure here that

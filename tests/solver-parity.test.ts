@@ -681,7 +681,7 @@ const assertNode = (actual: NodeState | undefined, expected: NodePin): void => {
   expect(actual.throughputRps).toBeCloseTo(expected.throughputRps, 6);
   expect(actual.utilisation).toBeCloseTo(expected.utilisation, 6);
   expect(actual.latencyP99Ms).toBeCloseTo(expected.latencyMs, 6);
-  expect(actual.queueDepth).toBeCloseTo(expected.queueDepth, 6);
+  expect(actual.backlog).toBeCloseTo(expected.queueDepth, 6);
   expect(actual.status).toBe(expected.status);
 };
 
