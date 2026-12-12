@@ -367,7 +367,7 @@ const CASES: RuleCase[] = [
     },
   },
   {
-    ruleId: "datastore.hot-partition",
+    ruleId: "datastore.hot-shard",
     /*
      * **Two to eight, and the jump is the lesson.** `nosql-store` declares
      * four partitions, so two machines and four machines both give the hot one
@@ -999,13 +999,13 @@ describe("what the rules deliberately do not say", () => {
     // The discriminator. Without it this is another way of saying "busy".
     const even = design([CLIENT, store(1, { keySkew: 0 })], [edge("client-db", "client", "db")]);
 
-    expect(firedOn(even, 4)).not.toContain("datastore.hot-partition");
+    expect(firedOn(even, 4)).not.toContain("datastore.hot-shard");
   });
 
   it("hot-partition: nothing about a skewed store nobody is using", () => {
     const idle = design([CLIENT, store(1, { keySkew: 0.6 })], [edge("client-db", "client", "db")]);
 
-    expect(firedOn(idle, 0)).not.toContain("datastore.hot-partition");
+    expect(firedOn(idle, 0)).not.toContain("datastore.hot-shard");
   });
 
   it("hot-partition: still fires when skew compounds a store that is overloaded anyway", () => {
@@ -1019,7 +1019,7 @@ describe("what the rules deliberately do not say", () => {
       [edge("client-db", "client", "db")],
     );
 
-    expect(firedOn(compounded, 16)).toContain("datastore.hot-partition");
+    expect(firedOn(compounded, 16)).toContain("datastore.hot-shard");
   });
 
   it("hot-partition: nothing about a store that is only leader-bound", () => {
@@ -1031,7 +1031,7 @@ describe("what the rules deliberately do not say", () => {
       [edge("client-db", "client", "db")],
     );
 
-    expect(firedOn(leaderBound, 16)).not.toContain("datastore.hot-partition");
+    expect(firedOn(leaderBound, 16)).not.toContain("datastore.hot-shard");
   });
 
   it("fanout: nothing about fan-out into something with room", () => {

@@ -101,7 +101,7 @@ describe("solving the feed scenario", () => {
     // What the scenario claims, as a curve rather than a sentence. The hot
     // shard is what fills: `posts` is the only node past capacity at 8x while
     // everything around it is under 60%, which is the whole of
-    // `datastore.hot-partition`'s argument.
+    // `datastore.hot-shard`'s argument.
     const at = (trafficFactor: number) =>
       statuses(
         gradeObjectives(

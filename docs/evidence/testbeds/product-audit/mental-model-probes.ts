@@ -865,7 +865,7 @@ const rows: [string, string][] = [
     "2 replicas",
   ),
   ruleProbe(
-    "datastore.hot-partition",
+    "datastore.hot-shard",
     nosql(reads(60_000), 4, { keySkew: 0.5 }),
     nosql(reads(60_000), 8, { keySkew: 0 }),
     "even key, 8 replicas",

@@ -150,7 +150,7 @@ workload:
 # fills, and reach 5.0% at 8x.
 #
 # What gives way is `posts`, alone, at 102% while everything around it is under
-# 60% — which is `datastore.hot-partition`'s whole claim: capacity is set by the
+# 60% — which is `datastore.hot-shard`'s whole claim: capacity is set by the
 # busiest shard, not by the total, so the aggregate never looks as bad as the
 # experience.
 objectives:

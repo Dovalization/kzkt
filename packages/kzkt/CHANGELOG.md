@@ -132,6 +132,8 @@ moves, and a design file does not change.
   of the solver, and this finding comes from a rule. A rule id can no longer start with `solve.`.
 - **A `kzkt.config.yaml` that ignores `solve.retry-storm` stops with an error.** Change the entry
   to `retry.storm`.
+- **The rule `datastore.hot-partition` is now `datastore.hot-shard`.** Every report shows the new
+  id, and so does `kzkt explain`.
 - **Two rule titles changed.** `realtime.held-connection-sync` is "Held connection that the
   caller waits on", not "Held connection on the latency budget". `spof.single-instance-store` is
   "One replica holding state", not "One instance holding state". The titles reach

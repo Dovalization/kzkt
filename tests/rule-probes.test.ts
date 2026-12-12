@@ -264,7 +264,7 @@ const R_PROBES: RuleProbe[] = [
     nearMissLabel: "2 replicas",
   },
   {
-    ruleId: "datastore.hot-partition",
+    ruleId: "datastore.hot-shard",
     fires: nosql(reads(60_000), 4, { keySkew: 0.5 }),
     nearMiss: nosql(reads(60_000), 8, { keySkew: 0 }),
     nearMissLabel: "an even key, 8 replicas",

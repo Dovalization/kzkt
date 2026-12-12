@@ -18,7 +18,7 @@ import type { Finding, SolveInput, SolveResult } from "kzkt/simulation/output";
  * Tier 1a, Phase 12 step 1 — `resolveFix` against the four rules whose
  * clearing value is computable from their own `match`, nothing authored.
  * Tier 1b, Phase 12 step 2 — the two rules that read a declared value
- * instead. Phase 13 steps 1–2 add `datastore.hot-partition` and
+ * instead. Phase 13 steps 1–2 add `datastore.hot-shard` and
  * `breaker.would-be-tripping` — both closed-form capacity, resolved by a
  * local search over a pure formula rather than solved by hand. Phase 13
  * step 3 adds `retry.storm` — the one rule whose fix genuinely calls
@@ -51,7 +51,7 @@ const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): E
 });
 
 /** Applies every `Command` `resolveFix` returned for one subject, in order —
- *  one today for every Tier 1a/1b rule, two for `datastore.hot-partition`
+ *  one today for every Tier 1a/1b rule, two for `datastore.hot-shard`
  *  once the leader bound forces `replicas` and `shards` to move
  *  together. */
 const applyFix = (design: Design, commands: readonly Command[]): Design =>
@@ -371,7 +371,7 @@ describe("resolveFix", () => {
     expect(findingsAt(rule, repaired, 8)).toEqual([]);
   });
 
-  it("datastore.hot-partition: replicas do nothing until they pass the shard count", () => {
+  it("datastore.hot-shard: replicas do nothing until they pass the shard count", () => {
     /*
      * The nuance the split made expressible, and it is the one worth fixing:
      * machines relieve a hot partition only once there are more of them than
@@ -391,7 +391,7 @@ describe("resolveFix", () => {
      * unqualified version, and neither of the two formulas before this one
      * could say it.
      */
-    const rule = ruleFor("datastore.hot-partition");
+    const rule = ruleFor("datastore.hot-shard");
     const withReplicas = (replicas: number): Design => ({
       title: "Hot key, more machines",
       nodes: [
@@ -405,7 +405,7 @@ describe("resolveFix", () => {
     // copy apiece and read the same.
     [2, 4].forEach((replicas) => {
       expect(findingsAt(rule, withReplicas(replicas), 8).map((each) => each.ruleId)).toEqual([
-        "datastore.hot-partition",
+        "datastore.hot-shard",
       ]);
     });
 
@@ -415,12 +415,12 @@ describe("resolveFix", () => {
     });
   });
 
-  it("datastore.hot-partition: raises shards too, past the leader bound", () => {
+  it("datastore.hot-shard: raises shards too, past the leader bound", () => {
     // The default shards (4) caps effectiveRps at ~25263rps no matter
     // how many replicas it has — trafficFactor 15 offers 30000, past that
     // ceiling, so replicas alone cannot clear it; shards has to rise
     // alongside it.
-    const rule = ruleFor("datastore.hot-partition");
+    const rule = ruleFor("datastore.hot-shard");
     const design: Design = {
       title: "Hot key, leader-bound",
       nodes: [
@@ -624,12 +624,12 @@ describe("resolveFix", () => {
     );
   });
 
-  it("datastore.hot-partition: throws rather than returning a fix that would not clear it", () => {
+  it("datastore.hot-shard: throws rather than returning a fix that would not clear it", () => {
     // keySkew 0.6 puts a hard ceiling on effectiveRps no finite shards
     // can cross (hottestShardShare approaches keySkew, never below it) —
     // trafficFactor 30 offers well past that ceiling, so no capacity fix
     // exists at all.
-    const rule = ruleFor("datastore.hot-partition");
+    const rule = ruleFor("datastore.hot-shard");
     const design: Design = {
       title: "Hot key, no fix reachable",
       nodes: [
@@ -902,11 +902,11 @@ describe("resolveFixForFinding", () => {
   });
 
   it("flattens a subject's own multi-command fix into the same list a batch would produce", () => {
-    // datastore.hot-partition's leader-bound case returns two Commands for
+    // datastore.hot-shard's leader-bound case returns two Commands for
     // its one subject — this proves resolveFixForFinding's flatMap absorbs
     // that into a real, applicable batch rather than nesting one Command
     // inside another.
-    const rule = ruleFor("datastore.hot-partition");
+    const rule = ruleFor("datastore.hot-shard");
     const design: Design = {
       title: "Hot key, leader-bound",
       nodes: [

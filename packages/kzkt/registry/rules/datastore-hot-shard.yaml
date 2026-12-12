@@ -1,5 +1,5 @@
 schema: kzkt/rule@1
-id: datastore.hot-partition
+id: datastore.hot-shard
 severity: warn
 title: Hot shard caps the store
 
