@@ -87,7 +87,7 @@ import type { ReactNode } from "react";
 const LABEL: Record<LocalRepositoryState, string> = {
   saved: "Pushed",
   uncommitted: "Uncommitted",
-  unpushed: "Only on this device",
+  unpushed: "Only in this browser",
   pushing: "Pushing…",
   behind: "Branch moved",
   conflicted: "Edits not reapplied",

@@ -352,7 +352,7 @@ export function ForgetRepository({ repository, onForget }: ForgetRepositoryProps
           <Trash2 aria-hidden />
         </Button>
       }
-      title="Remove this from your browser?"
+      title="Remove this from this browser?"
       subject={{
         icon: <HardDrive aria-hidden className="size-7" />,
         name,

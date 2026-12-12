@@ -175,7 +175,7 @@ test.describe("a page that leaves at once after a commit", () => {
       await page.getByRole("textbox", { name: "Commit message" }).fill("Two more Payments");
       await page.getByRole("button", { name: "Commit on main" }).click();
       await expect(
-        page.getByRole("button", { name: /^Only on this device — main$/ }),
+        page.getByRole("button", { name: /^Only in this browser — main$/ }),
       ).toBeVisible();
       await page.goto("about:blank");
       await page.goto(seeded.address);
@@ -184,7 +184,7 @@ test.describe("a page that leaves at once after a commit", () => {
       expect(new URL(page.url()).pathname).toBe(seeded.address);
       await expect(page.getByText("No branch main")).toHaveCount(0);
       await expect(
-        page.getByRole("button", { name: /^Only on this device — main$/ }),
+        page.getByRole("button", { name: /^Only in this browser — main$/ }),
       ).toBeVisible();
       expect(await paymentsReplicas(page)).toBe((before ?? 0) + 2);
     } finally {

@@ -226,7 +226,7 @@ describe("binding a design to its repository", () => {
     expect(seen.at(-1)?.changes).toEqual([]);
   });
 
-  it("says the work is only on this device when the push fails", async () => {
+  it("says the work is only in this browser when the push fails", async () => {
     pushBranch.mockImplementation(() => Promise.reject(new Error("network")));
 
     const { store, binding, seen, nodeId } = await bound();
