@@ -736,7 +736,7 @@ describe("the shipped corpus", () => {
     /*
      * The discriminator, and the reason the rule exists. An `async` edge the
      * caller awaits propagates the failure exactly as a `sync` one does —
-     * `waitEligibleEdges` includes it — so the loss is already in the caller's
+     * `awaitedEdges` includes it — so the loss is already in the caller's
      * error rate and already on the board. Invisibility is the finding, not the
      * loss, and this design has the same loss.
      */

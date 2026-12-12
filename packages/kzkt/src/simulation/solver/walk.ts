@@ -242,7 +242,7 @@ function walkDownstream(
   // attempts actually happen, and the residual, because it is what survives
   // them. Deriving it twice would let latency and failure disagree about how
   // often the same call failed.
-  const children = (designIndex.waitEligibleEdges.get(nodeId) ?? []).map((edge) => {
+  const children = (designIndex.awaitedEdges.get(nodeId) ?? []).map((edge) => {
     const result = withStepWait(
       walkNode(round, edge.to.nodeId, segmentId, seen),
       getStepWaitMs(round, edge),

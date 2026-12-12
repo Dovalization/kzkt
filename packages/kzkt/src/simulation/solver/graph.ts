@@ -64,7 +64,7 @@ export interface IterationResult {
  * publish is real load — sourced from `resolveIterationFacts`, which computes a
  * result for every node regardless of how (or whether) it's walk-reachable.
  * What keeps an UNAWAITED async edge out of the caller's latency and failure
- * rate is `DesignIndex.waitEligibleEdges` excluding it from the walk's own
+ * rate is `DesignIndex.awaitedEdges` excluding it from the walk's own
  * recursion, not a check here. `awaited: true` puts it back in that set —
  * see `Edge.awaited` — and this function needs no change to honour that,
  * because it was never looking at `mode` to begin with.

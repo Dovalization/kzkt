@@ -249,7 +249,7 @@ export function resolveIterationFactsAfterChange(
   designIndex.calleesFirst.forEach((nodeId) => {
     const isReached =
       changedNodeIds.has(nodeId) ||
-      (designIndex.waitEligibleEdges.get(nodeId) ?? []).some((edge) => reached.has(edge.to.nodeId));
+      (designIndex.awaitedEdges.get(nodeId) ?? []).some((edge) => reached.has(edge.to.nodeId));
     if (isReached) {
       reached.add(nodeId);
       return;

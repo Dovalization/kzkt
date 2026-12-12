@@ -178,9 +178,9 @@ export const EdgePredicate = z.object({
      * `sync`, or `async` that the caller declared it awaits.
      *
      * The consequence rather than the encoding, because that is what a rule is
-     * ever about — and because the two spellings are one fact. `isWaitEligible`
+     * ever about — and because the two spellings are one fact. `isAwaited`
      * in `solver/edge.ts` is the same predicate, and its docstring says why it
-     * is a single function: `DesignIndex.waitEligibleEdges`, `findCriticalEdgeIds`
+     * is a single function: `DesignIndex.awaitedEdges`, `findCriticalEdgeIds`
      * and `toEdgeState` all read it "so all three can never drift out of
      * agreement about which edges are on a caller's budget". A rule asking the
      * question separately would have been a fourth answer.

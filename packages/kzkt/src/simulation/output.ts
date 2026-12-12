@@ -428,7 +428,7 @@ export interface EdgeState {
    * path scaled down.
    *
    * ABSENT on an unawaited async edge, rather than zero. Fire-and-forget is
-   * outside the caller's budget entirely — `waitEligibleEdges` never offers it
+   * outside the caller's budget entirely — `awaitedEdges` never offers it
    * to the walk — and zero would read as "instant" for something that is not
    * being waited on at all. `Edge.awaited` is the escape hatch for
    * request/reply over a queue: set it, and this field is present exactly as

@@ -25,7 +25,7 @@ explain: >-
 
 # `onCallerBudget: false` is the whole rule, and it is the reason this is worth
 # saying at all. An `async` edge the caller declared it `awaits` propagates the
-# failure like a `sync` one — `waitEligibleEdges` includes it — so the loss is
+# failure like a `sync` one — `awaitedEdges` includes it — so the loss is
 # already in the caller's error rate and already on the board. Only the
 # unawaited case is invisible, which is what makes invisibility the finding
 # rather than the loss.

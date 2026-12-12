@@ -73,7 +73,7 @@ export interface DesignIndex {
    * local `waitOn` reads its children from exactly this set. Load never
    * reads it; `advanceIteration` walks `edges` directly.
    */
-  waitEligibleEdges: ReadonlyMap<string, readonly Edge[]>;
+  awaitedEdges: ReadonlyMap<string, readonly Edge[]>;
   /**
    * Every edge, grouped by the node it lands on, in declaration order — for the
    * readings that ask what fed a node. `findContributorsTo` filtered `design.edges`
@@ -109,7 +109,7 @@ export interface DesignIndex {
   subtreeOwnerNodeIds: ReadonlySet<string>;
 }
 
-type Graph = Pick<DesignIndex, "nodes" | "waitEligibleEdges" | "incomingEdges">;
+type Graph = Pick<DesignIndex, "nodes" | "awaitedEdges" | "incomingEdges">;
 
 const toCallersFirst = ({ nodes, incomingEdges }: Graph): string[] | undefined => {
   const order: string[] = [];
@@ -129,13 +129,13 @@ const toCallersFirst = ({ nodes, incomingEdges }: Graph): string[] | undefined =
   return [...nodes.keys()].every(visit) ? order : undefined;
 };
 
-const toCalleesFirst = ({ nodes, waitEligibleEdges }: Graph): string[] => {
+const toCalleesFirst = ({ nodes, awaitedEdges }: Graph): string[] => {
   const order: string[] = [];
   const visited = new Set<string>();
   const visit = (nodeId: string): void => {
     if (visited.has(nodeId)) return;
     visited.add(nodeId);
-    (waitEligibleEdges.get(nodeId) ?? []).forEach((edge) => visit(edge.to.nodeId));
+    (awaitedEdges.get(nodeId) ?? []).forEach((edge) => visit(edge.to.nodeId));
     order.push(nodeId);
   };
   nodes.forEach((_entry, nodeId) => visit(nodeId));
@@ -144,12 +144,12 @@ const toCalleesFirst = ({ nodes, waitEligibleEdges }: Graph): string[] => {
 };
 
 const toSubtreeOwnerNodeIds = (
-  { waitEligibleEdges, incomingEdges }: Graph,
+  { awaitedEdges, incomingEdges }: Graph,
   calleesFirst: readonly string[],
 ): Set<string> => {
   const owners = new Set<string>();
   calleesFirst.forEach((nodeId) => {
-    const isSubtreeOwner = (waitEligibleEdges.get(nodeId) ?? []).every(
+    const isSubtreeOwner = (awaitedEdges.get(nodeId) ?? []).every(
       (edge) => owners.has(edge.to.nodeId) && incomingEdges.get(edge.to.nodeId)?.length === 1,
     );
     if (isSubtreeOwner) owners.add(nodeId);
@@ -158,9 +158,9 @@ const toSubtreeOwnerNodeIds = (
   return owners;
 };
 
-const toWaitCycleNodeIds = ({ nodes, waitEligibleEdges }: Graph): Set<string> => {
+const toWaitCycleNodeIds = ({ nodes, awaitedEdges }: Graph): Set<string> => {
   const reaches = (fromId: string, targetId: string, visited: Set<string>): boolean =>
-    (waitEligibleEdges.get(fromId) ?? []).some((edge) => {
+    (awaitedEdges.get(fromId) ?? []).some((edge) => {
       if (edge.to.nodeId === targetId) return true;
       if (visited.has(edge.to.nodeId)) return false;
       visited.add(edge.to.nodeId);
@@ -194,7 +194,7 @@ export function buildDesignIndex(
     }),
   );
 
-  const waitEligibleEdges = design.edges
+  const awaitedEdges = design.edges
     .filter((edge) => edge.mode === "sync" || edge.awaited === true)
     .reduce((byNode, edge) => {
       byNode.set(edge.from.nodeId, [...(byNode.get(edge.from.nodeId) ?? []), edge]);
@@ -208,7 +208,7 @@ export function buildDesignIndex(
     return byTarget;
   }, new Map<string, Edge[]>());
 
-  const graph = { nodes, waitEligibleEdges, incomingEdges };
+  const graph = { nodes, awaitedEdges, incomingEdges };
   const callersFirst = toCallersFirst(graph);
   const calleesFirst = toCalleesFirst(graph);
 

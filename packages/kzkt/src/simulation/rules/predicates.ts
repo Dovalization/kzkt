@@ -1,5 +1,5 @@
 import { getRequestClassValue } from "../solver/by-segment";
-import { isWaitEligible } from "../solver/edge";
+import { isAwaited } from "../solver/edge";
 
 import type { RuleContext } from "./context";
 import type { Edge, Group, NodeInstance } from "kzkt/design/design";
@@ -303,7 +303,7 @@ export const matchesEdge = (
         matchesType(edge, segmentId, where, context.segmentKinds),
       )) &&
     // The solver's own predicate, not a second reading of the same two fields.
-    isClauseMet(where.onCallerBudget, (want) => isWaitEligible(edge) === want) &&
+    isClauseMet(where.onCallerBudget, (want) => isAwaited(edge) === want) &&
     isClauseMet(where.hasCircuitBreaker, (want) => (edge.circuitBreaker !== undefined) === want) &&
     isClauseMet(where.hasNetworkTime, (want) => (edge.networkMs !== undefined) === want) &&
     isClauseMet(where.amplification, (want) => matchesPredicate(state?.amplification, want)) &&

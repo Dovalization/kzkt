@@ -1,7 +1,7 @@
 import { findParamKeyFor } from "kzkt/registry/component";
 import { solve } from "kzkt/simulation/solver";
 import { getPoolWaitMeanMs } from "kzkt/simulation/solver/closed-network";
-import { isWaitEligible } from "kzkt/simulation/solver/edge";
+import { isAwaited } from "kzkt/simulation/solver/edge";
 import { exceedance, toMean } from "kzkt/simulation/solver/lognormal";
 import {
   getChargedRps,
@@ -454,7 +454,7 @@ const getReplicasForTimeoutRate = (context: FixContext): CapacityFix => {
   const timeoutMs = edge.timeoutMs;
 
   const hasCallWait = design.edges.some(
-    (candidate) => candidate.from.nodeId === toNode.id && isWaitEligible(candidate),
+    (candidate) => candidate.from.nodeId === toNode.id && isAwaited(candidate),
   );
   if (hasCallWait) {
     throw new Error(

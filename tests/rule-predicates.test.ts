@@ -922,8 +922,8 @@ describe("onCallerBudget", () => {
    * caught one of them — which is how a held connection reached the headline at
    * 909 seconds with nothing firing.
    *
-   * The solver's `isWaitEligible` is the same predicate, and its docstring
-   * argues for being a single function so `waitEligibleEdges`, `criticalEdges`
+   * The solver's `isAwaited` is the same predicate, and its docstring
+   * argues for being a single function so `awaitedEdges`, `criticalEdges`
    * and `toEdgeState` "can never drift out of agreement about which edges are
    * on a caller's budget". This is a fourth reader of it, not a fourth answer.
    */

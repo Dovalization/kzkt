@@ -105,13 +105,11 @@
     "packages/kzkt/src/simulation/solver/design-index.ts": {
       "segment": 2,
       "toSegmentIds": 1,
-      "waitEligibleEdges": 2,
       "writeSegmentIds": 5
     },
     "packages/kzkt/src/simulation/solver/edge.ts": {
       "attemptBudget": 2,
       "EdgeSegmentLoad": 1,
-      "isWaitEligible": 1,
       "isWriteSegment": 3,
       "segmentId": 12,
       "segmentIds": 1

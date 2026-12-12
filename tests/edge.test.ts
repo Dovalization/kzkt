@@ -7,7 +7,7 @@ import {
   getEdgeWaitMs,
   getFanoutErrorRate,
   getResidualErrorRate,
-  isWaitEligible,
+  isAwaited,
 } from "kzkt/simulation/solver/edge";
 import {
   exceedance,
@@ -374,19 +374,19 @@ describe("edgeContribution with a declared breaker", () => {
   });
 });
 
-describe("isWaitEligible", () => {
+describe("isAwaited", () => {
   it("is true for every sync edge, awaited or not", () => {
-    expect(isWaitEligible(edge({ mode: "sync" }))).toBe(true);
-    expect(isWaitEligible(edge({ mode: "sync", awaited: true }))).toBe(true);
+    expect(isAwaited(edge({ mode: "sync" }))).toBe(true);
+    expect(isAwaited(edge({ mode: "sync", awaited: true }))).toBe(true);
   });
 
   it("is false for a plain async edge", () => {
-    expect(isWaitEligible(edge({ mode: "async" }))).toBe(false);
+    expect(isAwaited(edge({ mode: "async" }))).toBe(false);
   });
 
   it("is true for an async edge only once awaited is explicitly set", () => {
-    expect(isWaitEligible(edge({ mode: "async", awaited: true }))).toBe(true);
-    expect(isWaitEligible(edge({ mode: "async", awaited: false }))).toBe(false);
+    expect(isAwaited(edge({ mode: "async", awaited: true }))).toBe(true);
+    expect(isAwaited(edge({ mode: "async", awaited: false }))).toBe(false);
   });
 });
 

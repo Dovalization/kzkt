@@ -179,7 +179,7 @@ export const buildEdgeBadgeKinds = (edge: Edge, hasFinding: boolean): EdgeBadgeK
  * `awaited` is its own mark because the async one was a LIE about it.
  *
  * An async edge the caller genuinely waits on — request/reply over a queue —
- * widens `DesignIndex.waitEligibleEdges` and is treated by the latency walk
+ * widens `DesignIndex.awaitedEdges` and is treated by the latency walk
  * exactly as if it were synchronous. It can sit on the critical path. The async
  * disc says "the caller hands this off and does not wait", which was the one
  * place the board and the solver actively contradicted each other rather than

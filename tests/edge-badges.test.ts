@@ -30,7 +30,7 @@ describe("buildEdgeBadgeKinds", () => {
 
   /*
    * The case the async mark used to LIE about. An awaited async edge widens
-   * `waitEligibleEdges` and is walked exactly as a synchronous call, so it can
+   * `awaitedEdges` and is walked exactly as a synchronous call, so it can
    * sit on the critical path — while a disc saying "the caller does not wait"
    * sat on it.
    */

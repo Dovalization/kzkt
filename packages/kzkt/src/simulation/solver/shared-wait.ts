@@ -162,7 +162,7 @@ export const findSharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
   const findCallerEdges = (nodeId: string): Edge[] =>
     (designIndex.incomingEdges.get(nodeId) ?? []).filter(
       (edge) =>
-        (designIndex.waitEligibleEdges.get(edge.from.nodeId) ?? []).includes(edge) &&
+        (designIndex.awaitedEdges.get(edge.from.nodeId) ?? []).includes(edge) &&
         pass.getDemandRpsAt(edge.from.nodeId) !== undefined,
     );
   const sharedNodeIds = [

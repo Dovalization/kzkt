@@ -295,7 +295,7 @@ const listWaitedOnNodeIds = (designIndex: DesignIndex, nodeId: string): string[]
   const postOrder: string[] = [];
   const visited = new Set([nodeId]);
   const visit = (callerId: string): void => {
-    (designIndex.waitEligibleEdges.get(callerId) ?? []).forEach((edge) => {
+    (designIndex.awaitedEdges.get(callerId) ?? []).forEach((edge) => {
       if (visited.has(edge.to.nodeId)) return;
       visited.add(edge.to.nodeId);
       visit(edge.to.nodeId);
