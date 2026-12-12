@@ -2,8 +2,10 @@
 
 import { CATEGORY_LABELS } from "kzkt/registry/component";
 
+import { InfoHint } from "@/components/ui/info-hint";
 import { Separator } from "@/components/ui/separator";
 import { capitaliseLabel, formatCostUnits, formatLatency, formatRps } from "@/shared/lib/format";
+import { splitFirstSentence } from "@/shared/lib/sentences";
 
 import { ConfidenceMark, toTermSoftTier } from "./confidence-mark";
 import { Reading } from "./reading";
@@ -52,7 +54,10 @@ export function ComponentPanel({ component }: ComponentPanelProps) {
   return (
     <div className="flex flex-col">
       <header className="flex flex-col gap-1 p-4">
-        <h2 className="text-base">{component.title}</h2>
+        <h2 className="flex items-center gap-1.5 text-base">
+          {component.title}
+          <InfoHint subject={component.title} text={component.summary} />
+        </h2>
         <p className="text-sm text-muted-foreground">{CATEGORY_LABELS[component.category]}</p>
         {productList !== undefined && (
           <p className="text-sm text-muted-foreground-subtle">Stands for {productList}</p>
@@ -61,7 +66,9 @@ export function ComponentPanel({ component }: ComponentPanelProps) {
 
       <Separator />
       <section className="p-4">
-        <p className="text-sm leading-relaxed text-muted-foreground">{component.summary}</p>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          {splitFirstSentence(component.summary).first}
+        </p>
       </section>
 
       {/* The "does NOT" list, which is the highest-value field per word in the

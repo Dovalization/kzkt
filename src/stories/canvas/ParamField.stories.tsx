@@ -260,3 +260,35 @@ export const SetByTheDesignSaysNothing: Story = {
     await expect(canvas.getAllByText("estimate")).toHaveLength(1);
   },
 };
+
+/**
+ * A help text of more than one sentence shows its first, under the field. The button beside the
+ * label opens the whole text.
+ */
+export const LongHelpShowsItsFirstSentence: Story = {
+  args: { spec: FRACTION, value: undefined, provenance: undefined },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expect(canvas.getByText("Fraction of reads served from cache.")).toBeVisible();
+    await expect(canvas.queryByText(/A cache does not help writes/)).toBeNull();
+
+    await userEvent.click(canvas.getByRole("button", { name: "More about Hit rate" }));
+
+    await expect(
+      await within(document.body).findByText(/A cache does not help writes/),
+    ).toBeVisible();
+  },
+};
+
+export const OneSentenceHelpHasNoButton: Story = {
+  args: { spec: NUMBER, value: undefined, provenance: undefined },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expect(
+      canvas.getByText("Own work only, excluding time spent waiting on its dependencies."),
+    ).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: /^More about/ })).toBeNull();
+  },
+};

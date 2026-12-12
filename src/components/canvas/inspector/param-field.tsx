@@ -3,8 +3,10 @@
 import { useId, useState } from "react";
 
 import { Checkbox } from "@/components/ui/checkbox";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { splitFirstSentence } from "@/shared/lib/sentences";
 
 import { useTextBuffer } from "../use-text-buffer";
 import { ConfidenceMark } from "./confidence-mark";
@@ -75,6 +77,7 @@ export function ParamField({
       <div className="flex items-baseline justify-between gap-2 text-sm text-muted-foreground">
         <span className="flex items-baseline gap-2">
           <label htmlFor={fieldId}>{spec.label}</label>
+          {spec.help && <InfoHint subject={spec.label} text={spec.help} />}
           {/* Free text never reaches the solver, so it is not a figure. */}
           {spec.kind !== "text" && (
             <FigureSourceMenu
@@ -93,7 +96,11 @@ export function ParamField({
         {unit && <span className="font-mono text-muted-foreground-subtle">{unit}</span>}
       </div>
       <Field spec={spec} value={value} id={fieldId} onChange={onChange} onClear={onClear} />
-      {spec.help && <span className="text-sm text-muted-foreground-subtle">{spec.help}</span>}
+      {spec.help && (
+        <span className="text-sm text-muted-foreground-subtle">
+          {splitFirstSentence(spec.help).first}
+        </span>
+      )}
     </div>
   );
 }
