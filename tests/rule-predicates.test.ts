@@ -395,10 +395,10 @@ describe("matchesEdge", () => {
     expect(match("api-db", { edge: { mode: "async" } })).toBe(false);
   });
 
-  it("reads fan-out through the bySegment wrapper", () => {
+  it("reads fan-out through the byRequestClass wrapper", () => {
     const bySegmentDesign = design(CHAIN.nodes, [
       edge("client-api", "client", "api"),
-      edge("api-db", "api", "db", { fanout: { bySegment: { default: 3 } } }),
+      edge("api-db", "api", "db", { fanout: { byRequestClass: { default: 3 } } }),
     ]);
 
     expect(
@@ -451,7 +451,7 @@ describe("matchesEdge", () => {
     };
 
     it("sees a retry declared for one type among several", () => {
-      const retriedReads = { retry: { bySegment: { reads: { attempts: 3 } } } };
+      const retriedReads = { retry: { byRequestClass: { reads: { attempts: 3 } } } };
 
       expect(matchesOnApiDb(retriedReads, { edge: { hasRetry: true } })).toBe(true);
     });
@@ -459,7 +459,7 @@ describe("matchesEdge", () => {
     it("does not see a retry declared only for a type that never arrives", () => {
       // A42's shape at the leaf: the writes stop at the client, so the retry
       // declared for them is on a call that no write makes.
-      const retriedWrites = { retry: { bySegment: { writes: { attempts: 3 } } } };
+      const retriedWrites = { retry: { byRequestClass: { writes: { attempts: 3 } } } };
 
       expect(
         matchesOnApiDb(retriedWrites, { edge: { hasRetry: true } }, { carries: ["reads"] }),
@@ -472,8 +472,8 @@ describe("matchesEdge", () => {
       // over the whole edge, there is a retry and a missing timeout, and a rule
       // about retries with no timeout would fire on a type that does not retry.
       const mixed = {
-        retry: { bySegment: { reads: { attempts: 3 } } },
-        timeoutMs: { bySegment: { reads: 100 } },
+        retry: { byRequestClass: { reads: { attempts: 3 } } },
+        timeoutMs: { byRequestClass: { reads: 100 } },
       };
 
       expect(matchesOnApiDb(mixed, { edge: { hasRetry: true, hasTimeout: false } })).toBe(false);
@@ -485,7 +485,7 @@ describe("matchesEdge", () => {
       // decides which types reach an edge.
       const subject = design(CHAIN.nodes, [
         edge("client-api", "client", "api"),
-        edge("api-db", "api", "db", { retry: { bySegment: { writes: { attempts: 3 } } } }),
+        edge("api-db", "api", "db", { retry: { byRequestClass: { writes: { attempts: 3 } } } }),
       ]);
       const where: EdgePredicate = { edge: { hasRetry: true } };
 
@@ -496,8 +496,8 @@ describe("matchesEdge", () => {
 
     it("reads a share of zero as a path that no request of that type takes", () => {
       const noWritesThisWay = {
-        trafficShare: { bySegment: { reads: 1, writes: 0 } },
-        retry: { bySegment: { writes: { attempts: 3 } } },
+        trafficShare: { byRequestClass: { reads: 1, writes: 0 } },
+        retry: { byRequestClass: { writes: { attempts: 3 } } },
       };
 
       expect(matchesOnApiDb(noWritesThisWay, { edge: { hasRetry: true } })).toBe(false);

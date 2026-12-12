@@ -315,6 +315,32 @@ describe("the traffic share of an edge", () => {
   });
 });
 
+describe("the per-class values of an edge", () => {
+  it("are keyed byRequestClass in the model and bySegment in the file, for each field that has them", () => {
+    const wrapper = { bySegment: { read: 1, write: 2 }, default: 1 };
+    const file = {
+      edges: {
+        e1: { fanout: wrapper, share: wrapper, timeoutMs: wrapper, retry: wrapper },
+      },
+    };
+    const model = readSdcNames(file);
+    const renamed = { byRequestClass: { read: 1, write: 2 }, default: 1 };
+
+    expect(model).toEqual({
+      edges: {
+        e1: { fanout: renamed, trafficShare: renamed, timeoutMs: renamed, retry: renamed },
+      },
+    });
+    expect(writeSdcNames(model)).toEqual(file);
+  });
+
+  it("leaves a plain number alone", () => {
+    const file = { edges: { e1: { fanout: 3, timeoutMs: 200 } } };
+
+    expect(readSdcNames(file)).toEqual(file);
+  });
+});
+
 describe("the ids of the components", () => {
   const idRow = SDC_RENAMES.find((row) => "key" in row && row.key === "componentId");
   const fileToModel = idRow !== undefined && "values" in idRow ? idRow.values : {};

@@ -6,7 +6,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * corpus does not.
  *
  * A round trip over three scenario starters proves very little about
- * `circuitBreaker`, `provenance` or a `bySegment` fanout — none of them appear
+ * `circuitBreaker`, `provenance` or a `byRequestClass` fanout — none of them appear
  * there.
  *
  * It is also a design that HOLDS TOGETHER, which it was not at first: the port
@@ -62,12 +62,14 @@ export const MAXIMAL: Design = {
       mode: "async",
       awaited: true,
       carries: ["write", "read"],
-      fanout: { bySegment: { write: 150, read: 1 }, default: 1 },
+      fanout: { byRequestClass: { write: 150, read: 1 }, default: 1 },
       trafficShare: 0.5,
       networkMs: 12,
-      timeoutMs: { bySegment: { read: 200 } },
+      timeoutMs: { byRequestClass: { read: 200 } },
       retry: {
-        bySegment: { write: { attempts: 2, backoff: "exponential", jitter: true, budget: 0.1 } },
+        byRequestClass: {
+          write: { attempts: 2, backoff: "exponential", jitter: true, budget: 0.1 },
+        },
         default: { attempts: 1 },
       },
       circuitBreaker: { errorThreshold: 0.5, openMs: 5000, halfOpenProbes: 3, openFraction: 0.2 },

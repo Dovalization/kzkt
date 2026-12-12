@@ -23,7 +23,7 @@ const systemWith = (bySegment: SolveResult["system"]["bySegment"]): SolveResult[
   p50: 0,
   p95: 0,
   p99: 0,
-  bySegment,
+  bySegment: bySegment,
   errorRate: 0,
   availability: 1,
   costUnits: 0,

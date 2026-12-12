@@ -25,7 +25,7 @@ const base = (): Design => ({
       from: { nodeId: "client" },
       to: { nodeId: "api" },
       mode: "sync",
-      fanout: { bySegment: { default: 1 } },
+      fanout: { byRequestClass: { default: 1 } },
     },
   ],
 });
@@ -185,7 +185,7 @@ describe("a param that resolves to nothing", () => {
         from: { nodeId: "client" },
         to: { nodeId: "cache" },
         mode: "sync",
-        fanout: { bySegment: { default: 1 } },
+        fanout: { byRequestClass: { default: 1 } },
       },
     ],
   });

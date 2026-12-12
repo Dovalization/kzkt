@@ -700,7 +700,7 @@ describe("backpressure", () => {
 
     const design: Design = {
       ...base,
-      edges: [base.edges[0] as Edge, { ...storeEdge, timeoutMs: { bySegment: { fast: 5 } } }],
+      edges: [base.edges[0] as Edge, { ...storeEdge, timeoutMs: { byRequestClass: { fast: 5 } } }],
     };
     const slowSegment = { id: "slow", label: "Slow", source: "client" };
 
@@ -2394,7 +2394,7 @@ describe("writes do not scale with read replicas", () => {
         from: { nodeId: "client" },
         to: { nodeId: "db" },
         mode: "sync",
-        fanout: { bySegment: { reads: 1, writes: 1 } },
+        fanout: { byRequestClass: { reads: 1, writes: 1 } },
       },
     ],
   });
@@ -2567,7 +2567,7 @@ describe("occupancy, where the ceiling is slots", () => {
               from: { nodeId: "client" },
               to: { nodeId: "rooms" },
               mode: "async",
-              fanout: { bySegment: { joins: 1 } },
+              fanout: { byRequestClass: { joins: 1 } },
             },
           ],
         },

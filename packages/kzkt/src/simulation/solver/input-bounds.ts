@@ -19,7 +19,7 @@ interface NumericBounds {
   isWhole: boolean;
 }
 
-type BySegment<T> = T | { bySegment: Record<string, T>; default?: T | undefined };
+type BySegment<T> = T | { byRequestClass: Record<string, T>; default?: T | undefined };
 
 type Note = (given: number, used: number | undefined) => void;
 
@@ -50,21 +50,21 @@ const mapBySegment = <T>(
 ): BySegment<T> | undefined => {
   if (isUniform(value)) return map(value);
 
-  const bySegment = Object.fromEntries(
-    Object.entries(value.bySegment).flatMap(([segmentId, inner]): [string, T][] => {
+  const byRequestClass = Object.fromEntries(
+    Object.entries(value.byRequestClass).flatMap(([segmentId, inner]): [string, T][] => {
       const mapped = map(inner);
       return mapped === undefined ? [] : [[segmentId, mapped]];
     }),
   );
   const fallback = value.default === undefined ? undefined : map(value.default);
-  return fallback === undefined ? { bySegment } : { bySegment, default: fallback };
+  return fallback === undefined ? { byRequestClass } : { byRequestClass, default: fallback };
 };
 
 const isUniformNumber = (candidate: BySegment<number>): candidate is number =>
   typeof candidate === "number";
 
 const isUniformRetry = (candidate: BySegment<RetryPolicy>): candidate is RetryPolicy =>
-  !("bySegment" in candidate);
+  !("byRequestClass" in candidate);
 
 /** Sets or removes one optional key, so a dropped value leaves no `undefined` behind. */
 const withOptional = <T extends object, K extends keyof T>(

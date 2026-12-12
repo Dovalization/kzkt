@@ -102,7 +102,7 @@ const parallelServers = (replicaCapacityRps * serviceTimeP50Ms) / 1000;
         from: { nodeId: "client" },
         to: { nodeId: "a" },
         mode: "sync",
-        fanout: { bySegment: { default: 1 } },
+        fanout: { byRequestClass: { default: 1 } },
       },
     ],
   };

@@ -1183,7 +1183,7 @@ describe("the request types that reach an edge, on the audit's designs", () => {
       ...checkout.design,
       edges: checkout.design.edges.map((each) =>
         each.id === "payments-provider"
-          ? { ...each, timeoutMs: { bySegment: { status: 2500 } } }
+          ? { ...each, timeoutMs: { byRequestClass: { status: 2500 } } }
           : each,
       ),
     };

@@ -619,7 +619,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * defect are rewritten, in this file and five others.
  *
  * **The importers write a uniform fan-out as the bare value (2026-12-11), and
- * nothing in this file moved.** The old form, `{ bySegment: { default: x } }`,
+ * nothing in this file moved.** The old form, `{ byRequestClass: { default: x } }`,
  * names a segment with the id `default`, and only the default workload has
  * one. Under a workload with other segment ids, such as the scenario
  * workloads, that fan-out read as 1. The bare value reaches each segment, as

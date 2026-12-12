@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { RetryPolicy } from "kzkt/design/design";
 
 /**
- * The write half of the `bySegment` shape, which had no tests because it
+ * The write half of the `byRequestClass` shape, which had no tests because it
  * lived in a component and no component here is tested. It moved into the
  * engine for that reason: it is a rule about the schema's shape, not about a
  * panel, and the bug it carried was only reachable once a second traffic
@@ -27,7 +27,7 @@ describe("mergeBySegment", () => {
 
   it("leaves the other segments alone when the value is already per segment", () => {
     const merged = mergeBySegment<number>(
-      { bySegment: { read: 2, write: 7 } },
+      { byRequestClass: { read: 2, write: 7 } },
       "read",
       5,
       SEGMENTS,
@@ -41,7 +41,7 @@ describe("mergeBySegment", () => {
     // A `default` survives as values, not as a fallback — which is what makes
     // the clear below able to mean anything.
     const merged = mergeBySegment<number>(
-      { bySegment: { read: 2 }, default: 9 },
+      { byRequestClass: { read: 2 }, default: 9 },
       "read",
       5,
       SEGMENTS,
@@ -86,7 +86,7 @@ describe("mergeBySegment", () => {
     // edge that named it. Spreading across the DECLARED ids drops it rather
     // than preserving a value nothing can read.
     const merged = mergeBySegment<number>(
-      { bySegment: { read: 2, retired: 8 } },
+      { byRequestClass: { read: 2, retired: 8 } },
       "read",
       5,
       SEGMENTS,

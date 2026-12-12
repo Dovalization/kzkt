@@ -607,7 +607,7 @@ describe("resolveFix", () => {
       ],
       edges: [
         edge("client-api", "client", "api", {
-          timeoutMs: { bySegment: { default: 40 } },
+          timeoutMs: { byRequestClass: { default: 40 } },
           circuitBreaker: BREAKER,
         }),
       ],

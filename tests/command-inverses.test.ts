@@ -30,7 +30,7 @@ const edge = (id: string, from: string, to: string): Edge => ({
   from: { nodeId: from },
   to: { nodeId: to },
   mode: "sync",
-  fanout: { bySegment: { default: 1 } },
+  fanout: { byRequestClass: { default: 1 } },
 });
 
 const group = (id: string, children: string[], extra: Partial<Group> = {}): Group => ({

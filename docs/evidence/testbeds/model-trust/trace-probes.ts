@@ -391,12 +391,13 @@ const workload = imported.workload;
 const withShares = (design: Design): Design => ({
   ...design,
   edges: design.edges.map((edge) => {
-    const fanout = typeof edge.fanout === "number" ? edge.fanout : edge.fanout.bySegment["default"];
+    const fanout =
+      typeof edge.fanout === "number" ? edge.fanout : edge.fanout.byRequestClass["default"];
     if (typeof fanout !== "number" || fanout >= 1 || edge.mode !== "sync") return edge;
     return {
       ...edge,
-      fanout: { bySegment: { default: 1 } },
-      share: { bySegment: { default: fanout } },
+      fanout: { byRequestClass: { default: 1 } },
+      share: { byRequestClass: { default: fanout } },
     };
   }),
 });

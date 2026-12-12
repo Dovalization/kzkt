@@ -38,18 +38,18 @@ describe("a new class copies the first class's settings on each edge", () => {
     const start = design(
       edge("e", {
         carries: ["checkout"],
-        fanout: { bySegment: { checkout: 3, status: 1 }, default: 1 },
-        timeoutMs: { bySegment: { checkout: 800 } },
-        retry: { bySegment: { checkout: { attempts: 2 } } },
+        fanout: { byRequestClass: { checkout: 3, status: 1 }, default: 1 },
+        timeoutMs: { byRequestClass: { checkout: 800 } },
+        retry: { byRequestClass: { checkout: { attempts: 2 } } },
       }),
     );
 
     expect(edgesAfter(start, copy(start, "checkout", "segment-1"))).toEqual([
       edge("e", {
         carries: ["checkout", "segment-1"],
-        fanout: { bySegment: { checkout: 3, status: 1, "segment-1": 3 }, default: 1 },
-        timeoutMs: { bySegment: { checkout: 800, "segment-1": 800 } },
-        retry: { bySegment: { checkout: { attempts: 2 }, "segment-1": { attempts: 2 } } },
+        fanout: { byRequestClass: { checkout: 3, status: 1, "segment-1": 3 }, default: 1 },
+        timeoutMs: { byRequestClass: { checkout: 800, "segment-1": 800 } },
+        retry: { byRequestClass: { checkout: { attempts: 2 }, "segment-1": { attempts: 2 } } },
       }),
     ]);
   });
@@ -62,7 +62,7 @@ describe("a new class copies the first class's settings on each edge", () => {
 
   it("keeps the mark of an imported guess, because a copy states no figure", () => {
     const provenance = { fanout: { source: "assumed" as const } };
-    const start = design(edge("e", { fanout: { bySegment: { checkout: 2 } }, provenance }));
+    const start = design(edge("e", { fanout: { byRequestClass: { checkout: 2 } }, provenance }));
 
     expect(edgesAfter(start, copy(start, "checkout", "segment-1"))[0]?.provenance).toEqual(
       provenance,
@@ -71,7 +71,7 @@ describe("a new class copies the first class's settings on each edge", () => {
 
   it("goes back with one undo", () => {
     const start = design(
-      edge("e", { carries: ["checkout"], fanout: { bySegment: { checkout: 3 } } }),
+      edge("e", { carries: ["checkout"], fanout: { byRequestClass: { checkout: 3 } } }),
     );
     const copied = applyCommands(start, copy(start, "checkout", "segment-1"));
 
@@ -84,12 +84,12 @@ describe("a removed class leaves each edge", () => {
     const start = design(
       edge("e", {
         carries: ["checkout", "status"],
-        fanout: { bySegment: { checkout: 3, status: 1 } },
+        fanout: { byRequestClass: { checkout: 3, status: 1 } },
       }),
     );
 
     expect(edgesAfter(start, remove(start, "status"))).toEqual([
-      edge("e", { carries: ["checkout"], fanout: { bySegment: { checkout: 3 } } }),
+      edge("e", { carries: ["checkout"], fanout: { byRequestClass: { checkout: 3 } } }),
     ]);
   });
 
@@ -105,22 +105,22 @@ describe("the read/write split keeps what the one class had (A70)", () => {
     const start = design(
       edge("e", {
         carries: ["default"],
-        fanout: { bySegment: { default: 200 } },
-        trafficShare: { bySegment: { default: 0.1 } },
+        fanout: { byRequestClass: { default: 200 } },
+        trafficShare: { byRequestClass: { default: 0.1 } },
       }),
     );
 
     expect(edgesAfter(start, planRequestClassChange(start, split))).toEqual([
       edge("e", {
         carries: ["read", "write"],
-        fanout: { bySegment: { read: 200, write: 200 } },
-        trafficShare: { bySegment: { read: 0.1, write: 0.1 } },
+        fanout: { byRequestClass: { read: 200, write: 200 } },
+        trafficShare: { byRequestClass: { read: 0.1, write: 0.1 } },
       }),
     ]);
   });
 
   it("plans nothing when the classes stay the same", () => {
-    const start = design(edge("e", { fanout: { bySegment: { read: 3, write: 1 } } }));
+    const start = design(edge("e", { fanout: { byRequestClass: { read: 3, write: 1 } } }));
 
     expect(
       planRequestClassChange(start, toRequestClassChange(["read", "write"], ["read", "write"])),

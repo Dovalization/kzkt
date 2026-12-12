@@ -56,7 +56,7 @@ const cases = (): GoldenDesign[] => [
   })),
   // Not from the registry, and the most valuable file here: it is the only one
   // that states every optional field, so it is the only one whose diff would
-  // show a change to `circuitBreaker`, `provenance` or a `bySegment` value.
+  // show a change to `circuitBreaker`, `provenance` or a `byRequestClass` value.
   { name: "maximal", design: MAXIMAL, workload: MAXIMAL_WORKLOAD },
 ];
 

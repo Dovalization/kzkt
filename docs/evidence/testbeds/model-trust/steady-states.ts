@@ -137,17 +137,17 @@ const small = (retryBudget: number | undefined): Design => ({
       from: { nodeId: "client" },
       to: { nodeId: "api" },
       mode: "sync",
-      fanout: { bySegment: { default: 1 } },
+      fanout: { byRequestClass: { default: 1 } },
     },
     {
       id: "e2",
       from: { nodeId: "api" },
       to: { nodeId: "db" },
       mode: "sync",
-      fanout: { bySegment: { default: 1 } },
-      timeoutMs: { bySegment: { default: 40 } },
+      fanout: { byRequestClass: { default: 1 } },
+      timeoutMs: { byRequestClass: { default: 40 } },
       retry: {
-        bySegment: {
+        byRequestClass: {
           default: { attempts: 3, ...(retryBudget === undefined ? {} : { budget: retryBudget }) },
         },
       },

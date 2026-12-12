@@ -581,8 +581,8 @@ describe("importTraces on the traces of the OpenTelemetry demo (A56, A58)", () =
     const figures = [
       ...design.nodes.flatMap((node) => Object.values(node.params ?? {})),
       ...design.edges.flatMap((edge) =>
-        typeof edge.fanout === "object" && "bySegment" in edge.fanout
-          ? Object.values(edge.fanout.bySegment)
+        typeof edge.fanout === "object" && "byRequestClass" in edge.fanout
+          ? Object.values(edge.fanout.byRequestClass)
           : [edge.fanout],
       ),
     ].filter((figure): figure is number => typeof figure === "number");

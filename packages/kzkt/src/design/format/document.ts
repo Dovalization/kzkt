@@ -206,7 +206,7 @@ type ProfileSegmentValue = z.infer<typeof ProfileSegmentValue>;
 type Profile = NonNullable<WorkloadSection["profiles"]>[string];
 
 /** A value that is uniform across traffic segments, or stated per segment. */
-type PerSegment<T> = { bySegment: Record<string, T>; default?: T | undefined };
+type PerSegment<T> = { byRequestClass: Record<string, T>; default?: T | undefined };
 type Segmented<T> = T | PerSegment<T>;
 
 // ── Ordering ──
@@ -244,7 +244,7 @@ const buildElementList = <V, T>(
 // ── Values, each written in its declared order ──
 
 const isPerSegment = <T>(value: Segmented<T>): value is PerSegment<T> =>
-  typeof value === "object" && value !== null && "bySegment" in value;
+  typeof value === "object" && value !== null && "byRequestClass" in value;
 
 const mapByRequestClass = <T>(
   value: Segmented<T>,
@@ -253,8 +253,8 @@ const mapByRequestClass = <T>(
   if (!isPerSegment(value)) return inner(value);
 
   return {
-    bySegment: buildSortedRecord(
-      Object.entries(value.bySegment).map(([id, each]) => [id, inner(each)] as const),
+    byRequestClass: buildSortedRecord(
+      Object.entries(value.byRequestClass).map(([id, each]) => [id, inner(each)] as const),
     ),
     ...(value.default === undefined ? {} : { default: inner(value.default) }),
   };

@@ -287,7 +287,7 @@ describe("per-segment wait", () => {
     [
       edge("client-api", "client", "api"),
       edge("api-db", "api", "db", {
-        timeoutMs: { bySegment: { read: 8, write: 400 } },
+        timeoutMs: { byRequestClass: { read: 8, write: 400 } },
       }),
     ],
   );
@@ -355,7 +355,7 @@ describe("per-segment wait", () => {
       ],
       [
         edge("client-api", "client", "api"),
-        edge("api-slow", "api", "slow", { timeoutMs: { bySegment: { write: 3 } } }),
+        edge("api-slow", "api", "slow", { timeoutMs: { byRequestClass: { write: 3 } } }),
         edge("api-fast", "api", "fast"),
       ],
     );

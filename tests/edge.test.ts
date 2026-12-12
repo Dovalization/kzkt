@@ -668,8 +668,8 @@ describe("getEdgeWaitMs", () => {
 
   it("reads a per-segment timeout and retry policy independently", () => {
     const withBySegment = edge({
-      timeoutMs: { bySegment: { reads: 10, writes: 100 } },
-      retry: { bySegment: { reads: { attempts: 2 }, writes: { attempts: 1 } } },
+      timeoutMs: { byRequestClass: { reads: 10, writes: 100 } },
+      retry: { byRequestClass: { reads: { attempts: 2 }, writes: { attempts: 1 } } },
     });
 
     expect(
@@ -925,7 +925,7 @@ describe("getEdgeTimeoutRate", () => {
 describe("the network cost of an edge", () => {
   /**
    * A property of the LINK, not of the traffic on it — which is why it is the
-   * one numeric edge field that is not `bySegment`, and why every assertion
+   * one numeric edge field that is not `byRequestClass`, and why every assertion
    * here reads as a constant shift rather than as a distribution change.
    *
    * The motivating case is not exotic. A design whose services sit in one rack

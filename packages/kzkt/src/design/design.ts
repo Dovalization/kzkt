@@ -1,4 +1,4 @@
-import { bySegment, NumericValue, Provenance, SchemaFileBase } from "kzkt/primitives";
+import { buildByRequestClass, NumericValue, Provenance, SchemaFileBase } from "kzkt/primitives";
 import { z } from "zod";
 
 export const LayoutHint = z.looseObject({
@@ -145,7 +145,7 @@ export const Edge = z.object({
    * Per-segment because this is exactly where segments diverge: a timeline write
    * fans out to every follower; the read of the same data does not.
    */
-  fanout: bySegment(NumericValue),
+  fanout: buildByRequestClass(NumericValue),
 
   /**
    * Fraction of the caller's traffic on this path, when a node branches. Absent
@@ -153,14 +153,14 @@ export const Edge = z.object({
    * rate down every path. Nothing checks that a node's outbound shares sum to 1
    * — invariant 6 keeps a design summing to 1.4 simulable, and a rule's problem.
    */
-  trafficShare: bySegment(NumericValue).optional(),
+  trafficShare: buildByRequestClass(NumericValue).optional(),
 
   // ── The failure model. This is the depth. ──
   /**
    * What crossing the wire costs a caller, in milliseconds, before the target
    * has done anything.
    *
-   * **A scalar where every other numeric edge field is `bySegment`**, and that
+   * **A scalar where every other numeric edge field is `byRequestClass`**, and that
    * is the claim rather than an omission: propagation delay is a property of
    * the LINK, not of the traffic on it. Reads and writes to the same replica in
    * the same region pay the same round trip. Transfer time does differ by
@@ -174,9 +174,9 @@ export const Edge = z.object({
    */
   networkMs: NumericValue.min(0).optional(),
 
-  timeoutMs: bySegment(NumericValue).optional(),
+  timeoutMs: buildByRequestClass(NumericValue).optional(),
   /** Per-segment because reads are safe to retry and writes usually aren't. */
-  retry: bySegment(RetryPolicy).optional(),
+  retry: buildByRequestClass(RetryPolicy).optional(),
   /**
    * Lives on the caller side, as it does in reality.
    *

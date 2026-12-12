@@ -33,7 +33,7 @@ const scene: CanvasScene = {
           from: { nodeId: "client" },
           to: { nodeId: "posts" },
           mode: "sync",
-          fanout: { bySegment: { default: 200 } },
+          fanout: { byRequestClass: { default: 200 } },
         },
       ],
     },
@@ -85,7 +85,7 @@ describe("Carries with one request class (A71)", () => {
     expect(written().classIds).toEqual(["read", "write"]);
     expect(written().edge).toMatchObject({
       carries: ["write"],
-      fanout: { bySegment: { read: 200, write: 200 } },
+      fanout: { byRequestClass: { read: 200, write: 200 } },
     });
   });
 });

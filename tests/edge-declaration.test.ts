@@ -50,10 +50,10 @@ describe("buildEdgeDeclarationRows", () => {
 
   /*
    * Picking a representative segment would be picking a segment to be honest
-   * about, which is the whole reason `bySegment` exists.
+   * about, which is the whole reason `byRequestClass` exists.
    */
   it("gives a range when segments disagree", () => {
-    const perSegment = edge({ fanout: { bySegment: { reads: 1, writes: 150 } } });
+    const perSegment = edge({ fanout: { byRequestClass: { reads: 1, writes: 150 } } });
     expect(rowsBy(perSegment)["fan-out"]?.value).toBe("×1–150");
   });
 
@@ -142,7 +142,7 @@ describe("the network cost, and the timeout it has to fit inside", () => {
 
   it("flags it per segment, since one segment's budget can be the short one", () => {
     expect(
-      rowFor("timeout", { networkMs: 40, timeoutMs: { bySegment: { read: 500, write: 30 } } })
+      rowFor("timeout", { networkMs: 40, timeoutMs: { byRequestClass: { read: 500, write: 30 } } })
         ?.isHazard,
     ).toBe(true);
   });

@@ -43,7 +43,7 @@ import type { SimpleWorkload } from "kzkt/simulation/workload";
  * is the guarantee that actually matters here and the one that was missing.
  *
  * `id` is deliberately not editable. It is what `carries` and every
- * `bySegment` key point at, so renaming one would silently unhook an edge's
+ * `byRequestClass` key point at, so renaming one would silently unhook an edge's
  * restriction and a per-segment timeout from the segment they were written
  * for. Minted once on add and never shown; `label` is what appears everywhere
  * a human reads.

@@ -24,7 +24,7 @@ const edge = (id: string, from: string, to: string): Edge => ({
   from: { nodeId: from },
   to: { nodeId: to },
   mode: "sync",
-  fanout: { bySegment: { default: 1 } },
+  fanout: { byRequestClass: { default: 1 } },
 });
 
 const chain = (): Design => ({
@@ -1338,13 +1338,15 @@ describe("setWorkload keeps each edge's values when the classes change (A70)", (
   it("gives reads and writes the fan-out of the one class, in one undoable batch", () => {
     const design = store({
       ...chain(),
-      edges: [{ ...edge("client-api", "client", "api"), fanout: { bySegment: { default: 200 } } }],
+      edges: [
+        { ...edge("client-api", "client", "api"), fanout: { byRequestClass: { default: 200 } } },
+      ],
     });
 
     design.getState().setWorkload(splitAt(0.11));
 
     expect(design.getState().design.edges[0]?.fanout).toEqual({
-      bySegment: { read: 200, write: 200 },
+      byRequestClass: { read: 200, write: 200 },
     });
     expect(design.getState().history.at(-1)?.command).toMatchObject({
       op: "batch",
@@ -1352,7 +1354,7 @@ describe("setWorkload keeps each edge's values when the classes change (A70)", (
     });
 
     design.getState().undo();
-    expect(design.getState().design.edges[0]?.fanout).toEqual({ bySegment: { default: 200 } });
+    expect(design.getState().design.edges[0]?.fanout).toEqual({ byRequestClass: { default: 200 } });
   });
 
   it("writes no command when only the mix moves", () => {

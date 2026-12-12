@@ -26,7 +26,7 @@ const edge = (id: string, from: string, to: string): Edge => ({
   from: { nodeId: from },
   to: { nodeId: to },
   mode: "sync",
-  fanout: { bySegment: { default: 1 } },
+  fanout: { byRequestClass: { default: 1 } },
 });
 
 /** A client calling an app server calling a store — the chain step 5 solves. */
@@ -208,7 +208,7 @@ describe("patchEdge", () => {
     apply(chain(), {
       op: "patchEdge",
       edgeId: "api-db",
-      patch: { timeoutMs: { bySegment: { default: 250 } } },
+      patch: { timeoutMs: { byRequestClass: { default: 250 } } },
     }).design;
 
   it("leaves untouched fields alone", () => {
@@ -220,7 +220,7 @@ describe("patchEdge", () => {
     const patchedEdge = design.edges.find((each) => each.id === "api-db");
 
     expect(patchedEdge?.mode).toBe("async");
-    expect(patchedEdge?.timeoutMs).toEqual({ bySegment: { default: 250 } });
+    expect(patchedEdge?.timeoutMs).toEqual({ byRequestClass: { default: 250 } });
   });
 
   it("clears a field set to undefined, so the inspector can empty one", () => {

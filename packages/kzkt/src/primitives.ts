@@ -14,7 +14,7 @@ import { z } from "zod";
  * definition of a shared kernel; putting it in either would make the other
  * import a context it otherwise has no business knowing.
  *
- * `SchemaFileBase` and `bySegment` are construction material rather than part
+ * `SchemaFileBase` and `buildByRequestClass` are construction material rather than part
  * of any document format.
  */
 
@@ -53,11 +53,11 @@ export type NumericValue = z.infer<typeof NumericValue>;
  * One helper rather than parallel fields, so adding a segment never means adding
  * a property. Omitted segments fall back to the uniform value.
  */
-export const bySegment = <T extends z.ZodType>(inner: T) =>
+export const buildByRequestClass = <T extends z.ZodType>(inner: T) =>
   z.union([
     inner,
     z.object({
-      bySegment: z.record(z.string(), inner),
+      byRequestClass: z.record(z.string(), inner),
       default: inner.optional(),
     }),
   ]);

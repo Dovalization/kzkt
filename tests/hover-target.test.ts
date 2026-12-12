@@ -42,7 +42,7 @@ const board = (): Design => ({
       from: { nodeId: "left" },
       to: { nodeId: "right" },
       mode: "sync",
-      fanout: { bySegment: { default: 1 } },
+      fanout: { byRequestClass: { default: 1 } },
     },
   ],
   layout: { left: { x: -320, y: 0 }, right: { x: 320, y: 0 } },

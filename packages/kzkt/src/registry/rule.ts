@@ -229,7 +229,7 @@ export const EdgePredicate = z.object({
      * presence since Phase 3 and there was nothing to pair it with.
      *
      * Attempt-weighted across segments, so an edge whose writes time out and
-     * whose reads do not reads somewhere in between — `bySegment` carries the
+     * whose reads do not reads somewhere in between — `byRequestClass` carries the
      * per-segment figures for anything that needs to tell them apart.
      */
     timeoutRate: NumericPredicate.optional(),

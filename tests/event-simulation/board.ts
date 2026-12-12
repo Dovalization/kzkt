@@ -10,8 +10,8 @@ import type { NodeState } from "kzkt/simulation/output";
 /** How the design states a call that only a share of the requests makes. */
 export type RareCallForm = "fanout" | "share";
 
-const forDefaultSegment = <Value>(value: Value): { bySegment: { default: Value } } => ({
-  bySegment: { default: value },
+const forDefaultSegment = <Value>(value: Value): { byRequestClass: { default: Value } } => ({
+  byRequestClass: { default: value },
 });
 
 const toEdge = (service: ServiceSpec, call: CallSpec, rareCallForm: RareCallForm): Edge => {

@@ -91,7 +91,6 @@
     },
     "packages/kzkt/src/simulation/solver/by-segment.ts": {
       "addSegmentRate": 1,
-      "bySegment": 2,
       "BySegment": 1,
       "isBySegmentWrapped": 1,
       "mergeBySegment": 1,
@@ -156,7 +155,6 @@
     },
     "packages/kzkt/src/simulation/solver/input-bounds.ts": {
       "budget": 1,
-      "bySegment": 2,
       "BySegment": 1,
       "mapBySegment": 1,
       "segment": 1,
@@ -484,9 +482,6 @@
     },
     "packages/kzkt/src/cli/solve-report.ts": {
       "cell": 1
-    },
-    "packages/kzkt/src/primitives.ts": {
-      "bySegment": 1
     },
     "packages/kzkt/src/registry/validate.ts": {
       "checkStarters": 1,

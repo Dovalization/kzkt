@@ -52,7 +52,7 @@ const format = (value: number): string =>
  * A multiplier as it reads, collapsing the per-segment case to a range.
  *
  * A range rather than a representative value when segments disagree: picking
- * one would be picking a segment to be honest about, and `bySegment` exists
+ * one would be picking a segment to be honest about, and `byRequestClass` exists
  * precisely because a timeline write fans out to every follower while the read
  * of the same data does not.
  */

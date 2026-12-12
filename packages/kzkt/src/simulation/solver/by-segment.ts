@@ -20,12 +20,12 @@
  * `exactOptionalPropertyTypes`, where `default?: T` and `default?: T | undefined`
  * are different types and refuse to line up.
  */
-export type BySegment<T> = T | { bySegment: Record<string, T>; default?: T | undefined };
+export type BySegment<T> = T | { byRequestClass: Record<string, T>; default?: T | undefined };
 
 export const isBySegmentWrapped = <T>(
   value: BySegment<T>,
-): value is { bySegment: Record<string, T>; default?: T | undefined } =>
-  typeof value === "object" && value !== null && "bySegment" in value;
+): value is { byRequestClass: Record<string, T>; default?: T | undefined } =>
+  typeof value === "object" && value !== null && "byRequestClass" in value;
 
 export function getRequestClassValue<T>(
   value: BySegment<T> | undefined,
@@ -34,7 +34,7 @@ export function getRequestClassValue<T>(
   if (value === undefined) return undefined;
   if (!isBySegmentWrapped(value)) return value;
 
-  return value.bySegment[segmentId] ?? value.default;
+  return value.byRequestClass[segmentId] ?? value.default;
 }
 
 /** The same read with a stated fallback, for the many places absence means one. */
@@ -61,7 +61,7 @@ export const listDeclaredValues = <T>(value: BySegment<T> | undefined): T[] => {
   if (!isBySegmentWrapped(value)) return [value];
 
   return [
-    ...Object.values(value.bySegment),
+    ...Object.values(value.byRequestClass),
     ...(value.default === undefined ? [] : [value.default]),
   ];
 };
@@ -118,7 +118,7 @@ export function mergeBySegment<T>(
   if (value === undefined) delete merged[segmentId];
   else merged[segmentId] = value;
 
-  return Object.keys(merged).length > 0 ? { bySegment: merged } : undefined;
+  return Object.keys(merged).length > 0 ? { byRequestClass: merged } : undefined;
 }
 
 /**

@@ -4,20 +4,20 @@ import type { Command } from "./history";
 /**
  * What a new or removed request class does to the edges, as commands.
  *
- * Only a `bySegment` map and `carries` name a class. A scalar already holds for each class, so
+ * Only a `byRequestClass` map and `carries` name a class. A scalar already holds for each class, so
  * a copy has nothing to write there and a removal has nothing to take away. `MODEL.md` §7
  * keeps the word "segment" until Phase 61 renames it.
  */
 
-type SegmentMap<Value> = { bySegment: Record<string, Value>; default?: Value | undefined };
+type SegmentMap<Value> = { byRequestClass: Record<string, Value>; default?: Value | undefined };
 
-/** A change to one `bySegment` field, for any value type. Undefined means no change. */
+/** A change to one `byRequestClass` field, for any value type. Undefined means no change. */
 type FieldChange = <Value>(
   value: Value | SegmentMap<Value> | undefined,
 ) => SegmentMap<Value> | undefined;
 
 const isSegmentMap = <Value>(value: Value | SegmentMap<Value>): value is SegmentMap<Value> =>
-  typeof value === "object" && value !== null && "bySegment" in value;
+  typeof value === "object" && value !== null && "byRequestClass" in value;
 
 /** Which classes a workload change adds and removes, and the class each added one copies. */
 export interface RequestClassChange {
@@ -31,12 +31,16 @@ const withClassesChanged = <Value>(
   change: RequestClassChange,
 ): SegmentMap<Value> | undefined => {
   if (value === undefined || !isSegmentMap(value)) return undefined;
-  const kept = Object.entries(value.bySegment).filter(([key]) => !change.removed.includes(key));
-  const source = change.copiedFrom === undefined ? undefined : value.bySegment[change.copiedFrom];
+  const kept = Object.entries(value.byRequestClass).filter(
+    ([key]) => !change.removed.includes(key),
+  );
+  const source =
+    change.copiedFrom === undefined ? undefined : value.byRequestClass[change.copiedFrom];
   const copies = source === undefined ? [] : change.added.map((id) => [id, source] as const);
-  const isUnchanged = copies.length === 0 && kept.length === Object.keys(value.bySegment).length;
+  const isUnchanged =
+    copies.length === 0 && kept.length === Object.keys(value.byRequestClass).length;
   if (isUnchanged) return undefined;
-  return { ...value, bySegment: Object.fromEntries([...kept, ...copies]) };
+  return { ...value, byRequestClass: Object.fromEntries([...kept, ...copies]) };
 };
 
 /**
@@ -49,7 +53,7 @@ const buildPatchCommands = (edge: Edge, patch: EdgePatch): Command[] => {
   return [{ op: "patchEdge", edgeId: edge.id, patch: kept }];
 };
 
-/** The patch of each `bySegment` field that `change` changes. */
+/** The patch of each `byRequestClass` field that `change` changes. */
 const buildEachFieldPatch = (edge: Edge, change: FieldChange): EdgePatch => {
   const fanout = change(edge.fanout);
   const share = change(edge.trafficShare);

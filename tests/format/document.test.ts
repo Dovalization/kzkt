@@ -134,7 +134,7 @@ describe("the document's shape", () => {
     ]);
 
     const fanout = document.edges["e1"]?.fanout;
-    expect(Object.keys(typeof fanout === "object" ? fanout.bySegment : {})).toEqual([
+    expect(Object.keys(typeof fanout === "object" ? fanout.byRequestClass : {})).toEqual([
       "read",
       "write",
     ]);
