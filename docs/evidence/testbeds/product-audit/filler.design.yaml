@@ -338,7 +338,7 @@ groups:
       - restorer
       - archive
     owners:
-      - Media team
+      - media
   platform-team:
     label: Platform team
     tags: []
@@ -348,7 +348,7 @@ groups:
       - notifications
       - presence
     owners:
-      - Platform team
+      - platform
   search-team:
     label: Search team
     tags: []
@@ -358,7 +358,7 @@ groups:
       - embeddings
       - indexer
     owners:
-      - Search team
+      - search
   upload-pipeline:
     label: Upload pipeline
     tags:
