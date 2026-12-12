@@ -33,11 +33,11 @@ import { getRetryAfterMs, isRateLimited } from "@/git-provider/rate-limit";
  * also what `check-code-style.ts`'s ZD001 asks for, and it caught the draft.
  */
 export type GitHubResult<T> =
-  | { outcome: "ok"; data: T }
-  | { outcome: "too-many-requests"; retryAfterMs: number }
-  | { outcome: "failed"; httpStatusCode: number; message: string }
+  | { kind: "ok"; data: T }
+  | { kind: "too-many-requests"; retryAfterMs: number }
+  | { kind: "failed"; httpStatusCode: number; message: string }
   /** A page answered, and its body did not match the schema of `itemsOf`. */
-  | { outcome: "unreadable" };
+  | { kind: "unreadable" };
 
 export interface GitHubClient {
   /**
@@ -106,7 +106,7 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
       const walk = async (url: string): Promise<GitHubResult<T[]>> => {
         // A provider that returned a `next` pointing at a page already seen
         // would otherwise be an infinite loop in a request handler.
-        if (pages.has(url)) return { outcome: "ok", data: collected };
+        if (pages.has(url)) return { kind: "ok", data: collected };
         pages.add(url);
 
         const answer = await fetch(url, {
@@ -127,20 +127,20 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
         // tells somebody to fix their installation when they should wait.
         if (isRateLimited(answer.status, answer.headers, getNowMs())) {
           return {
-            outcome: "too-many-requests",
+            kind: "too-many-requests",
             retryAfterMs: getRetryAfterMs(answer.headers, getNowMs()) ?? 0,
           };
         }
         if (!answer.ok) {
-          return { outcome: "failed", httpStatusCode: answer.status, message: answer.statusText };
+          return { kind: "failed", httpStatusCode: answer.status, message: answer.statusText };
         }
 
         const items = itemsOf(await answer.json());
-        if (items === undefined) return { outcome: "unreadable" };
+        if (items === undefined) return { kind: "unreadable" };
         collected.push(...items);
 
         const next = toNextPage(answer.headers.get("link"));
-        return next ? walk(next) : { outcome: "ok", data: collected };
+        return next ? walk(next) : { kind: "ok", data: collected };
       };
 
       return walk(apiPath.startsWith("http") ? apiPath : `${base}${apiPath}`);

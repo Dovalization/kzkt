@@ -109,10 +109,10 @@ export function createGitLabPort(connection: GitProviderConnection): GitProvider
       // GitLab's OAuth does refresh — `identity.ts` renews it — so a 401 here
       // means the refresh has already failed, and reconnecting is the remedy
       // for the same reason by a different route.
-      if (projects.outcome === "failed" && projects.httpStatusCode === 401) {
+      if (projects.kind === "failed" && projects.httpStatusCode === 401) {
         return { kind: "unauthorized" };
       }
-      if (projects.outcome !== "ok") return { kind: "unavailable" };
+      if (projects.kind !== "ok") return { kind: "unavailable" };
 
       // No per-installation second pass, so no partial failure to preserve:
       // one call answers, or it does not. The GitHub adapter's "one

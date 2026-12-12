@@ -21,11 +21,11 @@ import { getRetryAfterMs, isRateLimited } from "@/git-provider/rate-limit";
 
 /** The same three GitHub's client answers with, for the same reasons. */
 export type GitLabResult<T> =
-  | { outcome: "ok"; data: T }
-  | { outcome: "too-many-requests"; retryAfterMs: number }
-  | { outcome: "failed"; httpStatusCode: number; message: string }
+  | { kind: "ok"; data: T }
+  | { kind: "too-many-requests"; retryAfterMs: number }
+  | { kind: "failed"; httpStatusCode: number; message: string }
   /** A page answered, and its body did not match the schema of `itemsOf`. */
-  | { outcome: "unreadable" };
+  | { kind: "unreadable" };
 
 export interface GitLabClient {
   /** Follows `Link: rel="next"` to the end. Every page is a fresh request. */
@@ -65,7 +65,7 @@ export function createGitLabClient(options: GitLabClientOptions): GitLabClient {
       const pages = new Set<string>();
 
       const walk = async (url: string): Promise<GitLabResult<T[]>> => {
-        if (pages.has(url)) return { outcome: "ok", data: collected };
+        if (pages.has(url)) return { kind: "ok", data: collected };
         pages.add(url);
 
         const answer = await fetch(url, {
@@ -89,20 +89,20 @@ export function createGitLabClient(options: GitLabClientOptions): GitLabClient {
          */
         if (isRateLimited(answer.status, answer.headers, getNowMs())) {
           return {
-            outcome: "too-many-requests",
+            kind: "too-many-requests",
             retryAfterMs: getRetryAfterMs(answer.headers, getNowMs()) ?? 0,
           };
         }
         if (!answer.ok) {
-          return { outcome: "failed", httpStatusCode: answer.status, message: answer.statusText };
+          return { kind: "failed", httpStatusCode: answer.status, message: answer.statusText };
         }
 
         const items = itemsOf(await answer.json());
-        if (items === undefined) return { outcome: "unreadable" };
+        if (items === undefined) return { kind: "unreadable" };
         collected.push(...items);
 
         const next = toNextPage(answer.headers.get("link"));
-        return next ? walk(next) : { outcome: "ok", data: collected };
+        return next ? walk(next) : { kind: "ok", data: collected };
       };
 
       return walk(apiPath.startsWith("http") ? apiPath : `${base}${apiPath}`);

@@ -91,10 +91,10 @@ export function createGitHubPort(connection: GitProviderConnection): GitProvider
       // redoing it could not help. A GitHub App with expiring user tokens
       // turned OFF issues no refresh token, so there is nothing to renew and
       // reconnecting really is the only remedy: the answer has to say so.
-      if (installations.outcome === "failed" && installations.httpStatusCode === 401) {
+      if (installations.kind === "failed" && installations.httpStatusCode === 401) {
         return { kind: "unauthorized" };
       }
-      if (installations.outcome !== "ok") return { kind: "unavailable" };
+      if (installations.kind !== "ok") return { kind: "unavailable" };
 
       const perInstallation = await Promise.all(
         installations.data.map(async (installation) => {
@@ -102,7 +102,7 @@ export function createGitHubPort(connection: GitProviderConnection): GitProvider
             `/user/installations/${installation.id}/repositories?per_page=100`,
             (body) => InstallationRepositories.safeParse(body).data?.repositories,
           );
-          return answer.outcome === "ok" ? answer.data : [];
+          return answer.kind === "ok" ? answer.data : [];
         }),
       );
 
