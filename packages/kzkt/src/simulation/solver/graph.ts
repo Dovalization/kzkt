@@ -623,9 +623,9 @@ export const getDivergence = (
   const movedThisRound = previousDelta ? Math.abs(sumRpsAt(busiest.nodeId, previousDelta)) : 0;
 
   return {
-    kind: "growth-per-round",
+    kind: "growth-per-iteration",
     nodeId: busiest.nodeId,
-    growthPerRound: movedThisRound / busiest.score,
+    growthPerIteration: movedThisRound / busiest.score,
   };
 };
 

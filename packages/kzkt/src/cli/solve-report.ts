@@ -299,7 +299,7 @@ const formatFindingLines = (findings: readonly Finding[], paint: Paint): string[
   );
 
 const formatIterations = (solution: SolveResult): string =>
-  `${solution.iterations.toString()} ${solution.iterations === 1 ? "round" : "rounds"}`;
+  `${solution.iterations.toString()} ${solution.iterations === 1 ? "iteration" : "iterations"}`;
 
 const LABEL_WIDTH = 12;
 
@@ -373,13 +373,13 @@ export const formatSolvedDesign = (
     paint(solved.path, "dim"),
     paint(design.title, "bold"),
     "",
-    // Before any figure: what follows is the last round, not an answer.
+    // Before any figure: what follows is the last iteration, not an answer.
     ...(isSettled
       ? []
       : [
           paint(
             wrap(
-              `NOT SETTLED (${solution.outcome} after ${formatIterations(solution)}). The figures below are from the last round and are not an answer.`,
+              `NOT SETTLED (${solution.outcome} after ${formatIterations(solution)}). The figures below are from the last iteration and are not an answer.`,
               "",
             ),
             "red",
@@ -406,7 +406,7 @@ export const formatSolvedDesign = (
     formatTable(rows, paint),
     ...(isSettled
       ? []
-      : ["", wrap("Served is the last round's load. It shows where the load grows.", "  ")]),
+      : ["", wrap("Served is the last iteration's load. It shows where the load grows.", "  ")]),
     "",
     paint(wrap(formatInputsLine(rows), "  "), "dim"),
     ...(others.length === 0

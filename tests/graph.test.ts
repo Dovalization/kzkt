@@ -164,7 +164,10 @@ describe("getDivergence", () => {
     // And a different quantity from the branch above — 20% growth per round,
     // not 20% of a ceiling. Reporting both under one name was the defect this
     // union exists to prevent.
-    expect(result?.kind).toBe("growth-per-round");
-    expect(result?.kind === "growth-per-round" && result.growthPerRound).toBeCloseTo(400 / 2000, 6);
+    expect(result?.kind).toBe("growth-per-iteration");
+    expect(result?.kind === "growth-per-iteration" && result.growthPerIteration).toBeCloseTo(
+      400 / 2000,
+      6,
+    );
   });
 });

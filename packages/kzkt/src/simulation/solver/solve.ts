@@ -494,7 +494,7 @@ const formatWorstClause = ({ flow }: SolveFacts): string => {
 
   return flow.divergence.kind === "over-capacity"
     ? ` The worst is ${formatMultiple(flow.divergence.trafficIntensity)} its own capacity.`
-    : ` The busiest is still moving ${formatPct(flow.divergence.growthPerRound)} per pass.`;
+    : ` The busiest is still moving ${formatPct(flow.divergence.growthPerIteration)} per iteration.`;
 };
 
 const SOLVE_FINDINGS: readonly SolveFinding[] = [
@@ -503,16 +503,16 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     severity: "error",
     title: "Load never settles",
     message: (facts) =>
-      `Load keeps growing on every pass, because ${
+      `Load keeps growing on every iteration, because ${
         facts.flow.cycleNodeIds.length > 0
-          ? "nothing in this loop has a capacity limit"
-          : "the design is deeper than the solve's pass limit"
+          ? "nothing in this cycle has a capacity limit"
+          : "the design is deeper than the solve's iteration limit"
       }.${formatWorstClause(facts)}`,
     explain: [
-      "Load grows on every pass and never settles. A loop feeds load back into itself and nothing on it has a capacity limit, or the design is deeper than the solve's pass limit.",
-      "The figures on the board are the last pass, not an answer.",
-      "Give a node in the loop a capacity limit, or break the loop. A loop between nodes with limits settles on its own, into shared saturation.",
-      "Where a design has a loop, load moves one hop per pass, so a chain longer than the pass limit runs out of passes before the load reaches its end.",
+      "Load grows on every iteration and never settles. A cycle feeds load back into itself and nothing on it has a capacity limit, or the design is deeper than the solve's iteration limit.",
+      "The figures on the board are the last iteration, not an answer.",
+      "Give a node in the cycle a capacity limit, or break the cycle. A cycle between nodes with limits settles on its own, into shared saturation.",
+      "Where a design has a cycle, load moves one hop per iteration, so a chain longer than the iteration limit runs out of iterations before the load reaches its end.",
     ].join("\n"),
     when: ({ flow }) => flow.outcome === "growing",
     subjects: listDivergentSubjects,
@@ -522,11 +522,11 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     severity: "error",
     title: "Traffic that enters nowhere",
     message: ({ unreachedSegmentIds }) =>
-      `${unreachedSegmentIds.length === 1 ? "A request type enters" : `${String(unreachedSegmentIds.length)} request types enter`} at a node this design does not have, so ${unreachedSegmentIds.length === 1 ? "it adds" : "they add"} no load: ${unreachedSegmentIds.join(", ")}.`,
+      `${unreachedSegmentIds.length === 1 ? "A request class enters" : `${String(unreachedSegmentIds.length)} request classes enter`} at a node this design does not have, so ${unreachedSegmentIds.length === 1 ? "it adds" : "they add"} no load: ${unreachedSegmentIds.join(", ")}.`,
     explain: [
-      'A request type enters at the node its "Enters at" names. That node is not in this design, so the type adds no load.',
+      'A request class enters at the node its "Enters at" names. That node is not in this design, so the class adds no load.',
       "Every headline figure then describes only the traffic that did enter, which is less than the workload declares. Removing a node does not move the traffic that entered at it.",
-      "In the traffic panel, point the request type at a node that exists, or remove it.",
+      "In the traffic panel, point the request class at a node that exists, or remove it.",
     ].join("\n"),
     when: ({ unreachedSegmentIds }) => unreachedSegmentIds.length > 0,
     subjects: () => [],
@@ -536,11 +536,11 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     severity: "error",
     title: "Load oscillates",
     message: (facts) =>
-      `Load keeps swinging between passes instead of settling, so these figures are the last pass.${formatWorstClause(facts)}`,
+      `Load keeps swinging between iterations instead of settling, so these figures are the last iteration.${formatWorstClause(facts)}`,
     explain: [
-      "Load swings between passes instead of settling, even after the solve damps it.",
-      "The figures on the board are the last pass, not an answer.",
-      "Look for a Fan-out, Share or Carries that differs by request type on a node that sheds, where one type's growth pushes another's share down. An autoscaling fleet that steps up and down is the other usual cause. Change one of them, and the solve usually settles.",
+      "Load swings between iterations instead of settling, even after the solve damps it.",
+      "The figures on the board are the last iteration, not an answer.",
+      "Look for a Fan-out, Share or Carries that differs by request class on a node that sheds, where one class's growth pushes another's share down. An autoscaling fleet that steps up and down is the other usual cause. Change one of them, and the solve usually settles.",
     ].join("\n"),
     when: ({ flow }) => flow.outcome === "oscillating",
     subjects: listDivergentSubjects,
@@ -550,9 +550,9 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
     severity: "warn",
     title: "Solve still settling",
     message: (facts) =>
-      `The solve reached its pass limit while still closing in, so these figures are close, not exact.${formatWorstClause(facts)}`,
+      `The solve reached its iteration limit while still closing in, so these figures are close, not exact.${formatWorstClause(facts)}`,
     explain: [
-      "The solve reached its pass limit while the load was still closing in on an answer. The movement between passes was small and shrinking.",
+      "The solve reached its iteration limit while the load was still closing in on an answer. The movement between iterations was small and shrinking.",
       "The figures are close to settled, not exact. This is about the solve, not a problem in the design.",
       "Nothing needs to change. A very deep design settles sooner with a shorter chain.",
     ].join("\n"),
@@ -568,15 +568,15 @@ const SOLVE_FINDINGS: readonly SolveFinding[] = [
   {
     ruleId: "solve.sync-cycle-latency-unbounded",
     severity: "error",
-    title: "Synchronous loop with no timeout",
+    title: "Synchronous cycle with no timeout",
     // Nothing to quote: the subjects ARE the answer, and a number would be the
-    // last pass of something that has no last pass.
+    // last iteration of something that has no last iteration.
     message: () =>
-      "These services call each other in a synchronous loop with no timeout, so the wait never ends.",
+      "These services call each other in a synchronous cycle with no timeout, so the wait never ends.",
     explain: [
-      "These services call each other synchronously in a loop. A caller waits for a callee that waits for the caller.",
-      "Each pass of the solve adds another trip round the loop, so the latency has no bound. The figures on the board are the last pass, not an answer.",
-      "Set a timeout on one edge in the loop, which caps the wait at that timeout. Or break the loop, so the call goes one way.",
+      "These services call each other synchronously in a cycle. A caller waits for a callee that waits for the caller.",
+      "Each iteration of the solve adds another trip round the cycle, so the latency has no bound. The figures on the board are the last iteration, not an answer.",
+      "Set a timeout on one edge in the cycle, which caps the wait at that timeout. Or break the cycle, so the call goes one way.",
     ].join("\n"),
     when: ({ flow }) => flow.unsettledCycleNodeIds.length > 0,
     subjects: ({ flow }) => toNodeSubjects(flow.unsettledCycleNodeIds),

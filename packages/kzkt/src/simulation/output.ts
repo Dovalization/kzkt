@@ -69,10 +69,10 @@ export type Divergence =
       trafficIntensity: number;
     }
   | {
-      kind: "growth-per-round";
+      kind: "growth-per-iteration";
       nodeId: string;
       /** Round-over-round change as a fraction of the node's current load. */
-      growthPerRound: number;
+      growthPerIteration: number;
     };
 
 /**

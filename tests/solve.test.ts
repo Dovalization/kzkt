@@ -1518,8 +1518,8 @@ describe("a cycle", () => {
     // still moving — and the message quotes it rather than stopping at the
     // category. "Load keeps growing" is true of every runaway; the number is
     // what tells you which one you have.
-    expect(result.divergence?.kind).toBe("growth-per-round");
-    expect(divergingFinding?.message).toMatch(/still moving \d+% per pass\.$/);
+    expect(result.divergence?.kind).toBe("growth-per-iteration");
+    expect(divergingFinding?.message).toMatch(/still moving \d+% per iteration\.$/);
   });
 
   it("quotes the capacity ratio instead when something does have a ceiling", () => {
@@ -2838,7 +2838,7 @@ describe("a graph deeper than the iteration budget", () => {
       (each) => each.ruleId === "solve.did-not-converge",
     );
 
-    expect(finding?.message).toContain("deeper than the solve's pass limit");
+    expect(finding?.message).toContain("deeper than the solve's iteration limit");
     expect(finding?.message).not.toContain("loop");
   });
 });
