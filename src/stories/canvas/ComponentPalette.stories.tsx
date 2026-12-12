@@ -517,7 +517,7 @@ export const LandsWherePointed: Story = {
   },
 };
 
-/** A point with no room: the placement starts there, and the next click places the card. */
+/** A point with no room: the held card starts at the nearest clear place, not on the card there. */
 export const PlacementStartsFromAPointWithNoRoom: Story = {
   decorators: [boardHost(), canvasHarness()],
   args: { onPlace: fn() },
@@ -539,7 +539,8 @@ export const PlacementStartsFromAPointWithNoRoom: Story = {
     await userEvent.keyboard("{Enter}");
 
     const ordersAt = canvas.getByTestId("orders-at").textContent;
-    await waitFor(() => expect(canvas.getByTestId("held-at")).toHaveTextContent(ordersAt));
+    await waitFor(() => expect(canvas.getByTestId("held-at")).not.toBeEmptyDOMElement());
+    await expect(canvas.getByTestId("held-at").textContent).not.toBe(ordersAt);
     await expect(args.onPlace).not.toHaveBeenCalled();
   },
 };

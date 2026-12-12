@@ -86,7 +86,7 @@ export const MIN_CLEARANCE = GRID_STEP;
  * The id a new card is judged under, before it has one. It is not a node, so `findCrowdings` judges
  * it absolutely rather than against a position it never had.
  */
-const NEW_CARD = "__new_card__";
+export const NEW_CARD = "__new_card__";
 
 /** Whether a new card may land at `at`: the test a placement click passes or fails. */
 export const isClearSpot = (positions: ReadonlyMap<string, Point>, at: Point): boolean =>

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { alignNodes, buildFlowArrangement, distributeNodes } from "@/board/arrange";
+import {
+  alignNodes,
+  buildFlowArrangement,
+  distributeNodes,
+  findNearestClearSpot,
+} from "@/board/arrange";
 import { findCrowdings } from "@/board/clearance";
 import { GRID_STEP, isSnapped, SNAP_STEPS, snapTo } from "@/board/grid";
 import { CARD_SIZE } from "@/board/node-geometry";
@@ -216,5 +221,36 @@ describe("buildFlowArrangement beside cards it does not arrange", () => {
 
     expect(refused).toBe(true);
     expect(moved.size).toBe(0);
+  });
+});
+
+describe("findNearestClearSpot", () => {
+  const cards = new Map<string, Point>([["client", { x: 0, y: 0 }]]);
+
+  it("keeps a place that is already clear", () => {
+    const wanted = { x: 2000, y: 2000 };
+
+    expect(findNearestClearSpot(cards, wanted, GRID_STEP)).toEqual(wanted);
+  });
+
+  it("moves a crowded place to a clear one, which is not far", () => {
+    const wanted = { x: 0, y: 0 };
+    const spot = findNearestClearSpot(cards, wanted, GRID_STEP);
+
+    expect(spot).toBeDefined();
+    if (!spot) return;
+    expect(findCrowdings(cards, new Map([["new", spot]]))).toEqual([]);
+    expect(Math.hypot(spot.x, spot.y)).toBeLessThan(30 * GRID_STEP);
+  });
+
+  it("finds nothing when the whole reach is crowded", () => {
+    const offsets = Array.from({ length: 81 }, (_, index) => (index - 40) * 100);
+    const wall = new Map<string, Point>(
+      offsets.flatMap((x) =>
+        offsets.map((y): [string, Point] => [`${x.toString()}:${y.toString()}`, { x, y }]),
+      ),
+    );
+
+    expect(findNearestClearSpot(wall, { x: 0, y: 0 }, GRID_STEP)).toBeUndefined();
   });
 });

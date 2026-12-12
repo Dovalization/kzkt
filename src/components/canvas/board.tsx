@@ -43,6 +43,7 @@ import { useDesignStore } from "./design-provider";
 import { EdgeOverlayPanel } from "./edge-panel-overlay";
 import { useFindings } from "./findings-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
+import { PlacementHint } from "./placement-hint";
 import { components } from "./registry";
 import { ScenarioPanel } from "./scenario-panel";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
@@ -868,6 +869,7 @@ export function Board() {
       <StatusBadgeTooltip hostRef={hostRef} />
       <EdgeOverlayPanel hostRef={hostRef} />
       <ScenarioPanel />
+      <PlacementHint />
       <ComponentPalette onPlace={placeHeld} />
     </BoardContextMenu>
   );

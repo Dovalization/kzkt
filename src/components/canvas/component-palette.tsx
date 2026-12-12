@@ -8,6 +8,7 @@ import { getEdge, getNode } from "kzkt/design/lookup";
 import { CATEGORY_LABELS } from "kzkt/registry/component";
 import { Star } from "lucide-react";
 
+import { findNearestClearSpot } from "@/board/arrange";
 import { isClearSpot } from "@/board/clearance";
 import { resolvePositions } from "@/board/layout";
 import { Badge } from "@/components/ui/badge";
@@ -444,10 +445,11 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
    * It starts at the point the opening named, or else at the CAMERA FOCUS rather than under the
    * pointer. Somebody who armed this from the keyboard has not touched the mouse, and a ghost
    * that appeared wherever the cursor was resting would put the node somewhere they never
-   * looked. The first pointer MOVE takes it from there.
+   * looked. The first pointer MOVE takes it from there. When that point is crowded, the ghost
+   * starts at the nearest clear place instead, so it does not open red on the card beneath it.
    */
   const chooseComponent = (component: ComponentDefinition) => {
-    const { camera, setGesture, setPaletteOpen, setMode } = interaction.getState();
+    const { camera, setGesture, setPaletteOpen, setMode, snapStep } = interaction.getState();
 
     /*
      * The opening already decided where, so there is nothing left to aim. Arming a ghost here
@@ -472,10 +474,15 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
      */
     setMode("layout");
 
+    const wanted = pointedAt ?? { x: camera.focusX, y: camera.focusY };
+    const startsAt =
+      findNearestClearSpot(resolvePositions(designStore.getState().design), wanted, snapStep) ??
+      wanted;
+
     setGesture({
       kind: "placement",
       component: component.id,
-      at: pointedAt ?? { x: camera.focusX, y: camera.focusY },
+      at: startsAt,
       // The end that asked the question comes along, so positioning the node
       // drags the connection with it.
       from: askingEnd,

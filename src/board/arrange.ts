@@ -1,5 +1,5 @@
 import { buildLayeredLayout } from "./auto-layout";
-import { findCrowdings } from "./clearance";
+import { findCrowdings, NEW_CARD } from "./clearance";
 import { GRID_STEP, snapPoint } from "./grid";
 import { CARD_SIZE } from "./node-geometry";
 
@@ -187,6 +187,24 @@ const findNearestClearShift = (
     .sort((one, other) => Math.hypot(one.x, one.y) - Math.hypot(other.x, other.y));
 
   return shifts.find((shift) => findCrowdings(positions, landedAt(shift)).length === 0);
+};
+
+/**
+ * The nearest place to `wanted` where a new card crowds nothing, which is `wanted` itself when
+ * that is clear, or nothing when no place within the shift limit is.
+ */
+export const findNearestClearSpot = (
+  positions: ReadonlyMap<string, Point>,
+  wanted: Point,
+  step: SnapStep,
+): Point | undefined => {
+  const shift = findNearestClearShift(
+    positions,
+    (candidate) => new Map([[NEW_CARD, { x: wanted.x + candidate.x, y: wanted.y + candidate.y }]]),
+    step,
+  );
+
+  return shift && { x: wanted.x + shift.x, y: wanted.y + shift.y };
 };
 
 export function buildFlowArrangement(
