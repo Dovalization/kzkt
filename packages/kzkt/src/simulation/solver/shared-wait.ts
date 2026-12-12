@@ -1,4 +1,10 @@
-import { addSegmentRate, getRatesAt, scaleRates, type SegmentRates, sumRps } from "./by-segment";
+import {
+  addRequestClassRate,
+  getRatesAt,
+  type RequestClassRates,
+  scaleRates,
+  sumRps,
+} from "./by-segment";
 import { STEP_MARGIN } from "./ceiling-search";
 import { type ClosedNetwork, getClosedNetworkRps } from "./closed-network";
 import { getCapacityAt, getChargedRpsAt } from "./design-index";
@@ -101,15 +107,15 @@ export interface SharedWait {
 /** What one pass of the round knows, for the callers of each node a ceiling stepped on. */
 export interface CeilingPass {
   designIndex: DesignIndex;
-  entries: ReadonlyMap<string, SegmentRates>;
+  entries: ReadonlyMap<string, RequestClassRates>;
   /** Each node whose ceiling search closed against a callee's queue, and that callee. */
   steps: readonly { callerId: string; stepNodeId: string }[];
   /** What each node serves under the ceilings the pass set. */
-  settled: ReadonlyMap<string, SegmentRates>;
+  settled: ReadonlyMap<string, RequestClassRates>;
   /** The most each node serves with no ceiling of its own, for each node with a thread pool to share. */
   getDemandRpsAt: (nodeId: string) => number | undefined;
   threadsAt: (nodeId: string) => number;
-  getLoadOn: (edge: Edge, sourceRates: SegmentRates) => number;
+  getLoadOn: (edge: Edge, sourceRates: RequestClassRates) => number;
   /** The round's walk under the ceilings the pass set. */
   walked: IterationState;
 }
@@ -146,14 +152,14 @@ const buildStateBelowStep = (pass: CeilingPass, nodeId: string): IterationState 
 export const findSharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
   const { designIndex, settled } = pass;
   const offeredUnderCallers = new Map(
-    [...settled.keys()].map((nodeId): [string, SegmentRates] => {
+    [...settled.keys()].map((nodeId): [string, RequestClassRates] => {
       const offered = new Map(pass.entries.get(nodeId) ?? []);
       (designIndex.incomingEdges.get(nodeId) ?? []).forEach((edge) => {
         const sourceRates = settled.get(edge.from.nodeId);
         if (sourceRates)
           sourceRates.forEach((rate, requestClassId) => {
             const load = pass.getLoadOn(edge, new Map([[requestClassId, rate]]));
-            if (load !== 0) addSegmentRate(offered, requestClassId, load);
+            if (load !== 0) addRequestClassRate(offered, requestClassId, load);
           });
       });
       return [nodeId, offered];

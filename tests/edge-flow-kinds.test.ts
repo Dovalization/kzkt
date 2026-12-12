@@ -9,9 +9,9 @@ import type { EdgeState } from "kzkt/simulation/output";
  * cases are about which segments are MOVING — filling it in at every call
  * site would put a number in the fixture that no assertion here reads.
  */
-type SegmentRates = Record<string, { attemptedRps: number; baseRps: number }>;
+type RequestClassRates = Record<string, { attemptedRps: number; baseRps: number }>;
 
-const stateWith = (byRequestClass: SegmentRates | undefined): EdgeState => ({
+const stateWith = (byRequestClass: RequestClassRates | undefined): EdgeState => ({
   attemptedRps: Object.values(byRequestClass ?? {}).reduce(
     (sum, each) => sum + each.attemptedRps,
     0,

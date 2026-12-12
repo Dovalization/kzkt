@@ -1,4 +1,4 @@
-import { getRatesAt, type SegmentRates } from "./by-segment";
+import { getRatesAt, type RequestClassRates } from "./by-segment";
 import { getEdgeBaseRps } from "./edge";
 import { toMean } from "./lognormal";
 import {
@@ -123,8 +123,8 @@ export interface LastIterationNode {
    * across THIS, not across the declared count.
    */
   replicas: number;
-  offeredBySegment: SegmentRates;
-  servedBySegment: SegmentRates;
+  offeredBySegment: RequestClassRates;
+  servedBySegment: RequestClassRates;
   offeredRps: number;
   /**
    * The write share of `offeredBySegment`. Carried rather than recomputed
@@ -268,7 +268,7 @@ const toEvenlyDistributedUtilisation = (capacity: Capacity, offeredRps: number):
  */
 const getWeightedErrorRate = (
   settled: LastIterationNode,
-  errorShareByRequestClass: SegmentRates,
+  errorShareByRequestClass: RequestClassRates,
 ): number => {
   if (settled.offeredRps <= 0) return 0;
 
@@ -321,7 +321,7 @@ const getWeightedBreakdown = (
 
 const buildRequestClassStates = (
   settled: LastIterationNode,
-  errorShareByRequestClass: SegmentRates,
+  errorShareByRequestClass: RequestClassRates,
 ): NonNullable<NodeState["byRequestClass"]> =>
   Object.fromEntries(
     [...settled.offeredBySegment].map(([requestClassId, offeredRps]) => [
@@ -385,7 +385,7 @@ interface WalkedFacts {
    * and still flows upward. That is the line that makes cascading failure
    * emergent.
    */
-  errorShareByRequestClass: SegmentRates;
+  errorShareByRequestClass: RequestClassRates;
   /** Per segment, `errorShareByRequestClass` split into own and inherited — see `ErrorBreakdown`. */
   failureBreakdownBySegment: ReadonlyMap<string, ErrorBreakdown>;
   /**
@@ -393,8 +393,8 @@ interface WalkedFacts {
    * needs each one's own pair; collapsing to the worst first is what made a
    * slow minority segment charge its wait to all the traffic.
    */
-  latencyBySegment: SegmentRates;
-  latencyP50BySegment: SegmentRates;
+  latencyBySegment: RequestClassRates;
+  latencyP50BySegment: RequestClassRates;
   contributors: NonNullable<Derivation["contributors"]>;
   /**
    * Whether a ceiling can limit the node. Where none can, the pool is full
@@ -460,9 +460,9 @@ const derivePoolCeiling = ({
  * tail's width.
  */
 const getInFlight = (
-  servedBySegment: SegmentRates,
-  latencyP50BySegment: SegmentRates,
-  latencyBySegment: SegmentRates,
+  servedBySegment: RequestClassRates,
+  latencyP50BySegment: RequestClassRates,
+  latencyBySegment: RequestClassRates,
 ): number =>
   [...servedBySegment].reduce(
     (sum, [requestClassId, throughputRps]) =>

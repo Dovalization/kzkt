@@ -1,5 +1,5 @@
 import { toSegmentEntryRates } from "../workload";
-import { addSegmentRate, type SegmentRates, sumRps, writeRate } from "./by-segment";
+import { addRequestClassRate, type RequestClassRates, sumRps, writeRate } from "./by-segment";
 import { getBurstDropShare } from "./finite-queue";
 import {
   type Capacity,
@@ -247,7 +247,7 @@ export function buildDesignIndex(
  */
 const getThroughputShare = (
   entry: DesignIndexEntry | undefined,
-  rates: SegmentRates,
+  rates: RequestClassRates,
   writeSegmentIds: ReadonlySet<string>,
 ): number => {
   if (!entry || entry.resolved.replicaCapacityRps <= 0) return 1;
@@ -328,7 +328,7 @@ const getThroughputShare = (
  */
 export const getChargedRpsAt = (
   entry: DesignIndexEntry,
-  rates: SegmentRates,
+  rates: RequestClassRates,
   writeSegmentIds: ReadonlySet<string>,
   offeredTotal: number,
 ): number =>
@@ -351,7 +351,7 @@ export const getChargedRpsAt = (
  */
 export const getQueuedServiceRatioAt = (
   entry: DesignIndexEntry,
-  rates: SegmentRates,
+  rates: RequestClassRates,
   writeSegmentIds: ReadonlySet<string>,
   offeredTotal: number,
 ): number =>
@@ -394,8 +394,8 @@ export const getCapacityAt = (entry: DesignIndexEntry, offeredRps: number): Capa
 export const getThroughputAt = (
   nodeId: string,
   designIndex: DesignIndex,
-  rates: SegmentRates,
-): SegmentRates => {
+  rates: RequestClassRates,
+): RequestClassRates => {
   const fraction = getThroughputShare(
     designIndex.nodes.get(nodeId),
     rates,
@@ -406,9 +406,9 @@ export const getThroughputAt = (
 };
 
 export const getThroughputByNode = (
-  offered: ReadonlyMap<string, SegmentRates>,
+  offered: ReadonlyMap<string, RequestClassRates>,
   designIndex: DesignIndex,
-): Map<string, SegmentRates> =>
+): Map<string, RequestClassRates> =>
   new Map(
     [...offered.entries()].map(
       ([nodeId, rates]) => [nodeId, getThroughputAt(nodeId, designIndex, rates)] as const,
@@ -427,8 +427,8 @@ export const getThroughputByNode = (
 export const getEntryRates = (
   input: SolveInput,
   designIndex: DesignIndex,
-): Map<string, SegmentRates> => {
-  const entries = new Map<string, SegmentRates>();
+): Map<string, RequestClassRates> => {
+  const entries = new Map<string, RequestClassRates>();
 
   toSegmentEntryRates(input.workload, input.trafficFactor ?? 1)
     // A segment whose `source` names no node injects nothing — `advanceIteration`
@@ -442,7 +442,7 @@ export const getEntryRates = (
     .filter((entry) => designIndex.nodes.has(entry.source))
     .forEach((entry) => {
       const atSource = entries.get(entry.source) ?? new Map<string, number>();
-      addSegmentRate(atSource, entry.requestClassId, entry.rps);
+      addRequestClassRate(atSource, entry.requestClassId, entry.rps);
       entries.set(entry.source, atSource);
     });
 

@@ -16,11 +16,9 @@
       "SegmentReach": 1
     },
     "packages/kzkt/src/simulation/solver/by-segment.ts": {
-      "addSegmentRate": 1,
       "BySegment": 1,
       "isBySegmentWrapped": 1,
       "mergeBySegment": 1,
-      "SegmentRates": 1,
       "writeSegmentIds": 1
     },
     "packages/kzkt/src/simulation/solver/ceiling.ts": {

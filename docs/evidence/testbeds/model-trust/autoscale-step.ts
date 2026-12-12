@@ -26,7 +26,7 @@ import { toWriteSegmentIds } from "kzkt/simulation/workload";
 import { benchWorkload } from "../../../../tests/bench/designs";
 
 import type { Design } from "kzkt/design/design";
-import type { SegmentRates } from "kzkt/simulation/solver/by-segment";
+import type { RequestClassRates } from "kzkt/simulation/solver/by-segment";
 
 const components = buildComponentRegistry();
 const design: Design = {
@@ -50,7 +50,7 @@ const design: Design = {
   ],
 };
 
-const total = (rates: SegmentRates | undefined): number =>
+const total = (rates: RequestClassRates | undefined): number =>
   [...(rates?.values() ?? [])].reduce((sum, rate) => sum + rate, 0);
 
 console.log(
@@ -77,13 +77,13 @@ const input = { design, workload: benchWorkload, registryVersion: "probe", traff
 const index = buildDesignIndex(design, components, toWriteSegmentIds(benchWorkload));
 const entries = getEntryRates(input, index);
 const segmentIds = toSegmentIds(input);
-const nextRound = (offered: Map<string, SegmentRates>): Map<string, SegmentRates> =>
+const nextRound = (offered: Map<string, RequestClassRates>): Map<string, RequestClassRates> =>
   new Map(advanceIteration(offered, index, entries, segmentIds, undefined).offered);
 const db = index.nodes.get("db");
 if (!db) throw new Error("no db");
 
 const calm = new Map([...index.nodes.keys()].map((id) => [id, new Map(entries.get(id) ?? [])]));
-const settled = Array.from({ length: 6 }).reduce<Map<string, SegmentRates>>(
+const settled = Array.from({ length: 6 }).reduce<Map<string, RequestClassRates>>(
   (offered) => nextRound(offered),
   calm,
 );

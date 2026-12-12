@@ -1,8 +1,8 @@
 import {
-  addSegmentRate,
+  addRequestClassRate,
   getRatesAt,
+  type RequestClassRates,
   scaleRates,
-  type SegmentRates,
   sumRps,
   sumRpsAt,
 } from "./by-segment";
@@ -73,7 +73,7 @@ const SAME_LOAD = 1e-3;
 const EMPTY_STARTS: ReadonlyMap<string, CeilingSearchRoot> = new Map();
 
 export interface ServedIteration {
-  served: Map<string, SegmentRates>;
+  served: Map<string, RequestClassRates>;
   /** The nodes whose thread pool binds, at the rate each one lets through. */
   ceilings: ReadonlyMap<string, number>;
   /** `IterationState.stepWaits`, as the round set them. */
@@ -84,13 +84,13 @@ export interface ServedIteration {
   /** A node that two or more callers share was full, and it held one of them back. */
   hasCallerHeldAtFullNode: boolean;
   /** The loads of the next round, where the round already worked them out. */
-  next?: Map<string, SegmentRates>;
+  next?: Map<string, RequestClassRates>;
 }
 
 export function serveIteration(
   designIndex: DesignIndex,
-  offered: ReadonlyMap<string, SegmentRates>,
-  entries: ReadonlyMap<string, SegmentRates>,
+  offered: ReadonlyMap<string, RequestClassRates>,
+  entries: ReadonlyMap<string, RequestClassRates>,
   requestClassIds: readonly string[],
   previous: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>> | undefined,
   startAt: ReadonlyMap<string, CeilingSearchRoot> = EMPTY_STARTS,
@@ -170,8 +170,8 @@ export function serveIteration(
  * where the two are the same loads.
  */
 const isSameLoad = (
-  offered: ReadonlyMap<string, SegmentRates>,
-  next: ReadonlyMap<string, SegmentRates>,
+  offered: ReadonlyMap<string, RequestClassRates>,
+  next: ReadonlyMap<string, RequestClassRates>,
 ): boolean =>
   [...next].every(([nodeId, nextRates]) => {
     const offeredRates = getRatesAt(nodeId, offered);
@@ -326,21 +326,21 @@ const listWaitedOnNodeIds = (designIndex: DesignIndex, nodeId: string): string[]
  */
 const getOfferedLoads = (
   designIndex: DesignIndex,
-  entries: ReadonlyMap<string, SegmentRates>,
+  entries: ReadonlyMap<string, RequestClassRates>,
   ceilings: ReadonlyMap<string, number>,
   loadOf: (edge: Edge, requestClassId: string, sourceRate: number) => number,
-): Map<string, SegmentRates> | undefined => {
+): Map<string, RequestClassRates> | undefined => {
   const order = designIndex.callersFirst;
   if (!order) return undefined;
 
-  const offered = new Map<string, SegmentRates>();
-  const served = new Map<string, SegmentRates>();
+  const offered = new Map<string, RequestClassRates>();
+  const served = new Map<string, RequestClassRates>();
   order.forEach((nodeId) => {
     const offeredHere = new Map(entries.get(nodeId) ?? []);
     (designIndex.incomingEdges.get(nodeId) ?? []).forEach((edge) => {
       getRatesAt(edge.from.nodeId, served).forEach((rate, requestClassId) => {
         const load = loadOf(edge, requestClassId, rate);
-        if (load !== 0) addSegmentRate(offeredHere, requestClassId, load);
+        if (load !== 0) addRequestClassRate(offeredHere, requestClassId, load);
       });
     });
     offered.set(nodeId, offeredHere);
@@ -362,8 +362,8 @@ const getOfferedLoads = (
 /** The load each node is offered when every call is made once and no pool binds. */
 export const getFirstAttemptLoads = (
   designIndex: DesignIndex,
-  entries: ReadonlyMap<string, SegmentRates>,
-): Map<string, SegmentRates> | undefined =>
+  entries: ReadonlyMap<string, RequestClassRates>,
+): Map<string, RequestClassRates> | undefined =>
   getOfferedLoads(designIndex, entries, EMPTY_POOL_CEILINGS, (edge, requestClassId, sourceRate) =>
     getBaseRps(edge, requestClassId, sourceRate, designIndex),
   );
@@ -371,23 +371,23 @@ export const getFirstAttemptLoads = (
 /** The load each node is offered next, from the ceilings and the attempts a round found. */
 export const getNextLoads = (
   designIndex: DesignIndex,
-  entries: ReadonlyMap<string, SegmentRates>,
+  entries: ReadonlyMap<string, RequestClassRates>,
   ceilings: ReadonlyMap<string, number>,
   facts: IterationFacts,
-): Map<string, SegmentRates> | undefined =>
+): Map<string, RequestClassRates> | undefined =>
   getOfferedLoads(designIndex, entries, ceilings, (edge, requestClassId, sourceRate) =>
     getEdgeAttemptedRps(edge, requestClassId, sourceRate, designIndex, facts),
   );
 
 interface CapacityOnlyState {
-  offered: ReadonlyMap<string, SegmentRates>;
-  served: ReadonlyMap<string, SegmentRates>;
+  offered: ReadonlyMap<string, RequestClassRates>;
+  served: ReadonlyMap<string, RequestClassRates>;
   previous: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>> | undefined;
 }
 
 interface PoolCeilingSolution {
   ceilings: Map<string, number>;
-  served: Map<string, SegmentRates>;
+  served: Map<string, RequestClassRates>;
   ceilingSearchRoots: Map<string, CeilingSearchRoot>;
   stepWaits: Map<string, number>;
   hasCallerHeldAtFullNode: boolean;
@@ -409,7 +409,7 @@ type PoolTrial = (throughputRps: number) => Point;
  */
 function solveCeilings(
   designIndex: DesignIndex,
-  entries: ReadonlyMap<string, SegmentRates>,
+  entries: ReadonlyMap<string, RequestClassRates>,
   capacityOnlyState: CapacityOnlyState,
   capacityOnlyFacts: IterationFacts,
   startAt: ReadonlyMap<string, CeilingSearchRoot>,
@@ -436,8 +436,8 @@ function solveCeilings(
     !cycling.has(nodeId) &&
     sumRpsAt(nodeId, capacityOnlyState.offered) > 0;
 
-  const settled = new Map<string, SegmentRates>();
-  const reached = new Map<string, SegmentRates>();
+  const settled = new Map<string, RequestClassRates>();
+  const reached = new Map<string, RequestClassRates>();
   /**
    * What a node serves of the load its callers send. A node the pass has
    * settled serves it under its ceiling. A node it has not reached serves the
@@ -450,7 +450,7 @@ function solveCeilings(
    * round before, and a node not reached has none of this round above it, so
    * the lower of the two is the load of the round once the loads settle.
    */
-  function getThroughputUnderCallers(nodeId: string): SegmentRates {
+  function getThroughputUnderCallers(nodeId: string): RequestClassRates {
     const known = settled.get(nodeId) ?? reached.get(nodeId);
     if (known) return known;
 
@@ -459,7 +459,7 @@ function solveCeilings(
       getThroughputUnderCallers(edge.from.nodeId).forEach((rate, requestClassId) => {
         const base = getBaseRps(edge, requestClassId, rate, designIndex);
         if (base !== 0)
-          addSegmentRate(
+          addRequestClassRate(
             offeredHere,
             requestClassId,
             base * getCachedAmplification(edge, requestClassId),
@@ -474,9 +474,10 @@ function solveCeilings(
 
     return servedUnderCallers;
   }
-  const servedInTrial: Pick<ReadonlyMap<string, SegmentRates>, "get"> = designIndex.callersFirst
-    ? { get: getThroughputUnderCallers }
-    : served;
+  const servedInTrial: Pick<
+    ReadonlyMap<string, RequestClassRates>,
+    "get"
+  > = designIndex.callersFirst ? { get: getThroughputUnderCallers } : served;
 
   const buildTrial = (nodeId: string): PoolTrial | undefined => {
     const entry = designIndex.nodes.get(nodeId);
@@ -698,7 +699,7 @@ function solveCeilings(
   if (designIndex.callersFirst) {
     const asked = new Map<
       string,
-      { capacityOnlyRates: SegmentRates; servedUnderCallers: SegmentRates }
+      { capacityOnlyRates: RequestClassRates; servedUnderCallers: RequestClassRates }
     >();
     const setCeiling = (nodeId: string, ceiling: number | undefined): void => {
       const { capacityOnlyRates, servedUnderCallers } = asked.get(nodeId) ?? {
@@ -837,10 +838,10 @@ interface OpenCallee {
 }
 
 interface TrialRequest {
-  served: Pick<ReadonlyMap<string, SegmentRates>, "get">;
+  served: Pick<ReadonlyMap<string, RequestClassRates>, "get">;
   ceilingBelow: (rps: number, nodeId: string) => number | undefined | typeof UNKNOWN;
   nodeId: string;
-  nodeRates: SegmentRates;
+  nodeRates: RequestClassRates;
   waitedOn: readonly string[];
 }
 
@@ -851,7 +852,7 @@ interface TrialRequest {
  */
 const buildTrialState = (
   designIndex: DesignIndex,
-  entries: ReadonlyMap<string, SegmentRates>,
+  entries: ReadonlyMap<string, RequestClassRates>,
   capacityOnlyState: CapacityOnlyState,
   edgeMultiplier: (edge: Edge, requestClassId: string) => number,
   { served, ceilingBelow, nodeId, nodeRates, waitedOn }: TrialRequest,
@@ -868,7 +869,11 @@ const buildTrialState = (
       getRatesAt(edge.from.nodeId, trialServed).forEach((rate, requestClassId) => {
         const base = getBaseRps(edge, requestClassId, rate, designIndex);
         if (base !== 0)
-          addSegmentRate(offeredHere, requestClassId, base * edgeMultiplier(edge, requestClassId));
+          addRequestClassRate(
+            offeredHere,
+            requestClassId,
+            base * edgeMultiplier(edge, requestClassId),
+          );
       });
     });
     trialOffered.set(calleeId, offeredHere);

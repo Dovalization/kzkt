@@ -1,5 +1,5 @@
 import { toWriteSegmentIds } from "../workload";
-import { getRatesAt, type SegmentRates, sumRps, writeRate } from "./by-segment";
+import { getRatesAt, type RequestClassRates, sumRps, writeRate } from "./by-segment";
 import {
   buildDesignIndex,
   canCeilingBind,
@@ -225,7 +225,7 @@ export function solve(
  */
 const keepArrivingClasses = <T>(
   byNodeSegment: ReadonlyMap<string, ReadonlyMap<string, T>>,
-  offered: ReadonlyMap<string, SegmentRates>,
+  offered: ReadonlyMap<string, RequestClassRates>,
 ): Map<string, Map<string, T>> =>
   new Map(
     [...byNodeSegment].map(([nodeId, walked]) => {
@@ -247,8 +247,10 @@ const keepArrivingClasses = <T>(
  * single answer: a face that showed the first-declared segment's latency would
  * go green the moment the slow traffic was declared second.
  */
-const getWorstValue = (byNodeSegment: ReadonlyMap<string, SegmentRates>, nodeId: string): number =>
-  Math.max(0, ...getRatesAt(nodeId, byNodeSegment).values());
+const getWorstValue = (
+  byNodeSegment: ReadonlyMap<string, RequestClassRates>,
+  nodeId: string,
+): number => Math.max(0, ...getRatesAt(nodeId, byNodeSegment).values());
 
 /**
  * The worst segment's p95, fitted where it was walked.
@@ -265,8 +267,8 @@ const getWorstValue = (byNodeSegment: ReadonlyMap<string, SegmentRates>, nodeId:
  * the reading `getRatesAt`'s own `?? 0` already takes everywhere else.
  */
 const getWorstLatencyP95Ms = (
-  latencyByNodeSegment: ReadonlyMap<string, SegmentRates>,
-  latencyP50ByNodeSegment: ReadonlyMap<string, SegmentRates>,
+  latencyByNodeSegment: ReadonlyMap<string, RequestClassRates>,
+  latencyP50ByNodeSegment: ReadonlyMap<string, RequestClassRates>,
   nodeId: string,
 ): number => {
   const p99BySegment = getRatesAt(nodeId, latencyByNodeSegment);
@@ -288,9 +290,9 @@ const getWorstLatencyP95Ms = (
 const buildSystemMetrics = (
   nodes: Record<string, NodeState>,
   entries: Map<string, Map<string, number>>,
-  latencyByNodeSegment: ReadonlyMap<string, SegmentRates>,
-  latencyP50ByNodeSegment: ReadonlyMap<string, SegmentRates>,
-  failureByNodeSegment: ReadonlyMap<string, SegmentRates>,
+  latencyByNodeSegment: ReadonlyMap<string, RequestClassRates>,
+  latencyP50ByNodeSegment: ReadonlyMap<string, RequestClassRates>,
+  failureByNodeSegment: ReadonlyMap<string, RequestClassRates>,
 ): SolveResult["system"] => {
   const totalRps = [...entries.values()].reduce((sum, rates) => sum + sumRps(rates), 0);
 
@@ -332,7 +334,9 @@ const buildSystemMetrics = (
         const entersAt = entryIds.filter(
           (nodeId) => entries.get(nodeId)?.has(requestClassId) ?? false,
         );
-        const getHighestEntryRps = (byNodeSegment: ReadonlyMap<string, SegmentRates>): number =>
+        const getHighestEntryRps = (
+          byNodeSegment: ReadonlyMap<string, RequestClassRates>,
+        ): number =>
           Math.max(
             0,
             ...entersAt.map((nodeId) => getRatesAt(nodeId, byNodeSegment).get(requestClassId) ?? 0),

@@ -1,4 +1,10 @@
-import { addSegmentRate, getRatesAt, type SegmentRates, sumRps, sumRpsAt } from "./by-segment";
+import {
+  addRequestClassRate,
+  getRatesAt,
+  type RequestClassRates,
+  sumRps,
+  sumRpsAt,
+} from "./by-segment";
 import { getEdgeAttemptedRps, getFirstAttemptLoads, getNextLoads, serveIteration } from "./ceiling";
 import { getCapacityAt } from "./design-index";
 import { getPoolCeilingTerms, getStepWaitMsByEdge } from "./iteration-facts";
@@ -11,7 +17,7 @@ import type { CycleSeed } from "./walk";
 import type { Divergence, ErrorBreakdown, LatencySplit, SolveStatus } from "kzkt/simulation/output";
 
 export interface IterationResult {
-  offered: Map<string, SegmentRates>;
+  offered: Map<string, RequestClassRates>;
   facts: IterationFacts;
   ceilingSearchRoots: ReadonlyMap<string, CeilingSearchRoot>;
   hasCallerHeldAtFullNode: boolean;
@@ -70,9 +76,9 @@ export interface IterationResult {
  * because it was never looking at `mode` to begin with.
  */
 export function advanceIteration(
-  offered: ReadonlyMap<string, SegmentRates>,
+  offered: ReadonlyMap<string, RequestClassRates>,
   designIndex: DesignIndex,
-  entries: ReadonlyMap<string, SegmentRates>,
+  entries: ReadonlyMap<string, RequestClassRates>,
   requestClassIds: readonly string[],
   previousSeeds?: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>>,
   startAt?: ReadonlyMap<string, CeilingSearchRoot>,
@@ -89,7 +95,7 @@ export function advanceIteration(
   const swept = known ?? getNextLoads(designIndex, entries, ceilings, facts);
   if (swept) return { offered: swept, facts, ceilingSearchRoots, hasCallerHeldAtFullNode };
 
-  const next = new Map<string, SegmentRates>(
+  const next = new Map<string, RequestClassRates>(
     [...designIndex.nodes.keys()].map((nodeId) => [nodeId, new Map(entries.get(nodeId) ?? [])]),
   );
 
@@ -100,7 +106,7 @@ export function advanceIteration(
 
     sourceServed.forEach((rate, requestClassId) => {
       const load = getEdgeAttemptedRps(edge, requestClassId, rate, designIndex, facts);
-      if (load !== 0) addSegmentRate(target, requestClassId, load);
+      if (load !== 0) addRequestClassRate(target, requestClassId, load);
     });
   });
 
@@ -145,8 +151,8 @@ const CONVERGENCE_FLOOR_RPS = 0.001;
 const CONVERGENCE_FLOOR_MS = 0.001;
 
 const hasConverged = (
-  offered: ReadonlyMap<string, SegmentRates>,
-  undampedDelta: ReadonlyMap<string, SegmentRates>,
+  offered: ReadonlyMap<string, RequestClassRates>,
+  undampedDelta: ReadonlyMap<string, RequestClassRates>,
   nodeIds: readonly string[],
 ): boolean =>
   nodeIds.every((nodeId) => {
@@ -221,7 +227,7 @@ const hasLatencyConverged = (
  */
 interface SettleState {
   readonly alphaByNode: ReadonlyMap<string, number>;
-  readonly previousDelta: ReadonlyMap<string, SegmentRates> | undefined;
+  readonly previousDelta: ReadonlyMap<string, RequestClassRates> | undefined;
   /**
    * The last iteration's walked answer, which the next iteration's cycle re-entries
    * read and which its latency-convergence test compares against.
@@ -266,7 +272,7 @@ const INITIAL_SETTLE_STATE: SettleState = {
 };
 
 const getReplicasAt = (
-  offered: ReadonlyMap<string, SegmentRates>,
+  offered: ReadonlyMap<string, RequestClassRates>,
   designIndex: DesignIndex,
 ): Map<string, number> =>
   new Map(
@@ -375,16 +381,16 @@ export const withScaleFloors = (
  * `oscillating`.
  */
 export const isOscillating = (
-  previous: ReadonlyMap<string, SegmentRates> | undefined,
-  current: ReadonlyMap<string, SegmentRates>,
-  offered?: ReadonlyMap<string, SegmentRates>,
+  previous: ReadonlyMap<string, RequestClassRates> | undefined,
+  current: ReadonlyMap<string, RequestClassRates>,
+  offered?: ReadonlyMap<string, RequestClassRates>,
 ): boolean => buildFlippedNodeIds(previous, current, offered).size > 0;
 
 /** The nodes with a sign flip in any segment, by the test of `isOscillating`. */
 const buildFlippedNodeIds = (
-  previous: ReadonlyMap<string, SegmentRates> | undefined,
-  current: ReadonlyMap<string, SegmentRates>,
-  offered?: ReadonlyMap<string, SegmentRates>,
+  previous: ReadonlyMap<string, RequestClassRates> | undefined,
+  current: ReadonlyMap<string, RequestClassRates>,
+  offered?: ReadonlyMap<string, RequestClassRates>,
 ): Set<string> => {
   if (previous === undefined) return new Set();
   const getRelativeDelta = (nodeId: string, requestClassId: string, delta: number): number =>
@@ -446,8 +452,11 @@ const CALM_ROUNDS_TO_EASE = 1;
  * Key order is load-bearing: `classifyStalledStatus` and `getDivergence` sum
  * these, and a floating-point sum depends on the order of its terms.
  */
-const getRequestClassDeltas = (before: SegmentRates, after: SegmentRates): SegmentRates => {
-  const deltas: SegmentRates = new Map();
+const getRequestClassDeltas = (
+  before: RequestClassRates,
+  after: RequestClassRates,
+): RequestClassRates => {
+  const deltas: RequestClassRates = new Map();
 
   before.forEach((beforeValue, requestClassId) => {
     deltas.set(requestClassId, (after.get(requestClassId) ?? 0) - beforeValue);
@@ -460,10 +469,10 @@ const getRequestClassDeltas = (before: SegmentRates, after: SegmentRates): Segme
 };
 
 const toUndampedDelta = (
-  offered: ReadonlyMap<string, SegmentRates>,
-  undamped: ReadonlyMap<string, SegmentRates>,
+  offered: ReadonlyMap<string, RequestClassRates>,
+  undamped: ReadonlyMap<string, RequestClassRates>,
   nodeIds: readonly string[],
-): Map<string, SegmentRates> =>
+): Map<string, RequestClassRates> =>
   new Map(
     nodeIds.map(
       (nodeId) =>
@@ -486,19 +495,19 @@ const toUndampedDelta = (
  * parity silently.
  */
 const applyDamping = (
-  offered: ReadonlyMap<string, SegmentRates>,
-  undamped: ReadonlyMap<string, SegmentRates>,
+  offered: ReadonlyMap<string, RequestClassRates>,
+  undamped: ReadonlyMap<string, RequestClassRates>,
   alphaByNode: ReadonlyMap<string, number>,
   nodeIds: readonly string[],
   requestClassIds: readonly string[],
-): Map<string, SegmentRates> =>
+): Map<string, RequestClassRates> =>
   new Map(
     nodeIds.map((nodeId) => {
       const alpha = alphaByNode.get(nodeId) ?? 1;
       const before = offered.get(nodeId) ?? new Map<string, number>();
       const after = undamped.get(nodeId) ?? new Map<string, number>();
       if (alpha === 1) return [nodeId, after] as const;
-      const damped: SegmentRates = new Map(
+      const damped: RequestClassRates = new Map(
         requestClassIds.map((requestClassId) => {
           const beforeValue = before.get(requestClassId) ?? 0;
           const afterValue = after.get(requestClassId) ?? 0;
@@ -529,8 +538,8 @@ const GROWTH_THRESHOLD_RATIO = 0.01;
  */
 export const classifyStalledStatus = (
   hasOscillated: boolean,
-  offered: ReadonlyMap<string, SegmentRates>,
-  previousDelta: ReadonlyMap<string, SegmentRates> | undefined,
+  offered: ReadonlyMap<string, RequestClassRates>,
+  previousDelta: ReadonlyMap<string, RequestClassRates> | undefined,
   nodeIds: readonly string[],
 ): Exclude<SolveStatus, "converged"> => {
   if (hasOscillated) return "oscillating";
@@ -584,8 +593,8 @@ const findHighestScoring = (
  */
 export const getDivergence = (
   designIndex: DesignIndex,
-  offered: ReadonlyMap<string, SegmentRates>,
-  previousDelta: ReadonlyMap<string, SegmentRates> | undefined,
+  offered: ReadonlyMap<string, RequestClassRates>,
+  previousDelta: ReadonlyMap<string, RequestClassRates> | undefined,
 ): Divergence | undefined => {
   const nodeIds = [...designIndex.nodes.keys()];
 
@@ -636,7 +645,7 @@ export const getDivergence = (
  * is walked once afterwards, by `propagate`.
  */
 export interface LastIteration {
-  offered: Map<string, SegmentRates>;
+  offered: Map<string, RequestClassRates>;
   iterations: number;
   status: SolveStatus;
   /** Which node to blame, and in what sense. Absent when it settled. */
@@ -658,7 +667,7 @@ export interface LastIteration {
 
 /** The fixed point, plus everything derived from it in one post-settle walk. */
 export interface Flow extends LastIteration {
-  served: Map<string, SegmentRates>;
+  served: Map<string, RequestClassRates>;
   /** The nodes whose thread pool binds at the settled load, at the rate each one lets through. */
   ceilings: ReadonlyMap<string, number>;
   /** What each node in `ceilings` holds a thread for, read from the settled walk. */
@@ -697,9 +706,9 @@ interface SettleResult {
 
 const settle = (
   designIndex: DesignIndex,
-  entries: Map<string, SegmentRates>,
+  entries: Map<string, RequestClassRates>,
   requestClassIds: readonly string[],
-  offered: Map<string, SegmentRates>,
+  offered: Map<string, RequestClassRates>,
   iteration: number,
   state: SettleState,
 ): SettleResult => {
@@ -822,9 +831,9 @@ const settle = (
  */
 const settleInPasses = (
   declaredIndex: DesignIndex,
-  entries: Map<string, SegmentRates>,
+  entries: Map<string, RequestClassRates>,
   requestClassIds: readonly string[],
-  start: Map<string, SegmentRates>,
+  start: Map<string, RequestClassRates>,
 ): SettleResult & { designIndex: DesignIndex } => {
   const declared = settle(declaredIndex, entries, requestClassIds, start, 0, INITIAL_SETTLE_STATE);
   if (declared.settled.status !== "oscillating") return { ...declared, designIndex: declaredIndex };
@@ -896,20 +905,20 @@ export type SolveStart = "calm" | "storm";
 
 export function propagate(
   declaredIndex: DesignIndex,
-  entries: Map<string, SegmentRates>,
+  entries: Map<string, RequestClassRates>,
   requestClassIds: readonly string[],
   from: SolveStart = "calm",
 ): Flow {
   const calm =
     getFirstAttemptLoads(declaredIndex, entries) ??
-    new Map<string, SegmentRates>(
+    new Map<string, RequestClassRates>(
       [...declaredIndex.nodes.keys()].map((nodeId) => [nodeId, new Map(entries.get(nodeId) ?? [])]),
     );
   const start =
     from === "calm"
       ? calm
       : new Map(
-          [...calm].map(([nodeId, rates]): [string, SegmentRates] => [
+          [...calm].map(([nodeId, rates]): [string, RequestClassRates] => [
             nodeId,
             new Map(
               [...rates].map(([requestClassId, rate]) => [requestClassId, rate * STORM_FACTOR]),

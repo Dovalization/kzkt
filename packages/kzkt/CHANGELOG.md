@@ -89,6 +89,8 @@ and no rule fires on more or on less.
   and `SettledNode`, because it holds that state whatever the status of the solve.
 - **`CeilingTerms` names its statistics.** `meanHoldMs` is `holdingTimeMeanMs`, and `poolWaitMs` is
   `poolWaitMeanMs`. The new fields `ownWorkMs` and `callWaitMs` split the holding time.
+- **A rate of a request class is `RequestClassRates`, not `SegmentRates`.** `addSegmentRate` is
+  `addRequestClassRate`.
 
 ### Renamed in the scenario modules
 

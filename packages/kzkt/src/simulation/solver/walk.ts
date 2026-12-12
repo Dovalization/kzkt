@@ -1,4 +1,4 @@
-import { getRatesAt, getRequestClassValueOr, type SegmentRates, sumRpsAt } from "./by-segment";
+import { getRatesAt, getRequestClassValueOr, type RequestClassRates, sumRpsAt } from "./by-segment";
 import {
   type ClosedNetwork,
   getClosedNetworkRps,
@@ -145,8 +145,8 @@ export interface CycleSeed {
 
 export interface IterationWalk {
   designIndex: DesignIndex;
-  offered: ReadonlyMap<string, SegmentRates>;
-  served: ReadonlyMap<string, SegmentRates>;
+  offered: ReadonlyMap<string, RequestClassRates>;
+  served: ReadonlyMap<string, RequestClassRates>;
   /**
    * Last round's downstream terms, or nothing on the first round.
    *

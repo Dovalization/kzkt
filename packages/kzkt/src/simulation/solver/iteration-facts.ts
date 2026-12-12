@@ -13,7 +13,7 @@ import {
   type WalkResult,
 } from "./walk";
 
-import type { SegmentRates } from "./by-segment";
+import type { RequestClassRates } from "./by-segment";
 import type { DesignIndex } from "./design-index";
 import type { ErrorBreakdown, LatencySplit } from "kzkt/simulation/output";
 
@@ -26,8 +26,8 @@ import type { ErrorBreakdown, LatencySplit } from "kzkt/simulation/output";
  * thread pools bind, and last iteration's answer for a cycle to re-enter.
  */
 export interface IterationState {
-  offered: ReadonlyMap<string, SegmentRates>;
-  served: ReadonlyMap<string, SegmentRates>;
+  offered: ReadonlyMap<string, RequestClassRates>;
+  served: ReadonlyMap<string, RequestClassRates>;
   ceilings: ReadonlyMap<string, number>;
   previous: ReadonlyMap<string, ReadonlyMap<string, CycleSeed>> | undefined;
   /**

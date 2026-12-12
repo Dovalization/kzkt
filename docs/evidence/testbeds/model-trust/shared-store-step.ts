@@ -24,7 +24,7 @@ import { solve } from "kzkt/simulation/solver/solve";
 import { toWriteSegmentIds } from "kzkt/simulation/workload";
 
 import type { Design } from "kzkt/design/design";
-import type { SegmentRates } from "kzkt/simulation/solver/by-segment";
+import type { RequestClassRates } from "kzkt/simulation/solver/by-segment";
 
 type Change = (design: Design) => Design;
 
@@ -123,7 +123,7 @@ DESIGNS.forEach(({ name, edit, levels }) => {
   console.log("");
 });
 
-const total = (rates: SegmentRates | undefined): number =>
+const total = (rates: RequestClassRates | undefined): number =>
   [...(rates?.values() ?? [])].reduce((sum, rate) => sum + rate, 0);
 
 const plain = both(
@@ -142,14 +142,14 @@ const input = {
 const index = buildDesignIndex(plain, components, toWriteSegmentIds(scenario.workload));
 const entries = getEntryRates(input, index);
 const segmentIds = toSegmentIds(input);
-const calm = new Map<string, SegmentRates>(
+const calm = new Map<string, RequestClassRates>(
   [...index.nodes.keys()].map((nodeId) => [nodeId, new Map(entries.get(nodeId) ?? [])]),
 );
 
 console.log("2. The edge at 4, with no retry and no scaler on the mailer, at 22×.\n");
 console.log("   round  load of records  the search closes at  ceiling of orders");
 Array.from({ length: 8 }).reduce<{
-  offered: Map<string, SegmentRates>;
+  offered: Map<string, RequestClassRates>;
   roots: Parameters<typeof serveIteration>[5];
 }>(
   ({ offered, roots }, _, round) => {

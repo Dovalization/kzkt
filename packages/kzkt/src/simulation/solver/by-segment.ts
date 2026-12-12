@@ -9,7 +9,7 @@
  * `default`, then nothing — is the sort of thing three call sites would each
  * get slightly wrong.
  *
- * `SegmentRates` is the SOLVER's live shape — a `Map<string, number>` of
+ * `RequestClassRates` is the SOLVER's live shape — a `Map<string, number>` of
  * request rates the walk carries round to round, never resolved from a
  * schema and never wrapped. Grouped in this file with `BySegment<T>` because
  * both answer "read or combine a per-segment value," just for two different
@@ -127,10 +127,10 @@ export function mergeBySegment<T>(
  * Per-segment request rates at a node — the vector this solver never collapses
  * to a scalar, per invariant 2.
  */
-export type SegmentRates = Map<string, number>;
+export type RequestClassRates = Map<string, number>;
 
 /** Every segment's rate in the map, summed to one number. */
-export const sumRps = (rates: SegmentRates): number => {
+export const sumRps = (rates: RequestClassRates): number => {
   const total = { rps: 0 };
   rates.forEach((rate) => {
     total.rps += rate;
@@ -142,7 +142,10 @@ export const sumRps = (rates: SegmentRates): number => {
  * The write half of the same vector. Reads are the remainder, so a caller
  * wanting both takes this and `sumRps` rather than a second walk.
  */
-export const writeRate = (rates: SegmentRates, writeSegmentIds: ReadonlySet<string>): number => {
+export const writeRate = (
+  rates: RequestClassRates,
+  writeSegmentIds: ReadonlySet<string>,
+): number => {
   const total = { rps: 0 };
   rates.forEach((rate, requestClassId) => {
     if (writeSegmentIds.has(requestClassId)) total.rps += rate;
@@ -160,19 +163,19 @@ export const writeRate = (rates: SegmentRates, writeSegmentIds: ReadonlySet<stri
  */
 export const getRatesAt = (
   nodeId: string,
-  byNode: ReadonlyMap<string, SegmentRates>,
-): SegmentRates => byNode.get(nodeId) ?? new Map<string, number>();
+  byNode: ReadonlyMap<string, RequestClassRates>,
+): RequestClassRates => byNode.get(nodeId) ?? new Map<string, number>();
 
 /** Every segment's rate at one node, summed. `0` for a node nothing reaches. */
-export const scaleRates = (rates: SegmentRates, factor: number): SegmentRates =>
+export const scaleRates = (rates: RequestClassRates, factor: number): RequestClassRates =>
   new Map([...rates].map(([requestClassId, rate]) => [requestClassId, rate * factor]));
 
-export const sumRpsAt = (nodeId: string, byNode: ReadonlyMap<string, SegmentRates>): number =>
+export const sumRpsAt = (nodeId: string, byNode: ReadonlyMap<string, RequestClassRates>): number =>
   sumRps(getRatesAt(nodeId, byNode));
 
 /** Adds `amount` to one segment's entry in `rates`, starting from `0` if it has none yet. */
-export const addSegmentRate = (
-  rates: SegmentRates,
+export const addRequestClassRate = (
+  rates: RequestClassRates,
   requestClassId: string,
   amount: number,
 ): void => {
