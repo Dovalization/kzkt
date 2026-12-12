@@ -43,7 +43,7 @@ const EXPLANATION: Record<UnreachableReason, { title: string; lede: string }> = 
   },
   unavailable: {
     title: "That server could not answer",
-    lede: "The provider did not respond — a rate limit, an outage, or a bad gateway. Nothing is wrong with the design, and trying again shortly is usually enough.",
+    lede: "The Git provider did not respond — a rate limit, an outage, or a bad gateway. Nothing is wrong with the design, and trying again shortly is usually enough.",
   },
 };
 

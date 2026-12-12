@@ -88,7 +88,7 @@ export default async function ConnectionsPage({ searchParams }: ConnectionsPageP
       <PageHeading
         back={{ href: sceneHref.designs(), label: "All designs" }}
         title="Connections"
-        lede="Where your designs can go. Signing in connects that provider; add another to keep a second destination live."
+        lede="Where your designs can go. Signing in connects that Git provider; add another to keep a second destination live."
       />
 
       {failure && (
@@ -247,8 +247,8 @@ const EMPTY_CONNECTION = {
 const FAILURES: Record<ConnectFailure, string> = {
   state: "That connection request could not be verified. Start it again from this page.",
   declined: "Access was not granted. Nothing changed.",
-  exchange: "That provider would not complete the connection. Try again.",
-  "unknown-provider": "That provider is not available on this deployment.",
+  exchange: "That Git provider would not complete the connection. Try again.",
+  "unknown-provider": "That Git provider is not available on this deployment.",
   "bad-host": "That is not a hostname. Give the host on its own, with no scheme and no path.",
 };
 

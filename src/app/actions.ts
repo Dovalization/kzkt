@@ -67,7 +67,7 @@ export async function disconnectGitProvider(key: string): Promise<Result<null>> 
   if (!connection) return fail("That is not connected.", 404);
 
   if (connection.source === "sign-in") {
-    return fail("You signed in with this provider. Disconnecting it means signing out.", 409);
+    return fail("You signed in with this Git provider. Disconnecting it means signing out.", 409);
   }
 
   await unstable_update({ disconnect: key });

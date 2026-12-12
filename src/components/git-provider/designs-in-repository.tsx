@@ -72,7 +72,7 @@ export function DesignsInRepository({ scan, repository }: DesignsInRepositoryPro
 
       {!scan.complete && (
         <p className="text-sm leading-snug text-muted-foreground">
-          This repository is large enough that the provider stopped listing it. These are the
+          This repository is large enough that the Git provider stopped listing it. These are the
           designs found — there may be more.
         </p>
       )}
