@@ -60,7 +60,7 @@ const BottomPanelContext = createContext<BottomPanelState | null>(null);
  * Which tab the panel is on, and how to change it.
  *
  * Lifted out of the panel because the status bar's issue count is the same
- * control an editor puts in the same place: pressing it opens Problems. Without
+ * control an editor puts in the same place: pressing it opens Issues. Without
  * this the count would be a number that looks pressable and is not, which is
  * worse than no count.
  *
@@ -121,7 +121,7 @@ interface TabDefinition {
 }
 
 /**
- * Timeline on arrival, and whatever you picked after that.
+ * Issues on arrival, and whatever you picked after that.
  *
  * Two behaviours in one decision, both from Phase 18's gate: the
  * first is what the workspace has always done, so opening a design does not
@@ -180,7 +180,7 @@ export function BottomPanel() {
   ];
 
   // `tabs[0]` is Issues, which is the one tab every document has: a scenario
-  // has no repository, so Changes and Commits are both absent for it. The
+  // has no repository, so History is absent for it. The
   // fallback was `tabs[1]` while that was the Timeline and every document had
   // one.
   const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
