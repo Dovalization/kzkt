@@ -41,7 +41,7 @@ export const renderGroups = (
   // Largest first, so a group nested inside another draws on top of it
   // instead of being buried under its parent's own fill — nesting is read
   // from the geometry here, not from `parent`, since containment can arise
-  // either way `Group.children` is allowed to express it.
+  // either way `Group.childIds` is allowed to express it.
   const ordered = [...panels].sort(
     (left, right) =>
       (right.bounds.maxX - right.bounds.minX) * (right.bounds.maxY - right.bounds.minY) -

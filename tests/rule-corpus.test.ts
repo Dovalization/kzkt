@@ -478,7 +478,7 @@ const CASES: RuleCase[] = [
     trips: {
       design: {
         ...design([CLIENT, store(3)], [edge("client-db", "client", "db")]),
-        groups: [{ id: "az-1", label: "AZ 1", tags: ["deployment"], children: ["db"] }],
+        groups: [{ id: "az-1", label: "AZ 1", tags: ["deployment"], childIds: ["db"] }],
       },
       trafficFactor: 0,
     },
@@ -507,8 +507,8 @@ const CASES: RuleCase[] = [
           [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
         ),
         groups: [
-          { id: "team-checkout", label: "Checkout", tags: ["ownership"], children: ["api"] },
-          { id: "team-payments", label: "Payments", tags: ["ownership"], children: ["db"] },
+          { id: "team-checkout", label: "Checkout", tags: ["ownership"], childIds: ["api"] },
+          { id: "team-payments", label: "Payments", tags: ["ownership"], childIds: ["db"] },
         ],
       },
       trafficFactor: 0,
@@ -520,7 +520,7 @@ const CASES: RuleCase[] = [
           [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
         ),
         groups: [
-          { id: "team-payments", label: "Payments", tags: ["ownership"], children: ["api", "db"] },
+          { id: "team-payments", label: "Payments", tags: ["ownership"], childIds: ["api", "db"] },
         ],
       },
       trafficFactor: 0,
@@ -542,8 +542,8 @@ const CASES: RuleCase[] = [
           [edge("client-api", "client", "api"), edge("api-downstream", "api", "downstream")],
         ),
         groups: [
-          { id: "zone-a", label: "Zone A", tags: ["trust_zone"], children: ["client", "api"] },
-          { id: "zone-b", label: "Zone B", tags: ["trust_zone"], children: ["downstream"] },
+          { id: "zone-a", label: "Zone A", tags: ["trust_zone"], childIds: ["client", "api"] },
+          { id: "zone-b", label: "Zone B", tags: ["trust_zone"], childIds: ["downstream"] },
         ],
       },
       trafficFactor: 0,
@@ -558,8 +558,8 @@ const CASES: RuleCase[] = [
           ],
         ),
         groups: [
-          { id: "zone-a", label: "Zone A", tags: ["trust_zone"], children: ["client", "api"] },
-          { id: "zone-b", label: "Zone B", tags: ["trust_zone"], children: ["downstream"] },
+          { id: "zone-a", label: "Zone A", tags: ["trust_zone"], childIds: ["client", "api"] },
+          { id: "zone-b", label: "Zone B", tags: ["trust_zone"], childIds: ["downstream"] },
         ],
       },
       trafficFactor: 0,
@@ -1027,7 +1027,7 @@ describe("what the rules deliberately do not say", () => {
     // undermined, which a single replica has none of to undermine.
     const soloInGroup: Design = {
       ...design([CLIENT, store(1)], [edge("client-db", "client", "db")]),
-      groups: [{ id: "az-1", label: "AZ 1", tags: ["deployment"], children: ["db"] }],
+      groups: [{ id: "az-1", label: "AZ 1", tags: ["deployment"], childIds: ["db"] }],
     };
 
     expect(firedOn(soloInGroup, 0)).not.toContain("spof.replicas-share-deployment");
@@ -1038,7 +1038,7 @@ describe("what the rules deliberately do not say", () => {
     // tagged `ownership` says who is on the hook, not what fails together.
     const ownershipGroup: Design = {
       ...design([CLIENT, store(3)], [edge("client-db", "client", "db")]),
-      groups: [{ id: "team-payments", label: "Payments", tags: ["ownership"], children: ["db"] }],
+      groups: [{ id: "team-payments", label: "Payments", tags: ["ownership"], childIds: ["db"] }],
     };
 
     expect(firedOn(ownershipGroup, 0)).not.toContain("spof.replicas-share-deployment");
@@ -1051,7 +1051,7 @@ describe("what the rules deliberately do not say", () => {
         [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
       ),
       groups: [
-        { id: "team-payments", label: "Payments", tags: ["ownership"], children: ["api", "db"] },
+        { id: "team-payments", label: "Payments", tags: ["ownership"], childIds: ["api", "db"] },
       ],
     };
 
@@ -1077,8 +1077,8 @@ describe("what the rules deliberately do not say", () => {
     const intoService: Design = {
       ...design([CLIENT, api(1)], [edge("client-api", "client", "api")]),
       groups: [
-        { id: "team-checkout", label: "Checkout", tags: ["ownership"], children: ["client"] },
-        { id: "team-payments", label: "Payments", tags: ["ownership"], children: ["api"] },
+        { id: "team-checkout", label: "Checkout", tags: ["ownership"], childIds: ["client"] },
+        { id: "team-payments", label: "Payments", tags: ["ownership"], childIds: ["api"] },
       ],
     };
 
@@ -1098,8 +1098,8 @@ describe("what the rules deliberately do not say", () => {
         ],
       ),
       groups: [
-        { id: "zone-a", label: "Zone A", tags: ["trust_zone"], children: ["client", "api"] },
-        { id: "zone-b", label: "Zone B", tags: ["trust_zone"], children: ["downstream"] },
+        { id: "zone-a", label: "Zone A", tags: ["trust_zone"], childIds: ["client", "api"] },
+        { id: "zone-b", label: "Zone B", tags: ["trust_zone"], childIds: ["downstream"] },
       ],
     };
 
@@ -1117,7 +1117,7 @@ describe("what the rules deliberately do not say", () => {
           id: "zone-a",
           label: "Zone A",
           tags: ["trust_zone"],
-          children: ["client", "api", "downstream"],
+          childIds: ["client", "api", "downstream"],
         },
       ],
     };
@@ -1146,8 +1146,8 @@ describe("what the rules deliberately do not say", () => {
         ],
       ),
       groups: [
-        { id: "zone-a", label: "Zone A", tags: ["trust_zone"], children: ["client", "api"] },
-        { id: "zone-b", label: "Zone B", tags: ["trust_zone"], children: ["downstream"] },
+        { id: "zone-a", label: "Zone A", tags: ["trust_zone"], childIds: ["client", "api"] },
+        { id: "zone-b", label: "Zone B", tags: ["trust_zone"], childIds: ["downstream"] },
       ],
     });
 

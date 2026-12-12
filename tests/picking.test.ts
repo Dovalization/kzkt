@@ -442,7 +442,7 @@ describe("the mode disc on an edge", () => {
 describe("group hit-testing", () => {
   const grouped = (): Design => ({
     ...board(),
-    groups: [{ id: "zone", label: "Zone", tags: [], children: ["left", "middle"] }],
+    groups: [{ id: "zone", label: "Zone", tags: [], childIds: ["left", "middle"] }],
   });
 
   it("is the group, well inside its region but away from any node", () => {

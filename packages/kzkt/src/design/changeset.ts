@@ -288,7 +288,7 @@ const reachesRemoved = (
   });
 
   const hasGroupReaching = [...diff.groupsAdded, ...diff.groupsChanged].some((groupId) =>
-    (getGroup(design, groupId)?.children ?? []).some((child) => removed.has(child)),
+    (getGroup(design, groupId)?.childIds ?? []).some((child) => removed.has(child)),
   );
 
   return hasEdgeReaching || hasGroupReaching;

@@ -77,7 +77,7 @@ describe("applyCommand", () => {
       { op: "addEdge", edge: edge("api-queue", "api", "queue") },
       {
         op: "setGroup",
-        group: { id: "zone", label: "Backend", tags: ["trust_zone"], children: ["api", "db"] },
+        group: { id: "zone", label: "Backend", tags: ["trust_zone"], childIds: ["api", "db"] },
       },
       { op: "removeNode", nodeId: "db" },
     );
@@ -120,12 +120,12 @@ describe("removeNode", () => {
       chain(),
       {
         op: "setGroup",
-        group: { id: "zone", label: "Backend", tags: ["trust_zone"], children: ["api", "db"] },
+        group: { id: "zone", label: "Backend", tags: ["trust_zone"], childIds: ["api", "db"] },
       },
       { op: "removeNode", nodeId: "api" },
     );
 
-    expect(design.groups?.[0]?.children).toEqual(["db"]);
+    expect(design.groups?.[0]?.childIds).toEqual(["db"]);
     expect([...dirty.groups]).toEqual(["zone"]);
   });
 
@@ -271,7 +271,7 @@ describe("setGroup", () => {
     id: "zone",
     label: "Backend",
     tags: ["trust_zone"],
-    children: ["api", "db"],
+    childIds: ["api", "db"],
   };
 
   it("dirties the members that joined, not just the box", () => {
@@ -285,7 +285,7 @@ describe("setGroup", () => {
     const { design, dirty } = apply(
       chain(),
       { op: "setGroup", group: zone },
-      { op: "setGroup", group: { ...zone, children: ["api"] } },
+      { op: "setGroup", group: { ...zone, childIds: ["api"] } },
     );
 
     expect(design.groups).toHaveLength(1);
@@ -294,13 +294,13 @@ describe("setGroup", () => {
 
   it("refuses a child that is not in the design", () => {
     expect(() =>
-      apply(chain(), { op: "setGroup", group: { ...zone, children: ["ghost"] } }),
+      apply(chain(), { op: "setGroup", group: { ...zone, childIds: ["ghost"] } }),
     ).toThrow(/child `ghost`/);
   });
 });
 
 describe("removeGroup", () => {
-  const zone = { id: "zone", label: "Backend", tags: ["trust_zone"], children: ["api", "db"] };
+  const zone = { id: "zone", label: "Backend", tags: ["trust_zone"], childIds: ["api", "db"] };
 
   it("leaves its children in the design, only ungrouped", () => {
     const { design } = apply(
@@ -320,11 +320,11 @@ describe("removeGroup", () => {
     const { design, dirty } = apply(
       chain(),
       { op: "setGroup", group: zone },
-      { op: "setGroup", group: { id: "region", label: "Region", tags: [], children: ["zone"] } },
+      { op: "setGroup", group: { id: "region", label: "Region", tags: [], childIds: ["zone"] } },
       { op: "removeGroup", groupId: "zone" },
     );
 
-    expect(design.groups?.find((each) => each.id === "region")?.children).toEqual([]);
+    expect(design.groups?.find((each) => each.id === "region")?.childIds).toEqual([]);
     expect([...dirty.groups].sort()).toEqual(["region", "zone"]);
   });
 
@@ -334,7 +334,7 @@ describe("removeGroup", () => {
       { op: "setGroup", group: zone },
       {
         op: "setGroup",
-        group: { id: "inner", label: "Inner", tags: [], children: [], parent: "zone" },
+        group: { id: "inner", label: "Inner", tags: [], childIds: [], parent: "zone" },
       },
       { op: "removeGroup", groupId: "zone" },
     );

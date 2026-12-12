@@ -43,7 +43,7 @@ const CHAIN: Design = {
   // A pre-existing group, so `removeGroup` has something to remove as a
   // standalone command in `EVERY_COMMAND` below — every other row there
   // starts from CHAIN as given, and this one is no exception.
-  groups: [{ id: "existing", label: "Existing", tags: [], children: ["db"] }],
+  groups: [{ id: "existing", label: "Existing", tags: [], childIds: ["db"] }],
 };
 
 const after = (...commands: Command[]): Design =>
@@ -192,7 +192,7 @@ describe("diffDesigns", () => {
   it("reports a group, which no UI can create and the reducer can", () => {
     const grouped = after({
       op: "setGroup",
-      group: { id: "zone", label: "Trust zone", tags: ["trust_zone"], children: ["db"] },
+      group: { id: "zone", label: "Trust zone", tags: ["trust_zone"], childIds: ["db"] },
     });
 
     expect(diffDesigns(CHAIN, grouped).groupsAdded).toEqual(["zone"]);
@@ -202,7 +202,7 @@ describe("diffDesigns", () => {
         after(
           {
             op: "setGroup",
-            group: { id: "zone", label: "Trust zone", tags: ["trust_zone"], children: ["db"] },
+            group: { id: "zone", label: "Trust zone", tags: ["trust_zone"], childIds: ["db"] },
           },
           {
             op: "setGroup",
@@ -210,7 +210,7 @@ describe("diffDesigns", () => {
               id: "zone",
               label: "Trust zone",
               tags: ["trust_zone"],
-              children: ["db", "api"],
+              childIds: ["db", "api"],
             },
           },
         ),
@@ -278,7 +278,7 @@ describe("completeness against the canonical form", () => {
     reverseEdge: { op: "reverseEdge", edgeId: "api-db" },
     setGroup: {
       op: "setGroup",
-      group: { id: "zone", label: "Zone", tags: ["deployment"], children: ["api"] },
+      group: { id: "zone", label: "Zone", tags: ["deployment"], childIds: ["api"] },
     },
     removeGroup: { op: "removeGroup", groupId: "existing" },
     setTitle: { op: "setTitle", title: "Renamed" },

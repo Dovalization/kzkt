@@ -47,7 +47,7 @@ const CHAIN: Design = {
     edge("client-api", "client", "api"),
     edge("api-db", "api", "db", { fanout: 3, provenance: { mode: { source: "assumed" } } }),
   ],
-  groups: [{ id: "existing", label: "Existing", tags: [], children: ["db"] }],
+  groups: [{ id: "existing", label: "Existing", tags: [], childIds: ["db"] }],
 };
 
 const after = (...commands: Command[]): Design =>
@@ -89,7 +89,7 @@ describe("toChangeset reconstructs the far side", () => {
     reverseEdge: { op: "reverseEdge", edgeId: "api-db" },
     setGroup: {
       op: "setGroup",
-      group: { id: "zone", label: "Zone", tags: ["deployment"], children: ["api"] },
+      group: { id: "zone", label: "Zone", tags: ["deployment"], childIds: ["api"] },
     },
     removeGroup: { op: "removeGroup", groupId: "existing" },
     setTitle: { op: "setTitle", title: "Renamed" },
@@ -326,7 +326,7 @@ describe("isDisjoint", () => {
     const mine = after({ op: "removeNode", nodeId: "api" });
     const theirs = after({
       op: "setGroup",
-      group: { id: "zone", label: "Zone", tags: [], children: ["api"] },
+      group: { id: "zone", label: "Zone", tags: [], childIds: ["api"] },
     });
 
     expect(isDisjoint(CHAIN, mine, theirs)).toBe(false);

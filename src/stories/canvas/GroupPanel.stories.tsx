@@ -35,14 +35,14 @@ const group = (overrides: Partial<Group>): Group => ({
   id: "grp-checkout",
   label: "Checkout path",
   tags: [],
-  children: [],
+  childIds: [],
   ...overrides,
 });
 
 /** Two members and a suggested tag, which is the ordinary case. */
 export const Default: Story = {
   args: {
-    group: group({ tags: ["deployment"], children: [NODE.orders, NODE.records] }),
+    group: group({ tags: ["deployment"], childIds: [NODE.orders, NODE.records] }),
   },
 };
 
@@ -51,7 +51,7 @@ export const CustomTags: Story = {
   args: {
     group: group({
       tags: ["deployment", "ownership", "payments-team"],
-      children: [NODE.orders, NODE.records],
+      childIds: [NODE.orders, NODE.records],
     }),
   },
 };

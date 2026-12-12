@@ -120,7 +120,7 @@ describe("where the check looks", () => {
       ...MAXIMAL,
       nodes: [{ id: "n", componentId: "client", label: "auth", replicas: 1 }],
       edges: [],
-      groups: [{ id: "g", label: "secret", tags: ["password"], children: ["n"] }],
+      groups: [{ id: "g", label: "secret", tags: ["password"], childIds: ["n"] }],
       layout: undefined,
     };
 

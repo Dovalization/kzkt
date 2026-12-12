@@ -783,8 +783,8 @@ const saturatingPair = (edgePatch: Partial<Edge>, rps = 5000): Harness => ({
 });
 
 const trustZones: Group[] = [
-  { id: "public", label: "Public", tags: ["trust_zone"], children: ["client", "app"] },
-  { id: "private", label: "Private", tags: ["trust_zone"], children: ["store"] },
+  { id: "public", label: "Public", tags: ["trust_zone"], childIds: ["client", "app"] },
+  { id: "private", label: "Private", tags: ["trust_zone"], childIds: ["store"] },
 ];
 
 const withGroups = (harness: Harness, groups: Group[]): Harness => ({
@@ -877,11 +877,11 @@ const rows: [string, string][] = [
   ruleProbe(
     "ownership.crosses-into-datastore",
     withGroups(quietPair(), [
-      { id: "team-a", label: "Team A", tags: ["ownership"], children: ["app"] },
-      { id: "team-b", label: "Team B", tags: ["ownership"], children: ["store"] },
+      { id: "team-a", label: "Team A", tags: ["ownership"], childIds: ["app"] },
+      { id: "team-b", label: "Team B", tags: ["ownership"], childIds: ["store"] },
     ]),
     withGroups(quietPair(), [
-      { id: "team-a", label: "Team A", tags: ["ownership"], children: ["app", "store"] },
+      { id: "team-a", label: "Team A", tags: ["ownership"], childIds: ["app", "store"] },
     ]),
     "one team owns both",
   ),
@@ -922,7 +922,7 @@ const rows: [string, string][] = [
   ruleProbe(
     "spof.replicas-share-deployment",
     withGroups(storeBehindApp("sql-store", reads(100), 3), [
-      { id: "az-a", label: "zone a", tags: ["deployment"], children: ["store"] },
+      { id: "az-a", label: "zone a", tags: ["deployment"], childIds: ["store"] },
     ]),
     storeBehindApp("sql-store", reads(100), 3),
     "no group",
@@ -990,8 +990,8 @@ const queueWithOneReplica = withParams(queueInFront(8), "queue", { replicas: 1 }
 const pricedCrossing = withGroups(quietPair({ networkMs: 2, timeoutMs: 200 }), trustZones);
 
 const nestedTrustZone = withGroups(quietPair(), [
-  { id: "vpc", label: "VPC", tags: ["trust_zone"], children: ["client", "app", "subnet"] },
-  { id: "subnet", label: "Data subnet", tags: ["logical"], children: ["store"], parent: "vpc" },
+  { id: "vpc", label: "VPC", tags: ["trust_zone"], childIds: ["client", "app", "subnet"] },
+  { id: "subnet", label: "Data subnet", tags: ["logical"], childIds: ["store"], parent: "vpc" },
 ]);
 
 const writeRetried = saturatingPair({ retry: { attempts: 3 }, timeoutMs: 100 }, 500);

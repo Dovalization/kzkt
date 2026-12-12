@@ -133,7 +133,7 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
   const canUngroup = useDesign((state) =>
     (state.design.groups ?? []).some(
       (group) =>
-        selection.groups.has(group.id) || group.children.some((id) => selection.nodes.has(id)),
+        selection.groups.has(group.id) || group.childIds.some((id) => selection.nodes.has(id)),
     ),
   );
 

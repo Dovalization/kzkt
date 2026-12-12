@@ -79,8 +79,8 @@ export const MAXIMAL: Design = {
     },
   ],
   groups: [
-    { id: "g1", label: "Payments", tags: ["ownership", "trust_zone"], children: ["zeta"] },
-    { id: "g0", label: "Edge", tags: [], children: ["alpha"], parent: "g1" },
+    { id: "g1", label: "Payments", tags: ["ownership", "trust_zone"], childIds: ["zeta"] },
+    { id: "g0", label: "Edge", tags: [], childIds: ["alpha"], parent: "g1" },
   ],
   layout: {
     zeta: { x: 10, y: 20, layer: 2, collapsed: true, gridCell: "b2" },

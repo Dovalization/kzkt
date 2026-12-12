@@ -242,7 +242,7 @@ export const Group = z.object({
    * `kind` could not express. Untagged is a purely visual grouping.
    */
   tags: z.array(z.string()),
-  children: z.array(z.string()),
+  childIds: z.array(z.string()),
   parent: z.string().optional(),
 });
 export type Group = z.infer<typeof Group>;

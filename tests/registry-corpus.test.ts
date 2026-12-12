@@ -388,7 +388,7 @@ describe("registry/scenarios", () => {
     const zones = seeded.groups?.filter((group) => group.tags.includes("trust_zone")) ?? [];
 
     expect(zones).toHaveLength(2);
-    expect(zones.flatMap((group) => group.children)).toContain("ledger");
+    expect(zones.flatMap((group) => group.childIds)).toContain("ledger");
   });
 
   it("carries a starter's routes onto the seeded design", () => {

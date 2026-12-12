@@ -340,7 +340,7 @@ describe("matchesNode", () => {
     // below covers nesting, through the same walk.
     const grouped: Design = {
       ...CHAIN,
-      groups: [{ id: "az-1", label: "AZ 1", tags: ["deployment"], children: ["db"] }],
+      groups: [{ id: "az-1", label: "AZ 1", tags: ["deployment"], childIds: ["db"] }],
     };
     const groupedContext = contextFor(grouped);
 
@@ -367,7 +367,7 @@ describe("matchesNode", () => {
     it("does not match a group that carries a different tag", () => {
       const ownershipGroup: Design = {
         ...CHAIN,
-        groups: [{ id: "team", label: "Team", tags: ["ownership"], children: ["db"] }],
+        groups: [{ id: "team", label: "Team", tags: ["ownership"], childIds: ["db"] }],
       };
 
       expect(
@@ -642,8 +642,8 @@ describe("matchesEdge", () => {
       const crossing: Design = {
         ...CHAIN,
         groups: [
-          { id: "az-1", label: "AZ 1", tags: ["deployment"], children: ["api"] },
-          { id: "az-2", label: "AZ 2", tags: ["deployment"], children: ["db"] },
+          { id: "az-1", label: "AZ 1", tags: ["deployment"], childIds: ["api"] },
+          { id: "az-2", label: "AZ 2", tags: ["deployment"], childIds: ["db"] },
         ],
       };
 
@@ -659,7 +659,7 @@ describe("matchesEdge", () => {
     it("does not match when both endpoints share one group", () => {
       const coLocated: Design = {
         ...CHAIN,
-        groups: [{ id: "az-1", label: "AZ 1", tags: ["deployment"], children: ["api", "db"] }],
+        groups: [{ id: "az-1", label: "AZ 1", tags: ["deployment"], childIds: ["api", "db"] }],
       };
 
       expect(
@@ -674,7 +674,7 @@ describe("matchesEdge", () => {
     it("matches when only one endpoint belongs to a tagged group", () => {
       const halfIn: Design = {
         ...CHAIN,
-        groups: [{ id: "az-1", label: "AZ 1", tags: ["deployment"], children: ["db"] }],
+        groups: [{ id: "az-1", label: "AZ 1", tags: ["deployment"], childIds: ["db"] }],
       };
 
       expect(
@@ -705,8 +705,8 @@ describe("matchesEdge", () => {
       // of the service that calls it.
       expect(
         crossesTrustZone([
-          { id: "vpc", label: "VPC", tags: ["trust_zone"], children: ["api", "subnet"] },
-          { id: "subnet", label: "Data subnet", tags: ["logical"], children: ["db"] },
+          { id: "vpc", label: "VPC", tags: ["trust_zone"], childIds: ["api", "subnet"] },
+          { id: "subnet", label: "Data subnet", tags: ["logical"], childIds: ["db"] },
         ]),
       ).toBe(false);
     });
@@ -714,8 +714,8 @@ describe("matchesEdge", () => {
     it("counts a node in a nested group that names its parent", () => {
       expect(
         crossesTrustZone([
-          { id: "vpc", label: "VPC", tags: ["trust_zone"], children: ["api"] },
-          { id: "subnet", label: "Subnet", tags: ["logical"], children: ["db"], parent: "vpc" },
+          { id: "vpc", label: "VPC", tags: ["trust_zone"], childIds: ["api"] },
+          { id: "subnet", label: "Subnet", tags: ["logical"], childIds: ["db"], parent: "vpc" },
         ]),
       ).toBe(false);
     });
@@ -723,8 +723,8 @@ describe("matchesEdge", () => {
     it("takes the nearest tagged group, so a zone inside a zone is a boundary", () => {
       expect(
         crossesTrustZone([
-          { id: "vpc", label: "VPC", tags: ["trust_zone"], children: ["api", "vault"] },
-          { id: "vault", label: "Vault", tags: ["trust_zone"], children: ["db"], parent: "vpc" },
+          { id: "vpc", label: "VPC", tags: ["trust_zone"], childIds: ["api", "vault"] },
+          { id: "vault", label: "Vault", tags: ["trust_zone"], childIds: ["db"], parent: "vpc" },
         ]),
       ).toBe(true);
     });
@@ -732,8 +732,8 @@ describe("matchesEdge", () => {
     it("stops at a cycle of groups", () => {
       expect(
         crossesTrustZone([
-          { id: "left", label: "Left", tags: ["logical"], children: ["db", "right"] },
-          { id: "right", label: "Right", tags: ["logical"], children: ["left"] },
+          { id: "left", label: "Left", tags: ["logical"], childIds: ["db", "right"] },
+          { id: "right", label: "Right", tags: ["logical"], childIds: ["left"] },
         ]),
       ).toBe(false);
     });

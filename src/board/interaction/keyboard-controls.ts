@@ -143,7 +143,7 @@ export const planGroup = (
   return {
     command: {
       op: "setGroup",
-      group: { id: groupId, label: "New group", tags: [], children: nodeIds },
+      group: { id: groupId, label: "New group", tags: [], childIds: nodeIds },
     },
     groupId,
     label: `grouped ${String(nodeIds.length)} nodes`,
@@ -160,7 +160,7 @@ export const planGroup = (
  * every other tool spells this, and the group is unambiguous: membership is
  * direct, so a node is in at most the groups that name it.
  *
- * DIRECT membership only. `children` may name another group — nesting is
+ * DIRECT membership only. `childIds` may name another group — nesting is
  * schema-legal — but no UI creates that shape, so recursing here would resolve
  * a relationship nobody can author yet. `collectGroupMemberNodeIds` recurses because
  * dragging a group has to move everything under it; this does not, for the same
@@ -172,7 +172,7 @@ export const planUngroup = (
 ): { commands: Command[]; label: string; nodeIds: string[] } | undefined => {
   const dissolving = (design.groups ?? []).filter(
     (group) =>
-      selection.groups.has(group.id) || group.children.some((id) => selection.nodes.has(id)),
+      selection.groups.has(group.id) || group.childIds.some((id) => selection.nodes.has(id)),
   );
   if (dissolving.length === 0) return undefined;
 

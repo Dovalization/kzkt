@@ -171,7 +171,7 @@ describe("where a tooltip anchors", () => {
   it("says nothing for a group's own region", () => {
     const design: Design = {
       ...board(),
-      groups: [{ id: "box", label: "Box", tags: [], children: ["left", "right"] }],
+      groups: [{ id: "box", label: "Box", tags: [], childIds: ["left", "right"] }],
     };
 
     // Inside the group's own bounds and clear of either card — `pickAt` does

@@ -348,7 +348,7 @@ const buildEdgeValue = (edge: Edge): EdgeValue => ({
 const buildGroupValue = (group: Group): GroupValue => ({
   label: group.label,
   tags: group.tags,
-  children: group.children,
+  childIds: group.childIds,
   ...(group.parent === undefined ? {} : { parent: group.parent }),
 });
 

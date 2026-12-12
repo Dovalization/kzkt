@@ -32,7 +32,7 @@ const design = (): Design => ({
     },
     { id: "api-db", from: { nodeId: "api" }, to: { nodeId: "db" }, mode: "sync", fanout: 1 },
   ],
-  groups: [{ id: "zone", label: "Zone", tags: [], children: ["api", "db"] }],
+  groups: [{ id: "zone", label: "Zone", tags: [], childIds: ["api", "db"] }],
 });
 
 const selection = (nodes: string[], edges: string[], groups: string[] = []) => ({
@@ -140,7 +140,7 @@ describe("planGroup", () => {
     expect(grouping).toEqual({
       command: {
         op: "setGroup",
-        group: { id: "new-group", label: "New group", tags: [], children: ["client", "api"] },
+        group: { id: "new-group", label: "New group", tags: [], childIds: ["client", "api"] },
       },
       groupId: "new-group",
       label: "grouped 2 nodes",
@@ -152,7 +152,7 @@ describe("planGroup", () => {
 
     expect(grouping?.command).toEqual({
       op: "setGroup",
-      group: { id: "new-group", label: "New group", tags: [], children: ["client", "api"] },
+      group: { id: "new-group", label: "New group", tags: [], childIds: ["client", "api"] },
     });
   });
 
@@ -162,7 +162,7 @@ describe("planGroup", () => {
 
     const applied = applyCommand(design(), grouping.command).design;
 
-    expect(applied.groups?.find((group) => group.id === "new-group")?.children).toEqual([
+    expect(applied.groups?.find((group) => group.id === "new-group")?.childIds).toEqual([
       "client",
       "api",
     ]);
@@ -213,8 +213,8 @@ describe("planUngroup", () => {
     const twoGroups: Design = {
       ...design(),
       groups: [
-        { id: "zone", label: "Zone", tags: [], children: ["api", "db"] },
-        { id: "edge", label: "Edge", tags: [], children: ["client"] },
+        { id: "zone", label: "Zone", tags: [], childIds: ["api", "db"] },
+        { id: "edge", label: "Edge", tags: [], childIds: ["client"] },
       ],
     };
     const dissolution = planUngroup(twoGroups, selection(["api", "client"], []));

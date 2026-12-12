@@ -17,7 +17,7 @@ const hasId = (value: unknown): value is { id: string } =>
 /**
  * Recursively sorts object keys, and sorts arrays whose elements ALL carry a
  * string `id`, so two structurally equal designs serialise identically. Arrays
- * of plain strings — `children`, `tags` — keep their order, since nothing there
+ * of plain strings — `childIds`, `tags` — keep their order, since nothing there
  * has a key to sort on and the order may mean something.
  *
  * Nothing in the codebase currently produces a reorder for the array sort to

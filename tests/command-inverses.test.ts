@@ -37,7 +37,7 @@ const group = (id: string, children: string[], extra: Partial<Group> = {}): Grou
   id,
   label: id,
   tags: [],
-  children,
+  childIds: children,
   ...extra,
 });
 

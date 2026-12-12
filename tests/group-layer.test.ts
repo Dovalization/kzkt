@@ -17,7 +17,7 @@ const design = (): Design => ({
   title: "Highlights",
   nodes: [node("a"), node("b"), node("c")],
   edges: [],
-  groups: [{ id: "zone", label: "Zone", tags: [], children: ["a", "b"] }],
+  groups: [{ id: "zone", label: "Zone", tags: [], childIds: ["a", "b"] }],
 });
 
 describe("collectHighlightedNodeIds", () => {

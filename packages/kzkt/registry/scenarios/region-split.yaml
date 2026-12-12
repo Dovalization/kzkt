@@ -108,11 +108,11 @@ starter:
     - id: primary
       label: Primary region
       tags: [trust_zone]
-      children: [client, gateway, api, sessions]
+      childIds: [client, gateway, api, sessions]
     - id: legacy
       label: Legacy region
       tags: [trust_zone]
-      children: [ledger]
+      childIds: [ledger]
 
 workload:
   rps: 6000

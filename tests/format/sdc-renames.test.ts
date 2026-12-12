@@ -383,6 +383,16 @@ describe("the circuit breaker of an edge", () => {
   });
 });
 
+describe("the members of a group", () => {
+  it("are childIds in the model and children in the file", () => {
+    const file = { groups: { g1: { label: "Edge", children: ["web", "api"] } } };
+    const model = readSdcNames(file);
+
+    expect(model).toEqual({ groups: { g1: { label: "Edge", childIds: ["web", "api"] } } });
+    expect(writeSdcNames(model)).toEqual(file);
+  });
+});
+
 describe("the ids of the components", () => {
   const idRow = SDC_RENAMES.find((row) => "key" in row && row.key === "componentId");
   const fileToModel = idRow !== undefined && "values" in idRow ? idRow.values : {};

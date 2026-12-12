@@ -143,11 +143,11 @@ const GROUP_PADDING = GRID_STEP * 2;
 /**
  * A group has no `x`/`y`/`width`/`height` of its own — its region is always
  * derived from where its members currently sit, recursing into any child that
- * is itself a group (`setGroup` permits a group id in `children`, not only
+ * is itself a group (`setGroup` permits a group id in `childIds`, not only
  * node ids).
  *
  * `visited` guards a cycle nothing at the command layer rejects: `setGroup`
- * checks that a named `parent` exists, never that `children` is acyclic, so a
+ * checks that a named `parent` exists, never that `childIds` is acyclic, so a
  * hand-crafted or corrupted design can have A contain B contain A. Every
  * design must stay renderable regardless (invariant 6), so this returns
  * `null` for the group that would re-enter itself rather than recursing
@@ -166,7 +166,7 @@ export function getGroupBounds(
   );
   const groupsById = new Map((design.groups ?? []).map((each) => [each.id, each]));
 
-  const childBounds = group.children.flatMap((childId) => {
+  const childBounds = group.childIds.flatMap((childId) => {
     const position = positions.get(childId);
     if (position) return [getCardBounds(position)];
 
@@ -237,7 +237,7 @@ export function getSelectionBounds(
  * Every node id under a group, recursing into any child that is itself a
  * group — the same reasoning `getGroupBounds` recurses for, and the same cycle
  * guard for the same reason: `setGroup` validates a named `parent` exists,
- * never that `children` is acyclic.
+ * never that `childIds` is acyclic.
  *
  * What dragging a group's own region moves: `viewport-controls` resolves this
  * once at the start of the gesture and feeds it straight into the same
@@ -255,7 +255,7 @@ export function collectGroupMemberNodeIds(
   const nodeIds = new Set(design.nodes.map((node) => node.id));
   const groupsById = new Map((design.groups ?? []).map((each) => [each.id, each]));
 
-  return group.children.flatMap((childId) => {
+  return group.childIds.flatMap((childId) => {
     if (nodeIds.has(childId)) return [childId];
     const childGroup = groupsById.get(childId);
     return childGroup ? collectGroupMemberNodeIds(design, childGroup, seen) : [];

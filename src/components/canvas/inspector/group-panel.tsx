@@ -26,12 +26,12 @@ const SUGGESTED_TAG_SET: readonly string[] = SUGGESTED_GROUP_TAGS;
 /**
  * A group's own panel: rename, tag, and its member nodes — add or remove.
  *
- * Scoped to NODE children only, even though `Group.children` can also name
+ * Scoped to NODE children only, even though `Group.childIds` can also name
  * another group and `setGroup` accepts it. Nothing else in this phase
  * authors a nested group either — Phase 6 defers nesting's
  * semantics to the matcher, not just to this panel — so a picker for it here
  * would be UI for an authoring path that exists nowhere else yet. A nested
- * group already present in `children` (hand-authored, or a corpus fixture)
+ * group already present in `childIds` (hand-authored, or a corpus fixture)
  * still shows, read-only apart from removing it outright.
  *
  * Deletion has no button here, the same as a node's and an edge's panels —
@@ -76,25 +76,25 @@ export function GroupPanel({ group }: GroupPanelProps) {
 
   const removeChild = (childId: string) => {
     commit(
-      { ...group, children: group.children.filter((each) => each !== childId) },
+      { ...group, childIds: group.childIds.filter((each) => each !== childId) },
       "removed a node from the group",
     );
   };
 
-  const memberNodeIds = group.children.filter((childId) =>
+  const memberNodeIds = group.childIds.filter((childId) =>
     nodes.some((node) => node.id === childId),
   );
-  const nestedGroupIds = group.children.filter((childId) => !memberNodeIds.includes(childId));
+  const nestedGroupIds = group.childIds.filter((childId) => !memberNodeIds.includes(childId));
   const customTags = group.tags.filter((tag) => !SUGGESTED_TAG_SET.includes(tag));
 
-  const candidates = nodes.filter((node) => !group.children.includes(node.id));
+  const candidates = nodes.filter((node) => !group.childIds.includes(node.id));
   const chosenChild = candidates.some((node) => node.id === childDraft)
     ? childDraft
     : (candidates[0]?.id ?? "");
 
   const addChild = () => {
     if (!chosenChild) return;
-    commit({ ...group, children: [...group.children, chosenChild] }, "added a node to the group");
+    commit({ ...group, childIds: [...group.childIds, chosenChild] }, "added a node to the group");
   };
 
   return (

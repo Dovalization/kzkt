@@ -30,14 +30,14 @@ const design = (nodes: NodeInstance[], groups: Group[]): Design => ({
 
 describe("getGroupBounds", () => {
   it("is null for a group with no resolvable children", () => {
-    const empty: Group = { id: "empty", label: "Empty", tags: [], children: [] };
+    const empty: Group = { id: "empty", label: "Empty", tags: [], childIds: [] };
     expect(getGroupBounds(design([], []), empty)).toBeNull();
   });
 
   it("is the union of its member nodes' footprints, padded", () => {
     const twoNodes = design(
       [node("left"), node("right")],
-      [{ id: "zone", label: "Zone", tags: [], children: ["left", "right"] }],
+      [{ id: "zone", label: "Zone", tags: [], childIds: ["left", "right"] }],
     );
     const zone = twoNodes.groups?.[0];
     if (!zone) throw new Error("the fixture lost its group");
@@ -58,8 +58,8 @@ describe("getGroupBounds", () => {
     const nested = design(
       [node("a"), node("b")],
       [
-        { id: "inner", label: "Inner", tags: [], children: ["b"] },
-        { id: "outer", label: "Outer", tags: [], children: ["a", "inner"] },
+        { id: "inner", label: "Inner", tags: [], childIds: ["b"] },
+        { id: "outer", label: "Outer", tags: [], childIds: ["a", "inner"] },
       ],
     );
     const inner = nested.groups?.find((each) => each.id === "inner");
@@ -82,8 +82,8 @@ describe("getGroupBounds", () => {
     const cyclic = design(
       [],
       [
-        { id: "a", label: "A", tags: [], children: ["b"] },
-        { id: "b", label: "B", tags: [], children: ["a"] },
+        { id: "a", label: "A", tags: [], childIds: ["b"] },
+        { id: "b", label: "B", tags: [], childIds: ["a"] },
       ],
     );
     const groupA = cyclic.groups?.[0];
@@ -97,7 +97,7 @@ describe("collectGroupMemberNodeIds", () => {
   it("is a group's direct node children", () => {
     const flat = design(
       [node("a"), node("b"), node("c")],
-      [{ id: "zone", label: "Zone", tags: [], children: ["a", "b"] }],
+      [{ id: "zone", label: "Zone", tags: [], childIds: ["a", "b"] }],
     );
     const zone = flat.groups?.[0];
     if (!zone) throw new Error("the fixture lost its group");
@@ -109,8 +109,8 @@ describe("collectGroupMemberNodeIds", () => {
     const nested = design(
       [node("a"), node("b")],
       [
-        { id: "inner", label: "Inner", tags: [], children: ["b"] },
-        { id: "outer", label: "Outer", tags: [], children: ["a", "inner"] },
+        { id: "inner", label: "Inner", tags: [], childIds: ["b"] },
+        { id: "outer", label: "Outer", tags: [], childIds: ["a", "inner"] },
       ],
     );
     const outer = nested.groups?.find((each) => each.id === "outer");
@@ -123,8 +123,8 @@ describe("collectGroupMemberNodeIds", () => {
     const cyclic = design(
       [],
       [
-        { id: "a", label: "A", tags: [], children: ["b"] },
-        { id: "b", label: "B", tags: [], children: ["a"] },
+        { id: "a", label: "A", tags: [], childIds: ["b"] },
+        { id: "b", label: "B", tags: [], childIds: ["a"] },
       ],
     );
     const groupA = cyclic.groups?.[0];
@@ -174,7 +174,7 @@ describe("getSelectionBounds", () => {
     // as the same object.
     const grouped = design(
       [node("left"), node("right")],
-      [{ id: "zone", label: "Zone", tags: [], children: ["left", "right"] }],
+      [{ id: "zone", label: "Zone", tags: [], childIds: ["left", "right"] }],
     );
     const zone = grouped.groups?.[0];
     if (!zone) throw new Error("the fixture lost its group");

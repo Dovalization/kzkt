@@ -97,7 +97,7 @@ const removeNode = (design: Design, command: CommandWithOp<"removeNode">): Comma
   );
   const orphanedIds = new Set(orphaned.map((edge) => edge.id));
   const groups = design.groups ?? [];
-  const evicted = groups.filter((group) => group.children.includes(command.nodeId));
+  const evicted = groups.filter((group) => group.childIds.includes(command.nodeId));
 
   const withoutNode: Design = {
     ...design,
@@ -107,7 +107,7 @@ const removeNode = (design: Design, command: CommandWithOp<"removeNode">): Comma
       ? {
           groups: groups.map((group) => ({
             ...group,
-            children: group.children.filter((child) => child !== command.nodeId),
+            childIds: group.childIds.filter((child) => child !== command.nodeId),
           })),
         }
       : {}),
@@ -433,7 +433,7 @@ const setGroup = (design: Design, command: CommandWithOp<"setGroup">): CommandRe
   const groups = design.groups ?? [];
   const isNode = (id: string) => design.nodes.some((node) => node.id === id);
 
-  group.children.forEach((child) => {
+  group.childIds.forEach((child) => {
     if (isNode(child) || groups.some((candidate) => candidate.id === child)) return;
     throw new CommandError(
       "setGroup",
@@ -449,12 +449,12 @@ const setGroup = (design: Design, command: CommandWithOp<"setGroup">): CommandRe
   }
 
   const existing = getGroup(design, group.id);
-  const before = existing?.children ?? [];
+  const before = existing?.childIds ?? [];
   // A node draws differently inside a box than outside one, so anything that
   // joined or left repaints even though nothing about it changed.
   const moved = [
-    ...group.children.filter((child) => !before.includes(child)),
-    ...before.filter((child) => !group.children.includes(child)),
+    ...group.childIds.filter((child) => !before.includes(child)),
+    ...before.filter((child) => !group.childIds.includes(child)),
   ];
 
   return {
@@ -503,19 +503,19 @@ const setTitle = (design: Design, command: CommandWithOp<"setTitle">): CommandRe
  * only ungrouped. Organisational rather than structural, so unlike a removed
  * node's edges there is no invalid state to cascade away from.
  *
- * A group can reference another as a `children` entry or by naming it
+ * A group can reference another as a `childIds` entry or by naming it
  * `parent`, and both need clearing here.
  */
 const removeGroup = (design: Design, command: CommandWithOp<"removeGroup">): CommandResult => {
   const removed = requireGroup(design, "removeGroup", command.groupId);
   const groups = design.groups ?? [];
 
-  const evicted = groups.filter((group) => group.children.includes(command.groupId));
+  const evicted = groups.filter((group) => group.childIds.includes(command.groupId));
   const reparented = groups.filter((group) => group.parent === command.groupId);
 
   const withoutDeletedGroup = (group: Group): Group => {
-    const evictedChildren = group.children.includes(command.groupId)
-      ? { ...group, children: group.children.filter((child) => child !== command.groupId) }
+    const evictedChildren = group.childIds.includes(command.groupId)
+      ? { ...group, childIds: group.childIds.filter((child) => child !== command.groupId) }
       : group;
 
     if (evictedChildren.parent !== command.groupId) return evictedChildren;

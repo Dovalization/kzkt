@@ -17,7 +17,7 @@ const design = (): Design => ({
   title: "Clicks",
   nodes: [node("left"), node("right"), node("other")],
   edges: [],
-  groups: [{ id: "zone", label: "Zone", tags: [], children: ["left", "right"] }],
+  groups: [{ id: "zone", label: "Zone", tags: [], childIds: ["left", "right"] }],
 });
 
 const WORLD = { x: 10, y: 20 };

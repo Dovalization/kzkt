@@ -184,7 +184,7 @@ const findGroupProblems = (design: Design): IntegrityProblem[] => {
   ]);
 
   return groups.flatMap((group) => [
-    ...group.children
+    ...group.childIds
       .filter((child) => !known.has(child))
       .map((child) => ({
         subject: group.id,
