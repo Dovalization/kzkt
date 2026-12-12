@@ -16,6 +16,22 @@ const router = {
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 const failingMove = vi.hoisted(() => ({ isFailing: false }));
+const heldReads = vi.hoisted(() => ({
+  until: undefined as Promise<void> | undefined,
+  release: () => {},
+}));
+vi.mock("@/workspace/storage/workspace", async (importActual) => {
+  const actual = await importActual<typeof Workspace>();
+  return {
+    ...actual,
+    // The rename's last step before it sets the title, so a read held until here lands after it.
+    findDesignRepository: async (...args: Parameters<typeof actual.findDesignRepository>) => {
+      const found = await actual.findDesignRepository(...args);
+      heldReads.release();
+      return found;
+    },
+  };
+});
 vi.mock("@/workspace/storage/working-tree", async (importActual) => {
   const actual = await importActual<typeof WorkingTree>();
   return {
@@ -23,6 +39,11 @@ vi.mock("@/workspace/storage/working-tree", async (importActual) => {
     moveFile: async (...args: Parameters<typeof actual.moveFile>) => {
       if (failingMove.isFailing) throw new Error("The disk is full.");
       await actual.moveFile(...args);
+    },
+    readFile: async (...args: Parameters<typeof actual.readFile>) => {
+      const [, , path] = args;
+      if (path === "checkout.design.yaml") await heldReads.until;
+      return await actual.readFile(...args);
     },
   };
 });
@@ -38,6 +59,7 @@ import { initRepository, readFile, writeFile } from "@/workspace/storage/working
 
 import type { RepositoryHome } from "@/app/scenes";
 import type * as WorkingTree from "@/workspace/storage/working-tree";
+import type * as Workspace from "@/workspace/storage/workspace";
 
 const ADDRESS = "/designs/local/ada/checkout";
 
@@ -93,6 +115,8 @@ const mountDesign = async (overrides: Partial<RepositoryHome> = {}) => {
 beforeEach(() => {
   held.rename = null;
   failingMove.isFailing = false;
+  heldReads.until = undefined;
+  heldReads.release = () => {};
   window.history.replaceState(null, "", `${ADDRESS}?branch=main`);
 });
 
@@ -113,6 +137,19 @@ describe("the rename of a design in this browser", () => {
     expect(readRecentDesigns(home.workspaceId, 5).map((open) => open.design)).toEqual([
       "payments-flow",
     ]);
+  });
+
+  it("keeps the new title when the rename comes before the design has finished opening", async () => {
+    heldReads.until = new Promise((resolve) => {
+      heldReads.release = resolve;
+    });
+    const { fileAt, rename } = await mountDesign();
+
+    expect(await rename("Payments Flow")).toEqual({
+      kind: "renamed",
+      address: "/designs/local/ada/payments-flow",
+    });
+    expect(await fileAt("payments-flow.design.yaml")).toContain("title: Payments Flow");
   });
 
   it("refuses a name that another design in the same store has, and changes nothing", async () => {

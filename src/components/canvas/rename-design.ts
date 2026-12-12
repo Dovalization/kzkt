@@ -86,8 +86,10 @@ export const useRenameDesign = (): ((title: string) => Promise<RenameResult>) =>
       };
     }
 
-    setTitle(title);
+    // Inside the move rather than before it: the move first waits out the writes queued for the old
+    // home, and the first of them, on a design opened a moment ago, loads the file into the store.
     const outcome = await rename.repository.moveToStore("rename", async (fromHome) => {
+      setTitle(title);
       const toPath = toDesignPath(to);
       const { design, workload } = store.getState();
       const { workspaceId, repositoryId } = fromHome;
@@ -106,7 +108,7 @@ export const useRenameDesign = (): ((title: string) => Promise<RenameResult>) =>
     });
 
     if (outcome.kind === "moved") return { kind: "renamed", address };
-    setTitle(previousTitle);
+    if (store.getState().design.title !== previousTitle) setTitle(previousTitle);
     const reason =
       outcome.kind === "held"
         ? "Another change to where this design is kept is not finished. Try again."
