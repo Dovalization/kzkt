@@ -367,7 +367,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     const highlighted = loop.design
       ? collectHighlightedNodeIds(loop.design, loop.selectedNodeIds, loop.selectedGroupIds)
       : loop.selectedNodeIds;
-    const hoveredCard = getHoveredNodeId(loop.hovered);
+    const hoveredNodeId = getHoveredNodeId(loop.hovered);
     /*
      * Layout only. A dot in Edit is a control that does nothing — the board is
      * read-only as geometry there, so it cannot be dragged and cannot be
@@ -378,7 +378,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       loop.mode === "layout"
         ? renderables
             .filter(
-              ({ id }) => highlighted.has(id) || hoveredCard === id || loop.isHoldingSomething,
+              ({ id }) => highlighted.has(id) || hoveredNodeId === id || loop.isHoldingSomething,
             )
             .map(({ id }) => id)
         : [],
@@ -391,7 +391,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       offering,
       present: renderables.map(({ id }) => id),
     });
-    const focusedNode = eased.focusedNode;
+    const focusedNodeId = eased.focusedNodeId;
 
     renderReplicaStacks(stacks, projector, renderables);
 
@@ -423,7 +423,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       projector,
       renderables,
       highlighted,
-      hoveredCard,
+      hoveredNodeId,
       loop.nodeFindings,
       tier,
     );
@@ -519,8 +519,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     // a dot that is still fading back from an earlier hover.
     const grown = loop.isHoldingSomething ? undefined : dotFocusEase.grownSlot();
     const grownDot =
-      grown && focusedNode !== undefined && loop.design
-        ? toCandidates(focusedNode)[grown.slot]
+      grown && focusedNodeId !== undefined && loop.design
+        ? toCandidates(focusedNodeId)[grown.slot]
         : undefined;
     const grownAt = grownDot?.point;
 

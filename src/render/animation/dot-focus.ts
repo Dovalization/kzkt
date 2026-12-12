@@ -63,7 +63,7 @@ export interface DotFocusFrame {
   /** How far a card's dots have arrived, 0 when it is not offering any. */
   appearance: (nodeId: string) => number;
   /** The card the focus values describe, held until they settle back to zero. */
-  focusedNode: string | undefined;
+  focusedNodeId: string | undefined;
   /** Whether either ease still has somewhere to go, so the loop asks for a frame. */
   isMoving: boolean;
 }
@@ -163,7 +163,7 @@ export const createDotFocus = () => {
       return {
         buildDotFocus: (nodeId) => (held.node === nodeId ? focus : EMPTY_DOT_FOCUS),
         appearance: (nodeId) => fade.get(nodeId) ?? 0,
-        focusedNode: held.node,
+        focusedNodeId: held.node,
         isMoving: isSettling || isArriving,
       };
     },

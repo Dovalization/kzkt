@@ -224,8 +224,7 @@
       "isHorizontal": 1
     },
     "src/render/animation/dot-focus.ts": {
-      "appearance": 1,
-      "focusedNode": 1
+      "appearance": 1
     },
     "src/render/board-view-state.ts": {
       "carry": 1
@@ -233,9 +232,7 @@
     "src/render/board-view.ts": {
       "appearance": 1,
       "edgeLabelPool": 1,
-      "focusedNode": 1,
-      "grownDot": 1,
-      "hoveredCard": 1
+      "grownDot": 1
     },
     "src/render/edge-labels.ts": {
       "destroyEdgeLabel": 1,
