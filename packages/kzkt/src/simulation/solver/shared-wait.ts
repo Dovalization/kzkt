@@ -4,7 +4,7 @@ import {
   type RequestClassRates,
   scaleRates,
   sumRps,
-} from "./by-segment";
+} from "./by-request-class";
 import { STEP_MARGIN } from "./ceiling-search";
 import { type ClosedNetwork, getClosedNetworkRps } from "./closed-network";
 import { getCapacityAt, getChargedRpsAt } from "./design-index";

@@ -4,7 +4,7 @@ import {
   type RequestClassRates,
   sumRps,
   sumRpsAt,
-} from "./by-segment";
+} from "./by-request-class";
 import { getEdgeAttemptedRps, getFirstAttemptLoads, getNextLoads, serveIteration } from "./ceiling";
 import { getCapacityAt } from "./design-index";
 import { getPoolCeilingTerms, getStepWaitMsByEdge } from "./iteration-facts";

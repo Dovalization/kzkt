@@ -1,5 +1,5 @@
 import { applyCommands } from "kzkt/design/commands";
-import { planRequestClassChange, toRequestClassChange } from "kzkt/design/segment-commands";
+import { planRequestClassChange, toRequestClassChange } from "kzkt/design/request-class-commands";
 import { describe, expect, it } from "vitest";
 
 import type { Design, Edge } from "kzkt/design/design";

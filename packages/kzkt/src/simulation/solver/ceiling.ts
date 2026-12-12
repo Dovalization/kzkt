@@ -5,7 +5,7 @@ import {
   scaleRates,
   sumRps,
   sumRpsAt,
-} from "./by-segment";
+} from "./by-request-class";
 import {
   type CeilingSearchRoot,
   findPoolCeilingBracket,

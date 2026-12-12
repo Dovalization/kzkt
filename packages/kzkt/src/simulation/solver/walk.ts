@@ -1,4 +1,9 @@
-import { getRatesAt, getRequestClassValueOr, type RequestClassRates, sumRpsAt } from "./by-segment";
+import {
+  getRatesAt,
+  getRequestClassValueOr,
+  type RequestClassRates,
+  sumRpsAt,
+} from "./by-request-class";
 import {
   type ClosedNetwork,
   getClosedNetworkRps,

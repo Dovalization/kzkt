@@ -1,4 +1,4 @@
-import { getRequestClassValue, mergeByRequestClass } from "kzkt/simulation/solver/by-segment";
+import { getRequestClassValue, mergeByRequestClass } from "kzkt/simulation/solver/by-request-class";
 import { describe, expect, it } from "vitest";
 
 import type { RetryPolicy } from "kzkt/design/design";

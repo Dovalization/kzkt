@@ -26,7 +26,7 @@ import { toWriteRequestClassIds } from "kzkt/simulation/workload";
 import { benchWorkload } from "../../../../tests/bench/designs";
 
 import type { Design } from "kzkt/design/design";
-import type { RequestClassRates } from "kzkt/simulation/solver/by-segment";
+import type { RequestClassRates } from "kzkt/simulation/solver/by-request-class";
 
 const components = buildComponentRegistry();
 const design: Design = {

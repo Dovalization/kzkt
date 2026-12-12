@@ -11,7 +11,7 @@ import {
   planRequestClassChange,
   type RequestClassChange,
   toRequestClassChange,
-} from "kzkt/design/segment-commands";
+} from "kzkt/design/request-class-commands";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
 import {

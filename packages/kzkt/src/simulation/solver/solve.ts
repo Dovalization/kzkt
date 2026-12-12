@@ -1,5 +1,5 @@
 import { toWriteRequestClassIds } from "../workload";
-import { getRatesAt, type RequestClassRates, sumRps, writeRate } from "./by-segment";
+import { getRatesAt, type RequestClassRates, sumRps, writeRate } from "./by-request-class";
 import {
   buildDesignIndex,
   canCeilingBind,

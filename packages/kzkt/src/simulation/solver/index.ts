@@ -5,7 +5,7 @@ export {
   isByRequestClassWrapped,
   listDeclaredValues,
   mergeByRequestClass,
-} from "./by-segment";
+} from "./by-request-class";
 export { type ModelLimit, toModelLimits } from "./edge";
 export {
   type Capacity,

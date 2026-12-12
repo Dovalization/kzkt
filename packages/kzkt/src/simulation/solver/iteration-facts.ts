@@ -13,7 +13,7 @@ import {
   type WalkResult,
 } from "./walk";
 
-import type { RequestClassRates } from "./by-segment";
+import type { RequestClassRates } from "./by-request-class";
 import type { DesignIndex } from "./design-index";
 import type { ErrorBreakdown, LatencySplit } from "kzkt/simulation/output";
 

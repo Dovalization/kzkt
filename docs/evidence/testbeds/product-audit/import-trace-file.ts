@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 
 import { importTraces } from "kzkt/design/otel-import/import-traces";
 import { buildComponentRegistry } from "kzkt/registry/loader";
-import { listDeclaredValues } from "kzkt/simulation/solver/by-segment";
+import { listDeclaredValues } from "kzkt/simulation/solver/by-request-class";
 import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 

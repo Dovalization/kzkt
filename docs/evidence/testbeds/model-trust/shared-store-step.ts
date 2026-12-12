@@ -28,7 +28,7 @@ import { solve } from "kzkt/simulation/solver/solve";
 import { toWriteRequestClassIds } from "kzkt/simulation/workload";
 
 import type { Design } from "kzkt/design/design";
-import type { RequestClassRates } from "kzkt/simulation/solver/by-segment";
+import type { RequestClassRates } from "kzkt/simulation/solver/by-request-class";
 
 type Change = (design: Design) => Design;
 

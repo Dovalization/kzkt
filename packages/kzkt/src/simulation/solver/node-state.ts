@@ -1,4 +1,4 @@
-import { getRatesAt, type RequestClassRates } from "./by-segment";
+import { getRatesAt, type RequestClassRates } from "./by-request-class";
 import { getEdgeBaseRps } from "./edge";
 import { toMean } from "./lognormal";
 import {

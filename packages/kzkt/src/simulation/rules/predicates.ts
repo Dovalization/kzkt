@@ -1,4 +1,4 @@
-import { getRequestClassValue } from "../solver/by-segment";
+import { getRequestClassValue } from "../solver/by-request-class";
 import { isAwaited } from "../solver/edge";
 
 import type { RuleContext } from "./context";

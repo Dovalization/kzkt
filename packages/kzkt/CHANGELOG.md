@@ -104,6 +104,10 @@ and no rule fires on more or on less.
   The old names were `toSegmentIds`, `toWriteSegmentIds`, `withSegmentAdded` and
   `readWriteSegmentsFrom`. The field `writeSegmentIds` of the design index is
   `writeRequestClassIds`.
+- **Two modules name request classes in their file name.** The solver module `by-segment` is
+  `by-request-class`, and the design module `segment-commands` is `request-class-commands`.
+  A program imports them as `kzkt/simulation/solver/by-request-class` and
+  `kzkt/design/request-class-commands`.
 
 ### Renamed in the scenario modules
 

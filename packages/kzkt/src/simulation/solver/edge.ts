@@ -3,7 +3,7 @@ import {
   getRequestClassValue,
   getRequestClassValueOr,
   listDeclaredValues,
-} from "./by-segment";
+} from "./by-request-class";
 import { pow } from "./correctly-rounded";
 import { clampRate, EPSILON, exceedance, maxOfN, type Track, TRACKS } from "./lognormal";
 import { fitRetriedWait, isRetried, type QuantileFunction } from "./retry-wait";

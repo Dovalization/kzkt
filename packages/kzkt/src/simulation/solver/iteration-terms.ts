@@ -1,4 +1,4 @@
-import { getRatesAt, sumRpsAt } from "./by-segment";
+import { getRatesAt, sumRpsAt } from "./by-request-class";
 import { getCapacityAt, getChargedRpsAt, getQueuedServiceRatioAt } from "./design-index";
 import { combineFailures } from "./edge";
 import { getShallowBuffer } from "./finite-queue";

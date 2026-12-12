@@ -1,5 +1,5 @@
 import { toRequestClassEntryRates } from "../workload";
-import { addRequestClassRate, type RequestClassRates, sumRps, writeRate } from "./by-segment";
+import { addRequestClassRate, type RequestClassRates, sumRps, writeRate } from "./by-request-class";
 import { getBurstDropShare } from "./finite-queue";
 import {
   type Capacity,
