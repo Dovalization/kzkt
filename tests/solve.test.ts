@@ -104,7 +104,7 @@ describe("the milestone chain", () => {
       workload: {
         rps: 2000,
         requestClasses: [
-          { id: "batch", label: "Nightly batch", entryNodeId: "api", rate: { rps: 500 } },
+          { id: "batch", label: "Nightly batch", entryNodeId: "api", traffic: { rps: 500 } },
         ],
       },
     };
@@ -240,7 +240,7 @@ describe("saturation", () => {
           label: "S",
           entryNodeId: "client",
           ...(kind ? { kind } : {}),
-          rate: { share: 1 },
+          traffic: { share: 1 },
         },
       ],
     };
@@ -305,8 +305,8 @@ describe("saturation", () => {
       workload: {
         rps: 2000,
         requestClasses: [
-          { id: "bulk", label: "Bulk", entryNodeId: "client", rate: { share: 0.75 } },
-          { id: "thin", label: "Thin", entryNodeId: "client", rate: { share: 0.25 } },
+          { id: "bulk", label: "Bulk", entryNodeId: "client", traffic: { share: 0.75 } },
+          { id: "thin", label: "Thin", entryNodeId: "client", traffic: { share: 0.25 } },
         ],
       },
     };
@@ -715,7 +715,7 @@ describe("backpressure", () => {
     const allSlow = solve(
       {
         ...at(8, design),
-        workload: { rps: 2000, requestClasses: [{ ...slowSegment, rate: { share: 1 } }] },
+        workload: { rps: 2000, requestClasses: [{ ...slowSegment, traffic: { share: 1 } }] },
       },
       components,
     );
@@ -725,8 +725,8 @@ describe("backpressure", () => {
         workload: {
           rps: 2000,
           requestClasses: [
-            { id: "fast", label: "Fast", entryNodeId: "client", rate: { share: 0.9 } },
-            { ...slowSegment, rate: { share: 0.1 } },
+            { id: "fast", label: "Fast", entryNodeId: "client", traffic: { share: 0.9 } },
+            { ...slowSegment, traffic: { share: 0.1 } },
           ],
         },
       },
@@ -799,12 +799,12 @@ describe("a cache on the read path", () => {
     const halfWrites: WorkloadInput = {
       rps: 2000,
       requestClasses: [
-        { id: "read", label: "Reads", entryNodeId: "client", rate: { share: 0.5 } },
+        { id: "read", label: "Reads", entryNodeId: "client", traffic: { share: 0.5 } },
         {
           id: "write",
           label: "Writes",
           entryNodeId: "client",
-          rate: { share: 0.5 },
+          traffic: { share: 0.5 },
           kind: "write",
         },
       ],
@@ -824,7 +824,7 @@ describe("a cache on the read path", () => {
     const untyped: WorkloadInput = {
       rps: 2000,
       requestClasses: [
-        { id: "legacy", label: "Traffic", entryNodeId: "client", rate: { share: 1 } },
+        { id: "legacy", label: "Traffic", entryNodeId: "client", traffic: { share: 1 } },
       ],
     };
     const result = solve({ ...at(1, cachedChain(0.85)), workload: untyped }, components);
@@ -893,8 +893,14 @@ describe("the pair of each request type", () => {
   const readsAndWrites: WorkloadInput = {
     rps: 1000,
     requestClasses: [
-      { id: "reads", label: "Reads", entryNodeId: "client", rate: { share: 0.8 } },
-      { id: "writes", label: "Writes", entryNodeId: "client", rate: { share: 0.2 }, kind: "write" },
+      { id: "reads", label: "Reads", entryNodeId: "client", traffic: { share: 0.8 } },
+      {
+        id: "writes",
+        label: "Writes",
+        entryNodeId: "client",
+        traffic: { share: 0.2 },
+        kind: "write",
+      },
     ],
   };
   const cached: Design = {
@@ -955,12 +961,12 @@ describe("the median of a node", () => {
     const readsAndWrites: WorkloadInput = {
       rps: 1000,
       requestClasses: [
-        { id: "reads", label: "Reads", entryNodeId: "client", rate: { share: 0.8 } },
+        { id: "reads", label: "Reads", entryNodeId: "client", traffic: { share: 0.8 } },
         {
           id: "writes",
           label: "Writes",
           entryNodeId: "client",
-          rate: { share: 0.2 },
+          traffic: { share: 0.2 },
           kind: "write",
         },
       ],
@@ -1791,7 +1797,9 @@ describe("retries and timeouts", () => {
     // rps) — checks CONVERGENCE_FLOOR_RPS doesn't strand a low-rps design.
     const tinyWorkload: SolveInput["workload"] = {
       rps: 5,
-      requestClasses: [{ id: "default", label: "tiny", entryNodeId: "client", rate: { share: 1 } }],
+      requestClasses: [
+        { id: "default", label: "tiny", entryNodeId: "client", traffic: { share: 1 } },
+      ],
     };
 
     const result = solve(
@@ -2185,7 +2193,7 @@ describe("solveKey", () => {
             id: "s",
             label,
             entryNodeId: "client",
-            rate: { share: 1 },
+            traffic: { share: 1 },
             ...(color ? { color } : {}),
           },
         ],
@@ -2203,7 +2211,7 @@ describe("solveKey", () => {
           workload: {
             rps: 2000,
             requestClasses: [
-              { id: "s", label: "Reads", entryNodeId: "client", rate: { share: 0.5 } },
+              { id: "s", label: "Reads", entryNodeId: "client", traffic: { share: 0.5 } },
             ],
           },
         },
@@ -2437,14 +2445,14 @@ describe("writes do not scale with read replicas", () => {
         label: "Reads",
         entryNodeId: "client",
         kind: "read",
-        rate: { rps: totalRps * (1 - writeShare) },
+        traffic: { rps: totalRps * (1 - writeShare) },
       },
       {
         id: "writes",
         label: "Writes",
         entryNodeId: "client",
         kind: "write",
-        rate: { rps: totalRps * writeShare },
+        traffic: { rps: totalRps * writeShare },
       },
     ],
   });
@@ -2609,7 +2617,7 @@ describe("occupancy, where the ceiling is slots", () => {
               label: "Joins",
               entryNodeId: "client",
               kind: "read",
-              rate: { rps: joinsPerSecond },
+              traffic: { rps: joinsPerSecond },
             },
           ],
         },
@@ -2719,8 +2727,8 @@ describe("traffic the design cannot carry", () => {
       workload: {
         rps: 4000,
         requestClasses: [
-          { id: "real", label: "Real", entryNodeId: "client", rate: { share: 0.5 } },
-          { id: "ghost", label: "Ghost", entryNodeId: "deleted-node", rate: { share: 0.5 } },
+          { id: "real", label: "Real", entryNodeId: "client", traffic: { share: 0.5 } },
+          { id: "ghost", label: "Ghost", entryNodeId: "deleted-node", traffic: { share: 0.5 } },
         ],
       },
     };
@@ -2739,7 +2747,7 @@ describe("traffic the design cannot carry", () => {
       workload: {
         rps: 2000,
         requestClasses: [
-          { id: "ghost", label: "Ghost", entryNodeId: "deleted-node", rate: { share: 1 } },
+          { id: "ghost", label: "Ghost", entryNodeId: "deleted-node", traffic: { share: 1 } },
         ],
       },
     };

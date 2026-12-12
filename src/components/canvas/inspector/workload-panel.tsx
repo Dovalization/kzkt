@@ -337,14 +337,14 @@ function SimpleWorkloadFields({
 }
 
 function SegmentRow({ trafficSegment, index, sourceOptions, onChange, onRemove }: SegmentRowProps) {
-  const isShare = "share" in trafficSegment.rate;
+  const isShare = "share" in trafficSegment.traffic;
 
   // Carrying the number across would read 0.2 as 0.2 rps. A share and a rate
   // are different quantities, so switching restates rather than converts.
   const setRateKind = (value: string) => {
     onChange(index, {
       ...trafficSegment,
-      rate: value === "share" ? { share: 0.5 } : { rps: 500 },
+      traffic: value === "share" ? { share: 0.5 } : { rps: 500 },
     });
   };
 
@@ -353,8 +353,8 @@ function SegmentRow({ trafficSegment, index, sourceOptions, onChange, onRemove }
   };
 
   const rateAmount = (): number => {
-    if ("share" in trafficSegment.rate) return sharePercent(trafficSegment.rate.share);
-    return typeof trafficSegment.rate.rps === "number" ? trafficSegment.rate.rps : 0;
+    if ("share" in trafficSegment.traffic) return sharePercent(trafficSegment.traffic.share);
+    return typeof trafficSegment.traffic.rps === "number" ? trafficSegment.traffic.rps : 0;
   };
 
   const { text: rateText, setText: setRateText } = useTextBuffer(String(rateAmount()));
@@ -365,7 +365,7 @@ function SegmentRow({ trafficSegment, index, sourceOptions, onChange, onRemove }
     if (raw !== "" && !Number.isNaN(amount)) {
       onChange(index, {
         ...trafficSegment,
-        rate: isShare ? { share: amount / 100 } : { rps: amount },
+        traffic: isShare ? { share: amount / 100 } : { rps: amount },
       });
     }
   };

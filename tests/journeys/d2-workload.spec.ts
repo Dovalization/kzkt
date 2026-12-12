@@ -36,7 +36,7 @@ const workloadShares = (page: Page): Promise<WorkloadShares | undefined> =>
       rps: workload.rps,
       shares: workload.requestClasses.map((segment) => ({
         kind: segment.kind ?? "read",
-        share: "share" in segment.rate ? segment.rate.share : undefined,
+        share: "share" in segment.traffic ? segment.traffic.share : undefined,
       })),
     };
   });
@@ -104,7 +104,7 @@ test("D2.3: a fixed rate does not grow with the traffic, and the header shows it
           ?.getState()
           .workload.requestClasses.find(({ label }) => label === "New request class"),
       );
-      return segment && "rps" in segment.rate ? segment.rate.rps : undefined;
+      return segment && "rps" in segment.traffic ? segment.traffic.rps : undefined;
     })
     .toBe(500);
 

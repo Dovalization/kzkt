@@ -79,7 +79,7 @@ const toSolverWorkload = (workload: SolveInput["workload"]): unknown => ({
   segments: workload.requestClasses.map((segment) => ({
     id: segment.id,
     source: segment.entryNodeId,
-    rate: segment.rate,
+    rate: segment.traffic,
     kind: segment.kind,
   })),
 });

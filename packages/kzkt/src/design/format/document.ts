@@ -406,7 +406,7 @@ const toRoundedRoute = (route: EdgeRoute): EdgeRoute => ({
 const buildRequestClassValue = (segment: TrafficSegment): SegmentValue => ({
   label: segment.label,
   entryNodeId: segment.entryNodeId,
-  rate: segment.rate,
+  traffic: segment.traffic,
   ...(segment.kind === undefined ? {} : { kind: segment.kind }),
   ...(segment.payloadBytes === undefined ? {} : { payloadBytes: segment.payloadBytes }),
   ...(segment.color === undefined ? {} : { color: segment.color }),

@@ -772,7 +772,7 @@ describe("load", () => {
     design.getState().load(chain(), {
       rps: 2000,
       requestClasses: [
-        { id: "default", label: "User traffic", entryNodeId: "deleted", rate: { share: 1 } },
+        { id: "default", label: "User traffic", entryNodeId: "deleted", traffic: { share: 1 } },
       ],
     });
 

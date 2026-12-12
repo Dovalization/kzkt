@@ -272,8 +272,14 @@ describe("per-segment wait", () => {
   const READ_WRITE: SolveInput["workload"] = {
     rps: 2000,
     requestClasses: [
-      { id: "read", label: "Reads", entryNodeId: "client", kind: "read", rate: { share: 0.5 } },
-      { id: "write", label: "Writes", entryNodeId: "client", kind: "write", rate: { share: 0.5 } },
+      { id: "read", label: "Reads", entryNodeId: "client", kind: "read", traffic: { share: 0.5 } },
+      {
+        id: "write",
+        label: "Writes",
+        entryNodeId: "client",
+        kind: "write",
+        traffic: { share: 0.5 },
+      },
     ],
   };
 

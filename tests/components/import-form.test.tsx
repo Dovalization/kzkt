@@ -393,7 +393,7 @@ describe("ImportForm", () => {
     const peak: WorkloadInput = {
       rps: 1234,
       requestClasses: [
-        { id: "reads", label: "Reads", entryNodeId: "client", kind: "read", rate: { share: 1 } },
+        { id: "reads", label: "Reads", entryNodeId: "client", kind: "read", traffic: { share: 1 } },
       ],
     };
     const checkoutText = toDesignText(toDesignDocument(checkout, peak));

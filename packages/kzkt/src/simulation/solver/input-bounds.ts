@@ -212,11 +212,11 @@ const clampWorkload = (workload: WorkloadInput, record: (field: string) => Note)
   const rps = clampNumber(workload.rps, UNBOUNDED, 0, record("Traffic (rps)")) ?? 0;
   const segments = workload.requestClasses.map((segment) => {
     const rate =
-      "share" in segment.rate
+      "share" in segment.traffic
         ? {
             share:
               clampNumber(
-                segment.rate.share,
+                segment.traffic.share,
                 UNBOUNDED,
                 0,
                 record(`Segment ${segment.id} share`),
@@ -224,7 +224,8 @@ const clampWorkload = (workload: WorkloadInput, record: (field: string) => Note)
           }
         : {
             rps:
-              clampNumber(segment.rate.rps, UNBOUNDED, 0, record(`Segment ${segment.id} rps`)) ?? 0,
+              clampNumber(segment.traffic.rps, UNBOUNDED, 0, record(`Segment ${segment.id} rps`)) ??
+              0,
           };
     return { ...segment, rate };
   });

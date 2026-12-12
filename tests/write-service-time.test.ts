@@ -68,13 +68,19 @@ const design: Design = {
 const workload = {
   rps: 100,
   requestClasses: [
-    { id: "r", label: "Reads", entryNodeId: "client", kind: "read" as const, rate: { share: 0.5 } },
+    {
+      id: "r",
+      label: "Reads",
+      entryNodeId: "client",
+      kind: "read" as const,
+      traffic: { share: 0.5 },
+    },
     {
       id: "w",
       label: "Writes",
       entryNodeId: "client",
       kind: "write" as const,
-      rate: { share: 0.5 },
+      traffic: { share: 0.5 },
     },
   ],
 };
@@ -150,7 +156,7 @@ describe("a write that costs more than a read", () => {
           label: "Reads",
           entryNodeId: "client",
           kind: "read" as const,
-          rate: { share: 1 },
+          traffic: { share: 1 },
         },
       ],
     };

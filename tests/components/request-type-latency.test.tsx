@@ -13,8 +13,8 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 const WORKLOAD: WorkloadInput = {
   rps: 1000,
   requestClasses: [
-    { id: "checkout", label: "Checkout", entryNodeId: "client", rate: { share: 0.3 } },
-    { id: "status", label: "Order status", entryNodeId: "client", rate: { share: 0.7 } },
+    { id: "checkout", label: "Checkout", entryNodeId: "client", traffic: { share: 0.3 } },
+    { id: "status", label: "Order status", entryNodeId: "client", traffic: { share: 0.7 } },
   ],
 };
 

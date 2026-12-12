@@ -121,12 +121,12 @@ workload:
       label: Reads
       entryNodeId: client
       kind: read
-      rate: { share: 0.95 }
+      traffic: { share: 0.95 }
     - id: write
       label: Writes
       entryNodeId: client
       kind: write
-      rate: { share: 0.05 }
+      traffic: { share: 0.05 }
 
 # Measured against the starter above, 2026-12-07.
 #

@@ -143,12 +143,12 @@ workload:
       label: Events
       entryNodeId: client
       kind: write
-      rate: { share: 0.97 }
+      traffic: { share: 0.97 }
     - id: status
       label: Status checks
       entryNodeId: client
       kind: read
-      rate: { share: 0.03 }
+      traffic: { share: 0.03 }
 
 # Every figure here is measured against the starter above, and the answer to the
 # brief's own question inverted when the solver stopped assuming one server.

@@ -139,12 +139,12 @@ workload:
       label: Timeline reads
       entryNodeId: client
       kind: read
-      rate: { share: 0.99 }
+      traffic: { share: 0.99 }
     - id: post
       label: Posts
       entryNodeId: client
       kind: write
-      rate: { share: 0.01 }
+      traffic: { share: 0.01 }
 
 # Measured against the starter above, 2026-09-03. It rests at 109.0ms and 0.06%
 # with every node green and no rule firing.

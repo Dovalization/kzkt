@@ -309,7 +309,7 @@ describe("the traffic share of an edge", () => {
 
     expect(model).toEqual({
       edges: { e1: { trafficShare: { default: 0.4 } } },
-      workload: { requestClasses: { read: { rate: { share: 0.5 } } } },
+      workload: { requestClasses: { read: { traffic: { share: 0.5 } } } },
     });
     expect(writeSdcNames(model)).toEqual(file);
   });
@@ -409,8 +409,8 @@ describe("the request classes of a workload", () => {
     expect(model).toEqual({
       workload: {
         rps: 100,
-        requestClasses: { read: { rate: { share: 1 } } },
-        profiles: { peak: { rps: 400, requestClasses: { read: { rate: { share: 1 } } } } },
+        requestClasses: { read: { traffic: { share: 1 } } },
+        profiles: { peak: { rps: 400, requestClasses: { read: { traffic: { share: 1 } } } } },
       },
     });
     expect(writeSdcNames(model)).toEqual(file);
@@ -434,9 +434,31 @@ describe("the entry node of a request class", () => {
       nodes: { a: { provenance: { replicas: { source: "assumed" } } } },
       workload: {
         rps: 10,
-        requestClasses: { read: { entryNodeId: "client", rate: { share: 1 } } },
+        requestClasses: { read: { entryNodeId: "client", traffic: { share: 1 } } },
         profiles: { peak: { rps: 40, requestClasses: { read: { entryNodeId: "gateway" } } } },
         provenance: { rps: { source: "stated" } },
+      },
+    });
+    expect(writeSdcNames(model)).toEqual(file);
+  });
+});
+
+describe("the traffic of a request class", () => {
+  it("is traffic in a class and in a profile override, and rate in the file, with share and rps inside kept", () => {
+    const file = {
+      workload: {
+        rps: 10,
+        segments: { read: { rate: { share: 1 } }, batch: { rate: { rps: 50 } } },
+        profiles: { peak: { rps: 40, segments: { read: { rate: { share: 0.5 } } } } },
+      },
+    };
+    const model = readSdcNames(file);
+
+    expect(model).toEqual({
+      workload: {
+        rps: 10,
+        requestClasses: { read: { traffic: { share: 1 } }, batch: { traffic: { rps: 50 } } },
+        profiles: { peak: { rps: 40, requestClasses: { read: { traffic: { share: 0.5 } } } } },
       },
     });
     expect(writeSdcNames(model)).toEqual(file);

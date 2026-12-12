@@ -32,12 +32,12 @@ workload:
       label: People opening the room
       entryNodeId: client
       kind: read
-      rate: { share: 0.2 }
+      traffic: { share: 0.2 }
     - id: edits
       label: Edits
       entryNodeId: client
       kind: write
-      rate: { share: 0.8 }
+      traffic: { share: 0.8 }
 
 slos:
   - metric: p99

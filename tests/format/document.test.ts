@@ -261,7 +261,7 @@ describe("the workload section", () => {
     expect(Object.keys(workload?.requestClasses["read"] ?? {})).toEqual([
       "label",
       "entryNodeId",
-      "rate",
+      "traffic",
       "kind",
       "payloadBytes",
       "color",
@@ -479,7 +479,7 @@ describe("the version a document declares", () => {
   it("takes @6 when the workload says where its rate came from", () => {
     const workload: WorkloadInput = {
       rps: 200,
-      requestClasses: [{ id: "all", label: "All", entryNodeId: "alpha", rate: { share: 1 } }],
+      requestClasses: [{ id: "all", label: "All", entryNodeId: "alpha", traffic: { share: 1 } }],
       provenance: { rps: { source: "assumed" } },
     };
 
@@ -563,7 +563,7 @@ describe("the observed figures of a node", () => {
 describe("the provenance of a workload", () => {
   const workload: WorkloadInput = {
     rps: 1.72,
-    requestClasses: [{ id: "all", label: "All", entryNodeId: "alpha", rate: { share: 1 } }],
+    requestClasses: [{ id: "all", label: "All", entryNodeId: "alpha", traffic: { share: 1 } }],
     provenance: { rps: { source: "measured" } },
   };
 

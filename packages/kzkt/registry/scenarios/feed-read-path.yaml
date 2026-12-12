@@ -136,12 +136,12 @@ workload:
       label: Reads
       entryNodeId: client
       kind: read
-      rate: { share: 0.95 }
+      traffic: { share: 0.95 }
     - id: write
       label: Writes
       entryNodeId: client
       kind: write
-      rate: { share: 0.05 }
+      traffic: { share: 0.05 }
 
 # Both budgets were chosen before this scenario had a starter to measure against,
 # and both turn out to sit where they should. The starter answers in 96.8ms at

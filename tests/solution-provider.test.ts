@@ -69,7 +69,7 @@ describe("solving a scenario-seeded design", () => {
         id: "decoy",
         label: "Decoy",
         entryNodeId: SCENARIO_ENTRY_NODE_ID,
-        rate: { share: 1 },
+        traffic: { share: 1 },
       },
     ],
   };

@@ -29,7 +29,7 @@ export const TrafficSegment = z.object({
    * A share of `rps` (scales with the traffic slider) or an absolute rate
    * (independent of it). User read/write splits are shares; batch is absolute.
    */
-  rate: z.union([z.object({ share: z.number() }), z.object({ rps: NumericValue })]),
+  traffic: z.union([z.object({ share: z.number() }), z.object({ rps: NumericValue })]),
 
   /**
    * What this segment does to the data, for the archetypes whose behaviour
@@ -158,7 +158,7 @@ export function toSegmentEntryRates(
   trafficFactor = 1,
 ): readonly SegmentEntryRate[] {
   return workload.requestClasses.map((trafficSegment: TrafficSegment) => {
-    const { rate } = trafficSegment;
+    const { traffic: rate } = trafficSegment;
     const scalesWithTraffic = "share" in rate;
 
     return {
@@ -211,7 +211,7 @@ export const toActiveSegmentKinds = (
 ): ReadonlyMap<string, TrafficSegmentKind> =>
   new Map(
     workload.requestClasses
-      .filter((each) => ("share" in each.rate ? each.rate.share : each.rate.rps) > 0)
+      .filter((each) => ("share" in each.traffic ? each.traffic.share : each.traffic.rps) > 0)
       .map((each) => [each.id, each.kind ?? "read"]),
   );
 
@@ -247,7 +247,7 @@ export function buildDefaultWorkload(sourceNodeId: string): WorkloadInput {
         entryNodeId: sourceNodeId,
         // A share, so the traffic slider scales it. An absolute rate would be
         // right for a nightly batch and wrong for the headline figure.
-        rate: { share: 1 },
+        traffic: { share: 1 },
       },
     ],
   };
@@ -275,21 +275,21 @@ export const withRps = (workload: WorkloadInput, rps: number): WorkloadInput =>
  */
 export const withSegmentAdded = (
   workload: WorkloadInput,
-  added: Omit<TrafficSegment, "rate">,
+  added: Omit<TrafficSegment, "traffic">,
 ): WorkloadInput => {
   const shares = workload.requestClasses.flatMap((segment) =>
-    "share" in segment.rate ? [segment.rate.share] : [],
+    "share" in segment.traffic ? [segment.traffic.share] : [],
   );
   const shareTotal = shares.length === 0 ? 1 : shares.reduce((total, share) => total + share, 0);
   const keptFraction = shares.length / (shares.length + 1);
   const scaled = workload.requestClasses.map((segment) =>
-    "share" in segment.rate
-      ? { ...segment, rate: { share: segment.rate.share * keptFraction } }
+    "share" in segment.traffic
+      ? { ...segment, traffic: { share: segment.traffic.share * keptFraction } }
       : segment,
   );
   return {
     ...workload,
-    requestClasses: [...scaled, { ...added, rate: { share: shareTotal / (shares.length + 1) } }],
+    requestClasses: [...scaled, { ...added, traffic: { share: shareTotal / (shares.length + 1) } }],
   };
 };
 
@@ -325,7 +325,9 @@ export const toSimpleWorkload = (workload: WorkloadInput): SimpleWorkload | unde
   // An absolute-rate segment yields nothing, so the count coming out is short —
   // which is how a batch job gets rejected rather than read as a missing half.
   const segmentShares = segments.flatMap((segment) =>
-    "share" in segment.rate ? [{ kind: segment.kind ?? "read", share: segment.rate.share }] : [],
+    "share" in segment.traffic
+      ? [{ kind: segment.kind ?? "read", share: segment.traffic.share }]
+      : [],
   );
   if (segmentShares.length !== segments.length) return undefined;
 
@@ -357,7 +359,13 @@ export const readWriteSegmentsFrom = (source: string, writeShare: number): Traff
     label: "Reads",
     entryNodeId: source,
     kind: "read",
-    rate: { share: 1 - writeShare },
+    traffic: { share: 1 - writeShare },
   },
-  { id: "write", label: "Writes", entryNodeId: source, kind: "write", rate: { share: writeShare } },
+  {
+    id: "write",
+    label: "Writes",
+    entryNodeId: source,
+    kind: "write",
+    traffic: { share: writeShare },
+  },
 ];

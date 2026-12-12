@@ -309,9 +309,9 @@ const formatFigure = (label: string, value: string): string =>
 
 const formatTrafficIn = (workload: WorkloadInput): string => {
   const segments = workload.requestClasses.map((segment) =>
-    "share" in segment.rate
-      ? `${segment.label} ${formatPct(segment.rate.share, 0)}`
-      : `${segment.label} ${formatRate(segment.rate.rps)} rps`,
+    "share" in segment.traffic
+      ? `${segment.label} ${formatPct(segment.traffic.share, 0)}`
+      : `${segment.label} ${formatRate(segment.traffic.rps)} rps`,
   );
   return `${formatRate(workload.rps)} rps (${segments.join(", ")})`;
 };

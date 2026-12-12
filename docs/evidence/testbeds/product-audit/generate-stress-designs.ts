@@ -137,7 +137,7 @@ const manyRequestTypes = (count: number): WorkloadInput => ({
     label: `Request type ${(index + 1).toString()}`,
     entryNodeId: "client",
     kind: index % 2 === 0 ? ("read" as const) : ("write" as const),
-    rate: { share: 1 / count },
+    traffic: { share: 1 / count },
   })),
 });
 

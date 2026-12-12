@@ -83,14 +83,14 @@ export const Segmented: Story = {
         ...scenario,
         workload: {
           ...scenario.workload,
-          segments: [
+          requestClasses: [
             ...scenario.workload.requestClasses,
             {
               id: "nightly",
               label: "Nightly batch",
-              source: "orders",
+              entryNodeId: "orders",
               kind: "read" as const,
-              rate: { rps: 400 },
+              traffic: { rps: 400 },
             },
           ],
         },

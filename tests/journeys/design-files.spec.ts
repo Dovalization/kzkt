@@ -65,7 +65,7 @@ test.describe("a design file", () => {
     const shares = Object.fromEntries(
       (workload?.requestClasses ?? []).map((segment) => [
         segment.id,
-        "share" in segment.rate ? segment.rate.share : undefined,
+        "share" in segment.traffic ? segment.traffic.share : undefined,
       ]),
     );
 

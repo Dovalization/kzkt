@@ -15,7 +15,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 const ONE_CLASS: WorkloadInput = {
   rps: 2000,
   requestClasses: [
-    { id: "default", label: "User traffic", entryNodeId: "client", rate: { share: 1 } },
+    { id: "default", label: "User traffic", entryNodeId: "client", traffic: { share: 1 } },
   ],
 };
 

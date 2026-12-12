@@ -97,12 +97,12 @@ export const MAXIMAL: Design = {
 export const MAXIMAL_WORKLOAD: WorkloadInput = {
   rps: 2000,
   requestClasses: [
-    { id: "write", label: "Writes", entryNodeId: "alpha", rate: { share: 0.2 }, kind: "write" },
+    { id: "write", label: "Writes", entryNodeId: "alpha", traffic: { share: 0.2 }, kind: "write" },
     {
       id: "read",
       label: "Reads",
       entryNodeId: "alpha",
-      rate: { rps: 50 },
+      traffic: { rps: 50 },
       kind: "read",
       payloadBytes: 2048,
       color: "#0ff",
@@ -113,7 +113,7 @@ export const MAXIMAL_WORKLOAD: WorkloadInput = {
       id: "peak",
       label: "Black Friday",
       rps: 20_000,
-      requestClasses: [{ id: "write", rate: { share: 0.4 } }],
+      requestClasses: [{ id: "write", traffic: { share: 0.4 } }],
     },
   ],
   provenance: { rps: { source: "assumed" } },

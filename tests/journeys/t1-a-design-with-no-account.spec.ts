@@ -183,7 +183,9 @@ test.describe("a visitor", () => {
       const store = window.designStore;
       if (!store) throw new Error("The board has no design store");
       const { workload } = store.getState();
-      store.setState({ workload: JSON.parse(JSON.stringify({ ...workload, segments: null })) });
+      store.setState({
+        workload: JSON.parse(JSON.stringify({ ...workload, requestClasses: null })),
+      });
     });
 
     await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible();

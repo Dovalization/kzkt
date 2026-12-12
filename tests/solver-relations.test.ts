@@ -95,9 +95,27 @@ const withIsolatedNode = (design: Design): Design => ({
 const splitWorkload: WorkloadInput = {
   rps: benchWorkload.rps,
   requestClasses: [
-    { id: "reads-a", label: "Reads A", entryNodeId: "client", kind: "read", rate: { share: 0.35 } },
-    { id: "reads-b", label: "Reads B", entryNodeId: "client", kind: "read", rate: { share: 0.35 } },
-    { id: "writes", label: "Writes", entryNodeId: "client", kind: "write", rate: { share: 0.3 } },
+    {
+      id: "reads-a",
+      label: "Reads A",
+      entryNodeId: "client",
+      kind: "read",
+      traffic: { share: 0.35 },
+    },
+    {
+      id: "reads-b",
+      label: "Reads B",
+      entryNodeId: "client",
+      kind: "read",
+      traffic: { share: 0.35 },
+    },
+    {
+      id: "writes",
+      label: "Writes",
+      entryNodeId: "client",
+      kind: "write",
+      traffic: { share: 0.3 },
+    },
   ],
 };
 
@@ -105,7 +123,7 @@ const withSilentSegment: WorkloadInput = {
   ...benchWorkload,
   requestClasses: [
     ...benchWorkload.requestClasses,
-    { id: "silent", label: "Silent", entryNodeId: "client", kind: "read", rate: { share: 0 } },
+    { id: "silent", label: "Silent", entryNodeId: "client", kind: "read", traffic: { share: 0 } },
   ],
 };
 
@@ -223,7 +241,7 @@ const narrowPool: Design = {
 const narrowWorkload: WorkloadInput = {
   rps: NARROW_RATE_RPS,
   requestClasses: [
-    { id: "all", label: "All", entryNodeId: "client", kind: "read", rate: { share: 1 } },
+    { id: "all", label: "All", entryNodeId: "client", kind: "read", traffic: { share: 1 } },
   ],
 };
 

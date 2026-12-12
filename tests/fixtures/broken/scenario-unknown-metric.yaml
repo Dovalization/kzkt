@@ -14,7 +14,7 @@ workload:
     - id: default
       label: Traffic
       entryNodeId: client
-      rate: { share: 1 }
+      traffic: { share: 1 }
 slos:
   - metric: latency
     op: "<="

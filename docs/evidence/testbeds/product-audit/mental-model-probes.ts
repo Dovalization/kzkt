@@ -55,7 +55,7 @@ const design = (nodes: NodeInstance[], edges: Edge[], groups: Group[] = []): Des
 const reads = (rps: number, source = "client"): WorkloadInput => ({
   rps,
   requestClasses: [
-    { id: "reads", label: "Reads", entryNodeId: source, kind: "read", rate: { share: 1 } },
+    { id: "reads", label: "Reads", entryNodeId: source, kind: "read", traffic: { share: 1 } },
   ],
 });
 
@@ -66,14 +66,14 @@ const readsAndWrites = (rps: number, writeShare: number, source = "client"): Wor
       label: "Reads",
       entryNodeId: source,
       kind: "read",
-      rate: { share: 1 - writeShare },
+      traffic: { share: 1 - writeShare },
     },
     {
       id: "writes",
       label: "Writes",
       entryNodeId: source,
       kind: "write",
-      rate: { share: writeShare },
+      traffic: { share: writeShare },
     },
   ];
   return { rps, requestClasses: segments };
