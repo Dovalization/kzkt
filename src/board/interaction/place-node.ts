@@ -2,7 +2,7 @@ import { applyCommands } from "kzkt/design/commands";
 
 import { withSpliceRoom } from "@/board/clearance";
 import { getNewEdgeMode, handsOver } from "@/board/interaction/connect-edge";
-import { buildMoveDesign, planNodeMove } from "@/board/interaction/drag-nodes";
+import { buildMoveDesign, planNodeMove } from "@/board/interaction/move-nodes";
 import { resolvePositions } from "@/board/layout";
 import { getRouteAfterRelease } from "@/board/release-route";
 
@@ -16,7 +16,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 /**
  * Putting a carried component down, and the edge that asked for it.
  *
- * A plain function over its inputs for the reason `drag-nodes` is one: what
+ * A plain function over its inputs for the reason `move-nodes` is one: what
  * matters is which commands an insertion produces, and that is answerable
  * without a canvas, a store or a pointer. The ids are arguments rather than
  * minted here so the caller stays the only impure part.

@@ -18,7 +18,7 @@ import { withPendingEnd, PENDING_EDGE } from "@/board/edge-preview";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { buildAlignedOffsets } from "@/board/side-geometry";
 import { resolvePositions } from "@/board/layout";
-import { planNodeMove, buildMoveDesign } from "@/board/interaction/drag-nodes";
+import { planNodeMove, buildMoveDesign } from "@/board/interaction/move-nodes";
 import { planConnect } from "@/board/interaction/connect-edge";
 import { getRouteAfterRelease } from "@/board/release-route";
 import { planSpliceNode } from "@/board/interaction/place-node";

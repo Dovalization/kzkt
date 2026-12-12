@@ -2,7 +2,7 @@ import { findCrowdings } from "@/board/clearance";
 import { resolvePositions } from "@/board/layout";
 
 import { buildLandingPositions } from "./carry-nodes";
-import { buildMoveDesign, planNodeMove } from "./drag-nodes";
+import { buildMoveDesign, planNodeMove } from "./move-nodes";
 
 import type { Point, Projector } from "@/board/projection";
 import type { InteractionStore, MoveGesture as MoveGesture } from "@/board/store";

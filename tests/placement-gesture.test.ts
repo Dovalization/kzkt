@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 
 import { snapPoint } from "@/board/grid";
 import { buildLandingPositions, buildNudgedPositions } from "@/board/interaction/carry-nodes";
-import { buildMoveDesign, planNodeMove } from "@/board/interaction/drag-nodes";
 import { NUDGE } from "@/board/interaction/keyboard-controls";
+import { buildMoveDesign, planNodeMove } from "@/board/interaction/move-nodes";
 import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { createInteractionStore } from "@/board/store";
 

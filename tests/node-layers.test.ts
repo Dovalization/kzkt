@@ -4,9 +4,9 @@ import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { FINEST_STEP, GRID_STEP, isSnapped, SNAP_STEPS } from "@/board/grid";
-import { buildMoveDesign, planNodeMove } from "@/board/interaction/drag-nodes";
 import { planBringToFront, planSendToBack } from "@/board/interaction/layer-commands";
 import { planMove } from "@/board/interaction/move-command";
+import { buildMoveDesign, planNodeMove } from "@/board/interaction/move-nodes";
 import { buildPlacedNodes } from "@/board/layout";
 import { buildNodeSelection } from "@/board/store";
 
@@ -361,7 +361,7 @@ describe("what a move does to a coordinate", () => {
 /**
  * One frame of a drag, with no canvas, no store and no pointer.
  *
- * This is what extracting `drag-nodes.ts` from `viewport-controls.ts` bought:
+ * This is what extracting `move-nodes.ts` from `viewport-controls.ts` bought:
  * the interesting part of a drag is which frames produce a command and which do
  * not, and that was previously only reachable through a real pointer gesture.
  *

@@ -14,7 +14,7 @@ import {
 
 import { type Alignment, alignNodes, type Axis, distributeNodes } from "@/board/arrange";
 import { planArrange } from "@/board/interaction/arrange-commands";
-import { planNodeMove } from "@/board/interaction/drag-nodes";
+import { planNodeMove } from "@/board/interaction/move-nodes";
 import { resolvePositions } from "@/board/layout";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";

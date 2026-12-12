@@ -626,9 +626,6 @@
     "src/board/edge-preview.ts": {
       "withPendingEnd": 1
     },
-    "src/board/interaction/drag-nodes.ts": {
-      "getSharedDisplacement": 1
-    },
     "src/board/interaction/hover-target.ts": {
       "buildHoverTarget": 1
     },
@@ -638,6 +635,9 @@
     },
     "src/board/interaction/move-command.ts": {
       "planMoves": 1
+    },
+    "src/board/interaction/move-nodes.ts": {
+      "getSharedDisplacement": 1
     },
     "src/board/interaction/route-commands.ts": {
       "planRoute": 1

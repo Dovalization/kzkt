@@ -8,7 +8,7 @@ import type { Design, LayoutHint } from "kzkt/design/design";
 /**
  * A card in hand, and where it would land.
  *
- * **Beside `drag-nodes.ts` rather than inside `viewport-controls.ts`**, on that
+ * **Beside `move-nodes.ts` rather than inside `viewport-controls.ts`**, on that
  * file's own precedent: what matters is where a carried selection goes, and
  * that is answerable without a canvas, a store or a pointer.
  */
