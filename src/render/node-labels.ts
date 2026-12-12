@@ -7,7 +7,7 @@ import {
   isStatusBadge,
   toBadgeRowShape,
 } from "@/board/node-badges";
-import { buildBodyRows, ROWS } from "@/board/node-figures";
+import { buildBodyRows, getMeterReading, ROWS } from "@/board/node-figures";
 import { getStatusWordPoint, STATUS_WORD } from "@/board/node-frame";
 import { getLabelPoint } from "@/board/node-geometry";
 import {
@@ -17,7 +17,7 @@ import {
 } from "@/board/node-geometry";
 import { type Point, type Projector } from "@/board/projection";
 import { BADGE_LEVEL_COLOUR, STATUS_COLOUR } from "@/shared/lib/colours";
-import { capitaliseLabel, formatRps } from "@/shared/lib/format";
+import { capitaliseLabel } from "@/shared/lib/format";
 
 import { getThemeColour, getThemeFont, IDLE_ALPHA, PALETTE, TEXT_SIZE } from "./theme";
 
@@ -245,29 +245,11 @@ export const renderLabels = (
     const { state } = renderable;
     const layout = buildCardBodyLayout(position);
 
-    /*
-     * `used / total` on the meter, where `total` is the nominal capacity:
-     * `replicas × replicaCapacityRps`, with the node's own setting for the rate.
-     * This is what a bare percentage could never say: it names what the fraction
-     * is OF, so pressing `+` visibly raises the denominator rather than only
-     * shrinking the fill.
-     *
-     * Suppressed for a node with no capacity — a client has no total, so
-     * `2.0k / 0` would be a claim rather than a reading.
-     */
     const { nominalRps } = renderable;
     place(
       labels.meter,
       getMeterReadingPoint(position),
-      state
-        ? nominalRps > 0
-          ? `${formatRps(state.offeredRps)} / ${formatRps(nominalRps)} rps`
-          : // No ceiling, so no denominator and no track — `renderUtilisationBar` returns
-            // before drawing one. The rate alone rather than an empty band: a source's
-            // throughput is a real fact with nowhere else to go, and it is the only
-            // figure a client has that the body does not already carry.
-            `${formatRps(state.offeredRps)} rps`
-        : "",
+      state ? getMeterReading(state, nominalRps) : "",
     );
 
     /*

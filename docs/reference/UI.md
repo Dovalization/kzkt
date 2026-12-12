@@ -107,14 +107,14 @@ change cannot do that silently.
 
 **What the face carries.**
 
-| Part              | Says                                       | Costs a figure slot |
-| ----------------- | ------------------------------------------ | ------------------- |
-| Crest             | what kind of thing this is                 | no                  |
-| Title strip       | which one it is                            | no                  |
-| Meter             | served against capacity, in a neutral fill | no                  |
-| Status            | shares the row of the figure that IS it    | no                  |
-| Finding marks     | below the card, as now                     | no                  |
-| Three figure rows | the mechanism                              | yes                 |
+| Part              | Says                                    | Costs a figure slot |
+| ----------------- | --------------------------------------- | ------------------- |
+| Crest             | what kind of thing this is              | no                  |
+| Title strip       | which one it is                         | no                  |
+| Meter             | load against capacity, as a fill        | no                  |
+| Status            | shares the row of the figure that IS it | no                  |
+| Finding marks     | below the card, as now                  | no                  |
+| Three figure rows | the mechanism                           | yes                 |
 
 **The title strip is where identity lives, and the label line above the card is gone**
 _(2026-09-09)_. It held the type mark and the name; the crest took that band, so the name

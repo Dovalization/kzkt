@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { buildStatusBadgeGroups, buildStatusBadges, toBadgeRowShape } from "@/board/node-badges";
-import { buildBodyRows, findWaitsOnRowIndex, formatWaitedOnLabel } from "@/board/node-figures";
+import {
+  buildBodyRows,
+  findWaitsOnRowIndex,
+  formatWaitedOnLabel,
+  getMeterReading,
+} from "@/board/node-figures";
 import { getStatusWordWidth } from "@/board/node-frame";
 import { getIconScale, getRowIcon } from "@/render/type-icons";
 
@@ -648,5 +653,24 @@ describe("which row names what a node waits on", () => {
   it("is none for a node that waits on nothing", () => {
     expect(findWaitsOnRowIndex(state(), "service")).toBeUndefined();
     expect(findWaitsOnRowIndex(undefined, "service")).toBeUndefined();
+  });
+});
+
+describe("the reading beside a card's meter", () => {
+  it("reads the offered rate against the capacity of the fill, which counts the skew", () => {
+    // Posts in feed.read-path at 16x: 2 replicas of 12k is 24k nominal, a skew of 1.8 leaves
+    // 13.3k, and 13.6k is offered, so the bar is full. A reading of 14k / 24k beside it read as
+    // spare room.
+    const posts = state({ offeredRps: 13_600, skewPenalty: 1.8 });
+
+    expect(getMeterReading(posts, 24_000)).toBe("14k / 13k rps");
+  });
+
+  it("reads the nominal capacity of an evenly keyed node", () => {
+    expect(getMeterReading(state({ offeredRps: 2000 }), 6000)).toBe("2.0k / 6.0k rps");
+  });
+
+  it("gives the rate alone to a node with no capacity", () => {
+    expect(getMeterReading(state({ offeredRps: 2000 }), 0)).toBe("2.0k rps");
   });
 });
