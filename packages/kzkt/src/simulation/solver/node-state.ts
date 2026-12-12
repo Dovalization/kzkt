@@ -25,7 +25,7 @@ import type { Derivation, ErrorBreakdown, LatencySplit, NodeState } from "kzkt/s
  * and the design; everything here answers "what happened to it", which is a
  * question about the settled flow. The first has no opinion about load and the
  * second is nothing but load, so they never needed to see each other's
- * internals — `SettledNode` is the whole of the contract between them.
+ * internals — `LastIterationNode` is the whole of the contract between them.
  */
 
 /**
@@ -36,7 +36,7 @@ import type { Derivation, ErrorBreakdown, LatencySplit, NodeState } from "kzkt/s
  * a computation that has already drifted from the one that produced the number.
  */
 function deriveUtilisation(
-  settled: SettledNode,
+  settled: LastIterationNode,
   contributors: NonNullable<Derivation["contributors"]>,
 ): Derivation {
   const { offeredRps, writeRps, capacity, replicas, resolved } = settled;
@@ -107,7 +107,7 @@ function deriveUtilisation(
  * feeds `backlog`, and both need the resolved capacity rather than the
  * registry's.
  */
-export interface SettledNode {
+export interface LastIterationNode {
   node: NodeInstance;
   /** What KIND of thing this is, for the figures only an archetype has. */
   archetype: Archetype | undefined;
@@ -149,7 +149,7 @@ export interface SettledNode {
  * and `replicas` are three bare numbers a caller can transpose (CS015). Only
  * `inFlightRatio` is derived at the call site, so only it travels alone.
  */
-export const toStatus = (settled: SettledNode, isPoolBound: boolean): NodeState["status"] => {
+export const toStatus = (settled: LastIterationNode, isPoolBound: boolean): NodeState["status"] => {
   const { offeredRps, utilisation, resolved } = settled;
   const { replicas } = settled.node;
 
@@ -267,7 +267,7 @@ const toEvenlyDistributedUtilisation = (capacity: Capacity, offeredRps: number):
  * the whole node were failing.
  */
 const getWeightedErrorRate = (
-  settled: SettledNode,
+  settled: LastIterationNode,
   errorShareByRequestClass: SegmentRates,
 ): number => {
   if (settled.offeredRps <= 0) return 0;
@@ -291,7 +291,7 @@ const getWeightedErrorRate = (
  * still an honest offered-weighted reading of what it names.
  */
 const getWeightedBreakdown = (
-  settled: SettledNode,
+  settled: LastIterationNode,
   breakdownBySegment: ReadonlyMap<string, ErrorBreakdown>,
 ): ErrorBreakdown => {
   if (settled.offeredRps <= 0)
@@ -319,7 +319,7 @@ const getWeightedBreakdown = (
 };
 
 const buildRequestClassStates = (
-  settled: SettledNode,
+  settled: LastIterationNode,
   errorShareByRequestClass: SegmentRates,
 ): NonNullable<NodeState["bySegment"]> =>
   Object.fromEntries(
@@ -358,7 +358,7 @@ const buildRequestClassStates = (
  * persistent excess a finite buffer fills and the reject rate settles at
  * λ − μ, which is the number above.
  */
-const toQueueDepth = (inFlight: number, settled: SettledNode): number => {
+const toQueueDepth = (inFlight: number, settled: LastIterationNode): number => {
   const waiting = Math.max(0, inFlight - settled.concurrencyLimit);
   // An undeclared queue resolves to `Infinity`, so `min(waiting, …)` needs no
   // branch — see `ResolvedCapacity`.
@@ -472,7 +472,7 @@ const getInFlight = (
   );
 
 export const toNodeState = (
-  settled: SettledNode,
+  settled: LastIterationNode,
   {
     latencyMs,
     latencyP50Ms,

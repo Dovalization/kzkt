@@ -634,7 +634,7 @@ export const getDivergence = (
  * everything derived FROM the fixed point — served rates, latency, failure —
  * is walked once afterwards, by `propagate`.
  */
-export interface Settled {
+export interface LastIteration {
   offered: Map<string, SegmentRates>;
   iterations: number;
   status: SolveStatus;
@@ -656,7 +656,7 @@ export interface Settled {
 }
 
 /** The fixed point, plus everything derived from it in one post-settle walk. */
-export interface Flow extends Settled {
+export interface Flow extends LastIteration {
   served: Map<string, SegmentRates>;
   /** The nodes whose thread pool binds at the settled load, at the rate each one lets through. */
   ceilings: ReadonlyMap<string, number>;
@@ -685,7 +685,7 @@ export interface Flow extends Settled {
  * this change exists to remove.
  */
 interface SettleResult {
-  settled: Settled;
+  settled: LastIteration;
   /** At the cap of an `oscillating` solve, the floors of the scalers that rose and then fell. */
   straddledFloors: ReadonlyMap<string, number>;
   /** At that cap, whether a full node that callers share held one of them back in any iteration. */

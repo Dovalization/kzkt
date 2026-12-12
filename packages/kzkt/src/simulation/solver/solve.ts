@@ -13,7 +13,7 @@ import { type Flow, propagate, type SolveStart, withScaleFloors } from "./graph"
 import { type BoundedValue, clampSolveInput } from "./input-bounds";
 import { interpolateP95, toMean } from "./lognormal";
 import { getChargedRps, getScaledReplicas, writeChargeMultiplier } from "./node";
-import { findContributorsTo, type SettledNode, toNodeState } from "./node-state";
+import { findContributorsTo, type LastIterationNode, toNodeState } from "./node-state";
 
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Severity } from "kzkt/registry/rule";
@@ -71,7 +71,7 @@ export function solve(
   // be decided, because a caller's in-flight count depends on how long the services
   // it calls keep it waiting — `propagate` already did that, per round, so this
   // reads the settled answer rather than recomputing it.
-  const settledNodes = new Map<string, SettledNode>(
+  const settledNodes = new Map<string, LastIterationNode>(
     [...designIndex.nodes.entries()].map(([nodeId, entry]) => {
       const offeredBySegment = getRatesAt(nodeId, flow.offered);
       const servedBySegment = getRatesAt(nodeId, flow.served);

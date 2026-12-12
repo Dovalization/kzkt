@@ -165,7 +165,7 @@ export interface IterationFacts {
    * A fact about the TOPOLOGY, not a defect in the answer. It used to be both:
    * the guard truncated, so these numbers were a floor. They iterate now, and
    * what this set drives is the question that replaces the old caveat — whether
-   * the iteration actually settled. `Settled.unsettledCycleNodeIds` is that
+   * the iteration actually settled. `LastIteration.unsettledCycleNodeIds` is that
    * answer.
    */
   cycleNodeIds: readonly string[];

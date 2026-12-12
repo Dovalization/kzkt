@@ -73,7 +73,6 @@
       "segmentId": 6,
       "segmentIds": 6,
       "settled": 1,
-      "Settled": 1,
       "settledState": 1
     },
     "packages/kzkt/src/simulation/solver/input-bounds.ts": {
@@ -105,7 +104,6 @@
       "offeredBySegment": 1,
       "servedBySegment": 2,
       "settled": 7,
-      "SettledNode": 1,
       "toQueueDepth": 1
     },
     "packages/kzkt/src/simulation/solver/node.ts": {
