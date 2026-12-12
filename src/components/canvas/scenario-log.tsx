@@ -76,7 +76,7 @@ interface ObjectiveRowProps {
 }
 
 interface CostRateFieldProps {
-  costRate: number | undefined;
+  usdPerCostUnit: number | undefined;
   onCostRateChange: (value: number | undefined) => void;
 }
 
@@ -85,7 +85,7 @@ export function ScenarioLog() {
   const solution = useSolution();
   const solveInput = useSolveInput();
   const interaction = useInteractionStore();
-  const costRate = useInteraction((state) => state.costRate);
+  const usdPerCostUnit = useInteraction((state) => state.usdPerCostUnit);
   const { verdict, isRevealed, submit, startFresh, startOver } = useAttempts();
   const [isOpen, setIsOpen] = useState(false);
 
@@ -96,7 +96,7 @@ export function ScenarioLog() {
     solveInput.design,
     solveInput.workload,
     solution.system,
-    costRate,
+    usdPerCostUnit,
   );
   const met = readings.filter((reading) => reading.status === "pass").length;
   const gradable = readings.filter((reading) => reading.status !== "not-modelled").length;
@@ -180,7 +180,7 @@ export function ScenarioLog() {
                     a rate nobody chose. */}
                 {hasCostObjective && (
                   <CostRateField
-                    costRate={costRate}
+                    usdPerCostUnit={usdPerCostUnit}
                     onCostRateChange={(value) => {
                       interaction.getState().setCostRate(value);
                     }}
@@ -263,8 +263,8 @@ function StartOverDialog({ title, onStartOver }: { title: string; onStartOver: (
  * breaks React's rule that every render call the same hooks in the same
  * order.
  */
-function CostRateField({ costRate, onCostRateChange }: CostRateFieldProps) {
-  const { text, setText } = useTextBuffer(String(costRate ?? ""));
+function CostRateField({ usdPerCostUnit, onCostRateChange }: CostRateFieldProps) {
+  const { text, setText } = useTextBuffer(String(usdPerCostUnit ?? ""));
 
   const handleChange = (raw: string): void => {
     setText(raw);

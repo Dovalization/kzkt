@@ -393,7 +393,7 @@ export interface InteractionState {
    * saved document. `solveKey` has no reason to include it either — it prices
    * a solve's output, and never reaches `solve()` itself.
    */
-  costRate: number | undefined;
+  usdPerCostUnit: number | undefined;
   /**
    * Whether traffic is animating along the edges.
    *
@@ -548,7 +548,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       hovered: undefined,
       trafficFactor: 1,
       sweep: undefined,
-      costRate: undefined,
+      usdPerCostUnit: undefined,
       // Starts running. A board that opens frozen looks broken rather than
       // paused, and the first thing anyone does with this tool is watch it move.
       isAnimating: true,
@@ -592,7 +592,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
         if (running) set({ sweep: { ...running, loop } });
       },
 
-      setCostRate: (rate) => set({ costRate: rate !== undefined && rate < 0 ? 0 : rate }),
+      setCostRate: (rate) => set({ usdPerCostUnit: rate !== undefined && rate < 0 ? 0 : rate }),
       setAnimating: (running) => set({ isAnimating: running }),
       setSelection: (selection) => set({ selection }),
       /*

@@ -69,7 +69,7 @@ export function AttemptProvider({ children }: AttemptProviderProps) {
   const scenario = useScenario();
   const designStore = useDesignStore();
   const input = useSolveInput();
-  const costRate = useInteraction((state) => state.costRate);
+  const usdPerCostUnit = useInteraction((state) => state.usdPerCostUnit);
   const interaction = useInteractionStore();
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [isRevealed, setIsRevealed] = useState(false);
@@ -147,13 +147,13 @@ export function AttemptProvider({ children }: AttemptProviderProps) {
 
     return {
       attempts,
-      verdict: toVerdict(attempts, scenario, components, costRate),
+      verdict: toVerdict(attempts, scenario, components, usdPerCostUnit),
       isRevealed,
       submit,
       startFresh,
       startOver,
     };
-  }, [scenario, attempts, isRevealed, submit, startFresh, startOver, costRate]);
+  }, [scenario, attempts, isRevealed, submit, startFresh, startOver, usdPerCostUnit]);
 
   return <AttemptContext value={value}>{children}</AttemptContext>;
 }

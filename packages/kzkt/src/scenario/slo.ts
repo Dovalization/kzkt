@@ -12,7 +12,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
  * `not-modelled` is `costMonthly` until a rate is supplied — `gradeSlo`'s
- * caller has not asked the one question (`costRate`) that would answer it.
+ * caller has not asked the one question (`usdPerCostUnit`) that would answer it.
  */
 export type SloReading =
   { slo: Slo; status: "pass" | "fail"; actual: number } | { slo: Slo; status: "not-modelled" };
@@ -22,7 +22,7 @@ export type SloReading =
  * SLO writes them as percent, so this is where the factor of a hundred lives.
  * Skipping it reads `0.02 <= 1` and passes a two percent failure rate.
  *
- * `costRate` is the one place a currency enters this file, and it enters as an
+ * `usdPerCostUnit` is the one place a currency enters this file, and it enters as an
  * argument rather than a field on `system` — `solve()` never computes a
  * dollar figure, so there is nothing on `SolveResult` for this to read.
  * `undefined` — no rate has been set — reports as `undefined` here the same
@@ -32,7 +32,7 @@ export type SloReading =
 const getMetricValue = (
   slo: Slo,
   system: SolveResult["system"],
-  costRate: number | undefined,
+  usdPerCostUnit: number | undefined,
 ): number | undefined => {
   switch (slo.metric) {
     case "p95":
@@ -44,16 +44,16 @@ const getMetricValue = (
     case "availability":
       return system.availability * 100;
     case "costMonthly":
-      return costRate === undefined ? undefined : system.costUnits * costRate;
+      return usdPerCostUnit === undefined ? undefined : system.costUnits * usdPerCostUnit;
   }
 };
 
 export const gradeSlo = (
   slo: Slo,
   system: SolveResult["system"],
-  costRate?: number,
+  usdPerCostUnit?: number,
 ): SloReading => {
-  const actual = getMetricValue(slo, system, costRate);
+  const actual = getMetricValue(slo, system, usdPerCostUnit);
   if (actual === undefined) return { slo, status: "not-modelled" };
 
   const holds = slo.op === "<=" ? actual <= slo.value : actual >= slo.value;
@@ -63,8 +63,8 @@ export const gradeSlo = (
 export const gradeSlos = (
   slos: readonly Slo[],
   system: SolveResult["system"],
-  costRate?: number,
-): SloReading[] => slos.map((slo) => gradeSlo(slo, system, costRate));
+  usdPerCostUnit?: number,
+): SloReading[] => slos.map((slo) => gradeSlo(slo, system, usdPerCostUnit));
 
 /**
  * Whether this design does anything at all with the traffic it is given.
@@ -111,8 +111,8 @@ export const gradeDesign = (
   design: Design,
   workload: WorkloadInput,
   system: SolveResult["system"],
-  costRate?: number,
+  usdPerCostUnit?: number,
 ): SloReading[] =>
   carriesItsTraffic(design, workload)
-    ? gradeSlos(slos, system, costRate)
+    ? gradeSlos(slos, system, usdPerCostUnit)
     : slos.map((slo) => ({ slo, status: "not-modelled" as const }));

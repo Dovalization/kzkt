@@ -38,7 +38,7 @@ import type { ReactNode } from "react";
  * would misdescribe both; and what has been submitted outlives any one solve.
  *
  * Attempt and Findings look mergeable and are not. `AttemptState` folds in
- * `costRate`, which a keystroke-buffered field in `scenario-log.tsx` moves, so
+ * `usdPerCostUnit`, which a keystroke-buffered field in `scenario-log.tsx` moves, so
  * one shared value would re-render every findings reader — the board included —
  * on each character typed into it. The split is buying render isolation, not
  * tidiness.

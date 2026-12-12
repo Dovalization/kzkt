@@ -42,7 +42,7 @@ const gradeAttempt = (
   ordinal: number,
   scenario: Scenario,
   components: ReadonlyMap<string, ComponentDefinition>,
-  costRate: number | undefined,
+  usdPerCostUnit: number | undefined,
 ): AttemptVerdict => {
   const solution = solve(toSolveInput(attempt), { components });
   const readings = gradeDesign(
@@ -50,7 +50,7 @@ const gradeAttempt = (
     attempt.design,
     attempt.workload,
     solution.system,
-    costRate,
+    usdPerCostUnit,
   );
 
   return {
@@ -69,7 +69,7 @@ const gradeAttempt = (
  * "submitted and scored nothing" are different states and the quest log shows
  * different things for them.
  *
- * `costRate` grades BOTH attempts at today's rate, not whatever was set when
+ * `usdPerCostUnit` grades BOTH attempts at today's rate, not whatever was set when
  * each was submitted — a rate is not part of the attempt, the same reasoning
  * `Attempt` never stores a solve output for. Comparing "attempt 1 at $8/unit"
  * against "attempt 2 at $6/unit" would be two questions wearing one delta.
@@ -78,7 +78,7 @@ export function toVerdict(
   attempts: readonly Attempt[],
   scenario: Scenario,
   components: ReadonlyMap<string, ComponentDefinition>,
-  costRate?: number,
+  usdPerCostUnit?: number,
 ): Verdict | undefined {
   const latest = attempts.at(-1);
   if (!latest) return undefined;
@@ -86,9 +86,17 @@ export function toVerdict(
   const previous = attempts.at(-2);
 
   return {
-    latest: gradeAttempt(latest, attempts.length, scenario, components, costRate),
+    latest: gradeAttempt(latest, attempts.length, scenario, components, usdPerCostUnit),
     ...(previous
-      ? { previous: gradeAttempt(previous, attempts.length - 1, scenario, components, costRate) }
+      ? {
+          previous: gradeAttempt(
+            previous,
+            attempts.length - 1,
+            scenario,
+            components,
+            usdPerCostUnit,
+          ),
+        }
       : {}),
   };
 }

@@ -46,7 +46,6 @@
       "SLO_UNIT": 1
     },
     "packages/kzkt/src/scenario/slo.ts": {
-      "costRate": 4,
       "gradeSlo": 1,
       "gradeSlos": 1,
       "slo": 6,
@@ -55,7 +54,6 @@
     },
     "packages/kzkt/src/scenario/verdict.ts": {
       "AttemptVerdict": 1,
-      "costRate": 2,
       "ordinal": 2,
       "toVerdict": 1
     },
@@ -315,7 +313,6 @@
       "offersPorts": 2
     },
     "src/board/store.ts": {
-      "costRate": 1,
       "isHorizontal": 1,
       "setCostRate": 1
     },
@@ -557,7 +554,6 @@
       "segment": 1
     },
     "src/board/store.ts": {
-      "costRate": 1,
       "framingRequest": 1,
       "segment": 1,
       "step": 1
