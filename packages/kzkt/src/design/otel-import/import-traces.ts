@@ -237,9 +237,11 @@ const withMeasuredServiceTimes = (
       if (!timing) return node;
 
       const stated: Record<string, number> = {
-        ...(timing.measured.p50Ms > 0 ? { serviceTimeP50Ms: timing.measured.p50Ms } : {}),
-        ...(timing.measured.p99Ms > 0 && timing.requestCount >= TAIL_SAMPLE_FLOOR
-          ? { serviceTimeP99Ms: timing.measured.p99Ms }
+        ...(timing.measured.serviceTimeP50Ms > 0
+          ? { serviceTimeP50Ms: timing.measured.serviceTimeP50Ms }
+          : {}),
+        ...(timing.measured.serviceTimeP99Ms > 0 && timing.requestCount >= TAIL_SAMPLE_FLOOR
+          ? { serviceTimeP99Ms: timing.measured.serviceTimeP99Ms }
           : {}),
       };
       const keys = Object.keys(stated);
@@ -289,8 +291,11 @@ const getObservedTimings = (
         nodeId: node.id,
         label: observed.serviceName,
         requestCount: observed.requestCount,
-        measured: { p50Ms: observed.p50Ms, p99Ms: observed.p99Ms },
-        assumed: { p50Ms: assumed.p50, p99Ms: assumed.p99 },
+        measured: {
+          serviceTimeP50Ms: observed.serviceTimeP50Ms,
+          serviceTimeP99Ms: observed.serviceTimeP99Ms,
+        },
+        assumed: { serviceTimeP50Ms: assumed.p50, serviceTimeP99Ms: assumed.p99 },
         p99Operation: observed.p99Operation,
       },
     ];

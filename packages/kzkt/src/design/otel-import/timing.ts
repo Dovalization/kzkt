@@ -248,8 +248,8 @@ export interface ObservedServiceTime {
   serviceName: string;
   /** How many requests the pair was taken from, one sample each. One is not a distribution. */
   requestCount: number;
-  p50Ms: number;
-  p99Ms: number;
+  serviceTimeP50Ms: number;
+  serviceTimeP99Ms: number;
   /** The name of the span that is the p99. A stream that the import did not prove shows here. */
   p99Operation: string;
 }
@@ -269,12 +269,12 @@ export const buildObservedServiceTimes = (spans: readonly OtelSpan[]): ObservedS
       return {
         serviceName,
         requestCount: sorted.length,
-        p50Ms: toTraceFigure(quantile(sorted, 0.5)?.ms ?? 0),
-        p99Ms: toTraceFigure(tail?.ms ?? 0),
+        serviceTimeP50Ms: toTraceFigure(quantile(sorted, 0.5)?.ms ?? 0),
+        serviceTimeP99Ms: toTraceFigure(tail?.ms ?? 0),
         p99Operation: tail?.operation ?? "",
       };
     })
-    .sort((left, right) => right.p99Ms - left.p99Ms);
+    .sort((left, right) => right.serviceTimeP99Ms - left.serviceTimeP99Ms);
 
 /** Why a service or a span gave no service time. One sentence for one cause: the preview groups by it. */
 const UNTIMED = {

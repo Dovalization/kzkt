@@ -60,7 +60,7 @@ edges.forEach((edge) => {
 });
 result.observed.forEach((timing) => {
   console.log(
-    `  timed ${timing.label.padEnd(24)} ${timing.requestCount.toString().padStart(6)} spans  measured p50 ${timing.measured.p50Ms.toFixed(1)} / p99 ${timing.measured.p99Ms.toFixed(1)} ms  registry ${timing.assumed.p50Ms.toString()} / ${timing.assumed.p99Ms.toString()} ms`,
+    `  timed ${timing.label.padEnd(24)} ${timing.requestCount.toString().padStart(6)} spans  measured p50 ${timing.measured.serviceTimeP50Ms.toFixed(1)} / p99 ${timing.measured.serviceTimeP99Ms.toFixed(1)} ms  registry ${timing.assumed.serviceTimeP50Ms.toString()} / ${timing.assumed.serviceTimeP99Ms.toString()} ms`,
   );
 });
 

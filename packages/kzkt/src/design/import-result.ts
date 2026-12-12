@@ -21,8 +21,8 @@ export interface ObservedNodeTiming {
   nodeId: string;
   label: string;
   requestCount: number;
-  measured: { p50Ms: number; p99Ms: number };
-  assumed: { p50Ms: number; p99Ms: number };
+  measured: { serviceTimeP50Ms: number; serviceTimeP99Ms: number };
+  assumed: { serviceTimeP50Ms: number; serviceTimeP99Ms: number };
   /**
    * The name of the span that sets the measured p99. The import leaves a stream
    * out only when the spans prove it, so a stream that they do not prove shows

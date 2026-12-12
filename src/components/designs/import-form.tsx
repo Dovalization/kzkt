@@ -561,10 +561,10 @@ function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
               <li key={timing.nodeId} className="flex flex-wrap gap-x-3">
                 <span className="text-foreground">{timing.label}</span>
                 <span>
-                  measured {timing.measured.p50Ms}/{timing.measured.p99Ms}ms
+                  measured {timing.measured.serviceTimeP50Ms}/{timing.measured.serviceTimeP99Ms}ms
                 </span>
                 <span>
-                  assumed {timing.assumed.p50Ms}/{timing.assumed.p99Ms}ms
+                  assumed {timing.assumed.serviceTimeP50Ms}/{timing.assumed.serviceTimeP99Ms}ms
                 </span>
                 <span>from {plural(timing.requestCount, "request", "requests")}</span>
                 {timing.p99Operation !== "" && <span>p99 from {timing.p99Operation}</span>}

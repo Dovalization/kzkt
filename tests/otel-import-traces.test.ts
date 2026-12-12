@@ -600,13 +600,16 @@ describe("importTraces on the traces of the OpenTelemetry demo (A56, A58)", () =
 
     expect(byLabel.get("recommendation")).toMatchObject({
       requestCount: 4,
-      measured: { p50Ms: 2 },
+      measured: { serviceTimeP50Ms: 2 },
     });
     expect(byLabel.get("frontend")).toMatchObject({
       requestCount: 48,
-      measured: { p50Ms: 4.27 },
+      measured: { serviceTimeP50Ms: 4.27 },
     });
-    expect(byLabel.get("flagd")).toMatchObject({ requestCount: 27, measured: { p50Ms: 0.0933 } });
+    expect(byLabel.get("flagd")).toMatchObject({
+      requestCount: 27,
+      measured: { serviceTimeP50Ms: 0.0933 },
+    });
   });
 
   it("writes the count behind each observed median, and the interval from 5 requests (T3)", () => {
