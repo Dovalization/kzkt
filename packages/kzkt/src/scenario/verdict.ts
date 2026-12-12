@@ -1,7 +1,7 @@
 import { solve } from "kzkt/simulation/solver";
 
-import { type Attempt, toSolveInput } from "./attempt";
 import { gradeDesign, type ObjectiveReading } from "./objective";
+import { type Submission, toSolveInput } from "./submission";
 
 import type { Scenario } from "./scenario";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -22,7 +22,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  */
 
 export interface AttemptVerdict {
-  attempt: Attempt;
+  attempt: Submission;
   /** 1-based, and shown — "attempt 3" is what a user is counting. */
   ordinal: number;
   readings: ObjectiveReading[];
@@ -38,7 +38,7 @@ export interface Verdict {
 }
 
 const gradeAttempt = (
-  attempt: Attempt,
+  attempt: Submission,
   ordinal: number,
   scenario: Scenario,
   components: ReadonlyMap<string, ComponentDefinition>,
@@ -71,11 +71,11 @@ const gradeAttempt = (
  *
  * `usdPerCostUnit` grades BOTH attempts at today's rate, not whatever was set when
  * each was submitted — a rate is not part of the attempt, the same reasoning
- * `Attempt` never stores a solve output for. Comparing "attempt 1 at $8/unit"
+ * `Submission` never stores a solve output for. Comparing "attempt 1 at $8/unit"
  * against "attempt 2 at $6/unit" would be two questions wearing one delta.
  */
 export function toVerdict(
-  attempts: readonly Attempt[],
+  attempts: readonly Submission[],
   scenario: Scenario,
   components: ReadonlyMap<string, ComponentDefinition>,
   usdPerCostUnit?: number,

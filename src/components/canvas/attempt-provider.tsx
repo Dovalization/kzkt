@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 
 import { buildScenarioSeedDesign } from "kzkt/design/new-design";
-import { type Attempt } from "kzkt/scenario/attempt";
+import { type Submission } from "kzkt/scenario/submission";
 import { toVerdict, type Verdict } from "kzkt/scenario/verdict";
 
 import { useDesignStore } from "./design-provider";
@@ -27,7 +27,7 @@ import type { ReactNode } from "react";
  * timeline.
  */
 interface AttemptState {
-  attempts: Attempt[];
+  attempts: Submission[];
   /** Absent until something is submitted; "not submitted" and "scored nothing" differ. */
   verdict: Verdict | undefined;
   isRevealed: boolean;
@@ -71,7 +71,7 @@ export function AttemptProvider({ children }: AttemptProviderProps) {
   const input = useSolveInput();
   const usdPerCostUnit = useInteraction((state) => state.usdPerCostUnit);
   const interaction = useInteractionStore();
-  const [attempts, setAttempts] = useState<Attempt[]>([]);
+  const [attempts, setAttempts] = useState<Submission[]>([]);
   const [isRevealed, setIsRevealed] = useState(false);
 
   const scenarioId = scenario?.id;
@@ -86,10 +86,10 @@ export function AttemptProvider({ children }: AttemptProviderProps) {
      * number and a computed one could drift.
      *
      * `Date.now()` is read HERE rather than anywhere below: `engine`-side code
-     * may not touch a clock (invariant 1), which is why `Attempt.submittedAt`
+     * may not touch a clock (invariant 1), which is why `Submission.submittedAt`
      * arrives as data.
      */
-    const attempt: Attempt = {
+    const attempt: Submission = {
       design: input.design,
       workload: input.workload,
       trafficFactor: input.trafficFactor ?? 1,
@@ -102,7 +102,7 @@ export function AttemptProvider({ children }: AttemptProviderProps) {
     /*
      * Kept for the visit and no longer.
      *
-     * An `Attempt` holds a design, a workload and a registry version, which is
+     * An `Submission` holds a design, a workload and a registry version, which is
      * Design data — and invariant 12 leaves it nowhere durable to live. What is
      * lost is comparing against your own past attempts across visits; what is
      * kept is comparing within one, which is what `isRevealed` is already
