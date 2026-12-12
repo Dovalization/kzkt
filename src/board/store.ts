@@ -338,7 +338,7 @@ export interface InteractionState {
    * or "Add node". The chosen card lands there when there is room, and a carry starts there
    * when there is not (ADR-044). Absent when the palette opened from the keyboard or the toolbar.
    */
-  paletteTarget: Point | undefined;
+  palettePoint: Point | undefined;
   /** The snapped board point of the last right-click, which "Add node" asks the palette for. */
   contextMenuAt: Point | undefined;
   selection: Selection;
@@ -467,7 +467,7 @@ export interface InteractionState {
   setHovered: (hovered: Hovered | undefined) => void;
   setGesture: (gesture: Gesture) => void;
   setSnapStep: (step: SnapStep) => void;
-  /** Open or close the palette. `target` is the board point it was asked for. See `paletteTarget`. */
+  /** Open or close the palette. `target` is the board point it was asked for. See `palettePoint`. */
   setPaletteOpen: (open: boolean, target?: Point) => void;
   setPreviewedComponent: (componentId: string | undefined) => void;
 }
@@ -541,7 +541,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       camera,
       framingRequest: 0,
       zoomRequest: { factor: 1, count: 0 },
-      paletteTarget: undefined,
+      palettePoint: undefined,
       contextMenuAt: undefined,
       selection: EMPTY_SELECTION,
       mode: "layout",
@@ -620,7 +620,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       setPaletteOpen: (open, target) =>
         set({
           isPaletteOpen: open,
-          paletteTarget: open ? target : undefined,
+          palettePoint: open ? target : undefined,
           ...(!open && get().gesture.kind === "newEdge" ? { gesture: IDLE } : {}),
         }),
 

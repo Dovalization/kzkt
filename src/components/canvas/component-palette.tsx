@@ -315,7 +315,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
    * there when a carry click there would land it, and a carry starts there when it would not.
    * ADR-044.
    */
-  const pointedAt = useInteraction((state) => state.paletteTarget);
+  const pointedAt = useInteraction((state) => state.palettePoint);
   const isPointedAtClear =
     pointedAt !== undefined &&
     isClearSpot(resolvePositions(designStore.getState().design), pointedAt);

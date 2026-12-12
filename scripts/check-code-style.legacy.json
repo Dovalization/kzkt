@@ -324,7 +324,6 @@
       "grabbedWorld": 1,
       "isHorizontal": 1,
       "lastScreen": 1,
-      "paletteTarget": 1,
       "setCostRate": 1
     },
     "src/components/canvas/auto-layout-control.tsx": {
