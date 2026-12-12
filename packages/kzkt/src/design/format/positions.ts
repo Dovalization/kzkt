@@ -25,7 +25,7 @@ export interface SourcePosition {
 
 /**
  * Keyed by the same path a `FormatError` names — `nodes.zeta.replicas`,
- * `profiles.peak.request classes[0]` — so a refusal and a position are lookups of one
+ * `workload.profiles.peak.requestClasses.reads` — so a refusal and a position are lookups of one
  * string rather than two spellings of one location.
  */
 export type PositionMap = ReadonlyMap<string, SourcePosition>;

@@ -110,12 +110,10 @@ const toYamlText = (value: unknown): string => {
 
 export const toDesignText = (document: DesignDocument): string => toYamlText(document);
 
-/** `nodes.zeta.replicas`, `workload.profiles.peak.request classes[0]` — a `FormatError`'s spelling. */
-const formatPath = (requestClasses: readonly PropertyKey[]): string =>
-  requestClasses
-    .map((requestClass) =>
-      typeof requestClass === "number" ? `[${requestClass}]` : `.${String(requestClass)}`,
-    )
+/** `nodes.zeta.replicas`, `workload.profiles.peak.requestClasses.reads` — a `FormatError`'s spelling. */
+const formatPath = (pathParts: readonly PropertyKey[]): string =>
+  pathParts
+    .map((part) => (typeof part === "number" ? `[${part}]` : `.${String(part)}`))
     .join("")
     .replace(/^\./, "");
 
