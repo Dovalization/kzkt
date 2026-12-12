@@ -274,7 +274,7 @@ const EdgeSlot = z.number().int().min(0);
  * One edge's drawn shape, every part of it optional.
  *
  * Absent means generated: no `from` and the side is chosen from where the other
- * node sits, no `via` and the elbow is computed. That is what makes this
+ * node sits, no `waypoints` and the elbow is computed. That is what makes this
  * shippable against every design that already exists — none of them has a
  * `routes` key, and all of them draw.
  */
@@ -289,7 +289,7 @@ export const EdgeRoute = z.object({
    * moves with them. Only the user straightening the edge, or an arrange, takes
    * it away. ADR-039, reversing Phase 45's drop-on-move.
    */
-  via: z.array(z.object({ x: z.number(), y: z.number() })).optional(),
+  waypoints: z.array(z.object({ x: z.number(), y: z.number() })).optional(),
 });
 export type EdgeRoute = z.infer<typeof EdgeRoute>;
 

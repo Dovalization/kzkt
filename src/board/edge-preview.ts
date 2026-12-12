@@ -132,7 +132,7 @@ export const withPendingEnd = (
         ? (getRouteAfterRelease(design, components, { edge, end, onto: landing }) ?? current)
         : (getRouteForNewEdge(design, components, edge, landing) ?? current);
   const routes = { ...design.routes };
-  if (route.from === undefined && route.to === undefined && route.via === undefined) {
+  if (route.from === undefined && route.to === undefined && route.waypoints === undefined) {
     delete routes[edge.id];
   } else {
     routes[edge.id] = route;

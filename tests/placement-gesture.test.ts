@@ -226,9 +226,11 @@ describe("what a move does to a route", () => {
   });
 
   it("keeps a bend when one card moves", () => {
-    const start = routed({ from: { side: "right" }, to: { side: "left" }, via: bend });
+    const start = routed({ from: { side: "right" }, to: { side: "left" }, waypoints: bend });
 
-    expect(routeAfter(start, carry(["api"], { x: 0, y: -GRID * 12 }, start))?.via).toEqual(bend);
+    expect(routeAfter(start, carry(["api"], { x: 0, y: -GRID * 12 }, start))?.waypoints).toEqual(
+      bend,
+    );
   });
 
   const moveEach = (landing: Record<string, { x: number; y: number }>, from: Design) =>
@@ -243,10 +245,10 @@ describe("what a move does to a route", () => {
   });
 
   it("leaves a bend where it was put when the two cards move by different amounts", () => {
-    const start = routed({ from: { side: "right" }, to: { side: "left" }, via: bend });
+    const start = routed({ from: { side: "right" }, to: { side: "left" }, waypoints: bend });
     const moved = moveEach({ api: { x: 96, y: -240 }, db: { x: 240, y: 96 } }, start);
 
-    expect(routeAfter(start, moved)?.via).toEqual(bend);
+    expect(routeAfter(start, moved)?.waypoints).toEqual(bend);
   });
 
   it("writes nothing for a card whose landing snaps back to where it is", () => {
@@ -279,13 +281,17 @@ describe("what a move does to a route", () => {
     const moved = carry(
       ["api", "db"],
       { x: GRID, y: 0 },
-      routed({ from: { side: "right" }, to: { side: "left" }, via: bend }),
+      routed({ from: { side: "right" }, to: { side: "left" }, waypoints: bend }),
     );
 
     expect(moved).toContainEqual({
       op: "setEdgeRoute",
       edgeId: "api-db",
-      route: { from: { side: "right" }, to: { side: "left" }, via: [{ x: 120 + GRID, y: 240 }] },
+      route: {
+        from: { side: "right" },
+        to: { side: "left" },
+        waypoints: [{ x: 120 + GRID, y: 240 }],
+      },
     });
   });
 
@@ -301,7 +307,7 @@ describe("what a move does to a route", () => {
 
   it("says nothing about an edge neither end of which moved", () => {
     const third = {
-      ...routed({ via: bend }),
+      ...routed({ waypoints: bend }),
       nodes: [...design().nodes, { id: "cache", componentId: "cache", replicas: 1 }],
       layout: { ...design().layout, cache: { x: 400, y: 400 } },
     };
@@ -319,7 +325,7 @@ describe("what a move does to a route", () => {
   });
 
   it("names nothing at all when the move itself is a no-op", () => {
-    expect(carry(["api"], { x: 0, y: 0 }, routed({ via: bend }))).toEqual([]);
+    expect(carry(["api"], { x: 0, y: 0 }, routed({ waypoints: bend }))).toEqual([]);
   });
 });
 

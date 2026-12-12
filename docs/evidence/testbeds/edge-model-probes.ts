@@ -105,7 +105,11 @@ console.log("\n== P3. re-point an end onto another card's FACE: old side/slot/vi
     edges: [edge("e", "a", "b")],
     layout: { a: { x: 0, y: 0 }, b: { x: 400, y: 0 }, c: { x: 0, y: -400 } },
     routes: {
-      e: { from: { side: "right" }, to: { side: "left", slot: 0 }, via: [{ x: 200, y: 100 }] },
+      e: {
+        from: { side: "right" },
+        to: { side: "left", slot: 0 },
+        waypoints: [{ x: 200, y: 100 }],
+      },
     },
   });
   // finishEdgeEnd on a face: patchEdge, then the route routeAfterRelease decides.
@@ -146,7 +150,7 @@ console.log("\n== P5. carrying BOTH cards of an edge drops its bend and sides ==
     nodes: [node("a"), node("b"), node("c")],
     edges: [edge("e", "a", "b")],
     layout: { a: { x: 0, y: 0 }, b: { x: 400, y: 0 }, c: { x: 200, y: 0 } },
-    routes: { e: { from: { side: "top" }, to: { side: "top" }, via: [{ x: 200, y: 200 }] } },
+    routes: { e: { from: { side: "top" }, to: { side: "top" }, waypoints: [{ x: 200, y: 200 }] } },
   });
   const landing = new Map([
     ["a", { x: 0, y: 480 }],
@@ -169,7 +173,7 @@ console.log("\n== P6. splice keeps the split edge's via and overwrites the far e
       e: {
         from: { side: "right", slot: 1 },
         to: { side: "left", slot: 3 },
-        via: [{ x: 300, y: 120 }],
+        waypoints: [{ x: 300, y: 120 }],
       },
     },
   });
@@ -226,7 +230,9 @@ console.log("\n== P8. fixEdgeSide keeps a stale via when the side changes ==");
     nodes: [node("a"), node("b")],
     edges: [edge("e", "a", "b")],
     layout: { a: { x: 0, y: 0 }, b: { x: 400, y: 0 } },
-    routes: { e: { from: { side: "right" }, to: { side: "left" }, via: [{ x: 200, y: 150 }] } },
+    routes: {
+      e: { from: { side: "right" }, to: { side: "left" }, waypoints: [{ x: 200, y: 150 }] },
+    },
   });
   const route = getRouteAfterRelease(d, components, {
     edge: d.edges[0]!,

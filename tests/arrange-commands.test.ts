@@ -63,7 +63,7 @@ const boardsSide = { side: expect.any(String) };
 describe("an edge with both ends in the selection", () => {
   it("gets the board's sides for the new layout, and its fixed port and bend go", () => {
     const fixed = design({
-      ab: { from: { side: "top", slot: 0 }, to: { side: "left" }, via: bend },
+      ab: { from: { side: "top", slot: 0 }, to: { side: "left" }, waypoints: bend },
     });
 
     expect(routeAfter(fixed, ["a", "b"], "ab")).toEqual({
@@ -99,7 +99,7 @@ describe("an edge crossing the selection's boundary", () => {
   });
 
   it("drops the bend, because it names where the moved card was", () => {
-    const bent = design({ bc: { to: { side: "left" }, via: bend } });
+    const bent = design({ bc: { to: { side: "left" }, waypoints: bend } });
 
     expect(routeAfter(bent, ["a", "b"], "bc")).toEqual({ from: boardsSide, to: { side: "left" } });
   });
@@ -113,7 +113,7 @@ describe("an edge crossing the selection's boundary", () => {
 
 describe("an edge with neither end in the selection", () => {
   it("is not touched, however it was fixed", () => {
-    const fixed = design({ cd: { from: { side: "top" }, to: { side: "left" }, via: bend } });
+    const fixed = design({ cd: { from: { side: "top" }, to: { side: "left" }, waypoints: bend } });
     const named = routeCommands(fixed, ["a", "b"]).filter(
       (command) => "edgeId" in command && command.edgeId === "cd",
     );
@@ -126,7 +126,7 @@ describe("a selection the arrange cannot lay out", () => {
   it("clears nothing, because it moved nothing", () => {
     const fixed = design({
       ab: { from: { side: "top" } },
-      bc: { from: { side: "top" }, via: bend },
+      bc: { from: { side: "top" }, waypoints: bend },
     });
 
     expect(planArrange(fixed, positions, ["b"], GRID_STEP, COMPONENT_REGISTRY).commands).toEqual(

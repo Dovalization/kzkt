@@ -605,7 +605,7 @@ describe("what cannot move is routed first", () => {
     ],
     routes: {
       fixed: {
-        via: [
+        waypoints: [
           { x: 300, y: 300 },
           { x: 300, y: 700 },
         ],
@@ -629,7 +629,7 @@ describe("what cannot move is routed first", () => {
 
 describe("declared waypoints", () => {
   /*
-   * `EdgeRoute.via` has been in the schema since Phase 45 and the file format
+   * `EdgeRoute.waypoints` has been in the schema since Phase 45 and the file format
    * has been writing it; until the layout learned to subdivide, nothing read it
    * back. It is the one thing that can put a line where `getClearBends` has no
    * freedom to reach — a single free coordinate cannot lift a route off the row
@@ -639,7 +639,7 @@ describe("declared waypoints", () => {
 
   const withVia = (via?: Point[]): Design => ({
     ...design(positions),
-    ...(via ? { routes: { "a-b": { via } } } : {}),
+    ...(via ? { routes: { "a-b": { waypoints: via } } } : {}),
   });
 
   const pathOf = (document: Design): Point[] => {

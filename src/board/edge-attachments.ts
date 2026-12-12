@@ -46,7 +46,7 @@ export const buildEndpointLookup = (
  * of them `isFixed`, the word ADR-037 had given to an END.
  */
 export const hasWaypoints = (route: EdgeRoute | undefined): boolean =>
-  (route?.via?.length ?? 0) > 0;
+  (route?.waypoints?.length ?? 0) > 0;
 
 /**
  * Where each edge meets each card, and which way it leaves.
@@ -602,7 +602,7 @@ export function resolveEdgeAttachments(
     const toStub = stubLengthByEnd.get(`${edge.id}:to`) ?? ORTHOGONAL_STUB;
     const leaving = buildOffsetPoint(from, fromSide, fromStub);
     const arriving = buildOffsetPoint(to, toSide, toStub);
-    const waypoints = design.routes?.[edge.id]?.via;
+    const waypoints = design.routes?.[edge.id]?.waypoints;
     const bends =
       waypoints && waypoints.length > 0
         ? buildPathThrough(leaving, fromSide, waypoints, arriving, toSide)

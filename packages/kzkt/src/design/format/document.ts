@@ -398,9 +398,14 @@ const buildLayoutHintValue = (hint: LayoutHint): LayoutHint => {
 const toRoundedRoute = (route: EdgeRoute): EdgeRoute => ({
   ...(route.from === undefined ? {} : { from: route.from }),
   ...(route.to === undefined ? {} : { to: route.to }),
-  ...(route.via === undefined
+  ...(route.waypoints === undefined
     ? {}
-    : { via: route.via.map((point) => ({ x: Math.round(point.x), y: Math.round(point.y) })) }),
+    : {
+        waypoints: route.waypoints.map((point) => ({
+          x: Math.round(point.x),
+          y: Math.round(point.y),
+        })),
+      }),
 });
 
 const buildRequestClassValue = (segment: TrafficSegment): SegmentValue => ({

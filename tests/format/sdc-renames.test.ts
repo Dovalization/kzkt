@@ -465,6 +465,18 @@ describe("the traffic of a request class", () => {
   });
 });
 
+describe("the waypoints of a route", () => {
+  it("are waypoints in the model and via in the file", () => {
+    const file = { routes: { e1: { from: { side: "left" }, via: [{ x: 1, y: 2 }] } } };
+    const model = readSdcNames(file);
+
+    expect(model).toEqual({
+      routes: { e1: { from: { side: "left" }, waypoints: [{ x: 1, y: 2 }] } },
+    });
+    expect(writeSdcNames(model)).toEqual(file);
+  });
+});
+
 describe("the ids of the components", () => {
   const idRow = SDC_RENAMES.find((row) => "key" in row && row.key === "componentId");
   const fileToModel = idRow !== undefined && "values" in idRow ? idRow.values : {};

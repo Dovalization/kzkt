@@ -45,13 +45,13 @@ const isSamePoints = (
 export const isSameRoute = (one: EdgeRoute, other: EdgeRoute): boolean =>
   isSameEnd(one.from, other.from) &&
   isSameEnd(one.to, other.to) &&
-  isSamePoints(one.via ?? [], other.via ?? []);
+  isSamePoints(one.waypoints ?? [], other.waypoints ?? []);
 
 /** The design with this edge in place and the landed end left to the router. */
 const withProvisionalRoute = (design: Design, edge: Edge, route: EdgeRoute): Design => {
   const isKnown = design.edges.some((each) => each.id === edge.id);
   const routes = { ...design.routes };
-  if (route.from === undefined && route.to === undefined && route.via === undefined) {
+  if (route.from === undefined && route.to === undefined && route.waypoints === undefined) {
     delete routes[edge.id];
   } else {
     routes[edge.id] = route;

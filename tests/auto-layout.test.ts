@@ -140,12 +140,12 @@ describe("properness", () => {
     laid(["a", "b", "c"], [edge("ab", "a", "b"), edge("bc", "b", "c"), edge("ac", "a", "c")]);
 
   it("gives a long edge waypoints", () => {
-    expect(spanning().routes["ac"]?.via ?? []).not.toHaveLength(0);
+    expect(spanning().routes["ac"]?.waypoints ?? []).not.toHaveLength(0);
   });
 
   it("routes them clear of the node in between", () => {
     const { routes, down } = spanning();
-    const route = (routes["ac"]?.via ?? []).map((point) => -point.y);
+    const route = (routes["ac"]?.waypoints ?? []).map((point) => -point.y);
 
     expect(route.length).toBeGreaterThan(0);
     route.forEach((at) => {
@@ -179,7 +179,7 @@ describe("properness", () => {
       ["a", "b", "c", "d"],
       [edge("ab", "a", "b"), edge("bc", "b", "c"), edge("cd", "c", "d"), edge("ad", "a", "d")],
     );
-    const route = (routes["ad"]?.via ?? []).map((point) => point.y);
+    const route = (routes["ad"]?.waypoints ?? []).map((point) => point.y);
 
     expect(route.length).toBeGreaterThan(2);
     expect(new Set(route).size).toBe(1);
@@ -224,7 +224,7 @@ describe("separation", () => {
       ["a", "b", "c"],
       [edge("ab", "a", "b"), edge("bc", "b", "c"), edge("ac", "a", "c")],
     );
-    const route = (routes["ac"]?.via ?? []).map((point) => -point.y);
+    const route = (routes["ac"]?.waypoints ?? []).map((point) => -point.y);
     const bend = route[Math.floor(route.length / 2)] ?? 0;
 
     expect(Math.abs(bend - down("b"))).toBe(snapUp(NODE_HEIGHT / 2 + GAP, GRID_STEP));
@@ -269,7 +269,7 @@ describe("on the ladder", () => {
         [edge("ab", "a", "b"), edge("bc", "b", "c"), edge("ac", "a", "c")],
         step,
       );
-      const route = routes["ac"]?.via ?? [];
+      const route = routes["ac"]?.waypoints ?? [];
 
       expect(route.length).toBeGreaterThan(0);
       route.forEach((point) => {

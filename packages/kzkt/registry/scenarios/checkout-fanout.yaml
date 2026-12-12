@@ -166,7 +166,7 @@ starter:
     orders-ledger:
       from: { side: bottom }
       to: { side: bottom }
-      via:
+      waypoints:
         - { x: 0, y: -408 }
         - { x: 576, y: -408 }
 

@@ -23,7 +23,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 
 /** Whatever is left of a route, as the command that stores it — or removes it. */
 export const planRoute = (edgeId: string, route: EdgeRoute): Command =>
-  route.from === undefined && route.to === undefined && route.via === undefined
+  route.from === undefined && route.to === undefined && route.waypoints === undefined
     ? { op: "unsetEdgeRoute", edgeId }
     : { op: "setEdgeRoute", edgeId, route };
 

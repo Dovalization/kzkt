@@ -90,7 +90,7 @@ export const MAXIMAL: Design = {
   // board's side and a bend. The two entries here named edges this design never had,
   // which `kzkt fmt` now removes (F1 in the Phase 52 record).
   routes: {
-    e1: { from: { side: "bottom", slot: 1 }, to: { side: "top" }, via: [{ x: 48, y: -24 }] },
+    e1: { from: { side: "bottom", slot: 1 }, to: { side: "top" }, waypoints: [{ x: 48, y: -24 }] },
   },
 };
 

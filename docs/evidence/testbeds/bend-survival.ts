@@ -129,7 +129,7 @@ const measure = (design: Design): Report => {
   // about where the bend was left, not whether something was drawn near it.
   const counted = design.edges.reduce(
     (total, edge) => {
-      const declared = design.routes?.[edge.id]?.via ?? [];
+      const declared = design.routes?.[edge.id]?.waypoints ?? [];
       const path = paths.get(edge.id) ?? [];
       const walked = declared.filter((point) =>
         path.some((drawn) => drawn.x === point.x && drawn.y === point.y),
@@ -234,7 +234,7 @@ const bent: Design = {
   // The Z's vertical run slid to 36 off the card's right edge (96 + 36).
   routes: {
     "api-db": {
-      via: [
+      waypoints: [
         { x: 132, y: 0 },
         { x: 132, y: 240 },
       ],

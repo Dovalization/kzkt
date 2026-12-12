@@ -314,7 +314,7 @@ describe("every command's inverse round-trips", () => {
   itRoundTrips(
     "removeEdge with a route",
     design({
-      routes: { "api-db": { from: { side: "right", slot: 0 }, via: [{ x: 10, y: 20 }] } },
+      routes: { "api-db": { from: { side: "right", slot: 0 }, waypoints: [{ x: 10, y: 20 }] } },
     }),
     { op: "removeEdge", edgeId: "api-db" },
   );
@@ -405,7 +405,7 @@ describe("every command's inverse round-trips", () => {
   // Over a route that already existed, so the inverse restores rather than erases.
   itRoundTrips(
     "setEdgeRoute over an existing one",
-    design({ routes: { "api-db": { via: [{ x: 8, y: 8 }] } } }),
+    design({ routes: { "api-db": { waypoints: [{ x: 8, y: 8 }] } } }),
     {
       op: "setEdgeRoute",
       edgeId: "api-db",
@@ -434,7 +434,7 @@ describe("every command's inverse round-trips", () => {
         "api-db": {
           from: { side: "right", slot: 0 },
           to: { side: "left" },
-          via: [
+          waypoints: [
             { x: 10, y: 20 },
             { x: 30, y: 40 },
           ],

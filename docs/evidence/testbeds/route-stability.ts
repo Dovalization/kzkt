@@ -462,7 +462,7 @@ const bent: Design = {
   ...twoCards,
   routes: {
     "api-db": {
-      via: [
+      waypoints: [
         { x: 96 + 36, y: -60 },
         { x: 96 + 36, y: -140 },
       ],
@@ -483,7 +483,7 @@ const withNeighbour: Design = {
   { name: "one more edge on it", design: withNeighbour },
 ].forEach(({ name, design }) => {
   const attachment = resolveEdgeAttachments(design, lookupIn(design)).get("api-db");
-  const declared = design.routes?.["api-db"]?.via ?? [];
+  const declared = design.routes?.["api-db"]?.waypoints ?? [];
   const walked = attachment?.bends ?? [];
 
   console.log(

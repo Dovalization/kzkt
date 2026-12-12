@@ -133,7 +133,7 @@ describe("buildFlowArrangement", () => {
 
     SNAP_STEPS.forEach((step) => {
       const { routes } = buildFlowArrangement(spanning, positions, ids, step);
-      const route = routes.get("ac")?.via ?? [];
+      const route = routes.get("ac")?.waypoints ?? [];
 
       // A row on the ladder, translated by a delta on the ladder, is still on it.
       expect(route.length).toBeGreaterThan(0);

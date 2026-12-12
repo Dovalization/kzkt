@@ -212,7 +212,7 @@ export const reverseEdge = (
     ? {
         ...(route.to ? { from: route.to } : {}),
         ...(route.from ? { to: route.from } : {}),
-        ...(route.via ? { via: [...route.via].reverse() } : {}),
+        ...(route.waypoints ? { waypoints: [...route.waypoints].reverse() } : {}),
       }
     : undefined;
 

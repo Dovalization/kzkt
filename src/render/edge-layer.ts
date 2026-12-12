@@ -373,7 +373,7 @@ const renderSegmentHandles = (
     const attachment = attachments.get(edgeId);
     if (!attachment) return;
 
-    getSegmentHandles(attachment, design.routes?.[edgeId]?.via ?? [], projector).forEach(
+    getSegmentHandles(attachment, design.routes?.[edgeId]?.waypoints ?? [], projector).forEach(
       ({ at, isHorizontal }) => {
         const screen = projector.project(at);
         const grown = SEGMENT_HANDLE_RADIUS_PX * getTargetScale();

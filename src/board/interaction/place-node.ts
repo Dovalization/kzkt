@@ -267,7 +267,7 @@ export function planSpliceNode({
     if (!nearEdge) return [];
 
     const nearRoute: EdgeRoute = { ...design.routes?.[edgeId] };
-    delete nearRoute.via;
+    delete nearRoute.waypoints;
     const near = getRouteAfterRelease(
       { ...spliced, routes: { ...spliced.routes, [edgeId]: nearRoute } },
       components,

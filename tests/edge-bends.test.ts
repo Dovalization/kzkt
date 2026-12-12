@@ -35,7 +35,7 @@ const design = (via?: Point[]): Design => ({
   ],
   edges: [{ id: "api-db", from: { nodeId: "api" }, to: { nodeId: "db" }, mode: "sync", fanout: 1 }],
   layout: { api: { x: 0, y: 0 }, db: { x: 720, y: 240 } },
-  ...(via ? { routes: { "api-db": { via } } } : {}),
+  ...(via ? { routes: { "api-db": { waypoints: via } } } : {}),
 });
 
 const attachmentIn = (document: Design) => {
@@ -45,7 +45,11 @@ const attachmentIn = (document: Design) => {
 };
 
 const handlesIn = (document: Design) =>
-  getSegmentHandles(attachmentIn(document), document.routes?.["api-db"]?.via ?? [], projector);
+  getSegmentHandles(
+    attachmentIn(document),
+    document.routes?.["api-db"]?.waypoints ?? [],
+    projector,
+  );
 
 /** The drawn path, which is what a handle has to sit on. */
 const pathOf = (document: Design) => {
@@ -148,7 +152,7 @@ describe("the segments an edge offers", () => {
     if (!handle) throw new Error("a straight edge offered nothing to slide");
 
     const { via } = withMovedSegment([], handle, 96);
-    const slid = pathOf({ ...straight, routes: { "api-db": { via } } });
+    const slid = pathOf({ ...straight, routes: { "api-db": { waypoints: via } } });
 
     expect(slid.some(({ y }) => y === 96)).toBe(true);
     expect(doublesBack(slid)).toBe(false);
@@ -183,7 +187,7 @@ describe("which entry of `via` a corner names", () => {
    * and moves the wrong part of itself.
    */
   const namesItsOwnPoint = (document: Design) => {
-    const declared = document.routes?.["api-db"]?.via ?? [];
+    const declared = document.routes?.["api-db"]?.waypoints ?? [];
     const replacing = handlesIn(document).flatMap(({ ends }) => ends.filter((end) => end.replaces));
 
     expect(replacing.length).toBeGreaterThan(0);
@@ -224,7 +228,10 @@ describe("sliding a segment", () => {
     const handle = handlesIn(document)[0];
     if (!handle) throw new Error("the fixture offered no segment");
 
-    return { handle, ...withMovedSegment(document.routes?.["api-db"]?.via ?? [], handle, to) };
+    return {
+      handle,
+      ...withMovedSegment(document.routes?.["api-db"]?.waypoints ?? [], handle, to),
+    };
   };
 
   it("writes both of the segment's corners onto the new line", () => {
@@ -361,7 +368,7 @@ describe("settling a route once the segment is put down", () => {
     const handle = handlesIn(document)[segment];
     if (!handle) throw new Error("the fixture offered no such segment");
 
-    return withMovedSegment(document.routes?.["api-db"]?.via ?? [], handle, to).via;
+    return withMovedSegment(document.routes?.["api-db"]?.waypoints ?? [], handle, to).via;
   };
 
   it("drops the whole detour when a segment is pushed out and put back", () => {

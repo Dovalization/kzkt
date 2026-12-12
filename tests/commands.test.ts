@@ -453,7 +453,7 @@ describe("reverseEdge", () => {
         "api-db": {
           from: { side: "right", slot: 0 },
           to: { side: "left" },
-          via: [
+          waypoints: [
             { x: 10, y: 20 },
             { x: 30, y: 40 },
           ],
@@ -467,7 +467,7 @@ describe("reverseEdge", () => {
     expect(design.routes?.["api-db"]).toEqual({
       from: { side: "left" },
       to: { side: "right", slot: 0 },
-      via: [
+      waypoints: [
         { x: 30, y: 40 },
         { x: 10, y: 20 },
       ],

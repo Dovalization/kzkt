@@ -400,7 +400,7 @@ describe("registry/scenarios", () => {
 
     expect(route?.from?.side).toBe("bottom");
     expect(route?.to?.side).toBe("bottom");
-    expect(route?.via).toHaveLength(2);
+    expect(route?.waypoints).toHaveLength(2);
   });
 
   it("ships at least one starter with an authored route", () => {
@@ -414,7 +414,7 @@ describe("registry/scenarios", () => {
      */
     const routed = [...loadScenarioRegistry().values()].filter((scenario) => {
       const routes = Object.values(scenario.starter?.routes ?? {});
-      return routes.some((route) => (route.via?.length ?? 0) > 0 && route.from !== undefined);
+      return routes.some((route) => (route.waypoints?.length ?? 0) > 0 && route.from !== undefined);
     });
 
     expect(routed.length).toBeGreaterThan(0);

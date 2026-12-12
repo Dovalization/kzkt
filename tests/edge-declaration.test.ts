@@ -174,10 +174,10 @@ describe("who shaped the line", () => {
   });
 
   it("counts the bends, whoever wrote them", () => {
-    expect(rowsWith({ via: [{ x: 1, y: 2 }] })["bends"]?.value).toBe("1");
+    expect(rowsWith({ waypoints: [{ x: 1, y: 2 }] })["bends"]?.value).toBe("1");
     expect(
       rowsWith({
-        via: [
+        waypoints: [
           { x: 1, y: 2 },
           { x: 3, y: 2 },
         ],

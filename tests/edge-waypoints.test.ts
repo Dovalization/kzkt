@@ -93,7 +93,7 @@ describe("a route fixed off a vertical port", () => {
       { x: 0, y: -120 },
       { x: 576, y: -120 },
     ];
-    const path = drawn({ from: { side: "bottom" }, to: { side: "top" }, via: lane });
+    const path = drawn({ from: { side: "bottom" }, to: { side: "top" }, waypoints: lane });
 
     lane.forEach((point) => {
       expect(path).toContainEqual(point);
@@ -105,7 +105,7 @@ describe("a route fixed off a vertical port", () => {
     // behind the stub, and walking to it would draw the reversal the trim exists for.
     // Both numbers moved with the card at 168 — the old −84 IS the bottom edge now.
     const tucked = { x: 0, y: -90 };
-    const path = drawn({ from: { side: "bottom" }, to: { side: "top" }, via: [tucked] });
+    const path = drawn({ from: { side: "bottom" }, to: { side: "top" }, waypoints: [tucked] });
 
     expect(path).not.toContainEqual(tucked);
   });
@@ -159,7 +159,7 @@ describe("a bend, as neighbours join the side", () => {
         ]),
       ),
     },
-    routes: { "api-db": { via: corner } },
+    routes: { "api-db": { waypoints: corner } },
   });
 
   const drawn = (neighbours: number): Point[] => {
@@ -211,7 +211,7 @@ describe("a bend past the stub it now arrives at", () => {
     layout: { a: { x: 0, y: 0 }, b: { x: 400, y: 0 } },
     // The bend was placed for a left-side arrival; the end was then fixed to the top.
     routes: {
-      e: { from: { side: "right" }, to: { side: "top", slot: 2 }, via: [{ x: 200, y: 150 }] },
+      e: { from: { side: "right" }, to: { side: "top", slot: 2 }, waypoints: [{ x: 200, y: 150 }] },
     },
   };
 

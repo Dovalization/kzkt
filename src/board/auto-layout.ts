@@ -550,7 +550,7 @@ export const buildLayeredLayout = (
         { x: last.x + columnPitch / 2, y: last.y },
       ];
 
-      return [[edge.id, { via }] as const];
+      return [[edge.id, { waypoints: via }] as const];
     }),
   );
 

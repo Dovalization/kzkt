@@ -104,7 +104,7 @@ export const buildEdgeDeclarationRows = (
   const hasRetries = attempts.some((value) => value > 1);
   const hasFanOut = fanout.some((value) => value !== 1);
   const networkMs = edge.networkMs ?? 0;
-  const bendCount = route?.via?.length ?? 0;
+  const bendCount = route?.waypoints?.length ?? 0;
   /*
    * A budget at or inside the round trip is a call that cannot succeed — the
    * far end never gets a chance to answer, so every request on this edge times

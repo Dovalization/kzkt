@@ -167,8 +167,11 @@ const planMovedRoutes = (
 
     const next: EdgeRoute = { ...route };
     const shared = getSharedDisplacement(edge);
-    if (route.via && shared) {
-      next.via = route.via.map((point) => ({ x: point.x + shared.x, y: point.y + shared.y }));
+    if (route.waypoints && shared) {
+      next.waypoints = route.waypoints.map((point) => ({
+        x: point.x + shared.x,
+        y: point.y + shared.y,
+      }));
     }
 
     const attachment = attachments?.get(edge.id);

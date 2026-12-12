@@ -40,7 +40,7 @@ export const createSegmentDragging = ({
 
     return getSegmentHandles(
       attachment,
-      design.getState().design.routes?.[edgeId]?.via ?? [],
+      design.getState().design.routes?.[edgeId]?.waypoints ?? [],
       buildCurrentProjector(),
     )[segment];
   };
@@ -62,7 +62,7 @@ export const createSegmentDragging = ({
 
     const across = gesture.isHorizontal ? at.y : at.x;
     const route = design.getState().design.routes?.[gesture.edgeId];
-    const declared = route?.via ?? [];
+    const declared = route?.waypoints ?? [];
     const held = gesture.waypointIndices;
 
     /*
@@ -92,7 +92,7 @@ export const createSegmentDragging = ({
     design
       .getState()
       .dispatch(
-        { op: "setEdgeRoute", edgeId: gesture.edgeId, route: { ...route, via: written.via } },
+        { op: "setEdgeRoute", edgeId: gesture.edgeId, route: { ...route, waypoints: written.via } },
         label,
         { coalesceKey: gesture.coalesceKey },
       );
@@ -113,7 +113,7 @@ export const createSegmentDragging = ({
   ) => {
     const document = design.getState().design;
     const route = document.routes?.[gesture.edgeId];
-    const declared = route?.via;
+    const declared = route?.waypoints;
     if (!declared?.length) return;
 
     const attachment = buildEdgeAttachments(document, components).get(gesture.edgeId);
@@ -123,8 +123,8 @@ export const createSegmentDragging = ({
     if (via.length === declared.length) return;
 
     const settled: EdgeRoute = { ...route };
-    if (via.length === 0) delete settled.via;
-    else settled.via = via;
+    if (via.length === 0) delete settled.waypoints;
+    else settled.waypoints = via;
 
     design.getState().dispatch(planRoute(gesture.edgeId, settled), "moved edge", {
       coalesceKey: gesture.coalesceKey,

@@ -771,7 +771,7 @@ const findSegmentHandleAt = (
     const attachment = attachments.get(edgeId);
     if (!attachment) continue;
 
-    const handles = getSegmentHandles(attachment, design.routes?.[edgeId]?.via ?? [], projector);
+    const handles = getSegmentHandles(attachment, design.routes?.[edgeId]?.waypoints ?? [], projector);
     const segmentIndex = handles.findIndex(
       ({ at }) =>
         Math.hypot(at.x - world.x, at.y - world.y) <=

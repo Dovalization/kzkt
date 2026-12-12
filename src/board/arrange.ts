@@ -234,7 +234,7 @@ export function buildFlowArrangement(
     routes: new Map(
       Object.entries(laid.routes).map(([id, route]) => [
         id,
-        { ...route, ...(route.via ? { via: route.via.map(shift) } : {}) },
+        { ...route, ...(route.waypoints ? { waypoints: route.waypoints.map(shift) } : {}) },
       ]),
     ),
   };

@@ -78,7 +78,7 @@ describe("the end that was released", () => {
 
 describe("everything else on the edge", () => {
   const fixedAndBent: Design["routes"] = {
-    e: { from: { side: "right", slot: 0 }, to: { side: "left" }, via: [{ x: 200, y: 150 }] },
+    e: { from: { side: "right", slot: 0 }, to: { side: "left" }, waypoints: [{ x: 200, y: 150 }] },
   };
 
   it("keeps the other end's port exactly as the document has it", () => {
@@ -98,7 +98,7 @@ describe("everything else on the edge", () => {
       onto: { side: "top", slot: 2 },
     });
 
-    expect(route?.via).toEqual([{ x: 200, y: 150 }]);
+    expect(route?.waypoints).toEqual([{ x: 200, y: 150 }]);
   });
 });
 

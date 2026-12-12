@@ -31,7 +31,7 @@ describe("resetting an edge's route", () => {
     const before: EdgeRoute = {
       from: { side: "top", slot: 0 },
       to: { side: "bottom", slot: 4 },
-      via: [{ x: 240, y: 240 }],
+      waypoints: [{ x: 240, y: 240 }],
     };
 
     expect(planResetEdgeRoute(design(before), "api-db", COMPONENT_REGISTRY)?.command).toEqual({

@@ -388,7 +388,7 @@ describe("the route a splice keeps", () => {
       "api-db": {
         from: { side: "right", slot: 1 },
         to: { side: "left", slot: 3 },
-        via: [{ x: 300, y: 120 }],
+        waypoints: [{ x: 300, y: 120 }],
       },
     },
   };
@@ -433,7 +433,7 @@ describe("the route a splice keeps", () => {
   });
 
   it("drops the bend, whose lane ended at the far card", () => {
-    expect(routesAfter({ enters: "left", leaves: "right" }).near?.via).toBeUndefined();
+    expect(routesAfter({ enters: "left", leaves: "right" }).near?.waypoints).toBeUndefined();
   });
 
   it("chooses the sides at the new card from the geometry when the drop point says nothing", () => {
