@@ -10,7 +10,7 @@ import { formatErrorRate, formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 import { createSolveCache } from "@/simulation/cache";
 import { type Commit, commits as readCommits } from "@/workspace/storage/history";
-import { remoteHeldOids } from "@/workspace/storage/refs";
+import { readRemoteReachableOids } from "@/workspace/storage/refs";
 import { readFileAt } from "@/workspace/storage/working-tree";
 
 import { describeChanges } from "./describe-changes";
@@ -152,7 +152,10 @@ export function CommitLog() {
 
     const live = { mounted: true };
     void readCommits(workspaceId, repositoryId)
-      .then(async (found) => ({ found, held: await remoteHeldOids(workspaceId, repositoryId) }))
+      .then(async (found) => ({
+        found,
+        held: await readRemoteReachableOids(workspaceId, repositoryId),
+      }))
       .then(({ found, held }) => {
         if (live.mounted) setLog({ entries: found, held, readAt: Date.now() });
       });

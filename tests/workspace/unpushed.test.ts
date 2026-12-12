@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit, head } from "@/workspace/storage/history";
-import { countUnpushed, createBranch, remoteHeldOids } from "@/workspace/storage/refs";
+import { countUnpushed, createBranch, readRemoteReachableOids } from "@/workspace/storage/refs";
 import { writeFile } from "@/workspace/storage/working-tree";
 
 import { asCloned } from "./as-cloned";
@@ -105,12 +105,12 @@ describe("what the remote is known to hold", () => {
     const workspace = "held-no-origin";
     await asCloned(workspace, "other", BRANCH, [{ path: DESIGN, text: "x\n" }]);
 
-    expect((await remoteHeldOids(workspace, "absent")).size).toBe(0);
+    expect((await readRemoteReachableOids(workspace, "absent")).size).toBe(0);
   });
 
   it("holds the commits behind every remote branch, not just one", async () => {
     const { workspace, repo } = await cloned();
-    expect((await remoteHeldOids(workspace, repo)).size).toBe(1);
+    expect((await readRemoteReachableOids(workspace, repo)).size).toBe(1);
 
     await editAndCommit(workspace, repo, 9, "on another line");
     const mine = await head(workspace, repo);
@@ -130,7 +130,7 @@ describe("what the remote is known to hold", () => {
       force: true,
     });
 
-    expect((await remoteHeldOids(workspace, repo)).size).toBe(2);
+    expect((await readRemoteReachableOids(workspace, repo)).size).toBe(2);
     expect(await countUnpushed(workspace, repo, BRANCH)).toBe(0);
   });
 });

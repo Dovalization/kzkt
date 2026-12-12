@@ -532,8 +532,7 @@
     "src/workspace/storage/refs.ts": {
       "countIncoming": 1,
       "countUnpushed": 1,
-      "keepBranchAt": 1,
-      "remoteHeldOids": 1
+      "keepBranchAt": 1
     },
     "src/workspace/storage/remote.ts": {
       "recordOrigin": 1
@@ -1011,9 +1010,6 @@
       "key": 1,
       "recallRecent": 1,
       "rememberOpen": 1
-    },
-    "src/workspace/storage/refs.ts": {
-      "remoteHeldOids": 1
     },
     "src/workspace/storage/remote.ts": {
       "webHttp": 1

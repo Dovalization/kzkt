@@ -340,7 +340,7 @@ export const readRemoteTrackingOid = async (
  *
  * Reachability, not ref equality, because that is what a push negotiates over.
  */
-export const remoteHeldOids = async (
+export const readRemoteReachableOids = async (
   workspaceId: string,
   id: RepositoryId,
 ): Promise<Set<string>> => {
@@ -381,7 +381,7 @@ export const countUnpushed = async (
   }).catch(() => []);
   if (mine.length === 0) return 0;
 
-  const held = await remoteHeldOids(workspaceId, id);
+  const held = await readRemoteReachableOids(workspaceId, id);
   return mine.filter((entry) => !held.has(entry.oid)).length;
 };
 

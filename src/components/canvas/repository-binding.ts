@@ -18,8 +18,8 @@ import {
   listBranches,
   listRemoteTrackingBranches,
   readCurrentBranch,
+  readRemoteReachableOids,
   readRemoteTrackingOid,
-  remoteHeldOids,
   resetToRemoteBranch,
 } from "@/workspace/storage/refs";
 import {
@@ -564,7 +564,7 @@ export const bindRepository = (
     const [pending, mine, held] = await Promise.all([
       changes(workspaceId, repositoryId),
       commits(workspaceId, repositoryId),
-      remoteHeldOids(workspaceId, repositoryId),
+      readRemoteReachableOids(workspaceId, repositoryId),
     ]);
 
     /*

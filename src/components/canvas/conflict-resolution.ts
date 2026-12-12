@@ -3,7 +3,7 @@ import {
   createBranch,
   keepBranchAt,
   listBranches,
-  remoteHeldOids,
+  readRemoteReachableOids,
   resetToRemoteBranch,
 } from "@/workspace/storage/refs";
 import { readFileAt } from "@/workspace/storage/working-tree";
@@ -165,7 +165,7 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
   const keepMineAside = async (): Promise<string | undefined> => {
     const mine = await head(workspaceId, repositoryId);
     if (mine === undefined) return undefined;
-    if ((await remoteHeldOids(workspaceId, repositoryId)).has(mine)) return undefined;
+    if ((await readRemoteReachableOids(workspaceId, repositoryId)).has(mine)) return undefined;
 
     const name = `${branch()}-mine-${mine.slice(0, 7)}`;
     await keepBranchAt(workspaceId, repositoryId, name, mine);
