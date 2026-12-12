@@ -1,4 +1,4 @@
-import { buildScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 
 import { ScenarioWorkloadPanel } from "@/components/canvas/inspector/scenario-workload-panel";
@@ -48,7 +48,7 @@ const scenarioOrThrow = (id: string): Scenario => {
  */
 const sourceOptionsFor = (scenario: Scenario) => {
   const components = buildComponentRegistry();
-  const design = buildScenarioSeedDesign(scenario);
+  const design = buildScenarioStarterDesign(scenario);
 
   return design.nodes.map((node) => ({
     id: node.id,

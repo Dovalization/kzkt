@@ -1,4 +1,4 @@
-import { buildScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { isConverged } from "kzkt/simulation/output";
 import { solve, toModelLimits } from "kzkt/simulation/solver";
@@ -1111,7 +1111,7 @@ describe("a fleet that answers the traffic", () => {
   it("charges the checkout starter more at 8× than at 1×, because its load balancer, API tier and mailer autoscale", () => {
     const scenario = buildScenarioRegistry().get("checkout.fan-out");
     if (!scenario) throw new Error("the corpus no longer carries checkout.fan-out");
-    const design = buildScenarioSeedDesign(scenario);
+    const design = buildScenarioStarterDesign(scenario);
     const solveAt = (trafficFactor: number) =>
       solve(
         { design, workload: scenario.workload, registryVersion: "test", trafficFactor },
@@ -1213,7 +1213,7 @@ describe("a fleet that answers the traffic", () => {
   const solveCheckout = (edit: { nodeId: string; replicas: number; trafficFactor: number }) => {
     const scenario = buildScenarioRegistry().get("checkout.fan-out");
     if (!scenario) throw new Error("the corpus no longer carries checkout.fan-out");
-    const seed = buildScenarioSeedDesign(scenario);
+    const seed = buildScenarioStarterDesign(scenario);
 
     return solve(
       {
@@ -1277,7 +1277,7 @@ describe("a fleet that answers the traffic", () => {
      */
     const scenario = buildScenarioRegistry().get("checkout.fan-out");
     if (!scenario) throw new Error("the corpus no longer carries checkout.fan-out");
-    const seed = buildScenarioSeedDesign(scenario);
+    const seed = buildScenarioStarterDesign(scenario);
     const withOrders = (orders: (node: Design["nodes"][number]) => Design["nodes"][number]) =>
       solve(
         {

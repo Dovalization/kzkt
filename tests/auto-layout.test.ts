@@ -1,4 +1,4 @@
-import { buildScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
@@ -299,7 +299,7 @@ describe("on the ladder", () => {
 describe("over the corpus", () => {
   const starters = [...buildScenarioRegistry().values()]
     .filter((scenario) => scenario.starter !== undefined)
-    .map(buildScenarioSeedDesign);
+    .map(buildScenarioStarterDesign);
 
   it("leaves at least the gap between any two drawn extents, at every step", () => {
     // The clearance the margin rule will ask for, on the boards the arrange button

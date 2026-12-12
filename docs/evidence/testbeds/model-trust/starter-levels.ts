@@ -7,7 +7,7 @@
 // positions of the traffic slider. The slider takes 64 positions, and the sign-off harness of
 // `concurrency-ceiling/` solves 9 of them. Run this on a prototype before its sign-off.
 // `tests/scenario-solve.test.ts` guards the positions of the slider.
-import { buildScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { isConverged } from "kzkt/simulation/output";
 import { solve } from "kzkt/simulation/solver/solve";
@@ -34,7 +34,7 @@ const toBands = (unsettled: readonly number[]): (readonly [number, number])[] =>
   }, []);
 
 [...buildScenarioRegistry().values()].forEach((scenario) => {
-  const design = buildScenarioSeedDesign(scenario);
+  const design = buildScenarioStarterDesign(scenario);
   const unsettled = levels.filter(
     (trafficFactor) =>
       !isConverged(

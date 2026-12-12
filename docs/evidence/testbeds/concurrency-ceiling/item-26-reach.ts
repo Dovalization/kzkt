@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs";
 
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
-import { buildScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import { resolveCapacity } from "kzkt/simulation/solver/node";
@@ -41,7 +41,7 @@ const auditDesign = (file: string) => {
 const shipped = [
   ...[...buildScenarioRegistry().values()].map((scenario) => ({
     name: scenario.id,
-    design: buildScenarioSeedDesign(scenario),
+    design: buildScenarioStarterDesign(scenario),
     workload: scenario.workload,
   })),
   ...["checkout-sync", "checkout-queued", "home-feed-fan-out-on-read", "filler"].map(auditDesign),

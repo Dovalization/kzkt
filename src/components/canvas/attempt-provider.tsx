@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 
-import { buildScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { type Submission } from "kzkt/scenario/submission";
 import { buildVerdict, type Verdict } from "kzkt/scenario/verdict";
 
@@ -132,7 +132,7 @@ export function AttemptProvider({ children }: AttemptProviderProps) {
   const resetToStarter = useCallback(() => {
     if (!scenario) return;
 
-    designStore.getState().reseed(buildScenarioSeedDesign(scenario), scenario.workload);
+    designStore.getState().reseed(buildScenarioStarterDesign(scenario), scenario.workload);
     setIsRevealed(false);
 
     // The restored design is one this user has not seen, and the camera is

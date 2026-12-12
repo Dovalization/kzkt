@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 
 import { toDesignDocument } from "kzkt/design/format/document";
 import { toDesignText } from "kzkt/design/format/text";
-import { buildScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
@@ -73,7 +73,7 @@ export const FIXTURE_SCENARIO_TITLE = scenarioOrThrow().title;
 
 /**
  * The starter's node and edge ids, which are hand-authored in the scenario's
- * own YAML and copied verbatim by `buildScenarioSeedDesign`. Named here so a
+ * own YAML and copied verbatim by `buildScenarioStarterDesign`. Named here so a
  * story can say `NODE.store` instead of a bare string nobody can check.
  */
 export const NODE = {
@@ -178,7 +178,7 @@ export const scenarioScene = (): CanvasScene => ({
 export const designScene = (overrides: Partial<Design> = {}): CanvasScene => {
   const scenario = scenarioOrThrow();
   const design: Design = {
-    ...buildScenarioSeedDesign(scenario),
+    ...buildScenarioStarterDesign(scenario),
     scenarioId: undefined,
     ...overrides,
   };

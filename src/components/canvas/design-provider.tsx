@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { buildScenarioSeedDesign, buildSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioStarterDesign, buildSeedDesign } from "kzkt/design/new-design";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { useStore } from "zustand";
 
@@ -138,7 +138,7 @@ const initialDocument = (scene: CanvasScene, scenarios: ReadonlyMap<string, Scen
 
   const scenario = scenarios.get(scene.scenarioId);
   if (scenario) {
-    return { design: buildScenarioSeedDesign(scenario), workload: scenario.workload };
+    return { design: buildScenarioStarterDesign(scenario), workload: scenario.workload };
   }
 
   const design = buildSeedDesign(() => crypto.randomUUID());

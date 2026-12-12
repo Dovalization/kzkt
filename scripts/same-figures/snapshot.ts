@@ -9,7 +9,7 @@
  *
  * `compare` names each path that differs and exits non-zero when one does.
  */
-import { buildScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { COMPONENT_REGISTRY, SCENARIOS } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import { readLadder } from "kzkt/simulation/traffic-sweep";
@@ -44,7 +44,7 @@ const ladderInputs = (): [string, LadderInput][] => [
   ...[...SCENARIOS.values()].map((scenario): [string, LadderInput] => [
     scenario.id,
     {
-      design: buildScenarioSeedDesign(scenario),
+      design: buildScenarioStarterDesign(scenario),
       workload: scenario.workload,
       registryVersion: "snapshot",
     },

@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { buildScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
@@ -26,7 +26,7 @@ const scene = (design: Design): CanvasScene => ({
 const seeded = (): Design => {
   const scenario = buildScenarioRegistry().get(FIXTURE_SCENARIO_ID);
   if (!scenario) throw new Error(`the corpus should carry \`${FIXTURE_SCENARIO_ID}\``);
-  return { ...buildScenarioSeedDesign(scenario), scenarioId: undefined };
+  return { ...buildScenarioStarterDesign(scenario), scenarioId: undefined };
 };
 
 const components = buildComponentRegistry();

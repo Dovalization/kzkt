@@ -1,4 +1,4 @@
-import { buildScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { type Submission } from "kzkt/scenario/submission";
 import { buildVerdict } from "kzkt/scenario/verdict";
@@ -25,7 +25,7 @@ const SCENARIO = scenarioOrThrow("checkout.fan-out");
 
 /** The starter, submitted at some traffic factor. */
 const attemptAt = (trafficFactor: number, submittedAt: number): Submission => ({
-  design: buildScenarioSeedDesign(SCENARIO),
+  design: buildScenarioStarterDesign(SCENARIO),
   workload: SCENARIO.workload,
   trafficFactor,
   registryVersion: "test",

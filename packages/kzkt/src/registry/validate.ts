@@ -1,5 +1,5 @@
 import { findIntegrityProblems } from "kzkt/design/integrity";
-import { buildScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { ComponentDefinition } from "kzkt/registry/component";
 import { Rule } from "kzkt/registry/rule";
 import { Scenario } from "kzkt/scenario/scenario";
@@ -121,7 +121,7 @@ export const assertStarterIntegrity = (
     // The seed rather than the starter, so the starterless branch is checked by
     // the same call: it projects to a lone entry node, which passes for the
     // reason it should.
-    const problems = findIntegrityProblems(buildScenarioSeedDesign(scenario), components);
+    const problems = findIntegrityProblems(buildScenarioStarterDesign(scenario), components);
     if (problems.length === 0) return;
 
     throw new RegistryError(

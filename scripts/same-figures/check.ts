@@ -9,7 +9,7 @@
  * exits non-zero when one does.
  */
 import { build } from "esbuild";
-import { buildScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { SCENARIOS } from "kzkt/registry/loader";
 import { chromium, firefox, webkit } from "playwright";
 
@@ -23,7 +23,7 @@ const BENCH_SIZES = [13, 40, 251];
 
 const corpusInputs: SolveInput[] = [...SCENARIOS.values()].flatMap((scenario) =>
   TRAFFIC_FACTORS.map((trafficFactor) => ({
-    design: buildScenarioSeedDesign(scenario),
+    design: buildScenarioStarterDesign(scenario),
     workload: scenario.workload,
     registryVersion: "same-figures",
     trafficFactor,

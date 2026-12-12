@@ -1,5 +1,5 @@
 import { findIntegrityProblems } from "kzkt/design/integrity";
-import { buildScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { Archetype, SOLVER_FIELD_DOMAIN } from "kzkt/registry/component";
 import {
   buildComponentRegistry,
@@ -373,7 +373,7 @@ describe("registry/scenarios", () => {
     const components = buildComponentRegistry();
 
     [...buildScenarioRegistry().values()].forEach((scenario) =>
-      expect(findIntegrityProblems(buildScenarioSeedDesign(scenario), components)).toEqual([]),
+      expect(findIntegrityProblems(buildScenarioStarterDesign(scenario), components)).toEqual([]),
     );
   });
 
@@ -386,7 +386,7 @@ describe("registry/scenarios", () => {
      * SEED rather than the starter, because the seed is what the solver and the
      * rules actually see.
      */
-    const seeded = buildScenarioSeedDesign(scenarioOrThrow("region.split"));
+    const seeded = buildScenarioStarterDesign(scenarioOrThrow("region.split"));
     const zones = seeded.groups?.filter((group) => group.tags.includes("trust-zone")) ?? [];
 
     expect(zones).toHaveLength(2);
@@ -397,7 +397,7 @@ describe("registry/scenarios", () => {
     // The same gap `groups` was, one field over: `routes` has been on a design
     // since Phase 45 and a starter had no way to say one, so a `routes:` block
     // parsed cleanly and vanished. Asserted on the seed, for the reason above.
-    const seeded = buildScenarioSeedDesign(scenarioOrThrow("checkout.fan-out"));
+    const seeded = buildScenarioStarterDesign(scenarioOrThrow("checkout.fan-out"));
     const route = seeded.routes?.["orders-ledger"];
 
     expect(route?.from?.side).toBe("bottom");

@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { buildScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
@@ -67,7 +67,7 @@ describe("findings reaching a consumer", () => {
     // would look like.
     const scenario = scenarioOrThrow();
     const asDraft: Design = {
-      ...buildScenarioSeedDesign(scenario),
+      ...buildScenarioStarterDesign(scenario),
       scenarioId: undefined,
     };
 

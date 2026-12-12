@@ -14,7 +14,7 @@
 // two edges cross or run on top of each other, and how much card the lines cover.
 // Nothing here asserts; the numbers go in the note.
 
-import { buildScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildComponentRegistry, SCENARIOS } from "kzkt/registry/loader";
 
 import { buildLayeredLayout } from "@/board/auto-layout";
@@ -273,7 +273,7 @@ row("two more edges on the side", measure(withNeighbours(2)));
 
 // ── 2. The corpus's own route, and the same neighbours joining ─────────────
 
-const checkout = buildScenarioSeedDesign(SCENARIOS.get("checkout.fan-out") as never);
+const checkout = buildScenarioStarterDesign(SCENARIOS.get("checkout.fan-out") as never);
 const below = (count: number): Design => ({
   ...checkout,
   nodes: [
@@ -306,7 +306,7 @@ console.log("\n3. Every starter after layeredLayout — the corridors the layout
 header();
 [...SCENARIOS.values()].forEach((scenario) => {
   if (!scenario.starter) return;
-  const seed = buildScenarioSeedDesign(scenario);
+  const seed = buildScenarioStarterDesign(scenario);
   const laid: Design = { ...seed, ...buildLayeredLayout(seed) };
   row(scenario.id, measure(laid));
 });

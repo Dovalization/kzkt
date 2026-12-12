@@ -1,4 +1,4 @@
-import { buildScenarioSeedDesign, SCENARIO_ENTRY_NODE_ID } from "kzkt/design/new-design";
+import { buildScenarioStarterDesign, SCENARIO_ENTRY_NODE_ID } from "kzkt/design/new-design";
 import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
@@ -61,7 +61,7 @@ describe("workloadForSolve", () => {
  * scenario-seeded design is special to the solver itself.
  */
 describe("solving a scenario-seeded design", () => {
-  const design = buildScenarioSeedDesign(scenario());
+  const design = buildScenarioStarterDesign(scenario());
   const decoyWorkload: WorkloadInput = {
     rps: 999_999,
     requestClasses: [

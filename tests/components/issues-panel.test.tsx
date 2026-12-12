@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { buildScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
@@ -35,7 +35,7 @@ const scenarioOrThrow = () => {
 const asDraftScene = (overrides: Partial<Design> = {}): CanvasScene => {
   const scenario = scenarioOrThrow();
   const design: Design = {
-    ...buildScenarioSeedDesign(scenario),
+    ...buildScenarioStarterDesign(scenario),
     scenarioId: undefined,
     ...overrides,
   };

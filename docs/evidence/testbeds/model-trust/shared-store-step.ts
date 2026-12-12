@@ -15,7 +15,7 @@
 // walks rounds with no damping. For each round it gives the load of `records`, the rate where
 // the search of `orders` closes, and the ceiling that the round gives `orders` after the pass
 // that shares the ledger.
-import { buildScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { serveIteration } from "kzkt/simulation/solver/ceiling";
 import { buildDesignIndex, getEntryRates, toSegmentIds } from "kzkt/simulation/solver/design-index";
@@ -31,7 +31,7 @@ type Change = (design: Design) => Design;
 const components = buildComponentRegistry();
 const scenario = buildScenarioRegistry().get("checkout.fan-out");
 if (!scenario) throw new Error("the corpus no longer carries checkout.fan-out");
-const starter = buildScenarioSeedDesign(scenario);
+const starter = buildScenarioStarterDesign(scenario);
 
 const withReplicas =
   (nodeId: string, replicas: number): Change =>

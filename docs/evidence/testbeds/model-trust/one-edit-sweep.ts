@@ -15,7 +15,7 @@
 // the others. It compares the designs that the two dumps share. `MODEL.md` §8 item 31.
 import { readFileSync, writeFileSync } from "node:fs";
 
-import { buildScenarioSeedDesign } from "kzkt/design/new-design";
+import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { resolveCapacity } from "kzkt/simulation/solver";
 import { solve } from "kzkt/simulation/solver/solve";
@@ -134,25 +134,32 @@ const dump = (): Solve[] => {
   const registry = buildComponentRegistry();
 
   return [...buildScenarioRegistry()].flatMap(([scenarioId, scenario]) =>
-    editsOf(buildScenarioSeedDesign(scenario), registry).flatMap(({ name, design, components }) =>
-      TRAFFIC_LEVELS.map((trafficFactor) => {
-        const result = solve(
-          { design, workload: scenario.workload, registryVersion: "probe", trafficFactor },
-          { components },
-        );
-        return {
-          design: `${scenarioId}, ${name}`,
-          trafficFactor,
-          outcome: result.status,
-          rounds: result.iterations,
-          nodes: Object.fromEntries(
-            Object.entries(result.nodes).map(([nodeId, node]): [string, Figures] => [
-              nodeId,
-              [node.status, node.offeredRps, node.throughputRps, node.latencyP99Ms, node.replicas],
-            ]),
-          ),
-        };
-      }),
+    editsOf(buildScenarioStarterDesign(scenario), registry).flatMap(
+      ({ name, design, components }) =>
+        TRAFFIC_LEVELS.map((trafficFactor) => {
+          const result = solve(
+            { design, workload: scenario.workload, registryVersion: "probe", trafficFactor },
+            { components },
+          );
+          return {
+            design: `${scenarioId}, ${name}`,
+            trafficFactor,
+            outcome: result.status,
+            rounds: result.iterations,
+            nodes: Object.fromEntries(
+              Object.entries(result.nodes).map(([nodeId, node]): [string, Figures] => [
+                nodeId,
+                [
+                  node.status,
+                  node.offeredRps,
+                  node.throughputRps,
+                  node.latencyP99Ms,
+                  node.replicas,
+                ],
+              ]),
+            ),
+          };
+        }),
     ),
   );
 };
