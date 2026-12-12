@@ -237,7 +237,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     edgeBadges: new Map(),
     nodeFindings: new Map(),
     criticalEdges: new Set(),
-    writeSegmentIds: new Set(),
+    writeRequestClassIds: new Set(),
     hovered: undefined,
     marquee: undefined,
     isAnimating: () => false,
@@ -404,7 +404,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         loop.provisional ?? loop.design,
         byId,
         loop.selectedEdgeIds,
-        loop.writeSegmentIds,
+        loop.writeRequestClassIds,
         // An empty row rather than a gated painter: `renderEdges` places the
         // discs from this map, so emptying it is how "no marks" is said without
         // the layer needing to know a tier exists.

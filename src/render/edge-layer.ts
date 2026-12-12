@@ -488,7 +488,7 @@ export const renderEdges = (
   byId: Map<string, RenderableNode>,
   selectedEdgeIds: ReadonlySet<string>,
   /** Segment ids whose `kind` is `write`. Empty is a read-only workload. */
-  writeSegmentIds: ReadonlySet<string>,
+  writeRequestClassIds: ReadonlySet<string>,
   /** The marks each edge draws, in row order. The hit test is handed the same map. */
   edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>,
   /** The worst finding naming each edge, already ranked. Empty is a clean design. */
@@ -629,7 +629,7 @@ export const renderEdges = (
     // MUCH was here and left — `FLOW_SPEED_PX_PER_S` records the measurement that took it
     // out, and both node cards already print the figure.
     if (state && state.attemptedRps > 0) {
-      buildDrawnTracks(isSelected, getFlowTracks(state, writeSegmentIds)).forEach((track) => {
+      buildDrawnTracks(isSelected, getFlowTracks(state, writeRequestClassIds)).forEach((track) => {
         strokeFlowDashes(graphics, screenPath, {
           /*
            * NEGATIVE, so the dashes travel source → target.

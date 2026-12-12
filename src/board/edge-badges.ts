@@ -41,7 +41,7 @@ export type EdgeBadgeKind = "finding" | "async" | "awaited";
  * membership does not — `carries` omitted means "all of them", and a segment
  * carried at zero rps is not flowing.
  *
- * `writeSegmentIds` rather than the workload, because that is the whole of
+ * `writeRequestClassIds` rather than the workload, because that is the whole of
  * what this needs. It is keyed on `TrafficSegment.kind`, so it survives a
  * workload calling its segment `writes` or `mutations` — the same reason
  * `cache.on-write-path` is keyed on kind and not on a name.
@@ -51,7 +51,10 @@ export interface FlowKinds {
   hasWrites: boolean;
 }
 
-export const getFlowKinds = (state: EdgeState, writeSegmentIds: ReadonlySet<string>): FlowKinds => {
+export const getFlowKinds = (
+  state: EdgeState,
+  writeRequestClassIds: ReadonlySet<string>,
+): FlowKinds => {
   // No breakdown is the single-segment case, which is a read unless told
   // otherwise — the same default `TrafficSegment.kind` itself takes.
   if (!state.bySegment) return { hasReads: true, hasWrites: false };
@@ -60,7 +63,7 @@ export const getFlowKinds = (state: EdgeState, writeSegmentIds: ReadonlySet<stri
     (kinds, [segmentId, rates]) =>
       rates.attemptedRps <= 0
         ? kinds
-        : writeSegmentIds.has(segmentId)
+        : writeRequestClassIds.has(segmentId)
           ? { ...kinds, hasWrites: true }
           : { ...kinds, hasReads: true },
     { hasReads: false, hasWrites: false },
@@ -112,7 +115,7 @@ export interface FlowTrack {
  */
 export const getFlowTracks = (
   state: EdgeState,
-  writeSegmentIds: ReadonlySet<string>,
+  writeRequestClassIds: ReadonlySet<string>,
 ): FlowTrack[] => {
   // The single-segment case carries no breakdown, so the edge's own headline
   // IS the one track's health — there is nothing to average over.
@@ -132,7 +135,7 @@ export const getFlowTracks = (
   return (["read", "write"] as const).flatMap((kind) => {
     const ofKind = entries.filter(
       ([segmentId, rates]) =>
-        rates.attemptedRps > 0 && writeSegmentIds.has(segmentId) === (kind === "write"),
+        rates.attemptedRps > 0 && writeRequestClassIds.has(segmentId) === (kind === "write"),
     );
     const attempted = ofKind.reduce((sum, [, rates]) => sum + rates.attemptedRps, 0);
     if (attempted <= 0) return [];

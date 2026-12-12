@@ -429,7 +429,7 @@ export function Board() {
   /**
    * One finding per edge, reduced here rather than in the renderer.
    *
-   * The same direction `writeSegmentIds` goes in: this file is the seam between
+   * The same direction `writeRequestClassIds` goes in: this file is the seam between
    * the stores and the board, so what crosses it is resolved. `render/` holding
    * its own idea of which finding is worst would be a second ranking, and the
    * panel's is the one that exists.
@@ -487,7 +487,7 @@ export function Board() {
    * written: the store's own workload can sit untouched while `scenarioId`
    * changes what is actually in effect.
    */
-  const writeSegmentIds = useMemo(() => toWriteSegmentIds(workload), [workload]);
+  const writeRequestClassIds = useMemo(() => toWriteSegmentIds(workload), [workload]);
 
   /**
    * The live design handle, and the latest solution for the creation path to
@@ -504,7 +504,7 @@ export function Board() {
   const edgeBadgesRef = useRef(edgeBadges);
   const nodeFindingsRef = useRef(nodeFindings);
   const criticalEdgesRef = useRef(criticalEdges);
-  const writeSegmentIdsRef = useRef(writeSegmentIds);
+  const writeSegmentIdsRef = useRef(writeRequestClassIds);
 
   // Before the board draws anything, so the first frame is already at the asked size.
   useEffect(readTargetScale, []);
@@ -529,9 +529,9 @@ export function Board() {
   }, [criticalEdges]);
 
   useEffect(() => {
-    writeSegmentIdsRef.current = writeSegmentIds;
-    viewRef.current?.applyViewPatch({ writeSegmentIds });
-  }, [writeSegmentIds]);
+    writeSegmentIdsRef.current = writeRequestClassIds;
+    viewRef.current?.applyViewPatch({ writeRequestClassIds });
+  }, [writeRequestClassIds]);
 
   useEffect(() => {
     edgeBadgesRef.current = edgeBadges;
@@ -711,7 +711,7 @@ export function Board() {
         nodeFindings: nodeFindingsRef.current,
         criticalEdges: criticalEdgesRef.current,
         hovered,
-        writeSegmentIds: writeSegmentIdsRef.current,
+        writeRequestClassIds: writeSegmentIdsRef.current,
         marquee: marqueeRect(gesture),
         ...aimingState(gesture, designStore, components, toProjector(opening)),
         isHoldingSomething: isHoldingSomething(gesture),
@@ -729,7 +729,7 @@ export function Board() {
       return created;
     });
 
-    // `writeSegmentIds` used to have its own arm here, resolved straight from
+    // `writeRequestClassIds` used to have its own arm here, resolved straight from
     // the store. It reads through `useSolveInput()` and its own effect now —
     // see `writeSegmentIdsRef` above — the same path `criticalEdges` and every
     // other pushed value already took, rather than a second resolution this

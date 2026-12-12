@@ -280,8 +280,7 @@
     },
     "src/board/edge-badges.ts": {
       "amplifying": 1,
-      "losing": 1,
-      "writeSegmentIds": 2
+      "losing": 1
     },
     "src/board/edge-bends.ts": {
       "isHorizontal": 2,

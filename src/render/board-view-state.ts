@@ -43,14 +43,14 @@ export interface BoardViewState {
    * Already reduced to one per edge, and already ranked, because `render/` must
    * not hold a second opinion about which finding matters most — `compareByRank` is
    * the only ordering, and it lives beside the rules that produced it. Same
-   * direction `writeSegmentIds` goes in: the layer that owns the document resolves
+   * direction `writeRequestClassIds` goes in: the layer that owns the document resolves
    * it, the renderer draws what it is handed.
    */
   edgeFindings: ReadonlyMap<string, Finding>;
   /**
    * The marks each edge draws, in row order — the same map the hit test is given.
    *
-   * Resolved before it crosses this seam, like `writeSegmentIds` and `edgeFindings`.
+   * Resolved before it crosses this seam, like `writeRequestClassIds` and `edgeFindings`.
    * Two lists would be two packings, and slot 2 only means the third mark if the
    * painter and the pointer agree about the first two.
    */
@@ -70,7 +70,7 @@ export interface BoardViewState {
    * directly — that flag is per CALLER, so every node with a sync child carries
    * one and the raw set is a spanning forest. `simulation/critical-path.ts` says why
    * the distinction matters. Resolved before it crosses this seam, like
-   * `writeSegmentIds`: the renderer draws what it is handed.
+   * `writeRequestClassIds`: the renderer draws what it is handed.
    */
   criticalEdges: ReadonlySet<string>;
   /**
@@ -80,7 +80,7 @@ export interface BoardViewState {
    * what a `WorkloadInput` is — and so the mapping from `TrafficSegment.kind` to
    * a set of ids is made once, in the layer that owns the document.
    */
-  writeSegmentIds: ReadonlySet<string>;
+  writeRequestClassIds: ReadonlySet<string>;
   /** What the pointer is over. Brings this node's ports up to full brightness. */
   hovered: Hovered | undefined;
   /** Screen-space, and absent when no marquee is being dragged. */
