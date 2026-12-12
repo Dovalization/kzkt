@@ -742,14 +742,14 @@ describe("BD003 — allow-listed paths that exist", () => {
     const repoRoot = createRepo();
     writeRepoFile(
       repoRoot,
-      "src/git-provider/storage/session.ts",
-      'import "server-only";\n\nexport const session = null;\n',
+      "src/git-provider/storage/credential-exchange.ts",
+      'import "server-only";\n\nexport const credentialExchange = null;\n',
     );
 
     const missing = findingsAt(repoRoot, "BD003").map((each) => each.message);
 
     expect(missing.length).toBeGreaterThan(0);
-    expect(missing.some((message) => message.includes("session.ts"))).toBe(false);
+    expect(missing.some((message) => message.includes("credential-exchange.ts"))).toBe(false);
   });
 });
 

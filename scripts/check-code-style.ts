@@ -208,7 +208,7 @@ const SERVER_ONLY_MODULES = new Set<string>([
   "src/git-provider/storage/gitlab/adapter.ts",
   "src/git-provider/storage/git-provider-port.ts",
   "src/git-provider/storage/connection-repositories.ts",
-  "src/git-provider/storage/session.ts",
+  "src/git-provider/storage/credential-exchange.ts",
   "src/git-provider/storage/connections.ts",
 ]);
 /**

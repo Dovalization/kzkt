@@ -5,7 +5,7 @@ import { sceneHref } from "@/app/scenes";
 import { GRANTED_CAPABILITY } from "@/git-provider/config";
 import { GitProvider } from "@/git-provider/identity";
 import { CONNECT_COOKIE, parseConnectState } from "@/git-provider/storage/connect-state";
-import { exchangeCode } from "@/git-provider/storage/session";
+import { exchangeCode } from "@/git-provider/storage/credential-exchange";
 import { auth, unstable_update } from "@/shared/infra/auth";
 import { env } from "@/shared/infra/env";
 

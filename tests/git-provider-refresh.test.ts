@@ -26,7 +26,7 @@ const dueConnection: GitProviderConnection = {
 
 const refreshWith = async (fetchStub: () => Promise<Response>) => {
   vi.stubGlobal("fetch", vi.fn(fetchStub));
-  const { refreshCredential } = await import("@/git-provider/storage/session");
+  const { refreshCredential } = await import("@/git-provider/storage/credential-exchange");
   return refreshCredential(dueConnection, NOW_MS);
 };
 

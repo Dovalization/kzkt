@@ -9,7 +9,7 @@ import {
   SignedInAccount,
   withConnection,
 } from "@/git-provider/identity";
-import { refreshConnections } from "@/git-provider/storage/session";
+import { refreshConnections } from "@/git-provider/storage/credential-exchange";
 import { toAccountLogin } from "@/shared/infra/account-login";
 import authConfig from "@/shared/infra/auth.config";
 import { DeveloperEmail, devSignInEnabled, toDeveloperName } from "@/shared/infra/dev-sign-in";
