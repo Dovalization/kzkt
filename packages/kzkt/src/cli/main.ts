@@ -47,7 +47,7 @@ const TOOL_ERROR = 2;
 
 const VERSION = "0.3.0";
 
-const UTILISATION = `kzkt ${VERSION}
+const USAGE = `kzkt ${VERSION}
 
   kzkt check [paths…]      Solve every design found and report what the rules say
   kzkt diff <base> [paths…] Say what changed, against the same paths under <base>
@@ -468,7 +468,7 @@ export function run(
       write(`kzkt ${VERSION}\nregistry ${REGISTRY_VERSION}\nrules ${RULES_VERSION}\n`);
       return OK;
     }
-    write(UTILISATION);
+    write(USAGE);
     return args.command === undefined || args.command === "--help" ? OK : TOOL_ERROR;
   } catch (error) {
     if (error instanceof UsageError || error instanceof ConfiguredProfileMissing) {
