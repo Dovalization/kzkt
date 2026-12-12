@@ -296,7 +296,7 @@ function HeadlineRpsField({ workload, onCommit }: HeadlineRpsFieldProps) {
         <span className="text-sm text-muted-foreground-subtle">{ASSUMED_RATE_NOTE}</span>
       )}
       <span className="text-sm text-muted-foreground-subtle">
-        What the slider multiplies. Share-based segments scale with it; fixed ones do not.
+        What the slider multiplies. Share-based request classes scale with it; fixed ones do not.
       </span>
     </div>
   );
