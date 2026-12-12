@@ -20,7 +20,7 @@ products:
 
 caveats:
   - Does NOT hold state between requests — scaling out is a replica count, not a migration
-  - Does NOT absorb downstream latency; it inherits it and queues
+  - Does NOT absorb the latency of its dependencies; it inherits it and queues
   - Does NOT shed load gracefully without a bounded queue and a shed threshold
 
 icon: server
@@ -46,7 +46,7 @@ params:
     step: 1
     default: 12
     affects: [serviceTimeP50Ms]
-    help: Own work only, excluding time spent waiting on downstream calls.
+    help: Own work only, excluding time spent waiting on its dependencies.
 
   - key: serviceTimeP99Ms
     label: Service time (p99)
@@ -140,7 +140,7 @@ baseline:
         service is usually in that family; 128 is the conservative end of it.
         The figure is deliberately a THREAD count rather than a connection
         count, because that is the thing a request occupies while it waits on
-        something downstream — which is the whole reason this field exists.
+        a dependency — which is the whole reason this field exists.
     costUnits:
       tier: vendor-claim
       url: https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json

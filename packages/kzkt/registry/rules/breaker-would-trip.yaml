@@ -15,7 +15,7 @@ explain: >-
   and less load reaches what it calls. These figures show the breaker closed,
   so read them as the case where it never trips.
 
-  Give the downstream node room, so its latency comes back under the timeout.
+  Give the dependency room, so its latency comes back under the timeout.
   The fix computes how much.
 
   The model has no clock, so it cannot show a breaker trip, probe or recover.
@@ -46,8 +46,8 @@ supersededBy:
   - solve.still-settling
   - solve.sync-cycle-latency-unbounded
 
-# Provably correct only when the downstream service's own latency explains the
-# whole timeout rate — one that itself waits on something further downstream
+# Provably correct only when the dependency's own latency explains the
+# whole timeout rate — one that itself waits on a dependency of its own
 # needs capacity there instead, which this fix cannot see, and it throws
 # rather than guess. Phase 13.
 fix:

@@ -29,7 +29,7 @@ match:
 
 # hasTimeout is a presence check, not a threshold — there is no boundary in
 # `match` to derive a timeout from, unlike Tier 1a's fixes. The value is the
-# downstream service's own declared p99, comfortably exceeded, so a timeout
+# dependency's own declared p99, comfortably exceeded, so a timeout
 # bounds this
 # edge without being an arbitrary constant. Phase 12.
 fix:

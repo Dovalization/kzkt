@@ -11,7 +11,7 @@ explain: >-
   This edge sends and does not wait for an answer, and the node it sends to sheds
   work or is saturated. The work it refuses is gone.
 
-  Nobody waits, so no error reaches the caller. Every figure upstream stays
+  Nobody waits, so no error reaches the caller. Every figure at the callers stays
   green while the data goes missing. The target's shed rate is the share of
   these messages that are lost.
 

@@ -47,7 +47,7 @@ params:
     default: 50
     affects: [serviceTimeP50Ms]
     help: >-
-      Own work only, excluding time spent waiting on downstream calls.
+      Own work only, excluding time spent waiting on its dependencies.
       Background jobs tend to do more per unit of work than a request
       handler does, which is why this defaults well above an app server's.
 

@@ -150,7 +150,7 @@ baseline:
         threads. nginx defaults `worker_connections` to 512 per worker and runs
         one worker per core, so a gateway on eight cores lands here. The number
         is large because holding a connection is cheap; what it bounds is how
-        many can be waiting on something upstream at once.
+        many can be waiting on a dependency at once.
     costUnits:
       tier: rule-of-thumb
       note: >-

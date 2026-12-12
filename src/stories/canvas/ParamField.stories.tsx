@@ -54,7 +54,7 @@ const NUMBER: Param = {
   step: 1,
   default: 12,
   affects: ["serviceTimeP50Ms"],
-  help: "Own work only, excluding time spent waiting on downstream calls.",
+  help: "Own work only, excluding time spent waiting on its dependencies.",
 };
 
 const FRACTION: Param = {

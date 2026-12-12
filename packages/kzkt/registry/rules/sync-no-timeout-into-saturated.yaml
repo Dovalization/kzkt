@@ -13,7 +13,7 @@ explain: >-
 
   The saturation spreads: the caller's workers fill up holding requests open,
   and its own callers queue behind it. This is how one overloaded node takes
-  down everything upstream of it.
+  down every caller above it.
 
   Set a timeout on this edge. Giving the target room is the other repair.
 
@@ -40,7 +40,7 @@ match:
           hasTimeout: false
           holdsCallerPool: true
 
-# The downstream service's own status is a last-pass number at an unsettled
+# The dependency's own status is a last-pass number at an unsettled
 # solve, the same reasoning `retry.storm` applies to its own solved-state
 # field.
 supersededBy:
@@ -50,7 +50,7 @@ supersededBy:
   - solve.sync-cycle-latency-unbounded
 
 # Same value source as retry.without-timeout, for the same reason — the
-# downstream service's own declared p99 is its healthy latency, independent
+# dependency's own declared p99 is its healthy latency, independent
 # of the saturation this rule fires on, unlike its SOLVED p99 which is
 # exactly what saturation inflates. Phase 12.
 fix:

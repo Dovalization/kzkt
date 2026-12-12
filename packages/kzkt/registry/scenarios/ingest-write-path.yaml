@@ -101,7 +101,7 @@ starter:
       fanout: 1
       carries: [events]
     # `fanout` BELOW one, which is how batching is spelled: a rollup job per
-    # hundred events rather than a job per event. The field is downstream calls
+    # hundred events rather than a job per event. The field is calls to a dependency
     # per inbound request, so 0.01 is the honest reading of "these are
     # aggregated" — and without it a worker at 500 rps a replica needs twenty of
     # them to keep up with a fleet, which is a sizing artefact rather than a
