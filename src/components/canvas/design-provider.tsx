@@ -69,7 +69,7 @@ export interface BoundRepository extends RepositoryActions {
    * `moveFiles` throws, the old home is bound again, the same way. The hold lasts until that bind
    * has bound, after the outcome is given.
    */
-  moveHome: (holder: string, moveFiles: HomeMove) => Promise<StoreMoveResult>;
+  moveToStore: (holder: string, moveFiles: HomeMove) => Promise<StoreMoveResult>;
 }
 
 /** Moves the files of a drained design, and gives the home they are in now. */
@@ -491,7 +491,7 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
     };
   }, [store, shouldExposeStoreOnWindow]);
 
-  const moveHome = async (holder: string, moveFiles: HomeMove): Promise<StoreMoveResult> => {
+  const moveToStore = async (holder: string, moveFiles: HomeMove): Promise<StoreMoveResult> => {
     const from = bindingHome.current;
     if (from === undefined) {
       return { kind: "failed", reason: "This design is not in a repository." };
@@ -534,7 +534,7 @@ export function DesignProvider({ children, scene, readOnly = false }: DesignProv
         draftMessage: () =>
           binding.current?.draftMessage() ?? { subject: "Update design", body: "" },
         home,
-        moveHome,
+        moveToStore,
         // No `branch` beside the snapshot's. It was `home.branch` — the one the
         // design was OPENED at — so a component reading it after a checkout
         // named the wrong branch, which is defect 1 wearing a second hat.

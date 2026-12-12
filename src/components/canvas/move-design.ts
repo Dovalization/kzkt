@@ -48,7 +48,7 @@ export const useChangeDesignStore = (): ((
     // Read from the home that the move is given, which a rename just before may have changed.
     const moved = { isSourceKept: false, address: "" };
 
-    const outcome = await repository.moveHome(change, async (from) => {
+    const outcome = await repository.moveToStore(change, async (from) => {
       const { workspaceId, repositoryId, designPath } = from;
       const name = toDesignName(designPath);
       const address = sceneHref.localDesign(to.addressSegment, name);

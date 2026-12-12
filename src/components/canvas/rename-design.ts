@@ -87,7 +87,7 @@ export const useRenameDesign = (): ((title: string) => Promise<RenameResult>) =>
     }
 
     setTitle(title);
-    const outcome = await rename.repository.moveHome("rename", async (fromHome) => {
+    const outcome = await rename.repository.moveToStore("rename", async (fromHome) => {
       const toPath = toDesignPath(to);
       const { design, workload } = store.getState();
       const { workspaceId, repositoryId } = fromHome;

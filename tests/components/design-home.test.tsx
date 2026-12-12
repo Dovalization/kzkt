@@ -119,7 +119,7 @@ describe("a move of home", () => {
     scaleTo(4);
 
     const outcome = await act(() =>
-      repository.moveHome("rename", async (from) => {
+      repository.moveToStore("rename", async (from) => {
         const drained = storeText();
         scaleTo(6);
         await moveFile(from.workspaceId, from.repositoryId, {
@@ -147,7 +147,7 @@ describe("a move of home", () => {
     const { repository, fileAt, scaleTo, storeText } = await mountInRepository();
 
     await act(() =>
-      repository.moveHome("rename", async (from) => {
+      repository.moveToStore("rename", async (from) => {
         await moveFile(from.workspaceId, from.repositoryId, {
           from: from.designPath,
           to: RENAMED_PATH,
@@ -171,7 +171,7 @@ describe("a move of home", () => {
     const { store, repository, fileAt, scaleTo } = await mountInRepository();
 
     const outcome = await act(() =>
-      repository.moveHome("rename", () => {
+      repository.moveToStore("rename", () => {
         scaleTo(5);
         return Promise.reject(new Error("The disk is full."));
       }),
@@ -191,7 +191,7 @@ describe("a move of home", () => {
     const moveFiles = vi.fn<(from: RepositoryHome) => Promise<RepositoryHome>>();
     store.getState().takeHold("move");
 
-    const outcome = await act(() => repository.moveHome("rename", moveFiles));
+    const outcome = await act(() => repository.moveToStore("rename", moveFiles));
 
     expect(outcome).toEqual({ kind: "held", holder: "move" });
     expect(moveFiles).not.toHaveBeenCalled();
@@ -203,8 +203,8 @@ describe("a move of home", () => {
     const secondMove = vi.fn<(from: RepositoryHome) => Promise<RepositoryHome>>();
 
     // Outside `act`, so the effect that binds the new home has not run when the second move starts.
-    const first = await repository.moveHome("rename", renameTo(RENAMED_PATH));
-    const second = await repository.moveHome("rename", secondMove);
+    const first = await repository.moveToStore("rename", renameTo(RENAMED_PATH));
+    const second = await repository.moveToStore("rename", secondMove);
 
     expect(first).toMatchObject({ kind: "moved" });
     expect(second).toEqual({ kind: "held", holder: "rename" });
@@ -217,7 +217,7 @@ describe("a move of home", () => {
   it("lets the store win at the first bind after a move only, and the disk at a later one", async () => {
     const { store, repository, fileAt, home, scaleTo, renameTo, runBindingEffect } =
       await mountInRepository();
-    await act(() => repository.moveHome("rename", renameTo(RENAMED_PATH)));
+    await act(() => repository.moveToStore("rename", renameTo(RENAMED_PATH)));
     scaleTo(2);
     await waitFor(async () => {
       expect(await fileAt(RENAMED_PATH)).toContain("replicas: 2");
@@ -242,7 +242,7 @@ describe("a move of home", () => {
 
     // A home with no file yet, so the bind has to write the store's text there, and cannot.
     const outcome = await act(() =>
-      repository.moveHome("rename", (from) =>
+      repository.moveToStore("rename", (from) =>
         Promise.resolve({ ...from, designPath: RENAMED_PATH }),
       ),
     );
