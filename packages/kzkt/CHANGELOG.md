@@ -221,7 +221,7 @@ The three rules below were new in 0.2.0, which reported them and did not fail on
 red with no change to the design.
 
 - `queue.no-consumer`
-- `scale.autoscaler-at-ceiling`
+- `scale.autoscaler-at-max-replicas`
 - `traffic.shares-over-100`
 
 No rule is new in 0.3.0. One rule fires on more, and "Rules" names it.

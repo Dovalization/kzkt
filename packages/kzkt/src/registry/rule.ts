@@ -376,8 +376,8 @@ export const Fix = z.object({
         kind: z.literal("downstreamServiceTime"),
         percentile: z.enum(["p50", "p99"]),
         /** Multiplier over the declared percentile. A judgement call — argue
-         *  with it in the rule file that sets it, the same way `datastore
-         *  .hot-partition`'s 1.5 skew threshold argues for itself. */
+         *  with it in the rule file that sets it, the same way
+         *  `datastore.hot-shard`'s 1.5 skew threshold argues for itself. */
         marginFactor: z.number(),
       }),
       /**
