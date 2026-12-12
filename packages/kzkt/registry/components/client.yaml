@@ -4,7 +4,7 @@ title: Client
 archetype: client
 category: traffic-edge
 summary: >-
-  Where traffic enters the graph. Every request class names the node it enters at,
+  Where traffic enters the design. Every request class names the node it enters at,
   and a new design is seeded with one of these because contextual insertion
   cannot place the first node.
 
@@ -27,6 +27,6 @@ params:
     kind: text
     multiline: true
     placeholder: Mobile app, server-to-server caller, scheduled job...
-    help: Read by the language layer only. Never reaches the solver.
+    help: A note that the solver never reads.
 
 baseline: {}

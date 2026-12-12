@@ -108,7 +108,8 @@ params:
     default: 4
     affects: [serviceTimeP99Ms]
     help: >-
-      The tail of the same work. Left alone it tracks the median, keeping
+      The service time at the 99th percentile: 99 in 100 requests take this
+      long or less. Left alone it tracks the median, keeping
       this component's shipped p99/p50 ratio; state it and the ratio is
       yours — which is what a measured tail needs, since real ones run
       flatter than a generic shape.

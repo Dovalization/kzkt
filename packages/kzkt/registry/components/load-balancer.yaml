@@ -44,7 +44,9 @@ params:
     step: 1
     default: 2
     affects: [serviceTimeP50Ms]
-    help: Its own work only. A proxy's cost is the hop, not the handling.
+    help: >-
+      Its own time on one request, without the time of the backends behind it. A
+      proxy's cost is the hop, not the handling.
 
   - key: serviceTimeP99Ms
     label: Added latency (p99)
@@ -56,7 +58,8 @@ params:
     default: 8
     affects: [serviceTimeP99Ms]
     help: >-
-      The tail of the same work. Left alone it tracks the median, keeping
+      The service time at the 99th percentile: 99 in 100 requests take this
+      long or less. Left alone it tracks the median, keeping
       this component's shipped p99/p50 ratio; state it and the ratio is
       yours — which is what a measured tail needs, since real ones run
       flatter than a generic shape.
