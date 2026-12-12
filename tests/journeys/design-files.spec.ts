@@ -23,13 +23,13 @@ interface DesignFile {
   workload: { rps: number; requestClasses: Record<string, { traffic: { share: number } }> };
 }
 
-const readDesignFile = (text: string): DesignFile => parse(text) as DesignFile;
+const parseDesignFile = (text: string): DesignFile => parse(text) as DesignFile;
 
 /** The text in the export dialog, once the dialog has read the file. */
 const exportedDesignFile = async (page: Page): Promise<DesignFile> => {
   const designFileText = page.getByRole("textbox", { name: "Design file" });
   await expect(designFileText).not.toHaveValue("");
-  return readDesignFile(await designFileText.inputValue());
+  return parseDesignFile(await designFileText.inputValue());
 };
 
 /**
@@ -41,7 +41,7 @@ const exportedDesignFile = async (page: Page): Promise<DesignFile> => {
 test.describe("a design file", () => {
   test.describe.configure({ mode: "default" });
 
-  const source = readDesignFile(readFileSync(DESIGN_FILES.checkoutSync, "utf8"));
+  const source = parseDesignFile(readFileSync(DESIGN_FILES.checkoutSync, "utf8"));
   const suite = suiteState<{ page: Page; seeded: OpenedDesign }>();
 
   test.beforeAll(async ({ browser }, testInfo) => {

@@ -22,7 +22,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * not touch the board. Absence arrives here since `readFile` stopped throwing
  * for it, which is what stopped it being reported as a storage failure.
  */
-export const readDesignFile = (
+export const parseDesignFile = (
   text: string | undefined,
 ): { design: Design; workload: WorkloadInput | undefined } | undefined => {
   if (text === undefined) return undefined;
@@ -42,7 +42,7 @@ export const readDesignFile = (
 export const writeDesignFile = (design: Design, workload: WorkloadInput): string =>
   toDesignText(toDesignDocument(design, workload));
 
-export type DesignFile = ReturnType<typeof readDesignFile>;
+export type DesignFile = ReturnType<typeof parseDesignFile>;
 
 /**
  * Whether two files differ in their sidecars and nowhere else.

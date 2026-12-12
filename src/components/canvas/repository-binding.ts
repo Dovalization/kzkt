@@ -46,7 +46,7 @@ import { describeChanges } from "./describe-changes";
 import {
   type DesignFile,
   isSidecarOnlyDifference,
-  readDesignFile,
+  parseDesignFile,
   withSidecars,
   writeDesignFile,
 } from "./design-file";
@@ -180,7 +180,7 @@ export const bindRepository = (
     parsedHead.file =
       oid === undefined
         ? undefined
-        : readDesignFile(await readFileAt(workspaceId, repositoryId, oid, designPath));
+        : parseDesignFile(await readFileAt(workspaceId, repositoryId, oid, designPath));
     parsedHead.oid = oid;
   };
 
@@ -457,7 +457,7 @@ export const bindRepository = (
       return;
     }
 
-    const adopted = readDesignFile(onDisk);
+    const adopted = parseDesignFile(onDisk);
     // A tree we cannot parse is not a tree to trust, and refusing to touch it
     // is the conservative end: the file stays exactly as it is, and the board
     // shows what the server sent rather than silently rewriting somebody's
@@ -598,8 +598,8 @@ export const bindRepository = (
       localHead !== undefined &&
       pending.every((change) => change.path === designPath) &&
       isSidecarOnlyDifference(
-        readDesignFile(await readFileAt(workspaceId, repositoryId, localHead, designPath)),
-        readDesignFile(await readFile(workspaceId, repositoryId, designPath)),
+        parseDesignFile(await readFileAt(workspaceId, repositoryId, localHead, designPath)),
+        parseDesignFile(await readFile(workspaceId, repositoryId, designPath)),
       );
 
     if ((pending.length > 0 && !isSidecarOnly) || isAhead) {
@@ -643,7 +643,7 @@ export const bindRepository = (
     const sidecars = store.getState().design;
     await resetToRemoteBranch(workspaceId, repositoryId, openedAt);
 
-    const adopted = readDesignFile(await readFile(workspaceId, repositoryId, designPath));
+    const adopted = parseDesignFile(await readFile(workspaceId, repositoryId, designPath));
     if (adopted) {
       store
         .getState()
@@ -717,7 +717,7 @@ export const bindRepository = (
    * commit both lines came from. Phase 39
    */
   const hasReplayableWork = (): boolean => {
-    const base = readDesignFile(at.diverged?.base?.text);
+    const base = parseDesignFile(at.diverged?.base?.text);
     if (base === undefined) return pendingHistory(store.getState()).length > 0;
 
     return toChangeset(base.design, store.getState().design, name).length > 0;
@@ -739,7 +739,7 @@ export const bindRepository = (
     isDirty: () => at.changes.length > 0,
     hasReplayable: hasReplayableWork,
     reloadFromDisk: async () => {
-      const adopted = readDesignFile(await readFile(workspaceId, repositoryId, designPath));
+      const adopted = parseDesignFile(await readFile(workspaceId, repositoryId, designPath));
       if (adopted) store.getState().load(adopted.design, adopted.workload);
     },
     /*
@@ -749,11 +749,11 @@ export const bindRepository = (
      * not a thing the remote can be said to have changed.
      */
     replayOnto: (text, baseText) => {
-      const theirs = readDesignFile(text);
+      const theirs = parseDesignFile(text);
       if (!theirs) return undefined;
 
       const workload = theirs.workload ?? store.getState().workload;
-      const base = readDesignFile(baseText);
+      const base = parseDesignFile(baseText);
 
       /*
        * **Two sources for the same replay, and the base is the better one.**
@@ -874,7 +874,7 @@ export const bindRepository = (
       await ready;
       await enqueue(async () => {
         await checkoutBranch(workspaceId, repositoryId, name);
-        const adopted = readDesignFile(await readFile(workspaceId, repositoryId, designPath));
+        const adopted = parseDesignFile(await readFile(workspaceId, repositoryId, designPath));
         if (adopted) store.getState().load(adopted.design, adopted.workload);
         await refresh();
       });

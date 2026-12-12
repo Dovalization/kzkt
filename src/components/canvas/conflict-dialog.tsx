@@ -77,7 +77,7 @@ import type { SolveInput } from "kzkt/simulation/output";
  * remote holds something this version cannot read, and no comparison is
  * possible. Keeping yours is then the only answer that loses nothing.
  */
-const readTheirs = (text: string, input: SolveInput) => {
+const parseTheirs = (text: string, input: SolveInput) => {
   try {
     const parsed = parseDesignText(text);
     const design = fromDesignDocument(parsed.document);
@@ -99,7 +99,7 @@ const readTheirs = (text: string, input: SolveInput) => {
  * The base, which never needs solving — nobody is choosing it, it is only what
  * the two sides are measured FROM.
  */
-const readBase = (text: string | undefined): Design | undefined => {
+const parseBase = (text: string | undefined): Design | undefined => {
   if (text === undefined) return undefined;
 
   try {
@@ -335,7 +335,7 @@ export function ConflictDialog() {
   if (diverged === undefined || dismissed === diverged) return null;
 
   const { branch, changes } = repository.snapshot;
-  const theirs = readTheirs(diverged.text, input);
+  const theirs = parseTheirs(diverged.text, input);
   const difference = theirs ? compareSolves(solution, theirs.solution) : undefined;
 
   /*
@@ -344,7 +344,7 @@ export function ConflictDialog() {
    * log prints — the same vocabulary in both places, so an edit reads the same
    * way whether it is being reported or being reconciled.
    */
-  const base = readBase(diverged.base?.text);
+  const base = parseBase(diverged.base?.text);
   const attribution =
     base === undefined || theirs === undefined
       ? undefined
