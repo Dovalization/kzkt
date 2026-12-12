@@ -612,7 +612,7 @@ p99/p50 of 1.05, which is the transition band by construction: the rate is flat 
 than the latency change between two rungs of the traffic sweep, so a user sees the step a
 deterministic service actually has — what the distribution buys over a point mass is not a
 gentler curve but CONTINUITY, and `exceedance` feeds a fixed point that a jump could straddle
-without settling. It moves nothing in the registry corpus: `realtime.socket_server` is the only
+without settling. It moves nothing in the registry corpus: `realtime-server` is the only
 component declaring a zero-width pair, and no shipped scenario contains one.
 `docs/evidence/scope-simulation-audit.md` E2.
 
