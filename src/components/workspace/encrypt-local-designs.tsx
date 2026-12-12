@@ -14,7 +14,7 @@ import type { LocalStore } from "@/workspace/local-store";
 
 /**
  * The one-time encryption of an account's local designs kept before ADR-047, which starts only
- * after the user downloads a copy. A store with nothing to encrypt is sealed with no question.
+ * after the user downloads a backup. A store with nothing to encrypt is sealed with no question.
  */
 
 type Step =
