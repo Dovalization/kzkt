@@ -58,7 +58,7 @@ export default async function MenuPage() {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <NewDesignCard starters={starters} />
         {isSignedIn ? (
           <StartCard
@@ -78,7 +78,7 @@ export default async function MenuPage() {
         <StartCard
           href={sceneHref.scenarios()}
           title="Scenarios"
-          blurb="Start from a real scenario, with objectives that grade live."
+          blurb="Start from a scenario, and check your design against its objectives as you change it."
           icon={Target}
         />
         <StartCard
