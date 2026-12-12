@@ -23,7 +23,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * a pointer.
  */
 
-export interface DragTarget {
+export interface MoveDesign {
   design: Design;
   /** Every node's position, since `design.layout` is sparse and dragging is not. */
   positions: ReadonlyMap<string, Point>;
@@ -48,7 +48,7 @@ export interface DragTarget {
  * until it crosses a boundary, and then move the whole selection together.
  */
 export function planNodeDrag(
-  target: DragTarget,
+  target: MoveDesign,
   landing: ReadonlyMap<string, Point>,
   step: Parameters<typeof snapPoint>[1],
   components: ReadonlyMap<string, ComponentDefinition>,
@@ -199,7 +199,7 @@ const withReleasedEnds = (
 });
 
 /** Every node's position for a design, in the shape a drag needs. */
-export const buildMoveDesign = (design: Design): DragTarget => ({
+export const buildMoveDesign = (design: Design): MoveDesign => ({
   design,
   positions: resolvePositions(design),
 });

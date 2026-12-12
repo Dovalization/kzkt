@@ -301,7 +301,6 @@
       "shiftKey": 2
     },
     "src/board/interaction/drag-nodes.ts": {
-      "DragTarget": 1,
       "planNodeDrag": 1
     },
     "src/board/interaction/edge-release.ts": {
