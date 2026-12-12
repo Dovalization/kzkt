@@ -40,8 +40,8 @@ describe("grading a submission", () => {
   it("grades the starter as passing at the load it was built for", () => {
     const verdict = toVerdict([attemptAt(1, 1_000)], SCENARIO, COMPONENTS);
 
-    expect(verdict?.latest.met).toBe(2);
-    expect(verdict?.latest.gradable).toBe(2);
+    expect(verdict?.latest.metCount).toBe(2);
+    expect(verdict?.latest.gradableCount).toBe(2);
     expect(verdict?.latest.submissionNumber).toBe(1);
   });
 
@@ -51,8 +51,8 @@ describe("grading a submission", () => {
     // be grading the design rather than the attempt.
     const verdict = toVerdict([attemptAt(8, 1_000)], SCENARIO, COMPONENTS);
 
-    expect(verdict?.latest.met).toBe(0);
-    expect(verdict?.latest.gradable).toBe(2);
+    expect(verdict?.latest.metCount).toBe(0);
+    expect(verdict?.latest.gradableCount).toBe(2);
   });
 
   it("has no previous attempt to compare a first submission against", () => {
@@ -74,8 +74,8 @@ describe("comparing two attempts", () => {
   it("shows the improvement, which is the sentence the phase exists for", () => {
     const verdict = toVerdict(attempts, SCENARIO, COMPONENTS);
 
-    expect(verdict?.previous?.met).toBe(0);
-    expect(verdict?.latest.met).toBe(2);
+    expect(verdict?.previous?.metCount).toBe(0);
+    expect(verdict?.latest.metCount).toBe(2);
   });
 
   it("counts only the last two, however many were made", () => {
@@ -105,7 +105,7 @@ describe("a metric solve() does not report", () => {
     const verdict = toVerdict([attemptAt(1, 1_000), attemptAt(1, 2_000)], costOnly, COMPONENTS);
     if (!verdict) throw new Error("two attempts should produce a verdict");
 
-    expect(verdict.latest.gradable).toBe(0);
+    expect(verdict.latest.gradableCount).toBe(0);
   });
 
   it("grades once a rate turns costUnits into a currency", () => {
@@ -117,7 +117,7 @@ describe("a metric solve() does not report", () => {
     );
     if (!verdict) throw new Error("two attempts should produce a verdict");
 
-    expect(verdict.latest.gradable).toBe(1);
-    expect(verdict.latest.met).toBe(0);
+    expect(verdict.latest.gradableCount).toBe(1);
+    expect(verdict.latest.metCount).toBe(0);
   });
 });

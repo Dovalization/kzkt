@@ -349,7 +349,7 @@ function ObjectiveRow({ reading }: ObjectiveRowProps) {
  */
 function VerdictSnapshot({ verdict }: { verdict: Verdict }) {
   const { latest, previous } = verdict;
-  const passed = latest.met === latest.gradable;
+  const passed = latest.metCount === latest.gradableCount;
 
   return (
     <div className="flex flex-col gap-1">
@@ -363,15 +363,15 @@ function VerdictSnapshot({ verdict }: { verdict: Verdict }) {
             TEXT_TONE[passed ? STATUS_COLOUR.healthy : SEVERITY_COLOUR.error],
           )}
         >
-          {latest.met}/{latest.gradable}
+          {latest.metCount}/{latest.gradableCount}
         </span>
       </div>
 
       {previous && (
         <span className="text-sm text-muted-foreground">
-          {previous.met === latest.met
+          {previous.metCount === latest.metCount
             ? `Same as attempt ${previous.submissionNumber.toString()}.`
-            : `Attempt ${previous.submissionNumber.toString()} met ${previous.met.toString()}.`}
+            : `Attempt ${previous.submissionNumber.toString()} met ${previous.metCount.toString()}.`}
         </span>
       )}
     </div>

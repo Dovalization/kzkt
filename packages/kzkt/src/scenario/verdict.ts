@@ -26,9 +26,9 @@ export interface SubmissionVerdict {
   /** 1-based, and shown — "attempt 3" is what a user is counting. */
   submissionNumber: number;
   readings: ObjectiveReading[];
-  met: number;
+  metCount: number;
   /** Objectives the solver can answer. `costMonthly` is not one of them. */
-  gradable: number;
+  gradableCount: number;
 }
 
 export interface Verdict {
@@ -57,8 +57,8 @@ const gradeAttempt = (
     attempt,
     submissionNumber: ordinal,
     readings,
-    met: readings.filter((reading) => reading.status === "pass").length,
-    gradable: readings.filter((reading) => reading.status !== "not-modelled").length,
+    metCount: readings.filter((reading) => reading.status === "pass").length,
+    gradableCount: readings.filter((reading) => reading.status !== "not-modelled").length,
   };
 };
 

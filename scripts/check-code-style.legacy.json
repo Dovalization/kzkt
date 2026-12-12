@@ -235,10 +235,6 @@
     "packages/kzkt/src/scenario/objective.ts": {
       "actual": 1
     },
-    "packages/kzkt/src/scenario/verdict.ts": {
-      "gradable": 1,
-      "met": 1
-    },
     "packages/kzkt/src/simulation/observed.ts": {
       "FEWEST_REQUESTS_FOR_INTERVAL": 1,
       "fraction": 1,
