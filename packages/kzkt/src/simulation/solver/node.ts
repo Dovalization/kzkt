@@ -963,7 +963,7 @@ export const getServiceVariability = (
  * defensible default rather than a hidden one.
  * The evidence is in the scope-queueing-discipline note.
  *
- * Clamped at the same ceiling and for the same reason: at ρ = 1 the real
+ * Clamped at the same cap and for the same reason: at ρ = 1 the real
  * answer is infinity and a chart cannot draw that.
  */
 const POISSON_ARRIVAL_VARIABILITY = 1;
