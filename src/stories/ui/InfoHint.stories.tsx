@@ -1,0 +1,115 @@
+import { expect, screen, waitFor } from "storybook/test";
+
+import { HelpText, InfoHint } from "@/components/ui/info-hint";
+
+import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+
+const LONG_TEXT =
+  "Replicas spread its reads, not its writes. Every replica applies every write, so a second replica leaves a write break where it was. Shards are what move it: 2.75× the shards is nearly 2.75× the write capacity.";
+
+/**
+ * The way in to the rest of a help text that shows only its first sentence. It opens on hover,
+ * on keyboard focus and on a press or tap, and it is a button named for what it explains.
+ */
+const meta = {
+  title: "UI/InfoHint",
+  component: InfoHint,
+  tags: ["autodocs"],
+  args: { subject: "Shards", text: LONG_TEXT },
+} satisfies Meta<typeof InfoHint>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+export const BesideATitle: Story = {
+  render: (args) => (
+    <div className="flex items-center gap-1 p-16 text-sm">
+      <span>Shards</span>
+      <InfoHint {...args} />
+    </div>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    const button = canvas.getByRole("button", { name: "More about Shards" });
+    await userEvent.click(button);
+
+    await expect(await screen.findByText(/Every replica applies every write/)).toBeVisible();
+    await expect(button).toHaveAttribute("aria-expanded", "true");
+  },
+};
+
+export const OpensOnKeyboardFocus: Story = {
+  render: (args) => (
+    <div className="p-16 text-sm">
+      <button type="button">Before</button>
+      <InfoHint {...args} />
+    </div>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.tab();
+    await userEvent.tab();
+
+    await expect(canvas.getByRole("button", { name: "More about Shards" })).toHaveFocus();
+    await expect(await screen.findByText(/Every replica applies every write/)).toBeVisible();
+
+    await userEvent.tab();
+    await waitFor(() => expect(screen.queryByText(/Every replica applies every write/)).toBeNull());
+  },
+};
+
+export const OpensOnHover: Story = {
+  render: (args) => (
+    <div className="p-16 text-sm">
+      <InfoHint {...args} />
+    </div>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.hover(canvas.getByRole("button", { name: "More about Shards" }));
+
+    await expect(await screen.findByText(/Every replica applies every write/)).toBeVisible();
+  },
+};
+
+export const ClosesOnEscape: Story = {
+  render: (args) => (
+    <div className="p-16 text-sm">
+      <InfoHint {...args} />
+    </div>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "More about Shards" }));
+    await screen.findByText(/Every replica applies every write/);
+
+    await userEvent.keyboard("{Escape}");
+
+    await waitFor(() => expect(screen.queryByText(/Every replica applies every write/)).toBeNull());
+  },
+};
+
+export const OneSentenceHasNoButton: Story = {
+  args: { text: "How many shards the data is split across." },
+  render: (args) => (
+    <div className="p-16 text-sm">
+      <span>Shards</span>
+      <InfoHint {...args} />
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole("button")).toBeNull();
+  },
+};
+
+export const FirstSentenceThenTheButton: Story = {
+  render: (args) => (
+    <HelpText
+      subject={args.subject}
+      text={args.text}
+      className="max-w-72 p-16 text-sm text-muted-foreground"
+    />
+  ),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/Replicas spread its reads, not its writes\./)).toBeVisible();
+    await expect(canvas.queryByText(/Every replica applies every write/)).toBeNull();
+    await expect(canvas.getByRole("button", { name: "More about Shards" })).toBeVisible();
+  },
+};
