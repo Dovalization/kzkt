@@ -140,8 +140,10 @@ const resolve = (
    * still while the pointer runs along the curve.
    */
   if (hit.kind === "edge") {
-    const span = getEdgeAttachment(design, components, hit.edgeId);
-    const anchor = span ? projector.project(getEdgeApexPoint(span.from, span.to, span)) : point;
+    const attachment = getEdgeAttachment(design, components, hit.edgeId);
+    const anchor = attachment
+      ? projector.project(getEdgeApexPoint(attachment.from, attachment.to, attachment))
+      : point;
 
     return {
       kind: "edge",
@@ -149,12 +151,12 @@ const resolve = (
       screen: toScreenRect(anchor, anchor),
       // Across the chord, away from the bow: the cards sit at the edge's ENDS,
       // so the along-chord axis is exactly where they are.
-      panelSide: span ? getEdgePanelSide(span.from, span.to, span) : "top",
+      panelSide: attachment ? getEdgePanelSide(attachment.from, attachment.to, attachment) : "top",
     };
   }
 
   if (hit.kind === "edgeBadge") {
-    const span = getEdgeAttachment(design, components, hit.edgeId);
+    const attachment = getEdgeAttachment(design, components, hit.edgeId);
     // The slot, from the same list the hit test indexed. Re-deriving the order
     // here would be the second assembly of a packed row that has to match.
     const slot = (showing.edgeBadges?.get(hit.edgeId) ?? []).indexOf(hit.badge);
@@ -165,13 +167,14 @@ const resolve = (
       badge: hit.badge,
       screen: buildProjectedRect(
         projector,
-        span && getEdgeBadgeBounds(span.from, span.to, Math.max(0, slot), span),
+        attachment &&
+          getEdgeBadgeBounds(attachment.from, attachment.to, Math.max(0, slot), attachment),
         point,
       ),
       // The same side the line's own panel opens on, because they are one panel
       // now — pointing at a disc and pointing at its edge must not put the
       // answer in two different places.
-      panelSide: span ? getEdgePanelSide(span.from, span.to, span) : "top",
+      panelSide: attachment ? getEdgePanelSide(attachment.from, attachment.to, attachment) : "top",
     };
   }
 

@@ -842,11 +842,11 @@ const findEdgeBadgeAt = (
     const kinds = edgeBadges.get(edge.id) ?? [];
     if (kinds.length === 0) return undefined;
 
-    const span = toLine(attachments.get(edge.id));
-    if (!span) return undefined;
+    const line = toLine(attachments.get(edge.id));
+    if (!line) return undefined;
 
     const index = kinds.findIndex((_, badgeIndex) =>
-      containsPoint(getEdgeBadgeBounds(...span, badgeIndex), world),
+      containsPoint(getEdgeBadgeBounds(...line, badgeIndex), world),
     );
     const badge = kinds[index];
 
@@ -878,13 +878,13 @@ const findNearestEdge = (
   const hitRadius = getEdgeHitRadius(projector, world);
   const closest = design.edges.reduce<{ edgeId: string; distance: number } | undefined>(
     (nearest, edge) => {
-      const span = toLine(attachments.get(edge.id));
-      if (!span) return nearest;
+      const line = toLine(attachments.get(edge.id));
+      if (!line) return nearest;
 
       // The ATTACHMENT, not two sides rebuilt from it: `via` is part of the
       // shape, so a hit test given only the sides walks a path the router
       // already moved off the cards.
-      const distance = getDistanceToEdge(...span, world, attachments.get(edge.id));
+      const distance = getDistanceToEdge(...line, world, attachments.get(edge.id));
       if (distance > hitRadius) return nearest;
 
       return nearest && nearest.distance <= distance ? nearest : { edgeId: edge.id, distance };
