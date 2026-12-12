@@ -100,7 +100,7 @@ export const createScratchDesignFrom = async (
   const { design, workload } = scratch;
   const title = design.title.trim() || "Untitled design";
 
-  const name = toDesignName(title);
+  const name = toSlug(title);
   const designPath = toDesignPath(name);
   // A design in this browser is addressed by its name, so two with one name would be one address.
   if ((await findLocalDesign(workspaceId, name)) !== undefined) {
@@ -132,12 +132,14 @@ export const createScratchDesignFrom = async (
  * The rules are the same and deliberately simple — anything a path and a URL
  * both take, which is what makes the two agree without sharing code.
  */
-const toDesignName = (title: string): string => {
+const MAX_SLUG_LENGTH = 60;
+
+const toSlug = (title: string): string => {
   const slug = title
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
-    .slice(0, 60);
+    .slice(0, MAX_SLUG_LENGTH);
 
   return slug === "" ? "design" : slug;
 };
