@@ -292,9 +292,6 @@
     "src/board/interaction/wheel-camera.ts": {
       "isZoom": 1
     },
-    "src/board/node-figures.ts": {
-      "WAITING": 1
-    },
     "src/board/node-frame.ts": {
       "groupSizes": 3
     },

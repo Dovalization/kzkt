@@ -112,7 +112,7 @@ const IN_FLIGHT: Figure = {
  * Its complement, own work, is `p99 − waiting` and is not given a row. `waiting` is
  * the actionable one, because it points at a different node.
  */
-const WAITING: Figure = {
+const CALL_WAIT: Figure = {
   label: "waiting",
   read: (state) => formatIfAbove(state.latencyBreakdownMs?.downstreamMs ?? 0, 0.05, formatLatency),
 };
@@ -211,8 +211,8 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
   // `IN_FLIGHT` and `P99` are alternatives rather than additions — each returns
   // `undefined` exactly where the other speaks, so the row count is the same
   // either way and an app server's card is untouched.
-  service: [UTILISATION, IN_FLIGHT, P99, WAITING],
-  proxy: [UTILISATION, P99, WAITING],
+  service: [UTILISATION, IN_FLIGHT, P99, CALL_WAIT],
+  proxy: [UTILISATION, P99, CALL_WAIT],
   /**
    * `skew` leads when it is there at all, ahead of `usage`.
    *
@@ -352,7 +352,7 @@ export const buildBodyRows = (
   const shared = STATUS_SHARES[state.status];
 
   const figures = (archetype ? FIGURES[archetype] : FIGURES.service).flatMap<CardRow>((figure) => {
-    if (figure === WAITING && waitedOnLabel !== undefined)
+    if (figure === CALL_WAIT && waitedOnLabel !== undefined)
       return [{ label: "waits on", value: formatWaitedOnLabel(waitedOnLabel) }];
 
     const value = figure.read(state, shedAbove);
