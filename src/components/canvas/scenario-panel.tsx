@@ -86,7 +86,7 @@ export function ScenarioPanel() {
   const solveInput = useSolveInput();
   const interaction = useInteractionStore();
   const usdPerCostUnit = useInteraction((state) => state.usdPerCostUnit);
-  const { verdict, isRevealed, submit, startFresh, startOver } = useAttempts();
+  const { verdict, isRevealed, submit, startFresh, resetToStarter } = useAttempts();
   const [isOpen, setIsOpen] = useState(false);
 
   if (!scenario) return null;
@@ -208,7 +208,7 @@ export function ScenarioPanel() {
                     reopened in a later visit — where `readAttempt` has quietly
                     restored a saved design — had no way back to the problem as
                     authored without submitting first. */}
-                <StartOverDialog title={scenario.title} onStartOver={startOver} />
+                <ResetToStarterDialog title={scenario.title} onResetToStarter={resetToStarter} />
 
                 {isRevealed ? (
                   <Button variant="outline" size="sm" className="flex-1" onClick={startFresh}>
@@ -238,7 +238,13 @@ export function ScenarioPanel() {
  * the repository `ForgetRepository` guards, and a phrase to type on every reset
  * would be the nagging ADR-033 rules out.
  */
-function StartOverDialog({ title, onStartOver }: { title: string; onStartOver: () => void }) {
+function ResetToStarterDialog({
+  title,
+  onResetToStarter,
+}: {
+  title: string;
+  onResetToStarter: () => void;
+}) {
   return (
     <DestructiveDialog
       trigger={
@@ -254,7 +260,7 @@ function StartOverDialog({ title, onStartOver }: { title: string; onStartOver: (
       // stays false. Required by the prop type, which was shaped around the
       // async deletes this dialog was built for.
       pendingLabel="Resetting…"
-      onConfirm={onStartOver}
+      onConfirm={onResetToStarter}
     />
   );
 }

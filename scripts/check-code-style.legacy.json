@@ -245,9 +245,6 @@
     "src/board/store.ts": {
       "isHorizontal": 1
     },
-    "src/components/canvas/scenario-panel.tsx": {
-      "StartOverDialog": 1
-    },
     "src/render/animation/dot-focus.ts": {
       "appearance": 1,
       "focusedNode": 1

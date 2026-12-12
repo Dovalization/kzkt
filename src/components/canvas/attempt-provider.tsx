@@ -46,7 +46,7 @@ interface AttemptState {
    * document on a debounce, so reseeding IS the reset — and a `clearAttempt`
    * beside it would race that write for the same file.
    */
-  startOver: () => void;
+  resetToStarter: () => void;
 }
 
 const AttemptContext = createContext<AttemptState | null>(null);
@@ -58,7 +58,7 @@ const NOT_A_SCENARIO: AttemptState = {
   isRevealed: false,
   submit: () => {},
   startFresh: () => {},
-  startOver: () => {},
+  resetToStarter: () => {},
 };
 
 interface AttemptProviderProps {
@@ -129,7 +129,7 @@ export function AttemptProvider({ children }: AttemptProviderProps) {
    * scenario is active, so leaving the previous one would restore the problem
    * against traffic the problem did not describe.
    */
-  const startOver = useCallback(() => {
+  const resetToStarter = useCallback(() => {
     if (!scenario) return;
 
     designStore.getState().reseed(buildScenarioSeedDesign(scenario), scenario.workload);
@@ -151,9 +151,9 @@ export function AttemptProvider({ children }: AttemptProviderProps) {
       isRevealed,
       submit,
       startFresh,
-      startOver,
+      resetToStarter,
     };
-  }, [scenario, attempts, isRevealed, submit, startFresh, startOver, usdPerCostUnit]);
+  }, [scenario, attempts, isRevealed, submit, startFresh, resetToStarter, usdPerCostUnit]);
 
   return <AttemptContext value={value}>{children}</AttemptContext>;
 }
