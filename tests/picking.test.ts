@@ -705,7 +705,7 @@ describe("findNearestCandidatePort", () => {
 /**
  * Whether a card offers its four sides to the pointer.
  *
- * `graph-layer` paints them on `isHolding || isAddressed`, and this had only
+ * `graph-layer` paints them on `isHoldingSomething || isAddressed`, and this had only
  * the second half — while a gesture CLEARS the hover, so mid-drag nothing was
  * addressed at all. Four dots on every card on the board and not one of them
  * hittable, which is the exact disagreement `BoardShowing` exists to prevent.
@@ -731,7 +731,10 @@ describe("candidate anchors while an edge is in the air", () => {
     const at = anchorPixel(design, projector, "middle", "top");
 
     expect(
-      pickAt(design, REGISTRY, projector, at, { isHolding: true, candidateNodeId: "middle" }),
+      pickAt(design, REGISTRY, projector, at, {
+        isHoldingSomething: true,
+        candidateNodeId: "middle",
+      }),
     ).toMatchObject({
       kind: "port",
       nodeId: "middle",
@@ -762,7 +765,7 @@ describe("candidate anchors while an edge is in the air", () => {
         projector,
         { x: at.x + 8, y: at.y },
         {
-          isHolding: true,
+          isHoldingSomething: true,
           candidateNodeId: "middle",
         },
       ),
@@ -811,7 +814,7 @@ describe("a dot reached from outside its card", () => {
 
   it.each([
     ["in Edit", { ...atRest, offersPorts: false }],
-    ["while a line is in the air", { ...atRest, isHolding: true }],
+    ["while a line is in the air", { ...atRest, isHoldingSomething: true }],
     ["at a tier that draws no figures", { offersPorts: true }],
   ])("offers no dot %s", (_, showing) => {
     const design = board();
@@ -943,7 +946,7 @@ describe("offering ports near the pointer", () => {
 
     expect(
       pickAt(design, REGISTRY, projector, projector.project(top.point), {
-        isHolding: true,
+        isHoldingSomething: true,
         candidateNodeId: "right",
       }),
     ).toMatchObject({ kind: "port", nodeId: "right", side: "top" });

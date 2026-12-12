@@ -244,7 +244,7 @@ describe("a card that declares no out port", () => {
     if (!dot) throw new Error("a card offers ports on every side");
 
     const hit = pickAt(document, REGISTRY, PROJECTOR, PROJECTOR.project(dot.point), {
-      isHolding: true,
+      isHoldingSomething: true,
       candidateNodeId: "db",
     });
 
@@ -261,7 +261,7 @@ describe("a card that declares no out port", () => {
     if (!dot) throw new Error("a card offers ports on every side");
 
     const hit = pickAt(document, REGISTRY, PROJECTOR, PROJECTOR.project(dot.point), {
-      isHolding: true,
+      isHoldingSomething: true,
       candidateNodeId: "db",
     });
 

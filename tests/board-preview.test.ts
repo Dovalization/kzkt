@@ -84,7 +84,7 @@ const hitAt = (world: { x: number; y: number }) => {
   );
 
   return pickAt(design, REGISTRY, projector, projector.project(world), {
-    isHolding: true,
+    isHoldingSomething: true,
     ...(candidateNodeId === undefined ? {} : { candidateNodeId }),
   });
 };
@@ -322,7 +322,7 @@ describe("the dots on the card being aimed at", () => {
 
     dots.forEach((dot) => {
       const hit = pickAt(receiving, REGISTRY, projector, projector.project(dot.point), {
-        isHolding: true,
+        isHoldingSomething: true,
         candidateNodeId: "queue",
       });
 
@@ -351,7 +351,7 @@ describe("the dots on the card being aimed at", () => {
       {
         nodes: new Set<string>(),
         edges: new Set<string>(),
-        isHolding: true,
+        isHoldingSomething: true,
         offersPorts: true,
         candidateNodeId: "queue",
       },
@@ -634,7 +634,7 @@ describe("a dot another edge fixed", () => {
         ?.point;
     const hit = (world: { x: number; y: number }, heldEdgeId?: string) =>
       pickAt(fixedDesign, REGISTRY, projector, projector.project(world), {
-        isHolding: true,
+        isHoldingSomething: true,
         candidateNodeId: "b",
         ...(heldEdgeId === undefined ? {} : { heldEdgeId }),
       });

@@ -149,7 +149,7 @@ export function attachViewportControls({
     const { gesture } = interaction.getState();
     // All three hold something the document does not have — see `board.tsx`,
     // which computes the same thing for the renderer under the same name.
-    const isHolding =
+    const isHoldingSomething =
       gesture.kind === "newEdge" || gesture.kind === "edgeEnd" || gesture.kind === "node";
 
     /*
@@ -175,7 +175,7 @@ export function attachViewportControls({
       {
         ...selection,
         edges: isInLayoutMode ? placing : new Set<string>(),
-        isHolding,
+        isHoldingSomething,
         // The one node offering its ports, decided once rather than by each
         // node for itself — `findCandidateNodeAt`.
         ...(() => {

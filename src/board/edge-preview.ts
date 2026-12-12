@@ -181,7 +181,7 @@ export const getPreviewPath = (
  * discovered after the drop.
  *
  * **`pickAt`, which is the function the release itself calls**, on the showing
- * the release passes. It lived in `board.tsx` and passed `{ isHolding: true }`
+ * the release passes. It lived in `board.tsx` and passed `{ isHoldingSomething: true }`
  * alone, which was the whole showing it needed until a card stopped answering
  * `offersPorts` for itself: with one node deciding, a showing that names no
  * candidate offers no dots on any card, so this resolved a card's own face on
@@ -205,7 +205,7 @@ export const findLandingUnder = (
   heldEdgeId?: string,
 ): { node: string; point?: Point; side?: EdgeSide; slot?: number } | undefined => {
   const hit = pickAt(design, components, projector, projector.project(world), {
-    isHolding: true,
+    isHoldingSomething: true,
     ...(candidateNodeId === undefined ? {} : { candidateNodeId: candidateNodeId }),
     ...(heldEdgeId === undefined ? {} : { heldEdgeId: heldEdgeId }),
   });

@@ -55,13 +55,13 @@ export interface BoardShowing {
    * Whether an edge is in the air, so every card offers its four sides.
    *
    * **`graph-layer` draws them on the same condition, and that is the whole
-   * point.** Its rule is `isHolding || isAddressed`; this had only the second
+   * point.** Its rule is `isHoldingSomething || isAddressed`; this had only the second
    * half, and a gesture CLEARS the hover — so while an edge was being dragged,
    * four dots were painted on every card on the board and not one of them could
    * be hit. Dots everywhere, targets nowhere: the pointer and the eye
    * disagreeing, which is the thing this type exists to stop.
    */
-  isHolding?: boolean;
+  isHoldingSomething?: boolean;
   /**
    * Whether a card offers its port dots at all.
    *
@@ -131,7 +131,7 @@ export const buildBoardShowing = (
   selection: {
     nodes: ReadonlySet<string>;
     edges: ReadonlySet<string>;
-    isHolding?: boolean;
+    isHoldingSomething?: boolean;
     /** Layout only — see `BoardShowing.offersPorts`. */
     offersPorts?: boolean;
     /** The one node offering its ports — see `BoardShowing.candidateNodeId`. */
@@ -164,7 +164,7 @@ export const buildBoardShowing = (
   if (!showsFigures(tier))
     return {
       edgeIdsWithHandles: selection.edges,
-      isHolding: selection.isHolding === true,
+      isHoldingSomething: selection.isHoldingSomething === true,
       ...(selection.offersPorts === undefined ? {} : { offersPorts: selection.offersPorts }),
       ...(selection.candidateNodeId === undefined
         ? {}
@@ -185,7 +185,7 @@ export const buildBoardShowing = (
     ),
     addressed,
     edgeBadges,
-    isHolding: selection.isHolding === true,
+    isHoldingSomething: selection.isHoldingSomething === true,
     ...(selection.offersPorts === undefined ? {} : { offersPorts: selection.offersPorts }),
     /*
      * The card offering its ports, which this return DROPPED and the one above kept.
@@ -533,7 +533,7 @@ export function pickAt(
          */
         showing.offersPorts === false
           ? []
-          : showing.isHolding === true && showing.candidateNodeId === node.id
+          : showing.isHoldingSomething === true && showing.candidateNodeId === node.id
             ? buildCandidatePortPoints(
                 getEndpoint,
                 node.id,
@@ -543,7 +543,9 @@ export function pickAt(
             : showing.addressed?.has(node.id) === true
               ? buildCandidatePorts(getEndpoint, node.id)
               : [],
-        showing.isHolding === true ? getCandidateHitRadius(projector, world) : portHitRadius,
+        showing.isHoldingSomething === true
+          ? getCandidateHitRadius(projector, world)
+          : portHitRadius,
       );
       // The later node is drawn on top, so it wins the overlap.
       return hit ?? nearest;
@@ -595,7 +597,7 @@ const findApproachedPort = (
 ): Hit | undefined => {
   const { addressed } = showing;
   const isOfferingHoverDots =
-    addressed !== undefined && showing.offersPorts !== false && showing.isHolding !== true;
+    addressed !== undefined && showing.offersPorts !== false && showing.isHoldingSomething !== true;
   if (!isOfferingHoverDots) return undefined;
 
   const dots = buildPlacedNodes(design)

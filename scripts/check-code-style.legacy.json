@@ -293,9 +293,6 @@
     "src/board/interaction/segment-drag.ts": {
       "via": 1
     },
-    "src/board/interaction/viewport-controls.ts": {
-      "isHolding": 1
-    },
     "src/board/interaction/wheel-camera.ts": {
       "isZoom": 1
     },
@@ -308,7 +305,6 @@
     },
     "src/board/picking.ts": {
       "groupSizes": 1,
-      "isHolding": 2,
       "isHorizontal": 1,
       "offersPorts": 2
     },
