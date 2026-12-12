@@ -23,7 +23,9 @@
   "files": [
     "dist",
     "registry",
-    "LICENSE"
+    "LICENSE",
+    "README.md",
+    "CHANGELOG.md"
   ],
   "keywords": [
     "architecture",

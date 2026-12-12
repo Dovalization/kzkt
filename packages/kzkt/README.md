@@ -1,0 +1,66 @@
+# kzkt
+
+The engine of KZKT, and the command line built on it. It reads design files, solves each one at
+the traffic that the file declares, and reports what the rules find. It runs in CI with no
+account, no credentials and no network.
+
+## Get it
+
+Each release is on the GitHub Releases page of the repository. Nothing goes to the npm registry.
+A release has two files:
+
+- `kzkt.mjs`, one file with its dependencies inside. It needs Node and nothing else.
+- `kzkt-<version>.tgz`, the package, for a program that imports `kzkt`.
+
+```sh
+curl -LO https://github.com/<owner>/kzkt/releases/download/v<version>/kzkt.mjs
+node kzkt.mjs check
+```
+
+## The commands
+
+| Command                     | What it does                                                      |
+| --------------------------- | ----------------------------------------------------------------- |
+| `kzkt check [paths…]`       | Solve each design that it finds, and report what the rules say    |
+| `kzkt diff <base> [paths…]` | Say what changed, against the same paths under `<base>`           |
+| `kzkt solve [paths…]`       | Solve each design that it finds, and print its figures            |
+| `kzkt explain [id]`         | Say what a finding means. With no id, list the findings           |
+| `kzkt fmt [paths…]`         | Write each design in its canonical form. `--check` writes nothing |
+| `kzkt version`              | Print the versions of the engine, the registry and the rules      |
+
+`kzkt diff` takes a directory that holds the base version of the tree, not a git ref. It never
+fails a build. `kzkt check` is the command with a verdict.
+
+`kzkt solve` prints text for people, and its layout can change between versions. A program reads
+`kzkt check --format sarif`.
+
+## In CI
+
+The exit codes are the interface:
+
+- **0**: no finding at or above the threshold.
+- **1**: findings, or a design that does not parse.
+- **2**: the tool did not do its job, for example because of a bad flag or a file from a newer kzkt.
+
+`kzkt.config.yaml`, at the root of the repository, says what fails a build:
+
+```yaml
+failOn: error # error, warn or never
+ignore: # still reported, and no longer fails the build
+  - retry.without-timeout
+gateProfiles: # the workload profiles of each design that CI solves
+  - peak
+```
+
+`kzkt check --format github` writes annotations for GitHub Actions, and `--format sarif` writes a
+SARIF file for code scanning.
+
+## As a library
+
+The package exports the solver, the rule matcher, the registry and the design format. Its API
+follows semantic versioning. `CHANGELOG.md` lists what each version changes. It says when a rule
+fires on more, because a build can then go red with no change to the design.
+
+## Licence
+
+Apache-2.0. See `LICENSE`.
