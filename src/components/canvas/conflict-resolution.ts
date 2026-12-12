@@ -1,7 +1,7 @@
 import { commit, mergeBase, readHeadOid } from "@/workspace/storage/history";
 import {
   createBranch,
-  keepBranchAt,
+  ensureBranchAt,
   listBranches,
   readRemoteReachableOids,
   resetToRemoteBranch,
@@ -168,7 +168,7 @@ export const conflictAnswers = (context: ConflictContext): ConflictAnswers => {
     if ((await readRemoteReachableOids(workspaceId, repositoryId)).has(mine)) return undefined;
 
     const name = `${branch()}-mine-${mine.slice(0, 7)}`;
-    await keepBranchAt(workspaceId, repositoryId, name, mine);
+    await ensureBranchAt(workspaceId, repositoryId, name, mine);
     return name;
   };
 

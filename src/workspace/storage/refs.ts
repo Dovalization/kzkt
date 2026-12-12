@@ -113,7 +113,7 @@ export const createBranch = async (
  * are. A branch that already exists is a success, because the caller puts the
  * commit's sha in the name, so the same name holds the same commit.
  */
-export const keepBranchAt = async (
+export const ensureBranchAt = async (
   workspaceId: string,
   id: RepositoryId,
   name: string,

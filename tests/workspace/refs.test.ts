@@ -8,8 +8,8 @@ import {
   checkoutBranch,
   createBranch,
   deleteBranch,
+  ensureBranchAt,
   ensureOnBranch,
-  keepBranchAt,
   listBranches,
   readCurrentBranch,
 } from "@/workspace/storage/refs";
@@ -244,7 +244,7 @@ describe("keeping a commit on a branch without moving onto it", () => {
     const oid = (await commit(workspace, repo, "second", AUTHOR)) ?? "";
     await writeFile(workspace, repo, DESIGN, "replicas: 4\n");
 
-    await keepBranchAt(workspace, repo, "main-mine-backup", oid);
+    await ensureBranchAt(workspace, repo, "main-mine-backup", oid);
 
     expect(await readCurrentBranch(workspace, repo)).toBe("main");
     expect(await readFile(workspace, repo, DESIGN)).toBe("replicas: 4\n");
@@ -256,8 +256,8 @@ describe("keeping a commit on a branch without moving onto it", () => {
     const { workspace, repo } = await freshRepository();
     const oid = (await readHeadOid(workspace, repo)) ?? "";
 
-    await keepBranchAt(workspace, repo, "main-mine-backup", oid);
-    await expect(keepBranchAt(workspace, repo, "main-mine-backup", oid)).resolves.toBeUndefined();
+    await ensureBranchAt(workspace, repo, "main-mine-backup", oid);
+    await expect(ensureBranchAt(workspace, repo, "main-mine-backup", oid)).resolves.toBeUndefined();
   });
 });
 
