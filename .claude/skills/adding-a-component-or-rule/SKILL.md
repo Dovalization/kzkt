@@ -50,8 +50,9 @@ Copy the closest file in `packages/kzkt/registry/rules/`.
   says why it matters and what a fix costs.
 - **`match` must test the defect, not something that comes with it.** A rule that fires on the
   repaired design as loudly as on the broken one gets worked around. The header of
-  `scripts/check-code-style.ts`, "Before adding a rule: do not encode a proxy", lists six rules
-  that failed this way.
+  `tests/rule-corpus.test.ts` gives the reason. The header of `scripts/check-code-style.ts`,
+  "Before adding a rule: do not encode a proxy", lists six style rules of this repository that
+  failed the same way.
 - **A `fix`, if the rule has one, is the rule's honest answer.** The preview shows what it does to
   the served rate, and the user can always apply it.
 - **`supersededBy`** names a rule that says the same thing more strongly, so only one shows.
