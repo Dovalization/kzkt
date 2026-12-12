@@ -17,10 +17,22 @@ describe("two hovers are the same", () => {
     expect(isSameHovered(left, right)).toBe(true);
   });
 
-  it("not when a node and an edge share an id string", () => {
-    const node: Hovered = { kind: "node", nodeId: "api" };
-    const edge: Hovered = { kind: "edge", edgeId: "api", screen: SCREEN, panelSide: "top" };
-    expect(isSameHovered(node, edge)).toBe(false);
+  it("not when two edge badges of the same kind sit on different edges", () => {
+    const left: Hovered = {
+      kind: "edgeBadge",
+      edgeId: "a-b",
+      badge: "async",
+      screen: SCREEN,
+      panelSide: "top",
+    };
+    const right: Hovered = { ...left, edgeId: "a-c" };
+    expect(isSameHovered(left, right)).toBe(false);
+  });
+
+  it("not when two port hovers sit on different nodes", () => {
+    const left: Hovered = { kind: "port", nodeId: "api", side: "right" };
+    const right: Hovered = { kind: "port", nodeId: "db", side: "right" };
+    expect(isSameHovered(left, right)).toBe(false);
   });
 
   it("not when they are the same kind and name different edges", () => {

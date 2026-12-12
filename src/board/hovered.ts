@@ -64,7 +64,7 @@ export type Hovered =
   /** A badge in a node's status badge row, and the box it occupies. */
   | { kind: "badge"; nodeId: string; index: number; screen: ScreenRect }
   /**
-   * One OUT port dot on a card. `id` is the NODE's.
+   * One OUT port dot on a card. `nodeId` is the NODE's.
    *
    * No `screen`, because it raises no tooltip — what it changes is how the dot
    * itself is drawn, which happens in world space with everything else.
@@ -73,7 +73,7 @@ export type Hovered =
   /**
    * A disc on an edge — its worst finding, or its mode.
    *
-   * `id` is the EDGE's. `mark` names WHICH disc rather than indexing a row: the
+   * `edgeId` is the EDGE's. `badge` names WHICH disc rather than indexing a row: the
    * two sit at fixed points on the curve and each means one thing, where a
    * node's badge row is packed and only an index can say which fault the third
    * disc is.
@@ -121,8 +121,8 @@ export const isSameHovered = (left: Hovered | undefined, right: Hovered | undefi
  * status badge row would make the node's own controls disappear.
  *
  * Answered kind by kind rather than as "anything that is not an edge". The negative
- * form was right with three kinds and became a bug with four: `edgeBadge.id` is an
- * EDGE's, and `!== "edge"` handed it back as a node's — reaching the stepper's
+ * form was right with three kinds and became a bug with four: an `edgeBadge` holds an
+ * EDGE's id, and `!== "edge"` handed it back as a node's — reaching the stepper's
  * addressed set and `renderNodes`, where a UUID matching no node fails silently.
  *
  * The `never` is what stops that happening a second time, and is the same guard
