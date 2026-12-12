@@ -12,6 +12,20 @@ import type { CanvasScene } from "@/app/scenes";
 
 const NO_TRAFFIC_TITLE = "No traffic reaches a server yet";
 
+const buildStarterScene = (): CanvasScene => {
+  const scenario = buildScenarioRegistry().get(FIXTURE_SCENARIO_ID);
+  if (!scenario) throw new Error(`the corpus should carry \`${FIXTURE_SCENARIO_ID}\``);
+
+  return {
+    name: "design",
+    design: {
+      id: "design-id",
+      design: { ...buildScenarioStarterDesign(scenario), scenarioId: undefined },
+      workload: scenario.workload,
+    },
+  };
+};
+
 /** A design that is only its entry node, so no traffic reaches a server. */
 const buildEntryOnlyScene = (): CanvasScene => {
   const scenario = buildScenarioRegistry().get(FIXTURE_SCENARIO_ID);
@@ -45,5 +59,19 @@ describe("the figures of the traffic bar, with no traffic on a server", () => {
     expect(titled[0]).toContain("p50 —");
     expect(titled[1]).toContain("p99 —");
     expect(titled[2]).toContain("— errors");
+  });
+});
+
+describe("the errors figure, with traffic on a server", () => {
+  it("says on hover that it includes each component's base error rate", () => {
+    render(
+      <CanvasProviders scene={buildStarterScene()}>
+        <TrafficBar />
+      </CanvasProviders>,
+    );
+
+    const errors = screen.getByText(/errors$/).closest("[title]");
+
+    expect(errors?.getAttribute("title")).toMatch(/base error rate of each component/);
   });
 });

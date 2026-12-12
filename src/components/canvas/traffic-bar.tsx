@@ -52,6 +52,8 @@ interface ToolbarButtonProps {
  */
 const NOTHING_MEASURED = "—";
 const NO_TRAFFIC_TITLE = "No traffic reaches a server yet";
+const ERRORS_TITLE =
+  "The share of requests that fail. It includes the base error rate of each component, which a healthy system has too.";
 
 export function TrafficBar() {
   const interaction = useInteractionStore();
@@ -70,6 +72,7 @@ export function TrafficBar() {
   const p50Text = isMeasurable && slowest ? formatLatency(slowest.p50) : NOTHING_MEASURED;
   const p99Text = isMeasurable && slowest ? formatLatency(slowest.p99) : NOTHING_MEASURED;
   const noTrafficTitle = isMeasurable ? undefined : NO_TRAFFIC_TITLE;
+  const errorsTitle = isMeasurable ? ERRORS_TITLE : NO_TRAFFIC_TITLE;
 
   const { setAnimating: setAnimating } = interaction.getState();
   const flowLabel = isAnimating ? "Freeze the flow animation" : "Animate the flow";
@@ -183,7 +186,7 @@ export function TrafficBar() {
             "flex items-center gap-1.5",
             isMeasurable && solution.system.errorRate >= ERROR_FLOOR && "text-destructive",
           )}
-          title={noTrafficTitle}
+          title={errorsTitle}
         >
           <X aria-hidden className="size-3.5" />
           <LiveFigure width={11}>
