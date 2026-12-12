@@ -303,7 +303,7 @@ export const matchesEdge = (
         matchesType(edge, segmentId, where, context.segmentKinds),
       )) &&
     // The solver's own predicate, not a second reading of the same two fields.
-    isClauseMet(where.onCallerBudget, (want) => isAwaited(edge) === want) &&
+    isClauseMet(where.awaited, (want) => isAwaited(edge) === want) &&
     isClauseMet(where.hasCircuitBreaker, (want) => (edge.circuitBreaker !== undefined) === want) &&
     isClauseMet(where.hasNetworkTime, (want) => (edge.networkMs !== undefined) === want) &&
     isClauseMet(where.amplification, (want) => matchesPredicate(state?.amplification, want)) &&

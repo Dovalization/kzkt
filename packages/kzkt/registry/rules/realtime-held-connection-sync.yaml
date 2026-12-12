@@ -25,7 +25,7 @@ explain: >-
 # Only this component. `service` alone is every app server, where a caller
 # waiting is not just fine but the norm.
 #
-# `onCallerBudget` rather than `mode: sync`, and the difference was a live
+# `awaited` rather than `mode: sync`, and the difference was a live
 # defect: `async` with `awaited: true` put 909,234ms on the headline — the exact
 # number this rule's `explain` argues with — and fired nothing.
 #
@@ -39,7 +39,7 @@ match:
   kind: edge
   where:
     edge:
-      onCallerBudget: true
+      awaited: true
       to:
         node:
           component: realtime-server
@@ -50,4 +50,4 @@ match:
 # exactly as a `sync` one is, so flipping the mode alone would leave this
 # finding standing.
 fix:
-  field: onCallerBudget
+  field: awaited

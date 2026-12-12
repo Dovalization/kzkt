@@ -683,17 +683,17 @@ const planEdgeFix = (context: FixContext, fix: Fix, edgeId: string): readonly Co
      * one — `mode: async` and no `awaited`.
      *
      * Its own arm rather than `mode`'s, because `mode`'s reads the rule's own
-     * `mode` predicate to know which way to flip and a rule matching
-     * `onCallerBudget` states none. It also has to clear `awaited`: an `async`
-     * edge that still declares `awaited: true` is on the budget exactly as a
-     * `sync` one is, so flipping the mode alone would leave the finding
-     * standing and the fix button proving nothing.
+     * `mode` predicate to know which way to flip and a rule matching the
+     * `awaited` condition states none. It also has to clear the edge's own
+     * `awaited`: an `async` edge that still declares `awaited: true` is on the
+     * budget exactly as a `sync` one is, so flipping the mode alone would
+     * leave the finding standing and the fix button proving nothing.
      *
      * `undefined` REMOVES the key rather than storing `false` — `patchEdge`
      * reads a missing key back as `undefined` and `clearedBy` treats that as a
      * clear, which is also what keeps the design sparse (invariant 3).
      */
-    case "onCallerBudget":
+    case "awaited":
       return [{ op: "patchEdge", edgeId, patch: { mode: "async", awaited: undefined } }];
 
     case "mode": {

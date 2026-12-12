@@ -188,7 +188,7 @@ export const EdgePredicate = z.object({
      * `mode: sync` remains for a rule that means the DRAWING rather than the
      * consequence. Most mean this.
      */
-    onCallerBudget: z.boolean().optional(),
+    awaited: z.boolean().optional(),
 
     /** Whether a segment that reaches the edge declares one. A timeout of `0` is one. */
     hasRetry: z.boolean().optional(),

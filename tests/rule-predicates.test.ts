@@ -914,7 +914,7 @@ describe("carriesKind", () => {
   });
 });
 
-describe("onCallerBudget", () => {
+describe("awaited", () => {
   /**
    * One question where the design has two spellings for it. `sync` and `async`
    * with `awaited` both put what an edge calls onto the caller's latency
@@ -930,7 +930,7 @@ describe("onCallerBudget", () => {
   const matches = (patch: Partial<Edge>, want: boolean): boolean =>
     matchesEdge(
       { id: "e", from: { nodeId: "a" }, to: { nodeId: "b" }, mode: "sync", fanout: 1, ...patch },
-      { edge: { onCallerBudget: want } },
+      { edge: { awaited: want } },
       contextFor(CHAIN),
     );
 

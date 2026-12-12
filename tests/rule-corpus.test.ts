@@ -601,7 +601,7 @@ const CASES: RuleCase[] = [
      * Tripped through `awaited` rather than `sync`, which is the half that used
      * to escape: the rule matched `mode: sync` only, so this design put 909,234ms
      * on the headline — the number the rule's own `explain` argues with — and
-     * fired nothing. `onCallerBudget` is one question where there were two
+     * fired nothing. `awaited` is one question where there were two
      * spellings.
      */
     repair:
