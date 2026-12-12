@@ -518,17 +518,17 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     // The plus offers a click, so no plus is drawn while an end is held — not even on
     // a dot that is still fading back from an earlier hover.
     const grown = loop.isHoldingSomething ? undefined : dotFocusEase.grownSlot();
-    const grownDot =
+    const focusedDot =
       grown && focusedNodeId !== undefined && loop.design
         ? toCandidates(focusedNodeId)[grown.slot]
         : undefined;
-    const grownAt = grownDot?.point;
+    const grownAt = focusedDot?.point;
 
     renderIcons(
       () => growIcons,
       growPool,
-      grownAt && grown && grownDot
-        ? [{ id: "grow", at: grownAt, focus: grown.focus, side: grownDot.side }]
+      grownAt && grown && focusedDot
+        ? [{ id: "grow", at: grownAt, focus: grown.focus, side: focusedDot.side }]
         : [],
       ({ at, focus, side }) => [
         {

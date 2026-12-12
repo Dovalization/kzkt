@@ -231,8 +231,7 @@
     },
     "src/render/board-view.ts": {
       "appearance": 1,
-      "edgeLabelPool": 1,
-      "grownDot": 1
+      "edgeLabelPool": 1
     },
     "src/render/edge-labels.ts": {
       "destroyEdgeLabel": 1,
