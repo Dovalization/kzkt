@@ -1,4 +1,4 @@
-import { ERROR_FLOOR, formatErrorRate, isFailing, shedFraction } from "@/shared/lib/format";
+import { ERROR_FLOOR, formatErrorRate, getShedShare, isFailing } from "@/shared/lib/format";
 
 import { type CardRow, FAULT_BADGES, formatIfAbove } from "./node-figures";
 
@@ -22,7 +22,7 @@ import type { Finding, NodeState } from "kzkt/simulation/output";
 /** A full pool refuses what does not fit, as a shedding node does, so both show the share refused. */
 const formatStatusReading = (state: NodeState): string | undefined =>
   state.status === "shedding" || state.status === "queueing"
-    ? formatIfAbove(shedFraction(state), ERROR_FLOOR, formatErrorRate)
+    ? formatIfAbove(getShedShare(state), ERROR_FLOOR, formatErrorRate)
     : undefined;
 
 /**

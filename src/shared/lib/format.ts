@@ -61,7 +61,7 @@ export const isFailing = (state: { errorRate: number }): boolean => state.errorR
  * reveal and the inspector both print it, and two derivations of one quantity is
  * how they end up disagreeing.
  */
-export const shedFraction = (state: { offeredRps: number; throughputRps: number }): number =>
+export const getShedShare = (state: { offeredRps: number; throughputRps: number }): number =>
   state.offeredRps > 0 ? Math.max(0, state.offeredRps - state.throughputRps) / state.offeredRps : 0;
 
 const MILLISECONDS = { scale: 1, suffix: "ms" } as const;

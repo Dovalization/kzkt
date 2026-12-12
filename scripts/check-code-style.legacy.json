@@ -664,7 +664,6 @@
       "roundedLatencyMs": 1,
       "scaledLatency": 1,
       "sharePercent": 1,
-      "shedFraction": 1,
       "signed": 1,
       "signedFixed": 1
     },

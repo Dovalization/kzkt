@@ -12,7 +12,7 @@ import {
   formatErrorRate,
   formatLatency,
   formatRps,
-  shedFraction,
+  getShedShare,
 } from "@/shared/lib/format";
 
 import { useDesignStore } from "../design-provider";
@@ -136,7 +136,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
               bottom slots hold two numbers and these lost the priority contest.
               Both were computed on every solve and displayed NOWHERE before
               this — a node dropping 40% of its traffic said so on no surface. */}
-            <Reading label={capitaliseLabel("shed")} value={formatErrorRate(shedFraction(state))} />
+            <Reading label={capitaliseLabel("shed")} value={formatErrorRate(getShedShare(state))} />
             {/* `backlog`, not `queued`, and the rename is what makes the row
               above legible. `NodeState.backlog` is in-flight work past
               `concurrency` — the accept queue, which `Baseline` calls
