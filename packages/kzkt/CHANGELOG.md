@@ -3,7 +3,9 @@
 What each version changes, for a team that gates on `kzkt check`. A version that changes what a
 rule fires on says so here, because a build can go red with no change to the design.
 
-## 0.3.0 (not released yet)
+## 0.3.0 (YYYY-MM-DD)
+
+The first public release. These are the changes since 0.2.0.
 
 ### The format restarts at `kzkt/design@1`
 
