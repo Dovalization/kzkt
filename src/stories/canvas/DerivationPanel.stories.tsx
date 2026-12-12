@@ -42,10 +42,11 @@ const traceOrThrow = (id: string, trafficFactor: number): Derivation => {
   return trace;
 };
 
-const ceilingTraceOrThrow = (id: string, trafficFactor: number): Derivation => {
-  const ceilingTrace = solveSeeded(trafficFactor).nodes[id]?.ceilingDerivation;
-  if (!ceilingTrace) throw new Error(`the solve should carry a ceiling trace for \`${id}\``);
-  return ceilingTrace;
+const ceilingDerivationOrThrow = (id: string, trafficFactor: number): Derivation => {
+  const ceilingDerivation = solveSeeded(trafficFactor).nodes[id]?.ceilingDerivation;
+  if (!ceilingDerivation)
+    throw new Error(`the solve should carry a ceiling derivation for \`${id}\``);
+  return ceilingDerivation;
 };
 
 /**
@@ -115,7 +116,7 @@ export const ATermThatIsAGuess: Story = {
 export const ThreadPoolCeiling: Story = {
   args: {
     heading: "Why it serves less",
-    derivation: ceilingTraceOrThrow(NODE.orders, 12),
+    derivation: ceilingDerivationOrThrow(NODE.orders, 12),
     component: componentOrThrow("app-server"),
   },
   play: async ({ canvasElement }) => {
