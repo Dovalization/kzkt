@@ -26,7 +26,7 @@ const { design } = result;
 const { nodes, edges } = design;
 const labelOf = (nodeId: string): string => {
   const node = nodes.find((candidate) => candidate.id === nodeId);
-  if (node?.componentId === "traffic.client") return "Client";
+  if (node?.componentId === "client") return "Client";
   return node?.label ?? nodeId;
 };
 

@@ -23,7 +23,7 @@ requirements:
 # title is named after. Three branches out of `orders` can be seen, and the
 # async tail is the one other structure the renderer can say out loud.
 #
-# What is deliberately NOT here is a second `compute.app_server` — a payments
+# What is deliberately NOT here is a second `app-server` — a payments
 # service was the obvious ninth node and it fails this scenario's own error
 # budget at rest. `errorRate <= 0.1%` against a starter that sat at 0.064%
 # leaves room for four components at `baseErrorRate: 0.0001` and none at an app
@@ -36,34 +36,34 @@ starter:
   nodes:
     - id: client
       label: Shoppers
-      componentId: traffic.client
+      componentId: client
       replicas: 1
     # No label: "Load Balancer" is already the clearest name for this one, and a
     # corpus where every node states a label never exercises the fallback.
     - id: edge
-      componentId: net.load_balancer
+      componentId: load-balancer
       replicas: 2
       autoscale: { maxReplicas: 12 }
     - id: orders
       label: Checkout API
-      componentId: compute.app_server
+      componentId: app-server
       replicas: 4
       autoscale: { maxReplicas: 40 }
     - id: records
       label: Order records
-      componentId: storage.nosql
+      componentId: nosql-store
       replicas: 2
     - id: history
       label: History cache
-      componentId: cache.redis
+      componentId: cache
       replicas: 2
     - id: ledger
       label: Order ledger
-      componentId: storage.sql
+      componentId: sql-store
       replicas: 2
     - id: notify
       label: Receipts
-      componentId: queue.broker
+      componentId: queue
       replicas: 2
     # Three. It was "three, not four": at the 780 receipts a second the
     # workload declared until 2026-09-03, two workers at 500 rps each queued at
@@ -74,7 +74,7 @@ starter:
     # stayed because the retune moved the workload, not the fleet.
     - id: mailer
       label: Receipt mailer
-      componentId: compute.worker
+      componentId: worker
       replicas: 3
       autoscale: { maxReplicas: 30 }
   edges:
@@ -174,7 +174,7 @@ starter:
 # order history. It was the other way round until 2026-09-03 — two thirds
 # writes — and that mix was never a checkout anybody runs; it survived because a
 # write cost what a read cost, so nothing depended on which way the split went.
-# Once `storage.sql` said a write takes twice as long and lands on both copies,
+# Once `sql-store` said a write takes twice as long and lands on both copies,
 # the ledger came apart at 2.5x on the old mix, and it is the mix that was
 # wrong. scope-corpus-retune.
 workload:

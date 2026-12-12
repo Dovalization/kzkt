@@ -23,7 +23,7 @@ interface SystemMapping {
  * rather than in separate tables, since a lookup does not care which
  * vocabulary a given export speaks.
  *
- * **No `storage.vector` entry, on purpose.** No vector database (Milvus,
+ * **No `vector-store` entry, on purpose.** No vector database (Milvus,
  * Weaviate, Qdrant, Pinecone, Chroma, pgvector) has a registered
  * `db.system.name` value. The enum is extensible, but a custom string has no
  * spec behind its spelling the way every value here does — unlike the
@@ -32,7 +32,7 @@ interface SystemMapping {
  */
 const DB_SYSTEM_MAPPINGS: readonly SystemMapping[] = [
   {
-    componentId: "storage.sql",
+    componentId: "sql-store",
     systems: [
       "postgresql",
       "mysql",
@@ -44,7 +44,7 @@ const DB_SYSTEM_MAPPINGS: readonly SystemMapping[] = [
     ],
   },
   {
-    componentId: "storage.nosql",
+    componentId: "nosql-store",
     systems: [
       "mongodb",
       "cassandra",
@@ -57,23 +57,23 @@ const DB_SYSTEM_MAPPINGS: readonly SystemMapping[] = [
       "hbase",
     ],
   },
-  { componentId: "storage.search", systems: ["elasticsearch", "opensearch"] },
+  { componentId: "search-index", systems: ["elasticsearch", "opensearch"] },
   // Redis is instrumented as a database call: `db.system(.name): redis`, never
   // a `messaging.system` value.
-  { componentId: "cache.redis", systems: ["redis", "memcached"] },
+  { componentId: "cache", systems: ["redis", "memcached"] },
 ];
 
 const MESSAGING_SYSTEM_MAPPINGS: readonly SystemMapping[] = [
-  { componentId: "stream.log", systems: ["kafka", "pulsar"] },
+  { componentId: "event-stream", systems: ["kafka", "pulsar"] },
   {
-    componentId: "queue.broker",
+    componentId: "queue",
     systems: ["rabbitmq", "activemq", "rocketmq", "aws_sqs", "gcp_pubsub", "servicebus"],
   },
 ];
 
 /** What every plain service gets: no per-service signal distinguishes one from
  *  another the way an image name sometimes does. */
-export const DEFAULT_SERVICE_COMPONENT_ID = "compute.app_server";
+export const DEFAULT_SERVICE_COMPONENT_ID = "app-server";
 
 /** In order: the current name first, then the deprecated alias. */
 const DB_SYSTEM_ATTRIBUTES = ["db.system.name", "db.system"];

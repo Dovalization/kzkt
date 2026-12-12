@@ -53,9 +53,9 @@ const contextFor = (subject: Design, trafficFactor = 1, workload?: WorkloadInput
 
 const CHAIN = design(
   [
-    { id: "client", componentId: "traffic.client", replicas: 1 },
-    { id: "api", componentId: "compute.app_server", replicas: 6 },
-    { id: "db", componentId: "storage.nosql", replicas: 1 },
+    { id: "client", componentId: "client", replicas: 1 },
+    { id: "api", componentId: "app-server", replicas: 6 },
+    { id: "db", componentId: "nosql-store", replicas: 1 },
   ],
   [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
 );
@@ -133,14 +133,14 @@ describe("matchesNode", () => {
     // Invariant 3: params are sparse, so absence means the default is in force
     // rather than that there is no value. Reading node.params raw would make a
     // rule disagree with the solver and with the inspector, both of which
-    // resolve. `keySkew` defaults to 0 on storage.nosql and is untouched here.
+    // resolve. `keySkew` defaults to 0 on nosql-store and is untouched here.
     expect(match("db", { node: { params: { keySkew: { lt: 0.3 } } } })).toBe(true);
     expect(match("db", { node: { params: { keySkew: { gte: 0.3 } } } })).toBe(false);
   });
 
   it("prefers a stated param over the default", () => {
     const skewed = design(
-      [{ id: "db", componentId: "storage.nosql", replicas: 1, params: { keySkew: 0.6 } }],
+      [{ id: "db", componentId: "nosql-store", replicas: 1, params: { keySkew: 0.6 } }],
       [],
     );
 
@@ -167,7 +167,7 @@ describe("matchesNode", () => {
       [
         {
           id: "db",
-          componentId: "storage.nosql",
+          componentId: "nosql-store",
           replicas: 1,
           params: { notes: "sharded by tenant" },
         },
@@ -202,16 +202,16 @@ describe("matchesNode", () => {
     // holds no thread.
     const roomy = design(
       [
-        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "client", componentId: "client", replicas: 1 },
         {
           id: "api",
-          componentId: "compute.app_server",
+          componentId: "app-server",
           replicas: 20,
           params: { concurrency: 32 },
         },
         {
           id: "db",
-          componentId: "storage.nosql",
+          componentId: "nosql-store",
           replicas: 6,
           params: { serviceTimeP50Ms: 40, serviceTimeP99Ms: 80 },
         },
@@ -242,7 +242,7 @@ describe("matchesNode", () => {
     // quiet. It is no longer independent of REPLICAS, which it was until the
     // ceiling became one machine rather than a share of the fleet.
     const skewed = design(
-      [{ id: "db", componentId: "storage.nosql", replicas: 2, params: { keySkew: 0.8 } }],
+      [{ id: "db", componentId: "nosql-store", replicas: 2, params: { keySkew: 0.8 } }],
       [],
     );
     const skewCostsPlenty: NodePredicate = {
@@ -259,7 +259,7 @@ describe("matchesNode", () => {
     // skew costs half again" is unsatisfiable. That is what stops the rule
     // being a second way of saying "saturated".
     const even = design(
-      [{ id: "db", componentId: "storage.nosql", replicas: 1, params: { keySkew: 0 } }],
+      [{ id: "db", componentId: "nosql-store", replicas: 1, params: { keySkew: 0 } }],
       [],
     );
     const loaded = contextFor(even, 8);
@@ -314,9 +314,9 @@ describe("matchesNode", () => {
       // on a node the solver did not reach.
       const unreached = design(
         [
-          { id: "client", componentId: "traffic.client", replicas: 1 },
-          { id: "orphan", componentId: "compute.app_server", replicas: 1 },
-          { id: "behind", componentId: "storage.nosql", replicas: 1 },
+          { id: "client", componentId: "client", replicas: 1 },
+          { id: "orphan", componentId: "app-server", replicas: 1 },
+          { id: "behind", componentId: "nosql-store", replicas: 1 },
         ],
         [edge("orphan-behind", "orphan", "behind")],
       );
@@ -538,9 +538,9 @@ describe("matchesEdge", () => {
     const pairWith = (api: NodeInstance): Design =>
       design(
         [
-          { id: "client", componentId: "traffic.client", replicas: 1 },
+          { id: "client", componentId: "client", replicas: 1 },
           api,
-          { id: "db", componentId: "storage.sql", replicas: 2 },
+          { id: "db", componentId: "sql-store", replicas: 2 },
         ],
         [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
       );
@@ -548,10 +548,10 @@ describe("matchesEdge", () => {
       rps: 9000,
       segments: [{ id: "reads", label: "Reads", source: "client", rate: { share: 1 } }],
     };
-    const held = pairWith({ id: "api", componentId: "compute.app_server", replicas: 4 });
+    const held = pairWith({ id: "api", componentId: "app-server", replicas: 4 });
     const wide = pairWith({
       id: "api",
-      componentId: "compute.app_server",
+      componentId: "app-server",
       replicas: 4,
       params: { concurrency: 2048 },
     });
@@ -841,10 +841,10 @@ describe("onCallerBudget", () => {
 describe("receivesTraffic", () => {
   const withQueues = design(
     [
-      { id: "client", componentId: "traffic.client", replicas: 1 },
-      { id: "api", componentId: "compute.app_server", replicas: 6 },
-      { id: "q", componentId: "queue.broker", replicas: 2 },
-      { id: "stray", componentId: "queue.broker", replicas: 2 },
+      { id: "client", componentId: "client", replicas: 1 },
+      { id: "api", componentId: "app-server", replicas: 6 },
+      { id: "q", componentId: "queue", replicas: 2 },
+      { id: "stray", componentId: "queue", replicas: 2 },
     ],
     [edge("client-api", "client", "api"), edge("api-q", "api", "q", { mode: "async" })],
   );
@@ -877,8 +877,8 @@ describe("atAutoscaleCeiling", () => {
   const withPolicy = (maxReplicas: number): Design =>
     design(
       [
-        { id: "client", componentId: "traffic.client", replicas: 1 },
-        { id: "api", componentId: "compute.app_server", replicas: 1, autoscale: { maxReplicas } },
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 1, autoscale: { maxReplicas } },
       ],
       [edge("client-api", "client", "api")],
     );
@@ -907,10 +907,10 @@ describe("declaredOutboundShare", () => {
   const branched = (orders?: number, ledger?: number, fromClient = true): Design =>
     design(
       [
-        { id: "client", componentId: "traffic.client", replicas: 1 },
-        { id: "api", componentId: "compute.app_server", replicas: 6 },
-        { id: "orders", componentId: "storage.sql", replicas: 2 },
-        { id: "ledger", componentId: "storage.sql", replicas: 2 },
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 6 },
+        { id: "orders", componentId: "sql-store", replicas: 2 },
+        { id: "ledger", componentId: "sql-store", replicas: 2 },
       ],
       [
         ...(fromClient ? [edge("client-api", "client", "api")] : []),

@@ -21,7 +21,7 @@ import type { Design } from "kzkt/design/design";
 
 const withParams = (params: Record<string, string | number | boolean>): Design => ({
   ...MAXIMAL,
-  nodes: [{ id: "n", componentId: "traffic.client", replicas: 1, params }],
+  nodes: [{ id: "n", componentId: "client", replicas: 1, params }],
   edges: [],
   groups: undefined,
   layout: undefined,
@@ -78,7 +78,7 @@ describe("a key that names a secret", () => {
 
 describe("a key that merely contains one of those words", () => {
   /**
-   * The two tiers exist for these. `keySkew` is a real param on `cache.redis`
+   * The two tiers exist for these. `keySkew` is a real param on `cache`
    * today and `tokenBucketSize` is what a rate limiter would declare tomorrow;
    * a substring match on `key` or `token` refuses both, and refusing them means
    * a design nobody can save for a reason that is not true.
@@ -118,7 +118,7 @@ describe("where the check looks", () => {
     // credential would be typed, and all of them are prose a person wrote.
     const labelled: Design = {
       ...MAXIMAL,
-      nodes: [{ id: "n", componentId: "traffic.client", label: "auth", replicas: 1 }],
+      nodes: [{ id: "n", componentId: "client", label: "auth", replicas: 1 }],
       edges: [],
       groups: [{ id: "g", label: "secret", tags: ["password"], children: ["n"] }],
       layout: undefined,

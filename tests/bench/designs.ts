@@ -16,7 +16,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * degenerating into a chain.
  */
 export const tree = (nodeCount: number): Design => {
-  const client: NodeInstance = { id: "client", componentId: "traffic.client", replicas: 1 };
+  const client: NodeInstance = { id: "client", componentId: "client", replicas: 1 };
 
   const generated = Array.from({ length: nodeCount }, (_, index) => {
     const id = `n${index.toString()}`;
@@ -25,7 +25,7 @@ export const tree = (nodeCount: number): Design => {
     return {
       node: {
         id,
-        componentId: index % 3 === 0 ? "storage.nosql" : "compute.app_server",
+        componentId: index % 3 === 0 ? "nosql-store" : "app-server",
         replicas: 4,
       } satisfies NodeInstance,
       edge: {
@@ -103,7 +103,7 @@ export const fullPoolTree = (nodeCount: number): Design => {
   return {
     ...plain,
     nodes: plain.nodes.map((node) =>
-      node.componentId === "compute.app_server" ? { ...node, params: { concurrency: 16 } } : node,
+      node.componentId === "app-server" ? { ...node, params: { concurrency: 16 } } : node,
     ),
   };
 };

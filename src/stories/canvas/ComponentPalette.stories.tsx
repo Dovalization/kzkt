@@ -512,12 +512,7 @@ export const LandsWherePointed: Story = {
     );
     await userEvent.keyboard("{Enter}");
 
-    await expect(args.onPlace).toHaveBeenCalledWith(
-      "queue.broker",
-      CLEAR_POINT,
-      undefined,
-      undefined,
-    );
+    await expect(args.onPlace).toHaveBeenCalledWith("queue", CLEAR_POINT, undefined, undefined);
     await expect(canvas.getByTestId("gesture")).toHaveTextContent("idle");
   },
 };

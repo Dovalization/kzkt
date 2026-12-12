@@ -36,9 +36,9 @@ const design = (nodes: [string, string][], edges: [string, string, string][]): D
 const chain = () =>
   design(
     [
-      ["client", "traffic.client"],
-      ["api", "compute.app_server"],
-      ["db", "storage.nosql"],
+      ["client", "client"],
+      ["api", "app-server"],
+      ["db", "nosql-store"],
     ],
     [
       ["client-api", "client", "api"],
@@ -59,10 +59,10 @@ describe("buildEdgeAttachments", () => {
     const two = chain();
     const three = design(
       [
-        ["client", "traffic.client"],
-        ["api", "compute.app_server"],
-        ["db", "storage.nosql"],
-        ["cache", "cache.redis"],
+        ["client", "client"],
+        ["api", "app-server"],
+        ["db", "nosql-store"],
+        ["cache", "cache"],
       ],
       [
         ["client-api", "client", "api"],

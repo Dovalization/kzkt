@@ -35,7 +35,7 @@ const place = (
   componentId: string,
   from: PlacementSource | undefined,
   at = { x: 96, y: 48 },
-  sourceId = "traffic.client",
+  sourceId = "client",
 ) =>
   planPlaceNode({
     component: componentNamed(componentId),
@@ -49,10 +49,10 @@ const place = (
 
 describe("placing a carried component", () => {
   it("adds the node where the click was", () => {
-    expect(place("net.load_balancer", undefined)).toEqual([
+    expect(place("load-balancer", undefined)).toEqual([
       {
         op: "addNode",
-        node: { id: "placed", componentId: "net.load_balancer", replicas: 1 },
+        node: { id: "placed", componentId: "load-balancer", replicas: 1 },
         layout: { x: 96, y: 48 },
       },
     ]);
@@ -61,11 +61,11 @@ describe("placing a carried component", () => {
   it("writes nothing but the node when no edge asked for it", () => {
     // The palette opens on its own as well as off a port, and an insertion
     // with no source has nothing to connect to.
-    expect(place("net.load_balancer", undefined)).toHaveLength(1);
+    expect(place("load-balancer", undefined)).toHaveLength(1);
   });
 
   it("connects the edge that asked for it, in the same batch", () => {
-    const [, edge] = place("net.load_balancer", pulledFrom);
+    const [, edge] = place("load-balancer", pulledFrom);
 
     expect(edge).toMatchObject({
       op: "addEdge",
@@ -84,7 +84,7 @@ describe("placing a carried component", () => {
      * the port when it lands on something and forgets when it creates
      * something — an inconsistency with no reason a user could infer.
      */
-    const [, , route] = place("net.load_balancer", pulledFrom, { x: 96, y: 0 });
+    const [, , route] = place("load-balancer", pulledFrom, { x: 96, y: 0 });
 
     expect(route).toEqual({
       op: "setEdgeRoute",
@@ -100,23 +100,23 @@ describe("placing a carried component", () => {
      * out past everything on the board and back — which is what a right-hand
      * pull dropped to the left did before this guard.
      */
-    expect(place("net.load_balancer", pulledFrom, { x: -96, y: 0 })).toHaveLength(2);
+    expect(place("load-balancer", pulledFrom, { x: -96, y: 0 })).toHaveLength(2);
   });
 
   it("reads the board's own axis, not the screen's", () => {
     // World +y is UP. A pull from the bottom port agrees with a drop BELOW,
     // which is the lower `y`.
-    const below = place("net.load_balancer", { ...pulledFrom, side: "bottom" }, { x: 0, y: -96 });
-    const above = place("net.load_balancer", { ...pulledFrom, side: "bottom" }, { x: 0, y: 96 });
+    const below = place("load-balancer", { ...pulledFrom, side: "bottom" }, { x: 0, y: -96 });
+    const above = place("load-balancer", { ...pulledFrom, side: "bottom" }, { x: 0, y: 96 });
 
     expect(below).toHaveLength(3);
     expect(above).toHaveLength(2);
   });
 
   it("enters by the target's own first inbound port", () => {
-    const target = componentNamed("storage.sql");
+    const target = componentNamed("sql-store");
     const inbound = target.ports.in?.[0]?.key;
-    const [, edge] = place("storage.sql", pulledFrom);
+    const [, edge] = place("sql-store", pulledFrom);
 
     expect(inbound).toBeDefined();
     expect(edge).toMatchObject({ edge: { to: { node: "placed", port: inbound } } });
@@ -124,8 +124,8 @@ describe("placing a carried component", () => {
 
   it("takes the edge's mode from the component being connected to", () => {
     // A queue is written to asynchronously whatever is doing the writing.
-    const queue = componentNamed("queue.broker");
-    const [, edge] = place("queue.broker", pulledFrom);
+    const queue = componentNamed("queue");
+    const [, edge] = place("queue", pulledFrom);
 
     expect(queue.inboundEdgeMode).toBe("async");
     expect(edge).toMatchObject({ edge: { mode: "async" } });
@@ -134,7 +134,7 @@ describe("placing a carried component", () => {
   it("starts async out of a queue or a stream, whatever it places", () => {
     // A69. A worker declares no inbound mode, so the target alone made the
     // consumer's edge sync, and the stream waited on its consumer.
-    const [, edge] = place("compute.worker", pulledFrom, undefined, "stream.log");
+    const [, edge] = place("worker", pulledFrom, undefined, "event-stream");
 
     expect(edge).toMatchObject({ edge: { mode: "async" } });
   });
@@ -158,21 +158,21 @@ describe("placing for an end lifted off an edge", () => {
   });
 
   it("moves the edge it names instead of adding one", () => {
-    const commands = place("storage.sql", repointing("to"));
+    const commands = place("sql-store", repointing("to"));
 
     expect(commands).toHaveLength(2);
     expect(commands.map((command) => command.op)).toEqual(["addNode", "patchEdge"]);
   });
 
   it("points the held end at the node just placed", () => {
-    const [, patch] = place("storage.sql", repointing("to"));
+    const [, patch] = place("sql-store", repointing("to"));
 
     expect(patch).toMatchObject({ edgeId: "existing", patch: { to: { node: "placed" } } });
   });
 
   it("arrives by the new component's inbound port when the `to` end is held", () => {
-    const inbound = componentNamed("storage.sql").ports.in?.[0]?.key;
-    const [, patch] = place("storage.sql", repointing("to"));
+    const inbound = componentNamed("sql-store").ports.in?.[0]?.key;
+    const [, patch] = place("sql-store", repointing("to"));
 
     expect(inbound).toBeDefined();
     expect(patch).toMatchObject({ patch: { to: { port: inbound } } });
@@ -182,8 +182,8 @@ describe("placing for an end lifted off an edge", () => {
     // The other direction, which is the half a fresh pull can never reach: an
     // edge dragged backwards makes the new node the SOURCE, so an inbound key
     // here would name a port the traffic never uses.
-    const outbound = componentNamed("compute.app_server").ports.out?.[0]?.key;
-    const [, patch] = place("compute.app_server", repointing("from"));
+    const outbound = componentNamed("app-server").ports.out?.[0]?.key;
+    const [, patch] = place("app-server", repointing("from"));
 
     expect(outbound).toBeDefined();
     expect(patch).toMatchObject({ patch: { from: { node: "placed", port: outbound } } });
@@ -193,7 +193,7 @@ describe("placing for an end lifted off an edge", () => {
     // `agreesWithPull` reads a side that was DECIDED — pulling right means
     // right. Grabbing an end decides nothing about sides, so a fixed side here would
     // be the router's own guess written into the document as if somebody meant it.
-    const commands = place("storage.sql", repointing("to"), { x: 240, y: 0 });
+    const commands = place("sql-store", repointing("to"), { x: 240, y: 0 });
 
     expect(commands.some((command) => command.op === "setEdgeRoute")).toBe(false);
   });
@@ -234,7 +234,7 @@ describe("splicing a component into an edge", () => {
     });
 
   it("adds the node and makes two hops out of one", () => {
-    expect(splice("cache.redis").map((command) => command.op)).toEqual([
+    expect(splice("cache").map((command) => command.op)).toEqual([
       "addNode",
       "patchEdge",
       "addEdge",
@@ -242,7 +242,7 @@ describe("splicing a component into an edge", () => {
   });
 
   it("keeps the original edge as the FIRST hop, id and all", () => {
-    const [, patch] = splice("cache.redis");
+    const [, patch] = splice("cache");
 
     expect(patch).toMatchObject({ edgeId: "api-db", patch: { to: { node: "placed" } } });
   });
@@ -251,7 +251,7 @@ describe("splicing a component into an edge", () => {
     // `patchEdge` merges, so anything not named survives — which is the point:
     // the timeout, the attempts and the fan-out are how `api` makes a call, and
     // `api` is still the one making it.
-    const [, patch] = splice("cache.redis");
+    const [, patch] = splice("cache");
     const named = Object.keys((patch as { patch: Record<string, unknown> }).patch);
 
     expect(named).not.toContain("timeoutMs");
@@ -261,15 +261,15 @@ describe("splicing a component into an edge", () => {
 
   it("gives the far hop the mode the target had decided", () => {
     // `mode` is the one field the TARGET owns, and the target is still `db`.
-    const [, , onward] = splice("cache.redis");
+    const [, , onward] = splice("cache");
 
     expect(onward).toMatchObject({ edge: { to: original.to, mode: "sync", fanout: 1 } });
   });
 
   it("takes the new component's own inbound mode for the near hop", () => {
     // A queue spliced in makes the call into it async, whoever was calling.
-    const queue = componentNamed("queue.broker");
-    const [, patch] = splice("queue.broker");
+    const queue = componentNamed("queue");
+    const [, patch] = splice("queue");
 
     expect(queue.inboundEdgeMode).toBe("async");
     expect(patch).toMatchObject({ patch: { mode: "async" } });
@@ -284,7 +284,7 @@ describe("splicing a component into an edge", () => {
      * async and the far hop sync, and a version that read one field for both
      * would show it here.
      */
-    const [, patch, onward] = splice("compute.realtime");
+    const [, patch, onward] = splice("realtime-server");
 
     expect(patch).toMatchObject({ patch: { mode: "async" } });
     expect(onward).toMatchObject({ edge: { mode: "sync" } });
@@ -295,14 +295,14 @@ describe("splicing a component into an edge", () => {
     // call out of it is async because a buffer does not wait on its consumer.
     // Until phase 54 the far hop kept the store's sync, so the queue waited on
     // the store.
-    const [, patch, onward] = splice("queue.broker");
+    const [, patch, onward] = splice("queue");
 
     expect(patch).toMatchObject({ patch: { mode: "async" } });
     expect(onward).toMatchObject({ edge: { mode: "async" } });
   });
 
   it("copies no policy onto the hop nobody has configured", () => {
-    const [, , onward] = splice("cache.redis");
+    const [, , onward] = splice("cache");
     const edge = (onward as { edge: Record<string, unknown> }).edge;
 
     expect(edge.timeoutMs).toBeUndefined();
@@ -330,7 +330,7 @@ describe("the sides a splice fixes", () => {
 
   const spliceThrough = (through: { enters: EdgeSide; leaves: EdgeSide } | undefined) =>
     planSpliceNode({
-      component: componentNamed("cache.redis"),
+      component: componentNamed("cache"),
       nodeId: "placed",
       edgeId: "api-db",
       onwardId: "onward",
@@ -377,8 +377,8 @@ describe("the route a splice keeps", () => {
   const document: Design = {
     title: "Split",
     nodes: [
-      { id: "api", componentId: "compute.app_server", replicas: 1 },
-      { id: "db", componentId: "storage.sql", replicas: 1 },
+      { id: "api", componentId: "app-server", replicas: 1 },
+      { id: "db", componentId: "sql-store", replicas: 1 },
     ],
     edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
     layout: { api: { x: 0, y: 0 }, db: { x: 600, y: 0 } },
@@ -395,7 +395,7 @@ describe("the route a splice keeps", () => {
 
   const routesAfter = (through: { enters: EdgeSide; leaves: EdgeSide } | undefined) => {
     const commands = planSpliceNode({
-      component: componentNamed("cache.redis"),
+      component: componentNamed("cache"),
       nodeId: "placed",
       edgeId: "api-db",
       onwardId: "onward",
@@ -448,8 +448,8 @@ describe("the room a splice makes", () => {
     const tight: Design = {
       title: "Tight",
       nodes: [
-        { id: "api", componentId: "compute.app_server", replicas: 1 },
-        { id: "db", componentId: "storage.sql", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 1 },
+        { id: "db", componentId: "sql-store", replicas: 1 },
       ],
       edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
       layout: { api: { x: 0, y: 0 }, db: { x: 216, y: 0 } },
@@ -459,7 +459,7 @@ describe("the room a splice makes", () => {
     if (!edge) throw new Error("the fixture lost its edge");
 
     const commands = planSpliceNode({
-      component: componentNamed("cache.redis"),
+      component: componentNamed("cache"),
       nodeId: "placed",
       edgeId: "api-db",
       onwardId: "onward",

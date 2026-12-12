@@ -157,7 +157,7 @@ describe("what a write costs once replication is counted", () => {
   /**
    * A read is served by one replica; a write is applied by all of them. The
    * model multiplied BOTH by `replicas`, so three read replicas appeared to
-   * triple write throughput — and `storage.sql` shipped saying "a single-writer
+   * triple write throughput — and `sql-store` shipped saying "a single-writer
    * relational store … capacity here scales with replicas" in one sentence.
    *
    * The multiplier is asserted directly rather than only through a solve,

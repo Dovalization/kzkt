@@ -54,10 +54,10 @@ const at = (design: Design, trafficFactor: number): SolveInput => ({
 const branching = (): Design =>
   designOf(
     [
-      { id: "client", componentId: "traffic.client", replicas: 1 },
-      { id: "api", componentId: "compute.app_server", replicas: 6 },
-      { id: "fast", componentId: "storage.nosql", replicas: 8 },
-      { id: "slow", componentId: "storage.nosql", replicas: 1 },
+      { id: "client", componentId: "client", replicas: 1 },
+      { id: "api", componentId: "app-server", replicas: 6 },
+      { id: "fast", componentId: "nosql-store", replicas: 8 },
+      { id: "slow", componentId: "nosql-store", replicas: 1 },
     ],
     [
       edge("client-api", "client", "api"),
@@ -134,10 +134,10 @@ describe("callerWaitMs", () => {
      */
     const design = designOf(
       [
-        { id: "client", componentId: "traffic.client", replicas: 1 },
-        { id: "api", componentId: "compute.app_server", replicas: 6 },
-        { id: "wide", componentId: "storage.nosql", replicas: 24 },
-        { id: "narrow", componentId: "storage.nosql", replicas: 2 },
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 6 },
+        { id: "wide", componentId: "nosql-store", replicas: 24 },
+        { id: "narrow", componentId: "nosql-store", replicas: 2 },
       ],
       [
         edge("client-api", "client", "api"),
@@ -164,9 +164,9 @@ describe("callerWaitMs", () => {
     // same target, waited on through a tight timeout, costs the caller less.
     const withTimeout = designOf(
       [
-        { id: "client", componentId: "traffic.client", replicas: 1 },
-        { id: "api", componentId: "compute.app_server", replicas: 6 },
-        { id: "db", componentId: "storage.nosql", replicas: 1 },
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 6 },
+        { id: "db", componentId: "nosql-store", replicas: 1 },
       ],
       [edge("client-api", "client", "api"), edge("api-db", "api", "db", { timeoutMs: 5 })],
     );
@@ -181,9 +181,9 @@ describe("callerWaitMs", () => {
     // and zero would read as instant.
     const design = designOf(
       [
-        { id: "client", componentId: "traffic.client", replicas: 1 },
-        { id: "api", componentId: "compute.app_server", replicas: 6 },
-        { id: "queue", componentId: "storage.nosql", replicas: 1 },
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 6 },
+        { id: "queue", componentId: "nosql-store", replicas: 1 },
       ],
       [edge("client-api", "client", "api"), edge("api-queue", "api", "queue", { mode: "async" })],
     );
@@ -219,9 +219,9 @@ describe("callerWaitMs", () => {
 describe("per-segment timeout rate", () => {
   const timingOut = designOf(
     [
-      { id: "client", componentId: "traffic.client", replicas: 1 },
-      { id: "api", componentId: "compute.app_server", replicas: 6 },
-      { id: "db", componentId: "storage.nosql", replicas: 1 },
+      { id: "client", componentId: "client", replicas: 1 },
+      { id: "api", componentId: "app-server", replicas: 6 },
+      { id: "db", componentId: "nosql-store", replicas: 1 },
     ],
     [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3, timeoutMs: 8 })],
   );
@@ -280,9 +280,9 @@ describe("per-segment wait", () => {
   /** Reads truncate at 8ms, writes at 400 — so the same edge waits two amounts. */
   const splitTimeout = designOf(
     [
-      { id: "client", componentId: "traffic.client", replicas: 1 },
-      { id: "api", componentId: "compute.app_server", replicas: 6 },
-      { id: "db", componentId: "storage.nosql", replicas: 4 },
+      { id: "client", componentId: "client", replicas: 1 },
+      { id: "api", componentId: "app-server", replicas: 6 },
+      { id: "db", componentId: "nosql-store", replicas: 4 },
     ],
     [
       edge("client-api", "client", "api"),
@@ -325,9 +325,9 @@ describe("per-segment wait", () => {
     // wait of zero — the same reasoning `EdgeState.callerWaitMs` gives.
     const fireAndForget = designOf(
       [
-        { id: "client", componentId: "traffic.client", replicas: 1 },
-        { id: "api", componentId: "compute.app_server", replicas: 6 },
-        { id: "q", componentId: "queue.broker", replicas: 2 },
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 6 },
+        { id: "q", componentId: "queue", replicas: 2 },
       ],
       [edge("client-api", "client", "api"), edge("api-q", "api", "q", { mode: "async" })],
     );
@@ -348,10 +348,10 @@ describe("per-segment wait", () => {
      */
     const reversing = designOf(
       [
-        { id: "client", componentId: "traffic.client", replicas: 1 },
-        { id: "api", componentId: "compute.app_server", replicas: 8 },
-        { id: "slow", componentId: "storage.sql", replicas: 4 },
-        { id: "fast", componentId: "cache.redis", replicas: 4 },
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 8 },
+        { id: "slow", componentId: "sql-store", replicas: 4 },
+        { id: "fast", componentId: "cache", replicas: 4 },
       ],
       [
         edge("client-api", "client", "api"),

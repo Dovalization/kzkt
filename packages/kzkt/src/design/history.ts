@@ -76,7 +76,7 @@ export type Command =
   | { op: "setObserved"; nodeId: string; observed: ObservedFigures }
   /**
    * A node's own name, in force over the component's. Without one every
-   * `traffic.client` on a board draws as "Client", which is the case that asked
+   * `client` on a board draws as "Client", which is the case that asked
    * for this: "Mobile" and "Web" are two nodes of one component, and a board
    * that cannot tell them apart is a board that cannot be read.
    *

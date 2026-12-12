@@ -16,11 +16,11 @@ const components = loadComponentRegistry();
 const design = (valkey: Partial<NodeInstance> = {}): Design => ({
   title: "Cart",
   nodes: [
-    { id: "client", componentId: "traffic.client", replicas: 1 },
-    { id: "cart", componentId: "compute.app_server", replicas: 2 },
+    { id: "client", componentId: "client", replicas: 1 },
+    { id: "cart", componentId: "app-server", replicas: 2 },
     {
       id: "valkey",
-      componentId: "compute.app_server",
+      componentId: "app-server",
       replicas: 3,
       label: "valkey-cart",
       params: { serviceTimeP50Ms: 2 },
@@ -110,7 +110,7 @@ describe("the component of a node, in the inspector (A54)", () => {
     expect(written()).toEqual({
       node: {
         id: "valkey",
-        componentId: "cache.redis",
+        componentId: "cache",
         replicas: 3,
         label: "valkey-cart",
         provenance: { replicas: { source: "assumed" } },
@@ -149,7 +149,7 @@ describe("the component of a node, in the inspector (A54)", () => {
     await user.click(screen.getByRole("button", { name: "Source of Component: assumed" }));
     await user.click(await screen.findByRole("menuitemradio", { name: /^Stated/ }));
 
-    expect(written().node.componentId).toBe("compute.app_server");
+    expect(written().node.componentId).toBe("app-server");
     expect(written().node.provenance).toEqual({ replicas: { source: "assumed" } });
   });
 

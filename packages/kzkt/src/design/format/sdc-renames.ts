@@ -29,6 +29,31 @@ export type SdcRenameRow = KeyRenameRow | ValueRenameRow;
 export const SDC_RENAMES: readonly SdcRenameRow[] = [
   { where: ["nodes", "*"], from: "component", to: "componentId" },
   { where: ["nodes", "*", "provenance"], from: "component", to: "componentId" },
+  {
+    where: ["nodes", "*"],
+    key: "componentId",
+    values: {
+      "net.api_gateway": "api-gateway",
+      "compute.app_server": "app-server",
+      "cache.redis": "cache",
+      "cache.cdn": "cdn",
+      "traffic.client": "client",
+      "storage.archive": "cold-storage",
+      "stream.log": "event-stream",
+      "storage.keyvalue": "keyvalue-store",
+      "net.load_balancer": "load-balancer",
+      "storage.nosql": "nosql-store",
+      "storage.object": "object-store",
+      "stream.topic": "pubsub-topic",
+      "queue.broker": "queue",
+      "compute.realtime": "realtime-server",
+      "storage.search": "search-index",
+      "net.sidecar": "sidecar",
+      "storage.sql": "sql-store",
+      "storage.vector": "vector-store",
+      "compute.worker": "worker",
+    },
+  },
 ];
 
 type PlainObject = Record<string, unknown>;

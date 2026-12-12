@@ -110,7 +110,7 @@ export interface EdgeAttachment extends EdgeSides {
  * which figures a card shows and which icon it gets. The registry's own `ports`
  * says how many ins and outs a component has, by name, and this file already
  * argued that `ports` ranks the insertion menu rather than gating the geometry
- * — `storage.sql` declares no `out` and must still be able to feed a search
+ * — `sql-store` declares no `out` and must still be able to feed a search
  * index. Invariant 7.
  *
  * **A MIXED pair was tried here and measured out.** Cards overlapping on

@@ -24,8 +24,8 @@ const edge = (id: string, extra: Partial<Edge> = {}): Edge => ({
 const design = (...edges: Edge[]): Design => ({
   title: "Classes",
   nodes: [
-    { id: "api", componentId: "compute.app_server", replicas: 1 },
-    { id: "db", componentId: "storage.sql", replicas: 1 },
+    { id: "api", componentId: "app-server", replicas: 1 },
+    { id: "db", componentId: "sql-store", replicas: 1 },
   ],
   edges,
 });

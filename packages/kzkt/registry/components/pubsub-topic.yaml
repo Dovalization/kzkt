@@ -1,5 +1,5 @@
 schema: kzkt/component@1
-id: stream.topic
+id: pubsub-topic
 name: Pub/Sub Topic
 archetype: stream
 category: async
@@ -18,7 +18,7 @@ products:
 
 caveats:
   - Does NOT retain — a subscriber added tomorrow gets nothing that was
-    published today, which is the whole difference from stream.log
+    published today, which is the whole difference from event-stream
   - Does NOT let a slow subscriber slow the others, and does not let it catch
     up either; delivery is at-most-once and now
   - Does NOT keep your total load where you left it — each subscriber
@@ -27,7 +27,7 @@ caveats:
 icon: stream
 
 # A publish is fire-and-forget: the publisher is acknowledged and the deliveries
-# happen without it, the same first guess `stream.log` and `queue.broker` take.
+# happen without it, the same first guess `event-stream` and `queue` take.
 inboundEdgeMode: async
 
 ports:
@@ -80,7 +80,7 @@ baseline:
     p50: 10
     p99: 45
   concurrency: 8192
-  # An accept buffer, not retention — the field where this and `stream.log`
+  # An accept buffer, not retention — the field where this and `event-stream`
   # differ by three orders of magnitude, on purpose.
   queueDepth: 1000
   shedAbove: 0.98
@@ -105,7 +105,7 @@ baseline:
     queueDepth:
       tier: estimate
       note: >-
-        Deliberately small, and the contrast is the point: `stream.log` declares
+        Deliberately small, and the contrast is the point: `event-stream` declares
         1,000,000 because a log RETAINS, and a topic retains nothing. This is a
         burst buffer in front of the publish path rather than anything a
         subscriber can read from, so it is sized like an accept queue.
@@ -118,7 +118,7 @@ baseline:
     costUnits:
       tier: rule-of-thumb
       note: >-
-        Below `stream.log`'s 1.2, which is priced for the retained log it holds.
+        Below `event-stream`'s 1.2, which is priced for the retained log it holds.
         A topic stores nothing and is billed per message delivered, so the
         weight sits closer to a broker's than to a log's. The real cost of a
         topic is never the topic; it is the N services now doing N times the

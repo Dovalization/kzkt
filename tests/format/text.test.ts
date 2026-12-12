@@ -105,7 +105,7 @@ describe("how a string is written", () => {
     toDesignText(
       toDesignDocument({
         ...MAXIMAL,
-        nodes: [{ id: "n", componentId: "traffic.client", replicas: 1, params: strings }],
+        nodes: [{ id: "n", componentId: "client", replicas: 1, params: strings }],
         edges: [],
         groups: undefined,
         layout: undefined,
@@ -113,7 +113,7 @@ describe("how a string is written", () => {
     );
 
   it("leaves an unambiguous string plain", () => {
-    expect(textFor({ a: "ok name", b: "traffic.client", c: "v1/read" })).toContain("a: ok name");
+    expect(textFor({ a: "ok name", b: "client", c: "v1/read" })).toContain("a: ok name");
   });
 
   it("quotes a string a YAML 1.1 reader would call a boolean", () => {
@@ -171,7 +171,7 @@ describe("how a number is written", () => {
     toDesignText(
       toDesignDocument({
         ...MAXIMAL,
-        nodes: [{ id: "n", componentId: "traffic.client", replicas: 1, params: { v: value } }],
+        nodes: [{ id: "n", componentId: "client", replicas: 1, params: { v: value } }],
         edges: [],
         groups: undefined,
         layout: undefined,

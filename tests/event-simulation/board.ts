@@ -38,10 +38,7 @@ const toEdge = (service: ServiceSpec, call: CallSpec, rareCallForm: RareCallForm
 
 const toDesign = (regime: Regime, rareCallForm: RareCallForm): Design => ({
   title: regime.name,
-  nodes: [
-    { id: "client", componentId: "traffic.client", replicas: 1 },
-    ...regime.services.map(toNode),
-  ],
+  nodes: [{ id: "client", componentId: "client", replicas: 1 }, ...regime.services.map(toNode)],
   edges: [
     ...regimeEntries(regime).map(([entryId, share]): Edge => ({
       id: `client->${entryId}`,

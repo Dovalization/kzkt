@@ -96,7 +96,7 @@ const laidOut = (result: ImportResult): ImportResult => {
 /**
  * Whether an importer's read found anything, as against having only been handed a canvas.
  *
- * **Both importers seed one `traffic.client` and nothing else**, so a result is
+ * **Both importers seed one `client` and nothing else**, so a result is
  * never empty and `nodes.length > 0` is always true — which is what an earlier
  * version of this checked, and why unparseable JSON produced a preview offering
  * to open a design with one client in it. The question is whether anything was
@@ -525,7 +525,7 @@ function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
   // Clients are counted out: an importer seeds one that the source never
   // described, and a design file's clients are its traffic, not its services.
   const placedNodeCount = preview.design.nodes.filter(
-    (node) => node.componentId !== "traffic.client",
+    (node) => node.componentId !== "client",
   ).length;
   const assumed = assumedLines(summariseAssumed(preview.design, preview.workload), preview.design);
   const rate = preview.measuredRate;

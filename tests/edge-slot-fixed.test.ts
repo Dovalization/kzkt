@@ -32,8 +32,8 @@ const PROJECTOR = buildProjector(DEFAULT_CAMERA, { width: 1200, height: 800 });
 const design = (routes?: Design["routes"]): Design => ({
   title: "Fixed",
   nodes: [
-    { id: "api", componentId: "compute.app_server", replicas: 1 },
-    { id: "db", componentId: "storage.sql", replicas: 1 },
+    { id: "api", componentId: "app-server", replicas: 1 },
+    { id: "db", componentId: "sql-store", replicas: 1 },
   ],
   edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
   layout: { api: { x: 0, y: 0 }, db: { x: 600, y: 0 } },
@@ -229,7 +229,7 @@ describe("a card that declares no out port", () => {
    * That is `ports` gating the geometry, which `getOutPortName`'s own note says it must not
    * do. Invariant 7: `accepts` ranks, it never forbids, and the same holds for `ports`.
    */
-  const sql = REGISTRY.get("storage.sql");
+  const sql = REGISTRY.get("sql-store");
 
   it("declares none, which is the premise", () => {
     expect(sql?.ports.out).toBeUndefined();

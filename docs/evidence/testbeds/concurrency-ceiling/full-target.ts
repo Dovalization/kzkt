@@ -15,7 +15,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 
 const STANDARD_NORMAL_P99 = 2.3263478740408408;
 
-const appServer = eventSimulationComponents.get("compute.app_server");
+const appServer = eventSimulationComponents.get("app-server");
 if (!appServer) throw new Error("no App Server in the registry");
 
 interface Shape {

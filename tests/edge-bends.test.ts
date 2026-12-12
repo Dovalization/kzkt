@@ -30,8 +30,8 @@ const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
 const design = (via?: Point[]): Design => ({
   title: "Bends",
   nodes: [
-    { id: "api", componentId: "compute.app_server", replicas: 1 },
-    { id: "db", componentId: "storage.sql", replicas: 1 },
+    { id: "api", componentId: "app-server", replicas: 1 },
+    { id: "db", componentId: "sql-store", replicas: 1 },
   ],
   edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
   layout: { api: { x: 0, y: 0 }, db: { x: 720, y: 240 } },

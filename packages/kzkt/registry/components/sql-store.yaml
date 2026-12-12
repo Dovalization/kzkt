@@ -1,5 +1,5 @@
 schema: kzkt/component@1
-id: storage.sql
+id: sql-store
 name: SQL Store
 archetype: datastore
 category: storage
@@ -21,10 +21,10 @@ products:
 caveats:
   - Does NOT serve more writes when you add replicas — they all apply the same write; only reads spread
   - Does NOT shard across machines — scaling writes further means a bigger box,
-    not splitting the keyspace the way storage.nosql can
+    not splitting the keyspace the way nosql-store can
   - Does NOT make a join or a multi-row transaction cheap the way a flexible
     document schema often avoids needing either — that expressiveness is
-    what its higher latency than storage.nosql pays for
+    what its higher latency than nosql-store pays for
   - Does NOT absorb read load the way a cache does; every read costs capacity
 
 icon: database
@@ -121,7 +121,7 @@ baseline:
       tier: rule-of-thumb
       note: >-
         A transaction's round trip, not a single point read — the join and
-        commit cost storage.nosql's point-lookup latency does not carry.
+        commit cost nosql-store's point-lookup latency does not carry.
     writeServiceTimeMs:
       tier: rule-of-thumb
       note: >-

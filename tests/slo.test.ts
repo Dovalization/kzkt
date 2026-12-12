@@ -154,8 +154,8 @@ describe("a design that carries none of its traffic", () => {
     segments: [{ id: "reads", label: "Reads", source: "client", kind: "read", rate: { share: 1 } }],
   };
 
-  const client: NodeInstance = { id: "client", componentId: "traffic.client", replicas: 1 };
-  const server: NodeInstance = { id: "api", componentId: "compute.app_server", replicas: 1 };
+  const client: NodeInstance = { id: "client", componentId: "client", replicas: 1 };
+  const server: NodeInstance = { id: "api", componentId: "app-server", replicas: 1 };
 
   const design = (nodes: NodeInstance[], edges: Design["edges"] = []): Design => ({
     title: "Under test",

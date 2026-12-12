@@ -14,8 +14,8 @@ describe("a route that names no edge", () => {
   const design: Design = {
     title: "Stray",
     nodes: [
-      { id: "api", componentId: "compute.app_server", replicas: 1 },
-      { id: "db", componentId: "storage.sql", replicas: 1 },
+      { id: "api", componentId: "app-server", replicas: 1 },
+      { id: "db", componentId: "sql-store", replicas: 1 },
     ],
     edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
     routes: {

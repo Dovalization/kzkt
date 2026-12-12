@@ -8,20 +8,20 @@ const ASSUMED = { source: "assumed" } as const;
 const design: Design = {
   title: "Imported design",
   nodes: [
-    { id: "client", componentId: "traffic.client", replicas: 1 },
+    { id: "client", componentId: "client", replicas: 1 },
     {
       id: "checkout",
-      componentId: "compute.app_server",
+      componentId: "app-server",
       replicas: 2,
       provenance: { componentId: ASSUMED, replicas: { source: "derived" } },
     },
     {
       id: "cart",
-      componentId: "compute.app_server",
+      componentId: "app-server",
       replicas: 1,
       provenance: { componentId: ASSUMED },
     },
-    { id: "kafka", componentId: "stream.log", replicas: 1, provenance: { replicas: ASSUMED } },
+    { id: "kafka", componentId: "event-stream", replicas: 1, provenance: { replicas: ASSUMED } },
   ],
   edges: [
     {

@@ -24,8 +24,8 @@ const attach = () => {
     {
       title: "Two cards",
       nodes: [
-        { id: "api", componentId: "compute.app_server", replicas: 1 },
-        { id: "store", componentId: "storage.sql", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 1 },
+        { id: "store", componentId: "sql-store", replicas: 1 },
       ],
       edges: [],
       layout: { api: { x: 0, y: 0 }, store: { x: 300, y: 0 } },
@@ -148,7 +148,7 @@ describe("a line that ends", () => {
     end(interaction);
     interaction.getState().setGesture({
       kind: "placement",
-      component: "compute.app_server",
+      component: "app-server",
       at: { x: 0, y: -400 },
       from: undefined,
     });

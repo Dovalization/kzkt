@@ -10,7 +10,7 @@ const components = loadComponentRegistry();
 const design: Design = {
   title: "Endpoints",
   nodes: [
-    { id: "api", componentId: "compute.app_server", replicas: 1 },
+    { id: "api", componentId: "app-server", replicas: 1 },
     { id: "mystery", componentId: "no.such_component", replicas: 1 },
   ],
   edges: [],
@@ -23,7 +23,7 @@ describe("the endpoint lookup of a design", () => {
   it("gives a node its position and its component", () => {
     expect(lookup("api")).toEqual({
       position: { x: 120, y: -40 },
-      component: components.get("compute.app_server"),
+      component: components.get("app-server"),
     });
   });
 

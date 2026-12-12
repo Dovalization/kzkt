@@ -12,7 +12,7 @@ import type { NodeInstance } from "kzkt/design/design";
  * again, and report the difference. It is behind a button rather than always
  * shown because it costs a second solve and most of the time nobody is asking.
  *
- * `hasCapacity` false renders nothing at all — a `traffic.client` has no
+ * `hasCapacity` false renders nothing at all — a `client` has no
  * capacity to lose, so "what breaks if it fails" is not a question about it.
  */
 const meta = {

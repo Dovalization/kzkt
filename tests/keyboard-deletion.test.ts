@@ -18,9 +18,9 @@ import type { Design } from "kzkt/design/design";
 const design = (): Design => ({
   title: "Deletions",
   nodes: [
-    { id: "client", componentId: "traffic.client", replicas: 1 },
-    { id: "api", componentId: "compute.app_server", replicas: 1 },
-    { id: "db", componentId: "storage.nosql", replicas: 1 },
+    { id: "client", componentId: "client", replicas: 1 },
+    { id: "api", componentId: "app-server", replicas: 1 },
+    { id: "db", componentId: "nosql-store", replicas: 1 },
   ],
   edges: [
     { id: "client-api", from: { node: "client" }, to: { node: "api" }, mode: "sync", fanout: 1 },

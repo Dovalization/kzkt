@@ -23,7 +23,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * They exist because the corpus tops out at eight nodes and a real system is
  * not eight nodes. Written while looking for a starter the public canvas could
  * use, and kept for what they found on the way: `findParamProblems` is here because
- * one of them declared `keySkew` on a `cache.redis` and the model ignored it in
+ * one of them declared `keySkew` on a `cache` and the model ignored it in
  * total silence.
  *
  * Two of the three deliberately do NOT settle at the top of the ladder, and

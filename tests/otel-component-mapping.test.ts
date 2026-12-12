@@ -11,29 +11,29 @@ import { describe, expect, it } from "vitest";
  */
 
 describe("dependencyMapping", () => {
-  it("maps a recognized relational db.system to storage.sql", () => {
+  it("maps a recognized relational db.system to sql-store", () => {
     expect(getDependencyMapping({ "db.system": "postgresql" })).toEqual({
       kind: "database",
       system: "postgresql",
-      componentId: "storage.sql",
+      componentId: "sql-store",
     });
     expect(getDependencyMapping({ "db.system": "mysql" })).toMatchObject({
-      componentId: "storage.sql",
+      componentId: "sql-store",
     });
   });
 
-  it("maps a recognized document/wide-column db.system to storage.nosql", () => {
+  it("maps a recognized document/wide-column db.system to nosql-store", () => {
     expect(getDependencyMapping({ "db.system": "mongodb" })).toMatchObject({
-      componentId: "storage.nosql",
+      componentId: "nosql-store",
     });
   });
 
-  it("maps a recognized search-index db.system to storage.search, not storage.nosql", () => {
+  it("maps a recognized search-index db.system to search-index, not nosql-store", () => {
     expect(getDependencyMapping({ "db.system": "elasticsearch" })).toMatchObject({
-      componentId: "storage.search",
+      componentId: "search-index",
     });
     expect(getDependencyMapping({ "db.system.name": "opensearch" })).toMatchObject({
-      componentId: "storage.search",
+      componentId: "search-index",
     });
   });
 
@@ -41,16 +41,16 @@ describe("dependencyMapping", () => {
     expect(getDependencyMapping({ "db.system": "redis" })).toEqual({
       kind: "database",
       system: "redis",
-      componentId: "cache.redis",
+      componentId: "cache",
     });
   });
 
   it("maps a recognized messaging.system to a queue or a stream", () => {
     expect(getDependencyMapping({ "messaging.system": "kafka" })).toMatchObject({
-      componentId: "stream.log",
+      componentId: "event-stream",
     });
     expect(getDependencyMapping({ "messaging.system": "rabbitmq" })).toMatchObject({
-      componentId: "queue.broker",
+      componentId: "queue",
     });
   });
 
@@ -97,7 +97,7 @@ describe("dependencyMapping", () => {
       expect(getDependencyMapping({ "db.system.name": "postgresql" })).toEqual({
         kind: "database",
         system: "postgresql",
-        componentId: "storage.sql",
+        componentId: "sql-store",
       });
     });
 
@@ -109,38 +109,38 @@ describe("dependencyMapping", () => {
 
     it("recognizes both the old and current spelling for a renamed vendor", () => {
       expect(getDependencyMapping({ "db.system": "oracle" })).toMatchObject({
-        componentId: "storage.sql",
+        componentId: "sql-store",
       });
       expect(getDependencyMapping({ "db.system.name": "oracle.db" })).toMatchObject({
-        componentId: "storage.sql",
+        componentId: "sql-store",
       });
 
       expect(getDependencyMapping({ "db.system": "dynamodb" })).toMatchObject({
-        componentId: "storage.nosql",
+        componentId: "nosql-store",
       });
       expect(getDependencyMapping({ "db.system.name": "aws.dynamodb" })).toMatchObject({
-        componentId: "storage.nosql",
+        componentId: "nosql-store",
       });
     });
 
     it("recognizes Microsoft SQL Server under its current name, not the old mssql spelling alone", () => {
       // `mssql` was never the value renamed FROM by the migration guide, but
       // it's the name most existing dashboards and older instrumentation
-      // still use — both are recognized as storage.sql.
+      // still use — both are recognized as sql-store.
       expect(getDependencyMapping({ "db.system": "mssql" })).toMatchObject({
-        componentId: "storage.sql",
+        componentId: "sql-store",
       });
       expect(getDependencyMapping({ "db.system.name": "microsoft.sql_server" })).toMatchObject({
-        componentId: "storage.sql",
+        componentId: "sql-store",
       });
     });
 
     it("recognizes CosmosDB under both its old and current name", () => {
       expect(getDependencyMapping({ "db.system": "cosmosdb" })).toMatchObject({
-        componentId: "storage.nosql",
+        componentId: "nosql-store",
       });
       expect(getDependencyMapping({ "db.system.name": "azure.cosmosdb" })).toMatchObject({
-        componentId: "storage.nosql",
+        componentId: "nosql-store",
       });
     });
   });

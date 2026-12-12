@@ -34,7 +34,7 @@ for (const servers of SERVERS) {
       services: [
         {
           id: "a",
-          component: "compute.app_server",
+          component: "app-server",
           replicas: 1,
           params: {
             serviceTimeP50Ms: MEAN_MS * Math.LN2,

@@ -31,7 +31,7 @@ explain: >-
 # `archetype: [service, proxy]` because both model bounded `concurrency` the
 # same way — a proxy holding synchronous calls open exhibits the identical
 # symptom a service does. This rule shipped in Phase 3 against `service`
-# alone, before `net.api_gateway`/`net.load_balancer` existed as
+# alone, before `api-gateway`/`load-balancer` existed as
 # concurrency-bound nodes; the match had gone stale as the registry grew.
 match:
   kind: node

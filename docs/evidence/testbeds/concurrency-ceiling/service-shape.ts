@@ -38,7 +38,7 @@ const regimeAt = (load: number, serviceTimes: "log-normal" | "exponential"): Reg
   services: [
     {
       id: "a",
-      component: "compute.app_server",
+      component: "app-server",
       replicas: 1,
       params: { serviceTimeP50Ms, serviceTimeP99Ms, rpsPerReplica, concurrency: THREADS },
       calls: [{ target: "b", probability: 1, count: 1 }],
@@ -46,7 +46,7 @@ const regimeAt = (load: number, serviceTimes: "log-normal" | "exponential"): Reg
     },
     {
       id: "b",
-      component: "compute.app_server",
+      component: "app-server",
       replicas: 4,
       params: { serviceTimeP50Ms: 50, serviceTimeP99Ms: 100 },
       calls: [],

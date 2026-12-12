@@ -20,7 +20,7 @@ import type { Command } from "kzkt/design/history";
 
 const node = (id: string, extra: Partial<NodeInstance> = {}): NodeInstance => ({
   id,
-  componentId: "compute.app_server",
+  componentId: "app-server",
   replicas: 1,
   ...extra,
 });
@@ -205,7 +205,7 @@ describe("every command's inverse round-trips", () => {
   itRoundTrips("setComponent", design(), {
     op: "setComponent",
     nodeId: "api",
-    component: "compute.worker",
+    component: "worker",
   });
 
   itRoundTrips(
@@ -213,7 +213,7 @@ describe("every command's inverse round-trips", () => {
     design({
       nodes: [node("api", { provenance: { component: { source: "assumed" } } }), node("db")],
     }),
-    { op: "setComponent", nodeId: "api", component: "cache.redis" },
+    { op: "setComponent", nodeId: "api", component: "cache" },
   );
 
   itRoundTrips("setProvenance on a field with no entry", design(), {

@@ -66,15 +66,15 @@ const firedOn = (subject: Design, trafficFactor = 1, workload?: WorkloadInput): 
   ).map((finding) => finding.ruleId);
 };
 
-const CLIENT = { id: "client", componentId: "traffic.client", replicas: 1 };
-const api = (replicas: number) => ({ id: "api", componentId: "compute.app_server", replicas });
+const CLIENT = { id: "client", componentId: "client", replicas: 1 };
+const api = (replicas: number) => ({ id: "api", componentId: "app-server", replicas });
 const store = (replicas: number, params?: Record<string, number>) => ({
   id: "db",
-  componentId: "storage.nosql",
+  componentId: "nosql-store",
   replicas,
   ...(params ? { params } : {}),
 });
-const sqlStore = (replicas: number) => ({ id: "db", componentId: "storage.sql", replicas });
+const sqlStore = (replicas: number) => ({ id: "db", componentId: "sql-store", replicas });
 
 const chain = (
   apiReplicas: number,
@@ -139,7 +139,7 @@ interface RuleCase {
  */
 const cache = (replicas: number, params?: Record<string, number>) => ({
   id: "cache",
-  componentId: "cache.redis",
+  componentId: "cache",
   replicas,
   ...(params ? { params } : {}),
 });
@@ -167,7 +167,7 @@ const BREAKER = { errorThreshold: 0.5, openMs: 5000 };
  * consumed by a worker whose replica count is the variable.
  *
  * `async` on both hops because that is what a queue is for — and because
- * `queue.broker` declares `inboundEdgeMode: async`, so a sync edge into one
+ * `queue` declares `inboundEdgeMode: async`, so a sync edge into one
  * would be arguing with the component rather than using it.
  */
 const queueChain = (workerReplicas: number): Design =>
@@ -175,8 +175,8 @@ const queueChain = (workerReplicas: number): Design =>
     [
       CLIENT,
       api(8),
-      { id: "q", componentId: "queue.broker", replicas: 2 },
-      { id: "worker", componentId: "compute.worker", replicas: workerReplicas },
+      { id: "q", componentId: "queue", replicas: 2 },
+      { id: "worker", componentId: "worker", replicas: workerReplicas },
     ],
     [
       edge("client-api", "client", "api"),
@@ -196,7 +196,7 @@ const queueChain = (workerReplicas: number): Design =>
  */
 const firedAndForgotten = (consumerReplicas: number, rest: Partial<Edge> = {}): Design =>
   design(
-    [CLIENT, api(8), { id: "audit", componentId: "compute.worker", replicas: consumerReplicas }],
+    [CLIENT, api(8), { id: "audit", componentId: "worker", replicas: consumerReplicas }],
     [
       edge("client-api", "client", "api"),
       edge("api-audit", "api", "audit", { mode: "async", ...rest }),
@@ -363,7 +363,7 @@ const CASES: RuleCase[] = [
   {
     ruleId: "datastore.hot-partition",
     /*
-     * **Two to eight, and the jump is the lesson.** `storage.nosql` declares
+     * **Two to eight, and the jump is the lesson.** `nosql-store` declares
      * four partitions, so two machines and four machines both give the hot one
      * a single copy and read identically — scaling inside that range does
      * nothing at all. Eight is the first fleet that gives it a second copy, and
@@ -495,7 +495,7 @@ const CASES: RuleCase[] = [
     // -share-deployment`'s repair changes what the design says about its
     // own deployment topology rather than hiding the group entirely.
     //
-    // storage.sql here rather than storage.nosql, deliberately — this rule
+    // sql-store here rather than nosql-store, deliberately — this rule
     // is archetype-level (any datastore), and using the newer component
     // gives it a real solve() through the same corpus the older store's
     // rules already exercise.
@@ -538,7 +538,7 @@ const CASES: RuleCase[] = [
     trips: {
       design: {
         ...design(
-          [CLIENT, api(1), { id: "downstream", componentId: "compute.app_server", replicas: 1 }],
+          [CLIENT, api(1), { id: "downstream", componentId: "app-server", replicas: 1 }],
           [edge("client-api", "client", "api"), edge("api-downstream", "api", "downstream")],
         ),
         groups: [
@@ -551,7 +551,7 @@ const CASES: RuleCase[] = [
     repaired: {
       design: {
         ...design(
-          [CLIENT, api(1), { id: "downstream", componentId: "compute.app_server", replicas: 1 }],
+          [CLIENT, api(1), { id: "downstream", componentId: "app-server", replicas: 1 }],
           [
             edge("client-api", "client", "api"),
             edge("api-downstream", "api", "downstream", { mode: "async" }),
@@ -569,7 +569,7 @@ const CASES: RuleCase[] = [
     ruleId: "realtime.held-connection-sync",
     /*
      * The one rule here that argues with a default rather than with a mistake:
-     * `compute.realtime` starts its inbound edges async, so tripping this takes
+     * `realtime-server` starts its inbound edges async, so tripping this takes
      * deliberately setting the edge back. Worth a rule anyway, because `sync`
      * is what a socket intuitively reads as and an edge drawn before the
      * component existed carries it.
@@ -584,14 +584,14 @@ const CASES: RuleCase[] = [
       "hold the connection instead of waiting on it, so the session leaves the caller's budget",
     trips: {
       design: design(
-        [CLIENT, { id: "rooms", componentId: "compute.realtime", replicas: 1 }],
+        [CLIENT, { id: "rooms", componentId: "realtime-server", replicas: 1 }],
         [edge("client-rooms", "client", "rooms", { mode: "async", awaited: true })],
       ),
       trafficFactor: 0,
     },
     repaired: {
       design: design(
-        [CLIENT, { id: "rooms", componentId: "compute.realtime", replicas: 1 }],
+        [CLIENT, { id: "rooms", componentId: "realtime-server", replicas: 1 }],
         [edge("client-rooms", "client", "rooms", { mode: "async" })],
       ),
       trafficFactor: 0,
@@ -600,7 +600,7 @@ const CASES: RuleCase[] = [
   {
     ruleId: "queue.consumer-cannot-keep-up",
     /*
-     * Measured, not guessed. `compute.worker` serves 500 rps a replica against
+     * Measured, not guessed. `worker` serves 500 rps a replica against
      * the default workload's 2,000, so three replicas sit at 133% — saturated
      * on the first rung, with no traffic multiplier needed to get there — and
      * eight sit at 50%.
@@ -631,7 +631,7 @@ const CASES: RuleCase[] = [
     repair: "give the queue a consumer",
     trips: {
       design: design(
-        [CLIENT, api(8), { id: "q", componentId: "queue.broker", replicas: 2 }],
+        [CLIENT, api(8), { id: "q", componentId: "queue", replicas: 2 }],
         [edge("client-api", "client", "api"), edge("api-q", "api", "q", { mode: "async" })],
       ),
       trafficFactor: 1,
@@ -881,11 +881,11 @@ describe("what the rules deliberately do not say", () => {
   });
 
   it("cache.is-the-store: nothing about a terminal store, which is not a cache", () => {
-    // What the repair points at. `storage.keyvalue` is the same engine with the
+    // What the repair points at. `keyvalue-store` is the same engine with the
     // same numbers and a `datastore` archetype, so writes landing in it are
     // writes landing where they live.
     const keyvalue = design(
-      [CLIENT, { id: "kv", componentId: "storage.keyvalue", replicas: 3 }],
+      [CLIENT, { id: "kv", componentId: "keyvalue-store", replicas: 3 }],
       [edge("client-kv", "client", "kv")],
     );
 
@@ -948,13 +948,13 @@ describe("what the rules deliberately do not say", () => {
 
   it("blocked-not-busy: fires on a proxy holding synchronous calls open too, not just a service", () => {
     // The rule shipped in Phase 3 against `archetype: service` alone, before
-    // `net.load_balancer` existed as a concurrency-bound proxy — same shape
+    // `load-balancer` existed as a concurrency-bound proxy — same shape
     // as the CASES entry above, a load balancer standing in for the app
     // server it fixes low on concurrency.
     const proxyBlocked = design(
       [
         CLIENT,
-        { id: "lb", componentId: "net.load_balancer", replicas: 20, params: { concurrency: 32 } },
+        { id: "lb", componentId: "load-balancer", replicas: 20, params: { concurrency: 32 } },
         store(SLOW_STORE.replicas, SLOW_STORE.params),
       ],
       [edge("client-lb", "client", "lb"), edge("lb-db", "lb", "db", { fanout: 3 })],
@@ -1091,7 +1091,7 @@ describe("what the rules deliberately do not say", () => {
     // firing on its own.
     const asyncCrossing: Design = {
       ...design(
-        [CLIENT, api(1), { id: "downstream", componentId: "compute.app_server", replicas: 1 }],
+        [CLIENT, api(1), { id: "downstream", componentId: "app-server", replicas: 1 }],
         [
           edge("client-api", "client", "api"),
           edge("api-downstream", "api", "downstream", { mode: "async" }),
@@ -1109,7 +1109,7 @@ describe("what the rules deliberately do not say", () => {
   it("cross-zone-sync-call: nothing when both ends share the same trust zone", () => {
     const sameZone: Design = {
       ...design(
-        [CLIENT, api(1), { id: "downstream", componentId: "compute.app_server", replicas: 1 }],
+        [CLIENT, api(1), { id: "downstream", componentId: "app-server", replicas: 1 }],
         [edge("client-api", "client", "api"), edge("api-downstream", "api", "downstream")],
       ),
       groups: [
@@ -1127,7 +1127,7 @@ describe("what the rules deliberately do not say", () => {
 
   it("cross-zone-sync-call: nothing when neither node carries a trust_zone tag at all", () => {
     const untagged = design(
-      [CLIENT, api(1), { id: "downstream", componentId: "compute.app_server", replicas: 1 }],
+      [CLIENT, api(1), { id: "downstream", componentId: "app-server", replicas: 1 }],
       [edge("client-api", "client", "api"), edge("api-downstream", "api", "downstream")],
     );
 
@@ -1139,7 +1139,7 @@ describe("what the rules deliberately do not say", () => {
     // changing the design, and a hop priced at zero is still a stated price.
     const pricedAt = (networkMs: number): Design => ({
       ...design(
-        [CLIENT, api(1), { id: "downstream", componentId: "compute.app_server", replicas: 1 }],
+        [CLIENT, api(1), { id: "downstream", componentId: "app-server", replicas: 1 }],
         [
           edge("client-api", "client", "api"),
           edge("api-downstream", "api", "downstream", { networkMs }),
@@ -1212,7 +1212,7 @@ describe("the request types that reach an edge, on the audit's designs", () => {
 describe("a rule matching a whole archetype list", () => {
   it("spof: fires on a single-instance queue, not only on a store", () => {
     const singleBroker = design(
-      [CLIENT, api(3), { id: "q", componentId: "queue.broker", replicas: 1 }],
+      [CLIENT, api(3), { id: "q", componentId: "queue", replicas: 1 }],
       [edge("client-api", "client", "api"), edge("api-q", "api", "q", { mode: "async" })],
     );
 
@@ -1221,7 +1221,7 @@ describe("a rule matching a whole archetype list", () => {
 
   it("spof: fires on a single-instance stream too", () => {
     const singleLog = design(
-      [CLIENT, api(3), { id: "log", componentId: "stream.log", replicas: 1 }],
+      [CLIENT, api(3), { id: "log", componentId: "event-stream", replicas: 1 }],
       [edge("client-api", "client", "api"), edge("api-log", "api", "log", { mode: "async" })],
     );
 
@@ -1230,7 +1230,7 @@ describe("a rule matching a whole archetype list", () => {
 
   it("spof: says nothing once the broker is replicated", () => {
     const replicated = design(
-      [CLIENT, api(3), { id: "q", componentId: "queue.broker", replicas: 3 }],
+      [CLIENT, api(3), { id: "q", componentId: "queue", replicas: 3 }],
       [edge("client-api", "client", "api"), edge("api-q", "api", "q", { mode: "async" })],
     );
 

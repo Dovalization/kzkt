@@ -86,7 +86,7 @@ export const getNodeIterationTerms = (round: RoundWalk, nodeId: string): NodeRou
   // **At the width the registry declares the wait is a near-constant additive
   // shift**, shared by every quantile, so the distribution NARROWS relatively:
   // the p50 inflates more than the mean and the p99 less. The mean factor then
-  // overstates the p99 by up to 26% at ρ ≥ 0.9 (40% on `storage.vector` at 15
+  // overstates the p99 by up to 26% at ρ ≥ 0.9 (40% on `vector-store` at 15
   // servers, the narrowest) and understates the p50 by up to 14% — a number
   // in the model known to err in the unsafe direction. Both are recorded in
   // MODEL §2.3 with the simulation, and the quantile-of-sum form

@@ -13,10 +13,10 @@ requirements:
 starter:
   nodes:
     - id: api
-      componentId: compute.app_server
+      componentId: app-server
       replicas: 2
     - id: db
-      componentId: storage.nosql
+      componentId: nosql-store
       replicas: 3
   edges:
     - id: api-db

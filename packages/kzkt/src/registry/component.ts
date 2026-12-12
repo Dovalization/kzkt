@@ -245,7 +245,7 @@ export const Baseline = z.object({
    *
    * `rateFromConcurrency` is the one place the rate is used, and it is a
    * fallback: it fires only for a component that declares no `rpsPerReplica`,
-   * which is `compute.realtime` alone, where the ceiling genuinely is how many
+   * which is `realtime-server` alone, where the ceiling genuinely is how many
    * connections are held and for how long.
    */
   concurrency: NumericValue.optional(),
@@ -261,7 +261,7 @@ export const Baseline = z.object({
    * That is right for anything whose declared latency is its own work.
    *
    * It is wrong where a component's latency is mostly NOT its own work, and
-   * Redis is the case that forced this. `cache.redis` declares 50,000 rps at a
+   * Redis is the case that forced this. `cache` declares 50,000 rps at a
    * 1ms p50, implying 50 in flight — and all 50 really are in flight, but Redis
    * executes commands on ONE thread. At 50,000 rps a command takes 20µs, so 20µs
    * of that millisecond queues behind a single server and the other 980µs is a
@@ -432,7 +432,7 @@ export const CONFIDENCE_KEY: Record<SolverField, string | undefined> = {
 
 export const componentDefBase = SchemaFileBase.extend({
   schema: z.literal("kzkt/component@1"),
-  /** Stable id used by designs: "storage.nosql", "cache.redis". */
+  /** Stable id used by designs: "nosql-store", "cache". */
   id: z.string(),
   name: z.string(),
   archetype: Archetype,
@@ -446,7 +446,7 @@ export const componentDefBase = SchemaFileBase.extend({
    * contributor sees.
    *
    * The archetype cannot answer this, which is why the field is not derived:
-   * `cache.redis` is `storage` and `cache.cdn` is `traffic-edge`. Four rather than
+   * `cache` is `storage` and `cdn` is `traffic-edge`. Four rather than
    * fifteen because category is what predicts BEHAVIOUR, and that is what a glance
    * should get. UI Section 2.
    *
@@ -610,7 +610,7 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
    * crosses one while utilisation is still moderate, so the board reports
    * `queueing` at half load and the user believes it.
    *
-   * Found by proposing exactly that. `storage.search` was going to drop from
+   * Found by proposing exactly that. `search-index` was going to drop from
    * 128 to 25 on the grounds that Elasticsearch sizes its search pool at about
    * 25 — which would have put the floor at 40 above a ceiling of 25, and made
    * the fixture report `queueing` at 46% utilisation. Every shipped component

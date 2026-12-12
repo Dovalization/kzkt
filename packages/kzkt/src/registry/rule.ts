@@ -113,7 +113,7 @@ export const NodePredicate = z.object({
      * a fleet nobody said would grow should not be modelled as growing — and is
      * also how a blank canvas produces a stateless tier that saturates before
      * anything behind it can. Measured: with a fixed app tier in front of it a
-     * `storage.sql` never passes 71% at any load; with the same tier
+     * `sql-store` never passes 71% at any load; with the same tier
      * autoscaling it reaches 500%.
      */
     autoscales: z.boolean().optional(),

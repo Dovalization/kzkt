@@ -24,7 +24,7 @@ const attach = () => {
   const design = createDesignStore(
     {
       title: "Carrying",
-      nodes: [{ id: "api", componentId: "compute.app_server", replicas: 1 }],
+      nodes: [{ id: "api", componentId: "app-server", replicas: 1 }],
       edges: [],
       layout: { api: { x: 0, y: 0 } },
     },
@@ -49,7 +49,7 @@ describe("escaping a carried card", () => {
 
     interaction.getState().setGesture({
       kind: "placement",
-      component: "compute.app_server",
+      component: "app-server",
       at: { x: 96, y: 48 },
       from: undefined,
     });

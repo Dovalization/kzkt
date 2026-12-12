@@ -40,16 +40,16 @@ const chain = (
 ): Design => ({
   title: "Chain",
   nodes: [
-    { id: "client", componentId: "traffic.client", replicas: 1 },
+    { id: "client", componentId: "client", replicas: 1 },
     {
       id: "api",
-      componentId: "compute.app_server",
+      componentId: "app-server",
       replicas: replicas.api,
       ...(apiParams ? { params: apiParams } : {}),
     },
     {
       id: "db",
-      componentId: "storage.nosql",
+      componentId: "nosql-store",
       replicas: replicas.db,
       ...(dbParams ? { params: dbParams } : {}),
     },
@@ -161,13 +161,13 @@ describe("saturation", () => {
     const twoOfTheSame: Design = {
       title: "Same component, twice",
       nodes: [
-        { id: "client", componentId: "traffic.client", replicas: 1 },
-        { id: "first", componentId: "compute.app_server", replicas: 2 },
-        { id: "second", componentId: "compute.app_server", replicas: 2 },
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "first", componentId: "app-server", replicas: 2 },
+        { id: "second", componentId: "app-server", replicas: 2 },
       ],
       edges: [edge("client-first", "client", "first"), edge("first-second", "first", "second")],
     };
-    const shedAbove = REGISTRY.get("compute.app_server")?.baseline?.shedAbove;
+    const shedAbove = REGISTRY.get("app-server")?.baseline?.shedAbove;
 
     expect(shedAbove).toBe(0.95);
 
@@ -198,7 +198,7 @@ describe("saturation", () => {
      */
     const shedding = solve(at(1.9), components).nodes.db;
     const atCapacity = solve(at(2), components).nodes.db;
-    const declaredP99 = REGISTRY.get("storage.nosql")?.baseline?.serviceTimeMs?.p99;
+    const declaredP99 = REGISTRY.get("nosql-store")?.baseline?.serviceTimeMs?.p99;
 
     expect(declaredP99).toBe(18);
     // Shedding 600 of 11,400 and still on the congestion curve: 48 servers at
@@ -219,13 +219,13 @@ describe("saturation", () => {
    * Two replicas of an UNSHARDED relational store, and one segment that can be
    * read or written. A read is served by one copy and a write by both, so the
    * same offered rate costs twice as much when it writes — which is what
-   * `storage.sql` means by calling itself a single-writer store.
+   * `sql-store` means by calling itself a single-writer store.
    */
   const ledger: Design = {
     title: "One primary",
     nodes: [
-      { id: "client", componentId: "traffic.client", replicas: 1 },
-      { id: "ledger", componentId: "storage.sql", replicas: 2 },
+      { id: "client", componentId: "client", replicas: 1 },
+      { id: "ledger", componentId: "sql-store", replicas: 2 },
     ],
     edges: [edge("client-ledger", "client", "ledger")],
   };
@@ -249,7 +249,7 @@ describe("saturation", () => {
      *
      * Offered the same 8,000 rps twice: as reads it serves 7,200, as writes
      * 1,800. A quarter — half for the second copy every write lands on, half
-     * again because `storage.sql` says a write takes twice as long — and the
+     * again because `sql-store` says a write takes twice as long — and the
      * CONTRAST is the assertion; a single number here would pass on any
      * multiplier at all.
      */
@@ -314,8 +314,8 @@ describe("saturation", () => {
 
   it("leaves a component that declares no threshold shedding only at capacity", () => {
     // `shedAbove` defaults to 1, so the change reaches exactly the components
-    // that opted into it. `traffic.client` declares none and is a source
-    // anyway; `compute.app_server` declares 0.95 and is under it here. The
+    // that opted into it. `client` declares none and is a source
+    // anyway; `app-server` declares 0.95 and is under it here. The
     // store has eight replicas so that the api's thread pool has room: a full
     // pool serves less too, for a different reason.
     const api = solve(at(8, chain({ api: 6, db: 8 })), components).nodes.api;
@@ -396,7 +396,7 @@ describe("saturation", () => {
     const design: Design = {
       title: "Shedder",
       nodes: [
-        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "client", componentId: "client", replicas: 1 },
         { id: "svc", componentId: "service.shedder", replicas: 1 },
       ],
       edges: [edge("client-svc", "client", "svc")],
@@ -441,7 +441,7 @@ describe("saturation", () => {
     const design: Design = {
       title: "Buffered",
       nodes: [
-        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "client", componentId: "client", replicas: 1 },
         { id: "svc", componentId: "service.buffered", replicas: 1 },
       ],
       edges: [edge("client-svc", "client", "svc")],
@@ -474,8 +474,8 @@ describe("latency", () => {
     const direct = (fanout: number): Design => ({
       title: "Direct",
       nodes: [
-        { id: "client", componentId: "traffic.client", replicas: 1 },
-        { id: "db", componentId: "storage.nosql", replicas: 1 },
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "db", componentId: "nosql-store", replicas: 1 },
       ],
       edges: [edge("client-db", "client", "db", fanout)],
     });
@@ -624,9 +624,7 @@ describe("backpressure", () => {
     // Comfortable on its own account — well under the shed threshold its own
     // component declares, which is the only utilisation line that means
     // anything now that the status has no throughput branch.
-    expect(api.utilisation).toBeLessThan(
-      REGISTRY.get("compute.app_server")?.baseline?.shedAbove ?? 1,
-    );
+    expect(api.utilisation).toBeLessThan(REGISTRY.get("app-server")?.baseline?.shedAbove ?? 1);
     // And queueing anyway, because of what it is waiting for.
     expect(api.status).toBe("queueing");
     expect(api.queueDepth).toBeGreaterThan(0);
@@ -742,9 +740,9 @@ describe("a cache on the read path", () => {
   const cachedChain = (hitRate: number, dbReplicas = 1): Design => ({
     title: "Cached",
     nodes: [
-      { id: "client", componentId: "traffic.client", replicas: 1 },
-      { id: "cache", componentId: "cache.redis", replicas: 1, params: { hitRate } },
-      { id: "db", componentId: "storage.nosql", replicas: dbReplicas },
+      { id: "client", componentId: "client", replicas: 1 },
+      { id: "cache", componentId: "cache", replicas: 1, params: { hitRate } },
+      { id: "db", componentId: "nosql-store", replicas: dbReplicas },
     ],
     edges: [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
   });
@@ -886,9 +884,9 @@ describe("the pair of each request type", () => {
   const cached: Design = {
     title: "Cached",
     nodes: [
-      { id: "client", componentId: "traffic.client", replicas: 1 },
-      { id: "cache", componentId: "cache.redis", replicas: 2 },
-      { id: "db", componentId: "storage.nosql", replicas: 3 },
+      { id: "client", componentId: "client", replicas: 1 },
+      { id: "cache", componentId: "cache", replicas: 2 },
+      { id: "db", componentId: "nosql-store", replicas: 3 },
     ],
     edges: [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
   };
@@ -948,9 +946,9 @@ describe("the median of a node", () => {
     const cached: Design = {
       title: "Cached",
       nodes: [
-        { id: "client", componentId: "traffic.client", replicas: 1 },
-        { id: "cache", componentId: "cache.redis", replicas: 2 },
-        { id: "db", componentId: "storage.nosql", replicas: 3 },
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "cache", componentId: "cache", replicas: 2 },
+        { id: "db", componentId: "nosql-store", replicas: 3 },
       ],
       edges: [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
     };
@@ -968,9 +966,9 @@ describe("the median of a node", () => {
   it("is the declared median for a node that no traffic reaches, as the tail is the declared tail", () => {
     const idle: Design = {
       ...chain(),
-      nodes: [...chain().nodes, { id: "spare", componentId: "compute.app_server", replicas: 1 }],
+      nodes: [...chain().nodes, { id: "spare", componentId: "app-server", replicas: 1 }],
     };
-    const declared = REGISTRY.get("compute.app_server")?.baseline.serviceTimeMs;
+    const declared = REGISTRY.get("app-server")?.baseline.serviceTimeMs;
     const spare = solve(at(1, idle), components).nodes["spare"];
 
     expect(spare?.latencyP50Ms).toBe(declared?.p50);
@@ -1017,12 +1015,12 @@ describe("cost", () => {
   it("is the registry's weight times replicas, per node", () => {
     const result = solve(at(1), components);
 
-    // traffic.client states no costUnits — nothing is provisioned for a
+    // client states no costUnits — nothing is provisioned for a
     // traffic source, the same reason it states no rpsPerReplica.
     expect(result.nodes.client?.costUnits).toBe(0);
-    // compute.app_server: 1.0 × 6 replicas.
+    // app-server: 1.0 × 6 replicas.
     expect(result.nodes.api?.costUnits).toBe(6);
-    // storage.nosql: 2.5 × 1 replica.
+    // nosql-store: 2.5 × 1 replica.
     expect(result.nodes.db?.costUnits).toBe(2.5);
   });
 
@@ -1156,14 +1154,14 @@ describe("a fleet that answers the traffic", () => {
     const design: Design = {
       title: "An autoscaled chain with retries",
       nodes: [
-        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "client", componentId: "client", replicas: 1 },
         {
           id: "api",
-          componentId: "compute.app_server",
+          componentId: "app-server",
           replicas: 2,
           autoscale: { maxReplicas: 16 },
         },
-        { id: "db", componentId: "storage.sql", replicas: 1, autoscale: { maxReplicas: 8 } },
+        { id: "db", componentId: "sql-store", replicas: 1, autoscale: { maxReplicas: 8 } },
       ],
       edges: [
         edge("e1", "client", "api"),
@@ -1417,10 +1415,10 @@ describe("a cycle", () => {
     const ring: Design = {
       title: "Ring",
       nodes: [
-        { id: "client", componentId: "traffic.client", replicas: 1 },
-        { id: "a", componentId: "compute.app_server", replicas: 40 },
-        { id: "b", componentId: "compute.app_server", replicas: 40 },
-        { id: "c", componentId: "compute.app_server", replicas: 40 },
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "a", componentId: "app-server", replicas: 40 },
+        { id: "b", componentId: "app-server", replicas: 40 },
+        { id: "c", componentId: "app-server", replicas: 40 },
       ],
       edges: [
         edge("client-a", "client", "a"),
@@ -1467,8 +1465,8 @@ describe("a cycle", () => {
     const uncapped: Design = {
       ...chain(),
       nodes: [
-        { id: "client", componentId: "traffic.client", replicas: 1 },
-        { id: "echo", componentId: "traffic.client", replicas: 1 },
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "echo", componentId: "client", replicas: 1 },
       ],
       edges: [edge("client-echo", "client", "echo", 2), edge("echo-client", "echo", "client", 2)],
     };
@@ -1503,9 +1501,9 @@ describe("a cycle", () => {
     const runawayIntoCapped: Design = {
       ...chain(),
       nodes: [
-        { id: "client", componentId: "traffic.client", replicas: 1 },
-        { id: "echo", componentId: "traffic.client", replicas: 1 },
-        { id: "api", componentId: "compute.app_server", replicas: 1 },
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "echo", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 1 },
       ],
       edges: [
         edge("client-echo", "client", "echo", 2),
@@ -1550,9 +1548,9 @@ describe("a solve from a storm", () => {
     const stalled: Design = {
       title: "Stall",
       nodes: [
-        { id: "client", componentId: "traffic.client", replicas: 1 },
-        { id: "api", componentId: "compute.app_server", replicas: 4 },
-        { id: "db", componentId: "storage.sql", replicas: 1 },
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 4 },
+        { id: "db", componentId: "sql-store", replicas: 1 },
       ],
       edges: [
         edge("client-api", "client", "api"),
@@ -1574,8 +1572,8 @@ describe("the derivation of a ceiling", () => {
     ...at(1, {
       title: "Pair",
       nodes: [
-        { id: "client", componentId: "traffic.client", replicas: 1 },
-        { id: "api", componentId: "compute.app_server", replicas: 4 },
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 4 },
         callee,
       ],
       edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
@@ -1593,7 +1591,7 @@ describe("the derivation of a ceiling", () => {
     // At 9,000 rps the store is held just below its rate. Each request then
     // waits for one of the api's 512 threads beyond its own hold.
     const result = solve(
-      pair({ id: "db", componentId: "storage.sql", replicas: 2 }, 9000),
+      pair({ id: "db", componentId: "sql-store", replicas: 2 }, 9000),
       components,
     );
     const trace = result.nodes.api?.ceilingTrace;
@@ -1612,7 +1610,7 @@ describe("the derivation of a ceiling", () => {
       pair(
         {
           id: "db",
-          componentId: "compute.app_server",
+          componentId: "app-server",
           replicas: 20,
           params: { serviceTimeP50Ms: 200 },
         },
@@ -1705,7 +1703,7 @@ describe("retries and timeouts", () => {
     // flow upward even though it leaves the load multiplier at exactly 1.
     const result = solve(at(8), components);
     const api = result.nodes.api;
-    const apiDefault = REGISTRY.get("compute.app_server");
+    const apiDefault = REGISTRY.get("app-server");
     const baseErrorRate = apiDefault?.baseline.baseErrorRate ?? 0;
     if (!api) throw new Error("api should be in the result");
 
@@ -1721,7 +1719,7 @@ describe("retries and timeouts", () => {
     // quoted rate alone.
     const comfortable = solve(at(0.5), components).nodes.api?.errorRate ?? 0;
     const saturated = solve(at(8), components).nodes.api?.errorRate ?? 0;
-    const apiDefault = REGISTRY.get("compute.app_server");
+    const apiDefault = REGISTRY.get("app-server");
     const baseErrorRate = apiDefault?.baseline.baseErrorRate ?? 0;
 
     expect(comfortable).toBeLessThan(saturated);
@@ -2068,8 +2066,8 @@ describe("param overrides", () => {
       components,
     );
 
-    const dbDefault = REGISTRY.get("storage.nosql");
-    if (!dbDefault) throw new Error("storage.nosql should be in the registry");
+    const dbDefault = REGISTRY.get("nosql-store");
+    if (!dbDefault) throw new Error("nosql-store should be in the registry");
 
     const registryEdited: ComponentDefinition = {
       ...dbDefault,
@@ -2095,8 +2093,8 @@ describe("param overrides", () => {
   });
 
   it("scales p99 by the ratio the service-time param moves p50, leaving api's own capacity alone", () => {
-    const apiDefault = REGISTRY.get("compute.app_server");
-    if (!apiDefault) throw new Error("compute.app_server should be in the registry");
+    const apiDefault = REGISTRY.get("app-server");
+    if (!apiDefault) throw new Error("app-server should be in the registry");
     const defaultP50 = apiDefault.baseline.serviceTimeMs?.p50 ?? 0;
 
     // Fan-out 1, so api's wait is exactly db's latency and subtracting it
@@ -2377,17 +2375,17 @@ describe("writes do not scale with read replicas", () => {
   /**
    * The gap this closes: `nominalRps = rpsPerReplica × replicas` was applied to
    * all traffic, so adding read replicas appeared to multiply write throughput.
-   * `storage.sql` shipped stating both halves of that contradiction in one
+   * `sql-store` shipped stating both halves of that contradiction in one
    * sentence of its own summary — "a single-writer relational store … capacity
    * here scales with replicas".
    *
-   * `storage.sql` is the corpus's only unsharded datastore, which is why it is
+   * `sql-store` is the corpus's only unsharded datastore, which is why it is
    * the only shipped component these numbers move.
    */
   const store = (component: string, replicas: number): Design => ({
     title: "Replicated store",
     nodes: [
-      { id: "client", componentId: "traffic.client", replicas: 1 },
+      { id: "client", componentId: "client", replicas: 1 },
       { id: "db", componentId: component, replicas },
     ],
     edges: [
@@ -2440,22 +2438,22 @@ describe("writes do not scale with read replicas", () => {
   it("keeps an unsharded store saturated however many replicas absorb the reads", () => {
     // 4 replicas x 4000 rps looks like 16k of headroom against 10k offered.
     // The 2k of writes all land on one machine, and that machine is the store —
-    // at twice a read each, since `storage.sql` declares a write time, so the
+    // at twice a read each, since `sql-store` declares a write time, so the
     // primary is half again over.
-    expect(utilisationOf("storage.sql", 4, 10_000, 0.2)).toBeCloseTo(1.5, 10);
-    expect(utilisationOf("storage.sql", 4, 10_000, 0)).toBeCloseTo(0.625, 10);
+    expect(utilisationOf("sql-store", 4, 10_000, 0.2)).toBeCloseTo(1.5, 10);
+    expect(utilisationOf("sql-store", 4, 10_000, 0)).toBeCloseTo(0.625, 10);
   });
 
   it("still lets replicas help, because reads are most of the load", () => {
-    expect(utilisationOf("storage.sql", 8, 10_000, 0.2)).toBeCloseTo(1.25, 10);
+    expect(utilisationOf("sql-store", 8, 10_000, 0.2)).toBeCloseTo(1.25, 10);
   });
 
   it("charges a write-only workload the same at any replica count", () => {
     // Nothing to distribute: every write is on every replica, so the fleet
     // sustains exactly one machine's worth — of writes, which is half a
     // machine's worth of requests on this store.
-    expect(utilisationOf("storage.sql", 1, 4_000, 1)).toBeCloseTo(2, 10);
-    expect(utilisationOf("storage.sql", 9, 4_000, 1)).toBeCloseTo(2, 10);
+    expect(utilisationOf("sql-store", 1, 4_000, 1)).toBeCloseTo(2, 10);
+    expect(utilisationOf("sql-store", 9, 4_000, 1)).toBeCloseTo(2, 10);
   });
 
   it("caps a sharded store's writes at one machine per partition", () => {
@@ -2463,16 +2461,16 @@ describe("writes do not scale with read replicas", () => {
     // load against four partitions sustains four machines' worth however large
     // the fleet — 4 x 12,000 — because a write goes to one leader and then to
     // every copy of it.
-    expect(utilisationOf("storage.nosql", 4, 48_000, 1)).toBeCloseTo(1, 10);
-    expect(utilisationOf("storage.nosql", 8, 48_000, 1)).toBeCloseTo(1, 10);
-    expect(utilisationOf("storage.nosql", 32, 48_000, 1)).toBeCloseTo(1, 10);
+    expect(utilisationOf("nosql-store", 4, 48_000, 1)).toBeCloseTo(1, 10);
+    expect(utilisationOf("nosql-store", 8, 48_000, 1)).toBeCloseTo(1, 10);
+    expect(utilisationOf("nosql-store", 32, 48_000, 1)).toBeCloseTo(1, 10);
   });
 
   it("still lets replicas take the reads on a sharded store", () => {
     // And the other half, which the old leader bound taxed along with the
     // writes: eight machines answer twice the reads four do.
-    expect(utilisationOf("storage.nosql", 4, 40_000, 0.2)).toBeCloseTo(5 / 6, 10);
-    expect(utilisationOf("storage.nosql", 8, 40_000, 0.2)).toBeCloseTo(0.5, 10);
+    expect(utilisationOf("nosql-store", 4, 40_000, 0.2)).toBeCloseTo(5 / 6, 10);
+    expect(utilisationOf("nosql-store", 8, 40_000, 0.2)).toBeCloseTo(0.5, 10);
   });
 
   /**
@@ -2505,7 +2503,7 @@ describe("writes do not scale with read replicas", () => {
   it("shows the split in the derivation rather than a number that will not reconcile", () => {
     const trace = solve(
       {
-        design: store("storage.sql", 4),
+        design: store("sql-store", 4),
         workload: readsAndWrites(10_000, 0.2),
         registryVersion: "test",
         trafficFactor: 1,
@@ -2518,7 +2516,7 @@ describe("writes do not scale with read replicas", () => {
     );
     // The trace has to arrive at the figure printed beside it. A derivation
     // that explains a different number than the one shown is worse than none.
-    expect(trace?.result).toBeCloseTo(utilisationOf("storage.sql", 4, 10_000, 0.2), 10);
+    expect(trace?.result).toBeCloseTo(utilisationOf("sql-store", 4, 10_000, 0.2), 10);
     expect(trace?.terms).toEqual(
       expect.arrayContaining([
         { label: "reads", value: 8_000, unit: "rps" },
@@ -2534,7 +2532,7 @@ describe("writes do not scale with read replicas", () => {
   it("says nothing about writes when there are none, so an untouched store reads as one product", () => {
     const trace = solve(
       {
-        design: store("storage.sql", 4),
+        design: store("sql-store", 4),
         workload: readsAndWrites(10_000, 0),
         registryVersion: "test",
         trafficFactor: 1,
@@ -2560,8 +2558,8 @@ describe("occupancy, where the ceiling is slots", () => {
         design: {
           title: "Sockets",
           nodes: [
-            { id: "client", componentId: "traffic.client", replicas: 1 },
-            { id: "rooms", componentId: "compute.realtime", replicas },
+            { id: "client", componentId: "client", replicas: 1 },
+            { id: "rooms", componentId: "realtime-server", replicas },
           ],
           edges: [
             {
@@ -2626,7 +2624,7 @@ describe("occupancy, where the ceiling is slots", () => {
   });
 
   /**
-   * The discriminator. `compute.app_server` declares `concurrency` too, and its
+   * The discriminator. `app-server` declares `concurrency` too, and its
    * ceiling is a rate — so it must not grow an occupancy figure, or every card
    * in the app changes.
    */
@@ -2636,8 +2634,8 @@ describe("occupancy, where the ceiling is slots", () => {
         design: {
           title: "Requests",
           nodes: [
-            { id: "client", componentId: "traffic.client", replicas: 1 },
-            { id: "api", componentId: "compute.app_server", replicas: 1 },
+            { id: "client", componentId: "client", replicas: 1 },
+            { id: "api", componentId: "app-server", replicas: 1 },
           ],
           edges: [
             {
@@ -2733,10 +2731,10 @@ describe("a graph deeper than the iteration budget", () => {
   const longChain = (hops: number, beside: Pick<Design, "nodes" | "edges">): Design => ({
     title: "A long chain",
     nodes: [
-      { id: "client", componentId: "traffic.client", replicas: 1 },
+      { id: "client", componentId: "client", replicas: 1 },
       ...Array.from({ length: hops }, (_, index) => ({
         id: `s${String(index)}`,
-        componentId: "compute.app_server",
+        componentId: "app-server",
         replicas: 4,
       })),
       ...beside.nodes,
@@ -2757,8 +2755,8 @@ describe("a graph deeper than the iteration budget", () => {
   /** Two services that pass half of each message back, so the loop settles by itself. */
   const quietLoop: Pick<Design, "nodes" | "edges"> = {
     nodes: [
-      { id: "a", componentId: "compute.app_server", replicas: 4 },
-      { id: "b", componentId: "compute.app_server", replicas: 4 },
+      { id: "a", componentId: "app-server", replicas: 4 },
+      { id: "b", componentId: "app-server", replicas: 4 },
     ],
     edges: [
       edge("client-a", "client", "a"),

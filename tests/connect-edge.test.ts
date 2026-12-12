@@ -21,8 +21,8 @@ const REGISTRY = loadComponentRegistry();
 const design: Design = {
   title: "Connect",
   nodes: [
-    { id: "api", componentId: "compute.app_server", replicas: 1 },
-    { id: "db", componentId: "storage.sql", replicas: 1 },
+    { id: "api", componentId: "app-server", replicas: 1 },
+    { id: "db", componentId: "sql-store", replicas: 1 },
   ],
   edges: [],
   layout: { api: { x: 0, y: 0 }, db: { x: 600, y: 0 } },
@@ -32,8 +32,8 @@ const connection = (to: Partial<Connection["to"]> = {}): Connection => ({
   edgeId: "new-edge",
   from: { node: "api", port: "out" },
   to: { node: "db", port: undefined, side: undefined, slot: undefined, ...to },
-  source: REGISTRY.get("compute.app_server"),
-  target: REGISTRY.get("storage.sql"),
+  source: REGISTRY.get("app-server"),
+  target: REGISTRY.get("sql-store"),
 });
 
 const connect = (to: Partial<Connection["to"]> = {}) =>
@@ -55,14 +55,14 @@ describe("an edge out of a queue or a stream", () => {
   it("starts async, because the buffer does not wait on its consumer", () => {
     // A69. The worker declares no inbound mode, so the target alone made this
     // edge sync, and the stream then waited on its consumer.
-    expect(modeFrom("queue.broker", "compute.worker")).toBe("async");
-    expect(modeFrom("stream.log", "compute.worker")).toBe("async");
-    expect(modeFrom("stream.topic", "compute.worker")).toBe("async");
+    expect(modeFrom("queue", "worker")).toBe("async");
+    expect(modeFrom("event-stream", "worker")).toBe("async");
+    expect(modeFrom("pubsub-topic", "worker")).toBe("async");
   });
 
   it("leaves an edge out of anything else to its target", () => {
-    expect(modeFrom("compute.app_server", "compute.worker")).toBe("sync");
-    expect(modeFrom("compute.app_server", "queue.broker")).toBe("async");
+    expect(modeFrom("app-server", "worker")).toBe("sync");
+    expect(modeFrom("app-server", "queue")).toBe("async");
   });
 });
 
@@ -126,7 +126,7 @@ describe("the edge a connection mints", () => {
     // `ComponentDefinition.inboundEdgeMode` is the one field the target decides,
     // which is why an edge into a queue is async whoever draws it.
     const [added] = planConnect(
-      { ...connection(), target: REGISTRY.get("queue.broker") },
+      { ...connection(), target: REGISTRY.get("queue") },
       design,
       REGISTRY,
     );

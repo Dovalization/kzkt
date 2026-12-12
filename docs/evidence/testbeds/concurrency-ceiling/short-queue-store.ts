@@ -39,7 +39,7 @@ const regimeAt = (waitingPlaces: number, shareOfTheStoreRate: number): Regime =>
   services: [
     {
       id: "a",
-      component: "compute.app_server",
+      component: "app-server",
       replicas: 1,
       params: { errorRate: 0 },
       calls: [{ target: "b", probability: 1, count: 1 }],

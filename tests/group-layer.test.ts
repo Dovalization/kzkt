@@ -11,7 +11,7 @@ import type { Design, NodeInstance } from "kzkt/design/design";
  * `visibleRect`.
  */
 
-const node = (id: string): NodeInstance => ({ id, componentId: "compute.app_server", replicas: 1 });
+const node = (id: string): NodeInstance => ({ id, componentId: "app-server", replicas: 1 });
 
 const design = (): Design => ({
   title: "Highlights",

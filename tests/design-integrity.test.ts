@@ -16,8 +16,8 @@ const problems = (design: Design) => findIntegrityProblems(design, REGISTRY);
 const base = (): Design => ({
   title: "Base",
   nodes: [
-    { id: "client", componentId: "traffic.client", replicas: 1 },
-    { id: "api", componentId: "compute.app_server", replicas: 2 },
+    { id: "client", componentId: "client", replicas: 1 },
+    { id: "api", componentId: "app-server", replicas: 2 },
   ],
   edges: [
     {
@@ -33,7 +33,7 @@ const base = (): Design => ({
 describe("a design entering the system", () => {
   it("accepts the seed design", () => {
     // The regression guard for the bug that motivated this module: the seed
-    // design named `client`, the registry declares `traffic.client`, and every
+    // design named `client`, the registry declares `client`, and every
     // test passed because nothing resolved component ids.
     expect(problems(buildSeedDesign(() => crypto.randomUUID()))).toEqual([]);
   });
@@ -48,14 +48,17 @@ describe("component resolution", () => {
     const design = base();
     const wrong: Design = {
       ...design,
-      // The exact value the seed design shipped with: the filename, not the id.
+      // An id from before the ids became file names, which no registry file declares now.
       nodes: design.nodes.map((node) =>
-        node.id === "client" ? { ...node, componentId: "client" } : node,
+        node.id === "client" ? { ...node, componentId: "traffic.client" } : node,
       ),
     };
 
     expect(problems(wrong)).toEqual([
-      { subject: "client", detail: "names component `client`, which is not in the registry" },
+      {
+        subject: "client",
+        detail: "names component `traffic.client`, which is not in the registry",
+      },
     ]);
   });
 });
@@ -116,7 +119,7 @@ describe("duplicate ids", () => {
     const design = base();
     const collided: Design = {
       ...design,
-      nodes: [...design.nodes, { id: "client", componentId: "traffic.client", replicas: 1 }],
+      nodes: [...design.nodes, { id: "client", componentId: "client", replicas: 1 }],
     };
 
     expect(problems(collided)).toContainEqual({
@@ -173,8 +176,8 @@ describe("a param that resolves to nothing", () => {
   const withParams = (params: Record<string, number | string | boolean>): Design => ({
     ...base(),
     nodes: [
-      { id: "client", componentId: "traffic.client", replicas: 1 },
-      { id: "cache", componentId: "cache.redis", replicas: 2, params },
+      { id: "client", componentId: "client", replicas: 1 },
+      { id: "cache", componentId: "cache", replicas: 2, params },
     ],
     edges: [
       {
@@ -188,14 +191,14 @@ describe("a param that resolves to nothing", () => {
   });
 
   it("accepts the params the component actually declares", () => {
-    // `cache.redis` declares exactly these two, and both are the right kind.
+    // `cache` declares exactly these two, and both are the right kind.
     expect(problems(withParams({ hitRate: 0.9, notes: "warmed on deploy" }))).toEqual([]);
   });
 
   it("names a key the component does not declare", () => {
     /*
      * The case that motivated the check. A `keySkew` on a cache reads as a hot
-     * partition and is nothing: `cache.redis` declares no `sharding`, so
+     * partition and is nothing: `cache` declares no `sharding`, so
      * `applyField` drops the override deliberately rather than fabricating a
      * block to hold it — and until now that deliberate silence was total.
      */
@@ -204,7 +207,7 @@ describe("a param that resolves to nothing", () => {
     expect(found).toHaveLength(1);
     expect(found[0]?.subject).toBe("cache");
     expect(found[0]?.detail).toContain("keySkew");
-    expect(found[0]?.detail).toContain("cache.redis");
+    expect(found[0]?.detail).toContain("cache");
   });
 
   it("names a value of the wrong kind, which is just as inert", () => {

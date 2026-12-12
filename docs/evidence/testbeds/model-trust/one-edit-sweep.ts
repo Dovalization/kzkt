@@ -62,7 +62,7 @@ const editsOf = (starter: Design, registry: Components): Edit[] => {
   return [
     { name: "as shipped", design: starter, components: registry },
     ...starter.nodes
-      .filter((node) => node.componentId !== "traffic.client")
+      .filter((node) => node.componentId !== "client")
       .flatMap((node): Edit[] => {
         const { autoscale: _removed, ...fixed } = node;
         const component = registry.get(node.componentId);

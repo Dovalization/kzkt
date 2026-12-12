@@ -171,7 +171,7 @@ describe("ImportForm", () => {
   /**
    * The fact `isWorthShowing` reads.
    *
-   * Both importers hand back a canvas with one `traffic.client` on it whatever
+   * Both importers hand back a canvas with one `client` on it whatever
    * they were given, so "did this find anything" cannot be `nodes.length > 0` —
    * which is what it was, and why unparseable JSON offered to open a design
    * containing one client. If either importer ever stops seeding, this fails
@@ -382,8 +382,8 @@ describe("ImportForm", () => {
     const checkout: Design = {
       title: "Checkout",
       nodes: [
-        { id: "client", componentId: "traffic.client", replicas: 1 },
-        { id: "api", componentId: "compute.app_server", replicas: 2 },
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 2 },
       ],
       edges: [
         { id: "call", from: { node: "client" }, to: { node: "api" }, mode: "sync", fanout: 1 },

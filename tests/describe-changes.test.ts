@@ -15,7 +15,7 @@ const MEASURED: Design = {
   nodes: [
     {
       id: "api",
-      componentId: "compute.app_server",
+      componentId: "app-server",
       replicas: 3,
       label: "Orders",
       params: { rpsPerReplica: 400 },
@@ -67,7 +67,7 @@ describe("describeChanges, on the source of a figure", () => {
   });
 
   it("names both components when a node becomes a different one", () => {
-    expect(linesAfter({ op: "setComponent", nodeId: "api", component: "cache.redis" })).toEqual([
+    expect(linesAfter({ op: "setComponent", nodeId: "api", component: "cache" })).toEqual([
       "Orders — App Server → Cache",
     ]);
   });

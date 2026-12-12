@@ -31,7 +31,7 @@ const SCREEN = { width: 1200, height: 800 };
 const REGISTRY = loadComponentRegistry();
 const PROJECTOR = buildProjector(DEFAULT_CAMERA, SCREEN);
 
-const node = (id: string) => ({ id, componentId: "compute.app_server", replicas: 1 });
+const node = (id: string) => ({ id, componentId: "app-server", replicas: 1 });
 
 const board = (): Design => ({
   title: "Hovering",
@@ -85,7 +85,7 @@ describe("what a hover resolves to", () => {
     const design = board();
     const position = resolvePositions(design).get("left");
     if (!position) throw new Error("fixture: no position");
-    const component = REGISTRY.get("compute.app_server");
+    const component = REGISTRY.get("app-server");
     if (!component) throw new Error("fixture: no component");
 
     // The dots the card actually draws, which is `buildCandidatePorts` now —
@@ -144,7 +144,7 @@ describe("where a tooltip anchors", () => {
     // computed was on a line nothing strokes.
     const span = resolveEdgeAttachments(design, (nodeId) => {
       const position = positions.get(nodeId);
-      return position ? { position, component: REGISTRY.get("compute.app_server") } : undefined;
+      return position ? { position, component: REGISTRY.get("app-server") } : undefined;
     }).get(edge.id);
     if (!span) throw new Error("fixture: edge has no span");
 

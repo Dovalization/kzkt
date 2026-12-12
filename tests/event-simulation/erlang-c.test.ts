@@ -26,7 +26,7 @@ const oneNode = (servers: number, load: number): Regime => {
     services: [
       {
         id: "a",
-        component: "compute.app_server",
+        component: "app-server",
         replicas: 1,
         params: {
           serviceTimeP50Ms: MEAN_SERVICE_MS * Math.LN2,

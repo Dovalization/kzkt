@@ -41,9 +41,9 @@ const ROUNDS_OF_ONE_PASS = 64;
 const chainWith = (timeoutMs: number): Design => ({
   title: "An autoscaled chain with retries",
   nodes: [
-    { id: "client", componentId: "traffic.client", replicas: 1 },
-    { id: "api", componentId: "compute.app_server", replicas: 2, autoscale: { maxReplicas: 16 } },
-    { id: "db", componentId: "storage.sql", replicas: 1, autoscale: { maxReplicas: 8 } },
+    { id: "client", componentId: "client", replicas: 1 },
+    { id: "api", componentId: "app-server", replicas: 2, autoscale: { maxReplicas: 16 } },
+    { id: "db", componentId: "sql-store", replicas: 1, autoscale: { maxReplicas: 8 } },
   ],
   edges: [
     { id: "client-api", from: { node: "client" }, to: { node: "api" }, mode: "sync", fanout: 1 },

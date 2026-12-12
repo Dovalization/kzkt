@@ -1,5 +1,5 @@
 schema: kzkt/component@1
-id: storage.vector
+id: vector-store
 name: Vector Store
 archetype: datastore
 category: storage
@@ -147,7 +147,7 @@ baseline:
       tier: rule-of-thumb
       note: >-
         A graph or cluster walk, not a point lookup — costs more than
-        `storage.search`'s term match and varies more, since query cost
+        `search-index`'s term match and varies more, since query cost
         depends on how far the walk has to go for the requested recall.
     queueDepth:
       tier: estimate

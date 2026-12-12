@@ -19,10 +19,10 @@ const components = loadComponentRegistry();
 const design = (observed?: ObservedFigures): Design => ({
   title: "Checkout",
   nodes: [
-    { id: "client", componentId: "traffic.client", replicas: 1 },
+    { id: "client", componentId: "client", replicas: 1 },
     {
       id: "api",
-      componentId: "compute.app_server",
+      componentId: "app-server",
       replicas: 2,
       label: "checkout",
       ...(observed ? { observed } : {}),

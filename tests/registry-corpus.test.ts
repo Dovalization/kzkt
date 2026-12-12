@@ -92,10 +92,10 @@ describe("registry/components", () => {
       .sort();
 
     expect(declared).toEqual([
-      ["compute.realtime", "async"],
-      ["queue.broker", "async"],
-      ["stream.log", "async"],
-      ["stream.topic", "async"],
+      ["event-stream", "async"],
+      ["pubsub-topic", "async"],
+      ["queue", "async"],
+      ["realtime-server", "async"],
     ]);
   });
 
@@ -135,11 +135,11 @@ describe("registry/components", () => {
      * worse than the rule of thumb it replaced.
      */
     const HOURLY = {
-      "compute.app_server": 0.096, // EC2 m6i.large
-      "storage.sql": 0.178, // RDS db.m6i.large, PostgreSQL Single-AZ
-      "cache.redis": 0.158, // ElastiCache cache.m7g.large, Redis
+      "app-server": 0.096, // EC2 m6i.large
+      "sql-store": 0.178, // RDS db.m6i.large, PostgreSQL Single-AZ
+      cache: 0.158, // ElastiCache cache.m7g.large, Redis
     };
-    const baseline = HOURLY["compute.app_server"];
+    const baseline = HOURLY["app-server"];
 
     Object.entries(HOURLY).forEach(([id, hourly]) => {
       const cited = registry.get(id)?.baseline.confidence?.costUnits;
@@ -208,7 +208,7 @@ describe("a malformed component", () => {
      * crossed one.
      *
      * The fixture carries the number an earlier draft nearly shipped for
-     * `storage.search`, on the reasonable grounds that Elasticsearch sizes its
+     * `search-index`, on the reasonable grounds that Elasticsearch sizes its
      * search pool at about 25. Every shipped component clears this by 2.1x to
      * 129x; what the check defends against is the next plausible number.
      */

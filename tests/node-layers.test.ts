@@ -23,7 +23,7 @@ import type { Command } from "kzkt/design/history";
  * that they arrive in the right ORDER needs none of it.
  */
 
-const node = (id: string): NodeInstance => ({ id, componentId: "compute.app_server", replicas: 1 });
+const node = (id: string): NodeInstance => ({ id, componentId: "app-server", replicas: 1 });
 
 const design = (layout: Record<string, LayoutHint>): Design => ({
   title: "Layers",

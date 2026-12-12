@@ -52,7 +52,7 @@ const nodeId = (index: number): string => `n${String(index)}`;
 
 const services: ServiceSpec[] = Array.from({ length: NODE_COUNT }, (_, index) => ({
   id: nodeId(index),
-  component: isNoSqlStore(index) ? "storage.nosql" : "compute.app_server",
+  component: isNoSqlStore(index) ? "nosql-store" : "app-server",
   replicas: REPLICAS,
   params: {
     concurrency: isNoSqlStore(index) ? NOSQL_THREADS : APP_SERVER_THREADS,

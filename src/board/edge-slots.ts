@@ -186,7 +186,7 @@ export const buildCandidatePortPoints = (
  * different ports. The archetype's own `out` sides went with the table itself.
  *
  * The tempting third is `component.ports.out`, and it is the one to leave alone.
- * `storage.sql` declares none, so gating on it would make change-data-capture,
+ * `sql-store` declares none, so gating on it would make change-data-capture,
  * replication and a store feeding a search index undrawable — on a board that
  * ships a search index with no way to say how data reaches it. `ports` ranks the
  * insertion menu; it does not gate the geometry. Invariant 7.

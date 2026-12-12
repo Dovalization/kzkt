@@ -56,7 +56,7 @@ const treeOf = (
 
   return Array.from({ length: serviceCount }, (_, index) => ({
     id: `n${String(index)}`,
-    component: index % 3 === 0 ? "storage.nosql" : "compute.app_server",
+    component: index % 3 === 0 ? "nosql-store" : "app-server",
     replicas: 4,
     calls: Array.from({ length: callsForEach }, (_, child) => callsForEach * index + child + 1)
       .filter((child) => child < serviceCount)

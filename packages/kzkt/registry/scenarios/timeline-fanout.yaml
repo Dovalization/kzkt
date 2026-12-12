@@ -39,31 +39,31 @@ starter:
   nodes:
     - id: client
       label: Readers
-      componentId: traffic.client
+      componentId: client
       replicas: 1
     # Eight, so the API tier is the SECOND thing to give way rather than the
-    # first. On this registry `compute.app_server` is weaker per replica than
+    # first. On this registry `app-server` is weaker per replica than
     # four of six stores, so an under-provisioned tier here would saturate ahead
     # of the fan-out group and hide the entire lesson behind a red node on the
     # read path.
     - id: api
       label: Timeline API
-      componentId: compute.app_server
+      componentId: app-server
       replicas: 8
     # The materialised timelines every read is answered from. Two replicas
     # because one draws `cache.single-instance` at rest, and a starter should
     # be quiet until somebody turns the traffic up.
     - id: timelines
       label: Materialised timelines
-      componentId: cache.redis
+      componentId: cache
       replicas: 2
     - id: tweets
       label: Post store
-      componentId: storage.sql
+      componentId: sql-store
       replicas: 2
     - id: fanout
       label: Fan-out queue
-      componentId: queue.broker
+      componentId: queue
       replicas: 2
     # 48, which is 24,000 deliveries a second — exactly twice what the starter
     # offers. So the fleet is at half at rest and at its ceiling at 2x, which is
@@ -72,7 +72,7 @@ starter:
     # when the peak moves.
     - id: delivery
       label: Fan-out workers
-      componentId: compute.worker
+      componentId: worker
       replicas: 48
   edges:
     - id: client-api

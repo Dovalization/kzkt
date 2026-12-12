@@ -89,17 +89,17 @@ const withEdge = (design: Design, edgeId: string, change: (edge: Edge) => Edge) 
 /** One node of a component behind a client, so every component's fields are reached. */
 const behindAClient = (componentId: string): Design => {
   const component = COMPONENT_REGISTRY.get(componentId);
-  if (componentId === "traffic.client" || !component) {
+  if (componentId === "client" || !component) {
     return {
       title: componentId,
-      nodes: [{ id: "client", componentId: "traffic.client", replicas: 1 }],
+      nodes: [{ id: "client", componentId: "client", replicas: 1 }],
       edges: [],
     };
   }
   return {
     title: componentId,
     nodes: [
-      { id: "client", componentId: "traffic.client", replicas: 1 },
+      { id: "client", componentId: "client", replicas: 1 },
       { id: "subject", componentId: componentId, replicas: 2 },
     ],
     edges: [
@@ -117,7 +117,7 @@ const behindAClient = (componentId: string): Design => {
 const componentCases = (): Case[] =>
   [...COMPONENT_REGISTRY.values()].flatMap((component) => {
     const design = behindAClient(component.id);
-    const subjectId = component.id === "traffic.client" ? "client" : "subject";
+    const subjectId = component.id === "client" ? "client" : "subject";
     return component.params
       .filter((param) => param.kind === "number")
       .flatMap((param) =>

@@ -131,6 +131,6 @@ describe("Rule", () => {
   });
 
   it("refuses a document that is not a rule", () => {
-    expect(Rule.safeParse({ schema: "kzkt/component@1", id: "cache.redis" }).success).toBe(false);
+    expect(Rule.safeParse({ schema: "kzkt/component@1", id: "cache" }).success).toBe(false);
   });
 });

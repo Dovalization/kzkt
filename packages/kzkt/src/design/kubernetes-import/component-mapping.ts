@@ -5,12 +5,12 @@ import type { K8sWorkloadResource } from "./manifest";
  * own image name — a short lookup table, never a vendor catalog.
  *
  * Several components are deliberately unreachable from here.
- * `traffic.client` is always the synthesised entry point; `net.load_balancer`
- * would come from an `Ingress`, which names no image. `compute.worker`,
- * `cache.cdn` and `net.api_gateway` are hand-placement only, because nothing
+ * `client` is always the synthesised entry point; `load-balancer`
+ * would come from an `Ingress`, which names no image. `worker`,
+ * `cdn` and `api-gateway` are hand-placement only, because nothing
  * about an image or a resource kind distinguishes a worker from any other
  * Deployment (Phase 11, which also has why `cockroach` sits
- * under `storage.nosql`).
+ * under `nosql-store`).
  */
 
 export interface WorkloadComponent {
@@ -29,26 +29,26 @@ interface ImageMapping extends WorkloadComponent {
 }
 
 const IMAGE_MAPPINGS: readonly ImageMapping[] = [
-  { componentId: "storage.sql", role: "store", hints: ["postgres", "mysql", "mariadb"] },
+  { componentId: "sql-store", role: "store", hints: ["postgres", "mysql", "mariadb"] },
   {
-    componentId: "storage.nosql",
+    componentId: "nosql-store",
     role: "store",
     hints: ["mongo", "cassandra", "cockroach", "dynamodb"],
   },
-  { componentId: "storage.search", role: "store", hints: ["elasticsearch", "opensearch"] },
+  { componentId: "search-index", role: "store", hints: ["elasticsearch", "opensearch"] },
   {
-    componentId: "storage.vector",
+    componentId: "vector-store",
     role: "store",
     hints: ["weaviate", "milvus", "qdrant", "chroma"],
   },
   {
-    componentId: "cache.redis",
+    componentId: "cache",
     role: "store",
     hints: ["redis", "valkey", "keydb", "dragonfly", "memcached"],
   },
-  { componentId: "stream.log", role: "broker", hints: ["kafka", "kinesis", "pulsar"] },
+  { componentId: "event-stream", role: "broker", hints: ["kafka", "kinesis", "pulsar"] },
   {
-    componentId: "queue.broker",
+    componentId: "queue",
     role: "broker",
     hints: ["rabbitmq", "activemq", "sqs", "nats", "beanstalkd"],
   },
@@ -59,7 +59,7 @@ const IMAGE_MAPPINGS: readonly ImageMapping[] = [
  * scalable, does work. Most real ones run a team's own image, which matches
  * nothing in `IMAGE_MAPPINGS`, so this is the common case rather than a corner.
  */
-const DEPLOYMENT_DEFAULT_COMPONENT = "compute.app_server";
+const DEPLOYMENT_DEFAULT_COMPONENT = "app-server";
 
 const getContainerImages = (workload: K8sWorkloadResource): string[] =>
   workload.spec.template.spec.containers.flatMap((container) =>
@@ -82,7 +82,7 @@ const matchByImage = (workload: K8sWorkloadResource): WorkloadComponent | undefi
  *
  * A `StatefulSet` carries no default the way a `Deployment` does: the kind says
  * the workload is stateful without saying WHICH kind of stateful thing it is,
- * and `storage.nosql` for every unrecognised one is exactly that invention.
+ * and `nosql-store` for every unrecognised one is exactly that invention.
  */
 export const findWorkloadComponent = (
   workload: K8sWorkloadResource,

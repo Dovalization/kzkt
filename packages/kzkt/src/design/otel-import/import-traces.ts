@@ -15,7 +15,7 @@ import type { ImportResult, ObservedNodeTiming, Skipped } from "kzkt/design/impo
 import type { Provenance } from "kzkt/primitives";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
-const CLIENT_COMPONENT_ID = "traffic.client";
+const CLIENT_COMPONENT_ID = "client";
 
 /** Why something is not on the board. One sentence for one cause, because the preview groups by it. */
 const NOT_PLACED = {

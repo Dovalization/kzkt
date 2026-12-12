@@ -115,7 +115,7 @@ describe("the closed form generalises the one it replaces", () => {
   });
 
   it("survives a parallelism the registry actually declares", () => {
-    // `cache.cdn` implies 200. The textbook Erlang-C divides by `200!`, which
+    // `cdn` implies 200. The textbook Erlang-C divides by `200!`, which
     // is `Infinity` in a double and makes the whole expression `NaN` — so this
     // is a real component's number, not a boundary probe.
     expect(getStretchFactor(200, 0.9, EXPONENTIAL)).toBeGreaterThan(1);
@@ -338,7 +338,7 @@ describe("what the gate does to the corpus as it stands", () => {
 
 describe("what counts as measured", () => {
   const appServer = [...loadComponentRegistry().values()].find(
-    (component) => component.id === "compute.app_server",
+    (component) => component.id === "app-server",
   );
 
   it("reads the provenance an OpenTelemetry import already writes", () => {
@@ -402,7 +402,7 @@ describe("the share of service time that actually queues", () => {
      * that declares no count takes this path and must be untouched by the
      * carve-out.
      */
-    const undamped = ["compute.app_server", "storage.sql", "storage.nosql", "cache.cdn"];
+    const undamped = ["app-server", "sql-store", "nosql-store", "cdn"];
 
     undamped.forEach((componentId) => {
       const capacity = capacityOf(componentId);
@@ -426,7 +426,7 @@ describe("the share of service time that actually queues", () => {
      * own: treating the whole millisecond as single-server says 10×, treating
      * it as 50-way parallel says it never queues.
      */
-    const redis = getNodeStretchFactor(capacityOf("cache.redis"), 0.9, false);
+    const redis = getNodeStretchFactor(capacityOf("cache"), 0.9, false);
 
     expect(redis).toBeCloseTo(1.18, 2);
     expect(redis).toBeGreaterThan(getStretchFactor(50, 0.9, 1));
@@ -434,8 +434,8 @@ describe("the share of service time that actually queues", () => {
   });
 
   it("moves the key-value store with the cache, because it is the same engine", () => {
-    expect(getNodeStretchFactor(capacityOf("storage.keyvalue"), 0.9, false)).toBeCloseTo(
-      getNodeStretchFactor(capacityOf("cache.redis"), 0.9, false),
+    expect(getNodeStretchFactor(capacityOf("keyvalue-store"), 0.9, false)).toBeCloseTo(
+      getNodeStretchFactor(capacityOf("cache"), 0.9, false),
       10,
     );
   });
@@ -452,7 +452,7 @@ describe("the share of service time that actually queues", () => {
      * Found by mutation: removing the clamp passed every other test here.
      */
     const undercut = {
-      ...capacityOf("cache.redis"),
+      ...capacityOf("cache"),
       rpsPerReplica: 100,
       serviceTimeMs: { p50: 1, p99: 4 },
       parallelServers: 1,
@@ -493,7 +493,7 @@ describe("the share of service time that actually queues", () => {
      * it.
      */
     const capacity = {
-      ...capacityOf("cache.redis"),
+      ...capacityOf("cache"),
       rpsPerReplica: 100,
       serviceTimeMs: { p50: 500, p99: 500 },
       parallelServers: 1,

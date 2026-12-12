@@ -55,10 +55,10 @@ const projector = buildProjector(DEFAULT_CAMERA, { width: 1400, height: 900 });
 const design: Design = {
   title: "Preview",
   nodes: [
-    { id: "a", componentId: "compute.app_server", replicas: 1 },
-    { id: "b", componentId: "compute.app_server", replicas: 1 },
-    { id: "c", componentId: "storage.sql", replicas: 1 },
-    { id: "d", componentId: "storage.sql", replicas: 1 },
+    { id: "a", componentId: "app-server", replicas: 1 },
+    { id: "b", componentId: "app-server", replicas: 1 },
+    { id: "c", componentId: "sql-store", replicas: 1 },
+    { id: "d", componentId: "sql-store", replicas: 1 },
   ],
   edges: [
     { id: "e1", from: { node: "a" }, to: { node: "c" }, mode: "sync", fanout: 1 },
@@ -99,7 +99,7 @@ const byAnchorsOnly = (world: { x: number; y: number }): string | undefined => {
   const positions = resolvePositions(design);
   const lookup: EndpointLookup = (id) => {
     const position = positions.get(id);
-    return position ? { position, component: REGISTRY.get("compute.app_server") } : undefined;
+    return position ? { position, component: REGISTRY.get("app-server") } : undefined;
   };
   const hitRadius = getCandidateHitRadius(projector, world);
 
@@ -192,9 +192,9 @@ describe("the dots on the card being aimed at", () => {
   const receiving: Design = {
     title: "Aim",
     nodes: [
-      { id: "client", componentId: "traffic.client", replicas: 1 },
-      { id: "api", componentId: "compute.app_server", replicas: 1 },
-      { id: "queue", componentId: "queue.broker", replicas: 1 },
+      { id: "client", componentId: "client", replicas: 1 },
+      { id: "api", componentId: "app-server", replicas: 1 },
+      { id: "queue", componentId: "queue", replicas: 1 },
     ],
     edges: [{ id: "e1", from: { node: "client" }, to: { node: "queue" }, mode: "sync", fanout: 1 }],
     layout: { client: { x: -600, y: 0 }, api: { x: -600, y: -300 }, queue: { x: 0, y: 0 } },
@@ -405,9 +405,9 @@ describe("the card a drag started from", () => {
   const pulling: Design = {
     title: "Source",
     nodes: [
-      { id: "client", componentId: "traffic.client", replicas: 1 },
+      { id: "client", componentId: "client", replicas: 1 },
       { id: "lb", componentId: "traffic.load_balancer", replicas: 1 },
-      { id: "cdn", componentId: "cache.cdn", replicas: 1 },
+      { id: "cdn", componentId: "cdn", replicas: 1 },
     ],
     edges: [
       { id: "e1", from: { node: "client" }, to: { node: "lb" }, mode: "sync", fanout: 1 },
@@ -587,9 +587,9 @@ describe("a dot another edge fixed", () => {
   const fixedDesign: Design = {
     title: "Fixed",
     nodes: [
-      { id: "a", componentId: "compute.app_server", replicas: 1 },
-      { id: "b", componentId: "compute.app_server", replicas: 1 },
-      { id: "c", componentId: "compute.app_server", replicas: 1 },
+      { id: "a", componentId: "app-server", replicas: 1 },
+      { id: "b", componentId: "app-server", replicas: 1 },
+      { id: "c", componentId: "app-server", replicas: 1 },
     ],
     edges: [
       { id: "ab", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 },
@@ -603,7 +603,7 @@ describe("a dot another edge fixed", () => {
   };
   const lookup: EndpointLookup = (id) => {
     const position = resolvePositions(fixedDesign).get(id);
-    return position ? { position, component: REGISTRY.get("compute.app_server") } : undefined;
+    return position ? { position, component: REGISTRY.get("app-server") } : undefined;
   };
   const leftDots = (withheld: ReadonlySet<string>) =>
     buildCandidatePortPoints(lookup, "b", undefined, withheld)

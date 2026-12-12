@@ -63,7 +63,7 @@ export const Healthy: Story = {
   args: {
     heading: "Why",
     derivation: traceOrThrow(NODE.orders, 1),
-    component: componentOrThrow("compute.app_server"),
+    component: componentOrThrow("app-server"),
   },
 };
 
@@ -72,7 +72,7 @@ export const UnderLoad: Story = {
   args: {
     heading: "Why",
     derivation: traceOrThrow(NODE.orders, 12),
-    component: componentOrThrow("compute.app_server"),
+    component: componentOrThrow("app-server"),
   },
 };
 
@@ -85,7 +85,7 @@ export const Datastore: Story = {
   args: {
     heading: "Why",
     derivation: traceOrThrow(NODE.records, 4),
-    component: componentOrThrow("storage.nosql"),
+    component: componentOrThrow("nosql-store"),
   },
 };
 
@@ -98,7 +98,7 @@ export const ATermThatIsAGuess: Story = {
   args: {
     heading: "Why",
     derivation: traceOrThrow(NODE.orders, 4),
-    component: componentOrThrow("compute.app_server"),
+    component: componentOrThrow("app-server"),
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -116,7 +116,7 @@ export const ThreadPoolCeiling: Story = {
   args: {
     heading: "Why it serves less",
     derivation: ceilingTraceOrThrow(NODE.orders, 12),
-    component: componentOrThrow("compute.app_server"),
+    component: componentOrThrow("app-server"),
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

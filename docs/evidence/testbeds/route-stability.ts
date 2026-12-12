@@ -446,9 +446,9 @@ console.log("\n7. A BEND INSIDE A GROWN STUB\n");
 const twoCards: Design = {
   title: "Bend",
   nodes: [
-    { id: "api", componentId: "compute.app_server", replicas: 1 },
-    { id: "db", componentId: "storage.sql", replicas: 1 },
-    { id: "cache", componentId: "cache.redis", replicas: 1 },
+    { id: "api", componentId: "app-server", replicas: 1 },
+    { id: "db", componentId: "sql-store", replicas: 1 },
+    { id: "cache", componentId: "cache", replicas: 1 },
   ],
   edges: [{ id: "api-db", from: { node: "api" }, to: { node: "db" }, mode: "sync", fanout: 1 }],
   layout: { api: { x: 0, y: 0 }, db: { x: 480, y: 0 }, cache: { x: 480, y: -200 } },

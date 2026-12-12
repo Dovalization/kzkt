@@ -74,8 +74,8 @@ const design: Design = {
   title: "arrange fixture",
   nodes: [
     { id: "a", componentId: "client.browser", replicas: 1 },
-    { id: "b", componentId: "compute.app_server", replicas: 1 },
-    { id: "c", componentId: "storage.sql", replicas: 1 },
+    { id: "b", componentId: "app-server", replicas: 1 },
+    { id: "c", componentId: "sql-store", replicas: 1 },
   ],
   edges: [
     { id: "ab", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 },
@@ -154,14 +154,14 @@ describe("buildFlowArrangement beside cards it does not arrange", () => {
   const pair: Design = {
     title: "Pair",
     nodes: [
-      { id: "a", componentId: "compute.app_server", replicas: 1 },
-      { id: "b", componentId: "compute.app_server", replicas: 1 },
+      { id: "a", componentId: "app-server", replicas: 1 },
+      { id: "b", componentId: "app-server", replicas: 1 },
     ],
     edges: [{ id: "a-b", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 }],
   };
   const withOutsiders = (at: [string, Point][]): Design => ({
     ...pair,
-    nodes: [...pair.nodes, ...at.map(([id]) => ({ id, componentId: "storage.sql", replicas: 1 }))],
+    nodes: [...pair.nodes, ...at.map(([id]) => ({ id, componentId: "sql-store", replicas: 1 }))],
   });
 
   it("moves the whole block to the nearest place where nothing is crowded", () => {

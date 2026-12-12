@@ -10,7 +10,7 @@ export { SCENARIO_ENTRY_NODE_ID };
 /**
  * A new design, seeded with a single `client` node.
  *
- * `traffic.client` is the id declared inside `registry/components/client.yaml`
+ * `client` is the id declared inside `registry/components/client.yaml`
  * — the id, not the filename, and the two differ. A wrong one here reads as a
  * node with no capacity rather than as an error, which is what
  * `assertDesignIntegrity` (`integrity.ts`) exists to catch.
@@ -24,7 +24,7 @@ export function buildSeedDesign(idFactory: () => string, title = "Untitled desig
     nodes: [
       {
         id: idFactory(),
-        componentId: "traffic.client",
+        componentId: "client",
         replicas: 1,
         // `params` stays absent rather than `{}`: absence means "use the
         // registry default", and `{}` is the first step toward a dense design.
@@ -40,7 +40,7 @@ export function buildSeedDesign(idFactory: () => string, title = "Untitled desig
  * `workload.segments[].source` is written ahead of any design answering it.
  */
 const buildLoneEntryNode = (): Design["nodes"] => [
-  { id: SCENARIO_ENTRY_NODE_ID, componentId: "traffic.client", replicas: 1 },
+  { id: SCENARIO_ENTRY_NODE_ID, componentId: "client", replicas: 1 },
 ];
 
 /**

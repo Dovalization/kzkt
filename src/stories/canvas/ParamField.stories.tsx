@@ -194,8 +194,8 @@ export const WhereTheNumberCameFrom: Story = {
 export const HowGoodTheNumberIs: Story = {
   args: { spec: NUMBER, value: undefined, provenance: undefined },
   render: (args) => {
-    const store = components.get("storage.sql");
-    const cache = components.get("cache.redis");
+    const store = components.get("sql-store");
+    const cache = components.get("cache");
 
     return (
       <div className="flex flex-col gap-4">
@@ -223,7 +223,7 @@ export const HowGoodTheNumberIs: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    // `cache.redis` cites `hitRate` as an estimate, which is the softest thing
+    // `cache` cites `hitRate` as an estimate, which is the softest thing
     // the registry says and the one a user most needs warned about.
     await expect(canvas.getByText("estimate")).toBeInTheDocument();
   },
@@ -237,9 +237,9 @@ export const HowGoodTheNumberIs: Story = {
 export const SetByTheDesignSaysNothing: Story = {
   args: { spec: NUMBER, value: undefined, provenance: undefined },
   render: (args) => {
-    const cache = components.get("cache.redis");
+    const cache = components.get("cache");
     const spec = cache?.params[0];
-    if (!cache || !spec) throw new Error("the registry should carry `cache.redis` with a param");
+    if (!cache || !spec) throw new Error("the registry should carry `cache` with a param");
 
     return (
       <div className="flex flex-col gap-4">

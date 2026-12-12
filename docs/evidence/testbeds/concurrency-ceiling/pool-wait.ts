@@ -20,7 +20,7 @@ const regimeAt = (rps: number): Regime => ({
   services: [
     {
       id: "a",
-      component: "compute.app_server",
+      component: "app-server",
       replicas: 1,
       params: { concurrency: THREADS, errorRate: 0 },
       calls: [{ target: "b", probability: 1, count: 1 }],
@@ -28,7 +28,7 @@ const regimeAt = (rps: number): Regime => ({
     },
     {
       id: "b",
-      component: "compute.app_server",
+      component: "app-server",
       replicas: 1,
       params: { serviceTimeP50Ms: 25.7, serviceTimeP99Ms: 93.5, errorRate: 0 },
       calls: [],

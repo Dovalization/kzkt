@@ -61,7 +61,7 @@ describe("buildScenarioSeedDesign", () => {
   it("gives the entry node the fixed id every scenario's workload names", () => {
     expect(design.nodes).toHaveLength(1);
     expect(design.nodes[0]?.id).toBe(SCENARIO_ENTRY_NODE_ID);
-    expect(design.nodes[0]?.componentId).toBe("traffic.client");
+    expect(design.nodes[0]?.componentId).toBe("client");
   });
 
   it("points scenarioId at the scenario it was seeded from", () => {

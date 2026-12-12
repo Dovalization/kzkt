@@ -23,7 +23,7 @@ export const MAXIMAL: Design = {
   nodes: [
     {
       id: "zeta",
-      componentId: "compute.app_server",
+      componentId: "app-server",
       label: "API",
       replicas: 3,
       // Deliberately not alphabetical, so the sort has something to do.
@@ -52,7 +52,7 @@ export const MAXIMAL: Design = {
       },
       owners: ["payments", "platform"],
     },
-    { id: "alpha", componentId: "traffic.client", replicas: 1 },
+    { id: "alpha", componentId: "client", replicas: 1 },
   ],
   edges: [
     {

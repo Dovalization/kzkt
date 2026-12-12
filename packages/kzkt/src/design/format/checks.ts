@@ -74,7 +74,7 @@ const SECRET_KEY_NAMES = [
  * Words that are suspicious ALONE and ordinary as a part.
  *
  * The two tiers exist because one list cannot do both jobs, and the corpus
- * proves it: `cache.redis` declares `keySkew`, and a rate limiter would declare
+ * proves it: `cache` declares `keySkew`, and a rate limiter would declare
  * something like `tokenBucketSize` — both refused outright by a substring match
  * on `key` or `token`, and both entirely innocent. A refusal here blocks a save,
  * so a false positive is not a warning anyone can dismiss; it is a design that

@@ -340,7 +340,7 @@ describe("the version a document declares", () => {
    */
   const bare: Design = {
     title: "Bare",
-    nodes: [{ id: "alpha", componentId: "compute.app_server", replicas: 1 }],
+    nodes: [{ id: "alpha", componentId: "app-server", replicas: 1 }],
     edges: [],
   };
 
@@ -356,7 +356,7 @@ describe("the version a document declares", () => {
   it("takes @3 exactly when an edge declares a network cost", () => {
     const priced: Design = {
       ...bare,
-      nodes: [...bare.nodes, { id: "zeta", componentId: "storage.sql", replicas: 1 }],
+      nodes: [...bare.nodes, { id: "zeta", componentId: "sql-store", replicas: 1 }],
       edges: [
         {
           id: "e1",
@@ -427,7 +427,7 @@ describe("the version a document declares", () => {
     const breakerWith = (circuitBreaker: NonNullable<Design["edges"][number]["circuitBreaker"]>) =>
       toDesignDocument({
         ...bare,
-        nodes: [...bare.nodes, { id: "zeta", componentId: "storage.sql", replicas: 1 }],
+        nodes: [...bare.nodes, { id: "zeta", componentId: "sql-store", replicas: 1 }],
         edges: [
           {
             id: "e1",
@@ -458,7 +458,7 @@ describe("the version a document declares", () => {
   it("takes @6 when an edge says that the import assumed a field", () => {
     const guessed: Design = {
       ...bare,
-      nodes: [...bare.nodes, { id: "zeta", componentId: "storage.sql", replicas: 1 }],
+      nodes: [...bare.nodes, { id: "zeta", componentId: "sql-store", replicas: 1 }],
       edges: [
         {
           id: "e1",
@@ -499,7 +499,7 @@ describe("the observed figures of a node", () => {
     nodes: [
       {
         id: "cart",
-        componentId: "compute.app_server",
+        componentId: "app-server",
         replicas: 1,
         observed: {
           requests: 18,

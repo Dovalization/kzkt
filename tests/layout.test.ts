@@ -18,7 +18,7 @@ import type { Design, Group, NodeInstance } from "kzkt/design/design";
  * `children` is acyclic. Both are exercised here together for that reason.
  */
 
-const node = (id: string): NodeInstance => ({ id, componentId: "compute.app_server", replicas: 1 });
+const node = (id: string): NodeInstance => ({ id, componentId: "app-server", replicas: 1 });
 
 const design = (nodes: NodeInstance[], groups: Group[]): Design => ({
   title: "Design",

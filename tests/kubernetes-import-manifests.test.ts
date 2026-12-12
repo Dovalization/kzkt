@@ -103,10 +103,10 @@ describe("importManifests", () => {
 
     const app = nodeByLabel(design, "checkout-api");
     const db = nodeByLabel(design, "orders-db");
-    expect(app?.componentId).toBe("compute.app_server");
-    expect(db?.componentId).toBe("storage.sql");
+    expect(app?.componentId).toBe("app-server");
+    expect(db?.componentId).toBe("sql-store");
 
-    const clientId = design.nodes.find((node) => node.componentId === "traffic.client")?.id;
+    const clientId = design.nodes.find((node) => node.componentId === "client")?.id;
     expect(design.edges).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ from: { node: clientId }, to: { node: app?.id } }),
@@ -186,7 +186,7 @@ spec:
     );
 
     const db = nodeByLabel(design, "orders-db");
-    const clientId = design.nodes.find((node) => node.componentId === "traffic.client")?.id;
+    const clientId = design.nodes.find((node) => node.componentId === "client")?.id;
     expect(design.edges).toContainEqual(
       expect.objectContaining({ from: { node: clientId }, to: { node: db?.id } }),
     );
@@ -262,7 +262,7 @@ spec:
     const { design, skipped } = importManifests(createIdFactory(), "not a manifest at all: {{{");
 
     expect(design.nodes).toHaveLength(1);
-    expect(design.nodes[0]?.componentId).toBe("traffic.client");
+    expect(design.nodes[0]?.componentId).toBe("client");
     expect(design.edges).toEqual([]);
     expect(skipped).toEqual([]);
     expect(() => {
@@ -337,7 +337,7 @@ describe("importManifests marks each guess (A52, A53, ADR-040)", () => {
     const design = imported(service("checkout"));
 
     expect(nodeByLabel(design, "checkout")).toMatchObject({
-      componentId: "compute.app_server",
+      componentId: "app-server",
       provenance: { componentId: { source: "assumed" }, replicas: { source: "derived" } },
     });
   });
@@ -345,7 +345,7 @@ describe("importManifests marks each guess (A52, A53, ADR-040)", () => {
   it("puts no mark on a component that the image names", () => {
     const design = imported(service("sessions", {}, "valkey/valkey:9"));
 
-    expect(nodeByLabel(design, "sessions")?.componentId).toBe("cache.redis");
+    expect(nodeByLabel(design, "sessions")?.componentId).toBe("cache");
     expect(nodeByLabel(design, "sessions")?.provenance).toEqual({
       replicas: { source: "derived" },
     });
@@ -427,7 +427,7 @@ describe("importManifests on the manifests of the OpenTelemetry demo", () => {
   ).design;
 
   it("makes Valkey a Cache (A53)", () => {
-    expect(nodeByLabel(design, "valkey-cart")?.componentId).toBe("cache.redis");
+    expect(nodeByLabel(design, "valkey-cart")?.componentId).toBe("cache");
   });
 
   it("gives Kafka one publisher and two consumers, each asynchronous (A52)", () => {
@@ -458,7 +458,7 @@ describe("importManifests on the manifests of the OpenTelemetry demo", () => {
 
 describe("importManifests gives the client one front door (A50)", () => {
   const clientEdges = (design: Design) => {
-    const clientId = design.nodes.find((node) => node.componentId === "traffic.client")?.id;
+    const clientId = design.nodes.find((node) => node.componentId === "client")?.id;
     return design.edges.filter((edge) => edge.from.node === clientId);
   };
   const labelOf = (design: Design, nodeId: string) =>
@@ -562,7 +562,7 @@ describe("importManifests assumes a rate that the design holds (A50)", () => {
 
   it("gives a workload that enters at the client, at a rate with the mark", () => {
     const result = read(service("api"));
-    const clientId = result.design.nodes.find((node) => node.componentId === "traffic.client")?.id;
+    const clientId = result.design.nodes.find((node) => node.componentId === "client")?.id;
 
     expect(result.workload?.segments.map((segment) => segment.source)).toEqual([clientId]);
     expect(result.workload?.provenance).toEqual({ rps: { source: "assumed" } });
@@ -594,7 +594,7 @@ describe("importManifests on the manifests of the OpenTelemetry demo, at its fro
   const { design } = result;
 
   it("gives the client one edge, and it goes to frontend-proxy", () => {
-    const clientId = design.nodes.find((node) => node.componentId === "traffic.client")?.id;
+    const clientId = design.nodes.find((node) => node.componentId === "client")?.id;
     const entries = design.edges.filter((edge) => edge.from.node === clientId);
 
     expect(entries.map((edge) => edge.to.node)).toEqual([

@@ -31,8 +31,8 @@ const GRID = 24;
 const design = (): Design => ({
   title: "Nudges",
   nodes: [
-    { id: "api", componentId: "compute.app_server", replicas: 1 },
-    { id: "db", componentId: "storage.sql", replicas: 1 },
+    { id: "api", componentId: "app-server", replicas: 1 },
+    { id: "db", componentId: "sql-store", replicas: 1 },
   ],
   edges: [],
   layout: { api: { x: 96, y: 48 }, db: { x: 240, y: 48 } },
@@ -298,7 +298,7 @@ describe("what a move does to a route", () => {
   it("says nothing about an edge neither end of which moved", () => {
     const third = {
       ...routed({ via: bend }),
-      nodes: [...design().nodes, { id: "cache", componentId: "cache.redis", replicas: 1 }],
+      nodes: [...design().nodes, { id: "cache", componentId: "cache", replicas: 1 }],
       layout: { ...design().layout, cache: { x: 400, y: 400 } },
     };
 
@@ -358,13 +358,13 @@ describe("dismissing the palette", () => {
     const store = pulling();
     store.getState().setGesture({
       kind: "placement",
-      component: "storage.sql",
+      component: "sql-store",
       at: { x: 0, y: 0 },
       from: { nodeId: "api", port: "calls", side: "right" },
     });
     store.getState().setPaletteOpen(false);
 
-    expect(store.getState().gesture).toMatchObject({ kind: "placement", component: "storage.sql" });
+    expect(store.getState().gesture).toMatchObject({ kind: "placement", component: "sql-store" });
   });
 
   it("leaves an idle board alone", () => {

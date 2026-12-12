@@ -110,8 +110,8 @@ describe("what a carry does not do", () => {
 const design = (): Design => ({
   title: "Carrying",
   nodes: [
-    { id: "api", componentId: "compute.app_server", replicas: 1 },
-    { id: "store", componentId: "storage.sql", replicas: 1 },
+    { id: "api", componentId: "app-server", replicas: 1 },
+    { id: "store", componentId: "sql-store", replicas: 1 },
     { id: "cache", componentId: "cache.memory", replicas: 1 },
   ],
   edges: [],

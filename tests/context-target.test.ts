@@ -127,7 +127,7 @@ describe("getRightClickSelection", () => {
 describe("isInsideSelectionBounds", () => {
   const node = (id: string): NodeInstance => ({
     id,
-    componentId: "compute.app_server",
+    componentId: "app-server",
     replicas: 1,
   });
 

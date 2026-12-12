@@ -266,8 +266,8 @@ REGIMES.forEach((regime) => {
 
 // ── Part 4: a caller in front of a store that is offered too much ───────────────────────────
 
-const CALLER = { id: "api", component: "compute.app_server" };
-const CALLEE = { id: "index", component: "storage.search" };
+const CALLER = { id: "api", component: "app-server" };
+const CALLEE = { id: "index", component: "search-index" };
 
 /** One App Server calls one Search Index. Each has one replica, so each has one queue. */
 const backPressure = (rps: number): Regime => ({
@@ -336,7 +336,7 @@ console.log("   'places' is the closed form: the queue and the threads, over the
 console.log(
   "   component             offered   event simulation: answers     p50     board: answers     p50     places: p50",
 );
-["compute.app_server", "storage.sql", "storage.search", "storage.nosql"].forEach((componentId) => {
+["app-server", "sql-store", "search-index", "nosql-store"].forEach((componentId) => {
   const capacity = components.get(componentId)?.baseline;
   if (!capacity?.rpsPerReplica) return;
   const rps = capacity.rpsPerReplica * 1.2;

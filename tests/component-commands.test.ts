@@ -17,7 +17,7 @@ const definition = (id: string): ComponentDefinition => {
 /** What the manifest import makes of a Redis fork that it does not know: A53, A54. */
 const valkey = (extra: Partial<NodeInstance> = {}): NodeInstance => ({
   id: "valkey",
-  componentId: "compute.app_server",
+  componentId: "app-server",
   replicas: 3,
   label: "valkey-cart",
   params: { serviceTimeP50Ms: 2, concurrency: 64 },
@@ -30,7 +30,7 @@ const valkey = (extra: Partial<NodeInstance> = {}): NodeInstance => ({
 
 const design = (node: NodeInstance = valkey()): Design => ({
   title: "Cart",
-  nodes: [{ id: "cart", componentId: "compute.app_server", replicas: 2 }, node],
+  nodes: [{ id: "cart", componentId: "app-server", replicas: 2 }, node],
   edges: [
     { id: "cart-valkey", from: { node: "cart" }, to: { node: "valkey" }, mode: "sync", fanout: 2 },
   ],
@@ -46,12 +46,12 @@ describe("setComponent", () => {
     const { design: changed } = applyCommand(start, {
       op: "setComponent",
       nodeId: "valkey",
-      component: "cache.redis",
+      component: "cache",
     });
 
     expect(valkeyIn(changed)).toMatchObject({
       id: "valkey",
-      componentId: "cache.redis",
+      componentId: "cache",
       replicas: 3,
       label: "valkey-cart",
     });
@@ -63,7 +63,7 @@ describe("setComponent", () => {
     const { design: changed } = applyCommand(design(), {
       op: "setComponent",
       nodeId: "valkey",
-      component: "cache.redis",
+      component: "cache",
     });
 
     expect(valkeyIn(changed)?.provenance).toEqual({ serviceTimeP50Ms: { source: "measured" } });
@@ -74,7 +74,7 @@ describe("setComponent", () => {
     const forward = applyCommand(start, {
       op: "setComponent",
       nodeId: "valkey",
-      component: "cache.redis",
+      component: "cache",
     });
 
     expect(applyCommand(forward.design, forward.inverse).design).toStrictEqual(start);
@@ -82,7 +82,7 @@ describe("setComponent", () => {
 
   it("refuses a node that the design does not hold", () => {
     expect(() =>
-      applyCommand(design(), { op: "setComponent", nodeId: "ghost", component: "cache.redis" }),
+      applyCommand(design(), { op: "setComponent", nodeId: "ghost", component: "cache" }),
     ).toThrow(/no node `ghost`/);
   });
 });
@@ -92,14 +92,14 @@ describe("toComponentChange", () => {
     const start = design();
     const { design: changed } = applyCommand(
       start,
-      toComponentChange(valkey(), definition("cache.redis")),
+      toComponentChange(valkey(), definition("cache")),
     );
-    const declared = new Set(definition("cache.redis").params.map((param) => param.key));
+    const declared = new Set(definition("cache").params.map((param) => param.key));
 
     expect(declared.has("serviceTimeP50Ms")).toBe(false);
     expect(valkeyIn(changed)).toEqual({
       id: "valkey",
-      componentId: "cache.redis",
+      componentId: "cache",
       replicas: 3,
       label: "valkey-cart",
     });
@@ -108,10 +108,10 @@ describe("toComponentChange", () => {
   it("keeps a setting that both components declare", () => {
     const { design: changed } = applyCommand(
       design(),
-      toComponentChange(valkey(), definition("compute.worker")),
+      toComponentChange(valkey(), definition("worker")),
     );
     const kept = Object.keys(valkeyIn(changed)?.params ?? {});
-    const declared = definition("compute.worker").params.map((param) => param.key);
+    const declared = definition("worker").params.map((param) => param.key);
 
     expect(kept.length).toBeGreaterThan(0);
     expect(declared).toEqual(expect.arrayContaining(kept));
@@ -124,7 +124,7 @@ describe("toComponentChange", () => {
     });
     const { design: changed } = applyCommand(
       design(marked),
-      toComponentChange(marked, definition("cache.redis")),
+      toComponentChange(marked, definition("cache")),
     );
 
     expect(valkeyIn(changed)).not.toHaveProperty("provenance");
@@ -132,7 +132,7 @@ describe("toComponentChange", () => {
 
   it("is one command, so one undo puts the node back", () => {
     const start = design();
-    const forward = applyCommand(start, toComponentChange(valkey(), definition("cache.redis")));
+    const forward = applyCommand(start, toComponentChange(valkey(), definition("cache")));
 
     expect(applyCommand(forward.design, forward.inverse).design).toStrictEqual(start);
   });
@@ -140,10 +140,10 @@ describe("toComponentChange", () => {
   it("is a plain setComponent when the node has no setting to remove", () => {
     const bare = valkey({ params: undefined, provenance: undefined });
 
-    expect(toComponentChange(bare, definition("cache.redis"))).toEqual({
+    expect(toComponentChange(bare, definition("cache"))).toEqual({
       op: "setComponent",
       nodeId: "valkey",
-      component: "cache.redis",
+      component: "cache",
     });
   });
 });

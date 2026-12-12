@@ -1,6 +1,12 @@
 import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
-import { readSdcNames, writeSdcNames, writeSdcPath } from "kzkt/design/format/sdc-renames";
+import {
+  readSdcNames,
+  SDC_RENAMES,
+  writeSdcNames,
+  writeSdcPath,
+} from "kzkt/design/format/sdc-renames";
 import { parseDesignText, toDesignText } from "kzkt/design/format/text";
+import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -147,7 +153,7 @@ describe("the rows of the shipped table", () => {
     const { document } = parseDesignText(FILE);
 
     expect(document.nodes["api"]).toMatchObject({
-      componentId: "compute.app_server",
+      componentId: "app-server",
       provenance: { componentId: { source: "assumed" } },
     });
     expect(document.nodes["api"]).not.toHaveProperty("component");
@@ -165,16 +171,41 @@ describe("the rows of the shipped table", () => {
   it("keeps the file's value when the file holds the model's key too", () => {
     const both = FILE.replace(
       "    component: compute.app_server\n",
-      "    component: compute.app_server\n    componentId: net.load_balancer\n",
+      "    component: compute.app_server\n    componentId: load-balancer\n",
     );
 
-    expect(parseDesignText(both).document.nodes["api"]?.componentId).toBe("compute.app_server");
+    expect(parseDesignText(both).document.nodes["api"]?.componentId).toBe("app-server");
   });
 
   it("names the file's key when the value under it is wrong", () => {
     const wrong = FILE.replace("component: compute.app_server", "component: 5");
 
     expect(() => parseDesignText(wrong)).toThrow(/^nodes\.api\.component\b/);
+  });
+});
+
+describe("the ids of the components", () => {
+  const idRow = SDC_RENAMES.find((row) => "key" in row && row.key === "componentId");
+  const fileToModel = idRow !== undefined && "values" in idRow ? idRow.values : {};
+
+  it("names each registry component once, and no id twice", () => {
+    expect(Object.values(fileToModel).sort()).toEqual([...COMPONENT_REGISTRY.keys()].sort());
+    expect(new Set(Object.keys(fileToModel)).size).toBe(Object.keys(fileToModel).length);
+  });
+
+  it("keeps the id of a file that no registry component has, so integrity can name it", () => {
+    const file = { nodes: { api: { component: "storage.future" } } };
+    const model = readSdcNames(file);
+
+    expect(model).toEqual({ nodes: { api: { componentId: "storage.future" } } });
+    expect(writeSdcNames(model)).toEqual(file);
+  });
+
+  it("reads an old id as the new one and writes it back", () => {
+    const model = readSdcNames({ nodes: { api: { component: "cache.redis" } } });
+
+    expect(model).toEqual({ nodes: { api: { componentId: "cache" } } });
+    expect(writeSdcNames(model)).toEqual({ nodes: { api: { component: "cache.redis" } } });
   });
 });
 

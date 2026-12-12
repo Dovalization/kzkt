@@ -1,5 +1,5 @@
 schema: kzkt/component@1
-id: queue.broker
+id: queue
 name: Message Queue
 archetype: queue
 category: async

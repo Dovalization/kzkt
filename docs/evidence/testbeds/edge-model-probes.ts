@@ -35,7 +35,7 @@ const lookup = (d: Design) => {
   };
 };
 const attachments = (d: Design) => resolveEdgeAttachments(d, lookup(d));
-const node = (id: string) => ({ id, componentId: "compute.app_server", replicas: 1 });
+const node = (id: string) => ({ id, componentId: "app-server", replicas: 1 });
 const edge = (id: string, from: string, to: string) => ({
   id,
   from: { node: from },
@@ -180,7 +180,7 @@ console.log("\n== P6. splice keeps the split edge's via and overwrites the far e
   );
   const through = getFlowThrough(path, { x: 300, y: 0 });
   const cmds = planSpliceNode({
-    component: components.get("compute.app_server")!,
+    component: components.get("app-server")!,
     nodeId: "n",
     edgeId: "e",
     onwardId: "e2",

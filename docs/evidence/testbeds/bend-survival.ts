@@ -228,7 +228,7 @@ const wire = (id: string, from: string, to: string): Edge => ({
 
 const bent: Design = {
   title: "a bend, alone",
-  nodes: [node("api", "compute.app_server"), node("db", "storage.sql")],
+  nodes: [node("api", "app-server"), node("db", "sql-store")],
   edges: [wire("api-db", "api", "db")],
   layout: { api: { x: 0, y: 0 }, db: { x: 720, y: 240 } },
   // The Z's vertical run slid to 36 off the card's right edge (96 + 36).
@@ -246,7 +246,7 @@ const withNeighbours = (count: number): Design => ({
   ...bent,
   nodes: [
     ...bent.nodes,
-    ...Array.from({ length: count }, (_, i) => node(`db${String(i + 2)}`, "storage.sql")),
+    ...Array.from({ length: count }, (_, i) => node(`db${String(i + 2)}`, "sql-store")),
   ],
   edges: [
     ...bent.edges,
@@ -278,7 +278,7 @@ const below = (count: number): Design => ({
   ...checkout,
   nodes: [
     ...checkout.nodes,
-    ...Array.from({ length: count }, (_, i) => node(`audit${String(i + 1)}`, "storage.sql")),
+    ...Array.from({ length: count }, (_, i) => node(`audit${String(i + 1)}`, "sql-store")),
   ],
   edges: [
     ...checkout.edges,

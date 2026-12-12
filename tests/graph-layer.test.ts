@@ -23,13 +23,13 @@ const nominalRpsOf = (node: NodeInstance): number | undefined =>
 
 describe("the nominal capacity of a renderable node", () => {
   it("gives the registry's rate across the replicas when the node states none", () => {
-    expect(nominalRpsOf({ id: "api", componentId: "compute.app_server", replicas: 2 })).toBe(6000);
+    expect(nominalRpsOf({ id: "api", componentId: "app-server", replicas: 2 })).toBe(6000);
   });
 
   it("gives the rate that the node states for itself", () => {
     const stated = {
       id: "api",
-      componentId: "compute.app_server",
+      componentId: "app-server",
       replicas: 2,
       params: { rpsPerReplica: 500 },
     };
@@ -38,10 +38,10 @@ describe("the nominal capacity of a renderable node", () => {
   });
 
   it("gives no rate to a component that takes its rate from its concurrency", () => {
-    expect(nominalRpsOf({ id: "socket", componentId: "compute.realtime", replicas: 2 })).toBe(0);
+    expect(nominalRpsOf({ id: "socket", componentId: "realtime-server", replicas: 2 })).toBe(0);
   });
 
   it("gives no rate to a client", () => {
-    expect(nominalRpsOf({ id: "client", componentId: "traffic.client", replicas: 1 })).toBe(0);
+    expect(nominalRpsOf({ id: "client", componentId: "client", replicas: 1 })).toBe(0);
   });
 });

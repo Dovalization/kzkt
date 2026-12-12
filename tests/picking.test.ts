@@ -27,7 +27,7 @@ const REGISTRY = loadComponentRegistry();
 const pickNodeAt = (design: Design, projector: Projector, point: { x: number; y: number }) =>
   getHitNodeId(pickAt(design, REGISTRY, projector, point));
 
-const node = (id: string) => ({ id, componentId: "compute.app_server", replicas: 1 });
+const node = (id: string) => ({ id, componentId: "app-server", replicas: 1 });
 
 const board = (): Design => ({
   title: "Board",
@@ -60,7 +60,7 @@ const attachmentIn = (design: Design, edgeId: string) => {
   const positions = resolvePositions(design);
   const attachment = resolveEdgeAttachments(design, (nodeId) => {
     const position = positions.get(nodeId);
-    return position ? { position, component: REGISTRY.get("compute.app_server") } : undefined;
+    return position ? { position, component: REGISTRY.get("app-server") } : undefined;
   }).get(edgeId);
   if (!attachment) throw new Error("the fixture lost an edge");
 
@@ -639,7 +639,7 @@ describe("findNearestCandidatePort", () => {
     const positions = resolvePositions(design);
     return buildCandidatePorts((id) => {
       const position = positions.get(id);
-      return position ? { position, component: REGISTRY.get("compute.app_server") } : undefined;
+      return position ? { position, component: REGISTRY.get("app-server") } : undefined;
     }, nodeId);
   };
 
@@ -665,7 +665,7 @@ describe("findNearestCandidatePort", () => {
   it("offers a store's anchors, which have no out port behind them", () => {
     const store: Design = {
       ...board(),
-      nodes: [{ id: "db", componentId: "storage.sql", replicas: 1 }],
+      nodes: [{ id: "db", componentId: "sql-store", replicas: 1 }],
       layout: { db: { x: 0, y: 0 } },
     };
     const anchors = anchorsOn(store, "db");
@@ -717,7 +717,7 @@ describe("candidate anchors while an edge is in the air", () => {
     const positions = resolvePositions(design);
     const anchors = buildCandidatePorts((id) => {
       const position = positions.get(id);
-      return position ? { position, component: REGISTRY.get("compute.app_server") } : undefined;
+      return position ? { position, component: REGISTRY.get("app-server") } : undefined;
     }, nodeId);
     const anchor = anchors.find((each) => each.side === side);
     if (!anchor) throw new Error(`${side} should be a candidate`);
@@ -784,7 +784,7 @@ describe("a dot reached from outside its card", () => {
     const positions = resolvePositions(design);
     const right = buildCandidatePorts((id) => {
       const position = positions.get(id);
-      return position ? { position, component: REGISTRY.get("compute.app_server") } : undefined;
+      return position ? { position, component: REGISTRY.get("app-server") } : undefined;
     }, nodeId).find((each) => each.side === "right");
     if (!right) throw new Error("right should be a candidate");
     return right.point;
@@ -938,7 +938,7 @@ describe("offering ports near the pointer", () => {
     const positions = resolvePositions(design);
     const anchors = buildCandidatePorts((id) => {
       const position = positions.get(id);
-      return position ? { position, component: REGISTRY.get("compute.app_server") } : undefined;
+      return position ? { position, component: REGISTRY.get("app-server") } : undefined;
     }, "right");
     const top = anchors.find((each) => each.side === "top");
     if (!top) throw new Error("top should be a candidate");

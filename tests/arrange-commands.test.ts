@@ -32,9 +32,9 @@ const design = (routes: Record<string, EdgeRoute>): Design => ({
   title: "Arranging",
   nodes: [
     { id: "a", componentId: "client.browser", replicas: 1 },
-    { id: "b", componentId: "compute.app_server", replicas: 1 },
-    { id: "c", componentId: "storage.sql", replicas: 1 },
-    { id: "d", componentId: "storage.sql", replicas: 1 },
+    { id: "b", componentId: "app-server", replicas: 1 },
+    { id: "c", componentId: "sql-store", replicas: 1 },
+    { id: "d", componentId: "sql-store", replicas: 1 },
   ],
   edges: [
     { id: "ab", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 },

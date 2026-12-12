@@ -546,7 +546,7 @@ export function getNextScaleRps(
  * A read is served by one replica. A write is applied by every copy of the
  * partition it lands on, so it costs `replicationFactor` reads — `replicas /
  * shardCount`, floored at one. Unsharded that is the whole fleet however large
- * it is, which is exactly what `storage.sql` says about itself ("a
+ * it is, which is exactly what `sql-store` says about itself ("a
  * single-writer relational store") while the arithmetic here scaled its writes
  * with `replicas` anyway. Both halves of that contradiction shipped in one
  * sentence of its own summary.
@@ -698,7 +698,7 @@ const MAX_UTILISATION_FOR_LATENCY = 0.985;
  * Erlang-B, by the recursion rather than the definition.
  *
  * The textbook form divides `a^n / n!` by a sum of the same, and 200! is not a
- * double — `cache.cdn` implies 200 parallel servers, so the naive form returns
+ * double — `cdn` implies 200 parallel servers, so the naive form returns
  * `NaN` for a component the registry already has. This recursion is
  * algebraically identical, uses no factorial, and is stable for any `servers`
  * a machine could plausibly hold.

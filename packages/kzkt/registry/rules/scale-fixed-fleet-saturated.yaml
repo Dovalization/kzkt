@@ -36,7 +36,7 @@ explain: >-
 # registry says does not work. Queues and streams are sized by partitions.
 # `spof.single-instance-store` is the rule that speaks for a store.
 #
-# Why this exists at all: on our registry `compute.app_server` is weaker per
+# Why this exists at all: on our registry `app-server` is weaker per
 # replica than four of six stores, so a fresh three-tier design saturates its
 # app tier first and pins the store below 71% at ANY traffic. The corpus does
 # not have the problem — all three starters autoscale their stateless tiers —

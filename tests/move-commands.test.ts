@@ -20,8 +20,8 @@ import type { Design } from "kzkt/design/design";
 const design: Design = {
   title: "moves",
   nodes: [
-    { id: "api", componentId: "compute.app_server", replicas: 1 },
-    { id: "db", componentId: "storage.sql", replicas: 1 },
+    { id: "api", componentId: "app-server", replicas: 1 },
+    { id: "db", componentId: "sql-store", replicas: 1 },
   ],
   edges: [],
   layout: { api: { x: 0, y: 0, layer: 2 }, db: { x: 240, y: 0 } },

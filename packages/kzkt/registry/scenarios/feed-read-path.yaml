@@ -20,7 +20,7 @@ requirements:
 # what makes it the right shape for the easy scenario: the design is fine, and
 # then it is not, and the reason was declared all along.
 #
-# No `storage.search`. An explore tab is a real part of a real feed and it is
+# No `search-index`. An explore tab is a real part of a real feed and it is
 # not part of the READ path this scenario is about; measured, it adds 60ms to
 # the resting p99 — a third of the budget — and moves nothing about where the
 # design gives way. A node with no lesson that eats a third of the budget is a
@@ -29,14 +29,14 @@ starter:
   nodes:
     - id: client
       label: Readers
-      componentId: traffic.client
+      componentId: client
       replicas: 1
     - id: cdn
       label: Edge CDN
-      componentId: cache.cdn
+      componentId: cdn
       replicas: 1
     - id: edge
-      componentId: net.load_balancer
+      componentId: load-balancer
       replicas: 2
       autoscale: { maxReplicas: 12 }
     # Eight, and the number is the scenario rather than a detail of it. At four
@@ -48,22 +48,22 @@ starter:
     # front end has to be big enough for the store to be the story.
     - id: feed
       label: Feed API
-      componentId: compute.app_server
+      componentId: app-server
       replicas: 8
       autoscale: { maxReplicas: 64 }
     - id: graph
       label: Follow graph
-      componentId: storage.nosql
+      componentId: nosql-store
       replicas: 2
     - id: posts
       label: Posts
-      componentId: storage.nosql
+      componentId: nosql-store
       replicas: 2
       params:
         keySkew: 0.85
     - id: authors
       label: Author profiles
-      componentId: storage.sql
+      componentId: sql-store
       replicas: 3
   edges:
     # Reads go through the edge cache; writes do not. A CDN absorbs what it can

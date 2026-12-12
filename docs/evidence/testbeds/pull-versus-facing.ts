@@ -35,8 +35,8 @@ const SIDES: EdgeSide[] = ["right", "left", "top", "bottom"];
 const boardWith = (grownAt: Point): Design => ({
   title: "Pull versus facing",
   nodes: [
-    { id: "api", componentId: "compute.app_server", replicas: 1 },
-    { id: "grown", componentId: "storage.sql", replicas: 1 },
+    { id: "api", componentId: "app-server", replicas: 1 },
+    { id: "grown", componentId: "sql-store", replicas: 1 },
   ],
   edges: [
     { id: "api-grown", from: { node: "api" }, to: { node: "grown" }, mode: "sync", fanout: 1 },

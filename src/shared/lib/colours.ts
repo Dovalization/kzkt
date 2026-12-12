@@ -169,7 +169,7 @@ export const MODE_COLOUR = STATUS_COLOUR.idle;
  * used to become a component with no colour and no complaint.
  *
  * **Not keyed on the archetype**, which is the tempting shortcut and is wrong:
- * `cache.redis` is `storage` and `cache.cdn` is `traffic-edge`, so one hue per archetype
+ * `cache` is `storage` and `cdn` is `traffic-edge`, so one hue per archetype
  * hands the CDN the storage mauve.
  *
  * Four rather than fifteen because a hue has to be learnable to be worth reading, and

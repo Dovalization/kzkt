@@ -37,9 +37,9 @@ const attempts = Number(attemptsWord);
 const design: Design = {
   title: "A retried call with a timeout into a store near its rate",
   nodes: [
-    { id: "client", componentId: "traffic.client", replicas: 1 },
-    { id: "api", componentId: "compute.app_server", replicas: 2 },
-    { id: "db", componentId: "storage.sql", replicas: 1 },
+    { id: "client", componentId: "client", replicas: 1 },
+    { id: "api", componentId: "app-server", replicas: 2 },
+    { id: "db", componentId: "sql-store", replicas: 1 },
   ],
   edges: [
     { id: "client-api", from: { node: "client" }, to: { node: "api" }, mode: "sync", fanout: 1 },
@@ -62,7 +62,7 @@ const regimeAt = (rps: number, hasStall: boolean): Regime => ({
   services: [
     {
       id: "api",
-      component: "compute.app_server",
+      component: "app-server",
       replicas: 2,
       params: {},
       calls: [
@@ -78,7 +78,7 @@ const regimeAt = (rps: number, hasStall: boolean): Regime => ({
     },
     {
       id: "db",
-      component: "storage.sql",
+      component: "sql-store",
       replicas: 1,
       params: {},
       calls: [],

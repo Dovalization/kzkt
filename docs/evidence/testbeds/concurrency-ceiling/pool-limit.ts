@@ -153,7 +153,7 @@ const regimeFor = (
   services: [
     {
       id: "a",
-      component: "compute.app_server",
+      component: "app-server",
       replicas: 1,
       params: {
         ...pairFor(OWN_SECONDS, OWN_CV),
@@ -166,7 +166,7 @@ const regimeFor = (
     },
     {
       id: "b",
-      component: "compute.app_server",
+      component: "app-server",
       replicas: 16,
       params: { ...pairFor(OWN_SECONDS * callRatio, CALL_CV), errorRate: 0 },
       calls: [],

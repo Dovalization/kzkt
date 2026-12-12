@@ -18,7 +18,7 @@ const design = (positions: Record<string, Point>): Design => ({
   title: "routing",
   nodes: Object.keys(positions).map((id) => ({
     id,
-    componentId: "compute.app_server",
+    componentId: "app-server",
     replicas: 1,
   })),
   edges: [{ id: "a-b", from: { node: "a" }, to: { node: "b" }, mode: "sync", fanout: 1 }],
@@ -184,7 +184,7 @@ describe("a side that already emits", () => {
     title: "sides",
     nodes: Object.keys(bothWantTop).map((id) => ({
       id,
-      componentId: "compute.app_server",
+      componentId: "app-server",
       replicas: 1,
     })),
     edges: [
@@ -224,7 +224,7 @@ describe("the card an edge is arriving at", () => {
     title: "arriving",
     nodes: Object.keys(aimedLeft).map((id) => ({
       id,
-      componentId: "compute.app_server",
+      componentId: "app-server",
       replicas: 1,
     })),
     edges: [
@@ -755,7 +755,7 @@ describe("buildCandidatePortPoints", () => {
     const base = fan();
     const withFourth: Design = {
       ...base,
-      nodes: [...base.nodes, { id: "d", componentId: "compute.app_server", replicas: 1 }],
+      nodes: [...base.nodes, { id: "d", componentId: "app-server", replicas: 1 }],
       edges: [
         ...base.edges,
         { id: "hub-d", from: { node: "hub" }, to: { node: "d" }, mode: "sync", fanout: 1 },

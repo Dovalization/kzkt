@@ -1,5 +1,5 @@
 schema: kzkt/component@1
-id: compute.worker
+id: worker
 name: Worker
 archetype: service
 category: compute
@@ -129,7 +129,7 @@ baseline:
       tier: estimate
       note: >-
         Placeholder until benchmarked, the same honest label
-        `compute.app_server` carries for the same reason.
+        `app-server` carries for the same reason.
     queueDepth:
       tier: rule-of-thumb
       note: >-

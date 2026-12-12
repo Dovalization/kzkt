@@ -44,7 +44,7 @@ console.log("   load   board refused   p50     p99   | event simulation refused 
     services: [
       {
         id: "a",
-        component: "compute.app_server",
+        component: "app-server",
         replicas: 1,
         params: { serviceTimeP50Ms, serviceTimeP99Ms, concurrency: THREADS, rpsPerReplica },
         calls: [],
@@ -71,7 +71,7 @@ console.log("\n2. 36 threads and no queue. 'congestion' is what §2 gives at the
 console.log("   load   p50     p99   congestion");
 
 const components = loadComponentRegistry();
-const appServer = components.get("compute.app_server");
+const appServer = components.get("app-server");
 if (!appServer) throw new Error("no App Server in the registry");
 const noQueue = { ...appServer, baseline: { ...appServer.baseline, queueDepth: 0, shedAbove: 1 } };
 const parallelServers = (rpsPerReplica * serviceTimeP50Ms) / 1000;
@@ -80,10 +80,10 @@ const parallelServers = (rpsPerReplica * serviceTimeP50Ms) / 1000;
   const design: Design = {
     title: "no queue",
     nodes: [
-      { id: "client", componentId: "traffic.client", replicas: 1 },
+      { id: "client", componentId: "client", replicas: 1 },
       {
         id: "a",
-        componentId: "compute.app_server",
+        componentId: "app-server",
         replicas: 1,
         params: { serviceTimeP50Ms, serviceTimeP99Ms, concurrency: THREADS + 32, rpsPerReplica },
       },
@@ -104,7 +104,7 @@ const parallelServers = (rpsPerReplica * serviceTimeP50Ms) / 1000;
       workload: { ...buildDefaultWorkload("client"), rps: rpsPerReplica * load },
       registryVersion: "narrow-pool",
     },
-    { components: new Map([...components, ["compute.app_server", noQueue]]) },
+    { components: new Map([...components, ["app-server", noQueue]]) },
   );
   const node = result.nodes.a;
   if (!node) throw new Error("no answer for a");

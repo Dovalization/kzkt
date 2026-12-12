@@ -34,7 +34,7 @@ test("D1.2: a new design has a client and a workload before anything is set", as
   );
   const workloadRps = await page.evaluate(() => window.designStore?.getState().workload.rps);
 
-  expect(components).toEqual(["traffic.client"]);
+  expect(components).toEqual(["client"]);
   expect(workloadRps).toBeGreaterThan(0);
 });
 

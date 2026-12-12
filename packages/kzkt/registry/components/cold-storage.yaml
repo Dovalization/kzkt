@@ -1,5 +1,5 @@
 schema: kzkt/component@1
-id: storage.archive
+id: cold-storage
 name: Cold Storage
 archetype: datastore
 category: storage
@@ -83,7 +83,7 @@ params:
 
 baseline:
   # No `rpsPerReplica`. It is DERIVED — `concurrency / serviceTimeMs` — for the
-  # reason `compute.realtime` states: the rate an archive sustains is not a fact
+  # reason `realtime-server` states: the rate an archive sustains is not a fact
   # anybody measures, it falls out of how many restores it will hold at once and
   # how long each one takes. 64 jobs at three minutes each is about twenty a
   # minute, and declaring a rate beside those two would be a third number free
@@ -126,7 +126,7 @@ baseline:
     costUnits:
       tier: rule-of-thumb
       note: >-
-        The lowest weight in the corpus, and the only one below `cache.cdn`'s
+        The lowest weight in the corpus, and the only one below `cdn`'s
         0.2. Archive storage is priced roughly an order of magnitude under the
         standard object tier, which is the entire reason to accept everything
         above. What it does NOT capture is retrieval cost, which is where an

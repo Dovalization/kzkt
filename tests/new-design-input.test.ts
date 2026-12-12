@@ -80,7 +80,7 @@ describe("what a new design starts as", () => {
     const { design } = buildNewDesignFrom({ title: "Checkout path", rps: 8000 }, ids);
 
     expect(design.nodes).toHaveLength(1);
-    expect(design.nodes[0]?.componentId).toBe("traffic.client");
+    expect(design.nodes[0]?.componentId).toBe("client");
     expect(design.edges).toEqual([]);
   });
 });

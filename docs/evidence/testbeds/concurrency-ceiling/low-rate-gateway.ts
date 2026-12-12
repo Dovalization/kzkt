@@ -31,7 +31,7 @@ if (mode !== "board" && mode !== "simulate") throw new Error(`no mode ${mode}`);
 
 const gatewayAt = (rateRps: number): ServiceSpec => ({
   id: "gateway",
-  component: "net.api_gateway",
+  component: "api-gateway",
   replicas: 1,
   params: { rpsPerReplica: rateRps, errorRate: 0 },
   calls: [{ target: "api", probability: 1, count: 1 }],
@@ -46,7 +46,7 @@ const regimeAt = (rateRps: number, shareOfTheRate: number): Regime => ({
     gatewayAt(rateRps),
     {
       id: "api",
-      component: "compute.app_server",
+      component: "app-server",
       replicas: 1,
       params: { errorRate: 0 },
       calls: [],

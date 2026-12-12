@@ -19,7 +19,7 @@ import type { ImportResult, Skipped } from "kzkt/design/import-result";
 import type { Provenance } from "kzkt/primitives";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
-const CLIENT_COMPONENT_ID = "traffic.client";
+const CLIENT_COMPONENT_ID = "client";
 const PASS_THROUGH_FANOUT = 1;
 const ASSUMED = { source: "assumed" } as const;
 

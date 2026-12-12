@@ -1,5 +1,5 @@
 schema: kzkt/component@1
-id: compute.realtime
+id: realtime-server
 name: Realtime Server
 archetype: service
 category: compute

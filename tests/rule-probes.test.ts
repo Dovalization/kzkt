@@ -105,9 +105,9 @@ const firedRuleIds = ({ design: probed, workload }: Harness): string[] => {
 const saturatingPair = (edgePatch: Partial<Edge>, rps = 5000): Harness => ({
   design: design(
     [
-      node("client", "traffic.client"),
-      node("app", "compute.app_server", 4, { autoscale: { maxReplicas: 20 } }),
-      node("store", "storage.sql", 2),
+      node("client", "client"),
+      node("app", "app-server", 4, { autoscale: { maxReplicas: 20 } }),
+      node("store", "sql-store", 2),
     ],
     [edge("client", "app"), edge("app", "store", edgePatch)],
   ),
@@ -124,9 +124,9 @@ const TRUST_ZONES: Group[] = [
 const appBlocked: Harness = {
   design: design(
     [
-      node("client", "traffic.client"),
-      node("app", "compute.app_server"),
-      node("slow", "compute.app_server", 20, { params: { serviceTimeP50Ms: 200 } }),
+      node("client", "client"),
+      node("app", "app-server"),
+      node("slow", "app-server", 20, { params: { serviceTimeP50Ms: 200 } }),
     ],
     [edge("client", "app"), edge("app", "slow")],
   ),
@@ -135,7 +135,7 @@ const appBlocked: Harness = {
 
 const realtimeAlone: Harness = {
   design: design(
-    [node("client", "traffic.client"), node("socket", "compute.realtime")],
+    [node("client", "client"), node("socket", "realtime-server")],
     [edge("client", "socket", { mode: "async" })],
   ),
   workload: reads(30),
@@ -144,10 +144,10 @@ const realtimeAlone: Harness = {
 const cacheInFront = (writeShare: number): Harness => ({
   design: design(
     [
-      node("client", "traffic.client"),
-      node("app", "compute.app_server", 20),
-      node("cache", "cache.redis"),
-      node("store", "storage.sql", 2),
+      node("client", "client"),
+      node("app", "app-server", 20),
+      node("cache", "cache"),
+      node("store", "sql-store", 2),
     ],
     [edge("client", "app"), edge("app", "cache"), edge("cache", "store")],
   ),
@@ -161,8 +161,8 @@ const storeBehindApp = (
 ): Harness => ({
   design: design(
     [
-      node("client", "traffic.client"),
-      node("app", "compute.app_server", 40),
+      node("client", "client"),
+      node("app", "app-server", 40),
       node("store", storeComponent, replicas),
     ],
     [edge("client", "app"), edge("app", "store")],
@@ -174,15 +174,15 @@ const nosql = (
   workload: WorkloadInput,
   replicas: number,
   params: NodeInstance["params"] = {},
-): Harness => withParams(storeBehindApp("storage.nosql", workload, replicas), "store", { params });
+): Harness => withParams(storeBehindApp("nosql-store", workload, replicas), "store", { params });
 
 const queueInFront = (workerReplicas: number): Harness => ({
   design: design(
     [
-      node("client", "traffic.client"),
-      node("app", "compute.app_server", 10),
-      node("queue", "queue.broker", 2),
-      node("worker", "compute.worker", workerReplicas),
+      node("client", "client"),
+      node("app", "app-server", 10),
+      node("queue", "queue", 2),
+      node("worker", "worker", workerReplicas),
     ],
     [edge("client", "app"), edge("app", "queue", { mode: "async" }), edge("queue", "worker")],
   ),
@@ -192,10 +192,10 @@ const queueInFront = (workerReplicas: number): Harness => ({
 const publishIntoFullQueue: Harness = {
   design: design(
     [
-      node("client", "traffic.client"),
-      node("app", "compute.app_server", 20),
-      node("queue", "queue.broker"),
-      node("worker", "compute.worker", 100),
+      node("client", "client"),
+      node("app", "app-server", 20),
+      node("queue", "queue"),
+      node("worker", "worker", 100),
     ],
     [edge("client", "app"), edge("app", "queue", { mode: "async" }), edge("queue", "worker")],
   ),
@@ -229,22 +229,14 @@ const R_PROBES: RuleProbe[] = [
     ruleId: "cache.is-the-store",
     fires: {
       design: design(
-        [
-          node("client", "traffic.client"),
-          node("app", "compute.app_server", 4),
-          node("cache", "cache.redis"),
-        ],
+        [node("client", "client"), node("app", "app-server", 4), node("cache", "cache")],
         [edge("client", "app"), edge("app", "cache")],
       ),
       workload: readsAndWrites(2000, 0.2),
     },
     nearMiss: {
       design: design(
-        [
-          node("client", "traffic.client"),
-          node("app", "compute.app_server", 4),
-          node("cache", "cache.redis"),
-        ],
+        [node("client", "client"), node("app", "app-server", 4), node("cache", "cache")],
         [edge("client", "app"), edge("app", "cache")],
       ),
       workload: reads(2000),
@@ -324,8 +316,8 @@ const R_PROBES: RuleProbe[] = [
   },
   {
     ruleId: "scale.fixed-fleet-saturated",
-    fires: withParams(storeBehindApp("storage.nosql", reads(4000), 8), "app", { replicas: 1 }),
-    nearMiss: withParams(storeBehindApp("storage.nosql", reads(4000), 8), "app", {
+    fires: withParams(storeBehindApp("nosql-store", reads(4000), 8), "app", { replicas: 1 }),
+    nearMiss: withParams(storeBehindApp("nosql-store", reads(4000), 8), "app", {
       replicas: 1,
       autoscale: { maxReplicas: 10 },
     }),
@@ -339,16 +331,16 @@ const R_PROBES: RuleProbe[] = [
   },
   {
     ruleId: "spof.replicas-share-deployment",
-    fires: withGroups(storeBehindApp("storage.sql", reads(100), 3), [
+    fires: withGroups(storeBehindApp("sql-store", reads(100), 3), [
       { id: "az-a", label: "zone a", tags: ["deployment"], children: ["store"] },
     ]),
-    nearMiss: storeBehindApp("storage.sql", reads(100), 3),
+    nearMiss: storeBehindApp("sql-store", reads(100), 3),
     nearMissLabel: "no group",
   },
   {
     ruleId: "spof.single-instance-store",
-    fires: storeBehindApp("storage.sql", reads(100)),
-    nearMiss: storeBehindApp("storage.sql", reads(100), 2),
+    fires: storeBehindApp("sql-store", reads(100)),
+    nearMiss: storeBehindApp("sql-store", reads(100), 2),
     nearMissLabel: "2 replicas",
   },
   {
@@ -363,11 +355,7 @@ const R_PROBES: RuleProbe[] = [
     ruleId: "queue.no-consumer",
     fires: {
       design: design(
-        [
-          node("client", "traffic.client"),
-          node("app", "compute.app_server", 4),
-          node("queue", "queue.broker", 2),
-        ],
+        [node("client", "client"), node("app", "app-server", 4), node("queue", "queue", 2)],
         [edge("client", "app"), edge("app", "queue", { mode: "async" })],
       ),
       workload: reads(1000),
@@ -377,11 +365,11 @@ const R_PROBES: RuleProbe[] = [
   },
   {
     ruleId: "scale.autoscaler-at-ceiling",
-    fires: withParams(storeBehindApp("storage.nosql", reads(12_000), 8), "app", {
+    fires: withParams(storeBehindApp("nosql-store", reads(12_000), 8), "app", {
       replicas: 1,
       autoscale: { maxReplicas: 2 },
     }),
-    nearMiss: withParams(storeBehindApp("storage.nosql", reads(12_000), 8), "app", {
+    nearMiss: withParams(storeBehindApp("nosql-store", reads(12_000), 8), "app", {
       replicas: 1,
       autoscale: { maxReplicas: 40 },
     }),
@@ -392,10 +380,10 @@ const R_PROBES: RuleProbe[] = [
     fires: {
       design: design(
         [
-          node("client", "traffic.client"),
-          node("app", "compute.app_server", 4),
-          node("orders", "storage.sql", 2),
-          node("ledger", "storage.sql", 2),
+          node("client", "client"),
+          node("app", "app-server", 4),
+          node("orders", "sql-store", 2),
+          node("ledger", "sql-store", 2),
         ],
         [
           edge("client", "app"),
@@ -408,10 +396,10 @@ const R_PROBES: RuleProbe[] = [
     nearMiss: {
       design: design(
         [
-          node("client", "traffic.client"),
-          node("app", "compute.app_server", 4),
-          node("orders", "storage.sql", 2),
-          node("ledger", "storage.sql", 2),
+          node("client", "client"),
+          node("app", "app-server", 4),
+          node("orders", "sql-store", 2),
+          node("ledger", "sql-store", 2),
         ],
         [
           edge("client", "app"),
@@ -447,11 +435,7 @@ describe("probe G: where a developer expects a warning", () => {
   it("A12: a queue that nothing consumes", () => {
     const queueWithNoConsumer: Harness = {
       design: design(
-        [
-          node("client", "traffic.client"),
-          node("app", "compute.app_server", 4),
-          node("queue", "queue.broker", 2),
-        ],
+        [node("client", "client"), node("app", "app-server", 4), node("queue", "queue", 2)],
         [edge("client", "app"), edge("app", "queue", { mode: "async" })],
       ),
       workload: reads(1000),
@@ -461,7 +445,7 @@ describe("probe G: where a developer expects a warning", () => {
   });
 
   it("A20: an autoscaler at its ceiling that still saturates", () => {
-    const pinnedAutoscaler = withParams(storeBehindApp("storage.nosql", reads(12_000), 8), "app", {
+    const pinnedAutoscaler = withParams(storeBehindApp("nosql-store", reads(12_000), 8), "app", {
       replicas: 1,
       autoscale: { maxReplicas: 2 },
     });
@@ -473,10 +457,10 @@ describe("probe G: where a developer expects a warning", () => {
     const branchedWithShares: Harness = {
       design: design(
         [
-          node("client", "traffic.client"),
-          node("app", "compute.app_server", 4),
-          node("orders", "storage.sql", 2),
-          node("ledger", "storage.sql", 2),
+          node("client", "client"),
+          node("app", "app-server", 4),
+          node("orders", "sql-store", 2),
+          node("ledger", "sql-store", 2),
         ],
         [
           edge("client", "app"),

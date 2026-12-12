@@ -112,8 +112,8 @@ describe("getDivergence", () => {
   const design: Design = {
     title: "Two clients",
     nodes: [
-      { id: "client", componentId: "traffic.client", replicas: 1 },
-      { id: "api", componentId: "compute.app_server", replicas: 6 },
+      { id: "client", componentId: "client", replicas: 1 },
+      { id: "api", componentId: "app-server", replicas: 6 },
     ],
     edges: [],
   };
@@ -138,12 +138,12 @@ describe("getDivergence", () => {
   });
 
   it("falls back to the largest offered total when nothing has a ceiling to divide against", () => {
-    // Both nodes are `traffic.client` — no `rpsPerReplica` anywhere.
+    // Both nodes are `client` — no `rpsPerReplica` anywhere.
     const uncapped: Design = {
       ...design,
       nodes: [
-        { id: "client", componentId: "traffic.client", replicas: 1 },
-        { id: "echo", componentId: "traffic.client", replicas: 1 },
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "echo", componentId: "client", replicas: 1 },
       ],
     };
     const designIndex = buildDesignIndex(uncapped, REGISTRY, NO_WRITE_SEGMENTS);

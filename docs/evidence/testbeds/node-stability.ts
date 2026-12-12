@@ -76,7 +76,7 @@ console.log(
 const grownAbove = getLandingSpot(
   {
     title: "One",
-    nodes: [{ id: "one", componentId: "compute.app_server", replicas: 1 }],
+    nodes: [{ id: "one", componentId: "app-server", replicas: 1 }],
     edges: [],
     layout: { one: { x: 0, y: 0 } },
   },

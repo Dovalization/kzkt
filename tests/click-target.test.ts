@@ -11,7 +11,7 @@ import type { Design, NodeInstance } from "kzkt/design/design";
  * reasoning `planRemoveSelection` gives — see `tests/keyboard-deletion.test.ts`.
  */
 
-const node = (id: string): NodeInstance => ({ id, componentId: "compute.app_server", replicas: 1 });
+const node = (id: string): NodeInstance => ({ id, componentId: "app-server", replicas: 1 });
 
 const design = (): Design => ({
   title: "Clicks",

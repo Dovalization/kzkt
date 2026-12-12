@@ -24,7 +24,7 @@ const design = (layout: Record<string, { x: number; y: number }>): Design => ({
   title: "Growing",
   nodes: Object.keys(layout).map((id) => ({
     id,
-    componentId: "compute.app_server",
+    componentId: "app-server",
     replicas: 1,
   })),
   edges: [],
@@ -161,7 +161,7 @@ describe("landing where an arrange would put it", () => {
       title: "Fan",
       nodes: ["hub", "one", "two"].map((id) => ({
         id,
-        componentId: "compute.app_server",
+        componentId: "app-server",
         replicas: 1,
       })),
       edges: ["one", "two"].map((id) => ({

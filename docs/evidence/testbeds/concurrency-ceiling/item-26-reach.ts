@@ -155,19 +155,19 @@ const ingestPath: Regime = {
   services: [
     {
       id: "gateway",
-      component: "net.api_gateway",
+      component: "api-gateway",
       replicas: 2,
       calls: [{ target: "ingest", probability: 1, count: 1 }],
       callOrder: "sequence",
     },
     {
       id: "ingest",
-      component: "compute.app_server",
+      component: "app-server",
       replicas: 9,
       calls: [{ target: "events", probability: SHARE_OF_INGEST_THAT_CALLS_EVENTS, count: 1 }],
       callOrder: "sequence",
     },
-    { id: "events", component: "storage.nosql", replicas: 1, calls: [], callOrder: "sequence" },
+    { id: "events", component: "nosql-store", replicas: 1, calls: [], callOrder: "sequence" },
   ],
   rps: 18000,
   seconds: 40,

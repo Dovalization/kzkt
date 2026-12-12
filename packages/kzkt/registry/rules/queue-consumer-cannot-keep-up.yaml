@@ -21,7 +21,7 @@ explain: >-
   The model has no clock, so it shows the surplus as loss at the consumer, not
   as a backlog that grows.
 
-# Both archetypes, because the shape is the same and `compute.worker`'s own
+# Both archetypes, because the shape is the same and `worker`'s own
 # caveats already name both: work does not "get faster by adding replicas if
 # what feeds it is the actual bottleneck — check the queue or stream in front
 # of it first."

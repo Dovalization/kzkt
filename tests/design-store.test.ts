@@ -17,7 +17,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * evidence it holds.
  */
 
-const node = (id: string): NodeInstance => ({ id, componentId: "compute.app_server", replicas: 1 });
+const node = (id: string): NodeInstance => ({ id, componentId: "app-server", replicas: 1 });
 
 const edge = (id: string, from: string, to: string): Edge => ({
   id,
@@ -29,7 +29,7 @@ const edge = (id: string, from: string, to: string): Edge => ({
 
 const chain = (): Design => ({
   title: "Chain",
-  nodes: [{ id: "client", componentId: "traffic.client", replicas: 1 }, node("api")],
+  nodes: [{ id: "client", componentId: "client", replicas: 1 }, node("api")],
   edges: [edge("client-api", "client", "api")],
 });
 
@@ -49,7 +49,7 @@ const scaleClient = (replicas: number): Command => ({
 
 /**
  * The real corpus, so normalisation runs against the defaults a contributor
- * actually authored. `compute.app_server` declares `serviceTimeMs` at 12 and
+ * actually authored. `app-server` declares `serviceTimeMs` at 12 and
  * `concurrency` at 128.
  */
 const COMPONENTS = loadComponentRegistry();
@@ -151,10 +151,10 @@ describe("param normalisation at dispatch", () => {
  * default months after somebody's log was written.
  */
 const withConcurrencyDefault = (value: number): ReadonlyMap<string, ComponentDefinition> => {
-  const original = COMPONENTS.get("compute.app_server");
-  if (!original) throw new Error("the corpus no longer has compute.app_server");
+  const original = COMPONENTS.get("app-server");
+  if (!original) throw new Error("the corpus no longer has app-server");
 
-  return new Map(COMPONENTS).set("compute.app_server", {
+  return new Map(COMPONENTS).set("app-server", {
     ...original,
     params: original.params.map((spec) =>
       spec.key === "concurrency" && spec.kind === "number" ? { ...spec, default: value } : spec,
@@ -177,7 +177,7 @@ describe("replay does not depend on the registry", () => {
   /** The spec a contributor left behind, at whatever default is in force. */
   const concurrencySpecAt = (value: number) =>
     withConcurrencyDefault(value)
-      .get("compute.app_server")
+      .get("app-server")
       ?.params.find((spec) => spec.key === "concurrency");
 
   it("yields the same design after a default moves onto the recorded value", () => {
@@ -286,7 +286,7 @@ describe("the source of a figure", () => {
   const measured = (): Design => ({
     ...chain(),
     nodes: [
-      { id: "client", componentId: "traffic.client", replicas: 1 },
+      { id: "client", componentId: "client", replicas: 1 },
       {
         ...node("api"),
         params: { rpsPerReplica: 400 },
@@ -736,7 +736,7 @@ describe("load", () => {
     const design = store();
     const other: Design = {
       title: "Other",
-      nodes: [{ id: "elsewhere", componentId: "traffic.client", replicas: 1 }],
+      nodes: [{ id: "elsewhere", componentId: "client", replicas: 1 }],
       edges: [],
     };
 

@@ -365,8 +365,8 @@ buildObservedServiceTimes(parseTraces(text)).forEach((timing) => {
 // ── P6 and P7 ───────────────────────────────────────────────────────────────────────────────
 
 const baseComponents = loadComponentRegistry();
-const appServer = baseComponents.get("compute.app_server");
-if (!appServer) throw new Error("the registry has no compute.app_server");
+const appServer = baseComponents.get("app-server");
+if (!appServer) throw new Error("the registry has no app-server");
 const components: ReadonlyMap<string, ComponentDefinition> = new Map([
   ...baseComponents,
   [

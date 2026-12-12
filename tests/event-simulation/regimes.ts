@@ -82,8 +82,8 @@ export interface Regime {
 }
 
 const registryComponents = loadComponentRegistry();
-const appServer = registryComponents.get("compute.app_server");
-if (!appServer) throw new Error("the registry has no compute.app_server");
+const appServer = registryComponents.get("app-server");
+if (!appServer) throw new Error("the registry has no app-server");
 
 export const eventSimulationComponents: ReadonlyMap<string, ComponentDefinition> = new Map([
   ...registryComponents,
@@ -128,7 +128,7 @@ const service = (
   rest: Partial<Omit<ServiceSpec, "id" | "calls">> = {},
 ): ServiceSpec => ({
   id,
-  component: "compute.app_server",
+  component: "app-server",
   replicas: 1,
   calls,
   callOrder: "sequence",
@@ -181,7 +181,7 @@ export const sharedStoreRegime = (
   services: [
     service("a", [call("db")], { params: { concurrency: aThreads } }),
     service("b", [call("db")], { params: { concurrency: bThreads } }),
-    service("db", [], { component: "storage.sql", params: { rpsPerReplica: 2060 } }),
+    service("db", [], { component: "sql-store", params: { rpsPerReplica: 2060 } }),
   ],
   rps: aRps + bRps,
   entryShares: { a: aRps / (aRps + bRps), b: bRps / (aRps + bRps) },
@@ -208,7 +208,7 @@ const stall = (retryBudgetShare?: number): Regime => ({
       ],
       { replicas: 4 },
     ),
-    service("db", [], { component: "storage.sql" }),
+    service("db", [], { component: "sql-store" }),
   ],
   rps: 2000,
   seconds: 60,
@@ -307,9 +307,9 @@ export const REGIMES: readonly Regime[] = [
     services: [
       service("a", [call("cache")]),
       service("cache", [call("db", { probability: 0.15, isCacheMiss: true })], {
-        component: "cache.redis",
+        component: "cache",
       }),
-      service("db", [], { component: "storage.sql" }),
+      service("db", [], { component: "sql-store" }),
     ],
     ...quietLoad,
   },
@@ -343,7 +343,7 @@ export const REGIMES: readonly Regime[] = [
     subject: "limits",
     about:
       "a calls a search index, at 120% of the rate of the index. The threads of a fill, and a refuses.",
-    services: [service("a", [call("b")]), service("b", [], { component: "storage.search" })],
+    services: [service("a", [call("b")]), service("b", [], { component: "search-index" })],
     rps: 2400,
     seconds: 90,
     warmUpSeconds: 30,

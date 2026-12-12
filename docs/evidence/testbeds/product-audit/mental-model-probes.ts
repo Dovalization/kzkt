@@ -178,10 +178,7 @@ console.log(
 // ── Compute ────────────────────────────────────────────────────────────────────
 
 const appAlone: Harness = {
-  design: design(
-    [node("client", "traffic.client"), node("app", "compute.app_server")],
-    [edge("client", "app")],
-  ),
+  design: design([node("client", "client"), node("app", "app-server")], [edge("client", "app")]),
   workload: reads(1000),
 };
 
@@ -201,9 +198,9 @@ probe(
 const appBlocked: Harness = {
   design: design(
     [
-      node("client", "traffic.client"),
-      node("app", "compute.app_server"),
-      node("slow", "compute.app_server", 20, { params: { serviceTimeP50Ms: 200 } }),
+      node("client", "client"),
+      node("app", "app-server"),
+      node("slow", "app-server", 20, { params: { serviceTimeP50Ms: 200 } }),
     ],
     [edge("client", "app"), edge("app", "slow")],
   ),
@@ -236,11 +233,7 @@ probe(
 
 const workerBehindQueue: Harness = {
   design: design(
-    [
-      node("client", "traffic.client"),
-      node("queue", "queue.broker", 2),
-      node("worker", "compute.worker"),
-    ],
+    [node("client", "client"), node("queue", "queue", 2), node("worker", "worker")],
     [edge("client", "queue", { mode: "async" }), edge("queue", "worker")],
   ),
   workload: reads(200),
@@ -267,7 +260,7 @@ probe("M3", "Worker behind a queue (200 msg/s, one worker of 500)", [
 
 const realtimeAlone: Harness = {
   design: design(
-    [node("client", "traffic.client"), node("socket", "compute.realtime")],
+    [node("client", "client"), node("socket", "realtime-server")],
     [edge("client", "socket", { mode: "async" })],
   ),
   workload: reads(30),
@@ -291,9 +284,9 @@ probe("M4", "Realtime server: 30 new connections/s, 50,000 held for 15 min (ceil
 const proxyInFront = (proxyComponent: string, upstreamP50 = 12): Harness => ({
   design: design(
     [
-      node("client", "traffic.client"),
+      node("client", "client"),
       node("proxy", proxyComponent),
-      node("app", "compute.app_server", 20, { params: { serviceTimeP50Ms: upstreamP50 } }),
+      node("app", "app-server", 20, { params: { serviceTimeP50Ms: upstreamP50 } }),
     ],
     [edge("client", "proxy"), edge("proxy", "app")],
   ),
@@ -303,7 +296,7 @@ const proxyInFront = (proxyComponent: string, upstreamP50 = 12): Harness => ({
 probe(
   "M5",
   "Load balancer (10,000 rps into 20 app servers)",
-  variants(proxyInFront("net.load_balancer"), "proxy", [
+  variants(proxyInFront("load-balancer"), "proxy", [
     ["default", {}],
     ["added latency 20", { params: { serviceTimeP50Ms: 20 } }],
     ["replicas 2", { replicas: 2 }],
@@ -314,12 +307,12 @@ probe(
   "M6",
   "Load balancer and API gateway with a 200 ms upstream: do their connections run out? (2,000 in flight)",
   [
-    ...variants(proxyInFront("net.load_balancer", 200), "proxy", [
+    ...variants(proxyInFront("load-balancer", 200), "proxy", [
       ["connections 8,192 (default)", {}],
       ["connections 1,024", { params: { concurrency: 1024 } }],
       ["connections 256", { params: { concurrency: 256 } }],
     ]),
-    ...variants(proxyInFront("net.api_gateway", 200), "proxy", [
+    ...variants(proxyInFront("api-gateway", 200), "proxy", [
       ["gateway, connections 4,096 (default)", {}],
       ["gateway, connections 256", { params: { concurrency: 256 } }],
     ]),
@@ -329,7 +322,7 @@ probe(
 probe(
   "M7",
   "API gateway (10,000 rps; ceiling 15,000 per replica)",
-  variants(proxyInFront("net.api_gateway"), "proxy", [
+  variants(proxyInFront("api-gateway"), "proxy", [
     ["default", {}],
     ["added latency 30", { params: { serviceTimeP50Ms: 30 } }],
     ["replicas 2", { replicas: 2 }],
@@ -342,15 +335,15 @@ const meshChain = (
   appReplicas = 4,
   sidecarReplicas = 4,
 ): Harness => {
-  const nodes: NodeInstance[] = [node("client", "traffic.client")];
+  const nodes: NodeInstance[] = [node("client", "client")];
   const edges: Edge[] = [];
   let previous = "client";
   Array.from({ length: hops }, (_, index) => {
     const sidecarId = `mesh${index.toString()}`;
     const appId = `svc${index.toString()}`;
     nodes.push(
-      node(sidecarId, "net.sidecar", sidecarReplicas, { params: { serviceTimeP50Ms: sidecarP50 } }),
-      node(appId, "compute.app_server", appReplicas),
+      node(sidecarId, "sidecar", sidecarReplicas, { params: { serviceTimeP50Ms: sidecarP50 } }),
+      node(appId, "app-server", appReplicas),
     );
     edges.push(edge(previous, sidecarId), edge(sidecarId, appId));
     previous = appId;
@@ -373,10 +366,10 @@ probe("M8", "Sidecar: five hops of app + sidecar (5,000 rps)", [
 const cacheInFront = (writeShare: number): Harness => ({
   design: design(
     [
-      node("client", "traffic.client"),
-      node("app", "compute.app_server", 20),
-      node("cache", "cache.redis"),
-      node("store", "storage.sql", 2),
+      node("client", "client"),
+      node("app", "app-server", 20),
+      node("cache", "cache"),
+      node("store", "sql-store", 2),
     ],
     [edge("client", "app"), edge("app", "cache"), edge("cache", "store")],
   ),
@@ -400,11 +393,7 @@ probe("M9", "Cache in front of a SQL store (20,000 reads/s): what reaches the st
 
 const cdnInFront: Harness = {
   design: design(
-    [
-      node("client", "traffic.client"),
-      node("cdn", "cache.cdn"),
-      node("origin", "compute.app_server", 10),
-    ],
+    [node("client", "client"), node("cdn", "cdn"), node("origin", "app-server", 10)],
     [edge("client", "cdn"), edge("cdn", "origin")],
   ),
   workload: reads(50_000),
@@ -431,8 +420,8 @@ const storeBehindApp = (
 ): Harness => ({
   design: design(
     [
-      node("client", "traffic.client"),
-      node("app", "compute.app_server", 40),
+      node("client", "client"),
+      node("app", "app-server", 40),
       node("store", storeComponent, replicas),
     ],
     [edge("client", "app"), edge("app", "store")],
@@ -441,19 +430,19 @@ const storeBehindApp = (
 });
 
 probe("M11", "SQL store: reads scale with replicas, writes do not (3,000 rps)", [
-  ["reads only, 1 replica", reading(storeBehindApp("storage.sql", reads(3000)), "store")],
-  ["reads only, 2 replicas", reading(storeBehindApp("storage.sql", reads(3000), 2), "store")],
+  ["reads only, 1 replica", reading(storeBehindApp("sql-store", reads(3000)), "store")],
+  ["reads only, 2 replicas", reading(storeBehindApp("sql-store", reads(3000), 2), "store")],
   [
     "30% writes, 1 replica",
-    reading(storeBehindApp("storage.sql", readsAndWrites(3000, 0.3)), "store"),
+    reading(storeBehindApp("sql-store", readsAndWrites(3000, 0.3)), "store"),
   ],
   [
     "30% writes, 2 replicas",
-    reading(storeBehindApp("storage.sql", readsAndWrites(3000, 0.3), 2), "store"),
+    reading(storeBehindApp("sql-store", readsAndWrites(3000, 0.3), 2), "store"),
   ],
   [
     "30% writes, 4 replicas",
-    reading(storeBehindApp("storage.sql", readsAndWrites(3000, 0.3), 4), "store"),
+    reading(storeBehindApp("sql-store", readsAndWrites(3000, 0.3), 4), "store"),
   ],
 ]);
 
@@ -461,7 +450,7 @@ const nosql = (
   workload: WorkloadInput,
   replicas: number,
   params: NodeInstance["params"] = {},
-): Harness => withParams(storeBehindApp("storage.nosql", workload, replicas), "store", { params });
+): Harness => withParams(storeBehindApp("nosql-store", workload, replicas), "store", { params });
 
 probe("M12", "NoSQL store (4 shards by default)", [
   ["30,000 reads, 4 replicas", reading(nosql(reads(30_000), 4), "store")],
@@ -496,8 +485,7 @@ const keyvalue = (
   workload: WorkloadInput,
   replicas: number,
   params: NodeInstance["params"] = {},
-): Harness =>
-  withParams(storeBehindApp("storage.keyvalue", workload, replicas), "store", { params });
+): Harness => withParams(storeBehindApp("keyvalue-store", workload, replicas), "store", { params });
 
 probe("M13", "Key-value store (40,000 ops/s at 50% writes)", [
   ["1 replica, 1 partition", reading(keyvalue(readsAndWrites(40_000, 0.5), 1), "store")],
@@ -511,16 +499,16 @@ probe("M13", "Key-value store (40,000 ops/s at 50% writes)", [
 probe("M14", "Search index and vector store (reads, then 20% index writes)", [
   [
     "search, 3,000 queries, 2 replicas",
-    reading(storeBehindApp("storage.search", reads(3000), 2), "store"),
+    reading(storeBehindApp("search-index", reads(3000), 2), "store"),
   ],
   [
     "search, 3,000 at 20% writes, 4 replicas, 4 shards",
-    reading(storeBehindApp("storage.search", readsAndWrites(3000, 0.2), 4), "store"),
+    reading(storeBehindApp("search-index", readsAndWrites(3000, 0.2), 4), "store"),
   ],
   [
     "search, same, 1 shard",
     reading(
-      withParams(storeBehindApp("storage.search", readsAndWrites(3000, 0.2), 4), "store", {
+      withParams(storeBehindApp("search-index", readsAndWrites(3000, 0.2), 4), "store", {
         params: { shardCount: 1 },
       }),
       "store",
@@ -528,37 +516,37 @@ probe("M14", "Search index and vector store (reads, then 20% index writes)", [
   ],
   [
     "vector, 2,000 queries, 2 replicas",
-    reading(storeBehindApp("storage.vector", reads(2000), 2), "store"),
+    reading(storeBehindApp("vector-store", reads(2000), 2), "store"),
   ],
 ]);
 
 probe("M15", "Object store: a replica is a prefix (5,500 GET/s and 3,500 PUT/s per prefix in S3)", [
-  ["4,000 GET/s, 1 prefix", reading(storeBehindApp("storage.object", reads(4000)), "store")],
+  ["4,000 GET/s, 1 prefix", reading(storeBehindApp("object-store", reads(4000)), "store")],
   [
     "5,200 GET/s, 1 prefix (below 5,500)",
-    reading(storeBehindApp("storage.object", reads(5200)), "store"),
+    reading(storeBehindApp("object-store", reads(5200)), "store"),
   ],
   [
     "3,000 PUT/s, 1 prefix",
-    reading(storeBehindApp("storage.object", readsAndWrites(3000, 1)), "store"),
+    reading(storeBehindApp("object-store", readsAndWrites(3000, 1)), "store"),
   ],
   [
     "3,000 PUT/s, 4 prefixes",
-    reading(storeBehindApp("storage.object", readsAndWrites(3000, 1), 4), "store"),
+    reading(storeBehindApp("object-store", readsAndWrites(3000, 1), 4), "store"),
   ],
   [
     "12,000 PUT/s, 4 prefixes",
-    reading(storeBehindApp("storage.object", readsAndWrites(12_000, 1), 4), "store"),
+    reading(storeBehindApp("object-store", readsAndWrites(12_000, 1), 4), "store"),
   ],
 ]);
 
 const archiveBehindQueue: Harness = {
   design: design(
     [
-      node("client", "traffic.client"),
-      node("queue", "queue.broker", 2),
-      node("worker", "compute.worker"),
-      node("store", "storage.archive"),
+      node("client", "client"),
+      node("queue", "queue", 2),
+      node("worker", "worker"),
+      node("store", "cold-storage"),
     ],
     [edge("client", "queue", { mode: "async" }), edge("queue", "worker"), edge("worker", "store")],
   ),
@@ -570,7 +558,7 @@ probe("M16", "Cold storage: 0.2 restores/s; a restore quota of 64 jobs at 3 min 
     ["1 replica", {}],
     ["10 replicas", { replicas: 10 }],
   ]),
-  ["on a sync user path", reading(storeBehindApp("storage.archive", reads(0.2)), "store")],
+  ["on a sync user path", reading(storeBehindApp("cold-storage", reads(0.2)), "store")],
   [
     "1 archive write/s (an S3 PUT to Glacier)",
     reading({ ...archiveBehindQueue, workload: readsAndWrites(1, 1) }, "store"),
@@ -582,10 +570,10 @@ probe("M16", "Cold storage: 0.2 restores/s; a restore quota of 64 jobs at 3 min 
 const queueInFront = (workerReplicas: number): Harness => ({
   design: design(
     [
-      node("client", "traffic.client"),
-      node("app", "compute.app_server", 10),
-      node("queue", "queue.broker", 2),
-      node("worker", "compute.worker", workerReplicas),
+      node("client", "client"),
+      node("app", "app-server", 10),
+      node("queue", "queue", 2),
+      node("worker", "worker", workerReplicas),
     ],
     [edge("client", "app"), edge("app", "queue", { mode: "async" }), edge("queue", "worker")],
   ),
@@ -620,11 +608,11 @@ probe("M17", "Message queue in front of 4 workers (3,000 msg/s; the workers hold
 const streamToConsumers = (partitions: number, consumerReplicas: number): Harness => ({
   design: design(
     [
-      node("client", "traffic.client"),
-      node("app", "compute.app_server", 10),
-      node("stream", "stream.log", 1, { params: { partitions } }),
-      node("consumer", "compute.worker", consumerReplicas),
-      node("second", "compute.worker", 8),
+      node("client", "client"),
+      node("app", "app-server", 10),
+      node("stream", "event-stream", 1, { params: { partitions } }),
+      node("consumer", "worker", consumerReplicas),
+      node("second", "worker", 8),
     ],
     [
       edge("client", "app"),
@@ -657,12 +645,12 @@ probe(
 const topicFanout: Harness = {
   design: design(
     [
-      node("client", "traffic.client"),
-      node("app", "compute.app_server", 10),
-      node("topic", "stream.topic"),
-      node("email", "compute.worker", 4),
-      node("audit", "compute.worker", 4),
-      node("search", "compute.worker", 4),
+      node("client", "client"),
+      node("app", "app-server", 10),
+      node("topic", "pubsub-topic"),
+      node("email", "worker", 4),
+      node("audit", "worker", 4),
+      node("search", "worker", 4),
     ],
     [
       edge("client", "app"),
@@ -693,10 +681,10 @@ probe("M20", "Branching without a share: two stores behind one app (1,000 rps)",
       {
         design: design(
           [
-            node("client", "traffic.client"),
-            node("app", "compute.app_server", 4),
-            node("orders", "storage.sql"),
-            node("ledger", "storage.sql"),
+            node("client", "client"),
+            node("app", "app-server", 4),
+            node("orders", "sql-store"),
+            node("ledger", "sql-store"),
           ],
           [edge("client", "app"), edge("app", "orders"), edge("app", "ledger")],
         ),
@@ -711,11 +699,7 @@ probe("M20", "Branching without a share: two stores behind one app (1,000 rps)",
 
 const overloadedStore = (edgePatch: Partial<Edge>): Harness => ({
   design: design(
-    [
-      node("client", "traffic.client"),
-      node("app", "compute.app_server", 10),
-      node("store", "storage.sql", 2),
-    ],
+    [node("client", "client"), node("app", "app-server", 10), node("store", "sql-store", 2)],
     [edge("client", "app"), edge("app", "store", edgePatch)],
   ),
   workload: reads(9000),
@@ -786,9 +770,9 @@ const ruleProbe = (
 const saturatingPair = (edgePatch: Partial<Edge>, rps = 5000): Harness => ({
   design: design(
     [
-      node("client", "traffic.client"),
-      node("app", "compute.app_server", 4, { autoscale: { maxReplicas: 20 } }),
-      node("store", "storage.sql", 2),
+      node("client", "client"),
+      node("app", "app-server", 4, { autoscale: { maxReplicas: 20 } }),
+      node("store", "sql-store", 2),
     ],
     [edge("client", "app"), edge("app", "store", edgePatch)],
   ),
@@ -810,10 +794,10 @@ const quietPair = (edgePatch: Partial<Edge> = {}): Harness => saturatingPair(edg
 const publishIntoFullQueue: Harness = {
   design: design(
     [
-      node("client", "traffic.client"),
-      node("app", "compute.app_server", 20),
-      node("queue", "queue.broker"),
-      node("worker", "compute.worker", 100),
+      node("client", "client"),
+      node("app", "app-server", 20),
+      node("queue", "queue"),
+      node("worker", "worker", 100),
     ],
     [edge("client", "app"), edge("app", "queue", { mode: "async" }), edge("queue", "worker")],
   ),
@@ -837,22 +821,14 @@ const rows: [string, string][] = [
     "cache.is-the-store",
     {
       design: design(
-        [
-          node("client", "traffic.client"),
-          node("app", "compute.app_server", 4),
-          node("cache", "cache.redis"),
-        ],
+        [node("client", "client"), node("app", "app-server", 4), node("cache", "cache")],
         [edge("client", "app"), edge("app", "cache")],
       ),
       workload: readsAndWrites(2000, 0.2),
     },
     {
       design: design(
-        [
-          node("client", "traffic.client"),
-          node("app", "compute.app_server", 4),
-          node("cache", "cache.redis"),
-        ],
+        [node("client", "client"), node("app", "app-server", 4), node("cache", "cache")],
         [edge("client", "app"), edge("app", "cache")],
       ),
       workload: reads(2000),
@@ -927,8 +903,8 @@ const rows: [string, string][] = [
   ),
   ruleProbe(
     "scale.fixed-fleet-saturated",
-    withParams(storeBehindApp("storage.nosql", reads(4000), 8), "app", { replicas: 1 }),
-    withParams(storeBehindApp("storage.nosql", reads(4000), 8), "app", {
+    withParams(storeBehindApp("nosql-store", reads(4000), 8), "app", { replicas: 1 }),
+    withParams(storeBehindApp("nosql-store", reads(4000), 8), "app", {
       replicas: 1,
       autoscale: { maxReplicas: 10 },
     }),
@@ -942,16 +918,16 @@ const rows: [string, string][] = [
   ),
   ruleProbe(
     "spof.replicas-share-deployment",
-    withGroups(storeBehindApp("storage.sql", reads(100), 3), [
+    withGroups(storeBehindApp("sql-store", reads(100), 3), [
       { id: "az-a", label: "zone a", tags: ["deployment"], children: ["store"] },
     ]),
-    storeBehindApp("storage.sql", reads(100), 3),
+    storeBehindApp("sql-store", reads(100), 3),
     "no group",
   ),
   ruleProbe(
     "spof.single-instance-store",
-    storeBehindApp("storage.sql", reads(100)),
-    storeBehindApp("storage.sql", reads(100), 2),
+    storeBehindApp("sql-store", reads(100)),
+    storeBehindApp("sql-store", reads(100), 2),
     "2 replicas",
   ),
   ruleProbe(
@@ -970,28 +946,20 @@ const managedAtOne = (component: string): string =>
 
 const singleLoadBalancer: Harness = {
   design: design(
-    [
-      node("client", "traffic.client"),
-      node("lb", "net.load_balancer"),
-      node("app", "compute.app_server", 4),
-    ],
+    [node("client", "client"), node("lb", "load-balancer"), node("app", "app-server", 4)],
     [edge("client", "lb"), edge("lb", "app")],
   ),
   workload: reads(1000),
 };
 
-const pinnedAutoscaler = withParams(storeBehindApp("storage.nosql", reads(12_000), 8), "app", {
+const pinnedAutoscaler = withParams(storeBehindApp("nosql-store", reads(12_000), 8), "app", {
   replicas: 1,
   autoscale: { maxReplicas: 2 },
 });
 
 const queueWithNoConsumer: Harness = {
   design: design(
-    [
-      node("client", "traffic.client"),
-      node("app", "compute.app_server", 4),
-      node("queue", "queue.broker", 2),
-    ],
+    [node("client", "client"), node("app", "app-server", 4), node("queue", "queue", 2)],
     [edge("client", "app"), edge("app", "queue", { mode: "async" })],
   ),
   workload: reads(1000),
@@ -1000,10 +968,10 @@ const queueWithNoConsumer: Harness = {
 const branchedWithShares: Harness = {
   design: design(
     [
-      node("client", "traffic.client"),
-      node("app", "compute.app_server", 4),
-      node("orders", "storage.sql", 2),
-      node("ledger", "storage.sql", 2),
+      node("client", "client"),
+      node("app", "app-server", 4),
+      node("orders", "sql-store", 2),
+      node("ledger", "sql-store", 2),
     ],
     [
       edge("client", "app"),
@@ -1026,13 +994,13 @@ const nestedTrustZone = withGroups(quietPair(), [
 const writeRetried = saturatingPair({ retry: { attempts: 3 }, timeoutMs: 100 }, 500);
 
 probe("G", "Where a developer expects a warning (rules that fire, or nothing)", [
-  ["SPOF on a managed product at replicas 1", managedAtOne("storage.object")],
-  ["", managedAtOne("storage.archive")],
-  ["", managedAtOne("storage.keyvalue")],
-  ["", `queue.broker: ${firedRuleIds(queueWithOneReplica).join(", ") || "nothing"}`],
+  ["SPOF on a managed product at replicas 1", managedAtOne("object-store")],
+  ["", managedAtOne("cold-storage")],
+  ["", managedAtOne("keyvalue-store")],
+  ["", `queue: ${firedRuleIds(queueWithOneReplica).join(", ") || "nothing"}`],
   [
     "",
-    `stream.topic: ${firedRuleIds({ design: design([node("client", "traffic.client"), node("app", "compute.app_server", 2), node("topic", "stream.topic"), node("sub", "compute.worker", 2)], [edge("client", "app"), edge("app", "topic", { mode: "async" }), edge("topic", "sub")]), workload: reads(100) }).join(", ") || "nothing"}`,
+    `pubsub-topic: ${firedRuleIds({ design: design([node("client", "client"), node("app", "app-server", 2), node("topic", "pubsub-topic"), node("sub", "worker", 2)], [edge("client", "app"), edge("app", "topic", { mode: "async" }), edge("topic", "sub")]), workload: reads(100) }).join(", ") || "nothing"}`,
   ],
   [
     "single load balancer in front of 4 app servers",

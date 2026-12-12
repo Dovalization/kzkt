@@ -1,5 +1,5 @@
 schema: kzkt/component@1
-id: storage.nosql
+id: nosql-store
 name: NoSQL Store
 archetype: datastore
 category: storage

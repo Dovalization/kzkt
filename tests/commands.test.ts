@@ -32,11 +32,7 @@ const edge = (id: string, from: string, to: string): Edge => ({
 /** A client calling an app server calling a store — the chain step 5 solves. */
 const chain = (): Design => ({
   title: "Chain",
-  nodes: [
-    node("client", "traffic.client"),
-    node("api", "compute.app_server"),
-    node("db", "storage.nosql"),
-  ],
+  nodes: [node("client", "client"), node("api", "app-server"), node("db", "nosql-store")],
   edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
 });
 
@@ -59,7 +55,7 @@ describe("applyCommand", () => {
 
   it("gives the same answer twice, which is what makes replay undo", () => {
     const commands: Command[] = [
-      { op: "addNode", node: node("cache", "storage.nosql"), layout: { x: 1, y: 2 } },
+      { op: "addNode", node: node("cache", "nosql-store"), layout: { x: 1, y: 2 } },
       { op: "addEdge", edge: edge("api-cache", "api", "cache") },
       { op: "setParam", nodeId: "cache", key: "hitRate", value: 0.9 },
     ];
@@ -77,7 +73,7 @@ describe("applyCommand", () => {
     // that returns NaN.
     const { design } = apply(
       chain(),
-      { op: "addNode", node: node("queue", "storage.nosql") },
+      { op: "addNode", node: node("queue", "nosql-store") },
       { op: "addEdge", edge: edge("api-queue", "api", "queue") },
       {
         op: "setGroup",
@@ -94,7 +90,7 @@ describe("addNode", () => {
   it("seats the node and its position together", () => {
     const { design, dirty } = apply(chain(), {
       op: "addNode",
-      node: node("cache", "storage.nosql"),
+      node: node("cache", "nosql-store"),
       layout: { x: 40, y: 80 },
     });
 
@@ -104,7 +100,7 @@ describe("addNode", () => {
   });
 
   it("refuses an id already in the design, rather than shadowing it", () => {
-    expect(() => apply(chain(), { op: "addNode", node: node("api", "traffic.client") })).toThrow(
+    expect(() => apply(chain(), { op: "addNode", node: node("api", "client") })).toThrow(
       CommandError,
     );
   });
@@ -373,7 +369,7 @@ describe("batch", () => {
       op: "batch",
       label: "insert a cache",
       commands: [
-        { op: "addNode", node: node("cache", "storage.nosql") },
+        { op: "addNode", node: node("cache", "nosql-store") },
         { op: "addEdge", edge: edge("api-cache", "api", "cache") },
       ],
     });

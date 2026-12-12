@@ -46,7 +46,7 @@ const rowFor = (threads: number, load: number): string => {
     services: [
       {
         id: "a",
-        component: "compute.app_server",
+        component: "app-server",
         replicas: 1,
         params: { serviceTimeP50Ms, serviceTimeP99Ms, rpsPerReplica, concurrency: threads },
         calls: [{ target: "b", probability: 1, count: 1 }],
@@ -54,7 +54,7 @@ const rowFor = (threads: number, load: number): string => {
       },
       {
         id: "b",
-        component: "compute.app_server",
+        component: "app-server",
         replicas: 4,
         params: { serviceTimeP50Ms: CALL_P50_MS, serviceTimeP99Ms: CALL_P99_MS },
         calls: [],

@@ -144,12 +144,12 @@ test.describe("O1.1 and O1.4: Kubernetes manifests", () => {
   });
 
   test("O1.1: a Redis store becomes a cache, not a service", () => {
-    expect(nodeNamed(suite.get().design, "valkey-cart")?.component).toBe("cache.redis");
+    expect(nodeNamed(suite.get().design, "valkey-cart")?.component).toBe("cache");
   });
 
   test("O1.1: the client has one front door, and the header marks the rate as assumed", async () => {
     const { page, design } = suite.get();
-    const frontDoors = design.edges.filter(({ from }) => from === "traffic.client");
+    const frontDoors = design.edges.filter(({ from }) => from === "client");
 
     expect(frontDoors.map(({ to }) => to)).toEqual(["frontend-proxy"]);
     expect(design.rate.source).toBe("assumed");
@@ -181,7 +181,7 @@ test.describe("O1.1 and O1.4: Kubernetes manifests", () => {
       );
       return { component: node?.componentId, edges: edges?.length };
     });
-    expect(changed).toEqual({ component: "compute.worker", edges: edgesOfCart });
+    expect(changed).toEqual({ component: "worker", edges: edgesOfCart });
   });
 });
 

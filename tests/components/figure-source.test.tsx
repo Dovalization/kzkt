@@ -15,8 +15,8 @@ const components = loadComponentRegistry();
 const design = (api: Partial<NodeInstance> = {}): Design => ({
   title: "Sources",
   nodes: [
-    { id: "client", componentId: "traffic.client", replicas: 1 },
-    { id: "api", componentId: "compute.app_server", replicas: 2, ...api },
+    { id: "client", componentId: "client", replicas: 1 },
+    { id: "api", componentId: "app-server", replicas: 2, ...api },
   ],
   edges: [
     { id: "client-api", from: { node: "client" }, to: { node: "api" }, mode: "sync", fanout: 1 },
@@ -35,7 +35,7 @@ const scene = (start: Design): CanvasScene => ({
 
 function ApiPanel() {
   const node = useDesign((state) => state.design.nodes.find((each) => each.id === "api"));
-  const component = components.get("compute.app_server");
+  const component = components.get("app-server");
   if (!node || !component) throw new Error("the design should hold the app server");
 
   const written = JSON.stringify({

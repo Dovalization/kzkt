@@ -42,7 +42,7 @@ match:
       onCallerBudget: true
       to:
         node:
-          component: compute.realtime
+          component: realtime-server
 
 # `async` without `awaited` is fire-and-forget, which is the repair the explain
 # names — and it is TWO fields, which is why the fix names the predicate rather

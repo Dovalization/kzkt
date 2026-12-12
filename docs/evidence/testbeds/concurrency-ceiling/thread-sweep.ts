@@ -71,7 +71,7 @@ console.log(
 );
 
 [
-  ["compute.app_server", "the default queue of 512"],
+  ["app-server", "the default queue of 512"],
   [NO_QUEUE_COMPONENT_ID, "no queue"],
 ].forEach(([component, queue]) => {
   [0.75, 0.9].forEach((load) => {

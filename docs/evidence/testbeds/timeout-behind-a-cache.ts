@@ -25,17 +25,17 @@ const percent = (share: number): string => `${(share * 100).toFixed(1)}%`;
 const design: Design = {
   title: "timeout behind a cache",
   nodes: [
-    { id: "client", componentId: "traffic.client", replicas: 1 },
-    { id: "front", componentId: "net.load_balancer", replicas: 1 },
+    { id: "client", componentId: "client", replicas: 1 },
+    { id: "front", componentId: "load-balancer", replicas: 1 },
     {
       id: "cdn",
-      componentId: "cache.cdn",
+      componentId: "cdn",
       replicas: 1,
       params: { hitRate: HIT_RATE, errorRate: 0 },
     },
     {
       id: "origin",
-      componentId: "compute.app_server",
+      componentId: "app-server",
       replicas: 1,
       params: { rpsPerReplica: ORIGIN_RPS, errorRate: 0 },
     },
@@ -103,14 +103,14 @@ const regime: Regime = {
   services: [
     {
       id: "front",
-      component: "net.load_balancer",
+      component: "load-balancer",
       replicas: 1,
       calls: [{ target: "cdn", probability: 1, count: 1, timeoutMs: TIMEOUT_MS }],
       callOrder: "sequence",
     },
     {
       id: "cdn",
-      component: "cache.cdn",
+      component: "cdn",
       replicas: 1,
       params: { hitRate: HIT_RATE, errorRate: 0 },
       calls: [{ target: "origin", probability: 1 - HIT_RATE, count: 1, isCacheMiss: true }],
@@ -118,7 +118,7 @@ const regime: Regime = {
     },
     {
       id: "origin",
-      component: "compute.app_server",
+      component: "app-server",
       replicas: 1,
       params: { rpsPerReplica: ORIGIN_RPS, errorRate: 0 },
       calls: [],

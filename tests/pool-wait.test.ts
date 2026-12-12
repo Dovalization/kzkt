@@ -150,11 +150,11 @@ describe("a store whose rate comes from its threads", () => {
   const design: Design = {
     title: "An archive with a wide measured pair",
     nodes: [
-      { id: "client", componentId: "traffic.client", replicas: 1 },
-      { id: "api", componentId: "compute.app_server", replicas: 2 },
+      { id: "client", componentId: "client", replicas: 1 },
+      { id: "api", componentId: "app-server", replicas: 2 },
       {
         id: "archive",
-        componentId: "storage.archive",
+        componentId: "cold-storage",
         replicas: 1,
         params: { serviceTimeP50Ms: 2000, serviceTimeP99Ms: 30_000 },
       },
@@ -195,10 +195,10 @@ describe("a node in a cycle of waits", () => {
   const design: Design = {
     title: "A cycle of waits with a timeout",
     nodes: [
-      { id: "client", componentId: "traffic.client", replicas: 1 },
-      { id: "front", componentId: "compute.app_server", replicas: 1 },
-      { id: "back", componentId: "compute.app_server", replicas: 1 },
-      { id: "db", componentId: "storage.sql", replicas: 4, params: { serviceTimeP50Ms: 300 } },
+      { id: "client", componentId: "client", replicas: 1 },
+      { id: "front", componentId: "app-server", replicas: 1 },
+      { id: "back", componentId: "app-server", replicas: 1 },
+      { id: "db", componentId: "sql-store", replicas: 4, params: { serviceTimeP50Ms: 300 } },
     ],
     edges: [
       {
@@ -245,14 +245,14 @@ describe("a node with threads to spare, whose rate gives it a part of a server",
     const design: Design = {
       title: "A gateway with a low rate",
       nodes: [
-        { id: "client", componentId: "traffic.client", replicas: 1 },
+        { id: "client", componentId: "client", replicas: 1 },
         {
           id: "gateway",
-          componentId: "net.api_gateway",
+          componentId: "api-gateway",
           replicas: 1,
           params: { rpsPerReplica: rateRps },
         },
-        { id: "api", componentId: "compute.app_server", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 1 },
       ],
       edges: [
         {
@@ -289,8 +289,8 @@ describe("a full node with a shallow buffer", () => {
   const design: Design = {
     title: "A store with 4 servers, 36 threads and no queue",
     nodes: [
-      { id: "client", componentId: "traffic.client", replicas: 1 },
-      { id: "api", componentId: "compute.app_server", replicas: 1 },
+      { id: "client", componentId: "client", replicas: 1 },
+      { id: "api", componentId: "app-server", replicas: 1 },
       {
         id: "store",
         componentId: NO_QUEUE_COMPONENT_ID,
@@ -311,8 +311,8 @@ describe("a full node with a shallow buffer", () => {
 
   const solvedAt = (shareOfTheStoreRate: number) => {
     const registry = loadComponentRegistry();
-    const appServer = registry.get("compute.app_server");
-    if (!appServer) throw new Error("the registry has no compute.app_server");
+    const appServer = registry.get("app-server");
+    if (!appServer) throw new Error("the registry has no app-server");
     const noQueue = {
       ...appServer,
       id: NO_QUEUE_COMPONENT_ID,

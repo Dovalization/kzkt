@@ -40,8 +40,8 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * ── Deliberate moves since the fixed side ───────────────────────────
  *
  * **Three cost weights are a published price rather than a judgement
- * (2026-09-03), and nothing here moved.** `storage.sql` went 3.0 to 1.85 and
- * `cache.redis` 0.8 to 1.65, each the vendor's own on-demand hourly rate over
+ * (2026-09-03), and nothing here moved.** `sql-store` went 3.0 to 1.85 and
+ * `cache` 0.8 to 1.65, each the vendor's own on-demand hourly rate over
  * the app server's, at the same 2 vCPU machine size in us-east-1 — RDS
  * db.m6i.large at $0.1780 and ElastiCache cache.m7g.large at $0.1580 against
  * EC2 m6i.large at $0.0960, all read from the bulk price list on the day. The
@@ -58,9 +58,9 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * and managed Redis costs MORE than the app server whose reads it absorbs
  * rather than less, because what is being rented is memory.
  *
- * **The corpus retune (2026-09-03): `storage.sql` declares a write at twice a
+ * **The corpus retune (2026-09-03): `sql-store` declares a write at twice a
  * read, and `checkout.fan-out`'s mix flips to 35% orders. Nothing here moved**
- * — no case in this file uses `storage.sql`, and none declares a write
+ * — no case in this file uses `sql-store`, and none declares a write
  * segment. In the registry corpus the two together move 700 figures, every one
  * of them `checkout.fan-out`: it rests at 117ms rather than 89, is quiet at 4×
  * with the ledger at 89.9% against a 90% threshold, and comes apart from 4.5×
@@ -75,7 +75,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * (2026-09-03), and nothing here moved.** The walk answers every (node,
  * segment) pair and the card took the maximum over all of them, so a segment
  * `carries` keeps off a node could own its figure. Harmless while every
- * segment saw one service time at a node; with `storage.sql` declaring a
+ * segment saw one service time at a node; with `sql-store` declaring a
  * write time, `feed.read-path`'s `authors` — reads only, by `carries` —
  * reported the write's 64ms. Eighteen figures in the registry corpus, all that
  * node, and no grade. Every case here declares one segment, which reaches
@@ -91,7 +91,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * wall clock. Charging the copies too was measured first: 46 figures, all
  * `checkout.fan-out`, its headline p50 at 8× from 397 to 767ms on a store
  * that had declared no write time. The landed form is 1 for every such store,
- * so the registry corpus was byte-identical until `storage.sql` declared one
+ * so the registry corpus was byte-identical until `sql-store` declared one
  * above. Every case here declares a single READ segment, where the ratio is 1
  * by construction. `design/fix.ts` replays the same drain now: it had kept the
  * fleet-sized queue over the reachable rate that the walk gave up the same
@@ -652,9 +652,9 @@ const edge = (id: string, from: string, to: string, fanout = 1): Edge => ({
 const chain = (replicas = { api: 6, db: 1 }): Design => ({
   title: "Chain",
   nodes: [
-    { id: "client", componentId: "traffic.client", replicas: 1 },
-    { id: "api", componentId: "compute.app_server", replicas: replicas.api },
-    { id: "db", componentId: "storage.nosql", replicas: replicas.db },
+    { id: "client", componentId: "client", replicas: 1 },
+    { id: "api", componentId: "app-server", replicas: replicas.api },
+    { id: "db", componentId: "nosql-store", replicas: replicas.db },
   ],
   edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", 3)],
 });
@@ -1010,7 +1010,7 @@ describe("solver parity — the capped cycle", () => {
 });
 
 /**
- * `stream.log`, fixed because nothing fixed it and a wrong number lived
+ * `event-stream`, fixed because nothing fixed it and a wrong number lived
  * there for five phases.
  *
  * `event-stream.yaml` authored `keySkew` as a 1–20 ratio — "how much busier
@@ -1036,8 +1036,8 @@ describe("solver parity — the capped cycle", () => {
 const stream = (): Design => ({
   title: "Stream",
   nodes: [
-    { id: "client", componentId: "traffic.client", replicas: 1 },
-    { id: "log", componentId: "stream.log", replicas: 1 },
+    { id: "client", componentId: "client", replicas: 1 },
+    { id: "log", componentId: "event-stream", replicas: 1 },
   ],
   edges: [edge("client-log", "client", "log")],
 });

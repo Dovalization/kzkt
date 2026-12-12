@@ -48,7 +48,7 @@ describe("inferDependencies", () => {
         key: "postgresql:orders-db",
         system: "postgresql",
         targetName: "orders-db",
-        componentId: "storage.sql",
+        componentId: "sql-store",
       },
     ]);
     expect(result.edges).toEqual([
@@ -83,7 +83,7 @@ describe("inferDependencies", () => {
 
     const result = inferDependencies(spans);
     expect(result.dependencies).toEqual([
-      { key: "redis", system: "redis", targetName: undefined, componentId: "cache.redis" },
+      { key: "redis", system: "redis", targetName: undefined, componentId: "cache" },
     ]);
     expect(result.edges).toEqual([{ from: "checkout", to: "redis", fanout: 2, mode: "sync" }]);
   });

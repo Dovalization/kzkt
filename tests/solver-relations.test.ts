@@ -88,7 +88,7 @@ const laidOut = (design: Design): Design => ({
 
 const withIsolatedNode = (design: Design): Design => ({
   ...design,
-  nodes: [...design.nodes, { id: "isolated", componentId: "storage.sql", replicas: 1 }],
+  nodes: [...design.nodes, { id: "isolated", componentId: "sql-store", replicas: 1 }],
 });
 
 /** The read segment as two halves that are the same in each other respect. */
@@ -204,10 +204,10 @@ const NARROW_RATE_RPS = 4000 / 30;
 const narrowPool: Design = {
   title: "A narrow pool",
   nodes: [
-    { id: "client", componentId: "traffic.client", replicas: 1 },
+    { id: "client", componentId: "client", replicas: 1 },
     {
       id: "app",
-      componentId: "compute.app_server",
+      componentId: "app-server",
       replicas: 1,
       params: {
         serviceTimeP50Ms: NARROW_P50_MS,
@@ -252,7 +252,7 @@ describe("a pool with no more threads than servers (item 24 of MODEL.md §8)", (
 /** A caller with room for what a target admits, and a target that fills at 200 rps: item 26 of §8. */
 const STANDARD_NORMAL_P99 = 2.3263478740408408;
 
-const appServer = components.get("compute.app_server");
+const appServer = components.get("app-server");
 if (!appServer) throw new Error("no App Server in the registry");
 
 const withShape = (
@@ -308,7 +308,7 @@ fullTargetComponents.set(
 const callerOfFullTarget: Design = {
   title: "A caller in front of a full target",
   nodes: [
-    { id: "client", componentId: "traffic.client", replicas: 1 },
+    { id: "client", componentId: "client", replicas: 1 },
     { id: "caller", componentId: "relations.caller", replicas: 1 },
     { id: "target", componentId: "relations.target", replicas: 1 },
   ],

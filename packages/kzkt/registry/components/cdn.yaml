@@ -1,5 +1,5 @@
 schema: kzkt/component@1
-id: cache.cdn
+id: cdn
 name: CDN
 archetype: cache
 category: traffic-edge
@@ -114,7 +114,7 @@ baseline:
       note: >-
         Depends entirely on how much of the traffic is actually cacheable —
         a mostly-static site and a mostly-dynamic API sit at opposite ends
-        of this dial. Set per design, the same as `cache.redis`'s own.
+        of this dial. Set per design, the same as `cache`'s own.
     queueDepth:
       tier: estimate
       note: >-

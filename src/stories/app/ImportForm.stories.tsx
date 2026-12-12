@@ -144,7 +144,7 @@ export const KeyboardPicker: Story = {
 /**
  * Pasted and previewed, for real — this runs the actual Kubernetes importer.
  *
- * The count excludes the synthesized `traffic.client`, which the importer adds
+ * The count excludes the synthesized `client`, which the importer adds
  * so the result is immediately simulable rather than a graph with nothing
  * entering it.
  */

@@ -1,5 +1,5 @@
 schema: kzkt/component@1
-id: stream.log
+id: event-stream
 name: Event Stream
 archetype: stream
 category: async

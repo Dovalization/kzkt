@@ -1,5 +1,5 @@
 schema: kzkt/component@1
-id: storage.search
+id: search-index
 name: Search Index
 archetype: datastore
 category: storage
@@ -144,7 +144,7 @@ baseline:
       tier: rule-of-thumb
       note: >-
         Higher and far more variable than a point lookup — a search query
-        does real scoring work `storage.nosql`'s service time never pays for, and
+        does real scoring work `nosql-store`'s service time never pays for, and
         p99 reflects how much a complex query can cost over a
         simple one.
     queueDepth:
@@ -162,7 +162,7 @@ baseline:
         the floor at the capacity per replica × the mean service time — 2000 ×
         20.2ms is 40
         slots — and 128 is about three times that, which is where
-        `compute.app_server` and `storage.vector` also sit. Elasticsearch sizes its search thread
+        `app-server` and `vector-store` also sit. Elasticsearch sizes its search thread
         pool at `int(cores × 3 / 2) + 1`, about 25 on sixteen cores, and the
         temptation is to read that as the number. It is not: a 25-thread pool at
         15ms tops out at 1667 rps and cannot reach the 2000 declared above it.
@@ -171,6 +171,6 @@ baseline:
     costUnits:
       tier: rule-of-thumb
       note: >-
-        Priced above `storage.nosql` — an index this shape usually needs
+        Priced above `nosql-store` — an index this shape usually needs
         more memory and CPU per document held than a plain key-value store
         does, on top of whatever holds the actual source of truth.

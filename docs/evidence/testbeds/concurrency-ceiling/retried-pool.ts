@@ -87,7 +87,7 @@ const regimeAt = (rps: number, hasStall: boolean): Regime => ({
   services: [
     {
       id: "front",
-      component: "compute.app_server",
+      component: "app-server",
       replicas: 2,
       params: { concurrency: FRONT_THREADS_PER_REPLICA, errorRate: 0 },
       calls: [
@@ -103,7 +103,7 @@ const regimeAt = (rps: number, hasStall: boolean): Regime => ({
     },
     {
       id: "mid",
-      component: "compute.app_server",
+      component: "app-server",
       replicas: 1,
       params: { concurrency: midThreads, errorRate: 0 },
       calls: [{ target: "leaf", probability: 1, count: 1 }],
@@ -111,7 +111,7 @@ const regimeAt = (rps: number, hasStall: boolean): Regime => ({
     },
     {
       id: "leaf",
-      component: "compute.app_server",
+      component: "app-server",
       replicas: 2,
       params: { serviceTimeP50Ms: LEAF_MS, serviceTimeP99Ms: LEAF_MS, errorRate: 0 },
       calls: [],

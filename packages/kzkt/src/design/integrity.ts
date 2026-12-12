@@ -114,7 +114,7 @@ const PARAM_VALUE_TYPE: Record<Param["kind"], string> = {
  * record looking for secrets, and it is the one thing that walk is for.
  *
  * What made it worth writing is how completely nothing said otherwise. A design
- * setting `keySkew` on a `cache.redis` — which declares `hitRate` and `notes`
+ * setting `keySkew` on a `cache` — which declares `hitRate` and `notes`
  * and no sharding at all — parsed, passed integrity, passed `kzkt check`, and
  * solved to numbers identical in every digit to the same design without it.
  * `applyField` leaves such a param inert ON PURPOSE, because fabricating a

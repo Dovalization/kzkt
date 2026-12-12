@@ -26,15 +26,15 @@ import type { Design, Edge } from "kzkt/design/design";
 
 /** The photo-upload pipeline, as built on the board on 2026-09-04. */
 const NODES: [string, string][] = [
-  ["client", "traffic.client"],
-  ["lb", "net.load_balancer"],
-  ["gw", "net.api_gateway"],
-  ["app", "compute.app_server"],
-  ["object", "storage.object"],
-  ["sql", "storage.sql"],
-  ["queue", "queue.broker"],
-  ["worker", "compute.worker"],
-  ["cdn", "cache.cdn"],
+  ["client", "client"],
+  ["lb", "load-balancer"],
+  ["gw", "api-gateway"],
+  ["app", "app-server"],
+  ["object", "object-store"],
+  ["sql", "sql-store"],
+  ["queue", "queue"],
+  ["worker", "worker"],
+  ["cdn", "cdn"],
 ];
 
 const wire = (id: string, from: string, to: string, mode: "sync" | "async" = "sync"): Edge => ({

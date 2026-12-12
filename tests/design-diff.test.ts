@@ -21,7 +21,7 @@ const CHAIN: Design = {
     // A stated label, for `unsetNodeLabel`'s sake and for the same reason the
     // param below is stated: a clear with nothing to clear is a no-op, and a
     // no-op passes this guard while proving nothing.
-    { id: "client", componentId: "traffic.client", replicas: 1, label: "Web" },
+    { id: "client", componentId: "client", replicas: 1, label: "Web" },
     // A stated param, so `unsetParam` has something to clear as a standalone
     // command below — the same reason the group beneath exists. `db` is left
     // bare on purpose: the sparse-param test above reads its `from` as
@@ -30,14 +30,14 @@ const CHAIN: Design = {
     // label above is stated.
     {
       id: "api",
-      componentId: "compute.app_server",
+      componentId: "app-server",
       replicas: 6,
       params: { rpsPerReplica: 400 },
       autoscale: { maxReplicas: 24 },
       // A stated entry, so `unsetProvenance` has one to remove.
       provenance: { rpsPerReplica: { source: "measured" } },
     },
-    { id: "db", componentId: "storage.nosql", replicas: 1 },
+    { id: "db", componentId: "nosql-store", replicas: 1 },
   ],
   edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
   // A pre-existing group, so `removeGroup` has something to remove as a
@@ -57,7 +57,7 @@ describe("diffDesigns", () => {
   it("reports a node added and a node removed, not one of each as a change", () => {
     const grown = after({
       op: "addNode",
-      node: { id: "cache", componentId: "cache.redis", replicas: 1 },
+      node: { id: "cache", componentId: "cache", replicas: 1 },
     });
 
     expect(diffDesigns(CHAIN, grown).nodesAdded).toEqual(["cache"]);
@@ -120,10 +120,10 @@ describe("diffDesigns", () => {
   });
 
   it("reports a node that became a different component, with both sides", () => {
-    const changed = after({ op: "setComponent", nodeId: "db", component: "storage.sql" });
+    const changed = after({ op: "setComponent", nodeId: "db", component: "sql-store" });
 
     expect(diffDesigns(CHAIN, changed).componentsChanged).toEqual([
-      { nodeId: "db", from: "storage.nosql", to: "storage.sql" },
+      { nodeId: "db", from: "nosql-store", to: "sql-store" },
     ]);
     expect(diffDesigns(CHAIN, changed).nodesAdded).toEqual([]);
   });
@@ -247,10 +247,10 @@ describe("completeness against the canonical form", () => {
   const EVERY_COMMAND: Record<DiffableOp, Command> = {
     addNode: {
       op: "addNode",
-      node: { id: "cache", componentId: "cache.redis", replicas: 1 },
+      node: { id: "cache", componentId: "cache", replicas: 1 },
     },
     removeNode: { op: "removeNode", nodeId: "db" },
-    setComponent: { op: "setComponent", nodeId: "db", component: "storage.sql" },
+    setComponent: { op: "setComponent", nodeId: "db", component: "sql-store" },
     setParam: { op: "setParam", nodeId: "db", key: "keySkew", value: 0.6 },
     unsetParam: { op: "unsetParam", nodeId: "api", key: "rpsPerReplica" },
     setReplicas: { op: "setReplicas", nodeId: "db", replicas: 9 },

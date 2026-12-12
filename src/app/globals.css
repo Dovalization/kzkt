@@ -230,8 +230,8 @@
    *
    * Four, not fifteen and not seven. A component's `category` is what predicts how it
    * behaves, which is what a glance should answer; fifteen component colours is not a
-   * palette, and the archetype is the wrong key — `cache.redis` is `storage` and
-   * `cache.cdn` is `traffic-edge`, so a hue keyed on archetype gives the CDN the
+   * palette, and the archetype is the wrong key — `cache` is `storage` and
+   * `cdn` is `traffic-edge`, so a hue keyed on archetype gives the CDN the
    * storage mauve. UI Section 2.
    *
    * **None of them is green, amber, orange or red, and all four sit at lower chroma
