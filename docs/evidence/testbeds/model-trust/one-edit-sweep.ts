@@ -66,7 +66,7 @@ const editsOf = (starter: Design, registry: Components): Edit[] => {
       .flatMap((node): Edit[] => {
         const { autoscale: _removed, ...fixed } = node;
         const component = registry.get(node.componentId);
-        const hasRateSetting = component?.params.some((spec) => spec.key === "rpsPerReplica");
+        const hasRateSetting = component?.params.some((spec) => spec.key === "replicaCapacityRps");
         const shortQueueComponentId = `${node.componentId}.queue-${String(SHORT_QUEUE_DEPTH)}`;
         return [
           ...MORE_REPLICAS.map((times) => ({
@@ -98,7 +98,8 @@ const editsOf = (starter: Design, registry: Components): Edit[] => {
                     ...node,
                     params: {
                       ...node.params,
-                      rpsPerReplica: resolveCapacity(node, component).rpsPerReplica / RATE_DIVISOR,
+                      replicaCapacityRps:
+                        resolveCapacity(node, component).replicaCapacityRps / RATE_DIVISOR,
                     },
                   }),
                   components: registry,

@@ -90,7 +90,7 @@ params:
       yours — which is what a measured tail needs, since real ones run
       flatter than a generic shape.
 
-  - key: rpsPerReplica
+  - key: replicaCapacityRps
     label: Capacity per replica
     kind: number
     unit: rps
@@ -98,7 +98,7 @@ params:
     max: 10000000
     step: 1
     default: 40000
-    affects: [rpsPerReplica]
+    affects: [replicaCapacityRps]
     help: >-
       The most messages one replica accepts each second. Close to it,
       messages wait and some are refused. A figure from your own load
@@ -123,7 +123,7 @@ params:
     placeholder: Retention, partition key, consumer group layout...
 
 baseline:
-  rpsPerReplica: 40000
+  replicaCapacityRps: 40000
   serviceTimeMs:
     p50: 4
     p99: 18
@@ -136,7 +136,7 @@ baseline:
     keySkew: 0
   costUnits: 1.2
   confidence:
-    rpsPerReplica:
+    replicaCapacityRps:
       tier: rule-of-thumb
       note: >-
         One broker accepting batched appends. Streams are built to outrun their

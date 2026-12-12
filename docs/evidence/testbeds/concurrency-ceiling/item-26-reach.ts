@@ -94,7 +94,7 @@ const rows = shipped.flatMap(({ name, design, workload }) =>
       const shedAbove = component?.baseline.shedAbove ?? 1;
       const rateAdmits =
         capacity && !capacity.ceilingFromConcurrency
-          ? capacity.rpsPerReplica * replicas * shedAbove
+          ? capacity.replicaCapacityRps * replicas * shedAbove
           : Infinity;
       const rateRefused = Math.max(0, 1 - rateAdmits / state.offeredRps);
       const admittedByRate = Math.min(state.offeredRps, rateAdmits);

@@ -27,7 +27,7 @@ const store = (writeServiceTimeMs?: { p50: number; p99: number }): ComponentDefi
   params: [],
   ports: { in: [{ key: "q", label: "Queries", required: true }] },
   baseline: {
-    rpsPerReplica: 1000,
+    replicaCapacityRps: 1000,
     serviceTimeMs: { p50: 10, p99: 40 },
     concurrency: 256,
     queueDepth: 512,

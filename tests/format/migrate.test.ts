@@ -301,7 +301,7 @@ describe("@3 → @4, the first step since @1 that moves something", () => {
     );
 
     expect(parsed.document.nodes["api"]?.params).toEqual({
-      rpsPerReplica: 800,
+      replicaCapacityRps: 800,
       serviceTimeP50Ms: 40,
     });
   });

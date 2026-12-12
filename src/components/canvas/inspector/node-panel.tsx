@@ -108,7 +108,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
             {/* Capitalised at the call site, not inside `Reading`. That component also renders
               the WHY panel's derivation terms, which are identifiers lifted out of the
               equation beside them — `RpsPerReplica` would stop matching
-              `utilisation = offered / (replicas × rpsPerReplica)`. */}
+              `utilisation = offered / (replicas × replicaCapacityRps)`. */}
             <Reading
               label={capitaliseLabel("offered")}
               value={`${formatRps(state.offeredRps)} rps`}
@@ -192,7 +192,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         />
       )}
 
-      <BlastRadius node={node} hasCapacity={(component.baseline.rpsPerReplica ?? 0) > 0} />
+      <BlastRadius node={node} hasCapacity={(component.baseline.replicaCapacityRps ?? 0) > 0} />
 
       {component.caveats && component.caveats.length > 0 && (
         <>

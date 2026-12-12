@@ -285,7 +285,7 @@ const hasThreadPool = (designIndex: DesignIndex, nodeId: string): boolean => {
   return (
     resolved !== undefined &&
     resolved.concurrency > 0 &&
-    resolved.rpsPerReplica > 0 &&
+    resolved.replicaCapacityRps > 0 &&
     !resolved.ceilingFromConcurrency
   );
 };

@@ -15,11 +15,11 @@ ports:
       label: Read by
 params: []
 baseline:
-  rpsPerReplica: 100000
+  replicaCapacityRps: 100000
   hitRate: 5
   costUnits: 0.4
   confidence:
-    rpsPerReplica:
+    replicaCapacityRps:
       tier: estimate
     hitRate:
       tier: estimate

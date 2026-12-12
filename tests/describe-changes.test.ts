@@ -18,8 +18,8 @@ const MEASURED: Design = {
       componentId: "app-server",
       replicas: 3,
       label: "Orders",
-      params: { rpsPerReplica: 400 },
-      provenance: { rpsPerReplica: { source: "measured" } },
+      params: { replicaCapacityRps: 400 },
+      provenance: { replicaCapacityRps: { source: "measured" } },
     },
   ],
   edges: [],
@@ -38,9 +38,9 @@ describe("describeChanges, on the source of a figure", () => {
   });
 
   it("names a source that a user removed", () => {
-    expect(linesAfter({ op: "unsetProvenance", nodeId: "api", field: "rpsPerReplica" })).toEqual([
-      "Orders rpsPerReplica — no longer measured",
-    ]);
+    expect(
+      linesAfter({ op: "unsetProvenance", nodeId: "api", field: "replicaCapacityRps" }),
+    ).toEqual(["Orders replicaCapacityRps — no longer measured"]);
   });
 
   it("names each observed figure that a node now holds", () => {
@@ -73,8 +73,8 @@ describe("describeChanges, on the source of a figure", () => {
   });
 
   it("gives one line for a typed figure, and not a second for the source that it lost", () => {
-    expect(linesAfter({ op: "setParam", nodeId: "api", key: "rpsPerReplica", value: 900 })).toEqual(
-      ["Orders rpsPerReplica 400 → 900"],
-    );
+    expect(
+      linesAfter({ op: "setParam", nodeId: "api", key: "replicaCapacityRps", value: 900 }),
+    ).toEqual(["Orders replicaCapacityRps 400 → 900"]);
   });
 });

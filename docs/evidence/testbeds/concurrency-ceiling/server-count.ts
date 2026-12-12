@@ -15,15 +15,15 @@ console.log(
   "component                declared   from the p50   from the mean   rate of the counted servers",
 );
 [...COMPONENT_REGISTRY.values()].forEach((component) => {
-  const { rpsPerReplica, serviceTimeMs, parallelServers } = component.baseline ?? {};
-  if (rpsPerReplica === undefined || serviceTimeMs === undefined) return;
+  const { replicaCapacityRps, serviceTimeMs, parallelServers } = component.baseline ?? {};
+  if (replicaCapacityRps === undefined || serviceTimeMs === undefined) return;
   const sigma =
     serviceTimeMs.p99 > serviceTimeMs.p50
       ? Math.log(serviceTimeMs.p99 / serviceTimeMs.p50) / Z99
       : 0;
   const meanMs = serviceTimeMs.p50 * Math.exp(sigma ** 2 / 2);
-  const fromMedian = (rpsPerReplica * serviceTimeMs.p50) / 1000;
-  const fromMean = (rpsPerReplica * meanMs) / 1000;
+  const fromMedian = (replicaCapacityRps * serviceTimeMs.p50) / 1000;
+  const fromMean = (replicaCapacityRps * meanMs) / 1000;
   const counted = Math.max(1, Math.round(parallelServers ?? fromMedian));
   console.log(
     `${component.id.padEnd(24)} ${String(parallelServers ?? "-").padStart(8)}   ${fromMedian.toFixed(1).padStart(12)}   ${fromMean.toFixed(1).padStart(13)}   ${parallelServers === undefined ? `${((counted / fromMean) * 100).toFixed(0)}%`.padStart(27) : "-".padStart(27)}`,

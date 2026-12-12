@@ -479,7 +479,7 @@ const getReplicasForTimeoutRate = (context: FixContext): CapacityFix => {
   const writeShare = writeShareOf(context, toNode.id);
   const ownHoldMs = getOwnHoldMeanMs(resolved, writeShare);
 
-  if (resolved.concurrency * 1000 < resolved.rpsPerReplica * ownHoldMs) {
+  if (resolved.concurrency * 1000 < resolved.replicaCapacityRps * ownHoldMs) {
     throw new Error(
       `resolveFix: "${rule.id}" cannot fix "${subject.id}" — the thread pool of "${toNode.id}" fills before its rate, so a candidate's rate is not what it serves`,
     );

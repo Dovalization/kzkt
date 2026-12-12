@@ -103,10 +103,10 @@ const regimeAt = (offers: [number, number], threads: [number, number]): Regime =
   };
 };
 
-const withStoreRate = (regime: Regime, rpsPerReplica: number): Regime => ({
+const withStoreRate = (regime: Regime, replicaCapacityRps: number): Regime => ({
   ...regime,
   services: regime.services.map((service) =>
-    service.id === "db" ? { ...service, params: { rpsPerReplica } } : service,
+    service.id === "db" ? { ...service, params: { replicaCapacityRps } } : service,
   ),
 });
 

@@ -1,5 +1,5 @@
 # Two capacity fields that look independent and are not. To sustain
-# `rpsPerReplica` at `serviceTimeMs.p50` a replica must hold `rps x p50`
+# `replicaCapacityRps` at `serviceTimeMs.p50` a replica must hold `rps x p50`
 # requests at once — here 2000 x 15ms is 30, against 25 slots declared. The
 # stated throughput is unreachable by the component's own arithmetic.
 #
@@ -20,7 +20,7 @@ ports:
       label: Queries
 params: []
 baseline:
-  rpsPerReplica: 2000
+  replicaCapacityRps: 2000
   serviceTimeMs:
     p50: 15
     p99: 90
@@ -28,7 +28,7 @@ baseline:
   queueDepth: 1024
   costUnits: 3.5
   confidence:
-    rpsPerReplica:
+    replicaCapacityRps:
       tier: estimate
     serviceTimeMs:
       tier: estimate

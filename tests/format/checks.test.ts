@@ -35,7 +35,7 @@ describe("a key that names a secret", () => {
   });
 
   it("is refused on the way in as well, so a hand-edited file cannot carry one", () => {
-    const clean = toDesignText(toDesignDocument(withParams({ rpsPerReplica: 800 })));
+    const clean = toDesignText(toDesignDocument(withParams({ replicaCapacityRps: 800 })));
 
     expect(() => parseDesignText(clean.replace("rpsPerReplica", "db_password"))).toThrow(
       FormatError,

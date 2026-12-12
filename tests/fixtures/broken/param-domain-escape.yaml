@@ -22,7 +22,7 @@ params:
     default: 1
     affects: [keySkew]
 baseline:
-  rpsPerReplica: 40000
+  replicaCapacityRps: 40000
   confidence:
-    rpsPerReplica:
+    replicaCapacityRps:
       tier: estimate

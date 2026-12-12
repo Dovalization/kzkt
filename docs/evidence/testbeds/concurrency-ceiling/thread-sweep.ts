@@ -23,7 +23,7 @@ const SERVERS = 4;
 const sigma = Math.sqrt(Math.log(1 + SERVICE_CV ** 2));
 const serviceTimeP50Ms = MEAN_SERVICE_MS / Math.exp(sigma ** 2 / 2);
 const serviceTimeP99Ms = serviceTimeP50Ms * Math.exp(2.3263478740408408 * sigma);
-const rpsPerReplica = (SERVERS * 1000) / MEAN_SERVICE_MS;
+const replicaCapacityRps = (SERVERS * 1000) / MEAN_SERVICE_MS;
 const SEEDS = [11, 23, 37, 41, 59];
 const isBoardOnly = process.argv[2] === "board";
 
@@ -42,12 +42,12 @@ const rowFor = (component: string, threads: number, load: number): string => {
         id: "a",
         component,
         replicas: 1,
-        params: { serviceTimeP50Ms, serviceTimeP99Ms, rpsPerReplica, concurrency: threads },
+        params: { serviceTimeP50Ms, serviceTimeP99Ms, replicaCapacityRps, concurrency: threads },
         calls: [],
         callOrder: "sequence",
       },
     ],
-    rps: rpsPerReplica * load,
+    rps: replicaCapacityRps * load,
     seconds: 900,
     warmUpSeconds: 100,
   };
@@ -67,7 +67,7 @@ const rowFor = (component: string, threads: number, load: number): string => {
 };
 
 console.log(
-  `Service time ${serviceTimeP50Ms.toFixed(1)} / ${serviceTimeP99Ms.toFixed(1)} ms, ${String(SERVERS)} servers, rate ${rpsPerReplica.toFixed(1)} rps.`,
+  `Service time ${serviceTimeP50Ms.toFixed(1)} / ${serviceTimeP99Ms.toFixed(1)} ms, ${String(SERVERS)} servers, rate ${replicaCapacityRps.toFixed(1)} rps.`,
 );
 
 [

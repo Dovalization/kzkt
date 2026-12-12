@@ -172,7 +172,7 @@ components.forEach((component) => {
   console.log(`  ${component.id.padEnd(20)} ${settable.join("; ") || "(no numeric setting)"}`);
 });
 console.log(
-  `  solver fields no component exposes: ${["rpsPerReplica", "serviceTimeP50Ms", "serviceTimeP99Ms", "concurrency", "queueDepth", "errorRate", "hitRate", "shardCount", "keySkew"].filter((field) => !everyField.has(field)).join(", ")}`,
+  `  solver fields no component exposes: ${["replicaCapacityRps", "serviceTimeP50Ms", "serviceTimeP99Ms", "concurrency", "queueDepth", "errorRate", "hitRate", "shardCount", "keySkew"].filter((field) => !everyField.has(field)).join(", ")}`,
 );
 
 // ── Compute ────────────────────────────────────────────────────────────────────

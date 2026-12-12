@@ -29,6 +29,8 @@ export type SdcRenameRow = KeyRenameRow | ValueRenameRow;
 export const SDC_RENAMES: readonly SdcRenameRow[] = [
   { where: ["nodes", "*"], from: "component", to: "componentId" },
   { where: ["nodes", "*", "provenance"], from: "component", to: "componentId" },
+  { where: ["nodes", "*", "params"], from: "rpsPerReplica", to: "replicaCapacityRps" },
+  { where: ["nodes", "*", "provenance"], from: "rpsPerReplica", to: "replicaCapacityRps" },
   {
     where: ["nodes", "*"],
     key: "componentId",

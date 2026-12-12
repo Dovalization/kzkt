@@ -42,7 +42,7 @@ ports:
       accepts: [service, queue, datastore]
 
 params:
-  - key: rpsPerReplica
+  - key: replicaCapacityRps
     label: Capacity per replica
     kind: number
     unit: rps
@@ -50,7 +50,7 @@ params:
     max: 10000000
     step: 1
     default: 30000
-    affects: [rpsPerReplica]
+    affects: [replicaCapacityRps]
     help: >-
       The most messages one replica accepts each second. Close to it,
       messages wait and some are refused. A figure from your own load
@@ -75,7 +75,7 @@ params:
     placeholder: Provider, delivery protocol, filter policies, DLQ...
 
 baseline:
-  rpsPerReplica: 30000
+  replicaCapacityRps: 30000
   serviceTimeMs:
     p50: 10
     p99: 45
@@ -88,7 +88,7 @@ baseline:
   costUnits: 0.5
 
   confidence:
-    rpsPerReplica:
+    replicaCapacityRps:
       tier: vendor-claim
       note: >-
         SNS documents 30,000 publishes per second for a standard topic in its

@@ -163,7 +163,7 @@ export const getRectCentre = (rect: WorldRect): Point => ({
  *
  * Chunky enough to carry its own reading, which is the point of the height. A
  * percentage alone never said what it was a percentage OF; `2.0k / 18k rps` does,
- * and the second figure is `replicas × rpsPerReplica` — so the meter visibly grows
+ * and the second figure is `replicas × replicaCapacityRps` — so the meter visibly grows
  * when you press `+` rather than the fill merely shrinking.
  *
  * ── Not segmented, and not framed ────────────────────────────

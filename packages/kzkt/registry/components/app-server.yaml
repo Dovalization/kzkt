@@ -73,7 +73,7 @@ params:
     affects: [concurrency]
     help: Max in-flight requests per replica. Bounded concurrency is where backpressure comes from.
 
-  - key: rpsPerReplica
+  - key: replicaCapacityRps
     label: Capacity per replica
     kind: number
     unit: rps
@@ -81,7 +81,7 @@ params:
     max: 10000000
     step: 1
     default: 3000
-    affects: [rpsPerReplica]
+    affects: [replicaCapacityRps]
     help: >-
       The most requests one replica serves each second. Close to it,
       requests wait and some are refused. A figure from your own load
@@ -106,7 +106,7 @@ params:
     placeholder: Runtime, framework, connection pool sizing...
 
 baseline:
-  rpsPerReplica: 3000
+  replicaCapacityRps: 3000
   serviceTimeMs:
     p50: 12
     p99: 45
@@ -116,7 +116,7 @@ baseline:
   baseErrorRate: 0.0005
   costUnits: 1.0
   confidence:
-    rpsPerReplica:
+    replicaCapacityRps:
       tier: rule-of-thumb
       note: >-
         A single modern app-server replica doing light work with a warm

@@ -37,7 +37,7 @@ ports:
       accepts: [service, cache, proxy]
 
 params:
-  - key: rpsPerReplica
+  - key: replicaCapacityRps
     label: Capacity per replica
     kind: number
     unit: rps
@@ -45,7 +45,7 @@ params:
     max: 10000000
     step: 1
     default: 5500
-    affects: [rpsPerReplica]
+    affects: [replicaCapacityRps]
     help: >-
       The most reads one replica serves each second. Each write is
       charged once per copy of the data. A figure from your own load
@@ -98,7 +98,7 @@ params:
     placeholder: Provider, storage class, prefix layout, lifecycle rules...
 
 baseline:
-  rpsPerReplica: 5500
+  replicaCapacityRps: 5500
   serviceTimeMs:
     p50: 90
     p99: 350
@@ -112,7 +112,7 @@ baseline:
   costUnits: 0.4
 
   confidence:
-    rpsPerReplica:
+    replicaCapacityRps:
       tier: vendor-claim
       note: >-
         S3 documents 5,500 GET/HEAD per second per partitioned prefix, and 3,500

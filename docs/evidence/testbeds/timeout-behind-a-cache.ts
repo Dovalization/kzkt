@@ -37,7 +37,7 @@ const design: Design = {
       id: "origin",
       componentId: "app-server",
       replicas: 1,
-      params: { rpsPerReplica: ORIGIN_RPS, errorRate: 0 },
+      params: { replicaCapacityRps: ORIGIN_RPS, errorRate: 0 },
     },
   ],
   edges: [
@@ -120,7 +120,7 @@ const regime: Regime = {
       id: "origin",
       component: "app-server",
       replicas: 1,
-      params: { rpsPerReplica: ORIGIN_RPS, errorRate: 0 },
+      params: { replicaCapacityRps: ORIGIN_RPS, errorRate: 0 },
       calls: [],
       callOrder: "sequence",
     },

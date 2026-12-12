@@ -109,7 +109,7 @@ export const getNodeIterationTerms = (round: RoundWalk, nodeId: string): NodeRou
   // A bounded queue cannot hold more wait than its own drain time. At the
   // ceiling, a request's worst case is the whole declared queue ahead of it,
   // which drains at the rate the machine holding it serves: `queueDepth ×
-  // replicas ÷ nominalRps`, which is `queueDepth ÷ rpsPerReplica`. So the
+  // replicas ÷ nominalRps`, which is `queueDepth ÷ replicaCapacityRps`. So the
   // latency plateau past saturation is a number the contributor stated rather
   // than the arbitrary end of the 1/(1−ρ) clamp — and identical latency at
   // 133% and 533% is what a bounded queue actually does: past full, latency

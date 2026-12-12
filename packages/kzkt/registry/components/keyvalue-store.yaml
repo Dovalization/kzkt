@@ -59,7 +59,7 @@ params:
       split. At 0 every partition takes the same share; at 1 one partition takes
       all of it, and only the machines holding THAT partition can serve it.
 
-  - key: rpsPerReplica
+  - key: replicaCapacityRps
     label: Capacity per replica
     kind: number
     unit: rps
@@ -67,7 +67,7 @@ params:
     max: 10000000
     step: 1
     default: 50000
-    affects: [rpsPerReplica]
+    affects: [replicaCapacityRps]
     help: >-
       The most reads one replica serves each second. Each write is
       charged once per copy of the data. A figure from your own load
@@ -126,7 +126,7 @@ params:
 # smaller instance of the two" — and a store holding the record is not sized to
 # be the smaller instance of anything.
 baseline:
-  rpsPerReplica: 50000
+  replicaCapacityRps: 50000
   serviceTimeMs:
     p50: 1
     p99: 4
@@ -140,7 +140,7 @@ baseline:
     shardCount: 1
     keySkew: 0
   confidence:
-    rpsPerReplica:
+    replicaCapacityRps:
       tier: rule-of-thumb
       note: >-
         In-memory point lookups on a warm dataset, the same figure

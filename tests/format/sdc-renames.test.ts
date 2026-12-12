@@ -184,6 +184,38 @@ describe("the rows of the shipped table", () => {
   });
 });
 
+describe("the capacity key of a node", () => {
+  it("is replicaCapacityRps in the model, in params and in provenance, and rpsPerReplica in the file", () => {
+    const file = {
+      nodes: {
+        api: {
+          params: { rpsPerReplica: 800, errorRate: 0.1 },
+          provenance: { rpsPerReplica: { source: "measured" } },
+        },
+      },
+    };
+    const model = readSdcNames(file);
+
+    expect(model).toEqual({
+      nodes: {
+        api: {
+          params: { replicaCapacityRps: 800, errorRate: 0.1 },
+          provenance: { replicaCapacityRps: { source: "measured" } },
+        },
+      },
+    });
+    expect(writeSdcNames(model)).toEqual(file);
+  });
+
+  it("keeps the order of the params, so the file keeps its bytes", () => {
+    const model = readSdcNames({ nodes: { api: { params: { a: 1, rpsPerReplica: 2, z: 3 } } } });
+
+    expect(Object.keys((model as { nodes: { api: { params: object } } }).nodes.api.params)).toEqual(
+      ["a", "replicaCapacityRps", "z"],
+    );
+  });
+});
+
 describe("the ids of the components", () => {
   const idRow = SDC_RENAMES.find((row) => "key" in row && row.key === "componentId");
   const fileToModel = idRow !== undefined && "values" in idRow ? idRow.values : {};

@@ -30,7 +30,7 @@ const allFields: ComponentDefinition = {
   summary: "A fixture exercising every SolverField mapping.",
   ports: { in: [{ key: "in", label: "In" }] },
   params: [
-    numberParam("rpsPerReplica", ["rpsPerReplica"]),
+    numberParam("replicaCapacityRps", ["replicaCapacityRps"]),
     numberParam("concurrency", ["concurrency"]),
     numberParam("queueDepth", ["queueDepth"]),
     numberParam("hitRate", ["hitRate"]),
@@ -41,11 +41,11 @@ const allFields: ComponentDefinition = {
     numberParam("keySkew", ["keySkew"]),
   ],
   baseline: {
-    rpsPerReplica: 1000,
+    replicaCapacityRps: 1000,
     serviceTimeMs: { p50: 12, p99: 45 },
     concurrency: 128,
     // Not declared, so it resolves to the count held at saturation —
-    // `rpsPerReplica × p50`, which makes the contended share exactly 1.
+    // `replicaCapacityRps × p50`, which makes the contended share exactly 1.
     parallelServers: 12,
     queueDepth: 512,
     hitRate: 0.5,
@@ -60,7 +60,7 @@ const unsharded: ComponentDefinition = {
   ...allFields,
   id: "test.unsharded",
   baseline: {
-    rpsPerReplica: 1000,
+    replicaCapacityRps: 1000,
     concurrency: 128,
   },
 };
@@ -74,7 +74,7 @@ const nodeWith = (component: string, params?: NodeInstance["params"]): NodeInsta
 
 /**
  * A component whose ceiling is stated in slots rather than in requests: a socket
- * server, a long poll. No `rpsPerReplica` to author, because the rate it can
+ * server, a long poll. No `replicaCapacityRps` to author, because the rate it can
  * sustain is not a fact anyone measures directly — it falls out of how many it
  * holds and for how long.
  */
@@ -91,7 +91,7 @@ const connectionBound: ComponentDefinition = {
 
 describe("a ceiling stated in slots", () => {
   const rateOf = (component: ComponentDefinition, params?: NodeInstance["params"]) =>
-    resolveCapacity(nodeWith(component.id, params), component).rpsPerReplica;
+    resolveCapacity(nodeWith(component.id, params), component).replicaCapacityRps;
 
   /** Little's Law: 1000 slots each held 1800s sustain 1000/1800 arrivals. */
   it("derives the arrival rate the slots and the hold imply", () => {
@@ -99,7 +99,7 @@ describe("a ceiling stated in slots", () => {
   });
 
   /**
-   * The point of the derivation. Before it, `utilisation` read `rpsPerReplica`
+   * The point of the derivation. Before it, `utilisation` read `replicaCapacityRps`
    * and nothing else, so doubling the connection ceiling — the single most
    * important capacity fact about a socket server — moved no number the tool
    * reported.
@@ -126,7 +126,7 @@ describe("a ceiling stated in slots", () => {
   });
 
   /**
-   * `rpsPerReplica: 0` means "traffic source, not a server" — `servedFraction`
+   * `replicaCapacityRps: 0` means "traffic source, not a server" — `servedFraction`
    * and `toStatus` both discriminate on it, and it is why a client with no
    * replicas is not `down`. A client states no concurrency either, so the
    * derivation cannot reach it.
@@ -172,7 +172,7 @@ describe("what a write costs once replication is counted", () => {
     const node: NodeInstance = { id: "n", componentId: "c", replicas };
     const capacity = toCapacity(replicas, {
       ...resolveCapacity(node, undefined),
-      rpsPerReplica: 1000,
+      replicaCapacityRps: 1000,
       sharding: { shardCount, keySkew: 0 },
     });
 
@@ -225,11 +225,11 @@ describe("what a write costs once replication is counted", () => {
 describe("resolveCapacity", () => {
   /** The registry's own numbers, with the solver's defaults filled in around them. */
   const allFieldsResolved = {
-    rpsPerReplica: 1000,
+    replicaCapacityRps: 1000,
     serviceTimeMs: { p50: 12, p99: 45 },
     concurrency: 128,
     // Not declared, so it resolves to the count held at saturation —
-    // `rpsPerReplica × p50`, which makes the contended share exactly 1.
+    // `replicaCapacityRps × p50`, which makes the contended share exactly 1.
     parallelServers: 12,
     queueDepth: 512,
     hitRate: 0.5,
@@ -254,7 +254,7 @@ describe("resolveCapacity", () => {
     // simulable (invariant 6), and the solver needs a number for every field —
     // so the answer is the neutral one: no ceiling, no work, no queue bound.
     expect(resolveCapacity(nodeWith("nothing.here"), undefined)).toEqual({
-      rpsPerReplica: 0,
+      replicaCapacityRps: 0,
       serviceTimeMs: { p50: 0, p99: 0 },
       concurrency: 0,
       // No throughput and no service time, so nothing is held in flight.
@@ -352,10 +352,10 @@ describe("resolveCapacity", () => {
     expect(resolved).not.toHaveProperty("errorRate");
   });
 
-  type DirectField = "rpsPerReplica" | "concurrency" | "queueDepth" | "hitRate";
+  type DirectField = "replicaCapacityRps" | "concurrency" | "queueDepth" | "hitRate";
 
   it.each<[DirectField, number]>([
-    ["rpsPerReplica", 5000],
+    ["replicaCapacityRps", 5000],
     ["concurrency", 256],
     ["queueDepth", 1024],
     ["hitRate", 0.9],
@@ -368,11 +368,11 @@ describe("resolveCapacity", () => {
     const malformed = nodeWith("test.all-fields", {
       // A stale design predating a param's kind change, or a hand-edited share
       // link — `resolveCapacity` must not throw on it (invariant 6).
-      rpsPerReplica: "not-a-number" as unknown as number,
+      replicaCapacityRps: "not-a-number" as unknown as number,
     });
 
     expect(() => resolveCapacity(malformed, allFields)).not.toThrow();
-    expect(resolveCapacity(malformed, allFields).rpsPerReplica).toBe(1000);
+    expect(resolveCapacity(malformed, allFields).replicaCapacityRps).toBe(1000);
   });
 
   it("ignores a shardCount override when the component declares no sharding block", () => {
@@ -442,7 +442,7 @@ describe("getScaledReplicas", () => {
    * autoscaling, which is the finding the model exists to keep.
    */
   const resolved = resolveCapacity({ id: "n", componentId: "c", replicas: 1 }, undefined);
-  const bounded = { ...resolved, rpsPerReplica: 1000 };
+  const bounded = { ...resolved, replicaCapacityRps: 1000 };
 
   const node = (replicas: number, autoscale?: NodeInstance["autoscale"]): NodeInstance => ({
     id: "n",

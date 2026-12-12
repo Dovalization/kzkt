@@ -43,7 +43,7 @@ describe("CS013 — comment path references", () => {
 /**
  * Built on \`zustand/vanilla\` rather than \`create\`, and \`next/server\` is
  * resolved through an export condition. The tail is \`q^(1/N)\`, utilisation is
- * \`offered / (replicas × rpsPerReplica)\`, the route is \`/designs\`, the class
+ * \`offered / (replicas × replicaCapacityRps)\`, the route is \`/designs\`, the class
  * is \`dark:hover:bg-muted/50\`, the scoped package is \`@vercel/functions\`, the sibling is
  * \`../workload\`, and the icon glob is \`dist/esm/icons/*.mjs\`.
  *

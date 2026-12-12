@@ -31,7 +31,7 @@ describe("the nominal capacity of a renderable node", () => {
       id: "api",
       componentId: "app-server",
       replicas: 2,
-      params: { rpsPerReplica: 500 },
+      params: { replicaCapacityRps: 500 },
     };
 
     expect(nominalRpsOf(stated)).toBe(1000);

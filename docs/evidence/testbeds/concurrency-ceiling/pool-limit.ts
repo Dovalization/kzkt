@@ -157,7 +157,7 @@ const regimeFor = (
       replicas: 1,
       params: {
         ...pairFor(OWN_SECONDS, OWN_CV),
-        rpsPerReplica: servers / OWN_SECONDS,
+        replicaCapacityRps: servers / OWN_SECONDS,
         concurrency: threads,
         errorRate: 0,
       },

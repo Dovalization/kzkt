@@ -87,11 +87,11 @@ export function ComponentPanel({ component }: ComponentPanelProps) {
       <section className="flex flex-col gap-1 p-4">
         <h3 className="pb-1 text-sm text-muted-foreground">Per replica, as declared</h3>
 
-        {capacity.rpsPerReplica !== undefined && (
+        {capacity.replicaCapacityRps !== undefined && (
           <Reading
             label={capitaliseLabel("capacity")}
-            value={`${formatRps(capacity.rpsPerReplica)} rps`}
-            mark={<SoftTier component={component} field="rpsPerReplica" />}
+            value={`${formatRps(capacity.replicaCapacityRps)} rps`}
+            mark={<SoftTier component={component} field="replicaCapacityRps" />}
           />
         )}
         {capacity.serviceTimeMs && (

@@ -79,7 +79,7 @@ params:
       Lower than a load balancer's by default — more CPU-bound per
       connection, since policy evaluation costs real work per request.
 
-  - key: rpsPerReplica
+  - key: replicaCapacityRps
     label: Capacity per replica
     kind: number
     unit: rps
@@ -87,7 +87,7 @@ params:
     max: 10000000
     step: 1
     default: 15000
-    affects: [rpsPerReplica]
+    affects: [replicaCapacityRps]
     help: >-
       The most requests one replica serves each second. Close to it,
       requests wait and some are refused. A figure from your own load
@@ -112,7 +112,7 @@ params:
     placeholder: Auth scheme, rate-limit policy, request/response transforms...
 
 baseline:
-  rpsPerReplica: 15000
+  replicaCapacityRps: 15000
   serviceTimeMs:
     p50: 6
     p99: 20
@@ -122,7 +122,7 @@ baseline:
   baseErrorRate: 0.0002
   costUnits: 0.5
   confidence:
-    rpsPerReplica:
+    replicaCapacityRps:
       tier: rule-of-thumb
       note: >-
         Well below `load-balancer`'s ceiling — auth and policy checks

@@ -347,7 +347,7 @@ export interface Derivation {
    * never evaluated. Distinct from anything the registry might one day
    * evaluate; see the `NumericValue` note above.
    *
-   * e.g. "utilisation = offered / (replicas × rpsPerReplica)"
+   * e.g. "utilisation = offered / (replicas × replicaCapacityRps)"
    */
   equation: string;
   /** Named inputs, in the order they appear in the equation. */

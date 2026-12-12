@@ -58,7 +58,7 @@ params:
       Fraction of query volume landing on the hottest shard beyond an even
       split — a hot document ID or a hot facet value, not a hot write key.
 
-  - key: rpsPerReplica
+  - key: replicaCapacityRps
     label: Capacity per replica
     kind: number
     unit: rps
@@ -66,7 +66,7 @@ params:
     max: 10000000
     step: 1
     default: 2000
-    affects: [rpsPerReplica]
+    affects: [replicaCapacityRps]
     help: >-
       The most reads one replica serves each second. Each write is
       charged once per copy of the data. A figure from your own load
@@ -119,7 +119,7 @@ params:
     placeholder: Engine, refresh interval, index/query separation...
 
 baseline:
-  rpsPerReplica: 2000
+  replicaCapacityRps: 2000
   serviceTimeMs:
     p50: 15
     p99: 90
@@ -132,7 +132,7 @@ baseline:
     keySkew: 0
   costUnits: 3.5
   confidence:
-    rpsPerReplica:
+    replicaCapacityRps:
       tier: rule-of-thumb
       note: >-
         A simple term-match query on a warm index. Scoring, aggregations and

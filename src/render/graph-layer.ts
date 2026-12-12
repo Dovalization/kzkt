@@ -122,7 +122,7 @@ export const buildRenderableNodes = (
     const replicas = state?.replicas ?? node.replicas;
     const capacity = component && resolveCapacity(node, component);
     const nominalRps =
-      capacity && !capacity.ceilingFromConcurrency ? capacity.rpsPerReplica * replicas : 0;
+      capacity && !capacity.ceilingFromConcurrency ? capacity.replicaCapacityRps * replicas : 0;
 
     return {
       id: node.id,

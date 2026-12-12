@@ -78,7 +78,7 @@ params:
       yours — which is what a measured tail needs, since real ones run
       flatter than a generic shape.
 
-  - key: rpsPerReplica
+  - key: replicaCapacityRps
     label: Capacity per replica
     kind: number
     unit: rps
@@ -86,7 +86,7 @@ params:
     max: 10000000
     step: 1
     default: 30000
-    affects: [rpsPerReplica]
+    affects: [replicaCapacityRps]
     help: >-
       The most messages one replica accepts each second. Close to it,
       messages wait and some are refused. A figure from your own load
@@ -111,7 +111,7 @@ params:
     placeholder: Delivery guarantee, visibility timeout, dead-letter policy...
 
 baseline:
-  rpsPerReplica: 30000
+  replicaCapacityRps: 30000
   serviceTimeMs:
     p50: 3
     p99: 15
@@ -121,7 +121,7 @@ baseline:
   baseErrorRate: 0.0002
   costUnits: 0.6
   confidence:
-    rpsPerReplica:
+    replicaCapacityRps:
       tier: rule-of-thumb
       note: >-
         A managed broker partition accepting small messages. Brokers are

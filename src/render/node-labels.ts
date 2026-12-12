@@ -233,7 +233,7 @@ export const renderLabels = (
 
     /*
      * `used / total` on the meter, where `total` is the nominal capacity:
-     * `replicas × rpsPerReplica`, with the node's own setting for the rate.
+     * `replicas × replicaCapacityRps`, with the node's own setting for the rate.
      * This is what a bare percentage could never say: it names what the fraction
      * is OF, so pressing `+` visibly raises the denominator rather than only
      * shrinking the fill.

@@ -289,8 +289,8 @@ describe("the source of a figure", () => {
       { id: "client", componentId: "client", replicas: 1 },
       {
         ...node("api"),
-        params: { rpsPerReplica: 400 },
-        provenance: { rpsPerReplica: { source: "measured" } },
+        params: { replicaCapacityRps: 400 },
+        provenance: { replicaCapacityRps: { source: "measured" } },
       },
     ],
   });
@@ -302,12 +302,12 @@ describe("the source of a figure", () => {
     [4, 45, 450].forEach((value) => {
       design
         .getState()
-        .dispatch({ op: "setParam", nodeId: "api", key: "rpsPerReplica", value }, "set rps", {
-          coalesceKey: "api:rpsPerReplica",
+        .dispatch({ op: "setParam", nodeId: "api", key: "replicaCapacityRps", value }, "set rps", {
+          coalesceKey: "api:replicaCapacityRps",
         });
     });
 
-    expect(apiOf(design)?.params).toEqual({ rpsPerReplica: 450 });
+    expect(apiOf(design)?.params).toEqual({ replicaCapacityRps: 450 });
     expect(apiOf(design)).not.toHaveProperty("provenance");
 
     design.getState().undo();
@@ -316,7 +316,7 @@ describe("the source of a figure", () => {
 
     design.getState().redo();
 
-    expect(apiOf(design)?.params).toEqual({ rpsPerReplica: 450 });
+    expect(apiOf(design)?.params).toEqual({ replicaCapacityRps: 450 });
     expect(apiOf(design)).not.toHaveProperty("provenance");
   });
 });

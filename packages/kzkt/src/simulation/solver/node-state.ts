@@ -78,7 +78,7 @@ function deriveUtilisation(
       // policy grew it. Showing the declared count would print working that
       // does not reach the answer above it.
       { label: "replicas", value: replicas, unit: "count" },
-      { label: "rpsPerReplica", value: resolved.rpsPerReplica, unit: "rps" },
+      { label: "rpsPerReplica", value: resolved.replicaCapacityRps, unit: "rps" },
       ...(isSkewed
         ? [{ label: "shards", value: capacity.shardCount, unit: "count" as const }]
         : []),
@@ -156,7 +156,7 @@ export const toStatus = (settled: SettledNode, isPoolBound: boolean): NodeState[
   const { replicas } = settled.node;
 
   // A source has no ceiling, so it is never anything but idle or healthy.
-  const hasCapacity = resolved.rpsPerReplica > 0;
+  const hasCapacity = resolved.replicaCapacityRps > 0;
 
   if (hasCapacity && replicas <= 0) return "down";
   if (offeredRps <= 0) return "idle";

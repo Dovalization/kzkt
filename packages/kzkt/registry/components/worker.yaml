@@ -76,7 +76,7 @@ params:
     affects: [concurrency]
     help: Max in-flight jobs per replica.
 
-  - key: rpsPerReplica
+  - key: replicaCapacityRps
     label: Capacity per replica
     kind: number
     unit: rps
@@ -84,7 +84,7 @@ params:
     max: 10000000
     step: 1
     default: 500
-    affects: [rpsPerReplica]
+    affects: [replicaCapacityRps]
     help: >-
       The most requests one replica serves each second. Close to it,
       requests wait and some are refused. A figure from your own load
@@ -109,7 +109,7 @@ params:
     placeholder: Runtime, job framework, retry/backoff policy...
 
 baseline:
-  rpsPerReplica: 500
+  replicaCapacityRps: 500
   serviceTimeMs:
     p50: 50
     p99: 220
@@ -119,7 +119,7 @@ baseline:
   baseErrorRate: 0.0005
   costUnits: 1.2
   confidence:
-    rpsPerReplica:
+    replicaCapacityRps:
       tier: rule-of-thumb
       note: >-
         A single worker replica doing heavier, batch-shaped work than a

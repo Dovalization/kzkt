@@ -165,7 +165,8 @@ export const serviceShape = (service: ServiceSpec) => {
   return {
     // The servers that serve exactly the rate that the registry states.
     servers:
-      Math.max(1, Math.round((capacity.rpsPerReplica * meanMs) / MS_PER_SECOND)) * service.replicas,
+      Math.max(1, Math.round((capacity.replicaCapacityRps * meanMs) / MS_PER_SECOND)) *
+      service.replicas,
     slots: capacity.concurrency > 0 ? capacity.concurrency * service.replicas : Infinity,
     queueLimit: capacity.queueDepth * service.replicas,
     meanMs,

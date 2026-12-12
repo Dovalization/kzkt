@@ -18,7 +18,7 @@ const P99_TOLERANCE_PERCENT = 8;
 const MEAN_SERVICE_MS = 10;
 
 const oneNode = (servers: number, load: number): Regime => {
-  const rpsPerReplica = (servers * 1000) / MEAN_SERVICE_MS;
+  const replicaCapacityRps = (servers * 1000) / MEAN_SERVICE_MS;
   return {
     name: `erlang-c-${String(servers)}-${String(load)}`,
     subject: "control",
@@ -31,14 +31,14 @@ const oneNode = (servers: number, load: number): Regime => {
         params: {
           serviceTimeP50Ms: MEAN_SERVICE_MS * Math.LN2,
           serviceTimeP99Ms: MEAN_SERVICE_MS * Math.log(100),
-          rpsPerReplica,
+          replicaCapacityRps,
           concurrency: 1_000_000,
         },
         calls: [],
         callOrder: "sequence",
       },
     ],
-    rps: rpsPerReplica * load,
+    rps: replicaCapacityRps * load,
     serviceTimes: "exponential",
     seconds: 130,
     warmUpSeconds: 30,

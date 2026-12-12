@@ -78,7 +78,7 @@ export const toSoftTier = (
 
 /**
  * The same answer for a term in the WHY panel, which names capacity fields
- * directly (`rpsPerReplica`) rather than through a param. A node that states a
+ * directly (`replicaCapacityRps`) rather than through a param. A node that states a
  * setting feeding the field has replaced the registry's figure, so the tier no
  * longer describes it.
  */

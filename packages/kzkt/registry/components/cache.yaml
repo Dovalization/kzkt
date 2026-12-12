@@ -46,7 +46,7 @@ params:
       Fraction of reads served from cache. Turn this down and watch the
       datastore behind it take the difference.
 
-  - key: rpsPerReplica
+  - key: replicaCapacityRps
     label: Capacity per replica
     kind: number
     unit: rps
@@ -54,7 +54,7 @@ params:
     max: 10000000
     step: 1
     default: 50000
-    affects: [rpsPerReplica]
+    affects: [replicaCapacityRps]
     help: >-
       The most requests one replica serves each second. Close to it,
       requests wait and some are refused. A figure from your own load
@@ -79,7 +79,7 @@ params:
     placeholder: Engine, eviction policy, TTL...
 
 baseline:
-  rpsPerReplica: 50000
+  replicaCapacityRps: 50000
   serviceTimeMs:
     p50: 1
     p99: 4
@@ -91,7 +91,7 @@ baseline:
   hitRate: 0.85
   costUnits: 1.65
   confidence:
-    rpsPerReplica:
+    replicaCapacityRps:
       tier: rule-of-thumb
       note: >-
         Single-digit-microsecond in-memory point lookups on a warm dataset.

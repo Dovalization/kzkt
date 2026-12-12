@@ -54,7 +54,7 @@ export type Port = z.infer<typeof Port>;
  * Being explicit here is what keeps the sim honest.
  */
 export const SolverField = z.enum([
-  "rpsPerReplica",
+  "replicaCapacityRps",
   "serviceTimeP50Ms",
   "serviceTimeP99Ms",
   "concurrency",
@@ -92,7 +92,7 @@ export type SolverField = z.infer<typeof SolverField>;
  * value for a domain to defend against.
  */
 export const SOLVER_FIELD_DOMAIN: Record<SolverField, { min: number; max: number }> = {
-  rpsPerReplica: { min: 0, max: Infinity },
+  replicaCapacityRps: { min: 0, max: Infinity },
   serviceTimeP50Ms: { min: 0, max: Infinity },
   serviceTimeP99Ms: { min: 0, max: Infinity },
   concurrency: { min: 0, max: Infinity },
@@ -159,7 +159,7 @@ export type Param = z.infer<typeof Param>;
  * How much a number should be trusted.
  *
  * The point of this is less user-facing trust than **contribution review**: a PR
- * containing `rpsPerReplica: 40000` is unreviewable on its own. A tier makes it
+ * containing `replicaCapacityRps: 40000` is unreviewable on its own. A tier makes it
  * arguable. Without one you either accept everything and the registry becomes
  * unreliable, or accept nothing and the openness is theatre.
  *
@@ -204,7 +204,7 @@ export type Cited = z.infer<typeof Cited>;
 /** All values are per replica. The solver multiplies by `replicas`. */
 export const Baseline = z.object({
   /** Throughput ceiling. Omit for `client`. */
-  rpsPerReplica: NumericValue.optional(),
+  replicaCapacityRps: NumericValue.optional(),
   /** Latency when comfortably below saturation. Queueing is derived, not stated. */
   serviceTimeMs: z.object({ p50: NumericValue, p99: NumericValue }).optional(),
   /**
@@ -233,7 +233,7 @@ export const Baseline = z.object({
   /**
    * Max in-flight requests. Bounded concurrency is where backpressure comes from.
    *
-   * **Not a second statement of `rpsPerReplica`, and it will not agree with
+   * **Not a second statement of `replicaCapacityRps`, and it will not agree with
    * one.** Little's Law turns this into a rate — `concurrency ÷ serviceTimeMs`
    * — and across this registry that rate runs 3× to 8000× above the declared
    * throughput. That is the expected signature rather than a contradiction: a
@@ -244,7 +244,7 @@ export const Baseline = z.object({
    * node with throughput headroom and no free slots.
    *
    * `rateFromConcurrency` is the one place the rate is used, and it is a
-   * fallback: it fires only for a component that declares no `rpsPerReplica`,
+   * fallback: it fires only for a component that declares no `replicaCapacityRps`,
    * which is `realtime-server` alone, where the ceiling genuinely is how many
    * connections are held and for how long.
    */
@@ -254,7 +254,7 @@ export const Baseline = z.object({
    * How many requests this component genuinely serves AT ONCE — the width of
    * the resource that actually queues.
    *
-   * **Absent is the normal case and means "all of it".** `rpsPerReplica ×` the
+   * **Absent is the normal case and means "all of it".** `replicaCapacityRps ×` the
    * mean service time is how many requests a replica holds when it saturates,
    * by Little's Law, so absent this field that count IS the parallelism and the
    * whole of `serviceTimeMs` is treated as time spent on the contended resource.
@@ -269,7 +269,7 @@ export const Baseline = z.object({
    *
    * Declaring `parallelServers: 1` says exactly that, and the split follows
    * without a second field: the serialising share is
-   * `parallelServers ÷ (rpsPerReplica × p50)`, and congestion applies to that
+   * `parallelServers ÷ (replicaCapacityRps × p50)`, and congestion applies to that
    * share alone. Neither reading is right on its own — treating the whole
    * millisecond as single-server overstates Redis tenfold, and treating it as
    * 50-way parallel says it never queues at all.
@@ -300,7 +300,7 @@ export const Baseline = z.object({
   costUnits: NumericValue.optional(),
 
   /**
-   * Confidence per capacity field, keyed by field name (`"rpsPerReplica"`, …).
+   * Confidence per capacity field, keyed by field name (`"replicaCapacityRps"`, …).
    * Scoped to capacity only — confidence is meaningless for an eviction policy.
    *
    * Coverage cannot be expressed in the shape, so it is enforced as a check on
@@ -334,7 +334,7 @@ export type Baseline = z.infer<typeof Baseline>;
  *
  * **`queueDepth` was added 2026-09-01, and it should have been here from the
  * start.** It is the number that governs what the board shows at SATURATION —
- * `walkNode` caps latency at `serviceP99 + queueDepth × 1000 / rpsPerReplica`,
+ * `walkNode` caps latency at `serviceP99 + queueDepth × 1000 / replicaCapacityRps`,
  * and that plateau takes over from the congestion curve the moment a node
  * sheds — its `shedAbove`, 0.9 to 0.99 across the corpus — on every component a
  * scenario stresses. So past the point the whole product is about, `queueDepth`
@@ -344,7 +344,7 @@ export type Baseline = z.infer<typeof Baseline>;
  * scope-simulation-audit §2.)
  */
 const CITED_CAPACITY_FIELDS = [
-  "rpsPerReplica",
+  "replicaCapacityRps",
   "serviceTimeMs",
   "writeServiceTimeMs",
   "queueDepth",
@@ -378,7 +378,9 @@ const baselineReadersByField: Record<
   SolverField,
   (baseline: Baseline) => { path: string[]; value: number | undefined }[]
 > = {
-  rpsPerReplica: (baseline) => [{ path: ["rpsPerReplica"], value: baseline.rpsPerReplica }],
+  replicaCapacityRps: (baseline) => [
+    { path: ["replicaCapacityRps"], value: baseline.replicaCapacityRps },
+  ],
   /*
    * Both paths, because a stated p50 moves both: with no p99 override the tail
    * is scaled to keep the registry's own ratio, so an out-of-domain p99 reaches
@@ -419,7 +421,7 @@ const baselineReadersByField: Record<
  * does in the two maps above.
  */
 export const CONFIDENCE_KEY: Record<SolverField, string | undefined> = {
-  rpsPerReplica: "rpsPerReplica",
+  replicaCapacityRps: "replicaCapacityRps",
   serviceTimeP50Ms: "serviceTimeMs",
   serviceTimeP99Ms: "serviceTimeMs",
   concurrency: "concurrency",
@@ -603,7 +605,7 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
    * Little's Law, as a coherence check between two fields that look
    * independent and are not.
    *
-   * To sustain `rpsPerReplica` at its mean service time, a replica has to hold
+   * To sustain `replicaCapacityRps` at its mean service time, a replica has to hold
    * `rps × mean` requests at once. Declare fewer slots than that and the stated
    * throughput is unreachable by the component's own arithmetic — and the
    * symptom is not an error but a NODE THAT LOOKS WRONG: `inFlightRatio`
@@ -617,7 +619,7 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
    * clears this with 2.1× to 129× to spare; what it defends against is the next
    * plausible-sounding number.
    */
-  const rate = component.baseline.rpsPerReplica;
+  const rate = component.baseline.replicaCapacityRps;
   const median = component.baseline.serviceTimeMs?.p50;
   const tail = component.baseline.serviceTimeMs?.p99;
   const slots = component.baseline.concurrency;
@@ -637,7 +639,7 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
   /*
    * The same law for a write. A write holds a slot for its own mean time, and
    * the solver charges it as `write p50 ÷ read p50` reads, so a replica that
-   * takes nothing but writes saturates at `rpsPerReplica` over that ratio and
+   * takes nothing but writes saturates at `replicaCapacityRps` over that ratio and
    * holds `rate ÷ ratio × write mean` requests at once. Fewer slots than that
    * and the stated write capacity is unreachable by the component's own
    * arithmetic, which reads as `queueing` at a moderate write load.

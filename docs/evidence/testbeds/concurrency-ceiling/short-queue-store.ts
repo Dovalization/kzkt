@@ -51,7 +51,7 @@ const regimeAt = (waitingPlaces: number, shareOfTheStoreRate: number): Regime =>
       replicas: 1,
       params: {
         errorRate: 0,
-        rpsPerReplica: STORE_RATE_RPS,
+        replicaCapacityRps: STORE_RATE_RPS,
         serviceTimeP50Ms: STORE_P50_MS,
         serviceTimeP99Ms: STORE_P99_MS,
         concurrency: STORE_SERVERS + waitingPlaces,

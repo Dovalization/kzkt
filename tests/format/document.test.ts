@@ -128,7 +128,7 @@ describe("the document's shape", () => {
     expect(Object.keys(document.nodes["zeta"]?.params ?? {})).toEqual([
       "autoscale",
       "note",
-      "rpsPerReplica",
+      "replicaCapacityRps",
       "serviceTimeP50Ms",
       "serviceTimeP99Ms",
     ]);
@@ -303,11 +303,11 @@ describe("a non-finite number", () => {
     const design: Design = {
       ...MAXIMAL,
       nodes: MAXIMAL.nodes.map((node) =>
-        node.id === "zeta" ? { ...node, params: { rpsPerReplica: Number.NaN } } : node,
+        node.id === "zeta" ? { ...node, params: { replicaCapacityRps: Number.NaN } } : node,
       ),
     };
 
-    expect(() => toDesignDocument(design)).toThrow(/nodes\.zeta\.params\.rpsPerReplica/);
+    expect(() => toDesignDocument(design)).toThrow(/nodes\.zeta\.params\.replicaCapacityRps/);
   });
 
   it("is refused in the layout section as well, which one walk now covers", () => {
@@ -395,7 +395,7 @@ describe("the version a document declares", () => {
   });
 
   it("stays below @4 for a param the rename did not touch", () => {
-    expect(toDesignDocument(nodeWith({ params: { rpsPerReplica: 800 } })).schema).toBe(
+    expect(toDesignDocument(nodeWith({ params: { replicaCapacityRps: 800 } })).schema).toBe(
       "sdc/design@2",
     );
   });

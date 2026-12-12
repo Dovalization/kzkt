@@ -39,7 +39,7 @@ const finiteRoomLoss = (servers: number, places: number, load: number): number =
 };
 
 [4, 16].forEach((servers) => {
-  const rpsPerReplica = (servers * 1000) / MEAN_SERVICE_MS;
+  const replicaCapacityRps = (servers * 1000) / MEAN_SERVICE_MS;
   [0.75, 0.9, 0.95].forEach((load) => {
     console.log(`\n${String(servers)} servers at ${String(load)} of the rate. Refused share.`);
     console.log("  places above the servers | formula | event simulation | board");
@@ -56,7 +56,7 @@ const finiteRoomLoss = (servers: number, places: number, load: number): number =
             params: {
               serviceTimeP50Ms,
               serviceTimeP99Ms,
-              rpsPerReplica,
+              replicaCapacityRps,
               concurrency: servers + places,
               errorRate: 0,
             },
@@ -64,7 +64,7 @@ const finiteRoomLoss = (servers: number, places: number, load: number): number =
             callOrder: "sequence",
           },
         ],
-        rps: rpsPerReplica * load,
+        rps: replicaCapacityRps * load,
         seconds: 700,
         warmUpSeconds: 100,
       };

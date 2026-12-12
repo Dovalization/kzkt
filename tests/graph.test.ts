@@ -122,7 +122,7 @@ describe("getDivergence", () => {
     const designIndex = buildDesignIndex(design, REGISTRY, NO_WRITE_SEGMENTS);
     const offered = new Map([
       ["client", new Map([["default", 100]])],
-      // api's rpsPerReplica × 6 replicas is well above this, so this alone
+      // api's replicaCapacityRps × 6 replicas is well above this, so this alone
       // would not be "worst" — the point is just that it resolves to a node.
       ["api", new Map([["default", 1_000_000]])],
     ]);
@@ -138,7 +138,7 @@ describe("getDivergence", () => {
   });
 
   it("falls back to the largest offered total when nothing has a ceiling to divide against", () => {
-    // Both nodes are `client` — no `rpsPerReplica` anywhere.
+    // Both nodes are `client` — no `replicaCapacityRps` anywhere.
     const uncapped: Design = {
       ...design,
       nodes: [

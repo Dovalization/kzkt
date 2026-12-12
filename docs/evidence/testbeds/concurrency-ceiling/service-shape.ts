@@ -24,7 +24,7 @@ const THREADS = 10;
 const sigma = Math.sqrt(Math.log(1 + SERVICE_CV ** 2));
 const serviceTimeP50Ms = MEAN_SERVICE_MS / Math.exp(sigma ** 2 / 2);
 const serviceTimeP99Ms = serviceTimeP50Ms * Math.exp(2.3263478740408408 * sigma);
-const rpsPerReplica = (SERVERS * 1000) / MEAN_SERVICE_MS;
+const replicaCapacityRps = (SERVERS * 1000) / MEAN_SERVICE_MS;
 const SEEDS = [11, 23, 37, 41, 59];
 const LOADS = [0.8, 0.82, 0.84, 0.86, 0.88, 0.9, 0.95, 1];
 
@@ -40,7 +40,7 @@ const regimeAt = (load: number, serviceTimes: "log-normal" | "exponential"): Reg
       id: "a",
       component: "app-server",
       replicas: 1,
-      params: { serviceTimeP50Ms, serviceTimeP99Ms, rpsPerReplica, concurrency: THREADS },
+      params: { serviceTimeP50Ms, serviceTimeP99Ms, replicaCapacityRps, concurrency: THREADS },
       calls: [{ target: "b", probability: 1, count: 1 }],
       callOrder: "sequence",
     },
@@ -53,7 +53,7 @@ const regimeAt = (load: number, serviceTimes: "log-normal" | "exponential"): Reg
       callOrder: "sequence",
     },
   ],
-  rps: rpsPerReplica * load,
+  rps: replicaCapacityRps * load,
   seconds: 900,
   warmUpSeconds: 100,
   serviceTimes,
@@ -65,7 +65,7 @@ const rowAt = (load: number, serviceTimes: "log-normal" | "exponential"): string
     if (!measured) throw new Error("no answer for a");
     return measured;
   });
-  const answered = meanOf(runs.map((measured) => measured.answeredRps)) / rpsPerReplica;
+  const answered = meanOf(runs.map((measured) => measured.answeredRps)) / replicaCapacityRps;
   const refused = meanOf(runs.map((measured) => 1 - measured.answeredRps / measured.offeredRps));
   const p50 = meanOf(runs.map((measured) => measured.p50Ms));
   const p99 = meanOf(runs.map((measured) => measured.p99Ms));

@@ -26,7 +26,7 @@ console.log(
 );
 for (const servers of SERVERS) {
   for (const load of LOADS) {
-    const rpsPerReplica = (servers * 1000) / MEAN_MS;
+    const replicaCapacityRps = (servers * 1000) / MEAN_MS;
     const regime: Regime = {
       name: `erlang-c-${String(servers)}-${String(load)}`,
       subject: "control",
@@ -39,14 +39,14 @@ for (const servers of SERVERS) {
           params: {
             serviceTimeP50Ms: MEAN_MS * Math.LN2,
             serviceTimeP99Ms: MEAN_MS * Math.log(100),
-            rpsPerReplica,
+            replicaCapacityRps,
             concurrency: 1_000_000,
           },
           calls: [],
           callOrder: "sequence",
         },
       ],
-      rps: rpsPerReplica * load,
+      rps: replicaCapacityRps * load,
       serviceTimes: "exponential",
       seconds: 130,
       warmUpSeconds: 30,

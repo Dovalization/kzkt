@@ -54,7 +54,7 @@ params:
       multiplied by how many hops your mesh actually has — which is what putting
       one on each of them shows.
 
-  - key: rpsPerReplica
+  - key: replicaCapacityRps
     label: Capacity per replica
     kind: number
     unit: rps
@@ -62,7 +62,7 @@ params:
     max: 10000000
     step: 1
     default: 25000
-    affects: [rpsPerReplica]
+    affects: [replicaCapacityRps]
     help: >-
       The most requests one replica serves each second. Close to it,
       requests wait and some are refused. A figure from your own load
@@ -87,7 +87,7 @@ params:
     placeholder: Envoy, Linkerd, mTLS, retry and outlier-ejection policy...
 
 baseline:
-  rpsPerReplica: 25000
+  replicaCapacityRps: 25000
   serviceTimeMs:
     p50: 1
     p99: 5
@@ -98,7 +98,7 @@ baseline:
   costUnits: 0.25
 
   confidence:
-    rpsPerReplica:
+    replicaCapacityRps:
       tier: rule-of-thumb
       note: >-
         One Envoy-shaped proxy alongside one service replica. Below

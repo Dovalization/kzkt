@@ -152,7 +152,7 @@ const quietLoad = { rps: 300, seconds: 330, warmUpSeconds: 30 };
  * 4 servers at a mean service time of 30 ms. The designs with them run for 900 s, because the
  * p99 near the rate changes by 20% from seed to seed in a short run.
  */
-const fourServers = { ...timed(25.7, 93.5), rpsPerReplica: 400 / 3 };
+const fourServers = { ...timed(25.7, 93.5), replicaCapacityRps: 400 / 3 };
 const poolRun = { seconds: 900, warmUpSeconds: 100 };
 /** For a fan-out of 10: the target then gets 1,000 rps, a third of its rate. */
 const fanOutLoad = { rps: 100, seconds: 630, warmUpSeconds: 30 };
@@ -181,7 +181,7 @@ export const sharedStoreRegime = (
   services: [
     service("a", [call("db")], { params: { concurrency: aThreads } }),
     service("b", [call("db")], { params: { concurrency: bThreads } }),
-    service("db", [], { component: "sql-store", params: { rpsPerReplica: 2060 } }),
+    service("db", [], { component: "sql-store", params: { replicaCapacityRps: 2060 } }),
   ],
   rps: aRps + bRps,
   entryShares: { a: aRps / (aRps + bRps), b: bRps / (aRps + bRps) },
@@ -400,7 +400,7 @@ export const REGIMES: readonly Regime[] = [
     subject: "limits",
     about:
       "One service with 1 server and threads to spare, at 75% of its rate. It runs for 8 hours, because the p99 of one server changes by 18% from seed to seed in 1 hour.",
-    services: [service("a", [], { params: { ...timed(25.7, 93.5), rpsPerReplica: 100 / 3 } })],
+    services: [service("a", [], { params: { ...timed(25.7, 93.5), replicaCapacityRps: 100 / 3 } })],
     rps: 25,
     seconds: 28_800,
     warmUpSeconds: 100,

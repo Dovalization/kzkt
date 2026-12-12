@@ -178,7 +178,6 @@
       "holdMs": 1,
       "oneShardCeiling": 1,
       "queueDepth": 1,
-      "rpsPerReplica": 1,
       "shardCount": 2
     },
     "packages/kzkt/src/simulation/solver/round-facts.ts": {
@@ -434,8 +433,7 @@
     "packages/kzkt/src/simulation/solver/node.ts": {
       "baseErrorRate": 1,
       "DEFAULT_AUTOSCALE_TARGET": 1,
-      "queueDepth": 1,
-      "rpsPerReplica": 1
+      "queueDepth": 1
     },
     "packages/kzkt/src/simulation/solver/round-terms.ts": {
       "shedRate": 1

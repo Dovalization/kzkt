@@ -60,17 +60,17 @@ console.log(
 );
 [...components.values()]
   .flatMap((component) => {
-    const { rpsPerReplica, serviceTimeMs, concurrency } = component.baseline ?? {};
-    if (!rpsPerReplica || !concurrency || !serviceTimeMs) return [];
+    const { replicaCapacityRps, serviceTimeMs, concurrency } = component.baseline ?? {};
+    if (!replicaCapacityRps || !concurrency || !serviceTimeMs) return [];
     const meanWorkMs = toMean(serviceTimeMs.p50 ?? 0, serviceTimeMs.p99 ?? 0);
-    const fillsAtMs = (concurrency / rpsPerReplica) * 1000;
-    return [{ id: component.id, rpsPerReplica, meanWorkMs, concurrency, fillsAtMs }];
+    const fillsAtMs = (concurrency / replicaCapacityRps) * 1000;
+    return [{ id: component.id, replicaCapacityRps, meanWorkMs, concurrency, fillsAtMs }];
   })
   .sort((left, right) => left.fillsAtMs / left.meanWorkMs - right.fillsAtMs / right.meanWorkMs)
-  .forEach(({ id, rpsPerReplica, meanWorkMs, concurrency, fillsAtMs }) => {
-    const inService = (rpsPerReplica * meanWorkMs) / 1000;
+  .forEach(({ id, replicaCapacityRps, meanWorkMs, concurrency, fillsAtMs }) => {
+    const inService = (replicaCapacityRps * meanWorkMs) / 1000;
     console.log(
-      `   ${id.padEnd(20)} ${pad(rpsPerReplica, 7)} ${pad(meanWorkMs.toPrecision(3), 8)} ms ${pad(concurrency, 11)} ${pad(inService.toFixed(0), 11)} ${pad(fillsAtMs.toPrecision(3), 7)} ms ${pad((fillsAtMs / meanWorkMs).toFixed(1), 6)}x`,
+      `   ${id.padEnd(20)} ${pad(replicaCapacityRps, 7)} ${pad(meanWorkMs.toPrecision(3), 8)} ms ${pad(concurrency, 11)} ${pad(inService.toFixed(0), 11)} ${pad(fillsAtMs.toPrecision(3), 7)} ms ${pad((fillsAtMs / meanWorkMs).toFixed(1), 6)}x`,
     );
   });
 
@@ -119,8 +119,8 @@ const heldByNode = (input: SolveInput): Held[] => {
   const flow = propagate(index, getEntryRates(input, index), toSegmentIds(input));
 
   return [...index.nodes].flatMap(([nodeId, entry]) => {
-    const { concurrency, rpsPerReplica, ceilingFromConcurrency } = entry.resolved;
-    if (concurrency <= 0 || rpsPerReplica <= 0 || ceilingFromConcurrency) return [];
+    const { concurrency, replicaCapacityRps, ceilingFromConcurrency } = entry.resolved;
+    if (concurrency <= 0 || replicaCapacityRps <= 0 || ceilingFromConcurrency) return [];
 
     const offered = flow.offered.get(nodeId) ?? new Map<string, number>();
     const offeredRps = total(offered);
@@ -289,7 +289,7 @@ const backPressure = (rps: number): Regime => ({
 });
 
 const callerCapacity = components.get(CALLER.component)?.baseline;
-const calleeRps = components.get(CALLEE.component)?.baseline?.rpsPerReplica ?? 0;
+const calleeRps = components.get(CALLEE.component)?.baseline?.replicaCapacityRps ?? 0;
 const callerPlaces = (callerCapacity?.queueDepth ?? 0) + (callerCapacity?.concurrency ?? 0);
 
 console.log("\n4. api (1 App Server, 128 threads) -> index (1 Search Index, 2,000 rps).");
@@ -338,8 +338,8 @@ console.log(
 );
 ["app-server", "sql-store", "search-index", "nosql-store"].forEach((componentId) => {
   const capacity = components.get(componentId)?.baseline;
-  if (!capacity?.rpsPerReplica) return;
-  const rps = capacity.rpsPerReplica * 1.2;
+  if (!capacity?.replicaCapacityRps) return;
+  const rps = capacity.replicaCapacityRps * 1.2;
   const regime: Regime = {
     name: `over-rate-${componentId}`,
     subject: "limits",
@@ -355,7 +355,8 @@ console.log(
   const board = solveOnBoard(regime, "share")["only"];
   if (!measured || !board) return;
   const placesMs =
-    (((capacity.queueDepth ?? 0) + (capacity.concurrency ?? 0)) / capacity.rpsPerReplica) * 1000;
+    (((capacity.queueDepth ?? 0) + (capacity.concurrency ?? 0)) / capacity.replicaCapacityRps) *
+    1000;
   console.log(
     `   ${componentId.padEnd(20)} ${pad(rps.toFixed(0), 8)} ${pad(measured.answeredRps.toFixed(0), 26)} ${pad(measured.p50Ms.toFixed(0), 5)} ms ${pad((board.offeredRps * (1 - board.errorRate)).toFixed(0), 15)} ${pad(board.latencyP50Ms.toFixed(0), 5)} ms ${pad(placesMs.toFixed(0), 11)} ms`,
   );

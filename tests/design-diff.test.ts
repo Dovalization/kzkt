@@ -32,10 +32,10 @@ const CHAIN: Design = {
       id: "api",
       componentId: "app-server",
       replicas: 6,
-      params: { rpsPerReplica: 400 },
+      params: { replicaCapacityRps: 400 },
       autoscale: { maxReplicas: 24 },
       // A stated entry, so `unsetProvenance` has one to remove.
-      provenance: { rpsPerReplica: { source: "measured" } },
+      provenance: { replicaCapacityRps: { source: "measured" } },
     },
     { id: "db", componentId: "nosql-store", replicas: 1 },
   ],
@@ -135,13 +135,13 @@ describe("diffDesigns", () => {
       field: "replicas",
       source: "assumed",
     });
-    const typed = after({ op: "setParam", nodeId: "api", key: "rpsPerReplica", value: 900 });
+    const typed = after({ op: "setParam", nodeId: "api", key: "replicaCapacityRps", value: 900 });
 
     expect(diffDesigns(CHAIN, marked).provenanceChanged).toEqual([
       { nodeId: "db", field: "replicas", from: undefined, to: "assumed" },
     ]);
     expect(diffDesigns(CHAIN, typed).provenanceChanged).toEqual([
-      { nodeId: "api", field: "rpsPerReplica", from: "measured", to: undefined },
+      { nodeId: "api", field: "replicaCapacityRps", from: "measured", to: undefined },
     ]);
   });
 
@@ -252,10 +252,10 @@ describe("completeness against the canonical form", () => {
     removeNode: { op: "removeNode", nodeId: "db" },
     setComponent: { op: "setComponent", nodeId: "db", component: "sql-store" },
     setParam: { op: "setParam", nodeId: "db", key: "keySkew", value: 0.6 },
-    unsetParam: { op: "unsetParam", nodeId: "api", key: "rpsPerReplica" },
+    unsetParam: { op: "unsetParam", nodeId: "api", key: "replicaCapacityRps" },
     setReplicas: { op: "setReplicas", nodeId: "db", replicas: 9 },
     setProvenance: { op: "setProvenance", nodeId: "db", field: "replicas", source: "assumed" },
-    unsetProvenance: { op: "unsetProvenance", nodeId: "api", field: "rpsPerReplica" },
+    unsetProvenance: { op: "unsetProvenance", nodeId: "api", field: "replicaCapacityRps" },
     setAutoscale: { op: "setAutoscale", nodeId: "db", autoscale: { maxReplicas: 12 } },
     unsetAutoscale: { op: "unsetAutoscale", nodeId: "api" },
     setObserved: { op: "setObserved", nodeId: "db", observed: { rps: 900, p50Ms: 4 } },

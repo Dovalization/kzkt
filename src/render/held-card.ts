@@ -39,7 +39,7 @@ export const toHeldCard = (
     name: undefined,
     component,
     replicas: 1,
-    nominalRps: component.baseline.rpsPerReplica ?? 0,
+    nominalRps: component.baseline.replicaCapacityRps ?? 0,
     autoscales: false,
     state: undefined,
   };

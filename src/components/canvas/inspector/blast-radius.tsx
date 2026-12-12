@@ -59,7 +59,7 @@ interface ImpactRowProps {
  * solver already reports `down` for a node with capacity and no replicas
  * (`toStatus`), already gives it `effectiveRps: 0`, and already sheds
  * everything offered to it. A client is unaffected, correctly: it declares no
- * `rpsPerReplica`, so `hasCapacity` is already false and this component
+ * `replicaCapacityRps`, so `hasCapacity` is already false and this component
  * returns before ever calling it — see the guard below.
  */
 const withNodeDown = (design: Design, nodeId: string): Design => ({
@@ -72,7 +72,7 @@ export function BlastRadius({ node, hasCapacity }: BlastRadiusProps) {
   const solution = useSolution();
   const [comparison, setComparison] = useState<SolveComparison | undefined>(undefined);
 
-  // A client has no `rpsPerReplica`, so stopping it changes nothing: traffic
+  // A client has no `replicaCapacityRps`, so stopping it changes nothing: traffic
   // enters at `TrafficSegment.source` whatever its replica count. Offering the
   // question and answering "nothing happens" would read as the model being
   // wrong rather than the question being inapplicable.

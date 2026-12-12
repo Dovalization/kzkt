@@ -37,7 +37,7 @@ ports:
       accepts: [service, cache]
 
 params:
-  - key: rpsPerReplica
+  - key: replicaCapacityRps
     label: Capacity per replica
     kind: number
     unit: rps
@@ -45,7 +45,7 @@ params:
     max: 10000000
     step: 1
     default: 4000
-    affects: [rpsPerReplica]
+    affects: [replicaCapacityRps]
     help: >-
       The most reads one replica serves each second. Each write is
       charged once per copy of the data. A figure from your own load
@@ -98,7 +98,7 @@ params:
     placeholder: Engine, index strategy, replication topology...
 
 baseline:
-  rpsPerReplica: 4000
+  replicaCapacityRps: 4000
   serviceTimeMs:
     p50: 6
     p99: 32
@@ -111,7 +111,7 @@ baseline:
   baseErrorRate: 0.0001
   costUnits: 1.85
   confidence:
-    rpsPerReplica:
+    replicaCapacityRps:
       tier: rule-of-thumb
       note: >-
         Small, indexed OLTP transactions on modest hardware. Generic across

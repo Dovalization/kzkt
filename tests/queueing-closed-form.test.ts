@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
  * The closed form, checked against a queue that actually ran.
  *
  * `queueingFactor` assumes one server. Every component in the registry implies
- * between 15 and 200 — `rpsPerReplica × serviceTimeMs.p50`, which is Little's
+ * between 15 and 200 — `replicaCapacityRps × serviceTimeMs.p50`, which is Little's
  * Law in flight at capacity — and at that parallelism the single-server model
  * overstates latency inflation by up to ten times. Before any of that reaches
  * the solver, the replacement has to be shown correct, and "correct" for a
@@ -374,7 +374,7 @@ describe("what counts as measured", () => {
 
   it("does not count a figure the tool back-computed as one somebody measured", () => {
     // `derived` exists precisely so the importer can be honest about
-    // rpsPerReplica. Treating it as measured here would launder that.
+    // replicaCapacityRps. Treating it as measured here would launder that.
     const derived = {
       provenance: {
         serviceTimeP50Ms: { source: "derived" as const },
@@ -396,7 +396,7 @@ describe("the share of service time that actually queues", () => {
 
   it("leaves every ordinary component undamped, so this changes nothing for them", () => {
     /*
-     * `parallelServers` absent resolves to `rpsPerReplica ×` the mean service
+     * `parallelServers` absent resolves to `replicaCapacityRps ×` the mean service
      * time — the count held at saturation — so the contended share is 1 and
      * `nodeStretchRatio` reduces to `parallelQueueingFactor`. Every component
      * that declares no count takes this path and must be untouched by the
@@ -444,7 +444,7 @@ describe("the share of service time that actually queues", () => {
     /*
      * The schema check keeps `parallelServers` at or below the in-flight count
      * — but it runs on the REGISTRY, and a node's params override
-     * `rpsPerReplica` and `serviceTimeMs` afterwards. Turn Redis's throughput
+     * `replicaCapacityRps` and `serviceTimeMs` afterwards. Turn Redis's throughput
      * down far enough and the declared single server exceeds everything the
      * component now holds in flight, which would put the share above 1 and
      * inflate more service time than exists.
@@ -453,7 +453,7 @@ describe("the share of service time that actually queues", () => {
      */
     const undercut = {
       ...capacityOf("cache"),
-      rpsPerReplica: 100,
+      replicaCapacityRps: 100,
       serviceTimeMs: { p50: 1, p99: 4 },
       parallelServers: 1,
     };
@@ -494,7 +494,7 @@ describe("the share of service time that actually queues", () => {
      */
     const capacity = {
       ...capacityOf("cache"),
-      rpsPerReplica: 100,
+      replicaCapacityRps: 100,
       serviceTimeMs: { p50: 500, p99: 500 },
       parallelServers: 1,
     };

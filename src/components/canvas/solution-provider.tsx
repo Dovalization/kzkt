@@ -39,7 +39,7 @@ export const scenarioById = (
  * baked in — the same reference-by-id `ComponentDefinition` and `Rule` already
  * get, resolved fresh every time rather than copied once into the design. A
  * scenario that gets a number corrected reaches every design that ever
- * answered it, the same way fixing a component's `rpsPerReplica` does.
+ * answered it, the same way fixing a component's `replicaCapacityRps` does.
  *
  * Falls back to `storeWorkload` when there is no scenario — invariant 6, a
  * stale reference lowers confidence, never availability. For a

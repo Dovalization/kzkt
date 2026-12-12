@@ -17,7 +17,7 @@ params:
     kind: text
     affects: [serviceTimeP50Ms]
 baseline:
-  rpsPerReplica: 40000
+  replicaCapacityRps: 40000
   confidence:
-    rpsPerReplica:
+    replicaCapacityRps:
       tier: estimate

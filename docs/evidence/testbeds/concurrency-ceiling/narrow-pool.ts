@@ -23,12 +23,12 @@ const THREADS = 4;
 const sigma = Math.sqrt(Math.log(1 + SERVICE_CV ** 2));
 const serviceTimeP50Ms = MEAN_SERVICE_MS / Math.exp(sigma ** 2 / 2);
 const serviceTimeP99Ms = serviceTimeP50Ms * Math.exp(2.3263478740408408 * sigma);
-const rpsPerReplica = (THREADS * 1000) / MEAN_SERVICE_MS;
+const replicaCapacityRps = (THREADS * 1000) / MEAN_SERVICE_MS;
 
 const percent = (share: number): string => `${(share * 100).toFixed(1)}%`;
 
 console.log(
-  `Service time ${serviceTimeP50Ms.toFixed(1)} / ${serviceTimeP99Ms.toFixed(1)} ms, rate ${rpsPerReplica.toFixed(1)} rps.\n`,
+  `Service time ${serviceTimeP50Ms.toFixed(1)} / ${serviceTimeP99Ms.toFixed(1)} ms, rate ${replicaCapacityRps.toFixed(1)} rps.\n`,
 );
 
 // ── Part 1: 4 threads ───────────────────────────────────────────────────────────────────────
@@ -46,12 +46,12 @@ console.log("   load   board refused   p50     p99   | event simulation refused 
         id: "a",
         component: "app-server",
         replicas: 1,
-        params: { serviceTimeP50Ms, serviceTimeP99Ms, concurrency: THREADS, rpsPerReplica },
+        params: { serviceTimeP50Ms, serviceTimeP99Ms, concurrency: THREADS, replicaCapacityRps },
         calls: [],
         callOrder: "sequence",
       },
     ],
-    rps: rpsPerReplica * load,
+    rps: replicaCapacityRps * load,
     seconds: 120,
     warmUpSeconds: 30,
   };
@@ -74,7 +74,7 @@ const components = loadComponentRegistry();
 const appServer = components.get("app-server");
 if (!appServer) throw new Error("no App Server in the registry");
 const noQueue = { ...appServer, baseline: { ...appServer.baseline, queueDepth: 0, shedAbove: 1 } };
-const parallelServers = (rpsPerReplica * serviceTimeP50Ms) / 1000;
+const parallelServers = (replicaCapacityRps * serviceTimeP50Ms) / 1000;
 
 [0.5, 0.75, 0.9].forEach((load) => {
   const design: Design = {
@@ -85,7 +85,12 @@ const parallelServers = (rpsPerReplica * serviceTimeP50Ms) / 1000;
         id: "a",
         componentId: "app-server",
         replicas: 1,
-        params: { serviceTimeP50Ms, serviceTimeP99Ms, concurrency: THREADS + 32, rpsPerReplica },
+        params: {
+          serviceTimeP50Ms,
+          serviceTimeP99Ms,
+          concurrency: THREADS + 32,
+          replicaCapacityRps,
+        },
       },
     ],
     edges: [
@@ -101,7 +106,7 @@ const parallelServers = (rpsPerReplica * serviceTimeP50Ms) / 1000;
   const result = solve(
     {
       design,
-      workload: { ...buildDefaultWorkload("client"), rps: rpsPerReplica * load },
+      workload: { ...buildDefaultWorkload("client"), rps: replicaCapacityRps * load },
       registryVersion: "narrow-pool",
     },
     { components: new Map([...components, ["app-server", noQueue]]) },

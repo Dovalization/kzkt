@@ -30,7 +30,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * declares a single READ segment so there are no writes to charge, and every
  * case runs its store at one replica, where a write has nowhere else to be.
  *
- * `withSolverDefaults` derives `rpsPerReplica` from `concurrency / hold` when a
+ * `withSolverDefaults` derives `replicaCapacityRps` from `concurrency / hold` when a
  * component states a ceiling in slots and no rate. Every figure below is
  * unchanged, and that is the point: each shipped component states its own rate,
  * and a stated rate always wins, so the derivation is unreachable from this
@@ -83,7 +83,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * item 20
  *
  * **A full queue drains at the pace of the writes in it (2026-09-03), and
- * nothing here moved.** The drain read `queueDepth ÷ rpsPerReplica` as if
+ * nothing here moved.** The drain read `queueDepth ÷ replicaCapacityRps` as if
  * every queued request were a read; it is stretched now by how much longer
  * the average request in ONE machine's queue takes — the write DURATION,
  * weighted by the copies that hold it, and deliberately not the replication
@@ -100,7 +100,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  *
  * **A bounded queue drains at one replica's rate, not the fleet's reachable
  * rate (2026-09-03), and nothing here moved.** `queueDepth × replicas ÷
- * effectiveRps` cancelled to `queueDepth ÷ rpsPerReplica` everywhere the two
+ * effectiveRps` cancelled to `queueDepth ÷ replicaCapacityRps` everywhere the two
  * rates agree, which is everywhere unskewed — and this corpus holds no sharded
  * store with a skewed key, the same reason `writeCostMultiplier` and the hot
  * shard's ceiling left it untouched. In the registry corpus it moves 32
@@ -214,7 +214,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * largest move this file has ever taken.** `queueingFactor` was `1/(1−ρ)` —
  * the M/M/1 wait, which is the wait for a queue with ONE server. Every
  * component in the registry holds 15 to 200 requests at once by its own
- * arithmetic (`rpsPerReplica × p50`, Little's Law at capacity), and at that
+ * arithmetic (`replicaCapacityRps × p50`, Little's Law at capacity), and at that
  * width a queue barely forms until it is nearly full. Simulated per component,
  * the old factor's p99 error ran **+96% to +1920%**; the replacement's runs
  * **−2% to +40%**. scope-queueing-discipline has the
@@ -866,10 +866,10 @@ describe("solver parity — a cache in front of the store", () => {
     ports: { in: [{ key: "reads", label: "Reads" }], out: [{ key: "misses", label: "Misses" }] },
     params: [],
     baseline: {
-      rpsPerReplica: 100000,
+      replicaCapacityRps: 100000,
       hitRate: 0.9,
       confidence: {
-        rpsPerReplica: { tier: "estimate" },
+        replicaCapacityRps: { tier: "estimate" },
         hitRate: { tier: "estimate" },
       },
     },

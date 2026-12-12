@@ -387,10 +387,10 @@ describe("saturation", () => {
       ports: { in: [{ key: "in", label: "In" }], out: [] },
       params: [],
       baseline: {
-        rpsPerReplica: 1000,
+        replicaCapacityRps: 1000,
         serviceTimeMs: { p50: 10, p99: 100 },
         shedAbove: 0.8,
-        confidence: { rpsPerReplica: { tier: "estimate" } },
+        confidence: { replicaCapacityRps: { tier: "estimate" } },
       },
     };
     const design: Design = {
@@ -432,10 +432,10 @@ describe("saturation", () => {
       ports: { in: [{ key: "in", label: "In" }], out: [] },
       params: [],
       baseline: {
-        rpsPerReplica: 1000,
+        replicaCapacityRps: 1000,
         serviceTimeMs: { p50: 10, p99: 100 },
         queueDepth: 100_000,
-        confidence: { rpsPerReplica: { tier: "estimate" } },
+        confidence: { replicaCapacityRps: { tier: "estimate" } },
       },
     };
     const design: Design = {
@@ -651,7 +651,7 @@ describe("backpressure", () => {
      * same drain time — and that cancellation is what the skew term broke: the
      * slots scaled with the fleet while `effectiveRps` was held down to what a
      * hot shard can reach, so adding replicas made the plateau LONGER. It is
-     * `queueDepth / rpsPerReplica` now, which is the same number at every
+     * `queueDepth / replicaCapacityRps` now, which is the same number at every
      * fleet size. scope-simulation-audit N5
      *
      * Driven past capacity so the queue is actually full and the drain is the
@@ -1016,7 +1016,7 @@ describe("cost", () => {
     const result = solve(at(1), components);
 
     // client states no costUnits — nothing is provisioned for a
-    // traffic source, the same reason it states no rpsPerReplica.
+    // traffic source, the same reason it states no replicaCapacityRps.
     expect(result.nodes.client?.costUnits).toBe(0);
     // app-server: 1.0 × 6 replicas.
     expect(result.nodes.api?.costUnits).toBe(6);
@@ -1302,10 +1302,10 @@ describe("a cache in front of the store", () => {
     ports: { in: [{ key: "reads", label: "Reads" }], out: [{ key: "misses", label: "Misses" }] },
     params: [],
     baseline: {
-      rpsPerReplica: 100000,
+      replicaCapacityRps: 100000,
       hitRate: 0.9,
       confidence: {
-        rpsPerReplica: { tier: "estimate" },
+        replicaCapacityRps: { tier: "estimate" },
         hitRate: { tier: "estimate" },
       },
     },
@@ -1460,7 +1460,7 @@ describe("a cycle", () => {
   });
 
   it("gives up rather than hanging when nothing in the loop has a ceiling", () => {
-    // The guard earning its place. A client declares no `rpsPerReplica`, so it
+    // The guard earning its place. A client declares no `replicaCapacityRps`, so it
     // forwards whatever it is given and the loop grows without bound.
     const uncapped: Design = {
       ...chain(),
@@ -2373,7 +2373,7 @@ describe("the error breakdown", () => {
 
 describe("writes do not scale with read replicas", () => {
   /**
-   * The gap this closes: `nominalRps = rpsPerReplica × replicas` was applied to
+   * The gap this closes: `nominalRps = replicaCapacityRps × replicas` was applied to
    * all traffic, so adding read replicas appeared to multiply write throughput.
    * `sql-store` shipped stating both halves of that contradiction in one
    * sentence of its own summary — "a single-writer relational store … capacity
@@ -2484,7 +2484,7 @@ describe("writes do not scale with read replicas", () => {
     const rising: string[] = [];
 
     [...REGISTRY.values()]
-      .filter((component) => component.baseline.rpsPerReplica)
+      .filter((component) => component.baseline.replicaCapacityRps)
       .forEach((component) => {
         [0, 0.2, 0.5, 1].forEach((writeShare) => {
           [1, 2, 3, 4, 5, 8, 16, 32].reduce((previous, replicas) => {

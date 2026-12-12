@@ -22,7 +22,7 @@ interface DerivationPanelProps {
   /**
    * For the tier beside a term that names a registry figure. The equation's
    * inputs are where a user argues with the number, so it is where knowing
-   * that `rpsPerReplica` is a rule of thumb actually changes what they do.
+   * that `replicaCapacityRps` is a rule of thumb actually changes what they do.
    */
   component: ComponentDefinition;
   statedParams?: NodeInstance["params"];

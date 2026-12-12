@@ -112,7 +112,7 @@ describe("registry/components", () => {
     // Coverage over anything that DOES state a ceiling is a corpus policy,
     // the same way archetype coverage is, not a schema-level requirement.
     const provisioned = [...registry.values()].filter(
-      (component) => component.baseline.rpsPerReplica !== undefined,
+      (component) => component.baseline.replicaCapacityRps !== undefined,
     );
 
     expect(provisioned.length).toBeGreaterThan(0);
@@ -178,7 +178,7 @@ describe("a malformed component", () => {
 
   it("rejects a capacity number with no confidence tier", () => {
     expect(() => parseBroken("uncited-capacity.yaml")).toThrow(
-      /baseline\.confidence\.rpsPerReplica[\s\S]*cites no confidence tier/,
+      /baseline\.confidence\.replicaCapacityRps[\s\S]*cites no confidence tier/,
     );
   });
 

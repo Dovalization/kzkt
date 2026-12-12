@@ -37,9 +37,9 @@ const CHAIN: Design = {
       id: "api",
       componentId: "app-server",
       replicas: 6,
-      params: { rpsPerReplica: 400 },
+      params: { replicaCapacityRps: 400 },
       // A stated entry, so `unsetProvenance` has one to remove.
-      provenance: { rpsPerReplica: { source: "measured" } },
+      provenance: { replicaCapacityRps: { source: "measured" } },
     },
     { id: "db", componentId: "nosql-store", replicas: 1 },
   ],
@@ -74,10 +74,10 @@ describe("toChangeset reconstructs the far side", () => {
     removeNode: { op: "removeNode", nodeId: "db" },
     setComponent: { op: "setComponent", nodeId: "db", component: "sql-store" },
     setParam: { op: "setParam", nodeId: "db", key: "keySkew", value: 0.6 },
-    unsetParam: { op: "unsetParam", nodeId: "api", key: "rpsPerReplica" },
+    unsetParam: { op: "unsetParam", nodeId: "api", key: "replicaCapacityRps" },
     setReplicas: { op: "setReplicas", nodeId: "db", replicas: 9 },
     setProvenance: { op: "setProvenance", nodeId: "db", field: "replicas", source: "assumed" },
-    unsetProvenance: { op: "unsetProvenance", nodeId: "api", field: "rpsPerReplica" },
+    unsetProvenance: { op: "unsetProvenance", nodeId: "api", field: "replicaCapacityRps" },
     setAutoscale: { op: "setAutoscale", nodeId: "db", autoscale: { maxReplicas: 12 } },
     unsetAutoscale: { op: "unsetAutoscale", nodeId: "db" },
     setObserved: { op: "setObserved", nodeId: "db", observed: { rps: 900, p50Ms: 4 } },
@@ -140,7 +140,7 @@ describe("toChangeset reconstructs the far side", () => {
     const target = after(
       { op: "setTitle", title: "Widened" },
       { op: "setReplicas", nodeId: "db", replicas: 4 },
-      { op: "setParam", nodeId: "api", key: "rpsPerReplica", value: 900 },
+      { op: "setParam", nodeId: "api", key: "replicaCapacityRps", value: 900 },
       { op: "addNode", node: { id: "cache", componentId: "cache", replicas: 2 } },
       { op: "addEdge", edge: edge("api-cache", "api", "cache") },
       { op: "patchEdge", edgeId: "api-db", patch: { timeoutMs: 250 } },
@@ -150,7 +150,7 @@ describe("toChangeset reconstructs the far side", () => {
   });
 
   it("replays a typed figure with no entry, and says so once", () => {
-    const target = after({ op: "setParam", nodeId: "api", key: "rpsPerReplica", value: 900 });
+    const target = after({ op: "setParam", nodeId: "api", key: "replicaCapacityRps", value: 900 });
 
     expect(toChangeset(CHAIN, target).map((edit) => edit.command.op)).toEqual(["setParam"]);
     expect(toCanonicalDesignForm(replayOnto(CHAIN, target))).toBe(toCanonicalDesignForm(target));
@@ -158,8 +158,8 @@ describe("toChangeset reconstructs the far side", () => {
 
   it("writes the source after the value, when one side changed both", () => {
     const target = after(
-      { op: "setParam", nodeId: "api", key: "rpsPerReplica", value: 900 },
-      { op: "setProvenance", nodeId: "api", field: "rpsPerReplica", source: "derived" },
+      { op: "setParam", nodeId: "api", key: "replicaCapacityRps", value: 900 },
+      { op: "setProvenance", nodeId: "api", field: "replicaCapacityRps", source: "derived" },
     );
 
     expect(toChangeset(CHAIN, target).map((edit) => edit.command.op)).toEqual([
@@ -177,10 +177,10 @@ describe("toChangeset reconstructs the far side", () => {
 
   /** Clearing a param is not the same edit as setting one — invariant 3. */
   it("clears a param rather than writing its default back", () => {
-    const target = after({ op: "unsetParam", nodeId: "api", key: "rpsPerReplica" });
+    const target = after({ op: "unsetParam", nodeId: "api", key: "replicaCapacityRps" });
 
     expect(toChangeset(CHAIN, target).map((edit) => edit.command)).toEqual([
-      { op: "unsetParam", nodeId: "api", key: "rpsPerReplica" },
+      { op: "unsetParam", nodeId: "api", key: "replicaCapacityRps" },
     ]);
   });
 
@@ -252,7 +252,7 @@ describe("isDisjoint", () => {
    * turn a useful answer into "you both edited the database".
    */
   it("is true when two params on one node moved independently", () => {
-    const mine = after({ op: "setParam", nodeId: "api", key: "rpsPerReplica", value: 900 });
+    const mine = after({ op: "setParam", nodeId: "api", key: "replicaCapacityRps", value: 900 });
     const theirs = after({ op: "setParam", nodeId: "api", key: "queueLimit", value: 64 });
 
     expect(isDisjoint(CHAIN, mine, theirs)).toBe(true);
@@ -304,8 +304,8 @@ describe("isDisjoint", () => {
   });
 
   it("is false when the same param moved on both sides", () => {
-    const mine = after({ op: "setParam", nodeId: "api", key: "rpsPerReplica", value: 900 });
-    const theirs = after({ op: "setParam", nodeId: "api", key: "rpsPerReplica", value: 100 });
+    const mine = after({ op: "setParam", nodeId: "api", key: "replicaCapacityRps", value: 900 });
+    const theirs = after({ op: "setParam", nodeId: "api", key: "replicaCapacityRps", value: 100 });
 
     expect(isDisjoint(CHAIN, mine, theirs)).toBe(false);
   });

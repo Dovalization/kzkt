@@ -31,12 +31,12 @@ export const MAXIMAL: Design = {
       params: {
         serviceTimeP50Ms: 40,
         serviceTimeP99Ms: 120,
-        rpsPerReplica: 800,
+        replicaCapacityRps: 800,
         autoscale: true,
         note: "hot path",
       },
       provenance: {
-        rpsPerReplica: { source: "derived" },
+        replicaCapacityRps: { source: "derived" },
         serviceTimeP50Ms: { source: "measured" },
         serviceTimeP99Ms: { source: "measured" },
         componentId: { source: "assumed" },

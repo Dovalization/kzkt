@@ -9,9 +9,9 @@ const api = (extra: Partial<NodeInstance> = {}): NodeInstance => ({
   id: "api",
   componentId: "app-server",
   replicas: 3,
-  params: { rpsPerReplica: 400, serviceTimeMs: 12 },
+  params: { replicaCapacityRps: 400, serviceTimeMs: 12 },
   provenance: {
-    rpsPerReplica: { source: "derived" },
+    replicaCapacityRps: { source: "derived" },
     serviceTimeMs: { source: "measured" },
     replicas: { source: "assumed" },
   },
@@ -55,13 +55,17 @@ describe("an edit removes the provenance entry of the field that it changes", ()
     });
 
     expect(edited?.provenance).toEqual({
-      rpsPerReplica: { source: "derived" },
+      replicaCapacityRps: { source: "derived" },
       replicas: { source: "assumed" },
     });
   });
 
   it("removes the entry of a setting that a command clears", () => {
-    const edited = nodeAfter(design(), { op: "unsetParam", nodeId: "api", key: "rpsPerReplica" });
+    const edited = nodeAfter(design(), {
+      op: "unsetParam",
+      nodeId: "api",
+      key: "replicaCapacityRps",
+    });
 
     expect(edited?.provenance).toEqual({
       serviceTimeMs: { source: "measured" },
@@ -73,7 +77,7 @@ describe("an edit removes the provenance entry of the field that it changes", ()
     const edited = nodeAfter(design(), { op: "setReplicas", nodeId: "api", replicas: 5 });
 
     expect(edited?.provenance).toEqual({
-      rpsPerReplica: { source: "derived" },
+      replicaCapacityRps: { source: "derived" },
       serviceTimeMs: { source: "measured" },
     });
   });
@@ -151,7 +155,7 @@ describe("a command writes a provenance entry", () => {
     });
 
     expect(marked?.provenance?.concurrency).toEqual({ source: "measured" });
-    expect(marked?.params).toEqual({ rpsPerReplica: 400, serviceTimeMs: 12 });
+    expect(marked?.params).toEqual({ replicaCapacityRps: 400, serviceTimeMs: 12 });
   });
 
   it("writes an entry on a node that has none", () => {
@@ -175,7 +179,7 @@ describe("a command writes a provenance entry", () => {
     });
 
     expect(cleared?.provenance).toEqual({
-      rpsPerReplica: { source: "derived" },
+      replicaCapacityRps: { source: "derived" },
       replicas: { source: "assumed" },
     });
   });
@@ -208,7 +212,7 @@ describe("an undo puts the entry back", () => {
 
   it.each<[string, Command]>([
     ["setParam", { op: "setParam", nodeId: "api", key: "serviceTimeMs", value: 20 }],
-    ["unsetParam", { op: "unsetParam", nodeId: "api", key: "rpsPerReplica" }],
+    ["unsetParam", { op: "unsetParam", nodeId: "api", key: "replicaCapacityRps" }],
     ["setReplicas", { op: "setReplicas", nodeId: "api", replicas: 5 }],
     ["patchEdge", { op: "patchEdge", edgeId: "api-db", patch: { mode: "async" } }],
     ["reverseEdge", { op: "reverseEdge", edgeId: "api-db" }],
@@ -226,7 +230,7 @@ describe("an undo puts the entry back", () => {
   it("puts back the entry of a setting that holds its default", () => {
     const start = design(
       api({
-        params: { rpsPerReplica: 400 },
+        params: { replicaCapacityRps: 400 },
         provenance: { serviceTimeMs: { source: "measured" } },
       }),
     );

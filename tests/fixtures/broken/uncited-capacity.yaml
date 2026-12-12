@@ -11,5 +11,5 @@ ports:
     - key: requests
       label: Requests
 baseline:
-  rpsPerReplica: 40000
+  replicaCapacityRps: 40000
 params: []

@@ -20,7 +20,7 @@ if (!appServer) throw new Error("no App Server in the registry");
 
 interface Shape {
   id: string;
-  rpsPerReplica: number;
+  replicaCapacityRps: number;
   meanMs: number;
   cv: number;
   queueDepth: number;
@@ -37,7 +37,7 @@ const toComponent = (shape: Shape): ComponentDefinition => {
     params: [],
     baseline: {
       ...capacity,
-      rpsPerReplica: shape.rpsPerReplica,
+      replicaCapacityRps: shape.replicaCapacityRps,
       serviceTimeMs: { p50, p99: p50 * Math.exp(STANDARD_NORMAL_P99 * sigma) },
       queueDepth: shape.queueDepth,
       concurrency: shape.concurrency,
@@ -50,7 +50,7 @@ const toComponent = (shape: Shape): ComponentDefinition => {
 const shapes: Shape[] = [
   {
     id: "testbed.caller",
-    rpsPerReplica: 2560,
+    replicaCapacityRps: 2560,
     meanMs: 25,
     cv: 0.6,
     queueDepth: 64,
@@ -58,7 +58,7 @@ const shapes: Shape[] = [
   },
   {
     id: "testbed.target",
-    rpsPerReplica: 200,
+    replicaCapacityRps: 200,
     meanMs: 30,
     cv: 0.7,
     queueDepth: 24,

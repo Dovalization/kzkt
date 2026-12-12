@@ -73,7 +73,7 @@ params:
       In-flight connections one replica will hold. Reached long before its rps
       ceiling when the backend pool behind it is slow.
 
-  - key: rpsPerReplica
+  - key: replicaCapacityRps
     label: Capacity per replica
     kind: number
     unit: rps
@@ -81,7 +81,7 @@ params:
     max: 10000000
     step: 1
     default: 50000
-    affects: [rpsPerReplica]
+    affects: [replicaCapacityRps]
     help: >-
       The most requests one replica serves each second. Close to it,
       requests wait and some are refused. A figure from your own load
@@ -106,7 +106,7 @@ params:
     placeholder: L4 or L7, health checks, sticky sessions, TLS termination...
 
 baseline:
-  rpsPerReplica: 50000
+  replicaCapacityRps: 50000
   serviceTimeMs:
     p50: 2
     p99: 8
@@ -116,7 +116,7 @@ baseline:
   baseErrorRate: 0.0001
   costUnits: 0.3
   confidence:
-    rpsPerReplica:
+    replicaCapacityRps:
       tier: rule-of-thumb
       note: >-
         A software load balancer doing L7 routing on a modern machine. An order

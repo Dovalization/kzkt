@@ -90,7 +90,7 @@ export const Datastore: Story = {
 };
 
 /**
- * `rpsPerReplica` is the figure every bottleneck turns on and a rule of thumb
+ * `replicaCapacityRps` is the figure every bottleneck turns on and a rule of thumb
  * on fourteen of the sixteen components that state it, so the equation's own
  * inputs are where saying so changes what a user does with the answer.
  */

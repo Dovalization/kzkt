@@ -33,7 +33,7 @@ const gatewayAt = (rateRps: number): ServiceSpec => ({
   id: "gateway",
   component: "api-gateway",
   replicas: 1,
-  params: { rpsPerReplica: rateRps, errorRate: 0 },
+  params: { replicaCapacityRps: rateRps, errorRate: 0 },
   calls: [{ target: "api", probability: 1, count: 1 }],
   callOrder: "sequence",
 });

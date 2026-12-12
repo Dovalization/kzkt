@@ -213,7 +213,7 @@ const narrowPool: Design = {
         serviceTimeP50Ms: NARROW_P50_MS,
         serviceTimeP99Ms: NARROW_P50_MS * Math.exp(2.3263478740408408 * NARROW_SERVICE_SIGMA),
         concurrency: 4,
-        rpsPerReplica: NARROW_RATE_RPS,
+        replicaCapacityRps: NARROW_RATE_RPS,
       },
     },
   ],
@@ -258,7 +258,7 @@ if (!appServer) throw new Error("no App Server in the registry");
 const withShape = (
   id: string,
   shape: {
-    rpsPerReplica: number;
+    replicaCapacityRps: number;
     meanMs: number;
     cv: number;
     queueDepth: number;
@@ -273,7 +273,7 @@ const withShape = (
     params: [],
     baseline: {
       ...appServer.baseline,
-      rpsPerReplica: shape.rpsPerReplica,
+      replicaCapacityRps: shape.replicaCapacityRps,
       serviceTimeMs: { p50, p99: p50 * Math.exp(STANDARD_NORMAL_P99 * sigma) },
       queueDepth: shape.queueDepth,
       concurrency: shape.concurrency,
@@ -287,7 +287,7 @@ const fullTargetComponents = new Map(components);
 fullTargetComponents.set(
   "relations.caller",
   withShape("relations.caller", {
-    rpsPerReplica: 2560,
+    replicaCapacityRps: 2560,
     meanMs: 25,
     cv: 0.6,
     queueDepth: 64,
@@ -297,7 +297,7 @@ fullTargetComponents.set(
 fullTargetComponents.set(
   "relations.target",
   withShape("relations.target", {
-    rpsPerReplica: 200,
+    replicaCapacityRps: 200,
     meanMs: 30,
     cv: 0.7,
     queueDepth: 24,

@@ -107,7 +107,7 @@ for (const [componentId, component] of loadComponentRegistry()) {
     component,
   );
   const { p50: p50Ms, p99: p99Ms } = capacity.serviceTimeMs;
-  if (capacity.rpsPerReplica <= 0 || p50Ms <= 0) continue;
+  if (capacity.replicaCapacityRps <= 0 || p50Ms <= 0) continue;
   const logSpread = p99Ms > p50Ms ? Math.log(p99Ms / p50Ms) / STANDARD_NORMAL_P99 : 0;
   const servers = Math.max(1, Math.round(capacity.parallelServers));
   const shape: ServiceShape = {

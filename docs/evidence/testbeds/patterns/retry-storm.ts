@@ -28,7 +28,7 @@ const designWith = (retryBudget: number | undefined): Design => ({
       id: "db",
       componentId: "sql-store",
       replicas: 1,
-      params: { rpsPerReplica: STORE_RATE, serviceTimeP50Ms: 80, serviceTimeP99Ms: 300 },
+      params: { replicaCapacityRps: STORE_RATE, serviceTimeP50Ms: 80, serviceTimeP99Ms: 300 },
     },
   ],
   edges: [

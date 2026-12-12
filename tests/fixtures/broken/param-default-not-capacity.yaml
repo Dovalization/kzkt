@@ -11,15 +11,15 @@ ports:
     - key: requests
       label: Requests
 params:
-  - key: rpsPerReplica
+  - key: replicaCapacityRps
     label: Capacity per replica
     kind: number
     min: 1
     max: 10000
     default: 2000
-    affects: [rpsPerReplica]
+    affects: [replicaCapacityRps]
 baseline:
-  rpsPerReplica: 3000
+  replicaCapacityRps: 3000
   confidence:
-    rpsPerReplica:
+    replicaCapacityRps:
       tier: estimate

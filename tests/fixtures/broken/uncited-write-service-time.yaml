@@ -13,7 +13,7 @@ ports:
       label: Queries
 params: []
 baseline:
-  rpsPerReplica: 1000
+  replicaCapacityRps: 1000
   serviceTimeMs:
     p50: 5
     p99: 20
@@ -23,7 +23,7 @@ baseline:
   queueDepth: 1024
   costUnits: 3.5
   confidence:
-    rpsPerReplica:
+    replicaCapacityRps:
       tier: estimate
     serviceTimeMs:
       tier: estimate

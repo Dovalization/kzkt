@@ -79,7 +79,7 @@ params:
         label: Geographic
         help: Locality wins; skew follows population.
 
-  - key: rpsPerReplica
+  - key: replicaCapacityRps
     label: Capacity per replica
     kind: number
     unit: rps
@@ -87,7 +87,7 @@ params:
     max: 10000000
     step: 1
     default: 12000
-    affects: [rpsPerReplica]
+    affects: [replicaCapacityRps]
     help: >-
       The most reads one replica serves each second. Each write is
       charged once per copy of the data. A figure from your own load
@@ -140,7 +140,7 @@ params:
     placeholder: Engine, partition key, replication factor...
 
 baseline:
-  rpsPerReplica: 12000
+  replicaCapacityRps: 12000
   serviceTimeMs:
     p50: 3
     p99: 18
@@ -153,7 +153,7 @@ baseline:
     keySkew: 0
   costUnits: 2.5
   confidence:
-    rpsPerReplica:
+    replicaCapacityRps:
       tier: rule-of-thumb
       note: >-
         Single-digit-millisecond point reads on a warm working set. Generic

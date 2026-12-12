@@ -61,7 +61,7 @@ params:
       A clustered embedding space concentrates nearest-neighbour lookups the
       same way a hot document id does.
 
-  - key: rpsPerReplica
+  - key: replicaCapacityRps
     label: Capacity per replica
     kind: number
     unit: rps
@@ -69,7 +69,7 @@ params:
     max: 10000000
     step: 1
     default: 1500
-    affects: [rpsPerReplica]
+    affects: [replicaCapacityRps]
     help: >-
       The most reads one replica serves each second. Each write is
       charged once per copy of the data. A figure from your own load
@@ -122,7 +122,7 @@ params:
     placeholder: Engine, index type (HNSW, IVF...), dimensionality...
 
 baseline:
-  rpsPerReplica: 1500
+  replicaCapacityRps: 1500
   serviceTimeMs:
     p50: 10
     p99: 60
@@ -135,7 +135,7 @@ baseline:
     keySkew: 0
   costUnits: 4
   confidence:
-    rpsPerReplica:
+    replicaCapacityRps:
       tier: rule-of-thumb
       note: >-
         A single approximate-nearest-neighbor query against a warm,

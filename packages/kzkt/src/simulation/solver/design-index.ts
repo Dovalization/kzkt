@@ -230,7 +230,7 @@ export function buildDesignIndex(
  *
  * Two zeroes that mean opposite things, and conflating them was a real bug.
  * `Capacity.effectiveRps` is `0` both for a client — which declares no
- * `rpsPerReplica` and is a traffic source rather than a server — and for a node
+ * `replicaCapacityRps` and is a traffic source rather than a server — and for a node
  * that declares capacity but has been scaled to zero replicas. The original
  * guard was `effectiveRps > 0`, which read both as "no ceiling" and served
  * everything, so a node the solver reported as `down` passed 100% of its load
@@ -241,7 +241,7 @@ export function buildDesignIndex(
  * counterfactual (`blast-radius.tsx`) gave it one. A declared-and-never-driven
  * branch agreeing with the rest of the model turns out to be a coincidence.
  *
- * `resolved.rpsPerReplica` is the discriminator, exactly as it is in
+ * `resolved.replicaCapacityRps` is the discriminator, exactly as it is in
  * `toStatus` — whether this thing has a throughput limit at all is a property
  * of the component, not of how many copies are running.
  */
@@ -250,7 +250,7 @@ const getThroughputShare = (
   rates: SegmentRates,
   writeSegmentIds: ReadonlySet<string>,
 ): number => {
-  if (!entry || entry.resolved.rpsPerReplica <= 0) return 1;
+  if (!entry || entry.resolved.replicaCapacityRps <= 0) return 1;
 
   const offeredTotal = sumRps(rates);
   const effectiveRps = getCapacityAt(entry, offeredTotal).effectiveRps;
@@ -479,7 +479,7 @@ export const canCeilingBind = (designIndex: DesignIndex, nodeId: string): boolea
   return (
     resolved !== undefined &&
     resolved.concurrency > 0 &&
-    resolved.rpsPerReplica > 0 &&
+    resolved.replicaCapacityRps > 0 &&
     !resolved.ceilingFromConcurrency &&
     !designIndex.waitCycleNodeIds.has(nodeId)
   );

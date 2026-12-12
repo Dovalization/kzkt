@@ -29,7 +29,7 @@ const serviceTimeP50Ms = MEAN_SERVICE_MS / Math.exp(sigma ** 2 / 2);
 const serviceTimeP99Ms = serviceTimeP50Ms * Math.exp(2.3263478740408408 * sigma);
 const callSigma = Math.log(CALL_P99_MS / CALL_P50_MS) / 2.3263478740408408;
 const meanCallMs = CALL_P50_MS * Math.exp(callSigma ** 2 / 2);
-const rpsPerReplica = (SERVERS * 1000) / MEAN_SERVICE_MS;
+const replicaCapacityRps = (SERVERS * 1000) / MEAN_SERVICE_MS;
 const SEEDS = [11, 23, 37, 41, 59];
 const isBoardOnly = process.argv[2] === "board";
 
@@ -48,7 +48,7 @@ const rowFor = (threads: number, load: number): string => {
         id: "a",
         component: "app-server",
         replicas: 1,
-        params: { serviceTimeP50Ms, serviceTimeP99Ms, rpsPerReplica, concurrency: threads },
+        params: { serviceTimeP50Ms, serviceTimeP99Ms, replicaCapacityRps, concurrency: threads },
         calls: [{ target: "b", probability: 1, count: 1 }],
         callOrder: "sequence",
       },
@@ -61,7 +61,7 @@ const rowFor = (threads: number, load: number): string => {
         callOrder: "sequence",
       },
     ],
-    rps: rpsPerReplica * load,
+    rps: replicaCapacityRps * load,
     seconds: 900,
     warmUpSeconds: 100,
   };
@@ -84,7 +84,7 @@ const HEADING =
   "   load threads   held | board refused   p50   p99 status    | event simulation refused   p50   p99";
 
 console.log(
-  `Own work ${MEAN_SERVICE_MS.toFixed(1)} ms on ${String(SERVERS)} servers, a call of ${meanCallMs.toFixed(1)} ms, rate ${rpsPerReplica.toFixed(1)} rps.`,
+  `Own work ${MEAN_SERVICE_MS.toFixed(1)} ms on ${String(SERVERS)} servers, a call of ${meanCallMs.toFixed(1)} ms, rate ${replicaCapacityRps.toFixed(1)} rps.`,
 );
 
 console.log(`\n1. Each count of threads.\n\n${HEADING}`);
@@ -134,9 +134,9 @@ const closedNetworkRps = (threads: number, servers: number): number => {
 console.log("\n3. The most that each pool can serve.\n");
 console.log("   threads   threads ÷ hold   closed network   share of the rate");
 [10, 12, 16, 24, 64].forEach((threads) => {
-  const byHold = Math.min((threads * 1000) / (MEAN_SERVICE_MS + meanCallMs), rpsPerReplica);
+  const byHold = Math.min((threads * 1000) / (MEAN_SERVICE_MS + meanCallMs), replicaCapacityRps);
   const exact = closedNetworkRps(threads, SERVERS);
   console.log(
-    `   ${String(threads).padStart(7)}   ${byHold.toFixed(1).padStart(14)}   ${exact.toFixed(1).padStart(14)}   ${(exact / rpsPerReplica).toFixed(3).padStart(17)}`,
+    `   ${String(threads).padStart(7)}   ${byHold.toFixed(1).padStart(14)}   ${exact.toFixed(1).padStart(14)}   ${(exact / replicaCapacityRps).toFixed(3).padStart(17)}`,
   );
 });

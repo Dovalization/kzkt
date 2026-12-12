@@ -39,7 +39,7 @@ import type {
  * `Baseline` is what a contributor writes, so almost all of it is optional —
  * a client states no throughput, a service states no hit rate. The solver then
  * spelled `?? 0` and `?? 1` at every read, which put a MODELLING DECISION at
- * each call site: "no `rpsPerReplica`" meaning "no ceiling" was restated in four
+ * each call site: "no `replicaCapacityRps`" meaning "no ceiling" was restated in four
  * places, and each one could have drifted. They are decided once, here, where
  * they can be argued with together.
  */
@@ -50,7 +50,7 @@ export interface ResolvedCapacity {
    * and it is why a client with zero replicas is not "down": it was never
    * serving.
    */
-  rpsPerReplica: number;
+  replicaCapacityRps: number;
   /**
    * `0` contributes nothing to a latency budget, which is what a client does.
    *
@@ -72,7 +72,7 @@ export interface ResolvedCapacity {
   /**
    * How many requests are served at once by the resource that queues.
    *
-   * Resolved rather than defaulted: absent, it is `rpsPerReplica ×` the mean
+   * Resolved rather than defaulted: absent, it is `replicaCapacityRps ×` the mean
    * service time, the count a replica needs to serve its rate — so the
    * contended share is 1 and the whole service time queues, which is what every
    * component but the two single-threaded ones does. `0` means no throughput
@@ -96,7 +96,7 @@ export interface ResolvedCapacity {
   /** One shard, evenly keyed — the shape every unsharded component has. */
   sharding: { shardCount: number; keySkew: number };
   /**
-   * Whether `rpsPerReplica` above was DERIVED from `concurrency` rather than
+   * Whether `replicaCapacityRps` above was DERIVED from `concurrency` rather than
    * stated — see `rateFromConcurrency`.
    *
    * Recorded because the decision is only visible here. Once the rate is
@@ -182,7 +182,7 @@ const clampToSolverFieldDomain = (field: SolverField, value: number): number => 
  * that holds a connection for the length of a session — a socket server, a long
  * poll — has no natural rate to author, and the one it does have is this.
  *
- * Reached only when `rpsPerReplica` is absent — the `??` below is what says a
+ * Reached only when `replicaCapacityRps` is absent — the `??` below is what says a
  * stated rate always wins — and only above zero concurrency, which keeps the `0`
  * sentinel meaning what it always has. No shipped component reaches it: they all
  * state both, and a param can only set a field rather than remove one.
@@ -203,9 +203,9 @@ const getRpsFromConcurrency = (capacity: Baseline): number | undefined => {
  */
 const getServers = (capacity: Baseline, derivedRps: number | undefined): number => {
   const { p50 = 0, p99 = 0 } = capacity.serviceTimeMs ?? {};
-  if (capacity.rpsPerReplica === undefined) return ((derivedRps ?? 0) * p50) / 1000;
+  if (capacity.replicaCapacityRps === undefined) return ((derivedRps ?? 0) * p50) / 1000;
 
-  return (capacity.rpsPerReplica * toMean(p50, p99)) / 1000;
+  return (capacity.replicaCapacityRps * toMean(p50, p99)) / 1000;
 };
 
 /**
@@ -232,12 +232,12 @@ const withSolverDefaults = (capacity: Baseline): ResolvedCapacity => {
   const rpsFromConcurrency = getRpsFromConcurrency(capacity);
 
   return {
-    rpsPerReplica: clampToSolverFieldDomain(
-      "rpsPerReplica",
-      capacity.rpsPerReplica ?? rpsFromConcurrency ?? 0,
+    replicaCapacityRps: clampToSolverFieldDomain(
+      "replicaCapacityRps",
+      capacity.replicaCapacityRps ?? rpsFromConcurrency ?? 0,
     ),
     ceilingFromConcurrency:
-      capacity.rpsPerReplica === undefined && rpsFromConcurrency !== undefined,
+      capacity.replicaCapacityRps === undefined && rpsFromConcurrency !== undefined,
     serviceTimeMs: {
       p50: clampToSolverFieldDomain("serviceTimeP50Ms", capacity.serviceTimeMs?.p50 ?? 0),
       p99: clampToSolverFieldDomain("serviceTimeP99Ms", capacity.serviceTimeMs?.p99 ?? 0),
@@ -295,8 +295,8 @@ function applyField(
   const { value, overrides, registryDefault } = declared;
 
   switch (field) {
-    case "rpsPerReplica":
-      return { ...capacity, rpsPerReplica: value };
+    case "replicaCapacityRps":
+      return { ...capacity, replicaCapacityRps: value };
     case "concurrency":
       return { ...capacity, concurrency: value };
     case "queueDepth":
@@ -414,7 +414,7 @@ export interface Capacity {
  * **What a single shard's is, is the machine it lives on.** This divided
  * `evenKeyRps` by `shardCount` instead — the fleet's throughput split evenly
  * among partitions — which is the same number exactly where the leader bound
- * binds, because there `evenKeyRps / shardCount` IS `rpsPerReplica`. Where it
+ * binds, because there `evenKeyRps / shardCount` IS `replicaCapacityRps`. Where it
  * does not bind, which is every deployment with more partitions than machines,
  * it handed the hot partition a slice of the fleet: a four-shard store on two
  * replicas gave its hot shard 6,000 rps when the box it sits on can serve
@@ -422,7 +422,7 @@ export interface Capacity {
  * traffic gets most of that machine — the others sharing the box are, by the
  * definition of a hot key, quiet.
  *
- * So the ceiling is `rpsPerReplica`, and `min` against `evenKeyRps` keeps the
+ * So the ceiling is `replicaCapacityRps`, and `min` against `evenKeyRps` keeps the
  * fleet's own total as the other bound. The two forms agree at every point the
  * old one was right and part company only where it gave a shard less than a
  * box, which is the evidence for the change rather than the claim: a
@@ -436,7 +436,7 @@ export interface Capacity {
  *
  * **A shard is a unit of serialisation for WRITES, and only for writes.** That
  * used to be a bound on the fleet's whole throughput — an even key capped at
- * `shardCount × rpsPerReplica`, replicas helping only up to one machine per
+ * `shardCount × replicaCapacityRps`, replicas helping only up to one machine per
  * shard — and it was applied to reads as well, while the unsharded case was
  * exempted from it entirely. Two readings of who serves a read, in one
  * function: splitting a store into two partitions quartered its read capacity
@@ -451,7 +451,7 @@ export interface Capacity {
  * scope-sharding §8.
  */
 export function toCapacity(replicas: number, resolved: ResolvedCapacity): Capacity {
-  const nominalRps = resolved.rpsPerReplica * replicas;
+  const nominalRps = resolved.replicaCapacityRps * replicas;
 
   // Already defaulted and clamped by `withSolverDefaults`, so the arithmetic
   // below can just be arithmetic.
@@ -471,7 +471,7 @@ export function toCapacity(replicas: number, resolved: ResolvedCapacity): Capaci
 
   // The hot partition can use every machine that holds a copy of it, and
   // `nominalRps` is the other bound — a store cannot beat its own fleet.
-  const oneShardCeiling = replicationFactor * resolved.rpsPerReplica;
+  const oneShardCeiling = replicationFactor * resolved.replicaCapacityRps;
 
   return {
     nominalRps,
@@ -517,7 +517,7 @@ export function getScaledReplicas(
   if (!policy) return node.replicas;
 
   const target = policy.targetUtilisation ?? DEFAULT_AUTOSCALE_TARGET;
-  const perReplica = resolved.rpsPerReplica * target;
+  const perReplica = resolved.replicaCapacityRps * target;
   const needed = perReplica > 0 ? Math.ceil(offeredRps / perReplica) : node.replicas;
 
   // The floor is the design's own `replicas`, so a policy can only ever add
@@ -537,7 +537,9 @@ export function getNextScaleRps(
   const replicas = getScaledReplicas(node, resolved, offeredRps);
   if (replicas >= Math.max(policy.maxReplicas, node.replicas)) return Infinity;
 
-  return replicas * resolved.rpsPerReplica * (policy.targetUtilisation ?? DEFAULT_AUTOSCALE_TARGET);
+  return (
+    replicas * resolved.replicaCapacityRps * (policy.targetUtilisation ?? DEFAULT_AUTOSCALE_TARGET)
+  );
 }
 
 /**
@@ -593,8 +595,8 @@ export const writeCostMultiplier = (
  * an inflated fleet pool reads as a device that produces the right capacity
  * through a ratio describing no actual machine, and it is not one:
  *
- *     (reads + writes × N) / (N × rpsPerReplica)
- *   = (writes + reads / N) / rpsPerReplica
+ *     (reads + writes × N) / (N × replicaCapacityRps)
+ *   = (writes + reads / N) / replicaCapacityRps
  *
  * The right-hand side is the one box that takes every write plus its 1/N share
  * of the reads, over one box's capacity. So `utilisation` on an unsharded store
@@ -757,7 +759,7 @@ export const getNodeLatencyMs = (
  * How much of a component's service time is spent on the resource that queues.
  *
  * Absent a declaration, the servers are the count that the rate needs, which
- * is at least `rpsPerReplica × p50`. The whole of `serviceTimeMs` is then
+ * is at least `replicaCapacityRps × p50`. The whole of `serviceTimeMs` is then
  * contended — the share is 1, which is what every component but two returns.
  *
  * A component that declares FEWER servers than it holds in flight is saying
@@ -766,11 +768,11 @@ export const getNodeLatencyMs = (
  * queues and the other 980µs is a network round trip.
  *
  * Clamped to 1 rather than trusted, because the schema check that keeps this
- * below 1 lives on the registry and a node's params can move `rpsPerReplica`
+ * below 1 lives on the registry and a node's params can move `replicaCapacityRps`
  * and `serviceTimeMs` afterwards.
  */
 const getContendedShare = (capacity: ResolvedCapacity): number => {
-  const inFlightAtCapacity = (capacity.rpsPerReplica * capacity.serviceTimeMs.p50) / 1000;
+  const inFlightAtCapacity = (capacity.replicaCapacityRps * capacity.serviceTimeMs.p50) / 1000;
   if (inFlightAtCapacity <= 0) return 1;
 
   return Math.min(1, capacity.parallelServers / inFlightAtCapacity);
@@ -778,11 +780,11 @@ const getContendedShare = (capacity: ResolvedCapacity): number => {
 
 /**
  * The share of the mean service time that a request spends on a server, where `getContendedShare`
- * takes the share of the median. At this share the servers of a replica serve `rpsPerReplica`.
+ * takes the share of the median. At this share the servers of a replica serve `replicaCapacityRps`.
  */
 export const getContendedShareOfMean = (capacity: ResolvedCapacity): number => {
   const { p50, p99 } = capacity.serviceTimeMs;
-  const inFlightAtCapacity = (capacity.rpsPerReplica * toMean(p50, p99)) / 1000;
+  const inFlightAtCapacity = (capacity.replicaCapacityRps * toMean(p50, p99)) / 1000;
   if (inFlightAtCapacity <= 0) return 1;
 
   return Math.min(1, capacity.parallelServers / inFlightAtCapacity);
