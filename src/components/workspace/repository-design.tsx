@@ -13,7 +13,7 @@ import { toast } from "@/components/ui/toast";
 import { writeRecentDesign } from "@/workspace/storage/recent";
 import { ensureOnBranch, readRemoteTrackingOid } from "@/workspace/storage/refs";
 import { readFile } from "@/workspace/storage/working-tree";
-import { openWorkingCopy, updateFromRemote } from "@/workspace/storage/workspace";
+import { openWorkingCopy, pullBranch } from "@/workspace/storage/workspace";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { RepositoryOrigin } from "@/workspace/repository";
@@ -132,7 +132,7 @@ export function RepositoryDesign({
        */
       const first = await read();
       const [text, remoteTrackingOid] =
-        first[0] === undefined && (await updateFromRemote(workspaceId, repositoryId)) === "updated"
+        first[0] === undefined && (await pullBranch(workspaceId, repositoryId)) === "updated"
           ? await read()
           : first;
       if (!mounted.isCurrent) return;

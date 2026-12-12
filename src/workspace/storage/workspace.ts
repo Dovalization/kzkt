@@ -255,7 +255,7 @@ export const openWorkingCopy = async (
  * `kept` is the answer that matters: this copy holds work of its own, so the
  * branch stayed where it was, and the board is where somebody chooses.
  */
-export type RemoteUpdate = "updated" | "current" | "kept";
+export type PullResult = "updated" | "current" | "kept";
 
 /**
  * Fetch, and move the current branch onto the remote's when nothing here
@@ -267,10 +267,7 @@ export type RemoteUpdate = "updated" | "current" | "kept";
  * guard is the binding's: uncommitted work or a commit the remote does not
  * hold keeps the branch where it is, because a reset would drop it.
  */
-export const updateFromRemote = async (
-  workspaceId: string,
-  id: RepositoryId,
-): Promise<RemoteUpdate> => {
+export const pullBranch = async (workspaceId: string, id: RepositoryId): Promise<PullResult> => {
   await fetchRemote(workspaceId, id);
 
   const branch = await readCurrentBranch(workspaceId, id);

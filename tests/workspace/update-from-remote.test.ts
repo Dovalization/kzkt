@@ -18,7 +18,7 @@ vi.mock("@/workspace/storage/remote", async (importActual) => ({
 import { workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit, readHeadOid } from "@/workspace/storage/history";
 import { readFile, writeFile } from "@/workspace/storage/working-tree";
-import { updateFromRemote } from "@/workspace/storage/workspace";
+import { pullBranch } from "@/workspace/storage/workspace";
 
 import { asCloned } from "./as-cloned";
 
@@ -68,7 +68,7 @@ describe("updating a clone from its remote", () => {
     await asCloned(workspace, "acme-platform", "main", [{ path: DESIGN, text: BEFORE }]);
     const theirs = await remoteMovesTo(workspace, "acme-platform", AFTER);
 
-    expect(await updateFromRemote(workspace, "acme-platform")).toBe("updated");
+    expect(await pullBranch(workspace, "acme-platform")).toBe("updated");
 
     expect(await readHeadOid(workspace, "acme-platform")).toBe(theirs);
     expect(await readFile(workspace, "acme-platform", DESIGN)).toBe(AFTER);
@@ -78,7 +78,7 @@ describe("updating a clone from its remote", () => {
     const workspace = freshWorkspace();
     await asCloned(workspace, "acme-platform", "main", [{ path: DESIGN, text: BEFORE }]);
 
-    expect(await updateFromRemote(workspace, "acme-platform")).toBe("current");
+    expect(await pullBranch(workspace, "acme-platform")).toBe("current");
   });
 
   it("keeps uncommitted work, and the branch with it", async () => {
@@ -88,7 +88,7 @@ describe("updating a clone from its remote", () => {
     await writeFile(workspace, "acme-platform", DESIGN, `${BEFORE}replicas: 3\n`);
     await remoteMovesTo(workspace, "acme-platform", AFTER);
 
-    expect(await updateFromRemote(workspace, "acme-platform")).toBe("kept");
+    expect(await pullBranch(workspace, "acme-platform")).toBe("kept");
 
     expect(await readHeadOid(workspace, "acme-platform")).toBe(mine);
     expect(await readFile(workspace, "acme-platform", DESIGN)).toBe(`${BEFORE}replicas: 3\n`);
@@ -101,7 +101,7 @@ describe("updating a clone from its remote", () => {
     const mine = await commit(workspace, "acme-platform", "scale it", AUTHOR);
     await remoteMovesTo(workspace, "acme-platform", AFTER);
 
-    expect(await updateFromRemote(workspace, "acme-platform")).toBe("kept");
+    expect(await pullBranch(workspace, "acme-platform")).toBe("kept");
 
     expect(await readHeadOid(workspace, "acme-platform")).toBe(mine);
   });

@@ -419,9 +419,7 @@
     "src/workspace/storage/workspace.ts": {
       "findLocalDesign": 1,
       "forgetRepository": 1,
-      "openWorkingCopy": 1,
-      "RemoteUpdate": 1,
-      "updateFromRemote": 1
+      "openWorkingCopy": 1
     }
   },
   "CS017": {
@@ -829,9 +827,6 @@
     },
     "src/simulation/cache.ts": {
       "stats": 1
-    },
-    "src/workspace/storage/workspace.ts": {
-      "updateFromRemote": 1
     }
   },
   "CS019": {
@@ -1039,7 +1034,7 @@
       "map": 1
     },
     "src/workspace/storage/workspace.ts": {
-      "updateFromRemote": 1
+      "pullBranch": 1
     }
   },
   "PR006": {

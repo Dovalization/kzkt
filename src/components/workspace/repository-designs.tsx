@@ -11,12 +11,12 @@ import { DesignListSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
 import { scanDesigns } from "@/git-provider/design-scan";
 import { listWorkingPaths, readFile } from "@/workspace/storage/working-tree";
-import { openWorkingCopy, updateFromRemote } from "@/workspace/storage/workspace";
+import { openWorkingCopy, pullBranch } from "@/workspace/storage/workspace";
 
 import type { RepositoryScan } from "@/git-provider/design-scan";
 import type { Repository } from "@/git-provider/repository";
 import type { RepositoryOrigin } from "@/workspace/repository";
-import type { RemoteUpdate } from "@/workspace/storage/workspace";
+import type { PullResult } from "@/workspace/storage/workspace";
 
 /**
  * The designs in a repository, listed out of a clone.
@@ -52,7 +52,7 @@ type Listing =
   { kind: "reading" } | { kind: "listed"; scan: RepositoryScan } | { kind: "unreachable" };
 
 /** What a fetch did, in the words the git button uses for the same outcomes. */
-const PULL_SAID: Record<RemoteUpdate, Parameters<typeof toast.add>[0]> = {
+const PULL_SAID: Record<PullResult, Parameters<typeof toast.add>[0]> = {
   updated: { title: "Took the repository's newer version" },
   current: { title: "Already up to date" },
   kept: {
@@ -80,7 +80,7 @@ export function RepositoryDesigns({
    */
   const onPull = () => {
     setIsPulling(true);
-    void updateFromRemote(workspaceId, repositoryId)
+    void pullBranch(workspaceId, repositoryId)
       .then((outcome) => {
         toast.add(PULL_SAID[outcome]);
         setFetchedAt(Date.now());
