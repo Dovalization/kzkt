@@ -288,8 +288,8 @@ const WORKLOAD_FIELDS: {
     field: "request class share",
     set: (workload, value) => ({
       ...workload,
-      segments: workload.requestClasses.map((requestClass, index) =>
-        index === 0 ? { ...requestClass, rate: { share: value } } : requestClass,
+      requestClasses: workload.requestClasses.map((requestClass, index) =>
+        index === 0 ? { ...requestClass, traffic: { share: value } } : requestClass,
       ),
     }),
   },
@@ -297,8 +297,8 @@ const WORKLOAD_FIELDS: {
     field: "request class rps",
     set: (workload, value) => ({
       ...workload,
-      segments: workload.requestClasses.map((requestClass, index) =>
-        index === 0 ? { ...requestClass, rate: { rps: value } } : requestClass,
+      requestClasses: workload.requestClasses.map((requestClass, index) =>
+        index === 0 ? { ...requestClass, traffic: { rps: value } } : requestClass,
       ),
     }),
   },
@@ -306,7 +306,7 @@ const WORKLOAD_FIELDS: {
     field: "request class payloadBytes",
     set: (workload, value) => ({
       ...workload,
-      segments: workload.requestClasses.map((requestClass, index) =>
+      requestClasses: workload.requestClasses.map((requestClass, index) =>
         index === 0 ? { ...requestClass, payloadBytes: value } : requestClass,
       ),
     }),

@@ -211,7 +211,7 @@ const clampEdge = (edge: Edge, record: (field: string) => Note): Edge => {
 const clampWorkload = (workload: WorkloadInput, record: (field: string) => Note): WorkloadInput => {
   const rps = clampNumber(workload.rps, UNBOUNDED, 0, record("Traffic (rps)")) ?? 0;
   const requestClasses = workload.requestClasses.map((requestClass) => {
-    const rate =
+    const traffic =
       "share" in requestClass.traffic
         ? {
             share:
@@ -231,7 +231,7 @@ const clampWorkload = (workload: WorkloadInput, record: (field: string) => Note)
                 record(`Request class ${requestClass.id} rps`),
               ) ?? 0,
           };
-    return { ...requestClass, rate };
+    return { ...requestClass, traffic };
   });
   return { ...workload, rps, requestClasses: requestClasses };
 };
