@@ -654,7 +654,7 @@ export function walkNode(
       breakdown: {
         serviceMs: serviceP99,
         queueingMs: latency.p99Ms - serviceP99 - callWaitP99Ms,
-        downstreamMs: callWaitP99Ms,
+        callWaitMs: callWaitP99Ms,
       },
       latencyP50Ms: latency.p50Ms,
       callWaitP50Ms,
@@ -736,7 +736,7 @@ export function walkNode(
     breakdown: {
       serviceMs: serviceP99,
       queueingMs: latencyMs - serviceP99 - callWaitP99Ms,
-      downstreamMs: callWaitP99Ms,
+      callWaitMs: callWaitP99Ms,
     },
     latencyP50Ms,
     callWaitP50Ms,

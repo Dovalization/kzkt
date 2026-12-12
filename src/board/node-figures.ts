@@ -114,7 +114,7 @@ const IN_FLIGHT: Figure = {
  */
 const CALL_WAIT: Figure = {
   label: "call wait",
-  read: (state) => formatIfAbove(state.latencyBreakdownMs?.downstreamMs ?? 0, 0.05, formatLatency),
+  read: (state) => formatIfAbove(state.latencyBreakdownMs?.callWaitMs ?? 0, 0.05, formatLatency),
 };
 
 /** What fits beside "waits on" in a body row at the row's type size, measured on the board. */

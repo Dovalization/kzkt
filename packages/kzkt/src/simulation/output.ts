@@ -141,8 +141,8 @@ export interface LatencySplit {
   serviceMs: number;
   /** What the queueing factor and the drain plateau added to its own work. */
   queueingMs: number;
-  /** Waiting on synchronous downstream work — the term a node does not control. */
-  downstreamMs: number;
+  /** Waiting on synchronous downstream calls — the term a node does not control. */
+  callWaitMs: number;
 }
 
 /**
@@ -409,7 +409,7 @@ export interface EdgeState {
    * How long the CALLER waits on this edge, per quantile track.
    *
    * Not "how much latency this edge contributes". There is no such number: a
-   * node's `downstreamMs` is a `max` over its synchronous children, not a sum,
+   * node's `callWaitMs` is a `max` over its synchronous children, not a sum,
    * so sibling edges do not decompose additively and any percentage-of-budget
    * reading would be invented. This is the whole wait, for this one edge,
    * as if it were the only child.
@@ -438,7 +438,7 @@ export interface EdgeState {
    * Whether this edge is the one its caller actually waits on — the argmax.
    *
    * The critical path, as a per-edge fact. Exactly one of a node's children
-   * sets its `downstreamMs` at a given track, and until now that child was
+   * sets its `callWaitMs` at a given track, and until now that child was
    * computed and discarded inside `Math.max`. Reading it off the board is what
    * the derivation panel currently makes you do node by node.
    *

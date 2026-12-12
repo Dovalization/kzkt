@@ -2279,7 +2279,7 @@ describe("the latency breakdown", () => {
     return {
       service: split?.serviceMs ?? 0,
       queueing: split?.queueingMs ?? 0,
-      downstream: split?.downstreamMs ?? 0,
+      downstream: split?.callWaitMs ?? 0,
     };
   };
 

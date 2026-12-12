@@ -474,7 +474,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
             timeout, and multiplies by the attempts its failure rate provokes.
             Both tracks, because behind a cache they can name different children.
 
-            Deliberately NOT a percentage of the caller's budget. `downstreamMs`
+            Deliberately NOT a percentage of the caller's budget. `callWaitMs`
             is a max over siblings rather than a sum, so no such share exists
             and printing one would invent it. `EdgeState` says so at length.
           */}

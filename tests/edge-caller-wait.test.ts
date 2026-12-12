@@ -13,7 +13,7 @@ import type { SolveInput } from "kzkt/simulation/output";
  * recursive walk in `resolve` — same inputs, same `maxOfN` → `waitMsFor`, but a
  * second call site. So the property that matters is not "is the arithmetic
  * plausible" but "does it equal what the walk actually used", and that is
- * checkable exactly: a node's `downstreamMs` IS the max of its sync children's
+ * checkable exactly: a node's `callWaitMs` IS the max of its sync children's
  * waits, so the two must agree to the digit.
  *
  * Single-segment designs for the cross-check, deliberately. Both sides
@@ -67,7 +67,7 @@ const branching = (): Design =>
   );
 
 describe("callerWaitMs", () => {
-  it("equals the walk's own downstreamMs at the node that waits", () => {
+  it("equals the walk's own callWaitMs at the node that waits", () => {
     // The identity that makes this honest rather than merely additional.
     const design = branching();
     const result = solve(at(design, 6), components);
@@ -77,7 +77,7 @@ describe("callerWaitMs", () => {
       .map((each) => result.edges[each.id]?.callerWaitMs?.p99 ?? 0);
 
     expect(Math.max(...waits)).toBeCloseTo(
-      result.nodes.api?.latencyBreakdownMs?.downstreamMs ?? -1,
+      result.nodes.api?.latencyBreakdownMs?.callWaitMs ?? -1,
       9,
     );
   });
@@ -92,7 +92,7 @@ describe("callerWaitMs", () => {
         .map((each) => result.edges[each.id]?.callerWaitMs?.p99 ?? 0);
 
       expect(Math.max(...waits), `at ${String(factor)}x`).toBeCloseTo(
-        result.nodes.api?.latencyBreakdownMs?.downstreamMs ?? -1,
+        result.nodes.api?.latencyBreakdownMs?.callWaitMs ?? -1,
         9,
       );
     });

@@ -27,7 +27,7 @@ const state = (over: Partial<NodeState> = {}): NodeState => ({
   replicas: 1,
   costUnits: 0,
   status: "healthy",
-  latencyBreakdownMs: { serviceMs: 50.6, queueingMs: 0, downstreamMs: 29.1 },
+  latencyBreakdownMs: { serviceMs: 50.6, queueingMs: 0, callWaitMs: 29.1 },
   ...over,
 });
 
@@ -142,7 +142,7 @@ describe("the figures a card shows", () => {
   it("drops the waiting row for a leaf, which is itself the reading", () => {
     // A node that calls nothing has no downstream term. Suppressed rather than printed
     // as `0.0ms`, so the row's absence says "this one is doing its own work".
-    const leaf = state({ latencyBreakdownMs: { serviceMs: 21.6, queueingMs: 0, downstreamMs: 0 } });
+    const leaf = state({ latencyBreakdownMs: { serviceMs: 21.6, queueingMs: 0, callWaitMs: 0 } });
 
     expect(labelsOf(leaf, "service")).not.toContain("call wait");
     expect(labelsOf(state(), "service")).toContain("call wait");

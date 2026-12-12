@@ -581,7 +581,7 @@ interface EdgeSegmentLoad {
    * `maxOfN` → `edgeWaitMs` the walk itself applies. `timeoutRate` and
    * `attemptedRps` above were already trusting that same equivalence, so this
    * adds a reader to a reconstruction rather than a second model. The test
-   * asserts it against the walk's own `downstreamMs`.
+   * asserts it against the walk's own `callWaitMs`.
    */
   waitMs: Record<Track, number>;
   /** Fraction of the source's requests that make this call. Decides the filter. */

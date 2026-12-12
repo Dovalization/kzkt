@@ -291,7 +291,7 @@ function buildIterationFacts(round: RoundWalk, segmentIds: readonly string[]): R
       record(failureByNodeSegment, nodeId, segmentId, result.failureRate);
       record(failureBreakdownByNodeSegment, nodeId, segmentId, result.failureBreakdown);
       record(cycleSeeds, nodeId, segmentId, {
-        callWaitP99Ms: result.breakdown.downstreamMs,
+        callWaitP99Ms: result.breakdown.callWaitMs,
         callWaitP50Ms: result.callWaitP50Ms,
         inheritedErrorRate: result.failureBreakdown.inheritedRate,
         breakerRejectedRate: result.failureBreakdown.breakerRejectedRate,
