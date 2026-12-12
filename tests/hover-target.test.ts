@@ -121,8 +121,8 @@ describe("where a tooltip anchors", () => {
       showing,
     );
 
-    expect(hovered?.kind).toBe("badge");
-    if (hovered?.kind !== "badge") return;
+    expect(hovered?.kind).toBe("badgeGroup");
+    if (hovered?.kind !== "badgeGroup") return;
 
     const expected = PROJECTOR.project({ x: bounds.minX, y: bounds.maxY });
     expect(hovered.screen.minX).toBeCloseTo(expected.x, 6);

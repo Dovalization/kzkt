@@ -62,7 +62,7 @@ export type Hovered =
       panelSide: PanelSide;
     }
   /** A badge in a node's status badge row, and the box it occupies. */
-  | { kind: "badge"; nodeId: string; index: number; screen: ScreenRect }
+  | { kind: "badgeGroup"; nodeId: string; index: number; screen: ScreenRect }
   /**
    * One OUT port dot on a card. `nodeId` is the NODE's.
    *
@@ -100,8 +100,8 @@ const getHoveredSubjectId = (hovered: Hovered | undefined): string | undefined =
 export const isSameHovered = (left: Hovered | undefined, right: Hovered | undefined): boolean =>
   left?.kind === right?.kind &&
   getHoveredSubjectId(left) === getHoveredSubjectId(right) &&
-  (left?.kind === "badge" ? left.index : undefined) ===
-    (right?.kind === "badge" ? right.index : undefined) &&
+  (left?.kind === "badgeGroup" ? left.index : undefined) ===
+    (right?.kind === "badgeGroup" ? right.index : undefined) &&
   // Two discs on ONE edge, so the id alone cannot tell them apart. Without this,
   // crossing from an edge's mode disc to its finding disc left the first
   // tooltip up, naming the mark the pointer had already left.
@@ -136,7 +136,7 @@ export const getHoveredNodeId = (hovered: Hovered | undefined): string | undefin
     // A dot belongs to its card, so pointing at one keeps the card addressed —
     // which is what goes on drawing the other three dots to point at next.
     case "node":
-    case "badge":
+    case "badgeGroup":
     case "port":
       return hovered.nodeId;
     case "edge":

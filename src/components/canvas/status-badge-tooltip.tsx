@@ -74,7 +74,7 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
   const solution = useSolution();
   const findings = useFindings();
 
-  if (hovered?.kind !== "badge") return null;
+  if (hovered?.kind !== "badgeGroup") return null;
 
   const state = solution.nodes[hovered.nodeId];
   // The same list the discs were drawn from, finding and all — the row is packed,

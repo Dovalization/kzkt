@@ -182,7 +182,7 @@ const resolve = (
     const sizes = showing.badgeGroupCounts?.get(hit.nodeId) ?? [];
 
     return {
-      kind: "badge",
+      kind: "badgeGroup",
       nodeId: hit.nodeId,
       index: hit.index,
       screen: buildProjectedRect(
