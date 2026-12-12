@@ -43,7 +43,8 @@ export const ShortList: Story = {
 export const ManyFindings: Story = {
   decorators: [canvasHarness({ scene: designScene(), trafficFactor: 12 })],
   play: async ({ canvasElement, canvas }) => {
-    await canvas.findAllByText("→");
+    // A finding the starter has only under load, so the list is measured after the loaded solve.
+    await canvas.findAllByText("Retry storm", {}, { timeout: 5000 });
     const list = listOf(canvasElement);
 
     await expect(list.clientHeight).toBe(112);

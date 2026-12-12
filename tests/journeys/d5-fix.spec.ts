@@ -37,13 +37,10 @@ test.describe("a visitor with a warning", () => {
   const edgesOfTheDesign = (page: Page): Promise<string | undefined> =>
     page.evaluate(() => JSON.stringify(window.designStore?.getState().design.edges));
 
+  // From the keyboard: the one row sits under the dev build's indicator, which takes a click.
   const openFixPreview = async (page: Page): Promise<void> => {
-    await page
-      .getByRole("button", { name: /^Preview fix for retries with no timeout/i })
-      .first()
-      .click({
-        force: true,
-      });
+    await page.getByRole("button", { name: /^Preview fix for retries with no timeout/i }).focus();
+    await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog", { name: FINDING_TITLE })).toBeVisible();
   };
 
