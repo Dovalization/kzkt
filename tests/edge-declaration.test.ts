@@ -49,12 +49,12 @@ describe("buildEdgeDeclarationRows", () => {
   });
 
   /*
-   * Picking a representative segment would be picking a segment to be honest
+   * Picking a representative request class would be picking a request class to be honest
    * about, which is the whole reason `byRequestClass` exists.
    */
-  it("gives a range when segments disagree", () => {
-    const perSegment = edge({ fanout: { byRequestClass: { reads: 1, writes: 150 } } });
-    expect(rowsBy(perSegment)["fan-out"]?.value).toBe("×1–150");
+  it("gives a range when request classes disagree", () => {
+    const perRequestClass = edge({ fanout: { byRequestClass: { reads: 1, writes: 150 } } });
+    expect(rowsBy(perRequestClass)["fan-out"]?.value).toBe("×1–150");
   });
 
   // The inspector calls it a percentage, and so does this — the one place the
@@ -140,7 +140,7 @@ describe("the network cost, and the timeout it has to fit inside", () => {
     expect(rowFor("timeout", { networkMs: 70, timeoutMs: 200 })?.isHazard).toBeUndefined();
   });
 
-  it("flags it per segment, since one segment's budget can be the short one", () => {
+  it("flags it per request class, since one request class's budget can be the short one", () => {
     expect(
       rowFor("timeout", { networkMs: 40, timeoutMs: { byRequestClass: { read: 500, write: 30 } } })
         ?.isHazard,

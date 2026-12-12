@@ -290,7 +290,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
    * The three per request class numbers, as data.
    *
    * Written out three times they diverged: fan-out wrote a scalar and
-   * collapsed whatever wrapper was there, so with a second traffic request class
+   * collapsed whatever wrapper was there, so with a second request class
    * editing one would have silently overwritten both. One shape means one
    * place for that to be right.
    */
@@ -507,15 +507,15 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       )}
 
       {/*
-        The same readings, per segment — where the headline above is a collapse.
+        The same readings, per request class — where the headline above is a collapse.
 
         This is what the vector is FOR. Behind a cache, reads are absorbed and
-        writes go through untouched, so one edge can be quiet for one segment
+        writes go through untouched, so one edge can be quiet for one request class
         and timing out on another, and the blended figure above describes
         neither. The solver has always computed these and thrown them away at
         the collapse; there was nowhere to put them until here.
 
-        Only past one segment, because with one the headline IS the segment and
+        Only past one request class, because with one the headline IS the request class and
         a second copy of it would read as a second measurement.
       */}
       {state?.byRequestClass && requestClasses.length > 1 && (

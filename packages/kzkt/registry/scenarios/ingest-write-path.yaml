@@ -34,10 +34,10 @@ requirements:
 # repair that costs nothing beats the repair that costs 66% more.
 #
 # There is no device-registry store, and the reason is worth keeping. A lookup
-# on the way in is a READ, but it rides the `events` segment, whose `kind` is
+# on the way in is a READ, but it rides the `events` request class, whose `kind` is
 # write — so `sql-store` applies it to every replica and saturates at 121% on
 # a fleet it has capacity for four times over. The model is right and the node
-# was wrong: on a write segment there is no such thing as a read-only hop.
+# was wrong: on a write request class there is no such thing as a read-only hop.
 starter:
   nodes:
     - id: client

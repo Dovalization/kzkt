@@ -91,7 +91,7 @@ const withIsolatedNode = (design: Design): Design => ({
   nodes: [...design.nodes, { id: "isolated", componentId: "sql-store", replicas: 1 }],
 });
 
-/** The read segment as two halves that are the same in each other respect. */
+/** The read request class as two halves that are the same in each other respect. */
 const splitWorkload: WorkloadInput = {
   rps: benchWorkload.rps,
   requestClasses: [
@@ -119,7 +119,7 @@ const splitWorkload: WorkloadInput = {
   ],
 };
 
-const withSilentSegment: WorkloadInput = {
+const withSilentRequestClass: WorkloadInput = {
   ...benchWorkload,
   requestClasses: [
     ...benchWorkload.requestClasses,
@@ -166,16 +166,16 @@ describe("a change that names nothing new changes no figure", () => {
       );
     });
 
-    it.each([1, 4])("at %s×, for a segment split into two equal halves", (trafficFactor) => {
+    it.each([1, 4])("at %s×, for a request class split into two equal halves", (trafficFactor) => {
       expectClose(
         headline(solveAt(design, trafficFactor, splitWorkload)),
         headline(solveAt(design, trafficFactor)),
       );
     });
 
-    it.each([1, 4])("at %s×, for a segment with no traffic", (trafficFactor) => {
+    it.each([1, 4])("at %s×, for a request class with no traffic", (trafficFactor) => {
       expectClose(
-        headline(solveAt(design, trafficFactor, withSilentSegment)),
+        headline(solveAt(design, trafficFactor, withSilentRequestClass)),
         headline(solveAt(design, trafficFactor)),
       );
     });

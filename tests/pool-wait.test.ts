@@ -98,7 +98,7 @@ const figuresThatFall = (figures: readonly number[], tolerance: number): number[
     (figure, index) => index > 0 && figure < (figures[index - 1] ?? 0) * (1 - tolerance),
   );
 
-const oneSegmentOfReads = (rps: number): WorkloadInput => ({
+const oneRequestClassOfReads = (rps: number): WorkloadInput => ({
   rps,
   requestClasses: [
     { id: "reads", label: "Reads", entryNodeId: "client", kind: "read", traffic: { share: 1 } },
@@ -178,7 +178,7 @@ describe("a store whose rate comes from its threads", () => {
       },
     ],
   };
-  const workload = oneSegmentOfReads(10);
+  const workload = oneRequestClassOfReads(10);
   const LEVELS_ACROSS_THE_THREADS = [1, 1.25, 1.5, 1.75, 2, 2.25];
 
   it("does not get a shorter latency as traffic rises past its threads", () => {
@@ -234,7 +234,7 @@ describe("a node in a cycle of waits", () => {
       { id: "back-db", from: { nodeId: "back" }, to: { nodeId: "db" }, mode: "sync", fanout: 1 },
     ],
   };
-  const workload = oneSegmentOfReads(100);
+  const workload = oneRequestClassOfReads(100);
   const LEVELS_ACROSS_THE_THREADS = [1.25, 1.5, 1.75, 2, 2.25, 2.5];
 
   it("does not get a shorter latency as traffic rises past its threads", () => {
@@ -287,7 +287,7 @@ describe("a node with threads to spare, whose rate gives it a part of a server",
     };
     const arrivalRps = rateRps * 0.9;
 
-    const gateway = solvedNode(design, oneSegmentOfReads(arrivalRps), "gateway", 1);
+    const gateway = solvedNode(design, oneRequestClassOfReads(arrivalRps), "gateway", 1);
 
     expect(gateway.status).toBe("healthy");
     expect(gateway.throughputRps).toBeGreaterThan(arrivalRps * 0.99);
@@ -348,7 +348,7 @@ describe("a full node with a shallow buffer", () => {
     return solve(
       {
         design,
-        workload: oneSegmentOfReads(STORE_RATE_RPS * shareOfTheStoreRate),
+        workload: oneRequestClassOfReads(STORE_RATE_RPS * shareOfTheStoreRate),
         registryVersion: "pool-wait",
       },
       { components: new Map([...registry, [NO_QUEUE_COMPONENT_ID, noQueue]]) },

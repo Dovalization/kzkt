@@ -10,7 +10,7 @@ import type { NodeState } from "kzkt/simulation/output";
 /** How the design states a call that only a share of the requests makes. */
 export type RareCallForm = "fanout" | "share";
 
-const forDefaultSegment = <Value>(value: Value): { byRequestClass: { default: Value } } => ({
+const forDefaultRequestClass = <Value>(value: Value): { byRequestClass: { default: Value } } => ({
   byRequestClass: { default: value },
 });
 
@@ -22,13 +22,13 @@ const toEdge = (service: ServiceSpec, call: CallSpec, rareCallForm: RareCallForm
     from: { nodeId: service.id },
     to: { nodeId: call.target },
     mode: "sync",
-    fanout: forDefaultSegment(isStatedAsFanout ? call.probability * call.count : call.count),
-    ...(isStatedAsShare ? { trafficShare: forDefaultSegment(call.probability) } : {}),
-    ...(call.timeoutMs === undefined ? {} : { timeoutMs: forDefaultSegment(call.timeoutMs) }),
+    fanout: forDefaultRequestClass(isStatedAsFanout ? call.probability * call.count : call.count),
+    ...(isStatedAsShare ? { trafficShare: forDefaultRequestClass(call.probability) } : {}),
+    ...(call.timeoutMs === undefined ? {} : { timeoutMs: forDefaultRequestClass(call.timeoutMs) }),
     ...(call.attempts === undefined
       ? {}
       : {
-          retry: forDefaultSegment({
+          retry: forDefaultRequestClass({
             attempts: call.attempts,
             ...(call.retryBudgetShare === undefined ? {} : { budget: call.retryBudgetShare }),
           }),
@@ -45,8 +45,8 @@ const toDesign = (regime: Regime, rareCallForm: RareCallForm): Design => ({
       from: { nodeId: "client" },
       to: { nodeId: entryId },
       mode: "sync",
-      fanout: forDefaultSegment(1),
-      ...(regime.entryShares === undefined ? {} : { trafficShare: forDefaultSegment(share) }),
+      fanout: forDefaultRequestClass(1),
+      ...(regime.entryShares === undefined ? {} : { trafficShare: forDefaultRequestClass(share) }),
     })),
     ...regime.services.flatMap((service) =>
       service.calls.map((call) => toEdge(service, call, rareCallForm)),

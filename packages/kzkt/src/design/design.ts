@@ -135,7 +135,7 @@ export const Edge = z.object({
   awaited: z.boolean().optional(),
 
   /**
-   * Which traffic request classes traverse this edge. Omit for all of them.
+   * Which request classes traverse this edge. Omit for all of them.
    * Request class ids are declared in WorkloadInput.requestClasses — an open set, not an enum.
    */
   carries: z.array(z.string()).optional(),

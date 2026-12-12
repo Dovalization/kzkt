@@ -287,7 +287,7 @@ describe("a design that carries none of its traffic", () => {
     expect(readings.map((reading) => reading.status)).toEqual(["pass", "pass"]);
   });
 
-  it("reads the edge's `carries`, so a segment routed around is not carried", () => {
+  it("reads the edge's `carries`, so a request class routed around is not carried", () => {
     const elsewhere = { ...edge, carries: ["writes"] };
 
     expect(carriesItsTraffic(design([client, server], [elsewhere]), workload)).toBe(false);

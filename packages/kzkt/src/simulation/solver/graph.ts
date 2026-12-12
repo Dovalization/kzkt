@@ -130,7 +130,7 @@ export function advanceIteration(
 const MAX_ITERATIONS = 64;
 
 /**
- * Relative and per request class rather than absolute and segment-blind, over the
+ * Relative and per request class rather than absolute and request-class-blind, over the
  * union of both rounds' request class keys. `0.0001` is chosen so its crossover
  * against the old flat `0.5` sits at exactly 5,000 rps — tighter below that,
  * looser above it, which is the tradeoff `tests/solver-parity.test.ts` exists

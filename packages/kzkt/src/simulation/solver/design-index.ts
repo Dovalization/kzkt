@@ -431,7 +431,7 @@ export const getEntryRates = (
   const entries = new Map<string, RequestClassRates>();
 
   toRequestClassEntryRates(input.workload, input.trafficFactor ?? 1)
-    // A segment whose `source` names no node injects nothing — `advanceIteration`
+    // A request class whose `source` names no node injects nothing — `advanceIteration`
     // has always dropped it, because the target is not in the map it builds.
     // Keeping it HERE was the defect: `buildSystemMetrics` divides by the entry
     // rates, so a phantom half of the traffic diluted availability to 0.95 on
@@ -465,7 +465,7 @@ export const findUnreachedRequestClassIds = (
     .filter((requestClass) => !designIndex.nodes.has(requestClass.entryNodeId))
     .map((requestClass) => requestClass.id);
 
-/** Every traffic request class id the workload declares, in declaration order. */
+/** Every request class id the workload declares, in declaration order. */
 export const toRequestClassIds = (input: SolveInput): readonly string[] =>
   input.workload.requestClasses.map((each) => each.id);
 

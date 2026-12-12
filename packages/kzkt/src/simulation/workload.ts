@@ -80,7 +80,7 @@ export const WorkloadInput = z.object({
   rps: NumericValue,
 
   /**
-   * Traffic request classes. An open set, not an enum — a scenario declares whatever
+   * Request classes. An open set, not an enum — a scenario declares whatever
    * it needs. Two (read/write) covers most cases; the point is that a third
    * doesn't require a schema change.
    */

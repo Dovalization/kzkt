@@ -137,7 +137,7 @@ type RequestClassValue = z.infer<typeof RequestClassValue>;
 type ProfileRequestClassValue = z.infer<typeof ProfileRequestClassValue>;
 type Profile = NonNullable<WorkloadSection["profiles"]>[string];
 
-/** A value that is uniform across traffic request classes, or stated per request class. */
+/** A value that is uniform across request classes, or stated per request class. */
 type PerRequestClass<T> = { byRequestClass: Record<string, T>; default?: T | undefined };
 type UniformOrPerRequestClass<T> = T | PerRequestClass<T>;
 

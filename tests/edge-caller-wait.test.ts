@@ -262,7 +262,7 @@ describe("per request class timeout rate", () => {
 /**
  * The per request class wait and critical-path flag on `EdgeState.byRequestClass`.
  *
- * Computed by `edgeSegmentLoads` since the walk gained two tracks, then
+ * Computed by `buildLoads` since the walk gained two tracks, then
  * discarded at `worstWaitAt`'s collapse because nothing could read them. A
  * board has room for one number; the edge panel has room for the rest.
  *

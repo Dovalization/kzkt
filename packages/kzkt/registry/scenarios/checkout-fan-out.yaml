@@ -88,7 +88,7 @@ starter:
       to: { nodeId: orders }
       mode: sync
       fanout: 1
-    # No `carries`, so both segments traverse it: reading an order's history
+    # No `carries`, so both request classes traverse it: reading an order's history
     # touches the same several records that writing one did.
     - id: orders-records
       label: fetch line items

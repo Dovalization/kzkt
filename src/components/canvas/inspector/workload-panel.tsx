@@ -30,7 +30,7 @@ import type { RequestClass, WorkloadInput } from "kzkt/simulation/workload";
 import type { SimpleWorkload } from "kzkt/simulation/workload";
 
 /**
- * Where a traffic request class comes from.
+ * Where a request class comes from.
  *
  * The workload was authorable by nobody until now: `buildDefaultWorkload`
  * declared one request class called "User traffic" and nothing could add a second,
@@ -192,7 +192,7 @@ export function WorkloadPanel() {
 
           {/*
               Only when the user asked their way in — a shape that fell out of
-              "simple" on its own (a third segment, a fixed rate) has nowhere to
+              "simple" on its own (a third request class, a fixed rate) has nowhere to
               go back to without losing what made it not-simple.
             */}
           {simple && userWantsAdvanced && (
@@ -220,12 +220,12 @@ export function WorkloadPanel() {
       )}
 
       {/*
-        The other half of the key, said ONCE rather than per segment.
+        The other half of the key, said ONCE rather than per request class.
 
-        A segment's weave is its own, so it belongs on its row. Health is not
+        A request class's weave is its own, so it belongs on its row. Health is not
         — it is the same three colours on every track on the board — and
-        repeating it beside each segment would imply the ramp was somehow per
-        segment.
+        repeating it beside each request class would imply the ramp was somehow per
+        request class.
 
         Only shown when there is traffic to colour. Nothing on an empty board is
         drawing a track, and a key for marks that are not on screen is the kind
@@ -369,11 +369,11 @@ function RequestClassRow({
         {/*
           The legend for the board, and it teaches WEAVE rather than colour now.
 
-          It was a coloured chip per segment, which had become a lie twice
+          It was a coloured chip per request class, which had become a lie twice
           over. Colour on an edge means how the traffic is FARING — green,
-          amber, red — so a fixed segment colour named something the board no
-          longer draws. And the chip was per SEGMENT while the colour map
-          behind it was keyed by KIND, so two read segments always drew the
+          amber, red — so a fixed request class colour named something the board no
+          longer draws. And the chip was per REQUEST CLASS while the colour map
+          behind it was keyed by KIND, so two read request classes always drew the
           same cyan: the old key implied a granularity the board never had.
           That map is deleted.
 

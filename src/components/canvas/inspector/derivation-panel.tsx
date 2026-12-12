@@ -65,8 +65,8 @@ export function DerivationPanel({
   const interaction = useInteractionStore();
   const design = useSolvedDesign();
   const { workload } = useSolveInput();
-  const segmentLabels = new Map(
-    workload.requestClasses.map((segment) => [segment.id, segment.label]),
+  const requestClassLabels = new Map(
+    workload.requestClasses.map((requestClass) => [requestClass.id, requestClass.label]),
   );
   const edgeNames = new Map(
     derivation.terms.flatMap((term): [string, string][] => {
@@ -128,10 +128,11 @@ export function DerivationPanel({
             a derivation you read and one you can argue with.
           */}
             {derivation.contributors.map((contributor) => {
-              const segmentLabel =
+              const requestClassLabel =
                 contributor.requestClassId === undefined
                   ? "All traffic"
-                  : (segmentLabels.get(contributor.requestClassId) ?? contributor.requestClassId);
+                  : (requestClassLabels.get(contributor.requestClassId) ??
+                    contributor.requestClassId);
               return (
                 <button
                   type="button"
@@ -141,7 +142,9 @@ export function DerivationPanel({
                   }}
                   className="-mx-1 flex items-baseline justify-between gap-3 rounded-sm px-1 py-0.5 text-left transition-colors outline-none hover:bg-accent/40 focus-ring"
                 >
-                  <span className="truncate text-sm text-muted-foreground">{segmentLabel}</span>
+                  <span className="truncate text-sm text-muted-foreground">
+                    {requestClassLabel}
+                  </span>
                   <span className="font-mono text-sm">
                     {formatRps(contributor.rps)} rps · {Math.round(contributor.sharePct)}%
                   </span>

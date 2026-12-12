@@ -69,7 +69,7 @@ import type { ErrorBreakdown, LatencySplit } from "kzkt/simulation/output";
  * all `ByRequestClass`, so two request classes can walk different waits through the
  * same node. `NodeState.latencyP99Ms` still shows one number — the worst
  * request class's, taken in `solve.ts` — because the board has one line, not
- * because the walk is segment-blind.
+ * because the walk is request-class-blind.
  *
  * Memoized on `(nodeId, requestClassId)`, but only when the walk did not hit its own
  * cycle guard — caching a truncated result would make a cyclic design's answer

@@ -481,7 +481,7 @@ export function Board() {
   );
 
   /**
-   * Which segments are writes, for the renderer's dash pattern. The same
+   * Which request classes are writes, for the renderer's dash pattern. The same
    * RESOLVED `workload` `criticalEdges` above reads — not `state.workload`
    * pulled fresh from an imperative store subscription, which is how a
    * scenario-seeded design's dash pattern went stale the first time this was

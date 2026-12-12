@@ -8,7 +8,7 @@ import type { Design } from "kzkt/design/design";
 const REGISTRY = buildComponentRegistry();
 
 /** No request class here is a write, and none of these designs has a cache to care. */
-const NO_WRITE_SEGMENTS: ReadonlySet<string> = new Set();
+const NO_WRITE_REQUEST_CLASSES: ReadonlySet<string> = new Set();
 
 /**
  * Direct tests of the classification helpers, in the tradition of
@@ -119,7 +119,7 @@ describe("getDivergence", () => {
   };
 
   it("picks the node offering the most relative to its own ceiling when one exists", () => {
-    const designIndex = buildDesignIndex(design, REGISTRY, NO_WRITE_SEGMENTS);
+    const designIndex = buildDesignIndex(design, REGISTRY, NO_WRITE_REQUEST_CLASSES);
     const offered = new Map([
       ["client", new Map([["default", 100]])],
       // api's replicaCapacityRps × 6 replicas is well above this, so this alone
@@ -146,7 +146,7 @@ describe("getDivergence", () => {
         { id: "echo", componentId: "client", replicas: 1 },
       ],
     };
-    const designIndex = buildDesignIndex(uncapped, REGISTRY, NO_WRITE_SEGMENTS);
+    const designIndex = buildDesignIndex(uncapped, REGISTRY, NO_WRITE_REQUEST_CLASSES);
     const offered = new Map([
       ["client", new Map([["default", 500]])],
       ["echo", new Map([["default", 2000]])],

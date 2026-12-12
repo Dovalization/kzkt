@@ -666,14 +666,14 @@ describe("getEdgeWaitMs", () => {
     ).toBe(200);
   });
 
-  it("reads a per-segment timeout and retry policy independently", () => {
-    const withBySegment = edge({
+  it("reads a per request class timeout and retry policy independently", () => {
+    const withByRequestClass = edge({
       timeoutMs: { byRequestClass: { reads: 10, writes: 100 } },
       retry: { byRequestClass: { reads: { attempts: 2 }, writes: { attempts: 1 } } },
     });
 
     expect(
-      getEdgeWaitMs(withBySegment, "reads", {
+      getEdgeWaitMs(withByRequestClass, "reads", {
         target: flat(200),
         failureRate: 1,
         quantile: P99,
@@ -681,7 +681,7 @@ describe("getEdgeWaitMs", () => {
       }),
     ).toBeCloseTo(20, 4);
     expect(
-      getEdgeWaitMs(withBySegment, "reads", {
+      getEdgeWaitMs(withByRequestClass, "reads", {
         target: flat(200),
         failureRate: 0,
         quantile: P99,
@@ -689,7 +689,7 @@ describe("getEdgeWaitMs", () => {
       }),
     ).toBe(10);
     expect(
-      getEdgeWaitMs(withBySegment, "writes", {
+      getEdgeWaitMs(withByRequestClass, "writes", {
         target: flat(200),
         failureRate: 1,
         quantile: P99,

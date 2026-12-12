@@ -387,7 +387,7 @@ export interface EdgeState {
       baseRps: number;
       timeoutRate: number;
       /**
-       * What the caller waits on this edge FOR THIS SEGMENT, and whether this
+       * What the caller waits on this edge FOR THIS REQUEST CLASS, and whether this
        * edge is the one it waits on.
        *
        * Absent together, and on the same terms as their headline

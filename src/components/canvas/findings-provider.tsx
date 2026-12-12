@@ -56,9 +56,9 @@ interface FindingsProviderProps {
 export function FindingsProvider({ children }: FindingsProviderProps) {
   const design = useSolvedDesign();
   const solution = useSolution();
-  // For `carriesKind` — which segments are writes. The RESOLVED workload —
+  // For `carriesKind` — which request classes are writes. The RESOLVED workload —
   // `useSolveInput().workload` — so a scenario-seeded design's rules key off
-  // the same segments solve() actually ran, not whatever the store's own
+  // the same request classes solve() actually ran, not whatever the store's own
   // workload happens to hold underneath it. The solution already moves when
   // the resolved workload does, so this adds no recompute the memo did not do.
   const { workload } = useSolveInput();

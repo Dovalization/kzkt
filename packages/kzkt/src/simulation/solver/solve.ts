@@ -312,7 +312,7 @@ const buildSystemMetrics = (
   // nodes carry the whole path. Each quantile takes its own maximum: the
   // slowest path at the median need not be the slowest at the tail.
   //
-  // A maximum over SEGMENTS as well, because `NodeState.latencyP99Ms` is already
+  // A maximum over REQUEST_CLASS_IDS as well, because `NodeState.latencyP99Ms` is already
   // the worst request class's. Stated rather than left to be discovered: with a
   // second request class this headline is the slowest request class's tail regardless of
   // how little traffic it carries, so a nightly batch at half a percent of

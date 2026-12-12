@@ -1,5 +1,5 @@
 /**
- * Two representations of "a value per traffic request class," and the reads/writes
+ * Two representations of "a value per request class," and the reads/writes
  * for both.
  *
  * `ByRequestClass<T>` is the DESIGN-time shape — a schema field that is either a

@@ -53,7 +53,7 @@ export function LegendPopover() {
           surface on screen beside the second, which is a lot of chrome for one
           sentence — and it was the app's only hover-inside-a-click surface.
           Expanding here is the same disclosure the scenario brief and the
-          segment panel use, and it stays open while a user looks at the board.
+          request class panel use, and it stays open while a user looks at the board.
         */}
         <LegendSection title="Status">
           {STATUS_KEY.map((level) => (

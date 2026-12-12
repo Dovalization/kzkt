@@ -243,7 +243,7 @@ describe("the workload section", () => {
 
   it("round-trips, profiles and all", () => {
     // `toCanonicalJson` for the same reason the design uses `toCanonicalDesignForm`
-    // above: `segments` is an array here and a map on disk, so its order is
+    // above: `request classes` is an array here and a map on disk, so its order is
     // what a keyed mapping cannot carry — and the canonical form is where this
     // project already says the order of an id-bearing array is not semantic.
     expect(toCanonicalJson(toWorkload(documentWith(MAXIMAL_WORKLOAD)))).toBe(
@@ -265,7 +265,7 @@ describe("the workload section", () => {
     expect(again).toEqual(document);
   });
 
-  it("files segments under their ids in code-unit order", () => {
+  it("files request classes under their ids in code-unit order", () => {
     const workload = documentWith(MAXIMAL_WORKLOAD).workload;
 
     expect(Object.keys(workload?.requestClasses ?? {})).toEqual(["read", "write"]);
@@ -282,7 +282,7 @@ describe("the workload section", () => {
 
   it("cannot be handed an override that names nothing, because the schema says so", () => {
     // The writer used to refuse this at runtime, naming the profile and the
-    // index. `id` is required on a profile's segment override now, so the
+    // index. `id` is required on a profile's request class override now, so the
     // refusal is unreachable and gone — the schema turns it away first, and
     // this is where that is fixed. Phase 19.
     const nameless = {

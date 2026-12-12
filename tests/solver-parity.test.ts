@@ -324,7 +324,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * and absent means read, so every workload authored before it — including
  * this file's `buildDefaultWorkload` — is unaffected to the last digit. The
  * move is real and is exercised in `tests/solve.test.ts`, where a half-write
- * workload puts 1,150 rps on a store that a segment-blind cache left at 300.
+ * workload puts 1,150 rps on a store that a request-class-blind cache left at 300.
  *
  * Occupancy is the second of the same shape. Little's Law now sums over
  * request classes — `L = Σ λ_c W_c` — where it paired the TOTAL served rate with the
@@ -627,7 +627,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  *
  * What moves: an OpenTelemetry import with a measured fan-out other than 1,
  * once its workload has a request class that is not named `default`, for example
- * after a user changes the traffic request classes.
+ * after a user changes the request classes.
  * `tests/otel-import-traces.test.ts` pins it, and the test fails on the old
  * importer.
  *

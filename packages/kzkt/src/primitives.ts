@@ -48,7 +48,7 @@ export const NumericValue = z.number();
 export type NumericValue = z.infer<typeof NumericValue>;
 
 /**
- * A value that is either uniform across traffic request classes, or specified per request class.
+ * A value that is either uniform across request classes, or specified per request class.
  *
  * One helper rather than parallel fields, so adding a request class never means adding
  * a property. Omitted request classes fall back to the uniform value.

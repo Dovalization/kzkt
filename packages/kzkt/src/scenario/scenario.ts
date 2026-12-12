@@ -112,7 +112,7 @@ export const Scenario = SchemaFileBase.extend({
   starter: ScenarioDesignStarter.optional(),
 })
   /**
-   * Every segment has somewhere to enter.
+   * Every request class has somewhere to enter.
    *
    * This is the failure `tests/scenario-solve.test.ts` exists to catch, and it
    * belongs here instead: a `source` naming no node in the design injects

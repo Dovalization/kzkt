@@ -11,7 +11,7 @@ import type { RetryPolicy } from "kzkt/design/design";
  * request class existed.
  */
 
-const SEGMENTS = ["read", "write"];
+const REQUEST_CLASS_IDS = ["read", "write"];
 
 describe("mergeByRequestClass", () => {
   it("keeps the other request classes at the uniform scalar rather than dropping them", () => {
@@ -19,7 +19,7 @@ describe("mergeByRequestClass", () => {
     // an edge declaring `fanout: 3` and a fan-out edit on reads left writes
     // falling back to 1, because the scalar was replaced by a wrapper naming
     // only the request class being edited.
-    const merged = mergeByRequestClass<number>(3, "read", 5, SEGMENTS);
+    const merged = mergeByRequestClass<number>(3, "read", 5, REQUEST_CLASS_IDS);
 
     expect(getRequestClassValue(merged, "read")).toBe(5);
     expect(getRequestClassValue(merged, "write")).toBe(3);
@@ -30,7 +30,7 @@ describe("mergeByRequestClass", () => {
       { byRequestClass: { read: 2, write: 7 } },
       "read",
       5,
-      SEGMENTS,
+      REQUEST_CLASS_IDS,
     );
 
     expect(getRequestClassValue(merged, "read")).toBe(5);
@@ -44,7 +44,7 @@ describe("mergeByRequestClass", () => {
       { byRequestClass: { read: 2 }, default: 9 },
       "read",
       5,
-      SEGMENTS,
+      REQUEST_CLASS_IDS,
     );
 
     expect(getRequestClassValue(merged, "read")).toBe(5);
@@ -55,20 +55,22 @@ describe("mergeByRequestClass", () => {
     // The reason `default` was rejected as the representation. Keeping the
     // scalar as `default` would make this read 500 again, and "no timeout on
     // reads" and "the old timeout on reads" are not the same edge.
-    const merged = mergeByRequestClass<number>(500, "read", undefined, SEGMENTS);
+    const merged = mergeByRequestClass<number>(500, "read", undefined, REQUEST_CLASS_IDS);
 
     expect(getRequestClassValue(merged, "read")).toBeUndefined();
     expect(getRequestClassValue(merged, "write")).toBe(500);
   });
 
   it("returns nothing once every request class is cleared", () => {
-    const oneLeft = mergeByRequestClass<number>(500, "read", undefined, SEGMENTS);
+    const oneLeft = mergeByRequestClass<number>(500, "read", undefined, REQUEST_CLASS_IDS);
 
-    expect(mergeByRequestClass<number>(oneLeft, "write", undefined, SEGMENTS)).toBeUndefined();
+    expect(
+      mergeByRequestClass<number>(oneLeft, "write", undefined, REQUEST_CLASS_IDS),
+    ).toBeUndefined();
   });
 
   it("sets a request class on a field nothing declared", () => {
-    const merged = mergeByRequestClass<number>(undefined, "read", 250, SEGMENTS);
+    const merged = mergeByRequestClass<number>(undefined, "read", 250, REQUEST_CLASS_IDS);
 
     expect(getRequestClassValue(merged, "read")).toBe(250);
     expect(getRequestClassValue(merged, "write")).toBeUndefined();
@@ -79,7 +81,7 @@ describe("mergeByRequestClass", () => {
       { attempts: 3 },
       "read",
       { attempts: 5 },
-      SEGMENTS,
+      REQUEST_CLASS_IDS,
     );
 
     expect(getRequestClassValue(merged, "read")?.attempts).toBe(5);
@@ -94,7 +96,7 @@ describe("mergeByRequestClass", () => {
       { byRequestClass: { read: 2, retired: 8 } },
       "read",
       5,
-      SEGMENTS,
+      REQUEST_CLASS_IDS,
     );
 
     expect(getRequestClassValue(merged, "retired")).toBeUndefined();
