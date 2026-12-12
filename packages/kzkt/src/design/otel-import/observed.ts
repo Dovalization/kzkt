@@ -1,7 +1,7 @@
 import { buildSpanDependencyKey, getMessageDirection } from "./dependencies";
 import { findEntryServiceName } from "./edges";
 import { toTraceFigure } from "./figure";
-import { findRequestEntrySpans, quantile, TAIL_SAMPLE_FLOOR } from "./timing";
+import { findRequestEntrySpans, MIN_TAIL_REQUEST_COUNT, quantile } from "./timing";
 
 import type { OtelSpan } from "./trace";
 import type { ObservedFigures } from "kzkt/design/design";
@@ -125,7 +125,7 @@ const toObservedFigures = (
   const durations = spans
     .flatMap((span) => (span.durationMs === undefined ? [] : [span.durationMs]))
     .sort((left, right) => left - right);
-  const p99Ms = durations.length >= TAIL_SAMPLE_FLOOR ? quantile(durations, 0.99) : undefined;
+  const p99Ms = durations.length >= MIN_TAIL_REQUEST_COUNT ? quantile(durations, 0.99) : undefined;
 
   return {
     ...(seconds === undefined || seconds <= 0

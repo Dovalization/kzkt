@@ -5,7 +5,11 @@ import { inferDependencies } from "./dependencies";
 import { findEntryServiceName, inferEdges } from "./edges";
 import { toTraceFigure } from "./figure";
 import { getMeasuredRate, getObservedFigures } from "./observed";
-import { buildMeasuredServiceTimes, buildSkippedUntimedSpans, TAIL_SAMPLE_FLOOR } from "./timing";
+import {
+  buildMeasuredServiceTimes,
+  buildSkippedUntimedSpans,
+  MIN_TAIL_REQUEST_COUNT,
+} from "./timing";
 import { readTraces } from "./trace";
 
 import type { DependencyEdge, InferredDependency } from "./dependencies";
@@ -240,7 +244,7 @@ const withMeasuredServiceTimes = (
         ...(timing.measured.serviceTimeP50Ms > 0
           ? { serviceTimeP50Ms: timing.measured.serviceTimeP50Ms }
           : {}),
-        ...(timing.measured.serviceTimeP99Ms > 0 && timing.requestCount >= TAIL_SAMPLE_FLOOR
+        ...(timing.measured.serviceTimeP99Ms > 0 && timing.requestCount >= MIN_TAIL_REQUEST_COUNT
           ? { serviceTimeP99Ms: timing.measured.serviceTimeP99Ms }
           : {}),
       };

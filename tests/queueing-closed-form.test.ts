@@ -361,7 +361,7 @@ describe("what counts as measured", () => {
   it("refuses a measured median under an assumed tail", () => {
     /*
      * The ordinary case rather than a hypothetical: the importer withholds a
-     * p99 when an export has too few spans to place one (`TAIL_SAMPLE_FLOOR`),
+     * p99 when an export has too few spans to place one (`MIN_TAIL_REQUEST_COUNT`),
      * which leaves exactly this shape. The ratio is the whole input, so half of
      * it being real is not enough.
      */

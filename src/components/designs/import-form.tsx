@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { DESIGN_SCHEMA } from "kzkt/design/format/migrate";
 import { summariseAssumed } from "kzkt/design/import-result";
-import { TAIL_SAMPLE_FLOOR } from "kzkt/design/otel-import/timing";
+import { MIN_TAIL_REQUEST_COUNT } from "kzkt/design/otel-import/timing";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
 import { sceneHref } from "@/app/scenes";
@@ -553,7 +553,7 @@ function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
           <p className="text-sm text-muted-foreground">
             What the trace measured, against what the component assumed — and the measured half is
             what these nodes now carry, marked as measured. A tail taken from fewer than{" "}
-            {TAIL_SAMPLE_FLOOR} requests is left to the component instead: below that it is the
+            {MIN_TAIL_REQUEST_COUNT} requests is left to the component instead: below that it is the
             slowest request you happened to catch, which reads faster than the real one.
           </p>
           <ul className="flex flex-col gap-1 font-mono text-xs text-muted-foreground">
@@ -568,7 +568,7 @@ function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
                 </span>
                 <span>from {plural(timing.requestCount, "request", "requests")}</span>
                 {timing.p99Operation !== "" && <span>p99 from {timing.p99Operation}</span>}
-                {timing.requestCount < TAIL_SAMPLE_FLOOR && (
+                {timing.requestCount < MIN_TAIL_REQUEST_COUNT && (
                   <span className="text-muted-foreground-subtle">tail not applied</span>
                 )}
               </li>

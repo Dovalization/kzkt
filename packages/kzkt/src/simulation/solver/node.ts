@@ -899,7 +899,7 @@ const EXPONENTIAL_VARIABILITY = 1;
  *
  * **Both halves or neither.** A measured median under an assumed tail gives a
  * ratio that is half real, and the ratio is the entire input here — that
- * combination is exactly what the importer's `TAIL_SAMPLE_FLOOR` produces when
+ * combination is exactly what the importer's `MIN_TAIL_REQUEST_COUNT` produces when
  * an export has too few spans to place a p99, so it is the ordinary case
  * rather than a hypothetical.
  */

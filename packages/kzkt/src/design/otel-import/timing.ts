@@ -229,7 +229,7 @@ const buildOwnWorkByService = (spans: readonly OtelSpan[]): Map<string, OwnWork[
  * Exported because the import preview has to SAY which rows were withheld and
  * why, and a second `100` in the UI is the drift this codebase keeps finding.
  */
-export const TAIL_SAMPLE_FLOOR = 100;
+export const MIN_TAIL_REQUEST_COUNT = 100;
 
 /**
  * Nearest-rank, on a sorted copy.

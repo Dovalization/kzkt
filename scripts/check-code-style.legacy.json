@@ -1,8 +1,5 @@
 {
   "CS016": {
-    "packages/kzkt/src/design/otel-import/timing.ts": {
-      "TAIL_SAMPLE_FLOOR": 1
-    },
     "packages/kzkt/src/scenario/objective.ts": {
       "slo": 6,
       "slos": 2
@@ -193,9 +190,6 @@
   "CS017": {
     "packages/kzkt/src/design/format/migrate.ts": {
       "latest": 1
-    },
-    "packages/kzkt/src/design/otel-import/timing.ts": {
-      "TAIL_SAMPLE_FLOOR": 1
     },
     "packages/kzkt/src/simulation/observed.ts": {
       "FEWEST_REQUESTS_FOR_INTERVAL": 1,
