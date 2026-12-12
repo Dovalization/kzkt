@@ -42,7 +42,7 @@ const EXPLANATION: Record<UnreachableReason, { title: string; lede: string }> = 
     lede: "The credential expired or was revoked. Reconnect to use it again — the design is still there, and nothing has been lost.",
   },
   unavailable: {
-    title: "That server could not answer",
+    title: "That host could not answer",
     lede: "The Git provider did not respond — a rate limit, an outage, or a bad gateway. Nothing is wrong with the design, and trying again shortly is usually enough.",
   },
 };

@@ -55,7 +55,7 @@ export default async function DesignsPage() {
     <PageShell account={<AccountPanel />}>
       <PageHeading
         title="Designs"
-        lede="A design lives in a git repository — one in this browser, one on a server you have connected, or the same one in both places."
+        lede="A design lives in a git repository — one in this browser, one on a host you have connected, or the same one in both places."
         /*
           On the page rather than on a section, because it is no longer about
           one: the dialog asks WHERE, so it belongs to the page that lists every
