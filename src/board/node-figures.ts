@@ -66,7 +66,7 @@ const UTILISATION: Figure = {
 };
 
 /**
- * Suppressed where `HELD` speaks instead.
+ * Suppressed where `IN_FLIGHT` speaks instead.
  *
  * For a component whose ceiling is slots, this number is the connection's own
  * lifetime — fifteen minutes, sat one row above `waiting 4.0ms`, in the slot
@@ -93,7 +93,7 @@ const P99: Figure = {
  * it appends no unit and exists to scale a number to `k` and `M`. Naming that
  * honestly is a separate cleanup.
  */
-const HELD: Figure = {
+const IN_FLIGHT: Figure = {
   label: "held",
   read: (state) =>
     state.occupancy === undefined
@@ -208,10 +208,10 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
    * was its in-flight count wearing the word "queued".
    */
   client: [P99],
-  // `HELD` and `P99` are alternatives rather than additions — each returns
+  // `IN_FLIGHT` and `P99` are alternatives rather than additions — each returns
   // `undefined` exactly where the other speaks, so the row count is the same
   // either way and an app server's card is untouched.
-  service: [UTILISATION, HELD, P99, WAITING],
+  service: [UTILISATION, IN_FLIGHT, P99, WAITING],
   proxy: [UTILISATION, P99, WAITING],
   /**
    * `skew` leads when it is there at all, ahead of `usage`.
@@ -232,7 +232,7 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
       read: (state) => formatIfAbove(state.skewPenalty ?? 0, 1.05, (v) => `×${v.toFixed(1)}`),
     },
     UTILISATION,
-    HELD,
+    IN_FLIGHT,
     // Not `P99`, which hides the figure where `held` speaks. A store's p99 is a
     // wait its caller pays even where its ceiling is slots: a Cold Storage restore
     // takes minutes, and a synchronous caller waits all of it (A17).

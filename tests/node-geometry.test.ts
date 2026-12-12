@@ -179,7 +179,7 @@ describe("the body", () => {
 
   it("has four rows, and a service fills all of them", () => {
     // `replicas` plus the three figures any archetype has to show. Every archetype's
-    // declared list fits in that: `HELD` and `P99` are alternatives rather than additions,
+    // declared list fits in that: `IN_FLIGHT` and `P99` are alternatives rather than additions,
     // so a fifth row would be empty on every card.
     expect(buildCardBodyLayout(AT).rows).toHaveLength(4);
   });

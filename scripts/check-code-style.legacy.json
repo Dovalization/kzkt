@@ -293,7 +293,6 @@
       "isZoom": 1
     },
     "src/board/node-figures.ts": {
-      "HELD": 1,
       "WAITING": 1
     },
     "src/board/node-frame.ts": {
