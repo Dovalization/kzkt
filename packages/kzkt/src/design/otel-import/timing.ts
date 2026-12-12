@@ -244,7 +244,7 @@ export const quantile = <Sample>(
 ): Sample | undefined =>
   sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * probability))];
 
-export interface ObservedServiceTime {
+export interface MeasuredServiceTime {
   serviceName: string;
   /** How many requests the pair was taken from, one sample each. One is not a distribution. */
   requestCount: number;
@@ -260,7 +260,7 @@ export interface ObservedServiceTime {
  * Services with no span that counts are absent rather than reported at zero,
  * and `buildSkippedUntimedSpans` says why for each one.
  */
-export const buildObservedServiceTimes = (spans: readonly OtelSpan[]): ObservedServiceTime[] =>
+export const buildMeasuredServiceTimes = (spans: readonly OtelSpan[]): MeasuredServiceTime[] =>
   [...buildOwnWorkByService(spans)]
     .map(([serviceName, ownWork]) => {
       const sorted = [...ownWork].sort((left, right) => left.ms - right.ms);

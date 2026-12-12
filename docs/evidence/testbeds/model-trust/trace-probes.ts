@@ -13,7 +13,7 @@ import { gunzipSync } from "node:zlib";
 import { z } from "zod";
 
 import { importTraces } from "kzkt/design/otel-import/import-traces";
-import { buildObservedServiceTimes } from "kzkt/design/otel-import/timing";
+import { buildMeasuredServiceTimes } from "kzkt/design/otel-import/timing";
 import { parseSpans } from "kzkt/design/otel-import/trace";
 import { buildComponentRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
@@ -354,7 +354,7 @@ console.log("    more than one span, and its own work is the sum of them.\n");
 console.log(
   "    service          import p50 ms (samples)   own work of a request, p50 ms (requests)",
 );
-buildObservedServiceTimes(parseSpans(text)).forEach((timing) => {
+buildMeasuredServiceTimes(parseSpans(text)).forEach((timing) => {
   const requests = requestsByService.get(timing.serviceName) ?? [];
   if (requests.length === 0 || timing.serviceTimeP50Ms === 0) return;
   console.log(

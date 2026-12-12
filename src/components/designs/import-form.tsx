@@ -160,7 +160,7 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
       const { document } = parseDesignText(designText);
       const design = fromDesignDocument(document);
       const workload = toWorkload(document);
-      const imported: ImportResult = { design, skipped: [], observed: [], untimed: [] };
+      const imported: ImportResult = { design, skipped: [], serviceTimes: [], untimed: [] };
       // A file that says where its cards sit keeps that; one that does not is
       // laid out the way an import is, rather than opening as one row.
       const placed = Object.keys(design.layout ?? {}).length > 0 ? imported : laidOut(imported);
@@ -548,7 +548,7 @@ function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
         </p>
       )}
 
-      {preview.observed.length > 0 && (
+      {preview.serviceTimes.length > 0 && (
         <div className="flex flex-col gap-1.5">
           <p className="text-sm text-muted-foreground">
             What the trace measured, against what the component assumed — and the measured half is
@@ -557,7 +557,7 @@ function ImportPreview({ preview, isPending, onConfirm }: ImportPreviewProps) {
             slowest request you happened to catch, which reads faster than the real one.
           </p>
           <ul className="flex flex-col gap-1 font-mono text-xs text-muted-foreground">
-            {preview.observed.map((timing) => (
+            {preview.serviceTimes.map((timing) => (
               <li key={timing.nodeId} className="flex flex-wrap gap-x-3">
                 <span className="text-foreground">{timing.label}</span>
                 <span>

@@ -5,13 +5,13 @@ import { inferDependencies } from "./dependencies";
 import { findEntryServiceName, inferEdges } from "./edges";
 import { toTraceFigure } from "./figure";
 import { getMeasuredRate, getObservedFigures } from "./observed";
-import { buildObservedServiceTimes, buildSkippedUntimedSpans, TAIL_SAMPLE_FLOOR } from "./timing";
+import { buildMeasuredServiceTimes, buildSkippedUntimedSpans, TAIL_SAMPLE_FLOOR } from "./timing";
 import { readTraces } from "./trace";
 
 import type { DependencyEdge, InferredDependency } from "./dependencies";
 import type { InferredServiceEdge } from "./edges";
 import type { Design, Edge, NodeInstance, ObservedFigures } from "kzkt/design/design";
-import type { ImportResult, ObservedNodeTiming, Skipped } from "kzkt/design/import-result";
+import type { ImportResult, NodeServiceTimeComparison, Skipped } from "kzkt/design/import-result";
 import type { Provenance } from "kzkt/primitives";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
@@ -170,11 +170,11 @@ export function importTraces(
 
   // No `layout`, deliberately — see `kubernetes-import/import-manifests.ts`.
   const design: Design = placed;
-  const observed = getObservedTimings(spans, design, components);
+  const serviceTimes = buildServiceTimeComparisons(spans, design, components);
   const rate = getMeasuredRate(spans);
 
   return {
-    design: withMeasuredServiceTimes(design, observed),
+    design: withMeasuredServiceTimes(design, serviceTimes),
     // The rate that the spans show, and not the default of 2,000 rps (A59).
     ...(rate === undefined
       ? {}
@@ -195,7 +195,7 @@ export function importTraces(
       ...skipped.map((system) => ({ label: system, reason: NOT_PLACED.unknownSystem })),
       ...buildSkippedSpans(unnamedSpanCount),
     ],
-    observed,
+    serviceTimes,
     // A store or a broker has no spans of its own, so only a service is here.
     untimed: buildSkippedUntimedSpans(spans),
   };
@@ -225,9 +225,9 @@ export function importTraces(
  */
 const withMeasuredServiceTimes = (
   design: Design,
-  observed: readonly ObservedNodeTiming[],
+  serviceTimes: readonly NodeServiceTimeComparison[],
 ): Design => {
-  const measuredByNodeId = new Map(observed.map((timing) => [timing.nodeId, timing]));
+  const measuredByNodeId = new Map(serviceTimes.map((timing) => [timing.nodeId, timing]));
   if (measuredByNodeId.size === 0) return design;
 
   return {
@@ -272,31 +272,31 @@ const withMeasuredServiceTimes = (
  * comparison to draw, and a row showing a measurement against a blank is a row
  * that reads as a defect in the measurement.
  */
-const getObservedTimings = (
-  spans: readonly Parameters<typeof buildObservedServiceTimes>[0][number][],
+const buildServiceTimeComparisons = (
+  spans: readonly Parameters<typeof buildMeasuredServiceTimes>[0][number][],
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition> | undefined,
-): ObservedNodeTiming[] => {
+): NodeServiceTimeComparison[] => {
   if (!components) return [];
 
   const nodeByLabel = new Map(design.nodes.map((node) => [node.label ?? node.id, node]));
 
-  return buildObservedServiceTimes(spans).flatMap((observed) => {
-    const node = nodeByLabel.get(observed.serviceName);
+  return buildMeasuredServiceTimes(spans).flatMap((measured) => {
+    const node = nodeByLabel.get(measured.serviceName);
     const assumed = node && components.get(node.componentId)?.baseline.serviceTimeMs;
     if (!node || !assumed) return [];
 
     return [
       {
         nodeId: node.id,
-        label: observed.serviceName,
-        requestCount: observed.requestCount,
+        label: measured.serviceName,
+        requestCount: measured.requestCount,
         measured: {
-          serviceTimeP50Ms: observed.serviceTimeP50Ms,
-          serviceTimeP99Ms: observed.serviceTimeP99Ms,
+          serviceTimeP50Ms: measured.serviceTimeP50Ms,
+          serviceTimeP99Ms: measured.serviceTimeP99Ms,
         },
         assumed: { serviceTimeP50Ms: assumed.p50, serviceTimeP99Ms: assumed.p99 },
-        p99Operation: observed.p99Operation,
+        p99Operation: measured.p99Operation,
       },
     ];
   });

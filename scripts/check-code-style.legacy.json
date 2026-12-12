@@ -1,11 +1,6 @@
 {
   "CS016": {
-    "packages/kzkt/src/design/import-result.ts": {
-      "ObservedNodeTiming": 1
-    },
     "packages/kzkt/src/design/otel-import/timing.ts": {
-      "buildObservedServiceTimes": 1,
-      "ObservedServiceTime": 1,
       "TAIL_SAMPLE_FLOOR": 1
     },
     "packages/kzkt/src/scenario/objective.ts": {

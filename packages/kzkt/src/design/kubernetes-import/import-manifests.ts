@@ -302,7 +302,7 @@ export function importManifests(
   // A manifest states desired state, never observed behaviour: there is no
   // duration anywhere in a Deployment. Empty rather than optional, so a reader
   // handles one shape for both importers.
-  const result: ImportResult = { design, skipped, observed: [], untimed: [] };
+  const result: ImportResult = { design, skipped, serviceTimes: [], untimed: [] };
   if (!components) return result;
 
   // A manifest states no rate either. `registryVersion` pins a recorded run,

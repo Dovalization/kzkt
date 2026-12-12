@@ -17,7 +17,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * sometimes withheld — a p99 from too few requests is the sample's maximum, and
  * `import-traces.ts` declines to write one.
  */
-export interface ObservedNodeTiming {
+export interface NodeServiceTimeComparison {
   nodeId: string;
   label: string;
   requestCount: number;
@@ -108,7 +108,7 @@ export interface ImportResult {
    * time. Reported rather than applied: see `otel-import/timing.ts` for why a
    * measured pair has nowhere to go on a node yet.
    */
-  observed: ObservedNodeTiming[];
+  serviceTimes: NodeServiceTimeComparison[];
   /**
    * Each service that is on the board with no measured service time, and each
    * span that a measured service did not count. Empty for a source with no

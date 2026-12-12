@@ -595,8 +595,8 @@ describe("importTraces on the traces of the OpenTelemetry demo (A56, A58)", () =
   });
 
   it("takes one sample for each request, from the entry span less its calls (T2)", () => {
-    const { observed } = imported();
-    const byLabel = new Map(observed.map((timing) => [timing.label, timing]));
+    const { serviceTimes } = imported();
+    const byLabel = new Map(serviceTimes.map((timing) => [timing.label, timing]));
 
     expect(byLabel.get("recommendation")).toMatchObject({
       requestCount: 4,
@@ -623,10 +623,10 @@ describe("importTraces on the traces of the OpenTelemetry demo (A56, A58)", () =
   });
 
   it("names the operation that sets the p99 of each service", () => {
-    const { observed } = imported();
+    const { serviceTimes } = imported();
 
-    expect(observed.length).toBeGreaterThan(0);
-    observed.forEach((timing) => {
+    expect(serviceTimes.length).toBeGreaterThan(0);
+    serviceTimes.forEach((timing) => {
       expect(timing.p99Operation).not.toBe("");
     });
   });

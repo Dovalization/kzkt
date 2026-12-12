@@ -58,7 +58,7 @@ edges.forEach((edge) => {
     `  edge ${labelOf(edge.from.nodeId)} → ${labelOf(edge.to.nodeId)} (${edge.mode}${fanout === undefined ? "" : `, fan-out ${fanout.toFixed(2)}`})`,
   );
 });
-result.observed.forEach((timing) => {
+result.serviceTimes.forEach((timing) => {
   console.log(
     `  timed ${timing.label.padEnd(24)} ${timing.requestCount.toString().padStart(6)} spans  measured p50 ${timing.measured.serviceTimeP50Ms.toFixed(1)} / p99 ${timing.measured.serviceTimeP99Ms.toFixed(1)} ms  registry ${timing.assumed.serviceTimeP50Ms.toString()} / ${timing.assumed.serviceTimeP99Ms.toString()} ms`,
   );
