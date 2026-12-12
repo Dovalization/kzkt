@@ -43,7 +43,7 @@ export interface RepositoryActions {
    * Send every commit the remote has not seen, and stop at the first refusal.
    * `true` when the branch is up there with nothing left behind.
    *
-   * The action `unpushed` had no way to reach before: `commit` was the only
+   * The action of the `ahead` state had no way to reach before: `commit` was the only
    * caller of the write path and it returns early when there is nothing to
    * commit, so a push that failed could only be retried by inventing an edit.
    */

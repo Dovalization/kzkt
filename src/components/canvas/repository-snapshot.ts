@@ -97,7 +97,7 @@ export interface LocalRepositorySnapshot {
    * Whether this repository has anywhere to push at all.
    *
    * **A repository with no remote is not a broken one**, and the difference
-   * matters on screen: `unpushed` reads "committed here, and nowhere else",
+   * matters on screen: `ahead` reads "committed here, and nowhere else",
    * which is a step on the way somewhere. With no remote there is no
    * somewhere, and clearing this browser's storage takes the work with it. The
    * workspace surface says it loudly for the same reason.
@@ -114,7 +114,7 @@ export interface LocalRepositorySnapshot {
   /**
    * How many commits are here and nowhere else.
    *
-   * A number rather than the boolean `unpushed` already implies, because a
+   * A number rather than the boolean the `ahead` state already implies, because a
    * partial push is a real state: replay stops at the first refusal and the
    * remote keeps the prefix, so "three of five are still here" is a different
    * thing to know from "some of it is". Phase 33

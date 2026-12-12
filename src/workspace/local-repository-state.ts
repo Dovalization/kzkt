@@ -127,9 +127,9 @@ export interface LocalRepositoryInputs {
  *    spinner beats a warning: something is being done about it.
  * 4. **`behind`** — the branch moved. Worth naming because it is the moment
  *    somebody else's commit arrives.
- * 5. **`uncommitted`** — before `unpushed`, because it is the NEARER action. If
+ * 5. **`uncommitted`** — before `ahead`, because it is the NEARER action. If
  *    both are true, committing is the next thing to do and pushing follows it.
- * 6. **`unpushed`** — committed here and nowhere else.
+ * 6. **`ahead`** — committed here and nowhere else.
  * 7. **`saved`** — everything is everywhere.
  */
 export const toLocalRepositoryState = (inputs: LocalRepositoryInputs): LocalRepositoryState => {
@@ -147,7 +147,7 @@ export const toLocalRepositoryState = (inputs: LocalRepositoryInputs): LocalRepo
 /**
  * Whether a state is one somebody has to do something about.
  *
- * **`uncommitted` is not, and neither is `unpushed`.** The first is the ordinary
+ * **`uncommitted` is not, and neither is `ahead`.** The first is the ordinary
  * condition of editing and the work is on a disk; the second is a normal step
  * between committing and pushing. Painting either as a problem would train
  * people to ignore the indicator that has to work when it matters — which is
