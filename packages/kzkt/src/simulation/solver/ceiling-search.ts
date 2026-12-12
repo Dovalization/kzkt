@@ -1,6 +1,6 @@
 /** Relative width at which the search for a ceiling stops. */
 const CEILING_TOLERANCE = 1e-7;
-const MAX_CEILING_STEPS = 100;
+const MAX_CEILING_TRIALS = 100;
 
 /**
  * How far below a step of what it waits on a node's ceiling stays.
@@ -19,7 +19,7 @@ const MAX_TRIALS_ABOVE = 3;
 
 /** Relative width at which the search for a ceiling on a step stops. */
 const STEP_TOLERANCE = 1e-5;
-const STALLED_STEPS = 2;
+const STALLED_TRIALS = 2;
 
 /** How far on each side of a rate where a node waited on changes state the search tries. */
 const SWITCH_OFFSET = STEP_TOLERANCE / 4;
@@ -235,13 +235,13 @@ const listSwitchRps = (low: Point, high: Point): number[] =>
  * The highest rate in the bracket at which the excess is not negative, with
  * the excess there.
  *
- * Illinois false position, with a bisection every fourth step, and always on
+ * Illinois false position, with a bisection every fourth trial, and always on
  * the side where the pool keeps up. The pool's rate falls in a step where a
  * node it waits on fills its queue or binds its pool, and the search must end
  * below that step, never on it. So where such changes lie in the bracket the
  * search tries each side of the middle one first: a step there closes in two
  * trials, and otherwise half of the changes leave the bracket. A step that no switch explains
- * stalls the secant, and after two steps that do not halve the excess the
+ * stalls the secant, and after two trials that do not halve the excess the
  * search halves the bracket. On a step it stops at `STEP_TOLERANCE`, and the
  * rate it gives is the lowest change left in the bracket, read off the line
  * and not off a trial, so the same step gives the same rate in each round. A
@@ -251,16 +251,19 @@ const listSwitchRps = (low: Point, high: Point): number[] =>
 export const findPoolCeilingPoint = (
   getTrial: (trialRps: number) => Point,
   bracket: Bracket,
-  step = 0,
+  trialIndex = 0,
 ): Point => {
   const { low, high, weightLow, weightHigh, lastMoved, stalled } = bracket;
   if (low.excess < CEILING_TOLERANCE * low.trialRps) return low;
-  const isStalled = stalled >= STALLED_STEPS;
+  const isStalled = stalled >= STALLED_TRIALS;
   const inside = listSwitchRps(low, high);
   const switchRps = inside[Math.floor((inside.length - 1) / 2)];
   const isStep = low.excess > STEP_MARGIN * low.trialRps && (isStalled || switchRps !== undefined);
   const tolerance = isStep ? STEP_TOLERANCE : CEILING_TOLERANCE;
-  if (step >= MAX_CEILING_STEPS || high.trialRps - low.trialRps <= tolerance * high.trialRps) {
+  if (
+    trialIndex >= MAX_CEILING_TRIALS ||
+    high.trialRps - low.trialRps <= tolerance * high.trialRps
+  ) {
     const belowStep = (inside[0] ?? 0) * (1 - SWITCH_OFFSET);
     return isStep && belowStep > low.trialRps ? { trialRps: belowStep, excess: low.excess } : low;
   }
@@ -278,7 +281,7 @@ export const findPoolCeilingPoint = (
         ).find((rps) => rps > low.trialRps && rps < high.trialRps);
   const trialRps =
     besideSwitch ??
-    (!isStalled && step % 4 !== 3 && secant > low.trialRps && secant < high.trialRps
+    (!isStalled && trialIndex % 4 !== 3 && secant > low.trialRps && secant < high.trialRps
       ? secant
       : (low.trialRps + high.trialRps) / 2);
   const here = getTrial(trialRps);
@@ -296,7 +299,7 @@ export const findPoolCeilingPoint = (
         lastMoved: isBesideSwitch ? undefined : "low",
         stalled: !isBesideSwitch && here.excess > low.excess / 2 ? stalled + 1 : 0,
       },
-      step + 1,
+      trialIndex + 1,
     );
   }
 
@@ -310,6 +313,6 @@ export const findPoolCeilingPoint = (
       lastMoved: isBesideSwitch ? undefined : "high",
       stalled: !isBesideSwitch && here.excess < high.excess / 2 ? stalled + 1 : 0,
     },
-    step + 1,
+    trialIndex + 1,
   );
 };

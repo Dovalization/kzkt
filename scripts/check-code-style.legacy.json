@@ -35,10 +35,6 @@
       "SegmentRates": 1,
       "writeSegmentIds": 1
     },
-    "packages/kzkt/src/simulation/solver/ceiling-search.ts": {
-      "MAX_CEILING_STEPS": 1,
-      "STALLED_STEPS": 1
-    },
     "packages/kzkt/src/simulation/solver/ceiling.ts": {
       "bySegment": 1,
       "holdMs": 2,
