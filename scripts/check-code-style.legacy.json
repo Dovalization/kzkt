@@ -297,7 +297,6 @@
       "via": 2
     },
     "src/board/edge-geometry.ts": {
-      "BADGE_SPACING": 1,
       "EdgeEndpoint": 1
     },
     "src/board/edge-preview.ts": {

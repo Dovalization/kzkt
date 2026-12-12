@@ -250,7 +250,7 @@ export const getEdgeApexPoint = (start: Point, end: Point, sides?: EdgeSides): P
 export const EDGE_BADGE_RADIUS = 11;
 
 /** Between two discs' edges in the row. Tight, exactly as the node band is. */
-const BADGE_SPACING = 3;
+const BADGE_GAP = 3;
 
 /**
  * Where the marks sit: a row starting AT the apex, running along the curve.
@@ -280,7 +280,7 @@ export const getEdgeBadgeCentre = (
   // For a bow the two agree: a quadratic's tangent at its apex is parallel to
   // the chord, which is why the row looked right before there was a path at all.
   const along = getTangentAlong(buildEdgePath(start, end, sides), 0.5);
-  const distance = index * (EDGE_BADGE_RADIUS * 2 + BADGE_SPACING);
+  const distance = index * (EDGE_BADGE_RADIUS * 2 + BADGE_GAP);
 
   return { x: apex.x + along.x * distance, y: apex.y + along.y * distance };
 };
