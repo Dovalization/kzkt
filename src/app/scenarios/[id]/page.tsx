@@ -48,11 +48,11 @@ export default async function ScenarioPage({ params }: ScenarioPageProps) {
   const accountId = (await currentUser())?.id;
   const attempt: AttemptHome = accountId ? { kind: "account", accountId } : { kind: "visitor" };
 
-  const exampleHref = sceneHref.newDesign(id);
+  const starterHref = sceneHref.newDesign(id);
   const actions = (
-    <Link href={exampleHref} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+    <Link href={starterHref} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
       <FilePlus aria-hidden data-icon="inline-start" />
-      New design from this example
+      New design from this starter
     </Link>
   );
 

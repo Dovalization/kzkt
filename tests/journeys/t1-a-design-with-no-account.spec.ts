@@ -121,7 +121,7 @@ test.describe("a visitor", () => {
     await expect(page.getByText("This browser has no design called brave-otter.")).toBeVisible();
   });
 
-  test("starts from an example, named by its title", async ({ page }) => {
+  test("starts from a starter, named by its title", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("link", { name: "The checkout that retries itself down" }).click();
     await expect(page).toHaveURL(new RegExp(`${STARTER_ADDRESS}$`));

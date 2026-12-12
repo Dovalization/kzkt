@@ -119,7 +119,7 @@ function NewDesignCard({ starters }: NewDesignCardProps) {
       </Link>
       <div className="flex flex-col gap-1.5">
         <span className="text-xs tracking-wide text-muted-foreground uppercase">
-          Or start from an example
+          Or use a starter
         </span>
         <ul className="flex flex-col gap-1">
           {starters.map(({ id, title }) => {

@@ -10,7 +10,7 @@ import {
 import type { Page } from "@playwright/test";
 
 /**
- * D5 of `docs/reference/JOURNEYS.md`: the fix that a warning proposes, on the example of the
+ * D5 of `docs/reference/JOURNEYS.md`: the fix that a warning proposes, on the starter of the
  * scenario "The checkout that retries itself down", which fires `retry.without-timeout` with
  * nothing broken by hand. A visitor can open it with no account, so the suite needs no sign-in.
  */
@@ -24,7 +24,7 @@ test.describe("a visitor with a warning", () => {
     await expectEmptyWorkspace(page);
     await page.goto(SCENARIO);
     await waitForBoard(page);
-    await page.getByRole("link", { name: "New design from this example" }).click();
+    await page.getByRole("link", { name: "New design from this starter" }).click();
     await waitForBoard(page);
     await closeFirstOpenDialog(page);
     await expect(page.getByText(FINDING_TITLE).first()).toBeVisible();

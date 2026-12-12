@@ -96,10 +96,10 @@ test.describe("a visitor", () => {
     await expect(page.getByText("Retries with no timeout").first()).toBeVisible();
   });
 
-  test("opens the example as a new design, with findings and no objectives", async ({ page }) => {
+  test("opens the starter as a new design, with findings and no objectives", async ({ page }) => {
     await page.goto(SCENARIO);
     await waitForBoard(page);
-    await page.getByRole("link", { name: "New design from this example" }).click();
+    await page.getByRole("link", { name: "New design from this starter" }).click();
 
     await expect(page).toHaveURL("/designs/local/public/the-checkout-that-retries-itself-down");
     await waitForBoard(page);
