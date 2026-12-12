@@ -91,8 +91,8 @@ describe("onReducedMotion", () => {
 });
 
 function RunningProbe() {
-  const isRunning = useInteraction((state) => state.isRunning);
-  return <output>{isRunning ? "running" : "frozen"}</output>;
+  const isAnimating = useInteraction((state) => state.isAnimating);
+  return <output>{isAnimating ? "running" : "frozen"}</output>;
 }
 
 describe("the board's motion under the preference", () => {

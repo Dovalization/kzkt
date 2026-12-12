@@ -723,7 +723,7 @@ export function Board() {
         // Read lazily rather than pushed on change: the loop asks once per
         // frame, so a predicate over the store cannot fall out of step with it
         // the way a cached flag could.
-        isAnimating: () => interaction.getState().isRunning,
+        isAnimating: () => interaction.getState().isAnimating,
       });
 
       return created;
@@ -767,7 +767,7 @@ export function Board() {
       if (state.hovered !== previous.hovered) update({ hovered: state.hovered });
       // The predicate reads this itself, but only when a frame is already being
       // drawn — and once paused, no frame is. Kicking one restarts the loop.
-      if (state.isRunning !== previous.isRunning) requestRender();
+      if (state.isAnimating !== previous.isAnimating) requestRender();
 
       /*
        * Its own comparison, because it is its own subject.

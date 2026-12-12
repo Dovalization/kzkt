@@ -59,7 +59,7 @@ export function InteractionProvider({ children }: InteractionProviderProps) {
    *
    * Applied from an effect rather than seeded into the store, because the store
    * is built during the server render too and a media query has no answer
-   * there — `isRunning` reaches the transport control's icon, so seeding it
+   * there — `isAnimating` reaches the transport control's icon, so seeding it
    * would hydrate to a mismatch.
    *
    * It freezes and does not re-start: pressing Play afterwards is a deliberate

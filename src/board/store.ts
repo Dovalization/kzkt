@@ -403,7 +403,7 @@ export interface InteractionState {
    * the board draws the flow moving. Stopping is a way to read a busy graph, not
    * a way to turn the traffic off; that is what the multiplier at 0 is for.
    */
-  isRunning: boolean;
+  isAnimating: boolean;
   gesture: Gesture;
   /**
    * How far a dragged node moves at a time.
@@ -551,7 +551,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       costRate: undefined,
       // Starts running. A board that opens frozen looks broken rather than
       // paused, and the first thing anyone does with this tool is watch it move.
-      isRunning: true,
+      isAnimating: true,
       gesture: { kind: "idle" },
       snapStep: GRID_STEP,
       // Closed. It is a dialog over the middle of the board, so leaving it up
@@ -593,7 +593,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       },
 
       setCostRate: (rate) => set({ costRate: rate !== undefined && rate < 0 ? 0 : rate }),
-      setRunning: (running) => set({ isRunning: running }),
+      setRunning: (running) => set({ isAnimating: running }),
       setSelection: (selection) => set({ selection }),
       /*
        * Changing mode ends any gesture. A half-dragged node finishing under

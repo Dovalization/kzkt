@@ -54,7 +54,7 @@ const NOTHING_MEASURED = "—";
 
 export function TrafficBar() {
   const interaction = useInteractionStore();
-  const isRunning = useInteraction((state) => state.isRunning);
+  const isAnimating = useInteraction((state) => state.isAnimating);
   const mode = useInteraction((state) => state.mode);
   const setMode = useInteraction((state) => state.setMode);
   const solution = useSolution();
@@ -70,7 +70,7 @@ export function TrafficBar() {
   const p99Text = isMeasurable && slowest ? formatLatency(slowest.p99) : NOTHING_MEASURED;
 
   const { setRunning } = interaction.getState();
-  const flowLabel = isRunning ? "Freeze the flow animation" : "Animate the flow";
+  const flowLabel = isAnimating ? "Freeze the flow animation" : "Animate the flow";
 
   return (
     <header className="traffic-bar flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-card px-4 py-2">
@@ -110,16 +110,16 @@ export function TrafficBar() {
             render={
               <Button
                 aria-label={flowLabel}
-                variant={isRunning ? "secondary" : "outline"}
+                variant={isAnimating ? "secondary" : "outline"}
                 size="icon-sm"
                 className="shrink-0"
                 onClick={() => {
-                  setRunning(!isRunning);
+                  setRunning(!isAnimating);
                 }}
               />
             }
           >
-            {isRunning ? <Pause aria-hidden /> : <Play aria-hidden />}
+            {isAnimating ? <Pause aria-hidden /> : <Play aria-hidden />}
           </TooltipTrigger>
           <TooltipContent>{flowLabel}</TooltipContent>
         </Tooltip>
