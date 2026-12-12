@@ -87,7 +87,7 @@ To find the designs in a tree:
 1. Glob `**/*.design.yaml`.
 2. Parse each candidate far enough to read its top-level `schema` key.
 3. Keep the ones whose `schema` is a kzkt design line: `kzkt/design@1`, `kzkt/design@2`
-   and so on, with a positive integer after the `@`.
+   and so on, with a positive integer after the `@`. The integer has no sign and no leading zero.
 4. Also keep the ones whose `schema` is an older design line: `sdc/design@1`, `sdc/design@2`
    and so on.
    These files are ours from before the prefix changed (§8.3).

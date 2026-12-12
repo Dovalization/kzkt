@@ -68,8 +68,7 @@ export interface DiscoveredDesign {
  * failure — the caller needs those two outcomes to stay separate.
  */
 // `sdc/design@N` too: an old file is ours, and its reader refuses it by name (§2).
-const DESIGN_SCHEMA_LINE =
-  /^[ \t]*schema:[ \t]*["']?(?:kzkt|sdc)\/design@(?:0|[1-9][0-9]*)["']?[ \t]*$/m;
+const DESIGN_SCHEMA_LINE = /^[ \t]*schema:[ \t]*["']?(?:kzkt|sdc)\/design@[1-9][0-9]*["']?[ \t]*$/m;
 
 export const claimsToBeADesign = (text: string): boolean => DESIGN_SCHEMA_LINE.test(text);
 

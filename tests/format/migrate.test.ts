@@ -129,6 +129,14 @@ describe("a version this build cannot read", () => {
   });
 });
 
+describe("a version that is not a positive integer", () => {
+  it.each(["kzkt/design@0", "kzkt/design@01"])("refuses %s as no schema identifier", (declared) => {
+    expect(() => migrateToLatest(DESIGN_SCHEMA, { schema: declared })).toThrow(
+      `schema — \`${declared}\` is not a schema identifier`,
+    );
+  });
+});
+
 describe("a file that is not one of ours", () => {
   it("says so when the schema line is missing", () => {
     expect(() => parseDesignText("title: no schema line\n")).toThrow(

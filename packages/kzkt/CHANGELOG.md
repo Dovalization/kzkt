@@ -12,6 +12,8 @@ rule fires on says so here, because a build can go red with no change to the des
   file reaches the repository. FORMAT §8.3 has the detail.
 - **This build refuses a file whose `schema` line starts `sdc/`.** The refusal is "this file is
   from before kzkt/design@1, which this build cannot read", and `kzkt check` fails on it.
+- **A version is a positive integer.** `kzkt/design@0` and `kzkt/design@01` are no schema
+  identifier. A parse of such a file says so, and discovery does not claim the file.
   Convert the file by hand: FORMAT §8.5 lists each change.
 - **`kzkt fmt` lists the files that it refused.** They are under `Refused:` with the reason of
   each, and `kzkt fmt` exits with 1 when it refused a file.

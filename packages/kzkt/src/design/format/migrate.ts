@@ -68,7 +68,7 @@ export interface MigrationResult {
   migratedFromSchemaLine: string | undefined;
 }
 
-const SCHEMA_LINE = /^kzkt\/([a-z]+)@(0|[1-9][0-9]*)$/;
+const SCHEMA_LINE = /^kzkt\/([a-z]+)@([1-9][0-9]*)$/;
 
 const requireDeclaredVersion = (schema: VersionedSchema, value: unknown): number => {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {

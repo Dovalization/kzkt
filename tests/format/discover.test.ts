@@ -62,6 +62,12 @@ describe("whether a file claims to be ours", () => {
     expect(claimsToBeADesign("schema: sdc/design@9\n")).toBe(true);
   });
 
+  it("does not claim a version that is not a positive integer (FORMAT §2)", () => {
+    expect(claimsToBeADesign("schema: kzkt/design@0\n")).toBe(false);
+    expect(claimsToBeADesign("schema: kzkt/design@01\n")).toBe(false);
+    expect(claimsToBeADesign("schema: kzkt/design@-1\n")).toBe(false);
+  });
+
   it("is not fooled by the words appearing somewhere else in the file", () => {
     expect(claimsToBeADesign("title: about sdc/design@2\n")).toBe(false);
     expect(claimsToBeADesign("# schema: sdc/design@2\n")).toBe(false);
