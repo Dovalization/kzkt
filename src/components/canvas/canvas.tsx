@@ -65,7 +65,7 @@ const SIDEBAR_STYLE = {
   "--sidebar-width": "calc(var(--inspector-width) + 1rem)",
 } as CSSProperties;
 
-interface SelectionDrivenSidebarProps {
+interface InspectorSidebarProps {
   children: ReactNode;
 }
 
@@ -81,7 +81,7 @@ export function Canvas({ account, actions, scene, provenance, readOnly = false }
         than a page that grows with its content, and a minimum taller than the
         viewport would scroll the whole thing.
       */}
-      <SelectionDrivenSidebar>
+      <InspectorSidebar>
         <CanvasHeader account={account} actions={actions} readOnly={readOnly} />
 
         {/* The panel's tab state is shared with the status bar, whose issue
@@ -134,7 +134,7 @@ export function Canvas({ account, actions, scene, provenance, readOnly = false }
             <StatusBar provenance={provenance} />
           </div>
         </BottomPanelProvider>
-      </SelectionDrivenSidebar>
+      </InspectorSidebar>
     </CanvasProviders>
   );
 }
@@ -176,7 +176,7 @@ function InspectorScroll() {
  * two nodes does not reopen a panel somebody closed on purpose — and
  * `onOpenChange` keeps the toggle in `InspectorToggle` working between changes.
  */
-function SelectionDrivenSidebar({ children }: SelectionDrivenSidebarProps) {
+function InspectorSidebar({ children }: InspectorSidebarProps) {
   /*
    * Two things give the panel something to say, and the palette is the second.
    * A highlighted catalogue entry is not a selection — nothing is placed — but
