@@ -1,4 +1,4 @@
-import { Document, LineCounter, parseDocument, Scalar, visit } from "yaml";
+import { Document, isPair, isScalar, isSeq, LineCounter, parseDocument, Scalar, visit } from "yaml";
 
 import { assertFiniteNumbers, assertNoSecretKeys } from "./checks";
 import { DesignDocument } from "./document";
@@ -149,6 +149,36 @@ const toFormatError = (error: z.ZodError): FormatError => {
  * a gap, a version far in the future, or three steps, none of which the real
  * one has.
  */
+/**
+ * Where a duplicate key sits: the path of the mapping that holds it, and the
+ * key. The parser's own message gives a line and nothing else, and a person
+ * with a long file wants to know which collection to look in.
+ */
+const findDuplicateKey = (
+  document: Document,
+  offset: number,
+): { collectionPath: string; key: string } | undefined => {
+  const found: Array<{ collectionPath: string; key: string }> = [];
+  visit(document, {
+    Scalar(position, node, ancestors) {
+      const [start, end] = node.range ?? [];
+      const isKeyWithRange = position === "key" && start !== undefined && end !== undefined;
+      if (!isKeyWithRange) return;
+      if (offset < start || offset >= Math.max(end, start + 1)) return;
+      const beforeMapping = ancestors.slice(1, -2);
+      const collectionPath = beforeMapping.reduce<string>((path, ancestor, index) => {
+        if (isPair(ancestor) && isScalar(ancestor.key)) {
+          return path === "" ? String(ancestor.key.value) : `${path}.${String(ancestor.key.value)}`;
+        }
+        const next = ancestors[index + 2];
+        return isSeq(ancestor) ? `${path}[${ancestor.items.indexOf(next)}]` : path;
+      }, "");
+      found.push({ collectionPath, key: String(node.value) });
+    },
+  });
+  return found[0];
+};
+
 export const parseVersionedText = <T>(
   zodSchema: z.ZodType<T>,
   versioned: VersionedSchema,
@@ -161,6 +191,17 @@ export const parseVersionedText = <T>(
   // the parser's own default rather than by a pass of ours.
   const [failure] = parsed.errors;
   if (failure !== undefined) {
+    const duplicate =
+      failure.code === "DUPLICATE_KEY" ? findDuplicateKey(parsed, failure.pos[0]) : undefined;
+    if (duplicate !== undefined) {
+      const line = lineCounter.linePos(failure.pos[0]).line;
+      throw new FormatError(
+        duplicate.collectionPath,
+        `the key "${duplicate.key}" appears twice${
+          duplicate.collectionPath === "" ? " at the top level" : ""
+        }, at line ${line}`,
+      );
+    }
     throw new FormatError("", failure.message.split("\n")[0]?.replace(/:$/, "") ?? "");
   }
 

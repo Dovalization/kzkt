@@ -197,9 +197,15 @@ describe("a file the parser refuses", () => {
 
   it("names the file and the line when the YAML itself is broken", () => {
     expect(() => parseDesignText("nodes:\n  a: [1,\n")).toThrow(FormatError);
+  });
+
+  it("names the key and the collection when a key appears twice", () => {
     expect(() => parseDesignText("schema: kzkt/design@1\nschema: kzkt/design@1\n")).toThrow(
-      /Map keys must be unique at line 2/,
+      'the key "schema" appears twice at the top level, at line 2',
     );
+    expect(() =>
+      parseDesignText("schema: kzkt/design@1\nnodes:\n  a:\n    replicas: 1\n    replicas: 2\n"),
+    ).toThrow('nodes.a — the key "replicas" appears twice, at line 5');
   });
 
   it("names the path and the reason when the shape is wrong", () => {
