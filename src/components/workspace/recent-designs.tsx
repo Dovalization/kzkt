@@ -7,7 +7,7 @@ import { List, ListRow, RowSecondary, RowTitle } from "@/components/ui/list-row"
 import { PageSection } from "@/components/ui/page-shell";
 import { DesignListSkeleton } from "@/components/ui/skeletons";
 import { useDesignHref } from "@/components/workspace/design-href";
-import { SHARED_STORE } from "@/workspace/local-store";
+import { toStoreTitle } from "@/workspace/local-store";
 import { readRecentDesigns } from "@/workspace/storage/recent";
 import { readRepositories } from "@/workspace/storage/workspace";
 
@@ -117,9 +117,7 @@ export function RecentDesigns({ store, count = 5 }: RecentDesignsProps) {
  */
 function RecentRow({ opened, store }: RecentRowProps) {
   const href = useDesignHref(opened.repository, opened.design, store);
-  const isShared = store.workspaceId === SHARED_STORE.workspaceId;
-  const keptIn =
-    opened.repository.origin?.projectPath ?? (isShared ? "Shared in this browser" : "This browser");
+  const keptIn = opened.repository.origin?.projectPath ?? toStoreTitle(store);
 
   return (
     <ListRow

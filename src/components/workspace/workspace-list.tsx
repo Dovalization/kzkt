@@ -17,6 +17,7 @@ import { WorkspaceListSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
 import { useDesignHref } from "@/components/workspace/design-href";
 import { TEXT_TONE } from "@/shared/lib/colours";
+import { toStoreTitle } from "@/workspace/local-store";
 import { removeRecentDesigns } from "@/workspace/storage/recent";
 import { readFile } from "@/workspace/storage/working-tree";
 import { readRepositories, removeRepository } from "@/workspace/storage/workspace";
@@ -83,6 +84,7 @@ interface DesignLinkProps {
 
 export function WorkspaceList({ store }: WorkspaceListProps) {
   const { workspaceId } = store;
+  const title = toStoreTitle(store);
   const [listing, setListing] = useState<Listing>({ kind: "reading" });
 
   useEffect(() => {
@@ -100,7 +102,7 @@ export function WorkspaceList({ store }: WorkspaceListProps) {
 
   if (listing.kind === "reading") {
     return (
-      <PageSection title="This browser">
+      <PageSection title={title}>
         <WorkspaceListSkeleton label="Reading this browser’s storage" />
       </PageSection>
     );
@@ -160,7 +162,7 @@ export function WorkspaceList({ store }: WorkspaceListProps) {
     the page's own heading, where it does not depend on this.
   */
   return (
-    <PageSection title="This browser">
+    <PageSection title={title}>
       <List>
         {local.map((each) => (
           <RepositoryRow

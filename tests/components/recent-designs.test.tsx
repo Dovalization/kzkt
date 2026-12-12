@@ -35,12 +35,12 @@ const openedIn = async (store: LocalStore, projectPath?: string) => {
 };
 
 describe("the second line of a recent design", () => {
-  it("says the design is in this browser, not its title again", async () => {
+  it("says the account store by its name, not the title again", async () => {
     await openedIn(ACCOUNT_STORE);
 
     render(<RecentDesigns store={ACCOUNT_STORE} />);
 
-    expect(await screen.findByText("This browser")).toBeInTheDocument();
+    expect(await screen.findByText("My local designs")).toBeInTheDocument();
     expect(screen.getAllByText("checkout")).toHaveLength(1);
   });
 

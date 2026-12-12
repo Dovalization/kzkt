@@ -119,7 +119,7 @@ export const Creates: Story = {
 
     const owner = within(canvasElement.ownerDocument.body);
     await userEvent.type(await owner.findByRole("textbox", { name: "Title" }), "Payments fan out");
-    // `This browser` is chosen by default, so this creates one without touching
+    // `My local designs` is chosen by default, so this creates one without touching
     // the picker — the destination somebody can always reach.
     await userEvent.click(owner.getByRole("button", { name: /^create$/i }));
 

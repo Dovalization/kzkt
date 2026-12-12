@@ -8,7 +8,7 @@ import { AccountPanel } from "@/components/auth/account-panel";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
 import { EncryptLocalDesigns } from "@/components/workspace/encrypt-local-designs";
 import { LocalStoreDesigns } from "@/components/workspace/local-store-designs";
-import { SHARED_STORE } from "@/workspace/local-store";
+import { SHARED_STORE, toStoreTitle } from "@/workspace/local-store";
 
 import type { Metadata } from "next";
 
@@ -34,7 +34,7 @@ export default async function LocalStorePage({ params }: LocalStorePageProps) {
 
   const { store } = await requireStoreRoute(parsed.data.store);
   const isShared = store.workspaceId === SHARED_STORE.workspaceId;
-  const title = isShared ? "Shared in this browser" : "My local designs";
+  const title = toStoreTitle(store);
   const lede = isShared
     ? "Anybody who uses this browser profile can open these designs."
     : "Only your account opens these designs, and only in this browser.";

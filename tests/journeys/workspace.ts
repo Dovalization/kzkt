@@ -155,7 +155,7 @@ export const newDesign = async (page: Page, title: string): Promise<OpenedDesign
   await page.goto("/designs");
   await page.getByRole("button", { name: "New design" }).click();
   await page.getByRole("textbox", { name: "Title" }).fill(title);
-  await page.getByRole("radio", { name: /This browser/ }).click();
+  await page.getByRole("radio", { name: /My local designs/ }).click();
   await page.getByRole("button", { name: "Create" }).click();
   return openedDesign(page);
 };

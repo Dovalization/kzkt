@@ -61,7 +61,7 @@ export const Empty: Story = {
     // a skeleton while the disk is being read, and only disappears once the
     // answer is in. Asserting immediately would catch the loading state.
     await waitFor(() => {
-      expect(canvas.queryByText("This browser")).toBeNull();
+      expect(canvas.queryByText("My local designs")).toBeNull();
     });
   },
 };

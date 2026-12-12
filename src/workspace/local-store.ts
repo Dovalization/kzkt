@@ -15,6 +15,10 @@ export const SHARED_STORE: LocalStore = {
   addressSegment: SHARED_STORE_SEGMENT,
 };
 
+/** What a store is called on screen, wherever it is named. */
+export const toStoreTitle = (store: LocalStore): string =>
+  store.workspaceId === SHARED_STORE.workspaceId ? "Shared in this browser" : "My local designs";
+
 /** An account's "My local designs", addressed by the account's login. */
 export const toAccountStore = ({
   accountId,

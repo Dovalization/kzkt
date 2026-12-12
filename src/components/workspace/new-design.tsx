@@ -23,6 +23,7 @@ import { toast } from "@/components/ui/toast";
 import { usePersistentStorage } from "@/components/workspace/use-persistent-storage";
 import { toDesignPathFromTitle } from "@/git-provider/design-path";
 import { cn } from "@/shared/utils/cn";
+import { toStoreTitle } from "@/workspace/local-store";
 import { createDesignWithoutRemote } from "@/workspace/storage/design-without-remote";
 import { createDesignInRepository } from "@/workspace/storage/new-design";
 
@@ -91,6 +92,7 @@ const toValue = (target: PublishTarget): string => `${target.host} ${target.proj
 
 export function NewDesign({ store, author, storage }: NewDesignProps) {
   const { workspaceId } = store;
+  const storeTitle = toStoreTitle(store);
   const router = useRouter();
   const persistentStorage = usePersistentStorage(storage);
 
@@ -227,7 +229,7 @@ export function NewDesign({ store, author, storage }: NewDesignProps) {
                 setDestination(THIS_BROWSER);
               }}
               icon={<HardDrive aria-hidden className="size-4" />}
-              title="This browser"
+              title={storeTitle}
               detail={
                 persistentStorage === "denied"
                   ? "This browser can clear designs that are kept only here. Choose a repository below, or publish it later."
