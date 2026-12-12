@@ -493,9 +493,6 @@
       "FORMAT_VERSION": 1,
       "PREFIX_BYTES": 1
     },
-    "src/workspace/local-repository-state.ts": {
-      "hasUnpushedCommits": 1
-    },
     "src/workspace/repository.ts": {
       "originUrl": 1,
       "pathIn": 1,
@@ -531,7 +528,6 @@
     },
     "src/workspace/storage/refs.ts": {
       "countIncoming": 1,
-      "countUnpushed": 1,
       "keepBranchAt": 1
     },
     "src/workspace/storage/remote.ts": {
@@ -561,8 +557,7 @@
     },
     "src/workspace/workspace.ts": {
       "repositoriesIn": 1,
-      "uncommitted": 1,
-      "unpushed": 1
+      "uncommitted": 1
     }
   },
   "CS017": {
@@ -672,8 +667,7 @@
     },
     "src/components/canvas/repository-snapshot.ts": {
       "droppedOnRebase": 1,
-      "incoming": 1,
-      "unpushed": 1
+      "incoming": 1
     },
     "src/components/canvas/request-type-latency.tsx": {
       "p50": 1,
@@ -697,8 +691,7 @@
       "timestamp": 1
     },
     "src/workspace/workspace.ts": {
-      "uncommitted": 1,
-      "unpushed": 1
+      "uncommitted": 1
     }
   },
   "CS018": {

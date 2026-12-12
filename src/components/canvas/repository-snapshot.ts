@@ -119,7 +119,7 @@ export interface LocalRepositorySnapshot {
    * remote keeps the prefix, so "three of five are still here" is a different
    * thing to know from "some of it is". Phase 33
    */
-  unpushed: number;
+  commitsAhead: number;
   /**
    * Commits the remote has on this branch that are not here.
    *
@@ -160,7 +160,7 @@ export const initialSnapshot = (
   changes: [],
   designOn: [],
   droppedOnRebase: 0,
-  unpushed: 0,
+  commitsAhead: 0,
   incoming: 0,
   hasRemote,
   remoteSha: headSha,

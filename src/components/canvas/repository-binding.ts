@@ -11,8 +11,8 @@ import { createBundle } from "@/workspace/storage/bundle";
 import { commit, commits, head } from "@/workspace/storage/history";
 import {
   checkoutBranch,
+  countCommitsAhead,
   countIncoming,
-  countUnpushed,
   createBranch,
   deleteBranch,
   listBranches,
@@ -156,7 +156,7 @@ export const bindRepository = (
     basedOn: remote?.headSha ?? "",
     lastPush: undefined as PushStatus | undefined,
     isPushing: false,
-    hasUnpushedCommits: false,
+    hasCommitsAhead: false,
     isDesignAbsent: false,
   };
 
@@ -208,7 +208,7 @@ export const bindRepository = (
     report({
       state: toLocalRepositoryState({
         hasUncommittedChanges: at.changes.length > 0,
-        hasUnpushedCommits: at.hasUnpushedCommits,
+        hasCommitsAhead: at.hasCommitsAhead,
         isPushing: at.isPushing,
         lastPush: at.lastPush,
         droppedOnRebase: at.droppedOnRebase,
@@ -223,7 +223,7 @@ export const bindRepository = (
       head: at.head,
       designOn: at.designOn,
       droppedOnRebase: at.droppedOnRebase,
-      unpushed: at.unpushed,
+      commitsAhead: at.commitsAhead,
       incoming: at.incoming,
       hasRemote: at.hasRemote,
       remoteSha: at.remoteSha,
@@ -260,7 +260,7 @@ export const bindRepository = (
 
     // Undefined on either side means there is nothing to compare — a
     // repository with no commits has nothing unpushed.
-    const hasUnpushedCommits = localHead !== undefined && localHead !== remoteTrackingOid;
+    const hasCommitsAhead = localHead !== undefined && localHead !== remoteTrackingOid;
 
     /*
      * A repository with no commits at all has no design anywhere yet, and that
@@ -292,14 +292,16 @@ export const bindRepository = (
       designOn: isDesignAbsent
         ? await branchesHolding(workspaceId, repositoryId, designPath, allBranches)
         : [],
-      hasUnpushedCommits,
+      hasCommitsAhead,
       // The commit the branch you are ON was last seen at, which is what the
       // status bar prints beside its name.
       remoteSha: remoteTrackingOid ?? at.remoteSha,
       // Counted only when there is something to count. The comparison above is
       // two oids; the count is a log walk, and paying for it on every edit to
       // learn "zero" would be the expensive way to say nothing.
-      unpushed: hasUnpushedCommits ? await countUnpushed(workspaceId, repositoryId, current) : 0,
+      commitsAhead: hasCommitsAhead
+        ? await countCommitsAhead(workspaceId, repositoryId, current)
+        : 0,
       // Cheap in the same way and for the same reason: both walk refs that are
       // already on disk, and neither reaches the network to do it.
       incoming: await countIncoming(workspaceId, repositoryId, current),
@@ -496,7 +498,7 @@ export const bindRepository = (
    */
   const sendUnpushed = async (name = at.branch): Promise<boolean> => {
     if (remote === undefined) return false;
-    if (name === at.branch && at.unpushed === 0) return true; // Already up there, which is not a failure.
+    if (name === at.branch && at.commitsAhead === 0) return true; // Already up there, which is not a failure.
 
     try {
       await pushBranch(workspaceId, repositoryId, name);

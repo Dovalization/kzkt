@@ -183,7 +183,7 @@ export function WorkspaceList({ store }: WorkspaceListProps) {
  * to learn a second vocabulary for the same facts.
  */
 export function RepositoryRow({ repository, onForget, store, href }: RepositoryRowProps) {
-  const { designs, branch, uncommitted, unpushed, origin } = repository;
+  const { designs, branch, uncommitted, commitsAhead, origin } = repository;
   const { name } = repository.repository;
 
   return (
@@ -216,10 +216,10 @@ export function RepositoryRow({ repository, onForget, store, href }: RepositoryR
       }
       badges={
         <>
-          {unpushed > 0 && (
+          {commitsAhead > 0 && (
             <span className={`flex items-center gap-1 font-mono text-sm ${TEXT_TONE.warning}`}>
               <ArrowUp aria-hidden className="size-3.5" />
-              {unpushed}
+              {commitsAhead}
             </span>
           )}
 
@@ -340,10 +340,10 @@ function DesignExport({ repository, design, store }: DesignLinkProps) {
  * recoverable."
  */
 export function ForgetRepository({ repository, onForget }: ForgetRepositoryProps) {
-  const { uncommitted, unpushed, designs, origin } = repository;
+  const { uncommitted, commitsAhead, designs, origin } = repository;
   const { id, name } = repository.repository;
 
-  const isOnlyCopy = origin === undefined || unpushed > 0 || uncommitted > 0;
+  const isOnlyCopy = origin === undefined || commitsAhead > 0 || uncommitted > 0;
 
   return (
     <DestructiveDialog

@@ -74,7 +74,7 @@ export type LocalRepositoryState =
    * carry the work. Not `needsAttention` — it is a normal step on the way — but
    * never silent either.
    */
-  | "unpushed"
+  | "ahead"
   /** A push is in flight right now. */
   | "pushing"
   /** The branch moved somewhere else. Transient; a refresh and rebase follow. */
@@ -99,7 +99,7 @@ export interface LocalRepositoryInputs {
   /** The working tree differs from the last commit. */
   hasUncommittedChanges: boolean;
   /** There is a local commit the remote does not have. */
-  hasUnpushedCommits: boolean;
+  hasCommitsAhead: boolean;
   /** A push is in flight right now. */
   isPushing: boolean;
   /** What the last push answered, or nothing before the first one. */
@@ -147,7 +147,7 @@ export const toLocalRepositoryState = (inputs: LocalRepositoryInputs): LocalRepo
   if (inputs.lastPush === "rejected") return "behind";
 
   if (inputs.hasUncommittedChanges) return "uncommitted";
-  return inputs.hasUnpushedCommits ? "unpushed" : "saved";
+  return inputs.hasCommitsAhead ? "ahead" : "saved";
 };
 
 /**

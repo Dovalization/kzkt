@@ -367,7 +367,7 @@ export const readRemoteReachableOids = async (
  * no such state now: a diverged branch simply answers with the commits that are
  * only here, which is both the true count and what a push would send.
  */
-export const countUnpushed = async (
+export const countCommitsAhead = async (
   workspaceId: string,
   id: RepositoryId,
   branch: string,
@@ -419,7 +419,7 @@ export const listRemoteTrackingBranches = async (
  *
  * **The `↓N` Phase 38.5 deferred**, and the reason it was deferred is gone: it
  * needed a provider comparison and a cadence to refresh it, and it is now the
- * mirror image of `countUnpushed` over refs this repository already holds.
+ * mirror image of `countCommitsAhead` over refs this repository already holds.
  *
  * Zero for a branch the remote does not have, which is a local-only branch —
  * there is nothing to be behind.

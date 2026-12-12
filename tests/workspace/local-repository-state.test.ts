@@ -22,7 +22,7 @@ import {
 
 const inputs = (over: Partial<LocalRepositoryInputs> = {}): LocalRepositoryInputs => ({
   hasUncommittedChanges: false,
-  hasUnpushedCommits: false,
+  hasCommitsAhead: false,
   isPushing: false,
   lastPush: undefined,
   droppedOnRebase: 0,
@@ -45,7 +45,7 @@ describe("a design that is not on the branch HEAD is on", () => {
           lastPush: "unreachable",
           isPushing: true,
           hasUncommittedChanges: true,
-          hasUnpushedCommits: true,
+          hasCommitsAhead: true,
         }),
       ),
     ).toBe("absent");
@@ -67,19 +67,19 @@ describe("where a design's local repository stands", () => {
     expect(toLocalRepositoryState(inputs({ hasUncommittedChanges: true }))).toBe("uncommitted");
   });
 
-  it("is unpushed when a commit exists here and nowhere else", () => {
-    expect(toLocalRepositoryState(inputs({ hasUnpushedCommits: true }))).toBe("unpushed");
+  it("is ahead when a commit exists here and nowhere else", () => {
+    expect(toLocalRepositoryState(inputs({ hasCommitsAhead: true }))).toBe("ahead");
   });
 
-  it("says uncommitted before unpushed, because committing is the nearer action", () => {
+  it("says uncommitted before ahead, because committing is the nearer action", () => {
     expect(
-      toLocalRepositoryState(inputs({ hasUncommittedChanges: true, hasUnpushedCommits: true })),
+      toLocalRepositoryState(inputs({ hasUncommittedChanges: true, hasCommitsAhead: true })),
     ).toBe("uncommitted");
   });
 
   it("says pushing rather than either, while one is in flight", () => {
     // Something is being done about it, which is what a person needs to know.
-    expect(toLocalRepositoryState(inputs({ hasUnpushedCommits: true, isPushing: true }))).toBe(
+    expect(toLocalRepositoryState(inputs({ hasCommitsAhead: true, isPushing: true }))).toBe(
       "pushing",
     );
   });
@@ -120,7 +120,7 @@ describe("where a design's local repository stands", () => {
     // people to ignore the indicator that has to work when it matters.
     expect(needsAttention("saved")).toBe(false);
     expect(needsAttention("uncommitted")).toBe(false);
-    expect(needsAttention("unpushed")).toBe(false);
+    expect(needsAttention("ahead")).toBe(false);
     expect(needsAttention("pushing")).toBe(false);
     expect(needsAttention("behind")).toBe(false);
     expect(needsAttention("conflicted")).toBe(true);

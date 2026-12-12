@@ -110,7 +110,7 @@ describe("what a repository holds, without opening it", () => {
     // and `↑1`, because a single state word has to pick one of them to show.
     expect(found?.branch).toBe("main");
     expect(found?.uncommitted).toBe(1);
-    expect(found?.unpushed).toBe(1);
+    expect(found?.commitsAhead).toBe(1);
   });
 
   it("carries the origin in the parts a route is built from", async () => {

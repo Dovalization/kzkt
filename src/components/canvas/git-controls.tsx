@@ -87,7 +87,7 @@ import type { ReactNode } from "react";
 const LABEL: Record<LocalRepositoryState, string> = {
   saved: "Pushed",
   uncommitted: "Uncommitted",
-  unpushed: "Only in this browser",
+  ahead: "Only in this browser",
   pushing: "Pushing…",
   behind: "Branch moved",
   conflicted: "Edits not reapplied",
@@ -129,7 +129,7 @@ const refusedBecause = (
 const TONE: Record<LocalRepositoryState, Tone | undefined> = {
   saved: "status-idle",
   uncommitted: undefined,
-  unpushed: "warning",
+  ahead: "warning",
   pushing: undefined,
   behind: "warning",
   conflicted: "status-saturated",
@@ -170,7 +170,7 @@ interface GitSummaryProps {
   remote: RemoteHome | undefined;
   /** The branches the remote has, so the list can mark the local-only ones. */
   remoteBranches: string[];
-  unpushed: number;
+  commitsAhead: number;
 }
 
 /**
@@ -292,7 +292,7 @@ export function GitControls() {
 
   if (!repository) return null;
 
-  const { state, failure, changes, branch, branches, remoteBranches, unpushed, hasRemote } =
+  const { state, failure, changes, branch, branches, remoteBranches, commitsAhead, hasRemote } =
     repository.snapshot;
   // Nothing was pushed when there is nowhere to push to.
   const stateLabel = state === "saved" && !hasRemote ? "Saved" : LABEL[state];
@@ -426,7 +426,7 @@ export function GitControls() {
           failure={failure}
           remote={repository.home.remote}
           remoteBranches={remoteBranches}
-          unpushed={unpushed}
+          commitsAhead={commitsAhead}
           branches={branches}
           fallback={impliedBranch(repository.home)}
           onSwitch={onSwitch}
@@ -472,7 +472,7 @@ function GitSummary({
   failure,
   remote,
   remoteBranches,
-  unpushed,
+  commitsAhead,
 }: GitSummaryProps) {
   return (
     <div className="flex flex-col">
@@ -538,7 +538,9 @@ function GitSummary({
                   by the time it matters — so it takes the tone only once there
                   is something here that exists nowhere else. ADR-007
                 */
-                unpushed > 0 || changes.length > 0 ? TEXT_TONE.warning : "text-muted-foreground",
+                commitsAhead > 0 || changes.length > 0
+                  ? TEXT_TONE.warning
+                  : "text-muted-foreground",
               )}
             >
               <HardDrive aria-hidden className="size-3.5" />
@@ -728,7 +730,7 @@ function BranchActions({ repository }: { repository: BoundRepository }) {
  */
 function RemoteActions({ repository }: { repository: BoundRepository }) {
   const designStore = useDesignStore();
-  const { branch, hasRemote, remoteBranches, unpushed } = repository.snapshot;
+  const { branch, hasRemote, remoteBranches, commitsAhead } = repository.snapshot;
   const { remote, designPath } = repository.home;
   const designFileName = designPath.split("/").pop() ?? designPath;
 
@@ -750,7 +752,7 @@ function RemoteActions({ repository }: { repository: BoundRepository }) {
           remote,
           branch,
           isOnRemote: branch !== undefined && remoteBranches.includes(branch),
-          commitsAhead: unpushed,
+          commitsAhead,
         });
 
   const onPropose = () => {
@@ -882,7 +884,7 @@ export function SyncItem() {
           return;
         }
 
-        if (repository.snapshot.unpushed === 0) {
+        if (repository.snapshot.commitsAhead === 0) {
           toast.add(SYNC_SAID[taken]);
           return;
         }
@@ -899,7 +901,7 @@ export function SyncItem() {
 
   if (!repository) return null;
 
-  const { unpushed, incoming, hasRemote, branch } = repository.snapshot;
+  const { commitsAhead, incoming, hasRemote, branch } = repository.snapshot;
   if (!hasRemote) return null;
 
   /*
@@ -909,10 +911,10 @@ export function SyncItem() {
    * which is what every git client shows and is why pressing this is what makes
    * it current rather than a timer nobody chose.
    */
-  const toSend = unpushed === 1 ? "1 commit" : `${unpushed.toString()} commits`;
+  const toSend = commitsAhead === 1 ? "1 commit" : `${commitsAhead.toString()} commits`;
   const toTake = incoming === 1 ? "1 commit" : `${incoming.toString()} commits`;
   const said = [
-    unpushed > 0 ? `${toSend} to send` : undefined,
+    commitsAhead > 0 ? `${toSend} to send` : undefined,
     incoming > 0 ? `${toTake} to take` : undefined,
   ].filter(Boolean);
 
@@ -923,7 +925,7 @@ export function SyncItem() {
 
   return (
     <StatusItem
-      className={cn("gap-0.5", unpushed > 0 && TEXT_TONE.warning)}
+      className={cn("gap-0.5", commitsAhead > 0 && TEXT_TONE.warning)}
       onClick={onSync}
       aria-label={isSyncing ? "Syncing…" : label}
       title={isSyncing ? "Syncing…" : label}
@@ -933,10 +935,10 @@ export function SyncItem() {
       ) : (
         <RefreshCw aria-hidden className="size-3.5" />
       )}
-      {unpushed > 0 && (
+      {commitsAhead > 0 && (
         <>
           <MoveUp aria-hidden className="size-3" />
-          {unpushed}
+          {commitsAhead}
         </>
       )}
       {incoming > 0 && (

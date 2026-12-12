@@ -66,7 +66,7 @@ export interface WorkspaceRepository {
   /** Files the working tree has that the last commit does not. */
   uncommitted: number;
   /** Commits the remote has not seen. */
-  unpushed: number;
+  commitsAhead: number;
 }
 
 /** The workspace of "Shared in this browser", which anybody with this browser profile opens. ADR-047 */

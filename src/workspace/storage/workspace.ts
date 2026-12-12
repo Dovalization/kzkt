@@ -9,7 +9,7 @@ import {
 import { flushWorkspace, workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commits, head } from "@/workspace/storage/history";
 import {
-  countUnpushed,
+  countCommitsAhead,
   readCurrentBranch,
   readRemoteReachableOids,
   readRemoteTrackingOid,
@@ -51,7 +51,7 @@ import {
  * Every field a workspace row needs is already somewhere git keeps it — the
  * repositories are directories, the remote is `remote.origin.url`, the designs
  * are the files, and what is uncommitted or unpushed is what `changes` and
- * `countUnpushed` already answer. A file listing all of that would be a second
+ * `countCommitsAhead` already answer. A file listing all of that would be a second
  * copy of each, and a second copy is a thing that drifts. Phase 33
  *
  * The cost, accepted: listing costs a handful of reads per repository rather
@@ -110,12 +110,12 @@ export const readRepositories = async (workspaceId: string): Promise<WorkspaceRe
   return await Promise.all(
     repositories.map(async (repository): Promise<WorkspaceRepository> => {
       const branch = await readCurrentBranch(workspaceId, repository.id);
-      const [paths, pending, unpushed, origin] = await Promise.all([
+      const [paths, pending, commitsAhead, origin] = await Promise.all([
         workingPaths(workspaceId, repository.id),
         changes(workspaceId, repository.id),
         branch === undefined
           ? Promise.resolve(0)
-          : countUnpushed(workspaceId, repository.id, branch),
+          : countCommitsAhead(workspaceId, repository.id, branch),
         readOrigin(workspaceId, repository.id),
       ]);
 
@@ -129,7 +129,7 @@ export const readRepositories = async (workspaceId: string): Promise<WorkspaceRe
         designs,
         branch,
         uncommitted: pending.length,
-        unpushed,
+        commitsAhead,
       };
     }),
   );

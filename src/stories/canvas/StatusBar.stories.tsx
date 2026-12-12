@@ -99,7 +99,7 @@ export const Uncommitted: Story = {
 /**
  * A repository with nowhere to push says so, and offers somewhere.
  *
- * **Not `unpushed`**, which reads "committed here, and nowhere else" — a step
+ * **Not `ahead`**, which reads "committed here, and nowhere else" — a step
  * on the way somewhere. With no remote there is no somewhere, so it takes the
  * loud tone and the mark the workspace surface uses, and the panel offers
  * publishing instead of a push that would do nothing.

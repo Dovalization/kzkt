@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { workspaceFilesystem } from "@/workspace/storage/filesystem";
 import { commit, head } from "@/workspace/storage/history";
-import { countUnpushed, createBranch, readRemoteReachableOids } from "@/workspace/storage/refs";
+import { countCommitsAhead, createBranch, readRemoteReachableOids } from "@/workspace/storage/refs";
 import { writeFile } from "@/workspace/storage/working-tree";
 
 import { asCloned } from "./as-cloned";
@@ -49,7 +49,7 @@ describe("what a branch owes the remote", () => {
   it("owes nothing when the tip is the commit the remote has", async () => {
     const { workspace, repo } = await cloned();
 
-    expect(await countUnpushed(workspace, repo, BRANCH)).toBe(0);
+    expect(await countCommitsAhead(workspace, repo, BRANCH)).toBe(0);
   });
 
   it("counts the commits made since", async () => {
@@ -57,7 +57,7 @@ describe("what a branch owes the remote", () => {
     await editAndCommit(workspace, repo, 2, "scale to 2");
     await editAndCommit(workspace, repo, 3, "scale to 3");
 
-    expect(await countUnpushed(workspace, repo, BRANCH)).toBe(2);
+    expect(await countCommitsAhead(workspace, repo, BRANCH)).toBe(2);
   });
 
   /*
@@ -71,10 +71,10 @@ describe("what a branch owes the remote", () => {
     const { workspace, repo } = await cloned();
     await createBranch(workspace, repo, "sale-prep");
 
-    expect(await countUnpushed(workspace, repo, "sale-prep")).toBe(0);
+    expect(await countCommitsAhead(workspace, repo, "sale-prep")).toBe(0);
 
     await editAndCommit(workspace, repo, 4, "scale to 4");
-    expect(await countUnpushed(workspace, repo, "sale-prep")).toBe(1);
+    expect(await countCommitsAhead(workspace, repo, "sale-prep")).toBe(1);
   });
 
   /*
@@ -96,7 +96,7 @@ describe("what a branch owes the remote", () => {
       force: true,
     });
 
-    expect(await countUnpushed(workspace, repo, BRANCH)).toBe(2);
+    expect(await countCommitsAhead(workspace, repo, BRANCH)).toBe(2);
   });
 });
 
@@ -114,7 +114,7 @@ describe("what the remote is known to hold", () => {
 
     await editAndCommit(workspace, repo, 9, "on another line");
     const mine = await head(workspace, repo);
-    expect(await countUnpushed(workspace, repo, BRANCH)).toBe(1);
+    expect(await countCommitsAhead(workspace, repo, BRANCH)).toBe(1);
 
     /*
      * The remote gains that commit under a branch name this one never mentions
@@ -131,6 +131,6 @@ describe("what the remote is known to hold", () => {
     });
 
     expect((await readRemoteReachableOids(workspace, repo)).size).toBe(2);
-    expect(await countUnpushed(workspace, repo, BRANCH)).toBe(0);
+    expect(await countCommitsAhead(workspace, repo, BRANCH)).toBe(0);
   });
 });
