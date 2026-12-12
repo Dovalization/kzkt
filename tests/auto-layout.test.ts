@@ -78,7 +78,7 @@ describe("columns", () => {
   });
 });
 
-describe("the async band", () => {
+describe("the async swimlane", () => {
   const pipeline = () =>
     laid(
       ["client", "api", "store", "queue", "worker"],
@@ -106,7 +106,7 @@ describe("the async band", () => {
 
   it("keeps an AWAITED async call on the spine", () => {
     /*
-     * `awaited` is the whole reason the band is not keyed on `mode`. The caller
+     * `awaited` is the whole reason the swimlane is not keyed on `mode`. The caller
      * blocks on this one, the solver puts it on the critical path, and a layout
      * that filed it under "after the answer" would contradict the number the
      * board draws.

@@ -48,9 +48,9 @@ import type { Design, Edge, EdgeRoute, LayoutHint } from "kzkt/design/design";
  * is the same size, and a bend is not the size of a card.
  * The evidence is in the scope-layered-layout note.
  *
- * **Two bands, and the split is what the caller waits on.** Everything the
+ * **Two swimlanes, and the split is what the caller waits on.** Everything the
  * request path reaches synchronously sits on one spine; everything reachable
- * only by crossing an unawaited async edge drops to a band below it. That is a
+ * only by crossing an unawaited async edge drops to a swimlane below it. That is a
  * real distinction rather than a decoration — the top row is the latency budget,
  * the bottom row is work that happens after the answer went out — and it is the
  * same reading `Edge.awaited` already gives the solver.
@@ -62,7 +62,7 @@ import type { Design, Edge, EdgeRoute, LayoutHint } from "kzkt/design/design";
  * inward, seven units INTO each other's drawn extent, and every route
  * described cards that had since moved. So the snap is here, before anything is
  * committed to: each separation is rounded UP to the step, the balanced
- * coordinate is rounded onto it, and the column pitch and band offset with them.
+ * coordinate is rounded onto it, and the column pitch and swimlane offset with them.
  * What comes out is what gets applied, and the clearance it promises survives
  * the applying. scope-node-placement §3 and §7.
  */
@@ -110,7 +110,7 @@ const getItemHeight = (item: Item, options: LayoutMetrics): number =>
  * `awaited` is the whole reason this is not `mode === "sync"`: an async call the
  * caller genuinely blocks on is on the critical path, and Phase 7 made the
  * solver treat it that way. A layout that disagreed would put the node driving a
- * latency budget in the band labelled "not the latency budget".
+ * latency budget in the swimlane labelled "not the latency budget".
  */
 const isWaitedOn = (edge: Edge): boolean => edge.mode !== "async" || edge.awaited === true;
 
@@ -211,7 +211,7 @@ interface Links {
 }
 
 interface Placement {
-  /** Every column's items, in the order they sit, keyed by band and depth. */
+  /** Every column's items, in the order they sit, keyed by swimlane and depth. */
   columns: Map<string, Item[]>;
   rankByKey: Map<string, number>;
   swimlaneByKey: Map<string, number>;
@@ -252,8 +252,8 @@ const placeItems = (
 
   design.edges.forEach((edge, edgeIndex) => {
     const from = rankByNode.get(edge.from.node) ?? 0;
-    // A bend belongs to the band its edge is heading INTO: an edge crossing into
-    // the async band takes its detour there rather than through the spine.
+    // A bend belongs to the swimlane its edge is heading INTO: an edge crossing into
+    // the async swimlane takes its detour there rather than through the spine.
     const swimlane = swimlanes.get(edge.to.node) ?? REQUEST_PATH;
 
     (chains.get(edge.id) ?? []).forEach((dummyNode) => {
@@ -355,17 +355,17 @@ const placeItems = (
 };
 
 /**
- * Where each item sits across its layer, per band.
+ * Where each item sits across its layer, per swimlane.
  *
  * The separation recurrence is what `brandes-koepf.ts` is given rather than what
  * this computes: packing each column independently is correct and produces a
  * staircase, because nothing then says that a chain of bends belongs on ONE
  * line. Alignment into blocks is what says it.
  *
- * **Run per band**, because the two bands are a design decision rather than a
+ * **Run per swimlane**, because the two swimlanes are a design decision rather than a
  * consequence of the graph — the spine is what a caller waits on — and one pass
  * over both would let the boundary between them wander column by column. A
- * chain always lives in one band (a bend takes the band its edge is heading
+ * chain always lives in one swimlane (a bend takes the swimlane its edge is heading
  * into), so no block is split by doing it this way.
  *
  * Counts DOWN the screen; the caller negates once, because the board's axis runs
@@ -478,7 +478,7 @@ export const buildLayeredLayout = (
   ]);
 
   /*
-   * Where the second band starts, below everything on the spine.
+   * Where the second swimlane starts, below everything on the spine.
    *
    * Measured from the drawn extents rather than counted in rows, because the
    * rows are no longer a constant apart — a column carrying three bends is

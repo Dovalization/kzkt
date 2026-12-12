@@ -137,7 +137,7 @@ export interface EdgeAttachment extends EdgeSides {
  * and then the same edge flipped to `bottom`/`top` without its own ends having
  * moved relative to each other.
  *
- * The band this layout puts async work in is exactly that "something": its
+ * The swimlane this layout puts async work in is exactly that "something": its
  * offset is measured from the tallest column on either side, so an unrelated
  * column gaining a node could flip an edge onto a different pair of sides. On
  * the nine-node pipeline it did — `app -> queue` was the ONE edge in the design
