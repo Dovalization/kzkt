@@ -112,7 +112,7 @@ describe("submitting a scenario", () => {
 /**
  * Starting over, which is a different thing from starting a fresh attempt.
  *
- * `startFresh` re-hides the findings and leaves the board exactly as it was.
+ * `hideFindings` re-hides the findings and leaves the board exactly as it was.
  * That difference was invisible until a scenario was reopened in a later visit:
  * `readAttempt` restores the saved design with no announcement, so a `hard`
  * starter can arrive as four of its eight nodes and read as the problem rather

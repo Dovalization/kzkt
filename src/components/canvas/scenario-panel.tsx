@@ -86,7 +86,7 @@ export function ScenarioPanel() {
   const solveInput = useSolveInput();
   const interaction = useInteractionStore();
   const usdPerCostUnit = useInteraction((state) => state.usdPerCostUnit);
-  const { verdict, isRevealed, submit, startFresh, resetToStarter } = useAttempts();
+  const { verdict, isRevealed, submit, hideFindings, resetToStarter } = useAttempts();
   const [isOpen, setIsOpen] = useState(false);
 
   if (!scenario) return null;
@@ -211,7 +211,7 @@ export function ScenarioPanel() {
                 <ResetToStarterDialog title={scenario.title} onResetToStarter={resetToStarter} />
 
                 {isRevealed ? (
-                  <Button variant="outline" size="sm" className="flex-1" onClick={startFresh}>
+                  <Button variant="outline" size="sm" className="flex-1" onClick={hideFindings}>
                     Hide the findings
                   </Button>
                 ) : (
