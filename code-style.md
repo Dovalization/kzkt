@@ -283,7 +283,7 @@ const poolWaitMeanMs = getPoolWaitMeanMs(threads, serviceRps, holdingTimeMeanMs)
 | `restart`   | Starts a run again from the beginning                                           | `restartSweep()`        |
 | `publish`   | Puts a repository on a remote, and nothing else                                 | `publishTo(…)`          |
 | `subscribe` | Adds a listener and returns the function that removes it                        | `subscribeToStarred(…)` |
-| `grade`     | Gives a pass or a fail against a target                                         | `gradeSlo(…)`           |
+| `grade`     | Gives a pass or a fail against a target                                         | `gradeObjective(…)`     |
 | `normalise` | Changes a value to its canonical form                                           | `normaliseHost(…)`      |
 | `plan`      | Returns the steps of an action, and changes nothing                             | `planLadder(…)`         |
 | `drain`     | Stops taking work, then waits for the work that is already queued               | `drain()`               |
@@ -291,6 +291,7 @@ const poolWaitMeanMs = getPoolWaitMeanMs(threads, serviceRps, holdingTimeMeanMs)
 | `derive`    | Builds the `Derivation` record of a figure, and nothing else                    | —                       |
 | `memoise`   | Returns a function that keeps the answer for each input                         | —                       |
 | `scale`     | Multiplies every value of its first argument by a factor, and returns a new one | —                       |
+| `arrange`   | Puts cards in new places on the board by one rule, as the Arrange panel does    | `arrangeByFlow(…)`      |
 
 **A boundary keeps the verbs of its library.** CS018 lets each one pass only where its library is used:
 

@@ -2689,7 +2689,7 @@ const FUNCTION_LEADING_WORDS = new Set(
     "get create build parse format render read write fetch to from download",
     "is has can should use handle with without",
     "solve snap merge resolve forget assert require ensure",
-    "add advance align allow announce answer apply arrive ask attach attenuate",
+    "add advance align allow announce answer apply arrange arrive ask attach attenuate",
     "bind bisect bring bundle cancel canonicalise capitalise carry checkout choose claim clamp",
     "classify clear collect combine commit compact compare connect copy count decode",
     "dedupe derive describe diff disconnect discover dispatch distribute drag drain draw duplicate",

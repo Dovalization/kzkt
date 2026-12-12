@@ -1007,6 +1007,17 @@ describe("CS018 — a verb starts each function", () => {
     expect(findings[0]?.message).toContain("use `get`");
   });
 
+  it("takes arrange as a leading verb", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/board/arrange.ts",
+      "export const arrangeByFlow = (count: number): number[] => [count];",
+    );
+
+    expect(findingsAt(repoRoot, "CS018")).toEqual([]);
+  });
+
   it("keeps a library's verb only under its folder, and a framework's name only as spelled", () => {
     const repoRoot = createRepo();
     writeRepoFile(repoRoot, "src/board/label.ts", "export const destroyLabel = (): void => {};");

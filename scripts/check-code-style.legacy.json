@@ -373,9 +373,6 @@
       "recoverySentence": 1,
       "shownTickLabels": 1
     },
-    "src/components/canvas/inspector/arrange-panel.tsx": {
-      "arrange": 1
-    },
     "src/components/canvas/inspector/component-field.tsx": {
       "change": 1,
       "confirm": 1
