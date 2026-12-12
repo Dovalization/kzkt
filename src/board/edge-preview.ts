@@ -183,7 +183,7 @@ export const getPreviewPath = (
  * **`pickAt`, which is the function the release itself calls**, on the showing
  * the release passes. It lived in `board.tsx` and passed `{ isHoldingSomething: true }`
  * alone, which was the whole showing it needed until a card stopped answering
- * `offersPorts` for itself: with one node deciding, a showing that names no
+ * `isWithinRevealDistance` for itself: with one node deciding, a showing that names no
  * candidate offers no dots on any card, so this resolved a card's own face on
  * every dot it drew and the preview never routed at all. It is here rather than
  * beside its caller so a test can call THIS function — the hole the regression

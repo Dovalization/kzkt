@@ -76,7 +76,7 @@ export interface BoardShowing {
   /**
    * The one node offering its ports, while a line is in the air.
    *
-   * Each node used to answer `offersPorts` for itself, so every node the
+   * Each node used to answer `isWithinRevealDistance` for itself, so every node the
    * pointer was near offered at once — up to three across the corpus starters,
    * and a quarter of the positions on `feed.read-path`. It is decided once now,
    * and it HOLDS: `findCandidateNodeAt` has the two thresholds and why there are

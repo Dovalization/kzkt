@@ -238,7 +238,7 @@ const RELEASE_DISTANCE_PX = REVEAL_DISTANCE_PX * 1.5;
  * The renderer and the hit test both ask, which is the whole point — a card
  * drawn without ports must not quietly keep them as targets.
  */
-export const offersPorts = (
+export const isWithinRevealDistance = (
   position: Point,
   pointer: Point,
   projector: Projector,
@@ -258,7 +258,7 @@ export const offersPorts = (
 /**
  * The one node offering its ports while a line is in the air.
  *
- * **One, and it stays the one.** Each node used to answer `offersPorts` for
+ * **One, and it stays the one.** Each node used to answer `isWithinRevealDistance` for
  * itself, so every node whose reach the pointer was inside offered at once —
  * measured across the corpus starters at up to three nodes and, on
  * `feed.read-path`, a quarter of every position where any node offered at all.
@@ -310,10 +310,10 @@ export const findCandidateNodeAt = (
 
   const held = current === unreachable ? undefined : current;
   const at = held === undefined ? undefined : positions.get(held);
-  if (at && offersPorts(at, pointer, projector, RELEASE_DISTANCE_PX)) return held;
+  if (at && isWithinRevealDistance(at, pointer, projector, RELEASE_DISTANCE_PX)) return held;
 
   return offering.reduce<{ id: string; away: number } | undefined>((nearest, [id, position]) => {
-    if (!offersPorts(position, pointer, projector)) return nearest;
+    if (!isWithinRevealDistance(position, pointer, projector)) return nearest;
 
     const away = Math.hypot(position.x - pointer.x, position.y - pointer.y);
     return nearest && nearest.away <= away ? nearest : { id, away };

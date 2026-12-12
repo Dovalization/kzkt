@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { resolveEdgeAttachments } from "@/board/edge-attachments";
 import { getSegmentHandles } from "@/board/edge-bends";
 import { getEdgeApexPoint, getEdgeBadgeCentre } from "@/board/edge-geometry";
-import { buildCandidatePorts, offersPorts } from "@/board/edge-slots";
+import { buildCandidatePorts, isWithinRevealDistance } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
 import { buildStepperLayout, CARD_SIZE, getCardBounds } from "@/board/node-geometry";
 import {
@@ -903,16 +903,16 @@ describe("offering ports near the pointer", () => {
   const box = getCardBounds(at);
 
   it("offers a card the pointer is on", () => {
-    expect(offersPorts(at, at, projector)).toBe(true);
+    expect(isWithinRevealDistance(at, at, projector)).toBe(true);
   });
 
   it("offers one the pointer is just outside", () => {
-    expect(offersPorts(at, { x: box.maxX + 40, y: 0 }, projector)).toBe(true);
+    expect(isWithinRevealDistance(at, { x: box.maxX + 40, y: 0 }, projector)).toBe(true);
   });
 
   it("declines one the pointer is nowhere near", () => {
-    expect(offersPorts(at, { x: box.maxX + 400, y: 0 }, projector)).toBe(false);
-    expect(offersPorts(at, { x: 0, y: box.maxY + 400 }, projector)).toBe(false);
+    expect(isWithinRevealDistance(at, { x: box.maxX + 400, y: 0 }, projector)).toBe(false);
+    expect(isWithinRevealDistance(at, { x: 0, y: box.maxY + 400 }, projector)).toBe(false);
   });
 
   it("reaches further in world units as the board zooms out", () => {
@@ -921,10 +921,10 @@ describe("offering ports near the pointer", () => {
     // on screen at once and the noise mattered.
     const far = { x: box.maxX + 200, y: 0 };
 
-    expect(offersPorts(at, far, projector)).toBe(false);
-    expect(offersPorts(at, far, buildProjector({ ...DEFAULT_CAMERA, zoom: 0.2 }, SCREEN))).toBe(
-      true,
-    );
+    expect(isWithinRevealDistance(at, far, projector)).toBe(false);
+    expect(
+      isWithinRevealDistance(at, far, buildProjector({ ...DEFAULT_CAMERA, zoom: 0.2 }, SCREEN)),
+    ).toBe(true);
   });
 
   it("still offers the anchor the pointer is actually on", () => {
