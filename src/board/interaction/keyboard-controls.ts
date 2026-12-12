@@ -1,7 +1,7 @@
 import { ZOOM_STEP_FACTOR } from "@/board/camera";
 import { snapPoint } from "@/board/grid";
 import { buildNudgedPositions } from "@/board/interaction/carry-nodes";
-import { buildDragTarget, planNodeDrag } from "@/board/interaction/drag-nodes";
+import { buildMoveDesign, planNodeDrag } from "@/board/interaction/drag-nodes";
 import { collectGroupMemberNodeIds } from "@/board/layout";
 import {
   buildGroupSelection,
@@ -318,7 +318,7 @@ export function attachKeyboardControls({
     const nodeIds = [...selection.nodes];
     if (nodeIds.length === 0) return;
 
-    const target = buildDragTarget(design.getState().design);
+    const target = buildMoveDesign(design.getState().design);
     const settled = new Map(
       [...target.positions].map(([nodeId, at]) => [nodeId, snapPoint(at, snapStep)] as const),
     );

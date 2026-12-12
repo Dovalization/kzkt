@@ -4,7 +4,7 @@ import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { FINEST_STEP, GRID_STEP, isSnapped, SNAP_STEPS } from "@/board/grid";
-import { buildDragTarget, planNodeDrag } from "@/board/interaction/drag-nodes";
+import { buildMoveDesign, planNodeDrag } from "@/board/interaction/drag-nodes";
 import { planBringToFront, planSendToBack } from "@/board/interaction/layer-commands";
 import { planMove } from "@/board/interaction/move-command";
 import { buildPlacedNodes } from "@/board/layout";
@@ -371,7 +371,7 @@ describe("what a move does to a coordinate", () => {
  * of those landings is worth a command.
  */
 describe("what one frame of a drag produces", () => {
-  const dragging = buildDragTarget(design({ ...FLAT, second: { x: 0, y: 0 } }));
+  const dragging = buildMoveDesign(design({ ...FLAT, second: { x: 0, y: 0 } }));
   const landing = (entries: Record<string, { x: number; y: number }>) =>
     new Map(Object.entries(entries));
 
@@ -397,7 +397,7 @@ describe("what one frame of a drag produces", () => {
   it("moves the whole selection together, or none of it", () => {
     // `buildLandingPositions` lands every card or none, so the rigidity is upstream — what
     // this pins is that nothing here splits a landing back up.
-    const both = buildDragTarget(
+    const both = buildMoveDesign(
       design({ ...FLAT, second: { x: 0, y: 0 }, third: { x: GRID_STEP * 4, y: GRID_STEP * 2 } }),
     );
     const still = { second: { x: 0, y: 0 }, third: { x: GRID_STEP * 4, y: GRID_STEP * 2 } };

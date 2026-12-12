@@ -199,7 +199,7 @@ const withReleasedEnds = (
 });
 
 /** Every node's position for a design, in the shape a drag needs. */
-export const buildDragTarget = (design: Design): DragTarget => ({
+export const buildMoveDesign = (design: Design): DragTarget => ({
   design,
   positions: resolvePositions(design),
 });

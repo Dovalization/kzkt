@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { snapPoint } from "@/board/grid";
 import { buildLandingPositions, buildNudgedPositions } from "@/board/interaction/carry-nodes";
-import { buildDragTarget, planNodeDrag } from "@/board/interaction/drag-nodes";
+import { buildMoveDesign, planNodeDrag } from "@/board/interaction/drag-nodes";
 import { NUDGE } from "@/board/interaction/keyboard-controls";
 import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { createInteractionStore } from "@/board/store";
@@ -41,7 +41,7 @@ const design = (): Design => ({
 
 /** A nudge, assembled exactly as `keyboard-controls` assembles one. */
 const nudge = (nodeIds: string[], step: { x: number; y: number }, from = design()) => {
-  const target = buildDragTarget(from);
+  const target = buildMoveDesign(from);
   const settled = new Map(
     [...target.positions].map(([nodeId, at]) => [nodeId, snapPoint(at, GRID)] as const),
   );
@@ -56,7 +56,7 @@ const nudge = (nodeIds: string[], step: { x: number; y: number }, from = design(
 
 /** A carry, assembled exactly as `viewport-controls` assembles one. */
 const carry = (nodeIds: string[], travel: { x: number; y: number }, from = design()) => {
-  const target = buildDragTarget(from);
+  const target = buildMoveDesign(from);
   const origins = new Map(
     nodeIds.flatMap((nodeId) => {
       const at = target.positions.get(nodeId);
@@ -231,7 +231,7 @@ describe("what a move does to a route", () => {
   });
 
   const moveEach = (landing: Record<string, { x: number; y: number }>, from: Design) =>
-    planNodeDrag(buildDragTarget(from), new Map(Object.entries(landing)), GRID, COMPONENT_REGISTRY);
+    planNodeDrag(buildMoveDesign(from), new Map(Object.entries(landing)), GRID, COMPONENT_REGISTRY);
 
   it("chooses the board's ends on both cards again when they move by different amounts", () => {
     // An align, a distribute or the room a splice makes. `api` lands directly below `db`.
