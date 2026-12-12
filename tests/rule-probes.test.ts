@@ -352,7 +352,7 @@ const R_PROBES: RuleProbe[] = [
     nearMissLabel: "2 replicas",
   },
   {
-    ruleId: "sync.no-timeout-into-saturated",
+    ruleId: "sync.without-timeout-into-saturated",
     // The store is held just below its rate: the app's threads are all held on
     // the call, so the app refuses first and the store reads "shedding".
     fires: saturatingPair({}, 9000),

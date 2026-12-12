@@ -335,8 +335,8 @@ describe("resolveFix", () => {
     expect(findingsAt(rule, repaired)).toEqual([]);
   });
 
-  it("sync.no-timeout-into-saturated: sets timeoutMs from the downstream service's own declared p99, not its solved (saturated) one", () => {
-    const rule = ruleFor("sync.no-timeout-into-saturated");
+  it("sync.without-timeout-into-saturated: sets timeoutMs from the downstream service's own declared p99, not its solved (saturated) one", () => {
+    const rule = ruleFor("sync.without-timeout-into-saturated");
     const design: Design = {
       title: "Saturated downstream",
       nodes: [

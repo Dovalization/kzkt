@@ -45,7 +45,7 @@ match:
 
 # The consumer's status is a solved-state field, so this claim is about a
 # number still in flight at an unsettled solve — the same reasoning
-# `sync.no-timeout-into-saturated` and `retry.storm` apply to theirs.
+# `sync.without-timeout-into-saturated` and `retry.storm` apply to theirs.
 supersededBy:
   - solve.did-not-converge
   - solve.oscillates

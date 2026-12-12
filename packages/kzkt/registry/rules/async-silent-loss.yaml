@@ -62,7 +62,7 @@ match:
 
 # The target's status is a solved-state field, so this claim is about a number
 # still in flight at an unsettled solve — the same reasoning
-# `queue.consumer-cannot-keep-up` and `sync.no-timeout-into-saturated` apply to
+# `queue.consumer-cannot-keep-up` and `sync.without-timeout-into-saturated` apply to
 # theirs.
 supersededBy:
   - solve.did-not-converge

@@ -17,7 +17,7 @@ import { servesLess } from "@/components/canvas/fix-preview";
  * The case the fix preview's warning exists for, driven through the real
  * resolver rather than a fixture.
  *
- * `sync.no-timeout-into-saturated` on a saturated checkout resolves to a timeout
+ * `sync.without-timeout-into-saturated` on a saturated checkout resolves to a timeout
  * derived from the downstream's DECLARED service time — `fix.ts` argues for that
  * and is right, since a timeout taken from a broken system is "however slow it
  * is while broken". The consequence is still that every call times out.
@@ -57,7 +57,7 @@ describe("a fix that clears its finding and serves less", () => {
       rules,
       buildRuleContext(design, solution, components, input.workload),
     );
-    const finding = findings.find((each) => each.ruleId === "sync.no-timeout-into-saturated");
+    const finding = findings.find((each) => each.ruleId === "sync.without-timeout-into-saturated");
     expect(finding, "the starter at 16x should be waiting on something saturated").toBeDefined();
     if (!finding) return;
 

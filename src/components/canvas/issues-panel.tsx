@@ -308,7 +308,7 @@ const SEVERITY_ICON: Record<Severity, typeof CircleX> = {
  * One line, and it stays one line.
  *
  * The claim, then the rule that made it in parentheses — real provenance, since
- * `sync.no-timeout-into-saturated` is a file in `registry/rules` with an
+ * `sync.without-timeout-into-saturated` is a file in `registry/rules` with an
  * `explain` in it. Nothing is right-aligned: the panel is as wide as the board,
  * and `margin-left: auto` reads as alignment at 384px and as abandonment at
  * 1400.

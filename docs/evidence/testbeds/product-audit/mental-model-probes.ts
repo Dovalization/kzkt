@@ -948,7 +948,7 @@ const rows: [string, string][] = [
     "2 replicas",
   ),
   ruleProbe(
-    "sync.no-timeout-into-saturated",
+    "sync.without-timeout-into-saturated",
     saturatingPair({}, 9000),
     saturatingPair({ timeoutMs: 100 }, 9000),
     "with a timeout",

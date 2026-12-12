@@ -363,7 +363,7 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
 /**
  * The three headline readings, as `now → after` rather than as deltas.
  *
- * A delta cannot say how bad the result is. `sync.no-timeout-into-saturated` on
+ * A delta cannot say how bad the result is. `sync.without-timeout-into-saturated` on
  * a saturated checkout reported "+29% errors" while taking the system from 71%
  * failing to 100% — a reasonable-looking trade, and a design where nothing comes
  * back. `served` is the row that says it outright.

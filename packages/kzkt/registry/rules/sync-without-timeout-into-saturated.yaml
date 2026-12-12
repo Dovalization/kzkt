@@ -1,5 +1,5 @@
 schema: kzkt/rule@1
-id: sync.no-timeout-into-saturated
+id: sync.without-timeout-into-saturated
 severity: error
 title: Waiting forever on a saturated node
 

@@ -332,7 +332,7 @@ const CASES: RuleCase[] = [
     repaired: { design: chain(6, 4, { retry: { attempts: 3 }, timeoutMs: 50 }), trafficFactor: 1 },
   },
   {
-    ruleId: "sync.no-timeout-into-saturated",
+    ruleId: "sync.without-timeout-into-saturated",
     repair: "give the downstream service room",
     trips: { design: chain(6, 1), trafficFactor: 8 },
     repaired: {
@@ -947,7 +947,7 @@ describe("what the rules deliberately do not say", () => {
   });
 
   it("sync.no-timeout: nothing until the downstream service is actually saturated", () => {
-    expect(firedOn(chain(6, 1), 1)).not.toContain("sync.no-timeout-into-saturated");
+    expect(firedOn(chain(6, 1), 1)).not.toContain("sync.without-timeout-into-saturated");
   });
 
   it("sync.no-timeout: fires on a saturated node behind a caller whose pool never binds", () => {
@@ -958,14 +958,14 @@ describe("what the rules deliberately do not say", () => {
       [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
     );
 
-    expect(firedOn(wideCaller, 8)).toContain("sync.no-timeout-into-saturated");
+    expect(firedOn(wideCaller, 8)).toContain("sync.without-timeout-into-saturated");
   });
 
   it("sync.no-timeout: nothing when the caller bounds its own wait", () => {
     // The other repair. Scaling the downstream service is one fix; a timeout is the other,
     // and the rule has to accept both or it is really a rule about capacity.
     expect(firedOn(chain(6, 1, { timeoutMs: 50 }), 8)).not.toContain(
-      "sync.no-timeout-into-saturated",
+      "sync.without-timeout-into-saturated",
     );
   });
 
