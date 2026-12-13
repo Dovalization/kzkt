@@ -547,6 +547,37 @@ describe("an autoscaled node's count is a reading", () => {
   });
 });
 
+describe("a client has no replicas to step", () => {
+  /**
+   * A client is a crowd of callers. The card offered "−" and "+" on it, and a press on the plate
+   * stepped a count that means nothing. `graph-layer.ts` asks the same predicate before it draws.
+   */
+  const asClient = (design: Design): Design => ({
+    ...design,
+    nodes: design.nodes.map((candidate) =>
+      candidate.id === "middle" ? { ...candidate, componentId: "client" } : candidate,
+    ),
+  });
+
+  it("selects the card instead of stepping it", () => {
+    const design = asClient(board());
+    const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
+    const position = resolvePositions(design).get("middle");
+    if (!position) throw new Error("middle should be placed");
+    const { plus } = buildStepperLayout(position);
+
+    const hit = pickAt(
+      design,
+      REGISTRY,
+      projector,
+      projector.project({ x: (plus.minX + plus.maxX) / 2, y: (plus.minY + plus.maxY) / 2 }),
+      { addressed: new Set(["middle"]), stepperNodeIds: new Set(["middle"]) },
+    );
+
+    expect(hit).toEqual({ kind: "node", nodeId: "middle" });
+  });
+});
+
 /**
  * The two grab handles an edge in placement draws.
  *

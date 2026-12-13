@@ -1,4 +1,5 @@
 import type { Point, WorldRect } from "./projection";
+import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
  * Where the parts of a node are, on the ground, in world units.
@@ -294,6 +295,16 @@ export interface StepperLayout {
   /** Centre of the count, inside the pill. */
   count: Point;
 }
+
+/**
+ * Whether a card offers the replica stepper. A client is a crowd and has no replicas to step, and
+ * an autoscaled node's count is a reading, where the stepper would move a floor the card does not
+ * show. The painter and the picker both ask here.
+ */
+export const offersReplicaStepper = (
+  component: ComponentDefinition | undefined,
+  isAutoscaled: boolean,
+): boolean => component?.archetype !== "client" && !isAutoscaled;
 
 export const buildStepperLayout = (position: Point): StepperLayout => {
   const row = buildCardBodyLayout(position).rows[0];

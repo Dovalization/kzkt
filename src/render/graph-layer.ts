@@ -5,7 +5,7 @@ import { Container, Graphics } from "pixi.js";
 import { type DetailTier } from "@/board/detail-tier";
 import { buildEdgePath } from "@/board/edge-geometry";
 import { buildPlacedNodes } from "@/board/layout";
-import { getStackCount, getStackedCardBounds } from "@/board/node-geometry";
+import { getStackCount, getStackedCardBounds, offersReplicaStepper } from "@/board/node-geometry";
 import { type ScreenRect } from "@/board/picking";
 import { getTargetScale } from "@/board/pointer-targets";
 import { DOT_RADIUS } from "@/board/port-geometry";
@@ -229,7 +229,9 @@ export const renderNodes = (
       selected,
       // Selection counts as well as hover, because a touch pointer has no hover
       // at all and the plates would be unreachable on a tablet without it.
-      isStepperShown: (selected || hoveredNodeId === renderable.id) && !renderable.autoscales,
+      isStepperShown:
+        (selected || hoveredNodeId === renderable.id) &&
+        offersReplicaStepper(renderable.component, renderable.autoscales),
       finding: nodeFindings.get(renderable.id),
       tier,
       footerDrop: footer.getDrop(renderable.id),

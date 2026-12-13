@@ -1,3 +1,4 @@
+import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { GRID_STEP } from "@/board/grid";
@@ -27,6 +28,7 @@ import {
   getStackCount,
   getUtilisationBarBounds,
   getUtilisationFillBounds,
+  offersReplicaStepper,
 } from "@/board/node-geometry";
 import { DOT_RADIUS } from "@/board/port-geometry";
 
@@ -489,5 +491,22 @@ describe("the crest", () => {
     );
 
     expect(reach).toBeLessThan(CREST.radius);
+  });
+});
+
+describe("which cards offer the replica stepper", () => {
+  const client = COMPONENT_REGISTRY.get("client");
+  const appServer = COMPONENT_REGISTRY.get("app-server");
+
+  it("offers it on a fixed fleet of servers", () => {
+    expect(offersReplicaStepper(appServer, false)).toBe(true);
+  });
+
+  it("leaves a client without it, because a crowd has no replicas", () => {
+    expect(offersReplicaStepper(client, false)).toBe(false);
+  });
+
+  it("leaves an autoscaled node without it, as before", () => {
+    expect(offersReplicaStepper(appServer, true)).toBe(false);
   });
 });

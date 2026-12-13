@@ -14,7 +14,7 @@ import {
   getStatusBadgeGroupBounds,
   toDrawnPort,
 } from "./node-frame";
-import { buildStepperLayout, containsPoint } from "./node-geometry";
+import { buildStepperLayout, containsPoint, offersReplicaStepper } from "./node-geometry";
 import { getTargetScale } from "./pointer-targets";
 import { DOT_RADIUS, getOutPortName } from "./port-geometry";
 
@@ -553,14 +553,16 @@ export function pickAt(
 
   const nearestNode = buildPlacedNodes(design).reduce<Hit | undefined>(
     (nearest, { node, position }) => {
+      const component = components.get(node.componentId);
       const hit = pickInNode(
         node.id,
         position,
-        components.get(node.componentId),
+        component,
         world,
         showing.badgeGroupCounts?.get(node.id) ?? [],
         getOpenFooterDrop(showing.openFooterNodeIds, node.id),
-        (showing.stepperNodeIds?.has(node.id) ?? false) && node.autoscale === undefined,
+        (showing.stepperNodeIds?.has(node.id) ?? false) &&
+          offersReplicaStepper(component, node.autoscale !== undefined),
         /*
          * What `graph-layer` draws, on its own condition. While an edge is in
          * the air a card offers every port it WOULD have — the ones it carries
