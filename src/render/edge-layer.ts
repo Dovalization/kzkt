@@ -36,15 +36,6 @@ import type { EdgeState, Finding, SolveResult } from "kzkt/simulation/output";
  */
 
 /**
- * Where an edge starts looking amplified.
- *
- * `amplification` is attempted over base — `1` is a call tried once. The floor
- * is above 1 rather than at it because a settled solve carries a hair of
- * rounding, and every edge on the board tinting faintly red would say nothing.
- */
-const AMPLIFICATION = { floor: 1.05 };
-
-/**
  * The width an edge is drawn at, from the rate it carries.
  *
  * **The first continuous quantity this channel has held**, and the argument is
@@ -160,8 +151,12 @@ const getAlpha = (state: EdgeState | undefined): number => {
  * the request. The thresholds are deliberately coarse — this is a reasoning
  * tool, and "some of this is failing" is the claim it can support. The figures
  * are in the panel.
+ *
+ * `amplification` is attempted over base — `1` is a call tried once. Its floor
+ * is above 1 rather than at it because a settled solve carries a hair of
+ * rounding, and every edge on the board tinting faintly red would say nothing.
  */
-const TRACK = { timeoutRate: 0.01, amplification: AMPLIFICATION.floor };
+const TRACK = { timeoutRate: 0.01, amplification: 1.05 };
 
 /**
  * Where a track sits on the health ramp, as the key rather than the colour.
