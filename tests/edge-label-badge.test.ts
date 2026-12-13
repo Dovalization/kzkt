@@ -16,7 +16,7 @@ import {
   getRowBox,
 } from "@/board/edge-label-placement";
 import { getFooterDrop } from "@/board/node-frame";
-import { BODY_INSET } from "@/board/node-geometry";
+import { BODY_INSET, getStackDepth } from "@/board/node-geometry";
 import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { buildEdgeAnnotationObstacles, buildEdgeAnnotationRequests } from "@/render/edge-labels";
 import { buildEdgeBadges } from "@/render/edge-layer";
@@ -75,9 +75,10 @@ const placeBesidePaintedBadge = (isFooterOpen: boolean) => {
   const { paths, obstacles } = buildEdgeAnnotationObstacles({
     design,
     attachments,
-    cards: renderables.map(({ id, position }) => ({
+    cards: renderables.map(({ id, position, replicas }) => ({
       position,
       footerDropUnits: getPortDrop(id),
+      stackUnits: getStackDepth(replicas),
     })),
     edgeBadges,
     projector,

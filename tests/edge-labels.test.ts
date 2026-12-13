@@ -10,9 +10,14 @@ import {
 } from "@/board/edge-label-placement";
 import { resolvePositions } from "@/board/layout";
 import { getFooterBounds, getFooterDrop } from "@/board/node-frame";
-import { BODY_INSET } from "@/board/node-geometry";
+import {
+  BODY_INSET,
+  getStackCount,
+  getStackDepth,
+  getStackedCardBounds,
+} from "@/board/node-geometry";
 import { type ScreenRect } from "@/board/picking";
-import { buildProjector, DEFAULT_CAMERA, type Projector } from "@/board/projection";
+import { buildProjector, DEFAULT_CAMERA, type Projector, type WorldRect } from "@/board/projection";
 import { buildEdgeAnnotationObstacles } from "@/render/edge-labels";
 
 import type { Design } from "kzkt/design/design";
@@ -45,10 +50,9 @@ const toDesign = (scenario: Scenario): Design => {
   };
 };
 
-const toScreenBox = (projector: Projector, position: { x: number; y: number }): ScreenRect => {
-  const footer = getFooterBounds(position);
-  const first = projector.project({ x: footer.minX, y: footer.minY });
-  const second = projector.project({ x: footer.maxX, y: footer.maxY });
+const toScreenBox = (projector: Projector, world: WorldRect): ScreenRect => {
+  const first = projector.project({ x: world.minX, y: world.minY });
+  const second = projector.project({ x: world.maxX, y: world.maxY });
 
   return {
     minX: Math.min(first.x, second.x),
@@ -64,6 +68,9 @@ const isOverlapping = (left: ScreenRect, right: ScreenRect): boolean =>
   left.minY < right.maxY &&
   left.maxY > right.minY;
 
+const getReplicas = (design: Design, nodeId: string): number =>
+  design.nodes.find((node) => node.id === nodeId)?.replicas ?? 1;
+
 const buildStarterObstacles = (design: Design, footerDropUnits: number) => {
   const positions = resolvePositions(design);
   const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
@@ -75,15 +82,29 @@ const buildStarterObstacles = (design: Design, footerDropUnits: number) => {
   const built = buildEdgeAnnotationObstacles({
     design,
     attachments,
-    cards: [...positions.values()].map((position) => ({ position, footerDropUnits })),
+    cards: [...positions.entries()].map(([nodeId, position]) => ({
+      position,
+      footerDropUnits,
+      stackUnits: getStackDepth(getReplicas(design, nodeId)),
+    })),
     edgeBadges: new Map(),
     projector,
     screen: SCREEN,
     coveredBottomPx: 0,
   });
-  const footers = [...positions.values()].map((position) => toScreenBox(projector, position));
+  const footers = [...positions.values()].map((position) =>
+    toScreenBox(projector, getFooterBounds(position)),
+  );
+  // Where each card stops being drawn with its footer shut: its own foot, or its stack's.
+  const shutBottoms = [...positions.entries()].map(([nodeId, position], index) => {
+    const count = getStackCount(getReplicas(design, nodeId));
+    const cardBottom = footers[index]?.minY ?? Infinity;
+    return count > 0
+      ? Math.max(cardBottom, toScreenBox(projector, getStackedCardBounds(position, count - 1)).maxY)
+      : cardBottom;
+  });
 
-  return { ...built, footers };
+  return { ...built, footers, shutBottoms };
 };
 
 describe("an edge label and a footer", () => {
@@ -94,13 +115,13 @@ describe("an edge label and a footer", () => {
   });
 
   it.each(starters)("leaves the band of a shut footer of $id free", (scenario: Scenario) => {
-    const { obstacles, footers } = buildStarterObstacles(toDesign(scenario), 0);
+    const { obstacles, footers, shutBottoms } = buildStarterObstacles(toDesign(scenario), 0);
 
     expect(
       obstacles.boxes.filter((box) => footers.some((footer) => isOverlapping(box, footer))),
     ).toEqual([]);
     const reachingIntoFooter = obstacles.cards.filter(
-      (card, index) => card.maxY > (footers[index]?.minY ?? Infinity) + 0.001,
+      (card, index) => card.maxY > (shutBottoms[index] ?? Infinity) + 0.001,
     );
     expect(reachingIntoFooter).toEqual([]);
   });
@@ -131,4 +152,26 @@ describe("an edge label and a footer", () => {
 
     expect(covering).toEqual([]);
   });
+});
+
+const stackedStarters = starters.filter((scenario) =>
+  scenario.starter?.nodes.some((node) => getStackCount(node.replicas) > 0),
+);
+
+describe("an edge label and a replica stack", () => {
+  it.each(stackedStarters)(
+    "keeps the foot of every replica stack of $id clear with its footer shut",
+    (scenario: Scenario) => {
+      const { obstacles, footers, shutBottoms } = buildStarterObstacles(toDesign(scenario), 0);
+      const stackedIndexes = shutBottoms.flatMap((bottom, index) =>
+        bottom > (footers[index]?.minY ?? Infinity) + 0.001 ? [index] : [],
+      );
+      const short = stackedIndexes.filter(
+        (index) => (obstacles.cards[index]?.maxY ?? -Infinity) < (shutBottoms[index] ?? 0) - 0.001,
+      );
+
+      expect(stackedIndexes.length).toBeGreaterThan(0);
+      expect(short).toEqual([]);
+    },
+  );
 });

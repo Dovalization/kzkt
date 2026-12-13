@@ -17,7 +17,7 @@ import {
   type EdgeLabelRequest,
 } from "@/board/edge-label-placement";
 import { getDrawnCardBounds, getExtentBounds, getFooterBounds } from "@/board/node-frame";
-import { BODY_INSET } from "@/board/node-geometry";
+import { BODY_INSET, getStackDepth } from "@/board/node-geometry";
 import { type ScreenRect } from "@/board/picking";
 import { type Point, type Projector, type ScreenSize, type WorldRect } from "@/board/projection";
 import { MODE_COLOUR } from "@/shared/lib/colours";
@@ -125,8 +125,11 @@ const getLineHeight = (): number => getProbeText("M").height;
 export interface EdgeAnnotationObstaclesRequest {
   design: Design;
   attachments: ReadonlyMap<string, EdgeAttachment>;
-  /** Each card, and how far its footer is drawn below it (`getOpenFooterDrop`). */
-  cards: readonly { position: Point; footerDropUnits: number }[];
+  /**
+   * Each card, how far its footer is drawn below it (`getOpenFooterDrop`), and how far its
+   * replica stack reaches below it (`getStackDepth`).
+   */
+  cards: readonly { position: Point; footerDropUnits: number; stackUnits: number }[];
   edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>;
   projector: Projector;
   screen: ScreenSize;
@@ -162,9 +165,12 @@ export const buildEdgeAnnotationObstacles = ({
       return [[edge.id, path.map((point) => projector.project(point))] as const];
     }),
   );
-  const cardBoxes = cards.map(({ position, footerDropUnits }) =>
+  const cardBoxes = cards.map(({ position, footerDropUnits, stackUnits }) =>
     toScreenBox(
-      { ...getExtentBounds(position), minY: getDrawnCardBounds(position, footerDropUnits).minY },
+      {
+        ...getExtentBounds(position),
+        minY: getDrawnCardBounds(position, Math.max(footerDropUnits, stackUnits)).minY,
+      },
       projector,
     ),
   );
@@ -331,9 +337,10 @@ export const renderEdgeAnnotations = ({
   const { paths, obstacles } = buildEdgeAnnotationObstacles({
     design,
     attachments,
-    cards: [...byId.values()].map(({ id, position }) => ({
+    cards: [...byId.values()].map(({ id, position, replicas }) => ({
       position,
       footerDropUnits: getFooterDrop(id),
+      stackUnits: getStackDepth(replicas),
     })),
     edgeBadges,
     projector,
