@@ -252,3 +252,10 @@ export const getRowStatusColour = (row: CardRow): number | undefined => {
   const tone = row.isFailing ? STATUS_COLOUR.saturated : row.status && STATUS_COLOUR[row.status];
   return tone ? getThemeColour(tone) : undefined;
 };
+
+/**
+ * The colour of a card's status, which the outline, the crest ring and the status word all
+ * use. The row that writes the status gives it. A card with nothing wrong has none.
+ */
+export const getCardStatusColour = (rows: CardRow[]): number | undefined =>
+  rows.map(getRowStatusColour).find((colour) => colour !== undefined);

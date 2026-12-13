@@ -14,15 +14,9 @@ import {
   getUtilisationBarBounds,
   getUtilisationFillBounds,
 } from "@/board/node-geometry";
-import {
-  BADGE_LEVEL_COLOUR,
-  CATEGORY_COLOUR,
-  isQuietStatus,
-  STATUS_COLOUR,
-} from "@/shared/lib/colours";
-import { isFailing } from "@/shared/lib/format";
+import { BADGE_LEVEL_COLOUR, CATEGORY_COLOUR } from "@/shared/lib/colours";
 
-import { getRowStatusColour, getThemeColour, PALETTE } from "./theme";
+import { getCardStatusColour, getThemeColour, PALETTE } from "./theme";
 
 import type { RenderableNode } from "./graph-layer";
 import type { DetailTier } from "@/board/detail-tier";
@@ -105,7 +99,6 @@ export const renderCard = (
   graphics.clear();
 
   const scale = projector.getScaleAt(position);
-  const status = state?.status;
 
   const card = getCardBounds(position);
 
@@ -176,24 +169,21 @@ export const renderCard = (
    * more than you need the status colour on that one node — and the meter is still
    * carrying it.
    *
-   * FAILING outranks the status colour, which it did not, and the card said so:
-   * a client reading `failing` with a red badge below it had a GREEN outline,
-   * because `status` is derived from capacity and stays `healthy` when a dependency
-   * is rejecting everything. Three surfaces on one node and the largest of them
-   * disagreed with the other two.
+   * Otherwise the outline, the crest ring and the status word are ONE colour, the one
+   * `getCardStatusColour` reads off the row that writes the status. `failing` is such a
+   * row too: a node can be `healthy` by capacity and failing because a dependency rejects
+   * everything, and then the card must not read green.
    *
    * Lifted out of the block below when the crest arrived: the crest carries the SAME
    * stroke, which is what makes the two read as one outline detouring around it rather
    * than as a disc stuck on a card.
    */
+  const bodyRows = state
+    ? buildBodyRows(state, component?.archetype, component?.baseline.shedAbove)
+    : [];
+  const statusColour = getCardStatusColour(bodyRows);
   const edge = {
-    colour: selected
-      ? PALETTE.nodeSelected
-      : state && isFailing(state)
-        ? PALETTE.error
-        : status && !isQuietStatus(status)
-          ? getThemeColour(STATUS_COLOUR[status])
-          : PALETTE.nodeStroke,
+    colour: selected ? PALETTE.nodeSelected : (statusColour ?? PALETTE.nodeStroke),
     width: Math.max(1, (selected ? 2.6 : 1.7) * scale),
   };
 
@@ -203,11 +193,7 @@ export const renderCard = (
     traceCardOutline(graphics, projector, position);
     graphics.stroke({ color: edge.colour, width: edge.width });
     // At every tier: the ring is the one mark of the status that the shape tier keeps.
-    const replicasRow = state
-      ? buildBodyRows(state, component.archetype, component.baseline.shedAbove)[0]
-      : undefined;
-    const ringColour = replicasRow && getRowStatusColour(replicasRow);
-    renderCrest(graphics, projector, position, component, edge, ringColour);
+    renderCrest(graphics, projector, position, component, edge, statusColour);
     return;
   }
 
@@ -249,8 +235,8 @@ const traceCardOutline = (graphics: Graphics, projector: Projector, position: Po
 };
 
 /**
- * A ring inside the crest's edge, in the status colour, on a card whose replicas row writes
- * the status. Widths in world units, with a floor in pixels so the ring survives the shape
+ * A ring inside the crest's edge, in the status colour, on every card whose status is not
+ * quiet. Widths in world units, with a floor in pixels so the ring survives the shape
  * tier, where every word is hidden.
  */
 const CREST_RING = { inset: 2, width: 4, minWidthPx: 1.5 };
@@ -279,7 +265,7 @@ const renderCrest = (
   position: Point,
   component: ComponentDefinition,
   edge: { colour: number; width: number },
-  /** The status colour when the replicas row carries the status word, which rings the crest. */
+  /** The card's status colour, which rings the crest. Absent on a card with nothing wrong. */
   ringColour: number | undefined,
 ): void => {
   const centre = projector.project(getCrestCentre(position));

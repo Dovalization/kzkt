@@ -23,8 +23,8 @@ import type { Finding, NodeState } from "kzkt/simulation/output";
  * The board draws it in Pixi, which no story mounts. This draws the same discs and glyphs
  * in SVG, at the places `node-frame.ts` gives. The discs are at one pitch and do not touch.
  * The status word is in the body (`buildBodyRows`), not in the badge row: in the usage row
- * with its figure, or alone as the replicas row's label. In the second case the crest gets
- * a ring in the status colour.
+ * with its figure, or alone as the replicas row's label. In both cases the crest gets a
+ * ring in the status colour.
  */
 const meta = {
   title: "Canvas/StatusBadgeRow",
@@ -70,8 +70,6 @@ interface Row {
   finding?: Finding;
   /** The body row that writes the status, as label and value, which the play function checks. */
   statusRow: string;
-  /** Whether the replicas row carries the status, which rings the crest. */
-  hasRing: boolean;
 }
 
 const ROWS: readonly Row[] = [
@@ -79,33 +77,28 @@ const ROWS: readonly Row[] = [
     name: "Failing, with its errors. Overlapped, these two read as one wide mark.",
     state: state({ errorRate: 0.5, throughputRps: 1000 }),
     statusRow: "failing",
-    hasRing: true,
   },
   {
     name: "A full pool, behind a finding and its errors: the widest row.",
     state: state({ status: "queueing", utilisation: 1, errorRate: 0.4, throughputRps: 1200 }),
     finding: errorFinding,
     statusRow: "pool exhausted",
-    hasRing: true,
   },
   {
     name: "Saturated. The status takes the usage row.",
     state: state({ status: "saturated", utilisation: 1.4, errorRate: 0.3, throughputRps: 1400 }),
     finding: errorFinding,
     statusRow: "saturated 140%",
-    hasRing: false,
   },
   {
     name: "Shedding, alone.",
     state: state({ status: "shedding", throughputRps: 1800 }),
     statusRow: "shedding 50%",
-    hasRing: false,
   },
   {
     name: "Down.",
     state: state({ status: "down", replicas: 0, errorRate: 1 }),
     statusRow: "down",
-    hasRing: true,
   },
 ];
 
@@ -121,8 +114,7 @@ function BadgeRow({ row }: { row: Row }) {
   // No component: the card then reads as a service, which has a usage row.
   const bodyRows = buildBodyRows(row.state, undefined);
   const statusRow = bodyRows.find((bodyRow) => bodyRow.status !== undefined);
-  const replicasRow = bodyRows[0];
-  const ringStatus = replicasRow?.isFailing ? "saturated" : replicasRow?.status;
+  const ringStatus = statusRow?.isFailing ? "saturated" : statusRow?.status;
   const ringTone = ringStatus && TEXT_TONE[STATUS_COLOUR[ringStatus]];
   const statusRowText = statusRow
     ? [statusRow.label, statusRow.value].filter(Boolean).join(" ")
@@ -196,7 +188,7 @@ export const Rows: Story = {
     <Section
       stacked
       title="The badge row"
-      hint="Worst group first, discs only. Under each: the crest, ringed when the replicas row carries the status, and the body row that writes it."
+      hint="Worst group first, discs only. Under each: the crest, ringed in the status colour, and the body row that writes the status."
     >
       {ROWS.map((row) => (
         <div key={row.name} className="flex flex-col gap-1 pb-3">
@@ -219,7 +211,7 @@ export const Rows: Story = {
     const ringed = [
       ...canvasElement.querySelectorAll<HTMLElement>('[data-testid="status-row"]'),
     ].map((element) => element.parentElement?.querySelector('[data-testid="crest-ring"]') !== null);
-    await expect(ringed).toEqual(ROWS.map((row) => row.hasRing));
+    await expect(ringed).toEqual(ROWS.map(() => true));
 
     rows.forEach((row) => {
       // The discs in a row do not touch.

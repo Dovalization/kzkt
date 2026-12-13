@@ -72,8 +72,7 @@ const state = (over: Partial<NodeState>): NodeState => ({
 
 const component = COMPONENT_REGISTRY.get("app-server");
 
-/** The colours of every circle stroked as a ring, which is how the crest's ring is drawn. */
-const ringColoursFor = (nodeState: NodeState, tier: DetailTier): unknown[] => {
+const drawCard = (nodeState: NodeState, tier: DetailTier, selected = false): Call[] => {
   const { graphics, calls } = createRecorder();
   const node: RenderableNode = {
     id: "api",
@@ -87,43 +86,118 @@ const ringColoursFor = (nodeState: NodeState, tier: DetailTier): unknown[] => {
   };
   const projector = buildProjector(DEFAULT_CAMERA, { width: 1600, height: 1000 });
   renderCard(graphics, projector, node, {
-    selected: false,
+    selected,
     isStepperShown: false,
     finding: undefined,
     tier,
   });
+  return calls;
+};
+
+/** The colours of every circle stroked as a ring, which is how the crest's ring is drawn. */
+const ringColoursFor = (nodeState: NodeState, tier: DetailTier): unknown[] => {
+  const calls = drawCard(nodeState, tier);
   return calls
     .filter((call, index) => call.method === "stroke" && calls[index - 1]?.method === "circle")
     .map((call) => (call.args[0] as { color?: unknown }).color);
 };
 
+/** The outline is the stroke at the outline's width, 1.7 at this camera, or 2.6 when selected. The crest's arc shares it. */
+const outlineColoursFor = (nodeState: NodeState, tier: DetailTier, selected = false): unknown[] => {
+  const strokes = drawCard(nodeState, tier, selected)
+    .filter((call) => call.method === "stroke")
+    .map((call) => call.args[0] as { color?: unknown; width?: number });
+
+  return [
+    ...new Set(
+      strokes
+        .filter((stroke) => stroke.width === (selected ? 2.6 : 1.7))
+        .map((stroke) => stroke.color),
+    ),
+  ];
+};
+
 const TIERS: DetailTier[] = ["shape", "reading", "detail"];
 
+interface StatusCase {
+  name: string;
+  nodeState: NodeState;
+  colourToken: (typeof STATUS_COLOUR)[keyof typeof STATUS_COLOUR];
+}
+
+const UNHEALTHY_CASES: StatusCase[] = [
+  {
+    name: "pool exhausted",
+    nodeState: state({ status: "queueing" }),
+    colourToken: STATUS_COLOUR.queueing,
+  },
+  {
+    name: "shedding",
+    nodeState: state({ status: "shedding", utilisation: 1.1 }),
+    colourToken: STATUS_COLOUR.shedding,
+  },
+  {
+    name: "saturated",
+    nodeState: state({ status: "saturated", utilisation: 1.2 }),
+    colourToken: STATUS_COLOUR.saturated,
+  },
+  {
+    name: "down",
+    nodeState: state({ status: "down", replicas: 0, errorRate: 1 }),
+    colourToken: STATUS_COLOUR.down,
+  },
+  { name: "failing", nodeState: state({ errorRate: 0.5 }), colourToken: STATUS_COLOUR.saturated },
+];
+
+const QUIET_CASES: { name: string; nodeState: NodeState }[] = [
+  { name: "healthy", nodeState: state({}) },
+  { name: "idle", nodeState: state({ status: "idle", offeredRps: 0, throughputRps: 0 }) },
+];
+
 describe("the ring on a card's crest", () => {
-  it.each(TIERS)(
-    "is drawn in the status colour at the %s tier, when the replicas row writes the status",
-    (tier) => {
-      const ring = getThemeColour(STATUS_COLOUR.queueing);
+  describe.each(TIERS)("at the %s tier", (tier) => {
+    it.each(UNHEALTHY_CASES)("is drawn in the status colour for a $name card", (statusCase) => {
+      const ring = getThemeColour(statusCase.colourToken);
 
-      expect(ringColoursFor(state({ status: "queueing" }), tier)).toEqual([ring]);
-    },
-  );
+      expect(
+        ringColoursFor(statusCase.nodeState, tier).filter((colour) => colour === ring),
+      ).toHaveLength(1);
+    });
 
-  it.each(TIERS)("is drawn in the failing colour at the %s tier for a failing node", (tier) => {
-    const ring = getThemeColour(STATUS_COLOUR.saturated);
-    const failing = state({ errorRate: 0.5 });
+    it.each(QUIET_CASES)("is not drawn for a $name card", ({ nodeState }) => {
+      expect(ringColoursFor(nodeState, tier)).toEqual([]);
+    });
+  });
+});
 
-    expect(
-      ringColoursFor(failing, tier).filter((colour) => colour === ring).length,
-    ).toBeGreaterThan(0);
+describe("the outline of a card", () => {
+  describe.each(TIERS)("at the %s tier", (tier) => {
+    it.each(UNHEALTHY_CASES)(
+      "takes the status colour of a $name card, the ring's colour",
+      (statusCase) => {
+        expect(outlineColoursFor(statusCase.nodeState, tier)).toEqual([
+          getThemeColour(statusCase.colourToken),
+        ]);
+      },
+    );
+
+    it.each(QUIET_CASES)("keeps the plain stroke on a $name card", ({ nodeState }) => {
+      expect(outlineColoursFor(nodeState, tier)).toEqual([getThemeColour("canvas-node-stroke")]);
+    });
+
+    it("is the selection colour on a selected card, whatever its status", () => {
+      expect(outlineColoursFor(state({ status: "down" }), tier, true)).toEqual([
+        getThemeColour("canvas-node-selected"),
+      ]);
+    });
   });
 
-  it.each(TIERS)(
-    "is not drawn at the %s tier when the usage row writes the status, or the node is healthy",
-    (tier) => {
-      expect(ringColoursFor(state({ status: "shedding", utilisation: 1.1 }), tier)).toEqual([]);
-      expect(ringColoursFor(state({ status: "saturated", utilisation: 1.2 }), tier)).toEqual([]);
-      expect(ringColoursFor(state({}), tier)).toEqual([]);
-    },
-  );
+  it("uses one amber for shedding and pool exhausted, and one red for failing and saturated", () => {
+    const colour = (statusCase: string) =>
+      getThemeColour(UNHEALTHY_CASES.find((entry) => entry.name === statusCase)?.colourToken ?? "");
+
+    expect(colour("shedding")).toBe(colour("pool exhausted"));
+    expect(colour("failing")).toBe(colour("saturated"));
+    expect(colour("shedding")).not.toBe(colour("saturated"));
+  });
 });

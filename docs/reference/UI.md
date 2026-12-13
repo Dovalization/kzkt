@@ -211,9 +211,16 @@ the label of the replicas row, as the word alone, in the status colour: `pool ex
 The pill still gives the count, and no figure gives way (`buildBodyRows`). The bold label then
 says two things: the value that you can change, and the state of the node.
 
-When the replicas row writes the status, the crest gets a ring in the status colour. The ring
-shows at every zoom tier. At the shape tier the body is hidden, and the ring and the outline
-alone show the status (`node-card.ts`, `CREST_RING`).
+Every card whose status is not quiet has three marks in one colour: the status word, the
+outline and a ring on the crest. A card is quiet when its status is `healthy` or `idle`, and it
+has none of the three. The colour comes from one rule, `getRowStatusColour`, which
+`getCardStatusColour` reads off the row that writes the status (`theme.ts`).
+
+The colours are amber for `shedding` and `pool exhausted`, red for `failing` and `saturated`,
+and violet for `down`. A selected card keeps the selection colour on its outline.
+
+The ring shows at every zoom tier. At the shape tier the body is hidden, and the ring and the
+outline alone show the status (`node-card.ts`, `CREST_RING`).
 
 The badge row has no words, and holds discs. A word in the badge row ran into an edge that leaves the
 bottom port of the card. The discs in a group are at one fixed pitch and do not touch. Before,
