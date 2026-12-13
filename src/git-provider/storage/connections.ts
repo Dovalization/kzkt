@@ -87,7 +87,7 @@ export async function findConnectionByKey(
  * on different servers; nothing makes two providers answer at one hostname.
  *
  * The host arrives from a URL, so it is data: `GitProviderHost` has already
- * normalised it in `parseDesignAddress`, and comparing normalised to
+ * normalised it in `parseDesignAddress` or the git proxy, and comparing normalised to
  * normalised is what stops `GitHub.com` missing a connection that exists.
  */
 export async function findConnectionByHost(
