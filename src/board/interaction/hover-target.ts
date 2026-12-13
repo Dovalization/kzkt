@@ -1,9 +1,10 @@
 import { getEdge } from "kzkt/design/lookup";
 
+import { toDrawnAttachment } from "@/board/drawn-attachment";
 import { buildEdgeAttachments, type EdgeAttachment } from "@/board/edge-attachments";
 import { getEdgeApexPoint, getEdgeBadgeBounds, getEdgePanelSide } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
-import { getStatusBadgeGroupBounds } from "@/board/node-frame";
+import { getOpenFooterDrop, getStatusBadgeGroupBounds } from "@/board/node-frame";
 import { containsPoint, getBodyRowBounds } from "@/board/node-geometry";
 import { type BoardShowing, type Hit, toScreenRect } from "@/board/picking";
 import { type Point, type Projector, type WorldRect } from "@/board/projection";
@@ -37,16 +38,29 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  * rather than as pointing at anything.
  */
 
-/** The endpoints an edge is drawn between, or nothing if either end is missing. */
+/**
+ * The endpoints an edge is drawn between, or nothing if either end is missing.
+ *
+ * Given the open footers, a bottom end meets its card where the line is stroked. Without
+ * them it is the placed path, which the edge badges are laid out on.
+ */
 const getEdgeAttachment = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   edgeId: string,
+  openFooterNodeIds: ReadonlySet<string> | undefined,
 ): EdgeAttachment | undefined => {
   const edge = getEdge(design, edgeId);
   if (!edge) return undefined;
 
-  const attachment = buildEdgeAttachments(design, components).get(edgeId);
+  const placed = buildEdgeAttachments(design, components).get(edgeId);
+  const attachment =
+    placed &&
+    toDrawnAttachment(
+      placed,
+      getOpenFooterDrop(openFooterNodeIds, edge.from.nodeId),
+      getOpenFooterDrop(openFooterNodeIds, edge.to.nodeId),
+    );
 
   /*
    * The whole attachment, not the two points off it. Every reader here has to
@@ -141,7 +155,7 @@ const resolve = (
    * still while the pointer runs along the curve.
    */
   if (hit.kind === "edge") {
-    const attachment = getEdgeAttachment(design, components, hit.edgeId);
+    const attachment = getEdgeAttachment(design, components, hit.edgeId, showing.openFooterNodeIds);
     const anchor = attachment
       ? projector.project(getEdgeApexPoint(attachment.from, attachment.to, attachment))
       : point;
@@ -157,7 +171,7 @@ const resolve = (
   }
 
   if (hit.kind === "edgeBadge") {
-    const attachment = getEdgeAttachment(design, components, hit.edgeId);
+    const attachment = getEdgeAttachment(design, components, hit.edgeId, undefined);
     // The slot, from the same list the hit test indexed. Re-deriving the order
     // here would be the second assembly of a packed row that has to match.
     const slot =

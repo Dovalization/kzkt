@@ -1,12 +1,13 @@
 import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
-import { resolveEdgeAttachments } from "@/board/edge-attachments";
+import { toDrawnAttachment } from "@/board/drawn-attachment";
+import { buildEdgeAttachments, resolveEdgeAttachments } from "@/board/edge-attachments";
 import { getEdgeApexPoint } from "@/board/edge-geometry";
 import { buildCandidatePorts } from "@/board/edge-slots";
 import { buildHoverTarget } from "@/board/interaction/hover-target";
 import { resolvePositions } from "@/board/layout";
-import { getStatusBadgeGroupBounds } from "@/board/node-frame";
+import { getFooterDrop, getStatusBadgeGroupBounds } from "@/board/node-frame";
 import { getBodyRowBounds } from "@/board/node-geometry";
 import { pickAt } from "@/board/picking";
 import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
@@ -163,6 +164,37 @@ describe("where a tooltip anchors", () => {
     expect(hovered.screen.minY).toBeCloseTo(hovered.screen.maxY, 10);
     expect(hovered.screen.minX).toBeCloseTo(apex.x, 6);
     expect(hovered.screen.minX).not.toBeCloseTo(alongTheCurve.x, 3);
+  });
+
+  it("puts an edge hover on the apex of the line as drawn, over an open footer", () => {
+    // `top` over `under`, so the edge leaves `top` by its bottom side.
+    const design: Design = {
+      ...board(),
+      nodes: [node("top"), node("under")],
+      edges: [
+        {
+          id: "top-under",
+          from: { nodeId: "top" },
+          to: { nodeId: "under" },
+          mode: "sync",
+          fanout: { byRequestClass: { default: 1 } },
+        },
+      ],
+      layout: { top: { x: 0, y: 0 }, under: { x: 0, y: -312 } },
+    };
+    const placed = buildEdgeAttachments(design, REGISTRY).get("top-under");
+    if (!placed) throw new Error("fixture: edge has no span");
+    const drawn = toDrawnAttachment(placed, getFooterDrop(1), 0);
+    const drawnApex = PROJECTOR.project(getEdgeApexPoint(drawn.from, drawn.to, drawn));
+    const placedApex = PROJECTOR.project(getEdgeApexPoint(placed.from, placed.to, placed));
+    const onTheLine = PROJECTOR.project({ x: 0, y: -190 });
+
+    const hovered = hoverAt(design, onTheLine, { openFooterNodeIds: new Set(["top"]) });
+
+    expect(hovered?.kind).toBe("edge");
+    if (hovered?.kind !== "edge") return;
+    expect(drawnApex.y).not.toBeCloseTo(placedApex.y, 1);
+    expect(hovered.screen.minY).toBeCloseTo(drawnApex.y, 6);
   });
 
   /**
