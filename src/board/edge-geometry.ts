@@ -183,7 +183,7 @@ const buildArcLengths = (path: readonly Point[]): number[] =>
  *
  * By length because an orthogonal path's segments differ wildly — a stub is 24
  * units and the segment across can be 400 — so the halfway vertex is nowhere near
- * the halfway point, and the marks would bunch at whichever corner happened to
+ * the halfway point, and the badges would bunch at whichever corner happened to
  * be in the middle of the list.
  */
 export const getPointAlongPath = (path: readonly Point[], fraction: number): Point => {
@@ -218,17 +218,17 @@ export const getTangentAlong = (path: readonly Point[], fraction: number): Point
 };
 
 /**
- * The middle of the drawn line — where a mark ON an edge belongs.
+ * The middle of the drawn line — where a badge ON an edge belongs.
  *
  * **Arc length, not the halfway vertex.** An elbow's segments differ by an order
  * of magnitude — a stub is 24 units and the segment across can be 400 — so the
- * middle VERTEX is nowhere near the middle of the line, and a row of marks
+ * middle VERTEX is nowhere near the middle of the line, and a row of badges
  * anchored there would bunch at whichever corner happened to be in the middle
  * of the list.
  *
  * **The SIDES are half of what decides the shape**, so a caller holding them has
  * to pass them. Without them this walks the pre-anchor path — out of the right,
- * in through the left — which put `checkout.fan-out`'s `orders-ledger` marks 143
+ * in through the left — which put `checkout.fan-out`'s `orders-ledger` badges 143
  * world units off their own line, further than a card is tall.
  *
  * A bow was the other case until Phase 45, and its apex was PARAMETRIC rather
@@ -254,7 +254,7 @@ const BADGE_GAP = 3;
 
 /**
  * Length of the arrowhead's barbs, in world units. Here rather than in the renderer because the
- * mark row has to stay clear of it.
+ * badge row has to stay clear of it.
  *
  * Was 9, chosen when the head was drawn under the port disc and so never seen
  * at any zoom. Against a 192-unit card it read as a tick rather than as an
@@ -263,7 +263,7 @@ const BADGE_GAP = 3;
 export const ARROWHEAD_SIZE = 15;
 
 /**
- * Where the marks sit: a row starting AT the apex, running back along the curve toward the source.
+ * Where the badges sit: a row starting AT the apex, running back along the curve toward the source.
  *
  * Back, because the target end is already full: the arrowhead, the port, and on a vertical
  * approach the target's own badge row. A row run forward put the async disc on the arrowhead of
@@ -274,9 +274,9 @@ export const ARROWHEAD_SIZE = 15;
  * `getStatusBadgeCentre` made the same choice for the node band and gave the same
  * reason — "a node with one mark starts at the same x as a node with four" — so
  * slot 0 sits exactly where a lone disc sat before there was a row, and adding a
- * mark appends rather than shuffling. Centring would have moved the finding disc
- * sideways the moment an edge became async, and a mark that shifts when a
- * neighbour appears is a mark you cannot point at.
+ * badge appends rather than shuffling. Centring would have moved the finding disc
+ * sideways the moment an edge became async, and a badge that shifts when a
+ * neighbour appears is a badge you cannot point at.
  *
  * Along the CHORD direction, which is the curve's own tangent at the apex — that
  * is a property of a quadratic whose control point sits above the chord midpoint,
@@ -322,10 +322,10 @@ export const getEdgePanelSide = (
   return Math.abs(along.y) > Math.abs(along.x) ? (along.y >= 0 ? "right" : "left") : "top";
 };
 /**
- * A mark's own box, for the hit test and for anchoring what a hover shows.
+ * A badge's own box, for the hit test and for anchoring what a hover shows.
  *
  * Derived from the same point the disc is drawn at, so painter and picker
- * cannot put a mark in two places — the one-way dependency `statusBadgeBounds`
+ * cannot put a badge in two places — the one-way dependency `statusBadgeBounds`
  * has on `getStatusBadgeCentre`.
  */
 export const getEdgeBadgeBounds = (

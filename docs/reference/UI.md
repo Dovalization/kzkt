@@ -224,8 +224,8 @@ outline alone show the status (`node-card.ts`, `CREST_RING`).
 
 The badge row has no words, and holds discs. A word in the badge row ran into an edge that leaves the
 bottom port of the card. The discs in a group are at one fixed pitch and do not touch. Before,
-they overlapped, and two marks with the same glyph, a failing status and its errors, read as
-one mark "××".
+they overlapped, and two badges with the same glyph, a failing status and its errors, read as
+one badge "××".
 
 An edge has a row of badges too. The first badge sits at the apex of the edge. Each other badge
 sits one pitch further back toward the source, so no badge covers the arrowhead
@@ -1182,8 +1182,8 @@ up to two. The rules below say where the board draws them.
 
 1. **L1. The line stays visible.** A label never sits on a line. The board draws it beside the
    line, and the line is whole from one card to the other.
-2. **L2. A label never covers another line, another label, a mark on an edge, or the text of a
-   card.** A spot is clear when none of them is under the plate of the label. A mark on an edge
+2. **L2. A label never covers another line, another label, a badge on an edge, or the text of a
+   card.** A spot is clear when none of them is under the plate of the label. A badge on an edge
    is a disc that shows a finding or the mode of the edge. L10 says how far a plate can go onto
    the frame of a card. No label and no icon goes in the part of the screen that the bottom
    panel covers, because the panel hides it.
@@ -1193,19 +1193,19 @@ up to two. The rules below say where the board draws them.
 4. **L4. The plate sits beside the run, at a fixed gap.** On a horizontal run the label sits
    above the line, or below it if that spot is not clear. On a vertical run it sits to the
    right of the line, then to the left. The near edge of the plate is the gap from the line. A
-   mark disc on the run lifts the plate: the gap is then the radius of the disc plus 3 pixels.
+   badge on the run lifts the plate: the gap is then the radius of the disc plus 3 pixels.
 5. **L5. The plate fits the run along its length.** Beside a horizontal run, the plate is
    never wider than the run. Beside a vertical run, the plate is never taller than the run and
    never wider than 200 pixels, the reveal width. If no spot is free at that width, the board
    tries a plate half as wide. A label that is too long wraps onto two lines, never three, and
    the board does not shorten it.
 6. **L6. A label that does not fit becomes an icon on its line.** The icon is a disc like the
-   other marks on an edge, with a speech bubble in it, for all the text of the edge. L2
+   other badges on an edge, with a speech bubble in it, for all the text of the edge. L2
    and L3 place it: first at the middle of the longest run, then along the run. It is never
-   on a card, a mark, a plate or another line. The pointer on the icon opens the edge panel with
+   on a card, a badge, a plate or another line. The pointer on the icon opens the edge panel with
    the complete label.
 7. **L7. A selected edge shows its label.** The board draws the label above the cards at the
-   first spot, up to 200 pixels wide, and it can cover other marks. If no spot is free for the
+   first spot, up to 200 pixels wide, and it can cover other badges. If no spot is free for the
    icon, the board also draws the label when the pointer is on the edge.
 8. **L8. Two labels on one edge keep together.** They sit on the same side of the same run, or
    in one icon. One plate is above the other, and the first label of the edge is the first in

@@ -47,7 +47,7 @@ describe("buildEdgePath", () => {
   });
 
   /*
-   * The apex is what every mark, the panel and the hover anchor to. If it drifts
+   * The apex is what every badge, the panel and the hover anchor to. If it drifts
    * off the line, all three point at empty board.
    */
   it.each(cases)("puts the apex ON the drawn line — %s", (_name, start, end) => {
@@ -60,9 +60,9 @@ describe("buildEdgePath", () => {
     });
   });
 
-  // Slot 0 is the apex itself, which is what keeps a lone mark where a lone
-  // mark has always sat regardless of how many join it.
-  it("anchors the mark row at the apex", () => {
+  // Slot 0 is the apex itself, which is what keeps a lone badge where a lone
+  // badge has always sat regardless of how many join it.
+  it("anchors the badge row at the apex", () => {
     const [start, end] = [
       { x: 0, y: 0 },
       { x: 300, y: -168 },
@@ -73,12 +73,12 @@ describe("buildEdgePath", () => {
 });
 
 /**
- * The apex, the mark row, the hover anchor and the hit test all walk a path —
+ * The apex, the badge row, the hover anchor and the hit test all walk a path —
  * and it has to be the path the renderer strokes.
  *
  * They took `(start, end)` and nothing else, so every one of them walked the
  * pre-anchor shape: out of the right, in through the left. On an edge that
- * leaves a card's TOP that is a different line, and the marks anchored to it
+ * leaves a card's TOP that is a different line, and the badges anchored to it
  * float clear of the edge they belong to. Measured on `checkout.fan-out`'s
  * `orders-ledger`: **143 world units**, further than a card is tall.
  */
@@ -93,7 +93,7 @@ describe("reading an edge that is not drawn left to right", () => {
     );
   });
 
-  it("anchors the mark row there too", () => {
+  it("anchors the badge row there too", () => {
     expect(getEdgeBadgeCentre(start, end, 0, sides)).toEqual(getEdgeApexPoint(start, end, sides));
   });
 
@@ -198,14 +198,14 @@ describe("getFlowThrough", () => {
 });
 
 /**
- * The marks after the first run back toward the source. The target end already holds the
+ * The badges after the first run back toward the source. The target end already holds the
  * arrowhead, which nothing may cover.
  */
-describe("the mark row on an edge", () => {
+describe("the badge row on an edge", () => {
   const getDistance = (one: Point, other: Point): number =>
     Math.hypot(one.x - other.x, one.y - other.y);
 
-  it("puts the second mark nearer the source than the first", () => {
+  it("puts the second badge nearer the source than the first", () => {
     const start = { x: 0, y: 0 };
     const end = { x: 400, y: 0 };
 
@@ -216,10 +216,10 @@ describe("the mark row on an edge", () => {
   });
 
   /*
-   * The shortest edge in the corpus that carries two marks: a finding and the async disc. The
+   * The shortest edge in the corpus that carries two badges: a finding and the async disc. The
    * row ran forward until this test, and the async disc sat on the arrowhead.
    */
-  it("keeps both marks clear of the arrowhead on the timeline's fan-out edge", () => {
+  it("keeps both badges clear of the arrowhead on the timeline's fan-out edge", () => {
     const scenario = SCENARIOS.get("timeline.fan-out");
     if (!scenario) throw new Error("the corpus lost timeline.fan-out");
     const design = buildScenarioStarterDesign(scenario);
