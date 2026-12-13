@@ -629,7 +629,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       ],
     );
 
-    renderLabels(getStage, labelPool, projector, renderables, tier, loop.nodeFindings);
+    renderLabels(getStage, labelPool, projector, renderables, tier);
 
     renderOverlay(
       overlay,

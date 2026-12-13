@@ -1,7 +1,7 @@
 import { ERROR_FLOOR, formatErrorRate, getShedShare, isFailing } from "@/shared/lib/format";
 
-import { type CardRow, FAULT_BADGES, formatIfAbove } from "./node-figures";
-import { type BadgeRowShape, getStatusWordWidth } from "./node-frame";
+import { type CardRow, FAULT_BADGES, formatIfAbove, formatStatusWord } from "./node-figures";
+import { type BadgeRowShape } from "./node-frame";
 
 import type { NodeStatus } from "kzkt/primitives";
 import type { Severity } from "kzkt/registry/rule";
@@ -27,17 +27,13 @@ const formatStatusReading = (state: NodeState): string | undefined =>
     : undefined;
 
 /**
- * The status, for the status badge row. It is no longer a body ROW.
- *
- * It was one, and it came out for the reason the fault figures did: the same word was
- * already a mark under the card, so a card read `failing` two lines above a disc saying
- * exactly that. Now that hovering the disc gives the word AND a line on what it means, a
- * row spent restating it was the third copy of one fact.
+ * The status, for the status badge row. The body writes a red status as a row too
+ * (`buildBodyRows`), and the disc is the mark that hovering explains.
  *
  * Never emitted for a healthy node. A mark on every node in a working design marks none of
  * them, and "fine" is carried by the outline's colour and by the band being empty.
  */
-const buildStatusRows = (state: NodeState, isNodeFailing: boolean): StatusBadgeRow[] => {
+const buildStatusRows = (state: NodeState, isNodeFailing: boolean): CardRow[] => {
   if (state.status === "healthy" && !isNodeFailing) return [];
 
   /*
@@ -48,7 +44,7 @@ const buildStatusRows = (state: NodeState, isNodeFailing: boolean): StatusBadgeR
    * violet `down` is deliberately given — and violet is off the severity ramp precisely
    * because "not there at all" is a different kind of thing from "past capacity".
    *
-   * The condition matches `statusWord`'s for the same reason: both exist to stop a
+   * The condition matches `formatStatusWord`'s for the same reason: both exist to stop a
    * healthy-looking status describing a node whose dependency is rejecting everything.
    */
   const isStatusMisleading = state.status === "idle" || state.status === "healthy";
@@ -208,53 +204,12 @@ export const buildStatusBadgeGroups = (
 export const isStatusBadge = (badge: StatusBadge): boolean =>
   badge.status !== undefined && badge.severity === undefined;
 
-/**
- * The row's shape, for the geometry: the size of each group, and the status mark with its word.
- *
- * No word when a body row already writes the status, as a saturated node's usage row does, so
- * the card says it one time. `bodyRows` is what `buildBodyRows` gives the same card.
- */
-export const toBadgeRowShape = (
-  groups: readonly StatusBadgeGroup[],
-  bodyRows: readonly CardRow[],
-): BadgeRowShape => {
-  const isStatusInBody = bodyRows.some((row) => row.status !== undefined);
-  const statusWord = groups.flatMap((group, groupIndex) =>
-    group.badges.flatMap((badge, indexInGroup) =>
-      isStatusBadge(badge)
-        ? [{ groupIndex, memberIndex: indexInGroup, width: getStatusWordWidth(badge.label) }]
-        : [],
-    ),
-  )[0];
+/** The row's shape, for the geometry: the size of each group. */
+export const toBadgeRowShape = (groups: readonly StatusBadgeGroup[]): BadgeRowShape => ({
+  groupCounts: groups.map((group) => group.badges.length),
+});
 
-  return {
-    groupCounts: groups.map((group) => group.badges.length),
-    ...(statusWord === undefined || isStatusInBody ? {} : { statusWord }),
-  };
-};
-
-/**
- * A status as a mark, before it gains the line that explains it.
- *
- * `isFailing` lives HERE rather than on `CardRow` _(2026-09-09)_. It was on the shared
- * type while the card carried a status row of its own; the card's status shares a figure
- * row now, and `failing` is one of the four statuses that pairs with no figure — so the
- * body never sets it and a field on the body's own type that the body never writes is
- * scaffolding for a row that no longer exists.
- */
-interface StatusBadgeRow extends CardRow {
-  /**
-   * Whether the node is failing, which `status` cannot say.
-   *
-   * A node can be `healthy` and failing at once — `status` comes from capacity and
-   * in-flight work, and neither moves when a hard-down dependency starts rejecting
-   * everything. `BY_STATUS` has no mark for `healthy`, so without this a failing client's
-   * badge had no glyph.
-   */
-  isFailing?: boolean;
-}
-
-export interface StatusBadge extends StatusBadgeRow {
+export interface StatusBadge extends CardRow {
   /** One line on what it means, shown under the heading on hover. */
   description: string;
   /**
@@ -273,7 +228,7 @@ export interface StatusBadge extends StatusBadgeRow {
  * One sentence per status, in the user's own terms — a component's
  * `shedAbove`, its concurrency, its replica count — rather than a paraphrase.
  *
- * Exported for `LegendPopover`, which needs the same answer `statusWord`
+ * Exported for `LegendPopover`, which needs the same answer `formatStatusWord`
  * already has for the card: writing a second, looser explanation for the
  * legend would drift from this one the first time either changed, and this
  * one is the authoritative reading of `NodeStatus` — the ramp it is drawn
@@ -288,40 +243,4 @@ export const STATUS_MEANING: Record<NodeStatus, string> = {
   shedding: "Past its shed threshold, so it is refusing some requests to protect the rest.",
   saturated: "Offered more than it can serve. Latency has plateaued and what grows now is loss.",
   down: "No replicas, so nothing here can serve at all.",
-};
-
-/**
- * What the status row says, which is not always what `status` is called.
- *
- * A node can be `healthy` and FAILING at the same time — `status` is derived from
- * capacity and in-flight work, and neither moves when a hard-down dependency starts
- * rejecting everything. The failure wins the row, because it is the more urgent fact
- * and because the card must not contradict itself. The capacity status is still
- * recoverable from the meter and from `utilisation`.
- */
-const formatStatusWord = (state: NodeState): string =>
-  (state.status === "idle" || state.status === "healthy") && isFailing(state)
-    ? "failing"
-    : STATUS_WORD[state.status];
-
-/**
- * One word each, and they used to carry an explanatory clause — `saturated — past
- * capacity`, `failing — 84% of requests`.
- *
- * Both reasons for dropping the clauses are concrete. MEASURED: at 13px every one of
- * the four overflowed the row, which is 150 units after the glyph and its gap —
- * `shedding — dropping requests` needs 185. And every clause now DUPLICATES the figure
- * directly beneath it: `failing — 84% of requests` sat above `errors 84%`, the same
- * number twice, and `saturated — past capacity` above `usage 143%`.
- *
- * The clauses earned their place when the card had no other explanation. It has four
- * rows of figures now, so the word is a heading and the rows are the detail.
- */
-const STATUS_WORD: Record<NodeStatus, string> = {
-  idle: "no traffic",
-  healthy: "healthy",
-  queueing: "pool exhausted",
-  shedding: "shedding",
-  saturated: "saturated",
-  down: "down",
 };

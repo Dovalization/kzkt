@@ -2,16 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { GRID_STEP } from "@/board/grid";
 import {
-  type BadgeRowShape,
   getExtentBounds,
   getExtentSize,
   getStatusBadgeCentre,
   getStatusBadgeGroupBounds,
-  getStatusWordPoint,
-  getStatusWordWidth,
   STATUS_BADGE_GLYPH_RATIO,
   STATUS_BADGE_RADIUS,
-  STATUS_WORD,
 } from "@/board/node-frame";
 import {
   BODY_GLYPH_RADIUS,
@@ -346,69 +342,6 @@ describe("the status badge row", () => {
     // alone is a three-luminance difference — `healthy` 157 against `saturated` 154 on a
     // deuteranope response. Asserted as presence so removing it fails here, with why.
     expect(STATUS_BADGE_RADIUS).toBeGreaterThan(0);
-  });
-
-  describe("the status word", () => {
-    // A finding and the errors fault lead in one group, and the status with its word
-    // follows in the next: the widest row the board draws.
-    const withWord = (word: string): BadgeRowShape => ({
-      groupCounts: [2, 2],
-      statusWord: { groupIndex: 1, memberIndex: 0, width: getStatusWordWidth(word) },
-    });
-
-    it("sits beside the status disc, and the marks after it make room", () => {
-      const shape = withWord("shedding");
-      const status = getStatusBadgeCentre(AT, shape, 1, 0);
-      const next = getStatusBadgeCentre(AT, shape, 1, 1);
-      const word = getStatusWordPoint(AT, shape);
-      if (!word) throw new Error("no word point");
-
-      expect(word.y).toBe(status.y);
-      expect(word.x).toBeCloseTo(status.x + STATUS_BADGE_RADIUS + STATUS_WORD.gap, 9);
-      expect(next.x - STATUS_BADGE_RADIUS).toBeGreaterThanOrEqual(
-        word.x + getStatusWordWidth("shedding") + STATUS_WORD.gap,
-      );
-    });
-
-    it("leaves the groups before it where they were", () => {
-      expect(getStatusBadgeCentre(AT, withWord("shedding"), 0, 1)).toEqual(
-        getStatusBadgeCentre(AT, { groupCounts: [2, 2] }, 0, 1),
-      );
-    });
-
-    it("is inside its group's box, so hovering the word answers for the group", () => {
-      const shape = withWord("shedding");
-      const bounds = getStatusBadgeGroupBounds(AT, shape, 1);
-      const word = getStatusWordPoint(AT, shape);
-      if (!word) throw new Error("no word point");
-
-      expect(word.x).toBeGreaterThan(bounds.minX);
-      expect(word.x + getStatusWordWidth("shedding")).toBeLessThan(bounds.maxX);
-    });
-
-    it("keeps the widest rows inside the card's width", () => {
-      // A full pool's status is alone at its level, behind a finding and the errors. A
-      // saturated status shares the errors' level, so it sits between them.
-      const fullPool: BadgeRowShape = {
-        groupCounts: [2, 1],
-        statusWord: { groupIndex: 1, memberIndex: 0, width: getStatusWordWidth("pool exhausted") },
-      };
-      const saturated: BadgeRowShape = {
-        groupCounts: [3],
-        statusWord: { groupIndex: 0, memberIndex: 1, width: getStatusWordWidth("saturated") },
-      };
-
-      expect(getStatusBadgeGroupBounds(AT, fullPool, 1).maxX).toBeLessThanOrEqual(
-        getCardBounds(AT).maxX,
-      );
-      expect(getStatusBadgeGroupBounds(AT, saturated, 0).maxX).toBeLessThanOrEqual(
-        getCardBounds(AT).maxX,
-      );
-    });
-
-    it("has no point when the row has no status mark", () => {
-      expect(getStatusWordPoint(AT, { groupCounts: [1] })).toBeUndefined();
-    });
   });
 
   it("tracks the node when it moves", () => {

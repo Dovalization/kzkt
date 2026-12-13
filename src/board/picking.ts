@@ -7,7 +7,6 @@ import { type EdgeLabelIconSpot, findEdgeLabelIconAt } from "./edge-label-placem
 import { buildCandidatePortPoints, buildCandidatePorts, collectChosenPorts } from "./edge-slots";
 import { buildPlacedNodes, getGroupBounds } from "./layout";
 import { buildStatusBadgeGroups, toBadgeRowShape } from "./node-badges";
-import { buildBodyRows } from "./node-figures";
 import { type BadgeRowShape, getExtentBounds, getStatusBadgeGroupBounds } from "./node-frame";
 import { buildStepperLayout, containsPoint } from "./node-geometry";
 import { getTargetScale } from "./pointer-targets";
@@ -155,9 +154,6 @@ export const buildBoardShowing = (
   edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>,
   /** How much the board is drawing, which decides how much is there to hit. */
   tier: DetailTier,
-  /** Which component each node is, which decides whether its body writes its status. */
-  design: Design,
-  components: ReadonlyMap<string, ComponentDefinition>,
   waitsOnRows?: ReadonlyMap<string, number>,
   edgeAnnotationIcons?: ReadonlyMap<string, EdgeLabelIconSpot>,
 ): BoardShowing => {
@@ -189,23 +185,13 @@ export const buildBoardShowing = (
 
   const addressed = new Set(selection.nodes);
   if (hoveredNodeId !== undefined) addressed.add(hoveredNodeId);
-  const componentByNodeId = new Map(
-    design.nodes.map((node) => [node.id, components.get(node.componentId)]),
-  );
 
   return {
     edgeIdsWithHandles: selection.edges,
     badgeRows: new Map(
       Object.entries(nodeStates).map(([id, state]) => [
         id,
-        toBadgeRowShape(
-          buildStatusBadgeGroups(state, nodeFindings.get(id)),
-          buildBodyRows(
-            state,
-            componentByNodeId.get(id)?.archetype,
-            componentByNodeId.get(id)?.baseline.shedAbove,
-          ),
-        ),
+        toBadgeRowShape(buildStatusBadgeGroups(state, nodeFindings.get(id))),
       ]),
     ),
     addressed,

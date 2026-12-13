@@ -170,7 +170,7 @@ every other is plain text, and the `−`/`+` plates stay hover-revealed as they 
 **Status shares a row rather than taking one, where it has a row to share** _(built
 2026-09-09)_. `saturated · 143%` is the status and the reason on one line — the status takes
 the LABEL of the figure that is it, so a loud node says what it is in words and costs no
-figure at all. `STATUS_SHARES` in `node-figures.ts` is the table, and it is total over
+figure at all. `STATUS_ROWS` in `node-figures.ts` is the table, and it is total over
 `NodeStatus` so a seventh status has to say which row it takes before it compiles.
 
 It matters because the other two status channels are colour — the card's outline and the badge
@@ -195,17 +195,23 @@ mark already draw, so the face keeps three figures on every card in every state.
 card's own words go quiet exactly when the node is in the worst trouble, and the marks below
 it are what speak instead.
 
-**The badge row writes the status word** _(2026-12-12)_. This makes the cost of 2026-09-07
-smaller. The status badge draws its word beside its disc, for example "failing" or "pool
-exhausted", so a red card at a low usage says why. The body keeps its three figures. A
-status that the body writes, `saturated` in the usage row, gets no word in the badge row, so
-the card says it one time (`toBadgeRowShape`).
+**The body writes every red status** _(2026-12-13)_, which removes the cost of 2026-09-07.
+`saturated` and `shedding` take the label of the usage row, and the usage stays:
+`saturated 105%`, `shedding 93%`.
 
-The discs in a group are at one fixed pitch and do not touch. Before, they overlapped, and two
-marks with the same glyph, a failing status and its errors, read as one mark "××". The
-widest row, a finding and the errors before a full pool's word, stays inside the width of
-the card. The word is hidden at the zoom where the figures are hidden
-(`node-frame.ts`, `STATUS_WORD`).
+A red status that no figure shows is `failing`, `pool exhausted` or `down`. That status takes
+the label of the replicas row, as the word alone, in the status colour: `pool exhausted ×4`.
+The pill still gives the count, and no figure gives way (`buildBodyRows`). The bold label then
+says two things: the value that you can change, and the state of the node.
+
+When the replicas row writes the status, the crest gets a ring in the status colour. The ring
+shows at every zoom tier. At the shape tier the body is hidden, and the ring and the outline
+alone show the status (`node-card.ts`, `CREST_RING`).
+
+The badge row has no words, and holds discs. A word in the badge row ran into an edge that leaves the
+bottom port of the card. The discs in a group are at one fixed pitch and do not touch. Before,
+they overlapped, and two marks with the same glyph, a failing status and its errors, read as
+one mark "××".
 
 **The figures, by kind.** A figure that resolves to nothing draws no row, which `buildBodyRows`
 already does, so an unsharded store shows two figures rather than a dash. The card shows the

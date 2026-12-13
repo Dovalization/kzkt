@@ -479,7 +479,9 @@ export const getIconScale = (radius: number, icon: ResolvedIcon): number =>
 export const getRowIcon = (row: {
   label: string;
   status?: NodeStatus;
+  isFailing?: boolean;
 }): ResolvedIcon | undefined => {
+  if (row.isFailing) return { name: "x", node: X as IconNode, colour: "canvas-label-dim" };
   const taken = row.status === undefined ? undefined : BY_STATUS[row.status];
   if (taken) return { name: taken.name, node: taken.node, colour: "canvas-label-dim" };
 

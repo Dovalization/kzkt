@@ -20,6 +20,10 @@
  * the same tokens through Tailwind classes.
  */
 
+import { STATUS_COLOUR } from "@/shared/lib/colours";
+
+import type { CardRow } from "@/board/node-figures";
+
 /**
  * Resolved once per token and kept.
  *
@@ -241,4 +245,10 @@ export const PALETTE = {
   get errorGlyph() {
     return getThemeColour("destructive-foreground");
   },
+};
+
+/** The colour of a row the status has taken, or undefined for a row that is a plain figure. */
+export const getRowStatusColour = (row: CardRow): number | undefined => {
+  const tone = row.isFailing ? STATUS_COLOUR.saturated : row.status && STATUS_COLOUR[row.status];
+  return tone ? getThemeColour(tone) : undefined;
 };

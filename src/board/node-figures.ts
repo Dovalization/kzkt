@@ -4,6 +4,7 @@ import {
   formatLatency,
   formatRps,
   formatUtilisation,
+  isFailing,
 } from "@/shared/lib/format";
 
 import type { NodeStatus } from "kzkt/primitives";
@@ -291,7 +292,7 @@ export interface CardRow {
    * What the row is called — or, on a row the status has taken, what the node IS.
    *
    * `saturated` in place of `utilisation`, which is a SWAP rather than an addition and is the
-   * whole reason the status costs no figure. See `STATUS_SHARES`.
+   * whole reason the status costs no figure. See `STATUS_ROWS`.
    */
   label: string;
   /** Absent on `replicas`, whose value is the stepper's pill rather than text. */
@@ -304,6 +305,11 @@ export interface CardRow {
    * are one decision rather than three predicates that have to agree.
    */
   status?: NodeStatus;
+  /**
+   * Whether the row says the node is failing, which `status` cannot say: a node can be
+   * `healthy` and failing at once, when a dependency rejects everything.
+   */
+  isFailing?: boolean;
 }
 
 /**
@@ -316,39 +322,69 @@ export interface CardRow {
 export const ROWS = 4;
 
 /**
- * Which figure each status SHARES a row with, and it is the whole of the rule.
+ * The figure that shows each status, and the row that the status takes.
  *
- * A status that has a partner figure takes that row's label — `saturated · 143%` reads
- * as the state and its reason on one line — so a loud node says what it is in words and
- * spends no row doing it. That matters because the other two status channels are colour:
- * the card's outline and the badge disc. The meter's fill is neutral. Against a deuteranope
- * response `healthy` is luminance 157 and `saturated` is 154, so hue alone is three
- * apart, and the word is what makes the state readable rather than merely present.
+ * A status takes the label of the row whose figure shows it, and the figure stays:
+ * `saturated 105%` and `shedding 93%` are the usage. A red status that no figure shows —
+ * `failing`, `pool exhausted`, `down` — takes the label of the replicas row instead, as the
+ * word alone, so no figure gives way for it (`buildReplicasRow`).
  *
- * **Five of the six pair with nothing, and that is a decision rather than a gap**
- * _(2026-09-07)_. `queueing` lost its pair when its figure became the share refused
- * on the badge. `shedding`, `failing` and `down` have no figure that IS them, and
- * pairing `failing` with errors would reverse the move that took the error rows out of
- * the body — `errors 84%` sat two rows under a status of `failing` and one row above a
- * badge saying the same thing, which is one fact stated three ways. `idle` and `healthy`
- * are quiet by the same argument the zero-valued figures were dropped under: a word on
- * every working node marks nothing.
- *
- * The cost, stated: **the card's own words go silent exactly when the node is in the
- * worst trouble.** A shedding or failing node says nothing in prose and the marks below
- * it speak instead. That was accepted to keep three figures on every card in every
- * state.
- *
- * Total over `NodeStatus` rather than a partial map, so a seventh status has to say
- * which row it takes — or say `undefined` on purpose — before it compiles.
+ * Total over `NodeStatus`, so a seventh status has to say which row it takes before it
+ * compiles.
  */
-const STATUS_SHARES: Record<NodeStatus, string | undefined> = {
+const STATUS_ROWS: Record<NodeStatus, string | undefined> = {
   saturated: "utilisation",
+  shedding: "utilisation",
   queueing: undefined,
-  shedding: undefined,
   down: undefined,
   idle: undefined,
   healthy: undefined,
+};
+
+/** The statuses the body writes. `idle` and `healthy` stay quiet: a word on every working node marks nothing. */
+const LOUD_STATUSES: ReadonlySet<NodeStatus> = new Set([
+  "saturated",
+  "shedding",
+  "queueing",
+  "down",
+]);
+
+/**
+ * What a status is called on the card, which is not always what `status` is called.
+ *
+ * A node can be `healthy` and failing at once — `status` comes from capacity and in-flight
+ * work, and neither moves when a dependency rejects everything. The failure wins, because
+ * it is the more urgent fact and because the card must not contradict itself.
+ */
+export const formatStatusWord = (state: NodeState): string =>
+  isFailingBehindItsStatus(state) ? "failing" : STATUS_WORD[state.status];
+
+/** Failing while its status says it is fine, which `status` cannot say. */
+const isFailingBehindItsStatus = (state: NodeState): boolean => {
+  const isStatusQuiet = state.status === "idle" || state.status === "healthy";
+  return isStatusQuiet && isFailing(state);
+};
+
+const STATUS_WORD: Record<NodeStatus, string> = {
+  idle: "no traffic",
+  healthy: "healthy",
+  queueing: "pool exhausted",
+  shedding: "shedding",
+  saturated: "saturated",
+  down: "down",
+};
+
+/**
+ * The replicas row, which takes the status word when no figure on the card shows the status.
+ * The pill keeps the count, so the row still says how many.
+ */
+const buildReplicasRow = (state: NodeState): CardRow => {
+  if (isFailingBehindItsStatus(state)) {
+    return { label: "failing", status: state.status, isFailing: true };
+  }
+  return LOUD_STATUSES.has(state.status)
+    ? { label: formatStatusWord(state), status: state.status }
+    : { label: "replicas" };
 };
 
 /**
@@ -374,7 +410,7 @@ export const buildBodyRows = (
   const replicas: CardRow = { label: "replicas" };
   if (!state) return [replicas];
 
-  const shared = STATUS_SHARES[state.status];
+  const taken = STATUS_ROWS[state.status];
 
   const figures = (archetype ? FIGURES[archetype] : FIGURES.service).flatMap<CardRow>((figure) => {
     if (figure === CALL_WAIT && waitedOnLabel !== undefined)
@@ -383,15 +419,13 @@ export const buildBodyRows = (
     const value = figure.read(state, shedAbove);
     if (value === undefined) return [];
 
-    // The status takes the row rather than adding one, and only where that row is
-    // actually there: a component whose archetype declares no `utilisation` cannot report
-    // being saturated on it, and falls back to the badge below the card.
-    return figure.label === shared
-      ? [{ label: state.status, value, status: state.status }]
+    return figure.label === taken
+      ? [{ label: formatStatusWord(state), value, status: state.status }]
       : [{ label: figure.label, value }];
   });
 
-  return [replicas, ...figures].slice(0, ROWS);
+  const isStatusWritten = figures.some((row) => row.status !== undefined);
+  return [isStatusWritten ? replicas : buildReplicasRow(state), ...figures].slice(0, ROWS);
 };
 
 /** Which body row names the node this one waits on, if it has one. */

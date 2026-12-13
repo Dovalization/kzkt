@@ -360,8 +360,6 @@ describe("the dots on the card being aimed at", () => {
       new Map(),
       new Map(),
       "detail",
-      design,
-      REGISTRY,
     );
 
     expect(showing.candidateNodeId).toBe("queue");

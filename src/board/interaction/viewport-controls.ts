@@ -200,8 +200,6 @@ export function attachViewportControls({
       nodeFindings(),
       edgeBadges(),
       toDetailTier(interaction.getState().camera.zoom),
-      design.getState().design,
-      components,
       buildWaitsOnRows(),
       getEdgeAnnotationIcons?.(),
     );

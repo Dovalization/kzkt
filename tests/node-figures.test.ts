@@ -7,7 +7,6 @@ import {
   formatWaitedOnLabel,
   getMeterReading,
 } from "@/board/node-figures";
-import { getStatusWordWidth } from "@/board/node-frame";
 import { getIconScale, getRowIcon } from "@/render/type-icons";
 
 import type { Archetype } from "kzkt/registry/component";
@@ -217,29 +216,63 @@ describe("what a card says when something is wrong", () => {
     expect(buildStatusBadges(saturated)[0]?.status).toBe("saturated");
   });
 
-  it("leaves the four statuses with no partner figure to the badges alone", () => {
-    /*
-     * `shedding`, `down`, `idle` and `healthy` pair with nothing, and the cost is stated
-     * where the rule is: the card's own words go quiet exactly when the node is in the
-     * worst trouble. Pinned so nobody re-derives the silence as a defect.
-     *
-     * `failing` is not a status at all — it is a separate axis a node carries WITH one —
-     * and it stays on the badge row for the same reason: pairing it with errors would
-     * reverse the move that took the error rows out of the body.
-     */
-    for (const status of ["shedding", "down", "idle", "healthy"] as const) {
-      const rows = buildBodyRows(state({ status, utilisation: 1.1 }), "service");
+  it("writes shedding in the usage row, which shows it, and keeps the usage", () => {
+    const rows = buildBodyRows(state({ status: "shedding", utilisation: 0.93 }), "service");
 
-      expect(rows.map((row) => row.status)).not.toContain(status);
-      expect(rows.map((row) => row.label)).toContain("utilisation");
+    expect(rows.find((row) => row.status === "shedding")).toMatchObject({
+      label: "shedding",
+      value: "93%",
+    });
+    expect(rows.map((row) => row.label)).not.toContain("utilisation");
+  });
+
+  it("writes a full pool as the word alone, on the replicas row, and keeps every figure", () => {
+    const full = state({ status: "queueing", inFlight: { count: 16, limit: 16 } });
+    const rows = buildBodyRows(full, "service", undefined, "Ledger");
+
+    expect(rows.map((row) => row.label)).toEqual([
+      "pool exhausted",
+      "utilisation",
+      "in flight",
+      "waits on",
+    ]);
+    expect(rows[0]).toEqual({ label: "pool exhausted", status: "queueing" });
+    expect(rows.slice(1).map((row) => row.status)).toEqual([undefined, undefined, undefined]);
+  });
+
+  it("writes failing as the word alone on the replicas row, with no error rate", () => {
+    const rows = buildBodyRows(state({ errorRate: 0.5, throughputRps: 1000 }), "service");
+
+    expect(rows[0]).toEqual({ label: "failing", status: "healthy", isFailing: true });
+    expect(rows.map((row) => row.label)).toContain("utilisation");
+  });
+
+  it("writes down as the word alone on the replicas row", () => {
+    expect(buildBodyRows(state({ status: "down", replicas: 0 }), "service")[0]).toEqual({
+      label: "down",
+      status: "down",
+    });
+  });
+
+  it("leaves the replicas row alone when the usage row already writes the status", () => {
+    for (const status of ["shedding", "saturated"] as const) {
+      const rows = buildBodyRows(state({ status, utilisation: 1.1 }), "service");
+      expect(rows[0]).toEqual({ label: "replicas" });
     }
   });
 
-  it("pairs a full pool with no row, because its figure is on the badge", () => {
-    const rows = buildBodyRows(state({ status: "queueing", backlog: 4200 }), "queue");
+  it("puts the status on the replicas row when the card has no usage row to share", () => {
+    const rows = buildBodyRows(state({ status: "saturated", utilisation: 1.2 }), "client");
 
-    expect(rows.map((row) => row.status)).not.toContain("queueing");
-    expect(rows.map((row) => row.label)).toContain("backlog");
+    expect(rows[0]).toEqual({ label: "saturated", status: "saturated" });
+  });
+
+  it("writes nothing for idle and healthy, so a working board stays quiet", () => {
+    for (const status of ["idle", "healthy"] as const) {
+      const rows = buildBodyRows(state({ status }), "service");
+      expect(rows.map((row) => row.status)).toEqual(rows.map(() => undefined));
+      expect(rows[0]).toEqual({ label: "replicas" });
+    }
   });
 
   it("names the node a full pool waits on, in the waiting row's place", () => {
@@ -462,41 +495,13 @@ describe("badge groups", () => {
     });
   });
 
-  it("gives the geometry the status mark's place and word, not a finding's", () => {
+  it("gives the geometry the size of each group, worst first", () => {
     const errorFinding: Finding = { ...warnFinding, severity: "error" };
     const shape = toBadgeRowShape(
       buildStatusBadgeGroups(state({ status: "saturated", errorRate: 0.4 }), errorFinding),
-      [],
     );
 
-    expect(shape.groupCounts).toEqual([3]);
-    expect(shape.statusWord).toEqual({
-      groupIndex: 0,
-      memberIndex: 1,
-      width: getStatusWordWidth("saturated"),
-    });
-  });
-
-  it("gives no word to a healthy node, which has no status mark", () => {
-    expect(toBadgeRowShape(buildStatusBadgeGroups(state()), []).statusWord).toBeUndefined();
-  });
-
-  it("gives no word when the body already writes the status, so a saturated card says it one time", () => {
-    const saturated = state({ status: "saturated", utilisation: 1.4, errorRate: 0.3 });
-
-    expect(
-      toBadgeRowShape(buildStatusBadgeGroups(saturated), buildBodyRows(saturated, "service"))
-        .statusWord,
-    ).toBeUndefined();
-  });
-
-  it("keeps the word for a status the body has no row for", () => {
-    const fullPool = state({ status: "queueing", utilisation: 0.4, errorRate: 0.2 });
-
-    expect(
-      toBadgeRowShape(buildStatusBadgeGroups(fullPool), buildBodyRows(fullPool, "service"))
-        .statusWord,
-    ).toBeDefined();
+    expect(shape).toEqual({ groupCounts: [3] });
   });
 
   it("keeps every mark — grouping reorders, it does not drop", () => {

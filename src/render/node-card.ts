@@ -22,7 +22,7 @@ import {
 } from "@/shared/lib/colours";
 import { isFailing } from "@/shared/lib/format";
 
-import { getThemeColour, PALETTE } from "./theme";
+import { getRowStatusColour, getThemeColour, PALETTE } from "./theme";
 
 import type { RenderableNode } from "./graph-layer";
 import type { DetailTier } from "@/board/detail-tier";
@@ -167,7 +167,7 @@ export const renderCard = (
   if (state) {
     renderUtilisationBar(graphics, projector, position, state, component, nominalRps, scale);
     if (showsFigures(tier)) {
-      renderStatusBadges(graphics, projector, position, state, scale, finding, component);
+      renderStatusBadges(graphics, projector, position, state, scale, finding);
     }
   }
 
@@ -202,7 +202,12 @@ export const renderCard = (
   if (component) {
     traceCardOutline(graphics, projector, position);
     graphics.stroke({ color: edge.colour, width: edge.width });
-    renderCrest(graphics, projector, position, component, edge);
+    // At every tier: the ring is the one mark of the status that the shape tier keeps.
+    const replicasRow = state
+      ? buildBodyRows(state, component.archetype, component.baseline.shedAbove)[0]
+      : undefined;
+    const ringColour = replicasRow && getRowStatusColour(replicasRow);
+    renderCrest(graphics, projector, position, component, edge, ringColour);
     return;
   }
 
@@ -244,6 +249,13 @@ const traceCardOutline = (graphics: Graphics, projector: Projector, position: Po
 };
 
 /**
+ * A ring inside the crest's edge, in the status colour, on a card whose replicas row writes
+ * the status. Widths in world units, with a floor in pixels so the ring survives the shape
+ * tier, where every word is hidden.
+ */
+const CREST_RING = { inset: 2, width: 4, minWidthPx: 1.5 };
+
+/**
  * The crest: a disc in the component's category hue, rising out of the title strip.
  *
  * **Filled whole and stroked only ABOVE the card's top edge**, which is the whole of the
@@ -267,13 +279,23 @@ const renderCrest = (
   position: Point,
   component: ComponentDefinition,
   edge: { colour: number; width: number },
+  /** The status colour when the replicas row carries the status word, which rings the crest. */
+  ringColour: number | undefined,
 ): void => {
   const centre = projector.project(getCrestCentre(position));
-  const radius = CREST.radius * projector.getScaleAt(position);
+  const scale = projector.getScaleAt(position);
+  const radius = CREST.radius * scale;
 
   graphics
     .circle(centre.x, centre.y, radius)
     .fill({ color: getThemeColour(CATEGORY_COLOUR[component.category]) });
+
+  if (ringColour !== undefined) {
+    graphics.circle(centre.x, centre.y, radius - CREST_RING.inset * scale).stroke({
+      color: ringColour,
+      width: Math.max(CREST_RING.minWidthPx, CREST_RING.width * scale),
+    });
+  }
 
   /*
    * Screen space, so `y` grows DOWNWARD and the crossings sit BELOW the centre.
@@ -388,13 +410,9 @@ const renderStatusBadges = (
   state: NodeState,
   scale: number,
   finding: Finding | undefined,
-  component: ComponentDefinition | undefined,
 ): void => {
   const groups = buildStatusBadgeGroups(state, finding);
-  const row = toBadgeRowShape(
-    groups,
-    buildBodyRows(state, component?.archetype, component?.baseline.shedAbove),
-  );
+  const row = toBadgeRowShape(groups);
 
   groups.forEach((group, groupIndex) => {
     // ONE colour for the run, from the level rather than from each badge — that is

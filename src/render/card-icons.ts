@@ -87,14 +87,7 @@ export const renderCardIcons = (
     );
 
     const groups = buildStatusBadgeGroups(renderable.state, nodeFindings.get(renderable.id));
-    const row = toBadgeRowShape(
-      groups,
-      buildBodyRows(
-        renderable.state,
-        renderable.component?.archetype,
-        renderable.component?.baseline.shedAbove,
-      ),
-    );
+    const row = toBadgeRowShape(groups);
 
     // The icon stays PER BADGE even though the colour is per group: the run
     // says how bad, and the shapes inside it say which three things.

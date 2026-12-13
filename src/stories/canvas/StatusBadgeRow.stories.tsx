@@ -1,22 +1,15 @@
 import { expect } from "storybook/test";
 
-import {
-  buildStatusBadgeGroups,
-  getBadgeLevel,
-  isStatusBadge,
-  toBadgeRowShape,
-} from "@/board/node-badges";
+import { buildStatusBadgeGroups, toBadgeRowShape } from "@/board/node-badges";
 import { buildBodyRows } from "@/board/node-figures";
 import {
   getStatusBadgeCentre,
-  getStatusWordPoint,
   STATUS_BADGE_GLYPH_RATIO,
   STATUS_BADGE_RADIUS,
-  STATUS_WORD,
 } from "@/board/node-frame";
 import { getCardBounds } from "@/board/node-geometry";
 import { StatusIcon } from "@/components/canvas/status-icon";
-import { BADGE_LEVEL_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
+import { BADGE_LEVEL_COLOUR, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 
 import { Section } from "../design-system/scaffold";
 
@@ -24,12 +17,14 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import type { Finding, NodeState } from "kzkt/simulation/output";
 
 /**
- * The row of marks under a node's card, drawn from the geometry the board uses.
+ * The row of marks under a node's card, drawn from the geometry the board uses, and the
+ * body row that writes the status.
  *
- * The board draws it in Pixi, which no story mounts. This draws the same discs, glyphs and
- * status word in SVG, at the places `node-frame.ts` gives, so the row can be read and
- * checked in the real typeface. The discs are at one pitch and do not touch, and the
- * status word sits beside its own disc.
+ * The board draws it in Pixi, which no story mounts. This draws the same discs and glyphs
+ * in SVG, at the places `node-frame.ts` gives. The discs are at one pitch and do not touch.
+ * The status word is in the body (`buildBodyRows`), not in the badge row: in the usage row
+ * with its figure, or alone as the replicas row's label. In the second case the crest gets
+ * a ring in the status colour.
  */
 const meta = {
   title: "Canvas/StatusBadgeRow",
@@ -73,37 +68,44 @@ interface Row {
   name: string;
   state: NodeState;
   finding?: Finding;
-  /** Whether the row draws a status word, which the play function checks. */
-  hasWord: boolean;
+  /** The body row that writes the status, as label and value, which the play function checks. */
+  statusRow: string;
+  /** Whether the replicas row carries the status, which rings the crest. */
+  hasRing: boolean;
 }
 
 const ROWS: readonly Row[] = [
   {
     name: "Failing, with its errors. Overlapped, these two read as one wide mark.",
     state: state({ errorRate: 0.5, throughputRps: 1000 }),
-    hasWord: true,
+    statusRow: "failing",
+    hasRing: true,
   },
   {
     name: "A full pool, behind a finding and its errors: the widest row.",
     state: state({ status: "queueing", utilisation: 1, errorRate: 0.4, throughputRps: 1200 }),
     finding: errorFinding,
-    hasWord: true,
+    statusRow: "pool exhausted",
+    hasRing: true,
   },
   {
-    name: "Saturated. The body writes the word in its usage row, so the badge row does not.",
+    name: "Saturated. The status takes the usage row.",
     state: state({ status: "saturated", utilisation: 1.4, errorRate: 0.3, throughputRps: 1400 }),
     finding: errorFinding,
-    hasWord: false,
+    statusRow: "saturated 140%",
+    hasRing: false,
   },
   {
     name: "Shedding, alone.",
     state: state({ status: "shedding", throughputRps: 1800 }),
-    hasWord: true,
+    statusRow: "shedding 50%",
+    hasRing: false,
   },
   {
     name: "Down.",
     state: state({ status: "down", replicas: 0, errorRate: 1 }),
-    hasWord: true,
+    statusRow: "down",
+    hasRing: true,
   },
 ];
 
@@ -115,65 +117,77 @@ const toSvg = (point: { x: number; y: number }) => ({
 
 function BadgeRow({ row }: { row: Row }) {
   const groups = buildStatusBadgeGroups(row.state, row.finding);
+  const shape = toBadgeRowShape(groups);
   // No component: the card then reads as a service, which has a usage row.
-  const shape = toBadgeRowShape(groups, buildBodyRows(row.state, undefined));
-  const statusBadge = groups.flatMap((group) => group.badges).find(isStatusBadge);
-  const wordPoint = getStatusWordPoint(AT, shape);
+  const bodyRows = buildBodyRows(row.state, undefined);
+  const statusRow = bodyRows.find((bodyRow) => bodyRow.status !== undefined);
+  const replicasRow = bodyRows[0];
+  const ringStatus = replicasRow?.isFailing ? "saturated" : replicasRow?.status;
+  const ringTone = ringStatus && TEXT_TONE[STATUS_COLOUR[ringStatus]];
+  const statusRowText = statusRow
+    ? [statusRow.label, statusRow.value].filter(Boolean).join(" ")
+    : "";
   const glyphSize = STATUS_BADGE_RADIUS * 2 * STATUS_BADGE_GLYPH_RATIO;
 
   return (
-    <svg
-      width={CARD.maxX - CARD.minX}
-      height={ROW_HEIGHT + 4}
-      viewBox={`0 0 ${(CARD.maxX - CARD.minX).toString()} ${(ROW_HEIGHT + 4).toString()}`}
-      className="overflow-visible border-t border-border"
-      data-testid="badge-row"
-      data-has-word={row.hasWord}
-    >
-      {groups.flatMap((group, groupIndex) =>
-        group.badges.map((badge, indexInGroup) => {
-          const centre = toSvg(getStatusBadgeCentre(AT, shape, groupIndex, indexInGroup));
-          return (
-            <g
-              key={`${groupIndex.toString()}.${indexInGroup.toString()}`}
-              className={TEXT_TONE[BADGE_LEVEL_COLOUR[group.level]]}
-            >
-              <circle
-                cx={centre.x}
-                cy={centre.y}
-                r={STATUS_BADGE_RADIUS}
-                fill="currentColor"
-                data-testid="badge-disc"
-              />
-              <StatusIcon
-                label={badge.label}
-                status={badge.status}
-                isFailing={badge.isFailing}
-                severity={badge.severity}
-                x={centre.x - glyphSize / 2}
-                y={centre.y - glyphSize / 2}
-                width={glyphSize}
-                height={glyphSize}
-                className="text-background"
-              />
-            </g>
-          );
-        }),
-      )}
-      {statusBadge && wordPoint && (
-        <text
-          x={toSvg(wordPoint).x}
-          y={toSvg(wordPoint).y}
-          dominantBaseline="central"
-          fontSize={STATUS_WORD.fontSize}
-          fill="currentColor"
-          className={`font-mono ${TEXT_TONE[BADGE_LEVEL_COLOUR[getBadgeLevel(statusBadge)]]}`}
-          data-testid="status-word"
-        >
-          {statusBadge.label}
-        </text>
-      )}
-    </svg>
+    <>
+      <svg
+        width={CARD.maxX - CARD.minX}
+        height={ROW_HEIGHT + 4}
+        viewBox={`0 0 ${(CARD.maxX - CARD.minX).toString()} ${(ROW_HEIGHT + 4).toString()}`}
+        className="overflow-visible border-t border-border"
+        data-testid="badge-row"
+      >
+        {groups.flatMap((group, groupIndex) =>
+          group.badges.map((badge, indexInGroup) => {
+            const centre = toSvg(getStatusBadgeCentre(AT, shape, groupIndex, indexInGroup));
+            return (
+              <g
+                key={`${groupIndex.toString()}.${indexInGroup.toString()}`}
+                className={TEXT_TONE[BADGE_LEVEL_COLOUR[group.level]]}
+              >
+                <circle
+                  cx={centre.x}
+                  cy={centre.y}
+                  r={STATUS_BADGE_RADIUS}
+                  fill="currentColor"
+                  data-testid="badge-disc"
+                />
+                <StatusIcon
+                  label={badge.label}
+                  status={badge.status}
+                  isFailing={badge.isFailing}
+                  severity={badge.severity}
+                  x={centre.x - glyphSize / 2}
+                  y={centre.y - glyphSize / 2}
+                  width={glyphSize}
+                  height={glyphSize}
+                  className="text-background"
+                />
+              </g>
+            );
+          }),
+        )}
+      </svg>
+      <span className="flex items-center gap-2 font-mono text-xs">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="8" cy="8" r="7" className="fill-muted" />
+          {ringTone && (
+            <circle
+              cx="8"
+              cy="8"
+              r="5.5"
+              fill="none"
+              strokeWidth="2"
+              className={ringTone}
+              stroke="currentColor"
+              data-testid="crest-ring"
+            />
+          )}
+        </svg>
+        <span data-testid="status-row">{statusRowText}</span>
+      </span>
+    </>
   );
 }
 
@@ -182,7 +196,7 @@ export const Rows: Story = {
     <Section
       stacked
       title="The badge row"
-      hint="Worst group first. The status word follows its own disc, and the marks after it make room."
+      hint="Worst group first, discs only. Under each: the crest, ringed when the replicas row carries the status, and the body row that writes it."
     >
       {ROWS.map((row) => (
         <div key={row.name} className="flex flex-col gap-1 pb-3">
@@ -197,22 +211,27 @@ export const Rows: Story = {
     const rows = [...canvasElement.querySelectorAll<SVGSVGElement>('[data-testid="badge-row"]')];
     await expect(rows).toHaveLength(ROWS.length);
 
+    const statusRows = [
+      ...canvasElement.querySelectorAll<HTMLElement>('[data-testid="status-row"]'),
+    ].map((element) => element.textContent);
+    await expect(statusRows).toEqual(ROWS.map((row) => row.statusRow));
+
+    const ringed = [
+      ...canvasElement.querySelectorAll<HTMLElement>('[data-testid="status-row"]'),
+    ].map((element) => element.parentElement?.querySelector('[data-testid="crest-ring"]') !== null);
+    await expect(ringed).toEqual(ROWS.map((row) => row.hasRing));
+
     rows.forEach((row) => {
-      const word = row.querySelector<SVGTextElement>('[data-testid="status-word"]');
-      expect(word !== null).toBe(row.dataset.hasWord === "true");
-      if (!word) return;
-
-      // In the face the board draws, the word ends before the next disc starts.
-      const start = word.x.baseVal[0]?.value ?? 0;
-      const end = start + word.getComputedTextLength();
-      const discs = [...row.querySelectorAll<SVGCircleElement>('[data-testid="badge-disc"]')];
-      const next = discs
-        .map((disc) => disc.cx.baseVal.value - disc.r.baseVal.value)
-        .filter((left) => left > start)
-        .sort((a, b) => a - b)[0];
-
-      if (next !== undefined) expect(end).toBeLessThanOrEqual(next);
-      expect(end).toBeLessThanOrEqual(CARD.maxX - CARD.minX);
+      // The discs in a row do not touch.
+      const discs = [...row.querySelectorAll<SVGCircleElement>('[data-testid="badge-disc"]')]
+        .map((disc) => ({
+          left: disc.cx.baseVal.value - disc.r.baseVal.value,
+          right: disc.cx.baseVal.value + disc.r.baseVal.value,
+        }))
+        .sort((a, b) => a.left - b.left);
+      discs.slice(1).forEach((disc, index) => {
+        expect(disc.left).toBeGreaterThan(discs[index]?.right ?? -Infinity);
+      });
     });
   },
 };

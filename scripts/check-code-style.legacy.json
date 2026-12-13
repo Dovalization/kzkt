@@ -528,9 +528,6 @@
     "src/board/interaction/route-commands.ts": {
       "planRoute": 1
     },
-    "src/board/node-badges.ts": {
-      "formatStatusWord": 1
-    },
     "src/board/release-route.ts": {
       "withProvisionalRoute": 1
     },
