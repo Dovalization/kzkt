@@ -206,6 +206,15 @@ moves, and a design file does not change.
   call, and these repairs stop the wait.
 - **`service.blocked-not-busy` no longer fires on a node that calls nothing.** A small thread pool
   that the node's own work fills has no call to wait on, so the message was false there.
+- **The explanation of 13 rules does not repeat the message of the finding.** `kzkt explain`
+  prints the title and the explanation, so each explanation now adds to the message. The rules are
+  `cache.on-write-path`, `circuit-breaker.would-be-tripping`, `fan-out.into-loaded-dependency`,
+  `network.cross-zone-sync-call`, `network.timeout-inside-the-round-trip`,
+  `ownership.crosses-into-datastore`, `queue.consumer-cannot-keep-up`,
+  `scale.autoscaler-at-max-replicas`, `scale.fixed-fleet-saturated`,
+  `service.thread-pool-full-near-capacity`, `spof.single-instance-store`,
+  `sync.without-timeout-into-saturated` and `traffic.shares-over-100`. The messages, the ids and
+  the conditions do not change, so no finding changes.
 
 ### The text for people
 
@@ -333,6 +342,30 @@ their outcome: 129 changes. Two causes make them:
   `sync.without-timeout-into-saturated` loses 52 and `scale.fixed-fleet-saturated` loses 35.
 - **The new rule makes 2.** Each one is a finding of `service.thread-pool-full-near-capacity`,
   which does not fail `kzkt check` in 0.3.0.
+
+### What a derivation says
+
+Three derivations gave terms that did not give their own result. The text changes and no figure
+moves. A test now works the equation of each derivation out from its own terms.
+
+- **The derivation of a skewed store names the capacity that the solve uses.** The capacity is
+  `min(replicas × replicaCapacityRps, max(1, replicas ÷ shards) × replicaCapacityRps ÷ hottestShardShare)`.
+  Before, the equation divided by `shards × hottestShardShare`. For one replica over four shards
+  at a key skew of 0.8, its terms gave 63% beside a result of 18.4%.
+- **A node with no capacity has no utilisation derivation.** A client showed a division by `replicas × 0`
+  and a result of 0%. The field is now absent for such a node.
+- **A ceiling that a shared wait sets gives its own terms.** Two callers can share a full store.
+  On `checkout.fan-out` at 7.5× to 8.5× and at 16×, the derivation gave 4,614 and 5,658 rps. The
+  ceilings were 4,867 and 6,255. It now gives the own work, the call wait and the pool wait that
+  the shared pass used.
+- **`buildRequestClassReach` is new**, in `kzkt/simulation/request-class-reach`. It gives, for each
+  node, the request classes that can reach it. It reads the topology and `carries`, and it does
+  not call the solver.
+
+### The components
+
+- **The port of a `client` accepts a `cache`.** The insertion menu ranks a CDN among the
+  suggestions after a client. `accepts` ranks and never forbids, so no design and no rule changes.
 
 ### The commands
 
