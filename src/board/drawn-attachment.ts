@@ -18,10 +18,13 @@ export const toDrawnAttachment = (
 ): EdgeAttachment => {
   const fromShift = attachment.fromSide === "bottom" ? fromDrop : 0;
   const toShift = attachment.toSide === "bottom" ? toDrop : 0;
+  // An open footer already takes the end past the stack, or past part of it.
+  const fromStackUnits = Math.max(0, stackUnits.from - fromShift);
+  const toStackUnits = Math.max(0, stackUnits.to - toShift);
   const stacked = {
     ...attachment,
-    ...(stackUnits.from > 0 ? { fromStackUnits: stackUnits.from } : {}),
-    ...(stackUnits.to > 0 ? { toStackUnits: stackUnits.to } : {}),
+    ...(fromStackUnits > 0 ? { fromStackUnits } : {}),
+    ...(toStackUnits > 0 ? { toStackUnits } : {}),
   };
   if (fromShift === 0 && toShift === 0) return stacked;
 

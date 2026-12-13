@@ -10,7 +10,11 @@ import { toDrawnAttachments } from "@/board/drawn-attachment";
 import { resolveEdgeAttachments } from "@/board/edge-attachments";
 import { type EdgeBadgeKind } from "@/board/edge-badges";
 import { EDGE_BADGE_RADIUS } from "@/board/edge-geometry";
-import { buildEdgeLabelPlacements, type EdgeLabelMetrics } from "@/board/edge-label-placement";
+import {
+  buildEdgeLabelPlacements,
+  type EdgeLabelMetrics,
+  getRowBox,
+} from "@/board/edge-label-placement";
 import { getFooterDrop } from "@/board/node-frame";
 import { BODY_INSET } from "@/board/node-geometry";
 import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
@@ -54,46 +58,73 @@ const toDesign = (id: string): Design => {
   };
 };
 
-describe("an edge label and the badge the board paints", () => {
-  it("sits just above the painted badge on a vertical run, with the footer open", () => {
-    const design = toDesign("region.split");
-    const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
-    const getPortDrop = (nodeId: string) => (nodeId === "api" ? getFooterDrop(1) : 0);
-    const edgeBadges = new Map<string, readonly EdgeBadgeKind[]>([["api-sessions", ["finding"]]]);
-    const renderables = buildRenderableNodes(design, COMPONENT_REGISTRY);
-    const byId = new Map(renderables.map((node) => [node.id, node]));
-    const attachments = toDrawnAttachments(
-      design,
-      resolveEdgeAttachments(design, (nodeId) => byId.get(nodeId)),
-      getPortDrop,
-    );
-    const { paths, obstacles } = buildEdgeAnnotationObstacles({
-      design,
-      attachments,
-      cards: renderables.map(({ id, position }) => ({
-        position,
-        footerDropUnits: getPortDrop(id),
-      })),
-      edgeBadges,
-      projector,
-      screen: SCREEN,
-      coveredBottomPx: 0,
-    });
-    const requests = buildEdgeAnnotationRequests({
-      design,
-      attachments,
-      paths,
-      edgeBadges,
-      projector,
-    });
-    const plate = buildEdgeLabelPlacements(requests, obstacles, metrics).get("api-sessions")
-      ?.clear?.[0];
-    const painted = buildEdgeBadges(design, byId, edgeBadges, new Map(), getPortDrop)[0];
-    if (!plate || !painted) throw new Error("fixture: no plate or no painted badge");
-    const centre = projector.project(painted.centre);
-    const badgeTop = centre.y - EDGE_BADGE_RADIUS * projector.getScaleAt(painted.centre);
+/** Region's label beside a finding on its one vertical edge, and the badge the board paints there. */
+const placeBesidePaintedBadge = (isFooterOpen: boolean) => {
+  const design = toDesign("region.split");
+  const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
+  const getPortDrop = (nodeId: string) => (isFooterOpen && nodeId === "api" ? getFooterDrop(1) : 0);
+  const edgeBadges = new Map<string, readonly EdgeBadgeKind[]>([["api-sessions", ["finding"]]]);
+  const renderables = buildRenderableNodes(design, COMPONENT_REGISTRY);
+  const byId = new Map(renderables.map((node) => [node.id, node]));
+  const attachments = toDrawnAttachments(
+    design,
+    resolveEdgeAttachments(design, (nodeId) => byId.get(nodeId)),
+    getPortDrop,
+  );
+  const { paths, obstacles } = buildEdgeAnnotationObstacles({
+    design,
+    attachments,
+    cards: renderables.map(({ id, position }) => ({
+      position,
+      footerDropUnits: getPortDrop(id),
+    })),
+    edgeBadges,
+    projector,
+    screen: SCREEN,
+    coveredBottomPx: 0,
+  });
+  const requests = buildEdgeAnnotationRequests({
+    design,
+    attachments,
+    paths,
+    edgeBadges,
+    projector,
+  });
+  const row = buildEdgeLabelPlacements(requests, obstacles, metrics).get("api-sessions")
+    ?.clear?.[0];
+  const painted = buildEdgeBadges(design, byId, edgeBadges, new Map(), getPortDrop)[0];
+  if (!row || !painted) throw new Error("fixture: no plate or no painted badge");
 
-    expect(plate.centre.x).toBeCloseTo(centre.x);
-    expect(plate.centre.y + plate.height / 2).toBeCloseTo(badgeTop - metrics.markGap);
+  const centre = projector.project(painted.centre);
+  const radius = EDGE_BADGE_RADIUS * projector.getScaleAt(painted.centre);
+
+  return {
+    plate: getRowBox(row),
+    badge: {
+      minX: centre.x - radius,
+      maxX: centre.x + radius,
+      minY: centre.y - radius,
+      maxY: centre.y + radius,
+    },
+  };
+};
+
+describe("an edge label and the badge the board paints", () => {
+  it("sits just above the painted badge on a vertical run", () => {
+    const { plate, badge } = placeBesidePaintedBadge(false);
+
+    expect((plate.minX + plate.maxX) / 2).toBeCloseTo((badge.minX + badge.maxX) / 2);
+    expect(plate.maxY).toBeCloseTo(badge.minY - metrics.markGap);
+  });
+
+  it("never covers the painted badge when the footer opens", () => {
+    const { plate, badge } = placeBesidePaintedBadge(true);
+    const isOverlapping =
+      plate.minX < badge.maxX &&
+      plate.maxX > badge.minX &&
+      plate.minY < badge.maxY &&
+      plate.maxY > badge.minY;
+
+    expect(isOverlapping).toBe(false);
   });
 });

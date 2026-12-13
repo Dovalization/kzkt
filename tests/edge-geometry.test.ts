@@ -293,6 +293,16 @@ describe("the apex of an edge from a bottom side to a top side", () => {
     expect(drawn.get("api-sessions")?.toStackUnits).toBe(getStackDepth(2));
   });
 
+  it("trims no stack that an open footer already reaches past", () => {
+    const open = toDrawnAttachment(attachment, getFooterDrop(1), 0, {
+      from: getStackDepth(12),
+      to: 0,
+    });
+
+    // The footer's foot at -120 is below the stack's bottom at -108, so the eye sees -120 to -176.
+    expect(getEdgeApexPoint(open.from, open.to, open).y).toBeCloseTo(-148);
+  });
+
   it("moves to the middle of the line below the footer when the footer opens", () => {
     const open = toDrawnAttachment(attachment, getFooterDrop(1), 0);
 
