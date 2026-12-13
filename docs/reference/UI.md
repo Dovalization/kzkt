@@ -305,9 +305,8 @@ broken in a second, accidental way that masked the defect it exists to test.
   top edge; with two edges on that side the slots at ±24 are still under it, and the picker
   checks ports first. **Accepted: the crest wins and the top dots are decorative under it**
   _(decided 2026-09-07)_, against moving the crest off centre or pushing the top slots
-  outside it. The honest cost is the one `CLAUDE.md`'s arrowhead entry names — a target the
-  eye cannot find is a target that does not exist — so the top side is a worse place to aim
-  than the other three.
+  outside it. The honest cost is that the top side is a worse place to aim than the other
+  three.
 
   **The dot wins now** _(2026-12-13)_. A press on a top dot starts an edge, also where the crest
   covers the dot. This holds when the card shows its dots, selected or hovered, at zoom 0.64 and at

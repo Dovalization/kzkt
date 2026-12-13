@@ -489,7 +489,7 @@ export interface EdgeState {
  * What a clockless model CAN say is a claim about the design rather than about a moment:
  * "this edge fails often enough that its breaker would be tripping". That is a Rule, it can
  * read `timeoutRate` and the walked failure rate, and half of it exists —
- * `hasCircuitBreaker` is already a predicate. See `CLAUDE.md`, "Open, deliberately".
+ * `hasCircuitBreaker` is already a predicate. See ADR-018.
  *
  * **Re-asked at the Phase 5 gate, once `openShare` made a fraction assertable, and
  * settled the same way.** The obvious move once a number exists is to bring the boolean
@@ -500,8 +500,7 @@ export interface EdgeState {
  * What is real is the thing underneath the question — with a fraction declared, the
  * caller's error rate has a source `ErrorBreakdown.nodeErrorRate`/`inheritedErrorRate` cannot name on
  * their own, so `ErrorBreakdown.breakerRejectedRate` names it directly, as its own rate
- * rather than a state about a moment. Phase 5 §4, `CLAUDE.md` "Circuit
- * breaking, and where it belongs".
+ * rather than a state about a moment. Phase 5 §4 and ADR-018.
  */
 
 /**
