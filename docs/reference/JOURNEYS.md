@@ -693,7 +693,8 @@ use.
 
 **R3.1. I edit the design on a branch, and my work is safe before I send it.**
 
-- My edits stay after I close the tab.
+- My edits stay after I close the tab, when the board says that they are in this browser. An
+  edit that is less than half a second old when the tab closes can be lost.
 - The board says where my work is: in this browser only, or at the remote too.
 
 **R3.2. I send my change as a pull request from the board.**

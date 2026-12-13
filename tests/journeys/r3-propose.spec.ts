@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { selectNode } from "./board";
 import {
   DESIGN_FILES,
   emptyWorkspace,
@@ -75,4 +76,46 @@ test("R3.1: my edit is still there after I close the tab, and the bar says where
 
   await expect(gitButton(page)).toHaveAccessibleName("Only in this browser — main");
   await expect(gitButton(page)).toHaveText("main");
+});
+
+/** Types the count into the Replicas field of the inspector with the keyboard, as a person does. */
+const typeCheckoutReplicas = async (page: Page, replicas: number): Promise<void> => {
+  await selectNode(page, "Checkout API");
+  await page.getByRole("textbox", { name: "Replicas", exact: true }).click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type(String(replicas));
+};
+
+/** What a phone does when somebody leaves the browser: the page is hidden, and later it goes. */
+const hidePage = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    Object.defineProperty(document, "hidden", { value: true, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+
+/*
+ * Nothing makes an edit survive a tab that closes before its write lands, a few hundred
+ * milliseconds after the edit. So the case waits for the bar, which changes when the write lands,
+ * and does not race a close against the write.
+ */
+test("R3.1: a hidden tab that closes keeps my edit once the bar says where it is", async ({
+  page,
+  context,
+}) => {
+  const { address } = await seedDesign(page, DESIGN_FILES.checkoutSync);
+  const replicasWanted = ((await checkoutReplicas(page)) ?? 0) + 1;
+  await page.goto("about:blank");
+
+  const tab = await context.newPage();
+  await tab.goto(address);
+  await waitForBoard(tab);
+  await typeCheckoutReplicas(tab, replicasWanted);
+  await hidePage(tab);
+  await expect(gitButton(tab)).toHaveAccessibleName("Uncommitted — main");
+  await tab.close();
+
+  await page.goto(address);
+  await waitForBoard(page);
+  expect(await checkoutReplicas(page)).toBe(replicasWanted);
 });

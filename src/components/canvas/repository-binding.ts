@@ -83,6 +83,12 @@ export { initialSnapshot } from "./repository-snapshot";
  * known, and a commit happens when somebody asks. Phase 32
  *
  * **There is no timer in this file, and the absence is the deliverable.**
+ *
+ * **An edit is safe when its write lands, and not before.** The write starts with the edit, and
+ * lands a few hundred milliseconds later on a busy board: the board draws between its steps, and
+ * LightningFS opens its database again after 500 ms with no operation. Until then the browser's
+ * "Leave site?" prompt guards the tab (`unload-warning.ts`). A tab that goes with no prompt
+ * loses the edit, and nothing makes a write survive a browser process that is stopped.
  */
 
 export interface RepositoryBinding extends RepositoryActions {
