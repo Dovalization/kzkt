@@ -530,48 +530,51 @@ function FleetField({ node, isSource }: FleetFieldProps) {
         />
       </div>
 
-      <label className="flex items-center gap-2 text-sm">
-        <Checkbox checked={policy !== undefined} onCheckedChange={toggle} />
-        <span className="text-foreground">Autoscales with load</span>
-      </label>
-
-      {policy === undefined ? (
-        !isSource && (
-          <span className="text-sm text-muted-foreground-subtle">
-            A fixed fleet answers a spike by shedding, and its bill does not move with traffic.
-          </span>
-        )
-      ) : (
+      {/* A source has no capacity, so there is no load for a scaler to follow. */}
+      {!isSource && (
         <>
-          <label className="flex flex-col gap-1">
-            <span className="text-sm text-muted-foreground">Max replicas</span>
-            <Input
-              inputMode="numeric"
-              value={ceiling.text}
-              onChange={(event) => {
-                commitCeiling(event.target.value);
-              }}
-            />
-            <span className="text-sm text-muted-foreground-subtle">
-              The most replicas the scaler may run. Set it below the current {node.replicas}, and
-              the {node.replicas} stay.
-            </span>
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox checked={policy !== undefined} onCheckedChange={toggle} />
+            <span className="text-foreground">Autoscales with load</span>
           </label>
 
-          <label className="flex flex-col gap-1">
-            <span className="text-sm text-muted-foreground">Holds at</span>
-            <Input
-              inputMode="numeric"
-              placeholder={holdPlaceholder}
-              value={hold.text}
-              onChange={(event) => {
-                commitHold(event.target.value);
-              }}
-            />
+          {policy === undefined ? (
             <span className="text-sm text-muted-foreground-subtle">
-              The utilisation it scales to keep. Empty holds at the default.
+              A fixed fleet answers a spike by shedding, and its bill does not move with traffic.
             </span>
-          </label>
+          ) : (
+            <>
+              <label className="flex flex-col gap-1">
+                <span className="text-sm text-muted-foreground">Max replicas</span>
+                <Input
+                  inputMode="numeric"
+                  value={ceiling.text}
+                  onChange={(event) => {
+                    commitCeiling(event.target.value);
+                  }}
+                />
+                <span className="text-sm text-muted-foreground-subtle">
+                  The most replicas the scaler may run. Set it below the current {node.replicas},
+                  and the {node.replicas} stay.
+                </span>
+              </label>
+
+              <label className="flex flex-col gap-1">
+                <span className="text-sm text-muted-foreground">Holds at</span>
+                <Input
+                  inputMode="numeric"
+                  placeholder={holdPlaceholder}
+                  value={hold.text}
+                  onChange={(event) => {
+                    commitHold(event.target.value);
+                  }}
+                />
+                <span className="text-sm text-muted-foreground-subtle">
+                  The utilisation it scales to keep. Empty holds at the default.
+                </span>
+              </label>
+            </>
+          )}
         </>
       )}
     </fieldset>

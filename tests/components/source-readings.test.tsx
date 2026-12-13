@@ -81,6 +81,13 @@ describe("the readings of a client, in the inspector", () => {
     expect(screen.queryByText(/answers a spike by shedding/)).not.toBeInTheDocument();
   });
 
+  it("offers no scaler, since it has no load for one to follow", () => {
+    open("client");
+
+    expect(screen.getByRole("textbox", { name: "Replicas" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
+
   it("leaves the readings of a node with capacity as they were", () => {
     open("api");
 
@@ -88,6 +95,7 @@ describe("the readings of a client, in the inspector", () => {
       expect(screen.getByText(label)).toBeInTheDocument();
     });
     expect(screen.getByText(/answers a spike by shedding/)).toBeInTheDocument();
+    expect(screen.getByRole("checkbox")).toBeInTheDocument();
     expect(screen.queryByText("Sends")).not.toBeInTheDocument();
   });
 });

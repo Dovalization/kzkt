@@ -78,9 +78,11 @@ function PanelFor({ nodeId }: { nodeId: string }) {
   return <NodePanel node={node} component={component} state={undefined} />;
 }
 
-/** A node the starter left on a fixed fleet, so ticking is the change. */
+/** A node the starter left on a fixed fleet, so ticking is the change. A client has no scaler to tick. */
 const fixedNode = (design: Design): NodeInstance => {
-  const node = design.nodes.find((candidate) => candidate.autoscale === undefined);
+  const node = design.nodes.find(
+    (candidate) => candidate.autoscale === undefined && candidate.componentId !== "client",
+  );
   if (!node) throw new Error("the starter should carry at least one fixed fleet");
   return node;
 };
