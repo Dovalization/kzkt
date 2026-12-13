@@ -18,7 +18,7 @@ describe("signing out from the account menu", () => {
   it("loads the start page afresh once the session has ended, as the other tabs do", async () => {
     // A client navigation kept this tab's open store and its index of the account's designs.
     const user = userEvent.setup();
-    render(<AccountMenu name="Ada" email="ada@example.test" image={null} />);
+    render(<AccountMenu name="Ada" email="ada@example.test" image={null} workspaceId="ada" />);
 
     await user.click(screen.getByRole("button", { name: /^Account:/ }));
     await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));

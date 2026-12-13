@@ -7,9 +7,12 @@ import "client-only";
  * test.** This is a list of POINTERS — a repository id and a design's name —
  * where the repository and the design live in the working copy and the remote.
  * Clearing it loses an ordering and nothing else: every repository is still on
- * the page below, reachable by the name it has always had. Invariant 12's own
- * question settles it, since every route is gated and a list of names on its own
- * draws nothing.
+ * the page below, reachable by the name it has always had.
+ *
+ * **The names are not encrypted, so an account's list goes at sign-out.** A visitor
+ * needs no account to use this browser (ADR-047), so a signed-out reader of the
+ * profile could otherwise list the names of the designs in "My local designs".
+ * `announceSignOut` clears this and the remembered branches.
  *
  * `localStorage` rather than the workspace's IndexedDB for the reason the branch
  * memory gives: putting it beside the repository would make it look like part of
@@ -159,6 +162,15 @@ export const renameRecent = (
 
   try {
     localStorage.setItem(toRecentStorageKey(workspaceId), JSON.stringify(renamed));
+  } catch {
+    return;
+  }
+};
+
+/** Forget every design this workspace opened, at sign-out. */
+export const clearRecentDesigns = (workspaceId: string): void => {
+  try {
+    localStorage.removeItem(toRecentStorageKey(workspaceId));
   } catch {
     return;
   }

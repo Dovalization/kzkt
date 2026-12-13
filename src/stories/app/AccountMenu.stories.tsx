@@ -17,6 +17,7 @@ const meta = {
   title: "App/AccountMenu",
   component: AccountMenu,
   tags: ["autodocs"],
+  args: { workspaceId: null },
 } satisfies Meta<typeof AccountMenu>;
 
 export default meta;
@@ -49,8 +50,8 @@ export const Triggers: Story = {
   render: (args) => (
     <div className="flex items-center gap-3">
       <AccountMenu {...args} />
-      <AccountMenu name={null} email="ops-oncall@example.test" image={null} />
-      <AccountMenu name={null} email={null} image={null} />
+      <AccountMenu name={null} email="ops-oncall@example.test" image={null} workspaceId={null} />
+      <AccountMenu name={null} email={null} image={null} workspaceId={null} />
     </div>
   ),
 };

@@ -36,6 +36,10 @@ The encryption protects the private store from a reader of the profile who has n
 It does not protect it from a person who has the signed-in session, a browser extension, or
 malware on the machine.
 
+The encryption does not cover two lists in `localStorage`: the recent designs, and the branch that
+each design opens on. These lists hold the names of repositories and designs, not their contents.
+A sign-out deletes the lists of the account, so a reader with no session cannot see the names.
+
 A report about the proxy, the sign-in, or a route that needs no account is the most useful.
 `src/proxy-exemptions.ts` holds the full list of routes that need no account, and
 `tests/proxy-exemptions.test.ts` tests it. The list has these routes (ADR-047):

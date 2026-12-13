@@ -103,3 +103,17 @@ export const moveRememberedBranch = (from: BranchKey, to: BranchKey): void => {
   writeRememberedBranch(to, branch);
   removeRememberedBranch(from);
 };
+
+/** Forget every branch remembered for this workspace's designs, at sign-out. */
+export const clearRememberedBranches = (workspaceId: string): void => {
+  const prefix = `kzkt.branch.${workspaceId}.`;
+  try {
+    Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
+      .filter((key): key is string => key?.startsWith(prefix) === true)
+      .forEach((key) => {
+        localStorage.removeItem(key);
+      });
+  } catch {
+    return;
+  }
+};

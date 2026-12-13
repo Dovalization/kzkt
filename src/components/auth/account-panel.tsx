@@ -1,6 +1,7 @@
 import { AccountMenu } from "@/components/auth/account-menu";
 import { SignInButton } from "@/components/auth/sign-in-button";
 import { currentUser } from "@/shared/infra/auth";
+import { toAccountWorkspaceId } from "@/workspace/workspace";
 
 /**
  * The account control in the page header.
@@ -18,9 +19,15 @@ export async function AccountPanel() {
   }
 
   // `?? null` at every position rather than passing the values through:
-  // Auth.js types all three as optionally absent, and `exactOptionalPropertyTypes`
+  // Auth.js types all four as optionally absent, and `exactOptionalPropertyTypes`
   // makes "missing" and "null" different things to a required prop.
+  const workspaceId = user.id === undefined ? null : toAccountWorkspaceId(user.id);
   return (
-    <AccountMenu name={user.name ?? null} email={user.email ?? null} image={user.image ?? null} />
+    <AccountMenu
+      name={user.name ?? null}
+      email={user.email ?? null}
+      image={user.image ?? null}
+      workspaceId={workspaceId}
+    />
   );
 }

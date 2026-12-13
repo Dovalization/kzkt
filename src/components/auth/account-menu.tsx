@@ -24,6 +24,8 @@ interface AccountMenuProps {
   name: string | null;
   email: string | null;
   image: string | null;
+  /** The account's "My local designs", or `null` for an account with none. */
+  workspaceId: string | null;
 }
 
 /**
@@ -37,7 +39,7 @@ interface AccountMenuProps {
  * with the work. The page loads `/` afresh once the action returns, so the reset only
  * matters on a failure path.
  */
-export function AccountMenu({ name, email, image }: AccountMenuProps) {
+export function AccountMenu({ name, email, image, workspaceId }: AccountMenuProps) {
   const [isSigningOut, startSignOut] = useTransition();
 
   const displayName = name ?? email ?? "Account";
@@ -45,7 +47,7 @@ export function AccountMenu({ name, email, image }: AccountMenuProps) {
 
   const handleSignOut = () => {
     startSignOut(async () => {
-      announceSignOut();
+      announceSignOut(workspaceId);
       await signOutOfAccount();
       // A full load, as every other tab does on sign-out. A client navigation kept this tab's
       // open store and its index of the account's local designs in memory.
