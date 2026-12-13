@@ -67,6 +67,8 @@ export type Command =
    */
   | { op: "setAutoscale"; nodeId: string; autoscale: AutoscalePolicy }
   | { op: "unsetAutoscale"; nodeId: string }
+  | { op: "setRateLimit"; nodeId: string; rateLimitRps: NonNullable<NodeInstance["rateLimitRps"]> }
+  | { op: "unsetRateLimit"; nodeId: string }
   /**
    * What production shows at a node. The command carries the whole set, and an
    * empty set removes the key: the three figures are one reading of one
@@ -168,6 +170,12 @@ export const Command: z.ZodType<Command> = z.lazy(() =>
     z.object({ op: z.literal("unsetProvenance"), nodeId: z.string(), field: z.string() }),
     z.object({ op: z.literal("setAutoscale"), nodeId: z.string(), autoscale: AutoscalePolicy }),
     z.object({ op: z.literal("unsetAutoscale"), nodeId: z.string() }),
+    z.object({
+      op: z.literal("setRateLimit"),
+      nodeId: z.string(),
+      rateLimitRps: NodeInstance.shape.rateLimitRps.unwrap(),
+    }),
+    z.object({ op: z.literal("unsetRateLimit"), nodeId: z.string() }),
     z.object({ op: z.literal("setObserved"), nodeId: z.string(), observed: ObservedFigures }),
     z.object({ op: z.literal("setNodeLabel"), nodeId: z.string(), label: z.string() }),
     z.object({ op: z.literal("unsetNodeLabel"), nodeId: z.string() }),

@@ -163,6 +163,12 @@ export interface DesignDiff {
     before: AutoscalePolicy | undefined;
     after: AutoscalePolicy | undefined;
   }[];
+  /** A node's rate limit. `undefined` on either side is no limit. */
+  rateLimitChanged: {
+    nodeId: string;
+    before: NodeInstance["rateLimitRps"];
+    after: NodeInstance["rateLimitRps"];
+  }[];
   /** The observed figures of a node, as the whole set on each side. Absent means none. */
   observedChanged: {
     nodeId: string;
@@ -282,6 +288,14 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
         after: after.autoscale,
       })),
 
+    rateLimitChanged: commonNodes
+      .filter(({ before, after }) => differs(before.rateLimitRps, after.rateLimitRps))
+      .map(({ before, after }) => ({
+        nodeId: after.id,
+        before: before.rateLimitRps,
+        after: after.rateLimitRps,
+      })),
+
     observedChanged: commonNodes
       .filter(({ before, after }) => !isSameObserved(before.observed, after.observed))
       .map(({ before, after }) => ({
@@ -328,6 +342,7 @@ export const isEmptyDiff = (diff: DesignDiff): boolean =>
   diff.labelsChanged.length === 0 &&
   diff.ownersChanged.length === 0 &&
   diff.autoscaleChanged.length === 0 &&
+  diff.rateLimitChanged.length === 0 &&
   diff.observedChanged.length === 0 &&
   diff.provenanceChanged.length === 0 &&
   diff.edgesAdded.length === 0 &&

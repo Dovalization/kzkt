@@ -229,6 +229,9 @@ const buildNodeValue = (node: NodeInstance): NodeValue => ({
             : { targetUtilisation: node.autoscale.targetUtilisation }),
         },
       }),
+  ...(node.rateLimitRps === undefined
+    ? {}
+    : { rateLimitRps: mapByRequestClass(node.rateLimitRps) }),
   ...(node.params === undefined ? {} : { params: withSortedKeys(node.params) }),
   ...(node.provenance === undefined ? {} : { provenance: withSortedKeys(node.provenance) }),
   ...(node.observed === undefined

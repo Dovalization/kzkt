@@ -370,6 +370,49 @@ const unsetAutoscale = (
   };
 };
 
+const setRateLimit = (design: Design, command: CommandWithOp<"setRateLimit">): CommandResult => {
+  const node = requireNode(design, "setRateLimit", command.nodeId);
+  const previous = node.rateLimitRps;
+
+  return {
+    design: mapNode(design, command.nodeId, (each) => ({
+      ...withoutFieldProvenance(each, "rateLimitRps"),
+      rateLimitRps: command.rateLimitRps,
+    })),
+    dirty: buildDirtySet({ nodes: new Set([command.nodeId]) }),
+    inverse: withProvenanceRestore(
+      node,
+      "rateLimitRps",
+      previous === undefined
+        ? { op: "unsetRateLimit", nodeId: command.nodeId }
+        : { op: "setRateLimit", nodeId: command.nodeId, rateLimitRps: previous },
+    ),
+  };
+};
+
+const unsetRateLimit = (
+  design: Design,
+  command: CommandWithOp<"unsetRateLimit">,
+): CommandResult => {
+  const node = requireNode(design, "unsetRateLimit", command.nodeId);
+  const previous = node.rateLimitRps;
+
+  return {
+    design: mapNode(design, command.nodeId, (each) => {
+      const { rateLimitRps: _removed, ...unlimited } = withoutFieldProvenance(each, "rateLimitRps");
+      return unlimited;
+    }),
+    dirty: buildDirtySet({ nodes: new Set([command.nodeId]) }),
+    inverse: withProvenanceRestore(
+      node,
+      "rateLimitRps",
+      previous === undefined
+        ? { op: "unsetRateLimit", nodeId: command.nodeId }
+        : { op: "setRateLimit", nodeId: command.nodeId, rateLimitRps: previous },
+    ),
+  };
+};
+
 /**
  * A node's own name, in force over the component's.
  *
@@ -664,6 +707,10 @@ export function applyCommand(design: Design, command: Command): CommandResult {
       return setAutoscale(design, command);
     case "unsetAutoscale":
       return unsetAutoscale(design, command);
+    case "setRateLimit":
+      return setRateLimit(design, command);
+    case "unsetRateLimit":
+      return unsetRateLimit(design, command);
     case "setObserved":
       return setObserved(design, command);
     case "setNodeLabel":

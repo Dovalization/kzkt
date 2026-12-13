@@ -33,6 +33,8 @@ const CHAIN: Design = {
       componentId: "app-server",
       replicas: 6,
       params: { replicaCapacityRps: 400 },
+      // A stated rate limit, so `unsetRateLimit` has one to clear.
+      rateLimitRps: 3000,
       autoscale: { maxReplicas: 24 },
       // Stated owners, so `unsetNodeOwners` has some to clear.
       owners: ["Checkout"],
@@ -273,6 +275,12 @@ describe("completeness against the canonical form", () => {
     unsetProvenance: { op: "unsetProvenance", nodeId: "api", field: "replicaCapacityRps" },
     setAutoscale: { op: "setAutoscale", nodeId: "db", autoscale: { maxReplicas: 12 } },
     unsetAutoscale: { op: "unsetAutoscale", nodeId: "api" },
+    setRateLimit: {
+      op: "setRateLimit",
+      nodeId: "db",
+      rateLimitRps: { byRequestClass: { reads: 100 }, default: 50 },
+    },
+    unsetRateLimit: { op: "unsetRateLimit", nodeId: "api" },
     setObserved: { op: "setObserved", nodeId: "db", observed: { rps: 900, latencyP50Ms: 4 } },
     setNodeLabel: { op: "setNodeLabel", nodeId: "db", label: "Order records" },
     unsetNodeLabel: { op: "unsetNodeLabel", nodeId: "client" },

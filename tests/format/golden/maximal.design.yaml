@@ -19,6 +19,11 @@ nodes:
     autoscale:
       maxReplicas: 24
       targetUtilisation: 0.6
+    rateLimitRps:
+      byRequestClass:
+        read: 400
+        write: 50
+      default: 100
     params:
       autoscale: true
       note: hot path

@@ -157,6 +157,16 @@ export const toChangeset = (
               before === undefined ? "" : `, was ×${before.maxReplicas.toString()}`
             }`,
     })),
+    ...diff.rateLimitChanged.map(({ nodeId, after }) => ({
+      command:
+        after === undefined
+          ? ({ op: "unsetRateLimit", nodeId } as const)
+          : ({ op: "setRateLimit", nodeId, rateLimitRps: after } as const),
+      label:
+        after === undefined
+          ? `${nodeLabel(nodeId, afterDesign)} — no rate limit`
+          : `${nodeLabel(nodeId, afterDesign)} — rate limit changed`,
+    })),
     ...diff.observedChanged.map(({ nodeId, after }) => ({
       command: { op: "setObserved" as const, nodeId, observed: after ?? {} },
       label:
@@ -173,6 +183,7 @@ export const toChangeset = (
     ...diff.paramsChanged.map(({ nodeId, key }) => `${nodeId}:${key}`),
     ...diff.replicasChanged.map(({ nodeId }) => `${nodeId}:replicas`),
     ...diff.componentsChanged.map(({ nodeId }) => `${nodeId}:componentId`),
+    ...diff.rateLimitChanged.map(({ nodeId }) => `${nodeId}:rateLimitRps`),
   ]);
   const provenance: LabelledCommand[] = diff.provenanceChanged
     .filter(
@@ -243,6 +254,13 @@ export const toChangeset = (
   ];
 };
 
+/** The fields of a node, outside `params`, that a source entry can describe. */
+const NODE_FIELDS_WITH_SOURCE: ReadonlySet<string> = new Set([
+  "replicas",
+  "componentId",
+  "rateLimitRps",
+]);
+
 /**
  * Every element one side touched, as keys two changesets can be compared on.
  *
@@ -259,14 +277,13 @@ const buildTouchedKeys = (diff: DesignDiff): Set<string> =>
     ...diff.replicasChanged.map(({ nodeId }) => `replicas:${nodeId}`),
     ...diff.ownersChanged.map(({ nodeId }) => `owners:${nodeId}`),
     ...diff.autoscaleChanged.map(({ nodeId }) => `autoscale:${nodeId}`),
+    ...diff.rateLimitChanged.map(({ nodeId }) => `rateLimitRps:${nodeId}`),
     ...diff.observedChanged.map(({ nodeId }) => `observed:${nodeId}`),
     ...diff.paramsChanged.map(({ nodeId, key }) => `param:${nodeId}:${key}`),
     // The key of the value that the entry describes: a source says what that
     // value rests on, so it collides with a change to the value.
     ...diff.provenanceChanged.map(({ nodeId, field }) =>
-      field === "replicas" || field === "componentId"
-        ? `${field}:${nodeId}`
-        : `param:${nodeId}:${field}`,
+      NODE_FIELDS_WITH_SOURCE.has(field) ? `${field}:${nodeId}` : `param:${nodeId}:${field}`,
     ),
     ...diff.edgesAdded.map((id) => `edge:${id}`),
     ...diff.edgesRemoved.map((id) => `edge:${id}`),

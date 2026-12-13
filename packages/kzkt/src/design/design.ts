@@ -83,6 +83,12 @@ export const NodeInstance = z.object({
   autoscale: AutoscalePolicy.optional(),
 
   /**
+   * The most requests a second that this node admits, for all traffic or for each request
+   * class. It refuses the rest at once and adds no wait. Absent is no limit.
+   */
+  rateLimitRps: buildByRequestClass(NumericValue.min(0)).optional(),
+
+  /**
    * SPARSE — only what the user actually touched (invariant 3). Absent keys
    * resolve to the ComponentDefinition default at solve time rather than being written
    * in, so defaults improve retroactively and a diff stays readable.

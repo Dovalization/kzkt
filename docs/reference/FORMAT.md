@@ -359,16 +359,25 @@ had been migrated" is history about a file that no longer exists in that form.
 
 Keyed by node id. Each value:
 
-| Key           | Type                                   | Req | Since |
-| ------------- | -------------------------------------- | --- | ----- |
-| `componentId` | string — a `ComponentDefinition` id    | ✓   | @1    |
-| `label`       | string                                 |     | @1    |
-| `replicas`    | number                                 | ✓   | @1    |
-| `autoscale`   | mapping, §5.3.1                        |     | @1    |
-| `params`      | mapping, string → number\|string\|bool |     | @1    |
-| `provenance`  | mapping, §5.5                          |     | @1    |
-| `observed`    | mapping, §5.3.2                        |     | @1    |
-| `owners`      | array of strings                       |     | @1    |
+| Key            | Type                                   | Req | Since |
+| -------------- | -------------------------------------- | --- | ----- |
+| `componentId`  | string — a `ComponentDefinition` id    | ✓   | @1    |
+| `label`        | string                                 |     | @1    |
+| `replicas`     | number                                 | ✓   | @1    |
+| `autoscale`    | mapping, §5.3.1                        |     | @1    |
+| `rateLimitRps` | number for each request class, §5.8    |     | @1    |
+| `params`       | mapping, string → number\|string\|bool |     | @1    |
+| `provenance`   | mapping, §5.5                          |     | @1    |
+| `observed`     | mapping, §5.3.2                        |     | @1    |
+| `owners`       | array of strings                       |     | @1    |
+
+**`rateLimitRps` is the rate limit of the node**, in requests a second. The node admits
+requests up to it and refuses the others at once, with no wait. Absent means no limit. A
+value for each request class limits that class, and a bare value limits all of the traffic
+of the node.
+
+The field was added to `@1` in place, before the first release. A reader from before the
+field removes the key with no warning, and a write by that reader does not keep it.
 
 **`params` is sparse, and MUST stay sparse.** Only values the user actually set appear.
 An absent key resolves to the component's default at solve time (invariant 3). A writer

@@ -281,6 +281,37 @@ describe("every command's inverse round-trips", () => {
     nodeId: "api",
   });
 
+  itRoundTrips("setRateLimit over no limit", design(), {
+    op: "setRateLimit",
+    nodeId: "api",
+    rateLimitRps: 100,
+  });
+
+  itRoundTrips(
+    "setRateLimit over a limit that was already there",
+    design({ nodes: [node("api", { rateLimitRps: 100 }), node("db")] }),
+    { op: "setRateLimit", nodeId: "api", rateLimitRps: { byRequestClass: { reads: 2000 } } },
+  );
+
+  itRoundTrips(
+    "unsetRateLimit",
+    design({ nodes: [node("api", { rateLimitRps: 100 }), node("db")] }),
+    { op: "unsetRateLimit", nodeId: "api" },
+  );
+
+  itRoundTrips("unsetRateLimit over no limit", design(), { op: "unsetRateLimit", nodeId: "api" });
+
+  itRoundTrips(
+    "setRateLimit over a measured limit, which loses its source and gets it back",
+    design({
+      nodes: [
+        node("api", { rateLimitRps: 100, provenance: { rateLimitRps: { source: "measured" } } }),
+        node("db"),
+      ],
+    }),
+    { op: "setRateLimit", nodeId: "api", rateLimitRps: 250 },
+  );
+
   itRoundTrips(
     "setNodeLabel over a name that was already there",
     design({ nodes: [node("api", { label: "Web" }), node("db")] }),
@@ -552,6 +583,8 @@ describe("coverage", () => {
       unsetProvenance: true,
       setAutoscale: true,
       unsetAutoscale: true,
+      setRateLimit: true,
+      unsetRateLimit: true,
       setObserved: true,
       setNodeLabel: true,
       unsetNodeLabel: true,

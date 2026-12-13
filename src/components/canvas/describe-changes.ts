@@ -1,6 +1,6 @@
 import { edgeLabel, nodeLabel } from "./node-label";
 
-import type { Design, ObservedFigures } from "kzkt/design/design";
+import type { Design, NodeInstance, ObservedFigures } from "kzkt/design/design";
 import type { DesignDiff } from "kzkt/design/diff";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
@@ -10,6 +10,12 @@ const observedText = ({ rps, latencyP50Ms: p50Ms, latencyP99Ms: p99Ms }: Observe
     ...(p50Ms === undefined ? [] : [`p50 ${p50Ms.toString()} ms`]),
     ...(p99Ms === undefined ? [] : [`p99 ${p99Ms.toString()} ms`]),
   ].join(", ");
+
+const formatRateLimit = (rateLimitRps: NodeInstance["rateLimitRps"]): string => {
+  if (rateLimitRps === undefined) return "none";
+  if (typeof rateLimitRps === "number") return `${rateLimitRps.toString()}/s`;
+  return "per request class";
+};
 
 /**
  * What changed between two designs, as lines somebody can read.
@@ -45,6 +51,7 @@ export const describeChanges = (
     ...diff.paramsChanged.map(({ nodeId, key }) => `${nodeId}:${key}`),
     ...diff.replicasChanged.map(({ nodeId }) => `${nodeId}:replicas`),
     ...diff.componentsChanged.map(({ nodeId }) => `${nodeId}:componentId`),
+    ...diff.rateLimitChanged.map(({ nodeId }) => `${nodeId}:rateLimitRps`),
   ]);
   const componentName = (id: string) => components.get(id)?.title ?? id;
   const sourcesChanged = diff.provenanceChanged.filter(
@@ -65,6 +72,10 @@ export const describeChanges = (
     ...diff.replicasChanged.map(
       ({ nodeId, before, after }) =>
         `${labelAfter(nodeId)} ×${before.toString()} → ×${after.toString()}`,
+    ),
+    ...diff.rateLimitChanged.map(
+      ({ nodeId, before, after }) =>
+        `${labelAfter(nodeId)} rate limit ${formatRateLimit(before)} → ${formatRateLimit(after)}`,
     ),
     ...diff.observedChanged.map(({ nodeId, after }) =>
       after === undefined
