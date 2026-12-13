@@ -144,7 +144,7 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
   // drew.
   if (state.attemptedRps <= 0 && !isLabelIcon) return null;
 
-  // `attemptedRps > 0` above guarantees at least one kind's sum is positive —
+  // `attemptedRps > 0` here guarantees at least one kind's sum is positive —
   // every request class is either a read or a write, so the two kinds partition the
   // total rather than merely bounding it.
   const tracks =
