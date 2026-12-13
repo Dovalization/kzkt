@@ -286,6 +286,12 @@ change to the design.
   70%, so the two rules never name one node. Before, no rule named this node. Add replicas
   first, because a replica adds threads and capacity. A timeout does not help.
 
+### The rule language
+
+- **One new node clause, `waitsOnCall`.** It is true of a node whose thread pool is full and
+  names the call that its threads wait on. `service.blocked-not-busy` and
+  `service.thread-pool-full-near-capacity` read it.
+
 ### The solve
 
 Twelve changes move numbers. The product owner signed off each one. The parity test has the
@@ -442,6 +448,5 @@ version, they count under `failOn`. Each one is a warning.
 ### The rule language
 
 - `introducedIn` on a rule names the version that added it.
-- Four node clauses: `receivesTraffic`, `atMaxReplicas`, `declaredOutboundShare` and `waitsOnCall`.
-  `waitsOnCall` is true of a full thread pool that names the call its threads wait on.
+- Three node clauses: `receivesTraffic`, `atAutoscaleCeiling` and `declaredOutboundShare`.
 - One edge clause: `hasNetworkTime`.
