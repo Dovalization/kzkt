@@ -116,6 +116,10 @@ change cannot do that silently.
 | Finding marks     | below the card, as now                  | no                  |
 | Three figure rows | the mechanism                           | yes                 |
 
+The reading beside the meter gives the offered rate against the rate that the node can take at
+today's mix of reads and writes. That is the capacity that the fill uses. A store that charges its
+writes shows less than its replicas times their rate.
+
 **The title strip is where identity lives, and the label line above the card is gone**
 _(2026-09-09)_. It held the type mark and the name; the crest took that band, so the name
 moved inside the card and the type icon was deleted outright — the crest says what kind of

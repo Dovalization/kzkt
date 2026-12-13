@@ -32,17 +32,22 @@ import type { NodeState } from "kzkt/simulation/output";
  */
 
 /**
- * The text on a card's meter: what the node is offered, against the capacity that its fill is
- * drawn against. A skewed store has a lower capacity than `replicas × rate`, and the fill
- * already counts that, so the reading does too.
+ * The text on a card's meter: what the node is offered, against the rate it can take at today's
+ * mix of requests — the capacity that its fill is a share of. That is offered ÷ utilisation, and
+ * it is where skew and the charge of a write both already sit. A skewed store takes less than
+ * `replicas × rate`, and a store that charges its writes takes less again.
  *
+ * A node with nothing offered has no mix, so it falls back to the capacity the skew leaves it.
  * A node with no capacity has no total, so the rate stands alone.
  */
 export const getMeterReading = (state: NodeState, nominalRps: number): string => {
   if (nominalRps <= 0) return `${formatRps(state.offeredRps)} rps`;
 
-  const effectiveRps = nominalRps / (state.skewPenalty ?? 1);
-  return `${formatRps(state.offeredRps)} / ${formatRps(effectiveRps)} rps`;
+  const capacityAtThisMix =
+    state.utilisation > 0 && state.offeredRps > 0
+      ? state.offeredRps / state.utilisation
+      : nominalRps / (state.skewPenalty ?? 1);
+  return `${formatRps(state.offeredRps)} / ${formatRps(capacityAtThisMix)} rps`;
 };
 
 interface Figure {

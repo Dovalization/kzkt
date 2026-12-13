@@ -25,23 +25,38 @@ import type { ReactNode } from "react";
  */
 const FEED_SCENARIO_ID = "feed.read-path";
 const TRAFFIC_FACTOR = 16;
+const CHECKOUT_SCENARIO_ID = "checkout.fan-out";
 
-const feedScenario = () => {
-  const scenario = buildScenarioRegistry().get(FEED_SCENARIO_ID);
-  if (!scenario) throw new Error(`the corpus should carry \`${FEED_SCENARIO_ID}\``);
+const scenarioOf = (scenarioId: string) => {
+  const scenario = buildScenarioRegistry().get(scenarioId);
+  if (!scenario) throw new Error(`the corpus should carry \`${scenarioId}\``);
   return scenario;
 };
 
-const feedScene = (): CanvasScene => {
-  const scenario = feedScenario();
+const sceneOf = (scenarioId: string): CanvasScene => {
+  const scenario = scenarioOf(scenarioId);
   return {
     name: "design",
     design: {
-      id: "story-feed",
+      id: `story-${scenarioId}`,
       design: { ...buildScenarioStarterDesign(scenario), scenarioId: undefined },
       workload: scenario.workload,
     },
   };
+};
+
+const solveNode = (scenarioId: string, trafficFactor: number, nodeId: string) => {
+  const scenario = scenarioOf(scenarioId);
+  const design = buildScenarioStarterDesign(scenario);
+  const solution = solve(
+    { design, workload: scenario.workload, trafficFactor, registryVersion },
+    { components },
+  );
+  const renderable = buildRenderableNodes(design, components, solution).find(
+    (candidate) => candidate.id === nodeId,
+  );
+  if (!renderable?.state) throw new Error(`${scenarioId} should carry a solved node \`${nodeId}\``);
+  return { state: renderable.state, nominalRps: renderable.nominalRps };
 };
 
 const meta = {
@@ -50,7 +65,6 @@ const meta = {
   decorators: [
     (Story: () => ReactNode) => <BottomPanelProvider>{Story()}</BottomPanelProvider>,
     boardHost("h-[560px] w-[900px]"),
-    canvasHarness({ scene: feedScene(), trafficFactor: TRAFFIC_FACTOR }),
   ],
 } satisfies Meta<typeof Board>;
 
@@ -60,20 +74,29 @@ type Story = StoryObj<typeof meta>;
 
 /** Posts at 16 times its traffic: a full bar, and a reading that agrees with it. */
 export const SkewedStoreAtSixteenTimes: Story = {
+  decorators: [canvasHarness({ scene: sceneOf(FEED_SCENARIO_ID), trafficFactor: TRAFFIC_FACTOR })],
   play: async () => {
-    const scenario = feedScenario();
-    const design = buildScenarioStarterDesign(scenario);
-    const solution = solve(
-      { design, workload: scenario.workload, trafficFactor: TRAFFIC_FACTOR, registryVersion },
-      { components },
-    );
-    const posts = buildRenderableNodes(design, components, solution).find(
-      (renderable) => renderable.id === "posts",
-    );
-    if (!posts?.state) throw new Error("feed.read-path should carry a solved node `posts`");
+    const posts = solveNode(FEED_SCENARIO_ID, TRAFFIC_FACTOR, "posts");
 
     await expect(posts.state.skewPenalty).toBeGreaterThan(1.5);
     await expect(posts.state.utilisation).toBeCloseTo(1, 1);
     await expect(getMeterReading(posts.state, posts.nominalRps)).toBe("14k / 14k rps");
+  },
+};
+
+/**
+ * Order ledger in `checkout.fan-out` at eight times its traffic: a store that charges its writes.
+ * Each write costs four reads there, so 2.5k offered fills 105% of a bar whose capacity is 8.0k
+ * in reads. The reading said `2.5k / 8.0k rps` beside a full bar. It says the rate the store takes
+ * at today's mix now.
+ */
+export const WriteChargedStoreAtEightTimes: Story = {
+  decorators: [canvasHarness({ scene: sceneOf(CHECKOUT_SCENARIO_ID), trafficFactor: 8 })],
+  play: async () => {
+    const ledger = solveNode(CHECKOUT_SCENARIO_ID, 8, "ledger");
+
+    await expect(ledger.state.status).toBe("saturated");
+    await expect(ledger.state.utilisation).toBeCloseTo(1.05, 2);
+    await expect(getMeterReading(ledger.state, ledger.nominalRps)).toBe("2.5k / 2.3k rps");
   },
 };

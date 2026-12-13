@@ -661,13 +661,28 @@ describe("the reading beside a card's meter", () => {
     // Posts in feed.read-path at 16x: 2 replicas of 12k is 24k nominal, a skew of 1.8 leaves
     // 13.3k, and 13.6k is offered, so the bar is full. A reading of 14k / 24k beside it read as
     // spare room.
-    const posts = state({ offeredRps: 13_600, skewPenalty: 1.8 });
+    const posts = state({ offeredRps: 13_600, utilisation: 1.02, skewPenalty: 1.8 });
 
     expect(getMeterReading(posts, 24_000)).toBe("14k / 13k rps");
   });
 
-  it("reads the nominal capacity of an evenly keyed node", () => {
-    expect(getMeterReading(state({ offeredRps: 2000 }), 6000)).toBe("2.0k / 6.0k rps");
+  it("reads the nominal capacity of an evenly keyed node that serves only reads", () => {
+    const evenlyKeyed = state({ offeredRps: 2000, utilisation: 2000 / 6000 });
+
+    expect(getMeterReading(evenlyKeyed, 6000)).toBe("2.0k / 6.0k rps");
+  });
+
+  it("reads the capacity at today's mix for a store that charges its writes", () => {
+    // Order ledger in checkout.fan-out at 8x: 2 replicas of 4k is 8k nominal, but each write
+    // costs 4 reads, so 2.5k offered, 2.0k of it writes, fills 105% of the bar. A reading of
+    // 2.5k / 8.0k beside a full bar read as spare room.
+    const ledger = state({ offeredRps: 2458, utilisation: 1.0513 });
+
+    expect(getMeterReading(ledger, 8000)).toBe("2.5k / 2.3k rps");
+  });
+
+  it("falls back to the nominal capacity for a node that is offered nothing", () => {
+    expect(getMeterReading(state({ offeredRps: 0, utilisation: 0 }), 8000)).toBe("0 / 8.0k rps");
   });
 
   it("gives the rate alone to a node with no capacity", () => {
