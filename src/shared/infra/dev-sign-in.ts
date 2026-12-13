@@ -21,13 +21,12 @@ import { z } from "zod";
  * tests: a bypass whose guard cannot be tested is a bypass with no guard.
  *
  * Three things have to be true before it is reachable, and only the first two
- * are guards. `NODE_ENV` is not `production`, which Next inlines at build so a
+ * are guards. `NODE_ENV` is `development`, which Next inlines at build so a
  * production bundle has the branch eliminated rather than merely unentered. An
  * explicit `DEV_SIGN_IN` is set, so a development build deployed somewhere by
  * accident still refuses. And the provider is declared in `auth.ts` rather than
- * `auth.config.ts` — the same structural slot the magic link occupied, for the
- * same reason: it needs Prisma to find a user, and the edge config `proxy.ts`
- * builds from cannot run Prisma.
+ * `auth.config.ts`, so the edge config that `proxy.ts` builds from never holds a
+ * bypass at all.
  */
 
 /** What the two variables are called, so the test and the caller cannot drift. */
