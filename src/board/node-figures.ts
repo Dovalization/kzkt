@@ -336,6 +336,7 @@ const STATUS_ROWS: Record<NodeStatus, string | undefined> = {
   saturated: "utilisation",
   shedding: "utilisation",
   queueing: undefined,
+  limited: undefined,
   down: undefined,
   idle: undefined,
   healthy: undefined,
@@ -346,6 +347,7 @@ const LOUD_STATUSES: ReadonlySet<NodeStatus> = new Set([
   "saturated",
   "shedding",
   "queueing",
+  "limited",
   "down",
 ]);
 
@@ -369,6 +371,7 @@ const STATUS_WORD: Record<NodeStatus, string> = {
   idle: "no traffic",
   healthy: "healthy",
   queueing: "pool exhausted",
+  limited: "rate limited",
   shedding: "shedding",
   saturated: "saturated",
   down: "down",

@@ -33,7 +33,15 @@ export type Unit = z.infer<typeof Unit>;
  * `down` breaks the idle→healthy→saturated ramp deliberately. It is not the far
  * end of "busy", it is a different kind of thing.
  */
-export const NodeStatus = z.enum(["idle", "healthy", "queueing", "saturated", "shedding", "down"]);
+export const NodeStatus = z.enum([
+  "idle",
+  "healthy",
+  "queueing",
+  "limited",
+  "saturated",
+  "shedding",
+  "down",
+]);
 export type NodeStatus = z.infer<typeof NodeStatus>;
 
 /**

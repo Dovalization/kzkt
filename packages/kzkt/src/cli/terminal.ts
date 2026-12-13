@@ -33,6 +33,7 @@ export const STATUS_TONE: Record<NodeStatus, Tone> = {
   idle: "dim",
   healthy: "green",
   queueing: "orange",
+  limited: "orange",
   shedding: "orange",
   saturated: "red",
   down: "violet",

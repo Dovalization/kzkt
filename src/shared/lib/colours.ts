@@ -140,6 +140,7 @@ export const STATUS_COLOUR = {
   idle: "status-idle",
   healthy: "status-healthy",
   queueing: "status-shedding",
+  limited: "status-shedding",
   shedding: "status-shedding",
   saturated: "status-saturated",
   down: "status-down",

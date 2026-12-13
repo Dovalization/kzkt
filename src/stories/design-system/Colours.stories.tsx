@@ -114,6 +114,7 @@ const STATUS_MEANING: Record<keyof typeof STATUS_COLOUR, string> = {
   idle: "nothing arriving",
   healthy: "keeping up",
   queueing: "pool full, requests refused",
+  limited: "at its rate limit, requests refused",
   shedding: "requests refused",
   saturated: "requests lost",
   down: "not a worse busy",

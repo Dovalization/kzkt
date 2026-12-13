@@ -174,6 +174,7 @@ export function LegendPopover() {
 const STATUS_KEY: (keyof typeof STATUS_COLOUR)[] = [
   "healthy",
   "queueing",
+  "limited",
   "shedding",
   "saturated",
   "down",

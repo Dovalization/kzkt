@@ -1,5 +1,10 @@
 import { getRatesAt, sumRpsAt } from "./by-request-class";
-import { getCapacityAt, getChargedRpsAt, getQueuedServiceRatioAt } from "./design-index";
+import {
+  getAdmittedRates,
+  getCapacityAt,
+  getChargedRpsAt,
+  getQueuedServiceRatioAt,
+} from "./design-index";
 import { combineErrorRates } from "./edge";
 import { getShallowBuffer } from "./finite-queue";
 import { getCachedStretchFactor, getScaledReplicas } from "./node";
@@ -74,10 +79,11 @@ export const getNodeIterationTerms = (
         offeredTotal,
       )
     : servedTotal;
+  // Admitted, because a rate limit refuses at its door and what it refuses never queues.
   const chargedOffered = entry
     ? getChargedRpsAt(
         entry,
-        getRatesAt(nodeId, offered),
+        getAdmittedRates(entry, getRatesAt(nodeId, offered)),
         designIndex.writeRequestClassIds,
         offeredTotal,
       )

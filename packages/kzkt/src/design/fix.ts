@@ -378,6 +378,15 @@ const requireEdgeSubject = (context: FixContext, valueSource: string): EdgeSubje
   return { edge, toNode };
 };
 
+/** A stated rate limit admits less than the solved `offeredRps`, so a replay of that rate is not what the fleet serves. */
+const assertNoStatedRateLimit = (rule: Rule, subjectId: string, node: NodeInstance): void => {
+  if (node.rateLimitRps !== undefined) {
+    throw new Error(
+      `resolveFix: "${rule.id}" cannot fix "${subjectId}" — "${node.id}" states a rate limit, so the rate it was offered is not the rate its fleet serves`,
+    );
+  }
+};
+
 /**
  * The minimum `replicas` — and, past the leader bound, `shards` too — that
  * brings a node's `utilisation` under the threshold its rule states.
@@ -399,6 +408,7 @@ const getReplicasForUtilisation = (context: FixContext): CapacityFix => {
   if (!node) {
     throw new Error(`resolveFix: node "${subject.id}" named by the finding is not in this design`);
   }
+  assertNoStatedRateLimit(rule, subject.id, node);
   const offeredRps = solution.nodes[subject.id]?.offeredRps;
   if (offeredRps === undefined) {
     throw new Error(`resolveFix: node "${subject.id}" has no solved state to read offeredRps from`);
@@ -465,6 +475,7 @@ const getReplicasForTimeoutRate = (context: FixContext): CapacityFix => {
     );
   }
 
+  assertNoStatedRateLimit(rule, subject.id, toNode);
   const offeredRps = solution.nodes[toNode.id]?.offeredRps;
   if (offeredRps === undefined) {
     throw new Error(`resolveFix: node "${toNode.id}" has no solved state to read offeredRps from`);

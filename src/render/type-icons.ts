@@ -14,6 +14,7 @@ import {
   Database,
   DatabaseZap,
   FlagTriangleRight,
+  Funnel,
   Gauge,
   Hourglass,
   Layers,
@@ -377,6 +378,8 @@ export const BY_STATUS: Partial<Record<NodeStatus, { name: string; node: IconNod
   // A prohibited sign rather than a trend line: shedding is a CHOICE to refuse the
   // overflow, not a passive decline.
   shedding: { name: "ban", node: Ban as IconNode },
+  // A funnel: a limit lets a set rate through and turns the rest away at the door.
+  limited: { name: "funnel", node: Funnel as IconNode },
   // Not `triangle-alert`: a thin outline is mostly empty space, faint at badge size
   // rather than a shape. `Flame` was tried and dropped too: its one curved path
   // draws as a thin stroked outline rather than a filled silhouette, and reads as

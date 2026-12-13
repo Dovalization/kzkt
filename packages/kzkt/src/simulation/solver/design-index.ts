@@ -1,5 +1,13 @@
 import { toRequestClassEntryRates } from "../workload";
-import { addRequestClassRate, type RequestClassRates, sumRps, writeRate } from "./by-request-class";
+import {
+  addRequestClassRate,
+  getRequestClassValue,
+  isByRequestClassWrapped,
+  type RequestClassRates,
+  scaleRates,
+  sumRps,
+  writeRate,
+} from "./by-request-class";
 import { getBurstDropShare } from "./finite-queue";
 import {
   type Capacity,
@@ -390,19 +398,42 @@ export const getCapacityAt = (entry: DesignIndexEntry, offeredRps: number): Capa
     ? entry.capacity
     : toCapacity(getScaledReplicas(entry.node, entry.resolved, offeredRps), entry.resolved);
 
-/** What one node serves of the rates it is offered, held by its rate alone. */
+/**
+ * What a node lets in of the rates offered to it: each request class up to its stated rate
+ * limit, and the rest refused at once. A bare limit is shared across the classes in
+ * proportion. With no limit, the rates themselves, so the arithmetic is unchanged.
+ */
+export const getAdmittedRates = (
+  entry: DesignIndexEntry | undefined,
+  rates: RequestClassRates,
+): RequestClassRates => {
+  const rateLimitRps = entry?.node.rateLimitRps;
+  if (rateLimitRps === undefined) return rates;
+
+  if (!isByRequestClassWrapped(rateLimitRps)) {
+    const offeredTotal = sumRps(rates);
+    return offeredTotal > rateLimitRps ? scaleRates(rates, rateLimitRps / offeredTotal) : rates;
+  }
+
+  return new Map(
+    [...rates].map(([requestClassId, rate]) => {
+      const classLimitRps = getRequestClassValue(rateLimitRps, requestClassId);
+      return [requestClassId, classLimitRps === undefined ? rate : Math.min(rate, classLimitRps)];
+    }),
+  );
+};
+
+/** What one node serves of the rates it is offered, held by its rate limit and its rate. */
 export const getThroughputAt = (
   nodeId: string,
   designIndex: DesignIndex,
   rates: RequestClassRates,
 ): RequestClassRates => {
-  const fraction = getThroughputShare(
-    designIndex.nodes.get(nodeId),
-    rates,
-    designIndex.writeRequestClassIds,
-  );
+  const entry = designIndex.nodes.get(nodeId);
+  const admitted = getAdmittedRates(entry, rates);
+  const fraction = getThroughputShare(entry, admitted, designIndex.writeRequestClassIds);
 
-  return new Map([...rates].map(([id, rate]) => [id, rate * fraction]));
+  return new Map([...admitted].map(([id, rate]) => [id, rate * fraction]));
 };
 
 export const getThroughputByNode = (

@@ -39,7 +39,8 @@ function deriveUtilisation(
   settled: LastIterationNode,
   contributors: NonNullable<Derivation["contributors"]>,
 ): Derivation {
-  const { offeredRps, writeRps, capacity, replicas, resolved } = settled;
+  const { offeredRps, admittedRps, writeRps, capacity, replicas, resolved } = settled;
+  const isRateLimited = admittedRps < offeredRps;
   const isSkewed = capacity.shards > 1 && capacity.hottestShardShare > 1 / capacity.shards;
 
   const writeCost = writeChargeMultiplier(settled.archetype, replicas, capacity, resolved);
@@ -58,7 +59,8 @@ function deriveUtilisation(
   // actually serve, then whether skew eats into what they can reach. Each
   // clause appears only when it moves the number, so an untouched store still
   // reads as one product.
-  const offeredTerm = isReplicationBound ? "(reads + writes × writeCost)" : "offered";
+  const loadLabel = isRateLimited ? "admitted" : "offered";
+  const offeredTerm = isReplicationBound ? "(reads + writes × writeCost)" : loadLabel;
   // `toCapacity`'s own form, so the terms below give the result above them.
   const capacityTerm = isSkewed
     ? "min(replicas × replicaCapacityRps, max(1, replicas ÷ shards) × replicaCapacityRps ÷ hottestShardShare)"
@@ -67,16 +69,17 @@ function deriveUtilisation(
   return {
     equation: `utilisation = ${offeredTerm} / ${capacityTerm}`,
     terms: [
+      ...(isRateLimited ? [{ label: "offered", value: offeredRps, unit: "rps" as const }] : []),
       ...(isReplicationBound
         ? [
-            { label: "reads", value: offeredRps - writeRps, unit: "rps" as const },
+            { label: "reads", value: admittedRps - writeRps, unit: "rps" as const },
             { label: "writes", value: writeRps, unit: "rps" as const },
             { label: "writeCost", value: writeCost, unit: "count" as const },
             ...(writeSlowdown === 1
               ? []
               : [{ label: "writeSlowdown", value: writeSlowdown, unit: "count" as const }]),
           ]
-        : [{ label: "offered", value: offeredRps, unit: "rps" as const }]),
+        : [{ label: loadLabel, value: admittedRps, unit: "rps" as const }]),
       // The fleet that produced this number, which is the scaled one wherever a
       // policy grew it. Showing the declared count would print working that
       // does not reach the answer above it.
@@ -93,7 +96,7 @@ function deriveUtilisation(
           ]
         : []),
     ],
-    result: getChargedRps(offeredRps, writeRps, writeCost) / capacity.effectiveRps,
+    result: getChargedRps(admittedRps, writeRps, writeCost) / capacity.effectiveRps,
     ...(contributors.length > 0 ? { contributors } : {}),
   };
 }
@@ -126,8 +129,10 @@ export interface LastIterationNode {
   offeredByRequestClass: RequestClassRates;
   servedByRequestClass: RequestClassRates;
   offeredRps: number;
+  /** What the node let in past its rate limit. `offeredRps` where the node states no limit. */
+  admittedRps: number;
   /**
-   * The write share of `offeredByRequestClass`. Carried rather than recomputed
+   * The write share of what the node admitted. Carried rather than recomputed
    * because `utilisation` is charged with it and the derivation has to show
    * the same split the number was made from — see `writeCostMultiplier`.
    */
@@ -158,8 +163,7 @@ export const toStatus = (settled: LastIterationNode, isPoolBound: boolean): Node
 
   if (hasCapacity && replicas <= 0) return "down";
   if (offeredRps <= 0) return "idle";
-  if (!hasCapacity) return "healthy";
-  if (utilisation >= 1) return "saturated";
+  if (hasCapacity && utilisation >= 1) return "saturated";
   // STRICTLY above, because `servedFraction` is: it caps served at
   // `effectiveRps × shedAbove`, so a node sitting exactly ON its threshold
   // serves every request it was offered. Read inclusively here, the two
@@ -169,7 +173,11 @@ export const toStatus = (settled: LastIterationNode, isPoolBound: boolean): Node
   // servers in a chain do it, which is how it was found: a card reading
   // `Shedding 95%` beside `Shed 0.0%`, unchanged from 3x to 16x.
   // scope-simulation-audit N9.
-  if (utilisation > resolved.shedAbove) return "shedding";
+  if (hasCapacity && utilisation > resolved.shedAbove) return "shedding";
+  // After the fleet's own statuses: a fleet that is full behind its limit needs more of
+  // itself, and that is the larger problem.
+  if (settled.admittedRps < offeredRps) return "limited";
+  if (!hasCapacity) return "healthy";
   /*
    * Little's Law, and the ONLY cause of this status: a node whose in-flight
    * work exceeds its concurrency is queueing even with throughput headroom,
