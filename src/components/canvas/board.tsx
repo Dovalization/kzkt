@@ -9,6 +9,7 @@ import { toSourceNodeIds, toWriteRequestClassIds } from "kzkt/simulation/workloa
 
 import { fitCamera, moveFocusTo, zoomCamera } from "@/board/camera";
 import { findCrowdings } from "@/board/clearance";
+import { toDrawnAttachments } from "@/board/drawn-attachment";
 import { buildEdgeAttachments, buildEndpointLookup } from "@/board/edge-attachments";
 import { resolveEdgeAttachments } from "@/board/edge-attachments";
 import { buildEdgeBadgeKinds } from "@/board/edge-badges";
@@ -29,6 +30,7 @@ import { planPlaceNode, planSpliceNode } from "@/board/interaction/place-node";
 import { attachViewportControls } from "@/board/interaction/viewport-controls";
 import { getDesignExtentBounds, resolvePositions } from "@/board/layout";
 import { collectNodesWithBadges } from "@/board/node-badges";
+import { getOpenFooterDrop, toDrawnPort } from "@/board/node-frame";
 import { type ScreenRect, toScreenRect } from "@/board/picking";
 import { setTargetScale } from "@/board/pointer-targets";
 import { buildProjector } from "@/board/projection";
@@ -214,6 +216,7 @@ const aimedAt = (
   projector: Projector,
   pending: Omit<PendingEnd, "onto">,
   candidateNodeId: string | undefined,
+  openFooterNodeIds: ReadonlySet<string>,
 ):
   | {
       toWorld: Point;
@@ -233,6 +236,7 @@ const aimedAt = (
     components,
     projector,
     candidateNodeId,
+    openFooterNodeIds,
     pending.edgeId,
   );
   /*
@@ -258,7 +262,7 @@ const aimedAt = (
       ...(landing.slot === undefined ? {} : { slot: landing.slot }),
     },
   };
-  const path = getPreviewPath(design, components, landed);
+  const path = getPreviewPath(design, components, landed, openFooterNodeIds);
   const arrival = pending.end === "to" ? path?.at(-1) : path?.[0];
 
   return {
@@ -276,6 +280,8 @@ const aimingState = (
   design: DesignStore,
   components: ReadonlyMap<string, ComponentDefinition>,
   projector: Projector,
+  /** The footers drawn open, so both ends of the line sit where the board draws a bottom port. */
+  openFooterNodeIds: ReadonlySet<string>,
 ): {
   pending: PendingConnection | undefined;
   provisional: Design | undefined;
@@ -312,6 +318,7 @@ const aimingState = (
               },
             },
             candidateNodeId,
+            openFooterNodeIds,
           ),
         }
       : // An end picked up off an existing edge draws the same line from the end
@@ -333,6 +340,7 @@ const aimingState = (
                 },
               },
               candidateNodeId,
+              openFooterNodeIds,
             ),
           }
         : gesture.kind === "placement" && gesture.from
@@ -361,20 +369,26 @@ const aimingState = (
    * is the same reason `findLandingUnder` stopped doing its own walk.
    */
   const provisional = "provisional" in from ? (from.provisional as Design | undefined) : undefined;
+  const getDrop = (nodeId: string) => getOpenFooterDrop(openFooterNodeIds, nodeId);
   const pulled = provisional
-    ? resolveEdgeAttachments(provisional, (id) => {
-        if (id === PENDING_TARGET && "phantom" in from && from.phantom)
-          return { position: from.phantom, component: undefined };
-        return lookup(id);
-      }).get(gesture.kind === "edgeEnd" ? gesture.edgeId : PENDING_EDGE)
+    ? toDrawnAttachments(
+        provisional,
+        resolveEdgeAttachments(provisional, (id) => {
+          if (id === PENDING_TARGET && "phantom" in from && from.phantom)
+            return { position: from.phantom, component: undefined };
+          return lookup(id);
+        }),
+        getDrop,
+      ).get(gesture.kind === "edgeEnd" ? gesture.edgeId : PENDING_EDGE)
     : undefined;
 
   const stayedPut = gesture.kind === "edgeEnd" && gesture.end === "from" ? "to" : "from";
+  const placedPort = buildCandidatePorts(() => ({ position, component }), from.node).find(
+    (each) => each.side === from.side,
+  );
   const anchor = pulled
     ? { point: pulled[stayedPut] }
-    : buildCandidatePorts(() => ({ position, component }), from.node).find(
-        (each) => each.side === from.side,
-      );
+    : placedPort && toDrawnPort(placedPort, getDrop(from.node));
 
   return {
     pending: {
@@ -776,7 +790,13 @@ export function Board() {
         hovered,
         writeRequestClassIds: writeRequestClassIdsRef.current,
         marquee: marqueeRect(gesture),
-        ...aimingState(gesture, designStore, components, toProjector(opening)),
+        ...aimingState(
+          gesture,
+          designStore,
+          components,
+          toProjector(opening),
+          openFootersRef.current,
+        ),
         isHoldingSomething: isHoldingSomething(gesture),
         heldEdgeId: heldEdgeId(gesture),
         candidateNodeId: getCandidateNode(gesture),
@@ -837,7 +857,7 @@ export function Board() {
 
       update({
         marquee: marqueeRect(state.gesture),
-        ...aimingState(state.gesture, designStore, components, projector),
+        ...aimingState(state.gesture, designStore, components, projector, openFootersRef.current),
         isHoldingSomething: isHoldingSomething(state.gesture),
         heldEdgeId: heldEdgeId(state.gesture),
         candidateNodeId: getCandidateNode(state.gesture),

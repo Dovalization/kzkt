@@ -1,8 +1,14 @@
 import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
+import { toDetailTier } from "@/board/detail-tier";
 import { resolveEdgeAttachments } from "@/board/edge-attachments";
-import { findLandingUnder, PENDING_TARGET, withPendingEnd } from "@/board/edge-preview";
+import {
+  findLandingUnder,
+  getPreviewPath,
+  PENDING_TARGET,
+  withPendingEnd,
+} from "@/board/edge-preview";
 import {
   buildCandidatePortPoints,
   buildCandidatePorts,
@@ -11,6 +17,7 @@ import {
 } from "@/board/edge-slots";
 import { GRID_STEP } from "@/board/grid";
 import { resolvePositions } from "@/board/layout";
+import { getFooterDrop } from "@/board/node-frame";
 import { getCardBounds } from "@/board/node-geometry";
 import {
   buildBoardShowing,
@@ -275,7 +282,9 @@ describe("the dots on the card being aimed at", () => {
     buildCandidatePortPoints(lookupIn(receiving), "queue").forEach((dot) => {
       const held = findCandidateNodeAt(positions, dot.point, projector, undefined);
 
-      expect(findLandingUnder(dot.point, receiving, REGISTRY, projector, held)).toMatchObject({
+      expect(
+        findLandingUnder(dot.point, receiving, REGISTRY, projector, held, new Set()),
+      ).toMatchObject({
         node: "queue",
         side: dot.side,
       });
@@ -287,7 +296,7 @@ describe("the dots on the card being aimed at", () => {
     // the dots are drawn, and not one of them resolves to a port.
     buildCandidatePortPoints(lookupIn(receiving), "queue").forEach((dot) => {
       expect(
-        findLandingUnder(dot.point, receiving, REGISTRY, projector, undefined)?.side,
+        findLandingUnder(dot.point, receiving, REGISTRY, projector, undefined, new Set())?.side,
       ).toBeUndefined();
     });
   });
@@ -303,7 +312,7 @@ describe("the dots on the card being aimed at", () => {
     if (!centre) throw new Error("the fixture has no queue");
     const held = findCandidateNodeAt(positions, centre, projector, undefined);
 
-    expect(findLandingUnder(centre, receiving, REGISTRY, projector, held)).toEqual({
+    expect(findLandingUnder(centre, receiving, REGISTRY, projector, held, new Set())).toEqual({
       node: "queue",
     });
   });
@@ -644,5 +653,66 @@ describe("a dot another edge fixed", () => {
     expect(hit(taken)?.kind).not.toBe("port");
     expect(hit(free)).toMatchObject({ kind: "port", nodeId: "b", slot: 2 });
     expect(hit(taken, "ab")).toMatchObject({ kind: "port", nodeId: "b", slot: 1 });
+  });
+});
+
+describe("a bottom dot on an open footer", () => {
+  // `top` sits over `under`, so an edge between them leaves `top` by its bottom side.
+  const stacked: Design = {
+    title: "Footer",
+    nodes: [
+      { id: "top", componentId: "app-server", replicas: 1 },
+      { id: "under", componentId: "app-server", replicas: 1 },
+    ],
+    edges: [],
+    layout: { top: { x: 0, y: 0 }, under: { x: 0, y: -312 } },
+  };
+  const open = new Set(["top"]);
+  const positions = resolvePositions(stacked);
+  const lookup: EndpointLookup = (id) => {
+    const position = positions.get(id);
+    return position ? { position, component: REGISTRY.get("app-server") } : undefined;
+  };
+
+  const placedBottom = buildCandidatePorts(lookup, "top").find((each) => each.side === "bottom");
+  if (!placedBottom) throw new Error("the fixture has no bottom port");
+  const drawnBottom = { x: placedBottom.point.x, y: placedBottom.point.y - getFooterDrop(1) };
+
+  it("lands the preview where the release lands, on the dot the board draws", () => {
+    const preview = findLandingUnder(drawnBottom, stacked, REGISTRY, projector, "top", open);
+    const release = pickAt(
+      stacked,
+      REGISTRY,
+      projector,
+      projector.project(drawnBottom),
+      buildBoardShowing(
+        { nodes: new Set(), edges: new Set(), isHoldingSomething: true, candidateNodeId: "top" },
+        undefined,
+        {},
+        new Map(),
+        open,
+        new Map(),
+        toDetailTier(DEFAULT_CAMERA.zoom),
+      ),
+    );
+
+    expect(release).toMatchObject({ kind: "port", nodeId: "top", side: "bottom" });
+    expect(preview).toMatchObject({ node: "top", side: "bottom", point: drawnBottom });
+  });
+
+  it("starts a line pulled from it at the dot, and turns where a shut footer turns", () => {
+    const pulled = {
+      edgeId: undefined,
+      end: "to" as const,
+      pinnedEnd: { node: "top", port: undefined },
+      onto: { node: "under" },
+    };
+
+    const drawn = getPreviewPath(stacked, REGISTRY, pulled, open);
+    const shut = getPreviewPath(stacked, REGISTRY, pulled, new Set());
+
+    expect(drawn?.[0]).toEqual(drawnBottom);
+    expect(shut?.[0]).toEqual(placedBottom.point);
+    expect(drawn?.slice(1)).toEqual(shut?.slice(1));
   });
 });

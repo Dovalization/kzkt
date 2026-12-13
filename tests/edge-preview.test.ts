@@ -54,12 +54,17 @@ const lookupIn = (document: Design): EndpointLookup => {
 
 /** A new edge from `b`, offered at the sink's left — the side `a` already uses. */
 const ontoOccupiedSide = (document: Design) =>
-  getPreviewPath(document, REGISTRY, {
-    edgeId: undefined,
-    end: "to",
-    pinnedEnd: { node: "b", port: undefined },
-    onto: { node: "sink", side: "left" },
-  });
+  getPreviewPath(
+    document,
+    REGISTRY,
+    {
+      edgeId: undefined,
+      end: "to",
+      pinnedEnd: { node: "b", port: undefined },
+      onto: { node: "sink", side: "left" },
+    },
+    new Set(),
+  );
 
 describe("previewing where a pending edge would land", () => {
   it("gives it a slot of its own on a side that is already taken", () => {
@@ -93,12 +98,17 @@ describe("previewing where a pending edge would land", () => {
     const document = design();
 
     expect(
-      getPreviewPath(document, REGISTRY, {
-        edgeId: "a-sink",
-        end: "to",
-        pinnedEnd: { node: "a", port: undefined },
-        onto: { node: "a", side: "left" },
-      }),
+      getPreviewPath(
+        document,
+        REGISTRY,
+        {
+          edgeId: "a-sink",
+          end: "to",
+          pinnedEnd: { node: "a", port: undefined },
+          onto: { node: "a", side: "left" },
+        },
+        new Set(),
+      ),
     ).toBeUndefined();
   });
 

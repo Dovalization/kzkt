@@ -1,5 +1,7 @@
+import { toDrawnAttachments } from "@/board/drawn-attachment";
 import { buildEdgeAttachments } from "@/board/edge-attachments";
 import { buildEdgePath } from "@/board/edge-geometry";
+import { getOpenFooterDrop } from "@/board/node-frame";
 import { getHitNodeId, pickAt } from "@/board/picking";
 import { getRouteAfterRelease, getRouteForNewEdge } from "@/board/release-route";
 
@@ -151,6 +153,8 @@ export const getPreviewPath = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   pending: PendingEnd,
+  /** The footers drawn open, so a bottom end meets the card where the board draws it. */
+  openFooterNodeIds: ReadonlySet<string>,
 ): Point[] | undefined => {
   // A self-loop is not a shape the router draws, and offering one as a preview
   // would show a line the release refuses to make. Over open board there is no
@@ -159,7 +163,11 @@ export const getPreviewPath = (
 
   const provisional = withPendingEnd(design, components, pending);
   const id = pending.edgeId ?? PENDING_EDGE;
-  const attachment = buildEdgeAttachments(provisional, components).get(id);
+  const attachment = toDrawnAttachments(
+    provisional,
+    buildEdgeAttachments(provisional, components),
+    (nodeId) => getOpenFooterDrop(openFooterNodeIds, nodeId),
+  ).get(id);
 
   return attachment ? buildEdgePath(attachment.from, attachment.to, attachment) : undefined;
 };
@@ -201,11 +209,14 @@ export const findLandingUnder = (
   components: ReadonlyMap<string, ComponentDefinition>,
   projector: Projector,
   candidateNodeId: string | undefined,
+  /** The footers drawn open, which the release reads too — `BoardShowing.openFooterNodeIds`. */
+  openFooterNodeIds: ReadonlySet<string>,
   /** The edge being re-pointed, whose own fixed port stays a target — `BoardShowing.heldEdgeId`. */
   heldEdgeId?: string,
 ): { node: string; point?: Point; side?: EdgeSide; slot?: number } | undefined => {
   const hit = pickAt(design, components, projector, projector.project(world), {
     isHoldingSomething: true,
+    openFooterNodeIds,
     ...(candidateNodeId === undefined ? {} : { candidateNodeId: candidateNodeId }),
     ...(heldEdgeId === undefined ? {} : { heldEdgeId: heldEdgeId }),
   });
