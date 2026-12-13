@@ -214,6 +214,12 @@ the label of the replicas row, as the word alone, in the status colour: `pool ex
 The pill still gives the count, and no figure gives way (`buildBodyRows`). The bold label then
 says two things: the value that you can change, and the state of the node.
 
+**One order decides which word a card writes.** The statuses `saturated`, `shedding`, `queueing`
+and `down` win over `failing`. The word `failing` wins over the statuses `healthy` and `idle`,
+when the error rate of the node is 1% or more. A node with none of these is quiet. The source is
+`formatStatusWord` and `isFailingBehindItsStatus` in `node-figures.ts`, and the badges follow
+the same order (`node-badges.ts`).
+
 Every card whose status is not quiet has three marks in one colour: the status word, the
 outline and a ring on the crest. A card is quiet when it writes no status word: its status is
 `healthy` or `idle`, and it is not failing. A quiet card has none of the three. The colour comes from one rule, `getRowStatusColour`, which
