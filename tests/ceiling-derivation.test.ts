@@ -64,4 +64,18 @@ describe("the derivation of a pool ceiling", () => {
         expect(Math.abs(rebuilt / trace.result - 1), where).toBeLessThan(1e-6);
       });
   });
+
+  // The equation leaves out a pool wait below 1/1000 of the holding time, so the terms give
+  // the ceiling to that share. A ceiling on a callee's step divides by a wait the settled
+  // walk does not see, and its terms gave a rate 5 to 10% low before they came from that wait.
+  it("gives the solved ceiling back from its terms where no pool wait shows", () => {
+    derivations
+      .filter(({ trace }) => trace.terms.length === 3)
+      .forEach(({ where, trace }) => {
+        const [threads = 0, ownWork = 0, callWait = 0] = trace.terms.map((term) => term.value);
+        const rebuilt = (threads / (ownWork + callWait)) * 1000;
+
+        expect(Math.abs(rebuilt / trace.result - 1), where).toBeLessThan(1e-3);
+      });
+  });
 });

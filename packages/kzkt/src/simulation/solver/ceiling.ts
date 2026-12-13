@@ -29,6 +29,7 @@ import {
   getEdgeRetryBudgetShare,
 } from "./edge";
 import {
+  type CeilingTerms,
   type IterationFacts,
   listEffectiveHoldingTimeMeanMs,
   resolveIterationFacts,
@@ -71,11 +72,14 @@ const VERIFY_MARGIN = 0.02;
 const SAME_LOAD = 1e-3;
 
 const EMPTY_STARTS: ReadonlyMap<string, CeilingSearchRoot> = new Map();
+const EMPTY_CEILING_TERMS: ReadonlyMap<string, CeilingTerms> = new Map();
 
 export interface ServedIteration {
   served: Map<string, RequestClassRates>;
   /** The nodes whose thread pool binds, at the rate each one lets through. */
   ceilings: ReadonlyMap<string, number>;
+  /** `PoolCeilingSolution.sharedWaitTerms`, for the ceilings this round set at a shared wait. */
+  sharedWaitTerms: ReadonlyMap<string, CeilingTerms>;
   /** `IterationState.stepWaits`, as the round set them. */
   stepWaits: ReadonlyMap<string, number>;
   facts: IterationFacts;
@@ -125,6 +129,7 @@ export function serveIteration(
     return {
       served: capacityOnlyServed,
       ceilings: EMPTY_POOL_CEILINGS,
+      sharedWaitTerms: EMPTY_CEILING_TERMS,
       stepWaits: EMPTY_POOL_CEILINGS,
       facts: capacityOnlyFacts,
       ceilingSearchRoots: startAt,
@@ -132,12 +137,19 @@ export function serveIteration(
       next,
     };
   }
-  const { ceilings, served, ceilingSearchRoots, stepWaits, hasCallerHeldAtFullNode } =
-    solveCeilings(designIndex, entries, capacityOnlyState, capacityOnlyFacts, startAt);
+  const {
+    ceilings,
+    sharedWaitTerms,
+    served,
+    ceilingSearchRoots,
+    stepWaits,
+    hasCallerHeldAtFullNode,
+  } = solveCeilings(designIndex, entries, capacityOnlyState, capacityOnlyFacts, startAt);
   if (ceilings.size === 0 && stepWaits.size === 0) {
     return {
       served: capacityOnlyServed,
       ceilings,
+      sharedWaitTerms,
       facts: capacityOnlyFacts,
       ceilingSearchRoots,
       stepWaits,
@@ -154,6 +166,7 @@ export function serveIteration(
   return {
     served,
     ceilings,
+    sharedWaitTerms,
     ceilingSearchRoots,
     stepWaits,
     hasCallerHeldAtFullNode,
@@ -393,6 +406,8 @@ interface CapacityOnlyState {
 
 interface PoolCeilingSolution {
   ceilings: Map<string, number>;
+  /** The terms of each ceiling that the shared-wait pass set, which the settled walk does not see. */
+  sharedWaitTerms: Map<string, CeilingTerms>;
   served: Map<string, RequestClassRates>;
   ceilingSearchRoots: Map<string, CeilingSearchRoot>;
   stepWaits: Map<string, number>;
@@ -421,6 +436,7 @@ function solveCeilings(
   startAt: ReadonlyMap<string, CeilingSearchRoot>,
 ): PoolCeilingSolution {
   const ceilings = new Map<string, number>();
+  const sharedWaitTerms = new Map<string, CeilingTerms>();
   const stepWaits = new Map<string, number>();
   const callerIdsHeldAtFullNode = new Set<string>();
   const served = new Map(capacityOnlyState.served);
@@ -776,13 +792,14 @@ function solveCeilings(
         ceilings,
         previous: capacityOnlyState.previous,
       },
-    }).forEach(({ rps, waitMs, edges, isNodeFull }, nodeId) => {
+    }).forEach(({ rps, waitMs, edges, isNodeFull, terms }, nodeId) => {
       const isBound = rps < (getDemandRpsAt(nodeId) ?? 0) * (1 - SAME_RATE);
       if (isBound && isNodeFull) {
         callerIdsHeldAtFullNode.add(nodeId);
         if (designIndex.shouldKeepSearchCeilingAtFullNode) return;
       }
       setCeiling(nodeId, isBound ? rps : undefined);
+      if (isBound) sharedWaitTerms.set(nodeId, terms);
       if (!isBound && waitMs > 0) edges.forEach((edge) => stepWaits.set(edge.id, waitMs));
     });
   } else {
@@ -808,6 +825,7 @@ function solveCeilings(
 
   return {
     ceilings,
+    sharedWaitTerms,
     served,
     ceilingSearchRoots,
     stepWaits,

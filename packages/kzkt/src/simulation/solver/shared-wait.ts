@@ -10,7 +10,9 @@ import { type ClosedNetwork, getClosedNetworkRps } from "./closed-network";
 import { getCapacityAt, getChargedRpsAt } from "./design-index";
 import {
   buildClosedNetworks,
+  type CeilingTerms,
   getFullQueueWaitMeanMs,
+  getPoolCeilingTerms,
   type IterationState,
   listEffectiveHoldingTimeMeanMs,
 } from "./iteration-facts";
@@ -102,7 +104,33 @@ export interface SharedWait {
   edges: readonly Edge[];
   /** The callers fill the node at the wait of its full queue, so it refuses the rest. */
   isNodeFull: boolean;
+  /** What `rps` divides the threads by: the hold below the step, and the shared wait in the pool wait. */
+  terms: CeilingTerms;
 }
+
+/**
+ * A caller's ceiling terms at the shared wait. The hold is the hold below the step, split as the
+ * walk splits it, and the pool wait is what is left of `threads ÷ rps`: the shared wait of each
+ * call, which the walk below the step does not see, and the contention of a closed network.
+ */
+const toSharedWaitTerms = (
+  caller: StepCaller,
+  rps: number,
+  belowStep: CeilingTerms | undefined,
+): CeilingTerms => {
+  const ownWorkMs = belowStep?.ownWorkMs ?? 0;
+  const callWaitMs = belowStep?.callWaitMs ?? caller.holdMs;
+  const holdingTimeMeanMs = ownWorkMs + callWaitMs;
+  const threadsHeldMs = rps > 0 ? (caller.threads / rps) * 1000 : 0;
+
+  return {
+    threads: caller.threads,
+    holdingTimeMeanMs,
+    ownWorkMs,
+    callWaitMs,
+    poolWaitMeanMs: Math.max(0, threadsHeldMs - holdingTimeMeanMs),
+  };
+};
 
 /** What one pass of the round knows, for the callers of each node a ceiling stepped on. */
 export interface CeilingPass {
@@ -196,6 +224,7 @@ export const findSharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
 
     const belowStep = buildStateBelowStep(pass, sharedId);
     const holds = listEffectiveHoldingTimeMeanMs(designIndex, belowStep, callerIds);
+    const holdsBelowStep = getPoolCeilingTerms(designIndex, belowStep, callerIds);
     const networks = buildClosedNetworks(designIndex, belowStep, callerIds);
     const loads = callerIds.map((nodeId) => {
       const servedRates = settled.get(nodeId) ?? new Map<string, number>();
@@ -239,14 +268,16 @@ export const findSharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
       stepLoad,
       getFullQueueWaitMeanMs(designIndex, belowStep, sharedId),
     );
-    split.forEach((rps, nodeId) =>
-      rates.set(nodeId, {
+    callers.forEach((caller) => {
+      const rps = split.get(caller.nodeId) ?? 0;
+      rates.set(caller.nodeId, {
         rps,
         waitMs,
-        edges: edges.filter((edge) => edge.from.nodeId === nodeId),
+        edges: edges.filter((edge) => edge.from.nodeId === caller.nodeId),
         isNodeFull,
-      }),
-    );
+        terms: toSharedWaitTerms(caller, rps, holdsBelowStep.get(caller.nodeId)),
+      });
+    });
     return rates;
   }, new Map<string, SharedWait>());
 };

@@ -670,7 +670,10 @@ export interface Flow extends LastIteration {
   served: Map<string, RequestClassRates>;
   /** The nodes whose thread pool binds at the settled load, at the rate each one lets through. */
   ceilings: ReadonlyMap<string, number>;
-  /** What each node in `ceilings` holds a thread for, read from the settled walk. */
+  /**
+   * What each node in `ceilings` holds a thread for: the terms the shared-wait pass divided by,
+   * where it set the ceiling, and the settled walk's otherwise.
+   */
   ceilingTerms: ReadonlyMap<string, CeilingTerms>;
   /** `IterationState.stepWaits`, as the settled iteration set them. */
   stepWaits: ReadonlyMap<string, number>;
@@ -936,6 +939,7 @@ export function propagate(
   const {
     served,
     ceilings,
+    sharedWaitTerms,
     stepWaits,
     facts: {
       latencyByNodeRequestClass,
@@ -966,7 +970,14 @@ export function propagate(
     ...result,
     served,
     ceilings,
-    ceilingTerms: getPoolCeilingTerms(designIndex, settledState, [...ceilings.keys()]),
+    ceilingTerms: new Map([
+      ...getPoolCeilingTerms(
+        designIndex,
+        settledState,
+        [...ceilings.keys()].filter((nodeId) => !sharedWaitTerms.has(nodeId)),
+      ),
+      ...sharedWaitTerms,
+    ]),
     stepWaits: getStepWaitMsByEdge(designIndex, settledState),
     latencyByNodeRequestClass,
     latencySplitByNodeRequestClass,
