@@ -35,15 +35,13 @@ import type { EdgeState, Finding, SolveResult } from "kzkt/simulation/output";
  */
 
 /**
- * Where an edge starts looking amplified, and where it is fully so.
+ * Where an edge starts looking amplified.
  *
  * `amplification` is attempted over base — `1` is a call tried once. The floor
  * is above 1 rather than at it because a settled solve carries a hair of
  * rounding, and every edge on the board tinting faintly red would say nothing.
- * The ceiling is 2: past "everything is being sent twice" the colour has made
- * its point and the inspector carries the figure.
  */
-const AMPLIFICATION = { floor: 1.05, full: 2 };
+const AMPLIFICATION = { floor: 1.05 };
 
 /**
  * The width an edge is drawn at, from the rate it carries.
@@ -98,19 +96,6 @@ const getWidth = (state: EdgeState | undefined): number => {
   const ramp = Math.log10(1 + rate) / Math.log10(1 + EDGE_WIDTH.reference);
 
   return EDGE_WIDTH.min + (EDGE_WIDTH.max - EDGE_WIDTH.min) * Math.min(1, Math.max(0, ramp));
-};
-
-/**
- * How far along the amplification ramp an edge sits, `0` to `1`.
- *
- * One derived number driving both the hue and the line's opacity, so the two
- * cannot disagree about how amplified an edge is.
- */
-export const getAmplificationRamp = (state: EdgeState | undefined): number => {
-  if (!state) return 0;
-
-  const length = AMPLIFICATION.full - AMPLIFICATION.floor;
-  return Math.min(1, Math.max(0, (state.amplification - AMPLIFICATION.floor) / length));
 };
 
 /**
