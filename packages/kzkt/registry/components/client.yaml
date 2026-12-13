@@ -19,7 +19,7 @@ ports:
   out:
     - key: requests
       label: Requests
-      accepts: [proxy, service]
+      accepts: [proxy, service, cache]
 
 params:
   - key: notes

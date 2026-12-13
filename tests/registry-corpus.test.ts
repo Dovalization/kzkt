@@ -39,6 +39,15 @@ describe("registry/components", () => {
     expect(registry.size).toBeGreaterThanOrEqual(3);
   });
 
+  it("suggests a CDN after a client, whose first hop is an edge cache as often as a service", () => {
+    const cdn = [...registry.values()].find((component) => component.id === "cdn");
+    const client = [...registry.values()].find((component) => component.archetype === "client");
+    const accepted = client?.ports.out?.flatMap((port) => port.accepts ?? []);
+
+    expect(cdn?.archetype).toBe("cache");
+    expect(accepted).toContain(cdn?.archetype);
+  });
+
   it("keeps every affecting param inside the domain of the field it feeds", () => {
     // `ComponentDefinition` already rejects this at load, so the corpus cannot
     // currently violate it — the value here is that the assertion is stated
