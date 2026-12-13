@@ -575,9 +575,6 @@
     "src/shared/infra/sso.ts": {
       "toSsoConfig": 1
     },
-    "src/shared/lib/format.ts": {
-      "formatRps": 1
-    },
     "src/workspace/storage/working-tree.ts": {
       "map": 1
     },

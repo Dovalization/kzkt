@@ -67,8 +67,7 @@ export const getShedShare = (state: { offeredRps: number; throughputRps: number 
 const MILLISECONDS = { scale: 1, suffix: "ms" } as const;
 
 /**
- * Largest first, so the first match is the right one — the same shape
- * `RATE_UNITS` uses, and now for the same reason.
+ * Largest first.
  *
  * Durations printed in milliseconds whatever their size while rates scaled to
  * `k` and `M` was an inconsistency this file exists to prevent: a held
@@ -83,6 +82,39 @@ const DURATION_UNITS = [
   MILLISECONDS,
 ] as const;
 
+type DurationUnit = (typeof DURATION_UNITS)[number];
+
+/**
+ * The duration at the precision it is printed in one unit: a tenth below a hundred
+ * milliseconds and below ten of any larger unit, whole otherwise. The precision is read
+ * from the rounded value, so a value that rounds up to ten prints whole.
+ */
+const getPrintedDuration = (ms: number, unit: DurationUnit) => {
+  const scaled = ms / unit.scale;
+  const roundedToTenth = Math.round(scaled * 10) / 10;
+  const hasDecimal = Math.abs(roundedToTenth) < (unit === MILLISECONDS ? 100 : 10);
+
+  return {
+    value: hasDecimal ? roundedToTenth : Math.round(scaled),
+    decimals: hasDecimal ? 1 : 0,
+  };
+};
+
+/**
+ * The largest unit that the duration reaches once it is rounded in the unit below.
+ * 999.6 ms prints as `1.0s`, not as `1000ms`, and 59.7 s prints as `1.0min`.
+ */
+const pickDurationUnit = (ms: number): DurationUnit =>
+  [...DURATION_UNITS]
+    .reverse()
+    .reduce<DurationUnit>(
+      (smaller, larger) =>
+        Math.abs(getPrintedDuration(ms, smaller).value * smaller.scale) >= larger.scale
+          ? larger
+          : smaller,
+      MILLISECONDS,
+    );
+
 /**
  * A duration reduced to the unit a user can hold, and the precision it is
  * worth at that unit.
@@ -95,18 +127,8 @@ const DURATION_UNITS = [
  * arrived at from the other side.
  */
 const scaledLatency = (ms: number) => {
-  const unit = DURATION_UNITS.find(({ scale }) => Math.abs(ms) >= scale) ?? MILLISECONDS;
-  const scaled = ms / unit.scale;
-  // A tenth below a hundred milliseconds, where 74.8 against 80.2 is the whole
-  // signal a counterfactual is showing. Below ten of any larger unit, which is
-  // the rule `formatRps` already uses.
-  const decimals = Math.abs(scaled) < (unit === MILLISECONDS ? 100 : 10) ? 1 : 0;
-
-  return {
-    unit,
-    value: decimals === 1 ? Math.round(scaled * 10) / 10 : Math.round(scaled),
-    decimals,
-  };
+  const unit = pickDurationUnit(ms);
+  return { unit, ...getPrintedDuration(ms, unit) };
 };
 
 /**
@@ -259,17 +281,48 @@ export const sharePercent = (share: number): number => Math.round(share * 1000) 
 export const formatCostUnits = (costUnits: number): string =>
   Number.isFinite(costUnits) ? String(Number(costUnits.toFixed(2))) : "—";
 
-/** Largest first, so the first match is the right one. */
-const RATE_UNITS = [
-  { scale: 1e6, suffix: "M" },
-  { scale: 1e3, suffix: "k" },
-] as const;
+const ONES = { scale: 1, suffix: "" } as const;
+
+/** Smallest first, so that a rate can climb to the next unit once it rounds up to it. */
+const RATE_UNITS = [ONES, { scale: 1e3, suffix: "k" }, { scale: 1e6, suffix: "M" }] as const;
+
+type RateUnit = (typeof RATE_UNITS)[number];
+
+/**
+ * The rate at the precision it is printed in one unit: a tenth below ten of a unit and whole
+ * otherwise. The precision is read from the rounded value, so a rate that rounds up to ten
+ * prints whole.
+ */
+const getPrintedRate = (rps: number, unit: RateUnit) => {
+  const scaled = rps / unit.scale;
+  const roundedToTenth = Math.round(scaled * 10) / 10;
+  const hasDecimal = unit !== ONES && Math.abs(roundedToTenth) < 10;
+
+  return {
+    value: hasDecimal ? roundedToTenth : Math.round(scaled),
+    decimals: hasDecimal ? 1 : 0,
+  };
+};
+
+/**
+ * The largest unit that the rate reaches once it is rounded in the unit below.
+ * 999.6 prints as `1.0k`, not as `1000`, and 999600 prints as `1.0M`, not as `1000k`.
+ */
+const pickRateUnit = (rps: number): RateUnit =>
+  RATE_UNITS.reduce<RateUnit>(
+    (smaller, larger) =>
+      Math.abs(getPrintedRate(rps, smaller).value * smaller.scale) >= larger.scale
+        ? larger
+        : smaller,
+    ONES,
+  );
 
 /**
  * A billion requests per second is not a system anyone is designing; it is a
- * cycle that has not settled. Bounded for the same reason a utilisation is.
+ * cycle that has not settled. Bounded for the same reason a utilisation is, at the
+ * lowest rate that would print as `1000M`.
  */
-const MAX_QUOTED_RPS = 1e9;
+const MAX_QUOTED_RPS = 999.5e6;
 
 /**
  * A request rate, without the unit — callers append `rps` where they want it.
@@ -284,14 +337,13 @@ const MAX_QUOTED_RPS = 1e9;
 export const formatRps = (rps: number): string => {
   if (!Number.isFinite(rps) || Math.abs(rps) >= MAX_QUOTED_RPS) return ">999M";
 
-  const unit = RATE_UNITS.find(({ scale }) => Math.abs(rps) >= scale);
   // Below one a second, rounding prints a zero that is not one (A17, A25). Below
   // ten, it prints `2` for a measured 1.72, which is the rate of a small system (A59).
-  if (!unit && Math.abs(rps) > 0 && Math.abs(rps) < 10) return String(Number(rps.toPrecision(2)));
-  if (!unit) return Math.round(rps).toString();
+  if (Math.abs(rps) > 0 && Math.abs(rps) < 10) return String(Number(rps.toPrecision(2)));
 
-  const scaled = rps / unit.scale;
-  return `${scaled.toFixed(Math.abs(scaled) < 10 ? 1 : 0)}${unit.suffix}`;
+  const unit = pickRateUnit(rps);
+  const { value, decimals } = getPrintedRate(rps, unit);
+  return `${value.toFixed(decimals)}${unit.suffix}`;
 };
 
 /**

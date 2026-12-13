@@ -80,8 +80,24 @@ describe("formatRps", () => {
     // the contract: one decimal below ten of a unit, none above.
     expect(formatRps(500)).toBe("500");
     expect(formatRps(2000)).toBe("2.0k");
-    expect(formatRps(9999)).toBe("10.0k");
+    expect(formatRps(9999)).toBe("10k");
     expect(formatRps(24000)).toBe("24k");
+  });
+
+  it("climbs to the next unit when the rate rounds up to it", () => {
+    // 999.6 printed as `1000`, which sat beside `1.0k` for the same capacity on the next tick.
+    expect(formatRps(999.4)).toBe("999");
+    expect(formatRps(999.6)).toBe("1.0k");
+    expect(formatRps(9960)).toBe("10k");
+    expect(formatRps(99_600)).toBe("100k");
+    expect(formatRps(999_400)).toBe("999k");
+    expect(formatRps(999_600)).toBe("1.0M");
+    expect(formatRps(-999.6)).toBe("-1.0k");
+  });
+
+  it("bounds a rate that would print as 1000M", () => {
+    expect(formatRps(999_400_000)).toBe("999M");
+    expect(formatRps(999_600_000)).toBe(">999M");
   });
 
   it("carries on into millions", () => {
@@ -168,6 +184,18 @@ describe("formatLatency", () => {
     expect(formatLatency(1_500)).toBe("1.5s");
     expect(formatLatency(9_940)).toBe("9.9s");
     expect(formatLatency(5_400_000)).toBe("1.5h");
+  });
+
+  it("climbs to the next unit when the duration rounds up to it", () => {
+    expect(formatLatency(999.4)).toBe("999ms");
+    expect(formatLatency(999.6)).toBe("1.0s");
+    expect(formatLatency(9_960)).toBe("10s");
+    expect(formatLatency(59_400)).toBe("59s");
+    expect(formatLatency(59_600)).toBe("1.0min");
+    expect(formatLatency(3_564_000)).toBe("59min");
+    expect(formatLatency(3_576_000)).toBe("1.0h");
+    expect(formatLatency(99.96)).toBe("100ms");
+    expect(roundedLatencyMs(999.6)).toBe(1_000);
   });
 
   /** Request latencies are the common case and must read exactly as before. */
