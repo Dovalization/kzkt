@@ -8,9 +8,6 @@ message: >-
   backlog grows until the queue is full.
 
 explain: >-
-  The consumer behind this queue serves fewer messages than arrive, so the
-  backlog grows until the queue is full and starts to refuse.
-
   The queue reads healthy, so the eye goes to the wrong node. And a consumer
   past its limit never catches up. A service at 104% sheds 4% and continues.
   A consumer at 104% adds 4% to its backlog for as long as the load holds.

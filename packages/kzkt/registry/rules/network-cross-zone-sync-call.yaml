@@ -8,9 +8,8 @@ message: >-
   price. Its latency shows the crossing as free.
 
 explain: >-
-  This synchronous call crosses into another trust zone, and the edge sets no
-  network time. A trust-zone boundary usually means a network hop to another
-  network or region.
+  A trust-zone boundary usually means a network hop to another network or
+  region. The edge sets no network time.
 
   The caller waits for the whole hop. With no network time, the model prices
   the crossing at zero, so this path reads as if it ran in one rack.

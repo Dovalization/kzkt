@@ -8,9 +8,6 @@ message: >-
   service of theirs in between to own the contract.
 
 explain: >-
-  This edge crosses an ownership boundary and lands on a datastore that another
-  team owns, with no service of theirs in front of it.
-
   A schema belongs to its team only while nothing outside the team reads it
   directly. This call skips the service that would own the contract, and the
   validation, auth and rate limits that service would apply.

@@ -755,17 +755,11 @@ describe("the shipped corpus", () => {
     });
   });
 
-  it("keeps its explanation from repeating its message, for the three rules whose hover did", () => {
+  it("keeps the explanation of every rule from repeating its message", () => {
     /*
      * The hover on a finding prints the message and then the explanation. A rule whose
-     * explanation opened by restating the message read as the same sentence twice. Ten other
-     * rules still share a run with their message, and are not held to this.
+     * explanation opened by restating the message read as the same sentence twice.
      */
-    const REPAIRED_RULE_IDS = [
-      "scale.fixed-fleet-saturated",
-      "scale.autoscaler-at-max-replicas",
-      "spof.single-instance-store",
-    ];
     const REPEATED_RUN = 7;
     const toWords = (text: string) =>
       text
@@ -774,10 +768,7 @@ describe("the shipped corpus", () => {
         .split(/\s+/)
         .filter((word) => word !== "");
 
-    const repairedRules = RULES.filter((rule) => REPAIRED_RULE_IDS.includes(rule.id));
-    expect(repairedRules).toHaveLength(REPAIRED_RULE_IDS.length);
-
-    repairedRules.forEach((rule) => {
+    RULES.forEach((rule) => {
       const messageWords = toWords(rule.message);
       const explainText = ` ${toWords(rule.explain).join(" ")} `;
       const repeated = messageWords

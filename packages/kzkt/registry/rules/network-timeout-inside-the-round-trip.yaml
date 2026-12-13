@@ -8,9 +8,8 @@ message: >-
   to answer. Every call times out.
 
 explain: >-
-  The timeout on this edge is no longer than the network hop it pays for. The
-  caller's timer starts when it sends, so the far end gets only the time the
-  hop leaves, and here that is none.
+  The caller's timer starts when it sends, so the far end gets only the time
+  the hop leaves, and here that is none.
 
   Every call fails, whatever the far end could do. A tight timeout trades errors
   for latency, and this one has no success to trade. It often comes from a

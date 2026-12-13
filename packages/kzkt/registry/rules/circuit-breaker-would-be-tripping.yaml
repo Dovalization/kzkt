@@ -8,8 +8,8 @@ message: >-
   open. These figures assume it never trips.
 
 explain: >-
-  A fifth or more of the calls on this edge time out, and the edge declares a
-  circuit breaker. A real breaker would be open at that rate.
+  The edge declares a circuit breaker, and a real one would be open at this
+  rate: a fifth or more of its calls time out.
 
   An open breaker fails fast: the caller's latency drops, its error rate rises,
   and less load reaches what it calls. These figures show the breaker closed,

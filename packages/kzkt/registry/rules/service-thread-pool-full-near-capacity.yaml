@@ -9,9 +9,8 @@ message: >-
   Its thread pool is full, so it refuses the requests that do not fit.
 
 explain: >-
-  Each thread of this node holds a synchronous call open, and the node also
-  uses most of its capacity. Its thread pool is full, and it refuses the
-  requests that do not fit. Read the node it waits on, which its card names.
+  Each thread holds a synchronous call open, and the node also uses most of its
+  capacity. Read the node it waits on, which its card names.
 
   Add replicas first. A replica adds threads and capacity, and this node needs
   both. More threads in each replica also clear it, and cost nothing, but they

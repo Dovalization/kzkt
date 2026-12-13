@@ -8,8 +8,8 @@ message: >-
   behind it. The cache adds a hop and takes no load.
 
 explain: >-
-  Writes on this edge go into a cache, and each one still reaches the store
-  behind it. A cache answers reads, and a write has nothing to hit.
+  A cache answers reads, and a write has nothing to hit. Each write on this
+  edge passes through to the store.
 
   The cache adds a hop, and an invalidation you now have to get right, and it
   takes no write load off the store. The store's load on this traffic does not

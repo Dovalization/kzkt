@@ -8,9 +8,6 @@ message: >-
   its limit.
 
 explain: >-
-  Each request on this edge becomes several calls, and the node it calls is
-  above 80% utilisation.
-
   The fan-out is where this load comes from, and it grows with the traffic. The
   Why section of the called node's inspector shows this edge's share.
 

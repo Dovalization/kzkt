@@ -8,9 +8,6 @@ message: >-
   caller waits as long as the target takes.
 
 explain: >-
-  This synchronous call has no timeout, and the node it calls is past capacity.
-  The caller waits as long as that node takes.
-
   The saturation spreads: the caller's workers fill up holding requests open,
   and its own callers queue behind it. This is how one overloaded node takes
   down every caller above it.
