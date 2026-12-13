@@ -1,4 +1,5 @@
 import { type DetailTier, showsFigures } from "./detail-tier";
+import { toDrawnAttachments } from "./drawn-attachment";
 import { buildEdgeAttachments, buildEndpointLookup, type EdgeAttachment } from "./edge-attachments";
 import { type EdgeBadgeKind } from "./edge-badges";
 import { getSegmentHandles } from "./edge-bends";
@@ -7,7 +8,12 @@ import { type EdgeLabelIconSpot, findEdgeLabelIconAt } from "./edge-label-placem
 import { buildCandidatePortPoints, buildCandidatePorts, collectChosenPorts } from "./edge-slots";
 import { buildPlacedNodes, getGroupBounds } from "./layout";
 import { buildStatusBadgeGroups, toBadgeGroupCounts } from "./node-badges";
-import { getExtentBounds, getStatusBadgeGroupBounds } from "./node-frame";
+import {
+  getExtentBounds,
+  getSettledFooterDrop,
+  getStatusBadgeGroupBounds,
+  toDrawnPort,
+} from "./node-frame";
 import { buildStepperLayout, containsPoint } from "./node-geometry";
 import { getTargetScale } from "./pointer-targets";
 import { DOT_RADIUS, getOutPortName } from "./port-geometry";
@@ -165,24 +171,31 @@ export const buildBoardShowing = (
   /*
    * The cards themselves at `shape`, plus the end handles and the dots, and nothing else.
    *
-   * The badges, the stepper plates and the edge marks are all undrawn there, and
-   * a hit test that still offered them would hand back a target for something
-   * invisible — the pointer disagreeing with the eye, which is the whole reason
-   * this type is called what it is.
+   * The stepper plates and the edge badges are undrawn there, and a hit test that still
+   * offered them would hand back a target for something invisible: the pointer disagreeing
+   * with the eye, which is the whole reason this type is called what it is.
    *
-   * An end handle is the one thing that survives, because it is not a FIGURE.
-   * The rest are readings the board drops as it zooms out; a handle is drawn
-   * because somebody selected the edge, at every tier, and it goes on being
-   * drawn while they are zoomed out looking for where to put it. Leaving it out
-   * made the pointer disagree with the eye in the other direction — a mark
+   * An end handle survives, because it is not a FIGURE. The rest are readings the board
+   * drops as it zooms out; a handle is drawn because somebody selected the edge, at every
+   * tier, and it goes on being drawn while they are zoomed out looking for where to put it.
+   * Leaving it out made the pointer disagree with the eye in the other direction — a mark
    * plainly on screen that could not be picked up.
    *
-   * The dots of the addressed cards survive for the same reason: the board draws them at
-   * every tier. Without them, a press on a dot at `shape` started a marquee.
+   * The dots of the addressed cards and a card's own badges survive for the same reason:
+   * the board draws both at every tier. Without the dots, a press on one at `shape` started
+   * a marquee, and the badges decide where an open footer puts the bottom dot.
    */
+  const badgeGroupCounts = new Map(
+    Object.entries(nodeStates).map(([id, state]) => [
+      id,
+      toBadgeGroupCounts(buildStatusBadgeGroups(state, nodeFindings.get(id))),
+    ]),
+  );
+
   if (!showsFigures(tier))
     return {
       edgeIdsWithHandles: selection.edges,
+      badgeGroupCounts,
       addressed,
       isHoldingSomething: selection.isHoldingSomething === true,
       ...(selection.canOfferPorts === undefined ? {} : { canOfferPorts: selection.canOfferPorts }),
@@ -194,12 +207,7 @@ export const buildBoardShowing = (
 
   return {
     edgeIdsWithHandles: selection.edges,
-    badgeGroupCounts: new Map(
-      Object.entries(nodeStates).map(([id, state]) => [
-        id,
-        toBadgeGroupCounts(buildStatusBadgeGroups(state, nodeFindings.get(id))),
-      ]),
-    ),
+    badgeGroupCounts,
     addressed,
     stepperNodeIds: addressed,
     edgeBadges,
@@ -432,7 +440,9 @@ const pickInNode = (
    * is the component's own vocabulary.
    */
   const port = getOutPortName(component);
-  const candidate = findNearestCandidatePort(candidates, world, hitRadius);
+  const footerDrop = getSettledFooterDrop(badgeGroupCounts);
+  const drawnCandidates = candidates.map((each) => toDrawnPort(each, footerDrop));
+  const candidate = findNearestCandidatePort(drawnCandidates, world, hitRadius);
   if (candidate) {
     return {
       kind: "port",
@@ -509,7 +519,10 @@ export function pickAt(
    * and moving the first reader above it turned every `pointermove` into a
    * temporal-dead-zone throw.
    */
-  const attachments = buildEdgeAttachments(design, components);
+  const placedAttachments = buildEdgeAttachments(design, components);
+  const attachments = toDrawnAttachments(design, placedAttachments, (nodeId) =>
+    getSettledFooterDrop(showing.badgeGroupCounts?.get(nodeId)),
+  );
   const getEndpoint = buildEndpointLookup(design, components);
 
   const grabbedEnd = findEdgeEndAt(world, showing.edgeIdsWithHandles, attachments, projector);
@@ -595,7 +608,7 @@ export function pickAt(
     (iconEdgeId === undefined
       ? undefined
       : ({ kind: "edgeBadge", edgeId: iconEdgeId, badge: "label" } as const)) ??
-    findEdgeBadgeAt(design, world, showing.edgeBadges, attachments) ??
+    findEdgeBadgeAt(design, world, showing.edgeBadges, placedAttachments) ??
     findNearestEdge(design, projector, world, attachments) ??
     findGroupAt(design, world)
   );
@@ -631,7 +644,7 @@ const findApproachedPort = (
     .filter(({ node }) => !addressed.has(node.id))
     .flatMap(({ node }) =>
       buildCandidatePorts(getEndpoint, node.id).map((candidatePort) => ({
-        ...candidatePort,
+        ...toDrawnPort(candidatePort, getSettledFooterDrop(showing.badgeGroupCounts?.get(node.id))),
         node,
       })),
     );

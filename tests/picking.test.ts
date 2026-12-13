@@ -7,6 +7,7 @@ import { getSegmentHandles } from "@/board/edge-bends";
 import { getEdgeApexPoint, getEdgeBadgeCentre } from "@/board/edge-geometry";
 import { buildCandidatePorts, isWithinRevealDistance } from "@/board/edge-slots";
 import { resolvePositions } from "@/board/layout";
+import { getFooterDrop } from "@/board/node-frame";
 import { buildStepperLayout, CARD_SIZE, getCardBounds } from "@/board/node-geometry";
 import {
   buildBoardShowing,
@@ -20,8 +21,24 @@ import { DOT_RADIUS } from "@/board/port-geometry";
 import { buildProjector, type Camera, DEFAULT_CAMERA, type Projector } from "@/board/projection";
 
 import type { Design } from "kzkt/design/design";
+import type { NodeState } from "kzkt/simulation/output";
 
 const SCREEN = { width: 1200, height: 800 };
+
+/** A node past its capacity, which carries a badge and so opens its footer. */
+const saturatedState: NodeState = {
+  offeredRps: 4000,
+  throughputRps: 2000,
+  utilisation: 2,
+  backlog: 0,
+  latencyP99Ms: 80,
+  latencyP50Ms: 20,
+  errorRate: 0.5,
+  replicas: 2,
+  costUnits: 0,
+  status: "saturated",
+  latencyP99BreakdownMs: { serviceMs: 60, queueingMs: 0, callWaitMs: 20 },
+};
 const REGISTRY = buildComponentRegistry();
 
 /** The node under a point, ignoring edge hits — what these assertions are about. */
@@ -630,7 +647,20 @@ describe("picking up an edge's end", () => {
     );
 
     expect(showing.edgeIdsWithHandles).toEqual(new Set(["left-right"]));
-    expect(showing.badgeGroupCounts).toBeUndefined();
+  });
+
+  it("reports a card's badge groups at a tier that draws no figures", () => {
+    // The board draws them there as plain discs, and an open footer moves the bottom port.
+    const showing = buildBoardShowing(
+      { nodes: new Set(), edges: new Set() },
+      undefined,
+      { left: saturatedState },
+      new Map(),
+      new Map(),
+      "shape",
+    );
+
+    expect(showing.badgeGroupCounts?.get("left")?.length).toBeGreaterThan(0);
   });
 });
 
@@ -1090,6 +1120,33 @@ describe("the dots at a tier that draws no figures", () => {
       kind: "port",
       nodeId: "middle",
       side: "right",
+    });
+  });
+
+  it("offers the bottom dot where an open footer has moved it", () => {
+    const design = board();
+    const position = resolvePositions(design).get("middle");
+    if (!position) throw new Error("middle should be placed");
+    const bottom = buildCandidatePorts(
+      () => ({ position, component: REGISTRY.get("app-server") }),
+      "middle",
+    ).find((each) => each.side === "bottom");
+    if (!bottom) throw new Error("bottom should be a candidate");
+    const drawn = { x: bottom.point.x, y: bottom.point.y - getFooterDrop(1) };
+    const showing = buildBoardShowing(
+      { nodes: new Set(["middle"]), edges: new Set(), canOfferPorts: true },
+      undefined,
+      { middle: saturatedState },
+      new Map(),
+      new Map(),
+      tier,
+    );
+
+    expect(pickAt(design, REGISTRY, projector, projector.project(drawn), showing)).toMatchObject({
+      kind: "port",
+      nodeId: "middle",
+      side: "bottom",
+      at: drawn,
     });
   });
 

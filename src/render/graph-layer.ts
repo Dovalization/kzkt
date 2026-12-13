@@ -12,6 +12,7 @@ import { DOT_RADIUS } from "@/board/port-geometry";
 import { type Point, type Projector, type WorldRect } from "@/board/projection";
 
 import { easeOutBack, easeOutCubic } from "./animation/easing";
+import { type FooterFrame } from "./animation/footer-ease";
 import { renderCard, traceRect } from "./node-card";
 import { PALETTE } from "./theme";
 
@@ -192,6 +193,7 @@ export const renderNodes = (
   nodeFindings: ReadonlyMap<string, Finding>,
   /** How much a card says at this zoom. `shape` keeps only what survives being small. */
   tier: DetailTier,
+  footer: Pick<FooterFrame, "getDrop" | "getOpening">,
 ): void => {
   const live = new Set(renderables.map((renderable) => renderable.id));
 
@@ -230,6 +232,8 @@ export const renderNodes = (
       isStepperShown: (selected || hoveredNodeId === renderable.id) && !renderable.autoscales,
       finding: nodeFindings.get(renderable.id),
       tier,
+      footerDrop: footer.getDrop(renderable.id),
+      footerOpening: footer.getOpening(renderable.id),
     });
   });
 };
@@ -634,16 +638,19 @@ export const renderReplicaStacks = (
   graphics: Graphics,
   projector: Projector,
   renderables: RenderableNode[],
+  getFooterDrop: (nodeId: string) => number,
 ): void => {
   graphics.clear();
 
-  renderables.forEach(({ position, replicas }) => {
+  renderables.forEach(({ id, position, replicas }) => {
     const scale = projector.getScaleAt(position);
 
     Array.from({ length: getStackCount(replicas) }, (_, index) => index)
       .reverse()
       .forEach((index) => {
-        if (!traceRect(graphics, projector, getStackedCardBounds(position, index))) return;
+        const stacked = getStackedCardBounds(position, index);
+        const drawn = { ...stacked, minY: stacked.minY - getFooterDrop(id) };
+        if (!traceRect(graphics, projector, drawn)) return;
 
         graphics.fill({ color: PALETTE.nodeFill, alpha: 0.94 }).stroke({
           // Dimmer the further back, which is the only cue that says these are

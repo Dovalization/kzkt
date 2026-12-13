@@ -1,5 +1,6 @@
 import { type Graphics } from "pixi.js";
 
+import { toDrawnAttachments } from "@/board/drawn-attachment";
 import { resolveEdgeAttachments } from "@/board/edge-attachments";
 import { type EdgeBadgeKind, type FlowTrack, getFlowTracks } from "@/board/edge-badges";
 import { getSegmentHandles, SEGMENT_HANDLE_RADIUS_PX } from "@/board/edge-bends";
@@ -497,6 +498,8 @@ export const renderEdges = (
    * move is a control that does nothing.
    */
   drawsControls: boolean,
+  /** How far each node's footer has grown, so a bottom-side end meets the card as drawn. */
+  getFooterDrop: (nodeId: string) => number,
   solution?: SolveResult,
   elapsedSeconds = 0,
 ): void => {
@@ -504,7 +507,11 @@ export const renderEdges = (
 
   const getEndpoint = (nodeId: string) => byId.get(nodeId);
 
-  const attachments = resolveEdgeAttachments(design, getEndpoint);
+  const attachments = toDrawnAttachments(
+    design,
+    resolveEdgeAttachments(design, getEndpoint),
+    getFooterDrop,
+  );
 
   design.edges.forEach((edge) => {
     if (edge.id === heldEdgeId) return;

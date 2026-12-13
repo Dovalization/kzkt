@@ -4,8 +4,8 @@ import {
   buildBendCandidates,
   buildOffsetPoint,
   buildZigZagPoints,
+  getPlainStub,
   isTopOrBottom,
-  ORTHOGONAL_STUB,
 } from "./edge-geometry";
 import { resolvePositions } from "./layout";
 import { getExtentBounds, getExtentSize } from "./node-frame";
@@ -73,7 +73,7 @@ export interface EdgeSides {
   bends?: Point[];
   /**
    * How far each end stands off its card before turning, when it is not the
-   * plain `ORTHOGONAL_STUB`.
+   * plain stub (`getPlainStub`).
    *
    * **Nested, so a fan of edges arriving on one side stops reading as a comb.**
    * Every edge on a side used to turn one stub out, which put every turn on a
@@ -434,8 +434,8 @@ export function resolveEdgeAttachments(
       stubLengthByEnd.set(
         `${entry.edgeId}:${entry.end}`,
         hasWaypoints(design.routes?.[entry.edgeId])
-          ? ORTHOGONAL_STUB
-          : ORTHOGONAL_STUB + index * STUB_PITCH,
+          ? getPlainStub(side)
+          : getPlainStub(side) + index * STUB_PITCH,
       );
     });
 
@@ -602,8 +602,8 @@ export function resolveEdgeAttachments(
     const toSide = sideByEnd.get(`${edge.id}:to`);
     if (!from || !to || !fromSide || !toSide) return attachments;
 
-    const fromStub = stubLengthByEnd.get(`${edge.id}:from`) ?? ORTHOGONAL_STUB;
-    const toStub = stubLengthByEnd.get(`${edge.id}:to`) ?? ORTHOGONAL_STUB;
+    const fromStub = stubLengthByEnd.get(`${edge.id}:from`) ?? getPlainStub(fromSide);
+    const toStub = stubLengthByEnd.get(`${edge.id}:to`) ?? getPlainStub(toSide);
     const leaving = buildOffsetPoint(from, fromSide, fromStub);
     const arriving = buildOffsetPoint(to, toSide, toStub);
     const waypoints = design.routes?.[edge.id]?.waypoints;

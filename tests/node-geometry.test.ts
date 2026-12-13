@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import { GRID_STEP } from "@/board/grid";
 import {
+  getDrawnCardBounds,
   getExtentBounds,
   getExtentSize,
+  getFooterDrop,
   getStatusBadgeCentre,
   getStatusBadgeGroupBounds,
   STATUS_BADGE_GLYPH_RATIO,
   STATUS_BADGE_RADIUS,
+  toDrawnPort,
 } from "@/board/node-frame";
 import {
   BODY_GLYPH_RADIUS,
@@ -260,15 +263,16 @@ describe("the meter", () => {
 });
 
 describe("the status badge row", () => {
-  it("starts at the card's own left edge, below it", () => {
-    // Identity above, mechanism inside, CONSEQUENCES below — the reading order the rest
-    // of the layout already has. From `minX` so a node with one badge and a node with four
-    // both start at the same x, and the row grows rightward into empty board.
+  it("sits in the footer under the card, a fixed inset from its left edge", () => {
+    // Identity above, mechanism inside, CONSEQUENCES below. From `minX` so a node with one
+    // badge and a node with four both start at the same x, and the row grows rightward.
     const node = getCardBounds(AT);
+    const footerFoot = node.minY - getFooterDrop(1);
     const first = getStatusBadgeCentre(AT, [4], 0, 0);
 
-    expect(first.y).toBeLessThan(node.minY);
-    expect(first.x - STATUS_BADGE_RADIUS).toBeCloseTo(node.minX, 9);
+    expect(first.y).toBeCloseTo((node.minY + footerFoot) / 2, 9);
+    expect(first.y - STATUS_BADGE_RADIUS).toBeGreaterThan(footerFoot);
+    expect(first.x - STATUS_BADGE_RADIUS).toBeCloseTo(node.minX + 8, 9);
   });
 
   it("spaces the discs inside a group at one pitch, with no disc over another", () => {
@@ -350,6 +354,39 @@ describe("the status badge row", () => {
 
     expect(moved.x - origin.x).toBeCloseTo(500, 6);
     expect(moved.y - origin.y).toBeCloseTo(-200, 6);
+  });
+});
+
+describe("the footer", () => {
+  it("is in the extent whether it is open or not, and the extent reaches no further", () => {
+    // Reserved, so routes, labels, layout and clearance do not move as traffic does.
+    expect(getExtentBounds(AT).minY).toBe(getCardBounds(AT).minY - getFooterDrop(1));
+  });
+
+  it("opens on the grid: an open card's bottom lands on a 24 step", () => {
+    const openFoot = getDrawnCardBounds(AT, getFooterDrop(1)).minY;
+
+    expect(Math.abs(openFoot % GRID_STEP)).toBe(0);
+  });
+
+  it("leaves a shut card exactly as placed, and lowers only the bottom of an open one", () => {
+    const card = getCardBounds(AT);
+
+    expect(getDrawnCardBounds(AT, 0)).toEqual(card);
+    expect(getDrawnCardBounds(AT, getFooterDrop(1))).toEqual({
+      ...card,
+      minY: card.minY - getFooterDrop(1),
+    });
+  });
+
+  it("moves the bottom port down with it, and no other", () => {
+    const drop = getFooterDrop(0.5);
+    const point = { x: 0, y: -96 };
+
+    expect(toDrawnPort({ side: "bottom", point }, drop).point).toEqual({ x: 0, y: -96 - drop });
+    (["top", "left", "right"] as const).forEach((side) => {
+      expect(toDrawnPort({ side, point }, drop).point).toEqual(point);
+    });
   });
 });
 

@@ -1,3 +1,5 @@
+import { getFooterDrop } from "./node-frame";
+
 import type { EdgeSides } from "./edge-attachments";
 import type { Point, WorldRect } from "./projection";
 import type { EdgeSide } from "kzkt/design/design";
@@ -39,6 +41,13 @@ export interface EdgeEndNode {
 export const ORTHOGONAL_STUB = 24;
 
 /**
+ * The plain stub for an end on this side. On the bottom side it is measured from the
+ * foot of the footer, so a footer that opens shortens the end and never moves the route.
+ */
+export const getPlainStub = (side: EdgeSide): number =>
+  side === "bottom" ? ORTHOGONAL_STUB + getFooterDrop(1) : ORTHOGONAL_STUB;
+
+/**
  * Every edge as a polyline, whichever shape it is drawn in.
  *
  * **One representation, four readers.** The stroke, the flow dashes, the apex
@@ -58,8 +67,8 @@ export const buildEdgePath = (start: Point, end: Point, sides?: EdgeSides): Poin
 
   // The standoff is per END, because a fan of edges on one side nests rather
   // than stacking every turn on one line — see `EdgeSides.fromStub`.
-  const leaving = buildOffsetPoint(start, from, sides?.fromStub ?? ORTHOGONAL_STUB);
-  const arriving = buildOffsetPoint(end, to, sides?.toStub ?? ORTHOGONAL_STUB);
+  const leaving = buildOffsetPoint(start, from, sides?.fromStub ?? getPlainStub(from));
+  const arriving = buildOffsetPoint(end, to, sides?.toStub ?? getPlainStub(to));
 
   /*
    * The turns come from the ROUTER when it has thought about them.

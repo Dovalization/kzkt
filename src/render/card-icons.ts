@@ -35,6 +35,9 @@ export interface CardIconPools {
   bodyRow: Map<string, PooledIcon>;
 }
 
+/** The glyphs wait until a footer is half open, so none sits on a disc that is still fading in. */
+const GLYPH_OPENING = 0.5;
+
 /** The glyphs drawn on each card's own stage: its type, its status badges and its body rows. */
 export const renderCardIcons = (
   getStage: (nodeId: string) => Container | undefined,
@@ -43,6 +46,7 @@ export const renderCardIcons = (
   renderables: readonly RenderableNode[],
   nodeFindings: ReadonlyMap<string, Finding>,
   tier: DetailTier,
+  getFooterOpening: (nodeId: string) => number,
 ): void => {
   /*
    * The type glyph, knocked out of the crest `graph-layer` drew.
@@ -79,7 +83,7 @@ export const renderCardIcons = (
    * were placed from, so an icon cannot land on the wrong disc.
    */
   renderIcons(getStage, pools.statusBadge, renderables, (renderable) => {
-    if (!showsFigures(tier)) return [];
+    if (!showsFigures(tier) || getFooterOpening(renderable.id) < GLYPH_OPENING) return [];
 
     const radiusPx = Math.max(
       2.5,

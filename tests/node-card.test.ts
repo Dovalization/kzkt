@@ -6,6 +6,8 @@
 import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { buildStatusBadgeGroups } from "@/board/node-badges";
+import { getFooterDrop } from "@/board/node-frame";
 import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { renderCard } from "@/render/node-card";
 import { forgetThemeColours, getThemeColour } from "@/render/theme";
@@ -72,7 +74,12 @@ const state = (over: Partial<NodeState>): NodeState => ({
 
 const component = COMPONENT_REGISTRY.get("app-server");
 
-const drawCard = (nodeState: NodeState, tier: DetailTier, selected = false): Call[] => {
+const drawCard = (
+  nodeState: NodeState,
+  tier: DetailTier,
+  selected = false,
+  footerOpening = 0,
+): Call[] => {
   const { graphics, calls } = createRecorder();
   const node: RenderableNode = {
     id: "api",
@@ -90,6 +97,8 @@ const drawCard = (nodeState: NodeState, tier: DetailTier, selected = false): Cal
     isStepperShown: false,
     finding: undefined,
     tier,
+    footerDrop: getFooterDrop(footerOpening),
+    footerOpening,
   });
   return calls;
 };
@@ -199,5 +208,36 @@ describe("the outline of a card", () => {
     expect(colour("shedding")).toBe(colour("pool exhausted"));
     expect(colour("failing")).toBe(colour("saturated"));
     expect(colour("shedding")).not.toBe(colour("saturated"));
+  });
+});
+
+describe("the footer", () => {
+  const saturated = state({ status: "saturated", utilisation: 1.4 });
+  const countCircles = (calls: Call[]) => calls.filter((call) => call.method === "circle").length;
+  /** The lowest point the outline reaches on screen, which is the largest y. */
+  const outlineFoot = (calls: Call[]) =>
+    Math.max(
+      ...calls
+        .filter((call) => call.method === "moveTo" || call.method === "lineTo")
+        .map((call) => call.args[1] as number),
+    );
+
+  const badgeCount = buildStatusBadgeGroups(saturated).flatMap((group) => group.badges).length;
+
+  it.each(TIERS)("draws every badge on an open footer and none on a shut one, at %s", (tier) => {
+    const open = drawCard(saturated, tier, false, 1);
+    const shut = drawCard(saturated, tier, false, 0);
+
+    expect(badgeCount).toBeGreaterThan(0);
+    expect(countCircles(open) - countCircles(shut)).toBe(badgeCount);
+  });
+
+  it("brings the outline down over an open footer", () => {
+    const projector = buildProjector(DEFAULT_CAMERA, { width: 1600, height: 1000 });
+    const scale = projector.getScaleAt({ x: 0, y: 0 });
+    const open = outlineFoot(drawCard(saturated, "detail", false, 1));
+    const shut = outlineFoot(drawCard(saturated, "detail", false, 0));
+
+    expect(open - shut).toBeCloseTo(getFooterDrop(1) * scale, 6);
   });
 });

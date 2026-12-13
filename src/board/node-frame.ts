@@ -1,6 +1,7 @@
 import { CREST_RISE, getCardBounds } from "./node-geometry";
 
 import type { Point, WorldRect } from "./projection";
+import type { EdgeSide } from "kzkt/design/design";
 
 /**
  * What sits AROUND a node's card: the label line above it, and the status badge row below.
@@ -77,8 +78,7 @@ import type { Point, WorldRect } from "./projection";
  * it a place a row of marks can go.
  */
 const BADGE_ROW = {
-  radius: 11,
-  gap: 7,
+  radius: 10,
   /**
    * Between two discs' edges INSIDE a group. One fixed pitch, and the discs do not touch.
    *
@@ -113,6 +113,38 @@ export const STATUS_BADGE_RADIUS = BADGE_ROW.radius;
  * more than this and the glyph is bigger than the mark that it sits in.
  */
 export const STATUS_BADGE_GLYPH_RATIO = 0.55;
+
+/**
+ * The footer: the band under the card that holds the badge row.
+ *
+ * The card grows down over it only while it carries a badge, so a card with none is
+ * drawn exactly as it is placed. The band is in the extent whether it is open or not,
+ * which is what keeps routes, labels, layout and clearance still as traffic changes.
+ */
+const FOOTER = { height: 24, inset: 8 };
+
+/** How far the drawn bottom sits below the card's own, for a footer from 0 (shut) to 1 (open). */
+export const getFooterDrop = (opening: number): number => opening * FOOTER.height;
+
+/** How far a footer reaches once it settles: open while the card carries a badge. */
+export const getSettledFooterDrop = (badgeGroupCounts: readonly number[] = []): number =>
+  getFooterDrop(badgeGroupCounts.length > 0 ? 1 : 0);
+
+/** The card as drawn: its own bounds, with the bottom lowered over the footer. */
+export const getDrawnCardBounds = (position: Point, footerDrop: number): WorldRect => {
+  const card = getCardBounds(position);
+
+  return { ...card, minY: card.minY - footerDrop };
+};
+
+/** A port where it is drawn: one on the bottom side meets the card where its footer has grown to. */
+export const toDrawnPort = <Port extends { side: EdgeSide; point: Point }>(
+  port: Port,
+  footerDrop: number,
+): Port =>
+  port.side === "bottom" && footerDrop > 0
+    ? { ...port, point: { x: port.point.x, y: port.point.y - footerDrop } }
+    : port;
 
 /**
  * The status badge row: a row of badges under the card, GROUPED by how bad they are.
@@ -167,10 +199,11 @@ export const getStatusBadgeCentre = (
   return {
     x:
       card.minX +
+      FOOTER.inset +
       BADGE_ROW.radius +
       getGroupOffset(badgeGroupCounts, groupIndex) +
       indexInGroup * BADGE_PITCH,
-    y: card.minY - (BADGE_ROW.gap + BADGE_ROW.radius),
+    y: card.minY - FOOTER.height / 2,
   };
 };
 
@@ -198,7 +231,7 @@ export const getStatusBadgeGroupBounds = (
 };
 
 /**
- * What a node OCCUPIES: its card, its name above it, its marks below it.
+ * What a node OCCUPIES: its card, the crest above it, and its footer below it.
  *
  * **The extent, as against the face.** `getCardBounds` is the thing a box gets drawn around;
  * this is the thing nothing else may be put on top of. Every question about keeping
@@ -211,7 +244,7 @@ export const getStatusBadgeGroupBounds = (
  * happen would be a wart.
  *
  * **Asymmetric about the position**, which is the thing to know before using it. The
- * crest adds to `maxY` and the badge row to `minY`, and they are not the same size — so a
+ * crest adds to `maxY` and the footer to `minY`, and they are not the same size — so a
  * caller that rebuilds this as centre ± height / 2 is wrong by their difference, at the
  * TOP edge, which is exactly where the crest is.
  *
@@ -224,7 +257,7 @@ export const getExtentBounds = (position: Point): WorldRect => {
   return {
     ...card,
     maxY: card.maxY + CREST_RISE,
-    minY: card.minY - (BADGE_ROW.gap + BADGE_ROW.radius * 2),
+    minY: card.minY - FOOTER.height,
   };
 };
 

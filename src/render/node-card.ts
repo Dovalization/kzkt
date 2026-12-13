@@ -1,7 +1,7 @@
 import { showsFigures } from "@/board/detail-tier";
 import { buildStatusBadgeGroups, toBadgeGroupCounts } from "@/board/node-badges";
 import { buildBodyRows } from "@/board/node-figures";
-import { getStatusBadgeCentre, STATUS_BADGE_RADIUS } from "@/board/node-frame";
+import { getDrawnCardBounds, getStatusBadgeCentre, STATUS_BADGE_RADIUS } from "@/board/node-frame";
 import {
   buildCardBodyLayout,
   buildStepperLayout,
@@ -81,6 +81,10 @@ interface CardContext {
    * this is something the eye has to resolve as a symbol or a word.
    */
   tier: DetailTier;
+  /** How far the card's bottom has grown over its footer, in world units. */
+  footerDrop: number;
+  /** How far the footer is open, 0 to 1. The badges fade in and out on it. */
+  footerOpening: number;
 }
 
 /**
@@ -94,13 +98,13 @@ export const renderCard = (
   graphics: Graphics,
   projector: Projector,
   { position, component, state, nominalRps }: RenderableNode,
-  { selected, isStepperShown, finding, tier }: CardContext,
+  { selected, isStepperShown, finding, tier, footerDrop, footerOpening }: CardContext,
 ): void => {
   graphics.clear();
 
   const scale = projector.getScaleAt(position);
 
-  const card = getCardBounds(position);
+  const card = getDrawnCardBounds(position, footerDrop);
 
   // The replica stack is NOT drawn here. It belongs behind the edges — see
   // `renderReplicaStacks` — so a line entering a busy node passes over the
@@ -159,8 +163,9 @@ export const renderCard = (
 
   if (state) {
     renderUtilisationBar(graphics, projector, position, state, component, nominalRps, scale);
-    if (showsFigures(tier)) {
-      renderStatusBadges(graphics, projector, position, state, scale, finding);
+    // At every tier: at `shape` a badge is a plain disc, and its colour still reads.
+    if (footerOpening > 0) {
+      renderStatusBadges(graphics, projector, position, state, scale, finding, footerOpening);
     }
   }
 
@@ -190,7 +195,7 @@ export const renderCard = (
   // The outline goes on LAST, so nothing filled inside the card eats its inner
   // half — which shows up as one node in the graph having a thinner edge.
   if (component) {
-    traceCardOutline(graphics, projector, position);
+    traceCardOutline(graphics, projector, position, footerDrop);
     graphics.stroke({ color: edge.colour, width: edge.width });
     // At every tier: the ring is the one mark of the status that the shape tier keeps.
     renderCrest(graphics, projector, position, component, edge, statusColour);
@@ -214,8 +219,13 @@ export const renderCard = (
  * not do: a full circle stroked on top of an unbroken rectangle draws its lower arc
  * across the card's own interior, and the disc reads as laid on rather than rising out.
  */
-const traceCardOutline = (graphics: Graphics, projector: Projector, position: Point): void => {
-  const card = getCardBounds(position);
+const traceCardOutline = (
+  graphics: Graphics,
+  projector: Projector,
+  position: Point,
+  footerDrop: number,
+): void => {
+  const card = getDrawnCardBounds(position, footerDrop);
   const half = getCrestChordHalfWidth();
 
   const corners = [
@@ -396,6 +406,7 @@ const renderStatusBadges = (
   state: NodeState,
   scale: number,
   finding: Finding | undefined,
+  opacity: number,
 ): void => {
   const groups = buildStatusBadgeGroups(state, finding);
   const badgeGroupCounts = toBadgeGroupCounts(groups);
@@ -413,8 +424,12 @@ const renderStatusBadges = (
 
       graphics
         .circle(centre.x, centre.y, Math.max(3, STATUS_BADGE_RADIUS * scale))
-        .fill({ color: colour, alpha: 0.95 })
-        .stroke({ color: PALETTE.field, width: Math.max(0.8, 1.4 * scale), alpha: 0.9 });
+        .fill({ color: colour, alpha: 0.95 * opacity })
+        .stroke({
+          color: PALETTE.field,
+          width: Math.max(0.8, 1.4 * scale),
+          alpha: 0.9 * opacity,
+        });
     });
   });
 };

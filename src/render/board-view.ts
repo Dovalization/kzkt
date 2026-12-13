@@ -5,12 +5,15 @@ import { EDGE_BADGE_RADIUS } from "@/board/edge-geometry";
 import { PENDING_TARGET } from "@/board/edge-preview";
 import { getHoveredNodeId } from "@/board/hovered";
 import { collectHighlightedNodeIds, getSelectionBounds } from "@/board/layout";
+import { buildStatusBadgeGroups } from "@/board/node-badges";
+import { toDrawnPort } from "@/board/node-frame";
 import { DOT_RADIUS } from "@/board/port-geometry";
 import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { collectWaitedOnEdgeIds } from "@/board/waited-on-edges";
 
 import { createDotFocus } from "./animation/dot-focus";
 import { easeOutBack } from "./animation/easing";
+import { createFooterEase } from "./animation/footer-ease";
 import { renderBoard } from "./board-layer";
 import { renderCardIcons } from "./card-icons";
 import { type EdgeAnnotationView, renderEdgeAnnotations } from "./edge-labels";
@@ -205,6 +208,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
    * frame off a wall clock, so they are held beside the loop rather than in it.
    */
   const dotFocusEase = createDotFocus();
+  const footerEase = createFooterEase();
   const focusedIcons = new Container();
   const focusedPool = new Map<string, PooledIcon>();
   const labelIcons: { spots: ReadonlyMap<string, EdgeLabelIconSpot> } = { spots: new Map() };
@@ -380,7 +384,22 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         label: "",
       });
 
-    const toCandidates = (nodeId: string) => buildPortCandidates(loop, byId, nodeId);
+    const footer = footerEase.step({
+      deltaMs: hoverDeltaMs,
+      withBadges: new Set(
+        renderables
+          .filter(
+            ({ id, state }) => buildStatusBadgeGroups(state, loop.nodeFindings.get(id)).length > 0,
+          )
+          .map(({ id }) => id),
+      ),
+      present: renderables.map(({ id }) => id),
+    });
+
+    const toCandidates = (nodeId: string) =>
+      buildPortCandidates(loop, byId, nodeId).map((candidate) =>
+        toDrawnPort(candidate, footer.getDrop(nodeId)),
+      );
 
     /*
      * The dots, in their own pass and their own layer — see `ports`.
@@ -424,7 +443,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     });
     const focusedNodeId = eased.focusedNodeId;
 
-    renderReplicaStacks(stacks, projector, renderables);
+    renderReplicaStacks(stacks, projector, renderables, footer.getDrop);
 
     if (loop.design) {
       renderEdges(
@@ -445,6 +464,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         waitedOnEdgeIds,
         loop.heldEdgeId,
         loop.mode === "layout",
+        footer.getDrop,
         loop.solution,
         loop.elapsedSeconds,
       );
@@ -458,6 +478,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       hoveredNodeId,
       loop.nodeFindings,
       tier,
+      footer,
     );
 
     renderPortDots(
@@ -501,6 +522,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       renderables,
       loop.nodeFindings,
       tier,
+      footer.getOpening,
     );
 
     /*
@@ -643,9 +665,10 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     );
     app.render();
 
-    // Either clock can want the next frame. The hover ease is the one that runs
-    // on a stopped board, which is what makes it visible at all.
-    if (isAnimating || eased.isMoving) requestRender();
+    // Any clock can want the next frame. The hover and footer eases are the ones that
+    // run on a stopped board, which is what makes them visible at all.
+    const isAnyClockMoving = isAnimating || eased.isMoving || footer.isMoving;
+    if (isAnyClockMoving) requestRender();
   };
 
   function requestRender(): void {

@@ -1,5 +1,5 @@
 import { findKeptWaypoints } from "@/board/edge-attachments";
-import { buildOffsetPoint, ORTHOGONAL_STUB } from "@/board/edge-geometry";
+import { buildOffsetPoint, getPlainStub } from "@/board/edge-geometry";
 
 import type { EdgeAttachment } from "@/board/edge-attachments";
 import type { Point, Projector } from "@/board/projection";
@@ -61,12 +61,12 @@ const buildStubEnds = (attachment: EdgeAttachment): { leaving: Point; arriving: 
   leaving: buildOffsetPoint(
     attachment.from,
     attachment.fromSide,
-    attachment.fromStub ?? ORTHOGONAL_STUB,
+    attachment.fromStub ?? getPlainStub(attachment.fromSide),
   ),
   arriving: buildOffsetPoint(
     attachment.to,
     attachment.toSide,
-    attachment.toStub ?? ORTHOGONAL_STUB,
+    attachment.toStub ?? getPlainStub(attachment.toSide),
   ),
 });
 

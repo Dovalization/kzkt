@@ -1,8 +1,10 @@
 import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
+import { toDrawnAttachment } from "@/board/drawn-attachment";
 import { buildEdgeAttachments, findKeptWaypoints } from "@/board/edge-attachments";
 import { buildEdgePath, buildOffsetPoint, ORTHOGONAL_STUB } from "@/board/edge-geometry";
+import { getFooterDrop } from "@/board/node-frame";
 
 import type { Point } from "@/board/projection";
 import type { Design, EdgeRoute, EdgeSide } from "kzkt/design/design";
@@ -78,7 +80,9 @@ describe("a route fixed off a vertical port", () => {
     edges: [
       { id: "api-db", from: { nodeId: "api" }, to: { nodeId: "db" }, mode: "sync", fanout: 1 },
     ],
-    layout: { api: { x: 0, y: 0 }, db: { x: 576, y: -240 } },
+    // The starters' row pitch. Closer than this, a bottom stub that clears the footer
+    // overshoots the top stub of the row below.
+    layout: { api: { x: 0, y: 0 }, db: { x: 576, y: -264 } },
     routes: { "api-db": route },
   });
 
@@ -89,15 +93,39 @@ describe("a route fixed off a vertical port", () => {
   };
 
   it("walks through the bend it was given", () => {
+    // Under the footer, where both stubs end: a lane inside the footer would run through
+    // the badges of an open one.
     const lane = [
-      { x: 0, y: -120 },
-      { x: 576, y: -120 },
+      { x: 0, y: -144 },
+      { x: 576, y: -144 },
     ];
     const path = drawn({ from: { side: "bottom" }, to: { side: "top" }, waypoints: lane });
 
     lane.forEach((point) => {
       expect(path).toContainEqual(point);
     });
+  });
+
+  it("stands a bottom stub clear of the footer, so an open one never moves the route", () => {
+    const path = drawn({ from: { side: "bottom" }, to: { side: "top" } });
+    const [start, leaving] = path;
+
+    expect(start?.y).toBe(-96);
+    expect(leaving?.y).toBe(-96 - getFooterDrop(1) - ORTHOGONAL_STUB);
+  });
+
+  it("draws an end on an open footer from its drawn bottom, through the same turns", () => {
+    const attachment = buildEdgeAttachments(
+      design({ from: { side: "bottom" }, to: { side: "top" } }),
+      REGISTRY,
+    ).get("api-db");
+    if (!attachment) throw new Error("the fixture lost its edge");
+    const placed = buildEdgePath(attachment.from, attachment.to, attachment);
+    const open = toDrawnAttachment(attachment, getFooterDrop(1), 0);
+    const drawnPath = buildEdgePath(open.from, open.to, open);
+
+    expect(drawnPath[0]).toEqual({ x: attachment.from.x, y: -96 - getFooterDrop(1) });
+    expect(drawnPath.slice(1)).toEqual(placed.slice(1));
   });
 
   it("still trims a waypoint tucked between the stub's end and the card", () => {
