@@ -52,7 +52,10 @@ export interface BoardShowing {
    * so it takes the same shape the renderer laid the discs out from.
    */
   badgeRows?: ReadonlyMap<string, BadgeRowShape>;
+  /** The selected cards and the hovered one. Each offers its port dots, at every tier. */
   addressed?: ReadonlySet<string>;
+  /** The cards whose replicas stepper is drawn: the addressed ones, at a tier with figures. */
+  stepperNodeIds?: ReadonlySet<string>;
   /**
    * Whether an edge is in the air, so every card offers its four sides.
    *
@@ -157,8 +160,11 @@ export const buildBoardShowing = (
   waitsOnRows?: ReadonlyMap<string, number>,
   edgeAnnotationIcons?: ReadonlyMap<string, EdgeLabelIconSpot>,
 ): BoardShowing => {
+  const addressed = new Set(selection.nodes);
+  if (hoveredNodeId !== undefined) addressed.add(hoveredNodeId);
+
   /*
-   * The cards themselves at `shape`, plus the end handles, and nothing else.
+   * The cards themselves at `shape`, plus the end handles and the dots, and nothing else.
    *
    * The badges, the stepper plates and the edge marks are all undrawn there, and
    * a hit test that still offered them would hand back a target for something
@@ -171,10 +177,14 @@ export const buildBoardShowing = (
    * drawn while they are zoomed out looking for where to put it. Leaving it out
    * made the pointer disagree with the eye in the other direction — a mark
    * plainly on screen that could not be picked up.
+   *
+   * The dots of the addressed cards survive for the same reason: the board draws them at
+   * every tier. Without them, a press on a dot at `shape` started a marquee.
    */
   if (!showsFigures(tier))
     return {
       edgeIdsWithHandles: selection.edges,
+      addressed,
       isHoldingSomething: selection.isHoldingSomething === true,
       ...(selection.canOfferPorts === undefined ? {} : { canOfferPorts: selection.canOfferPorts }),
       ...(selection.candidateNodeId === undefined
@@ -182,9 +192,6 @@ export const buildBoardShowing = (
         : { candidateNodeId: selection.candidateNodeId }),
       ...(selection.heldEdgeId === undefined ? {} : { heldEdgeId: selection.heldEdgeId }),
     };
-
-  const addressed = new Set(selection.nodes);
-  if (hoveredNodeId !== undefined) addressed.add(hoveredNodeId);
 
   return {
     edgeIdsWithHandles: selection.edges,
@@ -195,6 +202,7 @@ export const buildBoardShowing = (
       ]),
     ),
     addressed,
+    stepperNodeIds: addressed,
     edgeBadges,
     ...(waitsOnRows === undefined ? {} : { waitsOnRows }),
     ...(edgeAnnotationIcons === undefined ? {} : { edgeAnnotationIcons }),
@@ -536,7 +544,7 @@ export function pickAt(
         components.get(node.componentId),
         world,
         showing.badgeRows?.get(node.id) ?? { groupCounts: [] },
-        (showing.addressed?.has(node.id) ?? false) && node.autoscale === undefined,
+        (showing.stepperNodeIds?.has(node.id) ?? false) && node.autoscale === undefined,
         /*
          * What `graph-layer` draws, on its own condition. While an edge is in
          * the air a card offers every port it WOULD have — the ones it carries
@@ -602,8 +610,8 @@ export function pickAt(
  * no dot, and a press starts a marquee. The hit makes the card the hovered one, so the dot shows
  * as the pointer comes near, and a press there starts an edge.
  *
- * Only where the board draws dots for a hovered card: at a tier with figures, in Layout, and with
- * no line in the air, which offers its own dots.
+ * Only where the board draws dots for a hovered card: in Layout, and with no line in the air,
+ * which offers its own dots.
  */
 const findApproachedPort = (
   design: Design,

@@ -1,6 +1,7 @@
 import { buildComponentRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
+import { toDetailTier } from "@/board/detail-tier";
 import { resolveEdgeAttachments } from "@/board/edge-attachments";
 import { getSegmentHandles } from "@/board/edge-bends";
 import { getEdgeApexPoint, getEdgeBadgeCentre } from "@/board/edge-geometry";
@@ -516,7 +517,7 @@ describe("an autoscaled node's count is a reading", () => {
       REGISTRY,
       projector,
       projector.project({ x: (plus.minX + plus.maxX) / 2, y: (plus.minY + plus.maxY) / 2 }),
-      { addressed: new Set(["middle"]) },
+      { addressed: new Set(["middle"]), stepperNodeIds: new Set(["middle"]) },
     );
   };
 
@@ -822,7 +823,6 @@ describe("a dot reached from outside its card", () => {
   it.each([
     ["in Edit", { ...atRest, canOfferPorts: false }],
     ["while a line is in the air", { ...atRest, isHoldingSomething: true }],
-    ["at a tier that draws no figures", { canOfferPorts: true }],
   ])("offers no dot %s", (_, showing) => {
     const design = board();
 
@@ -1034,5 +1034,77 @@ describe("segment handles on a selected edge", () => {
         edgeIdsWithHandles: new Set(["left-right"]),
       }),
     ).toMatchObject({ kind: "edgeEnd", edgeId: "left-right", end: "to" });
+  });
+});
+
+/**
+ * Two zoom-out clicks from 1 give 0.64, the `shape` tier. The board still draws a selected card's
+ * dots there, so a press on one must start an edge and not a marquee.
+ */
+describe("the dots at a tier that draws no figures", () => {
+  const camera = { ...DEFAULT_CAMERA, zoom: 0.64 };
+  const projector = buildProjector(camera, SCREEN);
+  const tier = toDetailTier(camera.zoom);
+
+  const showingWith = (selectedNodeIds: readonly string[]) =>
+    buildBoardShowing(
+      { nodes: new Set(selectedNodeIds), edges: new Set(), canOfferPorts: true },
+      undefined,
+      {},
+      new Map(),
+      new Map(),
+      tier,
+    );
+
+  const rightDot = (design: Design) => {
+    const positions = resolvePositions(design);
+    const right = buildCandidatePorts((id) => {
+      const position = positions.get(id);
+      return position ? { position, component: REGISTRY.get("app-server") } : undefined;
+    }, "middle").find((each) => each.side === "right");
+    if (!right) throw new Error("right should be a candidate");
+    return right.point;
+  };
+
+  it("is the shape tier", () => {
+    expect(tier).toBe("shape");
+  });
+
+  it("starts an edge from the selected card's dot", () => {
+    const design = board();
+    const at = projector.project(rightDot(design));
+
+    expect(pickAt(design, REGISTRY, projector, at, showingWith(["middle"]))).toMatchObject({
+      kind: "port",
+      nodeId: "middle",
+      side: "right",
+    });
+  });
+
+  it("starts an edge from a dot reached from outside its card", () => {
+    const design = board();
+    const dot = rightDot(design);
+    const at = projector.project({ x: dot.x + 6, y: dot.y });
+
+    expect(pickAt(design, REGISTRY, projector, at, showingWith([]))).toMatchObject({
+      kind: "port",
+      nodeId: "middle",
+      side: "right",
+    });
+  });
+
+  it("offers no stepper, which it does not draw", () => {
+    const design = board();
+    const position = resolvePositions(design).get("middle");
+    if (!position) throw new Error("middle should be placed");
+    const { plus } = buildStepperLayout(position);
+    const at = projector.project({
+      x: (plus.minX + plus.maxX) / 2,
+      y: (plus.minY + plus.maxY) / 2,
+    });
+
+    expect(pickAt(design, REGISTRY, projector, at, showingWith(["middle"]))).not.toMatchObject({
+      kind: "replicas",
+    });
   });
 });
