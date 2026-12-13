@@ -294,6 +294,8 @@ test.describe("a sign-out in another tab", () => {
 
     await page.waitForURL((url) => url.pathname === "/");
     expect(new URL(page.url()).pathname).not.toBe(opened.address);
+    // An app page that is still open can hold a database, and the delete would wait on it.
+    await menu.close();
     await emptyWorkspace(page);
   });
 });
