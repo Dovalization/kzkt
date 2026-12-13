@@ -7,6 +7,7 @@ import { FolderOpen, LogOut, Plug, Target } from "lucide-react";
 
 import { signOutOfAccount } from "@/app/actions";
 import { sceneHref } from "@/app/scenes";
+import { openHomeFresh } from "@/components/auth/open-home-fresh";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,7 +34,7 @@ interface AccountMenuProps {
  * and nothing about a `User` crosses the boundary except what is drawn.
  *
  * `useTransition` for signing out, so the pending flag cannot fall out of step
- * with the work. The action redirects rather than returning, so the reset only
+ * with the work. The page loads `/` afresh once the action returns, so the reset only
  * matters on a failure path.
  */
 export function AccountMenu({ name, email, image }: AccountMenuProps) {
@@ -44,11 +45,11 @@ export function AccountMenu({ name, email, image }: AccountMenuProps) {
 
   const handleSignOut = () => {
     startSignOut(async () => {
-      // Before the action, not after: it redirects, so anything queued behind
-      // it may never run. The redirect is a client navigation, so this tab
-      // forgets its keys here too, not only the other tabs.
       announceSignOut();
       await signOutOfAccount();
+      // A full load, as every other tab does on sign-out. A client navigation kept this tab's
+      // open store and its index of the account's local designs in memory.
+      openHomeFresh();
     });
   };
 

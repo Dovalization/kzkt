@@ -35,8 +35,12 @@ export async function signInWithSso(redirectTo = "/"): Promise<void> {
   await signIn("sso", { redirectTo: toLocalPath(redirectTo) });
 }
 
+/**
+ * End the session, and leave the page where it is. The caller loads `/` itself, as a full load —
+ * a redirect from here would be a client navigation, and the tab would keep what it read.
+ */
 export async function signOutOfAccount(): Promise<void> {
-  await signOut({ redirectTo: "/" });
+  await signOut({ redirect: false });
 }
 
 /**
