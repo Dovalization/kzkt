@@ -92,6 +92,14 @@ export function LegendPopover() {
             <Kbd className="ml-auto">Drag from a dot</Kbd>
           </LegendRow>
           <LegendRow>
+            <span className="text-muted-foreground">Marquee select</span>
+            <Kbd className="ml-auto">Drag on open board</Kbd>
+          </LegendRow>
+          <LegendRow>
+            <span className="text-muted-foreground">Pan</span>
+            <Kbd className="ml-auto">Wheel</Kbd>
+          </LegendRow>
+          <LegendRow>
             <span className="text-muted-foreground">Zoom</span>
             <KbdGroup className="ml-auto">
               <Kbd>Ctrl</Kbd>
