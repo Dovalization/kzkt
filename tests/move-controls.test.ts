@@ -2,9 +2,11 @@ import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { createMoveControls } from "@/board/interaction/move-controls";
-import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
+import { buildProjector, type Camera, DEFAULT_CAMERA, type Point } from "@/board/projection";
 import { createInteractionStore, type MoveGesture } from "@/board/store";
 import { createDesignStore } from "@/design/store";
+
+import type { SnapStep } from "@/board/grid";
 
 /**
  * A move lands, or is refused and stays in hand (N4, 49.1).
@@ -19,7 +21,7 @@ import { createDesignStore } from "@/design/store";
  */
 
 /** Two cards, a clear board apart. `getExtentSize` is 192×199, so 480 is room. */
-const board = () =>
+const board = (apiAt: Point = { x: 0, y: 0 }) =>
   createDesignStore(
     {
       title: "Moving",
@@ -28,13 +30,13 @@ const board = () =>
         { id: "store", componentId: "sql-store", replicas: 1 },
       ],
       edges: [],
-      layout: { api: { x: 0, y: 0 }, store: { x: 480, y: 0 } },
+      layout: { api: { ...apiAt }, store: { x: 480, y: 0 } },
     },
     { rps: 100, requestClasses: [] },
   );
 
-const buildMoveFixture = () => {
-  const design = board();
+const buildMoveFixture = (apiAt?: Point, camera: Camera = DEFAULT_CAMERA) => {
+  const design = board(apiAt);
   const interaction = createInteractionStore();
   const refusals: string[] = [];
 
@@ -45,7 +47,7 @@ const buildMoveFixture = () => {
     ...createMoveControls({
       design,
       interaction,
-      buildCurrentProjector: () => buildProjector(DEFAULT_CAMERA, { width: 800, height: 600 }),
+      buildCurrentProjector: () => buildProjector(camera, { width: 800, height: 600 }),
       onRefused: (reason) => refusals.push(reason),
       components: COMPONENT_REGISTRY,
     }),
@@ -120,5 +122,49 @@ describe("settling a move", () => {
     expect(design.getState().design).toBe(before);
     expect(interaction.getState().gesture).toEqual({ kind: "idle" });
     expect(design.getState().history).toHaveLength(0);
+  });
+});
+
+describe("a press that barely moves", () => {
+  /*
+   * A card on an odd multiple of 24 sits on a rounding midpoint of the 48 step, so
+   * a travel of one pixel in the wrong direction once snapped it a whole step.
+   */
+  const CARD_AT = { x: 24, y: 0 };
+
+  const pressAndMove = (zoom: number, step: SnapStep, pixels: Point) => {
+    const camera = { ...DEFAULT_CAMERA, zoom };
+    const fixture = buildMoveFixture(CARD_AT, camera);
+    fixture.interaction.getState().setSnapStep(step);
+    const projector = buildProjector(camera, { width: 800, height: 600 });
+    const pressed = projector.project(CARD_AT);
+    fixture.moveNodes(
+      {
+        kind: "move",
+        nodeIds: ["api"],
+        origins: new Map([["api", CARD_AT]]),
+        grabbed: "api",
+        grabbedPoint: CARD_AT,
+        travel: { x: 0, y: 0 },
+      },
+      { x: pressed.x + pixels.x, y: pressed.y + pixels.y },
+    );
+    const { gesture } = fixture.interaction.getState();
+    if (gesture.kind === "move") fixture.releaseMove(gesture);
+    return fixture.design.getState().design.layout?.api;
+  };
+
+  it.each([
+    [1, 48],
+    [1, 24],
+    [0.64, 48],
+    [0.4, 12],
+    [2, 96],
+  ] as const)("leaves the card where it was at zoom %s and step %s", (zoom, step) => {
+    expect(pressAndMove(zoom, step, { x: -3, y: 2 })).toMatchObject(CARD_AT);
+  });
+
+  it("moves the card once the press travels past the threshold", () => {
+    expect(pressAndMove(1, 24, { x: 48, y: 0 })).toMatchObject({ x: 72, y: 0 });
   });
 });

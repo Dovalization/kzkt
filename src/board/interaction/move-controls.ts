@@ -1,6 +1,7 @@
 import { findCrowdings } from "@/board/clearance";
 import { resolvePositions } from "@/board/layout";
 
+import { MOVE_THRESHOLD_PX } from "./click-target";
 import { buildLandingPositions } from "./move-landing";
 import { buildMoveDesign, planNodeMove } from "./move-nodes";
 
@@ -42,12 +43,21 @@ export const createMoveControls = ({
    * a world delta rather than snapping each card's centre to the cursor, so a
    * card grabbed by its corner keeps that grip. `move-landing.ts` has the
    * formula, its price and the zero-delta trap; `releaseMove` is where it lands.
+   *
+   * Within `MOVE_THRESHOLD_PX` of the grab on screen, the travel is zero: a card on
+   * a rounding midpoint of the snap step otherwise moves a whole step on a click.
    */
   const moveNodes = (gesture: MoveGesture, point: Point) => {
-    const world = buildCurrentProjector().unproject(point);
+    const projector = buildCurrentProjector();
+    const world = projector.unproject(point);
     if (!world) return;
 
-    const travel = { x: world.x - gesture.grabbedPoint.x, y: world.y - gesture.grabbedPoint.y };
+    const grabbedOnScreen = projector.project(gesture.grabbedPoint);
+    const pressDistance = Math.hypot(point.x - grabbedOnScreen.x, point.y - grabbedOnScreen.y);
+    const travel =
+      pressDistance > MOVE_THRESHOLD_PX
+        ? { x: world.x - gesture.grabbedPoint.x, y: world.y - gesture.grabbedPoint.y }
+        : { x: 0, y: 0 };
     if (travel.x === gesture.travel.x && travel.y === gesture.travel.y) return;
 
     interaction.getState().setGesture({ ...gesture, travel });
