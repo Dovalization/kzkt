@@ -1,4 +1,5 @@
 import { AccountMenu } from "@/components/auth/account-menu";
+import { SessionWatch } from "@/components/auth/session-watch";
 import { SignInButton } from "@/components/auth/sign-in-button";
 import { currentUser } from "@/shared/infra/auth";
 import { toAccountWorkspaceId } from "@/workspace/workspace";
@@ -23,11 +24,14 @@ export async function AccountPanel() {
   // makes "missing" and "null" different things to a required prop.
   const workspaceId = user.id === undefined ? null : toAccountWorkspaceId(user.id);
   return (
-    <AccountMenu
-      name={user.name ?? null}
-      email={user.email ?? null}
-      image={user.image ?? null}
-      workspaceId={workspaceId}
-    />
+    <>
+      <AccountMenu
+        name={user.name ?? null}
+        email={user.email ?? null}
+        image={user.image ?? null}
+        workspaceId={workspaceId}
+      />
+      <SessionWatch workspaceId={workspaceId} />
+    </>
   );
 }

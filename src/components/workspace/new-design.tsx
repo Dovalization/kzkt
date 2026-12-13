@@ -26,6 +26,7 @@ import { cn } from "@/shared/utils/cn";
 import { toStoreTitle } from "@/workspace/local-store";
 import { createDesignWithoutRemote } from "@/workspace/storage/design-without-remote";
 import { createDesignInRepository } from "@/workspace/storage/new-design";
+import { announceIfUnauthorized } from "@/workspace/storage/unauthorized";
 
 import type { PublishTarget, PublishTargets } from "@/app/designs/actions";
 import type { LocalStore } from "@/workspace/local-store";
@@ -107,6 +108,7 @@ export function NewDesign({ store, author, storage }: NewDesignProps) {
     if (!open || targets !== undefined) return;
 
     void fetchPublishTargets().then((answer) => {
+      if (!answer.success) announceIfUnauthorized(answer.statusCode);
       setTargets(answer.success ? answer.data : { kind: "unavailable" });
     });
   };

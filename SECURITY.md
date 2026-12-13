@@ -40,6 +40,12 @@ The encryption does not cover two lists in `localStorage`: the recent designs, a
 each design opens on. These lists hold the names of repositories and designs, not their contents.
 A sign-out deletes the lists of the account, so a reader with no session cannot see the names.
 
+A session can also end without a sign-out: it expires, or its cookie goes. An open tab then keeps
+the key in memory. So a signed-in tab asks `/api/auth/session` each time it becomes visible, and
+each time a server answers 401. If the session ended, the tab deletes the key and the lists, and
+loads the start page again. It does not poll, so a tab that stays visible keeps the key until one
+of these events.
+
 A report about the proxy, the sign-in, or a route that needs no account is the most useful.
 `src/proxy-exemptions.ts` holds the full list of routes that need no account, and
 `tests/proxy-exemptions.test.ts` tests it. The list has these routes (ADR-047):

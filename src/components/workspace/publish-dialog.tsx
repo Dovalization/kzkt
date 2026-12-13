@@ -19,6 +19,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/shared/utils/cn";
+import { announceIfUnauthorized } from "@/workspace/storage/unauthorized";
 import { publishTo } from "@/workspace/storage/workspace";
 
 import type { PublishTarget, PublishTargets } from "@/app/designs/actions";
@@ -80,6 +81,7 @@ export function PublishDialog({ workspaceId, repositoryId, design, trigger }: Pu
 
     setTargets({ kind: "loading" });
     void fetchPublishTargets().then((answer) => {
+      if (!answer.success) announceIfUnauthorized(answer.statusCode);
       setTargets(
         answer.success
           ? { kind: "loaded", listing: answer.data }

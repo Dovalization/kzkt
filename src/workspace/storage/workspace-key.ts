@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { announceIfUnauthorized } from "@/workspace/storage/unauthorized";
+
 /**
  * The key of the signed-in account's "My local designs", held in this tab's memory only (ADR-047).
  *
@@ -18,7 +20,10 @@ const fromBase64Url = (text: string): Uint8Array<ArrayBuffer> => {
 
 const fetchWorkspaceKey = async (workspaceId: string): Promise<CryptoKey> => {
   const response = await fetch("/api/workspace-key", { cache: "no-store" });
-  if (!response.ok) throw new Error("Sign in to open your local designs.");
+  if (!response.ok) {
+    announceIfUnauthorized(response.status);
+    throw new Error("Sign in to open your local designs.");
+  }
 
   const answer = KeyResponse.parse(await response.json());
   if (answer.workspaceId !== workspaceId) {

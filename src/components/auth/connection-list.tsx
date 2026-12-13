@@ -11,6 +11,7 @@ import { List, ListRow } from "@/components/ui/list-row";
 import { toast } from "@/components/ui/toast";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { cn } from "@/shared/utils/cn";
+import { announceIfUnauthorized } from "@/workspace/storage/unauthorized";
 
 import type { PublicConnection } from "@/git-provider/identity";
 
@@ -86,6 +87,7 @@ function ConnectionRow({ connection, installUrl }: ConnectionRowProps) {
     startTransition(async () => {
       const result = await disconnectGitProvider(connection.connectionKey);
       if (!result.success) {
+        announceIfUnauthorized(result.statusCode);
         toast.add({
           title: `Could not disconnect ${gitProviderName}`,
           description: result.message,
