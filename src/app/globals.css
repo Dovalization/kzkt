@@ -1,6 +1,28 @@
 @import "tailwindcss";
 
 /*
+ * The fallback faces of `fonts.ts`, with the metrics Google Fonts gave them. Next works out its own
+ * from the vendored subset, which sizes the glyphs a face lacks (the arrows) about 2% differently.
+ */
+@font-face {
+  font-family: "Schibsted Grotesk Fallback";
+  src: local(Arial);
+  ascent-override: 93.46%;
+  descent-override: 24.67%;
+  line-gap-override: 0%;
+  size-adjust: 104.49%;
+}
+
+@font-face {
+  font-family: "Martian Mono Fallback";
+  src: local(Arial);
+  ascent-override: 63.69%;
+  descent-override: 12.74%;
+  line-gap-override: 0%;
+  size-adjust: 157.02%;
+}
+
+/*
  * Dark spatial vector. Token scale carried over from an earlier project, whose Swiss
  * dark-by-default direction arrived independently at a compatible place —
  * grid-driven, typographically rigorous, restrained enough that the running

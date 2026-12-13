@@ -1,4 +1,4 @@
-import { Martian_Mono, Schibsted_Grotesk } from "next/font/google";
+import localFont from "next/font/local";
 
 /**
  * The two families, declared once.
@@ -13,6 +13,10 @@ import { Martian_Mono, Schibsted_Grotesk } from "next/font/google";
  * font, with its own name, and `--font-mono-loaded` would then mean something
  * different depending on which entry point rendered. One module, two consumers.
  *
+ * The faces are files in `typefaces/`, each family's latin subset as Google Fonts serves it, with
+ * its OFL.txt beside it. A build fetches nothing: the Google loader failed a build whenever the
+ * runner could not reach fonts.googleapis.com. The family name is the exported constant's name.
+ *
  * `display: "block"` rather than the usual `swap`, because the canvas is not a
  * DOM text node it can re-flow. Pixi measures a string once and caches the
  * metrics against the font NAME, never against whether that font had loaded --
@@ -26,17 +30,33 @@ import { Martian_Mono, Schibsted_Grotesk } from "next/font/google";
  * that reason -- the four canvas tooltip titles were its only callers, and they
  * say what the frame's own titles say at 500.
  */
-export const sans = Schibsted_Grotesk({
-  subsets: ["latin"],
-  weight: ["400", "500"],
+export const schibstedGrotesk = localFont({
+  src: [
+    {
+      path: "./typefaces/schibsted-grotesk/SchibstedGrotesk-latin.woff2",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "./typefaces/schibsted-grotesk/SchibstedGrotesk-latin.woff2",
+      weight: "500",
+      style: "normal",
+    },
+  ],
   display: "block",
+  adjustFontFallback: false,
+  fallback: ["Schibsted Grotesk Fallback"],
   variable: "--font-sans-loaded",
 });
 
-export const mono = Martian_Mono({
-  subsets: ["latin"],
-  weight: ["400", "700"],
+export const martianMono = localFont({
+  src: [
+    { path: "./typefaces/martian-mono/MartianMono-latin.woff2", weight: "400", style: "normal" },
+    { path: "./typefaces/martian-mono/MartianMono-latin.woff2", weight: "700", style: "normal" },
+  ],
   display: "block",
+  adjustFontFallback: false,
+  fallback: ["Martian Mono Fallback"],
   variable: "--font-mono-loaded",
 });
 
@@ -50,4 +70,4 @@ export const mono = Martian_Mono({
  * which is why the tail is a safety net for a face that fails to LOAD rather
  * than for one that was never declared.
  */
-export const fontVariables = `${sans.variable} ${mono.variable}`;
+export const fontVariables = `${schibstedGrotesk.variable} ${martianMono.variable}`;
