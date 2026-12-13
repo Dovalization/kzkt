@@ -52,6 +52,7 @@ interface BottomPanelState {
   activeId: TabId;
   /** Pick a tab, opening the panel if it was collapsed. */
   select: (id: TabId) => void;
+  isCollapsed: boolean;
   /** How much of the foot of the board the panel covers, in screen pixels. */
   panelHeight: number;
   setPanelHeight: (height: number) => void;
@@ -92,7 +93,7 @@ export function BottomPanelProvider({ children }: BottomPanelProviderProps) {
   const isCollapsed = !useIsBottomPanelOpen();
   const [panelHeight, setPanelHeight] = useState(0);
 
-  const value = useMemo<BottomPanelState & { isCollapsed: boolean; toggleCollapsed: () => void }>(
+  const value = useMemo<BottomPanelState & { toggleCollapsed: () => void }>(
     () => ({
       activeId,
       isCollapsed,
@@ -115,8 +116,7 @@ export function BottomPanelProvider({ children }: BottomPanelProviderProps) {
 }
 
 /** The panel's own slice, which is the tab state plus whether it is open. */
-const usePanelShell = () =>
-  useBottomPanel() as BottomPanelState & { isCollapsed: boolean; toggleCollapsed: () => void };
+const usePanelShell = () => useBottomPanel() as BottomPanelState & { toggleCollapsed: () => void };
 
 interface TabDefinition {
   id: TabId;

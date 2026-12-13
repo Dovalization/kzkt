@@ -55,6 +55,7 @@ import { ScenarioPanel } from "./scenario-panel";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { StatusBadgeTooltip } from "./status-badge-tooltip";
 import { useInspectorClearance } from "./use-inspector-clearance";
+import { useReframeOnPanelChoice } from "./use-reframe-on-panel-choice";
 import { WaitsOnTooltip } from "./waits-on-tooltip";
 
 import type { SnapStep } from "@/board/grid";
@@ -458,7 +459,7 @@ export function Board() {
   useInspectorClearance(hostRef);
   const designStore = useDesignStore();
   const interaction = useInteractionStore();
-  const { panelHeight } = useBottomPanel();
+  const { panelHeight, activeId, isCollapsed } = useBottomPanel();
   const panelHeightRef = useRef(panelHeight);
   // The camera the board last framed. While the store still holds it, nobody has moved the camera.
   const framedCameraRef = useRef<Camera | null>(null);
@@ -716,18 +717,21 @@ export function Board() {
   useEffect(() => {
     panelHeightRef.current = panelHeight;
     viewRef.current?.applyViewPatch({ coveredBottomPx: panelHeight });
+  }, [panelHeight]);
 
+  const fitDesignAbovePanel = (heightPx: number) => {
     const host = hostRef.current;
     const { camera, setCamera } = interaction.getState();
     const isStillFramed = host !== null && camera === framedCameraRef.current;
     if (!isStillFramed) return;
 
-    const framed = fitToDesign(camera, designStore.getState().design, host, panelHeight);
+    const framed = fitToDesign(camera, designStore.getState().design, host, heightPx);
     if (!framed) return;
 
     framedCameraRef.current = framed;
     setCamera(framed);
-  }, [panelHeight, interaction, designStore]);
+  };
+  useReframeOnPanelChoice({ panelHeight, activeId, isCollapsed }, fitDesignAbovePanel);
 
   const zoomRequest = useInteraction((state) => state.zoomRequest);
   useEffect(() => {

@@ -72,6 +72,10 @@ text show it in full. `tests/journeys/t1-a-design-with-no-account.spec.ts` check
 surface and redraws every node, and until the surface catches up the grid stops where the
 old edge was. A panel that never takes the space cannot leave a hole in it.
 
+**The board holds still when the Issues list changes the panel height.** The list grows and
+shrinks with the findings, and the traffic slider moves the findings. The board refits only
+when the user opens, closes or collapses the panel, or picks another tab. A refit under a drag zooms the board while the hand is on it.
+
 ### The node face — direction, decided 2026-09-03
 
 Ten layouts were drawn on the board's own ground at true proportion, every one showing the
