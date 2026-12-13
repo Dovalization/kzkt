@@ -14,7 +14,8 @@ anything anchored to a node. `docs/reference/UI.md` is canonical for how it look
 - `docs/reference/pixi-notes.md` before you touch the renderer. It holds the Pixi v8 traps found
   here. Use the Pixi documentation (context7) for the API; the notes do not repeat it.
 - `docs/reference/UI.md` for the surfaces, colour and motion, and `docs/reference/PLACEMENT.md`
-  for placement. Its §9 lists where today's board differs from the stories.
+  for placement, and its §12 for labels on an edge. Its §9 lists where today's board differs
+  from the stories.
 - `docs/adr/002-a-square-on-camera.md`: pan and zoom, never rotate or tilt.
 - Invariant 5 in `CLAUDE.md`: layout is a sidecar, and paint order lives in it.
 
@@ -79,8 +80,10 @@ The board is pixels, so read its state from the stores, not from a screenshot.
   `y = top + height / 2 − zoom × (worldY − focusY)`, from the canvas's bounding rect.
 - To restore the board after a test, save `JSON.stringify` of the design first and undo until it
   matches.
-- A dispatched `addNode` needs `replicas`. Commands do not validate, and the label renderer
-  throws on every frame until the node goes.
+- A dispatched `addNode` needs `replicas`. Commands do not validate, so the node is added
+  without it. The card's label throws a `TypeError` each time the board draws, and autosave
+  writes the node to the design file. From then on the design does not open: "could not be
+  read", with `nodes.<id>.replicas` expected a number. Undo at once if you forget it.
 
 ## 6. Driving a gesture
 
@@ -111,3 +114,5 @@ The board is pixels, so read its state from the stores, not from a screenshot.
 - **A headless Chromium screenshot shows a white band** at the top of the canvas, as tall as the
   open bottom panel. It is an artefact of the headless capture, not a layout bug. Run headed when
   the top of the board matters.
+- **A label that does not fit beside its edge becomes an icon.** A layout change that narrows a
+  column can turn a label into an icon, so look at the labels after you move a starter's nodes.
