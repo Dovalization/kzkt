@@ -200,10 +200,6 @@ export const buildStatusBadgeGroups = (
   });
 };
 
-/** The status mark: the one badge with a `status` and no `severity`. Its label is the status word. */
-export const isStatusBadge = (badge: StatusBadge): boolean =>
-  badge.status !== undefined && badge.severity === undefined;
-
 /** The row's shape, for the geometry: the size of each group. */
 export const toBadgeRowShape = (groups: readonly StatusBadgeGroup[]): BadgeRowShape => ({
   groupCounts: groups.map((group) => group.badges.length),
