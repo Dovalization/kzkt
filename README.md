@@ -3,7 +3,7 @@
 Assemble a system from typed blocks, connect them, and run it: turn traffic up and watch what
 saturates, what queues and what cascades.
 
-![The ingest telemetry scenario swept from its own traffic to sixteen times it. The event store gives way first, at twice the load. At the top the board marks the event store and the telemetry firehose as saturated, and 86% of requests fail. p99 goes from 83 ms to 186 ms, with a peak of 533 ms at three times the load, where the ingest API queues.](./docs/media/traffic-sweep.gif)
+![The scenario "Every event, written twice", swept from its own traffic to sixteen times it. At its own traffic, each card is healthy, p99 is 83 ms, and 0.1% of requests fail. At twice the load, the event store sheds requests first, and a tick on the slider marks that point. The three nodes in front of it fail, and 7.1% of requests fail. At 8.75 times the load, the p99 of the answered requests is 186 ms, the event store saturates at 412%, and 76% of requests fail. At sixteen times, the p99 is still 186 ms, the telemetry firehose also saturates with a backlog of 2.0 million, and 86% of requests fail.](./docs/media/traffic-sweep.gif)
 
 ## Try it
 
