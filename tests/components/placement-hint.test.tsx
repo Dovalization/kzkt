@@ -73,7 +73,7 @@ describe("the hint while a card is in hand", () => {
   it("says nothing on an idle board", () => {
     mount();
 
-    expect(screen.queryByText("Click to place")).not.toBeInTheDocument();
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("says what a click does while a card is held, and stops when it is put down", async () => {
@@ -109,7 +109,7 @@ describe("the hint on a design that is one card alone", () => {
   it("says nothing once the design has more than one card", () => {
     mount(["client", "edge"]);
 
-    expect(screen.queryByText(BUILD_HINT)).not.toBeInTheDocument();
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("says nothing on a read-only design, which refuses the add", async () => {
