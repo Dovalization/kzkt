@@ -3,6 +3,7 @@ import { getStackDepth } from "./node-geometry";
 
 import type { EdgeAttachment } from "./edge-attachments";
 import type { Design, Edge } from "kzkt/design/design";
+import type { NodeState } from "kzkt/simulation/output";
 
 /**
  * An attachment as drawn: an end on the bottom side moves down to where its card's footer
@@ -42,8 +43,10 @@ export const toDrawnAttachments = (
   design: Pick<Design, "edges" | "nodes">,
   attachments: ReadonlyMap<string, EdgeAttachment>,
   getFooterDrop: (nodeId: string) => number,
+  /** The fleet each node ran — `buildSolvedReplicaCounts`. */
+  solvedReplicaCounts: ReadonlyMap<string, number>,
 ): Map<string, EdgeAttachment> => {
-  const replicaCounts = buildReplicaCounts(design);
+  const replicaCounts = buildReplicaCounts(design, solvedReplicaCounts);
 
   return new Map(
     design.edges.flatMap((edge) => {
@@ -61,9 +64,21 @@ export const toDrawnAttachments = (
   );
 };
 
-/** Each node's replica count, by node id. */
-export const buildReplicaCounts = (design: Pick<Design, "nodes">): Map<string, number> =>
-  new Map(design.nodes.map((node) => [node.id, node.replicas]));
+/** The replica count each node RAN, by node id: `NodeState.replicas`. */
+export const buildSolvedReplicaCounts = (
+  nodeStates: Readonly<Record<string, Pick<NodeState, "replicas">>>,
+): Map<string, number> =>
+  new Map(Object.entries(nodeStates).map(([nodeId, state]) => [nodeId, state.replicas]));
+
+/**
+ * The replica count the board draws for each node, by node id: the solved count, or the
+ * declared one for a node the solve has not reached. The graph layer draws the stack the same way.
+ */
+export const buildReplicaCounts = (
+  design: Pick<Design, "nodes">,
+  solvedReplicaCounts: ReadonlyMap<string, number>,
+): Map<string, number> =>
+  new Map(design.nodes.map((node) => [node.id, solvedReplicaCounts.get(node.id) ?? node.replicas]));
 
 /** The depth of the replica stack behind each end's card. */
 export const buildStackUnits = (

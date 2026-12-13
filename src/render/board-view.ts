@@ -260,6 +260,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     coveredBottomPx: 0,
     nodeFindings: new Map(),
     openFooterNodeIds: new Set(),
+    solvedReplicaCounts: new Map(),
     criticalEdges: new Set(),
     writeRequestClassIds: new Set(),
     hovered: undefined,
@@ -448,6 +449,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         waitedOnEdgeIds,
         loop.heldEdgeId,
         getPortDrop,
+        loop.solvedReplicaCounts,
         loop.solution,
         loop.elapsedSeconds,
       );
@@ -533,6 +535,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
           screen,
           coveredBottomPx: loop.coveredBottomPx,
           getFooterDrop: getPortDrop,
+          solvedReplicaCounts: loop.solvedReplicaCounts,
         })
       : new Map();
 
@@ -568,7 +571,14 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       () => edgeIcons,
       edgeBadgePool,
       loop.design && showsFigures(tier)
-        ? buildEdgeBadges(loop.design, byId, loop.edgeBadges, loop.edgeFindings, getPortDrop)
+        ? buildEdgeBadges(
+            loop.design,
+            byId,
+            loop.edgeBadges,
+            loop.edgeFindings,
+            getPortDrop,
+            loop.solvedReplicaCounts,
+          )
         : [],
       (badge) => [
         {

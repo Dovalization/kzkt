@@ -9,7 +9,7 @@ import { toSourceNodeIds, toWriteRequestClassIds } from "kzkt/simulation/workloa
 
 import { fitCamera, moveFocusTo, zoomCamera } from "@/board/camera";
 import { findCrowdings } from "@/board/clearance";
-import { toDrawnAttachments } from "@/board/drawn-attachment";
+import { buildSolvedReplicaCounts, toDrawnAttachments } from "@/board/drawn-attachment";
 import { buildEdgeAttachments, buildEndpointLookup } from "@/board/edge-attachments";
 import { resolveEdgeAttachments } from "@/board/edge-attachments";
 import { buildEdgeBadgeKinds } from "@/board/edge-badges";
@@ -217,6 +217,7 @@ const aimedAt = (
   pending: Omit<PendingEnd, "onto">,
   candidateNodeId: string | undefined,
   openFooterNodeIds: ReadonlySet<string>,
+  solvedReplicaCounts: ReadonlyMap<string, number>,
 ):
   | {
       toWorld: Point;
@@ -262,7 +263,7 @@ const aimedAt = (
       ...(landing.slot === undefined ? {} : { slot: landing.slot }),
     },
   };
-  const path = getPreviewPath(design, components, landed, openFooterNodeIds);
+  const path = getPreviewPath(design, components, landed, openFooterNodeIds, solvedReplicaCounts);
   const arrival = pending.end === "to" ? path?.at(-1) : path?.[0];
 
   return {
@@ -282,6 +283,8 @@ const aimingState = (
   projector: Projector,
   /** The footers drawn open, so both ends of the line sit where the board draws a bottom port. */
   openFooterNodeIds: ReadonlySet<string>,
+  /** The fleets the board draws, so a bottom end looks to stop where the stack does. */
+  solvedReplicaCounts: ReadonlyMap<string, number>,
 ): {
   pending: PendingConnection | undefined;
   provisional: Design | undefined;
@@ -319,6 +322,7 @@ const aimingState = (
             },
             candidateNodeId,
             openFooterNodeIds,
+            solvedReplicaCounts,
           ),
         }
       : // An end picked up off an existing edge draws the same line from the end
@@ -341,6 +345,7 @@ const aimingState = (
               },
               candidateNodeId,
               openFooterNodeIds,
+              solvedReplicaCounts,
             ),
           }
         : gesture.kind === "placement" && gesture.from
@@ -379,6 +384,7 @@ const aimingState = (
           return lookup(id);
         }),
         getDrop,
+        solvedReplicaCounts,
       ).get(gesture.kind === "edgeEnd" ? gesture.edgeId : PENDING_EDGE)
     : undefined;
 
@@ -531,6 +537,11 @@ export function Board() {
    */
   const viewRef = useRef<BoardView | null>(null);
   const solutionRef = useRef(solution);
+  const solvedReplicaCounts = useMemo(
+    () => buildSolvedReplicaCounts(solution?.nodes ?? {}),
+    [solution],
+  );
+  const solvedReplicaCountsRef = useRef(solvedReplicaCounts);
   const edgeFindingsRef = useRef(edgeFindings);
   const edgeBadgesRef = useRef(edgeBadges);
   const nodeFindingsRef = useRef(nodeFindings);
@@ -542,10 +553,12 @@ export function Board() {
   // Before the board draws anything, so the first frame is already at the asked size.
   useEffect(readTargetScale, []);
 
+  // One patch, so the stacks and the edge ends never draw from two different solves.
   useEffect(() => {
     solutionRef.current = solution;
-    viewRef.current?.applyViewPatch({ solution });
-  }, [solution]);
+    solvedReplicaCountsRef.current = solvedReplicaCounts;
+    viewRef.current?.applyViewPatch({ solution, solvedReplicaCounts });
+  }, [solution, solvedReplicaCounts]);
 
   // Its own arm, like every subscription below: one pushed value per effect, so
   // a change to either is not a reason to re-push both. Findings are a separate
@@ -777,6 +790,7 @@ export function Board() {
         components: components,
         design: openingDesign,
         solution: solutionRef.current,
+        solvedReplicaCounts: solvedReplicaCountsRef.current,
         camera: opening,
         selectedNodeIds: selection.nodes,
         selectedEdgeIds: selection.edges,
@@ -796,6 +810,7 @@ export function Board() {
           components,
           toProjector(opening),
           openFootersRef.current,
+          solvedReplicaCountsRef.current,
         ),
         isHoldingSomething: isHoldingSomething(gesture),
         heldEdgeId: heldEdgeId(gesture),
@@ -857,7 +872,14 @@ export function Board() {
 
       update({
         marquee: marqueeRect(state.gesture),
-        ...aimingState(state.gesture, designStore, components, projector, openFootersRef.current),
+        ...aimingState(
+          state.gesture,
+          designStore,
+          components,
+          projector,
+          openFootersRef.current,
+          solvedReplicaCountsRef.current,
+        ),
         isHoldingSomething: isHoldingSomething(state.gesture),
         heldEdgeId: heldEdgeId(state.gesture),
         candidateNodeId: getCandidateNode(state.gesture),

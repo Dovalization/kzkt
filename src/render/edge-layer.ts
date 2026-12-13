@@ -487,6 +487,8 @@ export const renderEdges = (
   heldEdgeId: string | undefined,
   /** How far each node's bottom port sits below its card — `getOpenFooterDrop`. */
   getFooterDrop: (nodeId: string) => number,
+  /** The replica count each node ran — `BoardViewState.solvedReplicaCounts`. */
+  solvedReplicaCounts: ReadonlyMap<string, number>,
   solution?: SolveResult,
   elapsedSeconds = 0,
 ): void => {
@@ -498,6 +500,7 @@ export const renderEdges = (
     design,
     resolveEdgeAttachments(design, getEndpoint),
     getFooterDrop,
+    solvedReplicaCounts,
   );
 
   design.edges.forEach((edge) => {
@@ -666,11 +669,16 @@ export const renderEdges = (
 
   // After every line, not inside the loop: one edge's disc must not end up under
   // the next edge's dashes where the two cross.
-  buildEdgeBadges(design, byId, edgeBadges, findingByEdge, getFooterDrop).forEach(
-    ({ colour, centre }) => {
-      renderEdgeBadge(graphics, projector.project(centre), colour, projector.getScaleAt(centre));
-    },
-  );
+  buildEdgeBadges(
+    design,
+    byId,
+    edgeBadges,
+    findingByEdge,
+    getFooterDrop,
+    solvedReplicaCounts,
+  ).forEach(({ colour, centre }) => {
+    renderEdgeBadge(graphics, projector.project(centre), colour, projector.getScaleAt(centre));
+  });
 
   /*
    * Not the edge being HELD, whose line is already hidden.
@@ -729,6 +737,8 @@ export const buildEdgeBadges = (
   findingByEdge: ReadonlyMap<string, Finding>,
   /** How far each node's bottom port sits below its card — `getOpenFooterDrop`. */
   getFooterDrop: (nodeId: string) => number,
+  /** The replica count each node ran — `BoardViewState.solvedReplicaCounts`. */
+  solvedReplicaCounts: ReadonlyMap<string, number>,
 ): EdgeBadge[] => {
   const getEndpoint = (nodeId: string) => byId.get(nodeId);
 
@@ -736,6 +746,7 @@ export const buildEdgeBadges = (
     design,
     resolveEdgeAttachments(design, getEndpoint),
     getFooterDrop,
+    solvedReplicaCounts,
   );
 
   return design.edges.flatMap((edge) => {

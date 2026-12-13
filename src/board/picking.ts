@@ -1,5 +1,5 @@
 import { type DetailTier, showsFigures } from "./detail-tier";
-import { toDrawnAttachments } from "./drawn-attachment";
+import { buildSolvedReplicaCounts, toDrawnAttachments } from "./drawn-attachment";
 import { buildEdgeAttachments, buildEndpointLookup, type EdgeAttachment } from "./edge-attachments";
 import { type EdgeBadgeKind } from "./edge-badges";
 import { getSegmentHandles } from "./edge-bends";
@@ -62,6 +62,8 @@ export interface BoardShowing {
    * bottom-side edge ends down. Absent, every footer is shut.
    */
   openFooterNodeIds?: ReadonlySet<string>;
+  /** The replica count each node ran — `BoardViewState.solvedReplicaCounts`. Absent, as declared. */
+  solvedReplicaCounts?: ReadonlyMap<string, number>;
   /** The selected cards and the hovered one. Each offers its port dots, at every tier. */
   addressed?: ReadonlySet<string>;
   /** The cards whose replicas stepper is drawn: the addressed ones, at a tier with figures. */
@@ -179,6 +181,7 @@ export const buildBoardShowing = (
    * the board draws both at every tier. Without the dots, a press on one at `shape` started
    * a marquee, and an open footer decides where the bottom dot sits.
    */
+  const solvedReplicaCounts = buildSolvedReplicaCounts(nodeStates);
   const badgeGroupCounts = new Map(
     Object.entries(nodeStates).map(([id, state]) => [
       id,
@@ -191,6 +194,7 @@ export const buildBoardShowing = (
       edgeIdsWithHandles: selection.edges,
       badgeGroupCounts,
       openFooterNodeIds,
+      solvedReplicaCounts,
       addressed,
       isHoldingSomething: selection.isHoldingSomething === true,
       ...(selection.candidateNodeId === undefined
@@ -203,6 +207,7 @@ export const buildBoardShowing = (
     edgeIdsWithHandles: selection.edges,
     badgeGroupCounts,
     openFooterNodeIds,
+    solvedReplicaCounts,
     addressed,
     stepperNodeIds: addressed,
     edgeBadges,
@@ -515,8 +520,11 @@ export function pickAt(
    * temporal-dead-zone throw.
    */
   const placedAttachments = buildEdgeAttachments(design, components);
-  const attachments = toDrawnAttachments(design, placedAttachments, (nodeId) =>
-    getOpenFooterDrop(showing.openFooterNodeIds, nodeId),
+  const attachments = toDrawnAttachments(
+    design,
+    placedAttachments,
+    (nodeId) => getOpenFooterDrop(showing.openFooterNodeIds, nodeId),
+    showing.solvedReplicaCounts ?? new Map(),
   );
   const getEndpoint = buildEndpointLookup(design, components);
 

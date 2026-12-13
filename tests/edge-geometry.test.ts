@@ -1,8 +1,13 @@
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { COMPONENT_REGISTRY, SCENARIOS } from "kzkt/registry/loader";
+import { solve } from "kzkt/simulation/solver";
 import { describe, expect, it } from "vitest";
 
-import { toDrawnAttachment, toDrawnAttachments } from "@/board/drawn-attachment";
+import {
+  buildSolvedReplicaCounts,
+  toDrawnAttachment,
+  toDrawnAttachments,
+} from "@/board/drawn-attachment";
 import { buildEdgeAttachments } from "@/board/edge-attachments";
 import {
   ARROWHEAD_SIZE,
@@ -278,7 +283,7 @@ describe("the apex of an edge from a bottom side to a top side", () => {
     expect(getEdgeApexPoint(across.from, across.to, across).x).toBeCloseTo(192);
   });
 
-  it("reads the stack from the node's replicas when the board draws the line", () => {
+  it("reads the declared replicas for a node the solve has not reached", () => {
     const scenario = SCENARIOS.get("region.split");
     if (!scenario) throw new Error("fixture: region.split is not in the corpus");
     const design = buildScenarioStarterDesign(scenario);
@@ -286,11 +291,34 @@ describe("the apex of an edge from a bottom side to a top side", () => {
       design,
       buildEdgeAttachments(design, COMPONENT_REGISTRY),
       () => 0,
+      new Map(),
     );
 
     // Orders API runs twelve replicas, and Session cache two.
     expect(drawn.get("api-sessions")?.fromStackUnits).toBe(getStackDepth(12));
     expect(drawn.get("api-sessions")?.toStackUnits).toBe(getStackDepth(2));
+  });
+
+  it("reads the stack from the replicas each node ran, which autoscaling grows", () => {
+    const scenario = SCENARIOS.get("ingest.write-path");
+    if (!scenario) throw new Error("fixture: ingest.write-path is not in the corpus");
+    const design = buildScenarioStarterDesign(scenario);
+    const solution = solve(
+      { design, workload: scenario.workload, registryVersion: "stack", trafficFactor: 8.75 },
+      { components: COMPONENT_REGISTRY },
+    );
+    const solvedReplicaCounts = buildSolvedReplicaCounts(solution.nodes);
+    const declared = design.nodes.find((node) => node.id === "gateway")?.replicas ?? 1;
+    const solved = solvedReplicaCounts.get("gateway") ?? declared;
+    const drawn = toDrawnAttachments(
+      design,
+      buildEdgeAttachments(design, COMPONENT_REGISTRY),
+      () => 0,
+      solvedReplicaCounts,
+    );
+
+    expect(getStackDepth(solved)).not.toBe(getStackDepth(declared));
+    expect(drawn.get("gateway-ingest")?.fromStackUnits).toBe(getStackDepth(solved));
   });
 
   it("trims no stack that an open footer already reaches past", () => {

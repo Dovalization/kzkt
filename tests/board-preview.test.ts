@@ -708,8 +708,8 @@ describe("a bottom dot on an open footer", () => {
       onto: { node: "under" },
     };
 
-    const drawn = getPreviewPath(stacked, REGISTRY, pulled, open);
-    const shut = getPreviewPath(stacked, REGISTRY, pulled, new Set());
+    const drawn = getPreviewPath(stacked, REGISTRY, pulled, open, new Map());
+    const shut = getPreviewPath(stacked, REGISTRY, pulled, new Set(), new Map());
 
     expect(drawn?.[0]).toEqual(drawnBottom);
     expect(shut?.[0]).toEqual(placedBottom.point);

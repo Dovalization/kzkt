@@ -70,6 +70,7 @@ const placeBesidePaintedBadge = (isFooterOpen: boolean) => {
     design,
     resolveEdgeAttachments(design, (nodeId) => byId.get(nodeId)),
     getPortDrop,
+    new Map(),
   );
   const { paths, obstacles } = buildEdgeAnnotationObstacles({
     design,
@@ -92,7 +93,7 @@ const placeBesidePaintedBadge = (isFooterOpen: boolean) => {
   });
   const row = buildEdgeLabelPlacements(requests, obstacles, metrics).get("api-sessions")
     ?.clear?.[0];
-  const painted = buildEdgeBadges(design, byId, edgeBadges, new Map(), getPortDrop)[0];
+  const painted = buildEdgeBadges(design, byId, edgeBadges, new Map(), getPortDrop, new Map())[0];
   if (!row || !painted) throw new Error("fixture: no plate or no painted badge");
 
   const centre = projector.project(painted.centre);

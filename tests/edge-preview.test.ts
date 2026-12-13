@@ -64,6 +64,7 @@ const ontoOccupiedSide = (document: Design) =>
       onto: { node: "sink", side: "left" },
     },
     new Set(),
+    new Map(),
   );
 
 describe("previewing where a pending edge would land", () => {
@@ -108,6 +109,7 @@ describe("previewing where a pending edge would land", () => {
           onto: { node: "a", side: "left" },
         },
         new Set(),
+        new Map(),
       ),
     ).toBeUndefined();
   });

@@ -75,6 +75,12 @@ export interface BoardViewState {
    */
   openFooterNodeIds: ReadonlySet<string>;
   /**
+   * The replica count each node ran, from `solution`, which decides how deep its stack is drawn
+   * and so where its bottom-side edge ends look to stop. Pushed with `solution`, and handed to
+   * the pointer as `BoardShowing.solvedReplicaCounts`.
+   */
+  solvedReplicaCounts: ReadonlyMap<string, number>;
+  /**
    * The chain the system's p99 waits on, as edge ids.
    *
    * Walked from the workload's sources rather than read off `setsCallerWait`

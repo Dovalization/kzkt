@@ -225,6 +225,8 @@ export interface EdgeAnnotationsRequest {
   coveredBottomPx: number;
   /** How far each node's bottom port sits below its card — `getOpenFooterDrop`. */
   getFooterDrop: (nodeId: string) => number;
+  /** The replica count each node ran — `BoardViewState.solvedReplicaCounts`. */
+  solvedReplicaCounts: ReadonlyMap<string, number>;
 }
 
 /** Each named edge's rows and line, with the slot where its first badge goes. */
@@ -288,6 +290,7 @@ export const renderEdgeAnnotations = ({
   screen,
   coveredBottomPx,
   getFooterDrop,
+  solvedReplicaCounts,
 }: EdgeAnnotationsRequest): Map<string, EdgeLabelIconSpot> => {
   const drawn = new Map<string, { key: string; edgeId: string }>(
     design.edges.flatMap((edge) =>
@@ -320,6 +323,7 @@ export const renderEdgeAnnotations = ({
     design,
     resolveEdgeAttachments(design, getEndpoint),
     getFooterDrop,
+    solvedReplicaCounts,
   );
   const originScale = projector.getScaleAt({ x: 0, y: 0 });
   const scale = Math.max(0.35, originScale);

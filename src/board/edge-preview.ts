@@ -155,6 +155,8 @@ export const getPreviewPath = (
   pending: PendingEnd,
   /** The footers drawn open, so a bottom end meets the card where the board draws it. */
   openFooterNodeIds: ReadonlySet<string>,
+  /** The fleets the board draws — `BoardShowing.solvedReplicaCounts`. */
+  solvedReplicaCounts: ReadonlyMap<string, number>,
 ): Point[] | undefined => {
   // A self-loop is not a shape the router draws, and offering one as a preview
   // would show a line the release refuses to make. Over open board there is no
@@ -167,6 +169,7 @@ export const getPreviewPath = (
     provisional,
     buildEdgeAttachments(provisional, components),
     (nodeId) => getOpenFooterDrop(openFooterNodeIds, nodeId),
+    solvedReplicaCounts,
   ).get(id);
 
   return attachment ? buildEdgePath(attachment.from, attachment.to, attachment) : undefined;

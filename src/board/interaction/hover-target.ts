@@ -41,14 +41,14 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 /**
  * The endpoints an edge is drawn between, or nothing if either end is missing.
  *
- * Given the open footers, a bottom end meets its card where the line is stroked, which is
- * also the line the edge badges are laid out on.
+ * Given the open footers and the solved fleets, a bottom end meets its card where the line is
+ * stroked, which is also the line the edge badges are laid out on.
  */
 const getEdgeAttachment = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   edgeId: string,
-  openFooterNodeIds: ReadonlySet<string> | undefined,
+  showing: Pick<BoardShowing, "openFooterNodeIds" | "solvedReplicaCounts">,
 ): EdgeAttachment | undefined => {
   const edge = getEdge(design, edgeId);
   if (!edge) return undefined;
@@ -58,9 +58,9 @@ const getEdgeAttachment = (
     placed &&
     toDrawnAttachment(
       placed,
-      getOpenFooterDrop(openFooterNodeIds, edge.from.nodeId),
-      getOpenFooterDrop(openFooterNodeIds, edge.to.nodeId),
-      buildStackUnits(buildReplicaCounts(design), edge),
+      getOpenFooterDrop(showing.openFooterNodeIds, edge.from.nodeId),
+      getOpenFooterDrop(showing.openFooterNodeIds, edge.to.nodeId),
+      buildStackUnits(buildReplicaCounts(design, showing.solvedReplicaCounts ?? new Map()), edge),
     );
 
   /*
@@ -156,7 +156,7 @@ const resolve = (
    * still while the pointer runs along the curve.
    */
   if (hit.kind === "edge") {
-    const attachment = getEdgeAttachment(design, components, hit.edgeId, showing.openFooterNodeIds);
+    const attachment = getEdgeAttachment(design, components, hit.edgeId, showing);
     const anchor = attachment
       ? projector.project(getEdgeApexPoint(attachment.from, attachment.to, attachment))
       : point;
@@ -172,7 +172,7 @@ const resolve = (
   }
 
   if (hit.kind === "edgeBadge") {
-    const attachment = getEdgeAttachment(design, components, hit.edgeId, showing.openFooterNodeIds);
+    const attachment = getEdgeAttachment(design, components, hit.edgeId, showing);
     // The slot, from the same list the hit test indexed. Re-deriving the order
     // here would be the second assembly of a packed row that has to match.
     const slot =
