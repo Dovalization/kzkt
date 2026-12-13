@@ -119,6 +119,38 @@ count onto the label line — ONE edit", and `UI.md` reversed the count's move o
 row zero stays, `ROWS` stays 4. What survived of "items 2 and 3 are one edit" was item 3
 alone.
 
+## 8. The badge row moves into a footer _(2026-12-13)_
+
+The product owner asked for the badges to move from below the card into a part of the card.
+The product owner did not want an empty band on a healthy card. The badges are now in a footer,
+a band 24 tall below the card. The card grows over the footer when it has a badge, and at no
+other time. `UI.md` §2 states
+how the footer opens, holds and closes.
+
+Six shapes were built and shown on the same boards. The boards were checkout at 6 times its
+traffic, ingest at 1 and 16 times, a sweep of ingest, and feed at the shape tier.
+
+| Shape                      | Card                                    | Extent | Cost                                                                                                            |
+| -------------------------- | --------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------- |
+| A, a strip at 216          | 192 × 216, the strip always there       | 232    | Each healthy card has an empty strip. Half of 216 is on the 12 step only, against the rule of §2                |
+| A, a strip at 240          | 192 × 240                               | 256    | It keeps the rule of §2, but the rows get air and no data, the strip is larger, and the starters lose clearance |
+| B, the meter row           | 192, the badges at the end of the meter | 208    | The meter is 60 shorter on each card, and its reading runs into the tick                                        |
+| A footer at 216 that grows | 216 in the geometry, 192 when shut      | 232    | A shut card is off centre by 12, and the grid rule still fails                                                  |
+| C, a footer below 192      | 192, the footer below it in the extent  | 232    | The outline moves, and the stub on the bottom side is 24 longer                                                 |
+| D, a footer inside 192     | 192, the body 24 shorter                | 208    | Each card has tighter rows, and a healthy card has a blank band 24 tall                                         |
+
+**The product owner chose C.** A healthy card is the card of §2, on every snap step. An open
+card has its bottom on the 12 and 24 steps.
+
+**One cost of C was not in the brief.** An open footer took the whole stub of an edge on the
+bottom side, and the arrowhead then had no straight line to point along. So that stub now
+starts at the foot of the footer, and it is 24 longer. Two results follow:
+
+- A route from a bottom port to a top port turns back by a few units when the two rows are 256
+  to 263 apart. 256 is the nearest that clearance permits, and the starters are at 264.
+- A bend that a user put less than 48 below a bottom port is now inside the stub. The router
+  does not draw it. The file keeps it.
+
 ## What this phase found
 
 **The recorded blocker costs nothing and the unrecorded one bit.** Both docs carry `facing`

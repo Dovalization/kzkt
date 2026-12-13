@@ -99,12 +99,14 @@ mostly inside, with the tip breaking the edge, it reads as part of the card — 
 the crest took the band above it. See the title strip below.
 
 Four of the five starters were re-laid at 264 between rows, against a node that draws 237 tall,
-which leaves 27. The fifth, `region-split`, has its two rows at 288, which leaves 51. The
-footer of 2026-12-13 made the extent 232 tall, so the space between rows is now 32 and 56. They were at 240 for the 199-tall node before the face landed, and every
+which leaves 27. The fifth, `region-split`, has its two rows at 288, which leaves 51. They were at 240 for the 199-tall node before the face landed, and every
 one of them fell to 9 — under the margin — the moment the card grew. `auto-layout` reserves
 `getExtentSize()` and re-spaced itself; the authored YAML is hand-written and did not, and
 `tests/clearance.test.ts` now pins the shipped corpus against the rule so the next extent
 change cannot do that silently.
+
+The footer of 2026-12-13 made the extent 232 tall, so the space between rows is now 32, and 56
+for `region-split`.
 
 **What the face carries.**
 
