@@ -118,7 +118,7 @@ export const BreakerAndFallback: Story = {
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
 
-    await expect(panel.getByLabelText(/^Circuit breaker, open share/)).toHaveValue(0.2);
+    await expect(panel.getByLabelText(/^Circuit breaker, open share/)).toHaveValue("0.2");
     await expect(panel.getByRole("combobox", { name: "Fallback" })).toHaveTextContent(
       "Stale cache",
     );

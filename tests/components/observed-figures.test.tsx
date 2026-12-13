@@ -102,9 +102,9 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
   it("shows each observed figure in a field that a user can change", () => {
     open(design({ rps: 100, latencyP50Ms: 12.5, latencyP99Ms: 95.9 }));
 
-    expect(screen.getByRole("spinbutton", { name: "Observed rate" })).toHaveValue(100);
-    expect(screen.getByRole("spinbutton", { name: "Observed p50" })).toHaveValue(12.5);
-    expect(screen.getByRole("spinbutton", { name: "Observed p99" })).toHaveValue(95.9);
+    expect(screen.getByRole("spinbutton", { name: "Observed rate" })).toHaveValue("100");
+    expect(screen.getByRole("spinbutton", { name: "Observed p50" })).toHaveValue("12.5");
+    expect(screen.getByRole("spinbutton", { name: "Observed p99" })).toHaveValue("95.9");
   });
 
   it("shows the figure of the board beside each, in the same unit", () => {
@@ -148,7 +148,7 @@ describe("the observed figures of a node, in the inspector (A59)", () => {
   it("shows empty fields for a node with no observed figure, so a user can type them", () => {
     open();
 
-    expect(screen.getByRole("spinbutton", { name: "Observed rate" })).toHaveValue(null);
+    expect(screen.getByRole("spinbutton", { name: "Observed rate" })).toHaveValue("");
     expect(cells("Rate")).toEqual(["rps", "100", ""]);
     expect(written().node).not.toHaveProperty("observed");
   });

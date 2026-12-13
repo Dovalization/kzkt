@@ -153,7 +153,7 @@ export const ObservedBesideTheBoard: Story = {
   play: async ({ canvasElement }) => {
     const table = within(within(canvasElement).getByRole("table", { name: "Observed" }));
 
-    await expect(table.getByRole("spinbutton", { name: "Observed p99" })).toHaveValue(95.9);
+    await expect(table.getByRole("spinbutton", { name: "Observed p99" })).toHaveValue("95.9");
     await expect(table.getByRole("row", { name: /^Rate/ })).toHaveTextContent("0%");
   },
 };

@@ -135,7 +135,7 @@ describe("the source of a figure, in the inspector", () => {
     await user.click(await screen.findByRole("menuitemradio", { name: /^Default · 12/ }));
 
     expect(written()).toBe(JSON.stringify({ params: null, provenance: null }));
-    expect(medianField()).toHaveValue(12);
+    expect(medianField()).toHaveValue("12");
   });
 
   it("returns the figure to its default when a user empties the field (A60)", async () => {
@@ -145,11 +145,11 @@ describe("the source of a figure, in the inspector", () => {
     await user.clear(medianField());
 
     expect(written()).toBe(JSON.stringify({ params: null, provenance: null }));
-    expect(medianField()).toHaveValue(null);
+    expect(medianField()).toHaveValue("");
 
     await user.tab();
 
-    expect(medianField()).toHaveValue(12);
+    expect(medianField()).toHaveValue("12");
     expect(medianSource()).toHaveAccessibleName("Source of Service time (p50): default");
   });
 
@@ -160,7 +160,7 @@ describe("the source of a figure, in the inspector", () => {
     await user.clear(medianField());
     await user.type(medianField(), "7");
 
-    expect(medianField()).toHaveValue(7);
+    expect(medianField()).toHaveValue("7");
     expect(written()).toBe(JSON.stringify({ params: { serviceTimeP50Ms: 7 }, provenance: null }));
   });
 
