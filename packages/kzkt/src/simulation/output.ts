@@ -317,7 +317,8 @@ export interface NodeState {
 
   /**
    * The solver's working, not just its answer. Feeds "why is this 320%?"
-   * in the inspector.
+   * in the inspector. Absent where the node has no capacity, a client, since
+   * there is no utilisation to derive.
    *
    * Emit this from day one. Retrofitting means re-running instrumented,
    * and by then the solver has grown enough branches that the trace and

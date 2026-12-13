@@ -93,10 +93,7 @@ function deriveUtilisation(
           ]
         : []),
     ],
-    result:
-      capacity.effectiveRps > 0
-        ? getChargedRps(offeredRps, writeRps, writeCost) / capacity.effectiveRps
-        : 0,
+    result: getChargedRps(offeredRps, writeRps, writeCost) / capacity.effectiveRps,
     ...(contributors.length > 0 ? { contributors } : {}),
   };
 }
@@ -573,7 +570,10 @@ export const toNodeState = (
               : 1,
         }
       : {}),
-    derivation: deriveUtilisation(settled, contributors),
+    // A node with no capacity, a client, has no utilisation to derive: its equation would divide by zero.
+    ...(settled.capacity.effectiveRps > 0
+      ? { derivation: deriveUtilisation(settled, contributors) }
+      : {}),
     ...(ceiling ? { ceilingDerivation: derivePoolCeiling(ceiling) } : {}),
     ...(ceiling?.waitedOnEdgeId === undefined ? {} : { waitedOnEdgeId: ceiling.waitedOnEdgeId }),
   };

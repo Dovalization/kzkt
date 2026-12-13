@@ -93,7 +93,9 @@ const skewedStore = (replicas: number): Design => ({
   ],
 });
 
-const solveSkewedStore = (replicas: number) =>
+const solveSkewedStore = (replicas: number) => solveSkewedDesign(replicas).nodes["db"]?.derivation;
+
+const solveSkewedDesign = (replicas: number) =>
   solve(
     {
       design: skewedStore(replicas),
@@ -113,7 +115,7 @@ const solveSkewedStore = (replicas: number) =>
       trafficFactor: 1,
     },
     { components: REGISTRY },
-  ).nodes["db"]?.derivation;
+  );
 
 describe("a derivation's terms give its result", () => {
   it.each([1, 2, 4, 8])("for a skewed store on %i replicas over 4 shards", (replicas: number) => {
@@ -122,5 +124,14 @@ describe("a derivation's terms give its result", () => {
 
     expect(derivation.equation).toContain("hottestShardShare");
     expect(evaluateEquation(derivation)).toBeCloseTo(derivation.result, 10);
+  });
+});
+
+describe("a node with no capacity", () => {
+  it("has no derivation, since its utilisation would divide by zero", () => {
+    const solution = solveSkewedDesign(1);
+
+    expect(solution.nodes["db"]?.derivation).toBeDefined();
+    expect(solution.nodes["client"]?.derivation).toBeUndefined();
   });
 });
