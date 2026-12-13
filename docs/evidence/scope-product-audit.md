@@ -2229,6 +2229,11 @@ inspector.**
   on the inspector. The pass saved no screenshot of it.
 - Why it matters: the persona closed the inspector to get room, and the placement opened it again
   under the pointer.
+- Repaired, added 2026-12-13: after `9427330f`, a card in hand does not open the inspector. A
+  placement near the right edge lands under the pointer, and the placed card then opens it. After
+  `61b196a1`, a selection that the inspector covers moves the board to the left, until the
+  selection is clear of the inspector. After `3354fc14` and `b3227c5f`, a toast with Undo shows
+  when an edge stops a request type and when the user applies a fix.
 
 **A78. The ticks of the traffic slider have no labels, and a row of the list does not move the
 slider.**
