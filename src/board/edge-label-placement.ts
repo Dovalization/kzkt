@@ -18,8 +18,14 @@ export interface EdgeLabelRequest {
   rows: readonly EdgeLabelRow[];
   /** The drawn line, projected to the screen. */
   path: readonly Point[];
-  /** Where the edge's first badge goes, drawn or not. The label sits against it. */
-  anchor?: ScreenRect;
+  /** Where the edge's first badge goes. The label sits there. */
+  slot?: BadgeSlot;
+}
+
+export interface BadgeSlot {
+  centre: Point;
+  /** The badge drawn in the slot. Without one, the label goes on the slot itself. */
+  badge?: ScreenRect;
 }
 
 export interface PlacedEdgeLabelRow {
@@ -330,30 +336,29 @@ const isClear = (
     );
   });
 
-interface AnchorCandidate {
+interface SlotCandidate {
   rows: PlacedEdgeLabelRow[];
-  /** The plate covers its own run just above the anchor, and nothing else of its line. */
+  /** The plate covers its own run at the slot, and nothing else of its line. */
   isOnRun: boolean;
 }
 
 /**
- * A plate at the anchor, the spot where the first badge goes: above it, then below it. Along a horizontal run it is
- * centred on the anchor, then slid so that one end is over it. On a vertical run it is centred
- * on the line just above the anchor, then beside the line, on its right and then on its left.
+ * A plate at the slot where the first badge goes. On an empty slot it goes on the slot, and
+ * beside a badge in it. Along a horizontal run it is above the slot, then below it, centred
+ * and then slid so that one end is over the slot. On a vertical run it is centred on the line,
+ * then on its right and then on its left.
  */
-const buildRowsAtAnchor = (
+const buildRowsAtSlot = (
   run: StraightRun,
-  anchor: ScreenRect,
+  { centre, badge }: BadgeSlot,
   sizes: { key: string; lines: string[]; width: number; height: number }[],
   metrics: EdgeLabelMetrics,
-): AnchorCandidate[] => {
-  const centre = { x: (anchor.minX + anchor.maxX) / 2, y: (anchor.minY + anchor.maxY) / 2 };
-  const radius = (anchor.maxY - anchor.minY) / 2;
+): SlotCandidate[] => {
+  const radius = badge ? (badge.maxY - badge.minY) / 2 : 0;
   const buildRunAt = (point: Point): StraightRun => ({ ...run, from: point, to: point });
 
   if (run.axis === "horizontal") {
-    const besideAnchor = { ...metrics, gap: Math.max(metrics.gap, radius + metrics.markGap) };
-    // Centred on the anchor, then with one end of the plate over it.
+    const besideSlot = { ...metrics, gap: Math.max(metrics.gap, radius + metrics.markGap) };
     const halfWidth = Math.max(...sizes.map((size) => size.width)) / 2;
     const slides = [0, -halfWidth, halfWidth];
     return slides.flatMap((slide) =>
@@ -362,7 +367,7 @@ const buildRowsAtAnchor = (
           buildRunAt({ x: centre.x + slide, y: centre.y }),
           side,
           sizes,
-          besideAnchor,
+          besideSlot,
         ),
         isOnRun: false,
       })),
@@ -371,12 +376,18 @@ const buildRowsAtAnchor = (
 
   const blockHeight =
     sizes.reduce((total, size) => total + size.height, 0) + metrics.rowGap * (sizes.length - 1);
+  const onLine = badge
+    ? buildRowsBeside(buildRunAt({ x: centre.x, y: badge.minY }), "above", sizes, {
+        ...metrics,
+        gap: metrics.markGap,
+      })
+    : buildRowsBeside(buildRunAt({ x: centre.x, y: centre.y + blockHeight / 2 }), "above", sizes, {
+        ...metrics,
+        gap: 0,
+      });
   const offset = radius + metrics.markGap + blockHeight / 2;
-  const onLine = buildRowsBeside(buildRunAt({ x: centre.x, y: anchor.minY }), "above", sizes, {
-    ...metrics,
-    gap: metrics.markGap,
-  });
-  const besideLine = [centre.y - offset, centre.y + offset].flatMap((y) =>
+  const besideHeights = badge ? [centre.y - offset, centre.y + offset] : [centre.y];
+  const besideLine = besideHeights.flatMap((y) =>
     (["right", "left"] as const).map((side) => ({
       rows: buildRowsBeside(buildRunAt({ x: centre.x, y }), side, sizes, metrics),
       isOnRun: false,
@@ -386,17 +397,17 @@ const buildRowsAtAnchor = (
   return [{ rows: onLine, isOnRun: true }, ...besideLine];
 };
 
-const isOnSegment = (from: Point, to: Point, point: Point): boolean =>
-  point.x >= Math.min(from.x, to.x) - 1 &&
-  point.x <= Math.max(from.x, to.x) + 1 &&
-  point.y >= Math.min(from.y, to.y) - 1 &&
-  point.y <= Math.max(from.y, to.y) + 1;
+/**
+ * A line's segments, less the straight run that holds the point, each as a line of its own. A
+ * run can be several segments in a row, because a stub adds a point where the line does not turn.
+ */
+const buildLinesOffRun = (path: readonly Point[], point: Point): Point[][] => {
+  const run = buildStraightRuns(path).find((candidate) => isOnRun(candidate, point));
 
-/** A line's segments, less the one that holds the point, each as a line of its own. */
-const buildLinesOffPoint = (path: readonly Point[], point: Point): Point[][] =>
-  buildSegments(path)
-    .filter(({ from, to }) => !isOnSegment(from, to, point))
+  return buildSegments(path)
+    .filter(({ from, to }) => !(run && isOnRun(run, from) && isOnRun(run, to)))
     .map(({ from, to }) => [from, to]);
+};
 
 const isOnRun = (run: StraightRun, point: Point): boolean => {
   const [along, across] = run.axis === "horizontal" ? (["x", "y"] as const) : (["y", "x"] as const);
@@ -510,7 +521,7 @@ export const buildEdgeLabelPlacements = (
   const placedBoxes: ScreenRect[] = [];
   const placements = new Map<string, EdgeLabelPlacement>();
 
-  requests.forEach(({ edgeId, rows, path, anchor }) => {
+  requests.forEach(({ edgeId, rows, path, slot }) => {
     const runs = buildStraightRuns(path)
       .map((run) => buildFreePart(run, obstacles.cards))
       .filter((run) => run.length > 0)
@@ -553,32 +564,28 @@ export const buildEdgeLabelPlacements = (
       return height <= run.length + metrics.spillWidth * 2;
     };
     const crowded = { ...obstacles, boxes: [...obstacles.boxes, ...placedBoxes] };
-    const anchorCentre = anchor && {
-      x: (anchor.minX + anchor.maxX) / 2,
-      y: (anchor.minY + anchor.maxY) / 2,
-    };
-    const anchorRun = anchorCentre && runs.find((run) => isOnRun(run, anchorCentre));
-    const atAnchor =
-      anchor && anchorRun
-        ? getTextWidthLimits(anchorRun).flatMap((limit) => {
+    const slotRun = slot && runs.find((run) => isOnRun(run, slot.centre));
+    const atSlot =
+      slot && slotRun
+        ? getTextWidthLimits(slotRun).flatMap((limit) => {
             const sizes = buildRowSizes(rows, limit, metrics);
-            return sizes ? buildRowsAtAnchor(anchorRun, anchor, sizes, metrics) : [];
+            return sizes ? buildRowsAtSlot(slotRun, slot, sizes, metrics) : [];
           })
         : [];
-    const linesOffAnchor = anchorCentre && [
+    const linesOffSlot = slot && [
       ...crowded.lines.filter((line) => line !== path),
-      ...buildLinesOffPoint(path, anchorCentre),
+      ...buildLinesOffRun(path, slot.centre),
     ];
-    const isClearAtAnchor = (candidate: AnchorCandidate, spillWidth: number) =>
+    const isClearAtSlot = (candidate: SlotCandidate, spillWidth: number) =>
       isClear(
         candidate.rows,
-        candidate.isOnRun && linesOffAnchor ? { ...crowded, lines: linesOffAnchor } : crowded,
+        candidate.isOnRun && linesOffSlot ? { ...crowded, lines: linesOffSlot } : crowded,
         spillWidth,
       );
-    // At the anchor, touching no card, and then spilling onto one.
+    // At the slot, touching no card, and then spilling onto one.
     const clear =
-      atAnchor.find((candidate) => isClearAtAnchor(candidate, 0))?.rows ??
-      atAnchor.find((candidate) => isClearAtAnchor(candidate, metrics.spillWidth))?.rows ??
+      atSlot.find((candidate) => isClearAtSlot(candidate, 0))?.rows ??
+      atSlot.find((candidate) => isClearAtSlot(candidate, metrics.spillWidth))?.rows ??
       runs
         .flatMap((run) =>
           getTextWidthLimits(run)

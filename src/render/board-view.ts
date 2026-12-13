@@ -532,6 +532,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
           edgeBadges: loop.edgeBadges,
           screen,
           coveredBottomPx: loop.coveredBottomPx,
+          getFooterDrop: getPortDrop,
         })
       : new Map();
 

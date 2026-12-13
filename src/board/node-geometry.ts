@@ -228,6 +228,9 @@ const STACK = { offset: 4, max: 3 };
 export const getStackCount = (replicas: number): number =>
   Math.min(Math.max(replicas - 1, 0), STACK.max);
 
+/** How far the stack reaches past the card's right and bottom sides. */
+export const getStackDepth = (replicas: number): number => getStackCount(replicas) * STACK.offset;
+
 export const getStackedCardBounds = (position: Point, index: number): WorldRect => {
   const card = getCardBounds(position);
   const shift = STACK.offset * (index + 1);

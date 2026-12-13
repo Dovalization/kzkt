@@ -1,4 +1,5 @@
 import { getFooterDrop } from "./node-frame";
+import { CREST_RISE } from "./node-geometry";
 
 import type { EdgeSides } from "./edge-attachments";
 import type { Point, WorldRect } from "./projection";
@@ -244,8 +245,27 @@ export const getTangentAlong = (path: readonly Point[], fraction: number): Point
  * than arc-length — `quadraticAt` at t = 0.5, which differs by five to eleven
  * world units on an asymmetric span. Both arms went with `EDGE_STYLE`.
  */
-export const getEdgeApexPoint = (start: Point, end: Point, sides?: EdgeSides): Point =>
-  getPointAlongPath(buildEdgePath(start, end, sides), 0.5);
+export const getEdgeApexPoint = (start: Point, end: Point, sides?: EdgeSides): Point => {
+  const path = buildEdgePath(start, end, sides);
+  return getPointAlongPath(path, getApexFraction(path, sides));
+};
+
+/**
+ * The middle of the line that the eye sees between the two cards. An end on a top side starts
+ * inside the crest's rise, and an end on a bottom side inside the replica stack. On a right side
+ * the stack reads as depth behind the port, so it is counted. A bottom end starts where its card
+ * is drawn to, at the footer's foot when it is open (`toDrawnAttachment`).
+ */
+const getApexFraction = (path: readonly Point[], sides?: EdgeSides): number => {
+  const total = buildArcLengths(path).at(-1) ?? 0;
+  if (total === 0) return 0.5;
+
+  const getTrim = (side: EdgeSide | undefined, stackUnits = 0): number =>
+    side === "top" ? CREST_RISE : side === "bottom" ? stackUnits : 0;
+  const fromTrim = getTrim(sides?.fromSide, sides?.fromStackUnits);
+  const toTrim = getTrim(sides?.toSide, sides?.toStackUnits);
+  return Math.min(1, (fromTrim + Math.max(0, total - fromTrim - toTrim) / 2) / total);
+};
 
 /**
  * The disc that marks a finding on an edge.
@@ -303,7 +323,8 @@ export const getEdgeBadgeCentre = (
   // an orthogonal edge turns, and a row laid out on the chord would walk off it.
   // For a bow the two agree: a quadratic's tangent at its apex is parallel to
   // the chord, which is why the row looked right before there was a path at all.
-  const along = getTangentAlong(buildEdgePath(start, end, sides), 0.5);
+  const path = buildEdgePath(start, end, sides);
+  const along = getTangentAlong(path, getApexFraction(path, sides));
   const distance = -index * (EDGE_BADGE_RADIUS * 2 + BADGE_GAP);
 
   return { x: apex.x + along.x * distance, y: apex.y + along.y * distance };

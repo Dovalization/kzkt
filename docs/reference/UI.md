@@ -232,9 +232,10 @@ the first badge comes, the outline takes 180 ms to move down over the footer. Wh
 goes, the footer stays open for 300 ms, then the outline takes 180 ms to close. The hold prevents
 flicker on a card near a threshold when the traffic changes (`footer-hold.ts`).
 
-The extent always includes the footer, open or shut. For this reason, routes, labels, layout and
-clearance do not move with the traffic. Three things move, and nothing else: the outline of the
-card, its bottom port, and the end of an edge on its bottom side. The stub of an edge on the
+The extent always includes the footer, open or shut. For this reason, routes, layout and
+clearance do not move with the traffic. Three things move with the footer: the outline of the
+card, its bottom port, and the end of an edge on its bottom side. The badges and the label of
+that edge move with the end, because they go at the middle of the line as drawn. The stub of an edge on the
 bottom side starts at the foot of the footer. Thus an open footer makes the end shorter, and no
 turn moves (`getPlainStub`, `toDrawnAttachment`).
 
@@ -242,6 +243,11 @@ When the footer opens or shuts, the bottom port and the end of the edge move imm
 outline eases, and nothing else does. The pointer and the board read one set of open footers, and
 the hold is part of that set. Thus the pointer always finds the bottom port where the board draws
 it. For a maximum of 180 ms, the outline is not yet at the port (`getOpenFooterDrop`).
+
+The apex of an edge is the middle of the part of its line that the eye sees between the two
+cards. The board measures it on the line as drawn, which starts at the footer's foot when the
+footer is open. It does not count the line in the rise of a crest or under the replica stack below a card. The
+first badge of the edge and its label go there (`getEdgeApexPoint`).
 
 The badge row has no words, and holds discs. A word in the badge row ran into an edge that leaves the
 bottom port of the card. The discs in a group are at one fixed pitch and do not touch. Before,
@@ -1236,11 +1242,11 @@ up to two. The rules below say where the board draws them.
    is a disc that shows a finding or the mode of the edge. L10 says how far a plate can go onto
    the frame of a card. No label and no icon goes in the part of the screen that the bottom
    panel covers, because the panel hides it.
-3. **L3. A label sits at the badge slot of its edge, the apex where the first badge goes.** The
-   plate goes just above the slot, or below it if a card is above, and a badge in the slot never
-   moves it. On a horizontal run the board centres the plate on the slot, then slides it until
-   one end is over the slot. On a vertical run the board centres the plate on the line, then puts
-   it right of the line, then left of it. With no clear spot at the slot, the board uses the
+3. **L3. A label sits at the badge slot of its edge, the apex where the first badge goes.** On
+   a horizontal run it goes centred above the slot, or below it under a card, then slides until
+   one end is over it. On a vertical run it sits centred on the slot, on the line, then goes right
+   of the line, then left of it. A badge in the slot puts the plate just above the badge, so a
+   label moves up when its edge gets a badge. With no clear spot at the slot, the board uses the
    middle of the longest run.
 4. **L4. The plate sits beside the run, at a fixed gap.** On a horizontal run the label sits
    above the line, or below it if that spot is not clear. On a vertical run it sits to the

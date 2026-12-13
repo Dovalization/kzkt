@@ -572,6 +572,10 @@ describe("a label at the spot where its edge's first badge goes", () => {
     minY: y - 10,
     maxY: y + 10,
   });
+  const slotWithBadge = (badge: ReturnType<typeof badgeAt>) => ({
+    centre: { x: (badge.minX + badge.maxX) / 2, y: (badge.minY + badge.maxY) / 2 },
+    badge,
+  });
   const getBox = (row: { centre: Point; width: number; height: number }) => ({
     minX: row.centre.x - row.width / 2,
     maxX: row.centre.x + row.width / 2,
@@ -582,7 +586,7 @@ describe("a label at the spot where its edge's first badge goes", () => {
   it("sits centred on a vertical line just above its badge, not at the middle of the run", () => {
     const badge = badgeAt(100, 350);
     const placement = placeOne(
-      { ...request(verticalPath(300), "queue the receipt"), anchor: badge },
+      { ...request(verticalPath(300), "queue the receipt"), slot: slotWithBadge(badge) },
       { boxes: [badge] },
     );
     const row = placement.clear?.[0];
@@ -593,14 +597,21 @@ describe("a label at the spot where its edge's first badge goes", () => {
     );
   });
 
-  it("sits there when no badge is drawn, rather than at the middle of the run", () => {
-    const anchor = badgeAt(100, 350);
-    const placement = placeOne({ ...request(verticalPath(300), "store the post"), anchor });
+  it("sits centred on the slot of a vertical line when no badge is drawn there", () => {
+    const slot = { centre: { x: 100, y: 350 } };
+    const placement = placeOne({ ...request(verticalPath(300), "store the post"), slot });
+
+    expect(placement.clear?.[0]?.centre).toEqual(slot.centre);
+  });
+
+  it("sits just above the slot of a horizontal line when no badge is drawn there", () => {
+    const slot = { centre: { x: 200, y: 100 } };
+    const placement = placeOne({ ...request(horizontalPath(300), "store the post"), slot });
     const row = placement.clear?.[0];
 
-    expect(row?.centre.x).toBe(100);
+    expect(row?.centre.x).toBe(200);
     expect(getBox(row ?? { centre: { x: 0, y: 0 }, width: 0, height: 0 }).maxY).toBeCloseTo(
-      anchor.minY - metrics.markGap,
+      100 - metrics.gap,
     );
   });
 
@@ -612,7 +623,7 @@ describe("a label at the spot where its edge's first badge goes", () => {
       { x: 95, y: 330 },
     ];
     const placement = placeOne(
-      { ...request(path, "queue the receipt"), anchor: badge },
+      { ...request(path, "queue the receipt"), slot: slotWithBadge(badge) },
       { lines: [path, crossing], boxes: [badge] },
     );
     const box = getBox(placement.clear?.[0] ?? { centre: { x: 0, y: 0 }, width: 0, height: 0 });
@@ -629,7 +640,7 @@ describe("a label at the spot where its edge's first badge goes", () => {
     ];
     const badge = badgeAt(100, 320);
     const placement = placeOne(
-      { ...request(path, "queue the receipt"), anchor: badge },
+      { ...request(path, "queue the receipt"), slot: slotWithBadge(badge) },
       { boxes: [badge] },
     );
     const box = getBox(placement.clear?.[0] ?? { centre: { x: 0, y: 0 }, width: 0, height: 0 });
@@ -642,7 +653,7 @@ describe("a label at the spot where its edge's first badge goes", () => {
     // Above, the plate would overlap the card by less than the spill.
     const card = { minX: 150, maxX: 260, minY: 0, maxY: 75 };
     const placement = placeOne(
-      { ...request(horizontalPath(300), "record the sale"), anchor: badge },
+      { ...request(horizontalPath(300), "record the sale"), slot: slotWithBadge(badge) },
       {
         cards: [card],
         boxes: [badge],
@@ -659,7 +670,7 @@ describe("a label at the spot where its edge's first badge goes", () => {
     const card = { minX: 205, maxX: 400, minY: 0, maxY: 85 };
     const below = { minX: 0, maxX: 1000, minY: 105, maxY: 1000 };
     const placement = placeOne(
-      { ...request(horizontalPath(300), "record the sale"), anchor: badge },
+      { ...request(horizontalPath(300), "record the sale"), slot: slotWithBadge(badge) },
       {
         cards: [card],
         boxes: [badge],
@@ -670,5 +681,20 @@ describe("a label at the spot where its edge's first badge goes", () => {
 
     expect(box.maxX).toBeCloseTo(200);
     expect(box.maxY).toBeLessThan(100);
+  });
+});
+
+describe("a label on a run made of several segments in a row", () => {
+  it("still sits centred on its badge slot", () => {
+    const path = [
+      { x: 100, y: 100 },
+      { x: 100, y: 200 },
+      { x: 100, y: 300 },
+      { x: 100, y: 400 },
+    ];
+    const slot = { centre: { x: 100, y: 310 } };
+    const placement = placeOne({ ...request(path, "read the session"), slot });
+
+    expect(placement.clear?.[0]?.centre).toEqual(slot.centre);
   });
 });

@@ -88,6 +88,9 @@ export interface EdgeSides {
    */
   fromStub?: number;
   toStub?: number;
+  /** How far the replica stack behind each end's card reaches past it (`getStackDepth`). */
+  fromStackUnits?: number;
+  toStackUnits?: number;
 }
 
 export interface EdgeAttachment extends EdgeSides {

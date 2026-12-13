@@ -1,9 +1,15 @@
 import { Graphics, Text } from "pixi.js";
 
 import { type DetailTier, showsFigures } from "@/board/detail-tier";
+import { toDrawnAttachments } from "@/board/drawn-attachment";
 import { type EdgeAttachment, resolveEdgeAttachments } from "@/board/edge-attachments";
 import { buildEdgeAnnotations, type EdgeBadgeKind } from "@/board/edge-badges";
-import { buildEdgePath, EDGE_BADGE_RADIUS, getEdgeBadgeBounds } from "@/board/edge-geometry";
+import {
+  buildEdgePath,
+  EDGE_BADGE_RADIUS,
+  getEdgeBadgeBounds,
+  getEdgeBadgeCentre,
+} from "@/board/edge-geometry";
 import {
   buildEdgeLabelPlacements,
   type EdgeLabelIconSpot,
@@ -211,6 +217,8 @@ export interface EdgeAnnotationsRequest {
   screen: ScreenSize;
   /** The foot of the screen that the bottom panel covers, in pixels. A label under it cannot be read. */
   coveredBottomPx: number;
+  /** How far each node's bottom port sits below its card — `getOpenFooterDrop`. */
+  getFooterDrop: (nodeId: string) => number;
 }
 
 /**
@@ -239,6 +247,7 @@ export const renderEdgeAnnotations = ({
   edgeBadges,
   screen,
   coveredBottomPx,
+  getFooterDrop,
 }: EdgeAnnotationsRequest): Map<string, EdgeLabelIconSpot> => {
   const drawn = new Map<string, { key: string; edgeId: string }>(
     design.edges.flatMap((edge) =>
@@ -267,7 +276,11 @@ export const renderEdgeAnnotations = ({
 
   const getEndpoint = (nodeId: string) => byId.get(nodeId);
 
-  const attachments = resolveEdgeAttachments(design, getEndpoint);
+  const attachments = toDrawnAttachments(
+    design,
+    resolveEdgeAttachments(design, getEndpoint),
+    getFooterDrop,
+  );
   const originScale = projector.getScaleAt({ x: 0, y: 0 });
   const scale = Math.max(0.35, originScale);
 
@@ -285,12 +298,18 @@ export const renderEdgeAnnotations = ({
     const path = paths.get(edge.id);
     const rows = buildEdgeAnnotations(edge);
     const attachment = attachments.get(edge.id);
-    const anchor =
+    const hasBadge = (edgeBadges.get(edge.id)?.length ?? 0) > 0;
+    const slotCentre =
       attachment &&
-      toScreenBox(getEdgeBadgeBounds(attachment.from, attachment.to, 0, attachment), projector);
+      projector.project(getEdgeBadgeCentre(attachment.from, attachment.to, 0, attachment));
+    const slotBadge =
+      attachment && hasBadge
+        ? toScreenBox(getEdgeBadgeBounds(attachment.from, attachment.to, 0, attachment), projector)
+        : undefined;
+    const slot = slotCentre && { centre: slotCentre, ...(slotBadge ? { badge: slotBadge } : {}) };
 
     return path && rows.length > 0
-      ? [{ edgeId: edge.id, rows, path, ...(anchor ? { anchor } : {}) }]
+      ? [{ edgeId: edge.id, rows, path, ...(slot ? { slot } : {}) }]
       : [];
   });
   const lineHeight = getLineHeight() * scale;

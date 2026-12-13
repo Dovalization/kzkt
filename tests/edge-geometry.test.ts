@@ -2,6 +2,7 @@ import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { COMPONENT_REGISTRY, SCENARIOS } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
+import { toDrawnAttachment, toDrawnAttachments } from "@/board/drawn-attachment";
 import { buildEdgeAttachments } from "@/board/edge-attachments";
 import {
   ARROWHEAD_SIZE,
@@ -12,6 +13,8 @@ import {
   getEdgeBadgeCentre,
   getFlowThrough,
 } from "@/board/edge-geometry";
+import { getFooterDrop } from "@/board/node-frame";
+import { getStackDepth } from "@/board/node-geometry";
 
 import type { Point } from "@/board/projection";
 
@@ -235,5 +238,65 @@ describe("the badge row on an edge", () => {
     );
 
     expect(Math.min(...clearances)).toBeGreaterThan(ARROWHEAD_SIZE);
+  });
+});
+
+describe("the apex of an edge from a bottom side to a top side", () => {
+  const attachment = {
+    from: { x: 0, y: -96 },
+    to: { x: 0, y: -192 },
+    fromSide: "bottom",
+    toSide: "top",
+  } as const;
+
+  it("is the middle of the line between the card's drawn bottom and the crest's top", () => {
+    const { from, to } = attachment;
+
+    // The line runs from -96 to -192 and the crest rises to -176, so the eye sees -96 to -176.
+    expect(getEdgeApexPoint(from, to, attachment).y).toBeCloseTo(-136);
+    expect(getEdgeBadgeCentre(from, to, 0, attachment)).toEqual(
+      getEdgeApexPoint(from, to, attachment),
+    );
+  });
+
+  it("starts the line the eye sees below the replica stack behind the card", () => {
+    const stacked = { ...attachment, fromStackUnits: getStackDepth(12) };
+
+    // Twelve replicas draw three cards behind, 4 apart, so the eye sees -108 to -176.
+    expect(getEdgeApexPoint(stacked.from, stacked.to, stacked).y).toBeCloseTo(-142);
+  });
+
+  it("counts the line beside a stack on a right side, where the stack reads as depth", () => {
+    const across = {
+      from: { x: 96, y: 0 },
+      to: { x: 288, y: 0 },
+      fromSide: "right",
+      toSide: "left",
+      fromStackUnits: getStackDepth(12),
+    } as const;
+
+    expect(getEdgeApexPoint(across.from, across.to, across).x).toBeCloseTo(192);
+  });
+
+  it("reads the stack from the node's replicas when the board draws the line", () => {
+    const scenario = SCENARIOS.get("region.split");
+    if (!scenario) throw new Error("fixture: region.split is not in the corpus");
+    const design = buildScenarioStarterDesign(scenario);
+    const drawn = toDrawnAttachments(
+      design,
+      buildEdgeAttachments(design, COMPONENT_REGISTRY),
+      () => 0,
+    );
+
+    // Orders API runs twelve replicas, and Session cache two.
+    expect(drawn.get("api-sessions")?.fromStackUnits).toBe(getStackDepth(12));
+    expect(drawn.get("api-sessions")?.toStackUnits).toBe(getStackDepth(2));
+  });
+
+  it("moves to the middle of the line below the footer when the footer opens", () => {
+    const open = toDrawnAttachment(attachment, getFooterDrop(1), 0);
+
+    // The footer's foot is at -120, so the eye sees -120 to -176.
+    expect(getEdgeApexPoint(open.from, open.to, open).y).toBeCloseTo(-148);
   });
 });
