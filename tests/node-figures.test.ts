@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildStatusBadgeGroups, buildStatusBadges, toBadgeRowShape } from "@/board/node-badges";
+import { buildStatusBadgeGroups, buildStatusBadges, toBadgeGroupCounts } from "@/board/node-badges";
 import {
   buildBodyRows,
   findWaitsOnRowIndex,
@@ -497,11 +497,11 @@ describe("badge groups", () => {
 
   it("gives the geometry the size of each group, worst first", () => {
     const errorFinding: Finding = { ...warnFinding, severity: "error" };
-    const shape = toBadgeRowShape(
+    const badgeGroupCounts = toBadgeGroupCounts(
       buildStatusBadgeGroups(state({ status: "saturated", errorRate: 0.4 }), errorFinding),
     );
 
-    expect(shape).toEqual({ groupCounts: [3] });
+    expect(badgeGroupCounts).toEqual([3]);
   });
 
   it("keeps every mark — grouping reorders, it does not drop", () => {

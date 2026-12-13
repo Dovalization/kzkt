@@ -191,7 +191,7 @@ const resolve = (
     const at = resolvePositions(design).get(hit.nodeId);
     // The whole run's box, so the tooltip sits under the group it names rather
     // than under whichever disc the pointer happened to enter.
-    const row = showing.badgeRows?.get(hit.nodeId);
+    const badgeGroupCounts = showing.badgeGroupCounts?.get(hit.nodeId);
 
     return {
       kind: "badgeGroup",
@@ -199,7 +199,7 @@ const resolve = (
       index: hit.index,
       screen: buildProjectedRect(
         projector,
-        at && row && getStatusBadgeGroupBounds(at, row, hit.index),
+        at && badgeGroupCounts && getStatusBadgeGroupBounds(at, badgeGroupCounts, hit.index),
         point,
       ),
     };

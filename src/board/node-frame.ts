@@ -115,15 +115,6 @@ export const STATUS_BADGE_RADIUS = BADGE_ROW.radius;
 export const STATUS_BADGE_GLYPH_RATIO = 0.55;
 
 /**
- * What a node's badge row holds, which is everything its layout reads: the group sizes,
- * worst group first. The picker, the hover, the discs and the glyphs all read this one
- * shape, so no two of them can put a mark in different places.
- */
-export interface BadgeRowShape {
-  groupCounts: readonly number[];
-}
-
-/**
  * The status badge row: a row of badges under the card, GROUPED by how bad they are.
  *
  * It held exactly one badge, and the note here said what it was waiting for — "a band
@@ -146,25 +137,28 @@ const BADGE_PITCH = BADGE_ROW.radius * 2 + BADGE_ROW.spacing;
  * Written out rather than `size * BADGE_PITCH`: a single disc is `2r` across, not one
  * step, and the shorthand slid the next group on top of this one while the discs overlapped.
  */
-const getGroupWidth = (shape: BadgeRowShape, groupIndex: number): number =>
-  ((shape.groupCounts[groupIndex] ?? 1) - 1) * BADGE_PITCH + BADGE_ROW.radius * 2;
+const getGroupWidth = (badgeGroupCounts: readonly number[], groupIndex: number): number =>
+  ((badgeGroupCounts[groupIndex] ?? 1) - 1) * BADGE_PITCH + BADGE_ROW.radius * 2;
 
 /** How far into the row a group starts, in world units from the card's left edge. */
-const getGroupOffset = (shape: BadgeRowShape, groupIndex: number): number =>
-  shape.groupCounts
+const getGroupOffset = (badgeGroupCounts: readonly number[], groupIndex: number): number =>
+  badgeGroupCounts
     .slice(0, groupIndex)
-    .reduce((offset, _, index) => offset + getGroupWidth(shape, index) + BADGE_ROW.groupGap, 0);
+    .reduce(
+      (offset, _, index) => offset + getGroupWidth(badgeGroupCounts, index) + BADGE_ROW.groupGap,
+      0,
+    );
 
 /**
  * Where one mark sits, given the shape of the row it belongs to.
  *
- * Takes the row's SHAPE rather than a flat index, because the row is not evenly
+ * Takes the size of every group rather than a flat index, because the row is not evenly
  * spaced: the gap widens between groups, which is what makes the grouping legible. Two
  * callers each deriving the offsets would put the discs and their glyphs in different places.
  */
 export const getStatusBadgeCentre = (
   position: Point,
-  shape: BadgeRowShape,
+  badgeGroupCounts: readonly number[],
   groupIndex: number,
   indexInGroup: number,
 ): Point => {
@@ -172,7 +166,10 @@ export const getStatusBadgeCentre = (
 
   return {
     x:
-      card.minX + BADGE_ROW.radius + getGroupOffset(shape, groupIndex) + indexInGroup * BADGE_PITCH,
+      card.minX +
+      BADGE_ROW.radius +
+      getGroupOffset(badgeGroupCounts, groupIndex) +
+      indexInGroup * BADGE_PITCH,
     y: card.minY - (BADGE_ROW.gap + BADGE_ROW.radius),
   };
 };
@@ -187,14 +184,14 @@ export const getStatusBadgeCentre = (
  */
 export const getStatusBadgeGroupBounds = (
   position: Point,
-  shape: BadgeRowShape,
+  badgeGroupCounts: readonly number[],
   groupIndex: number,
 ): WorldRect => {
-  const first = getStatusBadgeCentre(position, shape, groupIndex, 0);
+  const first = getStatusBadgeCentre(position, badgeGroupCounts, groupIndex, 0);
 
   return {
     minX: first.x - BADGE_ROW.radius,
-    maxX: first.x - BADGE_ROW.radius + getGroupWidth(shape, groupIndex),
+    maxX: first.x - BADGE_ROW.radius + getGroupWidth(badgeGroupCounts, groupIndex),
     minY: first.y - BADGE_ROW.radius,
     maxY: first.y + BADGE_ROW.radius,
   };

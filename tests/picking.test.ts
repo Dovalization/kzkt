@@ -630,7 +630,7 @@ describe("picking up an edge's end", () => {
     );
 
     expect(showing.edgeIdsWithHandles).toEqual(new Set(["left-right"]));
-    expect(showing.badgeRows).toBeUndefined();
+    expect(showing.badgeGroupCounts).toBeUndefined();
   });
 });
 

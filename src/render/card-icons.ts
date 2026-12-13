@@ -1,7 +1,7 @@
 import { type Container } from "pixi.js";
 
 import { type DetailTier, showsFigures } from "@/board/detail-tier";
-import { buildStatusBadgeGroups, toBadgeRowShape } from "@/board/node-badges";
+import { buildStatusBadgeGroups, toBadgeGroupCounts } from "@/board/node-badges";
 import { buildBodyRows } from "@/board/node-figures";
 import {
   getStatusBadgeCentre,
@@ -87,7 +87,7 @@ export const renderCardIcons = (
     );
 
     const groups = buildStatusBadgeGroups(renderable.state, nodeFindings.get(renderable.id));
-    const row = toBadgeRowShape(groups);
+    const badgeGroupCounts = toBadgeGroupCounts(groups);
 
     // The icon stays PER BADGE even though the colour is per group: the run
     // says how bad, and the shapes inside it say which three things.
@@ -101,7 +101,7 @@ export const renderCardIcons = (
             slot: `badge${groupIndex.toString()}.${indexInGroup.toString()}`,
             icon,
             centre: projector.project(
-              getStatusBadgeCentre(renderable.position, row, groupIndex, indexInGroup),
+              getStatusBadgeCentre(renderable.position, badgeGroupCounts, groupIndex, indexInGroup),
             ),
             radiusPx,
           },

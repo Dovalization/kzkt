@@ -6,8 +6,8 @@ import { getDistanceToEdge, getEdgeBadgeBounds } from "./edge-geometry";
 import { type EdgeLabelIconSpot, findEdgeLabelIconAt } from "./edge-label-placement";
 import { buildCandidatePortPoints, buildCandidatePorts, collectChosenPorts } from "./edge-slots";
 import { buildPlacedNodes, getGroupBounds } from "./layout";
-import { buildStatusBadgeGroups, toBadgeRowShape } from "./node-badges";
-import { type BadgeRowShape, getExtentBounds, getStatusBadgeGroupBounds } from "./node-frame";
+import { buildStatusBadgeGroups, toBadgeGroupCounts } from "./node-badges";
+import { getExtentBounds, getStatusBadgeGroupBounds } from "./node-frame";
 import { buildStepperLayout, containsPoint } from "./node-geometry";
 import { getTargetScale } from "./pointer-targets";
 import { DOT_RADIUS, getOutPortName } from "./port-geometry";
@@ -44,14 +44,13 @@ import type { Finding, NodeState } from "kzkt/simulation/output";
  */
 export interface BoardShowing {
   /**
-   * The SHAPE of each node's badge row: how many marks in each group, in order, and the
-   * status word.
+   * The size of each group in each node's badge row, worst group first.
    *
    * A count was enough while every mark was its own target. Grouped, the pointer
    * has to know where each run starts and ends — the row is not evenly spaced —
-   * so it takes the same shape the renderer laid the discs out from.
+   * so it takes the same counts the renderer laid the discs out from.
    */
-  badgeRows?: ReadonlyMap<string, BadgeRowShape>;
+  badgeGroupCounts?: ReadonlyMap<string, readonly number[]>;
   /** The selected cards and the hovered one. Each offers its port dots, at every tier. */
   addressed?: ReadonlySet<string>;
   /** The cards whose replicas stepper is drawn: the addressed ones, at a tier with figures. */
@@ -195,10 +194,10 @@ export const buildBoardShowing = (
 
   return {
     edgeIdsWithHandles: selection.edges,
-    badgeRows: new Map(
+    badgeGroupCounts: new Map(
       Object.entries(nodeStates).map(([id, state]) => [
         id,
-        toBadgeRowShape(buildStatusBadgeGroups(state, nodeFindings.get(id))),
+        toBadgeGroupCounts(buildStatusBadgeGroups(state, nodeFindings.get(id))),
       ]),
     ),
     addressed,
@@ -409,7 +408,7 @@ const pickInNode = (
   component: ComponentDefinition | undefined,
   world: Point,
   /** The row this node's band is drawing, so only drawn runs are hittable. */
-  badgeRow: BadgeRowShape,
+  badgeGroupCounts: readonly number[],
   /**
    * Whether this node's stepper is drawn: hovered or selected, AND running a
    * fixed fleet.
@@ -460,8 +459,8 @@ const pickInNode = (
 
   // The GROUP is the target, not the disc. Three reds are one claim about the
   // node, so pointing at any of them answers for all three.
-  const group = badgeRow.groupCounts.findIndex((_, index) =>
-    containsPoint(getStatusBadgeGroupBounds(position, badgeRow, index), world),
+  const group = badgeGroupCounts.findIndex((_, index) =>
+    containsPoint(getStatusBadgeGroupBounds(position, badgeGroupCounts, index), world),
   );
   if (group !== -1) return { kind: "badgeGroup", nodeId, index: group };
 
@@ -543,7 +542,7 @@ export function pickAt(
         position,
         components.get(node.componentId),
         world,
-        showing.badgeRows?.get(node.id) ?? { groupCounts: [] },
+        showing.badgeGroupCounts?.get(node.id) ?? [],
         (showing.stepperNodeIds?.has(node.id) ?? false) && node.autoscale === undefined,
         /*
          * What `graph-layer` draws, on its own condition. While an edge is in

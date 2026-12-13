@@ -1,7 +1,6 @@
 import { ERROR_FLOOR, formatErrorRate, getShedShare, isFailing } from "@/shared/lib/format";
 
 import { type CardRow, FAULT_BADGES, formatIfAbove, formatStatusWord } from "./node-figures";
-import { type BadgeRowShape } from "./node-frame";
 
 import type { NodeStatus } from "kzkt/primitives";
 import type { Severity } from "kzkt/registry/rule";
@@ -200,10 +199,9 @@ export const buildStatusBadgeGroups = (
   });
 };
 
-/** The row's shape, for the geometry: the size of each group. */
-export const toBadgeRowShape = (groups: readonly StatusBadgeGroup[]): BadgeRowShape => ({
-  groupCounts: groups.map((group) => group.badges.length),
-});
+/** The size of each group, worst first, which is all the row's geometry reads. */
+export const toBadgeGroupCounts = (groups: readonly StatusBadgeGroup[]): number[] =>
+  groups.map((group) => group.badges.length);
 
 export interface StatusBadge extends CardRow {
   /** One line on what it means, shown under the heading on hover. */

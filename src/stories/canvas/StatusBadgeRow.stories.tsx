@@ -1,6 +1,6 @@
 import { expect } from "storybook/test";
 
-import { buildStatusBadgeGroups, toBadgeRowShape } from "@/board/node-badges";
+import { buildStatusBadgeGroups, toBadgeGroupCounts } from "@/board/node-badges";
 import { buildBodyRows } from "@/board/node-figures";
 import {
   getStatusBadgeCentre,
@@ -110,7 +110,7 @@ const toSvg = (point: { x: number; y: number }) => ({
 
 function BadgeRow({ row }: { row: Row }) {
   const groups = buildStatusBadgeGroups(row.state, row.finding);
-  const shape = toBadgeRowShape(groups);
+  const badgeGroupCounts = toBadgeGroupCounts(groups);
   // No component: the card then reads as a service, which has a usage row.
   const bodyRows = buildBodyRows(row.state, undefined);
   const statusRow = bodyRows.find((bodyRow) => bodyRow.status !== undefined);
@@ -132,7 +132,9 @@ function BadgeRow({ row }: { row: Row }) {
       >
         {groups.flatMap((group, groupIndex) =>
           group.badges.map((badge, indexInGroup) => {
-            const centre = toSvg(getStatusBadgeCentre(AT, shape, groupIndex, indexInGroup));
+            const centre = toSvg(
+              getStatusBadgeCentre(AT, badgeGroupCounts, groupIndex, indexInGroup),
+            );
             return (
               <g
                 key={`${groupIndex.toString()}.${indexInGroup.toString()}`}

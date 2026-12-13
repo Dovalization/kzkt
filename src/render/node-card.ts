@@ -1,5 +1,5 @@
 import { showsFigures } from "@/board/detail-tier";
-import { buildStatusBadgeGroups, toBadgeRowShape } from "@/board/node-badges";
+import { buildStatusBadgeGroups, toBadgeGroupCounts } from "@/board/node-badges";
 import { buildBodyRows } from "@/board/node-figures";
 import { getStatusBadgeCentre, STATUS_BADGE_RADIUS } from "@/board/node-frame";
 import {
@@ -398,7 +398,7 @@ const renderStatusBadges = (
   finding: Finding | undefined,
 ): void => {
   const groups = buildStatusBadgeGroups(state, finding);
-  const row = toBadgeRowShape(groups);
+  const badgeGroupCounts = toBadgeGroupCounts(groups);
 
   groups.forEach((group, groupIndex) => {
     // ONE colour for the run, from the level rather than from each badge — that is
@@ -408,7 +408,7 @@ const renderStatusBadges = (
 
     group.badges.forEach((_, indexInGroup) => {
       const centre = projector.project(
-        getStatusBadgeCentre(position, row, groupIndex, indexInGroup),
+        getStatusBadgeCentre(position, badgeGroupCounts, groupIndex, indexInGroup),
       );
 
       graphics

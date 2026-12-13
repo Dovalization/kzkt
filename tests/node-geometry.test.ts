@@ -265,7 +265,7 @@ describe("the status badge row", () => {
     // of the layout already has. From `minX` so a node with one badge and a node with four
     // both start at the same x, and the row grows rightward into empty board.
     const node = getCardBounds(AT);
-    const first = getStatusBadgeCentre(AT, { groupCounts: [4] }, 0, 0);
+    const first = getStatusBadgeCentre(AT, [4], 0, 0);
 
     expect(first.y).toBeLessThan(node.minY);
     expect(first.x - STATUS_BADGE_RADIUS).toBeCloseTo(node.minX, 9);
@@ -274,9 +274,7 @@ describe("the status badge row", () => {
   it("spaces the discs inside a group at one pitch, with no disc over another", () => {
     // Overlapped, two marks with the same glyph read as one wide mark: a failing node's
     // status and its errors drew as "××".
-    const marks = [0, 1, 2, 3].map((index) =>
-      getStatusBadgeCentre(AT, { groupCounts: [4] }, 0, index),
-    );
+    const marks = [0, 1, 2, 3].map((index) => getStatusBadgeCentre(AT, [4], 0, index));
     const steps = marks.slice(1).map((mark, index) => mark.x - (marks[index]?.x ?? 0));
 
     steps.forEach((step) => {
@@ -293,11 +291,13 @@ describe("the status badge row", () => {
     // The whole of what makes grouping legible. Three reds spaced like everything
     // else are three marks that share a colour; closed up, with air before the
     // amber one, they read as a run — and a run is what the hover targets.
-    const sizes = { groupCounts: [2, 1] };
+    const badgeGroupCounts = [2, 1];
     const withinGroup =
-      getStatusBadgeCentre(AT, sizes, 0, 1).x - getStatusBadgeCentre(AT, sizes, 0, 0).x;
+      getStatusBadgeCentre(AT, badgeGroupCounts, 0, 1).x -
+      getStatusBadgeCentre(AT, badgeGroupCounts, 0, 0).x;
     const betweenGroups =
-      getStatusBadgeCentre(AT, sizes, 1, 0).x - getStatusBadgeCentre(AT, sizes, 0, 1).x;
+      getStatusBadgeCentre(AT, badgeGroupCounts, 1, 0).x -
+      getStatusBadgeCentre(AT, badgeGroupCounts, 0, 1).x;
 
     expect(betweenGroups).toBeGreaterThan(withinGroup);
   });
@@ -305,28 +305,28 @@ describe("the status badge row", () => {
   it("gives a group one box spanning every disc in it", () => {
     // The hover target is the run, not the disc: three reds are one claim, so
     // pointing at any of them has to answer for all three.
-    const sizes = { groupCounts: [3, 1] };
-    const bounds = getStatusBadgeGroupBounds(AT, sizes, 0);
+    const badgeGroupCounts = [3, 1];
+    const bounds = getStatusBadgeGroupBounds(AT, badgeGroupCounts, 0);
 
     [0, 1, 2].forEach((indexInGroup) => {
-      const centre = getStatusBadgeCentre(AT, sizes, 0, indexInGroup);
+      const centre = getStatusBadgeCentre(AT, badgeGroupCounts, 0, indexInGroup);
       expect(centre.x - STATUS_BADGE_RADIUS).toBeGreaterThanOrEqual(bounds.minX - 1e-9);
       expect(centre.x + STATUS_BADGE_RADIUS).toBeLessThanOrEqual(bounds.maxX + 1e-9);
     });
   });
 
   it("leaves no overlap between one group's box and the next", () => {
-    const sizes = { groupCounts: [2, 2] };
+    const badgeGroupCounts = [2, 2];
 
-    expect(getStatusBadgeGroupBounds(AT, sizes, 0).maxX).toBeLessThan(
-      getStatusBadgeGroupBounds(AT, sizes, 1).minX,
+    expect(getStatusBadgeGroupBounds(AT, badgeGroupCounts, 0).maxX).toBeLessThan(
+      getStatusBadgeGroupBounds(AT, badgeGroupCounts, 1).minX,
     );
   });
 
   it("puts every badge inside the node's hit area, so clicking one selects the node", () => {
     // And so hovering one can raise a tooltip without the pointer leaving the node.
     [0, 1].forEach((groupIndex) => {
-      const bounds = getStatusBadgeGroupBounds(AT, { groupCounts: [2, 2] }, groupIndex);
+      const bounds = getStatusBadgeGroupBounds(AT, [2, 2], groupIndex);
       expect(getExtentBounds(AT).minY).toBeLessThanOrEqual(bounds.minY);
     });
   });
@@ -345,8 +345,8 @@ describe("the status badge row", () => {
   });
 
   it("tracks the node when it moves", () => {
-    const moved = getStatusBadgeCentre({ x: 500, y: -200 }, { groupCounts: [1] }, 0, 0);
-    const origin = getStatusBadgeCentre(AT, { groupCounts: [1] }, 0, 0);
+    const moved = getStatusBadgeCentre({ x: 500, y: -200 }, [1], 0, 0);
+    const origin = getStatusBadgeCentre(AT, [1], 0, 0);
 
     expect(moved.x - origin.x).toBeCloseTo(500, 6);
     expect(moved.y - origin.y).toBeCloseTo(-200, 6);

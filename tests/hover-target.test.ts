@@ -109,13 +109,13 @@ describe("where a tooltip anchors", () => {
   it("puts a badge hover on the run's box rather than under the pointer", () => {
     const design = board();
     const showing: BoardShowing = {
-      badgeRows: new Map([["left", { groupCounts: [2] }]]),
+      badgeGroupCounts: new Map([["left", [2]]]),
       addressed: new Set(),
     };
     const position = resolvePositions(design).get("left");
     if (!position) throw new Error("fixture: no position");
 
-    const bounds = getStatusBadgeGroupBounds(position, { groupCounts: [2] }, 0);
+    const bounds = getStatusBadgeGroupBounds(position, [2], 0);
     const hovered = hoverAt(
       design,
       PROJECTOR.project({ x: bounds.minX + 1, y: bounds.minY + 1 }),
