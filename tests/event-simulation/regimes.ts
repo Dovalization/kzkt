@@ -46,6 +46,8 @@ export interface ServiceSpec {
   calls: CallSpec[];
   callOrder: "sequence" | "parallel";
   isDead?: boolean;
+  /** A token bucket in front of the service, with a depth of one second of this rate. */
+  rateLimitRps?: number;
 }
 
 /** A service that starts no work between two seconds of the run. */

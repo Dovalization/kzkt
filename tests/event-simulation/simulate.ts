@@ -173,6 +173,7 @@ export const serviceShape = (service: ServiceSpec) => {
     logMedianMs: Math.log(p50),
     logSpread,
     baseErrorRate: capacity.baseErrorRate,
+    rateLimitRps: service.rateLimitRps,
   };
 };
 
@@ -184,6 +185,8 @@ interface ServiceRun extends ReturnType<typeof serviceShape> {
   inFlight: number;
   waitingForSlot: (() => void)[];
   stalledUntilMs: number;
+  tokens: number;
+  tokensCountedAtMs: number;
   offered: number;
   answered: number;
   failed: number;
@@ -210,6 +213,8 @@ const toServiceRun = (service: ServiceSpec): ServiceRun => ({
   inFlight: 0,
   waitingForSlot: [],
   stalledUntilMs: 0,
+  tokens: service.rateLimitRps ?? 0,
+  tokensCountedAtMs: 0,
   offered: 0,
   answered: 0,
   failed: 0,
@@ -291,6 +296,18 @@ export const simulate = (
     run.population += change;
   };
 
+  /** A request that finds no token is refused at once, as a 429 is. The bucket holds one second of the rate. */
+  const takeToken = (run: ServiceRun): boolean => {
+    if (run.rateLimitRps === undefined) return true;
+    const nowMs = clock.state.nowMs;
+    const refill = ((nowMs - run.tokensCountedAtMs) * run.rateLimitRps) / MS_PER_SECOND;
+    run.tokens = Math.min(run.rateLimitRps, run.tokens + refill);
+    run.tokensCountedAtMs = nowMs;
+    if (run.tokens < 1) return false;
+    run.tokens -= 1;
+    return true;
+  };
+
   const countAt = (series: number[], atMs: number): void => {
     const second = Math.floor(atMs / MS_PER_SECOND);
     series[second] = (series[second] ?? 0) + 1;
@@ -364,7 +381,8 @@ export const simulate = (
       }
     };
 
-    if (run.inFlight < run.slots) enter();
+    if (!takeToken(run)) clock.after(0, () => finish(false));
+    else if (run.inFlight < run.slots) enter();
     else if (run.waitingForSlot.length < run.queueLimit) run.waitingForSlot.push(enter);
     else clock.after(0, () => finish(false));
   };
