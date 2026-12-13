@@ -27,7 +27,7 @@ const formatStatusReading = (state: NodeState): string | undefined =>
     : undefined;
 
 /**
- * The status, for the status badge row. The body writes a red status as a row too
+ * The status, for the status badge row. The body writes a loud status as a row too
  * (`buildBodyRows`), and the disc is the mark that hovering explains.
  *
  * Never emitted for a healthy node. A mark on every node in a working design marks none of

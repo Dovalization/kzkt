@@ -116,7 +116,7 @@ const buildLabels = (): NodeLabels => {
      * visually; this says it in the label column, where the eye goes first.
      *
      * Row zero is always the replicas row, the fixed slot `buildStepperLayout` picks in. On a
-     * red card whose status no figure shows, its label is the status word, in the status
+     * loud card whose status no figure shows, its label is the status word, in the status
      * colour, and the pill still gives the count.
      */
     rows: Array.from({ length: ROWS }, (_, index) => ({

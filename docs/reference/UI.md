@@ -202,18 +202,18 @@ mark already draw, so the face keeps three figures on every card in every state.
 card's own words go quiet exactly when the node is in the worst trouble, and the marks below
 it are what speak instead.
 
-**The body writes every red status** _(2026-12-13)_, which removes the cost of 2026-09-07.
+**The body writes every loud status** _(2026-12-13)_, which removes the cost of 2026-09-07.
 `saturated` and `shedding` take the label of the usage row, and the usage stays:
 `saturated 105%`, `shedding 93%`.
 
-A red status that no figure shows is `failing`, `pool exhausted` or `down`. That status takes
+A loud status that no figure shows is `failing`, `pool exhausted` or `down`. That status takes
 the label of the replicas row, as the word alone, in the status colour: `pool exhausted ×4`.
 The pill still gives the count, and no figure gives way (`buildBodyRows`). The bold label then
 says two things: the value that you can change, and the state of the node.
 
 Every card whose status is not quiet has three marks in one colour: the status word, the
-outline and a ring on the crest. A card is quiet when its status is `healthy` or `idle`, and it
-has none of the three. The colour comes from one rule, `getRowStatusColour`, which
+outline and a ring on the crest. A card is quiet when it writes no status word: its status is
+`healthy` or `idle`, and it is not failing. A quiet card has none of the three. The colour comes from one rule, `getRowStatusColour`, which
 `getCardStatusColour` reads off the row that writes the status (`theme.ts`).
 
 The colours are amber for `shedding` and `pool exhausted`, red for `failing` and `saturated`,
@@ -226,6 +226,10 @@ The badge row has no words, and holds discs. A word in the badge row ran into an
 bottom port of the card. The discs in a group are at one fixed pitch and do not touch. Before,
 they overlapped, and two marks with the same glyph, a failing status and its errors, read as
 one mark "××".
+
+An edge has a row of badges too. The first badge sits at the apex of the edge. Each other badge
+sits one pitch further back toward the source, so no badge covers the arrowhead
+(`getEdgeBadgeCentre`).
 
 **The figures, by kind.** A figure that resolves to nothing draws no row, which `buildBodyRows`
 already does, so an unsharded store shows two figures rather than a dash. The card shows the

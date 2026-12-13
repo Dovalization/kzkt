@@ -325,7 +325,7 @@ export const ROWS = 4;
  * The figure that shows each status, and the row that the status takes.
  *
  * A status takes the label of the row whose figure shows it, and the figure stays:
- * `saturated 105%` and `shedding 93%` are the usage. A red status that no figure shows —
+ * `saturated 105%` and `shedding 93%` are the usage. A loud status that no figure shows —
  * `failing`, `pool exhausted`, `down` — takes the label of the replicas row instead, as the
  * word alone, so no figure gives way for it (`buildReplicasRow`).
  *
