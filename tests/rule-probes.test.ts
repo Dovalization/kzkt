@@ -124,6 +124,15 @@ const saturatingPair = (edgePatch: Partial<Edge>, rps = 5000): Harness => ({
 
 const quietPair = (edgePatch: Partial<Edge> = {}): Harness => saturatingPair(edgePatch, 500);
 
+/** One app server with 16 threads and no call, so its own work fills its pool. */
+const smallPoolNoCall = (rps: number): Harness => ({
+  design: design(
+    [node("client", "client"), node("app", "app-server", 1, { params: { concurrency: 16 } })],
+    [edge("client", "app")],
+  ),
+  workload: reads(rps),
+});
+
 /** One app server that calls a store with room, across a hop and with no timeout. */
 const appAcrossHop = (networkMs: number, rps: number): Harness => ({
   design: design(
@@ -498,6 +507,13 @@ describe("probe G: where a developer expects a warning", () => {
       ).toEqual([rule]);
     },
   );
+
+  it("names no call for a small pool that its own work fills", () => {
+    // Both rules say that each thread waits on a call. This node calls nothing.
+    const fired = firedRuleIds(smallPoolNoCall(1500));
+
+    expect(fired).not.toContain("service.blocked-not-busy");
+  });
 
   it("never names one node with both rules of a full thread pool", () => {
     for (const networkMs of [0, 20, 40, 80]) {

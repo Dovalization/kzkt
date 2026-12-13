@@ -138,6 +138,14 @@ export const NodePredicate = z.object({
     atMaxReplicas: z.boolean().optional(),
 
     /**
+     * Whether a full thread pool names the call that holds the most of its threads:
+     * `waitedOnEdgeId` in the solved state, which the card's "Waits on" row reads too.
+     *
+     * False of a node whose own work fills a small pool, which calls nothing.
+     */
+    waitsOnCall: z.boolean().optional(),
+
+    /**
      * The largest sum, over the request types that arrive here, of the shares that the
      * outgoing edges DECLARE for one type.
      *

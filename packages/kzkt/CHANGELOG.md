@@ -204,6 +204,8 @@ moves, and a design file does not change.
 - **`kzkt explain service.blocked-not-busy` gives two more repairs.** Make the call asynchronous,
   or move the data nearer to the node. The finding names the caller whose threads all wait on a
   call, and these repairs stop the wait.
+- **`service.blocked-not-busy` no longer fires on a node that calls nothing.** A small thread pool
+  that the node's own work fills has no call to wait on, so the message was false there.
 - **A new rule, `service.thread-pool-full-near-capacity`, names a node whose thread pool is full
   at a utilisation of 70% or more.** Each of its threads waits on a call, and the node also uses
   most of its capacity. `service.blocked-not-busy` stops at 70%, so the two rules never name one
@@ -435,5 +437,6 @@ version, they count under `failOn`. Each one is a warning.
 ### The rule language
 
 - `introducedIn` on a rule names the version that added it.
-- Three node clauses: `receivesTraffic`, `atAutoscaleCeiling` and `declaredOutboundShare`.
+- Four node clauses: `receivesTraffic`, `atMaxReplicas`, `declaredOutboundShare` and `waitsOnCall`.
+  `waitsOnCall` is true of a full thread pool that names the call its threads wait on.
 - One edge clause: `hasNetworkTime`.

@@ -218,6 +218,7 @@ export const matchesNode = (
           state !== undefined &&
           state.replicas >= node.autoscale.maxReplicas) === want,
     ) &&
+    isClauseMet(where.waitsOnCall, (want) => (state?.waitedOnEdgeId !== undefined) === want) &&
     isClauseMet(where.declaredOutboundShare, (want) =>
       matchesPredicate(getDeclaredOutboundShare(node.id, context), want),
     )

@@ -28,6 +28,11 @@ explain: >-
 # thread pool at 0.7 or more is `service.thread-pool-full-near-capacity`, which
 # starts where this rule stops, so the two never name one node.
 #
+# `waitsOnCall` keeps the message true. A user can set a small pool on a node that
+# calls nothing, and its own work fills that pool: no call waits, and the card
+# names no node to read. Neither rule names that node until it sheds, and then
+# `scale.fixed-fleet-saturated` does.
+#
 # Measured on 2026-12-12: on the shipped starters from 1x to 16x, there are 10
 # full thread pools, at a utilisation from 0.50 to 0.69, and this rule fires on
 # all of them. `region.split`'s gateway, which was the one miss at 0.80 on
@@ -45,6 +50,7 @@ match:
       archetype: [service, proxy]
       status: queueing
       utilisation: { lt: 0.7 }
+      waitsOnCall: true
 
 # This node's own utilisation and status are last-pass numbers at an
 # unsettled solve, the same reasoning `retry.storm` already applies to

@@ -981,6 +981,38 @@ describe("atMaxReplicas", () => {
   });
 });
 
+describe("waitsOnCall", () => {
+  const smallPool = (calls: boolean): Design =>
+    design(
+      [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 1, params: { concurrency: 16 } },
+        ...(calls ? [{ id: "db", componentId: "sql-store", replicas: 8 }] : []),
+      ],
+      [
+        edge("client-api", "client", "api"),
+        ...(calls ? [edge("api-db", "api", "db", { networkMs: 40 })] : []),
+      ],
+    );
+  const matchesAtEightyPercent = (subject: Design, where: NodePredicate): boolean =>
+    matchesNode(
+      nodeIn(subject, "api"),
+      where,
+      contextFor(subject, 1, { ...buildDefaultWorkload("client"), rps: 2400 }),
+    );
+
+  it("is true of a full pool whose threads wait on a call", () => {
+    expect(
+      matchesAtEightyPercent(smallPool(true), { node: { status: "queueing", waitsOnCall: true } }),
+    ).toBe(true);
+  });
+
+  it("is false of a full pool that its own work fills, with no call", () => {
+    expect(matchesAtEightyPercent(smallPool(false), { node: { status: "queueing" } })).toBe(true);
+    expect(matchesAtEightyPercent(smallPool(false), { node: { waitsOnCall: true } })).toBe(false);
+  });
+});
+
 describe("declaredOutboundShare", () => {
   const branched = (orders?: number, ledger?: number, fromClient = true): Design =>
     design(
