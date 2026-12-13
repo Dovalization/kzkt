@@ -114,6 +114,7 @@ export function TrafficControl() {
         side="bottom"
         align="start"
         sideOffset={8}
+        collisionAvoidance={{ side: "none", align: "shift", fallbackAxisSide: "none" }}
         className="max-h-(--available-height) w-96 flex-col gap-0 overflow-y-auto p-0"
       >
         {/* The scenario governs every field below, not just the split, so it
