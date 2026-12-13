@@ -10,7 +10,7 @@ import type { Point } from "@/board/projection";
  * **N4 forbids overlap at the GESTURE rather than tidying up afterwards**, which
  * is the half that makes this a predicate and not a repair: nothing moves to
  * make space, so the only thing a refusal can do is keep the card in hand.
- * `docs/reference/PLACEMENT.md` N4.
+ * `docs/reference/UI.md` §7, N4.
  */
 
 /**
@@ -77,7 +77,7 @@ export interface Crowding {
  * cards must now sit further apart. Reading it the other way turns the rule on
  * the board's own output: the grow gesture reaches 240 down at step 48 and 288
  * at step 96, leaving 41 and 89 of clearance against margins of 48 and 96, so
- * growing upward refuses at both. `PLACEMENT.md`'s wording is literal — the
+ * growing upward refuses at both. The wording of `UI.md` §7 is literal — the
  * margin is one GRID step.
  */
 export const MIN_CLEARANCE = GRID_STEP;

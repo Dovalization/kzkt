@@ -14,8 +14,7 @@ What is true now. When the code and a reference document disagree, one of them h
 | [`GLOSSARY.md`](reference/GLOSSARY.md)           | One name for each thing, in the code, on the screen and in the docs       |
 | [`STE-TERMS.md`](reference/STE-TERMS.md)         | The project terms of the controlled English that the docs use             |
 | [`strategic-ddd.md`](reference/strategic-ddd.md) | The bounded contexts, the subdomains and the context map                  |
-| [`UI.md`](reference/UI.md)                       | The visual language: surfaces, colour, motion, and the frame              |
-| [`PLACEMENT.md`](reference/PLACEMENT.md)         | What the board does when a user places a card or an edge                  |
+| [`UI.md`](reference/UI.md)                       | The visual language, and what the board does when a user places things    |
 | [`JOURNEYS.md`](reference/JOURNEYS.md)           | What each persona must be able to do, and where the app differs today     |
 | [`pixi-notes.md`](reference/pixi-notes.md)       | Traps in Pixi v8 that cost time here and are in no documentation          |
 | [`DOCS.md`](reference/DOCS.md)                   | How a document here is written: its header, its status and its words      |

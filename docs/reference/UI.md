@@ -379,7 +379,7 @@ different direction is the best evidence available that it is the right one.
 **Take: a node dropped onto a link splices into it.** Drag a component over an existing
 connection and it is inserted, with the link rewired through it. This board has the gesture
 now: `planSpliceNode` (`src/board/interaction/place-node.ts`) turns `A → B` into `A → N → B`
-in one undo, and `PLACEMENT.md` N3 holds the story. The case is common — putting a cache between
+in one undo, and story N3 in §7 holds it. The case is common — putting a cache between
 a service and its store is an edit somebody makes constantly.
 
 **Take: cutting links as a gesture.** A knife drag across several links severs them. Deleting

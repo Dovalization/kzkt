@@ -409,7 +409,7 @@ const renderSegmentHandles = (
  * states. A board's end has a side and no slot: the board chose it, and chooses again
  * when the card under it moves. A chosen port has a slot: it stays through every edit
  * until the user picks that end up. They behave differently under a move and are
- * otherwise drawn identically, which is `PLACEMENT.md`'s P3: nothing invisible decides
+ * otherwise drawn identically, which is P3 of `UI.md` §7: nothing invisible decides
  * behaviour.
  *
  * **Keyed on the slot, not the side.** It marked a held SIDE until 2026-09-10, and after

@@ -6,9 +6,9 @@ _Written 2026-09-11, before the product audit in `docs/evidence/scope-product-au
 needs. It does not describe today's app, and it does not say how the UI does it. §6 says where
 today's app differs, and the audit fills it in.
 
-**Layout is out of scope.** `PLACEMENT.md` holds the stories for where a card sits and how an
-edge runs. This file does not repeat them. When a journey places cards, it cites a `PLACEMENT.md`
-story by its number, for example N2 or E4.
+**Layout is out of scope.** The section Placement of `UI.md` (§7) holds the stories for where a
+card sits and how an edge runs. This file does not repeat them. When a journey places cards, it
+cites a Placement story by its number, for example N2 or E4.
 
 **A story appears one time.** When a journey needs a story that another persona already has, it
 cites that story, for example D3.1. Its own stories cover only what is different for its persona.
@@ -49,7 +49,7 @@ The product makes three claims, and each persona tests one of them:
   on the real product is on the component. It moves the numbers in the same direction as on the
   real product. Where the model differs from the product, the component says so.
 
-The five layout principles in `PLACEMENT.md` §1 also apply to each journey that places cards.
+The five layout principles in Placement §1 of `UI.md` also apply to each journey that places cards.
 
 ## 3. The decision maker: compares options before the team builds
 
@@ -109,7 +109,7 @@ Goal: a design of the first option that runs, and that I trust enough to compare
 **D1.4. I connect the components in the order that a request travels.**
 
 - When I pull from a node, the component that I need next is near the top of the list.
-  `PLACEMENT.md` N2 holds the gesture.
+  Placement N2 in `UI.md` holds the gesture.
 - With no click, I can tell which of three kinds an edge is:
   - a synchronous request
   - a message that the caller does not wait for
@@ -885,4 +885,4 @@ A table cannot say why a row is `partial`. These rows have a reason that is not 
 - **What a number must be.** A story asks for a number and for its reason. `MODEL.md` decides the
   number.
 - **What to teach.** No story is for a user who learns system design (ADR-007).
-- **Where a card sits.** `PLACEMENT.md` holds the layout.
+- **Where a card sits.** The section Placement of `UI.md` holds the layout.

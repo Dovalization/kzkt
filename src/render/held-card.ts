@@ -56,7 +56,7 @@ export const toHeldCard = (
  * refused spot: a tint MULTIPLIES, so at half alpha over a dark board the red
  * reached the label and the rows and left the card itself reading much as it
  * always had. The mark has to be legible to somebody looking for it, which is a
- * bar this board has already failed twice — see `PLACEMENT.md` E13.
+ * bar this board has already failed twice — see `UI.md` §7, E13.
  */
 const HELD_ALPHA = 0.7;
 

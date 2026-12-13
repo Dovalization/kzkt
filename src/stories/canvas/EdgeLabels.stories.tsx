@@ -8,7 +8,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import type { Edge } from "kzkt/design/design";
 
 /**
- * The words on an edge, beside its line. `docs/reference/PLACEMENT.md` §12 is the rule: the line
+ * The words on an edge, beside its line. Placement §12 of `docs/reference/UI.md` is the rule: the line
  * stays visible, a label never sits across another line or a card's text, and a label is never
  * wider than its run and the margin it may spill onto a card. A label that does not fit is an
  * icon on its line.

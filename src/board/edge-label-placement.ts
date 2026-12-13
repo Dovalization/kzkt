@@ -2,7 +2,7 @@ import type { ScreenRect } from "./picking";
 import type { Point } from "./projection";
 
 /**
- * Where the words on an edge go, in screen pixels. `docs/reference/PLACEMENT.md` §12 is the rule.
+ * Where the words on an edge go, in screen pixels. Placement §12 of `docs/reference/UI.md` is the rule.
  *
  * Pure and given its text sizes, so a test places labels without a font and the renderer
  * stays a thin reader of the answer.

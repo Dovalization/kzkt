@@ -6,16 +6,16 @@ description: How to change the board — the Pixi canvas in src/board and src/re
 # Working on the board
 
 The board is drawn in Pixi and hit-tested in world space. React draws the frame around it, never
-anything anchored to a node. `docs/reference/UI.md` is canonical for how it looks, and
-`docs/reference/PLACEMENT.md` for what it does when you place things.
+anything anchored to a node. `docs/reference/UI.md` is canonical for how it looks, and its
+section 7, Placement, for what it does when you place things.
 
 ## 1. Read first
 
 - `docs/reference/pixi-notes.md` before you touch the renderer. It holds the Pixi v8 traps found
   here. Use the Pixi documentation (context7) for the API; the notes do not repeat it.
-- `docs/reference/UI.md` for the surfaces, colour and motion, and `docs/reference/PLACEMENT.md`
-  for placement, and its §12 for labels on an edge. Its §9 lists where today's board differs
-  from the stories.
+- `docs/reference/UI.md` for the surfaces, colour and motion, and its section 7 for placement:
+  Placement §9 lists where today's board differs from the stories, and Placement §12 covers
+  labels on an edge.
 - `docs/adr/002-a-square-on-camera.md`: pan and zoom, never rotate or tilt.
 - Invariant 5 in `CLAUDE.md`: layout is a sidecar, and paint order lives in it.
 
@@ -24,8 +24,8 @@ anything anchored to a node. `docs/reference/UI.md` is canonical for how it look
 - **The running board is the witness.** A unit test checks that a value is passed on, not that
   it is worth drawing. Budget a look at the board for anything only the board can show. See the
   arrowhead entry under "Do not" in `CLAUDE.md`.
-- **State a placement rule in one sentence that a user could be told.** PLACEMENT.md §1 is the
-  bar: the board changes what you changed, and it does not un-choose what you chose.
+- **State a placement rule in one sentence that a user could be told.** Placement §1 in UI.md is
+  the bar: the board changes what you changed, and it does not un-choose what you chose.
   `docs/evidence/scope-edge-model.md` found that the automation that surprises is the board
   clearing a pin, a side or a bend behind you. Prefer deleting an automatic clearing rule to
   adding a case. A new trigger that rewrites a route the user did not touch needs the product
