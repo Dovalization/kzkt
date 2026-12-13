@@ -17,7 +17,7 @@ products:
   - Azure Front Door
 
 caveats:
-  - Does NOT help writes or personalized, per-request responses — anything
+  - Does NOT help writes or personalised, per-request responses — anything
     that varies by caller bypasses the cache and reaches origin every time
   - Does NOT guarantee freshness — a stale hit is a hit until a TTL or an
     invalidation catches up with it

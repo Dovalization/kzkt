@@ -17,7 +17,7 @@ products:
   - Tyk
 
 caveats:
-  - Does NOT replace application-level authorization — it checks that a
+  - Does NOT replace application-level authorisation — it checks that a
     caller is who they say they are, not what they are allowed to do
   - Does NOT cache responses — every request still reaches whatever sits
     behind it (that is `cdn`'s job, not this one's)

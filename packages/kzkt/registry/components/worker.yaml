@@ -5,7 +5,7 @@ archetype: service
 category: compute
 summary: >-
   Does work pulled from a queue or a stream. Structurally different from an
-  app server, not just relabeled — nothing external calls it directly, so it
+  app server, not just relabelled — nothing external calls it directly, so it
   can never be an entry point, only ever a consumer.
 
 products:

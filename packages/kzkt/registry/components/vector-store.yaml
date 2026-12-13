@@ -4,7 +4,7 @@ title: Vector store
 archetype: datastore
 category: storage
 summary: >-
-  Approximate nearest-neighbor search over high-dimensional embeddings.
+  Approximate nearest-neighbour search over high-dimensional embeddings.
   Capacity scales with shard count the way any sharded datastore's does, but
   the query itself is a graph or cluster walk, not a key lookup — heavier
   and more variable per call than either existing datastore component pays.
@@ -17,7 +17,7 @@ products:
   - Qdrant
 
 caveats:
-  - Does NOT give exact results — approximate nearest-neighbor search trades
+  - Does NOT give exact results — approximate nearest-neighbour search trades
     recall for speed by design, not by accident
   - Does NOT give you relational structure — no joins, no schema beyond a
     vector and whatever metadata rides alongside it
@@ -139,7 +139,7 @@ baseline:
     replicaCapacityRps:
       tier: rule-of-thumb
       note: >-
-        A single approximate-nearest-neighbor query against a warm,
+        A single approximate-nearest-neighbour query against a warm,
         moderately-sized index. Index type and dimensionality swing this by
         an order of magnitude in practice — generic across engines on
         purpose. A rule-of-thumb figure is for ratios and orderings. To size
