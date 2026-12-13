@@ -251,7 +251,6 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     phantom: undefined,
     candidateNodeId: undefined,
     heldEdgeId: undefined,
-    mode: "layout",
     heldCard: undefined,
     move: undefined,
     selectedNodeIds: new Set(),
@@ -342,7 +341,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
      * would take, which says the same thing with a mark that is already there.
      */
     const hoveredPort: HoveredPort | undefined =
-      !loop.isHoldingSomething && loop.hovered?.kind === "port" && loop.mode === "layout"
+      !loop.isHoldingSomething && loop.hovered?.kind === "port"
         ? { nodeId: loop.hovered.nodeId, side: loop.hovered.side }
         : undefined;
     /*
@@ -418,20 +417,10 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         ? loop.selectedNodeIds
         : new Set([...loop.selectedNodeIds, hoveredNodeId]);
     const waitedOnEdgeIds = collectWaitedOnEdgeIds(addressedNodeIds, loop.solution?.nodes ?? {});
-    /*
-     * Layout only. A dot in Edit is a control that does nothing — the board is
-     * read-only as geometry there, so it cannot be dragged and cannot be
-     * clicked, and drawing it anyway is the board offering something it will
-     * refuse. `showing()` blanks the hit test on the same reading.
-     */
     const offering = new Set(
-      loop.mode === "layout"
-        ? renderables
-            .filter(
-              ({ id }) => highlighted.has(id) || hoveredNodeId === id || loop.isHoldingSomething,
-            )
-            .map(({ id }) => id)
-        : [],
+      renderables
+        .filter(({ id }) => highlighted.has(id) || hoveredNodeId === id || loop.isHoldingSomething)
+        .map(({ id }) => id),
     );
 
     const eased = dotFocusEase.step({
@@ -463,7 +452,6 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         loop.criticalEdges,
         waitedOnEdgeIds,
         loop.heldEdgeId,
-        loop.mode === "layout",
         footer.getDrop,
         loop.solution,
         loop.elapsedSeconds,

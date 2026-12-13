@@ -759,7 +759,6 @@ export function Board() {
         ...aimingState(gesture, designStore, components, toProjector(opening)),
         isHoldingSomething: isHoldingSomething(gesture),
         heldEdgeId: heldEdgeId(gesture),
-        mode: interaction.getState().mode,
         candidateNodeId: getCandidateNode(gesture),
         heldCard: heldComponent(gesture, designStore.getState().design),
         move: undefined,
@@ -811,16 +810,6 @@ export function Board() {
       // The predicate reads this itself, but only when a frame is already being
       // drawn — and once paused, no frame is. Kicking one restarts the loop.
       if (state.isAnimating !== previous.isAnimating) requestRender();
-
-      /*
-       * Its own comparison, because it is its own subject.
-       *
-       * `mode` rode the gesture check below for one commit and was invisible the
-       * whole time: changing mode sets the gesture to the same `IDLE` constant
-       * it already held, so `state.gesture === previous.gesture` was true and it
-       * never reached the loop. Every control it gates simply never drew.
-       */
-      if (state.mode !== previous.mode) update({ mode: state.mode });
 
       if (state.gesture === previous.gesture) return;
 

@@ -463,7 +463,7 @@ export function attachKeyboardControls({
      * awkward: selecting opens it over a third of the canvas, and the empty
      * board left to click may be under the panel that opened. Below the typing
      * guard so it never fights a field, and below the placement and move branches above, which
-     * claims Escape first because a mode's own keys win while it is on.
+     * claims Escape first because a gesture's own keys win while it is on.
      */
     if (event.key === "Escape") {
       event.preventDefault();
@@ -524,28 +524,6 @@ export function attachKeyboardControls({
     if (event.shiftKey && (event.key === "1" || event.key === "!")) {
       event.preventDefault();
       interaction.getState().requestFraming();
-      return;
-    }
-
-    /*
-     * `1` is Layout and `2` is Edit — UI §6.
-     *
-     * Direct selection rather than one key that toggles: it is Blender's own
-     * vocabulary for picking a sub-mode, it survives a third mode if one ever
-     * appears, and a toggle has a state the user has to track where a direct
-     * key does not.
-     *
-     * **Not `Tab`, and that is a constraint rather than a preference.** In a
-     * browser `Tab` is focus traversal; taking it breaks keyboard navigation,
-     * and the story suite runs axe at `test: "error"`. Blender is not in a
-     * browser and can afford it.
-     *
-     * Below the typing guard, so a `1` in the inspector's timeout field is a
-     * digit. Bare digits are exactly the keys a text field owns.
-     */
-    if (event.key === "1" || event.key === "2") {
-      event.preventDefault();
-      interaction.getState().setMode(event.key === "1" ? "layout" : "edit");
       return;
     }
 

@@ -73,17 +73,6 @@ export interface BoardShowing {
    */
   isHoldingSomething?: boolean;
   /**
-   * Whether a card offers its port dots at all.
-   *
-   * Off in Edit, where the board is read-only as geometry: a dot there cannot be
-   * dragged and cannot be clicked, so offering it is the board promising
-   * something it will refuse. `board-view` draws on the same reading.
-   *
-   * Separate from `addressed`, which also reveals the stepper plates — those go
-   * on working in Edit, which is where somebody is tuning the numbers.
-   */
-  canOfferPorts?: boolean;
-  /**
    * The one node offering its ports, while a line is in the air.
    *
    * Each node used to answer `isWithinRevealDistance` for itself, so every node the
@@ -149,8 +138,6 @@ export const buildBoardShowing = (
     nodes: ReadonlySet<string>;
     edges: ReadonlySet<string>;
     isHoldingSomething?: boolean;
-    /** Layout only — see `BoardShowing.canOfferPorts`. */
-    canOfferPorts?: boolean;
     /** The one node offering its ports — see `BoardShowing.candidateNodeId`. */
     candidateNodeId?: string;
     /** The edge being re-pointed — see `BoardShowing.heldEdgeId`. */
@@ -198,7 +185,6 @@ export const buildBoardShowing = (
       badgeGroupCounts,
       addressed,
       isHoldingSomething: selection.isHoldingSomething === true,
-      ...(selection.canOfferPorts === undefined ? {} : { canOfferPorts: selection.canOfferPorts }),
       ...(selection.candidateNodeId === undefined
         ? {}
         : { candidateNodeId: selection.candidateNodeId }),
@@ -214,7 +200,6 @@ export const buildBoardShowing = (
     ...(waitsOnRows === undefined ? {} : { waitsOnRows }),
     ...(edgeAnnotationIcons === undefined ? {} : { edgeAnnotationIcons }),
     isHoldingSomething: selection.isHoldingSomething === true,
-    ...(selection.canOfferPorts === undefined ? {} : { canOfferPorts: selection.canOfferPorts }),
     /*
      * The card offering its ports, which this return DROPPED and the one above kept.
      *
@@ -564,18 +549,16 @@ export function pickAt(
          * produces. Merely hovered, it offers one per side: the question then is
          * which side to pull FROM, and a side has one answer to that.
          */
-        showing.canOfferPorts === false
-          ? []
-          : showing.isHoldingSomething === true && showing.candidateNodeId === node.id
-            ? buildCandidatePortPoints(
-                getEndpoint,
-                node.id,
-                world,
-                collectChosenPorts(design, node.id, showing.heldEdgeId),
-              )
-            : showing.addressed?.has(node.id) === true
-              ? buildCandidatePorts(getEndpoint, node.id)
-              : [],
+        showing.isHoldingSomething === true && showing.candidateNodeId === node.id
+          ? buildCandidatePortPoints(
+              getEndpoint,
+              node.id,
+              world,
+              collectChosenPorts(design, node.id, showing.heldEdgeId),
+            )
+          : showing.addressed?.has(node.id) === true
+            ? buildCandidatePorts(getEndpoint, node.id)
+            : [],
         showing.isHoldingSomething === true
           ? getCandidateHitRadius(projector, world)
           : portHitRadius,
@@ -622,8 +605,7 @@ export function pickAt(
  * no dot, and a press starts a marquee. The hit makes the card the hovered one, so the dot shows
  * as the pointer comes near, and a press there starts an edge.
  *
- * Only where the board draws dots for a hovered card: in Layout, and with no line in the air,
- * which offers its own dots.
+ * Only while no line is in the air, which offers its own dots.
  */
 const findApproachedPort = (
   design: Design,
@@ -634,10 +616,7 @@ const findApproachedPort = (
   showing: BoardShowing,
 ): Hit | undefined => {
   const { addressed } = showing;
-  const isOfferingHoverDots =
-    addressed !== undefined &&
-    showing.canOfferPorts !== false &&
-    showing.isHoldingSomething !== true;
+  const isOfferingHoverDots = addressed !== undefined && showing.isHoldingSomething !== true;
   if (!isOfferingHoverDots) return undefined;
 
   const dots = buildPlacedNodes(design)

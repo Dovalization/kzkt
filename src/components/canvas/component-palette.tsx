@@ -449,30 +449,18 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
    * starts at the nearest clear place instead, so it does not open red on the card beneath it.
    */
   const chooseComponent = (component: ComponentDefinition) => {
-    const { camera, setGesture, setPaletteOpen, setMode, snapStep } = interaction.getState();
+    const { camera, setGesture, setPaletteOpen, snapStep } = interaction.getState();
 
     /*
      * The opening already decided where, so there is nothing left to aim. Arming a ghost here
      * would hand back the job the pull, the click or the double-click already did. ADR-044.
      */
     if (landsAt) {
-      setMode("layout");
       setPaletteOpen(false);
       setGesture({ kind: "idle" });
       onPlace(component.id, landsAt, askingEnd, undefined);
       return;
     }
-
-    /*
-     * Choosing a component puts you in Layout, wherever you were.
-     *
-     * A mode must not gate a capability, and somebody in Edit who wants one more
-     * node should not have to know about modes to get it. Switching rather than
-     * refusing keeps the invariant instead of breaking it: by the time a ghost
-     * is following the pointer you ARE arranging, so the click that puts it down
-     * means what Layout says a click means. UI §6.
-     */
-    setMode("layout");
 
     const wanted = pointedAt ?? { x: camera.focusX, y: camera.focusY };
     const startsAt =

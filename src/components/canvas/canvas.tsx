@@ -164,10 +164,6 @@ function InspectorSidebar({ children }: InspectorSidebarProps) {
   // between selections and lost on every reload. See `board-preferences.ts`.
   const opensOnSelect = useOpensInspectorOnSelect();
 
-  // Fixed in Edit, where the panel IS the mode — a click picks a subject to
-  // tune, and the fields it opens are the thing being tuned. UI §6.
-  const isEditing = useInteraction((state) => state.mode === "edit");
-
   if (lastSubject !== hasSubject) {
     setLastSubject(hasSubject);
     setIsOpen(hasSubject && opensOnSelect);
@@ -182,7 +178,7 @@ function InspectorSidebar({ children }: InspectorSidebarProps) {
 
   return (
     <SidebarProvider
-      open={isOpen || isEditing}
+      open={isOpen}
       onOpenChange={onOpenChange}
       style={SIDEBAR_STYLE}
       className="h-full min-h-0 flex-col"

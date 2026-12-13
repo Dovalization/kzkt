@@ -817,7 +817,7 @@ describe("candidate anchors while an edge is in the air", () => {
  */
 describe("a dot reached from outside its card", () => {
   const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
-  const atRest = { addressed: new Set<string>(), canOfferPorts: true };
+  const atRest = { addressed: new Set<string>() };
 
   const rightAnchor = (design: Design, nodeId: string) => {
     const positions = resolvePositions(design);
@@ -850,11 +850,9 @@ describe("a dot reached from outside its card", () => {
     expect(pickAt(design, REGISTRY, projector, outside(design, 40), atRest)).toBeUndefined();
   });
 
-  it.each([
-    ["in Edit", { ...atRest, canOfferPorts: false }],
-    ["while a line is in the air", { ...atRest, isHoldingSomething: true }],
-  ])("offers no dot %s", (_, showing) => {
+  it("offers no dot while a line is in the air", () => {
     const design = board();
+    const showing = { ...atRest, isHoldingSomething: true };
 
     expect(pickAt(design, REGISTRY, projector, outside(design, 6), showing)).not.toMatchObject({
       kind: "port",
@@ -1078,7 +1076,7 @@ describe("the dots at a tier that draws no figures", () => {
 
   const showingWith = (selectedNodeIds: readonly string[]) =>
     buildBoardShowing(
-      { nodes: new Set(selectedNodeIds), edges: new Set(), canOfferPorts: true },
+      { nodes: new Set(selectedNodeIds), edges: new Set() },
       undefined,
       {},
       new Map(),
@@ -1134,7 +1132,7 @@ describe("the dots at a tier that draws no figures", () => {
     if (!bottom) throw new Error("bottom should be a candidate");
     const drawn = { x: bottom.point.x, y: bottom.point.y - getFooterDrop(1) };
     const showing = buildBoardShowing(
-      { nodes: new Set(["middle"]), edges: new Set(), canOfferPorts: true },
+      { nodes: new Set(["middle"]), edges: new Set() },
       undefined,
       { middle: saturatedState },
       new Map(),

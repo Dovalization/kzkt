@@ -490,14 +490,6 @@ export const renderEdges = (
    * connection beside the one being aimed.
    */
   heldEdgeId: string | undefined,
-  /**
-   * Whether edge controls are drawn at all.
-   *
-   * Off in Edit, where the board is read-only as geometry. It has to be here
-   * rather than only in the hit test: a handle drawn on a board that will not
-   * move is a control that does nothing.
-   */
-  drawsControls: boolean,
   /** How far each node's footer has grown, so a bottom-side end meets the card as drawn. */
   getFooterDrop: (nodeId: string) => number,
   solution?: SolveResult,
@@ -698,8 +690,6 @@ export const renderEdges = (
 
   // Bends first, so an end handle sitting near one is the mark on top — it is
   // the control with somewhere else to go, and the hit test prefers it too.
-  if (!drawsControls) return;
-
   renderSegmentHandles(graphics, projector, design, attachments, edgeIdsWithHandles);
   renderEndHandles(graphics, projector, design, attachments, edgeIdsWithHandles);
 };

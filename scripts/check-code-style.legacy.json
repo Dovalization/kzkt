@@ -561,7 +561,7 @@
       "toBudget": 1
     },
     "src/render/board-view.ts": {
-      "renderFrame": 3
+      "renderFrame": 2
     },
     "src/render/flow-dashes.ts": {
       "getPointAtDistance": 1

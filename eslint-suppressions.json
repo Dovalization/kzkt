@@ -1,9 +1,4 @@
 {
-  "src/render/board-view-state.ts": {
-    "import/no-restricted-paths": {
-      "count": 1
-    }
-  },
   "src/scenario/storage/unsaved-attempt.ts": {
     "import/no-restricted-paths": {
       "count": 1

@@ -175,10 +175,6 @@ export function attachViewportControls({
         ? selection.edges
         : new Set([...selection.edges].filter((edgeId) => edgeId !== liftedEdgeId));
 
-    // No handle is offered where none is drawn — `renderEdges` gates on the
-    // same thing, and a control the eye cannot see must never be a target.
-    const isInLayoutMode = isLayoutMode();
-
     return buildBoardShowing(
       {
         ...selection,
@@ -188,7 +184,7 @@ export function attachViewportControls({
           selection.nodes,
           selection.groups,
         ),
-        edges: isInLayoutMode ? placing : new Set<string>(),
+        edges: placing,
         isHoldingSomething,
         // The one node offering its ports, decided once rather than by each
         // node for itself — `findCandidateNodeAt`.
@@ -196,9 +192,6 @@ export function attachViewportControls({
           const candidateNodeId = getCandidateNode(interaction.getState().gesture);
           return candidateNodeId === undefined ? {} : { candidateNodeId };
         })(),
-        // `board-view` draws them on this exact reading — a dot the eye cannot
-        // see must never be a target, and in Edit there is nothing to see.
-        canOfferPorts: isInLayoutMode,
         ...(liftedEdgeId === undefined ? {} : { heldEdgeId: liftedEdgeId }),
       },
       getHoveredNodeId(hovered),
@@ -252,15 +245,6 @@ export function attachViewportControls({
    * and did nothing.
    */
   const onBoardSurface = (event: Event) => event.target instanceof HTMLCanvasElement;
-
-  /**
-   * Whether this mode moves things, which is the whole of what Edit takes away.
-   *
-   * Selection, panning, zooming and the replica stepper are untouched: looking
-   * is not arranging, and a replica count is a value rather than a position.
-   * The visual language, UI §6.
-   */
-  const isLayoutMode = () => interaction.getState().mode === "layout";
 
   /**
    * Where the pointer is on the board, on the grid.
@@ -423,7 +407,7 @@ export function attachViewportControls({
      * the same rule a held component follows, and what lets a dismissal put
      * the edge back by doing nothing at all.
      */
-    if (hit.kind === "edgeEnd" && isLayoutMode()) {
+    if (hit.kind === "edgeEnd") {
       const edge = design.getState().design.edges.find((each) => each.id === hit.edgeId);
       const pinnedEndNodeId = edge && (hit.end === "from" ? edge.to.nodeId : edge.from.nodeId);
       // The side the edge already leaves the OTHER end by, so the line being
@@ -448,7 +432,7 @@ export function attachViewportControls({
      * A bend, picked up. Unlike an end, this writes as it moves — see the
      * gesture's own note for why a route cannot be previewed any other way.
      */
-    if (hit.kind === "edgeSegment" && isLayoutMode()) {
+    if (hit.kind === "edgeSegment") {
       interaction.getState().setGesture({
         kind: "edgeSegment",
         edgeId: hit.edgeId,
@@ -473,7 +457,7 @@ export function attachViewportControls({
     // A dot starts a connection. Every dot a card draws at rest is a place an edge
     // can be pulled from; which port the edge records leaving by is the component's
     // own vocabulary, and a card that declares none still offers its dots.
-    if (hit.kind === "port" && isLayoutMode()) {
+    if (hit.kind === "port") {
       interaction.getState().setGesture({
         kind: "newEdge",
         fromNodeId: hit.nodeId,
@@ -509,14 +493,7 @@ export function attachViewportControls({
       buildCurrentProjector().unproject(point),
     );
     setSelection(outcome.selection);
-    /*
-     * The selection lands in both modes; the DRAG does not.
-     *
-     * In Edit a click picks a subject to tune rather than picking a thing up —
-     * UI §6 — which also ends the standing annoyance of nudging a node
-     * when you meant to click it.
-     */
-    if (outcome.gesture && isLayoutMode()) setGesture(outcome.gesture);
+    if (outcome.gesture) setGesture(outcome.gesture);
   };
 
   /** A right-click addresses what it lands on; `context-target` decides what that is. */
@@ -624,7 +601,7 @@ export function attachViewportControls({
       // Straight onto the element rather than through the store: it is not board
       // state, nothing else reads it, and routing it through React would put a
       // re-render on every pointer move to set a style the DOM can set itself.
-      host.style.cursor = isLayoutMode() ? getBoardCursorName(hit) : "default";
+      host.style.cursor = getBoardCursorName(hit);
 
       const next =
         point && hit

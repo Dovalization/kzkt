@@ -520,6 +520,24 @@ tool that felt like an idle game would undercut the one claim it makes.
 
 ## 6. Modes — Layout and Edit
 
+### Reversed on 2026-12-13: the board has one mode
+
+This note does not change the text after it, which is the record of the two modes.
+
+The modes failed the test that this section sets. A click selected in both modes. In Edit, no
+click picked a field, and the board was not an index into the panel. Edit stopped the drag of
+cards and edges, and it kept the inspector open. Nothing else changed. By the words of this
+section, a mode that does no more than lock the drag is a preference.
+
+The board now does what Layout did. A click selects, and a drag moves cards and edges. A card does
+not move until the pointer travels past the click threshold, so a click does not move a card. The
+inspector opens on a selection when the saved preference says so. It closes when the selection is
+empty, and nothing keeps it open. The switch, the keys `1` and `2`, and `BoardMode` are gone.
+
+**A possible later mode, not a plan.** In Blender, a mode changes what a click on a part means. A
+KZKT mode can pass the test of this section in the same way. In that mode, a click on a figure of
+a card opens the field that sets the figure.
+
 **Two modes, and the simulation runs in both.** Inspired by Blender, where the same selection
 means something different depending on the mode you are in, and the header always says which.
 

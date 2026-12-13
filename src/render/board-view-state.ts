@@ -4,7 +4,6 @@ import type { EdgeLabelIconSpot } from "@/board/edge-label-placement";
 import type { Hovered } from "@/board/hovered";
 import type { ScreenRect } from "@/board/picking";
 import type { Camera, Point } from "@/board/projection";
-import type { BoardMode } from "@/board/store";
 import type { Design } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Finding, SolveResult } from "kzkt/simulation/output";
@@ -128,8 +127,6 @@ export interface BoardViewState {
   candidateNodeId: string | undefined;
   /** The edge whose end is being held, whose own line is not drawn. */
   heldEdgeId: string | undefined;
-  /** Layout or Edit. In Edit the board is read-only as geometry — UI §6. */
-  mode: BoardMode;
   /**
    * A component being held, drawn where it would land.
    *

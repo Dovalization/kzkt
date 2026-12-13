@@ -130,7 +130,6 @@ describe("a line that ends", () => {
   };
 
   it.each([
-    ["a change of mode", (store: ReturnType<typeof holding>) => store.getState().setMode("edit")],
     [
       "the palette closing",
       (store: ReturnType<typeof holding>) => {
