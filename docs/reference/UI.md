@@ -99,7 +99,8 @@ mostly inside, with the tip breaking the edge, it reads as part of the card — 
 the crest took the band above it. See the title strip below.
 
 Four of the five starters were re-laid at 264 between rows, against a node that draws 237 tall,
-which leaves 27. The fifth, `region-split`, has its two rows at 288, which leaves 51. They were at 240 for the 199-tall node before the face landed, and every
+which leaves 27. The fifth, `region-split`, has its two rows at 288, which leaves 51. The
+footer of 2026-12-13 made the extent 232 tall, so the space between rows is now 32 and 56. They were at 240 for the 199-tall node before the face landed, and every
 one of them fell to 9 — under the margin — the moment the card grew. `auto-layout` reserves
 `getExtentSize()` and re-spaced itself; the authored YAML is hand-written and did not, and
 `tests/clearance.test.ts` now pins the shipped corpus against the rule so the next extent
@@ -113,7 +114,7 @@ change cannot do that silently.
 | Title strip       | which one it is                         | no                  |
 | Meter             | load against capacity, as a fill        | no                  |
 | Status            | shares the row of the figure that IS it | no                  |
-| Finding marks     | below the card, as now                  | no                  |
+| Badges            | in a footer below the card              | no                  |
 | Three figure rows | the mechanism                           | yes                 |
 
 The reading beside the meter gives the offered rate against the rate that the node can take at
@@ -219,8 +220,22 @@ outline and a ring on the crest. A card is quiet when it writes no status word: 
 The colours are amber for `shedding` and `pool exhausted`, red for `failing` and `saturated`,
 and violet for `down`. A selected card keeps the selection colour on its outline.
 
-The ring shows at every zoom tier. At the shape tier the body is hidden, and the ring and the
-outline alone show the status (`node-card.ts`, `CREST_RING`).
+The ring shows at every zoom tier. At the shape tier the body is hidden, and the ring, the
+outline and the badges show the status (`node-card.ts`, `CREST_RING`). At that tier a badge is
+a plain disc, with no glyph.
+
+**The footer** _(decided 2026-12-13)_. The badge row is in a footer, a band 24 tall below the
+card. A card with no badge shows no footer, and the board draws it at 192, at its position. When
+the first badge comes, the outline takes 180 ms to move down over the footer. When the last badge
+goes, the footer stays open for 300 ms, then takes 180 ms to close. The hold prevents flicker on a
+card near a threshold when the traffic changes (`footer-ease.ts`).
+
+The extent always includes the footer, open or shut. For this reason, routes, labels, layout and
+clearance do not move with the traffic. Three things move, and nothing else: the outline of the
+card, its bottom port, and the end of an edge on its bottom side. The stub of an edge on the
+bottom side starts at the foot of the footer. Thus an open footer makes the end shorter, and no
+turn moves (`getPlainStub`, `toDrawnAttachment`). The pointer finds the bottom port where the
+board draws it.
 
 The badge row has no words, and holds discs. A word in the badge row ran into an edge that leaves the
 bottom port of the card. The discs in a group are at one fixed pitch and do not touch. Before,
