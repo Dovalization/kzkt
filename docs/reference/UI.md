@@ -1229,15 +1229,19 @@ A label is the text that a person typed on an edge, or the network time of the e
 up to two. The rules below say where the board draws them.
 
 1. **L1. The line stays visible.** A label never sits on a line. The board draws it beside the
-   line, and the line is whole from one card to the other.
-2. **L2. A label never covers another line, another label, a badge on an edge, or the text of a
-   card.** A spot is clear when none of them is under the plate of the label. A badge on an edge
+   line, and the line is whole from one card to the other. The one exception is in L3: on a
+   vertical run, a plate can cover the short part of its own line just above its badge slot.
+2. **L2. A label never covers another line, another label, a badge on an edge, the footer of a
+   card, or the text of a card.** A spot is clear when none of them is under the plate of the label. A badge on an edge
    is a disc that shows a finding or the mode of the edge. L10 says how far a plate can go onto
    the frame of a card. No label and no icon goes in the part of the screen that the bottom
    panel covers, because the panel hides it.
-3. **L3. The longest straight run of the line holds the label.** The board puts the plate in
-   the middle of the run. If the longest run has no clear spot, the board tries the next longest
-   run.
+3. **L3. A label sits at the badge slot of its edge, the apex where the first badge goes.** The
+   plate goes just above the slot, or below it if a card is above, and a badge in the slot never
+   moves it. On a horizontal run the board centres the plate on the slot, then slides it until
+   one end is over the slot. On a vertical run the board centres the plate on the line, then puts
+   it right of the line, then left of it. With no clear spot at the slot, the board uses the
+   middle of the longest run.
 4. **L4. The plate sits beside the run, at a fixed gap.** On a horizontal run the label sits
    above the line, or below it if that spot is not clear. On a vertical run it sits to the
    right of the line, then to the left. The near edge of the plate is the gap from the line. A
@@ -1262,7 +1266,9 @@ up to two. The rules below say where the board draws them.
    edge, in the order of the edges in the design. The same design always gives the same board.
 10. **L10. A plate can go a little onto a card.** It can go past each end of its run by 12 world
     units, the padding between a card frame and its text (`BODY_INSET`). The plate is above the
-    cards, and it never reaches a title, a figure or a mark.
+    cards, and it never reaches a title, a figure, a badge or a footer. The footer counts when it
+    is open and when it is shut, so a label does not move when a badge comes on a card. At a
+    badge, a plate goes onto a card only when no spot there is clear of all cards.
 
 The text of a label is always complete in the edge panel, whatever the board draws.
 

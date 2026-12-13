@@ -18,6 +18,8 @@ export interface EdgeLabelRequest {
   rows: readonly EdgeLabelRow[];
   /** The drawn line, projected to the screen. */
   path: readonly Point[];
+  /** Where the edge's first badge goes, drawn or not. The label sits against it. */
+  anchor?: ScreenRect;
 }
 
 export interface PlacedEdgeLabelRow {
@@ -69,7 +71,7 @@ export interface EdgeLabelObstacles {
   lines: readonly (readonly Point[])[];
   /** Cards. A plate may overlap the outer `spillWidth` of one and no more. */
   cards: readonly ScreenRect[];
-  /** Marks on edges. A plate or an icon never overlaps one. */
+  /** Edge badges and card footers. A plate or an icon never overlaps one. */
   boxes: readonly ScreenRect[];
   /** Parts of the screen that something else covers, like the bottom panel. Nothing goes there. */
   hidden: readonly ScreenRect[];
@@ -328,6 +330,84 @@ const isClear = (
     );
   });
 
+interface AnchorCandidate {
+  rows: PlacedEdgeLabelRow[];
+  /** The plate covers its own run just above the anchor, and nothing else of its line. */
+  isOnRun: boolean;
+}
+
+/**
+ * A plate at the anchor, the spot where the first badge goes: above it, then below it. Along a horizontal run it is
+ * centred on the anchor, then slid so that one end is over it. On a vertical run it is centred
+ * on the line just above the anchor, then beside the line, on its right and then on its left.
+ */
+const buildRowsAtAnchor = (
+  run: StraightRun,
+  anchor: ScreenRect,
+  sizes: { key: string; lines: string[]; width: number; height: number }[],
+  metrics: EdgeLabelMetrics,
+): AnchorCandidate[] => {
+  const centre = { x: (anchor.minX + anchor.maxX) / 2, y: (anchor.minY + anchor.maxY) / 2 };
+  const radius = (anchor.maxY - anchor.minY) / 2;
+  const buildRunAt = (point: Point): StraightRun => ({ ...run, from: point, to: point });
+
+  if (run.axis === "horizontal") {
+    const besideAnchor = { ...metrics, gap: Math.max(metrics.gap, radius + metrics.markGap) };
+    // Centred on the anchor, then with one end of the plate over it.
+    const halfWidth = Math.max(...sizes.map((size) => size.width)) / 2;
+    const slides = [0, -halfWidth, halfWidth];
+    return slides.flatMap((slide) =>
+      (["above", "below"] as const).map((side) => ({
+        rows: buildRowsBeside(
+          buildRunAt({ x: centre.x + slide, y: centre.y }),
+          side,
+          sizes,
+          besideAnchor,
+        ),
+        isOnRun: false,
+      })),
+    );
+  }
+
+  const blockHeight =
+    sizes.reduce((total, size) => total + size.height, 0) + metrics.rowGap * (sizes.length - 1);
+  const offset = radius + metrics.markGap + blockHeight / 2;
+  const onLine = buildRowsBeside(buildRunAt({ x: centre.x, y: anchor.minY }), "above", sizes, {
+    ...metrics,
+    gap: metrics.markGap,
+  });
+  const besideLine = [centre.y - offset, centre.y + offset].flatMap((y) =>
+    (["right", "left"] as const).map((side) => ({
+      rows: buildRowsBeside(buildRunAt({ x: centre.x, y }), side, sizes, metrics),
+      isOnRun: false,
+    })),
+  );
+
+  return [{ rows: onLine, isOnRun: true }, ...besideLine];
+};
+
+const isOnSegment = (from: Point, to: Point, point: Point): boolean =>
+  point.x >= Math.min(from.x, to.x) - 1 &&
+  point.x <= Math.max(from.x, to.x) + 1 &&
+  point.y >= Math.min(from.y, to.y) - 1 &&
+  point.y <= Math.max(from.y, to.y) + 1;
+
+/** A line's segments, less the one that holds the point, each as a line of its own. */
+const buildLinesOffPoint = (path: readonly Point[], point: Point): Point[][] =>
+  buildSegments(path)
+    .filter(({ from, to }) => !isOnSegment(from, to, point))
+    .map(({ from, to }) => [from, to]);
+
+const isOnRun = (run: StraightRun, point: Point): boolean => {
+  const [along, across] = run.axis === "horizontal" ? (["x", "y"] as const) : (["y", "x"] as const);
+  const low = Math.min(run.from[along], run.to[along]);
+  const high = Math.max(run.from[along], run.to[along]);
+
+  return (
+    Math.abs(point[across] - run.from[across]) < 1 && point[along] >= low && point[along] <= high
+  );
+};
+
 /** Along a run, from its middle outward, as fractions of the part where a disc can be centred. */
 const ICON_POSITIONS = [0.5, 0.35, 0.65, 0.2, 0.8, 0.05, 0.95];
 
@@ -430,7 +510,7 @@ export const buildEdgeLabelPlacements = (
   const placedBoxes: ScreenRect[] = [];
   const placements = new Map<string, EdgeLabelPlacement>();
 
-  requests.forEach(({ edgeId, rows, path }) => {
+  requests.forEach(({ edgeId, rows, path, anchor }) => {
     const runs = buildStraightRuns(path)
       .map((run) => buildFreePart(run, obstacles.cards))
       .filter((run) => run.length > 0)
@@ -473,13 +553,39 @@ export const buildEdgeLabelPlacements = (
       return height <= run.length + metrics.spillWidth * 2;
     };
     const crowded = { ...obstacles, boxes: [...obstacles.boxes, ...placedBoxes] };
-    const clear = runs
-      .flatMap((run) =>
-        getTextWidthLimits(run)
-          .flatMap((limit) => buildRowsBesideRun(run, limit))
-          .filter((candidate) => isFittingRun(run, candidate)),
-      )
-      .find((candidate) => isClear(candidate, crowded, metrics.spillWidth));
+    const anchorCentre = anchor && {
+      x: (anchor.minX + anchor.maxX) / 2,
+      y: (anchor.minY + anchor.maxY) / 2,
+    };
+    const anchorRun = anchorCentre && runs.find((run) => isOnRun(run, anchorCentre));
+    const atAnchor =
+      anchor && anchorRun
+        ? getTextWidthLimits(anchorRun).flatMap((limit) => {
+            const sizes = buildRowSizes(rows, limit, metrics);
+            return sizes ? buildRowsAtAnchor(anchorRun, anchor, sizes, metrics) : [];
+          })
+        : [];
+    const linesOffAnchor = anchorCentre && [
+      ...crowded.lines.filter((line) => line !== path),
+      ...buildLinesOffPoint(path, anchorCentre),
+    ];
+    const isClearAtAnchor = (candidate: AnchorCandidate, spillWidth: number) =>
+      isClear(
+        candidate.rows,
+        candidate.isOnRun && linesOffAnchor ? { ...crowded, lines: linesOffAnchor } : crowded,
+        spillWidth,
+      );
+    // At the anchor, touching no card, and then spilling onto one.
+    const clear =
+      atAnchor.find((candidate) => isClearAtAnchor(candidate, 0))?.rows ??
+      atAnchor.find((candidate) => isClearAtAnchor(candidate, metrics.spillWidth))?.rows ??
+      runs
+        .flatMap((run) =>
+          getTextWidthLimits(run)
+            .flatMap((limit) => buildRowsBesideRun(run, limit))
+            .filter((candidate) => isFittingRun(run, candidate)),
+        )
+        .find((candidate) => isClear(candidate, crowded, metrics.spillWidth));
     const icon =
       clear === undefined
         ? findIconSpot(buildStraightRuns(path), path, obstacles, placedBoxes, metrics.iconRadius)

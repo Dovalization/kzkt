@@ -143,6 +143,13 @@ export const getDrawnCardBounds = (position: Point, footerDrop: number): WorldRe
   return { ...card, minY: card.minY - footerDrop };
 };
 
+/** The band below a card that its footer fills when open. */
+export const getFooterBounds = (position: Point): WorldRect => {
+  const card = getCardBounds(position);
+
+  return { ...card, minY: card.minY - FOOTER.height, maxY: card.minY };
+};
+
 /** A port where it is drawn: one on the bottom side meets the card where its footer has grown to. */
 export const toDrawnPort = <Port extends { side: EdgeSide; point: Point }>(
   port: Port,

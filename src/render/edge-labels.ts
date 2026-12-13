@@ -1,15 +1,16 @@
 import { Graphics, Text } from "pixi.js";
 
 import { type DetailTier, showsFigures } from "@/board/detail-tier";
-import { resolveEdgeAttachments } from "@/board/edge-attachments";
+import { type EdgeAttachment, resolveEdgeAttachments } from "@/board/edge-attachments";
 import { buildEdgeAnnotations, type EdgeBadgeKind } from "@/board/edge-badges";
 import { buildEdgePath, EDGE_BADGE_RADIUS, getEdgeBadgeBounds } from "@/board/edge-geometry";
 import {
   buildEdgeLabelPlacements,
   type EdgeLabelIconSpot,
+  type EdgeLabelObstacles,
   type EdgeLabelRequest,
 } from "@/board/edge-label-placement";
-import { getExtentBounds } from "@/board/node-frame";
+import { getExtentBounds, getFooterBounds } from "@/board/node-frame";
 import { BODY_INSET } from "@/board/node-geometry";
 import { type ScreenRect } from "@/board/picking";
 import { type Point, type Projector, type ScreenSize, type WorldRect } from "@/board/projection";
@@ -115,6 +116,83 @@ const toScreenBox = (bounds: WorldRect, projector: Projector): ScreenRect => {
 
 const getLineHeight = (): number => getProbeText("M").height;
 
+export interface EdgeAnnotationObstaclesRequest {
+  design: Design;
+  attachments: ReadonlyMap<string, EdgeAttachment>;
+  positions: readonly Point[];
+  edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>;
+  projector: Projector;
+  screen: ScreenSize;
+  coveredBottomPx: number;
+}
+
+/**
+ * What a label keeps off, in screen space, with each edge's line. A footer is kept clear whether
+ * it is open or shut, so no label covers a badge and no label moves when a badge comes.
+ */
+export const buildEdgeAnnotationObstacles = ({
+  design,
+  attachments,
+  positions,
+  edgeBadges,
+  projector,
+  screen,
+  coveredBottomPx,
+}: EdgeAnnotationObstaclesRequest): {
+  paths: Map<string, Point[]>;
+  obstacles: EdgeLabelObstacles;
+} => {
+  /*
+   * Placed in screen space, where the text has its size. The lines of EVERY edge and the box of
+   * every card are what a label must keep off, so they are projected once, here.
+   */
+  const paths = new Map<string, Point[]>(
+    design.edges.flatMap((edge) => {
+      const attachment = attachments.get(edge.id);
+      if (!attachment) return [];
+
+      const path = buildEdgePath(attachment.from, attachment.to, attachment);
+      return [[edge.id, path.map((point) => projector.project(point))] as const];
+    }),
+  );
+  const cardBoxes = positions.map((position) => toScreenBox(getExtentBounds(position), projector));
+  const footerBoxes = positions.map((position) =>
+    toScreenBox(getFooterBounds(position), projector),
+  );
+
+  const badgeBoxes = design.edges.flatMap((edge) => {
+    const attachment = attachments.get(edge.id);
+    const kinds = edgeBadges.get(edge.id) ?? [];
+    if (!attachment) return [];
+
+    return kinds.map((_, index) =>
+      toScreenBox(getEdgeBadgeBounds(attachment.from, attachment.to, index, attachment), projector),
+    );
+  });
+
+  const coveredBoxes: ScreenRect[] =
+    coveredBottomPx > 0
+      ? [
+          {
+            minX: 0,
+            maxX: screen.width,
+            minY: screen.height - coveredBottomPx,
+            maxY: screen.height,
+          },
+        ]
+      : [];
+
+  return {
+    paths,
+    obstacles: {
+      lines: [...paths.values()],
+      cards: cardBoxes,
+      boxes: [...badgeBoxes, ...footerBoxes],
+      hidden: coveredBoxes,
+    },
+  };
+};
+
 export interface EdgeAnnotationsRequest {
   /** The plates and words that sit beside their lines. Above the cards, so a plate can spill onto one. */
   container: Container;
@@ -193,68 +271,41 @@ export const renderEdgeAnnotations = ({
   const originScale = projector.getScaleAt({ x: 0, y: 0 });
   const scale = Math.max(0.35, originScale);
 
-  /*
-   * Placed in screen space, where the text has its size. The lines of EVERY edge and the box of
-   * every card are what a label must keep off, so they are projected once, here.
-   */
-  const paths = new Map<string, Point[]>(
-    design.edges.flatMap((edge) => {
-      const attachment = attachments.get(edge.id);
-      if (!attachment) return [];
-
-      const path = buildEdgePath(attachment.from, attachment.to, attachment);
-      return [[edge.id, path.map((point) => projector.project(point))] as const];
-    }),
-  );
-  const cardBoxes = [...byId.values()].map(({ position }) =>
-    toScreenBox(getExtentBounds(position), projector),
-  );
-
-  const badgeBoxes = design.edges.flatMap((edge) => {
-    const attachment = attachments.get(edge.id);
-    const kinds = edgeBadges.get(edge.id) ?? [];
-    if (!attachment) return [];
-
-    return kinds.map((_, index) =>
-      toScreenBox(getEdgeBadgeBounds(attachment.from, attachment.to, index, attachment), projector),
-    );
+  const { paths, obstacles } = buildEdgeAnnotationObstacles({
+    design,
+    attachments,
+    positions: [...byId.values()].map(({ position }) => position),
+    edgeBadges,
+    projector,
+    screen,
+    coveredBottomPx,
   });
-
-  const coveredBoxes: ScreenRect[] =
-    coveredBottomPx > 0
-      ? [
-          {
-            minX: 0,
-            maxX: screen.width,
-            minY: screen.height - coveredBottomPx,
-            maxY: screen.height,
-          },
-        ]
-      : [];
 
   const requests: EdgeLabelRequest[] = design.edges.flatMap((edge) => {
     const path = paths.get(edge.id);
     const rows = buildEdgeAnnotations(edge);
+    const attachment = attachments.get(edge.id);
+    const anchor =
+      attachment &&
+      toScreenBox(getEdgeBadgeBounds(attachment.from, attachment.to, 0, attachment), projector);
 
-    return path && rows.length > 0 ? [{ edgeId: edge.id, rows, path }] : [];
+    return path && rows.length > 0
+      ? [{ edgeId: edge.id, rows, path, ...(anchor ? { anchor } : {}) }]
+      : [];
   });
   const lineHeight = getLineHeight() * scale;
   const iconRadius = Math.max(3.5, EDGE_BADGE_RADIUS * originScale);
-  const placements = buildEdgeLabelPlacements(
-    requests,
-    { lines: [...paths.values()], cards: cardBoxes, boxes: badgeBoxes, hidden: coveredBoxes },
-    {
-      getTextWidth: (text) => getTextWidth(text) * scale,
-      lineHeight,
-      padding: { x: PLATE_PADDING_PX.x * scale, y: PLATE_PADDING_PX.y * scale },
-      gap: LABEL_GAP_PX * scale,
-      markGap: MARK_GAP_PX * scale,
-      rowGap: ROW_GAP_PX * scale,
-      relaxedWidth: RELAXED_WIDTH_PX * scale,
-      spillWidth: BODY_INSET * originScale,
-      iconRadius,
-    },
-  );
+  const placements = buildEdgeLabelPlacements(requests, obstacles, {
+    getTextWidth: (text) => getTextWidth(text) * scale,
+    lineHeight,
+    padding: { x: PLATE_PADDING_PX.x * scale, y: PLATE_PADDING_PX.y * scale },
+    gap: LABEL_GAP_PX * scale,
+    markGap: MARK_GAP_PX * scale,
+    rowGap: ROW_GAP_PX * scale,
+    relaxedWidth: RELAXED_WIDTH_PX * scale,
+    spillWidth: BODY_INSET * originScale,
+    iconRadius,
+  });
 
   const iconSpots = new Map<string, EdgeLabelIconSpot>();
   placements.forEach((placement, edgeId) => {
