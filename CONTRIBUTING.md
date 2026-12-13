@@ -63,8 +63,8 @@ order, and it stops at the first step that fails:
 6. `pnpm check:ste`: the prose check
 7. `pnpm build`: the registry, Storybook, then `next build`
 
-CI runs `pnpm check` and nothing else, in `.github/workflows/check.yml`. It runs on Node 24, with
-a limit of 30 minutes.
+CI runs `pnpm check` in `.github/workflows/check.yml`, on Node 24, with a limit of 30 minutes.
+`.github/workflows/design.yml` runs `kzkt check` and `kzkt fmt --check` on the designs in `kzkt/`.
 
 ### Before a commit
 
