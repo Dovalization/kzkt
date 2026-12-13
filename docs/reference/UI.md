@@ -298,6 +298,15 @@ broken in a second, accidental way that masked the defect it exists to test.
   outside it. The honest cost is the one `CLAUDE.md`'s arrowhead entry names — a target the
   eye cannot find is a target that does not exist — so the top side is a worse place to aim
   than the other three.
+
+  **The dot wins now** _(2026-12-13)_. A press on a top dot starts an edge, also where the crest
+  covers the dot. This holds when the card shows its dots, selected or hovered, at zoom 0.64 and at
+  zoom 1.0. The picker checks ports first. A press on the crest away from the dot selects the card.
+  A drag that starts there moves the card, selected or not.
+
+  The line of a pull starts at the port on that side nearest the held end. It can start up to 48
+  units beside the dot, clear of the crest. The text above stays as the record of 2026-09-07.
+
 - **Framing.** `fitToDesign` unions node bounds, so a top-row node would sit closer to the
   viewport edge than it looks. One term in the bounds, not a new mechanism.
 - **Row spacing.** `buildLayeredLayout` already reserves the DRAWN extent rather than the card, so
