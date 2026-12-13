@@ -33,6 +33,11 @@ explain: >-
 # names no node to read. Neither rule names that node until it sheds, and then
 # `scale.fixed-fleet-saturated` does.
 #
+# A known limit, MODEL.md §8 item 37: a small pool that its own work fills, with a
+# short call beside it, still names that call, and this rule blames it. The card's
+# "Waits on" row reads the same waited-on call, so the two agree. The repairs that
+# add threads come first, and they are right in that case too.
+#
 # Measured on 2026-12-12: on the shipped starters from 1x to 16x, there are 10
 # full thread pools, at a utilisation from 0.50 to 0.69, and this rule fires on
 # all of them. `region.split`'s gateway, which was the one miss at 0.80 on

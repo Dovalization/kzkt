@@ -838,8 +838,8 @@ the event simulation. The product owner agreed this on 2026-12-06.
 The audit that produced this document found the defects below. Each is reproduced with numbers
 in `docs/evidence/scope-simulation-audit.md`, which also holds the options and the recommendation
 for each one that moves a solver number. The standing rule is that a solver number move is
-signed off before it lands. Of the 36 items, 22 have a repair, and the repair of item 12 was
-declined. The other 13 are open. Items 26 and 33 each have a repair for one of their forms.
+signed off before it lands. Of the 37 items, 22 have a repair, and the repair of item 12 was
+declined. The other 14 are open. Items 26 and 33 each have a repair for one of their forms.
 
 1. ~~Write cost reaches status only.~~ **Fixed** — §1.4.
 2. ~~The drain plateau fires at the shed threshold.~~ **Fixed** — §2.4.
@@ -1010,6 +1010,16 @@ declined. The other 13 are open. Items 26 and 33 each have a repair for one of t
     against 46.5%. The cause is not traced. The direction is safe. Found on 2026-12-09, with a
     form of `full-target.ts` that makes 3 calls. Phase 68 has it, beside calls in parallel and in
     sequence. Open.
+37. A full pool can name a waited-on call that does not fill it — §1.7. The waited-on call is the
+    call with the largest attempted rate times mean wait, among the calls that hold the pool. Any
+    such call is a candidate, so a full pool with a call always names one. Take one App Server with
+    16 threads and a call across a 1 ms hop to a store with room. Its own work is 12 ms at the
+    median and the call wait is 7 ms. With no call, the pool is full at the same rates. With the
+    call, the card's "Waits on" row names the store, and `service.blocked-not-busy` or
+    `service.thread-pool-full-near-capacity` fires and blames the call. The row and the two rules
+    read one definition, so they agree. Both rules give the repairs that add threads first, and
+    those are right here. Found on 2026-12-12, with a hand-made probe. **Decided on 2026-12-12:**
+    a known limit. Open.
 
     Items 16 to 18, item 20 and item 23 have rows in the error table of §9. Item 19 comes from
     `docs/evidence/testbeds/model-trust/steady-states.ts`. Items 24 and 25 come from
