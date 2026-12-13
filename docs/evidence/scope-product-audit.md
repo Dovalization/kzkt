@@ -782,9 +782,9 @@ found four observations:
   the filler it reads 22,757: the in-flight count of the whole design. `node-figures.ts` took
   the same figure off the card for this reason. The inspector also offers "Autoscales with load"
   on a client.
-- Partly repaired, added 2026-12-13: after `675b6efd`, a client card shows no replica stepper, and
-  a press on its row does not step it. The inspector still shows "Backlog" and "Autoscales with
-  load" on a client. They stay open.
+- Repaired, added 2026-12-13: after `675b6efd`, a client card shows no replica stepper, and a press
+  on its row does not step it. After `f49ebcea`, the inspector of a client shows Sends, P99, Errors
+  and In flight, and no backlog or capacity rows. After `d6f3896f`, it shows no autoscale checkbox.
 
 **A19. `network.cross-zone-sync-call` still fires after the user prices the hop.**
 
