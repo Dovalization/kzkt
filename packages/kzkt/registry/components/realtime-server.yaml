@@ -26,7 +26,7 @@ icon: server
 # A caller opens one of these and keeps it. Drawn as `sync`, the whole session
 # lands on the caller's call wait and the headline p99 becomes the session
 # length — 2731s in the case that prompted this component, beside a request path
-# of 78ms. `realtime.sync-connection` argues with it when somebody sets it back.
+# of 78ms. `realtime.held-connection-sync` argues with it when somebody sets it back.
 inboundEdgeMode: async
 
 ports:

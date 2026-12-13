@@ -501,13 +501,6 @@ export const componentDefBase = SchemaFileBase.extend({
 });
 
 /**
- * The registry validator, as a schema check rather than a separate CI script.
- *
- * Two directions, because only one of them was ever checked and the other is
- * the one that fails silently: a `confidence` entry for a field the component
- * doesn't set is a typo that looks like diligence.
- */
-/**
  * The registry as a design carries it: only the components that design uses,
  * and only the fields the solver reads off them.
  *
@@ -522,6 +515,13 @@ export const RegistrySnapshot = z.record(
 );
 export type RegistrySnapshot = z.infer<typeof RegistrySnapshot>;
 
+/**
+ * The registry validator, as a schema check rather than a separate CI script.
+ *
+ * Two directions, because only one of them was ever checked and the other is
+ * the one that fails silently: a `confidence` entry for a field the component
+ * doesn't set is a typo that looks like diligence.
+ */
 export const ComponentDefinition = componentDefBase.superRefine((component, ctx) => {
   // Ports are load-bearing UI, not validation: drag-from-port is the primary
   // insertion affordance. A component with none degrades the insertion menu to
@@ -709,7 +709,7 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
     const affects = spec.affects ?? [];
 
     // `affects` sits on `paramBase`, so the schema accepts it on all four
-    // kinds while `overriddenCapacity` honours it on exactly one. Declaring it
+    // kinds while `buildDeclaredOverrides` honours it on exactly one. Declaring it
     // anywhere else is inert, and inert is the failure nobody notices.
     if (affects.length > 0 && spec.kind !== "number") {
       ctx.addIssue({

@@ -211,7 +211,7 @@ describe("a param that resolves to nothing", () => {
   });
 
   it("names a value of the wrong kind, which is just as inert", () => {
-    // `overriddenCapacity` guards on `spec.kind !== "number" || typeof value
+    // `buildDeclaredOverrides` guards on `spec.kind !== "number" || typeof value
     // !== "number"`, so a string here is dropped exactly as an unknown key is.
     const found = problems(withParams({ hitRate: "high" }));
 
