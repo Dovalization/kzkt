@@ -467,7 +467,7 @@ describe("a label that does not fit", () => {
   });
 
   it("takes the spot of its own line on a vertical run", () => {
-    const placement = placeOne(request(verticalPath(90), longLabel));
+    const placement = placeOne(request(verticalPath(90), `${longLabel} for the whole basket`));
 
     expect(placement.icon?.centre.x).toBe(100);
   });
@@ -517,5 +517,50 @@ describe("a label near a part of the screen that something else covers", () => {
     if (!row) throw new Error("the plate should sit below the line");
 
     expect(row.centre.y).toBeGreaterThan(100);
+  });
+});
+
+describe("a label beside a short vertical run", () => {
+  const cardAbove = { minX: 0, maxX: 200, minY: 0, maxY: 100 };
+  const cardBelow = { minX: 0, maxX: 200, minY: 160, maxY: 260 };
+
+  it("shows its text on a run of 60, as one line the height of the run allows", () => {
+    const placement = placeOne(request(verticalPath(60), "read the session"), {
+      cards: [cardAbove, cardBelow],
+    });
+
+    expect(placement.clear?.[0]?.lines).toEqual(["read the session"]);
+    expect(placement.icon).toBeUndefined();
+  });
+
+  it("wraps a long label onto two lines, within the reveal width", () => {
+    const placement = placeOne(request(verticalPath(60), "read the session from the cache"), {
+      cards: [cardAbove, cardBelow],
+    });
+    const row = placement.clear?.[0];
+    if (!row) throw new Error("the label should be placed");
+
+    expect(row.lines).toHaveLength(2);
+    expect(row.width).toBeLessThanOrEqual(metrics.relaxedWidth);
+  });
+
+  it("takes two narrower lines when the wide plate has no room on either side of the line", () => {
+    const placement = placeOne(request(verticalPath(300), "read the session"), {
+      cards: [
+        { minX: 190, maxX: 400, minY: 0, maxY: 500 },
+        { minX: -300, maxX: 10, minY: 0, maxY: 500 },
+      ],
+    });
+    const row = placement.clear?.[0];
+    if (!row) throw new Error("the narrow plate should fit beside the line");
+
+    expect(row.lines).toHaveLength(2);
+    expect(getRowBox(row).maxX).toBeLessThan(190);
+  });
+
+  it("is not placed when the height of its rows is more than the run and its spill", () => {
+    const placement = placeOne(request(verticalPath(10), "fan out to followers", "+70ms"));
+
+    expect(placement.clear).toBeUndefined();
   });
 });

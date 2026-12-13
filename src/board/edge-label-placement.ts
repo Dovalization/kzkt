@@ -456,9 +456,29 @@ export const buildEdgeLabelPlacements = (
 
     const getRoomOnRun = (run: StraightRun) => run.length - metrics.padding.x * 2;
     const getRoomWithSpill = (run: StraightRun) => getRoomOnRun(run) + metrics.spillWidth * 2;
+    // Along a horizontal run the text width fits the run. Beside a vertical run the height fits
+    // it, and the width is the reveal width, then half of it.
+    const getTextWidthLimits = (run: StraightRun): number[] => {
+      const widestText = metrics.relaxedWidth - metrics.padding.x * 2;
+
+      return run.axis === "horizontal" ? [getRoomWithSpill(run)] : [widestText, widestText / 2];
+    };
+    const isFittingRun = (run: StraightRun, candidate: readonly PlacedEdgeLabelRow[]) => {
+      if (run.axis === "horizontal") return true;
+
+      const boxes = candidate.map(getRowBox);
+      const height =
+        Math.max(...boxes.map((box) => box.maxY)) - Math.min(...boxes.map((box) => box.minY));
+
+      return height <= run.length + metrics.spillWidth * 2;
+    };
     const crowded = { ...obstacles, boxes: [...obstacles.boxes, ...placedBoxes] };
     const clear = runs
-      .flatMap((run) => buildRowsBesideRun(run, getRoomWithSpill(run)))
+      .flatMap((run) =>
+        getTextWidthLimits(run)
+          .flatMap((limit) => buildRowsBesideRun(run, limit))
+          .filter((candidate) => isFittingRun(run, candidate)),
+      )
       .find((candidate) => isClear(candidate, crowded, metrics.spillWidth));
     const icon =
       clear === undefined

@@ -568,7 +568,7 @@ up to two. The rules below say where the board draws them.
    line, and the line is whole from one card to the other.
 2. **L2. A label never covers another line, another label, a mark on an edge, or the text of a
    card.** A spot is clear when none of them is under the plate of the label. A mark on an edge
-   is a disc that shows a finding or the mode of the edge. L5 says how far a plate can go onto
+   is a disc that shows a finding or the mode of the edge. L10 says how far a plate can go onto
    the frame of a card. No label and no icon goes in the part of the screen that the bottom
    panel covers, because the panel hides it.
 3. **L3. The longest straight run of the line holds the label.** The board puts the plate in
@@ -578,11 +578,11 @@ up to two. The rules below say where the board draws them.
    above the line, or below it if that spot is not clear. On a vertical run it sits to the
    right of the line, then to the left. The near edge of the plate is the gap from the line. A
    mark disc on the run lifts the plate: the gap is then the radius of the disc plus 3 pixels.
-5. **L5. A label is never wider than its run, and it can go a little onto a card.** A label
-   that is too long wraps onto two lines of about equal width, never three. The board does
-   not shorten a label or cut off a word. A plate can go past each end of its run by 12 world
-   units, the padding between a card frame and its text (`BODY_INSET`). The plate is above
-   the cards, and it never reaches a title, a figure or a mark.
+5. **L5. The plate fits the run along its length.** Beside a horizontal run, the plate is
+   never wider than the run. Beside a vertical run, the plate is never taller than the run and
+   never wider than 200 pixels, the reveal width. If no spot is free at that width, the board
+   tries a plate half as wide. A label that is too long wraps onto two lines, never three, and
+   the board does not shorten it.
 6. **L6. A label that does not fit becomes an icon on its line.** The icon is a disc like the
    other marks on an edge, with a speech bubble in it, for all the text of the edge. L2
    and L3 place it: first at the middle of the longest run, then along the run. It is never
@@ -596,6 +596,9 @@ up to two. The rules below say where the board draws them.
    the stack.
 9. **L9. Order decides between edges.** A placed label or icon counts as a plate for the next
    edge, in the order of the edges in the design. The same design always gives the same board.
+10. **L10. A plate can go a little onto a card.** It can go past each end of its run by 12 world
+    units, the padding between a card frame and its text (`BODY_INSET`). The plate is above the
+    cards, and it never reaches a title, a figure or a mark.
 
 The text of a label is always complete in the edge panel, whatever the board draws.
 
