@@ -366,11 +366,21 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
       ? "Search favourites"
       : "Search components";
 
-  const groups: [string, ComponentDefinition[]][] = source
+  const listedGroups: [string, ComponentDefinition[]][] = source
     ? suggested.filter(([, list]) => list.length > 0)
     : isScoped
       ? [[FAVOURITES, favouriteComponents]]
       : byCategory(all);
+
+  /*
+   * A search is one list. `cmdk` ranks the rows of a group and leaves the groups where they
+   * are, so with the headings kept, a CDN that matched exactly sat under "Everything else"
+   * and Return took the first row of "Suggested" instead.
+   */
+  const isSearching = search.trim() !== "";
+  const groups: [string, ComponentDefinition[]][] = isSearching
+    ? [["", listedGroups.flatMap(([, list]) => list)]]
+    : listedGroups;
 
   /**
    * The row a key acts on: the one under the pointer, else the highlighted one.
@@ -562,7 +572,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
           </CommandEmpty>
 
           {groups.map(([heading, list]) => (
-            <CommandGroup key={heading} heading={heading}>
+            <CommandGroup key={heading} heading={heading === "" ? undefined : heading}>
               {list.map((component) => (
                 <CommandItem
                   key={`${heading}:${component.id}`}
