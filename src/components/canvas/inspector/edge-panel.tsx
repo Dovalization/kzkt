@@ -26,6 +26,7 @@ import { useDesign, useDesignStore } from "../design-provider";
 import { edgeLabel, nodeLabel } from "../node-label";
 import { components } from "../registry";
 import { useSolvedDesign } from "../solution-provider";
+import { runWithUndoToast } from "../undo-toast";
 import { useTextBuffer } from "../use-text-buffer";
 import { FieldSelect } from "./field-select";
 import { FigureSourceMenu } from "./figure-source";
@@ -285,9 +286,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
    * untick splits the class into the pair at its current mix. `setWorkload`
    * copies the class's edge values to both, so the edge is read again after it.
    */
-  const setCarries = (requestClassId: string, isCarried: boolean) => {
-    if (unsplitPair) store.getState().setWorkload({ ...workload, requestClasses: unsplitPair });
-
+  const writeCarries = (requestClassId: string, isCarried: boolean) => {
     const carriedIds = carriesOptions.map((each) => each.id);
     const current = store.getState().design.edges.find((each) => each.id === edge.id);
     const ticked = new Set(current?.carries ?? carriedIds);
@@ -298,6 +297,29 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     patchEdge(
       { carries: carried.length === carriedIds.length ? undefined : carried },
       "changed which request classes this edge carries",
+    );
+  };
+
+  /**
+   * An untick drops traffic from every node past this edge, so it says so and offers Undo (A77).
+   * The split into Reads and Writes stays out of that Undo: the workload is not undoable
+   * (ADR-009), and undoing only the split's edge values would key them to a class that is gone.
+   */
+  const setCarries = (requestClassId: string, isCarried: boolean) => {
+    if (unsplitPair) store.getState().setWorkload({ ...workload, requestClasses: unsplitPair });
+    if (isCarried) {
+      writeCarries(requestClassId, isCarried);
+      return;
+    }
+    const requestClassLabel =
+      carriesOptions.find((each) => each.id === requestClassId)?.label ?? requestClassId;
+    const edgeName = edge.label ?? edgeLabel(edge.id, design, components);
+    runWithUndoToast(
+      store,
+      () => {
+        writeCarries(requestClassId, isCarried);
+      },
+      { title: `${requestClassLabel} no longer take ${edgeName}.` },
     );
   };
 
