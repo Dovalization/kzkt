@@ -74,7 +74,7 @@ interface HeadlineRpsFieldProps {
 
 /** Why a rate has the mark, and what removes it. The header says the same on hover. */
 const SLIDER_NOTE =
-  "What the slider multiplies. Share-based request classes scale with it; fixed ones do not.";
+  "The slider and the request classes are one control. The slider multiplies this rate, so share-based classes scale with it and fixed-rate classes do not.";
 
 export const ASSUMED_RATE_NOTE =
   "The import chose this rate. A manifest states none. Type the rate of your system.";
@@ -98,8 +98,11 @@ export function WorkloadPanel() {
   const nodes = useDesign((state) => state.design.nodes);
   // Only meaningful once the shape stops being simple — see `useAdvanced` below.
   const [userWantsAdvanced, setUserWantsAdvanced] = useState(false);
-  // Which new class copied its edge settings from which, said under its row until the next add.
-  const [copiedFrom, setCopiedFrom] = useState<{ requestClassId: string; label: string }>();
+  // The class just added, and the one it copied its edge settings from, said under its row until the next add.
+  const [added, setAdded] = useState<{
+    requestClassId: string;
+    copiedFromLabel: string | undefined;
+  }>();
 
   const sourceOptions = nodes.map((node) => ({
     id: node.id,
@@ -157,8 +160,7 @@ export function WorkloadPanel() {
       withRequestClassAdded(workload, { id, label: "New request class", entryNodeId: source }),
     );
 
-    const first = workload.requestClasses[0];
-    if (first) setCopiedFrom({ requestClassId: id, label: first.label });
+    setAdded({ requestClassId: id, copiedFromLabel: workload.requestClasses[0]?.label });
   };
 
   return (
@@ -176,9 +178,12 @@ export function WorkloadPanel() {
                 onChange={setRequestClassAt}
                 onRemove={removeRequestClassAt}
               />
-              {copiedFrom?.requestClassId === requestClass.id && (
+              {added?.requestClassId === requestClass.id && (
                 <p className="text-sm text-muted-foreground">
-                  Its edge settings start as a copy of {copiedFrom.label}.
+                  <span>Its kind starts as Read, so a cache can absorb it.</span>
+                  {added.copiedFromLabel !== undefined && (
+                    <span> Its edge settings start as a copy of {added.copiedFromLabel}.</span>
+                  )}
                 </p>
               )}
             </div>
