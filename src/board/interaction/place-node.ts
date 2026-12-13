@@ -203,7 +203,8 @@ export function planSpliceNode({
   /*
    * The two cards the line joins move apart, which is N4d and P1's only
    * exception. There is never a gap to find: fitting a third drawn extent
-   * between two arranged cards needs 223 units where an arranged board has 24.
+   * between two arranged cards needs one drawn extent and two margins where an
+   * arranged board has one margin.
    *
    * In the same batch as the splice, so one Cmd+Z takes back the whole gesture
    * — a splice that could be half-undone would leave two cards pushed apart

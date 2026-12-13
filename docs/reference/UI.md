@@ -705,33 +705,25 @@ where I dropped it.**
   put the card down where there is room.
 - Nothing else moves to make space. The board never rearranges the cards I did not touch in
   order to accept a drop (P1).
-- **The test is a minimum CLEARANCE, measured on what is DRAWN.** A card is 192 × 120 and a
-  node occupies more than that — the marks below it, and the icon cresting its top edge once
-  the face redesign lands (`docs/reference/UI.md` §2). Two nodes may not overlap and may not come
-  closer than **half a grid step, 12 units**, drawn extent to drawn extent. Touching is as
-  bad as overlapping: a board where two cards are one unit apart reads as a mistake.
-- **12 is what the board already produces** _(decided 2026-09-07)_. `layeredLayout` reserves
-  24 between drawn extents, and `movesTo` then snaps the positions, which pulls the row pitch
-  from 199 to 192 and the clearance to 17 — at every rung on the ladder. 17 clears 12 and
-  fails 24. So the rule codifies the clearance that is on screen rather than the one the
-  layout intends, and every board an arrange has ever produced passes it unchanged.
-  _Overtaken the same day (`109a389`): the layout snaps its own output now, so an arranged
-  board clears 41 at steps 24 and 48 and 89 at 96. The rule stays at 12 — it is the floor,
-  and what the layout leaves is a look._
-- The alternative was 24, the number the layout reserves on purpose. It is the better number
-  and it costs the layout its independence from the snap step: separations would have to
-  quantise upward, so the same design arranged at step 24 and at step 96 would get rows 216
-  and 288 apart, and every imported design would visibly move. Declined for that.
-  _The quantisation was built anyway at 48.5, for a different reason — at the 144-tall card
-  the unsnapped pitch was landing rows −7 apart — and rows do sit 240 apart at 24 and 288 at 96. What was declined stays declined: the margin is not 24._
+- **The test is a minimum CLEARANCE, measured on what is DRAWN.** `CARD_SIZE` in
+  `src/board/node-geometry.ts` gives the size of a card. A node uses more space than its card:
+  the icon on its top edge, and the marks below it (UI.md §2). Two nodes must not overlap, and
+  must not come closer than **one grid step** (`MIN_CLEARANCE` in `src/board/clearance.ts`),
+  drawn extent to drawn extent. Cards that touch are as bad as cards that overlap: a board where
+  two cards are one unit apart looks like a mistake.
+- The margin is one grid step. The layout keeps the same space between drawn extents
+  (`ROW_GAP` in `src/board/auto-layout.ts`), so an arranged board passes the rule. An earlier
+  draft of this story set the margin at 12 units. §11 item 1 and the code say one grid step.
+  The code holds the figures, so they do not go stale here.
 - Escape puts the card back where it came from and writes nothing.
 - The move is written when the card LANDS, so undo takes back one placement rather than the
   path I dragged along.
 
 **N4d. A splice makes room, and it is the one gesture that may.**
 
-- Fitting a third card between two arranged ones needs 223 units of vertical room where an
-  arranged board has 24, so a splice cannot obey N4 by finding a gap: there is never one.
+- A third card between two arranged ones needs one drawn extent and two margins of vertical
+  room. An arranged board has one margin (`withSpliceRoom` in `src/board/clearance.ts` holds
+  the figure). So a splice cannot obey N4 by finding a gap: there is never one.
 - So the two cards the line joins move apart far enough for the new one to sit between them,
   and they stay moved.
 - **This is a named exception to P1 and the only one** _(decided 2026-09-07)_. It is

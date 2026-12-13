@@ -332,9 +332,9 @@ export function attachViewportControls({
        * N4, on the gestures that already hold a card.
        *
        * A splice is exempt and is the only exception (N4d): fitting a third
-       * drawn extent between two arranged cards needs 223 units against 24, so a
-       * splice can never obey the rule by finding a gap — its two neighbours
-       * move apart instead, which is item 7.
+       * drawn extent between two arranged cards needs one drawn extent and two
+       * margins against one margin, so a splice can never obey the rule by
+       * finding a gap — its two neighbours move apart instead, which is item 7.
        *
        * The card has no origin, so `isClearSpot` judges it absolutely. Refusing
        * does NOT end the gesture: the ghost stays under the cursor and the next

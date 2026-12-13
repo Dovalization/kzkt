@@ -116,11 +116,11 @@ export const findCrowdings = (
  *
  * **The one gesture allowed to move something the user did not** _(N4d,
  * decided 2026-09-07)_. Fitting a third drawn extent between two arranged cards
- * needs 223 units of vertical room where an arranged board has 24, so a splice
- * can never obey N4 by finding a gap — there is never one. Landing the card
- * BESIDE the line instead keeps P1 whole and gives a shape nobody asked for;
- * exempting the splice makes the gesture most likely to crowd a board the one
- * gesture that may.
+ * needs one drawn extent and two margins of vertical room where an arranged
+ * board has one margin, so a splice can never obey N4 by finding a gap — there
+ * is never one. Landing the card BESIDE the line instead keeps P1 whole and
+ * gives a shape nobody asked for; exempting the splice makes the gesture most
+ * likely to crowd a board the one gesture that may.
  *
  * It is defensible because dropping a component on the line joining two cards is
  * acting on the relationship between exactly those two — they are not cards
