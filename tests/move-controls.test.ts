@@ -127,24 +127,25 @@ describe("settling a move", () => {
 
 describe("a press that barely moves", () => {
   /*
-   * A card on an odd multiple of 24 sits on a rounding midpoint of the 48 step, so
-   * a travel of one pixel in the wrong direction once snapped it a whole step.
+   * A card half a step off the grid sits on a rounding midpoint, so a travel of one pixel in
+   * the wrong direction once snapped it a whole step. Off a midpoint, the snap absorbs the
+   * jitter whether the threshold is there or not, so each row puts its card on one.
    */
   const CARD_AT = { x: 24, y: 0 };
 
-  const pressAndMove = (zoom: number, step: SnapStep, pixels: Point) => {
+  const pressAndMove = (zoom: number, step: SnapStep, pixels: Point, cardAt: Point = CARD_AT) => {
     const camera = { ...DEFAULT_CAMERA, zoom };
-    const fixture = buildMoveFixture(CARD_AT, camera);
+    const fixture = buildMoveFixture(cardAt, camera);
     fixture.interaction.getState().setSnapStep(step);
     const projector = buildProjector(camera, { width: 800, height: 600 });
-    const pressed = projector.project(CARD_AT);
+    const pressed = projector.project(cardAt);
     fixture.moveNodes(
       {
         kind: "move",
         nodeIds: ["api"],
-        origins: new Map([["api", CARD_AT]]),
+        origins: new Map([["api", cardAt]]),
         grabbed: "api",
-        grabbedPoint: CARD_AT,
+        grabbedPoint: cardAt,
         travel: { x: 0, y: 0 },
       },
       { x: pressed.x + pixels.x, y: pressed.y + pixels.y },
@@ -155,13 +156,15 @@ describe("a press that barely moves", () => {
   };
 
   it.each([
-    [1, 48],
-    [1, 24],
-    [0.64, 48],
-    [0.4, 12],
-    [2, 96],
-  ] as const)("leaves the card where it was at zoom %s and step %s", (zoom, step) => {
-    expect(pressAndMove(zoom, step, { x: -3, y: 2 })).toMatchObject(CARD_AT);
+    [1, 48, 24],
+    [1, 24, 12],
+    [0.64, 48, 24],
+    [0.4, 12, 24],
+    [2, 96, 48],
+  ] as const)("leaves the card where it was at zoom %s and step %s, from x %s", (zoom, step, x) => {
+    const cardAt = { x, y: 0 };
+
+    expect(pressAndMove(zoom, step, { x: -3, y: 2 }, cardAt)).toMatchObject(cardAt);
   });
 
   it("moves the card once the press travels past the threshold", () => {
