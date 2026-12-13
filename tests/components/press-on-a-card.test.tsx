@@ -56,6 +56,7 @@ const attach = (zoom: number, selection: Selection) => {
     solution: () => undefined,
     edgeBadges: () => new Map(),
     nodeFindings: () => new Map(),
+    openFooterNodeIds: () => new Set(),
     onEdgeReleased: () => undefined,
     onBareBoardDoubleClicked: () => undefined,
     onPlaced: () => undefined,

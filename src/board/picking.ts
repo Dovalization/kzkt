@@ -10,7 +10,7 @@ import { buildPlacedNodes, getGroupBounds } from "./layout";
 import { buildStatusBadgeGroups, toBadgeGroupCounts } from "./node-badges";
 import {
   getExtentBounds,
-  getSettledFooterDrop,
+  getOpenFooterDrop,
   getStatusBadgeGroupBounds,
   toDrawnPort,
 } from "./node-frame";
@@ -57,6 +57,11 @@ export interface BoardShowing {
    * so it takes the same counts the renderer laid the discs out from.
    */
   badgeGroupCounts?: ReadonlyMap<string, readonly number[]>;
+  /**
+   * The cards whose footer is open, hold included, which moves their bottom port and their
+   * bottom-side edge ends down. Absent, every footer is shut.
+   */
+  openFooterNodeIds?: ReadonlySet<string>;
   /** The selected cards and the hovered one. Each offers its port dots, at every tier. */
   addressed?: ReadonlySet<string>;
   /** The cards whose replicas stepper is drawn: the addressed ones, at a tier with figures. */
@@ -146,6 +151,8 @@ export const buildBoardShowing = (
   hoveredNodeId: string | undefined,
   nodeStates: Readonly<Record<string, NodeState>>,
   nodeFindings: ReadonlyMap<string, Finding>,
+  /** The footers the board draws open — `BoardShowing.openFooterNodeIds`. */
+  openFooterNodeIds: ReadonlySet<string>,
   edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>,
   /** How much the board is drawing, which decides how much is there to hit. */
   tier: DetailTier,
@@ -170,7 +177,7 @@ export const buildBoardShowing = (
    *
    * The dots of the addressed cards and a card's own badges survive for the same reason:
    * the board draws both at every tier. Without the dots, a press on one at `shape` started
-   * a marquee, and the badges decide where an open footer puts the bottom dot.
+   * a marquee, and an open footer decides where the bottom dot sits.
    */
   const badgeGroupCounts = new Map(
     Object.entries(nodeStates).map(([id, state]) => [
@@ -183,6 +190,7 @@ export const buildBoardShowing = (
     return {
       edgeIdsWithHandles: selection.edges,
       badgeGroupCounts,
+      openFooterNodeIds,
       addressed,
       isHoldingSomething: selection.isHoldingSomething === true,
       ...(selection.candidateNodeId === undefined
@@ -194,6 +202,7 @@ export const buildBoardShowing = (
   return {
     edgeIdsWithHandles: selection.edges,
     badgeGroupCounts,
+    openFooterNodeIds,
     addressed,
     stepperNodeIds: addressed,
     edgeBadges,
@@ -402,6 +411,8 @@ const pickInNode = (
   world: Point,
   /** The row this node's band is drawing, so only drawn runs are hittable. */
   badgeGroupCounts: readonly number[],
+  /** How far this node's bottom port sits below its card — `getOpenFooterDrop`. */
+  footerDrop: number,
   /**
    * Whether this node's stepper is drawn: hovered or selected, AND running a
    * fixed fleet.
@@ -425,7 +436,6 @@ const pickInNode = (
    * is the component's own vocabulary.
    */
   const port = getOutPortName(component);
-  const footerDrop = getSettledFooterDrop(badgeGroupCounts);
   const drawnCandidates = candidates.map((each) => toDrawnPort(each, footerDrop));
   const candidate = findNearestCandidatePort(drawnCandidates, world, hitRadius);
   if (candidate) {
@@ -506,7 +516,7 @@ export function pickAt(
    */
   const placedAttachments = buildEdgeAttachments(design, components);
   const attachments = toDrawnAttachments(design, placedAttachments, (nodeId) =>
-    getSettledFooterDrop(showing.badgeGroupCounts?.get(nodeId)),
+    getOpenFooterDrop(showing.openFooterNodeIds, nodeId),
   );
   const getEndpoint = buildEndpointLookup(design, components);
 
@@ -541,6 +551,7 @@ export function pickAt(
         components.get(node.componentId),
         world,
         showing.badgeGroupCounts?.get(node.id) ?? [],
+        getOpenFooterDrop(showing.openFooterNodeIds, node.id),
         (showing.stepperNodeIds?.has(node.id) ?? false) && node.autoscale === undefined,
         /*
          * What `graph-layer` draws, on its own condition. While an edge is in
@@ -623,7 +634,7 @@ const findApproachedPort = (
     .filter(({ node }) => !addressed.has(node.id))
     .flatMap(({ node }) =>
       buildCandidatePorts(getEndpoint, node.id).map((candidatePort) => ({
-        ...toDrawnPort(candidatePort, getSettledFooterDrop(showing.badgeGroupCounts?.get(node.id))),
+        ...toDrawnPort(candidatePort, getOpenFooterDrop(showing.openFooterNodeIds, node.id)),
         node,
       })),
     );

@@ -22,11 +22,13 @@ import {
   withPendingEnd,
 } from "@/board/edge-preview";
 import { buildCandidatePorts } from "@/board/edge-slots";
+import { createFooterHold, type FooterHold } from "@/board/interaction/footer-hold";
 import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
 import { buildLandingPositions, withMovedNodes } from "@/board/interaction/move-landing";
 import { planPlaceNode, planSpliceNode } from "@/board/interaction/place-node";
 import { attachViewportControls } from "@/board/interaction/viewport-controls";
 import { getDesignExtentBounds, resolvePositions } from "@/board/layout";
+import { collectNodesWithBadges } from "@/board/node-badges";
 import { type ScreenRect, toScreenRect } from "@/board/picking";
 import { setTargetScale } from "@/board/pointer-targets";
 import { buildProjector } from "@/board/projection";
@@ -518,6 +520,8 @@ export function Board() {
   const edgeFindingsRef = useRef(edgeFindings);
   const edgeBadgesRef = useRef(edgeBadges);
   const nodeFindingsRef = useRef(nodeFindings);
+  const openFootersRef = useRef<ReadonlySet<string>>(new Set());
+  const footerHoldRef = useRef<FooterHold | null>(null);
   const criticalEdgesRef = useRef(criticalEdges);
   const writeRequestClassIdsRef = useRef(writeRequestClassIds);
 
@@ -557,6 +561,21 @@ export function Board() {
     nodeFindingsRef.current = nodeFindings;
     viewRef.current?.applyViewPatch({ nodeFindings });
   }, [nodeFindings]);
+
+  useEffect(() => {
+    const hold = createFooterHold((open) => {
+      openFootersRef.current = open;
+      viewRef.current?.applyViewPatch({ openFooterNodeIds: open });
+    });
+    footerHoldRef.current = hold;
+    return hold.stop;
+  }, []);
+
+  useEffect(() => {
+    footerHoldRef.current?.recordNodesWithBadges(
+      collectNodesWithBadges(solution?.nodes ?? {}, nodeFindings),
+    );
+  }, [solution, nodeFindings]);
 
   /**
    * A held component becomes a node, where it was put down.
@@ -752,6 +771,7 @@ export function Board() {
         edgeBadges: edgeBadgesRef.current,
         coveredBottomPx: panelHeightRef.current,
         nodeFindings: nodeFindingsRef.current,
+        openFooterNodeIds: openFootersRef.current,
         criticalEdges: criticalEdgesRef.current,
         hovered,
         writeRequestClassIds: writeRequestClassIdsRef.current,
@@ -840,6 +860,8 @@ export function Board() {
       getEdgeAnnotationIcons: () => viewRef.current?.getEdgeAnnotationIcons() ?? new Map(),
       // The badge row's length depends on it, and the pointer counts those marks.
       nodeFindings: () => nodeFindingsRef.current,
+      // The footers the board draws open, so the bottom dot is hit where it is drawn.
+      openFooterNodeIds: () => openFootersRef.current,
       onEdgeReleased: (at) => {
         // The edge is asking what it should reach, and the palette answers. The
         // gesture is left standing, so the dangling line stays drawn under it.

@@ -69,6 +69,12 @@ export interface BoardViewState {
    */
   nodeFindings: ReadonlyMap<string, Finding>;
   /**
+   * The cards whose footer is open, hold included. Decided upstream, because the pointer
+   * reads the same set: bottom ports and bottom-side edge ends snap to it, and only the
+   * outline eases.
+   */
+  openFooterNodeIds: ReadonlySet<string>;
+  /**
    * The chain the system's p99 waits on, as edge ids.
    *
    * Walked from the workload's sources rather than read off `setsCallerWait`

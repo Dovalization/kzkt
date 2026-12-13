@@ -490,7 +490,7 @@ export const renderEdges = (
    * connection beside the one being aimed.
    */
   heldEdgeId: string | undefined,
-  /** How far each node's footer has grown, so a bottom-side end meets the card as drawn. */
+  /** How far each node's bottom port sits below its card — `getOpenFooterDrop`. */
   getFooterDrop: (nodeId: string) => number,
   solution?: SolveResult,
   elapsedSeconds = 0,

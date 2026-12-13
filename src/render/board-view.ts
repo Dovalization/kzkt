@@ -5,8 +5,7 @@ import { EDGE_BADGE_RADIUS } from "@/board/edge-geometry";
 import { PENDING_TARGET } from "@/board/edge-preview";
 import { getHoveredNodeId } from "@/board/hovered";
 import { collectHighlightedNodeIds, getSelectionBounds } from "@/board/layout";
-import { buildStatusBadgeGroups } from "@/board/node-badges";
-import { toDrawnPort } from "@/board/node-frame";
+import { getOpenFooterDrop, toDrawnPort } from "@/board/node-frame";
 import { DOT_RADIUS } from "@/board/port-geometry";
 import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { collectWaitedOnEdgeIds } from "@/board/waited-on-edges";
@@ -260,6 +259,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     edgeBadges: new Map(),
     coveredBottomPx: 0,
     nodeFindings: new Map(),
+    openFooterNodeIds: new Set(),
     criticalEdges: new Set(),
     writeRequestClassIds: new Set(),
     hovered: undefined,
@@ -385,19 +385,14 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
 
     const footer = footerEase.step({
       deltaMs: hoverDeltaMs,
-      withBadges: new Set(
-        renderables
-          .filter(
-            ({ id, state }) => buildStatusBadgeGroups(state, loop.nodeFindings.get(id)).length > 0,
-          )
-          .map(({ id }) => id),
-      ),
+      open: loop.openFooterNodeIds,
       present: renderables.map(({ id }) => id),
     });
+    const getPortDrop = (nodeId: string) => getOpenFooterDrop(loop.openFooterNodeIds, nodeId);
 
     const toCandidates = (nodeId: string) =>
       buildPortCandidates(loop, byId, nodeId).map((candidate) =>
-        toDrawnPort(candidate, footer.getDrop(nodeId)),
+        toDrawnPort(candidate, getPortDrop(nodeId)),
       );
 
     /*
@@ -452,7 +447,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
         loop.criticalEdges,
         waitedOnEdgeIds,
         loop.heldEdgeId,
-        footer.getDrop,
+        getPortDrop,
         loop.solution,
         loop.elapsedSeconds,
       );

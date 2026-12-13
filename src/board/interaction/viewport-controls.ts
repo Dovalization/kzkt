@@ -90,6 +90,8 @@ export interface ViewportControlsOptions {
    * node resolves to the one before it.
    */
   nodeFindings: () => ReadonlyMap<string, Finding>;
+  /** The footers the board draws open, read lazily for the same reason — `createFooterHold`. */
+  openFooterNodeIds: () => ReadonlySet<string>;
   /**
    * Called when an edge is let go over empty board, and wants a target. `at` is the snapped
    * point it was let go at, where the answer lands when there is room (ADR-044).
@@ -139,6 +141,7 @@ export function attachViewportControls({
   edgeBadges,
   getEdgeAnnotationIcons,
   nodeFindings,
+  openFooterNodeIds,
   onEdgeReleased,
   onBareBoardDoubleClicked,
   onPlaced,
@@ -197,6 +200,7 @@ export function attachViewportControls({
       getHoveredNodeId(hovered),
       solution()?.nodes ?? {},
       nodeFindings(),
+      openFooterNodeIds(),
       edgeBadges(),
       toDetailTier(interaction.getState().camera.zoom),
       buildWaitsOnRows(),

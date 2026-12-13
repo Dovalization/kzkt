@@ -642,6 +642,7 @@ describe("picking up an edge's end", () => {
       undefined,
       {},
       new Map(),
+      new Set(),
       new Map(),
       "shape",
     );
@@ -650,12 +651,13 @@ describe("picking up an edge's end", () => {
   });
 
   it("reports a card's badge groups at a tier that draws no figures", () => {
-    // The board draws them there as plain discs, and an open footer moves the bottom port.
+    // The board draws them there as plain discs, and the pointer has to find each group.
     const showing = buildBoardShowing(
       { nodes: new Set(), edges: new Set() },
       undefined,
       { left: saturatedState },
       new Map(),
+      new Set(),
       new Map(),
       "shape",
     );
@@ -1080,6 +1082,7 @@ describe("the dots at a tier that draws no figures", () => {
       undefined,
       {},
       new Map(),
+      new Set(),
       new Map(),
       tier,
     );
@@ -1121,7 +1124,13 @@ describe("the dots at a tier that draws no figures", () => {
     });
   });
 
-  it("offers the bottom dot where an open footer has moved it", () => {
+  // The open set decides, not the badges: a footer held open after its last badge went
+  // still lowers the dot, and one not yet open leaves it where it is placed.
+  it.each([
+    { footer: "open with a badge", badges: true, isOpen: true },
+    { footer: "held open after its badge went", badges: false, isOpen: true },
+    { footer: "shut while its badge is new", badges: true, isOpen: false },
+  ])("offers the bottom dot where the footer puts it: $footer", ({ badges, isOpen }) => {
     const design = board();
     const position = resolvePositions(design).get("middle");
     if (!position) throw new Error("middle should be placed");
@@ -1130,12 +1139,13 @@ describe("the dots at a tier that draws no figures", () => {
       "middle",
     ).find((each) => each.side === "bottom");
     if (!bottom) throw new Error("bottom should be a candidate");
-    const drawn = { x: bottom.point.x, y: bottom.point.y - getFooterDrop(1) };
+    const drawn = { x: bottom.point.x, y: bottom.point.y - getFooterDrop(isOpen ? 1 : 0) };
     const showing = buildBoardShowing(
       { nodes: new Set(["middle"]), edges: new Set() },
       undefined,
-      { middle: saturatedState },
+      badges ? { middle: saturatedState } : {},
       new Map(),
+      new Set(isOpen ? ["middle"] : []),
       new Map(),
       tier,
     );

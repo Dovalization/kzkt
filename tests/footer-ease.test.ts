@@ -8,14 +8,14 @@ const FRAME_MS = 20;
 /** Steps one node's footer frame by frame, and gives back each frame's opening. */
 const runFrames = (
   ease: ReturnType<typeof createFooterEase>,
-  hasBadges: boolean,
+  isOpen: boolean,
   frames: number,
 ): number[] =>
   Array.from({ length: frames }, () =>
     ease
       .step({
         deltaMs: FRAME_MS,
-        withBadges: new Set(hasBadges ? ["api"] : []),
+        open: new Set(isOpen ? ["api"] : []),
         present: ["api"],
       })
       .getOpening("api"),
@@ -30,7 +30,7 @@ describe("the footer ease", () => {
     expect(runFrames(open, true, 1)).toEqual([1]);
   });
 
-  it("opens over 180 ms when a badge appears", () => {
+  it("opens over 180 ms when its footer opens", () => {
     const ease = createFooterEase();
     runFrames(ease, false, 1);
 
@@ -41,32 +41,23 @@ describe("the footer ease", () => {
     expect(openings[8]).toBe(1);
   });
 
-  it("holds open for 300 ms after the last badge goes, then closes over 180 ms", () => {
+  it("closes over 180 ms the moment its footer shuts, with no hold of its own", () => {
+    // The hold is upstream, in the set the pointer reads too — `createFooterHold`.
     const ease = createFooterEase();
     runFrames(ease, true, 1);
 
-    const openings = runFrames(ease, false, 30);
+    const openings = runFrames(ease, false, 9);
 
-    expect(openings.slice(0, 14).every((opening) => opening === 1)).toBe(true);
-    expect(openings[20]).toBeGreaterThan(0);
-    expect(openings[20]).toBeLessThan(1);
-    expect(openings[29]).toBe(0);
+    expect(openings[0]).toBeLessThan(1);
+    expect(openings[8]).toBe(0);
   });
 
-  it("does not close when a badge comes back within the hold", () => {
+  it("asks for frames while it moves, and none once settled", () => {
     const ease = createFooterEase();
-    runFrames(ease, true, 1);
-    runFrames(ease, false, 10);
-
-    expect(runFrames(ease, true, 1)).toEqual([1]);
-  });
-
-  it("asks for frames while it moves or holds, and none once settled", () => {
-    const ease = createFooterEase();
-    const step = (hasBadges: boolean) =>
+    const step = (isOpen: boolean) =>
       ease.step({
         deltaMs: FRAME_MS,
-        withBadges: new Set(hasBadges ? ["api"] : []),
+        open: new Set(isOpen ? ["api"] : []),
         present: ["api"],
       });
 
@@ -80,7 +71,7 @@ describe("the footer ease", () => {
   it("drops the bottom by the whole footer once open, eased on the way", () => {
     const ease = createFooterEase();
     runFrames(ease, false, 1);
-    const frame = ease.step({ deltaMs: 90, withBadges: new Set(["api"]), present: ["api"] });
+    const frame = ease.step({ deltaMs: 90, open: new Set(["api"]), present: ["api"] });
 
     expect(frame.getOpening("api")).toBeCloseTo(0.5, 9);
     expect(frame.getDrop("api")).toBeGreaterThan(getFooterDrop(0.5));

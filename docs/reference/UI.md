@@ -229,15 +229,19 @@ a plain disc, with no glyph.
 **The footer** _(decided 2026-12-13)_. The badge row is in a footer, a band 24 tall below the
 card. A card with no badge shows no footer, and the board draws it at 192, at its position. When
 the first badge comes, the outline takes 180 ms to move down over the footer. When the last badge
-goes, the footer stays open for 300 ms, then takes 180 ms to close. The hold prevents flicker on a
-card near a threshold when the traffic changes (`footer-ease.ts`).
+goes, the footer stays open for 300 ms, then the outline takes 180 ms to close. The hold prevents
+flicker on a card near a threshold when the traffic changes (`footer-hold.ts`).
 
 The extent always includes the footer, open or shut. For this reason, routes, labels, layout and
 clearance do not move with the traffic. Three things move, and nothing else: the outline of the
 card, its bottom port, and the end of an edge on its bottom side. The stub of an edge on the
 bottom side starts at the foot of the footer. Thus an open footer makes the end shorter, and no
-turn moves (`getPlainStub`, `toDrawnAttachment`). The pointer finds the bottom port where the
-board draws it.
+turn moves (`getPlainStub`, `toDrawnAttachment`).
+
+When the footer opens or shuts, the bottom port and the end of the edge move immediately. The
+outline eases, and nothing else does. The pointer and the board read one set of open footers, and
+the hold is part of that set. Thus the pointer always finds the bottom port where the board draws
+it. For a maximum of 180 ms, the outline is not yet at the port (`getOpenFooterDrop`).
 
 The badge row has no words, and holds discs. A word in the badge row ran into an edge that leaves the
 bottom port of the card. The discs in a group are at one fixed pitch and do not touch. Before,

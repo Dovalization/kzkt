@@ -199,6 +199,17 @@ export const buildStatusBadgeGroups = (
   });
 };
 
+/** The nodes that carry at least one badge, which are the ones whose footer opens. */
+export const collectNodesWithBadges = (
+  nodeStates: Readonly<Record<string, NodeState>>,
+  nodeFindings: ReadonlyMap<string, Finding>,
+): Set<string> =>
+  new Set(
+    Object.entries(nodeStates)
+      .filter(([id, state]) => buildStatusBadgeGroups(state, nodeFindings.get(id)).length > 0)
+      .map(([id]) => id),
+  );
+
 /** The size of each group, worst first, which is all the row's geometry reads. */
 export const toBadgeGroupCounts = (groups: readonly StatusBadgeGroup[]): number[] =>
   groups.map((group) => group.badges.length);

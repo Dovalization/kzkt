@@ -126,9 +126,15 @@ const FOOTER = { height: 24, inset: 8 };
 /** How far the drawn bottom sits below the card's own, for a footer from 0 (shut) to 1 (open). */
 export const getFooterDrop = (opening: number): number => opening * FOOTER.height;
 
-/** How far a footer reaches once it settles: open while the card carries a badge. */
-export const getSettledFooterDrop = (badgeGroupCounts: readonly number[] = []): number =>
-  getFooterDrop(badgeGroupCounts.length > 0 ? 1 : 0);
+/**
+ * How far a node's bottom port and its bottom-side edge ends sit below the card: the whole
+ * footer while it is open, hold included, and nothing while it is shut. The pointer and the
+ * painter both read this one answer. Only the outline eases.
+ */
+export const getOpenFooterDrop = (
+  openFooterNodeIds: ReadonlySet<string> | undefined,
+  nodeId: string,
+): number => getFooterDrop(openFooterNodeIds?.has(nodeId) === true ? 1 : 0);
 
 /** The card as drawn: its own bounds, with the bottom lowered over the footer. */
 export const getDrawnCardBounds = (position: Point, footerDrop: number): WorldRect => {

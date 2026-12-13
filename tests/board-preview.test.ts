@@ -357,6 +357,7 @@ describe("the dots on the card being aimed at", () => {
       undefined,
       {},
       new Map(),
+      new Set(),
       new Map(),
       "detail",
     );
