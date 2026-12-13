@@ -326,16 +326,13 @@ figures for each change.
 
 The rule findings were compared on 18 designs: the 6 scenarios, 8 design files and 4 generated
 trees. A finding is a rule with the node or edge that it names. At the declared traffic and at half
-of it, no finding changes. At 2×, 4× and 8× of it, 103 findings go, 24 are new, and 4 solves change
-their outcome: 131 changes. Two causes make them:
+of it, no finding changes. At 2×, 4× and 8× of it, 115 findings go, 10 are new, and 4 solves change
+their outcome: 129 changes. Two causes make them:
 
 - **The solver makes 127.** 115 findings go, 8 are new, and 4 solves change their outcome.
   `sync.without-timeout-into-saturated` loses 52 and `scale.fixed-fleet-saturated` loses 35.
-- **The rule change in "Rules" makes 28.** Each one is a new finding of
-  `sync.without-timeout-into-saturated`.
-- **12 findings are in both counts.** The solver removes each one and the rule change adds it
-  back, so these 12 do not change in all. They count twice in the two lists and not at all in the
-  total: 127 + 28 − 2 × 12 = 131.
+- **The new rule makes 2.** Each one is a finding of `service.thread-pool-full-near-capacity`,
+  which does not fail `kzkt check` in 0.3.0.
 
 ### The commands
 
