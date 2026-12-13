@@ -603,7 +603,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
 }
 
 function RequestClassField({ field, requestClass, isRequestClassNamed }: RequestClassFieldProps) {
-  const { text, setText } = useTextBuffer(String(field.read(requestClass.id)));
+  const { text, setText, resetText } = useTextBuffer(String(field.read(requestClass.id)));
 
   const handleChange = (raw: string): void => {
     setText(raw);
@@ -627,6 +627,7 @@ function RequestClassField({ field, requestClass, isRequestClassNamed }: Request
         onChange={(event) => {
           handleChange(event.target.value);
         }}
+        onBlur={resetText}
       />
       <span className="text-sm text-muted-foreground-subtle">{field.hint}</span>
     </label>
@@ -673,7 +674,7 @@ function EdgeBreakerField({ edge }: { edge: Edge }) {
   const store = useDesignStore();
   const inputId = useId();
   const breaker = edge.circuitBreaker;
-  const { text, setText } = useTextBuffer(
+  const { text, setText, resetText } = useTextBuffer(
     breaker?.openShare === undefined ? "" : String(breaker.openShare),
   );
 
@@ -714,6 +715,7 @@ function EdgeBreakerField({ edge }: { edge: Edge }) {
         onChange={(event) => {
           commit(event.target.value);
         }}
+        onBlur={resetText}
       />
       <FieldHelp text={BREAKER_HELP} />
     </div>
@@ -761,7 +763,7 @@ const NETWORK_HELP =
 function EdgeNetworkField({ edge }: { edge: Edge }) {
   const inputId = useId();
   const store = useDesignStore();
-  const { text, setText } = useTextBuffer(
+  const { text, setText, resetText } = useTextBuffer(
     edge.networkMs === undefined ? "" : String(edge.networkMs),
   );
 
@@ -794,6 +796,7 @@ function EdgeNetworkField({ edge }: { edge: Edge }) {
         onChange={(event) => {
           commit(event.target.value);
         }}
+        onBlur={resetText}
       />
       <FieldHelp text={NETWORK_HELP} />
     </div>

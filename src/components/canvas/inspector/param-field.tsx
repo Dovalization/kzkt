@@ -204,6 +204,11 @@ function NumberField({ spec, value, id, onChange, onClear }: FieldProps<NumberPa
     onChange(Math.min(Math.max(parsed, spec.min), spec.max));
   };
 
+  const handleBlur = (): void => {
+    setIsEmptied(false);
+    setText(String(resolved));
+  };
+
   return (
     <Input
       id={id}
@@ -216,9 +221,7 @@ function NumberField({ spec, value, id, onChange, onClear }: FieldProps<NumberPa
       onChange={(event) => {
         handleChange(event.target.value);
       }}
-      onBlur={() => {
-        setIsEmptied(false);
-      }}
+      onBlur={handleBlur}
     />
   );
 }

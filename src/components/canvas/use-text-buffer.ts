@@ -16,10 +16,15 @@ import { useState } from "react";
  * the last-seen value, held in state) rather than an effect: a self-driven
  * change that redisplays as the same string it already was leaves the
  * comparison, and the buffer, untouched.
+ *
+ * `resetText` is for blur. Text that does not parse as a number never reaches
+ * the store, so without it a stray "-" stays in the field beside a figure that
+ * the design still holds.
  */
 export function useTextBuffer(displayValue: string): {
   text: string;
   setText: (raw: string) => void;
+  resetText: () => void;
 } {
   const [text, setText] = useState(displayValue);
   const [lastSeen, setLastSeen] = useState(displayValue);
@@ -29,5 +34,9 @@ export function useTextBuffer(displayValue: string): {
     setText(displayValue);
   }
 
-  return { text, setText };
+  const resetText = (): void => {
+    setText(displayValue);
+  };
+
+  return { text, setText, resetText };
 }

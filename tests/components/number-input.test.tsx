@@ -6,16 +6,26 @@ import { describe, expect, it } from "vitest";
 
 import { Input } from "@/components/ui/input";
 
-function DecimalField({ initial = "" }: { initial?: string }) {
+function DecimalField({
+  initial = "",
+  min = 0,
+  max,
+  step = 0.05,
+}: {
+  initial?: string;
+  min?: number;
+  max?: number;
+  step?: number | "any";
+}) {
   const [text, setText] = useState(initial);
 
   return (
     <Input
       type="number"
       aria-label="Rate"
-      min={0}
-      max={1}
-      step={0.05}
+      min={min}
+      max={max}
+      step={step}
       value={text}
       onChange={(event) => {
         setText(event.target.value);
@@ -58,7 +68,7 @@ describe("a number field reads and shows a point, whatever the browser locale (A
 
   it("steps with the arrow keys by the step, inside the limits", async () => {
     const user = userEvent.setup();
-    render(<DecimalField initial="0.9" />);
+    render(<DecimalField initial="0.9" max={1} />);
 
     field().focus();
     await user.keyboard("{ArrowUp}");
@@ -67,5 +77,48 @@ describe("a number field reads and shows a point, whatever the browser locale (A
     expect(field()).toHaveValue("1");
     await user.keyboard("{ArrowDown}");
     expect(field()).toHaveValue("0.95");
+  });
+
+  it("loses the spaces around a pasted figure", async () => {
+    const user = userEvent.setup();
+    render(<DecimalField />);
+
+    await user.click(field());
+    await user.paste(" 0,5 \n");
+
+    expect(field()).toHaveValue("0.5");
+  });
+
+  it("steps to the next value on the grid of the step, as the native field does", async () => {
+    const user = userEvent.setup();
+    render(<DecimalField initial="12" step={100} />);
+
+    field().focus();
+    await user.keyboard("{ArrowUp}");
+    expect(field()).toHaveValue("100");
+    await user.keyboard("{ArrowUp}");
+    expect(field()).toHaveValue("200");
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    expect(field()).toHaveValue("0");
+  });
+
+  it("counts the grid from the minimum, and goes to the minimum from empty", async () => {
+    const user = userEvent.setup();
+    render(<DecimalField min={1} max={50} step={1} />);
+
+    field().focus();
+    await user.keyboard("{ArrowUp}");
+
+    expect(field()).toHaveValue("1");
+  });
+
+  it("adds one with step any, off the grid", async () => {
+    const user = userEvent.setup();
+    render(<DecimalField initial="2.5" step="any" />);
+
+    field().focus();
+    await user.keyboard("{ArrowUp}");
+
+    expect(field()).toHaveValue("3.5");
   });
 });

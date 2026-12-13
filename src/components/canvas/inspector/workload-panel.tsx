@@ -255,7 +255,7 @@ export function WorkloadPanel() {
 function HeadlineRpsField({ workload, onCommit }: HeadlineRpsFieldProps) {
   const fieldId = useId();
   const resolved = typeof workload.rps === "number" ? workload.rps : 0;
-  const { text, setText } = useTextBuffer(String(resolved));
+  const { text, setText, resetText } = useTextBuffer(String(resolved));
   const source = workload.provenance?.rps?.source;
   const sliderNoteFirstSentence = splitFirstSentence(SLIDER_NOTE).first;
 
@@ -293,6 +293,7 @@ function HeadlineRpsField({ workload, onCommit }: HeadlineRpsFieldProps) {
         onChange={(event) => {
           handleChange(event.target.value);
         }}
+        onBlur={resetText}
       />
       {source === "assumed" && (
         <span className="text-sm text-muted-foreground-subtle">{ASSUMED_RATE_NOTE}</span>
@@ -360,7 +361,11 @@ function RequestClassRow({
     return typeof requestClass.traffic.rps === "number" ? requestClass.traffic.rps : 0;
   };
 
-  const { text: rateText, setText: setRateText } = useTextBuffer(String(rateAmount()));
+  const {
+    text: rateText,
+    setText: setRateText,
+    resetText: resetRateText,
+  } = useTextBuffer(String(rateAmount()));
 
   const handleRateAmountChange = (raw: string): void => {
     setRateText(raw);
@@ -460,6 +465,7 @@ function RequestClassRow({
             onChange={(event) => {
               handleRateAmountChange(event.target.value);
             }}
+            onBlur={resetRateText}
           />
         </label>
       </div>
