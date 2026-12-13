@@ -1,8 +1,9 @@
+import { type ComponentProps, createElement } from "react";
+
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildScenarioRegistry } from "kzkt/registry/loader";
-import { createElement, type ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
@@ -18,8 +19,8 @@ const positioners = vi.hoisted(
 );
 
 vi.mock("@base-ui/react/popover", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@base-ui/react/popover")>();
-  const RecordingPositioner = (props: ComponentProps<typeof actual.Popover.Positioner>) => {
+  const actual = await importOriginal<{ Popover: typeof Popover }>();
+  const RecordingPositioner = (props: ComponentProps<typeof Popover.Positioner>) => {
     positioners.push(props.collisionAvoidance);
     return createElement(actual.Popover.Positioner, props);
   };

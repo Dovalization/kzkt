@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -31,15 +33,20 @@ const clientScene: CanvasScene = {
   },
 };
 
-let interaction: InteractionStore | undefined;
+const tap: { store?: InteractionStore } = {};
 
 function CaptureInteraction() {
-  interaction = useInteractionStore();
+  const store = useInteractionStore();
+
+  useEffect(() => {
+    tap.store = store;
+  }, [store]);
+
   return null;
 }
 
 const openPaletteFromTheClientPort = () => {
-  const store = interaction;
+  const store = tap.store;
   if (!store) throw new Error("the providers should have mounted");
 
   act(() => {
@@ -88,6 +95,6 @@ describe("the palette opened from a port, with a search typed", () => {
 
     await userEvent.type(await screen.findByRole("combobox"), "CDN{Enter}");
 
-    expect(interaction?.getState().gesture).toMatchObject({ kind: "placement", component: "cdn" });
+    expect(tap.store?.getState().gesture).toMatchObject({ kind: "placement", component: "cdn" });
   });
 });

@@ -1,10 +1,12 @@
+import { useEffect } from "react";
+
 import { act, render, screen } from "@testing-library/react";
 import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
-import { useInteractionStore } from "@/components/canvas/interaction-provider";
 import { NodePanel } from "@/components/canvas/inspector/node-panel";
+import { useInteractionStore } from "@/components/canvas/interaction-provider";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { InteractionStore } from "@/board/store";
@@ -35,10 +37,15 @@ const scene: CanvasScene = {
   },
 };
 
-let interaction: InteractionStore | undefined;
+const tap: { store?: InteractionStore } = {};
 
 function CaptureInteraction() {
-  interaction = useInteractionStore();
+  const store = useInteractionStore();
+
+  useEffect(() => {
+    tap.store = store;
+  }, [store]);
+
   return null;
 }
 
@@ -58,11 +65,11 @@ describe("the name field of a node that was just placed", () => {
     renderPanel();
 
     act(() => {
-      interaction?.getState().requestNameFocus("placed");
+      tap.store?.getState().requestNameFocus("placed");
     });
 
     expect(screen.getByRole("textbox", { name: /Name/ })).toHaveFocus();
-    expect(interaction?.getState().nameFocusNodeId).toBeUndefined();
+    expect(tap.store?.getState().nameFocusNodeId).toBeUndefined();
   });
 
   it("leaves focus alone when the node was only selected", () => {
@@ -75,7 +82,7 @@ describe("the name field of a node that was just placed", () => {
     renderPanel();
 
     act(() => {
-      interaction?.getState().requestNameFocus("another");
+      tap.store?.getState().requestNameFocus("another");
     });
 
     expect(screen.getByRole("textbox", { name: /Name/ })).not.toHaveFocus();
