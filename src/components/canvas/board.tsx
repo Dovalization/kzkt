@@ -54,6 +54,7 @@ import { components } from "./registry";
 import { ScenarioPanel } from "./scenario-panel";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { StatusBadgeTooltip } from "./status-badge-tooltip";
+import { useInspectorClearance } from "./use-inspector-clearance";
 import { WaitsOnTooltip } from "./waits-on-tooltip";
 
 import type { SnapStep } from "@/board/grid";
@@ -454,6 +455,7 @@ const fitToDesign = (
 
 export function Board() {
   const hostRef = useRef<HTMLDivElement>(null);
+  useInspectorClearance(hostRef);
   const designStore = useDesignStore();
   const interaction = useInteractionStore();
   const { panelHeight } = useBottomPanel();

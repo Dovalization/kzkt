@@ -109,7 +109,7 @@ export function getDesignExtentBounds(design: Pick<Design, "nodes" | "layout">):
   }, getExtentBounds(first.position));
 }
 
-const getBoundsUnion = (bounds: readonly WorldRect[]): WorldRect | null => {
+export const getBoundsUnion = (bounds: readonly WorldRect[]): WorldRect | null => {
   const [first, ...rest] = bounds;
   if (!first) return null;
 
