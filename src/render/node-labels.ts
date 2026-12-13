@@ -1,13 +1,14 @@
-import { Text } from "pixi.js";
+import { CanvasTextMetrics, Text, TextStyle, type TextStyleOptions } from "pixi.js";
 
 import { type DetailTier, showsFigures } from "@/board/detail-tier";
 import { buildBodyRows, getMeterReading, ROWS } from "@/board/node-figures";
-import { getLabelPoint } from "@/board/node-geometry";
+import { getLabelPoint, LABEL_WIDTH, NAME_LINE_HEIGHT } from "@/board/node-geometry";
 import {
   buildCardBodyLayout,
   buildStepperLayout,
   getMeterReadingPoint,
 } from "@/board/node-geometry";
+import { buildNodeLabelLines } from "@/board/node-label-fit";
 import { type Point, type Projector } from "@/board/projection";
 import { capitaliseLabel } from "@/shared/lib/format";
 
@@ -71,17 +72,38 @@ const createText = (fill: number, size: number) =>
  * the label that is still there.
  */
 
+const buildNameStyle = (): TextStyleOptions => ({
+  fill: PALETTE.label,
+  fontFamily: getThemeFont(),
+  fontSize: TEXT_SIZE.nodeLabel,
+  fontWeight: "700",
+  align: "center",
+});
+
+/** Measures a name as the visible one is laid out. Made on first use, as it needs the font. */
+const nameMeasureStyle: { style: TextStyle | undefined } = { style: undefined };
+
+const getNameWidth = (text: string): number => {
+  const style = nameMeasureStyle.style ?? new TextStyle(buildNameStyle());
+  nameMeasureStyle.style = style;
+
+  return CanvasTextMetrics.measureText(text, style).width;
+};
+
+const MAXIMUM_BROKEN_NAMES = 500;
+const brokenNames = new Map<string, string[]>();
+
+const getNameLines = (name: string): string[] => {
+  const lines = brokenNames.get(name) ?? buildNodeLabelLines(name, getNameWidth, LABEL_WIDTH);
+  if (brokenNames.size >= MAXIMUM_BROKEN_NAMES) brokenNames.clear();
+  brokenNames.set(name, lines);
+
+  return lines;
+};
+
 const buildLabels = (): NodeLabels => {
   const labels: NodeLabels = {
-    label: new Text({
-      text: "",
-      style: {
-        fill: PALETTE.label,
-        fontFamily: getThemeFont(),
-        fontSize: TEXT_SIZE.nodeLabel,
-        fontWeight: "700",
-      },
-    }),
+    label: new Text({ text: "", style: buildNameStyle() }),
     replicas: new Text({
       text: "",
       style: { fill: PALETTE.labelDim, fontFamily: getThemeFont(), fontSize: TEXT_SIZE.nodeLabel },
@@ -190,6 +212,14 @@ export const renderLabels = (
       text.scale.set(scale);
     };
 
+    // The name breaks onto a second line rather than grow the title strip. One line keeps the
+    // font's own line height, so a name that fits sits where it always did.
+    const placeName = () => {
+      const lines = getNameLines(getNodeLabel(renderable));
+      labels.label.style.lineHeight = lines.length > 1 ? NAME_LINE_HEIGHT : 0;
+      place(labels.label, getLabelPoint(position), lines.join("\n"));
+    };
+
     /*
      * At `shape`, the name and nothing else.
      *
@@ -209,14 +239,11 @@ export const renderLabels = (
       getTexts(labels).forEach((text) => {
         text.visible = false;
       });
-      place(labels.label, getLabelPoint(position), getNodeLabel(renderable));
+      placeName();
       return;
     }
 
-    // Outside the card, so it has no width budget and needs no measuring — the
-    // ellipsise machinery this replaced existed only because the name had to stop short
-    // of the count, and the count is not up here any more.
-    place(labels.label, getLabelPoint(position), getNodeLabel(renderable));
+    placeName();
 
     // Between the plates, in row zero. Centred on a FIXED-width slot rather than fitted
     // to its text, so `×9` becoming `×10` does not shift the plate beside it.

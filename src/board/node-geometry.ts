@@ -393,8 +393,8 @@ const BODY = {
    *
    * **A name has a width budget again**, which is what the move outside the card bought
    * and this gives back: the body is 168 units wide inside its insets, and a name longer
-   * than that has to ellipsise. That machinery was deleted rather than tuned, so it comes
-   * back — and it is the price of the crest, stated rather than discovered.
+   * than that breaks onto a second line in the same strip — and it is the price of the
+   * crest, stated rather than discovered.
    */
   labelHeight: LABEL_HEIGHT,
   /**
@@ -513,8 +513,14 @@ export const getCardHeaderBounds = (position: Point): WorldRect => {
   };
 };
 
-/** How wide a name may be before it has to ellipsise: the body, inset both sides. */
+/** How wide a line of the name may be: the body, inset both sides. */
 export const LABEL_WIDTH = CARD_SIZE.width - BODY.inset * 2;
+
+/**
+ * The pitch of the name's two lines, which is the strip below the crest's dip divided by two
+ * less a unit of air above and below. The strip does not grow for a long name.
+ */
+export const NAME_LINE_HEIGHT = (BODY.labelPad * 2 + BODY.labelHeight) / 2 - 1;
 
 /**
  * How far the crest reaches above the card's top edge, which is what the drawn extent

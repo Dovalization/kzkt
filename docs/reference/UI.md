@@ -136,6 +136,13 @@ board behind it now.
 **A name has a width budget again**, which is what moving the label outside the card had
 bought and this gives back. That is the price of the crest, stated rather than discovered.
 
+The budget is `LABEL_WIDTH`, 168 units. It is the card's width less its inset on both sides. A name
+that fits is one line. A longer name breaks at a space into two lines of the same 13 pixel type.
+
+The title strip does not grow. Two lines of 14 units fill the 30 units under the crest. A single
+word that is longer than a line gets a middle cut with an ellipsis. `Materialised timelines` is
+the longest name that the registry and the starters ship, and it breaks into two lines.
+
 `ROWS = 4` with row zero reserved for replicas, which `node-labels.ts` calls a fixed-slot
 guarantee because `buildStepperLayout` pins its plates there. **That row stays**, now that the
 crest has room of its own — three figures and the count, which is what the card already
