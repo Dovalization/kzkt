@@ -14,8 +14,9 @@ the traffic up. You do not need an account.
 
 - **Build a system from components.** Place app servers, caches, databases, queues, proxies and
   more from a palette, and connect them.
-- **Turn traffic up and watch it give way.** Each card shows its utilisation, its latency and its
-  errors as the load changes. A caller shows what it waits on, and a failure moves up the call path.
+- **Turn traffic up and watch it give way.** Each card shows its load against its capacity, its
+  status in words, and the figures behind them, as the load changes. A caller shows what it waits
+  on, and a failure moves up the call path.
 - **Read the findings, and apply a fix.** A rule names a problem in the design, for example a retry
   with no timeout. Where the rule can prove a fix, you see the figures before and after, and one
   click applies it.
