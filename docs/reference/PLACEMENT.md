@@ -569,7 +569,8 @@ up to two. The rules below say where the board draws them.
 2. **L2. A label never covers another line, another label, a mark on an edge, or the text of a
    card.** A spot is clear when none of them is under the plate of the label. A mark on an edge
    is a disc that shows a finding or the mode of the edge. L5 says how far a plate can go onto
-   the frame of a card.
+   the frame of a card. No label and no icon goes in the part of the screen that the bottom
+   panel covers, because the panel hides it.
 3. **L3. The longest straight run of the line holds the label.** The board puts the plate in
    the middle of the run. If the longest run has no clear spot, the board tries the next longest
    run.

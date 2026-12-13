@@ -128,28 +128,28 @@ workload:
       kind: write
 layout:
   client:
-    x: -576
+    x: -672
     "y": 0
   edge:
-    x: -288
+    x: -336
     "y": 0
   history:
-    x: 288
+    x: 336
     "y": -264
   ledger:
-    x: 576
+    x: 672
     "y": -264
   mailer:
-    x: 576
+    x: 672
     "y": 264
   notify:
-    x: 288
+    x: 336
     "y": 264
   orders:
     x: 0
     "y": 0
   records:
-    x: 288
+    x: 336
     "y": 0
 routes:
   orders-ledger:
@@ -160,5 +160,5 @@ routes:
     waypoints:
       - x: 0
         "y": -408
-      - x: 576
+      - x: 672
         "y": -408

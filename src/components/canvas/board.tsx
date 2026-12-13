@@ -668,6 +668,7 @@ export function Board() {
 
   useEffect(() => {
     panelHeightRef.current = panelHeight;
+    viewRef.current?.applyViewPatch({ coveredBottomPx: panelHeight });
 
     const host = hostRef.current;
     const { camera, setCamera } = interaction.getState();
@@ -751,6 +752,7 @@ export function Board() {
         selectedGroupIds: selection.groups,
         edgeFindings: edgeFindingsRef.current,
         edgeBadges: edgeBadgesRef.current,
+        coveredBottomPx: panelHeightRef.current,
         nodeFindings: nodeFindingsRef.current,
         criticalEdges: criticalEdgesRef.current,
         hovered,

@@ -144,15 +144,19 @@ starter:
   # past the column at x=288, and 240 is what leaves it a channel between the
   # rows to do it in. At 168 that channel was six units, which reads as a line
   # touching a label.
+  #
+  # Columns at 336 rather than 288: at 288 the label of `orders-records` did not
+  # fit beside its edge, between the stubs of the two edges above and below it,
+  # and it became an icon.
   layout:
-    client: { x: -576, y: 0 }
-    edge: { x: -288, y: 0 }
+    client: { x: -672, y: 0 }
+    edge: { x: -336, y: 0 }
     orders: { x: 0, y: 0 }
-    history: { x: 288, y: -264 }
-    ledger: { x: 576, y: -264 }
-    records: { x: 288, y: 0 }
-    notify: { x: 288, y: 264 }
-    mailer: { x: 576, y: 264 }
+    history: { x: 336, y: -264 }
+    ledger: { x: 672, y: -264 }
+    records: { x: 336, y: 0 }
+    notify: { x: 336, y: 264 }
+    mailer: { x: 672, y: 264 }
   # The corpus's one authored route, and the reason this starter has it: the
   # write is the one edge on any starter that has to cross a column, so it is
   # the one a person would pin. Down out of the API, under the cache row, and up
@@ -168,7 +172,7 @@ starter:
       to: { side: bottom }
       waypoints:
         - { x: 0, y: -408 }
-        - { x: 576, y: -408 }
+        - { x: 672, y: -408 }
 
 # A third of requests are orders and two thirds are people looking at their
 # order history. It was the other way round until 2026-09-03 — two thirds

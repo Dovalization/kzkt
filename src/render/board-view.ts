@@ -255,6 +255,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     selectedGroupIds: new Set(),
     edgeFindings: new Map(),
     edgeBadges: new Map(),
+    coveredBottomPx: 0,
     nodeFindings: new Map(),
     criticalEdges: new Set(),
     writeRequestClassIds: new Set(),
@@ -524,6 +525,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
           selectedEdgeIds: loop.selectedEdgeIds,
           hoveredEdgeId,
           edgeBadges: loop.edgeBadges,
+          screen,
+          coveredBottomPx: loop.coveredBottomPx,
         })
       : new Map();
 

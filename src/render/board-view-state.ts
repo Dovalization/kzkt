@@ -22,6 +22,11 @@ import type { Finding, SolveResult } from "kzkt/simulation/output";
  */
 export interface BoardViewState {
   camera: Camera;
+  /**
+   * How much of the foot of the board the bottom panel covers, in screen pixels. A label drawn
+   * under it is drawn and cannot be read, so the labels place themselves above it.
+   */
+  coveredBottomPx: number;
   /** The document to draw. Absent until the first push. */
   design: Design | undefined;
   /**

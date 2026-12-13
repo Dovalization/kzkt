@@ -12,7 +12,7 @@ import {
 import { getExtentBounds } from "@/board/node-frame";
 import { BODY_INSET } from "@/board/node-geometry";
 import { type ScreenRect } from "@/board/picking";
-import { type Point, type Projector, type WorldRect } from "@/board/projection";
+import { type Point, type Projector, type ScreenSize, type WorldRect } from "@/board/projection";
 import { MODE_COLOUR } from "@/shared/lib/colours";
 
 import { renderEdgeBadge } from "./edge-layer";
@@ -130,6 +130,9 @@ export interface EdgeAnnotationsRequest {
   selectedEdgeIds: ReadonlySet<string>;
   hoveredEdgeId: string | undefined;
   edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>;
+  screen: ScreenSize;
+  /** The foot of the screen that the bottom panel covers, in pixels. A label under it cannot be read. */
+  coveredBottomPx: number;
 }
 
 /**
@@ -156,6 +159,8 @@ export const renderEdgeAnnotations = ({
   selectedEdgeIds,
   hoveredEdgeId,
   edgeBadges,
+  screen,
+  coveredBottomPx,
 }: EdgeAnnotationsRequest): Map<string, EdgeLabelIconSpot> => {
   const drawn = new Map<string, { key: string; edgeId: string }>(
     design.edges.flatMap((edge) =>
@@ -215,6 +220,18 @@ export const renderEdgeAnnotations = ({
     );
   });
 
+  const coveredBoxes: ScreenRect[] =
+    coveredBottomPx > 0
+      ? [
+          {
+            minX: 0,
+            maxX: screen.width,
+            minY: screen.height - coveredBottomPx,
+            maxY: screen.height,
+          },
+        ]
+      : [];
+
   const requests: EdgeLabelRequest[] = design.edges.flatMap((edge) => {
     const path = paths.get(edge.id);
     const rows = buildEdgeAnnotations(edge);
@@ -225,7 +242,7 @@ export const renderEdgeAnnotations = ({
   const iconRadius = Math.max(3.5, EDGE_BADGE_RADIUS * originScale);
   const placements = buildEdgeLabelPlacements(
     requests,
-    { lines: [...paths.values()], cards: cardBoxes, boxes: badgeBoxes },
+    { lines: [...paths.values()], cards: cardBoxes, boxes: badgeBoxes, hidden: coveredBoxes },
     {
       getTextWidth: (text) => getTextWidth(text) * scale,
       lineHeight,

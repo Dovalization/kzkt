@@ -71,6 +71,8 @@ export interface EdgeLabelObstacles {
   cards: readonly ScreenRect[];
   /** Marks on edges. A plate or an icon never overlaps one. */
   boxes: readonly ScreenRect[];
+  /** Parts of the screen that something else covers, like the bottom panel. Nothing goes there. */
+  hidden: readonly ScreenRect[];
 }
 
 interface StraightRun {
@@ -319,6 +321,7 @@ const isClear = (
     return (
       !obstacles.cards.some((card) => isBoxOverlapping(box, buildInsetBox(card, spillWidth))) &&
       !obstacles.boxes.some((obstacle) => isBoxOverlapping(box, obstacle)) &&
+      !obstacles.hidden.some((covered) => isBoxOverlapping(box, covered)) &&
       !obstacles.lines.some((line) =>
         buildSegments(line).some(({ from, to }) => isSegmentTouchingBox(from, to, box)),
       )
@@ -340,7 +343,7 @@ const findIconSpot = (
   radius: number,
 ): EdgeLabelIcon | undefined => {
   const otherLines = obstacles.lines.filter((line) => line !== ownPath);
-  const blocking = [...obstacles.cards, ...obstacles.boxes, ...placedBoxes];
+  const blocking = [...obstacles.cards, ...obstacles.boxes, ...obstacles.hidden, ...placedBoxes];
 
   return runs
     .flatMap((run) => {
@@ -415,7 +418,7 @@ const getMarkRadiusOnRun = (run: StraightRun, marks: readonly ScreenRect[]): num
  * a horizontal one, right and then left of a vertical one — the plate's near edge a fixed gap
  * from the line, never across it. A label is never wider than its run and the `spillWidth` past each
  * end of it, so it wraps to two lines or the run is not used. A spot is clear when no line, no
- * plate and no mark is under it, and no card beyond the outer `spillWidth` of its frame. When no spot
+ * plate and no mark is under it, nothing covers it, and no card beyond the outer `spillWidth` of its frame. When no spot
  * is clear the label becomes an icon on the line, in the first spot clear of everything. A plate
  * or an icon that is placed joins the boxes for the next edge.
  */

@@ -7,6 +7,7 @@ import {
   type EdgeLabelMetrics,
   type EdgeLabelRequest,
   findEdgeLabelIconAt,
+  getIconBox,
   getRowBox,
   isSegmentTouchingBox,
 } from "@/board/edge-label-placement";
@@ -51,6 +52,7 @@ const placeOne = (
     lines?: (readonly Point[])[];
     cards?: { minX: number; maxX: number; minY: number; maxY: number }[];
     boxes?: { minX: number; maxX: number; minY: number; maxY: number }[];
+    hidden?: { minX: number; maxX: number; minY: number; maxY: number }[];
   } = {},
   placementMetrics: EdgeLabelMetrics = metrics,
 ) => {
@@ -60,6 +62,7 @@ const placeOne = (
       lines: obstacles.lines ?? [edgeRequest.path],
       cards: obstacles.cards ?? [],
       boxes: obstacles.boxes ?? [],
+      hidden: obstacles.hidden ?? [],
     },
     placementMetrics,
   );
@@ -300,7 +303,7 @@ describe("labels on different edges", () => {
           ],
         },
       ],
-      { lines: [], cards: [], boxes: [] },
+      { lines: [], cards: [], boxes: [], hidden: [] },
       metrics,
     );
     const first = placements.get("first")?.clear?.[0];
@@ -480,5 +483,39 @@ describe("findEdgeLabelIconAt", () => {
   it("names nothing beside the icon, or where there are none", () => {
     expect(findEdgeLabelIconAt({ x: 115, y: 100 }, icons)).toBeUndefined();
     expect(findEdgeLabelIconAt({ x: 100, y: 100 }, undefined)).toBeUndefined();
+  });
+});
+
+describe("a label near a part of the screen that something else covers", () => {
+  const coverBelow = { minX: 0, maxX: 1000, minY: 112, maxY: 400 };
+  const cardAbove = { minX: 100, maxX: 500, minY: 40, maxY: 88 };
+
+  it("does not put the plate under the cover", () => {
+    const placement = placeOne(request(horizontalPath(300), "store the post"), {
+      cards: [cardAbove],
+      hidden: [coverBelow],
+    });
+
+    expect(placement.clear).toBeUndefined();
+  });
+
+  it("puts the icon on the line, above the cover", () => {
+    const placement = placeOne(request(horizontalPath(300), "store the post"), {
+      cards: [cardAbove],
+      hidden: [coverBelow],
+    });
+    if (!placement.icon) throw new Error("the label should become an icon");
+
+    expect(getIconBox(placement.icon).maxY).toBeLessThanOrEqual(coverBelow.minY);
+  });
+
+  it("takes the other side of the line when the cover is on the first", () => {
+    const placement = placeOne(request(horizontalPath(300), "store the post"), {
+      hidden: [{ minX: 0, maxX: 1000, minY: 0, maxY: 90 }],
+    });
+    const row = placement.clear?.[0];
+    if (!row) throw new Error("the plate should sit below the line");
+
+    expect(row.centre.y).toBeGreaterThan(100);
   });
 });
