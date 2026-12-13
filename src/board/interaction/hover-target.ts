@@ -41,8 +41,8 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 /**
  * The endpoints an edge is drawn between, or nothing if either end is missing.
  *
- * Given the open footers, a bottom end meets its card where the line is stroked. Without
- * them it is the placed path, which the edge badges are laid out on.
+ * Given the open footers, a bottom end meets its card where the line is stroked, which is
+ * also the line the edge badges are laid out on.
  */
 const getEdgeAttachment = (
   design: Design,
@@ -172,7 +172,7 @@ const resolve = (
   }
 
   if (hit.kind === "edgeBadge") {
-    const attachment = getEdgeAttachment(design, components, hit.edgeId, undefined);
+    const attachment = getEdgeAttachment(design, components, hit.edgeId, showing.openFooterNodeIds);
     // The slot, from the same list the hit test indexed. Re-deriving the order
     // here would be the second assembly of a packed row that has to match.
     const slot =

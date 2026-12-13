@@ -666,9 +666,11 @@ export const renderEdges = (
 
   // After every line, not inside the loop: one edge's disc must not end up under
   // the next edge's dashes where the two cross.
-  buildEdgeBadges(design, byId, edgeBadges, findingByEdge).forEach(({ colour, centre }) => {
-    renderEdgeBadge(graphics, projector.project(centre), colour, projector.getScaleAt(centre));
-  });
+  buildEdgeBadges(design, byId, edgeBadges, findingByEdge, getFooterDrop).forEach(
+    ({ colour, centre }) => {
+      renderEdgeBadge(graphics, projector.project(centre), colour, projector.getScaleAt(centre));
+    },
+  );
 
   /*
    * Not the edge being HELD, whose line is already hidden.
@@ -725,10 +727,16 @@ export const buildEdgeBadges = (
   byId: Map<string, RenderableNode>,
   edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>,
   findingByEdge: ReadonlyMap<string, Finding>,
+  /** How far each node's bottom port sits below its card — `getOpenFooterDrop`. */
+  getFooterDrop: (nodeId: string) => number,
 ): EdgeBadge[] => {
   const getEndpoint = (nodeId: string) => byId.get(nodeId);
 
-  const attachments = resolveEdgeAttachments(design, getEndpoint);
+  const attachments = toDrawnAttachments(
+    design,
+    resolveEdgeAttachments(design, getEndpoint),
+    getFooterDrop,
+  );
 
   return design.edges.flatMap((edge) => {
     const badgeKinds = edgeBadges.get(edge.id) ?? [];

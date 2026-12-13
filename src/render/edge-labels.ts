@@ -227,6 +227,40 @@ export interface EdgeAnnotationsRequest {
   getFooterDrop: (nodeId: string) => number;
 }
 
+/** Each named edge's rows and line, with the slot where its first badge goes. */
+export const buildEdgeAnnotationRequests = ({
+  design,
+  attachments,
+  paths,
+  edgeBadges,
+  projector,
+}: {
+  design: Design;
+  /** As drawn (`toDrawnAttachments`), which is the line the badges are painted on. */
+  attachments: ReadonlyMap<string, EdgeAttachment>;
+  paths: ReadonlyMap<string, Point[]>;
+  edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>;
+  projector: Projector;
+}): EdgeLabelRequest[] =>
+  design.edges.flatMap((edge) => {
+    const path = paths.get(edge.id);
+    const rows = buildEdgeAnnotations(edge);
+    const attachment = attachments.get(edge.id);
+    const hasBadge = (edgeBadges.get(edge.id)?.length ?? 0) > 0;
+    const slotCentre =
+      attachment &&
+      projector.project(getEdgeBadgeCentre(attachment.from, attachment.to, 0, attachment));
+    const slotBadge =
+      attachment && hasBadge
+        ? toScreenBox(getEdgeBadgeBounds(attachment.from, attachment.to, 0, attachment), projector)
+        : undefined;
+    const slot = slotCentre && { centre: slotCentre, ...(slotBadge ? { badge: slotBadge } : {}) };
+
+    return path && rows.length > 0
+      ? [{ edgeId: edge.id, rows, path, ...(slot ? { slot } : {}) }]
+      : [];
+  });
+
 /**
  * Every named edge's name, pooled by edge id. Answers where each edge's label became an icon,
  * in world space, for the glyph that goes in the disc and for the pointer.
@@ -303,23 +337,12 @@ export const renderEdgeAnnotations = ({
     coveredBottomPx,
   });
 
-  const requests: EdgeLabelRequest[] = design.edges.flatMap((edge) => {
-    const path = paths.get(edge.id);
-    const rows = buildEdgeAnnotations(edge);
-    const attachment = attachments.get(edge.id);
-    const hasBadge = (edgeBadges.get(edge.id)?.length ?? 0) > 0;
-    const slotCentre =
-      attachment &&
-      projector.project(getEdgeBadgeCentre(attachment.from, attachment.to, 0, attachment));
-    const slotBadge =
-      attachment && hasBadge
-        ? toScreenBox(getEdgeBadgeBounds(attachment.from, attachment.to, 0, attachment), projector)
-        : undefined;
-    const slot = slotCentre && { centre: slotCentre, ...(slotBadge ? { badge: slotBadge } : {}) };
-
-    return path && rows.length > 0
-      ? [{ edgeId: edge.id, rows, path, ...(slot ? { slot } : {}) }]
-      : [];
+  const requests = buildEdgeAnnotationRequests({
+    design,
+    attachments,
+    paths,
+    edgeBadges,
+    projector,
   });
   const lineHeight = getLineHeight() * scale;
   const iconRadius = Math.max(3.5, EDGE_BADGE_RADIUS * originScale);

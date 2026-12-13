@@ -568,7 +568,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       () => edgeIcons,
       edgeBadgePool,
       loop.design && showsFigures(tier)
-        ? buildEdgeBadges(loop.design, byId, loop.edgeBadges, loop.edgeFindings)
+        ? buildEdgeBadges(loop.design, byId, loop.edgeBadges, loop.edgeFindings, getPortDrop)
         : [],
       (badge) => [
         {

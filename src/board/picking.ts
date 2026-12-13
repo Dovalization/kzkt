@@ -602,7 +602,7 @@ export function pickAt(
     (iconEdgeId === undefined
       ? undefined
       : ({ kind: "edgeBadge", edgeId: iconEdgeId, badge: "label" } as const)) ??
-    findEdgeBadgeAt(design, world, showing.edgeBadges, placedAttachments) ??
+    findEdgeBadgeAt(design, world, showing.edgeBadges, attachments) ??
     findNearestEdge(design, projector, world, attachments) ??
     findGroupAt(design, world)
   );
