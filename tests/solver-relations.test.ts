@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { benchWorkload, fullPoolTree, retriedTree, tree } from "./bench/designs";
 
-import type { Design } from "kzkt/design/design";
+import type { Design, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { SolveResult } from "kzkt/simulation/output";
 import type { WorkloadInput } from "kzkt/simulation/workload";
@@ -211,6 +211,70 @@ describe("more traffic never lowers the error share or the latency", () => {
     it("for the p99", () => {
       expect(fallsAcross(design, (result) => result.system.p99)).toEqual([]);
     });
+  });
+});
+
+/** A client in front of one App Server, with the fleet either fixed at 3 replicas or autoscaled from 1. */
+const appServerFleet = (fleet: Pick<NodeInstance, "replicas" | "autoscale">): Design => ({
+  title: "An App Server fleet",
+  nodes: [
+    { id: "client", componentId: "client", replicas: 1 },
+    { id: "app", componentId: "app-server", ...fleet },
+  ],
+  edges: [{ id: "in", from: { nodeId: "client" }, to: { nodeId: "app" }, mode: "sync", fanout: 1 }],
+});
+
+const FLEET_WORKLOAD: WorkloadInput = {
+  rps: 2000,
+  requestClasses: [
+    { id: "all", label: "All", entryNodeId: "client", kind: "read", traffic: { share: 1 } },
+  ],
+};
+
+const FLEET_TRAFFIC_RATIOS = Array.from({ length: 151 }, (_, step) => 0.5 + step * 0.05);
+
+interface FleetReading {
+  p50: number;
+  replicas: number;
+  queueingMs: number;
+}
+
+const readFleet = (design: Design): FleetReading[] =>
+  FLEET_TRAFFIC_RATIOS.map((trafficFactor) => {
+    const result = solveAt(design, trafficFactor, FLEET_WORKLOAD);
+    const app = result.nodes["app"];
+    return {
+      p50: result.system.p50,
+      replicas: app?.replicas ?? Number.NaN,
+      queueingMs: app?.latencyP99BreakdownMs?.queueingMs ?? Number.NaN,
+    };
+  });
+
+/** Each step where the p50 falls by more than the tolerance, with what the step did. */
+const fleetFalls = (readings: FleetReading[]) =>
+  readings.slice(1).flatMap((after, index) => {
+    const before = readings[index];
+    if (before === undefined) return [];
+    const fall = before.p50 - after.p50;
+    const isFall = fall > MONOTONE_TOLERANCE * Math.max(1, Math.abs(before.p50));
+    return isFall ? [{ fall, addedReplicas: after.replicas - before.replicas, before }] : [];
+  });
+
+describe("an autoscaled fleet (MODEL.md §10.3)", () => {
+  it("lowers the p50 only at a replica step, and by no more than the queueing wait it removes", () => {
+    const falls = fleetFalls(
+      readFleet(appServerFleet({ replicas: 1, autoscale: { maxReplicas: 8 } })),
+    );
+
+    expect(falls.length).toBeGreaterThan(0);
+    falls.forEach(({ fall, addedReplicas, before }) => {
+      expect(addedReplicas).toBeGreaterThan(0);
+      expect(fall).toBeLessThanOrEqual(before.queueingMs);
+    });
+  });
+
+  it("lowers no p50 when the fleet is fixed", () => {
+    expect(fleetFalls(readFleet(appServerFleet({ replicas: 3 })))).toEqual([]);
   });
 });
 

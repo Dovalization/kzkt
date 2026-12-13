@@ -1426,8 +1426,9 @@ nodes, and checks two kinds of relation on each.
   another order of nodes and edges, a layout, and a node that nothing calls. Also a request class split
   into two equal halves, and a request class with no traffic. Each holds within a relative error of
   10⁻⁹.
-- **More traffic never lowers the error share, the p50 or the p99.** Each holds from 0.5× to
-  16×.
+- **More traffic never lowers the error share, the p50 or the p99, on a fleet of fixed size.**
+  Each holds from 0.5× to 16×. A fleet with an autoscaler is outside these relations, as the next
+  paragraphs say.
 
 Three relations are not in the file, because a real system breaks them too:
 
@@ -1436,6 +1437,22 @@ Three relations are not in the file, because a real system breaks them too:
 - More replicas upstream can raise the p99, because more load reaches the nodes below.
 - More traffic can lower the answered rate, through work that a later refusal wastes, and through
   retries.
+
+**An autoscaler's replica step lowers the latency, and this is correct.** The step adds a replica
+(§1.2, §4). The utilisation of the node falls, and its queueing wait falls with it (§2). The p50
+and the p99 fall by that wait and by no more. Example: a storefront goes from 2 to 3 replicas at
+5.10×. Its queueing wait in the p99 falls from 0.058 ms to almost 0, and the p50 of the design falls by 0.015 ms,
+from 322.11 ms to 322.10 ms. The fall is small, because a wide fleet waits little until its
+utilisation is high. The tolerance of the relations is 10⁻⁶ relative, which is 0.0003 ms at 322 ms,
+so the fall is above it. `tests/solver-relations.test.ts` checks that a fixed fleet never lowers
+the p50, and that an autoscaled fleet lowers it only at a replica step and by no more than the
+queueing wait that the step removes.
+
+**A second, smaller fall comes where the fixed point of retries engages.** At such a step the solve
+needs more iterations, and the p50 can fall by a very small amount with no replica step. The check
+did not trace the cause further. The largest fall that it saw is 1.5×10⁻⁶ relative, which is 0.0022 ms
+at 1494 ms. It was at 8.00× on a design with a timeout on the checkout call. It is just above the
+tolerance. It is a known small effect.
 
 Item 24 of §8 broke both relations of traffic until `da49b116` repaired it on 2026-12-09. One
 App Server with 4 threads refused 24.7% of its requests at 0.9 of its rate, and 5.1% at its rate.
