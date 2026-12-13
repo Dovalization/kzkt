@@ -8,6 +8,7 @@ import { Check, ChevronDown, DollarSign, Target, X } from "lucide-react";
 import { DifficultyBadge } from "@/components/scenarios/difficulty-badge";
 import { Button } from "@/components/ui/button";
 import { DestructiveDialog } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { SEVERITY_COLOUR, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
 import { formatErrorRate, formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
@@ -275,7 +276,7 @@ function ResetToStarterDialog({
  * order.
  */
 function CostRateField({ usdPerCostUnit, onCostRateChange }: CostRateFieldProps) {
-  const { text, setText } = useTextBuffer(String(usdPerCostUnit ?? ""));
+  const { text, setText, resetText } = useTextBuffer(String(usdPerCostUnit ?? ""));
 
   const handleChange = (raw: string): void => {
     setText(raw);
@@ -291,7 +292,7 @@ function CostRateField({ usdPerCostUnit, onCostRateChange }: CostRateFieldProps)
     <label className="flex items-center gap-2 text-sm text-muted-foreground">
       <DollarSign aria-hidden className="size-3.5 shrink-0" />
       <span className="flex-1">per cost unit·mo</span>
-      <input
+      <Input
         type="number"
         min={0}
         step={1}
@@ -301,7 +302,8 @@ function CostRateField({ usdPerCostUnit, onCostRateChange }: CostRateFieldProps)
         onChange={(event) => {
           handleChange(event.target.value);
         }}
-        className="w-14 shrink-0 rounded-sm border border-input bg-transparent px-1.5 py-0.5 text-right font-mono text-foreground transition-colors focus-ring disabled:pointer-events-none disabled:opacity-50"
+        onBlur={resetText}
+        className="h-auto w-14 shrink-0 rounded-sm px-1.5 py-0.5 text-right font-mono text-sm text-foreground md:text-sm"
       />
     </label>
   );
