@@ -240,7 +240,7 @@ export interface NodeState {
    *
    * The COUNTERFACTUAL, not the hot shard's own figure. That was the previous
    * field, `hottestShardUtilisation`, and it was algebraically `utilisation` —
-   * `effectiveRps` already divides capacity by `shards × hottestShardShare`,
+   * `effectiveRps` already bounds capacity by the hottest shard's share (`toCapacity`),
    * so dividing offered load by it and computing the hot shard's own load
    * against a single shard's capacity are the same expression. The two agreed
    * to 1.1e-16, which is float noise, not a second measurement.

@@ -59,10 +59,13 @@ function deriveUtilisation(
   // clause appears only when it moves the number, so an untouched store still
   // reads as one product.
   const offeredTerm = isReplicationBound ? "(reads + writes × writeCost)" : "offered";
-  const skewTerm = isSkewed ? " ÷ (shards × hottestShardShare)" : "";
+  // `toCapacity`'s own form, so the terms below give the result above them.
+  const capacityTerm = isSkewed
+    ? "min(replicas × replicaCapacityRps, max(1, replicas ÷ shards) × replicaCapacityRps ÷ hottestShardShare)"
+    : "(replicas × replicaCapacityRps)";
 
   return {
-    equation: `utilisation = ${offeredTerm} / (replicas × replicaCapacityRps${skewTerm})`,
+    equation: `utilisation = ${offeredTerm} / ${capacityTerm}`,
     terms: [
       ...(isReplicationBound
         ? [
