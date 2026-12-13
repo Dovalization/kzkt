@@ -4,6 +4,7 @@ import { resolveEdgeAttachments } from "@/board/edge-attachments";
 import { type EdgeBadgeKind, type FlowTrack, getFlowTracks } from "@/board/edge-badges";
 import { getSegmentHandles, SEGMENT_HANDLE_RADIUS_PX } from "@/board/edge-bends";
 import {
+  ARROWHEAD_SIZE,
   buildEdgePath,
   EDGE_BADGE_RADIUS,
   getEdgeApexPoint,
@@ -823,15 +824,6 @@ export const renderEdgeBadge = (
     // badges use to sit in a row without reading as one blob.
     .stroke({ color: PALETTE.field, width: Math.max(0.8, 1.6 * scale), alpha: EDGE_BADGE_ALPHA });
 };
-
-/**
- * Length of the barbs, in world units.
- *
- * Was 9, chosen when the head was drawn under the port disc and so never seen
- * at any zoom. Against a 192-unit card it read as a tick rather than as an
- * arrow the moment it became visible.
- */
-const ARROWHEAD_SIZE = 15;
 
 /**
  * Half-angle between the shaft and each barb. `π / 6` is 30°.

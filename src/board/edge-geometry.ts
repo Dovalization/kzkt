@@ -253,7 +253,22 @@ export const EDGE_BADGE_RADIUS = 11;
 const BADGE_GAP = 3;
 
 /**
- * Where the marks sit: a row starting AT the apex, running along the curve.
+ * Length of the arrowhead's barbs, in world units. Here rather than in the renderer because the
+ * mark row has to stay clear of it.
+ *
+ * Was 9, chosen when the head was drawn under the port disc and so never seen
+ * at any zoom. Against a 192-unit card it read as a tick rather than as an
+ * arrow the moment it became visible.
+ */
+export const ARROWHEAD_SIZE = 15;
+
+/**
+ * Where the marks sit: a row starting AT the apex, running back along the curve toward the source.
+ *
+ * Back, because the target end is already full: the arrowhead, the port, and on a vertical
+ * approach the target's own badge row. A row run forward put the async disc on the arrowhead of
+ * a short edge, and the arrowhead is the one mark that can contradict the flow, so nothing may
+ * cover it.
  *
  * Anchored rather than centred, which is the whole reason a row is safe here.
  * `getStatusBadgeCentre` made the same choice for the node band and gave the same
@@ -280,7 +295,7 @@ export const getEdgeBadgeCentre = (
   // For a bow the two agree: a quadratic's tangent at its apex is parallel to
   // the chord, which is why the row looked right before there was a path at all.
   const along = getTangentAlong(buildEdgePath(start, end, sides), 0.5);
-  const distance = index * (EDGE_BADGE_RADIUS * 2 + BADGE_GAP);
+  const distance = -index * (EDGE_BADGE_RADIUS * 2 + BADGE_GAP);
 
   return { x: apex.x + along.x * distance, y: apex.y + along.y * distance };
 };

@@ -1,6 +1,10 @@
+import { buildScenarioStarterDesign } from "kzkt/design/new-design";
+import { COMPONENT_REGISTRY, SCENARIOS } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
+import { buildEdgeAttachments } from "@/board/edge-attachments";
 import {
+  ARROWHEAD_SIZE,
   buildEdgePath,
   EDGE_BADGE_RADIUS,
   getDistanceToEdge,
@@ -190,5 +194,46 @@ describe("getFlowThrough", () => {
         { x: 0, y: 0 },
       ),
     ).toBeUndefined();
+  });
+});
+
+/**
+ * The marks after the first run back toward the source. The target end already holds the
+ * arrowhead, which nothing may cover.
+ */
+describe("the mark row on an edge", () => {
+  const getDistance = (one: Point, other: Point): number =>
+    Math.hypot(one.x - other.x, one.y - other.y);
+
+  it("puts the second mark nearer the source than the first", () => {
+    const start = { x: 0, y: 0 };
+    const end = { x: 400, y: 0 };
+
+    const first = getEdgeBadgeCentre(start, end, 0);
+    const second = getEdgeBadgeCentre(start, end, 1);
+
+    expect(getDistance(second, start)).toBeLessThan(getDistance(first, start));
+  });
+
+  /*
+   * The shortest edge in the corpus that carries two marks: a finding and the async disc. The
+   * row ran forward until this test, and the async disc sat on the arrowhead.
+   */
+  it("keeps both marks clear of the arrowhead on the timeline's fan-out edge", () => {
+    const scenario = SCENARIOS.get("timeline.fan-out");
+    if (!scenario) throw new Error("the corpus lost timeline.fan-out");
+    const design = buildScenarioStarterDesign(scenario);
+    const attachment = buildEdgeAttachments(design, COMPONENT_REGISTRY).get("fanout-delivery");
+    if (!attachment) throw new Error("the starter lost the fanout-delivery edge");
+
+    const clearances = [0, 1].map(
+      (slot) =>
+        getDistance(
+          getEdgeBadgeCentre(attachment.from, attachment.to, slot, attachment),
+          attachment.to,
+        ) - EDGE_BADGE_RADIUS,
+    );
+
+    expect(Math.min(...clearances)).toBeGreaterThan(ARROWHEAD_SIZE);
   });
 });
