@@ -163,7 +163,7 @@ starter:
   # into the ledger from below — drawn the way a hand draws it rather than the
   # detour the router finds on its own. Under the row rather than between the
   # rows, because between them it crosses the read's drop into the cache; at
-  # −408 it clears the cache's badge band (−389) and crosses nothing. Both ends
+  # −408 it clears the cache's footer (−384) and crosses nothing. Both ends
   # pinned and a bend, so everything that reads a route has a real board to
   # read it on. scope-edge-placement §3.
   routes:
