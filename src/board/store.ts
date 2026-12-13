@@ -319,6 +319,11 @@ export interface InteractionState {
    */
   framingRequest: number;
   /**
+   * The node whose name field takes focus when the inspector shows it. A placement sets it, and the
+   * field clears it once it has focus, so a later selection of the same node does not steal focus.
+   */
+  nameFocusNodeId: string | undefined;
+  /**
    * A zoom about the middle of the board, asked for by a button or a key. A count beside the
    * factor for the reason `framingRequest` is a counter: two presses are two requests. The board
    * answers it, because the middle needs the viewport.
@@ -414,6 +419,9 @@ export interface InteractionState {
   setCamera: (camera: Camera) => void;
   /** Ask the board to frame the whole design. See `framingRequest`. */
   requestFraming: () => void;
+  /** Ask the inspector to focus this node's name field. See `nameFocusNodeId`. */
+  requestNameFocus: (nodeId: string) => void;
+  clearNameFocus: () => void;
   /** Ask the board to zoom about its middle by `factor`. See `zoomRequest`. */
   requestZoom: (factor: number) => void;
   setContextMenuAt: (at: Point | undefined) => void;
@@ -520,6 +528,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
     return {
       camera,
       framingRequest: 0,
+      nameFocusNodeId: undefined,
       zoomRequest: { factor: 1, count: 0 },
       palettePoint: undefined,
       contextMenuAt: undefined,
@@ -540,6 +549,8 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
 
       setCamera: (next) => set({ camera: next }),
       requestFraming: () => set({ framingRequest: get().framingRequest + 1 }),
+      requestNameFocus: (nodeId) => set({ nameFocusNodeId: nodeId }),
+      clearNameFocus: () => set({ nameFocusNodeId: undefined }),
       requestZoom: (factor) => set({ zoomRequest: { factor, count: get().zoomRequest.count + 1 } }),
       setContextMenuAt: (at) => set({ contextMenuAt: at }),
       setTrafficFactor: (factor) => set({ trafficFactor: Math.max(0, factor) }),

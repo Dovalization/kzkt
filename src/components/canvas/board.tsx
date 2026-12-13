@@ -677,6 +677,7 @@ export function Board() {
       if (sourceArchetype) recordInsertion(sourceArchetype, componentId);
 
       interaction.getState().setSelection(buildNodeSelection([nodeId]));
+      interaction.getState().requestNameFocus(nodeId);
     },
     [designStore, interaction],
   );

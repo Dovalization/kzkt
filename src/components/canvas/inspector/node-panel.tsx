@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+
 import { CATEGORY_LABELS } from "kzkt/registry/component";
 import { DEFAULT_AUTOSCALE_TARGET } from "kzkt/simulation/solver/node";
 
@@ -16,6 +18,7 @@ import {
 } from "@/shared/lib/format";
 
 import { useDesignStore } from "../design-provider";
+import { useInteraction, useInteractionStore } from "../interaction-provider";
 import { useTextBuffer } from "../use-text-buffer";
 import { BlastRadius } from "./blast-radius";
 import { ComponentField } from "./component-field";
@@ -315,7 +318,17 @@ function NodeParamField({ node, component, spec }: NodeParamFieldProps) {
  */
 function NodeNameField({ node, component }: NodeNameFieldProps) {
   const store = useDesignStore();
+  const interaction = useInteractionStore();
   const { text, setText } = useTextBuffer(node.label ?? "");
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const isNameFocusRequested = useInteraction((state) => state.nameFocusNodeId === node.id);
+
+  useEffect(() => {
+    if (!isNameFocusRequested) return;
+
+    nameInputRef.current?.focus();
+    interaction.getState().clearNameFocus();
+  }, [isNameFocusRequested, interaction]);
 
   const commit = (raw: string): void => {
     setText(raw);
@@ -337,6 +350,7 @@ function NodeNameField({ node, component }: NodeNameFieldProps) {
     <label className="flex flex-col gap-1">
       <span className="text-sm text-muted-foreground">Name</span>
       <Input
+        ref={nameInputRef}
         value={text}
         placeholder={component.title}
         onChange={(event) => {
