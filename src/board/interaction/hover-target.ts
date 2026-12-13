@@ -1,6 +1,6 @@
 import { getEdge } from "kzkt/design/lookup";
 
-import { buildStackUnits, toDrawnAttachment } from "@/board/drawn-attachment";
+import { buildReplicaCounts, buildStackUnits, toDrawnAttachment } from "@/board/drawn-attachment";
 import { buildEdgeAttachments, type EdgeAttachment } from "@/board/edge-attachments";
 import { getEdgeApexPoint, getEdgeBadgeBounds, getEdgePanelSide } from "@/board/edge-geometry";
 import { resolvePositions } from "@/board/layout";
@@ -60,7 +60,7 @@ const getEdgeAttachment = (
       placed,
       getOpenFooterDrop(openFooterNodeIds, edge.from.nodeId),
       getOpenFooterDrop(openFooterNodeIds, edge.to.nodeId),
-      buildStackUnits(design, edge),
+      buildStackUnits(buildReplicaCounts(design), edge),
     );
 
   /*

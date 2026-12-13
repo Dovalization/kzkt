@@ -42,8 +42,10 @@ export const toDrawnAttachments = (
   design: Pick<Design, "edges" | "nodes">,
   attachments: ReadonlyMap<string, EdgeAttachment>,
   getFooterDrop: (nodeId: string) => number,
-): Map<string, EdgeAttachment> =>
-  new Map(
+): Map<string, EdgeAttachment> => {
+  const replicaCounts = buildReplicaCounts(design);
+
+  return new Map(
     design.edges.flatMap((edge) => {
       const attachment = attachments.get(edge.id);
       if (!attachment) return [];
@@ -52,19 +54,23 @@ export const toDrawnAttachments = (
         attachment,
         getFooterDrop(edge.from.nodeId),
         getFooterDrop(edge.to.nodeId),
-        buildStackUnits(design, edge),
+        buildStackUnits(replicaCounts, edge),
       );
       return [[edge.id, drawn] as const];
     }),
   );
+};
+
+/** Each node's replica count, by node id. */
+export const buildReplicaCounts = (design: Pick<Design, "nodes">): Map<string, number> =>
+  new Map(design.nodes.map((node) => [node.id, node.replicas]));
 
 /** The depth of the replica stack behind each end's card. */
 export const buildStackUnits = (
-  design: Pick<Design, "nodes">,
+  replicaCounts: ReadonlyMap<string, number>,
   edge: Pick<Edge, "from" | "to">,
 ): { from: number; to: number } => {
-  const getDepth = (nodeId: string): number =>
-    getStackDepth(design.nodes.find((node) => node.id === nodeId)?.replicas ?? 1);
+  const getDepth = (nodeId: string): number => getStackDepth(replicaCounts.get(nodeId) ?? 1);
 
   return { from: getDepth(edge.from.nodeId), to: getDepth(edge.to.nodeId) };
 };
