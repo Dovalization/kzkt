@@ -9,7 +9,7 @@ import {
   type EdgeLabelRequest,
 } from "@/board/edge-label-placement";
 import { resolvePositions } from "@/board/layout";
-import { getFooterBounds } from "@/board/node-frame";
+import { getFooterBounds, getFooterDrop } from "@/board/node-frame";
 import { BODY_INSET } from "@/board/node-geometry";
 import { type ScreenRect } from "@/board/picking";
 import { buildProjector, DEFAULT_CAMERA, type Projector } from "@/board/projection";
@@ -64,7 +64,7 @@ const isOverlapping = (left: ScreenRect, right: ScreenRect): boolean =>
   left.minY < right.maxY &&
   left.maxY > right.minY;
 
-const buildStarterObstacles = (design: Design) => {
+const buildStarterObstacles = (design: Design, footerDropUnits: number) => {
   const positions = resolvePositions(design);
   const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
   const attachments = resolveEdgeAttachments(design, (nodeId) => {
@@ -75,7 +75,7 @@ const buildStarterObstacles = (design: Design) => {
   const built = buildEdgeAnnotationObstacles({
     design,
     attachments,
-    positions: [...positions.values()],
+    cards: [...positions.values()].map((position) => ({ position, footerDropUnits })),
     edgeBadges: new Map(),
     projector,
     screen: SCREEN,
@@ -87,15 +87,27 @@ const buildStarterObstacles = (design: Design) => {
 };
 
 describe("an edge label and a footer", () => {
-  it.each(starters)("keeps every footer of $id clear, open or shut", (scenario: Scenario) => {
-    const { obstacles, footers } = buildStarterObstacles(toDesign(scenario));
+  it.each(starters)("keeps every open footer of $id clear", (scenario: Scenario) => {
+    const { obstacles, footers } = buildStarterObstacles(toDesign(scenario), getFooterDrop(1));
 
     expect(obstacles.boxes).toEqual(expect.arrayContaining(footers));
   });
 
-  it.each(starters)("places no label of $id over a footer", (scenario: Scenario) => {
+  it.each(starters)("leaves the band of a shut footer of $id free", (scenario: Scenario) => {
+    const { obstacles, footers } = buildStarterObstacles(toDesign(scenario), 0);
+
+    expect(
+      obstacles.boxes.filter((box) => footers.some((footer) => isOverlapping(box, footer))),
+    ).toEqual([]);
+    const reachingIntoFooter = obstacles.cards.filter(
+      (card, index) => card.maxY > (footers[index]?.minY ?? Infinity) + 0.001,
+    );
+    expect(reachingIntoFooter).toEqual([]);
+  });
+
+  it.each(starters)("places no label of $id over an open footer", (scenario: Scenario) => {
     const design = toDesign(scenario);
-    const { paths, obstacles, footers } = buildStarterObstacles(design);
+    const { paths, obstacles, footers } = buildStarterObstacles(design, getFooterDrop(1));
     const requests: EdgeLabelRequest[] = design.edges.flatMap((edge) => {
       const path = paths.get(edge.id);
       const rows = buildEdgeAnnotations(edge);

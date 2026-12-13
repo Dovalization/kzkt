@@ -16,7 +16,7 @@ import {
   type EdgeLabelObstacles,
   type EdgeLabelRequest,
 } from "@/board/edge-label-placement";
-import { getExtentBounds, getFooterBounds } from "@/board/node-frame";
+import { getDrawnCardBounds, getExtentBounds, getFooterBounds } from "@/board/node-frame";
 import { BODY_INSET } from "@/board/node-geometry";
 import { type ScreenRect } from "@/board/picking";
 import { type Point, type Projector, type ScreenSize, type WorldRect } from "@/board/projection";
@@ -125,7 +125,8 @@ const getLineHeight = (): number => getProbeText("M").height;
 export interface EdgeAnnotationObstaclesRequest {
   design: Design;
   attachments: ReadonlyMap<string, EdgeAttachment>;
-  positions: readonly Point[];
+  /** Each card, and how far its footer is drawn below it (`getOpenFooterDrop`). */
+  cards: readonly { position: Point; footerDropUnits: number }[];
   edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>;
   projector: Projector;
   screen: ScreenSize;
@@ -133,13 +134,13 @@ export interface EdgeAnnotationObstaclesRequest {
 }
 
 /**
- * What a label keeps off, in screen space, with each edge's line. A footer is kept clear whether
- * it is open or shut, so no label covers a badge and no label moves when a badge comes.
+ * What a label keeps off, in screen space, with each edge's line. A card is kept clear as drawn:
+ * with its footer while that is open, when the footer is a hard box, so no label covers a badge.
  */
 export const buildEdgeAnnotationObstacles = ({
   design,
   attachments,
-  positions,
+  cards,
   edgeBadges,
   projector,
   screen,
@@ -161,10 +162,15 @@ export const buildEdgeAnnotationObstacles = ({
       return [[edge.id, path.map((point) => projector.project(point))] as const];
     }),
   );
-  const cardBoxes = positions.map((position) => toScreenBox(getExtentBounds(position), projector));
-  const footerBoxes = positions.map((position) =>
-    toScreenBox(getFooterBounds(position), projector),
+  const cardBoxes = cards.map(({ position, footerDropUnits }) =>
+    toScreenBox(
+      { ...getExtentBounds(position), minY: getDrawnCardBounds(position, footerDropUnits).minY },
+      projector,
+    ),
   );
+  const footerBoxes = cards
+    .filter(({ footerDropUnits }) => footerDropUnits > 0)
+    .map(({ position }) => toScreenBox(getFooterBounds(position), projector));
 
   const badgeBoxes = design.edges.flatMap((edge) => {
     const attachment = attachments.get(edge.id);
@@ -287,7 +293,10 @@ export const renderEdgeAnnotations = ({
   const { paths, obstacles } = buildEdgeAnnotationObstacles({
     design,
     attachments,
-    positions: [...byId.values()].map(({ position }) => position),
+    cards: [...byId.values()].map(({ id, position }) => ({
+      position,
+      footerDropUnits: getFooterDrop(id),
+    })),
     edgeBadges,
     projector,
     screen,

@@ -1237,8 +1237,8 @@ up to two. The rules below say where the board draws them.
 1. **L1. The line stays visible.** A label never sits on a line. The board draws it beside the
    line, and the line is whole from one card to the other. The one exception is in L3: on a
    vertical run, a plate can cover the short part of its own line just above its badge slot.
-2. **L2. A label never covers another line, another label, a badge on an edge, the footer of a
-   card, or the text of a card.** A spot is clear when none of them is under the plate of the label. A badge on an edge
+2. **L2. A label never covers another line, another label, a badge on an edge, the open footer
+   of a card, or the text of a card.** A spot is clear when none of them is under the plate of the label. A badge on an edge
    is a disc that shows a finding or the mode of the edge. L10 says how far a plate can go onto
    the frame of a card. No label and no icon goes in the part of the screen that the bottom
    panel covers, because the panel hides it.
@@ -1272,8 +1272,8 @@ up to two. The rules below say where the board draws them.
    edge, in the order of the edges in the design. The same design always gives the same board.
 10. **L10. A plate can go a little onto a card.** It can go past each end of its run by 12 world
     units, the padding between a card frame and its text (`BODY_INSET`). The plate is above the
-    cards, and it never reaches a title, a figure, a badge or a footer. The footer counts when it
-    is open and when it is shut, so a label does not move when a badge comes on a card. At a
+    cards, and it never reaches a title, a figure, a badge or a footer. A shut footer does not
+    count, because the board does not draw it. Thus a label can move when a footer opens. At a
     badge, a plate goes onto a card only when no spot there is clear of all cards.
 
 The text of a label is always complete in the edge panel, whatever the board draws.
