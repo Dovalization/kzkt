@@ -782,6 +782,9 @@ found four observations:
   the filler it reads 22,757: the in-flight count of the whole design. `node-figures.ts` took
   the same figure off the card for this reason. The inspector also offers "Autoscales with load"
   on a client.
+- Partly repaired, added 2026-12-13: after `675b6efd`, a client card shows no replica stepper, and
+  a press on its row does not step it. The inspector still shows "Backlog" and "Autoscales with
+  load" on a client. They stay open.
 
 **A19. `network.cross-zone-sync-call` still fires after the user prices the hop.**
 
@@ -2210,6 +2213,10 @@ inspector.**
   whole design ⇧1". The pass could not zoom out, and placed cards in a crowded view. The pass
   saved no screenshot of it.
 - Why it matters: a first-time user with a mouse does not find the zoom.
+- Repaired, added 2026-12-13: `2cfc1407` (Phase 59 step 4, 2026-12-08) added Ctrl or Cmd with
+  plus or minus, which zoom about the middle of the board, and the toolbar buttons Zoom in and
+  Zoom out. After `4096ef5c`, the legend names the wheel pan, the Ctrl wheel zoom at the pointer,
+  the pinch zoom and the keys.
 
 **A77. A placement opens the inspector, and the inspector covers the right fifth of the board.**
 
@@ -2575,6 +2582,9 @@ of the board beside it shows a point.**
 - Why it matters: two separators in one row make two equal figures look different. The kind is not
   `misleads`, because no number is wrong. A user also cannot read "0.125" as a thousands figure.
   The Board column gives three significant digits, so it gives three decimals only after a leading 0.
+- Repaired, added 2026-12-13: after `43c31f52`, a number field of the inspector is a text field
+  that shows a point in every browser locale. A typed comma becomes a point. A typed letter is
+  refused, and ArrowUp and ArrowDown step by the step of the field.
 
 **A88. A solve that throws takes the whole page down, and the board does not come back until a
 reload.**
