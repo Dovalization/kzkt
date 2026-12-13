@@ -24,7 +24,7 @@ import { GitProvider, GitProviderHost } from "@/git-provider/identity";
  * set by a sibling subdomain arrives on the parent domain looking exactly like
  * ours, so an attacker who controls anything under the deployment's domain can
  * toss a cookie carrying an intent of their choosing. A signature they cannot
- * provider is what makes that fail instead of succeed.
+ * make is what makes that fail instead of succeed.
  */
 
 export const CONNECT_COOKIE = "kzkt.connect";

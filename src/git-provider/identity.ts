@@ -92,8 +92,8 @@ export type GitProviderCapability = z.infer<typeof GitProviderCapability>;
  * them cannot be removed.
  *
  * Kept ON the connection rather than as a key named elsewhere on the token: a
- * cross-reference can dangle, and a token whose `identityKey` names nothing
- * would have to be either repaired or thrown away on every read.
+ * cross-reference can dangle, and a token that names a connection it does not
+ * hold would have to be either repaired or thrown away on every read.
  */
 export const ConnectionSource = z.enum(["sign-in", "connect"]);
 export type ConnectionSource = z.infer<typeof ConnectionSource>;
