@@ -755,6 +755,40 @@ describe("the shipped corpus", () => {
     });
   });
 
+  it("keeps its explanation from repeating its message, for the three rules whose hover did", () => {
+    /*
+     * The hover on a finding prints the message and then the explanation. A rule whose
+     * explanation opened by restating the message read as the same sentence twice. Ten other
+     * rules still share a run with their message, and are not held to this.
+     */
+    const REPAIRED_RULE_IDS = [
+      "scale.fixed-fleet-saturated",
+      "scale.autoscaler-at-max-replicas",
+      "spof.single-instance-store",
+    ];
+    const REPEATED_RUN = 7;
+    const toWords = (text: string) =>
+      text
+        .toLowerCase()
+        .replace(/[^a-z0-9% ]+/g, " ")
+        .split(/\s+/)
+        .filter((word) => word !== "");
+
+    const repairedRules = RULES.filter((rule) => REPAIRED_RULE_IDS.includes(rule.id));
+    expect(repairedRules).toHaveLength(REPAIRED_RULE_IDS.length);
+
+    repairedRules.forEach((rule) => {
+      const messageWords = toWords(rule.message);
+      const explainText = ` ${toWords(rule.explain).join(" ")} `;
+      const repeated = messageWords
+        .map((_, start) => messageWords.slice(start, start + REPEATED_RUN))
+        .filter((run) => run.length === REPEATED_RUN)
+        .find((run) => explainText.includes(` ${run.join(" ")} `));
+
+      expect(repeated?.join(" "), rule.id).toBeUndefined();
+    });
+  });
+
   it("silent-loss: nothing when the caller declared it awaits the publish", () => {
     /*
      * The discriminator, and the reason the rule exists. An `async` edge the

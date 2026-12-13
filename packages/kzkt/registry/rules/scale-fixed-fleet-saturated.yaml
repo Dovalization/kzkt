@@ -8,9 +8,6 @@ message: >-
   limit is refused.
 
 explain: >-
-  This fleet is saturated, and its replica count is fixed. It does not
-  autoscale, so the traffic above its limit is refused.
-
   A fixed fleet that saturates first sheds load by accident. Everything behind
   it reads healthy, because it never gets the traffic this node turns away.
   More traffic will not show which store gives way next.

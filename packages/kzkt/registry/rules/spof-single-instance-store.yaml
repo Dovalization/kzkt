@@ -8,12 +8,9 @@ message: >-
   only the capacity.
 
 explain: >-
-  This node holds state, and it has one replica. Losing it loses the data, not
-  only the capacity.
-
-  Utilisation says nothing about this. A store at 10% utilisation is still one restart, one
-  bad deploy or one disk away from an outage that scaling afterwards does not
-  undo. A queue holds work that someone was told was accepted, and a stream
+  Utilisation does not show this risk. A store at 10% utilisation is still one
+  restart, one bad deploy or one disk away from an outage that scaling
+  afterwards does not undo. A queue holds work that someone was told was accepted, and a stream
   holds each consumer's place.
 
   Add replicas, so losing one replica does not lose the data.

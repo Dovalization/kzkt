@@ -9,11 +9,8 @@ message: >-
   The traffic above its capacity is refused.
 
 explain: >-
-  This fleet autoscales, and it has grown to its max replicas. At that size it
-  is a fixed fleet again, and it still cannot serve what arrives.
-
-  The design says the fleet grows, so the reading looks safe when it is not.
-  The traffic above its capacity is refused.
+  At its max replicas, an autoscaling fleet is a fixed fleet again. The design
+  says the fleet grows, so the reading looks safe when it is not.
 
   If your platform allows more replicas, raise the max replicas to match. If the
   max replicas is a budget, the refused traffic is its price at this load: make
