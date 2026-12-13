@@ -2127,6 +2127,9 @@ for the first type only.**
   and a share of 100% (`by-segment.ts`, `walk.ts`). Nothing said so.
 - Why it matters: the answer changed with no notice. The pass saw it only because the timelines
   showed 10,000 rps where it expected approximately 40,000, and it typed the fan-out again.
+- Repaired, added 2026-12-13: after `e9f4d8f9`, a new request type takes a share of 1/(n+1) and
+  copies the edge values of the first type. The split of reads and writes lost the edge values in
+  the same way, and `7d330689` fixed that path.
 
 **A71. With one request type, no edge can send reads and writes to different nodes, and the
 control for it appears only with a second type.**
@@ -2142,6 +2145,9 @@ control for it appears only with a second type.**
   `screens/fresh-second-request-type.jpg` shows the boxes.
 - Why it matters: the control that the persona needs stays hidden until the persona does
   something else first.
+- Repaired, added 2026-12-13: Phase 59 closed A71 with no change. After `ab360fee`, each edge of a
+  workload with one request type shows Reads and Writes under "Carries". The first box that the
+  user clears splits the type into reads and writes.
 
 **A72. A fan-out cannot say that its calls are independent, so one failed call fails the whole
 request.**

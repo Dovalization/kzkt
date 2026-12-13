@@ -144,6 +144,13 @@ The look at each step:
 | A78         | Fixed. Each tick shows its multiplier, and a row moves the slider           | `e001766e` |
 | A71         | Closed with no change, as the decisions say                                 | —          |
 
+**Added 2026-12-13.** Two rows above did not stay true after the phase. A70 had a second path: the
+split of reads and writes lost the edge values in the same way, and `7d330689` fixed it. A71 did
+not stay closed. After `ab360fee`, each edge of a workload with one request class shows Reads and
+Writes under "Carries". The first box that the user clears splits the class.
+
+The table under "What the code has today" is the code at `f732b311`, and it stays as it was.
+
 ## What is left
 
 The fresh pass is the last item of "Done when". It needs a person who did not build this phase,
