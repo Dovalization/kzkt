@@ -1,6 +1,4 @@
 [
-  "CLAUDE.md: @/shared/infra/prisma",
-  "CLAUDE.md: src/storage/",
   "ROADMAP.md: packages/kzkt/dist/",
   "docs/adr/010-solve-is-pure.md: packages/kzkt/src/simulation/cache.ts",
   "docs/evidence/browser-git.md: src/git-provider/push.ts",
