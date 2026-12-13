@@ -35,6 +35,7 @@ import { toast } from "@/components/ui/toast";
 import { createBoardView } from "@/render/board-view";
 import { type BoardView, type BoardViewState } from "@/render/board-view-state";
 import { type PendingConnection } from "@/render/graph-layer";
+import { HELD_CARD_ID } from "@/render/held-card";
 
 import { BoardContextMenu } from "./board-context-menu";
 import { useBottomPanel } from "./bottom-panel";
@@ -93,9 +94,6 @@ const heldComponent = (
           findCrowdings(resolvePositions(design), new Map([[HELD_CARD_ID, gesture.at]])).length > 0,
       }
     : undefined;
-
-/** The id the held card is judged under, matching the one the click uses. */
-const HELD_CARD_ID = "__placing__";
 
 /**
  * `?targets=<n>` grows the board's small marks, for driving it from a script.

@@ -15,7 +15,7 @@ import type { Container } from "pixi.js";
  */
 
 /**
- * The id a held component draws under.
+ * The id a held component draws under, and is judged under by the board's refusal check.
  *
  * Reserved rather than generated: nothing in a `Design` can collide with it,
  * every id there is a uuid, and a stable id is what lets the stage pool keep one
