@@ -9,7 +9,7 @@ const PANEL_GAP_PX = 12;
 
 /**
  * Says what to do next: what a click does while a card is in hand, and how to build on a design
- * that is one card alone. It sits at a fixed screen position, not at a world position, so it is one
+ * that is one card alone. Nothing on a read-only design, which refuses both. It sits at a fixed screen position, not at a world position, so it is one
  * element and the camera never moves it.
  */
 export function PlacementHint() {
@@ -17,8 +17,10 @@ export function PlacementHint() {
   const isOneCardAlone = useDesign(
     (state) => state.design.nodes.length === 1 && state.design.edges.length === 0,
   );
+  const isReadOnly = useDesign((state) => state.readOnly);
   const { panelHeight } = useBottomPanel();
-  if (!isPlacing && !isOneCardAlone) return null;
+  const hasHint = !isReadOnly && (isPlacing || isOneCardAlone);
+  if (!hasHint) return null;
 
   const hint = isPlacing
     ? "Click to place"
