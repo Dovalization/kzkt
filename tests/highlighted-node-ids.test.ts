@@ -1,15 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { collectHighlightedNodeIds } from "@/render/group-layer";
+import { collectHighlightedNodeIds } from "@/board/layout";
 
 import type { Design, NodeInstance } from "kzkt/design/design";
 
-/**
- * Which nodes `renderNodes` paints as selected. Pure, so it is tested here even
- * though the rest of `render/` draws Pixi `Graphics` and has no unit tests of
- * its own — `tests/board-layer.test.ts` sets the same precedent for
- * `visibleRect`.
- */
+/** Which nodes the board paints as selected, and the pointer addresses. */
 
 const node = (id: string): NodeInstance => ({ id, componentId: "app-server", replicas: 1 });
 

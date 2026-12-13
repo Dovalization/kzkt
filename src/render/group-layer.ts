@@ -1,6 +1,6 @@
 import { type Container, type Graphics, Text } from "pixi.js";
 
-import { collectGroupMemberNodeIds, getGroupBounds } from "@/board/layout";
+import { getGroupBounds } from "@/board/layout";
 import { type Projector } from "@/board/projection";
 
 import { getThemeFont, PALETTE, TEXT_SIZE } from "./theme";
@@ -75,30 +75,6 @@ export const renderGroups = (
         alpha: selected ? 0.9 : 0.7,
       });
   });
-};
-
-/**
- * Node ids `renderNodes` should paint as selected: the node selection itself,
- * plus every member of a selected group. A group's panel alone says which
- * nodes sit inside its region; it does not say that selecting the group
- * addressed those nodes specifically, which is what the outline is for —
- * clicking a group and getting no visible reaction on its members reads as
- * the click having missed.
- */
-export const collectHighlightedNodeIds = (
-  design: Pick<Design, "nodes" | "groups">,
-  selectedNodeIds: ReadonlySet<string>,
-  selectedGroupIds: ReadonlySet<string>,
-): ReadonlySet<string> => {
-  if (selectedGroupIds.size === 0) return selectedNodeIds;
-
-  const groupsById = new Map((design.groups ?? []).map((group) => [group.id, group]));
-  const memberIds = [...selectedGroupIds].flatMap((groupId) => {
-    const group = groupsById.get(groupId);
-    return group ? collectGroupMemberNodeIds(design, group) : [];
-  });
-
-  return memberIds.length > 0 ? new Set([...selectedNodeIds, ...memberIds]) : selectedNodeIds;
 };
 
 /** Each group's name, in the top-left corner of its panel, where no card's crest reaches. */

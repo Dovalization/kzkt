@@ -7,7 +7,7 @@ import { buildEdgeAttachments } from "@/board/edge-attachments";
 import { findCandidateNodeAt } from "@/board/edge-slots";
 import { snapPoint } from "@/board/grid";
 import { getHoveredNodeId, isSameHovered } from "@/board/hovered";
-import { resolvePositions } from "@/board/layout";
+import { collectHighlightedNodeIds, resolvePositions } from "@/board/layout";
 import { findWaitsOnRowIndex } from "@/board/node-figures";
 import {
   buildBoardShowing,
@@ -182,6 +182,12 @@ export function attachViewportControls({
     return buildBoardShowing(
       {
         ...selection,
+        // A selected group's members are drawn selected, so they are addressed too.
+        nodes: collectHighlightedNodeIds(
+          design.getState().design,
+          selection.nodes,
+          selection.groups,
+        ),
         edges: isInLayoutMode ? placing : new Set<string>(),
         isHoldingSomething,
         // The one node offering its ports, decided once rather than by each

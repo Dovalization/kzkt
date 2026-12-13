@@ -4,7 +4,7 @@ import { showsFigures, toDetailTier } from "@/board/detail-tier";
 import { EDGE_BADGE_RADIUS } from "@/board/edge-geometry";
 import { PENDING_TARGET } from "@/board/edge-preview";
 import { getHoveredNodeId } from "@/board/hovered";
-import { getSelectionBounds } from "@/board/layout";
+import { collectHighlightedNodeIds, getSelectionBounds } from "@/board/layout";
 import { DOT_RADIUS } from "@/board/port-geometry";
 import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { collectWaitedOnEdgeIds } from "@/board/waited-on-edges";
@@ -25,7 +25,7 @@ import {
   renderPortDots,
   renderReplicaStacks,
 } from "./graph-layer";
-import { collectHighlightedNodeIds, renderGroupLabels, renderGroups } from "./group-layer";
+import { renderGroupLabels, renderGroups } from "./group-layer";
 import { type Held, HELD_CARD_ID, markHeld, toHeldCard } from "./held-card";
 import { type NodeLabels, renderLabels } from "./node-labels";
 import { buildPortCandidates } from "./port-candidates";
