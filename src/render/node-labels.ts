@@ -321,8 +321,8 @@ export const renderLabels = (
        */
       const statusColour = row && getRowStatusColour(row);
       value.style.fill = statusColour ?? PALETTE.label;
-      // Row zero's label is the status word on a card whose status no figure shows.
-      if (index === 0) label.style.fill = statusColour ?? PALETTE.label;
+      // The label of a taken row is the status word, and it wears the colour with the figure.
+      label.style.fill = statusColour ?? (index === 0 ? PALETTE.label : PALETTE.labelDim);
     });
   });
 };
