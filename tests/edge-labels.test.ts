@@ -1,6 +1,7 @@
 import { COMPONENT_REGISTRY, SCENARIOS } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
+import { toDrawnAttachments } from "@/board/drawn-attachment";
 import { resolveEdgeAttachments } from "@/board/edge-attachments";
 import { buildEdgeAnnotations } from "@/board/edge-badges";
 import {
@@ -62,6 +63,12 @@ const toScreenBox = (projector: Projector, world: WorldRect): ScreenRect => {
   };
 };
 
+const isEqualBox = (left: ScreenRect, right: ScreenRect): boolean =>
+  Math.abs(left.minX - right.minX) < 0.001 &&
+  Math.abs(left.maxX - right.maxX) < 0.001 &&
+  Math.abs(left.minY - right.minY) < 0.001 &&
+  Math.abs(left.maxY - right.maxY) < 0.001;
+
 const isOverlapping = (left: ScreenRect, right: ScreenRect): boolean =>
   left.minX < right.maxX &&
   left.maxX > right.minX &&
@@ -74,11 +81,16 @@ const getReplicas = (design: Design, nodeId: string): number =>
 const buildStarterObstacles = (design: Design, footerDropUnits: number) => {
   const positions = resolvePositions(design);
   const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
-  const attachments = resolveEdgeAttachments(design, (nodeId) => {
-    const position = positions.get(nodeId);
-    const node = design.nodes.find((candidate) => candidate.id === nodeId);
-    return position && { position, component: node && COMPONENT_REGISTRY.get(node.componentId) };
-  });
+  const attachments = toDrawnAttachments(
+    design,
+    resolveEdgeAttachments(design, (nodeId) => {
+      const position = positions.get(nodeId);
+      const node = design.nodes.find((candidate) => candidate.id === nodeId);
+      return position && { position, component: node && COMPONENT_REGISTRY.get(node.componentId) };
+    }),
+    () => footerDropUnits,
+    new Map(),
+  );
   const built = buildEdgeAnnotationObstacles({
     design,
     attachments,
@@ -87,7 +99,7 @@ const buildStarterObstacles = (design: Design, footerDropUnits: number) => {
       footerDropUnits,
       stackUnits: getStackDepth(getReplicas(design, nodeId)),
     })),
-    edgeBadges: new Map(),
+    edgeBadges: new Map(design.edges.map((edge) => [edge.id, ["finding"] as const])),
     projector,
     screen: SCREEN,
     coveredBottomPx: 0,
@@ -117,8 +129,9 @@ describe("an edge label and a footer", () => {
   it.each(starters)("leaves the band of a shut footer of $id free", (scenario: Scenario) => {
     const { obstacles, footers, shutBottoms } = buildStarterObstacles(toDesign(scenario), 0);
 
+    // Badges may lie in the band. A footer itself is no box while it is shut.
     expect(
-      obstacles.boxes.filter((box) => footers.some((footer) => isOverlapping(box, footer))),
+      obstacles.boxes.filter((box) => footers.some((footer) => isEqualBox(box, footer))),
     ).toEqual([]);
     const reachingIntoFooter = obstacles.cards.filter(
       (card, index) => card.maxY > (shutBottoms[index] ?? Infinity) + 0.001,
