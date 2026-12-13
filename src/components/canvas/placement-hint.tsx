@@ -24,7 +24,7 @@ export function PlacementHint() {
 
   const hint = isPlacing
     ? "Click to place"
-    : "Add a component with +, then drag from a port to connect it";
+    : "Add a component with the + button, then drag from a port to connect it";
   const position = { bottom: panelHeight + PANEL_GAP_PX };
 
   return (

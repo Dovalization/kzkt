@@ -89,7 +89,7 @@ describe("the hint while a card is in hand", () => {
 });
 
 describe("the hint on a design that is one card alone", () => {
-  const BUILD_HINT = "Add a component with +, then drag from a port to connect it";
+  const BUILD_HINT = "Add a component with the + button, then drag from a port to connect it";
 
   it("says how to build from it", () => {
     mount(["client"]);
