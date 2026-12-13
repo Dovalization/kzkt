@@ -510,9 +510,12 @@ describe("probe G: where a developer expects a warning", () => {
 
   it("names no call for a small pool that its own work fills", () => {
     // Both rules say that each thread waits on a call. This node calls nothing.
-    const fired = firedRuleIds(smallPoolNoCall(1500));
+    for (const rps of [1500, 2400, 2850]) {
+      const fired = firedRuleIds(smallPoolNoCall(rps));
 
-    expect(fired).not.toContain("service.blocked-not-busy");
+      expect(fired).not.toContain("service.blocked-not-busy");
+      expect(fired).not.toContain("service.thread-pool-full-near-capacity");
+    }
   });
 
   it("never names one node with both rules of a full thread pool", () => {

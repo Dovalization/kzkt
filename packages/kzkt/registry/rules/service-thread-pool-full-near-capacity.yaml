@@ -14,8 +14,8 @@ explain: >-
   requests that do not fit. Read the node it waits on, which its card names.
 
   Add replicas first. A replica adds threads and capacity, and this node needs
-  both. More threads in each replica make the pool larger, but the utilisation
-  stays at 70% or more, so the node is the next limit.
+  both. More threads in each replica also clear it, and cost nothing, but they
+  leave little headroom: the node is the next limit.
 
   Or make each thread wait less on the call: make the call asynchronous, or
   move the data nearer to this node.
@@ -38,6 +38,9 @@ explain: >-
 # threads clears three and leaves the utilisation at 0.9. An asynchronous call and
 # a `networkMs` of 0 clear all four. A timeout of 100 or 150 ms clears none.
 #
+# `waitsOnCall` for the reason `service.blocked-not-busy` gives: a small pool that
+# the node's own work fills has no call to wait on.
+#
 # No fix: the replica count that clears it depends on the network time and the
 # rate, and one value is not right for all of them.
 match:
@@ -47,6 +50,7 @@ match:
       archetype: [service, proxy]
       status: queueing
       utilisation: { gte: 0.7 }
+      waitsOnCall: true
 
 supersededBy:
   - solve.did-not-converge

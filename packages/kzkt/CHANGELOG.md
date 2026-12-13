@@ -206,11 +206,6 @@ moves, and a design file does not change.
   call, and these repairs stop the wait.
 - **`service.blocked-not-busy` no longer fires on a node that calls nothing.** A small thread pool
   that the node's own work fills has no call to wait on, so the message was false there.
-- **A new rule, `service.thread-pool-full-near-capacity`, names a node whose thread pool is full
-  at a utilisation of 70% or more.** Each of its threads waits on a call, and the node also uses
-  most of its capacity. `service.blocked-not-busy` stops at 70%, so the two rules never name one
-  node. Before, no rule named this node. Add replicas first: a replica adds threads and capacity.
-  A timeout does not help, because it frees a thread when the call fails.
 
 ### The text for people
 
@@ -278,8 +273,18 @@ red with no change to the design.
 - `scale.autoscaler-at-max-replicas`
 - `traffic.shares-over-100`
 
-One rule is new in 0.3.0: `service.thread-pool-full-near-capacity`. It reports and does not
-count under `failOn` until the next version. No other rule fires on more.
+No other rule fires on more in 0.3.0.
+
+### New rules, reported and not blocking in 0.3.0
+
+This rule reports its findings in 0.3.0 and does not fail `kzkt check`. From 0.4.0, it counts
+under `failOn`. It is a warning, so a build with `failOn: warn` can go red from 0.4.0 with no
+change to the design.
+
+- `service.thread-pool-full-near-capacity`: the thread pool of a node is full at a utilisation
+  of 70% or more, and each of its threads waits on a call. `service.blocked-not-busy` stops at
+  70%, so the two rules never name one node. Before, no rule named this node. Add replicas
+  first, because a replica adds threads and capacity. A timeout does not help.
 
 ### The solve
 
