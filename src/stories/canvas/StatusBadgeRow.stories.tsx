@@ -3,6 +3,7 @@ import { expect } from "storybook/test";
 import { buildStatusBadgeGroups, toBadgeGroupCounts } from "@/board/node-badges";
 import { buildBodyRows } from "@/board/node-figures";
 import {
+  getFooterDrop,
   getStatusBadgeCentre,
   STATUS_BADGE_GLYPH_RATIO,
   STATUS_BADGE_RADIUS,
@@ -17,11 +18,12 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import type { Finding, NodeState } from "kzkt/simulation/output";
 
 /**
- * The row of marks under a node's card, drawn from the geometry the board uses, and the
- * body row that writes the status.
+ * The footer under a node's card, which holds its badge row, drawn from the geometry the
+ * board uses, and the body row that writes the status.
  *
- * The board draws it in Pixi, which no story mounts. This draws the same discs and glyphs
- * in SVG, at the places `node-frame.ts` gives. The discs are at one pitch and do not touch.
+ * The board draws it in Pixi, which no story mounts. This draws the same footer, discs and
+ * glyphs in SVG, at the places `node-frame.ts` gives. The footer is open only while the card
+ * carries a badge, and the discs are at one pitch inside it and do not touch.
  * The status word is in the body (`buildBodyRows`), not in the badge row: in the usage row
  * with its figure, or alone as the replicas row's label. In both cases the crest gets a
  * ring in the status colour.
@@ -38,7 +40,7 @@ type Story = StoryObj<typeof meta>;
 
 const AT = { x: 0, y: 0 };
 const CARD = getCardBounds(AT);
-const ROW_HEIGHT = STATUS_BADGE_RADIUS * 2 + 8;
+const FOOTER_HEIGHT = getFooterDrop(1);
 
 const state = (over: Partial<NodeState>): NodeState => ({
   offeredRps: 2000,
@@ -73,6 +75,11 @@ interface Row {
 }
 
 const ROWS: readonly Row[] = [
+  {
+    name: "Healthy. No badge, so the footer stays shut and the card ends at its meter.",
+    state: state({}),
+    statusRow: "",
+  },
   {
     name: "Failing, with its errors. Overlapped, these two read as one wide mark.",
     state: state({ errorRate: 0.5, throughputRps: 1000 }),
@@ -120,16 +127,27 @@ function BadgeRow({ row }: { row: Row }) {
     ? [statusRow.label, statusRow.value].filter(Boolean).join(" ")
     : "";
   const glyphSize = STATUS_BADGE_RADIUS * 2 * STATUS_BADGE_GLYPH_RATIO;
+  const width = CARD.maxX - CARD.minX;
+  const footerHeight = groups.length > 0 ? FOOTER_HEIGHT : 0;
 
   return (
     <>
       <svg
-        width={CARD.maxX - CARD.minX}
-        height={ROW_HEIGHT + 4}
-        viewBox={`0 0 ${(CARD.maxX - CARD.minX).toString()} ${(ROW_HEIGHT + 4).toString()}`}
+        width={width}
+        height={footerHeight}
+        viewBox={`0 0 ${width.toString()} ${footerHeight.toString()}`}
         className="overflow-visible border-t border-border"
         data-testid="badge-row"
       >
+        {footerHeight > 0 && (
+          <path
+            d={`M0 0 V${footerHeight.toString()} H${width.toString()} V0`}
+            fill="none"
+            stroke="currentColor"
+            className="text-border"
+            data-testid="footer-outline"
+          />
+        )}
         {groups.flatMap((group, groupIndex) =>
           group.badges.map((badge, indexInGroup) => {
             const centre = toSvg(
@@ -189,8 +207,8 @@ export const Rows: Story = {
   render: () => (
     <Section
       stacked
-      title="The badge row"
-      hint="Worst group first, discs only. Under each: the crest, ringed in the status colour, and the body row that writes the status."
+      title="The footer and its badge row"
+      hint="Worst group first, discs only, in a footer that opens only for a badge. Under each: the crest, ringed in the status colour, and the body row that writes the status."
     >
       {ROWS.map((row) => (
         <div key={row.name} className="flex flex-col gap-1 pb-3">
@@ -213,9 +231,21 @@ export const Rows: Story = {
     const ringed = [
       ...canvasElement.querySelectorAll<HTMLElement>('[data-testid="status-row"]'),
     ].map((element) => element.parentElement?.querySelector('[data-testid="crest-ring"]') !== null);
-    await expect(ringed).toEqual(ROWS.map(() => true));
+    await expect(ringed).toEqual(ROWS.map((row) => row.statusRow !== ""));
+
+    // A footer opens only on a card with a badge.
+    const opened = rows.map((row) => row.querySelector('[data-testid="footer-outline"]') !== null);
+    await expect(opened).toEqual(
+      ROWS.map((row) => buildStatusBadgeGroups(row.state, row.finding).length > 0),
+    );
 
     rows.forEach((row) => {
+      // Every disc sits inside its footer.
+      row.querySelectorAll<SVGCircleElement>('[data-testid="badge-disc"]').forEach((disc) => {
+        expect(disc.cy.baseVal.value - disc.r.baseVal.value).toBeGreaterThanOrEqual(0);
+        expect(disc.cy.baseVal.value + disc.r.baseVal.value).toBeLessThanOrEqual(FOOTER_HEIGHT);
+      });
+
       // The discs in a row do not touch.
       const discs = [...row.querySelectorAll<SVGCircleElement>('[data-testid="badge-disc"]')]
         .map((disc) => ({
