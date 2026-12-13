@@ -1,0 +1,89 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { CanvasProviders } from "@/components/canvas/canvas-providers";
+import { useDesign } from "@/components/canvas/design-provider";
+import { EdgePanel } from "@/components/canvas/inspector/edge-panel";
+
+import type { CanvasScene } from "@/app/scenes";
+import type { WorkloadInput } from "kzkt/simulation/workload";
+
+const READS_AND_WRITES: WorkloadInput = {
+  rps: 1000,
+  requestClasses: [
+    { id: "read", label: "Reads", entryNodeId: "client", kind: "read", traffic: { share: 0.8 } },
+    { id: "write", label: "Writes", entryNodeId: "client", kind: "write", traffic: { share: 0.2 } },
+  ],
+};
+
+/** Reads go to the cache and on to the store. Writes skip the cache. */
+const scene: CanvasScene = {
+  name: "design",
+  design: {
+    id: "design-id",
+    design: {
+      title: "Reads past a cache",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "cache", componentId: "cache", replicas: 1 },
+        { id: "store", componentId: "sql-store", replicas: 1 },
+      ],
+      edges: [
+        {
+          id: "client-cache",
+          from: { nodeId: "client" },
+          to: { nodeId: "cache" },
+          mode: "sync",
+          fanout: 1,
+          carries: ["read"],
+        },
+        {
+          id: "client-store",
+          from: { nodeId: "client" },
+          to: { nodeId: "store" },
+          mode: "sync",
+          fanout: 1,
+          carries: ["write"],
+        },
+        {
+          id: "cache-store",
+          from: { nodeId: "cache" },
+          to: { nodeId: "store" },
+          mode: "sync",
+          fanout: 1,
+        },
+      ],
+    },
+    workload: READS_AND_WRITES,
+  },
+};
+
+function PanelOf({ edgeId }: { edgeId: string }) {
+  const edge = useDesign((state) => state.design.edges.find((each) => each.id === edgeId));
+  if (!edge) throw new Error("the design should hold the edge");
+
+  return <EdgePanel edge={edge} state={undefined} />;
+}
+
+const open = (edgeId: string) =>
+  render(
+    <CanvasProviders scene={scene}>
+      <PanelOf edgeId={edgeId} />
+    </CanvasProviders>,
+  );
+
+describe("the per-class fields of an edge", () => {
+  it("offer only the classes that can reach its source", () => {
+    open("cache-store");
+
+    expect(screen.getByLabelText(/^Fan-out · Reads/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Fan-out · Writes/)).not.toBeInTheDocument();
+  });
+
+  it("offer every class that reaches the source, carried or not", () => {
+    open("client-cache");
+
+    expect(screen.getByLabelText(/^Fan-out · Reads/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Fan-out · Writes/)).toBeInTheDocument();
+  });
+});

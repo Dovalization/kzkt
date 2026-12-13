@@ -4,6 +4,7 @@ import { useId } from "react";
 
 import { clampToBounds, EDGE_BOUNDS } from "kzkt/design/edge-bounds";
 import { withoutEntries } from "kzkt/design/provenance";
+import { buildRequestClassReach } from "kzkt/simulation/request-class-reach";
 import {
   getRequestClassValue,
   getRequestClassValueOr,
@@ -149,6 +150,11 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     ? readWriteRequestClassesFrom(simpleWorkload.source, simpleWorkload.writeShare)
     : undefined;
   const carriesOptions = unsplitPair ?? (requestClasses.length > 1 ? requestClasses : []);
+  const reachingSource = buildRequestClassReach(design.edges, requestClasses).get(edge.from.nodeId);
+  // A class that cannot arrive at the source has no figure on this edge to set.
+  const arrivingRequestClasses = requestClasses.filter((requestClass) =>
+    reachingSource?.has(requestClass.id),
+  );
 
   const modeValue = edge.mode === "async" && edge.awaited === true ? "awaited" : edge.mode;
 
@@ -464,7 +470,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         )}
 
         {numericFields.map((field) =>
-          requestClasses.map((requestClass) => (
+          arrivingRequestClasses.map((requestClass) => (
             <RequestClassField
               key={`${field.label}:${requestClass.id}`}
               field={field}
