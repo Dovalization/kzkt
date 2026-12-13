@@ -155,6 +155,13 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   const arrivingRequestClasses = requestClasses.filter((requestClass) =>
     reachingSource?.has(requestClass.id),
   );
+  const sourceName = nodeLabel(edge.from.nodeId, design, components);
+  const defaultCarriesHint = describeDefaultCarries(
+    edge,
+    design.edges,
+    arrivingRequestClasses,
+    sourceName,
+  );
 
   const modeValue = edge.mode === "async" && edge.awaited === true ? "awaited" : edge.mode;
 
@@ -463,6 +470,9 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
                 <span className="text-foreground">{requestClass.label}</span>
               </label>
             ))}
+            {defaultCarriesHint && (
+              <span className="text-sm text-muted-foreground-subtle">{defaultCarriesHint}</span>
+            )}
             <span className="text-sm text-muted-foreground-subtle">
               Untick to route a request class around this edge — writes past a cache, say.
             </span>
@@ -633,6 +643,32 @@ function RequestClassField({ field, requestClass, isRequestClassNamed }: Request
     </label>
   );
 }
+
+/**
+ * Says that this edge carries every class by default, where another edge out of its source
+ * leaves out a class that arrives there. A new edge carries every class, and a user who split
+ * the traffic on the other edges did not choose that for this one.
+ */
+const describeDefaultCarries = (
+  edge: Edge,
+  edges: readonly Edge[],
+  arriving: readonly RequestClass[],
+  sourceName: string,
+): string | undefined => {
+  const isFilteredBeside = edges.some(
+    (other) =>
+      other.id !== edge.id &&
+      other.from.nodeId === edge.from.nodeId &&
+      other.carries !== undefined &&
+      arriving.some((requestClass) => !other.carries?.includes(requestClass.id)),
+  );
+  const isDefaultAmongFilters =
+    edge.carries === undefined && arriving.length >= 2 && isFilteredBeside;
+  if (!isDefaultAmongFilters) return undefined;
+
+  const carried = arriving.length === 2 ? "both" : `all ${arriving.length.toString()}`;
+  return `Carries ${carried} request classes, the default. Other edges from ${sourceName} carry fewer.`;
+};
 
 /** A field's label, with the button for the rest of its help beside it and outside the label. */
 function FieldHeading({ label, inputId, help }: { label: string; inputId: string; help: string }) {
