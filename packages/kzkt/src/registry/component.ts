@@ -455,6 +455,8 @@ export const componentDefBase = SchemaFileBase.extend({
    * how a fifth category gets added by someone copying the docstring.
    */
   category: z.enum(["traffic-edge", "compute", "storage", "async"]),
+  /** The inspector offers a node of this component a rate limit (`NodeInstance.rateLimitRps`). */
+  canStateRateLimit: z.boolean().optional(),
   summary: z.string(),
 
   /**

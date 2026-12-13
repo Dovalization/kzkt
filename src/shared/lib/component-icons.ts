@@ -24,7 +24,15 @@ import type { Archetype, ComponentDefinition } from "kzkt/registry/component";
  * project, same set, different packaging.
  */
 export type TypeIconName =
-  "users" | "cloud" | "server" | "database" | "database-zap" | "layers" | "radio" | "boxes";
+  | "users"
+  | "cloud"
+  | "server"
+  | "database"
+  | "database-zap"
+  | "layers"
+  | "radio"
+  | "boxes"
+  | "plug";
 
 /**
  * The mark for each archetype.
@@ -66,6 +74,7 @@ const ICON_ALIAS: Record<string, TypeIconName> = {
   stream: "radio",
   radio: "radio",
   boxes: "boxes",
+  plug: "plug",
 };
 
 /** The registry's `icon` if it names one, and the archetype's mark otherwise. */

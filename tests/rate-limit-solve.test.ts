@@ -89,3 +89,35 @@ describe("a node that states a rate limit", () => {
     expect(gatewayOf(chain({ rateLimitRps: 20000 }), 30000).status).toBe("saturated");
   });
 });
+
+describe("a third-party API", () => {
+  const provider = (rateLimitRps?: number): Design => ({
+    title: "Provider",
+    nodes: [
+      { id: "client", componentId: "client", replicas: 1 },
+      { id: "api", componentId: "app-server", replicas: 4 },
+      {
+        id: "provider",
+        componentId: "external-api",
+        replicas: 1,
+        ...(rateLimitRps === undefined ? {} : { rateLimitRps }),
+      },
+    ],
+    edges: [
+      { id: "in", from: { nodeId: "client" }, to: { nodeId: "api" }, mode: "sync", fanout: 1 },
+      { id: "pay", from: { nodeId: "api" }, to: { nodeId: "provider" }, mode: "sync", fanout: 1 },
+    ],
+  });
+
+  it("has no limit of its own until the design states one", () => {
+    const state = solveNodes(provider(), 1000)["provider"];
+    expect(state?.throughputRps).toBeCloseTo(1000, 6);
+    expect(state?.status).toBe("healthy");
+  });
+
+  it("refuses above the limit that the design states, and is never saturated", () => {
+    const state = solveNodes(provider(100), 150)["provider"];
+    expect(state?.throughputRps).toBeCloseTo(100, 6);
+    expect(state?.status).toBe("limited");
+  });
+});

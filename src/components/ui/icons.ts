@@ -5,6 +5,7 @@ import {
   Database,
   DatabaseZap,
   Layers,
+  Plug,
   Radio,
   Ruler,
   Server,
@@ -65,6 +66,7 @@ export const TYPE_ICON: Record<TypeIconName, LucideIcon> = {
   layers: Layers,
   radio: Radio,
   boxes: Boxes,
+  plug: Plug,
 };
 
 /**

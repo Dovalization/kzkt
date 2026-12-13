@@ -1,0 +1,114 @@
+schema: kzkt/component@1
+id: external-api
+title: Third-party API
+archetype: service
+category: compute
+canStateRateLimit: true
+summary: >-
+  A service that somebody else runs and you call: a payment provider, an email
+  or SMS API, a maps or identity API. You cannot add replicas to it. What you
+  can state is how long it takes and the rate limit that its provider
+  documents, and the board shows what that limit does to everything that calls
+  it.
+
+products:
+  - Stripe
+  - Adyen
+  - PayPal
+  - Twilio
+  - SendGrid
+  - Google Maps Platform
+
+caveats:
+  - "You do not run this. State the rate limit that the provider documents:
+    without one, the board assumes none."
+  - "Retrying a refused call spends the same limit: each 429 retried is one
+    more request against it."
+
+icon: plug
+
+ports:
+  in:
+    - key: requests
+      label: Requests
+      required: true
+      accepts: [service, proxy, client]
+
+params:
+  - key: serviceTimeP50Ms
+    label: Response time (p50)
+    kind: number
+    unit: ms
+    min: 0
+    max: 86400000
+    step: 1
+    default: 200
+    affects: [serviceTimeP50Ms]
+    help: >-
+      How long the provider takes to answer, as your callers see it, network
+      included. The provider's status page or your own client metrics give it.
+
+  - key: serviceTimeP99Ms
+    label: Response time (p99)
+    kind: number
+    unit: ms
+    min: 0
+    max: 86400000
+    step: 1
+    default: 1000
+    affects: [serviceTimeP99Ms]
+    help: >-
+      The response time at the 99th percentile: 99 in 100 calls take this long
+      or less. A provider's tail is usually long, and your callers hold a
+      thread for all of it.
+
+  - key: errorRate
+    label: Own error rate
+    kind: number
+    min: 0
+    max: 1
+    step: 0.0001
+    default: 0.0005
+    affects: [errorRate]
+    help: >-
+      Share of calls the provider fails by itself, as a fraction: 0.001 is
+      0.1%. Refusals at its rate limit come on top.
+
+  - key: notes
+    label: Implementation notes
+    kind: text
+    multiline: true
+    placeholder: Provider, plan, documented limits, retry and idempotency policy...
+
+baseline:
+  serviceTimeMs:
+    p50: 200
+    p99: 1000
+  queueCapacity: 0
+  baseErrorRate: 0.0005
+  costUnits: 0
+
+  confidence:
+    serviceTimeMs:
+      tier: rule-of-thumb
+      note: >-
+        A call across the internet to a provider that does real work, such as
+        authorising a card: a few hundred milliseconds at the median and about
+        a second at the tail. Your own measurement of your own calls beats it.
+    queueCapacity:
+      tier: rule-of-thumb
+      note: >-
+        None that you can see. A call to a provider is either answered,
+        refused with a 429, or still in flight, and what is in flight is
+        held by your caller, not queued here.
+    baseErrorRate:
+      tier: rule-of-thumb
+      note: >-
+        One call in two thousand, the order of the error budget behind a
+        provider's 99.95% availability figure.
+    costUnits:
+      tier: rule-of-thumb
+      note: >-
+        Zero, because the board's cost is the machines you run, and you run
+        none here. The provider's bill is per call, which this field does not
+        model.

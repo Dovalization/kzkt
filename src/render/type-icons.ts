@@ -19,6 +19,7 @@ import {
   Hourglass,
   Layers,
   MessageSquareText,
+  Plug,
   Plug2,
   PowerOff,
   Radio,
@@ -170,6 +171,7 @@ export const TYPE_ICON_GEOMETRY: Record<TypeIconName, IconNode> = {
   layers: Layers as IconNode,
   radio: Radio as IconNode,
   boxes: Boxes as IconNode,
+  plug: Plug as IconNode,
 };
 
 /**

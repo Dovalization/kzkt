@@ -3,6 +3,7 @@ id: api-gateway
 title: API gateway
 archetype: proxy
 category: traffic-edge
+canStateRateLimit: true
 summary: >-
   Routes and enforces policy per request — authentication, rate limiting,
   request transformation — at a real per-request cost a plain load balancer
