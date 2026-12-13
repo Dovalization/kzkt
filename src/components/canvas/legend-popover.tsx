@@ -100,7 +100,7 @@ export function LegendPopover() {
             <Kbd className="ml-auto">Wheel</Kbd>
           </LegendRow>
           <LegendRow>
-            <span className="text-muted-foreground">Zoom</span>
+            <span className="text-muted-foreground">Zoom at the middle</span>
             <KbdGroup className="ml-auto">
               <Kbd>Ctrl</Kbd>
               <Kbd>+</Kbd>
@@ -111,8 +111,12 @@ export function LegendPopover() {
             <span className="text-muted-foreground">Zoom at the pointer</span>
             <KbdGroup className="ml-auto">
               <Kbd>Ctrl</Kbd>
-              <Kbd>Scroll</Kbd>
+              <Kbd>Wheel</Kbd>
             </KbdGroup>
+          </LegendRow>
+          <LegendRow>
+            <span className="text-muted-foreground">Zoom on a trackpad</span>
+            <Kbd className="ml-auto">Pinch</Kbd>
           </LegendRow>
           <LegendRow>
             <span className="text-muted-foreground">Undo</span>

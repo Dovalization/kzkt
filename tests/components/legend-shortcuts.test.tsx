@@ -19,4 +19,22 @@ describe("the shortcuts in the legend", () => {
     expect(marqueeRow).toHaveTextContent("Drag on open board");
     expect(panRow).toHaveTextContent("Wheel");
   });
+
+  it("say which gesture zooms, in the same words as the pan", async () => {
+    /*
+     * The board reads Ctrl or Cmd with the wheel, and a pinch, as a zoom about the pointer. Ctrl or
+     * Cmd with + or − zooms about the middle. The wheel alone pans. No row calls the wheel "Scroll".
+     */
+    render(<LegendPopover />);
+    await userEvent.click(screen.getByRole("button"));
+
+    const pointerRow = (await screen.findByText("Zoom at the pointer")).parentElement;
+    const middleRow = screen.getByText("Zoom at the middle").parentElement;
+    const trackpadRow = screen.getByText("Zoom on a trackpad").parentElement;
+
+    expect(pointerRow).toHaveTextContent("CtrlWheel");
+    expect(trackpadRow).toHaveTextContent("Pinch");
+    expect(middleRow).toHaveTextContent("Ctrl+−");
+    expect(screen.queryByText("Scroll")).not.toBeInTheDocument();
+  });
 });
