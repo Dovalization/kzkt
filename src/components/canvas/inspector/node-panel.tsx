@@ -50,6 +50,11 @@ interface NodeNameFieldProps {
 
 interface FleetFieldProps {
   node: NodeInstance;
+  isSource: boolean;
+}
+
+interface SourceReadingsProps {
+  state: NodeState;
 }
 
 interface NodeParamFieldProps {
@@ -85,6 +90,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
   const shedAbove = component.baseline.shedAbove ?? 1;
   const busy = state ? formatBusy(state.utilisation, shedAbove) : "";
   const limitsCaption = stateLimits(shedAbove);
+  const isSource = component.archetype === "client";
 
   return (
     <div className="flex flex-col">
@@ -100,12 +106,19 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
       </section>
       <Separator />
       <section className="flex flex-col gap-3 p-4">
-        <FleetField node={node} />
+        <FleetField node={node} isSource={isSource} />
       </section>
       <Separator />
       <NodeOwnersField node={node} />
 
-      {state && (
+      {state && isSource && (
+        <>
+          <Separator />
+          <SourceReadings state={state} />
+        </>
+      )}
+
+      {state && !isSource && (
         <>
           <Separator />
           <section className="flex flex-col gap-1 p-4">
@@ -364,6 +377,27 @@ function NodeNameField({ node, component }: NodeNameFieldProps) {
   );
 }
 
+/** What a source sends and what it sees come back. It has no capacity, so no usage, queue or shed. */
+function SourceReadings({ state }: SourceReadingsProps) {
+  const sends = `${formatRps(state.offeredRps)} rps`;
+  const p99Label = capitaliseLabel("p99");
+  const p99 = formatLatency(state.latencyP99Ms);
+  const errorsLabel = capitaliseLabel("errors");
+  const errors = formatErrorRate(state.errorRate);
+  const inFlightLabel = capitaliseLabel("in flight");
+  // A source has no concurrency limit, so its backlog is all it holds in flight.
+  const inFlight = formatRps(state.backlog);
+
+  return (
+    <section className="flex flex-col gap-1 p-4">
+      <Reading label="Sends" value={sends} />
+      <Reading label={p99Label} value={p99} />
+      <Reading label={errorsLabel} value={errors} />
+      <Reading label={inFlightLabel} value={inFlight} />
+    </section>
+  );
+}
+
 /**
  * Whether this fleet answers load by growing, and how far it may go.
  *
@@ -378,7 +412,7 @@ function NodeNameField({ node, component }: NodeNameFieldProps) {
  * which is `NodeNameField`'s bargain and for the same reason. Writing the
  * default in would make every autoscaled node look deliberately tuned.
  */
-function FleetField({ node }: FleetFieldProps) {
+function FleetField({ node, isSource }: FleetFieldProps) {
   const store = useDesignStore();
   const policy = node.autoscale;
 
@@ -502,9 +536,11 @@ function FleetField({ node }: FleetFieldProps) {
       </label>
 
       {policy === undefined ? (
-        <span className="text-sm text-muted-foreground-subtle">
-          A fixed fleet answers a spike by shedding, and its bill does not move with traffic.
-        </span>
+        !isSource && (
+          <span className="text-sm text-muted-foreground-subtle">
+            A fixed fleet answers a spike by shedding, and its bill does not move with traffic.
+          </span>
+        )
       ) : (
         <>
           <label className="flex flex-col gap-1">
