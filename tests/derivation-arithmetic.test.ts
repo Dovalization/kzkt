@@ -1,4 +1,5 @@
-import { buildComponentRegistry } from "kzkt/registry/loader";
+import { buildScenarioStarterDesign } from "kzkt/design/new-design";
+import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import { describe, expect, it } from "vitest";
 
@@ -134,4 +135,76 @@ describe("a node with no capacity", () => {
     expect(solution.nodes["db"]?.derivation).toBeDefined();
     expect(solution.nodes["client"]?.derivation).toBeUndefined();
   });
+});
+
+const STARTERS = [...buildScenarioRegistry().values()].filter((scenario) => scenario.starter);
+
+/** A utilisation is worked exactly, so its terms give it to rounding. */
+const UTILISATION_TOLERANCE = 1e-9;
+/**
+ * A ceiling's equation leaves out a pool wait below 1/1000 of the holding time, as
+ * `derivePoolCeiling` does, so its terms give it to that share.
+ */
+const CEILING_TOLERANCE = 1e-3;
+
+const listDrifts = (scenarioId: string, trafficFactor: number) => {
+  const scenario = STARTERS.find((each) => each.id === scenarioId);
+  if (!scenario) throw new Error(`no starter ${scenarioId}`);
+  const solution = solve(
+    {
+      design: buildScenarioStarterDesign(scenario),
+      workload: scenario.workload,
+      registryVersion: "test",
+      trafficFactor,
+    },
+    { components: REGISTRY },
+  );
+  const worked = Object.entries(solution.nodes).flatMap(([nodeId, state]) => [
+    ...(state.derivation
+      ? [{ nodeId, derivation: state.derivation, tolerance: UTILISATION_TOLERANCE }]
+      : []),
+    ...(state.ceilingDerivation
+      ? [{ nodeId, derivation: state.ceilingDerivation, tolerance: CEILING_TOLERANCE }]
+      : []),
+  ]);
+  const drifts = worked
+    .map(({ nodeId, derivation, tolerance }) => ({
+      nodeId,
+      equation: derivation.equation,
+      result: derivation.result,
+      worked: evaluateEquation(derivation),
+      tolerance,
+    }))
+    .filter(
+      ({ result, worked: value, tolerance }) =>
+        Math.abs(value - result) > tolerance * Math.max(1, Math.abs(result)),
+    );
+  const ceilingNodeIds = worked
+    .filter(({ tolerance }) => tolerance === CEILING_TOLERANCE)
+    .map(({ nodeId }) => nodeId);
+
+  return { count: worked.length, drifts, ceilingNodeIds };
+};
+
+describe("every derivation of a starter gives its own result", () => {
+  it.each(
+    STARTERS.flatMap((scenario) => [1, 8].map((trafficFactor) => [scenario.id, trafficFactor])),
+  )("in %s at %f×", (scenarioId, trafficFactor) => {
+    const { count, drifts } = listDrifts(String(scenarioId), Number(trafficFactor));
+
+    expect(count).toBeGreaterThan(0);
+    expect(drifts).toEqual([]);
+  });
+
+  // Where two callers share a full store, the ceiling is set by a wait in its queue that the
+  // settled walk does not see. Its terms have to be the ones that wait was divided by.
+  it.each([7.5, 8, 8.5, 16])(
+    "in checkout.fan-out at %f×, where orders' ceiling sits on the ledger's step",
+    (trafficFactor) => {
+      const { drifts, ceilingNodeIds } = listDrifts("checkout.fan-out", trafficFactor);
+
+      expect(ceilingNodeIds).toContain("orders");
+      expect(drifts).toEqual([]);
+    },
+  );
 });
