@@ -49,7 +49,7 @@ section 7, Placement, for what it does when you place things.
   exception is a hover panel that names a Pixi-drawn mark. It is one element, anchored to a
   screen point captured on hover, and it exists only while hovering. Use the shell in
   `src/components/canvas/hover-panel.tsx`, and measure the rect in
-  `src/board/interaction/hover-target.ts`, never in a component. `CLAUDE.md`, under Stack,
+  `src/board/interaction/hover-target.ts`, never in a component. `docs/reference/UI.md` §2
   gives the test a new panel has to pass.
 
 ## 4. Stories

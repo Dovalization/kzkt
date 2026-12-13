@@ -32,7 +32,7 @@ pinned, because a field nobody can change is state that misleads.
 > direction described a camera the code had not had for a month. Corrected here; that
 > section now points at this file and marks its camera decision as dead.
 
-Two consequences worth knowing before proposing board work, both from `CLAUDE.md`:
+Two consequences worth knowing before proposing board work, both from the camera decision (ADR-002):
 
 - **Extruded faces are not expressible.** From directly above there is no side to see.
 - **Depth carries no information.** Every ground point shares one depth, so overlap resolves
