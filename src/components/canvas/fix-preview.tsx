@@ -27,6 +27,7 @@ import { Reading } from "./inspector/reading";
 import { edgeLabel, nodeLabel } from "./node-label";
 import { components, rules } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
+import { runWithUndoToast } from "./undo-toast";
 
 import type { Design, EdgePatch } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
@@ -147,6 +148,43 @@ export const formatServedChange = (beforeRps: number, afterRps: number): string 
     return `${compactBefore} → ${compactAfter}`;
   }
   return `${beforeRps.toFixed(decimals)} → ${afterRps.toFixed(decimals)}`;
+};
+
+/**
+ * What the toast after "Apply fix" says moved: each headline that changes at the precision the
+ * preview prints it, in the preview's order. Where none does, the findings it clears, so the
+ * toast never claims a gain the preview does not show.
+ */
+export const describeFixMoves = (
+  preview: Pick<Preview, "currentSystem" | "resultingSystem" | "findings">,
+): string => {
+  const before = headline(preview.currentSystem);
+  const after = headline(preview.resultingSystem);
+  const readings = [
+    { label: "p99", from: formatLatency(before.p99Ms), to: formatLatency(after.p99Ms) },
+    {
+      label: "errors",
+      from: formatErrorRate(before.errorRate),
+      to: formatErrorRate(after.errorRate),
+    },
+    {
+      label: "served",
+      change: formatServedChange(before.throughputRps, after.throughputRps),
+      from: before.throughputRps.toFixed(SERVED_DECIMALS),
+      to: after.throughputRps.toFixed(SERVED_DECIMALS),
+    },
+  ];
+  const moved = readings
+    .filter((reading) => reading.from !== reading.to)
+    .map(
+      (reading) =>
+        `${reading.label} ${"change" in reading ? reading.change : `${reading.from} → ${reading.to}`}`,
+    );
+  if (moved.length > 0) return `${moved.join(", ")}.`;
+
+  const cleared = preview.findings.cleared.map((finding) => `“${finding.title}”`);
+  const clears = cleared.length > 0 ? ` Clears ${cleared.join(", ")}.` : "";
+  return `No figure moves at this precision.${clears}`;
 };
 
 /** What clicking "Preview fix" found — a resolved preview, or the message a
@@ -312,7 +350,18 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
 
   const apply = () => {
     if (outcome?.kind !== "preview") return;
-    designStore.getState().dispatch(outcome.preview.command, `applied fix: ${rule.title}`);
+    const { command } = outcome.preview;
+    const message = {
+      title: `Applied: ${describeCommand(command, input.design, components)}.`,
+      description: describeFixMoves(outcome.preview),
+    };
+    runWithUndoToast(
+      designStore,
+      () => {
+        designStore.getState().dispatch(command, `applied fix: ${rule.title}`);
+      },
+      message,
+    );
     setOutcome(undefined);
   };
 
