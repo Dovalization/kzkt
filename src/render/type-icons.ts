@@ -46,35 +46,9 @@ import type { Severity } from "kzkt/registry/rule";
 import type { NodeState } from "kzkt/simulation/output";
 
 /**
- * What a node IS, as an icon rather than a word.
- *
- * `ComponentDefinition.icon` has been set on every component in the registry since
- * Phase 0 — `server`, `cache`, `client`, `database` — and rendered nowhere. The
- * board named a component only in its caption, so a glance told you how loaded
- * something was and not what it was.
- *
- * ── Why `lucide` and not `lucide-react` ──────────────────────
- *
- * Same icons, same project, same family as the chrome — the whole point of not picking a
- * second set. The board is a Pixi canvas, so a React component cannot be drawn into it;
- * what is needed is the geometry, and the vanilla package exports exactly that as a
- * documented API. `lucide-react` has it too, as `__iconNode` inside `dist/esm/icons/*.mjs`,
- * but that is a deep import into a build directory with no exports map to promise it stays.
- *
- * Tree-shaken to the icons named above rather than the 2,006 available.
- *
- * ── Why the SVG round trip ───────────────────────────────────
- *
- * `Graphics.svg()` parses an SVG fragment, and an `IconNode` is already `[tag, attrs]`
- * pairs — serialising one back to markup is a dozen lines against writing an interpreter
- * for `rect`, `line`, `circle`, `polyline`, `ellipse` and `path` by hand. Pixi does that
- * work already.
- *
- * ── Why this can be screen space now ─────────────────────────
- *
- * Icons draw axis-aligned at a uniform scale, which is what the square-on camera bought.
- * Under the pitched camera each one would have had to be a textured quad leaning with the
- * face, or it would have read as a sticker floating above the board.
+ * `lucide` rather than `lucide-react`: a Pixi canvas cannot draw a React component, and the vanilla
+ * package exports the geometry as a documented API. `lucide-react` has it as `__iconNode` inside
+ * `dist/esm/icons/*.mjs`, a deep import into a build directory with no exports map.
  */
 
 /** Lucide draws on a 24×24 grid, centred on (12, 12). */
@@ -153,16 +127,6 @@ const buildSvg = (name: string, node: IconNode, colour: number, strokeWidth: num
  *
  * `queue` and `stream` are deliberately different: one holds things until
  * somebody takes them, the other hands the same thing to everyone.
- *
- * Shape count is a real constraint at eighteen pixels. `memory-stick` was the
- * first replacement for `zap` and draws eleven, which at this size is a smudge.
- *
- * WHICH mark each type wears is not decided here — `shared/lib/component-icons.ts` holds
- * that, because the frame has to draw the same marks and cannot mount a `Graphics`. This is
- * the board's half of the binding: a name to the geometry Pixi can parse.
- *
- * Exported, with `BY_STATUS`, for the `src/stories/` icon gallery — pulling from this map
- * rather than a hand-copied list is what keeps it from drifting out of step with the board.
  */
 export const TYPE_ICON_GEOMETRY: Record<TypeIconName, IconNode> = {
   users: Users as IconNode,
@@ -251,13 +215,6 @@ export interface ResolvedIcon {
 
 /** One icon to draw: what it is, where, and how big. */
 export interface IconPlacement {
-  /**
-   * Which icon on the node this is. Anything stable per node — a fixed name for the
-   * type icon, the row index for a body figure.
-   *
-   * Part of the pool key, so a card carrying five icons keeps five `Graphics` and
-   * does not rebuild them when one row's figure changes.
-   */
   slot: string;
   icon: ResolvedIcon;
   centre: Point;
@@ -266,22 +223,6 @@ export interface IconPlacement {
 
 /**
  * Draw a set of icons per subject, pooled across frames.
- *
- * Takes placements rather than one icon per subject, because a card's body is a column
- * of figures each with its own icon — five on a busy node. The single-icon callers
- * pass a one-element array, which is why there is one implementation of the eviction
- * and rebuild logic rather than two that drift.
- *
- * Generic over the subject, and `{ id: string }` is honestly all it ever needed — the id
- * is half the pool key and everything else goes straight to `placementsFor` untouched.
- * Widened when EDGES grew an icon: an edge is not a `RenderableLike` and never will be, and
- * the alternative was a second copy of the eviction pass for the one caller that is not a node.
- *
- * `containerFor` takes the SUBJECT's id rather than the pool key, because where an
- * icon belongs is a fact about the thing it marks: a node's icons go into that
- * node's own container, so they cannot land on the card in front of it, while
- * every edge's badge goes into one shared layer beside the discs the edge layer
- * drew under them. `NodeStage` has the reasoning.
  */
 export const renderIcons = <TSubject extends { id: string }>(
   containerFor: (subjectId: string) => Container | undefined,
@@ -314,9 +255,6 @@ export const renderIcons = <TSubject extends { id: string }>(
 
   [...wanted.entries()].forEach(([id, { subjectId, placement }]) => {
     const { icon, centre, radiusPx } = placement;
-    // Resolved before anything is built, so an icon with nowhere to go costs no
-    // parsed SVG. It cannot happen — `renderNodes` runs first and stages every
-    // renderable — which is exactly why it is cheap to honour.
     const container = containerFor(subjectId);
     if (!container) return;
 
@@ -324,7 +262,6 @@ export const renderIcons = <TSubject extends { id: string }>(
     const key = `${icon.name}:${icon.colour}:${strokeWidth.toString()}`;
     const existing = pool.get(id);
 
-    // A slot whose icon changed keeps its key and needs new geometry.
     if (existing && existing.key !== key) {
       existing.graphics.destroy();
       pool.delete(id);
@@ -338,8 +275,6 @@ export const renderIcons = <TSubject extends { id: string }>(
     const entry = pool.get(id) ?? { key, graphics: built };
 
     if (!pool.has(id)) {
-      // Lucide centres on (12, 12) of its 24-unit grid; the pivot is what lets
-      // `position` mean the middle of the icon rather than its top-left.
       entry.graphics.pivot.set(LUCIDE_VIEWBOX / 2, LUCIDE_VIEWBOX / 2);
       container.addChild(entry.graphics);
       pool.set(id, entry);
@@ -363,18 +298,8 @@ export interface RenderableLike {
  *
  * `healthy` deliberately has none: an icon on every node in a working design marks none of
  * them, and `buildStatusBadges` does not emit a status badge for a healthy node at all.
- *
- * This used to feed a single corner badge through `badgeIconFor`/`badgeColourFor`, which
- * chose ONE icon for a node by priority — a notable status outranking a bare failure rate.
- * The band is a row now, so nothing has to be chosen: every badge is drawn, and
- * `getStatusBadgeIcon` resolves one at a time. The priority those two encoded survives as
- * the ORDER `buildStatusBadges` returns, status first because it says why. Exported, see
- * `TYPE_ICON_GEOMETRY`.
  */
 export const BY_STATUS: Partial<Record<NodeStatus, { name: string; node: IconNode }>> = {
-  // `idle` had no entry, so a node with no traffic drew a disc with nothing knocked out of
-  // it — a blank chip that read as a rendering fault rather than as a state. Dashed,
-  // because the shape is present and the thing it outlines is not.
   idle: { name: "circle-dashed", node: CircleDashed as IconNode },
   // The same stack `TYPE_ICON_GEOMETRY.layers` draws and `backlog` wears below — see
   // `FIGURE_ICON` — so a node piling up work reads as the same shape a queue IS.
@@ -394,9 +319,6 @@ export const BY_STATUS: Partial<Record<NodeStatus, { name: string; node: IconNod
 
 /**
  * The type icon for a node, as a resolver.
- *
- * `colour` is closed over rather than taken per renderable: what a node IS does
- * not change with how it is doing, so the whole board draws these in one tint.
  */
 export const buildTypeIconResolver =
   (colour: string) =>
@@ -408,18 +330,6 @@ export const buildTypeIconResolver =
     return { name, node: TYPE_ICON_GEOMETRY[name], colour };
   };
 
-/**
- * The icon beside each figure in a card's body.
- *
- * Chosen so a card is scannable WITHOUT reading it — the shape of the column tells you
- * what kind of node this is and whether anything is wrong, before any word resolves.
- * The words stay, because an icon on this canvas has nothing to ask: the board is Pixi
- * and the HTML overlay that could have carried a tooltip was removed.
- *
- * Reusing icons the board already draws where the meaning is the same: `ArrowBigDownDash`
- * and `Ban` are the status icons for saturation and shedding, so a fault row carries the
- * same shape the badge below the card would.
- */
 export const FIGURE_ICON: Record<string, IconNode> = {
   // `Copy`, which is two offset rectangles — the same idea the replica stack behind the
   // card draws, so the icon and the stack say "there are several of these" the same way.
@@ -447,13 +357,6 @@ export const FIGURE_ICON: Record<string, IconNode> = {
 };
 
 /**
- * The icon for one body row, or nothing if the label has none.
- *
- * Figures only. It used to resolve a status too, for the status ROW — and that row left for
- * the badge row under the card, so the branch was resolving something no caller could pass.
- * `getStatusBadgeIcon` is where a status becomes a shape now.
- */
-/**
  * Size corrections, per figure.
  *
  * Every icon is drawn to one radius, which assumes each fills its 24-unit grid
@@ -470,10 +373,6 @@ const FIGURE_ICON_SIZE_RATIO: Record<string, number> = { "in flight": 1.15 };
 /**
  * A placement's radius turned into a Pixi scale, times whatever correction the
  * glyph itself needs.
- *
- * Pulled out of the draw loop because it is the only arithmetic in there, and
- * the loop needs a live Pixi context to run at all — so inline it was the one
- * step of this that no test could reach.
  */
 export const getIconScale = (radius: number, icon: ResolvedIcon): number =>
   ((radius * 2) / LUCIDE_VIEWBOX) * (icon.sizeRatio ?? 1);
@@ -520,9 +419,7 @@ const buildBadgeIcon = (name: string, node: IconNode): ResolvedIcon => ({
  * The icon for one entry in the status badge row.
  *
  * A status badge takes the same shape `BY_STATUS` gives the card's status row, so the
- * row and the badge cannot show different icons for one state. A fault takes its
- * `FIGURE_ICON`, which is the same shape the figure had while it was still a body row —
- * so moving the faults out here changed where they are drawn and not what they look like.
+ * row and the badge cannot show different icons for one state. A fault takes its `FIGURE_ICON`.
  */
 export const getStatusBadgeIcon = (badge: {
   label: string;
@@ -548,14 +445,6 @@ export const getStatusBadgeIcon = (badge: {
 
 /**
  * The icon for a finding sitting on an edge, one per severity.
- *
- * `error` and `warn` share `X`: a rule firing at either is still a rule firing, and
- * `SEVERITY_COLOUR`'s red-to-amber ramp already says how bad — a shape per tier was
- * tried several ways (a bare "!", `TriangleAlert`, `Asterisk`, `Ban`) and none of them
- * held up against a container-shaped disc at badge size or justified its own shape, so
- * the colour carries that distinction alone now. `info` takes `FlagTriangleRight` —
- * a flag rather than a fault, since a finding is a claim about the design and not a
- * live reading, which is also why it does not reuse `saturated`'s `ArrowBigDownDash`.
  */
 export const getFindingIcon = (severity: Severity): ResolvedIcon => {
   if (severity === "info")
@@ -570,31 +459,18 @@ export const getFindingIcon = (severity: Severity): ResolvedIcon => {
  * icon on every edge of a design marks none of them — the same argument
  * `buildStatusBadges` makes for drawing no badge on a healthy node. Absence means
  * synchronous, which is one thing to learn instead of two.
- *
- * `RotateCwFadingClock`: a clock spinning ahead and fading out reads as time passing
- * unwatched, which is closer to what async means than `TimerOff`'s stopped clock was —
- * the request is still running, just not on the caller's own clock.
  */
 export const buildAsyncIcon = (): ResolvedIcon =>
   buildBadgeIcon("rotate-cw-fading-clock", RotateCwFadingClock as IconNode);
 
 /**
  * An async edge the caller WAITS on, which is a different fact from async.
- *
- * An hourglass rather than the fading clock: the clock says "this happens later
- * and nobody is holding on", and the whole point of `awaited` is that somebody
- * is. The solver agrees — an awaited edge widens the latency walk exactly as a
- * synchronous one does and can sit on the critical path.
  */
 export const buildAwaitedIcon = (): ResolvedIcon =>
   buildBadgeIcon("hourglass", Hourglass as IconNode);
 
 /**
  * The mark for a label that does not fit beside its line, and says its words on hover.
- *
- * A speech bubble with lines of text in it, because that is what the disc holds: what a
- * person wrote on the edge. `Tag` was the other candidate and says "a category", which a
- * label here is not.
  */
 export const buildLabelIcon = (): ResolvedIcon =>
   buildBadgeIcon("message-square-text", MessageSquareText as IconNode);
@@ -618,10 +494,6 @@ const GROW_CHEVRON: Record<EdgeSide, Pick<ResolvedIcon, "name" | "node">> = {
  * it sits rather than tracing a path into it, which is what keeps the two
  * apart. A plus stood here first and said "add one" with no direction at all —
  * true, and it left the dot's own side doing all the work of saying where.
- *
- * draw.io draws a solid triangle for this and can afford to: its arrows also
- * DRAG to aim at an existing shape, so direction is genuinely half of what they
- * do. Ours only ever adds, in the one direction its dot already names.
  *
  * **Darker than the dot, and that is a measurement rather than a preference.**
  * The dot is `canvas-port-out` — `#7dd3fc`, a light sky blue — so the board's own

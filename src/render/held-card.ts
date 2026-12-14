@@ -7,11 +7,6 @@ import type { Container } from "pixi.js";
 
 /**
  * The card in hand, as something to draw.
- *
- * Split out of `board-view.ts` on the file's own budget, and the seam is a real
- * one: a held card is a card the DOCUMENT does not have, so everything about it —
- * the reserved id, how faint it is, and whether it may land — is decided outside
- * the renderable it borrows.
  */
 
 /**
@@ -52,12 +47,6 @@ export const toHeldCard = (
  * Enough that the grid and anything under it still read through — the point of
  * positioning by hand is to see what you are about to cover — and not so faint
  * that its own figures stop being legible.
- *
- * **Raised from 0.5 on 2026-09-08**, when the held card gained a red tint for a
- * refused spot: a tint MULTIPLIES, so at half alpha over a dark board the red
- * reached the label and the rows and left the card itself reading much as it
- * always had. The mark has to be legible to somebody looking for it, which is a
- * bar this board has already failed twice — see `UI.md` §7, E13.
  */
 const HELD_ALPHA = 0.7;
 
@@ -69,21 +58,10 @@ const HELD_ALPHA = 0.7;
  * in hand" argument to say the same thing. One container per node, and both
  * alpha and tint composite the whole of it, card and glyphs together.
  *
- * **Red BEFORE the click rather than after it.** N4 asks for exactly that — "over
- * free space the held card reads as placeable; over an occupied spot it reads as not,
- * before I let go rather than after" — and without it the only way to learn a
- * spot is refused is to click and read a toast, which is the finding-out-after
- * the rule exists to remove.
- *
  * **Every stage every frame, rather than only the held ones.** The stage pool
  * keeps a container across gestures, so a card put down has to be told it is no
  * longer in hand by somebody — and a sweep that always states both values cannot
  * leave one behind the way a pair of set-it-and-clear-it calls can.
- *
- * The palette's held card and a moved card get the SAME treatment, deliberately:
- * a drag refused halfway across a board and a component refused out of the
- * palette are one gesture arrived at from two directions, and Phase 49 is the
- * phase that makes them one.
  */
 export const markHeld = (container: Container, held: Held | undefined): void => {
   container.alpha = held ? HELD_ALPHA : 1;

@@ -28,16 +28,6 @@ import type { Graphics } from "pixi.js";
 
 /**
  * The face: everything drawn INSIDE a node's card, plus the crest that leaves it.
- *
- * Split out of `graph-layer.ts` at Phase 50, on that file's line budget and on a seam
- * the phase itself drew. What is left over there is the node LAYER — which cards exist,
- * where they stack, their ports, the selection bracket, the replica ghosts — and this is
- * what one card says. The two meet at `renderCard`, which `renderNodes` calls once per
- * node per frame.
- *
- * Reading order, top to bottom, which the geometry mirrors: the crest says what kind of
- * thing this is, the name says which one, the rows say what it is doing, and the meter
- * says how close to its limit that is. `node-geometry.ts` owns every coordinate here.
  */
 /** A world rect as a closed screen path, or false if it cannot be projected. */
 type Line = readonly [Point, Point];
@@ -74,11 +64,6 @@ interface CardContext {
   finding: Finding | undefined;
   /**
    * What this zoom permits the card to say.
-   *
-   * The card, its outline colour, its meter and its type icon are drawn at every
-   * tier, because none of them is READ — they are a shape, a hue, a bar and a
-   * silhouette, and all four survive being forty pixels wide. Everything gated on
-   * this is something the eye has to resolve as a symbol or a word.
    */
   tier: DetailTier;
   /** How far the card's bottom has grown over its footer, in world units. */
@@ -89,10 +74,6 @@ interface CardContext {
 
 /**
  * A stage per node, pooled by id and ordered back to front.
- *
- * The order is `renderables`' own, which `buildPlacedNodes` fixed and `pickAt`
- * resolves overlaps in — painting and picking read the same list, so they cannot
- * disagree about which of two stacked nodes is in front.
  */
 export const renderCard = (
   graphics: Graphics,
@@ -111,26 +92,11 @@ export const renderCard = (
   // ghosts and under the card that is actually the node.
 
   if (traceRect(graphics, projector, card)) {
-    // Opaque. It sat at 0.94 with no reason recorded, and what that bought was
-    // the grid showing faintly through every card on the board — which reads as
-    // a card that has not finished loading rather than as depth. The replica
-    // stack behind it keeps its own translucency, where being seen through IS
-    // the cue that those are ghosts.
     graphics.fill({ color: PALETTE.nodeFill, alpha: 1 });
   }
 
   /*
    * The title strip, under the crest and behind the name.
-   *
-   * Flush to the top edge and full width, so the crest rises OUT of a band rather than
-   * sitting on a flat face — which is the difference between one shape leaving another
-   * and two shapes that happen to touch. It also replaces the translucent plate the name
-   * used to carry when it was drawn on bare board above the card: a plate fitted to the
-   * text read as a bar behind a word, where a band that reaches both edges reads as part
-   * of the card.
-   *
-   * Not gated on the tier. A card at `shape` draws no figures and still has an identity,
-   * and the strip plus the crest is exactly what that identity is.
    */
   if (traceRect(graphics, projector, getCardHeaderBounds(position))) {
     graphics.fill({ color: PALETTE.nodeHeader, alpha: 1 });
@@ -139,12 +105,6 @@ export const renderCard = (
   /*
    * The rule under the count, separating the one editable value from the
    * readings — and the stepper pill that holds the count itself.
-   *
-   * Both are gated on the same tier because both are chrome for text. A rule
-   * divides two things; with the count above it hidden and the rows below it
-   * hidden, it divides nothing and the card reads as a panel that failed to
-   * load rather than as a component. The pill is the same argument: it is a
-   * container for a figure that is not being drawn.
    *
    * Selection counts alongside hover because a touch pointer has no hover at all.
    */
@@ -178,10 +138,6 @@ export const renderCard = (
    * `getCardStatusColour` reads off the row that writes the status. `failing` is such a
    * row too: a node can be `healthy` by capacity and failing because a dependency rejects
    * everything, and then the card must not read green.
-   *
-   * Lifted out of the block below when the crest arrived: the crest carries the SAME
-   * stroke, which is what makes the two read as one outline detouring around it rather
-   * than as a disc stuck on a card.
    */
   const bodyRows = state
     ? buildBodyRows(state, component?.archetype, component?.baseline.shedAbove)
@@ -211,13 +167,6 @@ export const renderCard = (
 
 /**
  * The card's outline with the top edge BROKEN where the crest crosses it.
- *
- * One open path rather than a closed rect, starting at the right-hand crossing and
- * running the long way round to the left-hand one. `renderCrest` then strokes the arc
- * between those two points, so the two together are a single continuous outline that
- * detours over the crest — which is what "cresting" means and what the first pass did
- * not do: a full circle stroked on top of an unbroken rectangle draws its lower arc
- * across the card's own interior, and the disc reads as laid on rather than rising out.
  */
 const traceCardOutline = (
   graphics: Graphics,
@@ -253,18 +202,6 @@ const CREST_RING = { inset: 2, width: 4, minWidthPx: 1.5 };
 
 /**
  * The crest: a disc in the component's category hue, rising out of the title strip.
- *
- * **Filled whole and stroked only ABOVE the card's top edge**, which is the whole of the
- * knockout. `traceCardOutline` stops the outline at the two points the disc crosses that
- * edge and this arc carries it over the top, so the card and the crest share one
- * continuous line. The first pass stroked the full circle over an unbroken rectangle,
- * and its lower arc cut across the card's interior — which is what made the disc read as
- * a badge laid on the card rather than as part of it.
- *
- * At EVERY tier, `shape` included. Everything else on the card is gated on
- * `showsFigures` because it has to be read; a crest is a shape and a hue, and both
- * survive being small — which makes it the one thing a zoomed-out board still says
- * about what its nodes are.
  *
  * The glyph is not here: `board-view` knocks it out of the disc from the icon pool, in
  * `canvas-field`, the same construction the badge row uses one size down.
@@ -322,16 +259,6 @@ const renderCrest = (
 /**
  * The plates that step the replica count, in the first body row.
  *
- * Back in the canvas after a detour through HTML, and back INSIDE the card after a detour
- * through the left margin — `buildStepperLayout` lists all six placements and why each failed.
- *
- * Revealed rather than permanent, which is a reversal worth being explicit about: this
- * file used to argue the plates had to be always-drawn because "a control nobody can see
- * is a control nobody can hit". That still holds, and it is satisfied differently — the
- * plates are drawn exactly when they are pickable, and `pickAt` gates on the same
- * condition. What was actually wrong before was gating them on a card being OPEN, which
- * is a MODE you had to enter. Hover is not a mode.
- *
  * The count stays put whether or not the plates are showing, so nothing moves under the
  * pointer as it arrives.
  */
@@ -345,9 +272,6 @@ const renderStepper = (
   const stepper = buildStepperLayout(position);
 
   /*
-   * The pill first, and always — the count is a reading, not a control, and it has to be
-   * legible without the pointer anywhere near it.
-   *
    * A rounded rectangle in SCREEN space, because a corner radius is a screen property: a
    * radius in world units would grow with the zoom until the pill was a lozenge.
    */
@@ -369,8 +293,6 @@ const renderStepper = (
   ([stepper.minus, stepper.plus] as const).forEach((bounds, index) => {
     if (!traceRect(graphics, projector, bounds)) return;
 
-    // A step lighter than the pill, so the two plates read as controls ON the row rather
-    // than as two more pills that happen to be square.
     graphics.fill({ color: PALETTE.nodeHeader, alpha: 0.96 });
 
     const centre = getRectCentre(bounds);
@@ -391,13 +313,8 @@ const renderStepper = (
 /**
  * The row of badges under the card: one disc per thing gone wrong.
  *
- * A disc with its icon knocked out, the treatment the single status badge already had —
- * which is what makes a badge read as a chip rather than as an icon floating on the board.
  * The icons are drawn by `board-view` from its own pool, because geometry cannot
  * rasterise an SVG; this draws the discs beneath them.
- *
- * Nothing at all when nothing is wrong, which is the point: a badge on every node in a
- * working design flags none of them.
  */
 const renderStatusBadges = (
   graphics: Graphics,
@@ -412,9 +329,6 @@ const renderStatusBadges = (
   const badgeGroupCounts = toBadgeGroupCounts(groups);
 
   groups.forEach((group, groupIndex) => {
-    // ONE colour for the run, from the level rather than from each badge — that is
-    // what makes three reds read as one claim about the node instead of three
-    // badges that happen to match.
     const colour = getThemeColour(BADGE_LEVEL_COLOUR[group.level]);
 
     group.badges.forEach((_, indexInGroup) => {
@@ -436,11 +350,6 @@ const renderStatusBadges = (
 /**
  * The utilisation gauge: a track, a fill, and a tick where the node starts
  * shedding.
- *
- * The tick is what makes it readable as more than a progress indicator. Without
- * it, 85% and 95% look like "quite full" and "quite full"; with the component's
- * own `shedAbove` marked on the track, one of them is visibly past the line the
- * registry drew and the other is not.
  *
  * The fill is NEUTRAL now, not the status colour. Status was on three channels —
  * outline, fill and now a header icon — and the gauge was the one paying for it:
@@ -467,9 +376,6 @@ const renderUtilisationBar = (
 
   const track = getUtilisationBarBounds(position);
 
-  // One track, no frame and no cells. The battery layout is recorded in
-  // `node-geometry` along with why it came out: a chunky bar already carrying its
-  // own reading and a `shedAbove` tick had no room left for dividers as well.
   if (!traceRect(graphics, projector, track)) return;
   graphics.fill({ color: PALETTE.meterTrack, alpha: 1 });
 
@@ -489,10 +395,6 @@ const renderUtilisationBar = (
    * The registry's number, not one derived from the current load — the whole value
    * of it is that it stays put while the fill moves past it. Without it, 85% and
    * 95% look like "quite full" and "quite full".
-   *
-   * A SHORT tick hanging from the top rather than a full-height line, kept from
-   * the segmented round: full height it looked like a cell divider, and now that
-   * there are no cells it would still compete with the reading printed beside it.
    */
   if (shedAbove === undefined || shedAbove <= 0 || shedAbove >= 1) return;
 

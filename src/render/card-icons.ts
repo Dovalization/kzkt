@@ -50,12 +50,6 @@ export const renderCardIcons = (
 ): void => {
   /*
    * The type glyph, knocked out of the crest `graph-layer` drew.
-   *
-   * `canvas-field` rather than a label tone: the disc is filled with the component's
-   * category hue and the glyph is the hole in it, which is the same construction the
-   * badge row uses one size down. Drawn at every tier, including `shape` — a crest is
-   * the one mark on a card that says what the node IS, and that is worth most at the
-   * distance where the figures are gone.
    */
   const typeIcon = buildTypeIconResolver("canvas-field");
   renderIcons(getStage, pools.type, renderables, (renderable) => {
@@ -76,11 +70,6 @@ export const renderCardIcons = (
   });
   /*
    * The badges, knocked out of the discs `graph-layer` drew.
-   *
-   * One pool for the whole row rather than one per badge, keyed by index — a node with
-   * four badges and one with one share the pool and the eviction pass drops whichever
-   * slots stopped being wanted. `buildStatusBadges` is the same function the discs
-   * were placed from, so an icon cannot land on the wrong disc.
    */
   renderIcons(getStage, pools.statusBadge, renderables, (renderable) => {
     if (!showsFigures(tier) || getFooterOpening(renderable.id) < GLYPH_OPENING) return [];
@@ -116,11 +105,6 @@ export const renderCardIcons = (
 
   /*
    * The icon beside each figure in a card's body.
-   *
-   * Its own pool, because a node draws up to five of these and the two pools above
-   * draw one each — a shared pool would evict a body icon whenever the type icon for
-   * the same node changed. The rows come from `buildBodyRows`, the same function the
-   * text is placed from, so an icon cannot end up beside the wrong word.
    */
   renderIcons(getStage, pools.bodyRow, renderables, (renderable) => {
     if (!showsFigures(tier)) return [];
