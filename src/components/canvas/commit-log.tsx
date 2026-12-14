@@ -204,7 +204,7 @@ export function CommitLog() {
     // Spread rather than assigned, because `exactOptionalPropertyTypes` makes an
     // explicit `undefined` different from an absent key — and absent is what
     // restores `solve`'s own default of 1.
-    const at = ({ design, workload: committedWorkload }: CommittedDesign) =>
+    const solveCommitted = ({ design, workload: committedWorkload }: CommittedDesign) =>
       cache.solve({
         design,
         workload: committedWorkload ?? workload,
@@ -212,7 +212,10 @@ export function CommitLog() {
         ...(trafficFactor === undefined ? {} : { trafficFactor }),
       }).system;
 
-    return { after: at(reading.after), before: reading.before && at(reading.before) };
+    return {
+      after: solveCommitted(reading.after),
+      before: reading.before && solveCommitted(reading.before),
+    };
   }, [reading, workload, trafficFactor, cache]);
 
   if (!repository) return null;
