@@ -1,376 +1,213 @@
-# KZKT — schema v0.1 (draft)
-
-Four schema files — one header, two very different lives. `ComponentDefinition`, `Rule` and
-`Scenario` are **registry entries**: contributors write them, the build validates them,
-and nothing mutates them at runtime. `Design` is **what the user drew**: authored in the
-app, mutated by commands, and the only one of the four with undo, a canonical form and a
-save. What they share is `SchemaFileBase` — `schema:`, `id:`, `meta:` — and not much
-else, which is why "document" means the `Design` here and nothing else: it is what
-`documentSlot` and `StoredDocument` are about.
-
-It was called `Scene` until 2026-08-05. A scene is a screen you are on — the menu, a
-draft, a scenario — which is what the word means everywhere else in this app, so the
-thing the user authors could not keep it.
-
-All plain data, all diffable, none containing renderer state.
-
-| Kind                  | What it is                  | Who writes it        |
-| --------------------- | --------------------------- | -------------------- |
-| `ComponentDefinition` | what a block _is_           | contributors         |
-| `Rule`                | a static check              | contributors         |
-| `Scenario`            | a problem + workload + SLOs | contributors         |
-| `Design`              | the system being designed   | the user, in the app |
-
-The engine hardcodes none of them. Adding Elasticsearch, or "Design Dropbox", or a
-check for unbounded queues, is a pull request against a folder.
-
----
-
-## The one constraint that makes this work
-
-A component format that can express arbitrary behaviour is a programming language,
-and a programming language in your data files means sandboxing, versioning, and a
-contribution bar nobody clears.
-
-So the solver knows how to simulate **seven archetypes**: `client`, `proxy`,
-`service`, `datastore`, `cache`, `queue`, `stream`. A contributor adding Memcached
-picks `cache` and sets numbers. They never write behaviour.
-
-Adding an eighth archetype is an engine change and should happen roughly never.
-If you find yourself wanting one, the honest question is usually whether the thing
-you're modelling is really a `service` with unusual parameters.
-
-There was a narrow escape hatch — `Expr`, written `{ expr: "50000 * params.shardCount" }`
-and evaluated in a sandbox with only `params`, `replicas` and `workload` in scope. It is
-**not implemented**, and as of the Phase 2 gate it stays that way: nothing in `registry/`
-used it, and both of its documented examples turned out to be behaviour the archetype
-already provides. See `docs/evidence/design-doc.md` §3.
-
-Until then `NumericValue` is a plain number, and the pressure the hatch was meant to
-relieve shows up instead as the honest question of whether an archetype is missing.
-
----
-
-## Traffic segments
-
-Load propagates as a **per-segment vector**, not a scalar. Segments are an open set
-declared in the workload — `read`, `write`, `batch`, `analytics`, whatever a scenario
-needs — so a third segment never requires a schema change.
-
-Each segment names its **own source node**. This is the part that's easy to miss: batch
-and analytics traffic almost never arrives through the front door. It comes from a
-scheduler, a worker, a replication process. If load could only enter at one entry
-point, you couldn't express the most common third segment even after adding it.
-
-Rates are either a `share` of the headline `workload.rps` or an absolute `rps`. The
-traffic slider multiplies the headline, so shares scale with it and absolutes don't —
-which is correct: turning up user traffic doesn't make your nightly rollup busier.
-
-Edges declare `carries: string[]` (omit for all), and `ByRequestClass<T>` handles
-per-segment `fanout`, `share`, `timeoutMs` and `retry`. One helper rather than
-parallel fields. Per-segment fan-out is not a nicety — it's the case that was
-inexpressible before: a timeline write fans out to 150 followers, the analytics
-rollup reading the same edge fans out once.
-
-Costs roughly 20% more solver code. Buys the finding a scalar can never produce:
-_"this store is at 320%, of which 78% is analytics reads."_ That points at a fix.
-"320%" alone doesn't.
-
-`share` survives only as a branching mechanism — one node splitting a segment across
-two paths — rather than doing double duty as the read/write split.
-
-**A node's fleet can grow with the load.** `autoscale: { maxReplicas, targetUtilisation? }`
-is opt-in and absent means a fixed fleet — which is what every design was, and why the
-traffic slider used to move latency and errors and never the bill.
-
-The scaler sizes for the load it is OFFERED against a per-replica rate, and is deliberately
-blind to the shard skew and the replication cost `toCapacity` knows about. That blindness is
-the point rather than a simplification: a planner cannot see that one partition is taking
-most of the traffic, so a hot-partition store scales to a sensible count and still
-saturates. Chasing the penalised figure instead would scale to the ceiling forever.
-
-So autoscaling REVEALS. The tiers that can grow stop being red and the one that cannot is
-the only thing left, where a fixed fleet at high traffic reports a wall everywhere and says
-nothing about which one to touch.
-
-**A value can say what it rests on, and a node can hold what production shows.**
-`provenance` has three sources: `measured`, `derived` and `assumed`. An import writes
-`assumed` on each value that its input does not state, and an edit removes the entry, because
-the value then rests on the user (ADR-040). `Provenance` lives in `primitives.ts`, because
-the design and the workload both carry one.
-
-`observed: { rps?, p50Ms?, p99Ms? }` on a node is an output of the real system. The solver
-never reads it, and `tests/solve.test.ts` holds a solve identical with it present and
-absent. The board shows the figures beside its own.
-
-**`networkMs` is the one numeric field on an edge that is deliberately NOT `ByRequestClass`.**
-Propagation delay belongs to the link: reads and writes to the same replica in the same
-region pay the same round trip, and a per-segment control would invite somebody to state
-that their writes take a longer route than their reads. Payload size does differ by
-segment, which is what `ByRequestClass` would be right for — that is a bandwidth model, and
-there isn't one.
-
-It exists because the tool claims to find "sync chains that can't meet a latency budget"
-and could not: the same design in one rack and split across an ocean solved to the same
-p99, since every hop was free. It is spent INSIDE `timeoutMs` rather than added to it,
-because a caller's timer starts when it sends — so a budget at or below the round trip is
-a call that cannot succeed, and the board flags that pairing rather than waiting for the
-error rate to say it.
-
----
-
-## The solver, and why retries change everything
-
-Without retries, load propagation is a single forward pass: start at the entry node,
-multiply by each edge's fan-out, compare against each node's ceiling, mark what
-saturates. Sum the synchronous path for latency. A few hundred lines, instant, and
-it already beats a whiteboard.
-
-**With retries it stops being a forward pass and becomes a fixed point.**
-
-Offered load on a node depends on the failure rate of its downstream services. The failure rate
-of its downstream services depends on their offered load. So you iterate:
-
-```
-attempted(e) = base(e) × (1 + expectedRetries(e, errorRate(target)))
-```
-
-until the numbers stop moving. Three consequences, all good:
-
-1. **Cascading failure is emergent, not scripted.** Saturate a node → its latency
-   rises past the caller's timeout → the caller retries → offered load rises →
-   deeper saturation. You don't write a "cascade" feature. It falls out.
-
-2. **The retry storm is amplification at a converged solution, not non-convergence.**
-   Bounded attempts and bounded capacity mean a retry storm _converges_ — to a
-   terrible fixed point, not a runaway. `retry.storm` fires when `status` is
-   `"converged"` and some edge's amplification is over threshold into an already-
-   saturated node. Non-convergence (`status: "diverging"`) is the narrower, less
-   interesting case: a cycle with no capacity ceiling anywhere in it, reported as
-   `solve.did-not-converge`. It comes free with the algorithm either way. Corrected
-   from the original claim ("non-convergence is the retry storm") once
-   `docs/roadmaps/02-retries.md`'s step 4 landed and the closed-form arithmetic showed the
-   claim didn't survive contact with it.
-
-3. **Circuit breakers become legible.** A breaker is the thing that caps the
-   iteration. Add one and watch the same design converge. That's a lesson no amount
-   of LLM prose delivers as well.
-
-Backpressure works the same way: bounded `concurrency` and `queueDepth` mean a
-saturated node rejects rather than queueing forever, and the rejection propagates
-upstream as error rate. Little's Law does most of the work.
-
-Cap iterations (~50) and treat the cap as divergence rather than failure.
-
----
-
-## Notes on specific decisions
-
-**`caveats` on components.** A list of what the thing does _not_ do — "a cache does
-NOT help writes". Cheapest known defence against fluent nonsense, and it teaches
-more per word than three paragraphs of definition. Named `doesNot` until the Phase 11
-rename; the field's job never changed, just its name.
-
-**`affects` on params.** Every parameter declares which solver inputs it feeds.
-Params affecting nothing are annotation only. This keeps the simulation honest:
-you can always tell which knobs move the numbers and which are commentary.
-
-**Text params never touch the solver.** The "implementation notes" field is the
-bridge between the deterministic layer and the language layer. The grader reads it;
-the maths ignores it. Keeping that boundary sharp is what stops the LLM's
-plausibility from leaking into your numbers.
-
-**`keySkew` on sharded datastores.** The parameter that makes "just add replicas"
-visibly fail to fix a hot partition. Worth having on day one, and **true in the range
-anyone is actually in rather than universally** — a correction the model only became
-able to express on 2026-08-31.
-
-A partition is readable from every machine holding a copy of it, and copies are
-`replicas / shardCount`. So on a four-partition store the second, third and fourth
-machine do nothing for the hot one — the claim above, exactly — and the eighth is the
-first that gives it a second copy, from which capacity scales linearly. What never
-scales is the WRITE: one leader per partition, charged as `writeCostMultiplier`.
-Two formulas preceded this one and neither could say the difference: the first let
-replicas relieve skew all the way, the second let them relieve it not at all.
-`docs/evidence/scope-sharding.md`.
-
-**Rule predicates are local, and `hasDownstream` is the third exception.** Every clause
-on `NodePredicate`/`EdgePredicate` asks about one node or one edge — a document field, or
-a figure the solver put on it. Three ask about a relationship: `crossesGroup`, which
-compares the groups its two endpoints belong to, `crossesOwnership`, which asks whether they
-share an owner (ADR-048), and `hasDownstream`, which asks whether a node has an outgoing edge at all.
-
-`crossesGroup` and `crossesOwnership` read document fields, so they never touch the graph. `hasDownstream`
-does, and it is the one predicate about SHAPE — which is why it is a boolean rather than
-the `outDegree` a generaliser would reach for. Nothing has asked for the number; what the
-asks after a number would be are reachability and path length, and the matcher is set
-algebra over the design in document order (`matcher.ts`), not a traversal. Phase 6
-declined the same widening for group nesting, on the same reasoning: untested machinery
-answering a question nobody has asked.
-
-**Reachability arrived at phase 54 (A34, A42), and it lives in the context, not in the
-matcher.** Six clauses ask about request types: `carries`, `carriesKind`, `fanout`,
-`hasRetry`, `hasTimeout` and `timeoutHeadroomMs`. They read only the types that reach the
-edge, and one type must meet all of them. `rules/reach.ts` walks from the source of each type
-over the edges whose `getEdgeReach` is above zero. The rule context builds it once for each
-evaluation, so the matcher stays set algebra. No rate enters the walk, so its answer is the
-same at each position of the slider.
-
-**Group nesting arrived at phase 54 too (A11).** A node is in the nearest group with the tag
-that holds it, directly or through nested groups. `network.cross-zone-sync-call` asked the
-question that Phase 6 waited for.
-
-It exists because one rule could not be said without it. `cache.on-write-path` promised
-every user that "every one of those writes still reaches the datastore behind it", and
-on a cache with nothing behind it that is false — the writes reach nothing, because the
-cache is where the data lives. That is `cache.is-the-store`, a different finding with a
-different repair, and `Rule.message` is a plain string on purpose, so one rule cannot say
-both. **Widen it when a rule needs the number, not because a number is more general.**
-
-**Groups carry tags.** An open set — `deployment`, `trust_zone`, `ownership` and
-`logical` are suggested starters (`SUGGESTED_GROUP_TAGS`), not an exhaustive enum, the
-same open/closed split `TrafficSegment.id`/`kind` already draws. A group can carry
-several at once ("trust_zone" and "payments-team" both apply to the same box), which a
-single closed `kind` could not express. Tagged, it lets you ask what fails together,
-what crosses a trust boundary, who owns this. Untagged, it is a rectangle. Half the
-interesting checks need the field, and it cannot be inferred later.
-
-**`owners` on nodes.** Unused by the solver. Carried anyway, because a graph that
-knows which team owns which service can answer questions no other tool in this space
-can — bus factor, unowned services, boundaries that cut across teams. Costs one
-optional field now; costs a migration later.
-
-**Layout is a sidecar.** Positions live apart from semantics, so a second renderer
-keeps its own hints without forking the document. Test: deleting `layout` entirely
-must leave a valid, simulable design.
-
-**Params are sparse.** A design stores only what the user touched; registry defaults
-resolve at solve time. Three consequences: defaults improve retroactively instead of
-freezing at whatever they were the day a design was drawn; diffs stay readable rather
-than noisy with untouched values; and `default` vs `stated` provenance is free as
-absence vs presence. The cost is that a design isn't self-contained — it needs the
-registry to be interpretable, which is why `SolveInput` pins `registryVersion`. A
-self-contained design is an _export_ format, not the storage format.
-
-**Provenance is written but not yet read.** Only `measured` and `derived` need storing
-(the other two are encoded by absence/presence). Both importers stamp it — Kubernetes
-`derived` on `replicas`, OTel `measured` on `fanout` — as a sparse sidecar map on
-`NodeInstance` and `Edge`, timestamped with when the import ran rather than when the
-value was observed. What is still unbuilt is the reader: the UI that greys out a stale
-imported value rather than presenting it with false confidence.
-
-**Ports are required, and `accepts` ranks rather than forbids.** Drag-from-port is the
-primary insertion affordance, so ports are load-bearing UI and not just validation —
-a component without them degrades the insertion menu to the full catalogue. But
-`accepts` sorts the menu; it never blocks a connection. Hard-blocking is a gate, and
-gates contradict the always-simulable principle. Let someone wire a cache to a load
-balancer, then have a Rule say it's odd.
-
-**Baseline numbers carry a confidence tier** — `benchmarked | vendor-claim |
-rule-of-thumb | estimate`, plus optional `url` and `note`. Scoped to `baseline` only;
-confidence is meaningless for an eviction policy. The real reason isn't user trust,
-it's **contribution review**: a PR containing `rpsPerReplica: 40000` is unreviewable on
-its own. Without a tier you either accept everything and the registry becomes
-unreliable, or accept nothing and the openness is theatre. A tier is also more honest
-than a bare citation — five years of running Redis justifies `rule-of-thumb` truthfully,
-and that beats a stale benchmark URL presented authoritatively. Surfaces on request in
-the derivation panel; hedging findings by tier can come later.
-
-**A new design is seeded with a `client` node.** Contextual insertion can't place the
-first node, and `TrafficSegment.source` must name one — so an empty design can't carry a
-workload at all. Seeding is schema-implied, not a UI convenience.
-
-**Both modes read the same Design.** Practice mode takes `workload` and `slos` from
-the Scenario and withholds findings until submission. Team mode takes them from the
-Design itself and streams findings live. Mode is a session concern, not a schema one —
-if it ever leaks into the document format, something has gone wrong.
-
----
-
-## Sharing and content addressing
-
-Storage is sparse and needs the registry. **A share link is an export**, so it
-dense-resolves — the capacity actually used gets embedded, and the link reproduces
-forever with no infrastructure. Hosting every past registry version instead would be a
-permanent operational burden for a benefit recipients don't want: if I open your link, I
-want to see what you saw. A recipient's copy stays pinned until they explicitly choose
-current defaults; neither silent default is acceptable.
-
-Every design has a **canonical semantic form** — sorted keys, sorted id-bearing arrays,
-normalised numbers, **`layout` excluded**. Nudging a node 4px must not change what a
-design compares as; rearranging isn't redesigning.
-
-A bundle used to carry a SHA-256 over that form. **It no longer does** — the hash was
-dropped 2026-08-11 once an audit found nothing verified it (`ROADMAP.md`, "Reopened
-once, on the record"). The form itself is unchanged and is what the diff and the solve
-cache compare on, so reinstating a digest later is additive.
-
-That one canonicalisation pays for two things:
-
-- `DesignDiff`'s `differs` compares exactly this form, so an edit that cancels out
-  reports as no change
-- `solve` is pure, so the form is its cache key — and semantically identical history
-  entries collapse without special handling
-
-The two the hash used to pay for — integrity-checked share links, and a quotable
-six-character prefix — went with it.
-
-One accepted limit: node ids are part of the form, so regenerating ids changes what a
-design compares as even when it is otherwise identical. Id-independent comparison is
-graph isomorphism.
-
-**Implemented** in `packages/kzkt/src/design/canonical-form.ts` as `toCanonicalDesignForm` (the whole
-document, `layout` excluded) and `toCanonicalJson` (any value). Recursive key sort;
-non-finite numbers throw rather than compare inconsistently.
-
-**Id-bearing arrays are sorted**, which is what the paragraph above means by "sorted
-id-bearing arrays". This was added in Phase 15: `removeNode`'s inverse re-adds a node by
-appending, so without the sort an undo produced a design that compared as different from
-the one it restored. Arrays whose elements carry no `id` keep their order — there is no
-key to sort on, and order may itself be meaningful.
-
----
-
-## Build order
-
-**Sequencing and status live in [`ROADMAP.md`](../../ROADMAP.md)**, and the reasoning behind
-the order in [`docs/evidence/design-doc.md`](../evidence/design-doc.md) §7. This file used to carry a five-step list of
-its own, which is one more place for the plan to drift out of step with itself.
-
-Phases 1 and 2 are the differentiated part. Everything after is table stakes.
-
----
+# Schema
+
+**Canonical for how the schema works and why.** Read it before you change the types. The context
+folders hold the types. `FORMAT.md` is canonical for the file on disk, `MODEL.md` for the arithmetic
+of the solver, and `GLOSSARY.md` for the names.
+
+## Four kinds of file
+
+Three kinds are registry entries. Contributors write them, the build validates them, and nothing
+changes them at runtime. The fourth kind is the design, which the user draws. Only the design has
+undo, a canonical form and a save. In this file, "document" means the design and nothing else.
+
+| Kind                  | What it is                                | Who writes it        | Schema line            |
+| --------------------- | ----------------------------------------- | -------------------- | ---------------------- |
+| `ComponentDefinition` | what a block is                           | contributors         | `kzkt/component@1`     |
+| `Rule`                | a static check                            | contributors         | `kzkt/rule@1`          |
+| `Scenario`            | a problem, with its workload and its SLOs | contributors         | `kzkt/scenario@1`      |
+| `Design`              | the system that the user designs          | the user, in the app | `kzkt/design@1` (file) |
+
+The three registry kinds extend `SchemaFileBase`, which gives each a `schema` line and an `id`. A
+design has no `id` and no `schema` field in its type. The file adds the schema line
+(`DesignDocument`), and FORMAT §8 has its versions. A design with an id would let two copies claim
+to be one design.
+
+Each kind is plain data. Each kind can be compared, and none holds renderer state. The engine
+hardcodes none of them. A new component, a new scenario or a new check is a change to a folder of
+`packages/kzkt/registry/`.
+
+## Seven archetypes
+
+A component format that can express any behaviour is a programming language. A programming
+language in a data file needs a sandbox, versions of its own, and a high bar for each contributor.
+
+So the solver knows seven archetypes: `client`, `proxy`, `service`, `datastore`, `cache`, `queue`
+and `stream` (`registry/component.ts`, ADR-008). A contributor who adds Memcached picks `cache` and
+sets numbers. A contributor never writes behaviour. An eighth archetype is a change to the engine.
+When a component seems to need one, first ask if it is a `service` with unusual parameters.
+
+An expression in a parameter was the escape hatch, and it was not built (ADR-014). Its two examples
+were behaviour that an archetype already gives. `NumericValue` is a plain number.
+
+## Request classes
+
+Load moves through the graph as a vector with one entry for each request class, and never as one
+number (ADR-009). The request classes are an open set in the workload, so a new class needs no
+change to the schema.
+
+- **Each class has its own entry node** (`entryNodeId`). Batch and analytics traffic seldom comes
+  through the front door. It comes from a scheduler, a worker or a replication process.
+- **A class has a share or a fixed rate.** The traffic factor multiplies each share, and a fixed
+  rate does not change with it. More user traffic does not make a nightly rollup busier.
+- **`kind` is `read` or `write`**, and absent means read. A cache reads it to decide if it can
+  absorb a request.
+- **An edge states the classes it carries** (`carries`, absent for all). `fanout`, `trafficShare`,
+  `timeoutMs` and `retry` are `ByRequestClass`: one value, or one value for each class. A timeline
+  write fans out to 150 followers, and an analytics read on the same edge fans out once.
+
+The vector costs more solver code. It gives the finding that one number cannot give: "this store
+is at 320%, and 78% of that is analytics reads." That finding shows where to repair.
+
+**`networkMs` is the one numeric field on an edge that is not `ByRequestClass`.** The delay belongs
+to the link: a read and a write on the same route take the same round trip. The size of a payload
+does change with the class, but the model has no bandwidth. The delay is spent inside `timeoutMs`,
+because the timer of the caller starts when it sends. A timeout at or below the round trip is a
+call that cannot succeed, and the board shows that pair.
+
+**An async edge adds nothing to the latency of its caller, unless it is `awaited`.** An awaited
+async edge is in the same walk as a sync edge (`docs/roadmaps/07-async-latency-semantics.md`). On a
+sync edge, `awaited` has no effect.
+
+**A fleet can grow with its load.** `autoscale: { maxReplicas, targetUtilisation? }` is opt-in, and
+absent means a fixed fleet. The scaler sizes the fleet for the load that comes to the node, against the rate that one replica serves. It does not see the shard skew or the write cost that the capacity includes,
+and a real scaler does not see them either.
+
+So a store with a hot partition scales to a sensible count and still saturates. The tiers that can grow are no longer red, and the tier that cannot grow stays red.
+
+**A value can state what it rests on.** `provenance` gives each field a source: `measured`,
+`derived` or `assumed` (ADR-040). An import writes `assumed` on each value that its input does not
+state. An edit removes the entry, because the value then rests on the user. The solver reads it: a
+service time that is `measured` can take a tail below exponential (MODEL §2). `Provenance` is in
+`primitives.ts`, because the design and the workload both have one.
+
+**A node can hold what production shows.** `observed` has `rps`, `latencyP50Ms`,
+`latencyP50LowMs`, `latencyP50HighMs`, `latencyP99Ms` and `requestCount`. The solver never reads
+it, and `tests/solve.test.ts` holds a solve that is the same with it and without it. The board
+shows the figures beside its own.
+
+## The solve is a fixed point
+
+With no retries, the solve is one pass forward. Start at each entry node, multiply by the fan-out
+of each edge, and compare each load with the capacity of its node.
+
+**With retries, the solve becomes a fixed point.** The load on a node depends on the failures of the
+nodes it calls, and those failures depend on their load. So the solver iterates until the numbers
+stop moving. MODEL.md has each equation. Three results come from this shape:
+
+1. **A cascade comes out of the arithmetic.** A full node gets slower than the timeout of its
+   caller. The caller retries, the load increases, and the node gets fuller. No feature writes a
+   cascade.
+2. **A retry storm is a fixed point, and not a solve that never stops.** Attempts are bounded and
+   capacity is bounded, so a storm settles at a bad answer. `retry.storm` finds it. A solve that
+   does not settle is the narrower case: its status is `diverging`, `oscillating` or `unfinished`,
+   against `converged` (`SolveStatus`, `simulation/output.ts`), and `solve.did-not-converge` finds
+   it.
+3. **A breaker becomes visible.** A breaker caps the iteration. Add one, and the same design
+   settles. A breaker is a rule and not a field (ADR-018).
+
+The solver stops after 64 iterations (`simulation/solver/graph.ts`). A solve that reaches the cap
+has a status other than `converged`.
+
+## Decisions on the shape
+
+**`caveats` on a component** lists what it does not do: "a cache does NOT help writes". A caveat is
+the cheapest defence against fluent nonsense.
+
+**`affects` on a parameter** names the solver inputs that the parameter feeds. A parameter that
+affects nothing is a note. So a reader can see which controls move the numbers.
+
+**A text parameter never reaches the solver.** It is for the language layer. That boundary stops
+the plausibility of a language model from going into the numbers (CLAUDE.md, invariant 10).
+
+**`keySkew` on a sharded store** shows that more replicas do not repair a hot partition, until the
+replicas give that partition a second copy. Copies are `replicas / shardCount`. On four partitions,
+the eighth replica is the first that helps the hot one, and the write never scales
+(`docs/evidence/scope-sharding.md`, MODEL.md).
+
+**A rule predicate asks about one node or one edge.** Three predicates ask about a relationship:
+
+- `crossesGroup` compares the groups of the two ends of an edge.
+- `crossesOwnership` asks if the two ends share an owner (ADR-048).
+- `hasDownstream` asks if a node has an outgoing edge. It is the one question about shape, so it
+  is a boolean and not a count. Make it a number when a rule needs the number.
+
+Six clauses ask about request classes: `carries`, `carriesKind`, `fanout`, `hasRetry`,
+`hasTimeout` and `timeoutHeadroomMs`. They read only the classes that reach the edge, and one class
+must meet all of them. `rules/reach.ts` walks from the entry node of each class, and the rule
+context builds the walk once for each evaluation. So the matcher (`rules/matcher.ts`) stays set
+algebra over the design. No rate goes into the walk, so its answer is the same at each traffic
+factor.
+
+**Groups nest, and they carry tags.** For a tag, a node is in the nearest group with that tag that holds it, directly or through nested groups (`parentId`, `childIds`). The tags are an open set, and
+`SUGGESTED_GROUP_TAGS` gives `deployment`, `trust-zone` and `logical` as starters. One group can
+carry more than one tag. Tags let a rule ask what fails together and what crosses a trust boundary.
+`network.cross-zone-sync-call` is a rule that needs them (`docs/roadmaps/06-group-authoring.md`).
+
+**`owners` is on a node and on a group** (ADR-048). The owners of a node are its own, or else those
+of the nearest group around it that names some. The solver does not read them.
+
+**The layout is a sidecar.** Positions are apart from the semantics. A design with no `layout` is
+valid and simulable (CLAUDE.md, invariant 5). The routes of the edges are a second sidecar
+(ADR-022).
+
+**Parameters are sparse.** A design stores only what the user touched, and the registry defaults
+resolve at solve time (ADR-009). So a better default reaches each old design, and a diff shows
+only the changes. The cost is that a design needs the registry, so `SolveInput` pins
+`registryVersion`.
+
+**Ports are required, and `accepts` ranks and never forbids** (ADR-011). The insertion menu reads
+the ports, so a component with no ports gives the full catalogue. `accepts` sorts the menu, and it
+never blocks a connection. A rule says when a connection is odd.
+
+**Each baseline number has a confidence tier**: `benchmarked`, `vendor-claim`, `rule-of-thumb` or
+`estimate`, with an optional `url` and `note` (ADR-008). The tier makes a contribution reviewable.
+A reviewer cannot judge `rpsPerReplica: 40000` alone. The tier is only on `baseline`, because confidence
+has no meaning for an eviction policy.
+
+**A new design has a `client` node** (`design/new-design.ts`). Each request class must name an entry
+node, so an empty design cannot carry a workload.
+
+**A scenario attempt and a design read the same `Design`.** An attempt takes its workload and its
+SLOs from the scenario, and it holds the findings until the user submits it
+(`scenario/findings-gate.ts`). A design shows its findings at once. The difference is in the
+session, and not in the document.
+
+## The canonical form
+
+Each design has one canonical form (`design/canonical-form.ts`):
+
+- The keys are sorted, at each depth.
+- An array whose elements all carry an `id` is sorted by id. An undo that adds a node again appends
+  it, and the sort makes the result compare as the design it restored.
+- An array with no ids keeps its order, because the order can have a meaning.
+- A number that is not finite throws.
+- `layout` is excluded. A node moved by 4 px is the same design.
+
+`toCanonicalDesignForm` gives the form of a design, and `toCanonicalJson` gives the form of any
+value. The diff compares this form, so an edit that cancels out is no change. The solve is pure, so
+the form is also the key of the solve cache.
+
+Node ids are part of the form. New ids change what a design compares as, even when nothing else
+changes. A comparison with no ids is a graph isomorphism.
+
+A hash over the form went on 2026-08-11, because nothing read it (ADR-004). An agreement between two
+implementations is still open, and CLAUDE.md lists it.
+
+## Two kinds of check
+
+**The registry checks are on its Zod schema.** A rule that the shape cannot express is a check on
+the schema. Each baseline number cites a confidence tier, each tier names a number that the
+component sets, and each component declares ports. So the build fails when a contributor breaks
+one, before a pull request.
+
+**The checks of a design are a function** (`design/integrity.ts`). Each problem that it finds is
+well-shaped. A node can name a component that does not exist, and an edge can name a deleted
+node, and Zod parses both. The check also needs the registry, which comes as an argument, and a
+schema has no place for one.
 
 ## Open questions
 
-_(Traffic segments, sparse params, insertion affordance, confidence tiers and
-share/content-addressing: resolved — see above.)_
-
-- **Versioning.** Every file carries `schema: "sdc/thing@1"`. Migration strategy
-  still needed before anyone else's files exist in the wild — cheap now, expensive
-  once there are contributions.
-- ~~**Async latency.**~~ Resolved. `Edge.awaited` — a genuinely-waited-on async edge
-  widens `DesignIndex.waitEligibleEdges`, the walk's own recursion set, exactly as if it
-  were `sync`. Unawaited async is untouched: the field is absent by default, and it stays
-  a no-op on a `sync` edge rather than a rejected one. `docs/roadmaps/07-async-latency-semantics.md`.
-- **Stream fan-out semantics.** One message to N consumers multiplies load in a way
-  `fanout` on a single edge doesn't cleanly express. May need consumer groups.
-- ~~**Registry validator.**~~ Resolved. `ComponentDefinition` is a Zod schema, and the rules
-  the shape cannot express — confidence coverage in both directions, and a component
-  declaring no ports — are checks on it. They fail at build rather than in CI, so a
-  contributor sees them before opening a PR rather than after.
-
-  **A design's integrity checks go the other way, and the contrast is the point.**
-  `packages/kzkt/src/design/integrity.ts` is a function, not a schema, because every problem it finds is
-  well-shaped: a node naming a component that does not exist is a perfectly good string, an
-  edge pointing at a deleted node is a perfectly good reference, and Zod parses both happily.
-  Resolving a component id also needs the registry, which arrives as an argument — and a
-  schema has nowhere to put one. So the registry's rules live on its schema and a design's
-  live beside it, for reasons that are about what each can see rather than about taste.
-
-- **Canonicalisation spec** — narrowed, not closed. `packages/kzkt/src/design/canonical-form.ts` pins
-  key ordering (recursive sort), the `layout` exclusion, and float handling (non-finite
-  values throw). What remains open is agreement across _independent_ implementations:
-  nothing yet says a second implementation must produce the same bytes. Until that is
-  written down, treat the file as the spec — changing it changes what every stored design
-  compares as.
+- **The fan-out of a stream.** One message to N consumers multiplies the load in a way that one
+  edge's `fanout` does not express well. It can need consumer groups.
+- **The version of a registry file.** The design format has its rules (FORMAT §8). A registry file
+  stays at `@1`, because it ships in the build that reads it. CLAUDE.md lists when that changes.
