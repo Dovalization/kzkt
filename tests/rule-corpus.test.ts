@@ -87,15 +87,7 @@ const chain = (
     [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3, ...apiToDb })],
   );
 
-/**
- * The repaired store, everywhere "give the downstream service room" is the repair.
- *
- * Shards move with replicas because a partitioned store is leader-bound: the
- * default four shards cap it at four replicas' worth of throughput no matter
- * how many replicas it has, so a repair spelled `replicas: 8` alone would be
- * exactly the non-fix the bound exists to expose.
- */
-const ROOMY_STORE = { replicas: 8, params: { shards: 8 } };
+const ROOMY_STORE_REPLICAS = 8;
 
 /**
  * A store that answers each call in 40ms and refuses none. A store at its rate
@@ -283,12 +275,7 @@ const CASES: RuleCase[] = [
       trafficFactor: 8,
     },
     repaired: {
-      design: chain(
-        6,
-        ROOMY_STORE.replicas,
-        { timeoutMs: 40, circuitBreaker: BREAKER },
-        ROOMY_STORE.params,
-      ),
+      design: chain(6, ROOMY_STORE_REPLICAS, { timeoutMs: 40, circuitBreaker: BREAKER }),
       trafficFactor: 8,
     },
   },
@@ -349,7 +336,7 @@ const CASES: RuleCase[] = [
     repair: "give the downstream service room",
     trips: { design: chain(6, 1), trafficFactor: 8 },
     repaired: {
-      design: chain(6, ROOMY_STORE.replicas, {}, ROOMY_STORE.params),
+      design: chain(6, ROOMY_STORE_REPLICAS),
       trafficFactor: 8,
     },
   },
@@ -523,11 +510,7 @@ const CASES: RuleCase[] = [
     },
     repaired: {
       design: design(
-        [
-          CLIENT,
-          { ...api(6), params: { concurrency: 2048 } },
-          store(ROOMY_STORE.replicas, ROOMY_STORE.params),
-        ],
+        [CLIENT, { ...api(6), params: { concurrency: 2048 } }, store(ROOMY_STORE_REPLICAS)],
         [
           edge("client-api", "client", "api"),
           edge("api-db", "api", "db", { fanout: 3, retry: { attempts: 3 } }),
@@ -1112,20 +1095,19 @@ describe("what the rules deliberately do not say", () => {
     expect(firedOn(compounded, 16)).toContain("datastore.hot-shard");
   });
 
-  it("hot-partition: nothing about a store that is only leader-bound", () => {
-    // Replicas past the shard count cap the even-key counterfactual too, so
-    // the penalty stays 1 with an even key no matter how overloaded the
-    // store is — being leader-bound is a different finding, not this one.
-    const leaderBound = design(
+  it("hot-partition: nothing about an overloaded store with an even key", () => {
+    // With an even key the hottest shard's ceiling is the fleet's own, so the
+    // penalty stays 1 however overloaded the store is.
+    const evenlyKeyed = design(
       [CLIENT, store(12, { keySkew: 0 })],
       [edge("client-db", "client", "db")],
     );
 
-    expect(firedOn(leaderBound, 16)).not.toContain("datastore.hot-shard");
+    expect(firedOn(evenlyKeyed, 16)).not.toContain("datastore.hot-shard");
   });
 
   it("fanout: nothing about fan-out into something with room", () => {
-    expect(firedOn(chain(6, ROOMY_STORE.replicas, {}, ROOMY_STORE.params), 8)).not.toContain(
+    expect(firedOn(chain(6, ROOMY_STORE_REPLICAS), 8)).not.toContain(
       "fan-out.into-loaded-dependency",
     );
   });
