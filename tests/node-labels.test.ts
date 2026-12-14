@@ -103,6 +103,11 @@ describe("the colour of a card's status word", () => {
       nodeState: buildState({ status: "queueing" }),
       token: STATUS_COLOUR.queueing,
     },
+    {
+      name: "rate limited",
+      nodeState: buildState({ status: "limited", rateLimit: { limitRps: 100, admittedRps: 100 } }),
+      token: STATUS_COLOUR.limited,
+    },
     { name: "failing", nodeState: buildState({ errorRate: 0.5 }), token: STATUS_COLOUR.saturated },
   ])("stays the status colour for $name, on the replicas row", ({ nodeState, token }) => {
     const rows = renderRows(new Map(), nodeState);

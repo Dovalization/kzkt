@@ -52,7 +52,7 @@ interface NodeNameFieldProps {
 
 interface FleetFieldProps {
   node: NodeInstance;
-  isSource: boolean;
+  canScale: boolean;
 }
 
 interface SourceReadingsProps {
@@ -91,6 +91,8 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
   // This component's own limits, the ones `node-state.ts` reads (A79).
   const shedAbove = component.baseline.shedAbove ?? 1;
   const busy = state ? formatBusy(state.utilisation, shedAbove) : "";
+  // What the fleet dropped of what it let in. The rate limit's refusals are the status reading's.
+  const shedByTheFleet = state ? Math.max(0, getShedShare(state) - getRefusedShare(state)) : 0;
   const statusReading =
     state?.status === "limited" ? `${formatErrorRate(getRefusedShare(state))} refused` : busy;
   // A component that states neither a rate nor a pool has no ceiling, as a third-party API.
@@ -117,7 +119,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
       </section>
       <Separator />
       <section className="flex flex-col gap-3 p-4">
-        <FleetField node={node} isSource={isSource} />
+        <FleetField node={node} canScale={component.fixedReplicas !== true} />
       </section>
       {component.canStateRateLimit === true && (
         <>
@@ -173,7 +175,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
               bottom slots hold two numbers and these lost the priority contest.
               Both were computed on every solve and displayed NOWHERE before
               this — a node dropping 40% of its traffic said so on no surface. */}
-            <Reading label={capitaliseLabel("shed")} value={formatErrorRate(getShedShare(state))} />
+            <Reading label={capitaliseLabel("shed")} value={formatErrorRate(shedByTheFleet)} />
             {/* `backlog`, not `queued`, and the rename is what makes the row
               above legible. `NodeState.backlog` is in-flight work past
               `concurrency` — the accept queue, which `Baseline` calls
@@ -433,7 +435,7 @@ function SourceReadings({ state }: SourceReadingsProps) {
  * which is `NodeNameField`'s bargain and for the same reason. Writing the
  * default in would make every autoscaled node look deliberately tuned.
  */
-function FleetField({ node, isSource }: FleetFieldProps) {
+function FleetField({ node, canScale }: FleetFieldProps) {
   const store = useDesignStore();
   const policy = node.autoscale;
 
@@ -551,8 +553,8 @@ function FleetField({ node, isSource }: FleetFieldProps) {
         />
       </div>
 
-      {/* A source has no capacity, so there is no load for a scaler to follow. */}
-      {!isSource && (
+      {/* Fixed replicas have no capacity of the team's, so there is no load for a scaler to follow. */}
+      {canScale && (
         <>
           <label className="flex items-center gap-2 text-sm">
             <Checkbox checked={policy !== undefined} onCheckedChange={toggle} />

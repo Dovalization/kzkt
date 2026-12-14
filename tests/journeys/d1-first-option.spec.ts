@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { selectEdge } from "./board";
+import { selectEdge, selectNode } from "./board";
 import {
   DESIGN_FILES,
   emptyWorkspace,
@@ -112,4 +112,33 @@ test("D1.4: the timeout and the retries of an edge are in the inspector as soon 
       }),
     )
     .toContain('"attempts":3');
+});
+
+test("D1.6: a dependency that the team does not run takes a rate limit, and refuses above it", async ({
+  page,
+}) => {
+  await seedDesign(page, DESIGN_FILES.checkoutSync);
+  await selectNode(page, "Payment provider");
+
+  await page.getByRole("combobox", { name: "Component" }).click();
+  await page.getByRole("option", { name: "Third-party API" }).click();
+  await expect(page.getByText("Autoscales with load")).toBeHidden();
+
+  const limit = page.getByRole("spinbutton", { name: "Rate limit (req/s)" });
+  await limit.fill("1");
+  await limit.press("Tab");
+
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          window.designStore
+            ?.getState()
+            .design.nodes.find((node) => node.label === "Payment provider")?.rateLimitRps,
+      ),
+    )
+    .toBe(1);
+  await expect(page.getByText("Rate limited", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/^\d+% refused$/)).toBeVisible();
+  await expect(page.getByText("Refuses above its rate limit of 1/s.")).toBeVisible();
 });

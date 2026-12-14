@@ -497,6 +497,7 @@ describe("the crest", () => {
 describe("which cards offer the replica stepper", () => {
   const client = COMPONENT_REGISTRY.get("client");
   const appServer = COMPONENT_REGISTRY.get("app-server");
+  const thirdPartyApi = COMPONENT_REGISTRY.get("external-api");
 
   it("offers it on a fixed fleet of servers", () => {
     expect(offersReplicaStepper(appServer, false)).toBe(true);
@@ -504,6 +505,11 @@ describe("which cards offer the replica stepper", () => {
 
   it("leaves a client without it, because a crowd has no replicas", () => {
     expect(offersReplicaStepper(client, false)).toBe(false);
+  });
+
+  it("leaves a third-party API without it, because somebody else runs its fleet", () => {
+    expect(thirdPartyApi).toBeDefined();
+    expect(offersReplicaStepper(thirdPartyApi, false)).toBe(false);
   });
 
   it("leaves an autoscaled node without it, as before", () => {

@@ -3,6 +3,7 @@ id: client
 title: Client
 archetype: client
 category: traffic-edge
+fixedReplicas: true
 summary: >-
   Where traffic enters the design. Every request class names the node it enters at,
   and a new design is seeded with one of these because contextual insertion

@@ -4,6 +4,7 @@ title: Third-party API
 archetype: service
 category: compute
 canStateRateLimit: true
+fixedReplicas: true
 summary: >-
   A service that somebody else runs and you call: a payment provider, an email
   or SMS API, a maps or identity API. You cannot add replicas to it. What you

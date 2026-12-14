@@ -1,7 +1,8 @@
+import { solve } from "kzkt/simulation/solver";
 import { expect, within } from "storybook/test";
 
 import { NodePanel } from "@/components/canvas/inspector/node-panel";
-import { components } from "@/components/canvas/registry";
+import { components, registryVersion } from "@/components/canvas/registry";
 
 import { canvasHarness, NODE, seededDesign, solveSeeded } from "./harness";
 
@@ -231,5 +232,66 @@ export const ObservedAtAnotherRate: Story = {
     await expect(
       panel.getByText("The board is at 4× the observed rate, so the latency is not comparable."),
     ).toBeVisible();
+  },
+};
+
+const PAYMENTS: Design = {
+  title: "Card payments",
+  nodes: [
+    { id: "client", componentId: "client", replicas: 1 },
+    { id: "api", componentId: "app-server", replicas: 8 },
+    { id: "provider", componentId: "external-api", replicas: 1, rateLimitRps: 100 },
+  ],
+  edges: [
+    {
+      id: "client-api",
+      from: { nodeId: "client" },
+      to: { nodeId: "api" },
+      mode: "sync",
+      fanout: 1,
+    },
+    {
+      id: "api-provider",
+      from: { nodeId: "api" },
+      to: { nodeId: "provider" },
+      mode: "sync",
+      fanout: 1,
+    },
+  ],
+  groups: [],
+};
+
+const PAYMENTS_SOLVED = solve(
+  {
+    design: PAYMENTS,
+    workload: {
+      rps: 176,
+      requestClasses: [{ id: "pay", label: "Pay", entryNodeId: "client", traffic: { share: 1 } }],
+    },
+    trafficFactor: 1,
+    registryVersion,
+  },
+  { components },
+);
+
+/**
+ * A third-party API at the rate limit its provider documents. It takes a limit, and offers no
+ * scaler, because somebody else runs its fleet. Its status says what the limit refused, and its
+ * shed is only what a fleet dropped, so the refusals are not counted twice.
+ */
+export const RateLimited: Story = {
+  args: {
+    node: nodeOrThrow(PAYMENTS, "provider"),
+    component: componentOrThrow("external-api"),
+    state: PAYMENTS_SOLVED.nodes["provider"],
+  },
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+
+    await expect(panel.getByRole("spinbutton", { name: "Rate limit (req/s)" })).toHaveValue(100);
+    await expect(panel.getByText("43% refused")).toBeVisible();
+    await expect(panel.getByText("Refuses above its rate limit of 100/s.")).toBeVisible();
+    await expect(panel.queryByText("Autoscales with load")).toBeNull();
+    await expect(panel.queryByText(/Saturates at 100%/)).toBeNull();
   },
 };

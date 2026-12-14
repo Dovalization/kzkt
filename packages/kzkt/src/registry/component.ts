@@ -457,6 +457,11 @@ export const componentDefBase = SchemaFileBase.extend({
   category: z.enum(["traffic-edge", "compute", "storage", "async"]),
   /** The inspector offers a node of this component a rate limit (`NodeInstance.rateLimitRps`). */
   canStateRateLimit: z.boolean().optional(),
+  /**
+   * The team cannot change how many of this run: a client is a crowd, and a third-party API is
+   * somebody else's fleet. The board offers no replica stepper and the inspector no scaler.
+   */
+  fixedReplicas: z.boolean().optional(),
   summary: z.string(),
 
   /**

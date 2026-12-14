@@ -297,14 +297,14 @@ export interface StepperLayout {
 }
 
 /**
- * Whether a card offers the replica stepper. A client is a crowd and has no replicas to step, and
- * an autoscaled node's count is a reading, where the stepper would move a floor the card does not
- * show. The painter and the picker both ask here.
+ * Whether a card offers the replica stepper. A component with fixed replicas has none the team can
+ * step, and an autoscaled node's count is a reading, where the stepper would move a floor the card
+ * does not show. The painter and the picker both ask here.
  */
 export const offersReplicaStepper = (
   component: ComponentDefinition | undefined,
   isAutoscaled: boolean,
-): boolean => component?.archetype !== "client" && !isAutoscaled;
+): boolean => component?.fixedReplicas !== true && !isAutoscaled;
 
 export const buildStepperLayout = (position: Point): StepperLayout => {
   const row = buildCardBodyLayout(position).rows[0];
