@@ -6,16 +6,6 @@
  * message never reaches the caller — so "throw and let the UI show it" quietly
  * becomes "throw and show nothing useful". A returned value survives the
  * serialisation intact.
- *
- * `statusCode` is carried because the distinction between 404 and 403 is a
- * decision, not a detail: see `notFound()` below.
- *
- * `succeed`/`fail` rather than `ok`/`err` is a preference, not a constraint —
- * they read better beside a `success` discriminant. CS004 briefly made it a
- * constraint by flagging any `export function ok`, which was a bug in the rule:
- * what `code-style.md` rules out is the competing `{ ok: true }` *shape*, not a
- * constructor name. The rule is shape-aware now, so `ok()` over this type is
- * fine if anyone prefers it.
  */
 export type Result<T> =
   { success: true; data: T } | { success: false; message: string; statusCode: number };

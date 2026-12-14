@@ -5,15 +5,7 @@ import type { Archetype, ComponentDefinition } from "kzkt/registry/component";
  *
  * The decision lives here because it is made once and drawn twice. The board
  * needs geometry — Pixi cannot mount a React component — and the frame needs a
- * React component, since HTML cannot mount a `Graphics`. Both draw from lucide,
- * so the only thing the two have to agree on is WHICH icon, and that agreement
- * is this file. `render/type-icons.ts` binds a name to geometry,
- * `components/ui/icons.ts` binds the same name to an element, and both are
- * `Record<TypeIconName, …>` — so a name added here fails to compile until both
- * of them can draw it.
- *
- * The same shape as `colours.ts`, for the same reason: one map from meaning to
- * a token, then a map per medium from that token to whatever paints it.
+ * React component, since HTML cannot mount a `Graphics`.
  */
 
 /**

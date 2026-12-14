@@ -4,45 +4,9 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Severity } from "kzkt/registry/rule";
 
 /**
- * What colour means what, as theme tokens rather than values.
- *
- * Nothing here holds a colour any more. A status, a severity and a badge level
- * each name a token, and the two halves of the app resolve that name their own
- * way: the frame hands the browser a `var()` or wears a Tailwind class,
- * `render/theme.ts` hands Pixi an integer.
- *
- * That split is the point. This file used to hold 31 integers for the canvas
- * while `globals.css` held 23 hex strings for the frame, the two matched by
- * hand and drifting where nobody looked -- the label colour and
- * `--muted-foreground` were meant to be one idea and sat a factor of two apart
- * in contrast, which is how the app's explanatory prose ended up under the WCAG
- * bar while the board's identical role cleared it. Values live in
- * `globals.css` now, once.
- *
- * The REASONING stays here, because it is about meaning rather than about a
- * hex: why the ramp runs green to red, why `down` breaks it, why an async edge
- * is off the severity axis entirely. A token name cannot carry an argument.
- */
-
-/**
- * A token as the class that paints it.
- *
- * Four maps because the property is part of the class -- `text-`, `bg-`,
- * `border-` and `ring-` cannot share one. That is the cost, and it buys the
- * colour going THROUGH the theme rather than around it: composable with `cn`,
- * and beatable by a later class when one needs to win, which an inline style
- * never is.
- *
  * Every class is written out. A name assembled from a variable -- `text-${tone}`
  * -- is a class Tailwind never generated, and these are read by its scanner
  * exactly as they are read here.
- *
- * The key is the TOKEN, not a status, because four separate questions -- how bad
- * is this node, this finding, this track, this badge -- all answer with a
- * position on one ramp. Keying on the answer keeps one set of these instead of
- * four that have to agree. `Record<Tone, string>` is what makes the four agree
- * with each OTHER: a token added to `Tone` fails to compile until all four paint
- * it.
  */
 export type Tone =
   | "status-idle"
@@ -161,24 +125,6 @@ export const STATUS_COLOUR = {
  */
 export const MODE_COLOUR = STATUS_COLOUR.idle;
 
-/**
- * What KIND of thing a node is, on its crest.
- *
- * Keyed on `ComponentDefinition.category`, which is an enum of exactly these four —
- * so this is total, and adding a fifth category fails to compile until it has a hue.
- * That is the whole reason the schema tightened from a free string: a typo'd category
- * used to become a component with no colour and no complaint.
- *
- * **Not keyed on the archetype**, which is the tempting shortcut and is wrong:
- * `cache` is `storage` and `cdn` is `traffic-edge`, so one hue per archetype
- * hands the CDN the storage mauve.
- *
- * Four rather than fifteen because a hue has to be learnable to be worth reading, and
- * category is what predicts behaviour. Every one of them sits below the status ramp in
- * chroma and none is green, amber, orange or red — kind colour only works while it
- * cannot be mistaken for health, and the board already spends the warm end of the wheel
- * on trouble. UI Section 2.
- */
 export const CATEGORY_COLOUR = {
   compute: "canvas-category-compute",
   storage: "canvas-category-storage",
@@ -223,26 +169,8 @@ export const TRACK_COLOUR = {
 } as const satisfies Record<string, Tone>;
 
 /**
- * How bad a FINDING is, and it is a SUBSET of the status ramp rather than a
- * palette of its own.
- *
- * It was not. `error` took `--destructive` and `info` took `--muted-foreground`,
- * to match the dots in the findings panel, and the argument was that a fault
- * badge's red is a MAGNITUDE while a finding's is a SEVERITY — two meanings may
- * share a board.
- *
- * Grouping the badge row by level is what settled it against that. Once a
- * finding and a fault of equal level sit in one run, under one colour, "two
- * meanings" becomes two nearly-identical reds adjacent on one node — 0xe07070
- * beside 0xf87171 — which is the exact defect `statusBadgeColourFor` was
- * written to remove.
- *
- * That fix reached the board and stopped there, on the argument that the frame
- * is a different surface where the panel's dot never sits next to a badge. It
- * does: a finding's dot in the strip and the same finding's disc in an edge
- * tooltip are both frame, both on screen at once, and they were the two reds.
- * `--destructive` is `--status-saturated` now, so there is one ramp and the
- * frame is on it.
+ * A finding and a fault of equal level share one colour, so they must be one
+ * red.
  */
 export const SEVERITY_COLOUR: Record<Severity, Tone> = {
   error: STATUS_COLOUR.saturated,
@@ -251,22 +179,13 @@ export const SEVERITY_COLOUR: Record<Severity, Tone> = {
 };
 
 /**
- * The colour of a badge LEVEL, and the only place a level becomes a hex value.
- *
- * It used to take a mark and sniff its label, which put the ramp's meaning in a
- * renderer and made a finding's colour a third case. `getBadgeLevel` answers the
- * "how bad" question in the engine now, where grouping and hit-testing also need
- * it, and this is the last step.
- *
- * ── What each colour MEANS ───────────────────────────────────
- *
  * Amber, requests are WAITING. Orange, some are being REFUSED. Red, some are
  * being LOST. Slate, nothing is happening here at all. Violet is off the ramp on
  * purpose — `down` is not the far end of "busy", it is a different kind of
  * thing, and the darkest red would read as merely worse than saturated.
  *
- * A finding and a fault CAN share a colour, and now share a group: a rule firing
- * at `error` and a node losing requests are both "red" in the one sense the ramp
+ * A finding and a fault CAN share a colour and a group: a rule firing at
+ * `error` and a node losing requests are both "red" in the one sense the ramp
  * encodes. The glyph is what separates them, not the hue.
  */
 export const BADGE_LEVEL_COLOUR: Record<BadgeLevel, Tone> = {

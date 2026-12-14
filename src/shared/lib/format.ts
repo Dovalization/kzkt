@@ -28,10 +28,6 @@ const MAX_QUOTED_PERCENT = 999;
  * `baseErrorRate` — so a surface that reacts to any nonzero figure glows
  * forever, which is the nagging ADR-033 rules out. One in a hundred
  * requests failing is where a user should look up.
- *
- * Here rather than beside any one of them because the traffic bar, the history
- * timeline and the node face all draw the same line, and three copies of a
- * threshold is how two of them end up somewhere else.
  */
 export const ERROR_FLOOR = 0.01;
 
@@ -200,13 +196,8 @@ export const formatAnsweredRate = (errorRate: number): string => {
  * Whether a signed delta actually moved the number a user sees.
  *
  * Not a threshold anybody chose. These deltas print through `toFixed(digits)`,
- * so one too small to shift that string was rendering as `+0 ms` IN RED --
- * the figure saying nothing changed while the colour said something had. For a
- * tool whose stated claim is that it cannot tell twelve instances from
- * fourteen, painting a tenth of a millisecond as a regression is exactly the
- * overclaim ADR-033 rules out, and the header already refuses it:
- * `traffic-bar` floors its red at `ERROR_FLOOR` rather than reacting to the
- * baseline every healthy system carries.
+ * so one too small to shift that string would print as `+0 ms` IN RED -- the
+ * figure saying nothing changed while the colour said something had.
  *
  * `design-diff` reaches the same answer by a different route -- it rounds both
  * sides at the printed precision and subtracts those, and its comment is the
