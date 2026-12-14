@@ -15,9 +15,10 @@ explain: >-
   sends more of them.
 
   Set a timeout. A tight one lowers the caller's p99 and raises its error rate,
-  because giving up early costs less time and more correctness. The fix
-  suggests four times the caller's p99 wait at 8× traffic, so it stops a wait
-  with no end and fails no call that the design serves up to 8×.
+  because giving up early costs less time and more correctness. The suggested
+  timeout is set well above how long this call takes even at 8× today's
+  traffic. It never cuts off a call that would succeed, but it stops a call
+  from waiting forever when the dependency hangs.
 
 supersededBy: [retry.storm]
 
