@@ -53,6 +53,11 @@ function useSidebar() {
   return context;
 }
 
+/** The sidebar, or null where a board is mounted with no sidebar around it. */
+function useSidebarIfProvided(): SidebarContextValue | null {
+  return useContext(SidebarContext);
+}
+
 function SidebarProvider({
   defaultOpen = true,
   open: openProp,
@@ -696,4 +701,5 @@ export {
   SidebarSeparator,
   SidebarTrigger,
   useSidebar,
+  useSidebarIfProvided,
 };

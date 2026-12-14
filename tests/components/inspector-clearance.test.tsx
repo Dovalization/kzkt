@@ -11,7 +11,7 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { InteractionStore } from "@/board/store";
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 
 const WIDTH = 1200;
 const HEIGHT = 800;
@@ -58,11 +58,15 @@ function Host({ hostRef }: { hostRef: RefObject<HTMLDivElement | null> }) {
   return null;
 }
 
-const mount = () => {
+function Frame({ hasSidebar, children }: { hasSidebar: boolean; children: ReactNode }) {
+  return hasSidebar ? <SidebarProvider open>{children}</SidebarProvider> : children;
+}
+
+const mount = ({ hasSidebar = true } = {}) => {
   const hostRef: { current: HTMLDivElement | null } = { current: null };
   render(
     <CanvasProviders scene={scene}>
-      <SidebarProvider open>
+      <Frame hasSidebar={hasSidebar}>
         <div
           ref={(element) => {
             sized(element, WIDTH, HEIGHT);
@@ -76,7 +80,7 @@ const mount = () => {
           }}
         />
         <Host hostRef={hostRef} />
-      </SidebarProvider>
+      </Frame>
     </CanvasProviders>,
   );
   const store = held.store;
@@ -108,6 +112,15 @@ describe("the board pans clear of the inspector (A77)", () => {
     const before = store.getState().camera;
 
     select(store, "client");
+
+    expect(store.getState().camera).toBe(before);
+  });
+
+  it("stays put on a board with no sidebar around it", () => {
+    const store = mount({ hasSidebar: false });
+    const before = store.getState().camera;
+
+    select(store, "api");
 
     expect(store.getState().camera).toBe(before);
   });

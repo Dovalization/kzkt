@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 
 import { getSubjectBounds, panClearOfInspector } from "@/board/inspector-clearance";
-import { useSidebar } from "@/components/ui/sidebar";
+import { useSidebarIfProvided } from "@/components/ui/sidebar";
 
 import { useDesignStore } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
@@ -15,10 +15,13 @@ import type { RefObject } from "react";
  * Pans the board left just enough that the selected subject clears the inspector over the right of
  * it, so the next click aimed at the subject does not land in the panel (A77). Only a new subject,
  * or the inspector opening on one, asks, and the pan waits for the gesture that selected it to end:
- * a pan mid-drag would move the board under the pointer.
+ * a pan mid-drag would move the board under the pointer. A board with no sidebar around it has no
+ * inspector to clear, so it never pans.
  */
 export function useInspectorClearance(hostRef: RefObject<HTMLDivElement | null>): void {
-  const { open: isInspectorOpen, isMobile } = useSidebar();
+  const sidebar = useSidebarIfProvided();
+  const isInspectorOpen = sidebar?.open ?? false;
+  const isMobile = sidebar?.isMobile ?? false;
   const subjectKey = useInteraction((state) =>
     [...state.selection.nodes, ...state.selection.edges, ...state.selection.groups].join(","),
   );
