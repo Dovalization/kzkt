@@ -4,7 +4,7 @@ KZKT is a board where you assemble a system from typed blocks (app servers, cach
 
 This article asks it a plain question: will an ordinary online shop survive its Black Friday peak, and if not, what gives way first? We'll build the shop from an empty board, give it figures taken from public sources, turn the traffic up to the peak, and read what the board says, and how far to trust each answer.
 
-Here is where we'll end up. Every service the shop runs can grow with load. What gives way first is the one service it does not run: the payment provider, at its default rate limit. The headline says nothing is wrong while nearly one order in five is refused. The shop's own retry makes each of those orders slower and saves none of them. The fix is not a deploy. It is a support ticket, and the provider asks for that ticket weeks in advance.
+Here is where we'll end up. Every service the shop runs can grow with load. What gives way first is the one service it does not run: the payment provider, at its default rate limit. The headline says nothing is wrong while nearly one order in five is refused. The shop's own retry makes each of those orders slower and saves none of them. On the default limit, checkout gives way on Black Friday once the shop's average edge traffic passes about 81,000 requests a second. The fix is not a deploy. It is a support ticket, and the provider asks for that ticket weeks in advance.
 
 The design is beside this article as [`black-friday-sale.design.yaml`](black-friday-sale.design.yaml). Import it (Import, then Design file) and every figure below is one drag of the traffic slider away.
 
@@ -56,7 +56,7 @@ The next three to give way are the shop's own: the cart store at 8.5×, the load
 
 ![At 8.25× the header reads 0.0% errors. On the board, checkout reads "Failing" and the payment provider reads "Rate limited": limit 100, 43% refused with a 429, 176 requests a second offered.](../media/black-friday/s04-black-friday-8.25x-headline-0-errors.jpg)
 
-At 8.25× the header reports 0.0% errors. On the board, checkout reads "Failing" and the payment provider reads "Rate limited".
+At 8.25× the header reports 0.0% errors. 8.25× is the slider's nearest step to the 8.3× peak. On the board, checkout reads "Failing" and the payment provider reads "Rate limited".
 
 Both are right. The header counts every request, and orders are 0.015% of requests, so a fifth of them failing rounds to nothing ([the headline](../reference/MODEL.md#5-the-headline)). The latency-by-class rows in the traffic panel and the cards themselves are where an order's fate shows. Read them, not the header.
 
@@ -76,13 +76,15 @@ The retry does not save a single order. With it or without it, 18.8% of checkout
 
 Stripe raises the limit on request, and asks for at least six weeks' notice for a large increase. So the question for the board is not "what do we deploy?" but "what do we ask for?"
 
-At 16×, a generous margin over the 8.3× peak, the shop sends 238 orders a second. We ask the board about 250 a second. Stripe also limits requests in flight, to 50 by default. The board does not model that limit, so check it by hand: at the provider's 380 ms, 250 orders a second keeps about 95 in flight on average, so ask for more than that too.
+At 16×, a generous margin over the 8.3× peak, the shop sends 238 orders a second. So we set the limit to 250 a second and ask the board again. Stripe also limits requests in flight, to 50 by default. The board does not model that limit, so check it by hand: at the provider's 380 ms, 250 orders a second keeps about 95 in flight on average, so ask for more than that too.
 
 ![After the limit is raised, at 8.25×: checkout back to about 450 ms at the median, no errors.](../media/black-friday/s06-limit-raised-8.25x.jpg)
 
+With the raised limit, checkout is back to its 1× latency at the peak.
+
 ![The headroom panel after the raise: the payment provider and checkout hold past 16×. The cart store now goes first, at 8.5×.](../media/black-friday/s07-after-raise-what-breaks-first.jpg)
 
-With the raised limit the payment provider holds past 16×, and checkout is back to its 1× latency at the peak. What goes next is the cart store at 8.5×, just above the peak, and that rests on a rule-of-thumb rate. The board cannot tell you whether your cart store holds. It can tell you that it is the next thing to measure, and that the margin is thin.
+The payment provider now holds past 16×. What goes next is the cart store at 8.5×, just above the peak, and that rests on a rule-of-thumb rate. The board cannot tell you whether your cart store holds. It can tell you that it is the next thing to measure, and that the margin is thin.
 
 ![Failed checkouts and failed requests from 1× to 10×. On the default limit, checkout failures rise from 6.75× and reach 19% at the 8.3× peak. With the limit raised they stay near zero until 8.5×. Failed requests overall stay near zero until 8.5× in both.](../media/black-friday/checkout-failures-by-traffic.svg)
 
