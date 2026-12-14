@@ -41,10 +41,6 @@ const KNOWN_EXCEPTIONS: Record<string, string> = {
     "the cards are 24 apart, which is less than the footer of the upper card",
   "home-feed-fan-out-on-read.design.yaml:7237d4b9-a822-4fb2-8ce2-3376f6922718":
     "the cards are 24 apart, which is less than the footer of the upper card",
-  "commerce.design.yaml:gateway-discovery":
-    "the two stub ends meet, and the router puts the middle leg 14 units past them",
-  "telemetry.design.yaml:firehose-archiver":
-    "the two stub ends meet, and the router puts the middle leg 14 units past them",
 };
 
 const buildDesigns = (): { name: string; design: Design }[] => [

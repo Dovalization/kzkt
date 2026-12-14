@@ -6,6 +6,7 @@ import {
   buildZigZagPoints,
   getPlainStub,
   getStubWithinFreeSpace,
+  isFacingTowardTarget,
   isTopOrBottom,
   resolveCrossedStubs,
 } from "./edge-geometry";
@@ -663,7 +664,14 @@ const getClearBends = (
   // The expected shape first, so it wins whenever nothing is in the way and ties
   // go to it: the midpoint for a Z, the plain corner for the other pair.
   const isSameAxis = isTopOrBottom(fromSide) === isTopOrBottom(toSide);
-  const spread = buildBendCandidates(getAlongCoordinate(leaving), getAlongCoordinate(arriving));
+  const fullSpread = buildBendCandidates(getAlongCoordinate(leaving), getAlongCoordinate(arriving));
+  const nearestStubEnd = Math.min(getAlongCoordinate(leaving), getAlongCoordinate(arriving));
+  const farthestStubEnd = Math.max(getAlongCoordinate(leaving), getAlongCoordinate(arriving));
+  const spread = isFacingTowardTarget(from, fromSide, to, toSide)
+    ? fullSpread.filter(
+        (coordinate) => coordinate >= nearestStubEnd - 1e-9 && coordinate <= farthestStubEnd + 1e-9,
+      )
+    : fullSpread;
   const candidates = isSameAxis ? spread : [getAlongCoordinate(arriving), ...spread];
 
   /*
