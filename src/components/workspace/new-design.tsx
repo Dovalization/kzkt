@@ -174,8 +174,8 @@ export function NewDesign({ store, author, storage }: NewDesignProps) {
     event.preventDefault();
 
     const values = [THIS_BROWSER, ...listed.map(toValue)];
-    const at = values.indexOf(destination);
-    const next = values[(at + step + values.length) % values.length];
+    const destinationIndex = values.indexOf(destination);
+    const next = values[(destinationIndex + step + values.length) % values.length];
     if (next === undefined) return;
 
     setDestination(next);
