@@ -4,6 +4,7 @@ import { type RungSummary, summariseRung } from "kzkt/simulation/traffic-sweep";
 
 import { components } from "./registry";
 
+import type { FixUnreachableReason } from "kzkt/design/fix";
 import type { Command } from "kzkt/design/history";
 import type { Rule } from "kzkt/registry/rule";
 import type { FindingSubject, SolveInput, SolveResult } from "kzkt/simulation/output";
@@ -32,7 +33,8 @@ export interface FixAsk {
 }
 
 /** A search that found no clearing capacity is an answer, not a failure (Phase 13). */
-export type FixResolution = { kind: "command"; command: Command } | { kind: "unreachable" };
+export type FixResolution =
+  { kind: "command"; command: Command } | { kind: "unreachable"; reason: FixUnreachableReason };
 
 export type SolveAsk =
   | { kind: "solve"; input: SolveInput }
@@ -66,7 +68,7 @@ export const resolveFixAsk = (ask: FixAsk): FixResolution => {
     );
     return { kind: "command", command };
   } catch (error) {
-    if (error instanceof FixUnreachable) return { kind: "unreachable" };
+    if (error instanceof FixUnreachable) return { kind: "unreachable", reason: error.reason };
     throw error;
   }
 };

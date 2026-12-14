@@ -37,6 +37,7 @@ import {
 import type { FixAsk } from "./solve-protocol";
 import type { HigherLoadLoss } from "@/simulation/higher-load-check";
 import type { Design, EdgePatch } from "kzkt/design/design";
+import type { FixUnreachableReason } from "kzkt/design/fix";
 import type { Command } from "kzkt/design/history";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Rule } from "kzkt/registry/rule";
@@ -306,20 +307,24 @@ const subjectLabel = (
 
 /**
  * `FixUnreachable`'s own message names its subject by raw id — accurate for
- * a stack trace, unreadable in a dialog. Every `searchCapacity` caller shares
- * the identical "why" tail, so this rebuilds the sentence from the finding's
- * own subjects (already in hand — `resolveFixForFinding` was called with the
- * same `finding`) resolved through the same `nodeLabel`/`edgeLabel` chain
- * every other label in this file goes through, rather than parsing the
- * thrown string.
+ * a stack trace, unreadable in a dialog. Each reason has one "why", so this
+ * rebuilds the sentence from the finding's own subjects (already in hand —
+ * `resolveFixForFinding` was called with the same `finding`) resolved through
+ * the same `nodeLabel`/`edgeLabel` chain every other label in this file goes
+ * through, rather than parsing the thrown string.
  */
 const describeUnreachable = (
   finding: Pick<Finding, "subjects">,
+  reason: FixUnreachableReason,
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): string => {
-  const labels = finding.subjects.map((subject) => subjectLabel(subject, design, components));
-  return `No amount of capacity on ${labels.join(", ")} clears this — the offered load exceeds what any amount of capacity here can serve.`;
+  const labels = finding.subjects
+    .map((subject) => subjectLabel(subject, design, components))
+    .join(", ");
+  return reason === "statedRateLimit"
+    ? `No fix can be worked out for ${labels} — the node it would size states a rate limit, so the rate it is offered is not the rate it serves.`
+    : `No amount of capacity on ${labels} clears this — the offered load exceeds what any amount of capacity here can serve.`;
 };
 
 /** The preview of a resolved command: one solve at the slider, and the findings it leaves. */
@@ -332,7 +337,8 @@ const buildOutcome = (
   if (work.kind === "working") return { kind: "working" };
   const { input, solution } = pending.ask;
   if (work.resolution.kind === "unreachable") {
-    return { kind: "unreachable", message: describeUnreachable(finding, input.design, components) };
+    const message = describeUnreachable(finding, work.resolution.reason, input.design, components);
+    return { kind: "unreachable", message };
   }
 
   const { command } = work.resolution;

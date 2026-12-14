@@ -1,5 +1,5 @@
 import { applyCommand } from "kzkt/design/commands";
-import { resolveFix, resolveFixForFinding } from "kzkt/design/fix";
+import { FixUnreachable, resolveFix, resolveFixForFinding } from "kzkt/design/fix";
 import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
@@ -637,6 +637,43 @@ describe("resolveFix", () => {
     expect(() => resolveFix(rule, subject, design, COMPONENTS, solution, input)).toThrow(
       /no capacity fix within reach/,
     );
+  });
+
+  it("circuit-breaker.would-be-tripping: is out of reach when the service behind the edge states a rate limit", () => {
+    const rule = ruleFor("circuit-breaker.would-be-tripping");
+    const design: Design = {
+      title: "A limited provider that times out",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "provider", componentId: "external-api", replicas: 1, rateLimitRps: 100 },
+      ],
+      edges: [
+        edge("client-provider", "client", "provider", {
+          timeoutMs: 300,
+          circuitBreaker: BREAKER,
+        }),
+      ],
+    };
+    const input: SolveInput = {
+      design,
+      workload: { ...buildDefaultWorkload("client"), rps: 80 },
+      registryVersion: "test",
+      trafficFactor: 1,
+    };
+    const solution = solve(input, { components: COMPONENTS });
+    expect(solution.nodes.provider?.offeredRps).toBeCloseTo(80);
+
+    const [finding] = evaluateRules(
+      [rule],
+      buildRuleContext(design, solution, COMPONENTS, input.workload),
+    );
+    if (!finding) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = finding.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the finding");
+
+    const resolving = () => resolveFix(rule, subject, design, COMPONENTS, solution, input);
+    expect(resolving).toThrow(FixUnreachable);
+    expect(resolving).toThrow(expect.objectContaining({ reason: "statedRateLimit" }));
   });
 
   it("circuit-breaker.would-be-tripping: throws when the downstream service waits on something of its own", () => {

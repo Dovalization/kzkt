@@ -28,13 +28,25 @@ import type { Finding, FindingSubject, SolveInput, SolveResult } from "kzkt/simu
 import type { ResolvedCapacity } from "kzkt/simulation/solver/node";
 
 /**
- * Thrown only for "the search exhausted its bound without clearing". Every
- * other throw here means a rule declares a `fix` shape this file was never
- * taught to build — an authoring bug. A caller resolving a fix on a user's
- * behalf (`fix-preview.tsx`) has to tell the two apart: one is a message worth
- * showing, the other is a bug worth crashing loudly over.
+ * Why a fix is out of reach: the capacity search exhausted its bound without clearing, or the node
+ * it would size states a rate limit, so its solved `offeredRps` is not the rate its fleet serves.
  */
-export class FixUnreachable extends Error {}
+export type FixUnreachableReason = "beyondCapacity" | "statedRateLimit";
+
+/**
+ * Thrown only for a fix that the design puts out of reach. Every other throw here means a rule
+ * declares a `fix` shape this file was never taught to build — an authoring bug. A caller
+ * resolving a fix on a user's behalf (`fix-preview.tsx`) has to tell the two apart: one is a
+ * message worth showing, the other is a bug worth crashing loudly over.
+ */
+export class FixUnreachable extends Error {
+  readonly reason: FixUnreachableReason;
+
+  constructor(message: string, reason: FixUnreachableReason) {
+    super(message);
+    this.reason = reason;
+  }
+}
 
 interface FieldPath {
   endpoint?: "from" | "to";
@@ -299,6 +311,7 @@ const findClearingCapacity = (
   const buildOutOfReachError = (): Error =>
     new FixUnreachable(
       `resolveFix: "${rule.id}" has no capacity fix within reach for "${subjectId}" — the offered load exceeds what any amount of capacity here can serve`,
+      "beyondCapacity",
     );
 
   if (shards <= 1) {
@@ -381,8 +394,9 @@ const requireEdgeSubject = (context: FixContext, valueSource: string): EdgeSubje
 /** A stated rate limit admits less than the solved `offeredRps`, so a replay of that rate is not what the fleet serves. */
 const assertNoStatedRateLimit = (rule: Rule, subjectId: string, node: NodeInstance): void => {
   if (node.rateLimitRps !== undefined) {
-    throw new Error(
+    throw new FixUnreachable(
       `resolveFix: "${rule.id}" cannot fix "${subjectId}" — "${node.id}" states a rate limit, so the rate it was offered is not the rate its fleet serves`,
+      "statedRateLimit",
     );
   }
 };
