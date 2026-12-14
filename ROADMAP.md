@@ -343,7 +343,7 @@ decomposition of phases 19 to 43.
   and the cost of a write come with them. So do the rule of the circuit breaker and the text of
   the meter.
 
-  It also holds the items of `MODEL.md` §8 that the repair of the hold left open. They are 26, the wide form of 32, and 33 to 36. The time of a solve is there too. The record of Phase 56 has each row and each decision. Phases 64 and
+  It also holds the items of `MODEL.md` §8 that the repair of the hold left open. They are 26, the wide form of 32, and 33 to 36. Item 38, found on 2026-12-14, is there too, and so is the time of a solve. The record of Phase 56 has each row and each decision. Phases 64 and
   66 wait for this phase, where their entries name the number pass of Phase 56. It follows
   Phase 63.
 
@@ -352,7 +352,8 @@ decomposition of phases 19 to 43.
      direction that is not safe. The prototype of the hold over the calls that each callee
      admits waits here too. It repairs the rest of item 26, and it fails on this form.
   2. Calls in parallel, calls in sequence and a share. They need a decision on the file format
-     first. Item 36, a fan-out into a full target, comes with them.
+     first. Item 36, a fan-out into a full target, and item 38, a fan-out into a rate limit,
+     come with them.
   3. Stream partitions, the full queue and the unit of a replica. They replace the help text
      of 2026-12-09.
   4. The stop rule, the timeout behind a cache, and items 34 and 35. The two settings, the rule

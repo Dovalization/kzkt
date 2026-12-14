@@ -1071,6 +1071,34 @@ declined. The other 14 are open. Items 26 and 33 each have a repair for one of t
     read one definition, so they agree. Both rules give the repairs that add threads first, and
     those are right here. Found on 2026-12-12, with a hand-made probe. **Decided on 2026-12-12:**
     a known limit. Open.
+38. A fan-out into a rate limit misreads the load and the refusals — §1.8. The board reads a
+    fan-out as N parallel calls. Each call is load on the target, and the refusals of the calls
+    are independent. Take `sharedStoreRegime` at 4,000 rps, with 256 and 32 threads, and an App
+    Server as the store with a limit of 1,000 rps. `a` calls the store once, and `b` calls it
+    twice. Against the event simulation, the board answers 22% too few requests of `a` and 39% too
+    few of `b`.
+
+    In sequence, the event simulation stops a request at its first failed call. So `b` makes its
+    second call only when the first call gets in. The store gets 4,361 rps, and the board gives it
+    5,600. A call gets in 0.229 of the time, from `p = 1000 / (4000 + 1600p)`, and the board reads
+    0.179. `a` answers 548 rps, and the board 428. `b` answers 84 rps, and the board 51.
+
+    In parallel, the two calls of `b` arrive at the same time, and the load is the same on both
+    sides. When the limit holds, the bucket fills one token at a time, so a pair of calls gets one
+    token at most. The bucket then admits 25% of the arrivals: 1,000 of the 4,000 each second, where
+    a pair is one arrival. `a` answers 597 rps, and the board 428. `b` answers 8 rps, and the
+    board 51.
+
+    The sequence form is the load half of T5 in §9, where the board has no call order. The
+    parallel form is related to item 36. Phase 68 owns both. Found on 2026-12-14, with a probe by
+    hand. Open.
+
+    The proposed shape gives an edge a call order, with parallel calls where it is absent. A
+    fan-out in sequence then puts `(1 − (1 − r)^N) / r` calls on its target for each request,
+    where `r` is the failure of one call. Its errors stay `1 − (1 − r)^N`. No design moves until
+    it states the order. On this design, the board then gives `a` +0.3% and `b` −0.1% against the
+    event simulation. The parallel form depends on the depth of the bucket, and it has no shape
+    yet.
 
     Items 16 to 18, item 20 and item 23 have rows in the error table of §9. Item 19 comes from
     `docs/evidence/testbeds/model-trust/steady-states.ts`. Items 24 and 25 come from
