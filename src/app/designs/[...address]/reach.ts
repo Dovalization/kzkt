@@ -28,13 +28,11 @@ export interface Reached {
  * accepts a ref, but `git/ref/heads/HEAD` is a 404 because there is no branch
  * called HEAD. The fallback would have produced a read-only canvas with no
  * stated reason.
- */
-/**
- * Why a reach failed, when the answer is worth showing rather than 404ing.
  *
- * `undefined` used to be all four outcomes at once. Two of them are genuinely
- * "not there" and still answer 404; the other two are the provider telling us
- * something the user can act on, and `Unreachable` says it.
+ * Answers with a reason when the answer is worth showing rather than 404ing:
+ * the credential is expired or revoked, or the Git provider refused or did not
+ * answer. `undefined` is "not there" and still answers 404 — a host nobody
+ * connected, or a repository the listing does not contain.
  */
 export const findReachedRepository = async (
   host: string,
@@ -59,10 +57,10 @@ export const findReachedRepository = async (
   if (!port) return undefined;
 
   const listing = await port.listRepositories();
-  // Not folded into the `find` below: a credential that was refused and a
-  // listing that simply does not contain this repository are different answers,
-  // and giving both to `notFound` is what put a bare 404 in front of an expired
-  // token.
+  // Not folded into the `find` below: an active credential that the Git
+  // provider refuses with a 401 and a listing that simply does not contain this
+  // repository are different answers, and giving both to `notFound` put a bare
+  // 404 in front of a refused token.
   if (listing.kind !== "listed") return listing.kind;
 
   const summary = listing.repositories.find((each) => each.repository.projectPath === projectPath);
@@ -75,7 +73,7 @@ export const findReachedRepository = async (
   };
 };
 
-/** `reach` answered with a reason rather than a repository. */
+/** `findReachedRepository` answered with a reason rather than a repository. */
 export const isUnreachable = (
   reached: Reached | UnreachableReason | undefined,
 ): reached is UnreachableReason => typeof reached === "string";
