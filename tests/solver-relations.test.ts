@@ -1,7 +1,11 @@
+import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
+import { parseDesignText } from "kzkt/design/format/text";
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { benchWorkload, fullPoolTree, retriedTree, tree } from "./bench/designs";
@@ -462,5 +466,101 @@ describe("with no target that refuses, a refused call changes no figure", () => 
     const nodes = Object.values(result.nodes);
     expect(nodes.filter((node) => node.throughputRps < node.offeredRps)).toEqual([]);
     expect(headline(result)).toEqual(STARTER_HEADLINES_AT_1X[id]);
+  });
+});
+
+const COMPLEX_FIXTURES = path.join(import.meta.dirname, "fixtures", "complex");
+
+/** The starters and the complex fixtures, which have the shared nodes and the scalers that the bench trees lack. */
+const corpusDesigns = [
+  ...[...buildScenarioRegistry().values()].map((scenario) => ({
+    name: scenario.id,
+    design: buildScenarioStarterDesign(scenario),
+    workload: scenario.workload,
+  })),
+  ...readdirSync(COMPLEX_FIXTURES)
+    .filter((file) => file.endsWith(".design.yaml"))
+    .sort()
+    .map((file) => {
+      const document = parseDesignText(
+        readFileSync(path.join(COMPLEX_FIXTURES, file), "utf8"),
+      ).document;
+      const workload = toWorkload(document);
+      if (!workload) throw new Error(`${file} declares no workload`);
+      return { name: file, design: fromDesignDocument(document), workload };
+    }),
+];
+
+/** Rounded to the hundredth, so each factor is the one a slider or a person would type. */
+const FINE_TRAFFIC_RATIOS = Array.from(
+  { length: 311 },
+  (_, step) => Math.round((0.5 + step * 0.05) * 100) / 100,
+);
+
+describe("a node that reads queueing with a backlog", () => {
+  it.each(corpusDesigns)(
+    "does not serve all that it is offered, in $name from 0.5× to 16×",
+    ({ design, workload }) => {
+      const servingAll = FINE_TRAFFIC_RATIOS.flatMap((trafficFactor) =>
+        Object.entries(solveAt(design, trafficFactor, workload).nodes).flatMap(([nodeId, state]) =>
+          state.status === "queueing" &&
+          state.backlog > 0 &&
+          state.throughputRps >= state.offeredRps * (1 - RELATIVE_TOLERANCE)
+            ? [`${nodeId} at ${String(trafficFactor)}×`]
+            : [],
+        ),
+      );
+
+      expect(servingAll).toEqual([]);
+    },
+  );
+});
+
+describe("a pool behind a caller, just below a step of its scaler (MODEL.md §10.3)", () => {
+  const ingest = corpusDesigns.find(({ name }) => name === "ingest.write-path");
+  if (!ingest) throw new Error("no ingest.write-path starter");
+  const scaledIds = ingest.design.nodes.filter((node) => node.autoscale).map((node) => node.id);
+  const fleetAt = (trafficFactor: number): string => {
+    const nodes = solveAt(ingest.design, trafficFactor, ingest.workload).nodes;
+    return scaledIds.map((nodeId) => String(nodes[nodeId]?.replicas)).join(",");
+  };
+  /** The last factor below `high` with the fleet of `low`, to a part in 1e9. */
+  const findStep = (low: number, high: number): number => {
+    const fleet = fleetAt(low);
+    const [below] = Array.from({ length: 32 }).reduce<[number, number]>(
+      ([under, over]) => {
+        const middle = (under + over) / 2;
+        return fleetAt(middle) === fleet ? [middle, over] : [under, middle];
+      },
+      [low, high],
+    );
+    return below;
+  };
+  const scanRatios = Array.from({ length: 25 }, (_, step) => 2 + step * 0.25);
+  const steps = scanRatios.slice(1).flatMap((ratio, index) => {
+    const previous = scanRatios[index] ?? ratio;
+    return fleetAt(previous) === fleetAt(ratio) ? [] : [findStep(previous, ratio)];
+  });
+  /** Shares of the step: the first is below the margin of a caller's trial, the rest are inside it. */
+  const APPROACH = [0.998, 0.9992, 0.9995, 0.9998, 0.99999] as const;
+
+  it("lowers no p50 on the way up to each step", () => {
+    expect(steps.length).toBeGreaterThan(1);
+    const falls = steps.flatMap((step) => {
+      const readings = APPROACH.map((share) => {
+        const result = solveAt(ingest.design, step * share, ingest.workload);
+        return { share, p50: result.system.p50, fleet: fleetAt(step * share) };
+      });
+      return readings.slice(1).flatMap((after, index) => {
+        const before = readings[index];
+        if (!before) return [];
+        const isFall = after.p50 < before.p50 - MONOTONE_TOLERANCE * Math.max(1, before.p50);
+        return isFall || after.fleet !== before.fleet
+          ? [`${step.toFixed(4)}× × ${String(before.share)} → ${String(after.share)}`]
+          : [];
+      });
+    });
+
+    expect(falls).toEqual([]);
   });
 });
