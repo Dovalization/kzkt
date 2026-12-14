@@ -1,14 +1,6 @@
 /**
  * The theme, and the seam that reads it.
  *
- * One place, because the app kept its look in two and had to keep them in step
- * by hand. Colours were 31 integers in `shared/lib/colours.ts` for Pixi against
- * 23 hex tokens in `globals.css` for the frame, with `toCssColour` converting
- * at twenty call sites; the typeface was two copies of a family string in
- * `render/` that no CSS token could reach. Both drifted where nobody looked --
- * `--muted-foreground` and the canvas's label colour were meant to be one idea
- * and sat a factor of two apart in contrast.
- *
  * `globals.css` is the source. This resolves it: a colour becomes the integer
  * Pixi wants, a family becomes the string a `TextStyle` wants, and the sizes the
  * board draws at live beside them rather than as literals scattered through the
@@ -72,10 +64,6 @@ export const getThemeColour = (token: string): number => {
 
 /**
  * Forget everything read so far.
- *
- * For a test that swaps the stylesheet under a already-warm cache, and for the
- * day this app grows a second theme — at which point the cache above becomes
- * the thing standing between a switch and the board.
  */
 export const forgetThemeColours = (): void => {
   resolved.clear();
@@ -131,13 +119,6 @@ export const waitForTheme = async (): Promise<void> => {
 /**
  * The sizes the board sets text at, in world units.
  *
- * Pixi takes a number rather than a class, so these cannot be theme tokens the
- * way the colours are — but they can at least be in one place, which is what
- * this file's own header promised while six literals sat in `node-labels.ts`
- * and the layer beside it. Naming them is what let `Design System/Typography`
- * show the board's scale beside the frame's without copying the numbers into
- * a story, where they would have drifted the moment anybody tuned one.
- *
  * Not a ramp, and deliberately not aligned to the frame's `text-*` steps: a
  * card is 192x120 world units with five rows in it, so what governs these is
  * how much fits, not the type scale a paragraph is read at.
@@ -159,11 +140,6 @@ export const TEXT_SIZE = {
  * and eagerly resolving would throw before the app rendered a frame. A getter
  * asks at draw time, by which point `waitForTheme` has run and the cache above
  * makes the second ask free.
- *
- * `error` and `errorGlyph` point at `--destructive` and its foreground rather
- * than at canvas tokens of their own. They were already those exact values,
- * matched by hand; naming the token is what stops them drifting apart the way
- * the label colours did.
  */
 /**
  * How strongly something carrying NO traffic is drawn.

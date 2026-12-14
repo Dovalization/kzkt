@@ -6,12 +6,6 @@ import type { EdgeSide } from "kzkt/design/design";
  * The eased state behind a card's port dots — which one is addressed, and how
  * far each card's dots have arrived.
  *
- * **Its own module because it is the only state in the render loop that is not
- * pushed.** Everything else `board-view` draws from is handed to it by
- * `board.tsx`; these two are integrated per frame from a wall clock, and the
- * loop's job is to call `step` and draw the answer. Keeping them here is also
- * what got `board-view.ts` back under its line budget.
- *
  * Both are stepped LINEARLY and eased at the point of use — see
  * `animation/easing.ts`. Stepping a curve is harder to stop cleanly, and the
  * same progress feeds a radius that wants an overshoot and an alpha that must
@@ -30,11 +24,6 @@ const FOCUS_MS = 90;
 
 /**
  * How long a card's dots take to arrive, in milliseconds.
- *
- * It started slower than `FOCUS_MS`, on the reading that a card saying what it
- * offers is a calmer event than a dot answering a pointer already on it. It is
- * not — at 140ms the dots trail the card they belong to, which reads as the
- * board thinking about it.
  *
  * Its own constant even though it now agrees, because they answer different
  * questions and the next nudge to one should not have to be argued for the other.
@@ -83,11 +72,6 @@ export interface DotFocusInput {
 
 /**
  * WHICH dot, as its index in the card's own candidate list.
- *
- * A side names one, because this only ever runs at REST and a card at rest
- * offers one dot per side. With a line in the air a side can carry several
- * slots and would name none of them in particular — which is one of the reasons
- * the treatment does not run then. `board-view`.
  */
 const findAddressedIndex = (
   hoveredPort: HoveredPort,

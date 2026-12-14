@@ -25,21 +25,9 @@ import type { Container } from "pixi.js";
  *
  * Pooled because a `Text` rebuilt per frame costs a font-atlas entry sixty times
  * a second. Created once, moved and rescaled per frame, destroyed with the node.
- * That was worth doing when a card could open — eleven `Text` objects built at the
- * moment the eye landed on a card was a stutter — and it is worth more now that
- * every node on the board carries all eleven at once.
  */
 
 export interface NodeLabels {
-  /**
-   * ── The plate is gone ────────────────────────────────────────
-   *
-   * A translucent rounded rect sat behind the name so that an edge passing under it
-   * stayed readable, "the one piece of a node drawn OUTSIDE its card, on bare board".
-   * The crest took the band above the card at Phase 50 and the name moved inside it, so
-   * there is no bare board behind it any more — the card's own fill is what separates it
-   * from anything crossing, and a second surface over that read as a bar.
-   */
   label: Text;
   replicas: Text;
   /** `used / total`, on the meter. What a percentage never said it was OF. */
@@ -57,20 +45,6 @@ export interface NodeLabels {
 
 const createText = (fill: number, size: number) =>
   new Text({ text: "", style: { fill, fontFamily: getThemeFont(), fontSize: size } });
-
-/** Padding around the name, in screen pixels, before the plate is drawn. */
-
-/**
- * The plate behind a node's name, sized from the name AFTER it is placed.
- *
- * Only then is the text measured and scaled, so this cannot be folded into
- * `buildLabels`. `anchor` is left-middle, so the plate runs right from the
- * name's x and is centred on its y.
- *
- * Drawn on BOTH paths, including `shape`, where the name is the one thing a
- * card keeps — an edge leaving a node's top at that zoom runs behind exactly
- * the label that is still there.
- */
 
 const buildNameStyle = (): TextStyleOptions => ({
   fill: PALETTE.label,
@@ -114,10 +88,6 @@ const buildLabels = (): NodeLabels => {
      * from the four below it: `replicas` is the one value on the card you can change,
      * where every other row is a reading. The pill around its count says the same thing
      * visually; this says it in the label column, where the eye goes first.
-     *
-     * Row zero is always the replicas row, the fixed slot `buildStepperLayout` picks in. On a
-     * loud card whose status no figure shows, its label is the status word, in the status
-     * colour, and the pill still gives the count.
      */
     rows: Array.from({ length: ROWS }, (_, index) => ({
       label:
@@ -151,15 +121,6 @@ const buildLabels = (): NodeLabels => {
 
 /**
  * Labels, pooled by node id.
- *
- * A `Text` per frame would rebuild a font atlas entry on every pan. These are
- * created once, moved and rescaled per frame, and destroyed only when their node
- * leaves the design.
- *
- * Drawn into the NODE's own container rather than one shared with every other
- * node's text, which is what `containerFor` resolves. A single text layer over a
- * single card layer put the back node's name on top of the front node's card
- * wherever two of them overlapped — `NodeStage` has the reasoning.
  */
 export const renderLabels = (
   containerFor: (nodeId: string) => Container | undefined,
@@ -183,9 +144,6 @@ export const renderLabels = (
   });
 
   renderables.forEach((renderable) => {
-    // Looked up before anything is built, so a node with no stage yet costs no
-    // eleven orphaned `Text` objects. It cannot happen — `renderNodes` runs first
-    // and stages every renderable — which is exactly why it is cheap to honour.
     const container = containerFor(renderable.id);
     if (!container) return;
 
@@ -222,12 +180,6 @@ export const renderLabels = (
 
     /*
      * At `shape`, the name and nothing else.
-     *
-     * The name survives because identity is the reason to zoom out at all: a
-     * board of anonymous cards can be counted and traced but not READ, and the
-     * type icon says which KIND a node is, never which one. It stays legible
-     * across the whole band — `scale` is floored, so 13 units of name is nine
-     * pixels at the top of it and never collapses below that.
      *
      * The figures go, and go before they are computed. This is the pass that
      * runs over the most nodes, since `shape` is the tier a whole design is
@@ -266,12 +218,6 @@ export const renderLabels = (
     /*
      * One row per figure, packed from the top — the status when it is worth saying,
      * then whatever this archetype shows, then whatever is wrong.
-     *
-     * Packed rather than slotted, because the set is not fixed: a client has two rows
-     * and a saturated store has five, and a figure absent from the middle of the list
-     * must not leave a gap where it would have been. Two earlier layouts slotted by
-     * index and both left holes — a client's suppressed `utilisation` stranded `p99` in
-     * the right-hand column with nothing beside it.
      */
     const rows = buildBodyRows(
       state,
@@ -312,12 +258,6 @@ export const renderLabels = (
       /*
        * A row the status has TAKEN wears the status colour; every other row stays
        * neutral.
-       *
-       * Keyed on `row.status` rather than on `row.label === "utilisation"`, which is what it
-       * was. That predicate was the pairing rule written a second time and in one place
-       * only — it coloured a saturated node's usage and said nothing about a queueing
-       * node's backlog, which is the other half of the same idea. `buildBodyRows` decides
-       * which row the status took; this draws that decision rather than re-deriving it.
        */
       const statusColour = row && getRowStatusColour(row);
       value.style.fill = statusColour ?? PALETTE.label;

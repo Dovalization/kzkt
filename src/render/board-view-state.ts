@@ -44,12 +44,6 @@ export interface BoardViewState {
   /**
    * The worst finding naming each edge, keyed by edge id. Empty until the first
    * solve, and empty for a design nothing fired on.
-   *
-   * Already reduced to one per edge, and already ranked, because `render/` must
-   * not hold a second opinion about which finding matters most — `compareByRank` is
-   * the only ordering, and it lives beside the rules that produced it. Same
-   * direction `writeRequestClassIds` goes in: the layer that owns the document resolves
-   * it, the renderer draws what it is handed.
    */
   edgeFindings: ReadonlyMap<string, Finding>;
   /**
@@ -63,9 +57,6 @@ export interface BoardViewState {
   /**
    * The worst finding naming each NODE, for its badge row.
    *
-   * The finding itself rather than a flag, because the badge carries its title
-   * and its message into the hover — `buildStatusBadges` folds it into the same
-   * `StatusBadge` shape the faults use, so the tooltip needed no branch at all.
    */
   nodeFindings: ReadonlyMap<string, Finding>;
   /**
@@ -86,16 +77,11 @@ export interface BoardViewState {
    * Walked from the workload's sources rather than read off `setsCallerWait`
    * directly — that flag is per CALLER, so every node with a sync child carries
    * one and the raw set is a spanning forest. `simulation/critical-path.ts` says why
-   * the distinction matters. Resolved before it crosses this seam, like
-   * `writeRequestClassIds`: the renderer draws what it is handed.
+   * the distinction matters.
    */
   criticalEdges: ReadonlySet<string>;
   /**
    * Which traffic segments are writes, for the colour of an edge's flow.
-   *
-   * The resolved set rather than the workload, so `render/` stays ignorant of
-   * what a `WorkloadInput` is — and so the mapping from `RequestClass.kind` to
-   * a set of ids is made once, in the layer that owns the document.
    */
   writeRequestClassIds: ReadonlySet<string>;
   /** What the pointer is over. Brings this node's ports up to full brightness. */
@@ -141,11 +127,6 @@ export interface BoardViewState {
   heldEdgeId: string | undefined;
   /**
    * A component being held, drawn where it would land.
-   *
-   * The REAL face at reduced alpha rather than a placeholder: the card is
-   * 192×120 and carries five figures, and half the reason to position one by
-   * hand is to not overlap something. A name plate would be more work to draw
-   * and would say less about the footprint being committed to.
    */
   heldCard: { component: string; at: Point; isRefused: boolean } | undefined;
   /**
