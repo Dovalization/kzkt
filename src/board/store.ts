@@ -319,8 +319,9 @@ export interface InteractionState {
    */
   framingRequest: number;
   /**
-   * The node whose name field takes focus when the inspector shows it. A placement sets it, and the
-   * field clears it once it has focus, so a later selection of the same node does not steal focus.
+   * The node whose name field takes focus when the inspector shows it. A placement sets it. The
+   * field clears it when it mounts, and a selection without that node clears it, so a later
+   * selection of the same node does not steal focus.
    */
   nameFocusNodeId: string | undefined;
   /**
@@ -585,7 +586,14 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       setUsdPerCostUnit: (rate) =>
         set({ usdPerCostUnit: rate !== undefined && rate < 0 ? 0 : rate }),
       setAnimating: (running) => set({ isAnimating: running }),
-      setSelection: (selection) => set({ selection }),
+      setSelection: (selection) =>
+        set(({ nameFocusNodeId }) => ({
+          selection,
+          nameFocusNodeId:
+            nameFocusNodeId !== undefined && selection.nodes.has(nameFocusNodeId)
+              ? nameFocusNodeId
+              : undefined,
+        })),
       setHovered: (hovered) => set({ hovered }),
       setGesture: (next) => set({ gesture: next }),
       setSnapStep: (step) => set({ snapStep: step }),

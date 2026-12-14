@@ -63,6 +63,21 @@ const isTyping = (target: EventTarget | null): boolean =>
     target instanceof HTMLSelectElement);
 
 /**
+ * Marks the name field that a placement focused, until the user types in it. The focus came from
+ * the board, so until then Escape, Delete and undo still reach the board: a user who places a card
+ * and presses Cmd+Z means the placement, not the empty field.
+ */
+export const PLACEMENT_FOCUS_ATTRIBUTE = "data-placement-focus";
+
+const isBoardKeyInPlacedName = (event: KeyboardEvent, isAccel: boolean): boolean =>
+  event.target instanceof HTMLElement &&
+  event.target.hasAttribute(PLACEMENT_FOCUS_ATTRIBUTE) &&
+  (event.key === "Escape" ||
+    event.key === "Backspace" ||
+    event.key === "Delete" ||
+    (isAccel && ["z", "y"].includes(event.key.toLowerCase())));
+
+/**
  * "deleted 2 nodes · 1 edge" — what the history entry is called. A group is
  * worded separately ("dissolved", not "deleted") because `removeGroup` is
  * organisational only — its children survive, only ungrouped — and a shared
@@ -454,7 +469,7 @@ export function attachKeyboardControls({
       }
     }
 
-    if (isTyping(event.target)) return;
+    if (isTyping(event.target) && !isBoardKeyInPlacedName(event, isAccel)) return;
 
     /*
      * Escape drops the selection.

@@ -5,9 +5,11 @@ import { useEffect, useRef } from "react";
 import { CATEGORY_LABELS } from "kzkt/registry/component";
 import { DEFAULT_AUTOSCALE_TARGET } from "kzkt/simulation/solver/node";
 
+import { PLACEMENT_FOCUS_ATTRIBUTE } from "@/board/interaction/keyboard-controls";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import { useSidebarIfProvided } from "@/components/ui/sidebar";
 import {
   capitaliseLabel,
   formatCostUnits,
@@ -358,15 +360,28 @@ function NodeNameField({ node, component }: NodeNameFieldProps) {
   const { text, setText } = useTextBuffer(node.label ?? "");
   const nameInputRef = useRef<HTMLInputElement>(null);
   const isNameFocusRequested = useInteraction((state) => state.nameFocusNodeId === node.id);
+  const sidebar = useSidebarIfProvided();
+  // A closed inspector stays mounted off screen, and a field there would take the keys unseen.
+  const isInspectorShown =
+    sidebar === null || (sidebar.isMobile ? sidebar.openMobile : sidebar.open);
 
   useEffect(() => {
     if (!isNameFocusRequested) return;
 
-    nameInputRef.current?.focus();
     interaction.getState().clearNameFocus();
-  }, [isNameFocusRequested, interaction]);
+    const input = nameInputRef.current;
+    if (!isInspectorShown || !input) return;
+
+    input.focus();
+    input.setAttribute(PLACEMENT_FOCUS_ATTRIBUTE, "");
+  }, [isNameFocusRequested, isInspectorShown, interaction]);
+
+  const releasePlacementFocus = (): void => {
+    nameInputRef.current?.removeAttribute(PLACEMENT_FOCUS_ATTRIBUTE);
+  };
 
   const commit = (raw: string): void => {
+    releasePlacementFocus();
     setText(raw);
 
     const named = raw.trim();
@@ -392,6 +407,7 @@ function NodeNameField({ node, component }: NodeNameFieldProps) {
         onChange={(event) => {
           commit(event.target.value);
         }}
+        onBlur={releasePlacementFocus}
       />
       <span className="text-sm text-muted-foreground-subtle">
         What this node is called on the board. Empty falls back to {component.title}.

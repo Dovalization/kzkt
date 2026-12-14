@@ -1,12 +1,16 @@
 import { useEffect } from "react";
 
 import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { NodePanel } from "@/components/canvas/inspector/node-panel";
 import { useInteractionStore } from "@/components/canvas/interaction-provider";
+import { SidebarProvider } from "@/components/ui/sidebar";
+import { PLACEMENT_FOCUS_ATTRIBUTE } from "@/board/interaction/keyboard-controls";
+import { buildNodeSelection, createInteractionStore, EMPTY_SELECTION } from "@/board/store";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { InteractionStore } from "@/board/store";
@@ -49,14 +53,21 @@ function CaptureInteraction() {
   return null;
 }
 
-const renderPanel = () => {
+const renderPanel = ({ isInspectorOpen }: { isInspectorOpen?: boolean } = {}) => {
   if (!component) throw new Error("the registry should carry the app server");
 
-  return render(
+  const panel = (
     <CanvasProviders scene={scene}>
       <CaptureInteraction />
       <NodePanel node={node} component={component} state={undefined} />
-    </CanvasProviders>,
+    </CanvasProviders>
+  );
+  return render(
+    isInspectorOpen === undefined ? (
+      panel
+    ) : (
+      <SidebarProvider open={isInspectorOpen}>{panel}</SidebarProvider>
+    ),
   );
 };
 
@@ -86,5 +97,44 @@ describe("the name field of a node that was just placed", () => {
     });
 
     expect(screen.getByRole("textbox", { name: /Name/ })).not.toHaveFocus();
+  });
+
+  it("takes no focus while the inspector is closed, and clears the request", () => {
+    renderPanel({ isInspectorOpen: false });
+
+    act(() => {
+      tap.store?.getState().requestNameFocus("placed");
+    });
+
+    expect(screen.getByRole("textbox", { name: /Name/ })).not.toHaveFocus();
+    expect(tap.store?.getState().nameFocusNodeId).toBeUndefined();
+  });
+
+  it("drops the request when the selection leaves the node before the inspector shows it", () => {
+    const interaction = createInteractionStore();
+    interaction.getState().setSelection(buildNodeSelection(["placed"]));
+    interaction.getState().requestNameFocus("placed");
+
+    interaction.getState().setSelection(buildNodeSelection(["placed", "another"]));
+    expect(interaction.getState().nameFocusNodeId).toBe("placed");
+    interaction.getState().setSelection(EMPTY_SELECTION);
+
+    expect(interaction.getState().nameFocusNodeId).toBeUndefined();
+  });
+
+  it("lends the board its keys until the user types a name", async () => {
+    const user = userEvent.setup();
+    renderPanel({ isInspectorOpen: true });
+
+    act(() => {
+      tap.store?.getState().requestNameFocus("placed");
+    });
+    const name = screen.getByRole("textbox", { name: /Name/ });
+    expect(name).toHaveFocus();
+    expect(name).toHaveAttribute(PLACEMENT_FOCUS_ATTRIBUTE);
+
+    await user.keyboard("a");
+
+    expect(name).not.toHaveAttribute(PLACEMENT_FOCUS_ATTRIBUTE);
   });
 });
