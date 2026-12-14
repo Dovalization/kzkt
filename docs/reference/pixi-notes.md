@@ -1,5 +1,7 @@
 # Pixi v8 notes
 
+**Canonical for the Pixi v8 traps that cost time in this repo.** It defers to `context7` for the API.
+
 Things that cost real debugging time in this repo and are not in any
 documentation. For API questions use `context7` — it tracks Pixi releases and
 this file does not try to.
