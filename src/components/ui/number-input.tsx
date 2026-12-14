@@ -1,3 +1,5 @@
+"use client";
+
 import { useState } from "react";
 
 import { Input as InputPrimitive } from "@base-ui/react/input";

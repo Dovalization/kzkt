@@ -5,12 +5,12 @@ import userEvent from "@testing-library/user-event";
 import { COMPONENT_REGISTRY } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
+import { PLACEMENT_FOCUS_ATTRIBUTE } from "@/board/interaction/keyboard-controls";
+import { buildNodeSelection, createInteractionStore, EMPTY_SELECTION } from "@/board/store";
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { NodePanel } from "@/components/canvas/inspector/node-panel";
 import { useInteractionStore } from "@/components/canvas/interaction-provider";
 import { SidebarProvider } from "@/components/ui/sidebar";
-import { PLACEMENT_FOCUS_ATTRIBUTE } from "@/board/interaction/keyboard-controls";
-import { buildNodeSelection, createInteractionStore, EMPTY_SELECTION } from "@/board/store";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { InteractionStore } from "@/board/store";

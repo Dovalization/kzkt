@@ -37,9 +37,7 @@ const attach = () => {
     "added app server",
   );
   interaction.getState().setSelection(buildNodeSelection(["placed"]));
-  detachers.push(
-    attachKeyboardControls({ interaction, design, components: COMPONENT_REGISTRY }),
-  );
+  detachers.push(attachKeyboardControls({ interaction, design, components: COMPONENT_REGISTRY }));
 
   return { interaction, design };
 };
