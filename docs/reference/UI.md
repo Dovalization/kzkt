@@ -62,6 +62,13 @@ none of the three things that killed the overlay — one element rather than N, 
 SCREEN point captured on hover, and alive only while hovering, which is never while the
 camera moves. `canvas/hover-panel.tsx` is the shape; the test is the rule.
 
+The panel takes its place from the box of the mark, not from the pointer. With an anchor at the
+pointer, one disc entered from the left and from the right puts its panel in two places.
+
+**The cursor changes over a control and nowhere else.** A slide handle shows the axis it moves
+on. An end of an edge shows a grab, and a port dot shows a crosshair. A card keeps the default
+cursor. A cursor that changes over each card says something about all of them.
+
 **The narrowest supported width is 1,024 px.** The product owner set it on 2026-12-10. At that
 width the header keeps its controls on screen, and the design title stays centred on the bar. A
 title that is too long ends in an ellipsis before the controls. The browser tab and the hover
