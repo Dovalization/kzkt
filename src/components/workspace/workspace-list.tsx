@@ -47,7 +47,8 @@ import type { WorkspaceRepository } from "@/workspace/workspace";
  */
 
 /** What the read produced, or that it has not finished. */
-type Listing = { kind: "reading" } | { kind: "read"; repositories: WorkspaceRepository[] };
+type Listing =
+  { kind: "reading" } | { kind: "read"; repositories: WorkspaceRepository[] } | { kind: "failed" };
 
 interface WorkspaceListProps {
   /** One per signed-in person, so two accounts never share a disk. */
@@ -96,9 +97,12 @@ export function WorkspaceList({ store, emptyText }: WorkspaceListProps) {
     // component can unmount before it lands, and setting state after that is
     // a warning at best and a leak at worst.
     const mounted = { isCurrent: true };
-    void readRepositories(workspaceId).then((repositories) => {
-      if (mounted.isCurrent) setListing({ kind: "read", repositories });
-    });
+    readRepositories(workspaceId)
+      .then((repositories) => ({ kind: "read" as const, repositories }))
+      .catch(() => ({ kind: "failed" as const }))
+      .then((next) => {
+        if (mounted.isCurrent) setListing(next);
+      });
     return () => {
       mounted.isCurrent = false;
     };
@@ -108,6 +112,16 @@ export function WorkspaceList({ store, emptyText }: WorkspaceListProps) {
     return (
       <PageSection title={title} href={storeHref}>
         <WorkspaceListSkeleton label="Reading this browser’s storage" />
+      </PageSection>
+    );
+  }
+
+  if (listing.kind === "failed") {
+    return (
+      <PageSection title={title} href={storeHref}>
+        <p role="alert" className="py-6 text-sm leading-relaxed text-destructive">
+          This browser could not read its designs.
+        </p>
       </PageSection>
     );
   }
@@ -196,7 +210,7 @@ export function WorkspaceList({ store, emptyText }: WorkspaceListProps) {
  * to learn a second vocabulary for the same facts.
  */
 export function RepositoryRow({ repository, onForget, store, href }: RepositoryRowProps) {
-  const { designs, branch, changedFileCount, commitsAhead, origin } = repository;
+  const { designs, branch, changedFileCount, commitsAhead, origin, isReadable } = repository;
   const { name } = repository.repository;
 
   return (
@@ -242,7 +256,7 @@ export function RepositoryRow({ repository, onForget, store, href }: RepositoryR
             with nowhere to push is the case where clearing this browser's
             storage loses the work outright.
           */}
-          {origin === undefined && (
+          {origin === undefined && isReadable && (
             <span
               className={`flex items-center gap-1.5 text-sm ${TEXT_TONE["status-saturated"]}`}
               title="Nothing outside this browser has a copy of this."
@@ -254,7 +268,9 @@ export function RepositoryRow({ repository, onForget, store, href }: RepositoryR
         </>
       }
       secondary={
-        designs.length === 0 ? (
+        !isReadable ? (
+          <span className="text-sm text-muted-foreground">Sealed with an earlier key</span>
+        ) : designs.length === 0 ? (
           <span className="text-sm text-muted-foreground">No designs in the working tree.</span>
         ) : (
           // The designs are LINKS, which is why this row has no `href` of its

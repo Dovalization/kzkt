@@ -1,5 +1,6 @@
 import { isDesignPath, toDesignName, toDesignPath } from "kzkt/design/format/discover";
 
+import { WrongKeyError } from "@/workspace/encrypted-file";
 import {
   type LocalRepository,
   type Repository,
@@ -99,6 +100,42 @@ export const readWorkspace = async (workspaceId: string): Promise<Workspace> => 
 };
 
 /**
+ * Whether this browser can read the repository's `HEAD`, the first file every git call reads.
+ *
+ * Git turns any read error into "Could not find HEAD", so a repository sealed with another key
+ * has to be told apart here, before git reads it. Only that key error counts as unreadable.
+ */
+export const isReadableRepository = async (
+  workspaceId: string,
+  id: RepositoryId,
+): Promise<boolean> =>
+  await getWorkspaceFilesystem(workspaceId)
+    .promises.readFile(`${toRepositoryRoot(id)}/.git/HEAD`)
+    .then(
+      () => true,
+      (error: unknown) => !(error instanceof WrongKeyError),
+    );
+
+/** A repository that this browser cannot read: its name and its design names, from the plain index. */
+const readUnreadableRepository = async (
+  workspaceId: string,
+  repository: LocalRepository,
+): Promise<WorkspaceRepository> => {
+  const paths = await listWorkingPaths(workspaceId, repository.id);
+  const designs = paths.filter(isDesignPath).map(toDesignName).sort();
+
+  return {
+    repository: { ...repository, name: designs[0] ?? repository.name },
+    origin: undefined,
+    designs,
+    branch: undefined,
+    changedFileCount: 0,
+    commitsAhead: 0,
+    isReadable: false,
+  };
+};
+
+/**
  * Every repository, with what is in it and how it stands.
  *
  * In insertion order, which is `readdir`'s and so stable between two reads of
@@ -109,6 +146,10 @@ export const readRepositories = async (workspaceId: string): Promise<WorkspaceRe
 
   return await Promise.all(
     repositories.map(async (repository): Promise<WorkspaceRepository> => {
+      if (!(await isReadableRepository(workspaceId, repository.id))) {
+        return await readUnreadableRepository(workspaceId, repository);
+      }
+
       const branch = await readCurrentBranch(workspaceId, repository.id);
       const [paths, pending, commitsAhead, origin] = await Promise.all([
         listWorkingPaths(workspaceId, repository.id),
@@ -130,6 +171,7 @@ export const readRepositories = async (workspaceId: string): Promise<WorkspaceRe
         branch,
         changedFileCount: pending.length,
         commitsAhead,
+        isReadable: true,
       };
     }),
   );

@@ -35,6 +35,14 @@ export const toEncryptedFile = async (
   return stored;
 };
 
+/** The file is sealed with another key, or it changed since. A caller can tell this from a fault. */
+export class WrongKeyError extends Error {
+  constructor() {
+    super("This file was encrypted with another key, or it has changed since.");
+    this.name = "WrongKeyError";
+  }
+}
+
 /** Throws, rather than returning bytes that are not the content, when the file cannot be read. */
 export const fromEncryptedFile = async (
   key: CryptoKey,
@@ -59,6 +67,6 @@ export const fromEncryptedFile = async (
     );
     return new Uint8Array(content);
   } catch {
-    throw new Error("This file was encrypted with another key, or it has changed since.");
+    throw new WrongKeyError();
   }
 };

@@ -67,6 +67,12 @@ export interface WorkspaceRepository {
   changedFileCount: number;
   /** Commits the remote has not seen. */
   commitsAhead: number;
+  /**
+   * False when this browser cannot read the repository: its files are sealed with another key. Its
+   * design names are still known, because ADR-047 leaves names and sizes unencrypted. Every other
+   * field is then empty.
+   */
+  isReadable: boolean;
 }
 
 /** The workspace of "Shared in this browser", which anybody with this browser profile opens. ADR-047 */
