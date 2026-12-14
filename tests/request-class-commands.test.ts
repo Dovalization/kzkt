@@ -182,6 +182,22 @@ describe("a node's rate limit for each class keeps its total when the classes ch
     ).toBeUndefined();
   });
 
+  it("rounds each part to 0.01 and gives the last class the remainder, so the total is exact", () => {
+    const start = withApiLimit({ byRequestClass: { default: 100 } });
+    const thirds = toRequestClassChange(["default"], ["reads", "writes", "batch"], {
+      reads: 1,
+      writes: 1,
+      batch: 1,
+    });
+    const parts = apiLimitAfter(start, thirds);
+
+    expect(parts).toEqual({ byRequestClass: { reads: 33.33, writes: 33.33, batch: 33.34 } });
+    expect(
+      typeof parts === "object" &&
+        Object.values(parts.byRequestClass).reduce((total, part) => total + part, 0),
+    ).toBe(100);
+  });
+
   it("leaves a limit for all traffic as it is", () => {
     const start = withApiLimit(100);
 

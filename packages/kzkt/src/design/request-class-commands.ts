@@ -109,16 +109,25 @@ const listSharerIds = (change: RequestClassChange, sourceId: string): string[] =
     ? []
     : [...(change.removed.includes(sourceId) ? [] : [sourceId]), ...change.added];
 
+/**
+ * Each share in hundredths of a request a second, rounded down, and the last class takes the
+ * remainder: the parts add up to the limit exactly, and a file holds two decimals at most.
+ */
 const buildWeightedShares = (
   limit: number,
   sharerIds: readonly string[],
   weights: Readonly<Record<string, number>>,
 ): (readonly [string, number])[] => {
   const totalWeight = sharerIds.reduce((total, id) => total + (weights[id] ?? 0), 0);
-  return sharerIds.map((id) => [
-    id,
-    totalWeight > 0 ? (limit * (weights[id] ?? 0)) / totalWeight : limit / sharerIds.length,
-  ]);
+  const limitHundredths = Math.round(limit * 100);
+  const leadingHundredths = sharerIds.slice(0, -1).map((id) => {
+    const share = totalWeight > 0 ? (weights[id] ?? 0) / totalWeight : 1 / sharerIds.length;
+    // The epsilon keeps a product such as 6499.999999999999 from losing a whole hundredth.
+    return Math.floor(limitHundredths * share + 1e-9);
+  });
+  const lastHundredths =
+    limitHundredths - leadingHundredths.reduce((total, hundredths) => total + hundredths, 0);
+  return sharerIds.map((id, index) => [id, (leadingHundredths[index] ?? lastHundredths) / 100]);
 };
 
 /**

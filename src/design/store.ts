@@ -465,7 +465,7 @@ export function createDesignStore(
         const requestClasses = [...before, ...workload.requestClasses];
         const label =
           commands.length > 0
-            ? toRequestClassLabel(change, requestClasses)
+            ? toRequestClassLabel(change, requestClasses, commands)
             : toClassSetLabel(change, requestClasses);
         get().dispatch({ op: "batch", label, commands }, label, {
           requestClasses: { before, after: workload.requestClasses },
@@ -582,12 +582,18 @@ const toClassSetLabel = (
 const toRequestClassLabel = (
   change: RequestClassChange,
   requestClasses: readonly RequestClass[],
+  commands: readonly Command[],
 ): string => {
   const getClassLabel = (id: string) =>
     requestClasses.find((requestClass) => requestClass.id === id)?.label ?? id;
+  const hasRateLimitChange = commands.some(
+    (command) => command.op === "setRateLimit" || command.op === "unsetRateLimit",
+  );
   const added = change.added.map(getClassLabel).join(" and ");
   if (change.copiedFrom !== undefined && added !== "") {
-    return `copied the edge settings of ${getClassLabel(change.copiedFrom)} to ${added}`;
+    const settings = hasRateLimitChange ? "settings" : "edge settings";
+    return `copied the ${settings} of ${getClassLabel(change.copiedFrom)} to ${added}`;
   }
-  return `removed ${change.removed.map(getClassLabel).join(" and ")} from the edges`;
+  const removedFrom = hasRateLimitChange ? "settings" : "edges";
+  return `removed ${change.removed.map(getClassLabel).join(" and ")} from the ${removedFrom}`;
 };

@@ -1290,6 +1290,30 @@ describe("setWorkload keeps each edge's values when the classes change (A70)", (
     expect(apiLimit()).toEqual({ byRequestClass: { read: 65, write: 35 } });
   });
 
+  it("says settings rather than edge settings when a rate limit changes too", () => {
+    const start = chain();
+    const design = store({
+      ...start,
+      nodes: start.nodes.map((node) =>
+        node.id === "api" ? { ...node, rateLimitRps: { byRequestClass: { default: 100 } } } : node,
+      ),
+    });
+    const lastLabel = () => design.getState().history.at(-1)?.label;
+    const split = splitAt(0.35);
+
+    design.getState().setWorkload(split);
+    expect(lastLabel()).toBe("copied the settings of User traffic to Reads and Writes");
+
+    design.getState().setWorkload({
+      ...split,
+      requestClasses: split.requestClasses.filter((each) => each.id === "read"),
+    });
+    expect(lastLabel()).toBe("removed Writes from the settings");
+    expect(design.getState().design.nodes.find((node) => node.id === "api")?.rateLimitRps).toEqual({
+      byRequestClass: { read: 65 },
+    });
+  });
+
   it("gives reads and writes the fan-out of the one class, in one undoable batch", () => {
     const design = store({
       ...chain(),
