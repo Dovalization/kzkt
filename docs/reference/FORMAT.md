@@ -1,5 +1,7 @@
 # The KZKT design file format
 
+**Canonical for the design file format.** It defers to `GLOSSARY.md` for the name of each domain term.
+
 **Version `kzkt/design@1`.** Status: implemented.
 
 This is a **specification**, not a rationale document. It says what a conforming file
