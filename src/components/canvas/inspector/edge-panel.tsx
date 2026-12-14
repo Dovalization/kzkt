@@ -321,7 +321,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       () => {
         writeCarries(requestClassId, isCarried);
       },
-      { title: `${requestClassLabel} no longer take ${edgeName}.` },
+      { title: `Requests of class ${requestClassLabel} no longer take ${edgeName}.` },
     );
   };
 

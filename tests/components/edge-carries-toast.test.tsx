@@ -90,7 +90,7 @@ describe("unticking a request class in Carries", () => {
     await userEvent.click(screen.getByRole("checkbox", { name: "Writes" }));
 
     expect(add).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Writes no longer take Feed API → Posts." }),
+      expect.objectContaining({ title: "Requests of class Writes no longer take Feed API → Posts." }),
     );
   });
 
@@ -100,7 +100,7 @@ describe("unticking a request class in Carries", () => {
     await userEvent.click(screen.getByRole("checkbox", { name: "Reads" }));
 
     expect(add).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Reads no longer take record the write." }),
+      expect.objectContaining({ title: "Requests of class Reads no longer take record the write." }),
     );
   });
 
