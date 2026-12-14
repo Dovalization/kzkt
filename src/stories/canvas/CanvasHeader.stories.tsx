@@ -1,3 +1,5 @@
+import { expect } from "storybook/test";
+
 import { CanvasHeader } from "@/components/canvas/canvas-header";
 import { Button } from "@/components/ui/button";
 
@@ -45,6 +47,13 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+
+/** The title is the heading of the page, so a screen reader finds the page by its name. */
+export const NamesThePage: Story = {
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("heading", { level: 1, name: fixtureTitle() })).toBeVisible();
+  },
+};
 
 /*
  * `FullyDressed` stood here and had nothing left to fill. The header carried

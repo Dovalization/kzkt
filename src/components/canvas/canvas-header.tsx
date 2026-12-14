@@ -69,7 +69,11 @@ export function CanvasHeader({ account, actions }: CanvasHeaderProps) {
         the thing being edited, so the one piece of state a person came here for
         was the one thing the chrome did not say.
       */}
-      {title !== "" && <DocumentTitle title={title} />}
+      {title === "" ? (
+        <h1 className="sr-only">Untitled design</h1>
+      ) : (
+        <DocumentTitle title={title} />
+      )}
     </AppHeader>
   );
 }
@@ -139,18 +143,20 @@ function DocumentTitle({ title }: { title: string }) {
 
   return (
     <div ref={band} className={centred} style={insetStyle}>
-      <button
-        type="button"
-        title={title}
-        onClick={openDialog}
-        className="group/title flex min-w-0 items-center gap-1.5 rounded-md border border-transparent px-1.5 py-0.5 text-base font-medium text-foreground transition-colors hover:bg-accent focus-ring"
-      >
-        <span className="truncate">{title}</span>
-        <Pencil
-          aria-hidden
-          className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/title:opacity-100 group-focus-visible/title:opacity-100"
-        />
-      </button>
+      <h1 className="flex min-w-0">
+        <button
+          type="button"
+          title={title}
+          onClick={openDialog}
+          className="group/title flex min-w-0 items-center gap-1.5 rounded-md border border-transparent px-1.5 py-0.5 text-base font-medium text-foreground transition-colors hover:bg-accent focus-ring"
+        >
+          <span className="truncate">{title}</span>
+          <Pencil
+            aria-hidden
+            className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/title:opacity-100 group-focus-visible/title:opacity-100"
+          />
+        </button>
+      </h1>
       <TitleAndLocationDialog title={title} isOpen={isDialogOpen} onOpenChange={setIsDialogOpen} />
     </div>
   );
