@@ -108,7 +108,7 @@ interface DependencyTally {
  * Every datastore and queue dependency this batch names, the edges between
  * each one and the services, and what could not be placed.
  *
- * That denominator is never missing: a span naming a dependency belongs to some
+ * The fanout denominator is never missing: a span naming a dependency belongs to some
  * service, and `buildInvocationsByService` counts either that span or whichever one
  * its same-service parent chain grounds out at — a finite chain ending at a
  * root, unresolvable, or cross-service parent. Each of those is an entry or a

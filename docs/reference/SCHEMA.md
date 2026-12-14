@@ -123,10 +123,10 @@ affects nothing is a note. So a reader can see which controls move the numbers.
 **A text parameter never reaches the solver.** It is for the language layer. That boundary stops
 the plausibility of a language model from going into the numbers (CLAUDE.md, invariant 10).
 
-**`keySkew` on a sharded store** shows that more replicas do not repair a hot partition, until the
-replicas give that partition a second copy. Copies are `max(1, replicas / shardCount)`, as a share
-of a copy for each machine. On four partitions, the first four machines add nothing for the hot one.
-Each machine after them adds a quarter of a copy, and the write never scales
+**`keySkew` on a sharded store** shows that more replicas do not repair a hot partition, until there
+are more replicas than partitions. Copies are `max(1, replicas / shardCount)`, as a share of a copy
+for each machine. On four partitions, the second, third and fourth machines add nothing for the hot
+one. Each machine after them adds a quarter of a copy, and the write never scales
 (`docs/evidence/scope-sharding.md`, MODEL.md).
 
 **`inboundEdgeMode` on a component** sets how a new edge into it starts. A queue, a log and a topic
