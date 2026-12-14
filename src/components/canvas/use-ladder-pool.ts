@@ -144,7 +144,7 @@ export function useLadderPool(enabled: boolean): LadderPool {
       worker.onerror = (event) => {
         console.error(
           "A ladder worker failed; solving the ladder on the main thread instead.",
-          event,
+          `${event.message} (${event.filename}:${String(event.lineno)})`,
         );
         setIsInline(true);
       };

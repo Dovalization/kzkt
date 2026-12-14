@@ -180,6 +180,10 @@ test.describe("a visitor", () => {
   });
 
   test("reads what went wrong when a solve throws", async ({ page }) => {
+    const consoleErrors: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") consoleErrors.push(message.text());
+    });
     await page.goto("/designs/new?starter=checkout.fan-out");
     await waitForBoard(page);
 
@@ -196,9 +200,12 @@ test.describe("a visitor", () => {
     });
 
     await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible();
-    await expect(page.getByText(/TypeError/)).toBeVisible();
+    await expect(page.locator("pre").filter({ hasText: /TypeError/ })).toBeVisible();
     await expect(page.getByText(/Your edits are saved as you make them/)).toBeVisible();
     await expect(page.getByRole("link", { name: "Home" })).toBeVisible();
+    await expect
+      .poll(() => consoleErrors.find((line) => /The solve worker failed/.test(line)))
+      .toMatch(/TypeError.*\.(ts|js)/);
   });
 
   test("reads a long title cut short at 1,024 px, clear of every control", async ({ page }) => {

@@ -88,7 +88,10 @@ export function useSolveWorker(enabled: boolean): SolveWorker {
       }
     };
     worker.onerror = (event) => {
-      console.error("The solve worker failed; solving on the main thread instead.", event);
+      console.error(
+        "The solve worker failed; solving on the main thread instead.",
+        `${event.message} (${event.filename}:${String(event.lineno)})`,
+      );
       setIsInline(true);
     };
 
