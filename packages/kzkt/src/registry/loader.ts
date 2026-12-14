@@ -87,32 +87,13 @@ export const buildScenarioRegistry = (): Map<string, Scenario> =>
  * constants run at import, so any module importing anything from here — even
  * just `REGISTRY_VERSION` — validates all three registries as a side effect,
  * and a malformed document fails during prerender rather than lazily at the
- * first solve with a NaN three layers from its cause. Three route files used to
- * call `buildComponentRegistry()` bare at module scope for exactly that reason,
- * one line under an import that had already done it; the call could not fail if
- * the import succeeded, so it documented a gate that lives here instead. The
- * build script validates the same files first, making this the second of two.
- *
- * Not `CLIENT_`-prefixed, which the first three of these were: the prefix
- * claimed a runtime they do not have, since any server module importing this
- * evaluates them too. That is also how `app/page.tsx` ended up calling
- * `buildComponentRegistry()` for its own copy rather than sharing this one.
+ * first solve with a NaN three layers from its cause.
  */
 export const COMPONENT_REGISTRY: Map<string, ComponentDefinition> = buildComponentRegistry();
 
 /** Same reasoning, same lifetime — static for the life of the bundle. */
 export const RULES: Rule[] = buildRuleRegistry();
 
-/**
- * Same reasoning, same lifetime — static for the life of the bundle.
- *
- * `scenarioById` and `workloadForSolve` used to live here too. Moved to
- * `solution-provider.tsx` — colocated with the one place either is called
- * from in production — once step 2's later cleanup left that the only
- * caller. This module still owns loading and holding the registry; resolving
- * one of its documents against a specific design is a different question,
- * and now has a different home.
- */
 export const SCENARIOS: Map<string, Scenario> = buildScenarioRegistry();
 
 // The one scenario check that needs a second registry, so it cannot live on the
@@ -127,14 +108,6 @@ assertStarterIntegrity([...SCENARIOS.values()], COMPONENT_REGISTRY, "registry/sc
  * A version tag for the solve cache. `solveKey` folds `registryVersion` into
  * the cache key precisely so a result invalidates when the registry changes —
  * a constant here would make the cache permanently blind to that.
- *
- * **Components only, deliberately.** Rules run beside `solve()` and cannot
- * change a number, so folding them in would invalidate every cached solve
- * because someone fixed a typo in a `message`. The key answers "have I computed
- * this already", and a rule edit does not change the answer. If findings are
- * ever cached in their own right they need their own version, not a share of
- * this one.
- *
  * FNV-1a rather than anything cryptographic, because this has to be a plain
  * synchronous value computable at module scope, and the only property that
  * matters is that it changes when the registry does.
@@ -154,9 +127,7 @@ export const REGISTRY_VERSION: string = fnv1a(JSON.stringify(COMPONENT_DOCUMENTS
 /**
  * The version of the RULES, which is a different question and always was.
  *
- * The comment above ends by saying that if findings are ever cached in their
- * own right they need their own version rather than a share of this one. They
- * are not cached — they are worse than cached, they are **API**: `kzkt check`
+ * Findings are not cached. They are **API**: `kzkt check`
  * fails somebody's build on them, and the first question a red pipeline raises
  * is whether the design got worse or the rules got stricter. A report carrying
  * only `REGISTRY_VERSION` cannot answer it, because a rule edit does not move

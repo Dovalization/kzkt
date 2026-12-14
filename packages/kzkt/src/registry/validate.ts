@@ -52,12 +52,6 @@ const parseWithSchema = <T>(schema: z.ZodType<T>, input: unknown, filename: stri
 export const parseComponent = (input: unknown, filename: string): ComponentDefinition =>
   parseWithSchema(ComponentDefinition, input, filename);
 
-/**
- * Same gate, same failure shape. A rule is data too, and the reason it matters
- * here rather than in review is `Matcher`: a predicate that parses but cannot
- * match — an empty comparison, a matcher arm that no longer exists — produces a
- * rule that validates and then quietly never fires, which reads as coverage.
- */
 export const parseRule = (input: unknown, filename: string): Rule =>
   parseWithSchema(Rule, input, filename);
 
@@ -95,22 +89,6 @@ export const buildIndexById = <T extends { id: string }>(
 /**
  * A starter's edges point at its own nodes, and its nodes name components that
  * exist.
- *
- * Neither question fits on the schema, for the reason `assertNoSupersessionCycle` does
- * not either: both need the component registry, which a Zod refinement has
- * nowhere to put. `assertDesignIntegrity` has asked them of every imported and
- * pasted design for eight phases and asked them of a starter nowhere, because a
- * starter is data the schema had already parsed.
- *
- * The gap is the one `Scenario`'s own `superRefine` exists to close, one field
- * over. A `source` naming no node injects no traffic and the solver answers a
- * confident zero; an EDGE naming no node is the same failure a hop later, and a
- * node naming a component that is not in the registry is worse — it reads as a
- * node with no capacity rather than as an error. Nothing throws, nothing warns,
- * and a branch of the design silently is not there.
- *
- * Cheap to leave unchecked while a starter was three nodes somebody could hold
- * in their head. Not cheap at nine.
  */
 export const assertStarterIntegrity = (
   scenarios: readonly Scenario[],
@@ -133,19 +111,6 @@ export const assertStarterIntegrity = (
 
 /**
  * No rule may defer, directly or through a chain, back to itself.
- *
- * `supersededBy` suppresses a finding when the rule it names also fired, so two
- * rules each naming the other silence each other and the problem they were both
- * written to report goes unreported. That is the failure `code-style.md` singles
- * out as the harder one to notice: nothing appears, and nothing complains.
- *
- * Rejected here rather than worked around at evaluation time. A cycle is a
- * defect in the corpus, not a case the evaluator should hold an opinion about,
- * and a contributor should meet it while editing the file.
- *
- * A name must be a rule or a solver finding. A name that is neither suppresses
- * nothing, so a typo leaves the finding it meant to silence on screen with
- * nothing to say why, and the rule that was meant to defer never does.
  */
 export const assertNoSupersessionCycle = (
   rules: readonly { id: string; supersededBy?: string[] | undefined }[],

@@ -132,6 +132,10 @@ the eighth replica is the first that helps the hot one, and the write never scal
 - `hasDownstream` asks if a node has an outgoing edge. It is the one question about shape, so it
   is a boolean and not a count. Make it a number when a rule needs the number.
 
+`autoscales` asks only if a node declares `Node.autoscale`, because a rule cannot know if `maxReplicas`
+suits the platform of the user. The edge predicate `awaited` reads the solver's `isAwaited`, so the
+rules and the solver agree on which edges a caller waits on.
+
 Six clauses ask about request classes: `carries`, `carriesKind`, `fanout`, `hasRetry`,
 `hasTimeout` and `timeoutHeadroomMs`. They read only the classes that reach the edge, and one class
 must meet all of them. `rules/reach.ts` walks from the entry node of each class, and the rule
@@ -163,7 +167,9 @@ never blocks a connection. A rule says when a connection is odd.
 **Each baseline number has a confidence tier**: `benchmarked`, `vendor-claim`, `rule-of-thumb` or
 `estimate`, with an optional `url` and `note` (ADR-008). The tier makes a contribution reviewable.
 A reviewer cannot judge `rpsPerReplica: 40000` alone. The tier is only on `baseline`, because confidence
-has no meaning for an eviction policy.
+has no meaning for an eviction policy. A citation with a `url` must give `readOn`, the day someone
+read the page, because a page can change after that day. `queueCapacity` must cite a tier, because at
+capacity the drain plateau, not the congestion curve, sets the latency of the node.
 
 **A new design has a `client` node** (`design/new-design.ts`). Each request class must name an entry
 node, so an empty design cannot carry a workload.
@@ -209,6 +215,10 @@ one, before a pull request.
 well-shaped. A node can name a component that does not exist, and an edge can name a deleted
 node, and Zod parses both. The check also needs the registry, which comes as an argument, and a
 schema has no place for one.
+
+The loader checks that each starter edge names a starter node and each starter node names a
+component, because the schema has no registry. Each `supersededBy` entry must name a rule or a solver
+finding, because an unknown name suppresses nothing and hides the typo.
 
 ## Open questions
 

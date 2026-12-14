@@ -171,7 +171,9 @@ sheds from 6× rather than sitting at 122% serving everything.
 
 A write also costs its own work. `writeServiceRatio` is `writeServiceTimeMs ÷ serviceTimeMs` at the p50, and it
 multiplies `replicationFactor` in `writeChargeMultiplier`. With no write time, it is 1. The ratio uses the
-p50, not the p99, because the average work of a request fills a fleet, and a tail does not.
+p50, not the p99, because the average work of a request fills a fleet, and a tail does not. The write
+time uses the kind of a request class and not its id, because a component cannot know the ids that a
+design declares.
 
 The fleet is still sized on **uncharged** load, matching `getScaledReplicas`: an autoscaler
 answers the rate that its rate limit lets in, and cannot see that a write costs more than a read any

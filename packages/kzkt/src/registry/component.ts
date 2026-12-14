@@ -4,14 +4,6 @@ import { z } from "zod";
 
 /**
  * Archetypes are the trick that keeps contributions data-only.
- *
- * The solver knows how to simulate seven things. A contributor adding
- * Memcached, Varnish or a CDN doesn't write behaviour — they pick
- * `cache` and set numbers. This is the single most important constraint
- * in the schema: it's what stops the component format from turning into
- * a programming language.
- *
- * Adding an eighth archetype is an engine change and should be rare.
  */
 export const Archetype = z.enum([
   "client", // traffic source; has no capacity
@@ -30,13 +22,6 @@ export const Port = z.object({
 
   /**
    * RANKS, does not forbid.
-   *
-   * Listed archetypes sort to the top of the insertion menu; everything else
-   * is one click away under "show all". Hard-blocking a connection is a gate,
-   * and gates contradict the always-simulable principle — let someone wire a
-   * cache straight to a load balancer, then have a Rule tell them it's odd.
-   * Guidance beats prohibition, and it's also more honest: the tool's opinion
-   * about what connects to what is an opinion.
    */
   accepts: z.array(Archetype).optional(),
 
@@ -68,28 +53,6 @@ export type SolverField = z.infer<typeof SolverField>;
 
 /**
  * What each solver field is actually defined on, in one place.
- *
- * The unit a field is measured in used to live only in prose, and drifted:
- * `keySkew` is a FRACTION of traffic beyond an even split, and `event-stream`
- * authored it as a 1–20 ratio ("how much busier the hottest partition is").
- * Both numbers agreed with each other and both were wrong, so no check
- * comparing a param to its capacity counterpart would have caught it — the
- * component shipped serving 8% of its declared throughput.
- *
- * Two readers, and they are the two that used to disagree: `ComponentDefinition`'s
- * `superRefine` rejects a param whose range leaves the domain, and
- * `withSolverDefaults` clamps to it so the arithmetic downstream can just be
- * arithmetic. Sharing a source is the point — the clamp knew `keySkew` was a
- * fraction and the registry did not, and nothing compared them.
- *
- * The inspector is a third beneficiary but NOT a reader: `param-field.tsx`
- * clamps to the param's own `[min, max]`, which is the tighter bound, and the
- * check above is what guarantees that range sits inside the domain. So the UI
- * inherits the property through the check rather than by consulting this.
- *
- * `shedAbove` and `costUnits` are absent because no `SolverField` maps to
- * them — they are registry facts with no param, so there is no user-supplied
- * value for a domain to defend against.
  */
 export const SOLVER_FIELD_DOMAIN: Record<SolverField, { min: number; max: number }> = {
   replicaCapacityRps: { min: 0, max: Infinity },
@@ -180,18 +143,6 @@ export const Cited = z.object({
   url: z.string().optional(),
   /**
    * The day the `url` was read, as `YYYY-MM-DD`.
-   *
-   * Required whenever there IS a url, and the check below enforces it. A
-   * citation to a page is a claim about what that page said, and a page is not
-   * a fixed thing: a price is revised, an instance class is retired, a default
-   * is changed. Without the date the user cannot tell a figure confirmed this
-   * week from one confirmed before the product existed, and a stale citation
-   * presented authoritatively is worse than the honest `rule-of-thumb` this
-   * type's own docblock says it would be replacing.
-   *
-   * Absent for the tiers that cite nothing, which is most of them — a
-   * practitioner tagging `rule-of-thumb` has no page to date, and demanding one
-   * is exactly the friction that comment warns against.
    */
   readOn: z
     .string()
@@ -208,71 +159,17 @@ export const Baseline = z.object({
   /** Latency when comfortably below saturation. Queueing is derived, not stated. */
   serviceTimeMs: z.object({ p50: NumericValue, p99: NumericValue }).optional(),
   /**
-   * What a WRITE costs instead, when it is not what a read costs — true of
-   * most stores and inexpressible until now.
-   *
-   * **A kind, never a request class id.** `RequestClass.kind` is closed at
-   * `read | write` and absent means read, so `serviceTimeMs` above IS the read
-   * figure and this is the only other thing a component can say. Keying on an
-   * id was never an option: an id is an open set a design invents, and a
-   * component in the registry cannot know whether this design calls its writes
-   * `orders` or `events` — the reason `cache.on-write-path` keys on kind too.
-   *
-   * Sparse, and it has to be: absent means a write costs a read, which is what
-   * every component said before this existed and still says until it declares
-   * otherwise. Nothing in the corpus moves by the field existing.
-   *
-   * **What this does NOT reach**, and it is the larger half: two request classes of
-   * the same KIND cannot differ. An analytics query and a user request are both
-   * reads, so "the reporting job costs a hundred times a page view" — one of
-   * the most common ways a production database dies — still cannot be said.
-   * That wants a per-DESIGN override keyed on request class id, which is a different
-   * feature with a different home.
+   * What a WRITE costs instead, when it is not what a read costs.
    */
   writeServiceTimeMs: z.object({ p50: NumericValue, p99: NumericValue }).optional(),
   /**
    * Max in-flight requests. Bounded concurrency is where backpressure comes from.
-   *
-   * **Not a second statement of `replicaCapacityRps`, and it will not agree with
-   * one.** Little's Law turns this into a rate — `concurrency ÷ serviceTimeMs`
-   * — and across this registry that rate runs 3× to 8000× above the declared
-   * throughput. That is the expected signature rather than a contradiction: a
-   * component runs out of CPU long before it runs out of slots, so the resource
-   * ceiling binds and the slot ceiling sits well above it, doing nothing until
-   * the node is STUCK — holding requests that are waiting on something
-   * downstream. `toStatus` is where that pays off, reporting `queueing` on a
-   * node with throughput headroom and no free slots.
-   *
-   * `rateFromConcurrency` is the one place the rate is used, and it is a
-   * fallback: it fires only for a component that declares no `replicaCapacityRps`,
-   * which is `realtime-server` alone, where the ceiling genuinely is how many
-   * connections are held and for how long.
    */
   concurrency: NumericValue.optional(),
 
   /**
    * How many requests this component genuinely serves AT ONCE — the width of
    * the resource that actually queues.
-   *
-   * **Absent is the normal case and means "all of it".** `replicaCapacityRps ×` the
-   * mean service time is how many requests a replica holds when it saturates,
-   * by Little's Law, so absent this field that count IS the parallelism and the
-   * whole of `serviceTimeMs` is treated as time spent on the contended resource.
-   * That is right for anything whose declared latency is its own work.
-   *
-   * It is wrong where a component's latency is mostly NOT its own work, and
-   * Redis is the case that forced this. `cache` declares 50,000 rps at a
-   * 1ms p50, implying 50 in flight — and all 50 really are in flight, but Redis
-   * executes commands on ONE thread. At 50,000 rps a command takes 20µs, so 20µs
-   * of that millisecond queues behind a single server and the other 980µs is a
-   * network round trip that queues behind nothing.
-   *
-   * Declaring `parallelServers: 1` says exactly that, and the split follows
-   * without a second field: the serialising share is
-   * `parallelServers ÷ (replicaCapacityRps × p50)`, and congestion applies to that
-   * share alone. Neither reading is right on its own — treating the whole
-   * millisecond as single-server overstates Redis tenfold, and treating it as
-   * 50-way parallel says it never queues at all.
    *
    * A count of threads, event loops, or connections — not a slot ceiling.
    * `concurrency` is how many requests may be ADMITTED and sits far above this.
@@ -288,14 +185,8 @@ export const Baseline = z.object({
 
   /**
    * Dimensionless weight, per replica, comparable across components but not
-   * meant to be read as a price. `solve()` totals it into `system.costUnits`;
-   * one user-set rate converts that to a currency at the grading boundary
-   * (`scenario/objective.ts`), which is the one place a dollar figure is allowed to
-   * appear. Omit for `client` — nothing is provisioned for a traffic source.
-   *
-   * Phase 5 has the reasoning: pricing each component carries
-   * the same uncertainty as one rate on a total, but spreads the audit across
-   * seven numbers instead of one.
+   * meant to be read as a price. `solve()` totals it into `system.costUnits`.
+   * Omit for `client`: nothing is provisioned for a traffic source.
    */
   costUnits: NumericValue.optional(),
 
@@ -315,12 +206,7 @@ export const Baseline = z.object({
   sharding: z
     .object({
       shards: NumericValue,
-      /**
-       * Fraction of traffic landing on the hottest shard beyond an even
-       * split (0–1). This is the parameter that makes "just add replicas"
-       * visibly fail to fix a skewed key — arguably the single most
-       * valuable teaching moment the simulator can produce.
-       */
+      /** Fraction of traffic landing on the hottest shard beyond an even split (0–1). */
       keySkew: NumericValue.optional(),
     })
     .optional(),
@@ -331,17 +217,6 @@ export type Baseline = z.infer<typeof Baseline>;
  * Capacity fields that state a number a contributor could have got wrong, and
  * therefore have to carry a confidence tier. Structural fields (`sharding`,
  * `shedAbove`) describe configuration rather than measured behaviour.
- *
- * **`queueCapacity` was added 2026-09-01, and it should have been here from the
- * start.** It is the number that governs what the board shows at SATURATION —
- * `walkNode` caps latency at `serviceP99 + queueCapacity × 1000 / replicaCapacityRps`,
- * and that plateau takes over from the congestion curve the moment a node
- * sheds — its `shedAbove`, 0.9 to 0.99 across the corpus — on every component a
- * scenario stresses. So past the point the whole product is about, `queueCapacity`
- * is the model, and eleven of fourteen components declared one with no
- * justification at all. (It took over at about 0.7 to 0.85 while congestion was
- * `1/(1−ρ)`; where it takes over now is itself under review —
- * scope-simulation-audit §2.)
  */
 const CITED_BASELINE_FIELDS = [
   "replicaCapacityRps",
@@ -355,24 +230,6 @@ const CITED_BASELINE_FIELDS = [
 
 /**
  * Where each solver field's value sits on a `Baseline`, for reading.
- *
- * Checking a param's range against its field's domain guards one side of the
- * bridge. This guards the other: the capacity value that param overrides is
- * authored in the same units and can be wrong the same way. `keySkew` was wrong
- * on BOTH sides — a 1–20 param range and `sharding.keySkew: 1` — and only the
- * param half would have been caught.
- *
- * Left unchecked, an out-of-domain capacity value does not fail; it is silently
- * corrected by `withSolverDefaults`. A cache authored `hitRate: 5` by someone
- * thinking in percent clamps to `1` and absorbs every read, with the store
- * behind it seeing nothing and no error anywhere.
- *
- * Five of the nine do not map by name — `errorRate` lives at `baseErrorRate`,
- * the two sharding fields are nested, and the two service-time fields are two
- * quantiles of one pair — which is why the paths are spelled out rather than
- * derived. The write-side twin is `applyField` in `simulation/solver/node.ts`;
- * both are exhaustive over `SolverField`, so a tenth field fails to compile in
- * both places.
  */
 const baselineReadersByField: Record<
   SolverField,
@@ -403,20 +260,6 @@ const baselineReadersByField: Record<
 
 /**
  * Which `confidence` entry describes a solver field's registry value.
- *
- * `confidence` is keyed by the capacity field a figure is authored on, and a
- * solver field is not always that name: the two service-time quantiles are two
- * halves of ONE cited pair, and `errorRate` lives at `baseErrorRate` — the same
- * five mismatches `baselineReadersByField` spells out above, for the same
- * reason.
- *
- * `undefined` is an answer rather than a gap. The sharding fields are
- * structural, deliberately outside `CITED_BASELINE_FIELDS`, and carry no tier
- * at all — so a user asking how good a shard count is gets nothing, which is
- * correct: it is the user's topology, not our estimate of a machine.
- *
- * Exhaustive over `SolverField`, so a tenth field fails to compile here as it
- * does in the two maps above.
  */
 export const CONFIDENCE_KEY: Record<SolverField, string | undefined> = {
   replicaCapacityRps: "replicaCapacityRps",
@@ -438,21 +281,6 @@ export const componentDefBase = SchemaFileBase.extend({
   archetype: Archetype,
   /**
    * What KIND of thing this is, which is what the board colours a crest by.
-   *
-   * **An enum rather than a free string as of 2026-09-08**, and it cost no registry
-   * edit: all nineteen components already declared exactly these four. The board draws
-   * one hue per category, so a typo used to become a component with no colour and no
-   * complaint — which is the failure this schema exists to turn into a load error a
-   * contributor sees.
-   *
-   * The archetype cannot answer this, which is why the field is not derived:
-   * `cache` is `storage` and `cdn` is `traffic-edge`. Four rather than
-   * fifteen because category is what predicts BEHAVIOUR, and that is what a glance
-   * should get. UI Section 2.
-   *
-   * This docstring said "Messaging" until the enum was written, and no component has
-   * ever declared it — three declare `async`. A comment listing values nothing uses is
-   * how a fifth category gets added by someone copying the docstring.
    */
   category: z.enum(["traffic-edge", "compute", "storage", "async"]),
   /** The inspector offers a node of this component a rate limit (`NodeInstance.rateLimitRps`). */
@@ -510,11 +338,6 @@ export const componentDefBase = SchemaFileBase.extend({
 /**
  * The registry as a design carries it: only the components that design uses,
  * and only the fields the solver reads off them.
- *
- * Lives here rather than with the share bundle that first needed it. It is a
- * projection of `ComponentDefinition`, and the solve cache key already keys on one —
- * a type the engine reads should not come from an export format that is still
- * unbuilt.
  */
 export const RegistrySnapshot = z.record(
   z.string(),
@@ -607,22 +430,7 @@ export const ComponentDefinition = componentDefBase.superRefine((component, ctx)
   }
 
   /*
-   * Little's Law, as a coherence check between two fields that look
-   * independent and are not.
-   *
-   * To sustain `replicaCapacityRps` at its mean service time, a replica has to hold
-   * `rps × mean` requests at once. Declare fewer slots than that and the stated
-   * throughput is unreachable by the component's own arithmetic — and the
-   * symptom is not an error but a NODE THAT LOOKS WRONG: `inFlightRatio`
-   * crosses one while utilisation is still moderate, so the board reports
-   * `queueing` at half load and the user believes it.
-   *
-   * Found by proposing exactly that. `search-index` was going to drop from
-   * 128 to 25 on the grounds that Elasticsearch sizes its search pool at about
-   * 25 — which would have put the floor at 40 above a ceiling of 25, and made
-   * the fixture report `queueing` at 46% utilisation. Every shipped component
-   * clears this with 2.1× to 129× to spare; what it defends against is the next
-   * plausible-sounding number.
+   * Little's Law, as a coherence check between two fields that look independent and are not.
    */
   const rate = component.baseline.replicaCapacityRps;
   const median = component.baseline.serviceTimeMs?.p50;

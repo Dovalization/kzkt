@@ -9,16 +9,7 @@ import { Archetype } from "./component";
  * A test against a number, wherever a rule needs one.
  *
  * A bare number means equality; the object form conjoins every key present, so
- * `{ gte: 0.8, lt: 1 }` is a band. Named to sit alongside `NodePredicate` and
- * `EdgePredicate` below — the predicates are built out of predicates — and to
- * pair with `NumericValue` above: that one marks a number, this one marks a
- * test against one.
- *
- * The empty object is rejected rather than treated as vacuously true. `{}` is a
- * conjunction over nothing, so it matches every number, and a rule that fires
- * on everything looks deliberate while carrying no information. Rejecting it
- * here means a contributor sees the mistake at build, naming the file and the
- * field, rather than shipping a rule that reads as coverage.
+ * `{ gte: 0.8, lt: 1 }` is a band.
  */
 const comparison = z.object({
   gt: z.number().optional(),
@@ -50,17 +41,6 @@ export const NodePredicate = z.object({
     /**
      * Derived from the last solve — this is what lets rules reason about
      * simulated state rather than only about topology.
-     *
-     * These mirror `NodeState` exactly, and the totality is the point: a rule
-     * that cannot name the number it means has to match a proxy instead, and a
-     * proxy keeps firing after the fix. `hitRate` was the one that fell out of
-     * step — it reached `NodeState` with the node figures and not this list, so
-     * the only cache rule expressible was one about topology.
-     *
-     * `status` is the one that is not a number, and it earns its place on its
-     * own: a service `queueing` at 27% utilisation is the case where every
-     * measure looks comfortable and no work can proceed. No numeric threshold
-     * expresses it, because the number in question is low.
      */
     utilisation: NumericPredicate.optional(),
     status: z.union([NodeStatus, z.array(NodeStatus)]).optional(),
@@ -104,17 +84,7 @@ export const NodePredicate = z.object({
      * Whether this node declares a policy to grow — `Node.autoscale` present.
      *
      * A DESIGN question, like `hasDownstream` beside it, so an unreached node
-     * still answers with what it was drawn with. Not a number: `maxReplicas` is
-     * a ceiling somebody's platform is configured for, and a rule asking
-     * whether it is big enough would be guessing at a deployment it cannot see.
-     * Whether there is a policy at all is a fact the document states.
-     *
-     * The gap it exists to close is that `absent` means FIXED, which is right —
-     * a fleet nobody said would grow should not be modelled as growing — and is
-     * also how a blank canvas produces a stateless tier that saturates before
-     * anything behind it can. Measured: with a fixed app tier in front of it a
-     * `sql-store` never passes 71% at any load; with the same tier
-     * autoscaling it reaches 500%.
+     * still answers with what it was drawn with.
      */
     autoscales: z.boolean().optional(),
 
@@ -184,15 +154,6 @@ export const EdgePredicate = z.object({
     /**
      * Whether this edge puts what it calls onto the CALLER's latency budget:
      * `sync`, or `async` that the caller declared it awaits.
-     *
-     * The consequence rather than the encoding, because that is what a rule is
-     * ever about — and because the two spellings are one fact. `isAwaited`
-     * in `solver/edge.ts` is the same predicate, and its docstring says why it
-     * is a single function: `DesignIndex.awaitedEdges`, `findCriticalEdgeIds`
-     * and `toEdgeState` all read it "so all three can never drift out of
-     * agreement about which edges are on a caller's budget". A rule asking the
-     * question separately would have been a fourth answer.
-     *
      * `mode: sync` remains for a rule that means the DRAWING rather than the
      * consequence. Most mean this.
      */
@@ -224,11 +185,6 @@ export const EdgePredicate = z.object({
      * Solver output — `EdgeState.amplification`, attempted over base. `1` is a
      * call tried once; `3` is a call that landed three times for every request
      * that asked for it.
-     *
-     * Here for the same reason `NodePredicate` gained `status` and the rest in
-     * Phase 3: the rule language could see less than the user could. A retry
-     * storm was a hardcoded threshold in `solver/solve.ts`'s findings and is now
-     * a rule, where the number is reviewable rather than compiled in.
      */
     amplification: NumericPredicate.optional(),
 
@@ -236,11 +192,6 @@ export const EdgePredicate = z.object({
      * Solver output — `EdgeState.timeoutRate`, the fraction of calls on this
      * edge that give up waiting. `0` is an edge with no timeout at all, since a
      * caller that waits forever never times out.
-     *
-     * Here because the rule language could see an edge's retries and not its
-     * losses, which left the one claim a CLOCKLESS model can make about a
-     * circuit breaker unwritable. `hasCircuitBreaker` has matched on the field's
-     * presence since Phase 3 and there was nothing to pair it with.
      *
      * Attempt-weighted across request classes, so an edge whose writes time out and
      * whose reads do not reads somewhere in between — `byRequestClass` carries the
@@ -258,15 +209,6 @@ export const EdgePredicate = z.object({
     /**
      * What the declared timeout leaves the far end after the wire is paid:
      * `timeoutMs − networkMs`, in milliseconds.
-     *
-     * A derived fact rather than a field, and the second one on this predicate
-     * after `hasDownstream` — because the thing worth asking about is a
-     * RELATION between two numbers the edge states separately, and neither
-     * alone says it. A 50ms budget is fine or impossible depending entirely on
-     * what the hop costs.
-     *
-     * Per request class that reaches the edge, because the tightest budget is the
-     * one that fails.
      *
      * An edge with no timeout states no headroom and matches nothing here,
      * which is correct rather than convenient: a caller that waits forever has
@@ -291,10 +233,6 @@ export const EdgePredicate = z.object({
 export type EdgePredicate = z.infer<typeof EdgePredicate>;
 
 /**
- * A small declarative graph-pattern language. Deliberately weak: if a
- * check can't be expressed here it probably belongs in the solver as a
- * derived metric, not in a rule.
- *
  * A matcher evaluates to a SET of subjects, not to a boolean over one: `all`
  * intersects, `any` unions, `none` complements. That is what lets the natural
  * rule read naturally — an archetype clause and a replica clause under one
@@ -305,11 +243,7 @@ export type EdgePredicate = z.infer<typeof EdgePredicate>;
  *
  * Recursive through `all` / `any` / `none`, so the TypeScript type is written
  * by hand and the schema is annotated with it — inference cannot close a cycle
- * on its own. The same applies to `Command` below. These are the only two
- * hand-written types above the divider; keep them in step with the schema.
- *
- * A `path` arm was removed in favour of `EdgePredicate.from`/`to`; reinstating
- * it is one arm. Why, and when to re-ask, is ADR-014.
+ * on its own. Keep the two in step.
  */
 export type Matcher =
   | { kind: "node"; where: NodePredicate }
@@ -346,40 +280,9 @@ export type Severity = z.infer<typeof Severity>;
 /**
  * What clears this rule's own finding, expressed against the same `match` it
  * already declared rather than as a second, independent claim.
- *
- * `field` is a path spelled the way `EdgePredicate` already nests things —
- * bare (`"replicas"`, `"mode"`) when the fixable value lives on whatever
- * `match` matched directly; dotted (`"from.replicas"`) only when it lives on
- * one of an edge's two endpoint nodes instead, mirroring the identical
- * `edge.from.node...` nesting a rule like that already wrote in its own
- * `match`. One concept, not two: there is no separate field naming "which
- * kind of thing this is," because the ordinary case needs nothing beyond a
- * field name and the exception is a longer string in the same slot.
- *
- * Omitting `valueFrom` means the clearing value is computable from `match`
- * itself — a `NumericPredicate`'s boundary, or the other value of a
- * two-valued enum — so most fixes carry no authored number at all. Phase 12
- * has the full reasoning and the tier split it produced.
  */
 export const Fix = z.object({
   field: z.string(),
-  /**
-   * Present only when `field` names something absent rather than out of
-   * range — a boolean presence check like `hasTimeout` has no boundary to
-   * derive a replacement from. `callerWait` solves the design at a higher
-   * traffic factor and reads how long the caller waits on the edge there. A
-   * timeout that is a margin above that wait stops a wait with no end, and does
-   * not fail calls that the design serves up to that traffic (ADR-049).
-   *
-   * The other three kinds all clear a conjunct that IS solved state, by
-   * inverting the closed-form arithmetic behind it rather than by
-   * guessing — Phase 13 has the derivations.
-   * `replicasForUtilisation` and `replicasForTimeoutRate` still need no
-   * `solve()` beyond the one already sitting in `context.solution`;
-   * `scaleOutSearch` searches with `solve()`, because what it inverts —
-   * retry amplification — is a fixed-point output with no algebraic shortcut
-   * through it. `callerWait` calls `solve()` once, at its traffic factor.
-   */
   valueFrom: z
     .discriminatedUnion("kind", [
       z.object({
@@ -442,8 +345,6 @@ export const Rule = SchemaFileBase.extend({
    * fail their build. The next version blocks on it with no edit.
    */
   introducedIn: z.string().optional(),
-  /** Absent means this finding has no fix a contributor could author yet —
-   *  see Phase 12 for which rules do and why the rest don't. */
   fix: Fix.optional(),
 });
 export type Rule = z.infer<typeof Rule>;
