@@ -11,12 +11,8 @@ interface ProvenanceNoteProps {
  * **Neither the file's PATH nor its COMMIT is here any more**, and they left
  * for different reasons. The path named the one thing on screen that was never
  * in question — you opened this design, so you know which one it is. The commit
- * is still shown, by `CommitItem`, because only the client knows which BRANCH
- * you are on: this component is server-rendered for the default branch, so its
- * sha sat beside a branch name it was not about.
- *
- * What is left is the half the client cannot know, which is why this is still
- * server-rendered at all.
+ * is still shown, by `CommitItem`, because only that component knows which
+ * BRANCH you are on: a sha here would sit beside a branch name it was not about.
  */
 export function ProvenanceNote({ provenance }: ProvenanceNoteProps) {
   if (!isNoteworthy(provenance)) return null;

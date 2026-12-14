@@ -10,8 +10,8 @@ export type ProxyRefusal =
  * A push sends a packfile, so this is not a formality — it is the difference
  * between "you cannot push a repository this big" and "you can use this route
  * to exhaust the server". 50 MB is far past the ~0.44 KB per commit a designs
- * repository costs (ADR-030) and far short of anything worth an
- * attacker's time.
+ * repository costs (`docs/evidence/real-git.md`) and far short of anything worth
+ * an attacker's time.
  */
 export const MAX_BODY_BYTES = 50 * 1024 * 1024;
 
