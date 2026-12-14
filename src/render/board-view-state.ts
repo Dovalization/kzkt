@@ -1,6 +1,7 @@
 import type { PendingConnection } from "./graph-layer";
 import type { EdgeBadgeKind } from "@/board/edge-badges";
 import type { EdgeLabelIconSpot } from "@/board/edge-label-placement";
+import type { GroupKind } from "@/board/group-kinds";
 import type { Hovered } from "@/board/hovered";
 import type { ScreenRect } from "@/board/picking";
 import type { Camera, Point } from "@/board/projection";
@@ -41,6 +42,11 @@ export interface BoardViewState {
   selectedEdgeIds: ReadonlySet<string>;
   /** Kept apart from `selectedNodeIds` for the same reason `selectedEdgeIds` is. */
   selectedGroupIds: ReadonlySet<string>;
+  /**
+   * What kind of group each one is, strongest first, resolved from its tags before it crosses
+   * this seam so that `render/` never reads `tags`. A group with no kind is absent.
+   */
+  groupKindsById: ReadonlyMap<string, readonly GroupKind[]>;
   /**
    * The worst finding naming each edge, keyed by edge id. Empty until the first
    * solve, and empty for a design nothing fired on.

@@ -87,6 +87,12 @@ export interface DashStyle {
   widthPx: number;
   /** Distance to leave clear at the end of the path, in screen pixels. */
   trimEndPx?: number;
+  /** Dash and gap in screen pixels. Absent means the traffic weave, `FLOW_DASH`. */
+  pattern?: { length: number; gap: number };
+  /** Absent means `FLOW_DASH_ALPHA`. */
+  opacityShare?: number;
+  /** Absent means round, which is what a traffic dot is. A boundary wants square ends. */
+  cap?: "round" | "butt";
 }
 
 /**
@@ -119,26 +125,32 @@ export const strokeFlowDashes = (
   const total = (cumulative[cumulative.length - 1] ?? 0) - (style.trimEndPx ?? 0);
   if (total <= 0) return;
 
+  const pattern = style.pattern ?? FLOW_DASH;
+  const period = pattern.length + pattern.gap;
+
   // Modulo twice, so a negative offset still lands in [0, period).
-  const offset = ((style.dashOffsetPx % FLOW_PERIOD) + FLOW_PERIOD) % FLOW_PERIOD;
+  const offset = ((style.dashOffsetPx % period) + period) % period;
 
   Array.from(
-    { length: Math.ceil((total + offset) / FLOW_PERIOD) },
-    (_, index) => index * FLOW_PERIOD - offset,
+    { length: Math.ceil((total + offset) / period) },
+    (_, index) => index * period - offset,
   )
-    .map((from) => ({ from: Math.max(0, from), to: Math.min(total, from + FLOW_DASH.length) }))
+    .map((from) => ({ from: Math.max(0, from), to: Math.min(total, from + pattern.length) }))
     .filter((dash) => dash.to > dash.from)
     .forEach((dash) => {
       const head = getPointAtDistance(points, cumulative, dash.from);
       const tail = getPointAtDistance(points, cumulative, dash.to);
       if (!head || !tail) return;
 
-      graphics.moveTo(head.x, head.y).lineTo(tail.x, tail.y).stroke({
-        color: style.colour,
-        width: style.widthPx,
-        alpha: FLOW_DASH_ALPHA,
-        cap: "round",
-      });
+      graphics
+        .moveTo(head.x, head.y)
+        .lineTo(tail.x, tail.y)
+        .stroke({
+          color: style.colour,
+          width: style.widthPx,
+          alpha: style.opacityShare ?? FLOW_DASH_ALPHA,
+          cap: style.cap ?? "round",
+        });
     });
 };
 

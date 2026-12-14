@@ -28,6 +28,7 @@ import {
   RotateCwFadingClock,
   Scale,
   Server,
+  Shield,
   Target,
   Users,
   X,
@@ -38,6 +39,7 @@ import { type TypeIconName, typeIconName } from "@/shared/lib/component-icons";
 
 import { getThemeColour } from "./theme";
 
+import type { GroupGlyph } from "@/board/group-kinds";
 import type { Point } from "@/board/projection";
 import type { EdgeSide } from "kzkt/design/design";
 import type { NodeStatus } from "kzkt/primitives";
@@ -468,6 +470,18 @@ export const buildAsyncIcon = (): ResolvedIcon =>
  */
 export const buildAwaitedIcon = (): ResolvedIcon =>
   buildBadgeIcon("hourglass", Hourglass as IconNode);
+
+const GROUP_GLYPH_GEOMETRY: Record<GroupGlyph, IconNode> = {
+  shield: Shield as IconNode,
+  server: Server as IconNode,
+};
+
+/** The glyph before a group's name for one of the glyphs its kinds ask for. */
+export const getGroupGlyphIcon = (glyph: GroupGlyph): ResolvedIcon => ({
+  name: glyph,
+  node: GROUP_GLYPH_GEOMETRY[glyph],
+  colour: "canvas-label-dim",
+});
 
 /**
  * The mark for a label that does not fit beside its line, and says its words on hover.

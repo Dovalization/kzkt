@@ -23,6 +23,7 @@ import {
   withPendingEnd,
 } from "@/board/edge-preview";
 import { buildCandidatePorts } from "@/board/edge-slots";
+import { getGroupKindsById } from "@/board/group-kinds";
 import { createFooterHold, type FooterHold } from "@/board/interaction/footer-hold";
 import { attachKeyboardControls } from "@/board/interaction/keyboard-controls";
 import { buildLandingPositions, withMovedNodes } from "@/board/interaction/move-landing";
@@ -795,6 +796,7 @@ export function Board() {
         selectedNodeIds: selection.nodes,
         selectedEdgeIds: selection.edges,
         selectedGroupIds: selection.groups,
+        groupKindsById: getGroupKindsById(openingDesign),
         edgeFindings: edgeFindingsRef.current,
         edgeBadges: edgeBadgesRef.current,
         coveredBottomPx: panelHeightRef.current,
@@ -844,7 +846,8 @@ export function Board() {
       );
 
     const unsubscribeDesign = designStore.subscribe((state, previous) => {
-      if (state.design !== previous.design) update(showing());
+      if (state.design === previous.design) return;
+      update({ ...showing(), groupKindsById: getGroupKindsById(state.design) });
     });
 
     const unsubscribeInteraction = interaction.subscribe((state, previous) => {

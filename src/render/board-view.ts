@@ -104,6 +104,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   const groups = new Graphics();
   const groupLabels = new Container();
   const groupLabelPool = new Map<string, Text>();
+  const groupGlyphPool = new Map<string, PooledIcon>();
   /*
    * The replica stacks, on their own layer BEHIND the edges.
    */
@@ -213,6 +214,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     selectedNodeIds: new Set(),
     selectedEdgeIds: new Set(),
     selectedGroupIds: new Set(),
+    groupKindsById: new Map(),
     edgeFindings: new Map(),
     edgeBadges: new Map(),
     coveredBottomPx: 0,
@@ -280,11 +282,25 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     renderBoard(board, projector, loop.camera, screen);
 
     if (loop.design) {
-      renderGroups(groups, projector, loop.design, loop.selectedGroupIds);
-      renderGroupLabels(groupLabels, groupLabelPool, projector, loop.design);
+      renderGroups(groups, projector, loop.design, loop.selectedGroupIds, loop.groupKindsById);
+      renderGroupLabels(
+        groupLabels,
+        groupLabelPool,
+        groupGlyphPool,
+        projector,
+        loop.design,
+        loop.groupKindsById,
+      );
     } else {
       groups.clear();
-      renderGroupLabels(groupLabels, groupLabelPool, projector, { nodes: [], groups: [] });
+      renderGroupLabels(
+        groupLabels,
+        groupLabelPool,
+        groupGlyphPool,
+        projector,
+        { nodes: [], groups: [] },
+        new Map(),
+      );
     }
 
     /*
