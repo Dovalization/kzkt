@@ -4,17 +4,11 @@ import type { Point, WorldRect } from "./projection";
 import type { EdgeSide } from "kzkt/design/design";
 
 /**
- * What sits AROUND a node's card: the label line above it, and the status badge row below.
+ * What sits around a node's card: the footer and the status badge row in it, and the extent that
+ * the hit test and the router read.
  *
- * Separate from `node-geometry` because everything in there is INSIDE the card — the
- * meter, the body rows, the stepper — while these are the two bands that frame it.
- * That is also the reading order the whole layout is built on: identity above, mechanism
- * inside, consequences below.
- *
- * `nodeHitBounds` lives here because it is the union of all three, and it is the frame
- * that decides how far past the card the pointer reaches.
- *
- * Derived from `getCardBounds`, which is the whole of the dependency and runs one way.
+ * Separate from `node-geometry` because everything in there is inside the card. Derived from
+ * `getCardBounds`, and the dependency runs one way.
  */
 
 /**

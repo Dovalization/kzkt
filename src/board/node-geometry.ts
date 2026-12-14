@@ -63,26 +63,6 @@ export const getRectCentre = (rect: WorldRect): Point => ({
  * percentage alone never said what it was a percentage OF; `2.0k / 18k rps` does,
  * and the second figure is `replicas × replicaCapacityRps` — so the meter visibly grows
  * when you press `+` rather than the fill merely shrinking.
- *
- * ── Not segmented, and not framed ────────────────────────────
- *
- * Both were built and both came out. The battery layout — a frame in the border
- * colour with one cell punched per replica — tied the meter to the replica count
- * and looked like an instrument, and it lost on clutter: a chunky bar carrying its
- * own reading is already busy, and dividers plus a frame plus text plus a
- * `shedAbove` tick is four things competing in twenty units of height.
- *
- * What is kept from that round is what earned its place: the HEIGHT, so the
- * reading fits on the bar, and the READING itself. Replicas still say themselves
- * twice — the count and the stack behind the card — which is enough.
- *
- * Recorded rather than deleted because the failure modes are worth not
- * rediscovering. Dividers stroked over a continuous bar cannot work at all: a
- * divider has to contrast with the dark track AND the bright fill at once and no
- * single colour does both. Cells with gaps do work, and a stroked frame around
- * them does not — the stroke needs an inset, and the inset plus the cells' own gap
- * leaves a band of the card's dark fill between outline and ground, which reads as
- * a gap in the frame rather than as the frame.
  */
 const METER = { height: 20 };
 
@@ -113,13 +93,11 @@ export const getUtilisationFillBounds = (position: Point, utilisation: number): 
 /**
  * The stack of edges behind the card: one per replica beyond the first.
  *
- * Offset right and DOWN rather than up, because up is where the label is. Right
- * hides behind the out-port's own disc, which is what makes it read as depth
- * rather than as a misprint.
+ * Offset right and down. Right hides behind the out-port's own disc, which makes it read as depth.
  *
  * Capped, because the stack is a glance and not the source of truth — the count
  * beside it is exact. Past the cap it stops growing rather than turning into a
- * smear, on the same principle that stops the meter drawing dividers.
+ * smear.
  */
 const STACK = { offset: 4, max: 3 };
 
