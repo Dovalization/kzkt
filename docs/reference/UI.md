@@ -341,23 +341,30 @@ broken in a second, accidental way that masked the defect it exists to test.
 
 **What the crest costs the renderer**, all three named rather than discovered:
 
-- **Picking.** The crest is drawn ink outside `getCardBounds`, and a 58-unit mark is the most
-  obvious thing on the card to aim at — so it has to be hittable. It does NOT need a union
-  hit area: one rectangle grown upward covers it, because a crest needs no `Hovered` kind of
-  its own. What it does do is **cover the top port anchor**, which sits at the middle of the
-  top edge; with two edges on that side the slots at ±24 are still under it, and the picker
-  checks ports first. **Accepted: the crest wins and the top dots are decorative under it**
-  _(decided 2026-09-07)_, against moving the crest off centre or pushing the top slots
-  outside it. The honest cost is that the top side is a worse place to aim than the other
-  three.
+- **Picking.** The crest is drawn ink outside `getCardBounds`. A 58-unit mark is the most
+  obvious thing on the card to aim at, so it has to be hittable. One rectangle grown upward
+  covers it. A crest needs no `Hovered` kind of its own.
 
-  **The dot wins now** _(2026-12-13)_. A press on a top dot starts an edge, also where the crest
-  covers the dot. This holds when the card shows its dots, selected or hovered, at zoom 0.64 and at
-  zoom 1.0. The picker checks ports first. A press on the crest away from the dot selects the card.
-  A drag that starts there moves the card, selected or not.
+  **The top ports follow the outline of the card** _(decided 2026-12-14)_. Where the crest
+  bulges above the top edge, a top port sits on the rim of the crest. Elsewhere it sits on the
+  edge. The rise is 16 units at the middle of the side and about 3 units at 24 units either side.
+  At 48 units it is zero. The dot is the anchor, so an edge that arrives from above ends where
+  it meets the card.
+
+  Before, the middle three ports sat on the straight edge under the crest. The dot covered the
+  top of the kind icon. Now a resting dot stays 6.5 units clear of the icon at every zoom tier.
+  A hovered dot is twice as large and can touch the icon at 24 units from the middle. The
+  product owner accepted that brief overlap.
+
+  **The dot wins.** A press on a top dot starts an edge, also where it lies over the crest. This
+  holds when the card shows its dots, selected or hovered, at zoom 0.64 and at zoom 1.0. The
+  picker checks ports first. A press on the crest away from the dot selects the card. A drag that
+  starts there moves the card, selected or not.
 
   The line of a pull starts at the port on that side nearest the held end. It can start up to 48
-  units beside the dot, clear of the crest. The text above stays as the record of 2026-09-07.
+  units beside the dot. Only the geometry of `getPointOnSide` and `getPointAtOffset` knows the
+  rise. Routing, bends and arrowheads take the anchor as a point. The file stores a side and a
+  slot, so no file changes.
 
 - **Framing.** `fitToDesign` unions node bounds, so a top-row node would sit closer to the
   viewport edge than it looks. One term in the bounds, not a new mechanism.
