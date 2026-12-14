@@ -1,6 +1,11 @@
 import { type Container, type Graphics, Text } from "pixi.js";
 
-import { GROUP_KIND_LOOK, type GroupGlyph, type GroupKind } from "@/board/group-kinds";
+import {
+  getGroupOutline,
+  GROUP_KIND_LOOK,
+  type GroupGlyph,
+  type GroupKind,
+} from "@/board/group-kinds";
 import { getGroupBounds } from "@/board/layout";
 import { type Projector } from "@/board/projection";
 
@@ -107,8 +112,7 @@ export const renderGroups = (
       y: (bounds.minY + bounds.maxY) / 2,
     });
     const selected = selectedGroupIds.has(group.id);
-    const firstKind = groupKindsById.get(group.id)?.[0];
-    const outline = firstKind === undefined ? "solid" : GROUP_KIND_LOOK[firstKind].outline;
+    const outline = getGroupOutline(groupKindsById.get(group.id));
     const cornerRadius = Math.max(4, GROUP_CORNER_RADIUS * scale);
     const width = bottomRight.x - topLeft.x;
     const height = bottomRight.y - topLeft.y;

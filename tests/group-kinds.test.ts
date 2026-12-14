@@ -1,7 +1,14 @@
 import { type Group, SUGGESTED_GROUP_TAGS } from "kzkt/design/design";
 import { describe, expect, it } from "vitest";
 
-import { getGroupKindsById, GROUP_KIND_LOOK, GROUP_KINDS_IN_PRECEDENCE } from "@/board/group-kinds";
+import {
+  getGroupKindsById,
+  getGroupOutline,
+  GROUP_BOUNDARIES_IN_PRECEDENCE,
+  GROUP_BOUNDARY_OUTLINE,
+  GROUP_KIND_LOOK,
+  GROUP_KINDS_IN_PRECEDENCE,
+} from "@/board/group-kinds";
 
 const group = (id: string, tags: string[], overrides: Partial<Group> = {}): Group => ({
   id,
@@ -84,5 +91,37 @@ describe("the kinds, their looks and their precedence", () => {
 
   it("gives every suggested tag a row in the table, and no other", () => {
     expect(Object.keys(GROUP_KIND_LOOK).sort()).toEqual([...SUGGESTED_GROUP_TAGS].sort());
+  });
+});
+
+describe("the boundaries and the outline", () => {
+  const boundariesOfKinds = Object.values(GROUP_KIND_LOOK).map((look) => look.boundary);
+
+  it("holds every boundary once in the precedence list, and gives each an outline", () => {
+    expect([...GROUP_BOUNDARIES_IN_PRECEDENCE].sort()).toEqual(
+      Object.keys(GROUP_BOUNDARY_OUTLINE).sort(),
+    );
+  });
+
+  it("names a boundary for each kind that the precedence list holds", () => {
+    boundariesOfKinds.forEach((boundary) => {
+      expect(GROUP_BOUNDARIES_IN_PRECEDENCE).toContain(boundary);
+    });
+  });
+
+  it("draws a group with no kind, or only logical, as solid", () => {
+    expect(getGroupOutline(undefined)).toBe("solid");
+    expect(getGroupOutline(["logical"])).toBe("solid");
+  });
+
+  it("draws a network boundary as dashed and a failure domain as doubled", () => {
+    expect(getGroupOutline(["trust-zone"])).toBe("dashed");
+    expect(getGroupOutline(["deployment"])).toBe("double");
+  });
+
+  it("takes the outline of the strongest boundary when a group has several", () => {
+    expect(getGroupOutline(["trust-zone", "deployment"])).toBe("dashed");
+    expect(getGroupOutline(["deployment", "trust-zone"])).toBe("dashed");
+    expect(getGroupOutline(["logical", "deployment"])).toBe("double");
   });
 });
