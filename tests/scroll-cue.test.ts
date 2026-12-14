@@ -9,7 +9,7 @@ const globalsCss = readSource("src/app/globals.css");
 const canvasSource = readSource("src/components/canvas/canvas.tsx");
 const sidebarSource = readSource("src/components/ui/sidebar.tsx");
 
-const FADE_SELECTOR = ".inspector-scroll::after";
+const FADE_SELECTOR = ".scroll-cue::after";
 
 const readRule = (selector: string): string => {
   const start = globalsCss.indexOf(`${selector} {`);
@@ -17,10 +17,10 @@ const readRule = (selector: string): string => {
   return globalsCss.slice(start, globalsCss.indexOf("}", start));
 };
 
-describe("the fade at the foot of the inspector's scroll region", () => {
+describe("the cue at the foot of a scroll region", () => {
   it("is put on the inspector's scroll region and on nothing else", () => {
-    expect(canvasSource).toMatch(/<SidebarContent[^>]*className="inspector-scroll /);
-    expect(canvasSource.match(/inspector-scroll/g)).toHaveLength(1);
+    expect(canvasSource).toMatch(/<SidebarContent[^>]*className="scroll-cue /);
+    expect(canvasSource.match(/className="scroll-cue /g)).toHaveLength(1);
   });
 
   it("is declared only where scroll timelines exist, so that nothing else changes without them", () => {
@@ -34,14 +34,21 @@ describe("the fade at the foot of the inspector's scroll region", () => {
   });
 
   it("is painted in the panel's own colour, the token that the sidebar's inner card paints", () => {
-    expect(readRule(FADE_SELECTOR)).toContain("var(--sidebar))");
+    expect(readRule(FADE_SELECTOR)).toContain("var(--scroll-cue-surface, var(--card))");
+    expect(canvasSource).toContain("[--scroll-cue-surface:var(--sidebar)]");
     expect(sidebarSource).toContain('data-slot="sidebar-inner"');
     expect(sidebarSource).toMatch(/data-slot="sidebar-inner"\s+className="[^"]*\bbg-sidebar\b/);
   });
 
-  it("is 24 pixels tall, takes no room, lets clicks through and starts clear", () => {
+  it("holds a chevron, so that a faded line is not read as a cut one", () => {
+    expect(readRule(FADE_SELECTOR)).toContain("data:image/svg+xml");
+    expect(readRule(FADE_SELECTOR)).toContain("m6 9 6 6 6-6");
+  });
+
+  it("is a block 24 pixels tall, takes no room, lets clicks through and starts clear", () => {
     const rule = readRule(FADE_SELECTOR);
 
+    expect(rule).toContain("display: block");
     expect(rule).toContain("height: 24px");
     expect(rule).toContain("margin-top: -24px");
     expect(rule).toContain("pointer-events: none");

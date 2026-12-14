@@ -112,7 +112,10 @@ function InspectorScroll() {
   );
 
   return (
-    <SidebarContent key={subjectKey} className="inspector-scroll min-h-0 overflow-y-auto">
+    <SidebarContent
+      key={subjectKey}
+      className="scroll-cue min-h-0 overflow-y-auto [--scroll-cue-surface:var(--sidebar)]"
+    >
       <Inspector />
     </SidebarContent>
   );

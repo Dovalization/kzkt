@@ -520,27 +520,32 @@ body {
   display: none;
 }
 
-/* A fade at the foot of the inspector's scroll region says that more lies below. It is a sticky
-   strip in the panel's own colour that a scroll timeline fades out over the last 24 px of
-   scrolling. Without scroll timelines, or with nothing to scroll, it stays clear. */
+/* A fade and a chevron at the foot of a scroll region say that more lies below. The strip is sticky, in the
+   panel's own colour, and a scroll timeline fades it out over the last 24 px of scrolling. Without scroll
+   timelines, or with nothing to scroll, it stays clear. The chevron is an image, which cannot read a custom
+   property, so its stroke is the value of `--muted-foreground`. */
 @supports (animation-timeline: scroll()) {
-  .inspector-scroll::after {
+  .scroll-cue::after {
     content: "";
+    display: block;
     flex: none;
     position: sticky;
     bottom: 0;
     height: 24px;
     margin-top: -24px;
     pointer-events: none;
-    background: linear-gradient(to bottom, transparent, var(--sidebar));
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238fa9c4' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+        center bottom 2px / 14px 14px no-repeat,
+      linear-gradient(to bottom, transparent, var(--scroll-cue-surface, var(--card)));
     opacity: 0;
-    animation: inspector-scroll-fade linear both;
+    animation: scroll-cue-fade linear both;
     animation-timeline: scroll(nearest block);
     animation-range: calc(100% - 24px) 100%;
   }
 }
 
-@keyframes inspector-scroll-fade {
+@keyframes scroll-cue-fade {
   from {
     opacity: 1;
   }
