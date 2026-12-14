@@ -138,6 +138,7 @@ edges:
       port: requests
     mode: sync
     fanout: 1
+    label: uncached requests
   2042353c-5d09-4d4c-abb7-ba369a7c14c3:
     from:
       nodeId: 19d6d14b-6a77-4263-b928-f818b64f4c7c
@@ -147,6 +148,7 @@ edges:
       port: reads
     mode: sync
     fanout: 1
+    label: browse and buy
   20e1d996-66cd-4e1d-af1a-f5b046d7076f:
     from:
       nodeId: 1130f2db-ba70-467e-a9ff-1ff1f557d86b
@@ -167,6 +169,7 @@ edges:
     carries:
       - request-class-1
     fanout: 1
+    label: place order
   69c6dc02-2a3c-4bf0-8b9d-ccd09fca8c16:
     from:
       nodeId: b2c84ff9-4c9e-4e28-9f79-c05a8f0e988e
@@ -176,6 +179,7 @@ edges:
       port: publish
     mode: async
     fanout: 1
+    label: enqueue order
   9c69d477-60e6-44bf-862b-dcce68c7e906:
     from:
       nodeId: 9fd97932-643e-44bf-bd29-29cc5c8a9ae2
@@ -185,6 +189,7 @@ edges:
       port: queries
     mode: sync
     fanout: 1
+    label: cache misses
   a110a173-4bab-4a8a-8737-20687ff92081:
     from:
       nodeId: 6f78c0c0-ffe9-464b-a22a-a64e48f18669
@@ -194,6 +199,7 @@ edges:
       port: work
     mode: async
     fanout: 1
+    label: fulfil
   c40ca7cc-0513-49cc-b48d-a8cd607b3f63:
     from:
       nodeId: 454baaa7-352f-4a81-be0e-efe87c499c68
@@ -203,6 +209,7 @@ edges:
       port: queries
     mode: sync
     fanout: 1
+    label: record sale
   c8e79c6c-a1e8-4c7c-9b7a-ca62de1aa7c6:
     from:
       nodeId: ae81aabe-b391-4950-aad6-17e772592fa2
@@ -215,6 +222,7 @@ edges:
       byRequestClass:
         default: 0.2
         request-class-1: 1
+    label: carts
   dde2387e-ab4a-4829-a0f5-ae1a17b236a9:
     from:
       nodeId: ae81aabe-b391-4950-aad6-17e772592fa2
@@ -226,6 +234,7 @@ edges:
     carries:
       - default
     fanout: 1
+    label: catalogue reads
   e0d49e04-4fcf-4389-8a8e-5e02c34c013c:
     from:
       nodeId: b2c84ff9-4c9e-4e28-9f79-c05a8f0e988e
@@ -238,6 +247,45 @@ edges:
       byRequestClass:
         default: 1
         request-class-1: 2
+    label: reserve stock
+groups:
+  3f1c0a52-7d2e-4b8a-9a61-0c5e2d7a1b01:
+    label: Edge
+    tags:
+      - logical
+    childIds:
+      - 511173f4-b79b-49a3-b2b0-db765568d8bd
+      - 1130f2db-ba70-467e-a9ff-1ff1f557d86b
+  3f1c0a52-7d2e-4b8a-9a61-0c5e2d7a1b02:
+    label: Storefront
+    tags:
+      - logical
+    childIds:
+      - ae81aabe-b391-4950-aad6-17e772592fa2
+      - 9fd97932-643e-44bf-bd29-29cc5c8a9ae2
+      - 627fe109-5879-4381-85ea-29ae57030ebf
+      - 656672fa-3fad-49d9-8dff-53f41110642b
+  3f1c0a52-7d2e-4b8a-9a61-0c5e2d7a1b03:
+    label: Checkout
+    tags:
+      - logical
+    childIds:
+      - b2c84ff9-4c9e-4e28-9f79-c05a8f0e988e
+      - 95c225bc-0884-4649-967e-8152864b2532
+  3f1c0a52-7d2e-4b8a-9a61-0c5e2d7a1b04:
+    label: Fulfilment
+    tags:
+      - logical
+    childIds:
+      - 6f78c0c0-ffe9-464b-a22a-a64e48f18669
+      - 454baaa7-352f-4a81-be0e-efe87c499c68
+      - 1b2a66c6-d3d2-4979-9cc8-dd9465123862
+  3f1c0a52-7d2e-4b8a-9a61-0c5e2d7a1b05:
+    label: Third party
+    tags:
+      - external
+    childIds:
+      - a41b51d9-c2bc-4519-b0c7-48d510f02480
 workload:
   rps: 100000
   requestClasses:
@@ -254,43 +302,43 @@ workload:
       kind: write
 layout:
   1130f2db-ba70-467e-a9ff-1ff1f557d86b:
-    x: 696
+    x: 576
     "y": 0
   19d6d14b-6a77-4263-b928-f818b64f4c7c:
-    x: -96
+    x: 0
     "y": 0
   1b2a66c6-d3d2-4979-9cc8-dd9465123862:
-    x: 2496
-    "y": -768
+    x: 1920
+    "y": -744
   454baaa7-352f-4a81-be0e-efe87c499c68:
-    x: 2040
-    "y": -768
+    x: 1584
+    "y": -744
   511173f4-b79b-49a3-b2b0-db765568d8bd:
-    x: 312
+    x: 288
     "y": 0
   627fe109-5879-4381-85ea-29ae57030ebf:
-    x: 2040
-    "y": 360
-  656672fa-3fad-49d9-8dff-53f41110642b:
     x: 1584
+    "y": 264
+  656672fa-3fad-49d9-8dff-53f41110642b:
+    x: 1248
     "y": 0
   6f78c0c0-ffe9-464b-a22a-a64e48f18669:
-    x: 1584
-    "y": -768
+    x: 1248
+    "y": -744
   95c225bc-0884-4649-967e-8152864b2532:
-    x: 1584
+    x: 1248
     "y": -360
   9fd97932-643e-44bf-bd29-29cc5c8a9ae2:
-    x: 1584
-    "y": 360
+    x: 1248
+    "y": 264
   a41b51d9-c2bc-4519-b0c7-48d510f02480:
-    x: 1104
-    "y": -768
+    x: 912
+    "y": -744
   ae81aabe-b391-4950-aad6-17e772592fa2:
-    x: 1104
+    x: 912
     "y": 0
   b2c84ff9-4c9e-4e28-9f79-c05a8f0e988e:
-    x: 1104
+    x: 912
     "y": -360
 routes:
   0a62c3a7-3f02-4511-b1ab-d2aa259a313f:

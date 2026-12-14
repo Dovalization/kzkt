@@ -22,7 +22,7 @@ There are two kinds of traffic. Browsing is a read and nearly all of it. Checkou
 
 Every figure on the board says where it came from. A figure we take from a source reads "measured", with the source in the node's notes. A figure we choose reads "stated". A figure we leave alone reads "default".
 
-![The payment provider's settings: a third-party API with one fixed replica, its rate limit of 100 requests a second and its response time (p50) reading "measured", its p99 reading "stated".](../media/black-friday/s02-payment-provider-rate-limit.jpg)
+![The payment provider's settings: a third-party API with one fixed replica and a rate limit of 100 requests a second, which reads "measured".](../media/black-friday/s02-payment-provider-rate-limit.jpg)
 
 The payment provider is a third-party API on the board. It has no replicas to add and no autoscaling, because you cannot scale someone else's service. What you can say about it is its rate limit: it answers up to the limit and refuses the rest at once, with no queue.
 
