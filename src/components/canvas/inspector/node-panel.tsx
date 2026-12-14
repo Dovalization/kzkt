@@ -18,7 +18,6 @@ import {
   formatErrorRate,
   formatLatency,
   formatRps,
-  getShedShare,
 } from "@/shared/lib/format";
 
 import { useDesignStore } from "../design-provider";
@@ -94,8 +93,10 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
   // This component's own limits, the ones `node-state.ts` reads (A79).
   const shedAbove = component.baseline.shedAbove ?? 1;
   const busy = state ? formatBusy(state.utilisation, shedAbove) : "";
-  // What the fleet dropped of what it let in. The rate limit's refusals are the status reading's.
-  const shedByTheFleet = state ? Math.max(0, getShedShare(state) - getRefusedShare(state)) : 0;
+  // What the fleet dropped of what its limit let in. The limit's refusals are the status reading's.
+  const admittedRps = state ? (state.rateLimit?.conformingRps ?? state.offeredRps) : 0;
+  const shedByTheFleet =
+    state && admittedRps > 0 ? Math.max(0, admittedRps - state.throughputRps) / admittedRps : 0;
   const statusReading =
     state?.status === "limited" ? `${formatErrorRate(getRefusedShare(state))} refused` : busy;
   // A component that states neither a rate nor a pool has no ceiling, as a third-party API.
