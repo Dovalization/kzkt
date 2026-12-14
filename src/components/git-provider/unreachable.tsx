@@ -5,27 +5,6 @@ import { buttonVariants } from "@/components/ui/button";
 import { PageHeading } from "@/components/ui/page-shell";
 import { cn } from "@/shared/utils/cn";
 
-/**
- * Why a repository could not be read, when the answer is not "it is not there".
- *
- * **`listRepositories` already distinguishes these and the page threw it away.**
- * `RepositoryListing` carries `listed`, `unauthorized` and `unavailable`, and
- * its own comment says the last two exist because collapsing them cost a
- * session: a dead token was indistinguishable from an installation granting
- * nothing, so the page told somebody to redo a consent step they had already
- * done correctly. `reach` then folded all three back into `undefined`, and
- * every one of them rendered Next's bare 404 — the same mistake, one layer up.
- *
- * Found by opening a design from the Recent list against an expired credential:
- * `/connections` said "The credential expired or was revoked. Reconnect to use
- * it again", and the design at the same moment said "404: This page could not
- * be found." The app knew, and the page a user actually clicked did not say.
- *
- * A 404 stays right for the two cases it fits — a host nobody connected, and a
- * repository the listing does not contain. `CLAUDE.md` is explicit that
- * anything owned by another user answers 404 and never 403, and nothing here
- * changes that: an expired credential of your OWN leaks nothing by being named.
- */
 export type UnreachableReason = "unauthorized" | "unavailable";
 
 interface UnreachableProps {

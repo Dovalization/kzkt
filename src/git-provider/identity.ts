@@ -129,29 +129,6 @@ export const GitProviderConnection = z.object({
 });
 export type GitProviderConnection = z.infer<typeof GitProviderConnection>;
 
-/**
- * Everything connected, keyed by `${provider}:${host}`.
- *
- * `github` on its own is not a key. Two connections can both be `gitlab` and be
- * different servers, and — the part that is easy to get wrong — both can be
- * `github` too. The hosted providers get their canonical host rather than a
- * special case, because a key whose shape depends on which provider it is, is a
- * key every reader has to stop and think about.
- *
- * **The set lives on the session's JWT, so it lives as long as the session.**
- * Signing out drops every connection and signing back in re-establishes the one
- * you signed in with; a second provider is one click to reconnect. That is the
- * price of Phase 29's decision that a token rides the session
- * rather than a store, and the pressure point that would reopen it is somebody
- * reconnecting often enough to notice — not caution now.
- *
- * **Phase 32 makes that pressure lower rather than higher**, which is worth
- * noting where the cost is stated: with a working tree in the browser, a
- * connection is needed to PUSH and for nothing else. Editing, committing,
- * branching and reverting all happen with no credential at all, so a connection
- * that expired between sessions is met at the moment somebody chose to publish
- * rather than in the middle of their work.
- */
 export const GitProviderConnections = z.record(z.string(), GitProviderConnection);
 export type GitProviderConnections = z.infer<typeof GitProviderConnections>;
 
@@ -263,9 +240,7 @@ export type SignedInAccount = z.infer<typeof SignedInAccount>;
 
 /**
  * The credential a sign-in established, or nothing when the provider issued no
- * token. Nothing in the app does today, since GitHub is the only way in since
- * Phase 25 — but a provider that issues no token is a shape Auth.js supports
- * and this refuses to guess about.
+ * token.
  *
  * `expires_at` is SECONDS from Auth.js, matching the OAuth response it came
  * from, and every other number here is milliseconds. Converting at the one
@@ -283,25 +258,6 @@ export const toCredential = (account: SignedInAccount): GitProviderCredential | 
   };
 };
 
-/**
- * The connection a sign-in establishes, or nothing when what you signed in with
- * was not a Git provider.
- *
- * **`authProviderId` is Auth.js's word, and it is not this module's.** Auth.js
- * calls GitHub, the OIDC issuer and the developer bypass all "providers", and
- * `GitProvider` here means something narrower: a place repositories live. The
- * two vocabularies overlap on GitHub and nowhere else, so the parameter is
- * named for whose word it is.
- *
- * The overlap is also the mechanism: an Auth.js provider id that parses as a
- * `GitProvider` is one, and `sso` and `dev` do not parse. That keeps the check
- * to one question rather than a list of names to keep in step with the provider
- * list.
- *
- * `identity`, never `repositories`: OAuth authorises, installation grants, and only
- * the first of those happened here. `source: "sign-in"` is what later makes
- * this the one connection that cannot be disconnected.
- */
 export const buildSignInConnection = (
   authProviderId: string,
   account: SignedInAccount,
@@ -396,18 +352,6 @@ export const withConnection = (
   return { ...connections, [connectionKey]: { ...connection, host, source } };
 };
 
-/**
- * Whether a connection may be removed.
- *
- * You cannot disconnect the one you signed in with. Doing so would leave a
- * session whose identity provider it can no longer talk to — signed in, and
- * unable to prove to whom. Disconnecting it is signing out, and the surface
- * should say that rather than offering a button that half-works.
- *
- * Downgrading it is a different matter and is allowed: revoking the App's
- * repository access leaves an `identity` connection, which is a coherent state
- * and the one every new user starts in.
- */
 export const canDisconnect = (connection: GitProviderConnection): boolean =>
   connection.source !== "sign-in";
 

@@ -332,6 +332,8 @@ picking it. A design you have opened before was already one click from `/designs
 on a connected host is now one as well, and a design in a repository you have never opened is two
 rather than three.
 
+**A host's list marks the repositories this browser already holds.** It joins on repository id and reads fresh each time, with no cache. That keeps it apart from the merged listing that Phase 30 declined.
+
 **`/designs/<host>` stays**, and not only out of caution. Truncating `/designs/<host>/<path>` has to
 land somewhere, which is the property this milestone exists to protect; and a host with two hundred
 repositories deserves a page with room for them. What changed is that it stopped being the only way

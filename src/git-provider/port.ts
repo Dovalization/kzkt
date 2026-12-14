@@ -1,23 +1,5 @@
 import type { Repository } from "@/git-provider/repository";
 
-/**
- * What KZKT asks of a Git provider, and nothing more.
- *
- * **One method, because git answers everything else.** This file declared eight
- * and carried the types for a read/write API on top of them — a tree listing, a
- * conditional file read, a commit request built from a parent sha. Phase 39.5
- * made the working copy a real clone, so every one of those became something
- * git already does over a protocol that is identical on GitHub and GitLab, and
- * `workspace/storage/remote.ts` is where they live now.
- *
- * The test for anything proposed here is that question — **can git answer it?**
- * If yes, putting it on the port means writing it twice, once per provider.
- * `listRepositories` survives because which repositories an installation grants
- * is not a git concept, and no amount of cloning will answer it.
- *
- * Phase 39.5
- */
-
 /** A repository the caller may read, as the provider describes it. */
 export interface ProviderRepository {
   repository: Repository;

@@ -1,19 +1,3 @@
-/**
- * A commit message, drafted from what the commit will change.
- *
- * **From the diff against HEAD, not from the command log.** The log drafted it
- * from Phase 16 to Phase 53, and the audit found the two ways that goes wrong
- * (A35): nothing on the git path advanced the persisted marker, so a commit on
- * a branch listed every change its parent already had, and eight clicks on "+"
- * were eight lines where a diff says "Payments ×2 → ×4". The lines arrive from
- * `describeChanges`, the same vocabulary the commit log prints, so what a
- * commit says it did and what the log says it did are one sentence.
- *
- * A git commit is something somebody will meet in a `git log`, in a blame, in
- * a pull request — so it is a DRAFT rather than a message, and the person
- * editing gets the last word.
- */
-
 import { MAX_SLUG_LENGTH } from "@/git-provider/design-path";
 
 /**

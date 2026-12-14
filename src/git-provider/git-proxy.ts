@@ -1,15 +1,3 @@
-/**
- * The guards on git's smart-HTTP proxy, as functions that can be tested.
- *
- * **The proxy is the one route in this app that forwards a credential to a host
- * named in its own URL**, which is an open relay until each of these exists.
- * They live here rather than inline in the route handler for exactly that
- * reason: a guard nobody can write a failing test for is a comment.
- *
- * The route composes them; this file knows nothing about sessions, tokens or
- * `fetch`. Phase 39.5, Step 0.
- */
-
 import { GitProviderHost } from "./identity";
 
 /** Why the proxy said no. Named, because three of these are not errors. */
@@ -96,18 +84,6 @@ export const buildUpstream = (
 };
 
 /**
- * Whether a body is small enough to forward.
- *
- * **A body that declares no length is refused rather than trusted.** The cap is
- * only enforceable because `Content-Length` is: once a length is declared, the
- * HTTP parser itself stops reading there, so a client cannot declare a hundred
- * bytes and send fifty megabytes. A chunked body declares nothing, and reading
- * it to find out how big it is IS the exhaustion this guard exists to prevent.
- *
- * The cost is that a git client which chunks its push cannot use this proxy.
- * There is one client — `isomorphic-git`, sending a `Uint8Array`, which `fetch`
- * always gives a length — so the restriction is real and currently free.
- *
  * A length is digits and nothing else. `Number` reads an empty header as 0,
  * and also takes `1e3` and `0x10`, none of which the HTTP parser stops at.
  */
@@ -128,15 +104,9 @@ export interface RateLimiter {
 /**
  * A fixed-window limiter, per caller.
  *
- * **This is the app's only chance to see a wall coming.** Git's smart-HTTP
- * carries no `X-RateLimit-*` where the REST API carries four
- * (ADR-030), so GitHub's secondary limits are met rather than
- * watched. Limiting ourselves first means the wall we hit is one we chose.
- *
  * In memory, and therefore per instance — which is honest for one server and
  * wrong for several. It is a floor, not a quota system, and the moment this
- * runs anywhere multi-instance it needs a shared store. Said here rather than
- * discovered.
+ * runs anywhere multi-instance it needs a shared store.
  */
 export const createRateLimiter = (requestLimit: number, windowMs: number): RateLimiter => {
   const seen = new Map<string, { count: number; windowEndsAtMs: number }>();

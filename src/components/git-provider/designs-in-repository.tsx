@@ -5,22 +5,6 @@ import { List, ListRow, RowSecondary, RowTitle } from "@/components/ui/list-row"
 import type { RepositoryScan } from "@/git-provider/design-scan";
 import type { Repository } from "@/git-provider/repository";
 
-/**
- * The designs found in a repository, and the two things a list has to be honest
- * about.
- *
- * **Truncation is not an error and must not read as one.** The designs found
- * are real designs; what a truncated tree means is that the list is a FLOOR
- * rather than a count. Rendering it as a failure would tell somebody their
- * repository is broken when the provider simply stopped walking.
- *
- * **A broken design is not a missing one.** A file that claims to be ours —
- * `discover.ts` decides that by the `schema:` line — and then does not parse is
- * listed, and says so. Somebody else's `*.design.yaml` is not listed at all,
- * silently, because it was never ours to have an opinion about. Those two
- * outcomes staying separate is the property `discover.ts` was built for.
- */
-
 interface DesignsInRepositoryProps {
   scan: RepositoryScan;
   repository: Repository;

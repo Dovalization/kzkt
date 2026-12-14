@@ -4,22 +4,11 @@ import { buildNewRepositoryUrl } from "@/git-provider/template";
 import { cn } from "@/shared/utils/cn";
 
 /**
- * Where a first designs repository comes from.
- *
- * **Extracted at the second use rather than copied**, which is the exception the
- * rule of three allows for: this is four sentences of prose and a URL built from
- * `env`, and two copies of a paragraph drift. One of them would end up describing
- * a workflow the starter no longer ships.
- *
- * **Offered for the hosted service only.** A self-hosted Enterprise Server
+ * Offered for the hosted service only. A self-hosted Enterprise Server
  * cannot see a template that lives on github.com, so the link would open a form
  * that silently drops the template and hands back an empty repository — worse
  * than no link, because it looks like it worked. Nothing renders for any other
  * host, which is why the condition lives here rather than at each call site.
- *
- * No `server-only` marker and no `env`: `buildNewRepositoryUrl` builds a query string
- * from constants, so this renders anywhere. It was worth checking rather than
- * assuming — the host page computed the URL beside code that does read `env`.
  */
 
 interface TemplateOfferProps {

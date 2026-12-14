@@ -6,23 +6,6 @@ import { signInAsDeveloper } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-/**
- * Sign in as anybody, without a second GitHub account.
- *
- * Only rendered when the bypass is armed, and it says so on its face rather
- * than in a comment: somebody meeting this form on a deployed site should know
- * at a glance that something is wrong, and the fastest way to make that true is
- * for the form to describe itself.
- *
- * The email IS the identity — signing in twice with one address arrives at the
- * same account, which is what makes two simultaneous sessions possible: one
- * browser as `alice@example.test`, another at `127.0.0.1` as
- * `bob@example.test`. Those are different cookie hosts and therefore two
- * sessions, which is why `next.config.ts` allows that origin at all. Phase 27
- * narrowed what that is for — one account must not reach another's design —
- * without changing that it takes two.
- */
-
 interface DevSignInFormProps {
   redirectTo: string;
 }

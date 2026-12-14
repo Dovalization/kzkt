@@ -43,28 +43,6 @@ export const buildEndpoints = (gitProvider: GitProvider, host: string): GitProvi
         apiBaseUrl: `https://${host}/api/v4`,
       };
 
-/**
- * What the app asks a user for, per provider, and no more.
- *
- * **GitHub asks for identity only.** The alternative an OAuth App would need is
- * `repo`, which grants access to EVERY repository the user can reach, and
- * choosing not to ask for that is the reason this is a GitHub App at all. What
- * the App may do to a repository is declared on the App and granted per
- * repository at installation — a second consent screen, which is why a
- * `github` connection arrives as `identity` and is upgraded later rather than
- * asked for up front.
- *
- * Not `administration`, which is what creating a repository needs — and that is
- * an open question again rather than a closed one. Whether KZKT creates
- * repositories was reopened 2026-08-20 and deferred to Phase 31, where a design
- * first needs somewhere to go with no repository yet and the trade can be
- * judged against a real first run. Phase 29.
- *
- * **GitLab has no installation, so the OAuth grant is the whole of it** and it
- * is account-wide. That asymmetry is not a wrinkle in this model, it is a real
- * difference between the two products, and the honest consequence is that a
- * GitLab connection is coarser than a GitHub one and its consent screen says so.
- */
 export const CONNECT_SCOPES: Record<GitProvider, string> = {
   github: "read:user user:email",
   gitlab: "read_user write_repository",
@@ -102,16 +80,8 @@ export interface GitProviderEnvironment {
  * The client credentials for a provider, or nothing when this deployment has not
  * registered one.
  *
- * All-or-nothing, the same shape `toSsoConfig` uses and for the same reason:
- * a half-configured provider is not one that mostly works, it is one that fails at
- * the token exchange after somebody has already granted access. Returning the
- * pair rather than a boolean is what stops the caller reading the same two
- * variables again and narrowing them a second time.
- *
- * GitLab being absent is the ordinary case rather than a misconfiguration — a
- * deployment that has not registered a GitLab application offers no GitLab
- * button, which is how a second provider stays invisible to anybody who does not
- * have one.
+ * All-or-nothing, because a half-configured provider fails at the token exchange
+ * after somebody has already granted access.
  */
 export const toGitProviderClient = (
   environment: GitProviderEnvironment,

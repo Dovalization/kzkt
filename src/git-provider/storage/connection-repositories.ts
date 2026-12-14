@@ -7,15 +7,6 @@ import { env } from "@/shared/infra/env";
 import type { GitProviderCapability, GitProviderConnection } from "@/git-provider/identity";
 import type { ProviderRepository, RepositoryListing } from "@/git-provider/port";
 
-/**
- * What one connection can reach, resolved once.
- *
- * **Extracted at Phase 38 because two pages need it and neither is the other's
- * subset.** `/designs` names the hosts without asking any of them anything —
- * connections come off the JWT, so that page costs no network at all — and
- * `/designs/<host>` asks exactly one. The cross-host page that used to ask all
- * of them at once is gone with the `repositories/` segment.
- */
 export interface ConnectionRepositories {
   connection: GitProviderConnection;
   repositories: ProviderRepository[];
@@ -36,12 +27,6 @@ export interface ConnectionRepositories {
 export async function fetchConnectionRepositories(
   connection: GitProviderConnection,
 ): Promise<ConnectionRepositories> {
-  /*
-   * No port means no ACTIVE credential, since Phase 43 gave every provider an
-   * adapter — so the honest answer is the one a rejected credential gets. It
-   * used to mean two things, and the second is what `isReadable` carried: a
-   * provider this app could not speak to yet.
-   */
   const port = createGitProviderPort(connection);
   const listing: RepositoryListing = port
     ? await port.listRepositories()

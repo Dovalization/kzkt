@@ -1,29 +1,4 @@
-/**
- * What a file says about where it came from, and when that is worth saying out
- * loud.
- *
- * Phase 19 put `meta.writtenBy` in the format and there was
- * nothing that could read one. **Reading is when you learn a file is foreign**,
- * so the mark lands here — this is the first phase with a file it did not
- * write.
- *
- * The ordering constraint is real rather than stylistic: `fromDesignDocument`
- * DROPS `writtenBy` and `migratedFrom` on the way into a `Design`, because
- * FORMAT §5.2 says they describe the file and must not be required to
- * survive into a model. So provenance has to be taken off the parsed DOCUMENT,
- * before the model exists. A reader that waits until it holds a `Design` has
- * already thrown the answer away.
- */
-
 export interface Provenance {
-  /**
-   * `kzkt@1.4.0`, or another tool's name and version.
-   *
-   * Stamped **on migration only** (FORMAT §5.2) — an ordinary write
-   * must not stamp it, because that would dirty every design file in a
-   * repository on every upgrade with a diff carrying no semantic content. So
-   * its absence is the common case and says nothing at all.
-   */
   writtenBy: string | undefined;
   /** The version the file declared, when this build had to migrate it. */
   migratedFromSchemaVersion: number | undefined;

@@ -11,15 +11,9 @@ import type { GitProviderPort, ProviderRepository } from "@/git-provider/port";
 /**
  * GitHub, as the port sees it.
  *
- * Every response is parsed rather than asserted, for the reason `CLAUDE.md`
- * gives about anything from outside the process: this is the network, and a
- * shape that changed is a runtime failure either way — parsed, it fails saying
- * which field.
- *
- * The parsing is deliberately narrow. GitHub's repository object has eighty
- * fields and this reads four; taking more would be inventing a coupling to a
- * schema that is not ours, and every field taken is a field GitLab's adapter
- * has to find an equivalent for.
+ * The parsing is deliberately narrow. Taking more of GitHub's repository object
+ * would invent a coupling to a schema that is not ours, and every field taken is
+ * a field GitLab's adapter has to find an equivalent for.
  */
 
 const RepositoryResponse = z.object({

@@ -3,22 +3,6 @@ import { z } from "zod";
 import { GitProvider, GitProviderHost } from "@/git-provider/identity";
 
 /**
- * A repository, as a value.
- *
- * **Three parts, not two.** A repository is
- * `{ gitProvider, projectPath }` rather than `{ owner, repo }`, because GitLab
- * projects nest arbitrarily deep and a two-part identifier is a GitHub
- * assumption. Phase 29.5 adds the third: **no provider host is a constant.**
- * GitHub Enterprise Server and self-managed GitLab are the norm for the
- * customer this is built for, so a repository that does not say which server it
- * is on is a repository that only works on the hosted one.
- *
- * `projectPath` is the whole path after the host — `octocat/hello-world`, or
- * `acme/platform/infra/topology` on a GitLab that nests. Never split into owner
- * and name, because on one of the two providers that split is a lie.
- */
-
-/**
  * Slashes are the separator, so a segment cannot contain one, and the string
  * cannot start or end with one. Beyond that this is deliberately lax: a
  * provider's own rules for what a project may be called are the provider's, and
@@ -88,24 +72,6 @@ export const getRepositoryOwner = (repository: Repository): string =>
  */
 export const ADDRESS_SEPARATOR = "-";
 
-/**
- * Where a design lives, at one of three depths, as a union.
- *
- * ```
- * github.com                                  a host
- * github.com/acme/designs                     a repository
- * github.com/Dovalization/repo/-/systems/checkout   a design
- * ```
- *
- * **A union rather than optional fields**, because two of the four
- * combinations are nonsense — a design with no repository, a project path with
- * no host — and a shape that cannot express them needs no test proving it
- * rejects them.
- *
- * The provider is absent at every depth: it is derivable from the host, and
- * `github/github.com` was one fact written as two segments. Resolving it is
- * `findConnectionByHost`'s job, which is also where an unknown host becomes a 404.
- */
 export type DesignAddress =
   | { kind: "host"; host: string }
   | { kind: "repository"; host: string; projectPath: string }

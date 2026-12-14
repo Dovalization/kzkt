@@ -3,30 +3,6 @@ import { z } from "zod";
 
 import { GitProvider, GitProviderHost } from "@/git-provider/identity";
 
-/**
- * The CSRF defence for a connect flow Auth.js is not running.
- *
- * Linking a second provider is not a sign-in — `signIn(provider)` would REPLACE
- * the identity rather than add a connection — so the OAuth round trip is ours,
- * and so is the `state` parameter that makes it safe. **This is not
- * decorative.** A callback accepted without a matching state is an attacker's
- * authorization code being exchanged into somebody else's session: they connect
- * their repositories to your account, and everything you write afterwards goes
- * somewhere they can read.
- *
- * The shape is: a nonce travels to the provider as `state`, and the intent it
- * belongs to travels in a cookie, signed. The provider sees an opaque random
- * string and never learns which host the user is connecting; the browser cannot
- * edit the intent without the signature failing.
- *
- * **Signed rather than merely `httpOnly`**, which is the part worth spelling
- * out, because `httpOnly` looks like it is already enough. It is not: a cookie
- * set by a sibling subdomain arrives on the parent domain looking exactly like
- * ours, so an attacker who controls anything under the deployment's domain can
- * toss a cookie carrying an intent of their choosing. A signature they cannot
- * make is what makes that fail instead of succeed.
- */
-
 export const CONNECT_COOKIE = "kzkt.connect";
 
 /** Ten minutes: long enough for a consent screen, short enough to be forgotten. */

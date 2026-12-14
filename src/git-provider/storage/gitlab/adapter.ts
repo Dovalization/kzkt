@@ -8,23 +8,6 @@ import { createGitLabClient } from "@/git-provider/storage/gitlab/client";
 import type { GitProviderConnection } from "@/git-provider/identity";
 import type { GitProviderPort, ProviderRepository } from "@/git-provider/port";
 
-/**
- * GitLab, as the port sees it.
- *
- * **Phase 43, and it is small because Phase 39.5 made it small.** The arc sized
- * this as a large slice — the arc's own table still says `L` — back
- * when `GitProviderPort` had eight methods and a second provider meant a second
- * implementation of reading files, listing trees, creating branches and writing
- * commits. 39.5 turned every one of those into something git already does over
- * a protocol identical on both providers, and Phase 29.5 recorded
- * the consequence at the time: _"there is one method and git answers the rest."_
- * Nobody re-sized the table. This is that one method.
- *
- * Parsed rather than asserted, and narrowly: GitLab's project object is larger
- * than GitHub's and this reads three fields, because every field taken is a
- * coupling to a schema that is not ours.
- */
-
 const ProjectResponse = z.object({
   /** `group/subgroup/project` — GitLab nests, and `ProjectPath` accepts it. */
   path_with_namespace: z.string(),
@@ -50,21 +33,6 @@ const ProjectResponse = z.object({
  */
 const ASSUMED_FIRST_BRANCH = "main";
 
-/**
- * Projects the user could actually push to, which is the closest thing GitLab
- * has to an App installation.
- *
- * GitHub lists what the INSTALLATION grants, because an App may only touch
- * where it was installed. GitLab has no such object: the OAuth token carries
- * `write_repository` and what it can reach is decided by the user's own role.
- * So the equivalent question is "which projects does this person hold at least
- * Developer on", and `min_access_level=30` is how that is asked.
- *
- * The alternative, `membership=true` alone, includes projects held as Reporter
- * or Guest — rows that would list, and then fail on the first push. Listing a
- * repository somebody cannot write to is the same defect the GitHub adapter
- * avoids by not calling `GET /user/repos`.
- */
 const DEVELOPER_ACCESS_LEVEL = 30;
 
 const PROJECTS_PATH = `/projects?membership=true&min_access_level=${String(

@@ -1,16 +1,6 @@
 import { claimsToBeADesign, discoverDesigns, toDesignName } from "kzkt/design/format/discover";
 import { parseDesignText } from "kzkt/design/format/text";
 
-/**
- * What a repository's files say about the designs in them.
- *
- * **Pure, and that is why it is its own module.** It was the second half of a
- * `server-only` module that read files through the provider's REST API; the
- * reading moved into the browser at Phase 39.5, and the deciding did not have
- * to move anywhere — it never needed a credential, a network or a `fetch`, only
- * a list of paths and their contents. Phase 39.5
- */
-
 export interface FoundDesign {
   designPath: string;
   /** Its identity, and what a link carries: the path without its extension. */

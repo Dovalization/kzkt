@@ -15,22 +15,6 @@ import type { ProviderRepository } from "@/git-provider/port";
 import type { LocalStore } from "@/workspace/local-store";
 import type { WorkspaceRepository } from "@/workspace/workspace";
 
-/**
- * A host's repositories, saying which ones this browser already holds.
- *
- * **The join exists because browsing clones.** Since Phase 39.5, looking at a
- * repository fetches it — so "the repositories on github.com" and "the
- * repositories in this browser" stopped being different sets and started being
- * the same one, listed twice on the same page. One list, with the local facts
- * on the rows that have them, is the version where a repository appears once.
- *
- * **No cache and nothing to invalidate**, which is what keeps this clear of the
- * merged listing Phase 30 rejected. That one needed an index of
- * every host's repositories and webhooks to keep it true. This is a join on an
- * id between a list the server just fetched and a directory listing from the
- * disk under this tab, both read fresh on every render.
- */
-
 interface RemoteRepositoryRowsProps {
   store: LocalStore;
   repositories: ProviderRepository[];

@@ -2,23 +2,6 @@ import "server-only";
 
 import { getRetryAfterMs, isRateLimited } from "@/git-provider/rate-limit";
 
-/**
- * GitLab's REST API, over HTTP, for the one thing the port asks of it.
- *
- * **A second file rather than a shared one, deliberately.** It is nearly its
- * GitHub twin — Bearer auth, `Link: rel="next"` pagination, the same loop guard
- * and the same three outcomes — and the difference is two request headers. The
- * house rule is to duplicate at two and extract at three (`CLAUDE.md`, the rule
- * of three), and the reason applies here rather than being ceremony: what looks
- * like configuration today is a guess about which parts are genuinely shared,
- * and one provider's quirk landing in a common module is how the common module
- * grows a `if (provider === …)`. **A third provider is when these merge**, and
- * the shape they merge into will be obvious by then.
- *
- * `server-only` for the reason GitHub's carries it: this holds a credential,
- * and the way one reaches a browser is never on purpose.
- */
-
 /** The same three GitHub's client answers with, for the same reasons. */
 export type GitLabResult<T> =
   | { kind: "ok"; data: T }

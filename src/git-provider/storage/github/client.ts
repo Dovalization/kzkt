@@ -3,27 +3,6 @@ import "server-only";
 import { getRetryAfterMs, isRateLimited } from "@/git-provider/rate-limit";
 
 /**
- * The first outbound HTTP client in this codebase, and it is the first for a
- * reason worth stating: everything before it either talked to Postgres through
- * Prisma or sent one email. So the 403-means-two-things trap arrives here
- * rather than in the adapter, which gets to be about GitHub's shapes.
- *
- * **One method, because Phase 39.5 left one.** It had `get`, `send` and
- * conditional requests, and all three served the seven port methods that phase
- * deleted — a commit is a packfile over git's own protocol now, not a REST
- * write against a budget of 500 an hour. Nothing outside this file has read an
- * etag, a `not-modified`, a `not-found` or a `RateBudget` since; the adapter
- * branches on `ok` and on a 401, and that is the whole of it.
- *
- * What survives is the paginated read, which is what listing repositories is.
- *
- * `server-only` is load-bearing rather than decorative: this holds a credential,
- * and the way one reaches a browser is never on purpose. `check-code-style.ts`
- * lists it in `SERVER_ONLY_MODULES`, so the marker cannot be dropped by
- * accident.
- */
-
-/**
  * What a call produced, including the two non-answers that are not failures.
  *
  * **`data` is `unknown` and stays that way.** A generic `get<T>` reading like a

@@ -15,22 +15,6 @@ import { announceIfUnauthorized } from "@/workspace/storage/unauthorized";
 
 import type { PublicConnection } from "@/git-provider/identity";
 
-/**
- * What you have connected, and what each connection can actually do.
- *
- * Takes summaries rather than reading a session: the credential itself never
- * leaves the server, and `buildPublicConnections` is what draws that line — so
- * this component could not leak a token if it tried, because it was never
- * handed one.
- *
- * **Three states, and they are three because they need three different
- * actions.** Connected-with-repositories is done. Connected-without is a real,
- * ordinary state that a new user starts in and must not be told is "not
- * connected" — that is false, and it sends them to the wrong button. Expired is
- * neither: the connection exists, its credential is dead, and the fix is
- * reconnecting rather than connecting.
- */
-
 interface ConnectionListProps {
   connections: PublicConnection[];
   /**

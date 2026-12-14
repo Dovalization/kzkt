@@ -1,18 +1,3 @@
-/**
- * What is left of the budget, read off a response.
- *
- * **A client that already counts**, built now rather than when it hurts. This
- * phase reads and reading is cheap; Phase 31 writes, and GitHub's *secondary*
- * limit caps content-generating requests at roughly 80 a minute and 500 an
- * hour — every commit and every ref update counts. The commit policy that has
- * to live inside that budget is Phase 31's to design, and what this phase owes
- * it is a client that can already say how much is left.
- *
- * Pure: it parses headers and decides nothing. Whether to wait is the caller's,
- * because the right answer differs between a page render that should degrade
- * and a background write that should back off.
- */
-
 /** A minimal header bag, so this is testable without a `Response`. */
 export interface HeaderLike {
   get(name: string): string | null;
