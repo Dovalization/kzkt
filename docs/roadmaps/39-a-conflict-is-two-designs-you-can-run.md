@@ -150,7 +150,7 @@ And a one-board toggle puts the app into a MODE somebody can forget they set.
 
 Each of take/keep/replay as an action from the dialog's footer. Replay reports `dropped` BEFORE it
 commits to anything, because an edit that silently does not apply is the destructive failure
-`rebasedPatch`'s own comment names.
+that `ROADMAP.md` records under "The destructive half is closed too".
 
 **"Keep mine" pushes — decided 2026-08-27.** The point of keeping is that the work survives
 somewhere, and a local-only branch survives in one browser, which Phase 38.5 made the panel say

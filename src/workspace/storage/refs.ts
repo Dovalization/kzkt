@@ -255,7 +255,7 @@ export const ensureOnBranch = async (
   ]);
   if (!held.includes(name) && !theirs.includes(name)) return "missing";
 
-  // `readChanges`, and not `statusMatrix`: the checkout below is forced, and `working-tree.ts` says
+  // `readChanges`, and not `statusMatrix`: the checkout below is forced, and CLAUDE.md says
   // why `statusMatrix` can call an edit clean.
   if ((await readChanges(workspaceId, id)).length > 0) return "uncommitted";
 
