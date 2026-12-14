@@ -79,4 +79,6 @@ one mechanism.
 
 ## References
 
+- Superseded in part by ADR-050. A change of the request classes is one undo step with its
+  edges. The rate and the traffic slider stay out of undo.
 - Invariants 2, 3, 4 and 8 in `CLAUDE.md` state these as rules.

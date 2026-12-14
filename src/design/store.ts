@@ -70,11 +70,24 @@ export interface DispatchOptions {
    * not do is claim a slot in an affordance built for edits to the SYSTEM.
    */
   skipUndo?: boolean;
+  /**
+   * The request classes before and after this edit, for a change of the class set. Undo puts the
+   * classes back beside the edges' re-key, so the two are one step (ADR-050). The workload stays
+   * out of the design and its log: only the undo step carries it.
+   */
+  requestClasses?: RequestClassStep;
+}
+
+export interface RequestClassStep {
+  before: RequestClass[];
+  after: RequestClass[];
 }
 
 export interface ReversalTarget {
   logPosition: number;
   editLabel: string;
+  /** Present when the step changed the class set. Reversing it restores `before`. */
+  requestClasses?: RequestClassStep;
 }
 
 export interface DesignStoreState {
@@ -133,7 +146,8 @@ export interface DesignStoreState {
   redo: () => void;
   /**
    * Also dispatches one undoable batch when the classes change: each new class takes the first
-   * old class's settings on every edge, and each removed class leaves every edge (A70).
+   * old class's settings on every edge, and each removed class leaves every edge (A70). Undo takes
+   * the classes back with the edges (ADR-050). The rate and the mix of the classes are not undone.
    */
   setWorkload: (workload: WorkloadInput) => void;
   /**
@@ -339,12 +353,25 @@ export function createDesignStore(
       };
 
       const remaining = taken.slice(0, -1);
+      const classStep = target.requestClasses;
       const grown: ReversalTarget[] = [
         ...(isUndo ? state.redoable : state.undoable),
-        { logPosition, editLabel: target.editLabel },
+        {
+          logPosition,
+          editLabel: target.editLabel,
+          ...(classStep && {
+            requestClasses: { before: classStep.after, after: classStep.before },
+          }),
+        },
       ];
 
       set({
+        ...(classStep && {
+          workload: {
+            ...state.workload,
+            requestClasses: buildRestoredClassSet(state.workload.requestClasses, classStep.before),
+          },
+        }),
         design: result.design,
         history: [...state.history, appended],
         undoable: isUndo ? remaining : grown,
@@ -426,7 +453,11 @@ export function createDesignStore(
               ? state.undoable
               : [
                   ...(foldedEntry ? state.undoable.slice(0, -1) : state.undoable),
-                  { logPosition, editLabel: label },
+                  {
+                    logPosition,
+                    editLabel: label,
+                    ...(options.requestClasses && { requestClasses: options.requestClasses }),
+                  },
                 ],
             // Editing after an undo discards what was undone from the redo
             // stack, never from the log — nothing a co-editor did is deleted.
@@ -465,10 +496,18 @@ export function createDesignStore(
           before.map((requestClass) => requestClass.id),
           workload.requestClasses.map((requestClass) => requestClass.id),
         );
+        const isClassSetChanged = change.added.length > 0 || change.removed.length > 0;
+        if (!isClassSetChanged) return;
+        // Recorded with no edge to re-key too, so that undo still takes the class back out.
         const commands = planRequestClassChange(get().design, change);
-        if (commands.length === 0) return;
-        const label = toRequestClassLabel(change, [...before, ...workload.requestClasses]);
-        get().dispatch({ op: "batch", label, commands }, label);
+        const requestClasses = [...before, ...workload.requestClasses];
+        const label =
+          commands.length > 0
+            ? toRequestClassLabel(change, requestClasses)
+            : toClassSetLabel(change, requestClasses);
+        get().dispatch({ op: "batch", label, commands }, label, {
+          requestClasses: { before, after: workload.requestClasses },
+        });
       },
 
       markPersisted: (rows) => {
@@ -552,6 +591,31 @@ export const canRedo = (state: DesignStoreState): boolean => state.redoable.leng
  */
 export const pendingHistory = (state: DesignStoreState): HistoryEntry[] =>
   state.history.filter((entry) => entry.logPosition > state.persistedThrough);
+
+/**
+ * The classes `wanted` names, in its order. A class still in the workload keeps its current
+ * figures, so undoing a split does not also undo a later change to a mix or a label.
+ */
+const buildRestoredClassSet = (
+  current: readonly RequestClass[],
+  wanted: readonly RequestClass[],
+): RequestClass[] =>
+  wanted.map((requestClass) => current.find((each) => each.id === requestClass.id) ?? requestClass);
+
+const toClassSetLabel = (
+  change: RequestClassChange,
+  requestClasses: readonly RequestClass[],
+): string => {
+  const getClassLabel = (id: string) =>
+    requestClasses.find((requestClass) => requestClass.id === id)?.label ?? id;
+  const added = change.added.map(getClassLabel).join(" and ");
+  const removed = change.removed.map(getClassLabel).join(" and ");
+  const parts = [
+    added === "" ? "" : `added ${added} to`,
+    removed === "" ? "" : `removed ${removed} from`,
+  ];
+  return `${parts.filter(Boolean).join(", and ")} the request classes`;
+};
 
 const toRequestClassLabel = (
   change: RequestClassChange,

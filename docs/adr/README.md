@@ -92,7 +92,7 @@ of a default.
 | 006 | The sizing claim is conditional, replacing "not a sizing tool"               | `accepted`                                |
 | 007 | Real systems, not interview practice                                         | `accepted`                                |
 | 008 | Seven archetypes, and numbers a reviewer can judge                           | `accepted`                                |
-| 009 | What a design is, and how it changes                                         | `accepted`                                |
+| 009 | What a design is, and how it changes                                         | `accepted`, in part superseded by ADR-050 |
 | 010 | `solve()` is pure                                                            | `accepted`                                |
 | 011 | `accepts` ranks, and never forbids                                           | `accepted`                                |
 | 012 | The board never occludes the system, and never blocks the drawing            | `accepted`                                |
@@ -133,3 +133,4 @@ of a default.
 | 047 | A design in this browser has two homes, and neither needs an account         | `accepted`                                |
 | 048 | One field says who owns a thing, on nodes and on groups                      | `accepted`                                |
 | 049 | A timeout fix reads the caller wait at 8×, and not the declared p99          | `accepted`                                |
+| 050 | A change of request classes is one undo step, with its edges                 | `accepted`                                |

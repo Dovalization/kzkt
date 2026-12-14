@@ -1359,6 +1359,87 @@ describe("setWorkload keeps each edge's values when the classes change (A70)", (
     expect(design.getState().design.edges[0]?.fanout).toEqual({ byRequestClass: { default: 200 } });
   });
 
+  it("takes the classes back with the fan-out on undo, and puts both back on redo", () => {
+    const design = store({
+      ...chain(),
+      edges: [
+        { ...edge("client-api", "client", "api"), fanout: { byRequestClass: { default: 200 } } },
+      ],
+    });
+    const classIds = () => design.getState().workload.requestClasses.map((each) => each.id);
+
+    design.getState().setWorkload(splitAt(0.11));
+    design.getState().undo();
+
+    expect(classIds()).toEqual(["default"]);
+    expect(design.getState().design.edges[0]?.fanout).toEqual({ byRequestClass: { default: 200 } });
+
+    design.getState().redo();
+
+    expect(classIds()).toEqual(["read", "write"]);
+    expect(design.getState().design.edges[0]?.fanout).toEqual({
+      byRequestClass: { read: 200, write: 200 },
+    });
+  });
+
+  it("leaves no key for a class that is gone, when an edit before the split is undone too", () => {
+    const design = store({
+      ...chain(),
+      edges: [
+        { ...edge("client-api", "client", "api"), fanout: { byRequestClass: { default: 200 } } },
+      ],
+    });
+    design.getState().dispatch(
+      {
+        op: "patchEdge",
+        edgeId: "client-api",
+        patch: { fanout: { byRequestClass: { default: 300 } } },
+      },
+      "fan-out to 300",
+    );
+    design.getState().setWorkload(splitAt(0.11));
+
+    design.getState().undo();
+    design.getState().undo();
+
+    expect(design.getState().workload.requestClasses.map((each) => each.id)).toEqual(["default"]);
+    expect(design.getState().design.edges[0]?.fanout).toEqual({ byRequestClass: { default: 200 } });
+  });
+
+  it("keeps the rate and a later mix when it takes a class back out", () => {
+    const design = store();
+    design.getState().setWorkload(splitAt(0.11));
+    const [read, write] = design.getState().workload.requestClasses;
+    if (!read || !write) throw new Error("the split should give two classes");
+    const batch = { id: "batch", label: "Batch", entryNodeId: "client", traffic: { rps: 50 } };
+    design.getState().setWorkload({
+      ...design.getState().workload,
+      requestClasses: [read, write, batch],
+    });
+    design.getState().setWorkload({
+      ...design.getState().workload,
+      rps: 5000,
+      requestClasses: [...splitAt(0.3).requestClasses, batch],
+    });
+
+    design.getState().undo();
+
+    expect(design.getState().workload.rps).toBe(5000);
+    expect(design.getState().workload.requestClasses).toEqual(splitAt(0.3).requestClasses);
+  });
+
+  it("takes back a class that no edge names, in one step of its own", () => {
+    const design = store({ ...chain(), edges: [] });
+    const before = design.getState().workload;
+    const batch = { id: "batch", label: "Batch", entryNodeId: "client", traffic: { rps: 50 } };
+
+    design.getState().setWorkload({ ...before, requestClasses: [...before.requestClasses, batch] });
+
+    expect(design.getState().history.at(-1)?.label).toBe("added Batch to the request classes");
+    design.getState().undo();
+    expect(design.getState().workload.requestClasses).toEqual(before.requestClasses);
+  });
+
   it("writes no command when only the mix moves", () => {
     const design = store();
     design.getState().setWorkload(splitAt(0.11));
