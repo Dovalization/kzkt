@@ -172,12 +172,12 @@ const strokeDash = (
   const head = getPointOnPath(points, cumulative, startIndex, dash.from);
   if (!head) return;
 
-  const endsOnSameSegment = (cumulative[startIndex] ?? Infinity) >= dash.to;
-  const endIndex = endsOnSameSegment
+  const isDashEndOnSameSegment = (cumulative[startIndex] ?? Infinity) >= dash.to;
+  const endIndex = isDashEndOnSameSegment
     ? startIndex
     : cumulative.findIndex((length, index) => index >= startIndex && length >= dash.to);
-  const startsOnVertex = cumulative[startIndex] === dash.from;
-  const firstInsideIndex = startsOnVertex ? startIndex + 1 : Math.max(startIndex, 0);
+  const isDashStartOnVertex = cumulative[startIndex] === dash.from;
+  const firstInsideIndex = isDashStartOnVertex ? startIndex + 1 : Math.max(startIndex, 0);
 
   graphics.moveTo(head.x, head.y);
   points.slice(firstInsideIndex, endIndex).forEach((point) => {
