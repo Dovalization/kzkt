@@ -9,13 +9,14 @@ import { notFound } from "next/navigation";
 import { toDesignPath } from "kzkt/design/format/discover";
 import { z } from "zod";
 
+import { findReachedRepository, isUnreachable } from "@/app/designs/[...address]/reach";
 import { requireAccountStore } from "@/app/designs/session-store";
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { HostRepositories } from "@/components/git-provider/host-repositories";
 import { NewDesignInRepository } from "@/components/git-provider/new-design-in-repository";
 import { TemplateOffer } from "@/components/git-provider/template-offer";
-import { Unreachable, type UnreachableReason } from "@/components/git-provider/unreachable";
+import { Unreachable } from "@/components/git-provider/unreachable";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { PageHeading, PageShell } from "@/components/ui/page-shell";
 import { BoardSkeleton, HostPageSkeleton, RepositoryPageSkeleton } from "@/components/ui/skeletons";
@@ -24,11 +25,8 @@ import { RepositoryDesigns } from "@/components/workspace/repository-designs";
 import { GIT_PROVIDER_NAME } from "@/git-provider/config";
 import { buildRepositoryUrl, parseDesignAddress } from "@/git-provider/repository";
 import { findConnectionByHost } from "@/git-provider/storage/connections";
-import { createGitProviderPort } from "@/git-provider/storage/git-provider-port";
 import { toRepositoryId } from "@/workspace/repository";
 
-import type { GitProviderPort } from "@/git-provider/port";
-import type { Repository } from "@/git-provider/repository";
 import type { LocalStore } from "@/workspace/local-store";
 import type { Metadata } from "next";
 
@@ -71,76 +69,6 @@ interface DesignAddressPageProps {
   params: Promise<z.input<typeof Params>>;
 }
 
-/** The connection a host names, the port it opens, and nothing more. */
-interface Reached {
-  port: GitProviderPort;
-  repository: Repository;
-  branch: string;
-}
-
-/**
- * A repository this session can actually act on, at its default branch.
- *
- * **The installation's own list is the gate, not just the source of a branch
- * name.** A repository absent from it is one this credential cannot act on — a
- * hand-typed path, or one the App was never installed on — and attempting the
- * read anyway would send a request we know will be refused. Answering
- * `notFound` is what the rest of this codebase does for anything owned by
- * somebody else.
- *
- * It also removes a `?? "HEAD"` fallback that could not work: `git/trees`
- * accepts a ref, but `git/ref/heads/HEAD` is a 404 because there is no branch
- * called HEAD. The fallback would have produced a read-only canvas with no
- * stated reason.
- */
-/**
- * Why a reach failed, when the answer is worth showing rather than 404ing.
- *
- * `undefined` used to be all four outcomes at once. Two of them are genuinely
- * "not there" and still answer 404; the other two are the provider telling us
- * something the user can act on, and `Unreachable` says it.
- */
-const reach = async (
-  host: string,
-  projectPath: string,
-): Promise<Reached | UnreachableReason | undefined> => {
-  /*
-   * Scoped by the session's own connections, which is what makes a URL safe to
-   * take a host from.
-   *
-   * A repository is reachable only through a credential this user holds, so a
-   * host naming a server they have not connected resolves to nothing and 404s.
-   * The provider comes back off the connection rather than out of the path — a
-   * host serves one provider, so this is a lookup rather than a choice.
-   */
-  const connection = await findConnectionByHost(host);
-  if (!connection) return undefined;
-
-  const port = createGitProviderPort(connection);
-  if (!port) return undefined;
-
-  const listing = await port.listRepositories();
-  // Not folded into the `find` below: a credential that was refused and a
-  // listing that simply does not contain this repository are different answers,
-  // and giving both to `notFound` is what put a bare 404 in front of an expired
-  // token.
-  if (listing.kind !== "listed") return listing.kind;
-
-  const summary = listing.repositories.find((each) => each.repository.projectPath === projectPath);
-  if (!summary) return undefined;
-
-  return {
-    port,
-    repository: { gitProvider: connection.gitProvider, host: connection.host, projectPath },
-    branch: summary.defaultBranch,
-  };
-};
-
-/** `reach` answered with a reason rather than a repository. */
-const isUnreachable = (
-  reached: Reached | UnreachableReason | undefined,
-): reached is UnreachableReason => typeof reached === "string";
-
 export async function generateMetadata({ params }: DesignAddressPageProps): Promise<Metadata> {
   const parsed = Params.safeParse(await params);
   const address = parsed.success ? parseDesignAddress(parsed.data.address) : undefined;
@@ -181,7 +109,7 @@ export default async function DesignAddressPage({ params }: DesignAddressPagePro
    * arrives.
    *
    * The address is parsed from the URL with no await, so the depth is known
-   * here and the fallback can match what will land. `reach` is the wait, and it
+   * here and the fallback can match what will land. `findReachedRepository` is the wait, and it
    * happens inside the boundary.
    */
   if (address.kind === "repository") {
@@ -230,7 +158,7 @@ interface DesignViewProps {
  * git-native arc exists to remove.
  */
 async function DesignView({ host, projectPath, design, workspaceId, author }: DesignViewProps) {
-  const reached = await reach(host, projectPath);
+  const reached = await findReachedRepository(host, projectPath);
   if (isUnreachable(reached)) {
     // Its own shell: a board renders without one, so there is nothing to nest
     // this inside the way the host and repository views already are.
@@ -335,7 +263,7 @@ interface RepositoryViewProps {
 }
 
 async function RepositoryView({ host, projectPath, workspaceId, author }: RepositoryViewProps) {
-  const reached = await reach(host, projectPath);
+  const reached = await findReachedRepository(host, projectPath);
   if (isUnreachable(reached)) return <Unreachable reason={reached} host={host} />;
   if (!reached) notFound();
 
@@ -381,7 +309,7 @@ async function RepositoryView({ host, projectPath, workspaceId, author }: Reposi
       {/*
         The designs come out of a clone, so this page contributes only what a
         browser cannot know: that the repository is reachable at all, and what
-        its default branch is called. `reach` above answers both, and it is the
+        its default branch is called. `findReachedRepository` above answers both, and it is the
         one provider call left on this route.
       */}
       <RepositoryDesigns

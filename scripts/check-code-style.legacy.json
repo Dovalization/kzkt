@@ -159,9 +159,6 @@
     "src/app/connections/page.tsx": {
       "derivedCapabilities": 1
     },
-    "src/app/designs/[...address]/page.tsx": {
-      "reach": 1
-    },
     "src/app/error.tsx": {
       "whatAReloadDoes": 1
     },
