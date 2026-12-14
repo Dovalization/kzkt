@@ -16,7 +16,7 @@ import {
   getRowBox,
 } from "@/board/edge-label-placement";
 import { getFooterDrop } from "@/board/node-frame";
-import { BODY_INSET, getStackDepth } from "@/board/node-geometry";
+import { BODY_INSET, CREST_RISE, getStackDepth } from "@/board/node-geometry";
 import { buildProjector, DEFAULT_CAMERA } from "@/board/projection";
 import { buildEdgeAnnotationObstacles, buildEdgeAnnotationRequests } from "@/render/edge-labels";
 import { buildEdgeBadges } from "@/render/edge-layer";
@@ -60,7 +60,17 @@ const toDesign = (id: string): Design => {
 
 /** Region's label beside a finding on its one vertical edge, and the badge the board paints there. */
 const placeBesidePaintedBadge = (isFooterOpen: boolean) => {
-  const design = toDesign("region.split");
+  const starterDesign = toDesign("region.split");
+  const sessions = starterDesign.layout?.sessions;
+  // The top port of the session cache rides the crest, which takes CREST_RISE from the run.
+  // The card sits that far lower, so the run keeps the length that this test measures.
+  const design: Design = {
+    ...starterDesign,
+    layout: {
+      ...starterDesign.layout,
+      sessions: { ...sessions, x: sessions?.x ?? 0, y: (sessions?.y ?? 0) - CREST_RISE },
+    },
+  };
   const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
   const getPortDrop = (nodeId: string) => (isFooterOpen && nodeId === "api" ? getFooterDrop(1) : 0);
   const edgeBadges = new Map<string, readonly EdgeBadgeKind[]>([["api-sessions", ["finding"]]]);

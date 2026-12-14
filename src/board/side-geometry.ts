@@ -1,7 +1,7 @@
 import { clamp } from "kzkt/clamp";
 
 import { GRID_STEP } from "@/board/grid";
-import { getCardBounds } from "@/board/node-geometry";
+import { getCardBounds, getCrestRiseAt } from "@/board/node-geometry";
 
 import type { Point } from "@/board/projection";
 import type { EdgeSide } from "kzkt/design/design";
@@ -251,6 +251,9 @@ export const buildOffsetsAlong = (span: { min: number; max: number }, count: num
 /**
  * A point on a card's perimeter: which side, and how far along it.
  *
+ * The top side follows the card's outline, so where the crest bulges above the top edge a point
+ * sits on the crest's rim.
+ *
  * `along` runs 0 to 1 from the side's own start — left to right on the
  * horizontal sides, bottom to top on the vertical ones — so a slot is a
  * fraction rather than an index and a side never runs out.
@@ -277,8 +280,10 @@ export const getPointOnSide = (position: Point, side: EdgeSide, alongShare: numb
   const box = getCardBounds(position);
 
   switch (side) {
-    case "top":
-      return { x: box.minX + (box.maxX - box.minX) * alongShare, y: box.maxY };
+    case "top": {
+      const x = box.minX + (box.maxX - box.minX) * alongShare;
+      return { x, y: box.maxY + getCrestRiseAt(position, x) };
+    }
     case "bottom":
       return { x: box.minX + (box.maxX - box.minX) * alongShare, y: box.minY };
     case "left":
@@ -302,9 +307,10 @@ export const getPointAtOffset = (position: Point, side: EdgeSide, offset: number
   const box = getCardBounds(position);
   const isLeftOrRight = side === "left" || side === "right";
 
-  return isLeftOrRight
-    ? { x: side === "right" ? box.maxX : box.minX, y: offset }
-    : { x: offset, y: side === "top" ? box.maxY : box.minY };
+  if (isLeftOrRight) return { x: side === "right" ? box.maxX : box.minX, y: offset };
+  if (side === "bottom") return { x: offset, y: box.minY };
+
+  return { x: offset, y: box.maxY + getCrestRiseAt(position, offset) };
 };
 
 /** How far a port stays clear of a side's own corners. */

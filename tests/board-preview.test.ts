@@ -18,7 +18,7 @@ import {
 import { GRID_STEP } from "@/board/grid";
 import { resolvePositions } from "@/board/layout";
 import { getFooterDrop } from "@/board/node-frame";
-import { getCardBounds } from "@/board/node-geometry";
+import { CREST_RISE, getCardBounds } from "@/board/node-geometry";
 import {
   buildBoardShowing,
   findNearestCandidatePort,
@@ -146,8 +146,9 @@ describe("the line's target and the drop's target", () => {
      * `hit.at` and the release writes `hit.nodeId`, so a point belonging to some
      * other card would draw a line to one place and wire it to another.
      *
-     * A card's anchors sit on its boundary, so the test is containment in the
-     * footprint rather than strictly inside it.
+     * A card's anchors sit on its outline, so the test is containment in the footprint rather
+     * than strictly inside it. A top anchor rides the crest, so the footprint reaches the crest's
+     * rise above the card.
      */
     const positions = resolvePositions(design);
     const found = grid()
@@ -166,7 +167,7 @@ describe("the line's target and the drop's target", () => {
       expect(hit.at.x).toBeGreaterThanOrEqual(box.minX - onEdge);
       expect(hit.at.x).toBeLessThanOrEqual(box.maxX + onEdge);
       expect(hit.at.y).toBeGreaterThanOrEqual(box.minY - onEdge);
-      expect(hit.at.y).toBeLessThanOrEqual(box.maxY + onEdge);
+      expect(hit.at.y).toBeLessThanOrEqual(box.maxY + CREST_RISE + onEdge);
     });
   });
 

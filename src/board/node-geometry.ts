@@ -408,6 +408,21 @@ export const getCrestChordHalfWidth = (): number => {
   return Math.sqrt(CREST.radius * CREST.radius - above * above);
 };
 
+/**
+ * How far the crest's outline stands above the card's top edge at one world x.
+ *
+ * Zero beyond the chord, where the outline is the edge itself. A top port rides this outline,
+ * so an edge that arrives from above ends where it meets the card.
+ */
+export const getCrestRiseAt = (position: Point, x: number): number => {
+  const centre = getCrestCentre(position);
+  const offsetFromCentre = x - centre.x;
+  if (Math.abs(offsetFromCentre) >= getCrestChordHalfWidth()) return 0;
+
+  const rimY = centre.y + Math.sqrt(CREST.radius ** 2 - offsetFromCentre ** 2);
+  return rimY - getCardBounds(position).maxY;
+};
+
 /** One row of the body: a mark, a word, and a figure. */
 export interface BodyRow {
   /** Centre of the glyph, which is drawn rather than typeset. */
