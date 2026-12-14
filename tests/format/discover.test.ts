@@ -6,6 +6,8 @@ import {
   toDesignName,
   toDesignPath,
 } from "kzkt/design/format/discover";
+import { parseDesignText } from "kzkt/design/format/text";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -76,6 +78,50 @@ describe("whether a file claims to be ours", () => {
   it("takes the line quoted or bare, and anywhere in the document", () => {
     expect(claimsToBeADesign('title: Checkout\nschema: "sdc/design@2"\n')).toBe(true);
     expect(claimsToBeADesign("title: Checkout\nschema: 'sdc/design@2'\n")).toBe(true);
+  });
+});
+
+describe("which schema line counts (FORMAT §2)", () => {
+  it("claims a top-level schema key", () => {
+    expect(claimsToBeADesign("schema: kzkt/design@1\nnodes: {}\n")).toBe(true);
+  });
+
+  it("does not claim a schema key in a nested mapping", () => {
+    expect(claimsToBeADesign("kind: Something\nmetadata:\n  schema: kzkt/design@1\n")).toBe(false);
+  });
+
+  it("does not claim a schema line inside another key's block of text", () => {
+    expect(claimsToBeADesign("schema: other/tool@3\nnotes: |\n  schema: kzkt/design@1\n")).toBe(
+      false,
+    );
+  });
+
+  it("does not claim a schema key in a later YAML document", () => {
+    expect(claimsToBeADesign("schema: other/tool@3\n---\nschema: kzkt/design@1\n")).toBe(false);
+  });
+
+  it("reads the first document after a start marker and a comment", () => {
+    expect(claimsToBeADesign("# a design\n---\nschema: kzkt/design@1\n")).toBe(true);
+  });
+
+  it("claims a top-level schema key with a comment after it", () => {
+    expect(claimsToBeADesign("schema: kzkt/design@1 # ours\nnodes: {}\n")).toBe(true);
+    expect(claimsToBeADesign('schema: "kzkt/design@1" # ours\n')).toBe(true);
+  });
+
+  it("does not claim a value that runs into a hash with no space, which YAML reads as one value", () => {
+    expect(claimsToBeADesign("schema: kzkt/design@1#ours\n")).toBe(false);
+  });
+
+  it("claims a committed design whose schema line has a comment, which parses", () => {
+    const text = readFileSync(
+      "docs/evidence/testbeds/product-audit/checkout-queued.design.yaml",
+      "utf8",
+    ).replace(/^schema: (\S+)$/m, "schema: $1 # a note");
+
+    expect(text).toMatch(/^schema: kzkt\/design@1 # a note$/m);
+    expect(parseDesignText(text).document.schema).toBe("kzkt/design@1");
+    expect(claimsToBeADesign(text)).toBe(true);
   });
 });
 

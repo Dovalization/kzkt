@@ -20,6 +20,11 @@ The first public release. These are the changes since 0.2.0.
 - **A version is a positive integer.** `kzkt/design@0` and `kzkt/design@01` are no schema
   identifier. A parse of such a file says so, and discovery does not claim the file.
   Convert the file by hand: FORMAT §8.5 lists each change.
+- **Discovery reads the top-level `schema` key of the first YAML document.** Before, discovery
+  skipped a design with a comment after its `schema` line, and it gave no message. Now
+  `kzkt check` finds that design. Discovery also ignores a `schema` line in a nested mapping, in
+  a block of text or in a later document. So `kzkt check` does not report such a file as a design
+  that does not parse.
 - **`kzkt fmt` lists the files that it refused.** They are under `Refused:` with the reason of
   each, and `kzkt fmt` exits with 1 when it refused a file.
 - **Keys and values have new names.** For example, `component` is `componentId`, `segments` is

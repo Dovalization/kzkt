@@ -68,9 +68,29 @@ export interface DiscoveredDesign {
  * failure — the caller needs those two outcomes to stay separate.
  */
 // `sdc/design@N` too: an old file is ours, and its reader refuses it by name (§2).
-const DESIGN_SCHEMA_LINE = /^[ \t]*schema:[ \t]*["']?(?:kzkt|sdc)\/design@[1-9][0-9]*["']?[ \t]*$/m;
+// Column 0, because a top-level key of a block mapping is the only line that starts there.
+const TOP_LEVEL_DESIGN_SCHEMA =
+  /^schema:[ \t]*(["']?)(?:kzkt|sdc)\/design@[1-9][0-9]*\1(?:[ \t]+#.*)?[ \t]*$/;
+const DOCUMENT_START = /^---(?:[ \t]|$)/;
+const DOCUMENT_END = /^\.\.\.(?:[ \t]|$)/;
+const PREAMBLE_LINE = /^(?:[ \t]*(?:#.*)?|%.*)$/;
 
-export const claimsToBeADesign = (text: string): boolean => DESIGN_SCHEMA_LINE.test(text);
+const readFirstDocumentLines = (text: string): string[] => {
+  const lines = text.split(/\r\n|\r|\n/);
+  const firstContentLine = lines.find((line) => !PREAMBLE_LINE.test(line)) ?? "";
+  const bodyStartIndex = DOCUMENT_START.test(firstContentLine)
+    ? lines.indexOf(firstContentLine) + 1
+    : 0;
+  const body = lines.slice(bodyStartIndex);
+  const bodyEndIndex = body.findIndex(
+    (line) => DOCUMENT_START.test(line) || DOCUMENT_END.test(line),
+  );
+
+  return bodyEndIndex === -1 ? body : body.slice(0, bodyEndIndex);
+};
+
+export const claimsToBeADesign = (text: string): boolean =>
+  readFirstDocumentLines(text).some((line) => TOP_LEVEL_DESIGN_SCHEMA.test(line));
 
 /** The candidates that are ours. */
 export const discoverDesigns = (candidates: readonly DesignCandidate[]): DiscoveredDesign[] =>

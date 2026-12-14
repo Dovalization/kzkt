@@ -87,7 +87,8 @@ this format accepts to be one file.
 To find the designs in a tree:
 
 1. Glob `**/*.design.yaml`.
-2. Parse each candidate far enough to read its top-level `schema` key.
+2. Parse the first YAML document of each candidate far enough to read its top-level `schema`
+   key. A `schema` key in a nested mapping, or in a later document, does not make a file ours.
 3. Keep the ones whose `schema` is a kzkt design line: `kzkt/design@1`, `kzkt/design@2`
    and so on, with a positive integer after the `@`. The integer has no sign and no leading zero.
 4. Also keep the ones whose `schema` is an older design line: `sdc/design@1`, `sdc/design@2`
