@@ -1,0 +1,331 @@
+schema: kzkt/design@1
+title: Black Friday sale
+nodes:
+  1130f2db-ba70-467e-a9ff-1ff1f557d86b:
+    componentId: load-balancer
+    replicas: 1
+    autoscale:
+      maxReplicas: 32
+  19d6d14b-6a77-4263-b928-f818b64f4c7c:
+    componentId: client
+    label: Shoppers
+    replicas: 1
+  1b2a66c6-d3d2-4979-9cc8-dd9465123862:
+    componentId: sql-store
+    label: Orders database
+    replicas: 1
+  454baaa7-352f-4a81-be0e-efe87c499c68:
+    componentId: worker
+    label: Fulfilment workers
+    replicas: 1
+  511173f4-b79b-49a3-b2b0-db765568d8bd:
+    componentId: cdn
+    replicas: 1
+    autoscale:
+      maxReplicas: 16
+    params:
+      hitRate: 0.72
+      notes: "Hit rate derived from Shopify BFCM 2024: 80M rpm at app servers of 284M rpm at the edge (shopify.engineering/bfcm-readiness-2025)."
+    provenance:
+      hitRate:
+        source: derived
+  627fe109-5879-4381-85ea-29ae57030ebf:
+    componentId: sql-store
+    label: Product database
+    replicas: 4
+    autoscale:
+      maxReplicas: 15
+  656672fa-3fad-49d9-8dff-53f41110642b:
+    componentId: keyvalue-store
+    label: Cart store
+    replicas: 1
+  6f78c0c0-ffe9-464b-a22a-a64e48f18669:
+    componentId: queue
+    label: Order queue
+    replicas: 1
+  95c225bc-0884-4649-967e-8152864b2532:
+    componentId: nosql-store
+    label: Inventory
+    replicas: 4
+    params:
+      keySkew: 0.8
+      notes: "DynamoDB: each partition delivers at most 3,000 reads and 1,000 writes per second (AWS developer guide). Only reservations (writes) arrive here, so capacity is the write limit, one partition per replica."
+      replicaCapacityRps: 1000
+      shards: 4
+    provenance:
+      replicaCapacityRps:
+        source: measured
+  9fd97932-643e-44bf-bd29-29cc5c8a9ae2:
+    componentId: cache
+    label: Catalog cache
+    replicas: 4
+    autoscale:
+      maxReplicas: 16
+    params:
+      hitRate: 0.814
+      notes: "Hit rate of Facebook's general-purpose memcached pool ETC, 81.4% (Atikoglu et al., SIGMETRICS 2012)."
+    provenance:
+      hitRate:
+        source: measured
+  a41b51d9-c2bc-4519-b0c7-48d510f02480:
+    componentId: external-api
+    label: Payment provider
+    replicas: 1
+    rateLimitRps: 100
+    params:
+      notes: "Stripe live mode: 100 requests per second and 50 requests in progress (docs.stripe.com/rate-limits). Service time: Checkout.com's average authorisation, 380 ms (blog, 2024-10-21). p99 has no public source."
+      serviceTimeP50Ms: 380
+      serviceTimeP99Ms: 1200
+    provenance:
+      rateLimitRps:
+        source: measured
+      serviceTimeP50Ms:
+        source: measured
+  ae81aabe-b391-4950-aad6-17e772592fa2:
+    componentId: app-server
+    label: Storefront API
+    replicas: 16
+    autoscale:
+      maxReplicas: 100
+    params:
+      concurrency: 200
+      notes: "Threads: Apache Tomcat's default maxThreads, 200."
+    provenance:
+      concurrency:
+        source: measured
+  b2c84ff9-4c9e-4e28-9f79-c05a8f0e988e:
+    componentId: app-server
+    label: Checkout
+    replicas: 2
+    params:
+      concurrency: 200
+      notes: "Threads: Apache Tomcat's default maxThreads, 200."
+    provenance:
+      concurrency:
+        source: measured
+edges:
+  0a62c3a7-3f02-4511-b1ab-d2aa259a313f:
+    from:
+      nodeId: b2c84ff9-4c9e-4e28-9f79-c05a8f0e988e
+      port: calls
+    to:
+      nodeId: a41b51d9-c2bc-4519-b0c7-48d510f02480
+      port: requests
+    mode: sync
+    fanout: 1
+    networkMs: 40
+    timeoutMs:
+      byRequestClass:
+        request-class-1: 80000
+    retry:
+      byRequestClass:
+        request-class-1:
+          attempts: 2
+    label: charge the card
+    provenance:
+      networkMs:
+        source: assumed
+      retry:
+        source: assumed
+      timeoutMs:
+        source: measured
+  18c3f4ca-d898-4029-8a8d-9e88bc16dbe3:
+    from:
+      nodeId: 511173f4-b79b-49a3-b2b0-db765568d8bd
+      port: misses
+    to:
+      nodeId: 1130f2db-ba70-467e-a9ff-1ff1f557d86b
+      port: requests
+    mode: sync
+    fanout: 1
+  2042353c-5d09-4d4c-abb7-ba369a7c14c3:
+    from:
+      nodeId: 19d6d14b-6a77-4263-b928-f818b64f4c7c
+      port: requests
+    to:
+      nodeId: 511173f4-b79b-49a3-b2b0-db765568d8bd
+      port: reads
+    mode: sync
+    fanout: 1
+  20e1d996-66cd-4e1d-af1a-f5b046d7076f:
+    from:
+      nodeId: 1130f2db-ba70-467e-a9ff-1ff1f557d86b
+      port: upstream
+    to:
+      nodeId: ae81aabe-b391-4950-aad6-17e772592fa2
+      port: requests
+    mode: sync
+    fanout: 1
+  61611f22-b960-48d2-9cfd-7cdf3a821011:
+    from:
+      nodeId: ae81aabe-b391-4950-aad6-17e772592fa2
+      port: calls
+    to:
+      nodeId: b2c84ff9-4c9e-4e28-9f79-c05a8f0e988e
+      port: requests
+    mode: sync
+    carries:
+      - request-class-1
+    fanout: 1
+  69c6dc02-2a3c-4bf0-8b9d-ccd09fca8c16:
+    from:
+      nodeId: b2c84ff9-4c9e-4e28-9f79-c05a8f0e988e
+      port: calls
+    to:
+      nodeId: 6f78c0c0-ffe9-464b-a22a-a64e48f18669
+      port: publish
+    mode: async
+    fanout: 1
+  9c69d477-60e6-44bf-862b-dcce68c7e906:
+    from:
+      nodeId: 9fd97932-643e-44bf-bd29-29cc5c8a9ae2
+      port: misses
+    to:
+      nodeId: 627fe109-5879-4381-85ea-29ae57030ebf
+      port: queries
+    mode: sync
+    fanout: 1
+  a110a173-4bab-4a8a-8737-20687ff92081:
+    from:
+      nodeId: 6f78c0c0-ffe9-464b-a22a-a64e48f18669
+      port: consume
+    to:
+      nodeId: 454baaa7-352f-4a81-be0e-efe87c499c68
+      port: work
+    mode: async
+    fanout: 1
+  c40ca7cc-0513-49cc-b48d-a8cd607b3f63:
+    from:
+      nodeId: 454baaa7-352f-4a81-be0e-efe87c499c68
+      port: calls
+    to:
+      nodeId: 1b2a66c6-d3d2-4979-9cc8-dd9465123862
+      port: queries
+    mode: sync
+    fanout: 1
+  c8e79c6c-a1e8-4c7c-9b7a-ca62de1aa7c6:
+    from:
+      nodeId: ae81aabe-b391-4950-aad6-17e772592fa2
+      port: calls
+    to:
+      nodeId: 656672fa-3fad-49d9-8dff-53f41110642b
+      port: operations
+    mode: sync
+    fanout:
+      byRequestClass:
+        default: 0.2
+        request-class-1: 1
+  dde2387e-ab4a-4829-a0f5-ae1a17b236a9:
+    from:
+      nodeId: ae81aabe-b391-4950-aad6-17e772592fa2
+      port: calls
+    to:
+      nodeId: 9fd97932-643e-44bf-bd29-29cc5c8a9ae2
+      port: reads
+    mode: sync
+    carries:
+      - default
+    fanout: 1
+  e0d49e04-4fcf-4389-8a8e-5e02c34c013c:
+    from:
+      nodeId: b2c84ff9-4c9e-4e28-9f79-c05a8f0e988e
+      port: calls
+    to:
+      nodeId: 95c225bc-0884-4649-967e-8152864b2532
+      port: queries
+    mode: sync
+    fanout:
+      byRequestClass:
+        default: 1
+        request-class-1: 2
+workload:
+  rps: 100000
+  requestClasses:
+    default:
+      label: Browsing
+      entryNodeId: 19d6d14b-6a77-4263-b928-f818b64f4c7c
+      traffic:
+        share: 0.999851
+    request-class-1:
+      label: Checkout
+      entryNodeId: 19d6d14b-6a77-4263-b928-f818b64f4c7c
+      traffic:
+        share: 0.000149
+      kind: write
+layout:
+  1130f2db-ba70-467e-a9ff-1ff1f557d86b:
+    x: 696
+    "y": 0
+  19d6d14b-6a77-4263-b928-f818b64f4c7c:
+    x: -96
+    "y": 0
+  1b2a66c6-d3d2-4979-9cc8-dd9465123862:
+    x: 2496
+    "y": -768
+  454baaa7-352f-4a81-be0e-efe87c499c68:
+    x: 2040
+    "y": -768
+  511173f4-b79b-49a3-b2b0-db765568d8bd:
+    x: 312
+    "y": 0
+  627fe109-5879-4381-85ea-29ae57030ebf:
+    x: 2040
+    "y": 360
+  656672fa-3fad-49d9-8dff-53f41110642b:
+    x: 1584
+    "y": 0
+  6f78c0c0-ffe9-464b-a22a-a64e48f18669:
+    x: 1584
+    "y": -768
+  95c225bc-0884-4649-967e-8152864b2532:
+    x: 1584
+    "y": -360
+  9fd97932-643e-44bf-bd29-29cc5c8a9ae2:
+    x: 1584
+    "y": 360
+  a41b51d9-c2bc-4519-b0c7-48d510f02480:
+    x: 1104
+    "y": -768
+  ae81aabe-b391-4950-aad6-17e772592fa2:
+    x: 1104
+    "y": 0
+  b2c84ff9-4c9e-4e28-9f79-c05a8f0e988e:
+    x: 1104
+    "y": -360
+routes:
+  0a62c3a7-3f02-4511-b1ab-d2aa259a313f:
+    from:
+      side: bottom
+  18c3f4ca-d898-4029-8a8d-9e88bc16dbe3:
+    from:
+      side: right
+  2042353c-5d09-4d4c-abb7-ba369a7c14c3:
+    from:
+      side: right
+  20e1d996-66cd-4e1d-af1a-f5b046d7076f:
+    from:
+      side: right
+  61611f22-b960-48d2-9cfd-7cdf3a821011:
+    from:
+      side: bottom
+  69c6dc02-2a3c-4bf0-8b9d-ccd09fca8c16:
+    from:
+      side: right
+  9c69d477-60e6-44bf-862b-dcce68c7e906:
+    from:
+      side: right
+  a110a173-4bab-4a8a-8737-20687ff92081:
+    from:
+      side: right
+  c40ca7cc-0513-49cc-b48d-a8cd607b3f63:
+    from:
+      side: right
+  c8e79c6c-a1e8-4c7c-9b7a-ca62de1aa7c6:
+    from:
+      side: right
+  dde2387e-ab4a-4829-a0f5-ae1a17b236a9:
+    from:
+      side: right
+  e0d49e04-4fcf-4389-8a8e-5e02c34c013c:
+    from:
+      side: right
