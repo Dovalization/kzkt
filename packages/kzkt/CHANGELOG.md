@@ -209,8 +209,9 @@ moves, and a design file does not change.
   the edges of a finding. It took 40 ms on the checkout starter and approximately 2.3 s on a
   generated tree of 251 nodes with retries. No solver figure changes.
 - **`kzkt explain retry.without-timeout` says what the proposal does.** A tight timeout lowers the
-  p99 and raises the error rate. The proposal is well above the wait at 8×, so it never cuts off a
-  call that the design serves.
+  p99 and raises the error rate. The suggested timeout is well above the time of the call, even at
+  8× today's traffic. Up to 8× it never cuts off a call that would succeed. It stops a call from
+  waiting forever when the dependency hangs.
 - **The value source `downstreamServiceTime` of a rule fix is `callerWait`.** A program that reads
   the rule registry finds `trafficFactor` on it. `marginFactor` multiplies the caller wait, and
   not a declared percentile. `resolveFix` takes `solveAtTraffic` as an optional last argument.
@@ -407,8 +408,8 @@ No figure moves in a design that states no rate limit.
   node of the component takes a rate limit: an API gateway, a load balancer, a sidecar and a
   third-party API. The second says that the team cannot change its replicas: a client and a
   third-party API.
-- **The port of a `client` accepts a `cache`.** The insertion menu ranks a CDN among the
-  suggestions after a client. `accepts` ranks and never forbids, so no design and no rule changes.
+- **The port of a `client` accepts a `cache`.** The insertion menu ranks the CDN and the
+  cache among the suggestions after a client. `accepts` ranks and never forbids, so no design and no rule changes.
 
 ### The commands
 

@@ -17,8 +17,8 @@ explain: >-
   Set a timeout. A tight one lowers the caller's p99 and raises its error rate,
   because giving up early costs less time and more correctness. The suggested
   timeout is set well above how long this call takes even at 8× today's
-  traffic. It never cuts off a call that would succeed, but it stops a call
-  from waiting forever when the dependency hangs.
+  traffic. Up to 8× it never cuts off a call that would succeed, but it stops a
+  call from waiting forever when the dependency hangs.
 
 supersededBy: [retry.storm]
 

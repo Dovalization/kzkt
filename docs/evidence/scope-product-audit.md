@@ -1174,8 +1174,9 @@ again in the same step.
   of the posts, which are 2% of the traffic. The timeline reads have a p99 of 57.1 ms, and nothing
   on the board says so. No surface shows a p50 for the design or for a request type. An edge
   shows the p50 and the p99 that its caller waits, which is the workaround.
-- Repaired, added 2026-12-13: after `be47a813`, the header gives the p50 and the p99 of the
-  slowest request type, and names it when the workload has more than one. After `9b2b70ac`, the
+- Repaired in part, added 2026-12-13: after `be47a813`, the header gives the p99 of the slowest
+  request type, and the p50 as well while no errors show. It names the type when the workload has
+  more than one. After `9b2b70ac`, the
   bar stays on one row as it narrows. At 1,352 px and below it drops the words "Slowest" and the
   name of the type. At 1,129 px and below it drops "of the … answered". The tooltip of the
   readings still names the type. It also says that the p99 counts only the answered requests.
@@ -1253,8 +1254,7 @@ again in the same step.
 - Reproduction: size option R. The cache goes from 3 to 32 replicas, and the store from 6 to 14.
 - Saw: 37 clicks on "+". The inspector has no replica field, and the card has no field to type
   into.
-- Repaired, added 2026-12-13: after `9427330f`, "Replicas" is a number field with the mark of its
-  source. After `e70bcb61`, a number field puts the stored figure back on blur, trims a paste, and
+- Repaired, added 2026-12-13: after `9427330f`, "Replicas" is a number field. After `e70bcb61`, a number field puts the stored figure back on blur, trims a paste, and
   steps along the grid of its step. After `675b6efd`, a client card has no replica stepper.
 
 **A37. The app has no copy of a design, and no comparison of two options.**
@@ -1318,7 +1318,7 @@ again in the same step.
 - The palette also keeps its last search when it opens again. So the user must select the old
   text before each new search.
 - Repaired, added 2026-12-13: after `59c5000b`, the palette matches the products that each
-  component lists. After `edaab5c5`, the port of a client suggests the CDN. After `fce2f8a9`, a
+  component lists. After `edaab5c5`, the port of a client suggests the CDN and the cache. After `fce2f8a9`, a
   search lists the best match first, so Return takes it. A search for "CDN" from a client no
   longer puts the load balancer first.
 
