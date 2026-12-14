@@ -173,6 +173,12 @@ const READ_WRITE: WorkloadInput = {
   ],
 };
 
+/** More card payments than the provider's rate limit of 100 a second admits. */
+const PAYMENTS: WorkloadInput = {
+  rps: 150,
+  requestClasses: [{ id: "pay", label: "Pay", entryNodeId: "client", traffic: { share: 1 } }],
+};
+
 const BREAKER = { errorRateThreshold: 0.5, openMs: 5000 };
 
 /**
@@ -461,6 +467,42 @@ const CASES: RuleCase[] = [
     },
   },
   {
+    ruleId: "retry.into-rate-limit",
+    // Backoff is the first answer and this model has no clock to show it, so the
+    // repair it can show is the other one the rule names.
+    repair: "a limit that the traffic fits, so nothing is refused and nothing retried",
+    trips: {
+      design: design(
+        [
+          CLIENT,
+          api(8),
+          { id: "provider", componentId: "external-api", replicas: 1, rateLimitRps: 100 },
+        ],
+        [
+          edge("client-api", "client", "api"),
+          edge("api-provider", "api", "provider", { retry: { attempts: 2 }, timeoutMs: 3000 }),
+        ],
+      ),
+      trafficFactor: 1,
+      workload: PAYMENTS,
+    },
+    repaired: {
+      design: design(
+        [
+          CLIENT,
+          api(8),
+          { id: "provider", componentId: "external-api", replicas: 1, rateLimitRps: 200 },
+        ],
+        [
+          edge("client-api", "client", "api"),
+          edge("api-provider", "api", "provider", { retry: { attempts: 2 }, timeoutMs: 3000 }),
+        ],
+      ),
+      trafficFactor: 1,
+      workload: PAYMENTS,
+    },
+  },
+  {
     ruleId: "retry.storm",
     // A retry budget is the real answer and this model has no term for one, so
     // the repair the model can actually show is the other one the rule names.
@@ -734,8 +776,8 @@ const CASES: RuleCase[] = [
 ];
 
 describe("the shipped corpus", () => {
-  it("ships twenty-three rules, not sixty", () => {
-    expect(RULES).toHaveLength(23);
+  it("ships twenty-four rules, not sixty", () => {
+    expect(RULES).toHaveLength(24);
   });
 
   it("tests every rule it ships", () => {

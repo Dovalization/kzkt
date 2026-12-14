@@ -228,6 +228,19 @@ const publishIntoFullQueue: Harness = {
   workload: reads(40_000),
 };
 
+/** Card payments into a third-party API whose rate limit is below them. */
+const intoRateLimit = (edgePatch: Partial<Edge>): Harness => ({
+  design: design(
+    [
+      node("client", "client"),
+      node("app", "app-server", 8),
+      node("provider", "external-api", 1, { rateLimitRps: 100 }),
+    ],
+    [edge("client", "app"), edge("app", "provider", { timeoutMs: 3000, ...edgePatch })],
+  ),
+  workload: reads(150),
+});
+
 interface RuleProbe {
   ruleId: string;
   fires: Harness;
@@ -327,6 +340,12 @@ const R_PROBES: RuleProbe[] = [
     fires: withEdge(realtimeAlone, "client->socket", { mode: "sync" }),
     nearMiss: realtimeAlone,
     nearMissLabel: "async",
+  },
+  {
+    ruleId: "retry.into-rate-limit",
+    fires: intoRateLimit({ retry: { attempts: 2 } }),
+    nearMiss: intoRateLimit({}),
+    nearMissLabel: "no retry",
   },
   {
     ruleId: "retry.storm",
@@ -563,6 +582,14 @@ describe("probe G: where a developer expects a warning", () => {
 });
 
 describe("probe G: where a developer expects no warning", () => {
+  it("A1: a third-party API at its rate limit, which the team cannot scale", () => {
+    const fired = firedRuleIds(intoRateLimit({}));
+
+    expect(fired).not.toContain("scale.fixed-fleet-saturated");
+    expect(fired).not.toContain("scale.autoscaler-at-max-replicas");
+    expect(fired.filter((ruleId) => ruleId.startsWith("spof."))).toEqual([]);
+  });
+
   it("A19: a crossing whose hop has a price", () => {
     const pricedCrossing = withGroups(quietPair({ networkMs: 2, timeoutMs: 200 }), TRUST_ZONES);
 

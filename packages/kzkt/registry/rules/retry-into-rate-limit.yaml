@@ -1,0 +1,38 @@
+schema: kzkt/rule@1
+id: retry.into-rate-limit
+severity: warn
+introducedIn: "0.3.0"
+title: Retries into a rate limit
+
+message: >-
+  Retries on this edge go to a node that refuses above its rate limit, so each
+  refused call that is retried spends the same limit again.
+
+explain: >-
+  The node at the far end states a rate limit, and it refuses the requests above
+  it at once with a 429. This edge retries what fails, so a refused call comes
+  back as one more request against the same limit. The limit does not move, so
+  the retries add load and refusals, and serve nothing more.
+
+  Retry a 429 with backoff and a retry budget, so that the retries wait for the
+  limit instead of spending it. If the limit is too low for the traffic, ask the
+  provider for a higher one.
+
+# Amplification above 1 is retry traffic that the solve found, rather than a
+# policy that the document declares: an edge that states `attempts: 1`, or whose
+# calls never fail, sends nothing twice. Into a node at its stated limit, every
+# retry is a request against that limit.
+match:
+  kind: edge
+  where:
+    edge:
+      amplification: { gt: 1 }
+      to:
+        node:
+          status: limited
+
+supersededBy:
+  - solve.did-not-converge
+  - solve.oscillates
+  - solve.still-converging
+  - solve.sync-cycle-latency-unbounded
