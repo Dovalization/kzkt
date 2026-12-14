@@ -49,12 +49,7 @@ const buildDesigns = (): { name: string; design: Design }[] => [
       ? [
           {
             name: `starter:${id}`,
-            design: {
-              title: id,
-              nodes: scenario.starter.nodes,
-              edges: scenario.starter.edges,
-              ...(scenario.starter.layout ? { layout: scenario.starter.layout } : {}),
-            },
+            design: { title: id, ...scenario.starter },
           },
         ]
       : [],
