@@ -580,10 +580,16 @@ fanout: # one value for each request class
 ```
 
 A writer SHOULD emit the bare form when the value is the same for each request class. A
-reader MUST accept both. Request class ids are an open set, and `workload` declares them
-(§7.1). A `byRequestClass` key that names a request class that no workload declares parses.
-The solve reports it as `solve.unknown-request-class`, on the board and in `kzkt check`. The
-same is true for a `carries` entry.
+reader MUST accept both forms.
+
+`rateLimitRps` (§5.3) is the exception: a writer MUST keep its mapping as a mapping, also when
+the values are the same. A bare limit is one limit that all of the traffic of the node shares. A
+mapping gives each request class a limit of its own.
+
+Request class ids are an open set, and `workload` declares them (§7.1). A `byRequestClass` key
+that names a request class that no workload declares parses. The solve reports it as
+`solve.unknown-request-class`, on the board and in `kzkt check`. The same is true for a
+`carries` entry.
 
 ### 5.9 `retry`
 

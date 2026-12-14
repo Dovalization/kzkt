@@ -48,6 +48,23 @@ describe("a document becomes text and comes back", () => {
     });
   });
 
+  it("keeps a rate limit mapping whose values are the same, because a bare limit is one shared limit", () => {
+    const perClassLimit = { byRequestClass: { read: 100, write: 100 } };
+    const design: Design = {
+      title: "Two limits of one size",
+      nodes: [
+        { id: "provider", componentId: "external-api", replicas: 1, rateLimitRps: perClassLimit },
+      ],
+      edges: [],
+    };
+
+    const read = fromDesignDocument(
+      parseDesignText(toDesignText(toDesignDocument(design))).document,
+    );
+
+    expect(read.nodes[0]?.rateLimitRps).toEqual(perClassLimit);
+  });
+
   it("writes a layout coordinate as an integer, and never as negative zero", () => {
     // `Math.round(-0.4)` is `-0`, which `yaml` emits as `-0` — so rounding a
     // coordinate is a NEW way to reach the case §4.5 already ruled out, and the
