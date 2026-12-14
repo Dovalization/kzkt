@@ -63,9 +63,19 @@ const system = (p99: number, errorRate: number, totalRps: number): SolveResult["
 const noFindingsMove = { cleared: [], appeared: [], persisting: [] } as never;
 
 describe("what the toast after a fix says moved", () => {
-  it("names only the p99 where only the p99 moves, on the checkout's retry timeouts", () => {
+  it("names only the p99 where only the p99 moves", () => {
+    const moves = describeFixMoves({
+      currentSystem: system(117, 0.001, 1000),
+      resultingSystem: system(112, 0.001, 1000),
+      findings: noFindingsMove,
+    });
+
+    expect(moves).toBe("p99 117ms → 112ms.");
+  });
+
+  it("says no figure moves where the checkout's retry timeouts never fire below 8×", () => {
     expect(describeFixMoves(previewFix("checkout.fan-out", "retry.without-timeout"))).toBe(
-      "p99 117ms → 112ms.",
+      "No figure moves at this precision. Clears “Retries with no timeout”.",
     );
   });
 
@@ -142,14 +152,13 @@ describe("applying a fix", () => {
     const timeoutsBefore = screen.getByLabelText("timeouts").textContent;
 
     await userEvent.click(await screen.findByRole("button", { name: "Preview" }));
-    // "Apply anyway": these timeouts serve less from 4×, which the dialog also checks.
-    await userEvent.click(screen.getByRole("button", { name: "Apply anyway" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Apply fix" }));
 
     expect(add).toHaveBeenCalledWith(
       expect.objectContaining({
         title:
-          "Applied: Sets the timeout on Checkout API → Order records to 36ms, and sets the timeout on Checkout API → Order ledger to 64ms.",
-        description: "p99 117ms → 112ms.",
+          "Applied: Sets the timeout on Checkout API → Order records to 97ms, and sets the timeout on Checkout API → Order ledger to 3280ms.",
+        description: "No figure moves at this precision. Clears “Retries with no timeout”.",
       }),
     );
     expect(screen.getByLabelText("timeouts").textContent).not.toBe(timeoutsBefore);

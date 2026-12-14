@@ -335,6 +335,8 @@ interface FixContext {
   components: ReadonlyMap<string, ComponentDefinition>;
   solution: SolveResult;
   input: SolveInput;
+  /** The design solved at another traffic factor, once per factor for every subject of a finding. */
+  solveAtTraffic: (trafficFactor: number) => SolveResult;
 }
 
 /** The edge a finding named, or a throw. */
@@ -579,24 +581,25 @@ const findCapacityBySearch = (context: FixContext): CapacityFix => {
 };
 
 /**
- * The edge's `to` node's own DECLARED `serviceTimeMs`, never solved state: a
- * saturated downstream service's solved p99 is exactly what this rule fires on,
- * so a timeout derived from it would be "however slow it is while broken".
+ * A timeout a margin above how long the caller waits on this edge at a higher traffic factor.
+ * ADR-049 has why a solved wait replaced Phase 12's declared service time.
  *
- * The edge's network time is added once, after the margin. It is spent inside the
- * timeout, so a timeout below it fails every call: 2 × 18 ms on a 70 ms hop did.
+ * The wait already holds the edge's network time and every call below the target. An unawaited
+ * async edge has no caller wait, so its timeout covers the target's own latency and the hop.
  */
-const getDownstreamServiceTimeMs = (
+const getCallerWaitTimeoutMs = (
   context: FixContext,
-  valueFrom: Extract<NonNullable<Fix["valueFrom"]>, { kind: "downstreamServiceTime" }>,
+  valueFrom: Extract<NonNullable<Fix["valueFrom"]>, { kind: "callerWait" }>,
 ): number => {
-  const { components } = context;
-  const { edge, toNode } = requireEdgeSubject(context, "downstreamServiceTime");
+  const { edge, toNode } = requireEdgeSubject(context, "callerWait");
+  const atTraffic = context.solveAtTraffic(valueFrom.trafficFactor);
 
-  const resolved = resolveCapacity(toNode, components.get(toNode.componentId));
-  const serviceTimeWithMarginMs =
-    resolved.serviceTimeMs[valueFrom.percentile] * valueFrom.marginFactor;
-  return Math.round(serviceTimeWithMarginMs + getEdgeNetworkMs(edge));
+  const callerWaitMs = atTraffic.edges[edge.id]?.callerWaitMs?.[valueFrom.percentile];
+  const target = atTraffic.nodes[toNode.id];
+  const targetLatencyMs =
+    valueFrom.percentile === "p99" ? target?.latencyP99Ms : target?.latencyP50Ms;
+  const waitMs = callerWaitMs ?? (targetLatencyMs ?? 0) + getEdgeNetworkMs(edge);
+  return Math.round(waitMs * valueFrom.marginFactor);
 };
 
 type MutationTarget = { kind: "node"; nodeId: string } | { kind: "edge"; edgeId: string };
@@ -635,8 +638,8 @@ const getFixedCapacity = (
     case "scaleOutSearch":
       return findCapacityBySearch(context);
     default:
-      // `downstreamServiceTime` is the only remaining kind, and it names
-      // `timeoutMs` rather than `replicas`.
+      // `callerWait` is the only remaining kind, and it names `timeoutMs`
+      // rather than `replicas`.
       throw new Error(
         `resolveFix: "${context.rule.id}" fixes "replicas" from a "${valueFrom.kind}" value source, which resolveFix cannot build a command for yet`,
       );
@@ -723,7 +726,7 @@ const planEdgeFix = (context: FixContext, fix: Fix, edgeId: string): readonly Co
           `resolveFix: "${rule.id}" fixes "timeoutMs" but declares no valueFrom to compute it from`,
         );
       }
-      if (fix.valueFrom.kind !== "downstreamServiceTime") {
+      if (fix.valueFrom.kind !== "callerWait") {
         throw new Error(
           `resolveFix: "${rule.id}" fixes "timeoutMs" from a "${fix.valueFrom.kind}" value source, which resolveFix cannot build a command for yet`,
         );
@@ -732,7 +735,7 @@ const planEdgeFix = (context: FixContext, fix: Fix, edgeId: string): readonly Co
         {
           op: "patchEdge",
           edgeId,
-          patch: { timeoutMs: getDownstreamServiceTimeMs(context, fix.valueFrom) },
+          patch: { timeoutMs: getCallerWaitTimeoutMs(context, fix.valueFrom) },
         },
       ];
     }
@@ -744,6 +747,22 @@ const planEdgeFix = (context: FixContext, fix: Fix, edgeId: string): readonly Co
   }
 };
 
+/** Solves the design at each traffic factor once, however many subjects ask for it. */
+const buildTrafficSolver = (
+  design: Design,
+  input: SolveInput,
+  components: ReadonlyMap<string, ComponentDefinition>,
+): FixContext["solveAtTraffic"] => {
+  const solved = new Map<number, SolveResult>();
+  return (trafficFactor) => {
+    const known = solved.get(trafficFactor);
+    if (known) return known;
+    const result = solve({ ...input, design, trafficFactor }, { components });
+    solved.set(trafficFactor, result);
+    return result;
+  };
+};
+
 export const resolveFix = (
   rule: Rule,
   subject: FindingSubject,
@@ -751,11 +770,20 @@ export const resolveFix = (
   components: ReadonlyMap<string, ComponentDefinition>,
   solution: SolveResult,
   input: SolveInput,
+  solveAtTraffic = buildTrafficSolver(design, input, components),
 ): readonly Command[] => {
   const { fix } = rule;
   if (!fix) throw new Error(`resolveFix: "${rule.id}" declares no fix`);
 
-  const context: FixContext = { rule, subject, design, components, solution, input };
+  const context: FixContext = {
+    rule,
+    subject,
+    design,
+    components,
+    solution,
+    input,
+    solveAtTraffic,
+  };
   const target = resolveMutationTarget(context, fix.field);
 
   return target.kind === "node"
@@ -782,8 +810,11 @@ export const resolveFixForFinding = (
   input: SolveInput,
 ): Command => {
   const seen = new Set<string>();
+  const solveAtTraffic = buildTrafficSolver(design, input, components);
   const commands = finding.subjects
-    .flatMap((subject) => resolveFix(rule, subject, design, components, solution, input))
+    .flatMap((subject) =>
+      resolveFix(rule, subject, design, components, solution, input, solveAtTraffic),
+    )
     .filter((command) => {
       const key = JSON.stringify(command);
       if (seen.has(key)) return false;

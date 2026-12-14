@@ -14,7 +14,7 @@ vi.stubGlobal("Worker", StandInWorker);
 // After the stub, deliberately — see `StandInWorker`.
 const { useHigherLoadCheck } = await import("@/components/canvas/use-higher-load-check");
 
-/** The checkout and its retry-timeout fix, which serves less from 4×. */
+/** The checkout with the retry timeouts Phase 12 derived from the declared p99, which serve less from 4×. */
 const buildCheckoutRequest = (): LoadCheckRequest => {
   const scenario = buildScenarioRegistry().get("checkout.fan-out");
   if (!scenario) throw new Error("the corpus should carry `checkout.fan-out`");

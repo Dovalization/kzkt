@@ -1,9 +1,8 @@
 "use client";
 
-import { cloneElement, useState } from "react";
+import { cloneElement, useMemo, useState } from "react";
 
 import { applyCommand } from "kzkt/design/commands";
-import { FixUnreachable, resolveFixForFinding } from "kzkt/design/fix";
 import { getNode } from "kzkt/design/lookup";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings, compareFindings } from "kzkt/simulation/rules/findings-pipeline";
@@ -28,12 +27,14 @@ import { edgeLabel, nodeLabel } from "./node-label";
 import { components, rules } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
 import { runWithUndoToast } from "./undo-toast";
+import { type FixWork, useFixResolution } from "./use-fix-resolution";
 import {
   type HigherLoadCheck,
   type LoadCheckRequest,
   useHigherLoadCheck,
 } from "./use-higher-load-check";
 
+import type { FixAsk } from "./solve-protocol";
 import type { HigherLoadLoss } from "@/simulation/higher-load-check";
 import type { Design, EdgePatch } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
@@ -50,7 +51,7 @@ import type { ReactElement } from "react";
  * result, then apply it as the real `Command` the rule's own `fix`
  * resolves to — Phase 12.
  *
- * Runs on click, not on render, and never touches the store until "Apply" —
+ * Resolves on click, on a worker, and never touches the store until "Apply" —
  * the same non-committal property `blast-radius.tsx`'s own counterfactual
  * already has. This is not a counterfactual: confirming issues a real
  * `Command`, entering undo/diff/history exactly like a hand edit.
@@ -67,9 +68,8 @@ import type { ReactElement } from "react";
  * preview needs the same weight; this is not a precedent for reaching for a
  * modal elsewhere by default.
  *
- * `resolveFixForFinding` can throw `FixUnreachable` — a capacity search that
- * genuinely found nothing, not a bug (Phase 13). `run` catches
- * only that one type and shows its message in place of the numeric preview;
+ * A capacity search that genuinely found nothing comes back as "unreachable",
+ * not a bug (Phase 13), and its message shows in place of the numeric preview;
  * anything else `resolveFix` throws is a rule authoring bug and still
  * crashes loudly, on purpose.
  */
@@ -197,7 +197,16 @@ export const describeFixMoves = (
 
 /** What clicking "Preview fix" found — a resolved preview, or the message a
  *  caught `FixUnreachable` carries. */
-type Outcome = { kind: "preview"; preview: Preview } | { kind: "unreachable"; message: string };
+type Outcome =
+  | { kind: "working" }
+  | { kind: "preview"; preview: Preview }
+  | { kind: "unreachable"; message: string };
+
+/** What a click on the trigger captured: the question for the worker, and the findings now. */
+interface PendingFix {
+  ask: FixAsk;
+  currentFindings: Finding[];
+}
 
 /** A param's own authored label ("Shards", "Key skew") rather than its raw
  *  camelCase key — the same text the inspector already shows for this field. */
@@ -313,50 +322,58 @@ const describeUnreachable = (
   return `No amount of capacity on ${labels.join(", ")} clears this — the offered load exceeds what any amount of capacity here can serve.`;
 };
 
+/** The preview of a resolved command: one solve at the slider, and the findings it leaves. */
+const buildOutcome = (
+  pending: PendingFix,
+  work: FixWork,
+  finding: Pick<Finding, "subjects">,
+): Outcome | undefined => {
+  if (work.kind === "none") return undefined;
+  if (work.kind === "working") return { kind: "working" };
+  const { input, solution } = pending.ask;
+  if (work.resolution.kind === "unreachable") {
+    return { kind: "unreachable", message: describeUnreachable(finding, input.design, components) };
+  }
+
+  const { command } = work.resolution;
+  const { design: candidate } = applyCommand(input.design, command);
+  const after = solve({ ...input, design: candidate }, { components: components });
+  const candidateFindings = collectFindings(
+    rules,
+    buildRuleContext(candidate, after, components, input.workload),
+  );
+  return {
+    kind: "preview",
+    preview: {
+      command,
+      solves: compareSolves(solution, after),
+      findings: compareFindings(pending.currentFindings, candidateFindings),
+      currentSystem: solution.system,
+      resultingSystem: after.system,
+      loadCheck: { current: input, candidate: { ...input, design: candidate } },
+    },
+  };
+};
+
 export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
   const input = useSolveInput();
   const solution = useSolution();
   const currentFindings = useFindings();
   const designStore = useDesignStore();
-  const [outcome, setOutcome] = useState<Outcome | undefined>(undefined);
+  const [pending, setPending] = useState<PendingFix | undefined>(undefined);
+  const work = useFixResolution(pending?.ask);
+  const outcome = useMemo(
+    () => (pending ? buildOutcome(pending, work, finding) : undefined),
+    [pending, work, finding],
+  );
   const loadCheckRequest = outcome?.kind === "preview" ? outcome.preview.loadCheck : undefined;
   const loadCheck = useHigherLoadCheck(loadCheckRequest);
 
   const run = () => {
-    try {
-      const command = resolveFixForFinding(
-        rule,
-        finding,
-        input.design,
-        components,
-        solution,
-        input,
-      );
-      const { design: candidate } = applyCommand(input.design, command);
-      const after = solve({ ...input, design: candidate }, { components: components });
-      const candidateFindings = collectFindings(
-        rules,
-        buildRuleContext(candidate, after, components, input.workload),
-      );
-
-      setOutcome({
-        kind: "preview",
-        preview: {
-          command,
-          solves: compareSolves(solution, after),
-          findings: compareFindings(currentFindings, candidateFindings),
-          currentSystem: solution.system,
-          resultingSystem: after.system,
-          loadCheck: { current: input, candidate: { ...input, design: candidate } },
-        },
-      });
-    } catch (error) {
-      if (!(error instanceof FixUnreachable)) throw error;
-      setOutcome({
-        kind: "unreachable",
-        message: describeUnreachable(finding, input.design, components),
-      });
-    }
+    setPending({
+      ask: { kind: "fix", rule, subjects: finding.subjects, input, solution },
+      currentFindings,
+    });
   };
 
   const apply = () => {
@@ -373,7 +390,7 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
       },
       message,
     );
-    setOutcome(undefined);
+    setPending(undefined);
   };
 
   // Any close — the X, the backdrop, Escape, or "Cancel"/"Close" — discards
@@ -381,7 +398,7 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
   // open. Named rather than inlined onto `onOpenChange`: `Dialog` calls it
   // with `open` on every transition, not just on close.
   const discardOutcomeIfClosed = (open: boolean): void => {
-    if (!open) setOutcome(undefined);
+    if (!open) setPending(undefined);
   };
 
   return (
@@ -394,7 +411,21 @@ export function FixPreview({ finding, rule, trigger }: FixPreviewProps) {
         </Button>
       )}
 
-      <Dialog open={outcome !== undefined} onOpenChange={discardOutcomeIfClosed}>
+      <Dialog open={pending !== undefined} onOpenChange={discardOutcomeIfClosed}>
+        {outcome?.kind === "working" && (
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{rule.title}</DialogTitle>
+            </DialogHeader>
+
+            <p className="text-sm text-muted-foreground">Working out the fix…</p>
+
+            <DialogFooter>
+              <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+            </DialogFooter>
+          </DialogContent>
+        )}
+
         {outcome?.kind === "preview" && (
           <DialogContent>
             <DialogHeader>

@@ -154,15 +154,12 @@ export const Fixing: Story = {
     await userEvent.click(wrench);
 
     /*
-     * "Apply anyway", not "Apply fix". At 12x the first fix on this board is a
-     * timeout against a saturated downstream, and applying it clears the finding
-     * while leaving the system serving less than it does now — so the dialog
-     * says so and stops offering it in the same words as an improvement. The
-     * label IS the assertion: a scene where the fix helped would read
-     * "Apply fix", and reading that here would mean the warning had stopped
-     * firing.
+     * "Apply fix". At 12x the first fix on this board is a timeout four times the
+     * caller's wait at 8x (ADR-049), and it serves as much as the design does now.
+     * Before ADR-049 the timeout came from the declared p99, every call timed out,
+     * and this dialog read "Apply anyway". `fix-goodput.test.ts` keeps that case.
      */
-    await expect(await screen.findByRole("button", { name: /apply anyway/i })).toBeVisible();
-    await expect(screen.getByText(/serves fewer requests than the design does now/i)).toBeVisible();
+    await expect(await screen.findByRole("button", { name: /^apply fix$/i })).toBeVisible();
+    await expect(screen.queryByText(/serves fewer requests than the design does now/i)).toBeNull();
   },
 };

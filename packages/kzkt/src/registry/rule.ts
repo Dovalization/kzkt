@@ -359,29 +359,29 @@ export const Fix = z.object({
   /**
    * Present only when `field` names something absent rather than out of
    * range — a boolean presence check like `hasTimeout` has no boundary to
-   * derive a replacement from. `downstreamServiceTime` reads the edge's `to`
-   * node's own DECLARED `baseline.serviceTimeMs`, never solved state: the
-   * solved p99 is exactly what a saturated downstream service inflates, so
-   * deriving a protective timeout from it would set the bound to "however
-   * slow it is while broken." The declared number is that service's healthy
-   * latency, independent of current load, and needs no `solve()` to read.
+   * derive a replacement from. `callerWait` solves the design at a higher
+   * traffic factor and reads how long the caller waits on the edge there. A
+   * timeout that is a margin above that wait stops a wait with no end, and does
+   * not fail calls that the design serves up to that traffic (ADR-049).
    *
    * The other three kinds all clear a conjunct that IS solved state, by
    * inverting the closed-form arithmetic behind it rather than by
    * guessing — Phase 13 has the derivations.
    * `replicasForUtilisation` and `replicasForTimeoutRate` still need no
    * `solve()` beyond the one already sitting in `context.solution`;
-   * `scaleOutSearch` is the one kind that calls `solve()` again, because
-   * what it inverts — retry amplification — is a fixed-point output with
-   * no algebraic shortcut through it.
+   * `scaleOutSearch` searches with `solve()`, because what it inverts —
+   * retry amplification — is a fixed-point output with no algebraic shortcut
+   * through it. `callerWait` calls `solve()` once, at its traffic factor.
    */
   valueFrom: z
     .discriminatedUnion("kind", [
       z.object({
-        kind: z.literal("downstreamServiceTime"),
+        kind: z.literal("callerWait"),
+        /** The traffic factor the design is solved at to read the wait. */
+        trafficFactor: z.number().positive(),
         percentile: z.enum(["p50", "p99"]),
-        /** Multiplier over the declared percentile. A judgement call — argue
-         *  with it in the rule file that sets it, the same way
+        /** Multiplier over the caller wait. A judgement call — argue with it
+         *  in the rule file that sets it, the same way
          *  `datastore.hot-shard`'s 1.5 skew threshold argues for itself. */
         marginFactor: z.number(),
       }),

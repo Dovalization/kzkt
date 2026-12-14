@@ -17,8 +17,8 @@ import type { Finding, SolveInput, SolveResult } from "kzkt/simulation/output";
 /**
  * Tier 1a, Phase 12 step 1 — `resolveFix` against the four rules whose
  * clearing value is computable from their own `match`, nothing authored.
- * Tier 1b, Phase 12 step 2 — the two rules that read a declared value
- * instead. Phase 13 steps 1–2 add `datastore.hot-shard` and
+ * Tier 1b, Phase 12 step 2 — the two timeout rules, which read the caller
+ * wait at 8× since ADR-049. Phase 13 steps 1–2 add `datastore.hot-shard` and
  * `circuit-breaker.would-be-tripping` — both closed-form capacity, resolved by a
  * local search over a pure formula rather than solved by hand. Phase 13
  * step 3 adds `retry.storm` — the one rule whose fix genuinely calls
@@ -300,15 +300,13 @@ describe("resolveFix", () => {
     expect(solveDesign(repaired).solution.system.p99).toBeLessThan(1_000);
   });
 
-  it("retry.without-timeout: sets timeoutMs from the downstream service's own declared p99", () => {
+  it("retry.without-timeout: sets timeoutMs to four times the caller's p99 wait at 8×", () => {
     const rule = ruleFor("retry.without-timeout");
     const design: Design = {
       title: "Retries, no timeout",
       nodes: [
         { id: "client", componentId: "client", replicas: 1 },
-        // app-server's declared serviceTimeMs.p99 is 45 — the fix
-        // should read that, not any solved value, and this design never
-        // saturates it at trafficFactor 0.
+        // app-server declares a p99 of 45 ms. At 8× the caller waits 48.5 ms at p99.
         { id: "api", componentId: "app-server", replicas: 6 },
       ],
       edges: [edge("client-api", "client", "api", { retry: { attempts: 3 } })],
@@ -324,7 +322,7 @@ describe("resolveFix", () => {
       {
         op: "patchEdge",
         edgeId: "client-api",
-        patch: { timeoutMs: 90 }, // 45 * 2.0 margin factor
+        patch: { timeoutMs: 194 }, // 48.5 ms × 4
       },
     ]);
 
@@ -335,7 +333,7 @@ describe("resolveFix", () => {
     expect(findingsAt(rule, repaired)).toEqual([]);
   });
 
-  it("retry.without-timeout: adds the edge's network time once, after the margin", () => {
+  it("retry.without-timeout: counts the edge's network time once, inside the caller wait", () => {
     const rule = ruleFor("retry.without-timeout");
     const design: Design = {
       title: "Retries across a hop, no timeout",
@@ -357,15 +355,46 @@ describe("resolveFix", () => {
       {
         op: "patchEdge",
         edgeId: "client-api",
-        patch: { timeoutMs: 160 }, // 45 * 2.0 margin factor + the 70 ms hop
+        patch: { timeoutMs: 438 }, // 109.5 ms × 4, and the wait holds the 70 ms hop
       },
     ]);
-    // At rest the app server answers inside the timeout. Without the hop, 90 ms timed out every call.
     const atRest = solveDesign(applyFix(design, commands), 1).solution;
     expect(atRest.edges["client-api"]?.timeoutRate).toBeLessThan(0.01);
   });
 
-  it("sync.without-timeout-into-saturated: adds the edge's network time once, after the margin", () => {
+  it("retry.without-timeout: takes the target's latency and the hop where the caller does not wait", () => {
+    const rule = ruleFor("retry.without-timeout");
+    const design: Design = {
+      title: "Retries on a queue, no timeout",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 6 },
+      ],
+      edges: [
+        edge("client-api", "client", "api", {
+          mode: "async",
+          retry: { attempts: 3 },
+          networkMs: 5,
+        }),
+      ],
+    };
+    const { input, solution } = solveDesign(design);
+
+    const [finding] = findingsAt(rule, design);
+    if (!finding) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = finding.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the finding");
+
+    expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
+      {
+        op: "patchEdge",
+        edgeId: "client-api",
+        patch: { timeoutMs: 214 }, // (48.5 ms + the 5 ms hop) × 4
+      },
+    ]);
+  });
+
+  it("sync.without-timeout-into-saturated: counts the edge's network time once, inside the caller wait", () => {
     const rule = ruleFor("sync.without-timeout-into-saturated");
     const design: Design = {
       title: "Saturated downstream across a hop",
@@ -391,24 +420,26 @@ describe("resolveFix", () => {
       {
         op: "patchEdge",
         edgeId: "api-db",
-        patch: { timeoutMs: 106 }, // 18 * 2.0 margin factor + the 70 ms hop
+        patch: { timeoutMs: 773 }, // 193.3 ms × 4, and the wait holds the 70 ms hop
       },
     ]);
-    // At rest the database answers inside the timeout. Without the hop, 36 ms timed out every call.
     const atRest = solveDesign(applyFix(design, commands), 1).solution;
     expect(atRest.edges["api-db"]?.timeoutRate).toBeLessThan(0.01);
   });
 
-  it("sync.without-timeout-into-saturated: sets timeoutMs from the downstream service's own declared p99, not its solved (saturated) one", () => {
+  it("sync.without-timeout-into-saturated: sets timeoutMs from the saturated wait, so the timeout fails no call at 8×", () => {
+    /*
+     * ADR-049 reverses Phase 12 here. The declared p99 of nosql-store (18 ms) gave 36 ms, and
+     * at 8× the saturated store answers in 120 ms, so every call timed out. The solved wait is
+     * "however slow it is while broken", and a margin above it stops a wait with no end and
+     * fails no call that the store answers.
+     */
     const rule = ruleFor("sync.without-timeout-into-saturated");
     const design: Design = {
       title: "Saturated downstream",
       nodes: [
         { id: "client", componentId: "client", replicas: 1 },
         { id: "api", componentId: "app-server", replicas: 6 },
-        // nosql-store's declared serviceTimeMs.p99 is 18 — the fix should
-        // read that healthy number, not the elevated solved p99 this same
-        // saturated node reports once traffic is turned up.
         { id: "db", componentId: "nosql-store", replicas: 1 },
       ],
       edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
@@ -419,20 +450,21 @@ describe("resolveFix", () => {
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
+    const commands = resolveFix(rule, subject, design, COMPONENTS, solution, input);
 
-    expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
+    expect(commands).toEqual([
       {
         op: "patchEdge",
         edgeId: "api-db",
-        patch: { timeoutMs: 36 }, // 18 * 2.0 margin factor
+        patch: { timeoutMs: 493 }, // 123.3 ms × 4
       },
     ]);
 
-    const repaired = applyFix(
-      design,
-      resolveFix(rule, subject, design, COMPONENTS, solution, input),
-    );
+    const repaired = applyFix(design, commands);
     expect(findingsAt(rule, repaired, 8)).toEqual([]);
+    const atEight = solveDesign(repaired, 8).solution;
+    expect(atEight.edges["api-db"]?.timeoutRate).toBeLessThan(0.01);
+    expect(atEight.system.errorRate).toBeCloseTo(solution.system.errorRate, 4);
   });
 
   it("datastore.hot-shard: replicas do nothing until they pass the shard count", () => {
@@ -729,14 +761,14 @@ describe("resolveFix", () => {
   });
 
   it("throws rather than guessing when a value source doesn't match the field it names", () => {
-    // downstreamServiceTime resolves timeoutMs, not replicas — every shipped
-    // rule that fixes replicas uses one of the three capacity kinds
-    // instead, so this mismatch is synthesized rather than real.
+    // callerWait resolves timeoutMs, not replicas — every shipped rule that
+    // fixes replicas uses one of the three capacity kinds instead, so this
+    // mismatch is synthesized rather than real.
     const rule: Rule = {
       ...ruleFor("spof.single-instance-store"),
       fix: {
         field: "replicas",
-        valueFrom: { kind: "downstreamServiceTime", percentile: "p99", marginFactor: 2.0 },
+        valueFrom: { kind: "callerWait", trafficFactor: 8, percentile: "p99", marginFactor: 4 },
       },
     };
     const design: Design = {
@@ -751,9 +783,7 @@ describe("resolveFix", () => {
 
     expect(() =>
       resolveFix(rule, { kind: "node", id: "db" }, design, COMPONENTS, solution, input),
-    ).toThrow(
-      /"downstreamServiceTime" value source, which resolveFix cannot build a command for yet/,
-    );
+    ).toThrow(/"callerWait" value source, which resolveFix cannot build a command for yet/);
   });
 
   /**

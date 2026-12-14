@@ -9,6 +9,7 @@ import { useFindings } from "@/components/canvas/findings-provider";
 import { FixPreview } from "@/components/canvas/fix-preview";
 
 import type { CanvasScene } from "@/app/scenes";
+import type { Rule } from "kzkt/registry/rule";
 
 /** A fix preview also solves at 2× to 8×, and says where the fix starts to serve less. */
 
@@ -22,32 +23,54 @@ const sceneOf = (starterId: string): CanvasScene => {
   return { name: "design", design: { id: "design-id", design, workload: scenario.workload } };
 };
 
-function FixFor({ ruleId }: { ruleId: string }) {
+/**
+ * A timeout from the caller wait at 1× with no margin. ADR-049 chose 8× and 4 because a fix
+ * like this one fails calls at a busier hour, so it is the loss the note exists to show.
+ */
+const withTightTimeout = (rule: Rule): Rule => ({
+  ...rule,
+  fix: {
+    field: "timeoutMs",
+    valueFrom: { kind: "callerWait", trafficFactor: 1, percentile: "p99", marginFactor: 1 },
+  },
+});
+
+function FixFor({ ruleId, adjust }: { ruleId: string; adjust?: (rule: Rule) => Rule }) {
   const finding = useFindings().find((each) => each.ruleId === ruleId);
-  const rule = rules.find((each) => each.id === ruleId);
-  if (!finding || !rule) return null;
+  const shipped = rules.find((each) => each.id === ruleId);
+  if (!finding || !shipped) return null;
+  const rule = adjust ? adjust(shipped) : shipped;
 
   return (
     <FixPreview finding={finding} rule={rule} trigger={<button type="button">Preview</button>} />
   );
 }
 
-const preview = async (starterId: string, ruleId: string) => {
+const preview = async (starterId: string, ruleId: string, adjust?: (rule: Rule) => Rule) => {
   render(
     <CanvasProviders scene={sceneOf(starterId)}>
-      <FixFor ruleId={ruleId} />
+      <FixFor ruleId={ruleId} {...(adjust ? { adjust } : {})} />
     </CanvasProviders>,
   );
   await userEvent.click(await screen.findByRole("button", { name: "Preview" }));
 };
 
 describe("a fix preview at higher traffic", () => {
-  it("says where the checkout's retry timeouts start to serve less, and how bad it gets", async () => {
-    await preview("checkout.fan-out", "retry.without-timeout");
+  it("says where a timeout from the 1× wait starts to serve less, and how bad it gets", async () => {
+    await preview("checkout.fan-out", "retry.without-timeout", withTightTimeout);
 
     expect(await screen.findByText("From 4× this serves up to 72% less.")).toBeInTheDocument();
     expect(screen.queryByText(/serves fewer requests than the design does now/)).toBeNull();
     expect(screen.getByRole("button", { name: "Apply anyway" })).toBeInTheDocument();
+  });
+
+  it("says the checkout's own retry fix serves as much as before", async () => {
+    await preview("checkout.fan-out", "retry.without-timeout");
+
+    expect(
+      await screen.findByText("Checked 2× to 8×: serves as much as before."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Apply fix" })).toBeInTheDocument();
   });
 
   it("says the fix serves as much as before where no multiple loses traffic", async () => {
