@@ -148,7 +148,7 @@ export const Fixing: Story = {
   play: async ({ canvas, userEvent }) => {
     // By the finding that fires at 12x, so the click waits for the worker's answer at 12x.
     const [wrench] = await canvas.findAllByRole("button", {
-      name: /^preview fix for waiting forever on a saturated node/i,
+      name: /^preview fix for waiting with no timeout on a saturated node/i,
     });
     if (!wrench) throw new Error("expected a fix control on a rule that ships one");
     await userEvent.click(wrench);
