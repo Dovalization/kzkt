@@ -454,9 +454,9 @@ export const buildLayeredLayout = (
       .filter(([key]) => key.startsWith(`${String(swimlane)}:`))
       .flatMap(([, column]) =>
         column.map((item) => {
-          const at = down.get(buildKey(item)) ?? 0;
+          const centre = down.get(buildKey(item)) ?? 0;
           const half = getItemHeight(item, options) / 2;
-          return boundary === "top" ? at - half : at + half;
+          return boundary === "top" ? centre - half : centre + half;
         }),
       );
     return values.length === 0 ? 0 : Math[boundary === "top" ? "min" : "max"](...values);
