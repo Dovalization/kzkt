@@ -230,16 +230,9 @@ export default defineConfig([
     /**
      * One import site for the registry, under `components/`.
      *
-     * Fifteen components imported `@/registry/loader` directly before this,
-     * which cost nothing at runtime — it is a shared module constant — but left
-     * "where does the canvas get its definitions" answered in fifteen places.
-     * `registry.ts` re-exports it and is the only file allowed to load it, so a
-     * later change (a trimmed client payload, a different source) edits one
-     * file. Without this rule that is a convention, and the drift it corrects
-     * happened by convention in the first place.
-     *
-     * Scoped to `components/` on purpose: `app/` pages legitimately load the
-     * registry server-side, and `loader.ts` itself lives outside this glob.
+     * `canvas/registry.ts` re-exports it and is the only file here allowed to load it, so a later
+     * change (a trimmed client payload, a different source) edits one file. Scoped to
+     * `components/` on purpose: `app/` pages legitimately load the registry server-side.
      */
     files: ["src/components/**/*.{ts,tsx}"],
     ignores: ["src/components/canvas/registry.ts"],
@@ -249,7 +242,7 @@ export default defineConfig([
         {
           paths: [
             {
-              name: "@/registry/loader",
+              name: "kzkt/registry/loader",
               message:
                 "Import from `@/components/canvas/registry` instead — one import site, so a payload or source change edits one file.",
             },
