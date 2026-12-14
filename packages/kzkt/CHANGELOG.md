@@ -333,7 +333,7 @@ change to the design.
 
 ### The solve
 
-Thirteen changes move numbers. The product owner signed off each one. The parity test has the
+Fourteen changes move numbers. The product owner signed off each one. The parity test has the
 figures for each change.
 
 - **A full thread pool caps what its node serves** (2026-12-07). A node serves at most its threads
@@ -365,6 +365,9 @@ figures for each change.
   Before, it looked clear. In a band 0.1% wide below the step, a node now reads the pool limit and
   does not serve all its offered rate. The p50 on `ingest.write-path` at 3.85× goes from 298.6 ms
   to 411.3 ms.
+- **A tie of two totals keeps the rates of the round** (2026-12-14). A rounding bit no longer
+  chooses the mix of request classes at a node that sheds at its capacity. Only the feed fixture
+  at 15.7× and 15.85× moves.
 - **`NodeState.latencyP50Ms` is new.** It is the median of the request type that sets
   `latencyP99Ms`. No number moves.
 
