@@ -211,6 +211,13 @@ export const isVisibleChange = (delta: number, digits = 0): boolean =>
 const AT_CAPACITY = 100;
 
 /**
+ * A ratio is read to nine decimal places. The solver's float noise sits below that, and it
+ * decided which way an exact half rounded: 34,200 / 24,000 is 1.425, and arrives as
+ * 1.4249999999999996 at some traffic factors, which printed 142% beside 143%.
+ */
+const RATIO_PRECISION = 1e9;
+
+/**
  * The same side of a line as the number it is rounded from.
  *
  * `Math.round` alone printed 89.86% as `90%` beside a `shedAbove` tick at 90%,
@@ -240,7 +247,7 @@ const keepOnSide = (rounded: number, exact: number, boundary: number): number =>
  * against, which is every caller that is not a node's utilisation.
  */
 export const formatUtilisation = (utilisation: number, shedAbove?: number): string => {
-  const exact = utilisation * 100;
+  const exact = (Math.round(utilisation * RATIO_PRECISION) / RATIO_PRECISION) * 100;
   const hasShedThreshold = shedAbove !== undefined && shedAbove > 0 && shedAbove < 1;
   const boundaries = hasShedThreshold ? [shedAbove * 100, AT_CAPACITY] : [AT_CAPACITY];
   const percent = boundaries.reduce(

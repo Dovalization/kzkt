@@ -32,6 +32,17 @@ describe("formatUtilisation", () => {
     expect(formatUtilisation(3.2)).toBe("320%");
   });
 
+  it("rounds an exact half the same way whatever float noise the ratio carries", () => {
+    // 34,200 / 24,000. The solver reaches 1.425 at some traffic factors and 1.4249999999999996 at others.
+    expect(formatUtilisation(1.4249999999999996)).toBe(formatUtilisation(1.425));
+    expect(formatUtilisation(1.425)).toBe("143%");
+    expect(formatUtilisation(1.4249999999999996, 0.9)).toBe("143%");
+  });
+
+  it("reads a ratio that is the shed threshold within float noise as on the threshold", () => {
+    expect(formatUtilisation(0.8999999999999999, 0.9)).toBe("90%");
+  });
+
   it("prints up to the bound exactly, and past it as a bound", () => {
     expect(formatUtilisation(9.99)).toBe("999%");
     expect(formatUtilisation(10)).toBe(">999%");
