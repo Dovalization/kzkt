@@ -884,8 +884,8 @@ the event simulation. The product owner agreed this on 2026-12-06.
 The audit that produced this document found the defects below. Each is reproduced with numbers
 in `docs/evidence/scope-simulation-audit.md`, which also holds the options and the recommendation
 for each one that moves a solver number. The standing rule is that a solver number move is
-signed off before it lands. Of the 37 items, 22 have a repair, and the repair of item 12 was
-declined. The other 14 are open. Items 26 and 33 each have a repair for one of their forms.
+signed off before it lands. Of the 39 items, 23 have a repair, and the repair of item 12 was
+declined. The other 15 are open. Items 26 and 33 each have a repair for one of their forms.
 
 1. ~~Write cost reaches status only.~~ **Fixed** — §1.4.
 2. ~~The drain plateau fires at the shed threshold.~~ **Fixed** — §2.4.
@@ -1563,8 +1563,8 @@ p50 of the design falls by 0.018 ms, from 12.018 ms to 12.000 ms. The fall is sm
 wide fleet waits little until its utilisation is high. The tolerance of the relations is 10⁻⁶
 relative, so the fall is above it.
 
-Behind a thread pool the fall is larger. At 3.85×, `ingest` in `ingest.write-path` goes from 11
-to 12 replicas, and its pool wait goes. The p50 falls from 411.32 ms to 126.65 ms.
+Behind a thread pool the fall is larger. Just above 3.85×, `ingest` in `ingest.write-path` goes from
+11 to 12 replicas, and its pool wait goes. The p50 falls from 411.32 ms to 126.65 ms.
 
 The file checks that an autoscaled fleet lowers the p50 only at a replica step, and by no more
 than the queueing wait that the step removes. It also checks that the p50 of `ingest.write-path`
