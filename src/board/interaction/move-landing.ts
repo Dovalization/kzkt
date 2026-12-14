@@ -136,8 +136,8 @@ export const withMovedNodes = (
   // rather than being re-sorted by whatever the map iterates in.
   const placed = buildPlacedNodes(design);
   const movedNodes = placed.flatMap(({ node }) => {
-    const at = landing.get(node.id);
-    return at ? [{ nodeId: node.id, at }] : [];
+    const landingPosition = landing.get(node.id);
+    return landingPosition ? [{ nodeId: node.id, landingPosition }] : [];
   });
   if (movedNodes.length === 0) return design;
 
@@ -149,11 +149,15 @@ export const withMovedNodes = (
   return {
     ...design,
     layout: movedNodes.reduce<Record<string, LayoutHint>>(
-      (layout, { nodeId, at }, index) => ({
+      (layout, { nodeId, landingPosition }, index) => ({
         ...layout,
         // Snapped for the reason `planMove` snaps: this is a preview of what the
         // commit writes, and a preview off the ladder would jump on the drop.
-        [nodeId]: { ...layout[nodeId], ...snapPoint(at, step), layer: top + 1 + index },
+        [nodeId]: {
+          ...layout[nodeId],
+          ...snapPoint(landingPosition, step),
+          layer: top + 1 + index,
+        },
       }),
       { ...design.layout },
     ),
