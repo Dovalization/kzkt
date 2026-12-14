@@ -20,14 +20,6 @@ import type { Design, EdgeSide } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Finding, NodeState, SolveResult } from "kzkt/simulation/output";
 
-/**
- * Everything on the board that is not the board: nodes, their faces, the edges
- * between them, and the two screen-space overlays.
- *
- * Separate from `board-view.ts`, which owns the Pixi application and the frame
- * loop: this module is pure drawing given a projector and a document.
- */
-
 export interface PendingConnection {
   /** The card the drag came out of, which goes on offering its dots. */
   fromNodeId: string;
@@ -40,20 +32,10 @@ export interface PendingConnection {
   heldEndPoint: Point;
   /**
    * The route it would take, resolved against the design it would land in.
-   *
-   * Present only while the end is over an anchor, where the answer exists and is
-   * exact. Absent, the elbow below is drawn instead — which is the right shape
-   * for a line reaching into open board, and the wrong one for a line aimed at a
-   * card, since avoiding cards is something only the router does.
    */
   path?: readonly Point[];
   /**
    * The side it will arrive by, when the loose end is on an anchor.
-   *
-   * Absent while it is over open board, where there is nothing to arrive at and
-   * `getArrivingSide` guessing from the direction of travel is the best available
-   * answer. Present, it is not a guess at all — it is the side the release will
-   * fix, so the preview bends into the card exactly where the edge will.
    */
   toSide?: EdgeSide;
 }
@@ -87,26 +69,12 @@ export interface RenderableNode {
    * the floor is not on the card. So the control goes and the count stays.
    */
   autoscales: boolean;
-  /**
-   * The solver's answer for this node, absent before the first solve. Handed
-   * down with everything else rather than looked up here — this module reads no
-   * store and holds no state, which is what keeps it drivable from a fixture.
-   */
+  /** The solver's answer for this node, absent before the first solve. */
   state: NodeState | undefined;
   /** The node a full pool waits on, which the card names. */
   waitedOn?: Pick<RenderableNode, "id" | "label" | "component">;
 }
 
-/**
- * Back to front, so a nearer node overdraws the one behind it — the same order
- * `pickAt` resolves overlaps in. If the two disagreed, clicking the node you
- * can see would hit the one hidden behind it.
- *
- * `buildPlacedNodes` decides that order, by layer and then by document position, and
- * this passes it straight through. There WAS a far-to-near re-sort here, left
- * over from the pitched camera. Square-on it sorted a constant, and a no-op that
- * could outrank the layer if depth ever varied again is worse than no sort.
- */
 export const buildRenderableNodes = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
@@ -151,13 +119,6 @@ export const buildRenderableNodes = (
  * A node's own slice of the scene graph: its card, and above the card every
  * icon and label drawn on that card.
  *
- * One container per node, replacing one `Graphics` holding every card plus two
- * shared containers holding everybody's glyphs. That split painted all the
- * cards, then all the icons, then all the text — so wherever two nodes
- * overlapped, the BACK node's text landed on top of the FRONT node's card.
- * Z-order inside a container is child order, and the containers were "every
- * card" and "every glyph" rather than "node A" and "node B".
- *
  * The card is child zero and stays there: it is built with the container, and
  * every icon and label is appended after it by a pool of its own. That is what
  * keeps a badge's glyph on top of the disc this file drew under it.
@@ -177,10 +138,6 @@ const buildStage = (): NodeStage => {
 
 /**
  * A stage per node, pooled by id and ordered back to front.
- *
- * The order is `renderables`' own, which `buildPlacedNodes` fixed and `pickAt`
- * resolves overlaps in — painting and picking read the same list, so they cannot
- * disagree about which of two stacked nodes is in front.
  */
 export const renderNodes = (
   container: Container,
@@ -281,12 +238,6 @@ export interface PortDots {
  * "2.0k / 30k rps" looking half transparent — which is exactly what it was, and
  * no amount of alpha would have fixed it. Their own layer is the fix, and it is
  * the same one the grow chevron already needed for the same reason.
- *
- * FOUR sides, or however many the archetype offers — not the left-and-right pair
- * `portAnchors` used to draw. The affordance used to contradict the board: a
- * card offered two places to start a drag while its own edges left from four.
- * What is offered here is what `buildCandidatePorts` decides and what `pickAt`
- * hit-tests, so the dots, the targets and the routes are one answer.
  */
 export const renderPortDots = (
   graphics: Graphics,
@@ -299,11 +250,6 @@ export const renderPortDots = (
     const scale = projector.getScaleAt(position);
     /*
      * How far ANY dot has come forward, which is what the others recede against.
-     *
-     * Taken across the card rather than per dot, so the three that are not
-     * addressed dim by the same amount and at the same rate — dimming each
-     * against its own focus would leave them arriving at the back one after
-     * another.
      */
     const attention = Math.max(0, ...candidates.map((_, index) => dotFocus.get(index) ?? 0));
     const arriving = easeOutCubic(appearanceShare);
@@ -334,11 +280,6 @@ export const renderPortDots = (
           /*
            * Two steps, because the addressed dot is not merely un-dimmed.
            *
-           * The card's attention takes every dot back toward
-           * `DOT_DIMMED_ALPHA`; this dot's own focus then takes it the other
-           * way, past where it started, to full. So the gap the eye reads is the
-           * whole span rather than the 0.95-to-dimmed half of it.
-           *
            * Cubic rather than back on both: an overshoot here is an alpha above 1.
            */
           alpha:
@@ -352,23 +293,10 @@ export const renderPortDots = (
   });
 };
 
-/**
- * How much the dot under the pointer grows, so a plus fits inside it.
- *
- * `DOT_RADIUS` is 8, which is a fine target and little room for a glyph. Enough
- * of a step that the plus reads, and no more: the dimming on the other three is
- * what actually picks this one out, so the growth only has to make room rather
- * than carry the whole signal.
- */
 export const DOT_HOVER_GROWTH = 2;
 
 /**
  * What the other dots fade to while one is addressed.
- *
- * They are where the pointer goes NEXT, so this is a step back rather than a
- * retreat — at 0.3 they read as switched off, and picking a different side then
- * means finding something that looks unavailable. Enough of a drop to say which
- * one is addressed, and no more; the growth and the chevron carry the rest.
  */
 const DOT_DIMMED_ALPHA = 0.55;
 
@@ -380,12 +308,6 @@ const DOT_FOCUSED_ALPHA = 1;
 
 /**
  * The bracket's weave, in SCREEN pixels.
- *
- * Screen space for the reason `flow-dashes` gives: a world-length dash changes
- * size with the zoom, so the same selection would read as a different kind of
- * mark at a different scale. Shorter and sparser than `READ_DASH` — an edge's
- * flow is a stream and wants near-continuous ink, where this is a boundary and
- * wants to be legible as broken.
  */
 const SELECTION_BOUNDS_DASH = { length: 7, gap: 6 };
 
@@ -397,10 +319,6 @@ const SELECTION_BOUNDS_DASH = { length: 7, gap: 6 };
  * whenever the sides did not divide evenly, and a rectangle with a missing
  * corner reads as a rendering fault rather than as a dashed line.
  *
- * Fitted rather than clipped: the period is stretched to fit a whole number of
- * marks into the side. A fixed period truncated at the end leaves each of the
- * four sides stopping a different distance short of its corner, which is the
- * same fault by another route.
  */
 const renderDashSide = (graphics: Graphics, from: Point, to: Point): void => {
   const spanX = to.x - from.x;
@@ -435,10 +353,6 @@ const renderDashSide = (graphics: Graphics, from: Point, to: Point): void => {
  * overlapping node would hide the side that crosses it — and any fill up there
  * tints every node inside the selection.
  *
- * A faint solid box with firm corner ticks came first and is worth recording as
- * rejected: at a third of full alpha the box was indistinguishable from a grid
- * line, and the ticks were a FRACTION of each side, so any selection that was not
- * square drew four Ls with one long arm and one short one.
  */
 const renderSelectionBounds = (
   graphics: Graphics,
@@ -465,10 +379,6 @@ const renderSelectionBounds = (
 /**
  * The pending edge's weight and fade.
  *
- * A WORLD width, scaled by the projector exactly as a real edge's is — drawn
- * raw it came out a third of the thickness and read as a different kind of
- * object.
- *
  * **Deliberately NOT `edge-layer`'s `EDGE_WIDTH.min`.** That is the bottom of a
  * rate ramp, and a pending edge carries no rate at all — so `min` is not the
  * honest answer to "how thick", it is an answer to a question nobody asked. A
@@ -488,10 +398,6 @@ const CORNER_RADIUS_PX = 10;
 
 /**
  * A polyline with its corners rounded, as a path on `graphics`.
- *
- * `arcTo` takes the corner and the point beyond it and fits a circle of the
- * given radius into the turn, which is exactly the shape wanted and is the one
- * primitive that does not need the angles worked out by hand.
  *
  * The radius is CLAMPED to half the shorter of the two segments meeting at each
  * corner. Without that, a short segment between two turns would have both arcs
@@ -561,13 +467,6 @@ export const renderOverlay = (
 
   /*
    * Routed by `buildEdgePath`, the same function every committed edge is drawn with.
-   *
-   * It was a straight `lineTo` for as long as the line only existed between a
-   * pointer-down and a pointer-up. Now that it survives the pointer — held while
-   * the palette asks what the edge should reach, and again while the answer is
-   * being positioned — it is on screen next to real edges for long enough to be
-   * compared with them, and a preview shaped unlike the thing it previews is a
-   * preview that lies about where the edge will go.
    */
   const path = (
     pending.path ??
@@ -583,24 +482,12 @@ export const renderOverlay = (
   /*
    * The weight a placed edge has, in the colour one does not.
    *
-   * `EDGE_WIDTH.min` is what an edge carrying nothing is drawn at, which is
-   * exactly what this is — nothing flows down a connection that does not exist
-   * yet. Matching it is the point: a preview drawn thinner than the thing it
-   * previews reads as a different kind of object, and the user has to learn
-   * that it becomes one.
-   *
    * The COLOUR is what says it is not real. Grey rather than the canvas blue,
    * at the alpha the ghost node carries, so the pair reads as one unplaced
    * thing rather than as a live edge reaching for a faint box.
    */
   /*
    * SOLID, where a live edge is a moving dash train.
-   *
-   * The dashes were tried and are the wrong borrow: on this board they are the
-   * FLOW, and a train of them — even held still — says traffic where there is
-   * none. A solid line of the same weight is what a real edge is underneath its
-   * flow anyway, so the pending one reads as that edge before anything runs
-   * through it.
    *
    * The elbows are rounded by the PATH, not by the stroke's join. A join only
    * softens the outer side of a corner and leaves the inner one square, which
@@ -632,9 +519,6 @@ export const renderOverlay = (
  * edges (`getStackedCardBounds`), which is exactly where anchors now sit. An edge
  * disappearing under a decoration that means "there are four of these" reads as
  * a broken edge.
- *
- * One `Graphics` for every node's stack rather than one per node: nothing here
- * is interactive, nothing is pooled by id, and a stack is three rectangles.
  */
 export const renderReplicaStacks = (
   graphics: Graphics,

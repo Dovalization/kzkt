@@ -8,19 +8,11 @@ import { getThemeFont, PALETTE, TEXT_SIZE } from "./theme";
 import type { Design } from "kzkt/design/design";
 
 /**
- * A group's flat panel — behind its member nodes, on the same z = 0 plane
- * everything else draws on. The square-on camera leaves no side to extrude a
- * group into (see CLAUDE.md's "flat group panels"), so this is the whole of
- * a group's visual language: an outlined, filled region and nothing more.
+ * A group's flat panel, behind its member nodes.
  *
  * Rounded, unlike a node's card, which is traced with square corners
  * (`traceRect` in `graph-layer.ts`) — the one deliberate shape difference on
  * the board, so a group's panel never reads as an oversized node.
- *
- * A world-space rect projects to an axis-aligned screen rect without
- * rotation only because the camera is square-on (pan and zoom, never tilt) —
- * the same fact `renderStepper`'s pill relies on to call `roundRect` directly
- * off two projected corners instead of tracing a path.
  */
 
 const GROUP_CORNER_RADIUS = 18;

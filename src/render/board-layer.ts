@@ -15,8 +15,6 @@ import { PALETTE } from "./theme";
  * The ground plane: field, grid, and the falloff that gives the board a centre.
  */
 
-// `board/` owns the grid now — one constant, three readers. `render/` may
-// import from `board/` and already does; the forbidden direction is the other.
 const GRID_MINOR_STEP = GRID_STEP;
 const GRID_MAJOR_STEP = GRID_MINOR_STEP * GRID_MAJOR_EVERY;
 
@@ -27,18 +25,6 @@ const getRamp = (value: number, low: number, high: number): number =>
 
 /**
  * How much a line dims with distance from what the camera is looking at.
- *
- * This replaces a depth fade that had stopped being able to fade. It
- * interpolated near-to-far brightness by depth, which under a pitched camera is
- * not decoration — it is how a vanishing point reads as distance rather than as
- * a skewed rectangle. Square-on, every point on the ground plane has ONE depth,
- * so `near` and `far` were equal and the whole thing evaluated to its own
- * `bright` argument on every line. Twenty lines of machinery computing a
- * constant.
- *
- * Distance from the FOCUS is the spatial quantity that still varies, and it is
- * honest about what it encodes: not how far away the board is — it is flat and
- * uniformly far — but how far from the middle of your attention.
  *
  * Each family measures along its own axis, because that is the only distance a
  * full-length line has: a vertical line is everywhere the same distance from
@@ -58,12 +44,6 @@ const FALLOFF = { centreShare: 1, boundaryShare: 0.45 };
  * not a grid — it is a hatch, and it moirés against the pixel raster as you
  * pan. The majors are five steps apart, so they are sixty pixels at that zoom
  * and carry the board on their own.
- *
- * This is the zoom response the flat fade never had, and it is the honest one
- * under this camera: zoom is a real change in how much you can see, where depth
- * is not a quantity the ground plane has any more. Below `hidden` the minors are
- * not drawn at all rather than drawn at an alpha nobody can see — same picture,
- * a hundred and eighty fewer strokes at the zoom that needs them least.
  */
 const MINOR_SPACING_PX = { hidden: 10, full: 22 };
 
@@ -80,21 +60,6 @@ interface GridLine {
 
 /**
  * The world rectangle the screen can see, plus a step of margin.
- *
- * Derived rather than fixed. It used to be `{ near: 700, far: 2600, lateral:
- * 2600 }` — asymmetric, because a pitched camera sits BEHIND its focus, and a
- * board reaching as far toward the viewer as away from them would have put its
- * near edge on the lens where scale goes to infinity.
- *
- * Square-on there is no near edge and no horizon, and the constant became a
- * bug rather than merely stale: at the minimum zoom the screen sees about 7,600
- * world units across and the board was 5,200 wide, so the field's own edge sat
- * on screen with bare background past it. Vertically it was worse, because 700
- * toward the viewer against 2,600 away is visibly off-centre.
- *
- * Two opposite screen corners give the rectangle exactly — square-on, the
- * visible region IS an axis-aligned rectangle in world space, which is the
- * other thing the reduction bought.
  */
 export const getVisibleRect = (projector: Projector, screen: ScreenSize): WorldRect | null => {
   const topLeft = projector.unproject({ x: 0, y: 0 });

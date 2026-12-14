@@ -475,9 +475,9 @@ export const renderEdges = (
      * Drawn per EDGE rather than per node, which is the only place the answer
      * exists: a side is chosen from where the other node sits and a slot from
      * which other edges chose that side, so a card cannot draw its own sockets
-     * without knowing about every edge in the design. `portAnchors` still draws
-     * the candidate ports during a drag, when a user needs to see where an
-     * edge COULD go rather than where the existing ones went.
+     * without knowing about every edge in the design. `renderPortDots` draws the
+     * candidate ports during a drag, when a user needs to see where an edge can
+     * go rather than where the existing ones went.
      */
     graphics
       .circle(

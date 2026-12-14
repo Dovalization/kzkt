@@ -48,28 +48,11 @@ import type { EdgeLabelIconSpot } from "@/board/edge-label-placement";
 
 /**
  * The canvas lifecycle and the frame loop.
- *
- * How things look lives in the layer modules; this file owns the Pixi
- * application, the render-on-demand loop, and the handle the rest of the app
- * drives it through. Nothing here reads a store — the seam is one-way, which is
- * what keeps `render/` drivable from a fixture.
- *
- * Named for the board rather than the design because `Design` already means the
- * document, everywhere. When this interface was also called `Design` every
- * importer had to alias one of the two, which is a naming problem wearing an
- * import alias.
  */
 
 /** Shared, because a fresh `Map` per frame would evict every pooled disc. */
 const EMPTY_EDGE_BADGES: ReadonlyMap<string, readonly EdgeBadgeKind[]> = new Map();
 
-/**
- * How much of the grown dot the plus fills.
- *
- * Against the dot rather than a fixed size, so the two cannot drift apart. Below
- * about a half the glyph reads as a speck in a disc; at 1 it touches the edge
- * and the disc stops reading as a surface the plus is on.
- */
 const GROW_GLYPH_FILL = 0.75;
 
 const MAX_FRAME_MS = 100;
@@ -114,9 +97,8 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
 
   host.appendChild(app.canvas);
 
-  // The world container is held at identity forever. Under a pitched camera
-  // there is no single transform that expresses the projection, so every view
-  // derives its own screen-space geometry from the projector instead.
+  // The world container is held at identity forever: every view derives its own
+  // screen-space geometry from the projector instead.
   const world = new Container();
   const board = new Graphics();
   const groups = new Graphics();
@@ -124,22 +106,11 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   const groupLabelPool = new Map<string, Text>();
   /*
    * The replica stacks, on their own layer BEHIND the edges.
-   *
-   * A node is drawn in two pieces at two depths: the ghost cards that say "there
-   * are four of these" sit under the wiring, and the card that is actually the
-   * node sits over it. Drawn together, the stack swallowed every line reaching a
-   * replicated node — it extends 12 world units past the card's own right and
-   * bottom edges, which is where anchors sit.
    */
   const stacks = new Graphics();
   const edges = new Graphics();
   /**
    * One child per node, each holding that node's card and every glyph on it.
-   *
-   * There used to be a `nodes` Graphics, an `icons` container and a `labels`
-   * container in a row — every card, then every icon, then every word. Two
-   * overlapping nodes drew the back one's text over the front one's card, which
-   * is what a shared layer per KIND of mark buys you. `NodeStage` has the rest.
    */
   const nodes = new Container();
   /**
@@ -176,16 +147,11 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   const rowIconPool = new Map<string, PooledIcon>();
   /**
    * The flag knocked out of an edge's finding disc.
-   *
-   * Its own pool, keyed by EDGE id — the three above are keyed by node id, and a
-   * shared pool would have an edge and a node with the same id evicting each
-   * other. Ids are UUIDs so that cannot happen today, which is exactly the kind
-   * of thing that stops being true quietly.
    */
   const edgeBadgePool = new Map<string, PooledIcon>();
   const labelIconPool = new Map<string, PooledIcon>();
   /**
-   * The plus inside a hovered port dot, in its own layer ABOVE the cards.
+   * The chevron inside a hovered port dot, in its own layer ABOVE the cards.
    *
    * At most one is ever drawn. Its own layer rather than the node's stage
    * because a dot sits ON the card boundary, so a neighbour painted later would
@@ -193,11 +159,6 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
    */
   /**
    * The port dots, ABOVE the cards.
-   *
-   * They were drawn by each card into its own `Graphics`, and a node's figures
-   * are pooled `Text` objects added to that same stage afterwards — so a dot on
-   * the bottom edge came out from under the card's own "2.0k / 30k rps" looking
-   * half transparent, which is exactly what it was.
    */
   const ports = new Graphics();
   /*
@@ -231,9 +192,6 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
   /**
    * Where a node's icons and labels are drawn — its own stage, so a mark on one
    * card can never land on the card in front of it.
-   *
-   * Undefined only for a node with no stage yet, which `renderNodes` running
-   * first rules out; the pools guard on it rather than assume it.
    */
   const getStage = (nodeId: string): Container | undefined => nodeStages.get(nodeId)?.container;
 
@@ -345,26 +303,11 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       !loop.isHoldingSomething && loop.hovered?.kind === "port"
         ? { nodeId: loop.hovered.nodeId, side: loop.hovered.side }
         : undefined;
-    /*
-     * The card the eased values belong to, which OUTLIVES the hover.
-     *
-     * Held until every dot has settled back to zero rather than dropped the
-     * moment the pointer leaves — otherwise the fade out has nowhere to be
-     * drawn, and a dot that grew would vanish at full size instead of receding.
-     */
 
     const placed = loop.design
       ? buildRenderableNodes(loop.design, loop.components, loop.solution)
       : [];
 
-    /*
-     * The held card is just another renderable, which is what makes it cost nothing:
-     * the card, the type icon, the label and the replica stack all draw from
-     * this list, so a carried component gets every one of them for free and
-     * looks like exactly what it is about to become. It carries no `state`,
-     * because nothing has been solved for a node that does not exist — so it
-     * draws the way any unsolved node draws.
-     */
     const renderableHeldCard = toHeldCard(loop.heldCard, loop.components);
     const renderables = renderableHeldCard ? [...placed, renderableHeldCard] : placed;
 
@@ -477,21 +420,12 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
           {
             position: renderable.position,
             candidates: toCandidates(renderable.id),
-            // The card whose dots are eased, and how far each has come.
-            // `focusedSide` above decides WHICH dot; this hands the whole card
-            // its four values, so the three receding recede on the same frame.
             dotFocus: eased.buildDotFocus(renderable.id),
             appearanceShare,
           },
         ];
       }),
     );
-    /*
-     * Dimmed after the fact rather than through the render path, because every
-     * one of those functions would need a "this one is a held card" argument to say
-     * the same thing. The stage is one container per node and alpha composites
-     * the whole of it, card and glyphs together.
-     */
     /** What this frame holds: the palette's held card, or a selection off the board. */
     const getHeldState = (nodeId: string): Held | undefined => {
       if (nodeId === HELD_CARD_ID) return { isRefused: loop.heldCard?.isRefused === true };
@@ -556,9 +490,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
     /*
      * The icon knocked out of each edge's finding or async disc.
      *
-     * `buildEdgeBadges` is the same function `renderEdges` placed the discs from, so an
-     * icon cannot land beside a disc instead of inside it — the same guarantee
-     * `buildStatusBadges` gives the badge row above. `badge.severity ?? "info"` is a
+     * `badge.severity ?? "info"` is a
      * defensive fallback, not a real case: `buildEdgeBadges` only ever sets it
      * alongside `kind === "finding"`, and this branch never runs otherwise.
      *
@@ -595,16 +527,7 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       ],
     );
 
-    /*
-     * The plus in the dot that is coming forward, and never more than one.
-     *
-     * It rides the SAME eased value the dot's radius does, so the glyph grows
-     * out of the dot instead of appearing on top of an already-grown one — and
-     * on the way out it shrinks back to nothing rather than blinking off. Below
-     * a hair it is not drawn at all, which is what evicts the pooled `Graphics`
-     * once the dot is home.
-     */
-    // The plus offers a click, so no plus is drawn while an end is held — not even on
+    // The glyph offers a click, so none is drawn while an end is held — not even on
     // a dot that is still fading back from an earlier hover.
     const focusedSlot = loop.isHoldingSomething ? undefined : dotFocusEase.getFocusedSlot();
     const focusedDot =
@@ -624,15 +547,6 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
           slot: "focused",
           icon: buildGrowIcon(side),
           centre: projector.project(at),
-          /*
-           * A fraction of the GROWN dot, on the same curve its radius takes —
-           * so the glyph grows out of the dot rather than racing it, and the
-           * two stay in step if either number moves.
-           *
-           * Lucide pads its 24-unit box, so a plus drawn at radius r spans
-           * closer to 1.2r than 2r. Sizing against the dot rather than against
-           * `DOT_RADIUS` is what keeps that from reading as a speck.
-           */
           radiusPx: Math.max(
             1,
             DOT_RADIUS *
@@ -652,9 +566,6 @@ export const createBoardView = async (host: HTMLElement): Promise<BoardView> => 
       projector,
       loop.marquee,
       loop.pending,
-      // Derived here rather than pushed in, like `renderGroups`' own bounds: it is
-      // a function of the design AND the selection, and pushing it would mean
-      // recomputing it in both subscriptions plus on every frame of a drag.
       loop.design ? getSelectionBounds(loop.design, loop.selectedNodeIds) : null,
     );
     app.render();
