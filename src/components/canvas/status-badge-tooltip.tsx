@@ -37,37 +37,12 @@ interface StatusBadgeTooltipProps {
 }
 
 /**
- * What a badge under a card means, on hover.
+ * What a badge under a card means, on hover. The badges carry no label, which is why they fit, and it is
+ * why the fault figures could leave the card body. `CLAUDE.md` names the test that lets this be HTML over
+ * the canvas.
  *
- * The badges carry no label — that is the whole reason they fit,
- * and it is why the fault figures could leave the card body. Without this they are a rebus.
- *
- * ── Why HTML is allowed here ─────────────────────────────────
- *
- * `CLAUDE.md` says the shadcn frame is "not over the canvas", and an HTML overlay of per-node
- * controls was built and deleted for a measured reason: anything anchored to a WORLD
- * position has to re-render on every camera change, so panning re-rendered N React subtrees
- * per `pointermove` while the board itself was only redrawing a dirty set.
- *
- * This is a different shape and does not reopen that. It is ONE element, not N. It is
- * anchored to a SCREEN rect captured when the pointer entered the badge, so it holds no
- * camera dependency — `disableAnchorTracking` says so to the positioner. It exists only
- * while hovering, and `viewport-controls` clears hover the moment a gesture begins, so it
- * is never on screen while the camera moves. And `isSameHovered` ignores the pointer
- * position, so the state driving it changes once per badge entered rather than at pointer
- * rate.
- *
- * ── Why the shadcn primitive and not a positioned div ────────
- *
- * It was a hand-rolled `absolute` div first, and it worked. This is better for what it does
- * NOT contain: collision handling near the edges of the viewport, an arrow that reorients
- * with the flip, the `role` and the animation states — all of which Base UI's positioner
- * already has, and none of which is interesting to write twice.
- *
- * There is no DOM element to attach it to, because the badge is drawn in Pixi. A VIRTUAL
- * anchor is the supported answer: `Positioner.anchor` takes anything with a
- * `getBoundingClientRect`, so a zero-size rect at the pointer positions the popup exactly
- * as a real element would.
+ * There is no DOM element to attach it to, because the badge is drawn in Pixi. `HoverPanel` takes a
+ * virtual anchor for that.
  */
 export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
   const hovered = useInteraction((state) => state.hovered);

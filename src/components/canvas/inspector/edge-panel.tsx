@@ -303,7 +303,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
   };
 
   /**
-   * An untick drops traffic from every node past this edge, so it says so and offers Undo (A77).
+   * An untick drops traffic from every node past this edge, so it says so and offers Undo.
    * The split into Reads and Writes stays out of that Undo: the workload is not undoable
    * (ADR-009), and undoing only the split's edge values would key them to a class that is gone.
    */
@@ -349,18 +349,11 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     },
     {
       /*
-       * Read by the solver since Phase 1 and reachable from nothing until now.
+       * Absent means 1, and that is worth stating because the obvious guess is wrong: an undeclared branch
+       * does not split its caller's traffic, it sends the FULL rate down every path.
        *
-       * Absent means 1, and that is worth stating because the obvious guess is
-       * wrong: an undeclared branch does not split its caller's traffic, it
-       * sends the FULL rate down every path. `edgeContribution` multiplies
-       * `served × forwarded × fanout × share`, so two children of one node each
-       * saw 100% and there was no way to say otherwise.
-       *
-       * Nothing checks that a node's outbound shares sum to 100%, and nothing
-       * should: invariant 6 says incompleteness lowers confidence, never
-       * availability. A branch summing to 140% is a claim worth a RULE, not a
-       * field that refuses to take the number.
+       * Nothing checks that the outbound shares of a node sum to 100%, and nothing should (invariant 6). A
+       * branch summing to 140% is a claim worth a RULE, not a field that refuses to take the number.
        */
       label: "Share (%)",
       min: 0,

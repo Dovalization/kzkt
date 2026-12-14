@@ -16,23 +16,12 @@ import { STATUS_LABEL } from "./inspector/status";
 import { WeaveSwatch } from "./weave-swatch";
 
 /**
- * Everything the board draws that has to be learned rather than read off a
- * label, plus the keyboard shortcuts.
+ * Everything the board draws that has to be learned rather than read off a label, plus the keyboard
+ * shortcuts.
  *
- * In the page header rather than over the canvas, which is where it started.
- * A control drawn on the board has to dodge whatever else is on that edge —
- * it was displaced twice by the inspector alone — and this one is a reference
- * about the whole board rather than about any part of it, so it has no
- * position on the board to earn.
- *
- * A popover, not a tooltip: this answers "what do these discs mean" in
- * general, read once and referred back to, so it needs to stay open while a
- * user's eyes move between the key and the board.
- *
- * Deliberately thin: no per-icon key (`StatusBadgeTooltip`'s own hover
- * already teaches that, with the actual number attached), and no
- * critical-path/finding/async row (`EdgePanel` and `EdgeOverlayPanel` state
- * those in words on contact, which teaches more than a legend line would).
+ * Deliberately thin: no per-icon key (`StatusBadgeTooltip`'s own hover already teaches that, with the
+ * actual number attached), and no critical-path, finding or async row (`EdgePanel` and
+ * `EdgeOverlayPanel` state those in words on contact).
  */
 interface StatusRowProps {
   level: keyof typeof STATUS_COLOUR;
@@ -151,25 +140,13 @@ export function LegendPopover() {
 }
 
 /**
- * The ramp — the six colours `STATUS_COLOUR` declares, in the order it declares
- * them, which is already worst-to-best-to-off-ramp.
+ * The ramp: the six colours `STATUS_COLOUR` declares, in the order it declares them.
  *
- * **The words are `STATUS_LABEL`'s, which is the app's.** They were a private
- * set until 2026-09-04 — "Keeping up", "Waiting", "Refusing new work", "Losing
- * requests" — and four of the six disagreed with what every other surface says
- * about the same status. A user opened the legend to learn what amber meant,
- * was told "Waiting", selected the node and read "Queueing". The legend is the
- * one place whose whole job is decoding the rest of the interface, so it is the
- * one place that cannot use its own vocabulary.
+ * The words are `STATUS_LABEL`'s, which is the app's. The legend is the one place whose whole job is
+ * decoding the rest of the interface, so it is the one place that cannot use its own vocabulary.
  *
- * Nothing was lost by dropping them. The plain-English gloss was never the
- * explanation — `STATUS_MEANING` is, it is a sentence rather than two words,
- * and the row expands to it. What the gloss added was a second name.
- *
- * A node's words, not an edge's. "retrying" names an attempt count that only
- * exists on a track, and forcing one wording to cover both would blur a
- * distinction the engine itself keeps apart — `node-badges.ts` and
- * `edge-badges.ts` are two modules for exactly that reason.
+ * A node's words, not an edge's. "retrying" names an attempt count that only exists on a track, and
+ * `node-badges.ts` and `edge-badges.ts` are two modules for exactly that reason.
  */
 const STATUS_KEY: (keyof typeof STATUS_COLOUR)[] = [
   "healthy",

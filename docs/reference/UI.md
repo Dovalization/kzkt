@@ -62,6 +62,9 @@ none of the three things that killed the overlay — one element rather than N, 
 SCREEN point captured on hover, and alive only while hovering, which is never while the
 camera moves. `canvas/hover-panel.tsx` is the shape; the test is the rule.
 
+A hover panel has no arrow. It opens a few units from the mark that raised it, and the mark is the only
+thing near it, so an arrow would point at nothing new.
+
 The panel takes its place from the box of the mark, not from the pointer. With an anchor at the
 pointer, one disc entered from the left and from the right puts its panel in two places.
 
@@ -85,6 +88,11 @@ the class name and the share answered, so no figure loses its meaning. A screen 
 each word that the bar gives up. Each width is the narrowest
 one-row width of the bar in the state before it, plus 4 px. The corpus scenarios at ×16 and
 checkout at ×6 gave the measurements.
+
+The sweep controls sit in the traffic bar. A panel over the board would hide what the sweep shows.
+
+The left of the status bar is the place of the document, and its right is the version. The readings of the solver
+stay in the traffic bar.
 
 **Both panels overlay rather than resize.** A width or height change resizes the Pixi
 surface and redraws every node, and until the surface catches up the grid stops where the

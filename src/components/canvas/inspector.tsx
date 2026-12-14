@@ -13,29 +13,10 @@ import { components } from "./registry";
 import { useSolution } from "./solution-provider";
 
 /**
- * Selection-driven, never node-driven, and never a modal — a popup over the
- * canvas is disqualifying in a simulator, because the reason to touch a
- * parameter is to watch what it does to everything else.
+ * Selection-driven, never node-driven, and never a modal.
  *
- * Edges get a panel of their own rather than an afterthought behind nodes. The
- * failure model lives on edges — fan-out, timeouts and retries are all edge
- * properties — and a tool that makes them harder to reach than a replica count
- * has quietly decided they matter less.
- *
- * **It also describes what is not there yet.** The palette highlights a
- * catalogue entry, and this states what one IS — summary, caveats and the
- * registry's declared figures — before anything has been placed. That branch
- * wins while the palette is open, because the palette is a dialog over
- * everything and the selection behind it is not what the user is looking at.
- * `inspector/component-panel.tsx` has why the palette does not show it itself.
- *
- * **The empty state is a sentence now, and it is nearly unreachable.** It used
- * to hold the traffic sweep, on the argument that "nothing selected" was a dead
- * end and a question about the whole design was what belonged there. The panel
- * opens on a selection and closes without one, so that empty state is no longer
- * somewhere a user lands — it is what they get for opening an empty panel by
- * hand. The sweep went to the traffic control, where the slider it is about
- * already draws the axis it answers on (`headroom.tsx`).
+ * It also describes what is not there yet: while the palette is open, it states what the highlighted
+ * catalogue entry IS. That branch wins, because the palette is a dialog over everything.
  */
 export function Inspector() {
   const selection = useInteraction((state) => state.selection);

@@ -34,22 +34,10 @@ import type { SimpleWorkload } from "kzkt/simulation/workload";
 /**
  * Where a request class comes from.
  *
- * The workload was authorable by nobody until now: `buildDefaultWorkload`
- * declared one request class called "User traffic" and nothing could add a second,
- * so `Edge.carries`, every `ByRequestClass` field and the whole per request class
- * vector were exercised by exactly one value.
- *
- * It edits through `setWorkload` rather than a `Command`, and that is a
- * decision rather than an omission. The workload is not part of the Design
- * (invariant 4) — it is a pinned input to `solve()` — so it is not undoable,
- * for the same reason the traffic slider is not. What it IS is persisted, which
- * is the guarantee that actually matters here and the one that was missing.
- *
- * `id` is deliberately not editable. It is what `carries` and every
- * `byRequestClass` key point at, so renaming one would silently unhook an edge's
- * restriction and a per request class timeout from the request class they were written
- * for. Minted once on add and never shown; `label` is what appears everywhere
- * a human reads.
+ * `id` is deliberately not editable. It is what `carries` and every `byRequestClass` key point at, so
+ * renaming one would silently unhook an edge's restriction and a timeout per request class from the class
+ * they were written for. Minted once on add and never shown; `label` is what appears everywhere a human
+ * reads.
  */
 
 interface RequestClassRowProps {

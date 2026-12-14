@@ -7,25 +7,8 @@ import { describeWorkerError } from "./describe-worker-error";
 import type { SolveAnswer, SolveAsk, SolveReply } from "./solve-protocol";
 
 /**
- * One worker, one question at a time, and the last answer held.
- *
- * The protocol every caller gets for free: a sequence id per request, a reply
- * to a request that was superseded dropped, and at most one question queued
- * while one is in flight — so a fast slider never piles up solves. `latest`
- * is held until the next answer lands, whatever has been asked since; a caller
- * that wants to know whether it is current compares `latest.asked` to what it
- * would ask now.
- *
- * Wherever there is no `Worker` — the server, jsdom — `isInline` is true from
- * the first render and `ask` does nothing, so the caller computes its own
- * answer where it always did. A worker that fails to load flips to the same
- * path AND writes to the console, because a board frozen on its first answer
- * with nothing to read is the failure this repository has been bitten by
- * before.
- *
- * The live answer has this worker to itself, deliberately: the headroom
- * ladder runs on a pool of its own (`use-ladder-pool.ts`), so no ladder sits
- * in front of the live answer.
+ * One worker, one question at a time, and the last answer held (`CLAUDE.md`, Stack). The live answer has
+ * this worker to itself, deliberately: the headroom ladder runs on a pool of its own.
  */
 
 /** `false` on the server and in jsdom, where every answer is computed inline. */

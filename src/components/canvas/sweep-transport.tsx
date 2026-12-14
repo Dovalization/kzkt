@@ -13,20 +13,10 @@ import { LiveFigure } from "./live-figure";
 import type { CSSProperties } from "react";
 
 /**
- * The controls for a sweep that is running, in the bar rather than over the
- * board.
+ * The controls for a sweep that is running, in the bar rather than over the board.
  *
- * **Because the board is the readout.** Playing the ladder closes the traffic
- * popover on purpose — a panel over the thing you are watching makes watching
- * it pointless — and that left the user with no way to stop, repeat or even
- * see how far along it was. A floating HUD would have reintroduced the same
- * problem one layer up; the bar already spans the top and already owns every
- * other fact about load.
- *
- * **The progress bar is the traffic track**, carrying the same breaking-point
- * marks the slider does. That is the answer from inside the popover, surfaced
- * where it can be watched: the fill passes each mark at the moment the node it
- * names gives way on the board below.
+ * The progress bar is the traffic track, carrying the same breaking-point marks the slider does: the fill
+ * passes each mark at the moment the node it names gives way on the board below.
  *
  * Present only while a sweep is in flight, so the bar is unchanged at rest.
  */

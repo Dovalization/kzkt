@@ -27,13 +27,9 @@ import type { LucideIcon } from "lucide-react";
 /**
  * What the rules noticed, filed under the thing they noticed it about.
  *
- * Grouped by SUBJECT rather than by rule or by severity, because the subject is
- * where you would go to act on it — two findings on one edge are one place to
- * look. A finding that names several subjects is listed once, under a heading
- * that names all of them, so the panel lists as many rows as the tab counts.
- *
- * Phase 18 has the twelve arrangements this replaced, and the reversal of
- * "listed under each".
+ * Grouped by SUBJECT rather than by rule or by severity, because the subject is where you would go to
+ * act on it. A finding that names several subjects is listed once, under a heading that names all of
+ * them, so the panel lists as many rows as the tab counts.
  */
 
 /**
@@ -258,19 +254,8 @@ function SubjectGroup({ group, onShow }: SubjectGroupProps) {
 }
 
 /**
- * One slot, two meanings.
- *
- * At rest it says how bad this is; with the pointer on the row it says what can
- * be done about it — the editor's lightbulb, in the place the severity was.
- * They are the same 16 pixels, so nothing shifts when the wrench appears and a
- * rule with no `fix` simply keeps showing its severity, with no reserved gutter
- * and no second row shape.
- *
- * The wrench is cropped to its ink. Lucide's fills `x 3.62..21.47, y 2.53..20.38`
- * of a 24-unit box, so a stated size otherwise buys about 14% dead margin on
- * every side — which is why it read small at 13, 15 and 18 during Phase 18's
- * exploration and reads right at 14 once the viewBox is tight. Anything that
- * has to match another icon optically wants the same treatment.
+ * One slot, two meanings: at rest the severity, and with the pointer on the row what can be done about
+ * it. They are the same 16 pixels, so nothing shifts when the wrench appears.
  */
 function SeverityOrFix({ finding, rule }: { finding: Finding; rule: Rule | undefined }) {
   const Icon = SEVERITY_ICON[finding.severity];
@@ -344,21 +329,6 @@ function IssueRow({ finding, onShow }: IssueRowProps) {
   );
 }
 
-/**
- * The rule id, and the way in to what it means.
- *
- * A `Popover` rather than the `Tooltip` the board's hover panels use, and the
- * difference is the whole point: `openOnHover` gives the quick look, pressing
- * it PINS the panel so the pointer is free to travel into it and scroll, and
- * Escape or a click outside dismiss — all of which a tooltip refuses by
- * design, because a tooltip is not a place you are meant to go.
- *
- * That is what makes this reachable at all. The four hover panels over the
- * board are decorative in the sense that nothing is lost by missing them; this
- * one carries the teaching, so hover alone would have put `explain` out of
- * reach of every keyboard and every touchscreen. The trigger is a button, so
- * Tab and Enter do what the pointer does.
- */
 function RuleReference({ finding }: { finding: Finding }) {
   const paragraphs = finding.explain.split("\n").filter((paragraph) => paragraph.trim() !== "");
 

@@ -24,7 +24,6 @@ interface ParamFieldProps {
   spec: Param;
   /** Absent means the registry default is in force — sparseness made visible. */
   value: ParamValue | undefined;
-  /** What the design says this figure rests on. ADR-006 makes the claim per figure. */
   provenance: ProvenanceSource | undefined;
   /**
    * How good the REGISTRY's number is, when the registry's number is the one in

@@ -29,18 +29,8 @@ import type { Design } from "kzkt/design/design";
 import type { ReactNode } from "react";
 
 /**
- * What to do with several nodes at once.
- *
- * The inspector answers for ONE thing — a node, an edge, a group — because
- * every question it asks is about that thing's own numbers. A multi-selection
- * has no shared numbers, so it used to fall through to the first selected node
- * and quietly answer about that one instead. The question a set of nodes CAN
- * answer is where they sit.
- *
- * **Every button is a `batch` of `move`s**, so tidying a cluster is one undo,
- * one history entry and one diff — not eleven. That is invariant 8 doing its
- * job rather than a choice made here: `move` already existed, and `batch`
- * already existed, so an arrange needed no new command at all.
+ * What to do with several nodes at once. A multi-selection has no shared numbers, so the question it can
+ * answer is where the nodes sit.
  */
 
 interface ArrangeActionProps {

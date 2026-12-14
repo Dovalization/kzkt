@@ -80,13 +80,9 @@ const openingCeiling = (replicas: number): number => Math.max(replicas * 4, repl
 
 export function NodePanel({ node, component, state }: NodePanelProps) {
   /*
-   * How good the cost weight is, read by the capacity field's own name.
-   *
-   * `costUnits` has no param and no `SolverField`, so no design can override it
-   * — which is exactly the case `toTermSoftTier` is conservative for, and here
-   * it is unconditionally the registry's own figure. Fifteen of the eighteen
-   * are a rule of thumb and say so; the three that are a published price carry
-   * no mark. MODEL §5.1.
+   * How good the cost weight is, read by the capacity field's own name. `costUnits` has no param and no
+   * `SolverField`, so no design can override it, and here it is unconditionally the figure of the
+   * registry.
    */
   const costTier = toTermSoftTier(component, "costUnits");
 
@@ -442,16 +438,9 @@ function SourceReadings({ state }: SourceReadingsProps) {
 /**
  * Whether this fleet answers load by growing, and how far it may go.
  *
- * **The field the solver has read since Phase 46 and nothing could write.**
- * Eleven nodes across three starter scenarios declare a policy, `costUnits`
- * moves because of it, and until this existed a user could see the bill
- * change and had no way to find out why or turn it off.
- *
- * Sparse the way `label` and `params` are: unticking removes the key rather
- * than storing a policy meaning "no". `targetUtilisation` goes further and
- * stays absent unless typed — the placeholder shows what absence resolves to,
- * which is `NodeNameField`'s bargain and for the same reason. Writing the
- * default in would make every autoscaled node look deliberately tuned.
+ * Sparse the way `label` and `params` are: unticking removes the key rather than storing a policy meaning
+ * "no". `targetUtilisation` goes further and stays absent unless typed, because writing the default in
+ * would make every autoscaled node look deliberately tuned.
  */
 function FleetField({ node, canScale }: FleetFieldProps) {
   const store = useDesignStore();

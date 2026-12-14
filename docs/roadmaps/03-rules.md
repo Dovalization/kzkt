@@ -711,6 +711,9 @@ App Server starts queueing     44% · 4×
 a selection-driven inspector with no selection is exactly where a question about the _whole_
 design belongs. Select a node and you get that node; select nothing and you get the design.
 
+Later, the sweep left the inspector's empty state for the traffic control, where the slider already draws
+the axis that the sweep answers on.
+
 **The ladder is not powers of two**, and the reason is the acceptance criterion. Doubling makes
 every answer a factor-of-two interval, and "somewhere between 2× and 4×" is not an ordering.
 `[1, 1.5, 2, 3, 4, 6, 8, 12, 16]` — nine rungs, all solved, and only a solved rung is ever

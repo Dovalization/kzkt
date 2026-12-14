@@ -11,18 +11,8 @@ import type { FindingSubject, SolveInput, SolveResult } from "kzkt/simulation/ou
 import type { SolveStart } from "kzkt/simulation/solver/graph";
 
 /**
- * What crosses the worker boundary, and what the worker does with it.
- *
- * Four kinds of question: the live answer the board draws, one rung of the
- * ladder headroom asks for, the system totals a fix preview compares at a
- * higher traffic, and the command a rule's fix resolves to, which can solve the
- * design again (ADR-049). A rung replies with the summary the ladder reads, not the
- * whole solve. `planLadder` puts the rungs back together, on the main thread, so
- * the reading is the same whether one thread or a pool solved them (ADR-045).
- *
- * `answer` is here rather than in the worker file so the stand-in a test plays
- * the worker with replies with exactly what the worker would: the worker is
- * `postMessage(answer(request))` and nothing else.
+ * What crosses the worker boundary, and what the worker does with it. `answer` is here rather than in the
+ * worker file so the stand-in a test plays the worker with replies with exactly what the worker would.
  */
 export interface FixAsk {
   kind: "fix";
@@ -32,7 +22,6 @@ export interface FixAsk {
   solution: SolveResult;
 }
 
-/** A search that found no clearing capacity is an answer, not a failure (Phase 13). */
 export type FixResolution =
   { kind: "command"; command: Command } | { kind: "unreachable"; reason: FixUnreachableReason };
 

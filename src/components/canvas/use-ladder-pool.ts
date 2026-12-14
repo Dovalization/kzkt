@@ -15,21 +15,7 @@ import { describeWorkerError } from "./describe-worker-error";
 
 import type { SolveReply } from "./solve-protocol";
 
-/**
- * The headroom ladder, solved a batch at a time on a pool of workers (ADR-045).
- *
- * `planLadder` says which solves come next. Each solve goes to the first idle
- * worker, and the next batch is planned when the last reply of this one lands.
- * Each ladder has a generation: a new input drops the queue of the old one, and
- * a reply to an old generation is read as nothing, except that its worker is
- * idle again. The last reading is held until the next one is whole, so an edit
- * never flickers back to the ask.
- *
- * Wherever there is no `Worker`, `isInline` is true from the first render and
- * `ask` does nothing, so the caller reads the ladder on its own thread. A worker
- * that fails flips to the same path AND writes to the console, for the reason
- * `use-solve-worker.ts` gives.
- */
+/** The headroom ladder, solved a batch at a time on a pool of workers (ADR-045). */
 
 /** `false` on the server and in jsdom, where every answer is computed inline. */
 const isWorkerAvailable = typeof Worker !== "undefined";

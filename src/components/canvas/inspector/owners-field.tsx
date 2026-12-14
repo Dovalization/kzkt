@@ -17,7 +17,6 @@ interface OwnersFieldProps {
   onChange: (owners: string[], label: string) => void;
 }
 
-/** Who owns a node or a group (ADR-048): a list of names, one change per command. */
 export function OwnersField({ owners, emptyText, onChange }: OwnersFieldProps) {
   const [ownerDraft, setOwnerDraft] = useState("");
 

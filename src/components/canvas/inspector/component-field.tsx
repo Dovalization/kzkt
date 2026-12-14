@@ -30,11 +30,8 @@ const CATEGORIES = [...new Set(EVERY_COMPONENT.map((each) => each.category))];
 const NAME_BY_ID = Object.fromEntries(EVERY_COMPONENT.map((each) => [each.id, each.title]));
 
 /**
- * Which component a node is, as the control that changes it.
- *
- * The node stays: its identifier, its name, its replicas and its edges. The
- * settings that the new component does not declare go, and one undo puts them
- * back. Phase 57, decisions 20 and 22.
+ * Which component a node is, as the control that changes it. The node stays, and the settings that the
+ * new component does not declare go, and one undo puts them back.
  */
 export function ComponentField({ node, component }: ComponentFieldProps) {
   const store = useDesignStore();

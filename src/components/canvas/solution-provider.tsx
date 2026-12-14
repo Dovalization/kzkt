@@ -30,23 +30,14 @@ export const scenarioById = (
 ): Scenario | undefined => (scenarioId === undefined ? undefined : scenarios.get(scenarioId));
 
 /**
- * The workload `solve()` should actually use, given whichever scenario (if
- * any) is already resolved.
+ * The workload `solve()` should actually use, given whichever scenario (if any) is already resolved.
  *
- * Takes `scenario` rather than a `Design`, so `SolutionProvider` — which
- * needs one resolved for `useScenario()` anyway — is not paying for a
- * second `scenarioById` lookup just to ask this question too. Live, not
- * baked in — the same reference-by-id `ComponentDefinition` and `Rule` already
- * get, resolved fresh every time rather than copied once into the design. A
- * scenario that gets a number corrected reaches every design that ever
- * answered it, the same way fixing a component's `replicaCapacityRps` does.
+ * Live, not baked in: the scenario is a reference by id, resolved fresh every time. A scenario that gets
+ * a number corrected reaches every design that ever answered it.
  *
- * Falls back to `storeWorkload` when there is no scenario — invariant 6, a
- * stale reference lowers confidence, never availability. For a
- * scenario-seeded design that fallback is a snapshot of `scenario.workload`
- * taken at pick time, not the generic default, so losing the live link
- * degrades to "the numbers stop updating" rather than "the traffic shape
- * silently resets."
+ * Falls back to `storeWorkload` when there is no scenario (invariant 6). For a scenario-seeded design that
+ * fallback is a snapshot of `scenario.workload` taken at pick time, so losing the live link degrades to
+ * "the numbers stop updating" rather than "the traffic shape silently resets".
  */
 export const workloadForSolve = (
   scenario: Scenario | undefined,
@@ -54,31 +45,12 @@ export const workloadForSolve = (
 ): WorkloadInput => scenario?.workload ?? storeWorkload;
 
 /**
- * The current answer, computed once and shared — off the main thread where
- * there is one to use, and held until the next answer arrives.
+ * The current answer, computed once and shared, in a context rather than a hook each consumer calls:
+ * the board and the inspector both need it, and dragging the traffic slider changes it on every pointer
+ * move.
  *
- * `solve` is pure, which is what makes both halves sound rather than a
- * gamble: same design, same workload, same traffic, same result — so a
- * Worker computes exactly what a memo would have, and the only thing either
- * can get wrong is running more often than it needs to.
- *
- * A context rather than a hook each consumer calls, because purity makes a
- * second call correct but not free. The board and the inspector both need the
- * answer, and dragging the traffic slider changes it on every pointer move —
- * two full graph walks per frame, for two views of one number.
- *
- * Subscribes to the whole design on purpose. Every command can change the
- * numbers, so there is no narrower slice to select; this is the one consumer
- * for which "the document changed" is exactly the question.
- *
- * The Worker changes WHEN the answer is current, not what it is. The first
- * answer is computed inline so `solution` is defined from the first render,
- * and it is the markup the server produced, so hydration matches. Every input
- * after that is posted, the last arrived answer is held meanwhile, a reply to
- * a superseded request is dropped, and while one is in flight the newest input
- * waits its turn — so a fast slider queues at most one solve. Wherever there
- * is no Worker — the server, jsdom — the memo is the whole story, as it was.
- * scope-solver-performance has the measurement this rests on.
+ * Subscribes to the whole design on purpose. Every command can change the numbers, so there is no
+ * narrower slice to select.
  */
 /**
  * The design is carried alongside the answer, not just consumed to produce it.

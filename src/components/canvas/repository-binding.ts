@@ -67,28 +67,15 @@ export type { LocalRepositorySnapshot } from "./repository-snapshot";
 export { initialSnapshot } from "./repository-snapshot";
 
 /**
- * What binds a design on the board to the repository it lives in.
+ * What binds a design on the board to the repository it lives in. Saving is writing a file, committing is
+ * something a person does, and what this module maintains is the RELATIONSHIP between a document and a
+ * repository: the tree stays current, and the state stays known.
  *
- * **Replaces Phase 31's commit sink, and the shape changed as much as the
- * name.** A "sink" was dataflow jargon for a thing edits flow into and commits
- * come out of, which described that phase accurately: there was no disk, so the
- * only way to make work durable was to commit it, and everything else —
- * WIP-versus-checkpoint, squashing, a thirty-second debounce, a floor, an
- * arithmetic of content-generating requests per hour — was scaffolding around
- * that absence.
- *
- * With a working tree there is no pipe. Saving is writing a file, committing is
- * something a person does, and what this module maintains is the RELATIONSHIP
- * between a document and a repository: the tree stays current, the state stays
- * known, and a commit happens when somebody asks. Phase 32
- *
- * **There is no timer in this file, and the absence is the deliverable.**
- *
- * **An edit is safe when its write lands, and not before.** The write starts with the edit, and
- * lands a few hundred milliseconds later on a busy board: the board draws between its steps, and
- * LightningFS opens its database again after 500 ms with no operation. Until then the browser's
- * "Leave site?" prompt guards the tab (`unload-warning.ts`). A tab that goes with no prompt
- * loses the edit, and nothing makes a write survive a browser process that is stopped.
+ * **An edit is safe when its write lands, and not before.** The write starts with the edit, and lands a
+ * few hundred milliseconds later on a busy board: the board draws between its steps, and LightningFS
+ * opens its database again after 500 ms with no operation. Until then the browser's "Leave site?" prompt
+ * guards the tab (`unload-warning.ts`). A tab that goes with no prompt loses the edit, and nothing makes
+ * a write survive a browser process that is stopped.
  */
 
 export interface RepositoryBinding extends RepositoryActions {
@@ -105,15 +92,8 @@ export interface RepositoryBinding extends RepositoryActions {
   /**
    * Take the remote's newer state, or say why it cannot be taken.
    *
-   * **Replaces `rebasedOnto` for a repository-backed design.** That name
-   * described the Postgres recovery — the store replaying its command log onto
-   * a newer document — which worked and left git out of it entirely: the
-   * tracking refs still pointed where the old remote had been, and the local
-   * commits were still counted as unpushed. The store learned and the
-   * repository did not. Phase 33, defect 4.
-   *
-   * Not on `RepositoryActions` because no component calls it: `sync` is the
-   * button, and this is the half of it that takes bytes the caller already has.
+   * Not on `RepositoryActions` because no component calls it: `sync` is the button, and this is the half
+   * of it that takes bytes the caller already has.
    */
   pull(headSha: string): Promise<void>;
   /** The commit the next push builds on, so a refresh can tell if it moved. */
@@ -137,21 +117,8 @@ export const bindRepository = (
   { keepsStore = false }: BindOptions = {},
 ): RepositoryBinding => {
   const { workspaceId, author, designPath, repositoryId, remote } = home;
-  /*
-   * `openedAt` rather than `branch`, and the rename is the fix for a defect
-   * rather than taste.
-   *
-   * This was `branch`, destructured once and passed to every write — so a
-   * commit made on a local branch was pushed to the branch the design had been
-   * OPENED at, silently and successfully, because the parent sha had not moved.
-   * Work somebody deliberately kept off `main` landed on `main`. Where HEAD is
-   * lives in `at.branch` and is what every write reads now; this one is only
-   * what the server told us about, which is a different and much smaller fact.
-   * Phase 33
-   *
-   * `main` for a repository with no remote — nothing told us, and `refresh`
-   * replaces it with whatever HEAD is actually on within the first tick.
-   */
+  // `main` for a repository with no remote: nothing told us, and `refresh` replaces it with whatever
+  // HEAD is actually on within the first tick.
   const openedAt = remote?.branch ?? "main";
 
   /*
@@ -344,23 +311,9 @@ export const bindRepository = (
   };
 
   /**
-   * Open the working copy, and let it WIN.
-   *
-   * **This wrote the store over the working tree until 2026-08-25, and the
-   * comment defending it was wrong.** It reasoned that the store might be ahead
-   * of the remote after a rebase, so the first write should be unconditional —
-   * which protected a rare case by destroying the common one. On a reload the
-   * store is seeded from the SERVER's copy of the design, so writing it over
-   * the tree silently discarded every uncommitted edit, and the indicator then
-   * reported "Pushed" over work that no longer existed. Found by editing a real
-   * design and reloading; no test had it, because `fake-indexeddb` cannot model
-   * a reload.
-   *
-   * A working copy that survives a reload IS the phase (Phase 32,
-   * step 0), and surviving means the tree is what you get back. So the file is
-   * read first and the store adopts it whenever it differs. The remote's bytes
-   * only ever seed a tree that does not exist yet, which is what
-   * `ensureClone` already did and the only thing it was ever for.
+   * Open the working copy, and let it WIN: the file is read first and the store adopts it whenever it
+   * differs. The bytes of the remote only ever seed a tree that does not exist yet, which is what
+   * `ensureClone` does.
    */
   /**
    * Where this working copy came from, when it came from anywhere.
@@ -381,24 +334,9 @@ export const bindRepository = (
   const ready = enqueue(async () => {
     const from = origin();
 
-    /*
-     * A repository with no remote has nothing to seed from and nothing to
-     * reconcile against — it already exists, because something created it
-     * here. `init` is idempotent, so this is the whole of what opening one
-     * means. Everything below the remote's own concerns is unchanged, which is
-     * Phase 32's point about `scratch`: only push asks.
-     */
     if (from === undefined) {
       await initRepository(workspaceId, repositoryId);
     } else {
-      /*
-       * A copy from before Phase 39.5 has a history this browser invented — a
-       * synthetic root under commits whose shas the remote never minted — and
-       * there is no merging that with a clone, because the two share no commit
-       * by construction. It has to be replaced, and anything uncommitted in it
-       * is somebody's work, so the replacing is the one thing here that asks
-       * first. `migrate` is where that decision lives.
-       */
       if (await isPreMigration(workspaceId, repositoryId)) await migrate(from);
 
       const { isCloned } = await ensureClone(workspaceId, repositoryId, from, openedAt);
@@ -541,26 +479,11 @@ export const bindRepository = (
   /**
    * Take the remote's newer state when there is nothing here to lose.
    *
-   * **Three cases, and only one of them touches anything.** Up to date is the
-   * common one and is free. A fast-forward is the reopen-somewhere-else case:
-   * the tree is clean, nothing is unpushed, and the remote's bytes simply
-   * become the new base. Diverged is the one this phase deliberately does not
-   * try to solve — a design is one file, so both sides changed the same thing,
-   * and the honest answer is git's own: the push is refused, and the work
-   * belongs on a branch. Phase 39 is the merge. Phase 33
+   * **Only while HEAD is on the branch the page is about.** A refresh resolves the default branch, and
+   * rewriting the files of somebody who moved to a local branch would be a checkout nobody asked for.
    *
-   * **Only while HEAD is on the branch the page is about.** A refresh resolves
-   * the default branch; if somebody has moved to a local branch, what the
-   * default branch is doing is not this working tree's business, and rewriting
-   * their files to say so would be the checkout nobody asked for.
-   *
-   * **The branch is asked of the repository, not of `at`.** It was `at.branch`,
-   * which is right for every caller except the one that matters: on open this
-   * runs BEFORE the first refresh, so `at.branch` still holds the page's value
-   * — and a working copy sitting on a local branch would have had the default
-   * branch's files written over it and committed there. Found by opening a real
-   * design that had been left on a branch; no test had it, because every test
-   * starts on the branch the page names. Phase 33
+   * **The branch is asked of the repository, not of `at`.** On open this runs BEFORE the first refresh, so
+   * `at.branch` still holds the value of the page.
    */
   const reconcile = async () => {
     if ((await readCurrentBranch(workspaceId, repositoryId)) !== openedAt) return;
@@ -620,12 +543,6 @@ export const bindRepository = (
        */
       const text = await readFileAt(workspaceId, repositoryId, remoteTrackingOid, designPath);
 
-      /*
-       * **And the commit both lines came from**, which Phase 39 proved could
-       * not exist and Phase 39.5 made ordinary — the history here is the
-       * remote's, sha for sha. Local too, and for the same reason as the line
-       * above: the fetch brought the objects. Phase 39
-       */
       const base = await readMergeBase(
         { workspaceId, repositoryId, designPath },
         localHead,
@@ -666,22 +583,9 @@ export const bindRepository = (
   };
 
   /**
-   * Replace a working copy this browser invented with one the remote gave.
-   *
-   * **The one step of Phase 39.5 that can lose somebody else's work**, which is
-   * why it is here in the binding rather than in storage: re-cloning is two
-   * calls, and deciding what happens to uncommitted work is the whole problem.
-   *
-   * A clean tree needs no decision — nothing is lost, so the copy is replaced
-   * silently. A dirty one goes to Phase 39's conflict dialog, which is
-   * literally the situation it was built for: two designs, no common ancestor,
-   * take theirs / keep mine / replay mine. The store still holds this person's
-   * version, because it was seeded from the page rather than from the tree, so
-   * "mine" survives the re-clone without being copied anywhere.
-   *
-   * Refusing until the tree is clean was the alternative and is unavailable:
-   * somebody opens the app to FIND the upgrade, so there was no earlier moment
-   * at which they could have complied.
+   * Replace a working copy this browser invented with one the remote gave. A clean tree is replaced
+   * silently, and a dirty one goes to the conflict dialog. The store still holds this person's version,
+   * because it was seeded from the page rather than from the tree, so "mine" survives the re-clone.
    */
   const migrate = async (from: Repository) => {
     const isDirty = (await readChanges(workspaceId, repositoryId)).length > 0;
@@ -713,17 +617,7 @@ export const bindRepository = (
    */
   const name: NodeLabelLookup = (nodeId, design) => nodeLabel(nodeId, design, components);
 
-  /**
-   * Whether replaying would carry anything across.
-   *
-   * **The guard that turned out to matter**, and it asks a different question
-   * on each side of the base. Without one, all that can be replayed is this
-   * session's unsaved log — so an empty log means replaying nothing onto
-   * theirs, which IS take-theirs and would report `0 replayed, 0 dropped`
-   * while discarding a version somebody chose to keep. With a base the
-   * question is exact rather than a proxy: does this copy differ from the
-   * commit both lines came from. Phase 39
-   */
+  /** Whether replaying would carry anything across. */
   const hasReplayableWork = (): boolean => {
     const base = parseDesignFile(pushState.diverged?.base?.text);
     if (base === undefined) return pendingHistory(store.getState()).length > 0;
@@ -763,14 +657,6 @@ export const bindRepository = (
       const workload = theirs.workload ?? store.getState().workload;
       const base = parseDesignFile(baseText);
 
-      /*
-       * **Two sources for the same replay, and the base is the better one.**
-       * `rebase` carries the store's PENDING history, which is this session's
-       * command log — and a reload empties it, while arriving at a conflict
-       * almost always means a reload. A changeset derived from the base is what
-       * this browser DID rather than what it still remembers doing.
-       * Phase 39
-       */
       const { replayed, dropped } = base
         ? store
             .getState()
@@ -838,13 +724,6 @@ export const bindRepository = (
       await ready;
       if (remote === undefined) return "current";
 
-      /*
-       * **One fetch, where this used to be a Server Action reading one file.**
-       * The old version asked the provider for the design's bytes at the
-       * branch's head, because that was the only thing a browser could get. A
-       * fetch brings every ref and the objects behind them, so the comparison
-       * below stops being "are these bytes the same" and becomes git's own.
-       */
       try {
         await fetchRemote(workspaceId, repositoryId);
       } catch {
@@ -964,13 +843,9 @@ export const bindRepository = (
 
     basedOn: () => pushState.basedOn,
 
-    /*
-     * **The page's reading is a signal now, not a seed.** It used to carry the
-     * bytes this reconciled against; a clone has its own. What it still carries
-     * for free is the sha the branch was at when the server rendered — so a
-     * head this copy has not seen is worth a fetch, and an unchanged one is
-     * worth nothing at all. Without that test this would fetch on every render.
-     */
+    // The page's reading carries the sha the branch was at when the server rendered it, so a head this copy
+    // has not seen is worth a fetch and an unchanged one is worth nothing. Without that test this would
+    // fetch on every render.
     pull: async (headSha: string) => {
       await ready;
       if (headSha === "" || headSha === pushState.basedOn) return;

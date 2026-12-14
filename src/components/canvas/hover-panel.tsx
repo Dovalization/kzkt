@@ -9,21 +9,12 @@ import type { Tone } from "@/shared/lib/colours";
 import type { ComponentProps, ReactNode, RefObject } from "react";
 
 /**
- * The shell every hover panel over the board wears.
+ * The shell every hover panel over the board wears. `CLAUDE.md` names the test that one of these has to
+ * pass to be HTML over the canvas.
  *
- * `CLAUDE.md` names the test one of these has to pass to be HTML over the
- * canvas at all — one element, anchored to a screen point captured on hover,
- * alive only while hovering — and says a third would have to have this shape
- * too. There were four, each with its own copy of the class string, and
- * `legend-popover` had written in a comment that a fourth writing its own
- * "would be the shape drifting apart" while being that fourth. The widths had
- * already diverged.
- *
- * The tone is the point of the edge. A panel is keyed to the mark that raised
- * it — a badge's level, a disc's severity, a track's health — so the ring is
- * `RING_TONE` rather than the neutral `ring-foreground/10` the frame's own
- * floating surfaces use. The disc and its explanation cannot disagree about
- * what red means.
+ * The tone is the point of the edge. A panel is keyed to the mark that raised it, so the ring is
+ * `RING_TONE` rather than the neutral `ring-foreground/10`. The disc and its explanation cannot
+ * disagree about what red means.
  */
 interface HoverPanelProps extends ComponentProps<typeof TooltipContent> {
   tone: Tone;
@@ -48,23 +39,7 @@ export function HoverPanel({ tone, width = "wide", className, ...props }: HoverP
         RING_TONE[tone],
         className,
       )}
-      /*
-       * NO arrow. The primitive draws one, so it is hidden rather than absent.
-       *
-       * Four attempts at making it work are worth recording, because each failed
-       * for a different reason and the last one nearly worked. A plain
-       * `bg-popover` left `fill-foreground` standing and drew a white diamond.
-       * Filling it with the mark's colour was visible and wrong — a solid wedge
-       * reads as an object stuck to the panel rather than as the panel reaching
-       * toward the disc. Bordering all four sides gave an outlined diamond
-       * floating over the panel's own top border. Bordering two adjacent sides
-       * did give a real speech bubble, and still needed a pixel of nudge because
-       * the primitive's offset assumes a borderless popup.
-       *
-       * It came out because none of that is load-bearing: a panel opens a few
-       * units from the mark that raised it, and the mark is the only thing near
-       * it. An arrow was disambiguating something that was never ambiguous.
-       */
+      // No arrow. The primitive draws one, so it is hidden rather than absent.
       arrowClassName="hidden"
       {...props}
     />

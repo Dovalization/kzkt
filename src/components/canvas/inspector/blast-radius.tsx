@@ -20,19 +20,7 @@ import { STATUS_LABEL } from "./status";
 import type { Design, NodeInstance } from "kzkt/design/design";
 import type { NodeImpact } from "kzkt/simulation/solve-diff";
 
-/**
- * Interrogation rather than advisory: you ask, and the board answers.
- *
- * The rules push — they volunteer what they noticed. This pulls. It is the half
- * of ADR-033, "an advisory must not nag", that makes the other half
- * bearable, and it exists because the most useful question about a design is
- * usually one nobody thought to write a rule for.
- *
- * Runs on click, not on render. One extra `solve()` is cheap, but a
- * counterfactual that computed itself continuously would be back to
- * volunteering — and it would be answering a question nobody asked on every
- * node the pointer touched.
- */
+/** Interrogation rather than advisory: you ask, and the board answers (ADR-033). It runs on click, not on render. */
 
 interface BlastRadiusProps {
   node: NodeInstance;

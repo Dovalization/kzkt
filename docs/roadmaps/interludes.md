@@ -1143,3 +1143,10 @@ One finding is a live defect rather than a plan change, recorded in `ROADMAP.md`
 
 On `region.split` at rest, moving the reads local or doubling the API leaves the p99 at 153 ms,
 because the writes still cross the hop.
+
+## The canvas registry is a re-export
+
+The canvas reaches the registry through one re-export, `canvas/registry.ts`, and not through a React context. The
+context held a module constant, so it bought nothing at run time. It bought a seam to mount the canvas against a
+fixture registry, which this project does not use, because the registry is the test corpus. It also cost seven
+dependency arrays that listed values that never change.

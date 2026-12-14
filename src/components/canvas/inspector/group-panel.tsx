@@ -27,22 +27,7 @@ const SUGGESTED_TAG_SET: readonly string[] = SUGGESTED_GROUP_TAGS;
 const GROUP_OWNERS_EMPTY_TEXT =
   "No owners. A node in this group with none of its own takes the owners of the nearest group that names some.";
 
-/**
- * A group's own panel: rename, tag, and its member nodes — add or remove.
- *
- * Scoped to NODE children only, even though `Group.childIds` can also name
- * another group and `setGroup` accepts it. Nothing else in this phase
- * authors a nested group either — Phase 6 defers nesting's
- * semantics to the matcher, not just to this panel — so a picker for it here
- * would be UI for an authoring path that exists nowhere else yet. A nested
- * group already present in `childIds` (hand-authored, or a corpus fixture)
- * still shows, read-only apart from removing it outright.
- *
- * Deletion has no button here, the same as a node's and an edge's panels —
- * Backspace/Delete on the selection is the one way to remove any of the
- * three, and `keyboard-controls.ts`'s `planRemoveSelection` already reads "dissolve
- * a group" as the group case of that one gesture.
- */
+/** A group's own panel: rename, tag, and its member nodes, add or remove. */
 export function GroupPanel({ group }: GroupPanelProps) {
   const store = useDesignStore();
   const nodes = useDesign((state) => state.design.nodes);

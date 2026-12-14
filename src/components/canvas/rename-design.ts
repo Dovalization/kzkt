@@ -54,12 +54,8 @@ const findLocalRename = (
 };
 
 /**
- * Renames the design on the board.
- *
- * A design in this browser with no remote changes its title, its file and its address together,
- * with no reload. The name comes from the title, and a name that another design in the same store
- * has is refused. Any other design changes its title only: the rename of a design with a remote is
- * Phase 72b's.
+ * Renames the design on the board. A design in this browser with no remote changes its title, its file
+ * and its address together, with no reload. Any other design changes its title only.
  */
 export const useRenameDesign = (): ((title: string) => Promise<RenameResult>) => {
   const store = useDesignStore();

@@ -70,6 +70,9 @@ permanently. Mechanically this is the fifth reader of `canvas/hover-panel.tsx` �
 anchored to a mark, alive only while hovering — so it passes the `CLAUDE.md` exception on the same
 terms as the other four.
 
+The rule id opens a `Popover`, not a `Tooltip`, so that keyboard and touch users reach `explain`. Hover gives the
+quick look, a press pins the panel so the pointer can travel into it and scroll, and the trigger is a button.
+
 **The wrench shares the severity icon's slot.** At rest the slot says how bad this is; with the
 pointer on the row it says what can be done. Same 16px, so nothing shifts and a rule with no `fix`
 simply keeps showing its severity — no reserved gutter and no second shape.

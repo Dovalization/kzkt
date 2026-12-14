@@ -13,29 +13,12 @@ import { Reading } from "./reading";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
- * What a component IS, before there is a node to ask about.
+ * What a component IS, before there is a node to ask about: a catalogue entry, which the palette points at
+ * and the inspector states.
  *
- * Every other panel here describes something in the document — a node, an edge,
- * a group. This one describes a catalogue entry, and it exists because the
- * palette needed somewhere to put a component's own words and this is already
- * that somewhere. `summary`, `caveats` and a cited `baseline` are in the
- * registry for all nineteen components and were readable in no surface at all.
- *
- * **The palette does not show them itself, and four attempts is why.** A strip
- * at the foot of the dialog took height from the nineteen rows the palette
- * exists to show; a `⌥⏎` to expand it made a user ask for something they
- * wanted by default; a column inside the dialog cost 44rem, which is a document
- * window for a control whose job is to place a node in two seconds; and a card
- * floating beside it read as a second surface with no home. The common factor
- * was a paragraph of prose next to a picker.
- *
- * The inspector already has the room, already has the user's attention when
- * they care, and already states a figure the one way `Reading` states figures.
- * The palette only says which component it is pointing at.
- *
- * **No `NodeState`, and none is possible.** Nothing has been placed, so there is
- * no offered rate, no utilisation and no queue — every number here is what the
- * REGISTRY declares per replica, which is why the section is headed for it.
+ * **No `NodeState`, and none is possible.** Nothing has been placed, so there is no offered rate, no
+ * utilisation and no queue. Every number here is what the REGISTRY declares per replica, which is why the
+ * section is headed for it.
  */
 
 interface ComponentPanelProps {

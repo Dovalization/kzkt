@@ -56,9 +56,9 @@ interface ToolbarButtonProps {
 const NOTHING_MEASURED = "—";
 
 /**
- * Where the bar gives up words, as its own width, in the order it gives them up as it narrows.
- * `docs/reference/UI.md` has the measurements. A word that goes is still read aloud: `sr-only`
- * leaves it in the accessibility tree, and `hidden` would take it out. Its slot shrinks with it.
+ * Where the bar gives up words, as its own width, in the order it gives them up as it narrows. A word
+ * that goes is still read aloud: `sr-only` leaves it in the accessibility tree, and `hidden` would take
+ * it out. Its slot shrinks with it.
  */
 const DROP_SLOWEST_CLASS = "@max-[1352px]:sr-only";
 const DROP_ANSWERED_WORDS = "@max-[1129px]:sr-only";
@@ -220,14 +220,9 @@ export function TrafficBar() {
 /**
  * Frame the whole design, for the camera that has wandered off it.
  *
- * Beside the transport rather than over the canvas: `CLAUDE.md` rules out an
- * HTML overlay anchored to the board, and this belongs with the other control
- * that acts on how the board is being watched rather than on what it contains.
- *
- * It shares `requestFraming` with Start over rather than framing here, because
- * the camera the fit is computed against lives in the board's own effect — the
- * store carries the REQUEST and `board.tsx` answers it, which is why the field
- * is a counter and not a flag.
+ * It shares `requestFraming` with Start over rather than framing here, because the camera the fit is
+ * computed against lives in the board's own effect: the store carries the REQUEST and `board.tsx`
+ * answers it, which is why the field is a counter and not a flag.
  */
 function FitControl() {
   const interaction = useInteractionStore();

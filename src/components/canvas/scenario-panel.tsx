@@ -25,29 +25,16 @@ import type { Verdict } from "kzkt/scenario/verdict";
 /**
  * The problem you are working on, fixed to the corner of the board.
  *
- * Over the canvas rather than in the frame, which `CLAUDE.md` allows on the
- * terms `LegendPopover` already meets: one element, anchored to a SCREEN corner
- * rather than a world position, so a pan or a zoom cannot re-render it. It
- * redraws on a solve, the same as the traffic bar.
+ * Click to open, click to close. Hover was removed: a panel that expands as the pointer crosses it on
+ * the way somewhere else moves the board out from under you, and this one sits over the corner you pan
+ * toward.
  *
- * It left the bar because it is not a control or a system stat — it is the
- * question the board is an answer to, and it belongs where you are looking.
+ * The height transition is on `grid-template-rows`, the one way to animate to a height nobody has
+ * measured.
  *
- * Click to open, click to close. Hover was tried and removed: a panel that
- * expands as the pointer crosses it on the way somewhere else is a panel that
- * moves the board out from under you, and this one sits over the corner you
- * pan toward.
- *
- * The height transition is on `grid-template-rows`, the one way to animate to a
- * height nobody has measured: `max-height` needs a guess, and a guess is either
- * a clipped brief or a lazy start.
- *
- * `max-w-72` rather than `w-72`, so the collapsed chip hugs a short title and a
- * long one stops at the same edge the open panel does. The cap is doing real
- * work: the detail stays in the DOM while collapsed — that is what gives the
- * height something to animate — so an uncapped panel shrink-to-fits to the
- * max-content of the brief paragraph it is not showing, and the chip came out
- * four times the width of its own title.
+ * `max-w-72` rather than `w-72`, so the collapsed chip hugs a short title. The cap is doing real work:
+ * the detail stays in the DOM while collapsed, so an uncapped panel shrink-to-fits to the max-content of
+ * the brief paragraph it is not showing.
  */
 
 /** One word each. `errors` and `uptime` match what the bar says. */
@@ -234,12 +221,9 @@ export function ScenarioPanel() {
 /**
  * Putting the board back to the problem as authored.
  *
- * A `DestructiveDialog` rather than a bare button because `reseed` replaces the
- * document and its log wholesale — there is no undo behind this, and the store
- * calls that shape "the recovery of last resort". No `confirmPhrase`: the work
- * at risk is one scenario attempt in one browser, which is a smaller thing than
- * the repository `ForgetRepository` guards, and a phrase to type on every reset
- * would be the nagging ADR-033 rules out.
+ * A `DestructiveDialog` rather than a bare button because `reseed` replaces the document and its log
+ * wholesale, with no undo behind it. No `confirmPhrase`: the work at risk is one scenario attempt in one
+ * browser, a smaller thing than the repository that `ForgetRepository` guards.
  */
 function ResetToStarterDialog({
   title,

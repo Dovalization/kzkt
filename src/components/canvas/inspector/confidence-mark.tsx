@@ -9,27 +9,16 @@ import type { NodeInstance } from "kzkt/design/design";
 import type { Cited, ComponentDefinition, Param } from "kzkt/registry/component";
 
 /**
- * How good the registry's number is, for the figures where the answer is "not
- * very".
+ * How good the registry's number is, for the figures where the answer is "not very".
  *
- * The other half of a claim `param-field.tsx` already makes: `provenance` says
- * where a DESIGN's number came from, and this says what the REGISTRY's rests
- * on. Both exist because the sizing claim is per-FIGURE rather than a mode, and
- * that only means something if a user can see which figure is which — which
- * they could not, because `confidence` was authored on 93 figures, checked by
- * the schema, and rendered nowhere.
+ * `provenance` says where a DESIGN's number came from, and this says what the REGISTRY's rests on.
  *
- * **Only the soft tiers are marked.** `benchmarked` and `vendor-claim` rest on
- * something outside this project; `rule-of-thumb` and `estimate` rest on
- * somebody's judgement, and that is the line a user cares about. Marking all
- * four would put a mark on almost every field, where a mark that is always
- * there says nothing — the same reasoning that keeps `writeSlowdown` out of a
- * derivation until it is not 1.
+ * **Only the soft tiers are marked.** `rule-of-thumb` and `estimate` rest on somebody's judgement, and a
+ * mark that is always there says nothing.
  *
- * The cost of that choice is stated rather than hidden: absence has to be
- * learned, and it means "cited, and not soft" only because the schema requires
- * every stated capacity figure to cite a tier. Absence can never mean "nobody
- * said", which is what makes the sparse reading safe.
+ * Absence has to be learned, and it means "cited, and not soft" only because the schema requires every
+ * stated capacity figure to cite a tier. Absence can never mean "nobody said", which is what makes the
+ * sparse reading safe.
  */
 const SOFT_TIER: Partial<Record<Cited["tier"], { label: string; explains: string }>> = {
   "rule-of-thumb": {

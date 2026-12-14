@@ -42,30 +42,11 @@ export interface LocalRepositorySnapshot {
   /**
    * The branch moved under work that is still here, and what it moved to.
    *
-   * **A state rather than the sentence it used to be.** `reconcile` refused
-   * with a `failure` string, which a panel can print and nothing can act on —
-   * it did not say what differs, whether the difference matters, or offer
-   * anything but giving up. Carrying the remote's sha AND its bytes is what
-   * lets a comparison exist at all: two complete designs, which was the only
-   * shape available when this was written because there was no merge base and
-   * could not be. Phase 39.5 made one exist — the working copy is a clone — and
-   * the comparison stayed, because two whole designs is still a better answer
-   * than conflict markers in a file nobody edits by hand.
-   * Phase 39, Phase 39.5
+   * `base` is the commit both lines came from, absent when there is not exactly one: none means unrelated
+   * histories, which is the migration case, and several means a criss-cross.
    *
-   * **`base` is the commit both lines came from**, absent when there is not
-   * exactly one — no base means unrelated histories, which is the migration
-   * case, and several means a criss-cross. It carries bytes for the same reason
-   * `sha` does: what the base SAID is what turns "these two documents differ"
-   * into "you changed this and they changed that", and a changeset derived from
-   * it replays without needing a session's command log to still be in memory.
-   *
-   * **`reason` is passed rather than inferred**, and that was an open question
-   * at Phase 39.5's gate. The state is the same either way — two designs, no
-   * shared commit — but "the branch moved under your work" is a false sentence
-   * for a migration, where the branch did not move and the substrate did.
-   * Inferring it would mean one state meaning two things, which is how the
-   * branch address went wrong once already. Phase 38
+   * `reason` is passed rather than inferred. "The branch moved under your work" is a false sentence for a
+   * migration, where the substrate moved, and inferring it would make one state mean two things.
    */
   diverged:
     | { sha: string; text: string; base?: { sha: string; text: string }; reason?: "migrated" }
@@ -111,25 +92,11 @@ export interface LocalRepositorySnapshot {
    * `refresh` runs on every edit and asking this costs a tree walk per branch.
    */
   designOn: string[];
-  /**
-   * How many commits are here and nowhere else.
-   *
-   * A number rather than the boolean the `ahead` state already implies, because a
-   * partial push is a real state: replay stops at the first refusal and the
-   * remote keeps the prefix, so "three of five are still here" is a different
-   * thing to know from "some of it is". Phase 33
-   */
+  /** How many commits are here and nowhere else. */
   commitsAhead: number;
   /**
-   * Commits the remote has on this branch that are not here.
-   *
-   * **The `↓N` Phase 38.5 deferred**, and it was deferred for a reason that no
-   * longer exists: counting them needed a provider comparison and a cadence to
-   * refresh it. It is `git.log` between two refs this repository already holds.
-   *
-   * As fresh as the last fetch, which is what every git client shows and is
-   * the honest reading — a number that silently re-fetched to stay current
-   * would spend a request on every edit.
+   * Commits the remote has on this branch that are not here, as fresh as the last fetch. A number that
+   * silently re-fetched to stay current would spend a request on every edit.
    */
   incoming: number;
   /**

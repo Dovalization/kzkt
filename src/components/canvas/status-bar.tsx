@@ -14,25 +14,7 @@ import { useFindings, useFindingsWithheld } from "./findings-provider";
 import type { Severity } from "kzkt/registry/rule";
 import type { ReactNode } from "react";
 
-/**
- * The strip along the bottom: where this document is, and what is wrong with it.
- *
- * **An editor's status bar, deliberately.** The things it carries are the same
- * things one carries — which branch you are on, whether it is clean, whether it
- * has travelled, how many problems there are — and a user who has used one
- * already knows what a `*` after a branch name means. Phase 33.
- *
- * It replaces two things in the header: the repository state, which was a
- * sentence where an icon and a branch name say more in less space, and the
- * design's file name, which named the one thing on screen that was never in
- * question.
- *
- * **Left is about the document's place; right is about the version of it.**
- * That split is what stops this becoming a shelf: an item earns its way in by
- * answering "where am I" or "what am I looking at", and the simulation's own
- * readings — p99, error rate — answer neither. They stay in the traffic bar,
- * beside the traffic that produced them.
- */
+/** The strip along the bottom: where this document is, and what is wrong with it. */
 
 interface StatusItemProps {
   /** Present when the item does something. Absent renders a `span`. */
