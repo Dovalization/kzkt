@@ -6,13 +6,6 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
  * Drawing an edge between two cards that already exist.
- *
- * A plain function over its inputs for the reason `place-node.ts` is one: what
- * matters is which commands the gesture produces, and that is answerable
- * without a canvas, a store or a pointer. It was an inline closure in
- * `viewport-controls.ts`, which has no test file of its own — so the rule below,
- * the most-cited finding in the edge audit, sat on the one write site nothing
- * could regress-test.
  */
 
 export interface Connection {
@@ -85,11 +78,6 @@ export const buildConnectedEdge = ({ edgeId, from, to, source, target }: Connect
  * not a decision, which 51.2 measured (a top or bottom pull loses its side on 80% of
  * the drops a hand can make) — and the board chooses it with the far end already
  * settled, so the two ends agree with each other.
- *
- * **The board writes its own picks down.** Nothing ages them out except a move of the
- * card they sit on. Measured on the one hand-built board here, all-floating flips a
- * side 16 times over a sweep and all-written flips none, while card cutting during a
- * drag goes DOWN, 576 to 516. `scope-board-ux.md` §4.
  */
 export function planConnect(
   connection: Connection,

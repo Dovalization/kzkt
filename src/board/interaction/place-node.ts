@@ -15,11 +15,6 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
  * Putting a held component down, and the edge that asked for it.
- *
- * A plain function over its inputs for the reason `move-nodes` is one: what
- * matters is which commands an insertion produces, and that is answerable
- * without a canvas, a store or a pointer. The ids are arguments rather than
- * minted here so the caller stays the only impure part.
  */
 
 export interface Placement {

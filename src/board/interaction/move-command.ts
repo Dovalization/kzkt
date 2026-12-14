@@ -44,10 +44,6 @@ export const planMove = (
  * `buildFlowArrangement` then translates the whole thing by an arbitrary offset to
  * keep the cluster where it sat — so the positions arriving here are routinely
  * off the ladder a drag snaps to.
- *
- * Shared by the arrange panel and the bar's own auto-layout, which is the point:
- * two implementations of "move these, snapped" is how one of them stops
- * snapping.
  */
 export const planMoves = (
   design: Pick<Design, "layout">,

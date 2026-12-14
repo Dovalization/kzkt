@@ -15,11 +15,6 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
  * An edge let go: a new one pulled from a port, or an end of one already drawn.
- *
- * Its own module for the reason `segment-drag` is one: each release is one
- * self-contained decision over the hit under the pointer, and `viewport-controls`
- * is at its line budget. A factory over the stores, like that one, because both
- * releases need the same helpers and the caller holds them once.
  */
 export const createEdgeRelease = ({
   design,
@@ -180,11 +175,6 @@ export const createEdgeRelease = ({
     );
     const targetNode = getHitNodeId(target);
 
-    /*
-     * Onto empty board the palette answers what it should reach, exactly as a
-     * fresh drag does — so the gesture is left standing and the loose line stays
-     * drawn under the dialog.
-     */
     if (!target) {
       onEdgeReleased(getSnappedWorldPoint(point));
       return;

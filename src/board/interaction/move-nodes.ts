@@ -12,15 +12,6 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
  * Moving nodes with the pointer.
- *
- * Extracted from `viewport-controls.ts` on the merits rather than for a line
- * count: **this is not viewport control.** Panning, zooming and picking are
- * about where the camera is; this is about where the design is, and it lived
- * beside them only because one pointer handler dispatches both.
- *
- * A plain function over its inputs, so the interesting part — which frames
- * produce a command and which do not — is testable without a canvas, a store or
- * a pointer.
  */
 
 export interface MoveDesign {
@@ -97,28 +88,6 @@ export function planNodeMove(
  * or the room a splice makes moves two cards by different amounts: the board chooses its
  * ends on both cards again, and the bend stays where it was put, as it does when one
  * card moves.
- *
- * **An end with no entry is the board's too.** A starter's edges have none, and an arrange
- * or a reset used to leave none, so they floated. A move writes the side the board picks
- * for such an end, even when the pair moves as one, and the edge settles as the user
- * works. F8 in the Phase 52 record.
- *
- * The board's ends are the ones with a side and no slot. Releasing only those on the
- * moved card is `dd22b25`'s own-ends release, measured against three candidates: it
- * matches or beats a fully floating board on line length on five of six starters, and it
- * flips no side on a card nobody touched. `docs/evidence/testbeds/stale-sides.ts`.
- *
- * **The board writes its new choice down.** It deleted the side until Phase 52's browser
- * check, so the end floated, and the next move of the OTHER card chose it again, which
- * E2 rules out. Writing it costs 7% to 31% more line on five of six boards after twelve
- * edits and removes every such flip. `docs/evidence/testbeds/stale-sides.ts`, F2.
- *
- * What went, and why. The whole route used to be cleared when both cards moved, so a
- * moved pair came back straight; a bend went on every move, on the reading that a
- * coordinate describes where the cards were — draw.io keeps its waypoints through a move
- * and the user straightens them, and that is the rule now; and a chosen port went
- * with the side, undoing the one thing the user did on purpose. P5 in
- * `scope-edge-model.md`.
  */
 const planMovedRoutes = (
   design: Design,

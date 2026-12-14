@@ -22,10 +22,6 @@ import type { Command } from "kzkt/design/history";
  * down. `canonicalDesignForm` excludes `layout`, so bringing a node forward
  * reports nothing in the diff and costs no solve-cache miss — the same as
  * dragging it, and for the same reason: neither changes what was designed.
- *
- * Pure, and its own module rather than more of `keyboard-controls`: no key does
- * this, and `planRemoveSelection` and friends only live over there because that was
- * the only caller until the context menu arrived.
  */
 
 /** Higher paints in front. Absent is zero, which is what an untouched board is. */
