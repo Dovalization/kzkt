@@ -152,10 +152,12 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     : undefined;
   const carriesOptions = unsplitPair ?? (requestClasses.length > 1 ? requestClasses : []);
   const reachingSource = buildRequestClassReach(design.edges, requestClasses).get(edge.from.nodeId);
-  // A class that cannot arrive at the source has no figure on this edge to set.
-  const arrivingRequestClasses = requestClasses.filter((requestClass) =>
-    reachingSource?.has(requestClass.id),
-  );
+  // A class that cannot arrive at the source has no figure on this edge to set. A source that no
+  // class reaches yet is still being wired, so the edge keeps the fields of every class.
+  const arrivingRequestClasses =
+    reachingSource === undefined
+      ? requestClasses
+      : requestClasses.filter((requestClass) => reachingSource.has(requestClass.id));
   const sourceName = nodeLabel(edge.from.nodeId, design, components);
   const defaultCarriesHint = describeDefaultCarries(
     edge,

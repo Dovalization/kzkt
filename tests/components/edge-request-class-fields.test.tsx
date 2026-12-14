@@ -27,6 +27,7 @@ const scene: CanvasScene = {
         { id: "client", componentId: "client", replicas: 1 },
         { id: "cache", componentId: "cache", replicas: 1 },
         { id: "store", componentId: "sql-store", replicas: 1 },
+        { id: "unwired", componentId: "app-server", replicas: 1 },
       ],
       edges: [
         {
@@ -48,6 +49,13 @@ const scene: CanvasScene = {
         {
           id: "cache-store",
           from: { nodeId: "cache" },
+          to: { nodeId: "store" },
+          mode: "sync",
+          fanout: 1,
+        },
+        {
+          id: "unwired-store",
+          from: { nodeId: "unwired" },
           to: { nodeId: "store" },
           mode: "sync",
           fanout: 1,
@@ -82,6 +90,13 @@ describe("the per-class fields of an edge", () => {
 
   it("offer every class that reaches the source, carried or not", () => {
     open("client-cache");
+
+    expect(screen.getByLabelText(/^Fan-out · Reads/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Fan-out · Writes/)).toBeInTheDocument();
+  });
+
+  it("offer every class where no class reaches the source yet", () => {
+    open("unwired-store");
 
     expect(screen.getByLabelText(/^Fan-out · Reads/)).toBeInTheDocument();
     expect(screen.getByLabelText(/^Fan-out · Writes/)).toBeInTheDocument();
