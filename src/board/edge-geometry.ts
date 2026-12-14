@@ -164,14 +164,14 @@ export const getPointAlongPath = (path: readonly Point[], fraction: number): Poi
 };
 
 export const getTangentAlong = (path: readonly Point[], fraction: number): Point => {
-  const at = getPointAlongPath(path, fraction);
+  const pointAtFraction = getPointAlongPath(path, fraction);
   const ahead = getPointAlongPath(path, Math.min(1, fraction + 0.01));
   const behind = getPointAlongPath(path, Math.max(0, fraction - 0.01));
   const dx = ahead.x - behind.x;
   const dy = ahead.y - behind.y;
   const length = Math.hypot(dx, dy) || 1;
 
-  return at === ahead ? { x: 1, y: 0 } : { x: dx / length, y: dy / length };
+  return pointAtFraction === ahead ? { x: 1, y: 0 } : { x: dx / length, y: dy / length };
 };
 
 /**
