@@ -1,7 +1,7 @@
 # Phase 66 — a limit that a node states
 
-**Status:** started 2026-12-13. The product owner took the six decisions below on the same day,
-and took each recommendation.
+**Status:** closed 2026-12-13. It started on the same day. The product owner took the six
+decisions below on that day, and took each recommendation.
 
 **Goal:** a node can state a rate limit, for all traffic or for each request class. It admits
 requests up to the limit, refuses the others at once, and adds no wait. An API gateway, a load

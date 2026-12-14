@@ -326,14 +326,12 @@ decomposition of phases 19 to 43.
   The server runs the package on the machine of the user, and no KZKT server is in the path. It
   starts after the CLI release of Phase 63.
 
-- **Phase 66 — a limit that a node states** (M). _(Agreed 2026-12-07. No record yet.)_ A node can
-  state a rate limit. It admits requests up to the limit, refuses the others at once, and adds no
-  wait. An API Gateway, a Load Balancer, a Sidecar and a node that stands for a provider get the
-  setting, for each request class.
-
-  A node at its rate is not a limit: it holds a queue, and each request waits in it. So a design
-  with a limit reads worse than the real system today (`JOURNEYS.md` D1.6). The phase starts after
-  the number pass of Phase 56, because it uses the law of that phase for a node that refuses.
+- ~~**Phase 66 — a limit that a node states** (M).~~ _(**Closed 2026-12-13**,
+  `docs/roadmaps/66-a-limit-that-a-node-states.md`.)_ A node can state a rate limit, for all
+  traffic or for each request class. It admits requests up to the limit, refuses the others at
+  once, and adds no wait. An API gateway, a load balancer, a sidecar and a new node for a
+  third-party API take the setting. A retry into the limit is a finding, and the error table
+  has two new rows (`JOURNEYS.md` D1.6 holds).
 
 - **Phase 67 — a measured figure says where and when** (S). _(Agreed 2026-12-07. No record yet.)_
   A figure with the source `measured` can hold a date and a short text for its place. The
