@@ -12,6 +12,7 @@ import { DesignLocationProvider } from "@/components/canvas/design-location";
 import { UnreadableFile } from "@/components/designs/unreadable-file";
 import { BoardSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
+import { DesignNotice } from "@/components/workspace/design-notice";
 import { writeRecentDesign } from "@/workspace/storage/recent";
 import { ensureOnBranch } from "@/workspace/storage/refs";
 import { readFile } from "@/workspace/storage/working-tree";
@@ -207,50 +208,41 @@ export function LocalDesign({
 
   if (opened.kind === "missing") {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
-        <p className="text-base">This browser has no design called {design}.</p>
-        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-          A design with no remote lives in one browser. If you cleared this browser&rsquo;s storage,
-          or opened this link somewhere else, there is nothing here to show.
-        </p>
-      </div>
+      <DesignNotice title={`This browser has no design called ${design}.`}>
+        A design with no remote lives in one browser. If you cleared this browser&rsquo;s storage,
+        or opened this link somewhere else, there is nothing here to show.
+      </DesignNotice>
     );
   }
 
   if (opened.kind === "sealed") {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
-        <p className="text-base">{design} is sealed with an earlier key.</p>
-        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-          This browser can&rsquo;t read it. The server&rsquo;s key has changed. If it changes back,
-          this browser can read it again.
-        </p>
-      </div>
+      <DesignNotice title={`${design} is sealed with an earlier key.`}>
+        This browser can&rsquo;t read it. The server&rsquo;s key has changed. If it changes back,
+        this browser can read it again.
+      </DesignNotice>
     );
   }
 
   if (opened.kind === "unreadable") {
     const fileName = toDesignPath(design);
     return (
-      <div className="flex h-full items-center justify-center p-8">
+      <main className="flex h-full items-center justify-center p-8">
         <UnreadableFile
           title={`${design} could not be read.`}
           reason={opened.reason}
           fileName={fileName}
           text={opened.text}
         />
-      </div>
+      </main>
     );
   }
 
   if (opened.kind === "failed") {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
-        <p className="text-base">Could not open {design}.</p>
-        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-          {opened.reason} Reload to try again.
-        </p>
-      </div>
+      <DesignNotice title={`Could not open ${design}.`}>
+        {opened.reason} Reload to try again.
+      </DesignNotice>
     );
   }
 

@@ -11,6 +11,7 @@ import { UnreadableFile } from "@/components/designs/unreadable-file";
 import { ProvenanceNote } from "@/components/git-provider/provenance-note";
 import { BoardSkeleton } from "@/components/ui/skeletons";
 import { toast } from "@/components/ui/toast";
+import { DesignNotice } from "@/components/workspace/design-notice";
 import { writeRecentDesign } from "@/workspace/storage/recent";
 import { ensureOnBranch, readRemoteTrackingOid } from "@/workspace/storage/refs";
 import { readFile } from "@/workspace/storage/working-tree";
@@ -226,39 +227,31 @@ export function RepositoryDesign({
 
   if (opened.kind === "missing") {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
-        <p className="text-base">
-          {origin.projectPath} has no design called {design} on this branch.
-        </p>
-        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-          It may live on another branch, or the link may have outlived it.
-        </p>
-      </div>
+      <DesignNotice title={`${origin.projectPath} has no design called ${design} on this branch.`}>
+        It may live on another branch, or the link may have outlived it.
+      </DesignNotice>
     );
   }
 
   if (opened.kind === "unreadable") {
     const fileName = designPath.split("/").at(-1) ?? designPath;
     return (
-      <div className="flex h-full items-center justify-center p-8">
+      <main className="flex h-full items-center justify-center p-8">
         <UnreadableFile
           title={`${designPath} in ${origin.projectPath} could not be read.`}
           reason={opened.reason}
           fileName={fileName}
           text={opened.text}
         />
-      </div>
+      </main>
     );
   }
 
   if (opened.kind === "unreachable") {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
-        <p className="text-base">{origin.projectPath} could not be read.</p>
-        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-          The repository could not be fetched.
-        </p>
-      </div>
+      <DesignNotice title={`${origin.projectPath} could not be read.`}>
+        The repository could not be fetched.
+      </DesignNotice>
     );
   }
 

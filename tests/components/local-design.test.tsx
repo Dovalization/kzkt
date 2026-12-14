@@ -115,6 +115,22 @@ describe("a local design", () => {
     expect(await screen.findByText("This browser has no design called checkout.")).toBeVisible();
   });
 
+  it("gives that page a main landmark and a heading for its sentence", async () => {
+    render(
+      <LocalDesign
+        accountStore={undefined}
+        workspaceId="local-design-none-landmark"
+        design="checkout"
+        author={AUTHOR}
+        account={null}
+      />,
+    );
+
+    const heading = await screen.findByRole("heading", { level: 1 });
+    expect(heading).toHaveTextContent("This browser has no design called checkout.");
+    expect(screen.getByRole("main")).toContainElement(heading);
+  });
+
   it("says why a file does not parse, and offers its bytes, rather than calling it missing", async () => {
     const workspaceId = "local-design-unreadable";
     const unreadableText = "schema: sdc/design@1\n";
