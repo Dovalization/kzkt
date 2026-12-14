@@ -1,5 +1,7 @@
 # Code Style
 
+**Canonical for the code style of this repository, and binding.** It defers to `docs/reference/GLOSSARY.md` for the name of each domain term.
+
 This is the working style contract for `kzkt`. It captures frontend, TypeScript, Next.js, and architecture preferences that are too specific for the formatter alone.
 
 Inherited from an earlier project. The Next.js, Server Action and Tailwind conventions below were written for a stack this repo only adopted in Phase 1.5 — they are binding now rather than aspirational.
