@@ -57,12 +57,14 @@ const NOTHING_MEASURED = "—";
 
 /**
  * Where the bar gives up words, as its own width, in the order it gives them up as it narrows.
- * `docs/reference/UI.md` has the measurements.
+ * `docs/reference/UI.md` has the measurements. A word that goes is still read aloud: `sr-only`
+ * leaves it in the accessibility tree, and `hidden` would take it out. Its slot shrinks with it.
  */
-const DROP_SLOWEST_CLASS = "@max-[1352px]:hidden";
-const DROP_ANSWERED_WORDS = "@max-[1129px]:hidden";
-const DROP_ERRORS_WORD = "@max-[914px]:hidden";
-const SHRINK_ERRORS_SLOT = "@max-[914px]:min-w-[4ch]";
+const DROP_SLOWEST_CLASS = "@max-[1352px]:sr-only";
+const DROP_ANSWERED_WORDS = "@max-[1129px]:sr-only";
+const SHRINK_LATENCY_SLOT = "@max-[1129px]:min-w-[11ch]!";
+const DROP_ERRORS_WORD = "@max-[914px]:sr-only";
+const SHRINK_ERRORS_SLOT = "@max-[914px]:min-w-[4ch]!";
 const CLOSE_GAP_COLUMN = "@max-[845px]:gap-x-2";
 const CLOSE_GAP_READINGS = "@max-[845px]:gap-2";
 const NO_TRAFFIC_TITLE = "No traffic reaches a server yet";
@@ -172,17 +174,16 @@ export function TrafficBar() {
               </span>
             )}
             {hasVisibleErrors ? (
-              // One sentence in two slots of 11 and 21 characters, so that the second can go: "p99 " 4 and the latency 7, then "of the "
-              // 7, the share 5 and " answered" 9. The space between them is 1 more, as before.
-              <span>
-                <LiveFigure width={11}>p99 {p99Text}</LiveFigure>{" "}
+              // One sentence in one slot of 33 characters: "p99 " 4, the latency 7, " of the " 8, the share 5 and " answered" 9.
+              <LiveFigure width={33} className={SHRINK_LATENCY_SLOT}>
+                p99 {p99Text}{" "}
                 <span
                   className={DROP_ANSWERED_WORDS}
                   title="The share of requests that are answered at this traffic"
                 >
-                  <LiveFigure width={21}>of the {answeredText} answered</LiveFigure>
+                  of the {answeredText} answered
                 </span>
-              </span>
+              </LiveFigure>
             ) : (
               <>
                 <span title={noTrafficTitle}>
@@ -205,12 +206,10 @@ export function TrafficBar() {
             title={errorsTitle}
           >
             <X aria-hidden className="size-3.5" />
-            <span
-              className={cn("inline-block min-w-[11ch] text-left tabular-nums", SHRINK_ERRORS_SLOT)}
-            >
+            <LiveFigure width={11} className={SHRINK_ERRORS_SLOT}>
               {isMeasurable ? formatErrorRate(solution.system.errorRate) : NOTHING_MEASURED}
               <span className={DROP_ERRORS_WORD}> errors</span>
-            </span>
+            </LiveFigure>
           </span>
         </div>
       </div>

@@ -17,6 +17,11 @@ interface LiveFigureProps {
    * only way `1.25` and `16.00` can sit in one spot without the point moving.
    */
   align?: "left" | "right";
+  /**
+   * Classes for the figure. A rule that changes its width has to end in `!`, because the width
+   * is inline.
+   */
+  className?: string;
   children: ReactNode;
 }
 
@@ -41,12 +46,16 @@ interface LiveFigureProps {
  * slack at the end of the reading, after the last thing anybody reads, where a
  * varying width costs nothing.
  */
-export function LiveFigure({ width, align = "left", children }: LiveFigureProps) {
+export function LiveFigure({ width, align = "left", className, children }: LiveFigureProps) {
   const slot: CSSProperties = { minWidth: `${String(width)}ch` };
 
   return (
     <span
-      className={cn("inline-block tabular-nums", align === "right" ? "text-right" : "text-left")}
+      className={cn(
+        "inline-block tabular-nums",
+        align === "right" ? "text-right" : "text-left",
+        className,
+      )}
       style={slot}
     >
       {children}

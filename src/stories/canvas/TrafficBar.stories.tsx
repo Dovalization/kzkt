@@ -115,11 +115,44 @@ export const StillReportsWhenWired: Story = {
 /**
  * The bar gives up words as it narrows, in a fixed order, and keeps one row. The container query
  * answers to the width of the bar itself, so each story sets that width. What it gives up stays in
- * the title of the readings.
+ * the title of the readings, and in the accessibility tree: a word that goes is `sr-only`, which
+ * takes no room and is still read aloud.
  */
 const ONE_ROW_MAX_HEIGHT_PX = 60;
 const SLOWEST_TITLE = "The request class with the slowest p99";
 const ANSWERED_TITLE = "The share of requests that are answered at this traffic";
+
+/** A word on the screen takes room. A word that the bar gave up takes none, and is still there. */
+const isOnScreen = (element: HTMLElement): boolean => element.getBoundingClientRect().width > 1;
+
+const expectOnScreen = async (element: HTMLElement): Promise<void> => {
+  await expect(element).toBeVisible();
+  await expect(isOnScreen(element)).toBe(true);
+};
+
+const expectGivenUpButAnnounced = async (element: HTMLElement): Promise<void> => {
+  await expect(element).toBeVisible();
+  await expect(isOnScreen(element)).toBe(false);
+};
+
+/** What a screen reader gets from the bar, at any width: every word, whether it shows or not. */
+const expectEveryWordAnnounced = async (bar: HTMLElement): Promise<void> => {
+  await expect(bar).toHaveTextContent(/Slowest: \S/);
+  await expect(bar).toHaveTextContent(/of the \d+(\.\d)?% answered/);
+  await expect(bar).toHaveTextContent(/\d+(\.\d)?% errors/);
+};
+
+/** The width between the p99 and the words of the share, which should be one space and no more. */
+const readSpaceBeforeShare = (answeredWords: HTMLElement): number => {
+  const latency = answeredWords.previousSibling?.previousSibling;
+  if (!latency) throw new Error("the share has no latency before it");
+
+  const range = document.createRange();
+  range.selectNodeContents(latency);
+  return answeredWords.getBoundingClientRect().left - range.getBoundingClientRect().right;
+};
+
+const ONE_SPACE_MAX_PX = 12;
 
 const readBar = (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement);
@@ -143,31 +176,35 @@ const readBar = (canvasElement: HTMLElement) => {
   };
 };
 
-/** At 1,450 px and wider the bar says everything. */
+/** At 1,450 px and wider the bar says everything, and the p99 and its share read as one phrase. */
 export const AtFullWidth: Story = {
   decorators: [canvasHarness({ scene: designScene(), trafficFactor: 16, className: "w-[1450px]" })],
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(readBar(canvasElement).answeredWords).toBeVisible());
     const bar = readBar(canvasElement);
 
-    await expect(bar.slowestClass).toBeVisible();
-    await expect(bar.answeredWords).toBeVisible();
-    await expect(bar.errorsWord).toBeVisible();
+    await expectOnScreen(bar.slowestClass);
+    await expectOnScreen(bar.answeredWords);
+    await expectOnScreen(bar.errorsWord);
+    await expect(readSpaceBeforeShare(bar.answeredWords)).toBeLessThan(ONE_SPACE_MAX_PX);
+    await expectEveryWordAnnounced(bar.bar);
     await expect(bar.columnGap).toBe("16px");
     await expect(bar.bar.getBoundingClientRect().height).toBeLessThan(ONE_ROW_MAX_HEIGHT_PX);
   },
 };
 
-/** The slowest class goes first, and the title of the readings keeps its name and the share. */
+/** The slowest class goes first, and the p99 still reads as one phrase with its share. */
 export const WithoutTheSlowestClass: Story = {
   decorators: [canvasHarness({ scene: designScene(), trafficFactor: 16, className: "w-[1250px]" })],
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(readBar(canvasElement).answeredWords).toBeVisible());
     const bar = readBar(canvasElement);
 
-    await expect(bar.slowestClass).not.toBeVisible();
-    await expect(bar.answeredWords).toBeVisible();
-    await expect(bar.errorsWord).toBeVisible();
+    await expectGivenUpButAnnounced(bar.slowestClass);
+    await expectOnScreen(bar.answeredWords);
+    await expectOnScreen(bar.errorsWord);
+    await expect(readSpaceBeforeShare(bar.answeredWords)).toBeLessThan(ONE_SPACE_MAX_PX);
+    await expectEveryWordAnnounced(bar.bar);
     await expect(bar.readingsTitle.title).toMatch(
       /The p99 is of the \d+(\.\d)?% of the requests that are answered\.$/,
     );
@@ -182,9 +219,10 @@ export const WithoutTheWordsOfTheShare: Story = {
     await waitFor(() => expect(readBar(canvasElement).errorsWord).toBeVisible());
     const bar = readBar(canvasElement);
 
-    await expect(bar.slowestClass).not.toBeVisible();
-    await expect(bar.answeredWords).not.toBeVisible();
-    await expect(bar.errorsWord).toBeVisible();
+    await expectGivenUpButAnnounced(bar.slowestClass);
+    await expectGivenUpButAnnounced(bar.answeredWords);
+    await expectOnScreen(bar.errorsWord);
+    await expectEveryWordAnnounced(bar.bar);
     await expect(bar.bar.getBoundingClientRect().height).toBeLessThan(ONE_ROW_MAX_HEIGHT_PX);
   },
 };
@@ -196,9 +234,10 @@ export const WithoutTheWordErrors: Story = {
     await waitFor(() => expect(readBar(canvasElement).errorsFigure).toBeVisible());
     const bar = readBar(canvasElement);
 
-    await expect(bar.answeredWords).not.toBeVisible();
-    await expect(bar.errorsWord).not.toBeVisible();
-    await expect(bar.errorsFigure).toBeVisible();
+    await expectGivenUpButAnnounced(bar.answeredWords);
+    await expectGivenUpButAnnounced(bar.errorsWord);
+    await expectOnScreen(bar.errorsFigure);
+    await expectEveryWordAnnounced(bar.bar);
     await expect(bar.columnGap).toBe("16px");
     await expect(bar.bar.getBoundingClientRect().height).toBeLessThan(ONE_ROW_MAX_HEIGHT_PX);
   },
@@ -211,7 +250,8 @@ export const WithTheGapClosed: Story = {
     await waitFor(() => expect(readBar(canvasElement).errorsFigure).toBeVisible());
     const bar = readBar(canvasElement);
 
-    await expect(bar.errorsWord).not.toBeVisible();
+    await expectGivenUpButAnnounced(bar.errorsWord);
+    await expectEveryWordAnnounced(bar.bar);
     await expect(bar.columnGap).toBe("8px");
     await expect(bar.bar.getBoundingClientRect().height).toBeLessThan(ONE_ROW_MAX_HEIGHT_PX);
   },

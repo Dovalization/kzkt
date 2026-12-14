@@ -219,8 +219,8 @@ describe("what the bar gives up as it narrows", () => {
     );
 
     expect(container.querySelector("header.traffic-bar")?.className).toContain("@container");
-    expect(screen.getByTitle(ANSWERED_TITLE).className).toMatch(/@max-\[\d+px\]:hidden/);
-    expect(screen.getByText(/errors$/).className).toMatch(/@max-\[\d+px\]:hidden/);
+    expect(screen.getByTitle(ANSWERED_TITLE).className).toMatch(/@max-\[\d+px\]:sr-only/);
+    expect(screen.getByText(/errors$/).className).toMatch(/@max-\[\d+px\]:sr-only/);
   });
 
   it("keeps in a title on the readings what it gives up, the class and the share answered", () => {
