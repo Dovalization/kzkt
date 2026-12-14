@@ -561,13 +561,15 @@ witnesses the loss. Listed as an opportunity.
 
 ### 3.3 Retries
 
-| Choice                                                                                           | Reason                                                                                                                  | Where                            |
-| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| Expected attempts are the geometric series `(1 − p^N)/(1 − p)`, bounded by `attempts`            | a single edge cannot run away alone; a runaway needs a cycle                                                            | `edge.ts` `getAmplification`     |
-| The residual is `p^N` — what still fails once every attempt is spent                             | this is the line that makes cascading failure emergent                                                                  | `edge.ts` `getResidualErrorRate` |
-| A `budget` splits the population: a fraction `f = budget / (m − 1)` retries fully, the rest once | the practice — a client stops retrying past the ratio; it bounds resilience as well as load, so it is a real trade      | `edge.ts` `getRetriedShare`      |
-| Retries re-enter as **offered load on the target**, async edges included                         | "I tried, it didn't land, I try again"; a producer retrying a failed publish is real load                               | `graph.ts` `advanceRound`        |
-| Per edge, per request class                                                                      | what the schema can say; the fleet-wide practice diverges where a target has several callers, and the docstring says so | `edge.ts`                        |
+| Choice                                                                                           | Reason                                                                                                             | Where                            |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
+| Expected attempts are the geometric series `(1 − p^N)/(1 − p)`, bounded by `attempts`            | a single edge cannot run away alone; a runaway needs a cycle                                                       | `edge.ts` `getAmplification`     |
+| The residual is `p^N` — what still fails once every attempt is spent                             | this is the line that makes cascading failure emergent                                                             | `edge.ts` `getResidualErrorRate` |
+| A `budget` splits the population: a fraction `f = budget / (m − 1)` retries fully, the rest once | the practice — a client stops retrying past the ratio; it bounds resilience as well as load, so it is a real trade | `edge.ts` `getRetriedShare`      |
+| Retries re-enter as **offered load on the target**, async edges included                         | "I tried, it didn't land, I try again"; a producer retrying a failed publish is real load                          | `graph.ts` `advanceRound`        |
+| Per edge, per request class                                                                      | what the schema can say; the fleet-wide practice diverges where a target has several callers                       | `edge.ts`                        |
+
+`budgetShare: 0` stops all retries. No budget, or a budget that the failure rate does not reach, refuses no retry.
 
 Retries cost the **target's** capacity and never the source's own served rate — the extra
 attempts add to what the caller sends, not to what it serves. Unstated until now. Retries also
@@ -631,6 +633,9 @@ per-call process the batch reading ran p50 −14% and p99 +12%; the per-call for
 at every case tried, fan-out 8 included. Nothing in the corpus moved, because its one fanned-out
 retried edge runs at a base error rate of 0.01% where the two forms agree to the first decimal —
 which is why the guard is a reconstruction of the old form rather than a pinned number.
+
+The headline wait of an edge and its critical-path flag come from one request class, the worst, so the two
+cannot disagree.
 
 ### 3.5 The distribution everything is read from
 
