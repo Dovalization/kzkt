@@ -1,5 +1,7 @@
 # Glossary
 
+**Canonical for the name of each domain term.** It defers to `STE-TERMS.md` for the STE rules.
+
 **One name for each thing.** Each term has one row. The row gives its meaning in one sentence,
 its form in the code, its word on the screen, its standard term and its unit. Phase 61 writes this
 document, and `docs/roadmaps/61-one-name-for-each-thing.md` records each decision.
@@ -1385,7 +1387,7 @@ The column "Step" has the meaning that it has in the Registry section.
 Each context in `docs/reference/strategic-ddd.md` has a section above. The tables below hold
 words that more than one context uses.
 
-### Words to avoid
+### Words to avoid across contexts
 
 | Concept                        | Use                   | Do not use                                                      |
 | ------------------------------ | --------------------- | --------------------------------------------------------------- |

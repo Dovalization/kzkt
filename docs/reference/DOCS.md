@@ -45,8 +45,8 @@ Never renumber a section or a numbered item. Tests, code and other docs cite the
   An old file keeps its name, because a rename breaks its links.
 - **Headings:** ten words at most, and the structural labels of `STE-TERMS.md` exactly.
 - **No heading starts with the full text of another heading in the same file**, if a script reads
-  that file by heading. `GLOSSARY.md` has "Words to avoid" and "Words to avoid in prose", and the STE
-  checker reads the second.
+  that file by heading. `GLOSSARY.md` had "Words to avoid" and "Words to avoid in prose", and the STE
+  checker reads the second. The first is now "Words to avoid across contexts".
 - **A script that reads a doc by heading fails when it finds nothing.** An empty list that passes is
   a rule that matches nothing.
 
