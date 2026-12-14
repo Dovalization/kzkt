@@ -1,4 +1,6 @@
 import { findEncryptedBackend, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
+import { removeRecentDesigns } from "@/workspace/storage/recent";
+import { readRepositories, removeRepository } from "@/workspace/storage/workspace";
 import { toTarArchive } from "@/workspace/tar-archive";
 
 import type { EncryptedBackend, SealBackup } from "@/workspace/storage/encrypted-backend";
@@ -17,7 +19,11 @@ interface StoredFile {
 }
 
 export type EncryptionState =
-  { kind: "sealed" } | { kind: "encrypted-only" } | { kind: "plain-files"; count: number };
+  | { kind: "sealed" }
+  /** The store was sealed with another key, and the key this tab holds does not open it. */
+  | { kind: "other-key" }
+  | { kind: "encrypted-only" }
+  | { kind: "plain-files"; count: number };
 
 const requireEncryptedBackend = (workspaceId: string): EncryptedBackend => {
   const store = findEncryptedBackend(workspaceId);
@@ -45,7 +51,9 @@ const listStoredFiles = async (workspaceId: string): Promise<StoredFile[]> => {
 
 export const readEncryptionState = async (workspaceId: string): Promise<EncryptionState> => {
   const store = requireEncryptedBackend(workspaceId);
-  if (await store.isSealed()) return { kind: "sealed" };
+  if (await store.isSealed()) {
+    return (await store.canReadSeal()) ? { kind: "sealed" } : { kind: "other-key" };
+  }
 
   const files = await listStoredFiles(workspaceId);
   const kinds = await Promise.all(files.map((file) => store.readStoredKind(file.inode)));
@@ -96,4 +104,36 @@ export const migrateToEncryption = async (
     Promise.resolve(),
   );
   await store.writeSeal(backup);
+};
+
+/** The repositories of a store that the key this tab holds cannot open. */
+export const listUnreadableRepositories = async (workspaceId: string): Promise<string[]> =>
+  (await readRepositories(workspaceId))
+    .filter(({ isReadable }) => !isReadable)
+    .map(({ repository }) => repository.id);
+
+/**
+ * Seals the store again, with the key this tab holds. Only for a store with no unreadable file
+ * left, because the seal says that each file is encrypted with the key that opens it.
+ */
+export const writeCurrentKeySeal = async (workspaceId: string): Promise<void> => {
+  await requireEncryptedBackend(workspaceId).writeSeal("nothing-to-copy");
+};
+
+/**
+ * Removes the repositories that the key cannot open, then seals the store with the key. Says how
+ * many went. Removal needs no key, because it deletes files and never reads them.
+ */
+export const removeUnreadableRepositories = async (workspaceId: string): Promise<number> => {
+  const unreadable = await listUnreadableRepositories(workspaceId);
+  const removals = await Promise.all(unreadable.map((id) => removeRepository(workspaceId, id)));
+  unreadable
+    .filter((_, index) => removals[index])
+    .forEach((id) => {
+      removeRecentDesigns(workspaceId, id);
+    });
+  const removedCount = removals.filter(Boolean).length;
+
+  if (removedCount === unreadable.length) await writeCurrentKeySeal(workspaceId);
+  return removedCount;
 };

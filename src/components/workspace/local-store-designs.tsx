@@ -6,6 +6,7 @@ import Link from "next/link";
 import { sceneHref } from "@/app/scenes";
 import { DesignListSkeleton } from "@/components/ui/skeletons";
 import { readRepositories } from "@/workspace/storage/workspace";
+import { subscribeToWorkspaceChanged } from "@/workspace/storage/workspace-changed";
 
 import type { LocalStore } from "@/workspace/local-store";
 
@@ -37,24 +38,29 @@ export function LocalStoreDesigns({ store }: LocalStoreDesignsProps) {
     // component can unmount before it lands, and setting state after that is
     // a warning at best and a leak at worst.
     const mounted = { isCurrent: true };
-    readRepositories(store.workspaceId)
-      .then((repositories) => {
-        // A design in a repository with a remote has the repository's own address.
-        const designs = repositories
-          .filter(({ origin }) => origin === undefined)
-          .flatMap(({ designs: names, isReadable }) =>
-            names.map((name): ListedDesign => ({ name, isReadable })),
-          )
-          .sort((first, second) => first.name.localeCompare(second.name));
-        return { kind: "read" as const, designs };
-      })
-      .catch(() => ({ kind: "failed" as const }))
-      .then((next) => {
-        if (mounted.isCurrent) setListing(next);
-      });
+    const read = () => {
+      void readRepositories(store.workspaceId)
+        .then((repositories) => {
+          // A design in a repository with a remote has the repository's own address.
+          const designs = repositories
+            .filter(({ origin }) => origin === undefined)
+            .flatMap(({ designs: names, isReadable }) =>
+              names.map((name): ListedDesign => ({ name, isReadable })),
+            )
+            .sort((first, second) => first.name.localeCompare(second.name));
+          return { kind: "read" as const, designs };
+        })
+        .catch(() => ({ kind: "failed" as const }))
+        .then((next) => {
+          if (mounted.isCurrent) setListing(next);
+        });
+    };
 
+    read();
+    const unsubscribe = subscribeToWorkspaceChanged(read);
     return () => {
       mounted.isCurrent = false;
+      unsubscribe();
     };
   }, [store.workspaceId]);
 

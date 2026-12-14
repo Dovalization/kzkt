@@ -15,7 +15,7 @@ import { toast } from "@/components/ui/toast";
 import { writeRecentDesign } from "@/workspace/storage/recent";
 import { ensureOnBranch } from "@/workspace/storage/refs";
 import { readFile } from "@/workspace/storage/working-tree";
-import { findDesignRepository } from "@/workspace/storage/workspace";
+import { findDesignRepository, isReadableRepository } from "@/workspace/storage/workspace";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { LocalStore } from "@/workspace/local-store";
@@ -59,6 +59,7 @@ type Opened =
   | { kind: "reading" }
   | { kind: "opened"; scene: CanvasScene }
   | { kind: "missing" }
+  | { kind: "sealed" }
   | { kind: "failed"; reason: string }
   | { kind: "unreadable"; text: string; reason: string };
 
@@ -106,6 +107,11 @@ export function LocalDesign({
       if (!mounted.isCurrent) return;
       if (repositoryId === undefined) {
         setOpened({ kind: "missing" });
+        return;
+      }
+
+      if (!(await isReadableRepository(workspaceId, repositoryId))) {
+        if (mounted.isCurrent) setOpened({ kind: "sealed" });
         return;
       }
 
@@ -206,6 +212,18 @@ export function LocalDesign({
         <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
           A design with no remote lives in one browser. If you cleared this browser&rsquo;s storage,
           or opened this link somewhere else, there is nothing here to show.
+        </p>
+      </div>
+    );
+  }
+
+  if (opened.kind === "sealed") {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
+        <p className="text-base">{design} is sealed with an earlier key.</p>
+        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+          This browser can&rsquo;t read it. The server&rsquo;s key has changed. If it changes back,
+          this browser can read it again.
         </p>
       </div>
     );

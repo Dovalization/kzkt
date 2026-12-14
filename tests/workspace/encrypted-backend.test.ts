@@ -94,6 +94,31 @@ describe("an account's workspace", () => {
   });
 });
 
+describe("the seal record of an account's workspace", () => {
+  it("is opened by the key that wrote it, and not by another", async () => {
+    const storeName = "kzkt-workspace-seal-keys";
+    const writer = createEncryptedBackend(storeName, () => createKey(1));
+    await writer.writeSeal("nothing-to-copy");
+
+    expect(await writer.canReadSeal()).toBe(true);
+    expect(await createEncryptedBackend(storeName, () => createKey(2)).canReadSeal()).toBe(false);
+  });
+
+  it("is not a reason to refuse a store that has no seal yet", async () => {
+    const unsealed = createEncryptedBackend("kzkt-workspace-no-seal", () => createKey(2));
+
+    expect(await unsealed.canReadSeal()).toBe(true);
+  });
+
+  it("does not hide that no key came, which is not a wrong key", async () => {
+    const storeName = "kzkt-workspace-seal-no-key";
+    await createEncryptedBackend(storeName, () => createKey(1)).writeSeal("nothing-to-copy");
+    const keyless = createEncryptedBackend(storeName, () => Promise.reject(new Error("Sign in.")));
+
+    await expect(keyless.canReadSeal()).rejects.toThrow("Sign in.");
+  });
+});
+
 describe("the store this browser shares", () => {
   it("is not encrypted", async () => {
     const fs = getWorkspaceFilesystem(SHARED_WORKSPACE_ID).promises;

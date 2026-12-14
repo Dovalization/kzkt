@@ -44,7 +44,9 @@ service to start.
 
 You need a GitHub App only to sign in with GitHub or to push to a repository there. A deployment
 also needs `WORKSPACE_KEY_SECRET`, which makes the key for the private designs of each account. Keep
-that value. If you lose it, nobody can read those designs again.
+that value. If you lose it, nobody can read those designs again. If it changes, each browser shows
+a notice that its designs were sealed with an earlier key, and the old value makes them readable again. New
+designs work beside them, and the notice offers to remove the ones that cannot be read.
 
 ```bash
 pnpm check   # format, lint, typecheck, test, style rules and build

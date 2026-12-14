@@ -10,6 +10,7 @@ import { useDesignHref } from "@/components/workspace/design-href";
 import { toStoreTitle } from "@/workspace/local-store";
 import { readRecentDesigns } from "@/workspace/storage/recent";
 import { readRepositories } from "@/workspace/storage/workspace";
+import { subscribeToWorkspaceChanged } from "@/workspace/storage/workspace-changed";
 
 import type { LocalStore } from "@/workspace/local-store";
 import type { WorkspaceRepository } from "@/workspace/workspace";
@@ -64,7 +65,7 @@ const readOpened = async (store: LocalStore, count: number): Promise<Opened[]> =
       const repository = byId.get(entry.repositoryId);
       // Still listed as a design of that repository, rather than trusted:
       // a working copy can lose a file without the history hearing.
-      return repository && repository.designs.includes(entry.design)
+      return repository?.isReadable && repository.designs.includes(entry.design)
         ? { store, repository, design: entry.design, openedAtMs: entry.openedAtMs }
         : undefined;
     })
@@ -77,20 +78,25 @@ export function RecentDesigns({ stores, count = 5 }: RecentDesignsProps) {
   useEffect(() => {
     const mounted = { isCurrent: true };
 
-    void Promise.all(stores.map((store) => readOpened(store, count).catch(() => []))).then(
-      (perStore) => {
-        if (!mounted.isCurrent) return;
+    const read = () => {
+      void Promise.all(stores.map((store) => readOpened(store, count).catch(() => []))).then(
+        (perStore) => {
+          if (!mounted.isCurrent) return;
 
-        const designs = perStore
-          .flat()
-          .sort((a, b) => b.openedAtMs - a.openedAtMs)
-          .slice(0, count);
-        setListing({ kind: "read", designs });
-      },
-    );
+          const designs = perStore
+            .flat()
+            .sort((a, b) => b.openedAtMs - a.openedAtMs)
+            .slice(0, count);
+          setListing({ kind: "read", designs });
+        },
+      );
+    };
 
+    read();
+    const unsubscribe = subscribeToWorkspaceChanged(read);
     return () => {
       mounted.isCurrent = false;
+      unsubscribe();
     };
   }, [stores, count]);
 

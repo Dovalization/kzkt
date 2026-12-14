@@ -1,6 +1,11 @@
 import IdbBackend from "@isomorphic-git/lightning-fs/src/IdbBackend.js";
 
-import { fromEncryptedFile, isEncryptedFile, toEncryptedFile } from "@/workspace/encrypted-file";
+import {
+  fromEncryptedFile,
+  isEncryptedFile,
+  toEncryptedFile,
+  WrongKeyError,
+} from "@/workspace/encrypted-file";
 
 import type FS from "@isomorphic-git/lightning-fs";
 
@@ -21,6 +26,12 @@ export interface EncryptedBackend extends FS.IDB, Pick<IdbBackend, "unlink"> {
    */
   writeEncryptedInPlace: (inode: number) => Promise<boolean>;
   isSealed: () => Promise<boolean>;
+  /**
+   * Whether the key this tab holds opens the seal record, the one file that every sealed store
+   * has. False means the store was sealed with another key. Git cannot say this: it turns every
+   * read error into "Could not find HEAD".
+   */
+  canReadSeal: () => Promise<boolean>;
   writeSeal: (backup: SealBackup) => Promise<void>;
 }
 
@@ -132,6 +143,14 @@ export const createEncryptedBackend = (
       return await writeIfUnchanged(storeName, inode, stored, encrypted);
     },
     isSealed,
+    canReadSeal: async () => {
+      const stored = await inner.readFile(SEAL_RECORD);
+      if (stored === undefined) return true;
+      return await fromEncryptedFile(await readKey(), stored).then(
+        () => true,
+        (error: unknown) => !(error instanceof WrongKeyError),
+      );
+    },
     writeSeal: async (backup) => {
       const record = new TextEncoder().encode(
         JSON.stringify({ backup, at: new Date().toISOString() }),

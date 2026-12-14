@@ -22,6 +22,7 @@ import { toStoreTitle } from "@/workspace/local-store";
 import { removeRecentDesigns } from "@/workspace/storage/recent";
 import { readFile } from "@/workspace/storage/working-tree";
 import { readRepositories, removeRepository } from "@/workspace/storage/workspace";
+import { subscribeToWorkspaceChanged } from "@/workspace/storage/workspace-changed";
 
 import type { LocalStore } from "@/workspace/local-store";
 import type { WorkspaceRepository } from "@/workspace/workspace";
@@ -97,14 +98,20 @@ export function WorkspaceList({ store, emptyText }: WorkspaceListProps) {
     // component can unmount before it lands, and setting state after that is
     // a warning at best and a leak at worst.
     const mounted = { isCurrent: true };
-    readRepositories(workspaceId)
-      .then((repositories) => ({ kind: "read" as const, repositories }))
-      .catch(() => ({ kind: "failed" as const }))
-      .then((next) => {
-        if (mounted.isCurrent) setListing(next);
-      });
+    const read = () => {
+      void readRepositories(workspaceId)
+        .then((repositories) => ({ kind: "read" as const, repositories }))
+        .catch(() => ({ kind: "failed" as const }))
+        .then((next) => {
+          if (mounted.isCurrent) setListing(next);
+        });
+    };
+
+    read();
+    const unsubscribe = subscribeToWorkspaceChanged(read);
     return () => {
       mounted.isCurrent = false;
+      unsubscribe();
     };
   }, [workspaceId]);
 
