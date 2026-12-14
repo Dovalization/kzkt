@@ -12,25 +12,8 @@ import { loadGit } from "@/workspace/storage/working-tree";
 /**
  * Everything this repository does over the wire.
  *
- * **This is the module that makes the sha true.** The rest of this context
- * works on a repository that is already here; this is where one arrives from a
- * remote and where its commits go back, carrying the remote's own objects and
- * the remote's own names for them. ADR-030 has the measurement that
- * made it possible and Phase 39.5 the phase that spends it.
- *
- * **One module because it is one subject: the origin.** Who it is —
- * `writeOrigin` and `readOrigin`, the address git stores plus the one fact a
- * URL cannot carry — and how we talk to it. Clone, fetch and push are also the
- * only things in this context that need the HTTP client and the proxy route,
- * which is what lets every other module in `workspace/` be a pure local-disk
- * operation and what lets a test stub exactly one thing.
- *
- * **No credential is passed, and that is the design rather than an omission.**
- * `isomorphic-git` takes an `onAuth` callback and every example uses one; this
- * calls none, because the token lives in the session and the proxy adds it
- * server-side. A browser that never holds the credential cannot leak it, and
- * the alternative — handing a Git provider token to client code so a library
- * can put it in a header — is the shape this app has avoided since Phase 29.
+ * No credential is passed, by design: do not add an `onAuth` callback. The token lives in the session
+ * and the proxy adds it server-side, so the browser never holds it.
  */
 
 /**
@@ -47,22 +30,6 @@ export const GIT_PROXY = "/api/git";
 /** The web `HttpClient`, lazily, for the same reason `loadGit()` is lazy. */
 const loadWebHttp = async () => (await import("isomorphic-git/http/web")).default;
 
-/**
- * Clone a repository into the workspace.
- *
- * **Not shallow, which is a measurement rather than a preference.** Depth 1 of
- * the test repository came back at 853 ms / 36 KB and the full clone at 750 ms /
- * 64 KB — the shallow one was SLOWER, because at this size round trips dominate
- * bytes. A designs repository costs about 0.44 KB per commit, so the full
- * history is affordable for two decades of use, and taking it removes the
- * question of what to do when somebody needs a commit the shallow clone cut
- * off. ADR-030 has the numbers.
- *
- * **Every branch, not just the checked-out one.** `singleBranch` would leave
- * the picker back where Phase 38.5 left it — asking the provider what branches
- * exist, on a cadence somebody has to choose. A clone's `refs/remotes/origin/*`
- * is that list, already here.
- */
 export const cloneRepository = async (
   workspaceId: string,
   id: RepositoryId,
@@ -115,21 +82,6 @@ export const fetchRemote = async (workspaceId: string, id: RepositoryId): Promis
  */
 const FICTION_NAMESPACE = "refs/kzkt";
 
-/**
- * Whether this working copy predates the clone, and so has to be replaced.
- *
- * **The marker is the fiction itself.** A copy built by the old `ensureClone`
- * has `refs/kzkt/remote/<branch>` written at creation, always, because the
- * snapshot commit and the remote's sha were recorded as one act. A clone never
- * writes that namespace and a scratch repository never had a remote to record,
- * so the presence of any ref under it means exactly "this history was
- * synthesised here" — with no flag to keep in step and nothing to migrate off
- * later, since the refs go when the machinery does.
- *
- * The alternative was reading the root commit's author for `kzkt@localhost`,
- * which is equally true and walks the whole history to find out. This is a
- * directory listing.
- */
 export const isPreMigration = async (workspaceId: string, id: RepositoryId): Promise<boolean> => {
   const { listRefs } = await loadGit();
 
@@ -142,20 +94,6 @@ export const isPreMigration = async (workspaceId: string, id: RepositoryId): Pro
   return refs.length > 0;
 };
 
-/**
- * Send a branch's commits to the remote, as commits.
- *
- * **This is the whole of what Phase 33's replay did in 219 lines**, and the
- * difference is not length. That replayed each commit through the provider's
- * REST API against a budget of 500 writes an hour, and the remote minted its
- * own sha for every one — so a local oid and a remote sha were two names for
- * one commit and the app had to keep a table pairing them. A packfile is one
- * exchange, and the sha that lands is the sha computed here.
- *
- * `remoteRef` is stated rather than left to the ref's own name so a branch the
- * remote has never had is created by pushing to it, which is what makes a
- * local-only branch publishable without asking a provider to make it first.
- */
 export const pushBranch = async (
   workspaceId: string,
   id: RepositoryId,
@@ -201,18 +139,6 @@ export const deleteRemoteBranch = async (
   await flushWorkspace(workspaceId);
 };
 
-/**
- * Where a repository lives, as git records it.
- *
- * **`remote.origin.url` and nothing beside it, plus the one fact a URL cannot
- * carry.** Git already stores a remote's address, so a second record of it is a
- * second thing to drift — which is the argument Phase 33 makes
- * for having no workspace manifest at all. What a URL does not say is WHICH
- * provider is on the other end: `https://git.example.com/team/app.git` could be
- * either, and the design route needs to know. That goes in config under a fixed
- * name, which is what config is for, and is not the branch-keyed shape the
- * library's variable-name regex breaks on.
- */
 const GIT_PROVIDER_KEY = "kzkt.gitProvider";
 
 /**

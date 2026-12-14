@@ -1,28 +1,9 @@
 import "client-only";
 
 /**
- * Which branch a design was last open on, per design, in this browser.
- *
- * **The URL is the authority and this is the fallback.** `?branch=scale-up`
- * says which version is on screen and travels in a link; arriving with no query
- * — from the design list, from a bookmark — would otherwise always mean the
- * default branch, which is wrong for anybody in the middle of a piece of work
- * on another one. So the address wins when it says something, and this answers
- * when it does not.
- *
- * **It is not Design data, and invariant 12 is not bent by it.** A branch name
- * is a POINTER; the branch and everything in it live in the repository, and
- * clearing this store loses nothing but a convenience — the next load opens on
- * the default branch, which is where a stranger's link would land anyway. That
- * is the same category as which panel is open or the grid step, and the
- * invariant's own test settles it: this could not let somebody use the tool
- * across a reload with no account, because every route is gated and a branch
- * name on its own draws nothing.
- *
- * `localStorage` rather than the workspace's IndexedDB deliberately. Putting it
- * beside the repository would make it look like part of the repository, and a
- * reader would then have to ask whether it is replicated, pushed or committed.
- * It is view state, so it lives where view state lives.
+ * Which branch a design was last open on, per design, in this browser. The URL is the authority and this
+ * is the fallback. It is kept in `localStorage` and not in the IndexedDB of the workspace: beside the
+ * repository it would look like part of the repository.
  */
 
 /**

@@ -87,14 +87,8 @@ const writeIfUnchanged = (
 /**
  * LightningFS's IndexedDB backend, with each file's content encrypted (ADR-047).
  *
- * The seam is the backend rather than the filesystem: LightningFS records a file's size in its
- * superblock from the content it was given, so `stat` and the git index see the content's size,
- * and the superblock (names, sizes, times) stays readable, as ADR-047 accepts. Its database and
- * store names are LightningFS's own defaults, so the files of a store written before it was
- * encrypted are the same files.
- *
- * A file that is not encrypted is still read until the store is sealed, so a store that the
- * migration has not finished still opens. After the seal, such a file is an error.
+ * The seam is the backend and not the filesystem: LightningFS records a file's size in its superblock
+ * from the content it was given, so `stat` and the git index see the size of the content.
  */
 export const createEncryptedBackend = (
   storeName: string,

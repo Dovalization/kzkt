@@ -2,41 +2,8 @@ import { type RepositoryId, toRepositoryRoot } from "@/workspace/repository";
 import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { loadGit, readChanges } from "@/workspace/storage/working-tree";
 
-/**
- * Refs: where a repository is pointing, and how far it has drifted.
- *
- * **Three modules became this one when the substrate changed.** The branch
- * operations were here already. `readRemoteTrackingOid` arrived from the working-copy
- * module Phase 39.5 dissolved, where it sat
- * beside a snapshot because the value it read was a local oid standing in for a
- * remote sha; it reads `refs/remotes/origin/<branch>` and always did, so once
- * that ref held git's own answer it was simply a ref read. And the unpushed
- * arithmetic arrived because "how many commits does this branch owe" stopped being
- * a question about a replay and became a question about two refs.
- *
- * A module named for pushing that could not push was the clearest sign the
- * layout described a substrate that no longer existed. Phase 39.5
- *
- * The third concern beside the working tree and the history, and it is a
- * concern rather than a convenience: a branch is a pointer into history, and a
- * checkout moves that pointer AND rewrites the files. Neither of the other two
- * modules owns both halves, so this owns the operation that spans them.
- *
- * **Free once there is a repository, which is the point** — this whole module is
- * thin because git already does it. Phase 32 replaced a session that "edits on a
- * branch" as a metaphor with one where a branch is a branch, and the measure of
- * that is how little had to be written here. Phase 32
- */
+/** Refs: where a repository is pointing, and how far it has drifted. */
 
-/**
- * The branch HEAD is on, or `undefined` on a detached HEAD or an empty
- * repository.
- *
- * `readCurrentBranch` rather than `currentBranch`, because the latter is the
- * name every caller wants for the RESULT — the collision `code-style.md` records
- * under "Finish The Name", and the reason a query that does I/O leads with a
- * verb here.
- */
 export const readCurrentBranch = async (
   workspaceId: string,
   id: RepositoryId,
@@ -57,21 +24,6 @@ export const listBranches = async (workspaceId: string, id: RepositoryId): Promi
   return await read({ fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) });
 };
 
-/**
- * Start a branch here, and move onto it.
- *
- * `checkout: true` rather than a separate call: branching without moving is a
- * thing git can do and nothing in this product wants — you branch because you
- * are about to work somewhere else.
- *
- * **It inherits the source branch's remote-tracking pair, and that is what
- * makes its first push small.** A new branch with no boundary would have every
- * commit in its history counted as unpushed — the snapshot commit included —
- * so pushing it would replay the whole thing onto a remote that already has all
- * but the last few. Inheriting says what is true: the remote holds everything
- * up to the fork, under the name the source branch was last pushed at, and only
- * the work done since has to travel.
- */
 export const createBranch = async (
   workspaceId: string,
   id: RepositoryId,
@@ -150,17 +102,8 @@ export const checkoutBranch = async (
   const { branch, checkout } = await loadGit();
   const at = { fs: getWorkspaceFilesystem(workspaceId), dir: toRepositoryRoot(id) };
 
-  /*
-   * **A branch this copy does not have yet, but the remote does.** `git checkout
-   * <name>` creates a local branch tracking `origin/<name>`, and a clone brings
-   * every remote ref — so the picker can offer branches nobody here has ever
-   * been on, which is the gap Phase 38.5 left and a whole superseded Phase 39.5
-   * was scoped to close by asking the provider for a list.
-   *
-   * Created at the remote's commit rather than at HEAD. Branching from wherever
-   * you happen to be standing and calling it `sale-prep` would produce a branch
-   * with that name holding somebody else's work.
-   */
+  // Created at the remote's commit and not at HEAD: branching from where you stand and calling it
+  // `sale-prep` would give that name to somebody else's work.
   const held = await listBranches(workspaceId, id);
   if (!held.includes(name)) {
     const remoteTrackingOid = await readRemoteTrackingOid(workspaceId, id, name);
@@ -172,24 +115,6 @@ export const checkoutBranch = async (
   await flushWorkspace(workspaceId);
 };
 
-/**
- * Delete a branch, and refuse the two cases that would lose work silently.
- *
- * **The current branch is refused**, because git refuses it too: deleting the
- * ref HEAD points at leaves a repository with no branch, and the working tree
- * still full of its files. Switch first, which is the same order `git branch
- * -d` asks for.
- *
- * **A branch that is not merged anywhere is not refused**, and that is the one
- * place this departs from `git branch -d` — it asks for `-D` there. A design's
- * branches are not reviewed and merged the way code's are, so "unmerged" is the
- * ordinary state rather than a warning, and refusing would make the control
- * useless on exactly the branches somebody wants to tidy. What answers for it
- * is the CALLER: the panel confirms first, and says the commits go with it.
- *
- * Returns whether anything was deleted, so a caller can tell "gone" from "was
- * never there" without reading the error.
- */
 export const deleteBranch = async (
   workspaceId: string,
   id: RepositoryId,
@@ -299,21 +224,6 @@ export const resetToRemoteBranch = async (
   return theirs;
 };
 
-/**
- * The commit the remote is at on this branch, as of the last fetch.
- *
- * **Git's own ref, holding git's own sha.** Both halves of that changed in
- * Phase 39.5 and the function did not: it read `refs/remotes/origin/<branch>`
- * before, but the value there was a LOCAL oid — the commit whose content the
- * remote was believed to hold — because a replayed push minted a different sha
- * on the other side and nothing could compare the two. A clone writes the
- * remote's actual sha, so this is now the same answer `git rev-parse
- * origin/<branch>` gives, and comparing it to a sha from the provider is a
- * comparison rather than a category error.
- *
- * `undefined` for a branch the remote has never had, which is a local-only
- * branch and is a real state rather than a missing one.
- */
 export const readRemoteTrackingOid = async (
   workspaceId: string,
   id: RepositoryId,
@@ -327,19 +237,6 @@ export const readRemoteTrackingOid = async (
   }).catch(() => undefined);
 };
 
-/**
- * Every commit the remote is known to hold, across all of its branches.
- *
- * **The union rather than one branch's tracking ref**, and the difference is a
- * behaviour the old substrate had to fake. A branch started here has no
- * upstream until it is pushed, so asking only for ITS ref would report a branch
- * identical to `main` as owing its entire history — which is why there used to
- * be an `inheritRemoteTracking` that copied a fork point onto a new branch so
- * its first push would be small. Git does not need telling: an object the
- * remote has on any branch is an object it has.
- *
- * Reachability, not ref equality, because that is what a push negotiates over.
- */
 export const readRemoteReachableOids = async (
   workspaceId: string,
   id: RepositoryId,
@@ -357,16 +254,6 @@ export const readRemoteReachableOids = async (
   return new Set(histories.flat().map((entry) => entry.oid));
 };
 
-/**
- * How many commits this branch has that the remote does not.
- *
- * **Counted against the objects rather than against a recorded boundary**,
- * which is the difference true shas make. The old version walked to a tracking
- * ref holding a LOCAL oid and had a third answer — `no-base`, for a boundary
- * that was no longer in the branch's history and so could not be used. There is
- * no such state now: a diverged branch simply answers with the commits that are
- * only here, which is both the true count and what a push would send.
- */
 export const countCommitsAhead = async (
   workspaceId: string,
   id: RepositoryId,
@@ -386,18 +273,8 @@ export const countCommitsAhead = async (
 };
 
 /**
- * The branches the remote had, as of the last fetch.
- *
- * **A local read, where this was a provider round trip.** Phase 38.5 asked
- * GitHub for this list and had to choose a refresh cadence for it; a clone
- * writes `refs/remotes/origin/*` and a fetch keeps it current, so the question
- * is answered from disk. That the answer is only as fresh as the last fetch is
- * not a regression — it is what `git branch -r` means, and what every git
- * client shows.
- *
- * `HEAD` is dropped because it is a symbolic ref naming the default branch
- * rather than a branch of its own, and offering to delete it would be offering
- * to delete whatever it points at.
+ * The branches the remote had, as of the last fetch. `HEAD` is dropped because it is a symbolic ref:
+ * deleting it would delete whatever it points at.
  */
 export const listRemoteTrackingBranches = async (
   workspaceId: string,
@@ -414,16 +291,6 @@ export const listRemoteTrackingBranches = async (
   return found.filter((name) => name !== "HEAD");
 };
 
-/**
- * How many commits the remote has on this branch that are not here.
- *
- * **The `↓N` Phase 38.5 deferred**, and the reason it was deferred is gone: it
- * needed a provider comparison and a cadence to refresh it, and it is now the
- * mirror image of `countCommitsAhead` over refs this repository already holds.
- *
- * Zero for a branch the remote does not have, which is a local-only branch —
- * there is nothing to be behind.
- */
 export const countCommitsBehind = async (
   workspaceId: string,
   id: RepositoryId,

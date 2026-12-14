@@ -12,21 +12,6 @@ import { findDesignRepository } from "@/workspace/storage/workspace";
 import type { Design } from "kzkt/design/design";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
-/**
- * A design that starts with no remote.
- *
- * **`git init`, and nothing else is special.** Phase 32 settled
- * that a design without a remote is a repository rather than an absence, on the grounds that
- * every operation in this folder takes a repository id and never asks whether
- * it has a remote — only push does. This is what that decision predicted:
- * creating one is init, write, commit, and the rest of the app cannot tell.
- *
- * **It is durable in ONE browser and nowhere else**, which is the risk
- * Phase 32 names and the reason the surfaces that show one say so
- * loudly. Giving it a remote is what makes the work travel; the bundle is what
- * makes it portable without one.
- */
-
 /** What a design without a remote needs to exist: a name, and somebody to author it. */
 export interface DesignWithoutRemote {
   title: string;

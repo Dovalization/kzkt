@@ -1,27 +1,6 @@
 import "client-only";
 
-/**
- * Which designs were opened last, in this browser.
- *
- * **The same category as `last-branch.ts`, and it stands or falls on the same
- * test.** This is a list of POINTERS — a repository id and a design's name —
- * where the repository and the design live in the working copy and the remote.
- * Clearing it loses an ordering and nothing else: every repository is still on
- * the page below, reachable by the name it has always had.
- *
- * **The names are not encrypted, so an account's list goes at sign-out.** A visitor
- * needs no account to use this browser (ADR-047), so a signed-out reader of the
- * profile could otherwise list the names of the designs in "My local designs".
- * `announceSignOut` clears this and the remembered branches.
- *
- * `localStorage` rather than the workspace's IndexedDB for the reason the branch
- * memory gives: putting it beside the repository would make it look like part of
- * the repository, and a reader would have to ask whether it is committed.
- *
- * **Namespaced by workspace**, because both browser stores already are. Two
- * accounts on one browser never share a working copy, and a shared history would
- * put one account's designs on the other's page.
- */
+/** Which designs were opened last, in this browser. */
 
 /** One open, as it happened. */
 interface Opened {

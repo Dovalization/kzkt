@@ -2,28 +2,6 @@ import { type RepositoryId, toRepositoryRoot } from "@/workspace/repository";
 import { flushWorkspace, getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { loadGit, readChanges } from "@/workspace/storage/working-tree";
 
-/**
- * A repository's history: making commits, and reading them back.
- *
- * The other half of `working-tree.ts`, and the half with no timer in it.
- * **Committing is an act somebody performs**, which is the whole of Phase 32:
- * Phase 31 had to commit in order to make work durable, because there was no
- * disk, and the cadence apparatus that grew around that — WIP-versus-
- * checkpoint, squashing, a thirty-second debounce, a floor, an arithmetic of
- * content-generating requests per hour — was scaffolding around a missing
- * filesystem. Phase 32
- *
- * Depends on the working tree, never the reverse: a commit has to know what
- * changed, and writing a file does not care that commits exist.
- */
-
-/**
- * Who a commit says wrote it.
- *
- * Phase 29 settled that a commit has to say the USER wrote it rather than a bot,
- * which is Phase 16's authored history translated rather than dropped. A local
- * repository has no token to act under, so the same identity arrives as a value.
- */
 export interface CommitAuthor {
   name: string;
   email: string;
@@ -131,24 +109,7 @@ export const readHeadOid = async (
   }).catch(() => undefined);
 };
 
-/**
- * The commit two lines last had in common, or `undefined` when there is no one
- * answer.
- *
- * **A question that could not be asked before Phase 39.5.** The working copy's
- * history was snapshots and a push replayed commits under new shas, so the two
- * lines shared no commit BY CONSTRUCTION — which is what
- * Phase 39 proved before scoping and what a clone plus a packfile
- * falsified. It costs no request: the fetch that moved the tracking ref brought
- * the objects with it.
- *
- * Two absences, and both are real rather than defensive. **No base at all**
- * means unrelated histories, which after 39.5 is the migration case — a
- * pre-39.5 working copy replaced by a clone. **Several bases** is a criss-cross,
- * and a recursive merge across them is git work a single-file document does not
- * earn. Either way the caller is back to two whole designs, which is the answer
- * that was always available.
- */
+/** The commit two lines last had in common, or `undefined` when there is no one answer. */
 export const mergeBase = async (
   workspaceId: string,
   id: RepositoryId,

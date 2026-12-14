@@ -32,35 +32,6 @@ import {
   type WorkspaceRepository,
 } from "@/workspace/workspace";
 
-/**
- * The repositories in a workspace, and their whole life: opened, listed,
- * published, forgotten.
- *
- * **It gained the lifecycle when the substrate changed.** `ensureClone`
- * lived in a working-copy module that was mostly a snapshot commit and the
- * machinery beneath it; once opening meant cloning, what was left was one
- * function about whether a repository is here yet — which is this module's
- * subject. `publishTo` came from a publish module that was a replay
- * protocol and is now three calls, and it belongs beside `removeRepository` because letting
- * go of the local copy is the last of them. Phase 39.5
- *
- * The ordering constraint that decided it: `publishTo` needs `removeRepository`
- * and `readRepositories` needs `readOrigin`, so putting publishing in
- * `remote.ts` would have made the two modules import each other.
- *
- * **There is no manifest, and that is the decision rather than an omission.**
- * Every field a workspace row needs is already somewhere git keeps it — the
- * repositories are directories, the remote is `remote.origin.url`, the designs
- * are the files, and what is uncommitted or unpushed is what `readChanges` and
- * `countCommitsAhead` already answer. A file listing all of that would be a second
- * copy of each, and a second copy is a thing that drifts. Phase 33
- *
- * The cost, accepted: listing costs a handful of reads per repository rather
- * than one read in total. At the number of repositories a person has open that
- * is not worth optimising, and the version worth optimising is the one with a
- * cache and an invalidation rule.
- */
-
 /** A directory is a repository when it has a `.git` in it, and not before. */
 const isRepository = async (workspaceId: string, id: RepositoryId): Promise<boolean> => {
   const fs = getWorkspaceFilesystem(workspaceId).promises;
@@ -70,14 +41,6 @@ const isRepository = async (workspaceId: string, id: RepositoryId): Promise<bool
     .catch(() => false);
 };
 
-/**
- * The set of repositories this browser holds, keyed.
- *
- * `workspace.ts`'s `Map` has been there since Phase 32 with nothing building
- * one; this is what it was for. Keyed rather than a list because the question a
- * caller has is "do I have this one", and the ordering the surface wants is a
- * property of the surface.
- */
 export const readWorkspace = async (workspaceId: string): Promise<Workspace> => {
   const fs = getWorkspaceFilesystem(workspaceId).promises;
   const names = await fs.readdir("/").catch(() => []);
@@ -261,23 +224,9 @@ export interface OpenedWorkingCopy {
 }
 
 /**
- * Open the working copy, cloning it the first time.
- *
- * Named for what a caller wants rather than for what happens on the first call:
- * opening is what every caller is doing, and whether that also had to fetch the
- * repository is the return value rather than the point.
- *
- * **Idempotent, and that is what protects uncommitted work.** Opening a design
- * a second time must not overwrite a working tree somebody has edited since, so
- * a repository that already has a commit is left exactly as it is — which is
- * also what makes cloning safe to attempt here at all, since `clone` into a
- * directory that already holds a repository is an error rather than a no-op.
- *
- * **No `RemoteState` argument, and its absence is most of the phase.** This
- * used to take the sha and bytes the SERVER had read while rendering the page,
- * because they were the only way to have any content at all. A clone brings its
- * own, so the page's reading is no longer a seed — leaving the caller free to
- * treat it as what it actually is, an observation of where the branch was.
+ * Open the working copy, cloning it the first time. Idempotent, which protects uncommitted work: a
+ * repository that already has a commit is left as it is, because `clone` into a directory that already
+ * holds a repository is an error.
  */
 export const ensureClone = async (
   workspaceId: string,
@@ -333,23 +282,6 @@ export interface Published {
   branch: string;
 }
 
-/**
- * Send this repository to a remote it has never had, and let go of it.
- *
- * **The local copy is discarded on purpose.** A repository holds MANY designs,
- * so renaming this directory to the one the address maps to would produce "the
- * working copy of acme/platform" containing a single design — and where
- * somebody already had a copy of that repository, two working copies of one
- * repository side by side. The commits are on the remote when this returns, so
- * the design is now an ordinary design in an ordinary repository, and its
- * working copy gets built the way every other one is: cloned, when it is
- * opened.
- *
- * **Nothing is lost, and now that is provable rather than argued.** The old
- * version said the local shas differed from the replayed ones and nothing
- * compared them, which was true and asked for trust. The shas are the same
- * number on both sides now.
- */
 export const publishTo = async (
   workspaceId: string,
   id: RepositoryId,

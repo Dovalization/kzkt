@@ -3,21 +3,6 @@ import { getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { loadGit } from "@/workspace/storage/working-tree";
 
 /**
- * The way work leaves without a remote.
- *
- * **A real `git bundle`, not a JSON export**, and the difference is the point:
- * somebody clones it on their laptop with `git clone my-designs.bundle` and gets
- * the history, not a file they have to import into something. That is what makes
- * "no remote" a way to live rather than a waiting room, and it is the answer to
- * both risks Phase 32 names — a browser can evict storage, and
- * local work does not follow you to another machine.
- *
- * It is also the escape hatch, which is why its acceptance is the strict one:
- * the bundle has to clone with `git` ITSELF rather than with our own reader,
- * because the moment it matters is the moment everything else has not worked.
- */
-
-/**
  * The v2 bundle header: a magic line, one line per ref, then a blank line.
  *
  * Spelled out here because it is six bytes of format and a dependency to avoid.

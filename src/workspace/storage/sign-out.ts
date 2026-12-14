@@ -2,12 +2,6 @@ import { clearRememberedBranches } from "@/workspace/storage/last-branch";
 import { clearRecentDesigns } from "@/workspace/storage/recent";
 import { clearWorkspaceKeys } from "@/workspace/storage/workspace-key";
 
-/**
- * Sign-out, told to every tab of this browser, so no tab keeps the key of an account's local
- * designs after the session goes (ADR-047). The names of those designs go too, because
- * `localStorage` holds them unencrypted.
- */
-
 const CHANNEL_NAME = "kzkt-sign-out";
 
 /**

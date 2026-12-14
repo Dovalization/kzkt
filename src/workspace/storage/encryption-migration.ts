@@ -5,13 +5,6 @@ import { toTarArchive } from "@/workspace/tar-archive";
 
 import type { EncryptedBackend, SealBackup } from "@/workspace/storage/encrypted-backend";
 
-/**
- * The one-time encryption of an account's local designs that were kept before ADR-047.
- *
- * A file is encrypted where it is, so its name, size and time do not change, and git sees no edit.
- * The store is sealed only after every file is encrypted, and the seal records the backup.
- */
-
 interface StoredFile {
   /** Absolute, as LightningFS names it. */
   path: string;

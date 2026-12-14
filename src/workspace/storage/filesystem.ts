@@ -10,24 +10,8 @@ import { readWorkspaceKey } from "@/workspace/storage/workspace-key";
 import { SHARED_WORKSPACE_ID } from "@/workspace/workspace";
 
 /**
- * The disk a workspace's repositories live on.
- *
- * `LightningFS` is a POSIX-shaped filesystem over IndexedDB, which is what makes
- * a real repository possible here: `isomorphic-git` writes objects, refs and an
- * index the way it would on any disk, and nothing above it has to know the
- * bottom is a browser.
- *
- * **Browser-only, and marked rather than merely true.** IndexedDB does not exist
- * on the server, so importing this from a Server Component is a crash at request
- * time. `client-only` makes it a build error instead — the mirror of the
- * `server-only` marker every module under `git-provider/storage/` carries, and
- * the same argument: the boundary should fail where somebody can see it.
- *
- * **The marker is HERE and nowhere else in this folder**, because it is
- * transitive: `client-only` throws under the `react-server` condition, so any
- * server module that reaches this one through `working-tree`, `history`,
- * `branches`, `bundle` or `working-copy` fails just the same. Repeating it on
- * each of them would be five copies of a guard one import already provides.
+ * The disk a workspace's repositories live on. `client-only` is transitive: it throws under the
+ * `react-server` condition, so a server module that reaches this one fails just the same.
  */
 
 /**
@@ -41,10 +25,6 @@ import { SHARED_WORKSPACE_ID } from "@/workspace/workspace";
 const filesystems = new Map<string, FS>();
 const encryptedBackends = new Map<string, EncryptedBackend>();
 
-/**
- * Every workspace gets its own IndexedDB store, so deleting one deletes cleanly. An account's
- * store is encrypted, and the store this browser shares is not (ADR-047).
- */
 export const getWorkspaceDatabaseName = (workspaceId: string): string =>
   workspaceId === SHARED_WORKSPACE_ID ? "kzkt-shared" : `kzkt-workspace-${workspaceId}`;
 
@@ -85,44 +65,21 @@ export const flushWorkspace = (workspaceId: string): Promise<void> =>
   getWorkspaceFilesystem(workspaceId).promises.flush();
 
 /**
- * Whether this origin has the `persistent-storage` permission.
- *
- * **A permission, in the Storage Standard's own terms**: `persist()` "requests
- * permission to use the `persistent-storage` powerful feature", the same
- * machinery geolocation uses, and granting it moves this origin's storage
- * bucket from mode `"best-effort"` to `"persistent"`. Naming it after the
- * permission rather than after durability is what keeps the promise honest —
- * a granted permission is a commitment not to evict under space pressure, and
- * it is not a commitment that the data cannot go.
- *
- * Three answers rather than a boolean, because "no" and "could not ask" are
- * different facts. `unavailable` is Safari before 15.2, every non-secure
- * context, and a sandboxed frame that raises rather than answering.
+ * Whether this origin has the `persistent-storage` permission. A grant is a commitment not to evict
+ * under space pressure, and it is not a commitment that the data cannot go. Three answers and not a
+ * boolean, because "no" and "could not ask" are different facts.
  */
 export type PersistentStorage = "granted" | "denied" | "unavailable";
 
 /**
  * Ask for the permission, and return what this origin ended up with.
  *
- * **The denial is the return value, not a swallowed exception.** Without the
- * permission the bucket stays `"best-effort"` and a workspace with no remote is
- * the case where eviction loses work outright — so the answer has to reach
- * somebody rather than be logged.
+ * WebKit also deletes all script-writable storage after seven days of Safari use without interacting
+ * with the site. That is a counter and not a pressure, so a granted permission answers the quota case
+ * and not that one, and the copy above this must not imply otherwise.
  *
- * **Eviction is not only about space, and the permission does not cover the
- * other half.** A bucket is cleared "in its entirety" (Storage Standard), never
- * in part — but WebKit also deletes all script-writable storage after seven days
- * of Safari use without interacting with the site, which is a counter rather
- * than a pressure, and `unavailable` is exactly the browser that runs it. So a
- * granted permission answers the quota case and not the ITP one, and the copy
- * above this must not imply otherwise.
- *
- * `persisted()` first, because `persist()` can show a prompt and there is
- * nothing to prompt about when the answer is already yes.
- *
- * The `StorageManager` arrives as an argument so this is testable without a
- * browser: jsdom implements no part of it, and the interesting cases are the two
- * that need a browser to say no.
+ * `persisted()` first, because `persist()` can show a prompt and there is nothing to prompt about when
+ * the answer is already yes.
  */
 export const requestPersistentStorage = async (
   storage: Pick<StorageManager, "persist" | "persisted"> | undefined = globalThis.navigator
