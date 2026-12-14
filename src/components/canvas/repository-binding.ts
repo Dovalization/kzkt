@@ -159,7 +159,7 @@ export const bindRepository = (
    * reassign. It genuinely is mutable and outlives any render: the parent for
    * the next push is whatever the last one produced.
    */
-  const at = {
+  const pushState = {
     ...initialSnapshot(remote?.headSha ?? "", openedAt, remote !== undefined),
     basedOn: remote?.headSha ?? "",
     lastPush: undefined as PushStatus | undefined,
@@ -211,31 +211,31 @@ export const bindRepository = (
     ];
   };
 
-  const publish = (over: Partial<typeof at> = {}) => {
-    Object.assign(at, over);
+  const publish = (over: Partial<typeof pushState> = {}) => {
+    Object.assign(pushState, over);
     report({
       state: toLocalRepositoryState({
-        hasUncommittedChanges: at.changes.length > 0,
-        hasCommitsAhead: at.hasCommitsAhead,
-        isPushing: at.isPushing,
-        lastPush: at.lastPush,
-        droppedOnRebase: at.droppedOnRebase,
-        isDesignAbsent: at.isDesignAbsent,
+        hasUncommittedChanges: pushState.changes.length > 0,
+        hasCommitsAhead: pushState.hasCommitsAhead,
+        isPushing: pushState.isPushing,
+        lastPush: pushState.lastPush,
+        droppedOnRebase: pushState.droppedOnRebase,
+        isDesignAbsent: pushState.isDesignAbsent,
       }),
-      changes: at.changes,
-      branches: at.branches,
-      remoteBranches: at.remoteBranches,
-      unknownBranch: at.unknownBranch,
-      diverged: at.diverged,
-      branch: at.branch,
-      head: at.head,
-      designOn: at.designOn,
-      droppedOnRebase: at.droppedOnRebase,
-      commitsAhead: at.commitsAhead,
-      incoming: at.incoming,
-      hasRemote: at.hasRemote,
-      remoteSha: at.remoteSha,
-      failure: at.failure,
+      changes: pushState.changes,
+      branches: pushState.branches,
+      remoteBranches: pushState.remoteBranches,
+      unknownBranch: pushState.unknownBranch,
+      diverged: pushState.diverged,
+      branch: pushState.branch,
+      head: pushState.head,
+      designOn: pushState.designOn,
+      droppedOnRebase: pushState.droppedOnRebase,
+      commitsAhead: pushState.commitsAhead,
+      incoming: pushState.incoming,
+      hasRemote: pushState.hasRemote,
+      remoteSha: pushState.remoteSha,
+      failure: pushState.failure,
     });
   };
 
@@ -303,7 +303,7 @@ export const bindRepository = (
       hasCommitsAhead,
       // The commit the branch you are ON was last seen at, which is what the
       // status bar prints beside its name.
-      remoteSha: remoteTrackingOid ?? at.remoteSha,
+      remoteSha: remoteTrackingOid ?? pushState.remoteSha,
       // Counted only when there is something to count. The comparison above is
       // two oids; the count is a log walk, and paying for it on every edit to
       // learn "zero" would be the expensive way to say nothing.
@@ -454,7 +454,7 @@ export const bindRepository = (
        * on a commit whose content nobody here has seen. Reading the page's
        * value instead is how a replay would quietly overwrite somebody's work.
        */
-      at.basedOn = (await readRemoteTrackingOid(workspaceId, repositoryId, openedAt)) ?? "";
+      pushState.basedOn = (await readRemoteTrackingOid(workspaceId, repositoryId, openedAt)) ?? "";
     }
 
     const onDisk = await readFile(workspaceId, repositoryId, designPath);
@@ -520,9 +520,9 @@ export const bindRepository = (
    * backup a reset left behind — the count of unpushed commits is HEAD's, so
    * it says nothing about another branch.
    */
-  const sendUnpushed = async (name = at.branch): Promise<boolean> => {
+  const sendUnpushed = async (name = pushState.branch): Promise<boolean> => {
     if (remote === undefined) return false;
-    if (name === at.branch && at.commitsAhead === 0) return true; // Already up there, which is not a failure.
+    if (name === pushState.branch && pushState.commitsAhead === 0) return true; // Already up there, which is not a failure.
 
     try {
       await pushBranch(workspaceId, repositoryId, name);
@@ -725,7 +725,7 @@ export const bindRepository = (
    * commit both lines came from. Phase 39
    */
   const hasReplayableWork = (): boolean => {
-    const base = parseDesignFile(at.diverged?.base?.text);
+    const base = parseDesignFile(pushState.diverged?.base?.text);
     if (base === undefined) return pendingHistory(store.getState()).length > 0;
 
     return toChangeset(base.design, store.getState().design, name).length > 0;
@@ -742,9 +742,9 @@ export const bindRepository = (
     designPath,
     author,
     hasRemote: remote !== undefined,
-    branch: () => at.branch,
-    diverged: () => at.diverged,
-    isDirty: () => at.changes.length > 0,
+    branch: () => pushState.branch,
+    diverged: () => pushState.diverged,
+    isDirty: () => pushState.changes.length > 0,
     hasReplayable: hasReplayableWork,
     reloadFromDisk: async () => {
       const adopted = parseDesignFile(await readFile(workspaceId, repositoryId, designPath));
@@ -851,17 +851,17 @@ export const bindRepository = (
         return "unreachable";
       }
 
-      const before = at.basedOn;
-      const failed = at.failure;
+      const before = pushState.basedOn;
+      const failed = pushState.failure;
       await enqueue(async () => {
         await reconcile();
       });
 
       // By state, not by a change of state: a second check of the same
       // divergence used to answer "current" while the dialog reopened.
-      if (at.diverged !== undefined) return "diverged";
-      if (at.failure !== undefined && at.failure !== failed) return "refused";
-      return at.basedOn === before ? "current" : "updated";
+      if (pushState.diverged !== undefined) return "diverged";
+      if (pushState.failure !== undefined && pushState.failure !== failed) return "refused";
+      return pushState.basedOn === before ? "current" : "updated";
     },
 
     bundle: async () => {
@@ -916,7 +916,7 @@ export const bindRepository = (
        * that deleting a purely local branch should not depend on the network at
        * all. Tidying up local work on a plane is the case, and the common one.
        */
-      if (remote !== undefined && at.remoteBranches.includes(name)) {
+      if (remote !== undefined && pushState.remoteBranches.includes(name)) {
         /*
          * `git push origin :branch`, which is one request rather than a
          * provider method per provider — GitHub's `DELETE /git/refs/...` and
@@ -962,7 +962,7 @@ export const bindRepository = (
 
     draftMessage: () => buildDraftCommitMessage(draftLines()),
 
-    basedOn: () => at.basedOn,
+    basedOn: () => pushState.basedOn,
 
     /*
      * **The page's reading is a signal now, not a seed.** It used to carry the
@@ -973,7 +973,7 @@ export const bindRepository = (
      */
     pull: async (headSha: string) => {
       await ready;
-      if (headSha === "" || headSha === at.basedOn) return;
+      if (headSha === "" || headSha === pushState.basedOn) return;
 
       try {
         await fetchRemote(workspaceId, repositoryId);
