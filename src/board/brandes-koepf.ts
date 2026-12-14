@@ -144,13 +144,13 @@ const alignBlocks = (
         if (!candidate || align.get(item) !== item) return matched;
         if (marked.has(buildSegmentKey(candidate, item))) return matched;
 
-        const at = positions.get(candidate) ?? 0;
-        if (matched >= at) return matched;
+        const rowIndex = positions.get(candidate) ?? 0;
+        if (matched >= rowIndex) return matched;
 
         align.set(candidate, item);
         root.set(item, root.get(candidate) ?? candidate);
         align.set(item, root.get(item) ?? item);
-        return at;
+        return rowIndex;
       }, lastMatched);
     }, -1);
   });
@@ -181,8 +181,8 @@ const compact = (
   /** The item immediately before this one in its own column. */
   const getPreviousInColumn = (key: string): string | undefined => {
     const column = graph.columns[columnByKey.get(key) ?? 0];
-    const at = positions.get(key) ?? 0;
-    return at > 0 ? column?.[at - 1] : undefined;
+    const rowIndex = positions.get(key) ?? 0;
+    return rowIndex > 0 ? column?.[rowIndex - 1] : undefined;
   };
 
   const placeBlock = (v: string): void => {
