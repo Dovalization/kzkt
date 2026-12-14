@@ -252,11 +252,6 @@ export const EdgePredicate = z.object({
      * The share of the retried calls on this edge that the stated rate limit of its target
      * refuses, over the request classes that the edge carries. Zero where the edge retries
      * nothing. Absent unless the target states a limit.
-     *
-     * On the edge rather than on the target, because a limit for each request class refuses
-     * some classes and not others, and an edge that carries only the others is not refused.
-     * A number rather than the status `limited`, because a fleet that is also full behind its
-     * limit reads `saturated` or `shedding`, which outrank `limited`, and its limit still refuses.
      */
     refusedShare: NumericPredicate.optional(),
 

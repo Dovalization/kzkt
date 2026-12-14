@@ -604,8 +604,8 @@ function solveCeilings(
         (!isNearSwitch(open.switches) &&
           (!hasTightCallee || (excess >= 0 && calleesKeepUpAbove())));
       if (isOpenTrialEnough) {
-        // A callee that keeps up only on a replica it just added keeps up at no lower rate, so
-        // its own search runs.
+        // A trial that keeps a callee up only on a replica its scaler adds inside the margin says
+        // nothing about lower rates, so that callee keeps its own search.
         open.pending
           .filter((callee) => !callee.isJustScaledUp)
           .forEach((callee) => {
