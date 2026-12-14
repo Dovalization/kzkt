@@ -356,6 +356,13 @@ export const formatRps = (rps: number): string => {
 };
 
 /**
+ * A count of requests, such as a backlog or what a node holds in flight, with the rounding of
+ * `formatRps`. The solver's count is a mean, so it keeps its fraction: `0.36` rounded to `0`
+ * would say that a busy node holds nothing.
+ */
+export const formatCount = (count: number): string => formatRps(count);
+
+/**
  * A label as it is shown, which is sentence case.
  *
  * Applied at DISPLAY rather than stored capitalised, because these strings are also keys:

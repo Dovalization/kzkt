@@ -1,5 +1,6 @@
 import {
   ERROR_FLOOR,
+  formatCount,
   formatErrorRate,
   formatLatency,
   formatRps,
@@ -115,17 +116,13 @@ const CLIENT_P99: Figure = {
  * `offered / (replicas × derivedRate)` IS `inFlight / limit`, so the card was
  * showing the fraction while hiding both of its terms. This is the one a user
  * can act on, because "36k of 50k" is in units another replica visibly doubles.
- *
- * `formatRps` for a count, which its name resists and its behaviour does not:
- * it appends no unit and exists to scale a number to `k` and `M`. Naming that
- * honestly is a separate cleanup.
  */
 const IN_FLIGHT: Figure = {
   label: "in flight",
   read: (state) =>
     state.inFlight === undefined
       ? undefined
-      : `${formatRps(state.inFlight.count)}/${formatRps(state.inFlight.limit)}`,
+      : `${formatCount(state.inFlight.count)}/${formatCount(state.inFlight.limit)}`,
 };
 
 /** The rate limit the node states. A limit per request class has no one total to write. */
@@ -298,12 +295,12 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
   ],
   queue: [
     UTILISATION,
-    { label: "backlog", read: (state) => formatIfAbove(state.backlog, 1, formatRps) },
+    { label: "backlog", read: (state) => formatIfAbove(state.backlog, 1, formatCount) },
     P99,
   ],
   stream: [
     UTILISATION,
-    { label: "backlog", read: (state) => formatIfAbove(state.backlog, 1, formatRps) },
+    { label: "backlog", read: (state) => formatIfAbove(state.backlog, 1, formatCount) },
     P99,
   ],
 };

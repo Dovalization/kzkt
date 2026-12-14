@@ -13,6 +13,7 @@ import { useSidebarIfProvided } from "@/components/ui/sidebar";
 import {
   capitaliseLabel,
   formatCostUnits,
+  formatCount,
   formatErrorRate,
   formatLatency,
   formatRps,
@@ -185,7 +186,7 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
               queue from the one a request waits in once admitted, and two
               adjacent rows both saying `queue` would have made the pair worse
               rather than better. */}
-            <Reading label={capitaliseLabel("backlog")} value={formatRps(state.backlog)} />
+            <Reading label={capitaliseLabel("backlog")} value={formatCount(state.backlog)} />
             {/* The fleet's weight, not one replica's — `toCapacity` has already
               multiplied by `replicas`, so this moves when a scaler grows the
               node. Last in the section because it is the one figure here that
@@ -425,7 +426,7 @@ function SourceReadings({ state }: SourceReadingsProps) {
   const errors = formatErrorRate(state.errorRate);
   const inFlightLabel = capitaliseLabel("in flight");
   // A source has no concurrency limit, so its backlog is all it holds in flight.
-  const inFlight = formatRps(state.backlog);
+  const inFlight = formatCount(state.backlog);
 
   return (
     <section className="flex flex-col gap-1 p-4">

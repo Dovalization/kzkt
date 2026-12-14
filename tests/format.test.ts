@@ -5,6 +5,7 @@ import {
   ERROR_FLOOR,
   formatAnsweredRate,
   formatCostUnits,
+  formatCount,
   formatErrorRate,
   formatLatency,
   formatRps,
@@ -71,6 +72,16 @@ describe("formatUtilisation", () => {
     expect(formatUtilisation(0.674, 0.9)).toBe("67%");
     expect(formatUtilisation(0.676, 0.9)).toBe("68%");
     expect(formatUtilisation(3.2, 0.9)).toBe("320%");
+  });
+});
+
+describe("formatCount", () => {
+  it("keeps the fraction of a mean count, and scales a large one", () => {
+    expect(formatCount(0)).toBe("0");
+    expect(formatCount(0.36)).toBe("0.36");
+    expect(formatCount(1.72)).toBe("1.7");
+    expect(formatCount(36_000)).toBe("36k");
+    expect(formatCount(2400)).toBe("2.4k");
   });
 });
 
