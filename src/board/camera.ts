@@ -88,10 +88,6 @@ export function panCamera(
  *
  * Needs two projectors because `f` depends on zoom, but the algebra is the
  * same as `panCamera`: the focus shifts by `f_before(cursor) − f_after(cursor)`.
- *
- * Zooming to the cursor rather than the screen centre is not a nicety. The
- * centre of a pitched view is a long way from where you are working, so
- * centre-zoom walks the thing you are looking at off the screen.
  */
 export function zoomCamera(
   camera: Camera,
@@ -119,26 +115,11 @@ export function zoomCamera(
 /**
  * A tenth of the fitted zoom, kept back so the framing has an edge rather than
  * ending exactly at one.
- *
- * This was `0.5` for as long as the function had no callers. Under the pitched
- * camera that was not margin at all — perspective compressed depth, so a tight
- * fit put the far edge on the vanishing line, and halving the zoom was how the
- * content stayed off it. Square-on there is no vanishing line, and the comment
- * here already said the looseness was "what it always really was": margin.
- *
- * It survived the camera reversal because nothing called it. The first caller
- * showed what half a zoom actually costs — a four-node chain, which fits a
- * laptop viewport at 0.8, framed at 0.4 with its own labels unreadable.
  */
 const FIT_SHARE = 0.9;
 
 /**
  * Frame a set of world bounds.
- *
- * Centred, which was also different under the pitched camera: the focus was
- * pushed past the centre toward the far edge so content sat in the lower half
- * with the receding grid above it. Square-on that offset would just be a design
- * that looks misaligned.
  */
 export function fitCamera(camera: Camera, bounds: WorldRect, screen: ScreenSize): Camera {
   const width = Math.max(bounds.maxX - bounds.minX, 1);

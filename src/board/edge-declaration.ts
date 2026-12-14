@@ -6,17 +6,6 @@ import type { Edge, EdgeRoute, RetryPolicy } from "kzkt/design/design";
 
 /**
  * What an edge was told to do, as label and value.
- *
- * **Panel content, not board content, and that distinction was expensive.** An
- * earlier build drew these on the board as a per-edge chip, on
- * ADR-021's argument that "a reader who cannot see the fan-out
- * cannot see why the design fails". It was built, measured against the corpus
- * and dropped: 25 of 29 declared fan-outs are `1`, the rule that fires on a
- * fan-out already states the fact with its repair attached, and the effect is
- * drawn downstream anyway. Phase 44 has the full accounting.
- *
- * What survived is the reading itself, in the one place it was always useful —
- * the panel that opens on the edge you are pointing at.
  */
 
 export interface EdgeDeclarationRow {

@@ -6,26 +6,6 @@
  * it. `height` lifts a point off the plane, which under this camera is a change
  * in DEPTH rather than in position — a lifted node draws slightly larger and
  * nothing else.
- *
- * ── The pitched camera, and why it is gone ───────────────────
- *
- * Phase 0 chose a camera pitched 55° at the board, on the argument that the
- * vocabulary it wanted — extruded nodes, rim halos, depth fade — is *earned* by
- * a real vanishing point and reads as decoration without one. That was true and
- * the aesthetic was never built on it: three phases later the nodes were still
- * flat quads, the only thing using depth was the grid's fade, and every reading
- * of the board fought a projection that made two nodes at the same size draw
- * differently depending where they sat.
- *
- * Reversed deliberately rather than drifted away from. `ROADMAP.md` carries it
- * under "Reopened once, on the record", beside the Vite-to-Next move.
- *
- * The projection MATHS is kept rather than replaced with an affine transform.
- * It is proven, it has an exact closed-form inverse with a round-trip test, and
- * two of its inputs are now fixed instead of variable — which is a smaller and
- * more reversible change than deleting a working camera and writing another.
- * Pitch and yaw leave `Camera` entirely, because a field nobody can change is
- * state that misleads.
  */
 
 const EPSILON = 1e-9;
@@ -43,11 +23,6 @@ const FOCAL_LENGTH = 1400;
 
 /**
  * An axis-aligned rectangle on the board plane.
- *
- * Here rather than in `node-geometry` because a rectangle is not a node's idea:
- * the camera fits one, the grid draws inside one, and edges and ports both read
- * them. It was three identical interfaces — `WorldRect`, `WorldBounds` and
- * `BoardRect` — before that was noticed.
  *
  * `ScreenRect` in `picking.ts` stays separate. Structurally the same and
  * deliberately not merged: the two are different spaces, and one name for both

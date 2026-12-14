@@ -2,16 +2,6 @@ import type { Point } from "@/board/projection";
 
 /**
  * The grid the board draws, and the one nodes land on.
- *
- * **One constant with three readers**, which it was not: `48` lived as
- * `GRID_MINOR_STEP` in `render/board-layer.ts` and again as `GROUP_PADDING` in
- * `board/layout.ts`, whose comment said plainly that it was "kept in step by eye
- * rather than a shared import" because `board/` cannot import from `render/`.
- *
- * The forbidden direction is that one. `render/` may import from `board/` and
- * already does — `projection`, `edge-geometry` — so the constant lives here and
- * the by-eye coupling goes. Snapping would have made a third copy, which is
- * what finally gave it a reason.
  */
 
 /**
@@ -30,16 +20,6 @@ export type SnapStep = (typeof SNAP_STEPS)[number];
  *
  * A visible grid that nothing aligns to is a grid that is lying about what it
  * is, so the two are one constant: the default step IS the line you can see.
- *
- * **24 rather than 48, and it is a feel decision rather than a geometric one.**
- * A card is CENTRED on its coordinate, so what would land on a line is the
- * HALF-dimension. At 192 × 120 that was 96 and 60, only `12` divides 60, and
- * Phase 31.5 was right to call edges-on-lines something nobody is
- * looking for. The card is 192 × 144 as of Phase 48 and its halves, 96 and 72,
- * do sit on 24's lines — chosen for the card, not for the step. 24 is chosen
- * for the two things that were always the reason: a minimum move of an eighth
- * of a card rather than a quarter, and paddings that are whole numbers of cells
- * (`board/layout.ts`) instead of a cell and a half-cell.
  */
 export const GRID_STEP: SnapStep = 24;
 

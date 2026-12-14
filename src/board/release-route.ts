@@ -6,13 +6,6 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 /**
  * What a release writes, decided once.
  *
- * **Every drop goes through here, and the preview calls the same function**, so the
- * line a user watches while an end is in the air is the line the release leaves. Two
- * implementations of "what does this drop mean" disagreed at both ends: a new edge
- * pulled from a top dot was previewed leaving by the top and landed leaving by the
- * facing side, and picking up one end moved the OTHER end's port in the preview and
- * back again on release. P2 and P10 in `scope-edge-model.md`.
- *
  * The rule is ADR-039's sentence. A dot names a port, and that end is the user's:
  * `{ side, slot }`. A face hands the end to the board, which chooses a side from where
  * the other card sits and writes it down: `{ side }`. The other end is not touched,

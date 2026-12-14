@@ -8,15 +8,6 @@ import type { EdgeSide } from "kzkt/design/design";
 
 /**
  * Where things sit ALONG one side of a card.
- *
- * Split out of `edge-attachments.ts` on that file's line budget, and the seam is a real one:
- * everything here answers "given a side, where on it" with no notion of an edge, a claim
- * or a document. `edge-attachments` decides WHICH side each end takes and how many share it;
- * this decides where they land once that is settled.
- *
- * It is also what `edge-slots.ts` needs and nothing else from over there, so the
- * candidate dots and the committed anchors now share a module rather than a comment
- * saying they call the same function.
  */
 /**
  * Slots along one side, spread symmetrically about its centre.
@@ -25,32 +16,9 @@ import type { EdgeSide } from "kzkt/design/design";
  * side into n+1. The order is the caller's — it sorts along the side's own axis
  * so lines do not cross between the card and the fan — and this only decides
  * how far apart they sit.
- *
- * **This reverses the previous rule and is worth knowing why.** Each slot used
- * to ASK for the coordinate its far end sat at, and the answers were then
- * separated: an edge that wanted somewhere nobody else did got it exactly,
- * which kept a lone long edge perfectly straight. The cost is that a card's
- * ports then sit wherever the traffic happened to pull them — two edges on one
- * side bunched at whichever end their targets were, which reads as a mistake in
- * the drawing rather than as a consequence of the drawing.
- *
- * Symmetric is the call _(2026-09-05)_, and it buys back a smaller version of
- * the same straightness problem: a long horizontal segment now arrives at a slot
- * chosen without reference to where it came from, so it may step a few units
- * sideways at the very end. That step is bounded by the side's own width, and a
- * card whose ports are evenly spaced is legible in a way one whose ports drift
- * is not.
  */
 /**
  * Where `count` edges sit when each one asks to line up with its far end.
- *
- * **The third option, against a dilemma that recorded two** _(2026-09-09)_. Slots used to
- * ASK for the coordinate their far end sat at, which kept a lone edge straight and let two
- * edges bunch at one end of a side; `buildOffsetsAlong` below replaced that on 2026-09-05 with a
- * fixed pitch about the centre, which spaces evenly and moves every existing edge by half a
- * pitch whenever the count changes. Measured, that is one defect and not a class: **2,466 of
- * 2,467 shape changes are a straight line gaining a jog**, because the half-pitch slide
- * breaks the alignment that made it straight. `testbeds/slot-respacing.ts`.
  *
  * This keeps `buildOffsetsAlong`'s LATTICE and changes only which point each edge takes. An edge
  * whose far end lines up with a lattice point asks for that point, so the alignment survives
@@ -79,12 +47,6 @@ import type { EdgeSide } from "kzkt/design/design";
  * ever be drawn straight.
  *
  * It also clears `DOT_RADIUS * 2` with air to spare, so two neighbouring dots read as two.
- *
- * Measured over the corpus and two generated trees, tightening the pitch looks like a win
- * on the wrong instrument and is not: 16 takes the straight-to-jogged transitions from 11
- * down to 4, and it does that by taking the straight edges from 44 down to 41. Fewer
- * edges are straight, so fewer can lose it. On ink, on turns and on how many lines are
- * actually straight, a grid step wins. `testbeds/slot-quality.ts` counts all three.
  */
 const PORT_PITCH = GRID_STEP;
 
@@ -278,23 +240,6 @@ export const buildAlignedOffsets = (
 };
 
 export const buildOffsetsAlong = (span: { min: number; max: number }, count: number): number[] => {
-  /*
-   * A fixed pitch, centred — not the span cut into `count + 1`.
-   *
-   * Dividing the span made the spacing a function of how many edges a side
-   * carries, so every dot got closer as the board grew: three on a card's short
-   * side landed eighteen units apart, and a dot is sixteen across. Two units of
-   * air reads as one lumpy mark rather than three, and the one under the pointer
-   * grows into both its neighbours.
-   *
-   * `PORT_PITCH` is a grid step, which is the same argument `LANE_PITCH` and
-   * `STUB_PITCH` already make: two things a step apart read as two. Spelled as
-   * `GRID_STEP` rather than borrowed from `LANE_PITCH` — the step is what all three
-   * are, and reaching back into `edge-attachments` for it would make the two files
-   * import each other. The span
-   * only sets a CEILING now — a side with more edges than fit compresses to
-   * share what room there is, which is the case that has to give way somewhere.
-   */
   const room = span.max - span.min;
   const pitch = Math.min(PORT_PITCH, room / Math.max(1, count - 1));
   const middle = (span.min + span.max) / 2;
@@ -352,10 +297,6 @@ export const getPointOnSide = (position: Point, side: EdgeSide, alongShare: numb
  * multiplying it back is a no-op in exact arithmetic and lossy in floating point. At a
  * 144-tall card it round-tripped exactly and hid; at 168 the fraction is 108/168 and a
  * slot at 24 came back as 24.000000000000014.
- *
- * Shared by the committed anchors and the candidate dots, which is the point: their
- * agreement was a comment saying they call the same function, and one of them changing
- * is exactly how that stops being true.
  */
 export const getPointAtOffset = (position: Point, side: EdgeSide, offset: number): Point => {
   const box = getCardBounds(position);
