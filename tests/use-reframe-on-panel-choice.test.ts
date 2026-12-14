@@ -3,7 +3,7 @@
  */
 
 import { renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useReframeOnPanelChoice } from "@/components/canvas/use-reframe-on-panel-choice";
 
@@ -75,5 +75,33 @@ describe("useReframeOnPanelChoice", () => {
     rerender({ panelHeight: 300, activeId: "history", isCollapsed: false });
 
     expect(reframe).toHaveBeenCalledExactlyOnceWith(260);
+  });
+
+  describe("a choice that leaves the height as it was", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("is dropped, so a later growth of the Issues list does not reframe", () => {
+      vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
+      const { reframe, rerender } = mountPanel();
+
+      rerender({ ...OPEN_ON_ISSUES, activeId: "history" });
+      vi.advanceTimersByTime(40);
+      rerender({ panelHeight: 168, activeId: "history", isCollapsed: false });
+
+      expect(reframe).not.toHaveBeenCalled();
+    });
+
+    it("still reframes when the height arrives within those frames", () => {
+      vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
+      const { reframe, rerender } = mountPanel();
+
+      rerender({ ...OPEN_ON_ISSUES, activeId: "history" });
+      vi.advanceTimersByTime(16);
+      rerender({ panelHeight: 260, activeId: "history", isCollapsed: false });
+
+      expect(reframe).toHaveBeenCalledExactlyOnceWith(260);
+    });
   });
 });

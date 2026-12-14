@@ -17,7 +17,9 @@ interface PanelLayout {
  * A user choice is a different tab or an open or shut panel. Its height arrives one render
  * later, from the resize observer of the panel, so the choice is held until the next height.
  * The first height ever measured also counts, because the board opened under a panel that had
- * none yet. A choice that leaves the height as it was is held until the next change.
+ * none yet. A choice that leaves the height as it was gets no new height, so it is dropped after
+ * two frames, when the resize observer has had its say. Held longer, it would reframe the next
+ * change that the content made.
  */
 export function useReframeOnPanelChoice(
   { panelHeight, activeId, isCollapsed }: PanelLayout,
@@ -38,6 +40,18 @@ export function useReframeOnPanelChoice(
 
     lastChoiceRef.current = { activeId, isCollapsed };
     isChoicePendingRef.current = true;
+
+    const heightAtChoice = lastHeightRef.current;
+    const frames = { first: 0, second: 0 };
+    frames.first = requestAnimationFrame(() => {
+      frames.second = requestAnimationFrame(() => {
+        if (lastHeightRef.current === heightAtChoice) isChoicePendingRef.current = false;
+      });
+    });
+    return () => {
+      cancelAnimationFrame(frames.first);
+      cancelAnimationFrame(frames.second);
+    };
   }, [activeId, isCollapsed]);
 
   useEffect(() => {
