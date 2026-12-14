@@ -1,5 +1,6 @@
-import { formatUtilisation } from "@/shared/lib/format";
+import { formatRps, formatUtilisation } from "@/shared/lib/format";
 
+import type { NodeInstance } from "kzkt/design/design";
 import type { NodeStatus } from "kzkt/primitives";
 
 /**
@@ -49,3 +50,11 @@ export const stateLimits = (shedAbove: number): string =>
   shedAbove < 1
     ? `Sheds above ${formatUtilisation(shedAbove)} busy, and saturates at 100%.`
     : "Saturates at 100% busy.";
+
+/** Where a node with a stated rate limit starts to refuse. */
+export const describeRateLimit = (
+  rateLimitRps: NonNullable<NodeInstance["rateLimitRps"]>,
+): string =>
+  typeof rateLimitRps === "number"
+    ? `Refuses above its rate limit of ${formatRps(rateLimitRps)}/s.`
+    : "Refuses above its rate limit for each request class.";

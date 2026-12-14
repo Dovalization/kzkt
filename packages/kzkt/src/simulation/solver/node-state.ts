@@ -1,4 +1,4 @@
-import { getRatesAt, type RequestClassRates } from "./by-request-class";
+import { getRatesAt, isByRequestClassWrapped, type RequestClassRates } from "./by-request-class";
 import { getEdgeBaseRps } from "./edge";
 import { toMean } from "./lognormal";
 import {
@@ -484,6 +484,12 @@ const getInFlight = (
     0,
   );
 
+const toRateLimitState = (
+  rateLimitRps: NonNullable<NodeInstance["rateLimitRps"]>,
+  admittedRps: number,
+): NonNullable<NodeState["rateLimit"]> =>
+  isByRequestClassWrapped(rateLimitRps) ? { admittedRps } : { limitRps: rateLimitRps, admittedRps };
+
 export const toNodeState = (
   settled: LastIterationNode,
   {
@@ -538,6 +544,9 @@ export const toNodeState = (
     ...(settled.resolved.isRateFromConcurrency && settled.concurrencyLimit > 0
       ? { inFlight: { count: inFlight, limit: settled.concurrencyLimit } }
       : {}),
+    ...(settled.node.rateLimitRps === undefined
+      ? {}
+      : { rateLimit: toRateLimitState(settled.node.rateLimitRps, settled.admittedRps) }),
     // The SERVED population's wait. A request shed at the door fails fast and
     // is not in this number, which is the right reading rather than a gap: the
     // alternative is an average over two populations, one of which waited

@@ -64,6 +64,15 @@ export const isFailing = (state: { errorRate: number }): boolean => state.errorR
 export const getShedShare = (state: { offeredRps: number; throughputRps: number }): number =>
   state.offeredRps > 0 ? Math.max(0, state.offeredRps - state.throughputRps) / state.offeredRps : 0;
 
+/** The share that a stated rate limit refused. Zero where the node states no limit. */
+export const getRefusedShare = (state: {
+  offeredRps: number;
+  rateLimit?: { admittedRps: number };
+}): number =>
+  state.rateLimit !== undefined && state.offeredRps > 0
+    ? 1 - state.rateLimit.admittedRps / state.offeredRps
+    : 0;
+
 const MILLISECONDS = { scale: 1, suffix: "ms" } as const;
 
 /**

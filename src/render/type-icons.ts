@@ -1,6 +1,7 @@
 import {
   Activity,
   ArrowBigDownDash,
+  ArrowUpToLine,
   Ban,
   Boxes,
   ChevronDown,
@@ -8,6 +9,7 @@ import {
   ChevronRight,
   ChevronUp,
   CircleDashed,
+  CircleSlash,
   Clock,
   Cloud,
   Copy,
@@ -439,6 +441,9 @@ export const FIGURE_ICON: Record<string, IconNode> = {
   "skew penalty": Scale as IconNode,
   errors: X as IconNode,
   backlog: Layers as IconNode,
+  // A ceiling, and the refusals above it, which a 429 is.
+  limit: ArrowUpToLine as IconNode,
+  refused: CircleSlash as IconNode,
 };
 
 /**

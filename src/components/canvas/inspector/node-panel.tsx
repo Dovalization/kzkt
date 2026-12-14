@@ -14,6 +14,7 @@ import {
   formatErrorRate,
   formatLatency,
   formatRps,
+  getRefusedShare,
   getShedShare,
 } from "@/shared/lib/format";
 
@@ -28,8 +29,9 @@ import { FigureSourceMenu } from "./figure-source";
 import { ObservedSection } from "./observed-figures";
 import { OwnersField } from "./owners-field";
 import { ParamField } from "./param-field";
+import { RateLimitField } from "./rate-limit-field";
 import { Reading } from "./reading";
-import { formatBusy, stateLimits, STATUS_LABEL } from "./status";
+import { describeRateLimit, formatBusy, stateLimits, STATUS_LABEL } from "./status";
 
 import type { ChosenSource } from "./figure-source";
 import type { NodeInstance } from "kzkt/design/design";
@@ -89,7 +91,16 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
   // This component's own limits, the ones `node-state.ts` reads (A79).
   const shedAbove = component.baseline.shedAbove ?? 1;
   const busy = state ? formatBusy(state.utilisation, shedAbove) : "";
-  const limitsCaption = stateLimits(shedAbove);
+  const statusReading =
+    state?.status === "limited" ? `${formatErrorRate(getRefusedShare(state))} refused` : busy;
+  // A component that states neither a rate nor a pool has no ceiling, as a third-party API.
+  const hasCeiling =
+    component.baseline.replicaCapacityRps !== undefined ||
+    component.baseline.concurrency !== undefined;
+  const capacityCaption = hasCeiling ? stateLimits(shedAbove) : "";
+  const rateLimitCaption =
+    node.rateLimitRps === undefined ? "" : describeRateLimit(node.rateLimitRps);
+  const limitsCaption = `${rateLimitCaption} ${capacityCaption}`.trim();
   const isSource = component.archetype === "client";
 
   return (
@@ -108,6 +119,14 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
       <section className="flex flex-col gap-3 p-4">
         <FleetField node={node} isSource={isSource} />
       </section>
+      {component.canStateRateLimit === true && (
+        <>
+          <Separator />
+          <section className="flex flex-col gap-3 p-4">
+            <RateLimitField node={node} />
+          </section>
+        </>
+      )}
       <Separator />
       <NodeOwnersField node={node} />
 
@@ -122,8 +141,10 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
         <>
           <Separator />
           <section className="flex flex-col gap-1 p-4">
-            <Reading label={STATUS_LABEL[state.status]} value={busy} />
-            <p className="text-xs text-muted-foreground-subtle">{limitsCaption}</p>
+            <Reading label={STATUS_LABEL[state.status]} value={statusReading} />
+            {limitsCaption && (
+              <p className="text-xs text-muted-foreground-subtle">{limitsCaption}</p>
+            )}
             {/* Capitalised at the call site, not inside `Reading`. That component also renders
               the WHY panel's derivation terms, which are identifiers lifted out of the
               equation beside them — `RpsPerReplica` would stop matching

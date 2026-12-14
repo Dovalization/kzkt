@@ -4,6 +4,7 @@ import {
   formatLatency,
   formatRps,
   formatUtilisation,
+  getRefusedShare,
   isFailing,
 } from "@/shared/lib/format";
 
@@ -127,6 +128,26 @@ const IN_FLIGHT: Figure = {
       : `${formatRps(state.inFlight.count)}/${formatRps(state.inFlight.limit)}`,
 };
 
+/** The rate limit the node states. A limit per request class has no one total to write. */
+const LIMIT: Figure = {
+  label: "limit",
+  read: ({ rateLimit }) => {
+    if (rateLimit === undefined) return undefined;
+    return rateLimit.limitRps === undefined ? "per class" : `${formatRps(rateLimit.limitRps)} rps`;
+  },
+};
+
+/** The share that the rate limit refused, which the caller receives as a 429. */
+const REFUSED: Figure = {
+  label: "refused",
+  read: (state) =>
+    formatIfAbove(
+      getRefusedShare(state),
+      ERROR_FLOOR,
+      (share) => `${formatErrorRate(share)} (429)`,
+    ),
+};
+
 /**
  * Time this node spent waiting on what it calls.
  *
@@ -237,8 +258,8 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
   // `IN_FLIGHT` and `P99` are alternatives rather than additions — each returns
   // `undefined` exactly where the other speaks, so the row count is the same
   // either way and an app server's card is untouched.
-  service: [UTILISATION, IN_FLIGHT, P99, CALL_WAIT],
-  proxy: [UTILISATION, P99, CALL_WAIT],
+  service: [UTILISATION, LIMIT, REFUSED, IN_FLIGHT, P99, CALL_WAIT],
+  proxy: [UTILISATION, LIMIT, REFUSED, P99, CALL_WAIT],
   /**
    * `skew penalty` leads when it is there at all, ahead of `utilisation`.
    *

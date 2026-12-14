@@ -44,8 +44,19 @@ const gatewayOf = (design: Design, rps: number): NodeState => {
 const BASE_ERROR_RATE = 0.0002;
 
 describe("a node that states a rate limit", () => {
-  it("changes nothing below its limit", () => {
-    expect(solveNodes(chain({ rateLimitRps: 100 }), 80)).toEqual(solveNodes(chain(), 80));
+  it("changes nothing below its limit but the limit it reports", () => {
+    const { gateway, ...rest } = solveNodes(chain({ rateLimitRps: 100 }), 80);
+    const { gateway: unlimited, ...unlimitedRest } = solveNodes(chain(), 80);
+    const { rateLimit, ...gatewayFigures } = gateway ?? unlimited ?? ({} as NodeState);
+
+    expect(rateLimit).toEqual({ limitRps: 100, admittedRps: 80 });
+    expect(gatewayFigures).toEqual(unlimited);
+    expect(rest).toEqual(unlimitedRest);
+  });
+
+  it("reports no one total for a limit per request class", () => {
+    const gateway = gatewayOf(chain({ rateLimitRps: { byRequestClass: { checkout: 10 } } }), 100);
+    expect(gateway.rateLimit).toEqual({ admittedRps: 90 });
   });
 
   it("serves its limit and refuses the rest", () => {

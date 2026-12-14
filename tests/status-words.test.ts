@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatBusy, stateLimits } from "@/components/canvas/inspector/status";
+import { describeRateLimit, formatBusy, stateLimits } from "@/components/canvas/inspector/status";
 
 /**
  * A79: a state word sat beside a figure of load, and nothing said where each state starts.
@@ -24,5 +24,14 @@ describe("stateLimits", () => {
 
   it("names saturation alone where a component sheds nothing before it", () => {
     expect(stateLimits(1)).toBe("Saturates at 100% busy.");
+  });
+});
+
+describe("describeRateLimit", () => {
+  it("names a limit for all traffic, and one for each request class", () => {
+    expect(describeRateLimit(100)).toBe("Refuses above its rate limit of 100/s.");
+    expect(describeRateLimit({ byRequestClass: { checkout: 10 } })).toBe(
+      "Refuses above its rate limit for each request class.",
+    );
   });
 });

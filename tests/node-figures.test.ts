@@ -694,3 +694,51 @@ describe("the reading beside a card's meter", () => {
     expect(getMeterReading(state({ offeredRps: 2000 }), 0)).toBe("2.0k rps");
   });
 });
+
+describe("a node at its stated rate limit", () => {
+  const limited = (over: Partial<NodeState> = {}): NodeState =>
+    state({
+      offeredRps: 176,
+      throughputRps: 100,
+      utilisation: 0,
+      latencyP99Ms: 1200,
+      latencyP99BreakdownMs: { serviceMs: 1200, queueingMs: 0, callWaitMs: 0 },
+      status: "limited",
+      rateLimit: { limitRps: 100, admittedRps: 100 },
+      ...over,
+    });
+
+  it("states the word, the limit, the share refused as a 429, and the p99", () => {
+    const rows = buildBodyRows(limited(), "service");
+
+    expect(rows.map((row) => [row.label, row.value])).toEqual([
+      ["rate limited", undefined],
+      ["limit", "100 rps"],
+      ["refused", "43% (429)"],
+      ["p99", "1.2s"],
+    ]);
+    expect(rows.map((row) => getRowIcon(row)?.name)).toEqual(["funnel", "limit", "refused", "p99"]);
+  });
+
+  it("still states its limit below it, and refuses nothing", () => {
+    const below = limited({
+      offeredRps: 80,
+      throughputRps: 80,
+      status: "healthy",
+      rateLimit: { limitRps: 100, admittedRps: 80 },
+    });
+
+    expect(labelsOf(below, "service")).toEqual(["replicas", "limit", "p99"]);
+  });
+
+  it("says a limit per request class has no one total", () => {
+    const perClass = limited({ rateLimit: { admittedRps: 100 } });
+    expect(buildBodyRows(perClass, "proxy").find((row) => row.label === "limit")?.value).toBe(
+      "per class",
+    );
+  });
+
+  it("shows no limit row where the node states none", () => {
+    expect(labelsOf(state(), "service")).not.toContain("limit");
+  });
+});

@@ -14,7 +14,7 @@ import { toWriteRequestClassIds } from "kzkt/simulation/workload";
 import { Button } from "@/components/ui/button";
 import { HelpText, InfoHint } from "@/components/ui/info-hint";
 import { BACKGROUND_TONE, BORDER_TONE, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
-import { formatUtilisation } from "@/shared/lib/format";
+import { formatRps, formatUtilisation } from "@/shared/lib/format";
 import { prefersReducedMotion } from "@/shared/lib/motion";
 import { splitFirstSentence } from "@/shared/lib/sentences";
 import { cn } from "@/shared/utils/cn";
@@ -131,6 +131,27 @@ interface HeadroomBarProps {
  * a second `hasAsked` in a second component would answer "no" to a question
  * already answered.
  */
+
+/**
+ * What a node does at its breaking point. A shed and a rate limit name their limit, because each
+ * limit is the node's own (A79): the shed threshold the component's, the rate limit the design's.
+ */
+const describeBreakingPoint = (
+  point: BreakingPoint,
+  shedAbove: number | undefined,
+  /** A stated limit above zero, for all traffic. */
+  rateLimitRps: number | undefined,
+): string => {
+  if (point.status === "limited" && rateLimitRps !== undefined) {
+    const ofTheLimit = formatUtilisation(point.offeredRps / rateLimitRps);
+    return `refuses above its rate limit of ${formatRps(rateLimitRps)}/s · ${ofTheLimit} of the limit`;
+  }
+  const busy = formatBusy(point.utilisation, shedAbove);
+  return point.status === "shedding" && shedAbove !== undefined
+    ? `starts shedding above ${formatUtilisation(shedAbove)} · ${busy}`
+    : `${STATUS_VERB[point.status]} · ${busy}`;
+};
+
 export function useLadderReading(enabled: boolean): LadderReading | undefined {
   const { design, workload, registryVersion } = useSolveInput();
 
@@ -347,6 +368,11 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
     components.get(design.nodes.find((node) => node.id === nodeId)?.componentId ?? "")?.baseline
       .shedAbove;
 
+  const toStatedRateLimit = (nodeId: string): number | undefined => {
+    const rateLimitRps = design.nodes.find((node) => node.id === nodeId)?.rateLimitRps;
+    return typeof rateLimitRps === "number" && rateLimitRps > 0 ? rateLimitRps : undefined;
+  };
+
   const stormAssumption =
     recovery === undefined
       ? ""
@@ -366,12 +392,7 @@ export function HeadroomPanel({ headroom, sliderStep, onPlay }: HeadroomPanelPro
       <div className="flex flex-col gap-1.5">
         {points.map((point) => {
           const shedAbove = toShedThreshold(point.nodeId);
-          const busy = formatBusy(point.utilisation, shedAbove);
-          // A shed names its limit, because the limit is the component's own (A79).
-          const detail =
-            point.status === "shedding" && shedAbove !== undefined
-              ? `starts shedding above ${formatUtilisation(shedAbove)} · ${busy}`
-              : `${STATUS_VERB[point.status]} · ${busy}`;
+          const detail = describeBreakingPoint(point, shedAbove, toStatedRateLimit(point.nodeId));
           const writeLimitNote = findWriteLimitNote(
             point.nodeId,
             design,

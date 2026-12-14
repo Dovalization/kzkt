@@ -51,6 +51,8 @@ export interface BreakingPoint {
   status: NodeStatus;
   /** How full it was at that level — the tie-break, and worth showing. */
   utilisation: number;
+  /** What it was offered at that level, which a stated rate limit is read against. */
+  offeredRps: number;
 }
 
 /**
@@ -91,6 +93,7 @@ export const findBreakingPoints = (
           atTrafficFactor: broke.trafficFactor,
           status: state.status,
           utilisation: state.utilisation,
+          offeredRps: state.offeredRps,
         },
       ];
     })

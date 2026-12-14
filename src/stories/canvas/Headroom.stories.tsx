@@ -273,3 +273,66 @@ export const AWriteBoundStore: Story = {
     await expect(await screen.findByText(/asserts a single writer/)).toBeVisible();
   },
 };
+
+const RATE_LIMITED_DESIGN: Design = {
+  title: "Card payments",
+  nodes: [
+    { id: "client", componentId: "client", replicas: 1 },
+    { id: "api", componentId: "app-server", replicas: 8 },
+    { id: "provider", componentId: "external-api", replicas: 1, rateLimitRps: 100 },
+  ],
+  edges: [
+    {
+      id: "client-api",
+      from: { nodeId: "client" },
+      to: { nodeId: "api" },
+      mode: "sync",
+      fanout: 1,
+    },
+    {
+      id: "api-provider",
+      from: { nodeId: "api" },
+      to: { nodeId: "provider" },
+      mode: "sync",
+      fanout: 1,
+    },
+  ],
+  groups: [],
+};
+
+/**
+ * A third-party API that states a rate limit of 100 requests a second, offered 50. It gives way
+ * first, and its row names the limit and how far past it the traffic went, in place of how busy
+ * it is: the limit is the provider's, and the provider's machines are not on the board.
+ */
+export const ARateLimitedProvider: Story = {
+  decorators: [
+    canvasHarness({
+      scene: {
+        name: "design",
+        design: {
+          id: "story-rate-limited",
+          design: RATE_LIMITED_DESIGN,
+          workload: {
+            rps: 50,
+            requestClasses: [
+              { id: "pay", label: "Pay", entryNodeId: "client", traffic: { share: 1 } },
+            ],
+          },
+        },
+      },
+      className: "w-96 border border-border bg-card p-4",
+    }),
+  ],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /what breaks first/i }));
+
+    const detail = await canvas.findByText(
+      /^refuses above its rate limit of 100\/s · \d+% of the limit$/,
+      undefined,
+      { timeout: LADDER_TIMEOUT_MS },
+    );
+    await expect(detail).toBeVisible();
+    await expect(detail).not.toHaveTextContent(/busy/);
+  },
+};
