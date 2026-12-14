@@ -19,7 +19,8 @@ const DEBOUNCE_MS = 500;
 
 /**
  * Persist the store's document via a caller-supplied save function, debounced, and return a function
- * that stops.
+ * that stops. The debounce survives although a local write costs nothing: it coalesces a bend drag,
+ * which dispatches on every frame, into one write.
  *
  * Stopping FLUSHES rather than cancelling: the pending write is the last `debounceMs` of somebody's
  * work, and a teardown is when it is most likely to be the only copy.
