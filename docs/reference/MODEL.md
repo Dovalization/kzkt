@@ -810,6 +810,13 @@ both denominators anyway — a phantom half of the traffic diluting availability
 where every real request succeeded. Deleting a node repoints no workload, so this is reachable by
 ordinary use rather than by malformed input. `docs/evidence/scope-simulation-audit.md` P1.
 
+An edge value keyed to a request class that the workload does not declare — a `carries` entry,
+or a `byRequestClass` key on `fanout`, `trafficShare`, `timeoutMs` or `retry` — is **not read,
+and raises `solve.unknown-request-class`**. The solve uses the mapping's `default` or
+the field's absent value instead, and a `carries` list that names only such classes carries nothing. A
+change of the request classes on the board re-keys the edges (ADR-050), so the case comes from a
+file that was edited or merged by hand.
+
 The **breaking point** (`traffic-sweep.ts`) is the first rung of `[1, 1.5, 2, 3, 4, 6, 8, 12,
 16]` at which a node's status is not `idle` or `healthy`, ties broken by utilisation. `queueing`
 fires only when the thread pool is full (§1.5), so each status that it names is a limit. The

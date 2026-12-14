@@ -2772,6 +2772,61 @@ describe("traffic the design cannot carry", () => {
     expect(finding?.message).toContain("ghost");
     expect(solve(at(1), components).findings).toEqual([]);
   });
+
+  const withEdgeValues = (values: Record<string, Partial<Design["edges"][number]>>): Design => {
+    const base = chain();
+    return { ...base, edges: base.edges.map((each) => ({ ...each, ...values[each.id] })) };
+  };
+  const findUnknownClassFinding = (design: Design) =>
+    solve(at(1, design), components).findings.find(
+      (each) => each.ruleId === "solve.unknown-request-class",
+    );
+
+  it("names each edge value keyed to a request class the workload does not declare", () => {
+    const finding = findUnknownClassFinding(
+      withEdgeValues({
+        "client-api": { carries: ["read"] },
+        "api-db": {
+          fanout: { byRequestClass: { read: 3 } },
+          timeoutMs: { byRequestClass: { default: 500, write: 200 } },
+        },
+      }),
+    );
+
+    expect(finding?.subjects).toEqual([
+      { kind: "edge", id: "client-api" },
+      { kind: "edge", id: "api-db" },
+    ]);
+    expect(finding?.message).toBe(
+      "Edge Client → App server names request class “read”, which no longer exists, so it carries no traffic. Edge App server → NoSQL store names request class “read”, which no longer exists, so its fan-out of 3 falls back to the edge's default. Edge App server → NoSQL store names request class “write”, which no longer exists, so its timeout of 200ms falls back to the edge's default.",
+    );
+  });
+
+  it("says an edge still carries traffic when its list names one declared class", () => {
+    const finding = findUnknownClassFinding(
+      withEdgeValues({ "client-api": { carries: ["default", "read"] } }),
+    );
+
+    expect(finding?.message).toBe(
+      "Edge Client → App server names request class “read”, which no longer exists.",
+    );
+  });
+
+  it("names an edge by its own label when it has one", () => {
+    const finding = findUnknownClassFinding(
+      withEdgeValues({
+        "client-api": {
+          label: "Storefront calls",
+          carries: ["read", "write"],
+          retry: { byRequestClass: { read: { attempts: 3 } } },
+        },
+      }),
+    );
+
+    expect(finding?.message).toBe(
+      "Edge Storefront calls names request classes “read” and “write”, which no longer exist, so it carries no traffic. Edge Storefront calls names request class “read”, which no longer exists, so its retry of 3 attempts falls back to the edge's default.",
+    );
+  });
 });
 
 describe("a graph deeper than the iteration budget", () => {

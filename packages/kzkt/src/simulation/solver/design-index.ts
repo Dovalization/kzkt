@@ -1,6 +1,7 @@
 import { toRequestClassEntryRates } from "../workload";
 import {
   addRequestClassRate,
+  type ByRequestClass,
   getRequestClassValue,
   isByRequestClassWrapped,
   type RequestClassRates,
@@ -499,6 +500,99 @@ export const findUnreachedRequestClassIds = (
 /** Every request class id the workload declares, in declaration order. */
 export const toRequestClassIds = (input: SolveInput): readonly string[] =>
   input.workload.requestClasses.map((each) => each.id);
+
+/** A per request class field of an edge whose value a message can quote. */
+export type KeyedEdgeField = "fanout" | "trafficShare" | "timeoutMs" | "retry";
+
+/** An edge value that names a request class the workload does not declare. */
+export type UnknownRequestClassValue =
+  | {
+      edgeId: string;
+      edgeName: string;
+      field: "carries";
+      requestClassIds: readonly string[];
+      /** Every entry of the list is undeclared, so the edge carries nothing. */
+      isCarryingNothing: boolean;
+    }
+  | {
+      edgeId: string;
+      edgeName: string;
+      field: KeyedEdgeField;
+      requestClassId: string;
+      /** The value stated for that class. For `retry`, its attempts. */
+      value: number;
+    };
+
+const listKeyedValues = <T>(value: ByRequestClass<T> | undefined): (readonly [string, T])[] =>
+  value !== undefined && isByRequestClassWrapped(value) ? Object.entries(value.byRequestClass) : [];
+
+const toNodeName = (
+  nodeId: string,
+  design: Design,
+  components: ReadonlyMap<string, ComponentDefinition>,
+): string => {
+  const node = design.nodes.find((each) => each.id === nodeId);
+  return node?.label ?? components.get(node?.componentId ?? "")?.title ?? nodeId.slice(0, 8);
+};
+
+const toEdgeName = (
+  edge: Edge,
+  design: Design,
+  components: ReadonlyMap<string, ComponentDefinition>,
+): string =>
+  edge.label ??
+  `${toNodeName(edge.from.nodeId, design, components)} → ${toNodeName(edge.to.nodeId, design, components)}`;
+
+/**
+ * Edge values keyed to a request class that no longer exists.
+ *
+ * Silent otherwise: a key the solve never asks for is read by nothing, and a
+ * `carries` list that names only such classes makes the edge carry no traffic.
+ */
+export const findUnknownRequestClassValues = (
+  input: SolveInput,
+  components: ReadonlyMap<string, ComponentDefinition>,
+): UnknownRequestClassValue[] => {
+  const declaredIds = new Set(toRequestClassIds(input));
+  const isUnknown = (requestClassId: string): boolean => !declaredIds.has(requestClassId);
+
+  return input.design.edges.flatMap((edge): UnknownRequestClassValue[] => {
+    const edgeName = toEdgeName(edge, input.design, components);
+    const carried = edge.carries ?? [];
+    const unknownCarried = carried.filter(isUnknown);
+    const keyedValues: (readonly [KeyedEdgeField, string, number])[] = [
+      ...listKeyedValues(edge.fanout).map(([id, value]) => ["fanout", id, value] as const),
+      ...listKeyedValues(edge.trafficShare).map(
+        ([id, value]) => ["trafficShare", id, value] as const,
+      ),
+      ...listKeyedValues(edge.timeoutMs).map(([id, value]) => ["timeoutMs", id, value] as const),
+      ...listKeyedValues(edge.retry).map(([id, policy]) => ["retry", id, policy.attempts] as const),
+    ];
+
+    return [
+      ...(unknownCarried.length === 0
+        ? []
+        : [
+            {
+              edgeId: edge.id,
+              edgeName,
+              field: "carries" as const,
+              requestClassIds: unknownCarried,
+              isCarryingNothing: unknownCarried.length === carried.length,
+            },
+          ]),
+      ...keyedValues
+        .filter(([, requestClassId]) => isUnknown(requestClassId))
+        .map(([field, requestClassId, value]) => ({
+          edgeId: edge.id,
+          edgeName,
+          field,
+          requestClassId,
+          value,
+        })),
+    ];
+  });
+};
 
 /**
  * Whether a ceiling can limit what a node serves: the node has a pool beside

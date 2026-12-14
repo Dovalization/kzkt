@@ -582,7 +582,8 @@ fanout: # one value for each request class
 A writer SHOULD emit the bare form when the value is the same for each request class. A
 reader MUST accept both. Request class ids are an open set, and `workload` declares them
 (§7.1). A `byRequestClass` key that names a request class that no workload declares parses.
-The checker reports it.
+The solve reports it as `solve.unknown-request-class`, on the board and in `kzkt check`. The
+same is true for a `carries` entry.
 
 ### 5.9 `retry`
 
