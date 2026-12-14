@@ -51,23 +51,33 @@ import type { WriteLimitNote } from "./write-limit";
 const SWEEP_MS = 5000;
 const SWEEP_HOLD_MS = 900;
 
-/**
- * The share of the track that a tick label needs. The panel is 384 px wide and the track 352 px,
- * and a label such as "1.5×" takes about 30 px of that.
- */
-const TICK_LABEL_SHARE = 0.1;
+/** The panel is 384 px wide and the track 352 px. */
+const TRACK_WIDTH_PX = 352;
+
+/** One character of the `text-xs` monospace label. */
+const TICK_LABEL_CHARACTER_WIDTH_PX = 7.2;
+
+/** The clear space that stays between two neighbouring labels. */
+const TICK_LABEL_GAP_PX = 8;
+
+const getTickLabelWidthPx = (factor: number): number =>
+  formatFactor(factor).length * TICK_LABEL_CHARACTER_WIDTH_PX;
 
 /**
- * The multipliers whose tick shows a label, from left to right. A label that would cover the last
- * one shown does not show, and two ticks at one multiplier share one label (A78).
+ * The multipliers whose tick shows a label, from left to right. A label that would come within
+ * a gap of the last one shown does not show, and two ticks at one multiplier share one label (A78).
+ * The distance is in pixels and uses the width of both labels, so "6.75×" needs more room than "2×".
  */
 export const shownTickLabels = (factors: readonly number[], max: number): number[] =>
   [...new Set(factors)]
     .sort((left, right) => left - right)
     .reduce<number[]>((shown, factor) => {
       const last = shown.at(-1);
-      const isClear = last === undefined || (factor - last) / max >= TICK_LABEL_SHARE;
-      return isClear ? [...shown, factor] : shown;
+      if (last === undefined) return [factor];
+      const distancePx = ((factor - last) / max) * TRACK_WIDTH_PX;
+      const neededPx =
+        (getTickLabelWidthPx(last) + getTickLabelWidthPx(factor)) / 2 + TICK_LABEL_GAP_PX;
+      return distancePx >= neededPx ? [...shown, factor] : shown;
     }, []);
 
 export interface Headroom {
