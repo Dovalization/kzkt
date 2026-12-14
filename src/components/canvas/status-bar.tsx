@@ -72,6 +72,7 @@ export function StatusBar({ provenance }: StatusBarProps) {
   return (
     <footer
       className="status-bar flex h-6 w-full shrink-0 items-center gap-1 border-t border-border bg-card px-2 text-xs"
+      role="region"
       aria-label="Status"
     >
       {/*

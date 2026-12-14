@@ -200,7 +200,7 @@ export const NotInARepository: Story = {
 export const InAScenario: Story = {
   decorators: [canvasHarness({ scene: scenarioScene(), className: "w-full border border-border" })],
   play: async ({ canvas }) => {
-    await expect(await canvas.findByRole("contentinfo", { name: "Status" })).toBeVisible();
+    await expect(await canvas.findByRole("region", { name: "Status" })).toBeVisible();
     expect(canvas.queryByRole("button", { name: /open Issues/i })).toBeNull();
   },
 };
