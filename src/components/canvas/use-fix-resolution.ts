@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { describeWorkerError } from "./describe-worker-error";
 import { type FixAsk, type FixResolution, resolveFixAsk } from "./solve-protocol";
 
 import type { SolveReply, SolveRequest } from "./solve-protocol";
@@ -36,7 +37,7 @@ export function useFixResolution(ask: FixAsk | undefined): FixWork {
     worker.onerror = (event) => {
       console.error(
         "The fix worker failed; working out the fix on the main thread instead.",
-        event,
+        describeWorkerError(event),
       );
       setAnswered({ ask, resolution: resolveFixAsk(ask) });
     };

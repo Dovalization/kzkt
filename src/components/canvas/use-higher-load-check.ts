@@ -11,6 +11,7 @@ import {
   listCheckTrafficFactors,
 } from "@/simulation/higher-load-check";
 
+import { describeWorkerError } from "./describe-worker-error";
 import { components } from "./registry";
 
 import type { SolveReply, SolveRequest } from "./solve-protocol";
@@ -104,7 +105,10 @@ export function useHigherLoadCheck(request: LoadCheckRequest | undefined): Highe
         askNext(worker);
       };
       worker.onerror = (event) => {
-        console.error("A fix check worker failed; checking on the main thread instead.", event);
+        console.error(
+          "A fix check worker failed; checking on the main thread instead.",
+          describeWorkerError(event),
+        );
         finish(solveInline(asks));
       };
       askNext(worker);

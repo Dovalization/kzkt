@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { describeWorkerError } from "./describe-worker-error";
+
 import type { SolveAnswer, SolveAsk, SolveReply } from "./solve-protocol";
 
 /**
@@ -90,7 +92,7 @@ export function useSolveWorker(enabled: boolean): SolveWorker {
     worker.onerror = (event) => {
       console.error(
         "The solve worker failed; solving on the main thread instead.",
-        `${event.message} (${event.filename}:${String(event.lineno)})`,
+        describeWorkerError(event),
       );
       setIsInline(true);
     };
