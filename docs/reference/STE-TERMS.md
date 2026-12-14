@@ -1,5 +1,7 @@
 # STE project terms
 
+**Canonical for the STE rules and the words that are not domain terms.** It defers to `GLOSSARY.md` for the name of each domain term.
+
 The project terms for this repository. They extend the `simplifying-technical-english` skill,
 and they win where the two conflict. The skill finds this file with Glob `**/STE-TERMS.md`.
 
