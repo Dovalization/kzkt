@@ -250,9 +250,9 @@ export const withMovedSegment = (
   const waypoints = [...declared];
 
   const place = (end: BendEnd): number => {
-    const at = withAcross(end.at, handle.isHorizontal, coordinate);
-    if (end.replaces) waypoints[end.index] = at;
-    else waypoints.splice(end.index, 0, at);
+    const movedBend = withAcross(end.at, handle.isHorizontal, coordinate);
+    if (end.replaces) waypoints[end.index] = movedBend;
+    else waypoints.splice(end.index, 0, movedBend);
     return end.index;
   };
 
