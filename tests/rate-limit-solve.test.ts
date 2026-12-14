@@ -2,7 +2,10 @@ import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader"
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
+import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
+
+import { benchWorkload } from "./bench/designs";
 
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
 import type { NodeState } from "kzkt/simulation/output";
@@ -256,5 +259,143 @@ describe("an autoscaled fleet behind a rate limit", () => {
     expect(limited.api.throughputRps).toBeCloseTo(admittedOnly.api.throughputRps, 6);
     expect(limited.api.latencyP99Ms).toBeCloseTo(admittedOnly.api.latencyP99Ms, 6);
     expect(limited.db).toEqual(admittedOnly.db);
+  });
+});
+
+describe("a limited, autoscaled node solves as a fixed fleet of the size its scaler chose", () => {
+  const solveDesign = (design: Design, workload: WorkloadInput, trafficFactor = 1) =>
+    solve(
+      { design, workload, registryVersion: "rate-limit", trafficFactor },
+      { components: COMPONENTS },
+    );
+  const withFixedFleet = (design: Design, nodeId: string, replicas: number): Design => ({
+    ...design,
+    nodes: design.nodes.map((node) => {
+      if (node.id !== nodeId) return node;
+      const { autoscale: _autoscale, ...fixed } = node;
+      return { ...fixed, replicas };
+    }),
+  });
+  const expectSolvesAsItsFleet = (
+    design: Design,
+    workload: WorkloadInput,
+    nodeId: string,
+    trafficFactor = 1,
+  ) => {
+    const scaled = solveDesign(design, workload, trafficFactor);
+    const replicas = scaled.nodes[nodeId]?.replicas ?? 0;
+    const fixed = solveDesign(withFixedFleet(design, nodeId, replicas), workload, trafficFactor);
+
+    expect(scaled.status).toBe(fixed.status);
+    expect(scaled.divergence).toEqual(fixed.divergence);
+    expect(scaled.nodes).toEqual(fixed.nodes);
+    expect(scaled.edges).toEqual(fixed.edges);
+    return scaled;
+  };
+  const link = (id: string, from: string, to: string, extra: Partial<Edge> = {}): Edge => ({
+    id,
+    from: { nodeId: from },
+    to: { nodeId: to },
+    mode: "sync",
+    fanout: 1,
+    ...extra,
+  });
+  const sharedStore = (
+    store: Partial<NodeInstance> & Pick<NodeInstance, "componentId">,
+    threads: [number, number],
+    shares: [Edge["trafficShare"], Edge["trafficShare"]],
+  ): Design => ({
+    title: "Two pooled callers share a limited store",
+    nodes: [
+      { id: "client", componentId: "client", replicas: 1 },
+      { id: "a", componentId: "app-server", replicas: 1, params: { concurrency: threads[0] } },
+      { id: "b", componentId: "app-server", replicas: 1, params: { concurrency: threads[1] } },
+      { id: "db", replicas: 1, ...store },
+    ],
+    edges: [
+      link("to-a", "client", "a", { trafficShare: shares[0] }),
+      link("to-b", "client", "b", { trafficShare: shares[1] }),
+      link("a-db", "a", "db"),
+      link("b-db", "b", "db", { fanout: 2 }),
+    ],
+  });
+
+  it("names the node that is furthest past the capacity its admitted load buys", () => {
+    const runaway: Design = {
+      title: "A runaway loop into two capped nodes",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "echo", componentId: "client", replicas: 1 },
+        {
+          id: "limited",
+          componentId: "app-server",
+          replicas: 1,
+          autoscale: { maxReplicas: 20 },
+          rateLimitRps: 4000,
+        },
+        { id: "plain", componentId: "app-server", replicas: 1 },
+      ],
+      edges: [
+        link("out", "client", "echo", { fanout: 2 }),
+        link("back", "echo", "client", { fanout: 2 }),
+        link("to-limited", "client", "limited", { fanout: 4 }),
+        link("to-plain", "client", "plain"),
+      ],
+    };
+    const solved = expectSolvesAsItsFleet(
+      runaway,
+      { ...buildDefaultWorkload("client"), rps: 100 },
+      "limited",
+    );
+
+    expect(solved.divergence?.nodeId).toBe("limited");
+  });
+
+  it("keeps the floor of a store that its retries make oscillate", () => {
+    const chain: Design = {
+      title: "An autoscaled chain with retries into a limited store",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 2, autoscale: { maxReplicas: 16 } },
+        {
+          id: "db",
+          componentId: "sql-store",
+          replicas: 1,
+          autoscale: { maxReplicas: 8 },
+          rateLimitRps: 2800,
+        },
+      ],
+      edges: [
+        link("in", "client", "api"),
+        link("query", "api", "db", { timeoutMs: 40, retry: { attempts: 3 } }),
+      ],
+    };
+    const solved = solveDesign(chain, benchWorkload, 0.54);
+
+    expect(solved.status).toBe("converged");
+    expect(solved.nodes["db"]?.replicas).toBe(2);
+    expect(solved.nodes["db"]?.status).toBe("healthy");
+  });
+
+  it("shares the wait of a store at its limit between two pooled callers", () => {
+    const store = {
+      componentId: "sql-store",
+      autoscale: { maxReplicas: 3 },
+      rateLimitRps: 600,
+    };
+    expectSolvesAsItsFleet(sharedStore(store, [64, 16], [0.6, 0.4]), benchWorkload, "db", 0.8);
+  });
+
+  it("finds the ceiling of a pooled caller on the fleet its store admits", () => {
+    const store = { componentId: "app-server", autoscale: { maxReplicas: 12 }, rateLimitRps: 2000 };
+    const shares: [Edge["trafficShare"], Edge["trafficShare"]] = [
+      { byRequestClass: { default: 0.6 } },
+      { byRequestClass: { default: 0.4 } },
+    ];
+    expectSolvesAsItsFleet(
+      sharedStore(store, [256, 32], shares),
+      { ...buildDefaultWorkload("client"), rps: 4000 },
+      "db",
+    );
   });
 });
