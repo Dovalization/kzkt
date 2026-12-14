@@ -723,7 +723,9 @@ edge also charges the whole session to the caller.
 | Not settled at the cap: a flip in any round → oscillating; Δ/total > 1% → diverging; else unfinished                    | damping eases after a calm round, so α at the cap does not say whether the solve flipped                                                                                                                                          | `graph.ts`                                |
 | An unsettled cycle's final walk is seeded with nothing                                                                  | seeds at the cap are a multiple of the cap, not an answer                                                                                                                                                                         | `graph.ts`                                |
 
-At ρ = 1 the shedder loses 5% of the load, and M/M/1/K loses 0.2%. This error is in the safe direction.
+At ρ = 1 the shedder loses 5% of the load, and M/M/1/K loses 0.2%. This error is in the safe direction for the
+served rate. It is in the unsafe direction for a caller whose pool waits on the node. The refused
+share makes the hold of that caller short, so its latency is low (§8 item 40).
 
 **"The one non-monotonicity this model has" is stale.** Autoscaling (Phase 46) makes
 `effectiveRps` a `ceil` step function of offered load, a second non-monotone stage. Fifteen
@@ -1173,8 +1175,8 @@ declined. The other 15 are open. Items 26 and 33 each have a repair for one of t
     factor. The p50 falls by 6.7×10⁻⁵ relative at each step of 0.05×. Found on 2026-12-14, with a
     probe by hand. Open.
 
-40. A step of a scaler lowers the p99 of a pool that waits on a full store, but about one step
-    early — §1.7. Take
+40. A scaler step lowers the p99 of a pool on a full store, one replica early unless the store
+    sheds at `shedAbove` — §1.7. Take
     `ingest.write-path`, where the pool of `ingest` waits on `events`, a NoSQL store with one
     replica. With 8, 9 or 10 replicas, the search holds `ingest` 0.1% below the rate where the
     queue of `events` fills. `ingest` then serves 12,359 rps at each factor from 2.5× to 6×. Its
@@ -1212,7 +1214,31 @@ declined. The other 15 are open. Items 26 and 33 each have a repair for one of t
     and ×14, ×16 and ×20 give the figures of ×13.
 
     **Decided on 2026-12-14:** a repair comes after this record, traced and with its sweep, for
-    sign-off. Open.
+    sign-off.
+
+    **Traced on 2026-12-14.** The early step comes from assumption 5 of §9.1, and not from the
+    hold. Past its rate, the store of the board admits `shedAbove` of its rate, which is 10,800 of
+    its 12,000 rps here. The pool of the caller reads the other 10% as refused at once (item 26).
+    So its hold is short, its ceiling is high, and it passes the store early.
+
+    The store of the event simulation has no shed threshold, so it admits all 12,000 rps of its
+    rate. With `shedAbove` at 1 on the board, each step comes where the event simulation puts it:
+
+    | Replicas | Board, `shedAbove` 0.9 | Board, `shedAbove` 1   | Event simulation       |
+    | -------- | ---------------------- | ---------------------- | ---------------------- |
+    | ×10      | 580 ms, held           | 624 ms, held           | 573 ms, held           |
+    | ×11      | 453 ms, past the store | 677 ms, held           | 626 ms, held           |
+    | ×12      | 168 ms, pool free      | 477 ms, past the store | 491 ms, past the store |
+    | ×13      | 166 ms, pool free      | 169 ms, pool free      | 154 ms, pool free      |
+
+    So the board is right for a store that sheds at its declared `shedAbove`. It is one replica
+    early for a store that refuses only at its rate. A change that lets each node admit its full
+    rate moved 19,208 of the 23,520 solves of the one-edit sweep. With it, 59 more solves did not
+    settle. That is a change to the model, and not a repair of this item.
+
+    **Decided on 2026-12-14, after the trace:** keep the shed band, and record this item as a
+    consequence of assumption 5. The next step, after the opening, is a shed threshold in the
+    event simulation, so that these rows test the board against its own declaration. Open.
 
     Items 16 to 18, item 20 and item 23 have rows in the error table of §9. Item 19 comes from
     `docs/evidence/testbeds/model-trust/steady-states.ts`. Items 24 and 25 come from
@@ -1264,6 +1290,11 @@ The event simulation has five assumptions:
    when its thread pool and its queue are full. The board refuses above `shedAbove` (§2.4). So
    above its rate, the board answers 5% to 10% less than the event simulation, and `over-rate`
    shows it.
+
+   It also moves the switch of a caller's pool. Past its rate, a store of the board admits less,
+   so the hold of a caller is short. The pool then passes the store one replica early (§8 item
+   40). That error is in the unsafe direction for latency: at the switch, the p99 is 28% to 66%
+   low.
 
 `scope-model-trust.md` names the first three. Phase 57.5 found the fourth, when it gave each row
 of §7 a status. Phase 56 found the fifth.
