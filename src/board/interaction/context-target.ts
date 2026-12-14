@@ -14,10 +14,6 @@ import type { Design } from "kzkt/design/design";
 /**
  * What a right-click addresses, which is the whole of what a right-click does.
  *
- * Its own module for the reason `click-target` and `hover-target` are:
- * `viewport-controls` applies answers, these files work them out, and deciding
- * has no side effects.
- *
  * ── Why a right-click selects at all ─────────────────────────
  *
  * The context menu varies by what you clicked, and it holds no hit test of its
@@ -30,9 +26,6 @@ import type { Design } from "kzkt/design/design";
  * bare board is a RELEASE, since the selection is the lock — right-clicking the
  * board while holding a node gives it back, which is the same thing clicking
  * there has always done.
- *
- * Unlike `buildClickOutcome` this produces no gesture. A right-click starts nothing:
- * no drag, no marquee, no connection.
  */
 
 /**

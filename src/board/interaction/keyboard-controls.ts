@@ -29,16 +29,6 @@ const DUPLICATE_OFFSET = 40;
  * those. It also listens on `window` rather than the board host, because the
  * canvas is not focusable — nothing on the board can hold focus, so a listener
  * scoped to it would never fire.
- *
- * ── Why this had to exist ────────────────────────────────────
- *
- * `removeNode`, `removeEdge`, `undo` and `redo` have been in the reducer and
- * the store since Phase 1, tested, with no caller in `components/` or
- * `interaction/` at all. So the running app could add a node and never delete
- * one, and could not take back any edit. That was found by accident — a stray
- * automated click changed an edge's mode and there was no way to put it back —
- * which is the kind of gap a test suite cannot see, because every one of these
- * commands is covered.
  */
 
 export interface KeyboardControlsOptions {

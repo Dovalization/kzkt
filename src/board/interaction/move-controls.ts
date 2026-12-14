@@ -12,15 +12,6 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
  * Moving cards the document already has, from the grab to the settle.
- *
- * Its own module for the reason `segment-drag.ts` is one: a self-contained
- * gesture over two steps — what each frame changes, and what a release decides —
- * and `viewport-controls` is at its line budget. It is the impure half;
- * `move-landing.ts` beside it is the pure landing, and answers the same question
- * for the renderer without a store to ask.
- *
- * A factory over the stores rather than free functions taking them, because both
- * need the same set and the caller holds them once.
  */
 export const createMoveControls = ({
   design,
@@ -38,11 +29,6 @@ export const createMoveControls = ({
 }) => {
   /**
    * A move follows the ground under the cursor, and writes nothing.
-   *
-   * The travel is measured from the GRAB, and the anchor never walks forward: by
-   * a world delta rather than snapping each card's centre to the cursor, so a
-   * card grabbed by its corner keeps that grip. `move-landing.ts` has the
-   * formula, its price and the zero-delta trap; `releaseMove` is where it lands.
    *
    * Within `MOVE_THRESHOLD_PX` of the grab on screen, the travel is zero: a card on
    * a rounding midpoint of the snap step otherwise moves a whole step on a click.
@@ -65,12 +51,6 @@ export const createMoveControls = ({
 
   /**
    * Putting a moved selection down, or refusing to.
-   *
-   * **N4 asked of the gesture rather than of the document.** Nothing has moved
-   * yet — the board has been drawing the arrangement this drop WOULD leave — so
-   * a refusal is the cheapest thing there is: say why, and leave the cards in
-   * hand. The move then outlives the pointer that started it, exactly as a
-   * component placed from the palette does, and the next click tries again.
    *
    * A move that never left its own cell lands nothing and simply ends, which is
    * what a plain click on a card is.

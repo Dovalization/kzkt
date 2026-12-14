@@ -43,10 +43,6 @@ export interface ClickOutcome {
  * nothing. Threading `world: null` through `buildClickOutcome` would get the same
  * answer by making the gesture fall out, which is an accident rather than a
  * statement.
- *
- * Both outcomes below defer to it, so left and right click cannot come to
- * different conclusions about what "click a node already in a multi-selection"
- * means.
  */
 export const buildSelectionAfterClick = (
   target: ClickTarget,
@@ -72,10 +68,6 @@ export const buildSelectionAfterClick = (
  */
 /**
  * What a move has to remember at the grab, so a selection stays rigid.
- *
- * Rigid needs each card's START, not its last frame — a per-frame snapped delta
- * rounds each card to its own cell and converges them. `move-landing.ts` has the
- * formula and its price.
  *
  * The reference card is the one NEAREST the grab, so the card the pointer is on
  * follows the pointer exactly and everything else keeps its offset from it. For

@@ -10,14 +10,6 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 
 /**
  * Sliding one straight segment of an edge, from the grab to the settle.
- *
- * Its own module because it is one self-contained gesture over three steps —
- * which segment was grabbed, what each frame writes, and what the release
- * tidies — and because `viewport-controls` is at its line budget. Nothing else
- * in that file touches `EdgeRoute.waypoints`.
- *
- * A factory over the stores rather than free functions taking them, because all
- * three need the same four and the caller holds them once.
  */
 export const createSegmentDragging = ({
   design,

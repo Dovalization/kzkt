@@ -43,13 +43,6 @@ import type { Finding, SolveResult } from "kzkt/simulation/output";
 /**
  * Pointer and wheel input, translated into camera moves, selection and
  * commands.
- *
- * Deliberately the only module that knows about DOM events. Everything it
- * calls — the camera moves, the hit tests, the reducer — is a pure function of
- * its arguments, so the hard parts are testable without a pointer and this file
- * stays a translation layer rather than a place logic accumulates. The shape
- * being avoided is one controller that holds all of it and also mutates the
- * document and calls the renderer.
  */
 
 export interface ViewportControlsOptions {
@@ -121,12 +114,6 @@ export interface ViewportControlsOptions {
    * A callback rather than a toast raised here, for the reason `onPlaced` is
    * one: this module decides WHETHER a card may land, and how the board says so
    * belongs upstairs. It also keeps `board/` free of a React import.
-   *
-   * N4 is explicit that a refusal is not silence — "the board says, in a
-   * sentence, why it refused, and I carry on and put the card down where there
-   * is room" — and the grow gesture already argues the same thing from the other
-   * side: a control that sometimes does nothing is worse than one that sometimes
-   * asks where.
    */
   onRefused: (reason: string) => void;
 }
@@ -703,13 +690,6 @@ export function attachViewportControls({
 
     /*
      * A moved selection lands here, and a refused one stays in hand.
-     *
-     * The release is where a drag COMMITS, so it is also the first moment N4
-     * can be asked about a landing the user has settled on. Refusing turns a
-     * button-held drag into a button-free placement — the palette's gesture, arrived
-     * at from the other direction — which is what makes "you cannot drop that
-     * there" a sentence the board can finish rather than an edit it silently
-     * undoes.
      */
     if (gesture.kind === "move") {
       releaseMove(gesture);
