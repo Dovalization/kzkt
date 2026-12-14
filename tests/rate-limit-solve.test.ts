@@ -1,8 +1,10 @@
-import { buildComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
+import { buildRuleContext } from "kzkt/simulation/rules/context";
+import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { describe, expect, it } from "vitest";
 
-import type { Design, NodeInstance } from "kzkt/design/design";
+import type { Design, Edge, NodeInstance } from "kzkt/design/design";
 import type { NodeState } from "kzkt/simulation/output";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
@@ -130,5 +132,129 @@ describe("a third-party API", () => {
     const state = solveNodes(provider(100), 150)["provider"];
     expect(state?.throughputRps).toBeCloseTo(100, 6);
     expect(state?.status).toBe("limited");
+  });
+});
+
+describe("a limit for each request class puts its refusals on the class it limits", () => {
+  const limitedCheckout = { rateLimitRps: { byRequestClass: { checkout: 10 } } };
+  const withEntry = (gateway: Partial<NodeInstance>, entry: Partial<Edge>): Design => {
+    const base = chain(gateway);
+    return {
+      ...base,
+      edges: base.edges.map((each) => (each.id === "in" ? { ...each, ...entry } : each)),
+    };
+  };
+  const classOf = (node: NodeState, requestClassId: string) => {
+    const figures = node.byRequestClass?.[requestClassId];
+    if (!figures) throw new Error(`the gateway has no figures for ${requestClassId}`);
+    return figures;
+  };
+
+  it("fails half of checkout at 10 of 20, and no browsing request", () => {
+    const limited = gatewayOf(chain(limitedCheckout), 100);
+    const unlimited = gatewayOf(chain(), 100);
+    const unlimitedCheckoutError = classOf(unlimited, "checkout").errorRate;
+
+    expect(classOf(limited, "checkout").errorRate).toBeCloseTo(
+      1 - 0.5 * (1 - unlimitedCheckoutError),
+      6,
+    );
+    expect(classOf(limited, "browsing").errorRate).toBeCloseTo(
+      classOf(unlimited, "browsing").errorRate,
+      9,
+    );
+  });
+
+  it("retries no browsing request, because it refused none", () => {
+    const retried = { retry: { attempts: 2 }, timeoutMs: 3000 };
+    const limited = gatewayOf(withEntry(limitedCheckout, retried), 100);
+    const unlimited = gatewayOf(withEntry({}, retried), 100);
+
+    expect(classOf(limited, "browsing").offeredRps).toBeCloseTo(
+      classOf(unlimited, "browsing").offeredRps,
+      9,
+    );
+    expect(classOf(limited, "checkout").offeredRps).toBeGreaterThan(25);
+  });
+
+  it("retries on a browsing-only edge as if there were no limit, and the rule still finds the checkout edge", () => {
+    const rules = buildRuleRegistry();
+    const retried = { retry: { attempts: 3 }, timeoutMs: 3000 };
+    const split = (gateway: Partial<NodeInstance>, browse: Partial<Edge>, buy: Partial<Edge>) => {
+      const base = chain(gateway);
+      const toGateway = {
+        from: { nodeId: "client" },
+        to: { nodeId: "gateway" },
+        mode: "sync" as const,
+        fanout: 1,
+      };
+      const design: Design = {
+        ...base,
+        edges: [
+          { id: "browse", ...toGateway, carries: ["browsing"], ...browse },
+          { id: "buy", ...toGateway, carries: ["checkout"], ...buy },
+          ...base.edges.filter((each) => each.id !== "in"),
+        ],
+      };
+      const solution = solve(
+        { design, workload: workload(100), registryVersion: "rate-limit" },
+        { components: COMPONENTS },
+      );
+      const findings = collectFindings(
+        rules,
+        buildRuleContext(design, solution, COMPONENTS, workload(100)),
+      );
+      return { solution, findings };
+    };
+
+    const browseAmplification = (gateway: Partial<NodeInstance>) =>
+      split(gateway, retried, {}).solution.edges["browse"]?.amplification;
+    const retryFindingSubjects = split(limitedCheckout, {}, retried)
+      .findings.filter((finding) => finding.ruleId === "retry.into-rate-limit")
+      .flatMap((finding) => finding.subjects.map((subject) => subject.id));
+
+    expect(browseAmplification(limitedCheckout)).toBe(browseAmplification({}));
+    expect(retryFindingSubjects).toEqual(["buy"]);
+  });
+});
+
+describe("an autoscaled fleet behind a rate limit", () => {
+  const solveBehindLimit = (server: Partial<NodeInstance>, rps: number) => {
+    const design: Design = {
+      title: "Autoscaled behind a limit",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 1, ...server },
+        { id: "db", componentId: "sql-store", replicas: 1 },
+      ],
+      edges: [
+        { id: "in", from: { nodeId: "client" }, to: { nodeId: "api" }, mode: "sync", fanout: 1 },
+        {
+          id: "query",
+          from: { nodeId: "api" },
+          to: { nodeId: "db" },
+          mode: "sync",
+          fanout: 1,
+          timeoutMs: 800,
+        },
+      ],
+    };
+    const { api, db } = solveNodes(design, rps);
+    if (!api || !db) throw new Error("the solve has no api or no db");
+    return { api, db };
+  };
+
+  it("is sized on what the limit lets in, so a refused request buys no machine", () => {
+    const autoscale = { autoscale: { maxReplicas: 20 } };
+    const limited = solveBehindLimit({ ...autoscale, rateLimitRps: 4000 }, 100_000);
+    const admittedOnly = solveBehindLimit(autoscale, 4000);
+
+    expect(limited.api.replicas).toBe(admittedOnly.api.replicas);
+    expect(limited.api.replicas).toBeLessThan(20);
+    expect(limited.api.costUnits).toBe(admittedOnly.api.costUnits);
+    expect(limited.api.utilisation).toBeCloseTo(admittedOnly.api.utilisation, 9);
+    expect(limited.api.throughputRps).toBeCloseTo(admittedOnly.api.throughputRps, 6);
+    expect(limited.api.latencyP99Ms).toBeCloseTo(admittedOnly.api.latencyP99Ms, 6);
+    expect(limited.db).toEqual(admittedOnly.db);
   });
 });

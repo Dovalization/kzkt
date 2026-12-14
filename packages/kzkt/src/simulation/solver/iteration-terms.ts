@@ -1,9 +1,10 @@
-import { getRatesAt, sumRpsAt } from "./by-request-class";
+import { getRatesAt, isByRequestClassWrapped, sumRpsAt } from "./by-request-class";
 import {
   getCapacityAt,
   getChargedRpsAt,
   getConformingRates,
   getQueuedServiceRatioAt,
+  sumConformingRpsAt,
 } from "./design-index";
 import { combineErrorRates } from "./edge";
 import { getShallowBuffer } from "./finite-queue";
@@ -38,7 +39,21 @@ export interface NodeIterationTerms {
   /** The share of offered requests the node refuses at its door. */
   shedRate: number;
   nodeErrorRate: number;
+  /**
+   * The same two shares for each request class, on a node whose rate limit is stated for each
+   * class: its refusals land on the classes that caused them. Absent where every class is
+   * refused in the same share, and there the node's own figures are exact.
+   */
+  byRequestClass?: ReadonlyMap<string, { shedShare: number; nodeErrorRate: number }>;
 }
+
+/** The share of this class's requests that the node refuses. */
+export const getShedRateFor = (terms: NodeIterationTerms, requestClassId: string): number =>
+  terms.byRequestClass?.get(requestClassId)?.shedShare ?? terms.shedRate;
+
+/** The share of this class's requests that fail at the node itself. */
+export const getNodeErrorRateFor = (terms: NodeIterationTerms, requestClassId: string): number =>
+  terms.byRequestClass?.get(requestClassId)?.nodeErrorRate ?? terms.nodeErrorRate;
 
 export const getNodeIterationTerms = (
   iteration: IterationWalk,
@@ -51,6 +66,7 @@ export const getNodeIterationTerms = (
   const entry = designIndex.nodes.get(nodeId);
   const offeredTotal = sumRpsAt(nodeId, offered);
   const servedTotal = sumRpsAt(nodeId, served);
+  const conformingTotal = sumConformingRpsAt(entry, nodeId, offered);
 
   // The SERVED rate sets the operating point, not the offered one. A shedder
   // refuses work before saturation precisely so the requests it accepts see a
@@ -62,10 +78,10 @@ export const getNodeIterationTerms = (
   // 20× for a 0.95, and the old behaviour exactly for a `shedAbove: 1` node,
   // whose served rate runs all the way to capacity.
   // The fleet this node is actually running, which is its declared `replicas`
-  // unless a policy grew it — sized against OFFERED load, then divided into by
-  // SERVED, because a scaler answers what it is asked for and a queue is filled
+  // unless a policy grew it — sized against the CONFORMING load, then divided into by
+  // SERVED, because a scaler answers what gets past the rate limit and a queue is filled
   // by what gets in.
-  const running = entry ? getCapacityAt(entry, offeredTotal) : undefined;
+  const running = entry ? getCapacityAt(entry, conformingTotal) : undefined;
   // Charged, because `effectiveRps` counts read-equivalents and a write costs
   // several of them — the same conversion `getThroughputShare` and the face apply,
   // read from the one place that computes it. Uncharged, a store the board
@@ -76,7 +92,7 @@ export const getNodeIterationTerms = (
         entry,
         getRatesAt(nodeId, served),
         designIndex.writeRequestClassIds,
-        offeredTotal,
+        conformingTotal,
       )
     : servedTotal;
   // Conforming, because a rate limit refuses at its door and what it refuses never queues.
@@ -85,7 +101,7 @@ export const getNodeIterationTerms = (
         entry,
         getConformingRates(entry, getRatesAt(nodeId, offered)),
         designIndex.writeRequestClassIds,
-        offeredTotal,
+        conformingTotal,
       )
     : offeredTotal;
   const utilisation =
@@ -152,7 +168,9 @@ export const getNodeIterationTerms = (
   // the drain — the replication charge that `chargedServed` carries is about
   // how full the fleet is, and a wall clock on one machine does not run faster
   // or slower for the copies the other machines apply.
-  const replicasRunning = entry ? getScaledReplicas(entry.node, entry.resolved, offeredTotal) : 0;
+  const replicasRunning = entry
+    ? getScaledReplicas(entry.node, entry.resolved, conformingTotal)
+    : 0;
   const shallowBuffer = entry ? getShallowBuffer(entry.resolved) : undefined;
   const queueSlots =
     replicasRunning > 0 ? (entry?.resolved.queueCapacity ?? 0) * replicasRunning : 0;
@@ -163,7 +181,7 @@ export const getNodeIterationTerms = (
         entry,
         getRatesAt(nodeId, served),
         designIndex.writeRequestClassIds,
-        offeredTotal,
+        conformingTotal,
       )
     : 1;
   const ceiling = iteration.ceilings.get(nodeId);
@@ -208,7 +226,27 @@ export const getNodeIterationTerms = (
     running !== undefined && running.effectiveRps > 0 && chargedOffered >= running.effectiveRps;
 
   const shedRate = offeredTotal > 0 ? Math.max(0, offeredTotal - servedTotal) / offeredTotal : 0;
-  const nodeErrorRate = combineErrorRates(entry?.resolved.baseErrorRate ?? 0, shedRate);
+  const baseErrorRate = entry?.resolved.baseErrorRate ?? 0;
+  const nodeErrorRate = combineErrorRates(baseErrorRate, shedRate);
+  const rateLimitRps = entry?.node.rateLimitRps;
+  const servedRates = getRatesAt(nodeId, served);
+  const byRequestClass =
+    rateLimitRps !== undefined && isByRequestClassWrapped(rateLimitRps)
+      ? new Map(
+          [...getRatesAt(nodeId, offered)].map(([requestClassId, offeredRate]) => {
+            const servedRate = servedRates.get(requestClassId) ?? 0;
+            const classShedShare =
+              offeredRate > 0 ? Math.max(0, offeredRate - servedRate) / offeredRate : 0;
+            return [
+              requestClassId,
+              {
+                shedShare: classShedShare,
+                nodeErrorRate: combineErrorRates(baseErrorRate, classShedShare),
+              },
+            ] as const;
+          }),
+        )
+      : undefined;
 
   const terms: NodeIterationTerms = {
     entry,
@@ -220,6 +258,7 @@ export const getNodeIterationTerms = (
     threads: (entry?.resolved.concurrency ?? 0) * replicasRunning,
     shedRate,
     nodeErrorRate,
+    ...(byRequestClass && { byRequestClass }),
   };
   iteration.nodeTerms.set(nodeId, terms);
   return terms;

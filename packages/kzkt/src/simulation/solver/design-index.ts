@@ -2,6 +2,7 @@ import { toRequestClassEntryRates } from "../workload";
 import {
   addRequestClassRate,
   type ByRequestClass,
+  getRatesAt,
   getRequestClassValue,
   isByRequestClassWrapped,
   type RequestClassRates,
@@ -330,8 +331,8 @@ const getThroughputShare = (
  * readers need the same number and had three different answers: `solve.ts` for
  * the face, this file for what gets shed, and `walk.ts` for what queues.
  *
- * The fleet is sized on OFFERED load and uncharged, matching `solve.ts` — an
- * autoscaler answers the rate it is asked for, and it cannot see that a write
+ * The fleet is sized on the CONFORMING load and uncharged, matching `solve.ts` — an
+ * autoscaler answers the rate that gets past the rate limit, and it cannot see that a write
  * costs more than a read any more than it can see a hot partition
  * (`getScaledReplicas`).
  */
@@ -423,6 +424,16 @@ export const getConformingRates = (
     }),
   );
 };
+
+/**
+ * The rate a node lets in, summed: what its fleet is sized on. A refused request asks nothing of
+ * a scaler. With no limit, exactly the offered rate.
+ */
+export const sumConformingRpsAt = (
+  entry: DesignIndexEntry | undefined,
+  nodeId: string,
+  byNode: ReadonlyMap<string, RequestClassRates>,
+): number => sumRps(getConformingRates(entry, getRatesAt(nodeId, byNode)));
 
 /** What one node serves of the rates it is offered, held by its rate limit and its rate. */
 export const getThroughputAt = (

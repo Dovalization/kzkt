@@ -7,7 +7,7 @@ import {
 } from "./by-request-class";
 import { STEP_MARGIN } from "./ceiling-search";
 import { type ClosedNetwork, getClosedNetworkRps } from "./closed-network";
-import { getCapacityAt, getChargedRpsAt } from "./design-index";
+import { getCapacityAt, getChargedRpsAt, getConformingRates } from "./design-index";
 import {
   buildClosedNetworks,
   type CeilingTerms,
@@ -158,8 +158,14 @@ const buildStateBelowStep = (pass: CeilingPass, nodeId: string): IterationState 
   const offeredHere = getRatesAt(nodeId, walked.offered);
   const offeredTotal = sumRps(offeredHere);
   if (!entry || offeredTotal <= 0) return walked;
-  const load = getChargedRpsAt(entry, offeredHere, designIndex.writeRequestClassIds, offeredTotal);
-  const stepLoad = getCapacityAt(entry, offeredTotal).effectiveRps * (1 - STEP_MARGIN);
+  const conformingTotal = sumRps(getConformingRates(entry, offeredHere));
+  const load = getChargedRpsAt(
+    entry,
+    offeredHere,
+    designIndex.writeRequestClassIds,
+    conformingTotal,
+  );
+  const stepLoad = getCapacityAt(entry, conformingTotal).effectiveRps * (1 - STEP_MARGIN);
   if (load <= stepLoad) return walked;
 
   return {
@@ -218,8 +224,14 @@ export const findSharedWaits = (pass: CeilingPass): Map<string, SharedWait> => {
     const offered = offeredUnderCallers.get(sharedId);
     if (!entry || !offered) return rates;
     const offeredTotal = sumRps(offered);
-    const charged = getChargedRpsAt(entry, offered, designIndex.writeRequestClassIds, offeredTotal);
-    const rate = getCapacityAt(entry, offeredTotal).effectiveRps;
+    const conformingTotal = sumRps(getConformingRates(entry, offered));
+    const charged = getChargedRpsAt(
+      entry,
+      offered,
+      designIndex.writeRequestClassIds,
+      conformingTotal,
+    );
+    const rate = getCapacityAt(entry, conformingTotal).effectiveRps;
     if (charged <= 0) return rates;
 
     const belowStep = buildStateBelowStep(pass, sharedId);

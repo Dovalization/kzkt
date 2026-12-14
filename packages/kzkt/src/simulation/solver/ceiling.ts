@@ -18,8 +18,10 @@ import {
 import {
   getCapacityAt,
   getChargedRpsAt,
+  getConformingRates,
   getThroughputAt,
   getThroughputByNode,
+  sumConformingRpsAt,
 } from "./design-index";
 import {
   getAmplification,
@@ -218,7 +220,11 @@ const findPoolsWithRoom = (
       if (!entry || holdMs <= 0) return true;
       const threads =
         entry.resolved.concurrency *
-        getScaledReplicas(entry.node, entry.resolved, sumRpsAt(nodeId, capacityOnlyState.offered));
+        getScaledReplicas(
+          entry.node,
+          entry.resolved,
+          sumConformingRpsAt(entry, nodeId, capacityOnlyState.offered),
+        );
 
       return (
         (threads / (holdMs / 1000)) * (1 - CERTAINTY_MARGIN) >=
@@ -239,13 +245,13 @@ const isEveryNodeClearOfSteps = (
 ): boolean =>
   [...designIndex.nodes].every(([nodeId, entry]) => {
     const offeredHere = getRatesAt(nodeId, capacityOnlyState.offered);
-    const offeredTotal = sumRps(offeredHere);
-    const rate = getCapacityAt(entry, offeredTotal).effectiveRps;
+    const conformingTotal = sumConformingRpsAt(entry, nodeId, capacityOnlyState.offered);
+    const rate = getCapacityAt(entry, conformingTotal).effectiveRps;
     const load = getChargedRpsAt(
       entry,
       offeredHere,
       designIndex.writeRequestClassIds,
-      offeredTotal,
+      conformingTotal,
     );
 
     return rate <= 0 || load >= rate || load <= rate * (1 - 4 * STEP_MARGIN);
@@ -510,7 +516,12 @@ function solveCeilings(
     }
 
     const threads =
-      entry.resolved.concurrency * getScaledReplicas(entry.node, entry.resolved, offeredTotal);
+      entry.resolved.concurrency *
+      getScaledReplicas(
+        entry.node,
+        entry.resolved,
+        sumConformingRpsAt(entry, nodeId, capacityOnlyState.offered),
+      );
     const waits: { on?: string[] } = {};
     const getPoolExcessRps = (poolThreads: number, holdMs: number, rps: number): number =>
       (holdMs > 0 ? poolThreads / (holdMs / 1000) : Infinity) - rps;
@@ -774,7 +785,7 @@ function solveCeilings(
               getScaledReplicas(
                 entry.node,
                 entry.resolved,
-                sumRpsAt(nodeId, capacityOnlyState.offered),
+                sumConformingRpsAt(entry, nodeId, capacityOnlyState.offered),
               )
           : 0;
       },
@@ -907,19 +918,25 @@ const buildTrialState = (
     const answer = ceilingBelow(capacityOnlyServedTotal, calleeId);
     const ceiling = answer === UNKNOWN ? undefined : answer;
     const entry = designIndex.nodes.get(calleeId);
-    const offeredTotal = sumRps(offeredHere);
+    const conformingTotal = sumRps(getConformingRates(entry, offeredHere));
     if (answer === UNKNOWN && entry) {
       pending.push({
         nodeId: calleeId,
         ask: capacityOnlyServedTotal,
         threads:
-          entry.resolved.concurrency * getScaledReplicas(entry.node, entry.resolved, offeredTotal),
+          entry.resolved.concurrency *
+          getScaledReplicas(entry.node, entry.resolved, conformingTotal),
       });
     }
-    const rate = entry ? getCapacityAt(entry, offeredTotal).effectiveRps : 0;
+    const rate = entry ? getCapacityAt(entry, conformingTotal).effectiveRps : 0;
     if (entry && rate > 0) {
       switches.push({
-        load: getChargedRpsAt(entry, offeredHere, designIndex.writeRequestClassIds, offeredTotal),
+        load: getChargedRpsAt(
+          entry,
+          offeredHere,
+          designIndex.writeRequestClassIds,
+          conformingTotal,
+        ),
         at: rate,
         queueOf: calleeId,
       });
@@ -927,8 +944,8 @@ const buildTrialState = (
     switches.push({ load: capacityOnlyServedTotal, at: ceiling ?? Infinity });
     if (entry?.node.autoscale) {
       switches.push({
-        load: offeredTotal,
-        at: getNextScaleRps(entry.node, entry.resolved, offeredTotal),
+        load: conformingTotal,
+        at: getNextScaleRps(entry.node, entry.resolved, conformingTotal),
       });
     }
     if (ceiling !== undefined) {

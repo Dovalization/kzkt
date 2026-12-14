@@ -650,6 +650,26 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * −7% and +32%, so the limit adds no error of its own. `rate-limit-retried` is
  * 0%, +0.06, +15% and +54%. The board charges each refused attempt at the wait
  * of the target, MODEL.md §8 item 26.
+ *
+ * ── Phase 66: refusals land on their class, and a fleet is sized on what gets in (signed off 2026-12-13) ──
+ *
+ * A limit for each request class puts its refusals on the class that it limits.
+ * The error rate, the hold of the caller and the retries of each class read the
+ * share of that class. Before, the board blended one share across every class.
+ * An autoscaler sizes the fleet on the conforming rate, so a refused request adds
+ * no replica and no cost. MODEL.md §1.8.
+ *
+ * Nothing in this file moved. No design here states a rate limit. The output of
+ * `one-edit-sweep.ts` and `one-edit-fleets.mts` was the same byte for byte. The
+ * bench trees and the corpus starters at eight traffic factors did not move. A
+ * limit for all traffic on a fixed fleet also solves as before.
+ *
+ * One design moved: the golden `maximal.design.yaml`, which has a limit for each
+ * class and an autoscaler. At 1× its node `zeta` ran 24 replicas and now runs 3,
+ * and its cost goes from 24 to 3. The error rate of `read` goes from 0.9974 to
+ * 0.0005, and that of `write` from 0.9974 to 0.9981. Its error rate over all
+ * classes did not move. The product owner signed off on moves to designs with a
+ * limit for each class, or with a limit and an autoscaler, on 2026-12-13.
  */
 
 const REGISTRY = buildComponentRegistry();

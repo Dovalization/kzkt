@@ -6,7 +6,7 @@ import {
   sumRpsAt,
 } from "./by-request-class";
 import { getEdgeAttemptedRps, getFirstAttemptLoads, getNextLoads, serveIteration } from "./ceiling";
-import { getCapacityAt } from "./design-index";
+import { getCapacityAt, sumConformingRpsAt } from "./design-index";
 import { getPoolCeilingTerms, getStepWaitMsByEdge } from "./iteration-facts";
 import { getScaledReplicas } from "./node";
 
@@ -280,7 +280,7 @@ const getReplicasAt = (
       .filter(([, entry]) => entry.node.autoscale !== undefined)
       .map(([nodeId, entry]) => [
         nodeId,
-        getScaledReplicas(entry.node, entry.resolved, sumRpsAt(nodeId, offered)),
+        getScaledReplicas(entry.node, entry.resolved, sumConformingRpsAt(entry, nodeId, offered)),
       ]),
   );
 
@@ -605,7 +605,7 @@ export const getDivergence = (
     // At the load it is actually carrying, so a node whose policy grew it is
     // not reported as the one that diverged when it was the only one keeping up.
     const offeredHere = sumRpsAt(nodeId, offered);
-    const capacity = getCapacityAt(entry, offeredHere);
+    const capacity = getCapacityAt(entry, sumConformingRpsAt(entry, nodeId, offered));
     if (capacity.effectiveRps <= 0) return 0;
 
     // AT or past its ceiling, not merely on the way there. `findHighestScoring`

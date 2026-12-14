@@ -94,8 +94,8 @@ export function solve(
       // machines this node ended up running, not the ones it was declared with.
       // `costUnits` rides on it too, which is the whole point — a fleet that
       // grew to answer the traffic is a bill that grew with it.
-      const capacity = getCapacityAt(entry, offeredRps);
-      const replicas = getScaledReplicas(entry.node, entry.resolved, offeredRps);
+      const capacity = getCapacityAt(entry, conformingRps);
+      const replicas = getScaledReplicas(entry.node, entry.resolved, conformingRps);
 
       const chargedRps = getChargedRps(
         conformingRps,

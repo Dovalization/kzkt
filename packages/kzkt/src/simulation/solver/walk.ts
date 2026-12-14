@@ -24,7 +24,12 @@ import {
   getFanoutErrorRate,
   getResidualErrorRate,
 } from "./edge";
-import { getNodeIterationTerms, type NodeIterationTerms } from "./iteration-terms";
+import {
+  getNodeErrorRateFor,
+  getNodeIterationTerms,
+  getShedRateFor,
+  type NodeIterationTerms,
+} from "./iteration-terms";
 import { toMean, TRACKS } from "./lognormal";
 import { getContendedShareOfMean, getNodeLatencyMs, type ServiceTimeMs } from "./node";
 
@@ -404,7 +409,7 @@ const listRequestClassHolds = (
     );
     const refusedShare =
       slowest && getEdgeAttempts(slowest.edge, requestClassId) <= 1
-        ? getNodeIterationTerms(iteration, slowest.edge.to.nodeId).shedRate
+        ? getShedRateFor(getNodeIterationTerms(iteration, slowest.edge.to.nodeId), requestClassId)
         : 0;
     const serviceP50Ms = serviceTime?.p50 ?? 0;
     const serviceP99Ms = serviceTime?.p99 ?? 0;
@@ -692,7 +697,8 @@ export function walkNode(
   if (cached) return cached;
 
   const terms = getNodeIterationTerms(round, nodeId);
-  const { entry, stretchFactor, drainMs, bufferDrainMs, isFull, nodeErrorRate } = terms;
+  const { entry, stretchFactor, drainMs, bufferDrainMs, isFull } = terms;
+  const nodeErrorRate = getNodeErrorRateFor(terms, requestClassId);
 
   /*
    * The service time for THIS request class, which is the node's default unless the
