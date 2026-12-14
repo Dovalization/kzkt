@@ -103,6 +103,8 @@ the Redis cache and the key-value store, did not move.
 | An autoscaling fleet is sized on the load that its rate limit lets in, which is all the **offered** load with no limit, at `targetUtilisation` (default 0.7), floored at `replicas` | a planner asks how many machines this much traffic needs; it cannot see a hot partition or a single writer, which is what lets autoscaling reveal the tier that cannot grow | `node.ts` `getScaledReplicas`, `docs/roadmaps/46-the-three-numbers-the-sizing-claim.md` |
 | Offered, not served, sizes the fleet                                                                                                                                                | scaling on served would hold shedding steady forever                                                                                                                        | `node.ts` `getScaledReplicas`                                                           |
 
+The default target is 0.7, where teams usually hold an autoscaler, with room for a spike above it.
+
 **Utilisation is the busiest replica's.** On an unsharded store `(reads + writes × N) / (N ×
 rps)` equals `(writes + reads / N) / rps`: one box taking every write plus its share of the
 reads. `tests/node.test.ts` pins the identity. Every reader of a rate charges writes this way
@@ -164,6 +166,10 @@ and still fired every rule keyed on `saturated`. Fixed 2026-09-01. The same two-
 offered 8,000 rps now serves 7,200 as reads and 3,600 as writes, and `checkout.fan-out`'s `ledger`
 sheds from 6× rather than sitting at 122% serving everything.
 `docs/evidence/scope-simulation-audit.md` N1.
+
+A write also costs its own work. `writeServiceRatio` is `writeServiceTimeMs ÷ serviceTimeMs` at the p50, and it
+multiplies `replicationFactor` in `writeChargeMultiplier`. With no write time, it is 1. The ratio uses the
+p50, not the p99, because the average work of a request fills a fleet, and a tail does not.
 
 The fleet is still sized on **uncharged** load, matching `getScaledReplicas`: an autoscaler
 answers the rate that its rate limit lets in, and cannot see that a write costs more than a read any
