@@ -7,6 +7,7 @@ const readSource = (relativePath: string): string =>
 
 const globalsCss = readSource("src/app/globals.css");
 const canvasSource = readSource("src/components/canvas/canvas.tsx");
+const bottomPanelSource = readSource("src/components/canvas/bottom-panel.tsx");
 const sidebarSource = readSource("src/components/ui/sidebar.tsx");
 
 const FADE_SELECTOR = ".scroll-cue::after";
@@ -18,9 +19,11 @@ const readRule = (selector: string): string => {
 };
 
 describe("the cue at the foot of a scroll region", () => {
-  it("is put on the inspector's scroll region and on nothing else", () => {
+  it("is put on the inspector's scroll region and on the bottom panel's, and on nothing else", () => {
     expect(canvasSource).toMatch(/<SidebarContent[^>]*className="scroll-cue /);
     expect(canvasSource.match(/className="scroll-cue /g)).toHaveLength(1);
+    expect(bottomPanelSource).toMatch(/cn\(\s*"scroll-cue min-h-0 overflow-y-auto"/);
+    expect(bottomPanelSource.match(/"scroll-cue /g)).toHaveLength(1);
   });
 
   it("is declared only where scroll timelines exist, so that nothing else changes without them", () => {

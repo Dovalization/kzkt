@@ -202,7 +202,12 @@ export function BottomPanel() {
         covered more of the board each time a rule fired.
       */}
       {!isCollapsed && (
-        <div className={cn("min-h-0 overflow-y-auto", active?.id === "issues" && "max-h-28")}>
+        <div
+          className={cn(
+            "scroll-cue min-h-0 overflow-y-auto",
+            active?.id === "issues" && "max-h-28",
+          )}
+        >
           {active?.panel}
         </div>
       )}
