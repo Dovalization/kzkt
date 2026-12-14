@@ -581,8 +581,8 @@ fanout: # one value for each request class
   default: 1 # optional; for each request class that the mapping does not name
 ```
 
-A writer SHOULD emit the bare form when the value is the same for each request class. A
-reader MUST accept both forms.
+A writer MAY write the bare form when the value is the same for each request class, and MAY keep
+the mapping. A file keeps the form that its user chose. A reader MUST accept both forms.
 
 `rateLimitRps` (§5.3) is the exception: a writer MUST keep its mapping as a mapping, also when
 the values are the same. A bare limit is one limit that all of the traffic of the node shares. A
