@@ -1,5 +1,7 @@
 # Strategic DDD
 
+**Canonical for the bounded contexts, the subdomains and the context map.** It defers to `GLOSSARY.md` for the name of each domain term.
+
 Companion to `CLAUDE.md`, which describes the stack and the invariants. That document says
 what the rules are. This one names the **bounded contexts**, classifies the **subdomains**
 so modelling effort lands where it matters, and draws the **context map**. The
