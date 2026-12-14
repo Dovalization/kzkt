@@ -103,33 +103,6 @@ const PARAM_VALUE_TYPE: Record<Param["kind"], string> = {
   text: "string",
 };
 
-/**
- * A param a node sets that its component does not declare, or declares as
- * something else.
- *
- * **The same shape as `findPortProblems`, and it is here for the same reason:**
- * both are references into the registry that resolve to nothing, and both are
- * silent everywhere else. `params` is the only open key space in the format, so
- * no schema reaches it — `format/checks.ts` says so where it walks the same
- * record looking for secrets, and it is the one thing that walk is for.
- *
- * What made it worth writing is how completely nothing said otherwise. A design
- * setting `keySkew` on a `cache` — which declares `hitRate` and `notes`
- * and no sharding at all — parsed, passed integrity, passed `kzkt check`, and
- * solved to numbers identical in every digit to the same design without it.
- * `applyField` leaves such a param inert ON PURPOSE, because fabricating a
- * `sharding` block to hold it would hide a registry bug; the half that was
- * missing is the part where somebody is told.
- *
- * The kind is checked as well as the key, because `buildBaseline` guards
- * on `spec.kind !== "number" || typeof value !== "number"` and drops anything
- * that fails it — so `hitRate: "high"` is exactly as inert as a key that does
- * not exist, and exactly as quiet.
- *
- * A node whose component is not in the registry raises nothing here.
- * `findNodeProblems` already names that, and a second problem per param would bury
- * the one worth reading.
- */
 const findParamProblems = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,

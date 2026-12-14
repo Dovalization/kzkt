@@ -3,19 +3,8 @@ import type { Provenance } from "kzkt/primitives";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
- * What the source measured about a node, beside what the registry assumed.
- *
- * Both pairs, because the point is the comparison. A `serviceTimeMs` in the
- * registry is a `rule-of-thumb` for a generic component; a trace states what
- * one instance of the real thing actually took, and the distance between them
- * is the only honest basis for a claim about somebody's own system.
- *
- * The measured half is now WRITTEN onto the node as well as reported, so this
- * is a record of what the import did rather than an offer. It still earns its
- * place: the assumed half is the only thing that tells a user whether the
- * registry was close, and `requestCount` is the only thing that says why a tail was
- * sometimes withheld — a p99 from too few requests is the sample's maximum, and
- * `import-traces.ts` declines to write one.
+ * What the source measured about a node, beside what the registry assumed. `requestCount` says why a
+ * tail was sometimes withheld: a p99 from too few requests is the maximum of the sample.
  */
 export interface NodeServiceTimeComparison {
   nodeId: string;

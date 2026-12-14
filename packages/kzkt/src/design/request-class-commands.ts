@@ -5,8 +5,7 @@ import type { Command } from "./history";
  * What a new or removed request class does to the edges, as commands.
  *
  * Only a `byRequestClass` map and `carries` name a class. A scalar already holds for each class, so
- * a copy has nothing to write there and a removal has nothing to take away. `MODEL.md` §7
- * keeps the word "request class" until Phase 61 renames it.
+ * a copy has nothing to write there and a removal has nothing to take away.
  */
 
 type RequestClassMap<Value> = {

@@ -19,7 +19,6 @@ export const withoutFieldProvenance = (node: NodeInstance, field: string): NodeI
   return kept === undefined ? unmarked : { ...node, provenance: kept };
 };
 
-/** `inverse`, then the entry that the edit removed from `field`. ADR-040 */
 export const withProvenanceRestore = (
   node: NodeInstance,
   field: string,

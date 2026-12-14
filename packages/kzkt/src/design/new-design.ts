@@ -43,22 +43,6 @@ const buildLoneEntryNode = (): Design["nodes"] => [
   { id: SCENARIO_ENTRY_NODE_ID, componentId: "client", replicas: 1 },
 ];
 
-/**
- * A new design seeded from a `Scenario` rather than from nothing. Deliberately
- * a second function rather than `buildSeedDesign` with a flag —
- * Phase 4 has why.
- *
- * A scenario may ship a `starter`, and then the board opens on a system that
- * already exists and already misbehaves; without one, on the entry node alone.
- * `layout` rides along when the starter states it, and unpositioned nodes fall
- * back to a row.
- *
- * No `idFactory`, unlike `buildSeedDesign` — every id in here is fixed. The
- * starter's node ids come from the scenario's own YAML and the lone entry
- * node's is `SCENARIO_ENTRY_NODE_ID`; the document's own id went with Phase 19.
- * So this function is a pure projection of the scenario, and two calls on one
- * scenario produce the same design, which is what makes it a seed.
- */
 export function buildScenarioStarterDesign(scenario: Scenario): Design {
   return { ...buildStarterDesign(scenario), scenarioId: scenario.id };
 }
@@ -80,24 +64,6 @@ export function buildStarterDesign(scenario: Scenario): Design {
   };
 }
 
-/**
- * What the setup dialog decides before a design exists.
- *
- * Only two, and both are things a person already knows when they start: what
- * this is called, and roughly how much traffic it takes. Everything else about
- * a design is discovered by building it -- which is the product's premise, and
- * the reason this is not a wizard.
- *
- * Traffic is here even though the workload is not part of the `Design`
- * (invariant 4). It is a pinned INPUT to `solve()`, stored beside the document,
- * and a design opened at somebody else's default rate reads as wrong before
- * anyone has touched it.
- *
- * Here rather than beside the Server Action that parses it, because a
- * `"use server"` module may only export async functions -- a schema declared in
- * there is a schema no test can import, which is how a boundary check ends up
- * restated in a test that then guards nothing.
- */
 export const NewDesign = z.object({
   title: z.string().trim().min(1).max(120),
   // No `.finite()`: Zod 4's `z.number()` already rejects NaN and Infinity, so

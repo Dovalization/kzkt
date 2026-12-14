@@ -89,7 +89,6 @@ export type Command =
    */
   | { op: "setNodeLabel"; nodeId: string; label: string }
   | { op: "unsetNodeLabel"; nodeId: string }
-  /** Who owns a node (ADR-048). Sparse as `label` is: absent means the nearest group's owners. */
   | { op: "setNodeOwners"; nodeId: string; owners: string[] }
   | { op: "unsetNodeOwners"; nodeId: string }
   | { op: "addEdge"; edge: Edge; index?: number | undefined }
