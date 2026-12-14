@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { buildComponentRegistry } from "kzkt/registry/loader";
+import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
@@ -37,6 +38,17 @@ const scene: CanvasScene = {
   design: { id: "design-id", design, workload },
 };
 
+function buildPanel(panelDesign: Design) {
+  return function Panel() {
+    const solution = useSolution();
+    const node = panelDesign.nodes.find((each) => each.id === "backend");
+    const component = components.get("app-server");
+    if (!node || !component) throw new Error("the design should hold the backend");
+
+    return <NodePanel node={node} component={component} state={solution.nodes.backend} />;
+  };
+}
+
 function Panel() {
   const solution = useSolution();
   const node = design.nodes.find((each) => each.id === "backend");
@@ -67,5 +79,45 @@ describe("the Shed reading of a fleet behind its own rate limit", () => {
     );
 
     expect(shedReading()).toBe(formatErrorRate(droppedRps / admittedRps));
+  });
+});
+
+describe("the caption under the Shed reading", () => {
+  it("says that the share the rate limit refused is not counted in it", () => {
+    const state = solve(
+      { design, workload, registryVersion: "test", trafficFactor: 1 },
+      { components },
+    ).nodes.backend;
+    if (!state) throw new Error("the design should hold the backend");
+
+    render(
+      <CanvasProviders scene={scene}>
+        <Panel />
+      </CanvasProviders>,
+    );
+
+    expect(
+      screen.getByText(
+        `Not counted here: the ${formatErrorRate(getRefusedShare(state))} that the rate limit refused.`,
+      ),
+    ).toBeTruthy();
+  });
+
+  it("is absent on a node with no rate limit", () => {
+    const unlimitedDesign: Design = {
+      ...design,
+      nodes: design.nodes.map((node) => ({ ...node, rateLimitRps: undefined })),
+    };
+    const UnlimitedPanel = buildPanel(unlimitedDesign);
+
+    render(
+      <CanvasProviders
+        scene={{ ...scene, design: { id: "design-id", design: unlimitedDesign, workload } }}
+      >
+        <UnlimitedPanel />
+      </CanvasProviders>,
+    );
+
+    expect(screen.queryByText(/Not counted here/)).toBeNull();
   });
 });

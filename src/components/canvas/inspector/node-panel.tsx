@@ -176,6 +176,11 @@ export function NodePanel({ node, component, state }: NodePanelProps) {
               Both were computed on every solve and displayed NOWHERE before
               this — a node dropping 40% of its traffic said so on no surface. */}
             <Reading label={capitaliseLabel("shed")} value={formatErrorRate(shedByTheFleet)} />
+            {state.status === "limited" && (
+              <p className="text-xs text-muted-foreground-subtle">
+                {`Not counted here: the ${formatErrorRate(getRefusedShare(state))} that the rate limit refused.`}
+              </p>
+            )}
             {/* `backlog`, not `queued`, and the rename is what makes the row
               above legible. `NodeState.backlog` is in-flight work past
               `concurrency` — the accept queue, which `Baseline` calls
