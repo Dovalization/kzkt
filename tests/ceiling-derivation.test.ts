@@ -1,6 +1,10 @@
+import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
+import { parseDesignText } from "kzkt/design/format/text";
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildComponentRegistry, buildScenarioRegistry } from "kzkt/registry/loader";
 import { solve } from "kzkt/simulation/solver";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { benchWorkload, retriedTree, tree } from "./bench/designs";
@@ -99,5 +103,23 @@ describe("a pool just below a step of its scaler", () => {
     expect(inMargin.ingest.replicas).toBe(below.ingest.replicas);
     expect(inMargin.ingest.ceilingDerivation?.result).toBeCloseTo(inMargin.ingest.throughputRps, 6);
     expect(inMargin.result.system.p50).toBeCloseTo(below.result.system.p50, 6);
+  });
+});
+
+describe("a pool whose callers share a node that sheds at its capacity", () => {
+  // In the feed fixture, Timeline cache sheds at its capacity, and the rates it serves under its
+  // callers and in the round have the same total and a different mix of request classes. The
+  // mix sets the load on Posts, and so whether Publish API is held at its step there.
+  const document = parseDesignText(
+    readFileSync(path.join(import.meta.dirname, "fixtures", "complex", "feed.design.yaml"), "utf8"),
+  ).document;
+  const feed = fromDesignDocument(document);
+  const feedWorkload = toWorkload(document);
+  if (!feedWorkload) throw new Error("the feed fixture declares no workload");
+
+  it.each([15.65, 15.7, 15.85])("holds Publish API at its pool ceiling at %s×", (trafficFactor) => {
+    const publish = solveAt(feed, feedWorkload, trafficFactor).nodes["publish"];
+
+    expect(publish?.ceilingDerivation?.result).toBeCloseTo(publish?.throughputRps ?? Number.NaN, 6);
   });
 });

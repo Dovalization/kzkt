@@ -713,6 +713,22 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * from +6.8% to −15.6%. The board reads the two calls of the other caller as
  * parallel calls. The event simulation makes them in sequence, so it calls the
  * node less. The product owner signed off on 2026-12-14.
+ *
+ * ── A tie of two totals keeps the round's own rates (signed off 2026-12-13) ──
+ *
+ * A node that the ceiling pass has not reached serves the lower of two rates:
+ * what the round offers it, and what its callers let through. The two are
+ * compared by their totals. Where the node sheds at its capacity, both totals
+ * are its capacity, and the request classes can mix differently. A rounding
+ * bit then chose the mix. Now a total must be lower by more than `SAME_RATE`
+ * to replace the round's rates.
+ *
+ * What moved: `tests/fixtures/complex/feed.design.yaml` at 15.7× and 15.85×.
+ * Timeline cache sheds there, and the mix that the rounding chose sent less
+ * scroll traffic to Posts. The shared wait at Posts then found room, and
+ * Publish API lost the ceiling that its search found. The p50 went from
+ * 706.0 ms to 796.8 ms at 15.7× and from 705.5 ms to 796.6 ms at 15.85×, the
+ * level of the factors on each side. Both still settle.
  */
 
 const REGISTRY = buildComponentRegistry();

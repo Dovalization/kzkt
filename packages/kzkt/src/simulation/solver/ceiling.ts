@@ -496,8 +496,11 @@ function solveCeilings(
     });
     const letThrough = getThroughputAt(nodeId, designIndex, offeredHere);
     const capacityOnlyRates = getRatesAt(nodeId, capacityOnlyState.served);
+    // Two totals that differ only by rounding are one total: the round's own rates keep their mix.
     const servedUnderCallers =
-      sumRps(letThrough) < sumRps(capacityOnlyRates) ? letThrough : capacityOnlyRates;
+      sumRps(letThrough) < sumRps(capacityOnlyRates) * (1 - SAME_RATE)
+        ? letThrough
+        : capacityOnlyRates;
     reached.set(nodeId, servedUnderCallers);
 
     return servedUnderCallers;
