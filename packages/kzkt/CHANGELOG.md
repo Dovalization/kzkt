@@ -224,14 +224,14 @@ moves, and a design file does not change.
   call, and these repairs stop the wait.
 - **`service.blocked-not-busy` no longer fires on a node that calls nothing.** A small thread pool
   that the node's own work fills has no call to wait on, so the message was false there.
-- **The explanation of 13 rules does not repeat the message of the finding.** `kzkt explain`
+- **The explanation of 12 rules does not repeat the message of the finding.** `kzkt explain`
   prints the title and the explanation, so each explanation now adds to the message. The rules are
   `cache.on-write-path`, `circuit-breaker.would-be-tripping`, `fan-out.into-loaded-dependency`,
   `network.cross-zone-sync-call`, `network.timeout-inside-the-round-trip`,
   `ownership.crosses-into-datastore`, `queue.consumer-cannot-keep-up`,
   `scale.autoscaler-at-max-replicas`, `scale.fixed-fleet-saturated`,
-  `service.thread-pool-full-near-capacity`, `spof.single-instance-store`,
-  `sync.without-timeout-into-saturated` and `traffic.shares-over-100`. The messages, the ids and
+  `spof.single-instance-store`, `sync.without-timeout-into-saturated` and
+  `traffic.shares-over-100`. The messages, the ids and
   the conditions do not change, so no finding changes.
 
 ### The text for people
@@ -300,7 +300,8 @@ red with no change to the design.
 - `scale.autoscaler-at-max-replicas`
 - `traffic.shares-over-100`
 
-No other rule fires on more in 0.3.0.
+No other rule fires on more in 0.3.0. One new finding of the solver counts too:
+`solve.unknown-request-class`, in "The solve".
 
 ### New rules, reported and not blocking in 0.3.0
 
@@ -324,15 +325,15 @@ change to the design.
     read it.
   - `refusedShare` on an edge is the share of its calls that the rate limit of its target
     refuses. It counts the request classes that the edge carries. It is absent where the
-    target states no limit. `retry.into-rate-limit` reads it. The rule fires where the node
-    behind the limit is full and reads `saturated` or `shedding`. It does not fire on an edge
-    whose request classes the limit does not refuse.
+    target states no limit. `retry.into-rate-limit` reads it. The rule fires where the limit
+    refuses some calls of the edge, so the node can read `limited`, `saturated` or `shedding`.
+    It does not fire on an edge whose request classes the limit does not refuse.
 - **`NodeState.byRequestClass` has `conformingRps`**, what the stated rate limit let in of each
   request class. It is absent where the node states no limit.
 
 ### The solve
 
-Twelve changes move numbers. The product owner signed off each one. The parity test has the
+Thirteen changes move numbers. The product owner signed off each one. The parity test has the
 figures for each change.
 
 - **A full thread pool caps what its node serves** (2026-12-07). A node serves at most its threads
@@ -359,6 +360,11 @@ figures for each change.
   inside the threads, and a node at the limit of its pool shows `queueing`.
 - **A refused call holds no thread of its caller** (2026-12-09). A call with one attempt that its
   target refuses returns at once.
+- **A step of the scaler of a callee no longer skips its pool search** (2026-12-13). Where the
+  scaler of a callee adds a replica inside the search margin, the callee keeps its own search.
+  Before, it looked clear. In a band 0.1% wide below the step, a node now reads the pool limit and
+  does not serve all its offered rate. The p50 on `ingest.write-path` at 3.85× goes from 298.6 ms
+  to 411.3 ms.
 - **`NodeState.latencyP50Ms` is new.** It is the median of the request type that sets
   `latencyP99Ms`. No number moves.
 
@@ -391,6 +397,17 @@ moves. A test now works the equation of each derivation out from its own terms.
   node, the request classes that can reach it. It reads the topology and `carries`, and it does
   not call the solver.
 
+### A finding of the solver for a request class
+
+- **A value that names a request class that no workload declares is a finding.** The finding is
+  `solve.unknown-request-class`, a warning with the title "Request class not declared". It names
+  each such `carries`, `fanout`, `trafficShare`, `timeoutMs` and `retry` of an edge, and each such
+  `rateLimitRps` of a node. The solve does not read the value. A fan-out takes the default of the
+  edge, and a `carries` list of such classes carries no traffic.
+- **`kzkt check` and `kzkt explain` read it.** A finding of the solver is not a rule, so `ignore`
+  cannot name it. It counts under `failOn: warn`, so a build with that setting can go red with
+  no change to the design.
+
 ### A stated rate limit
 
 No figure moves in a design that states no rate limit.
@@ -400,12 +417,18 @@ No figure moves in a design that states no rate limit.
   FORMAT §5.3 has the detail.
 - **A node refuses the requests above its limit at once.** A refused request adds no wait and
   uses no capacity. It counts as shed, and in the errors of the node.
+- **A limit for each request class refuses only that class.** The error rate, the caller hold and
+  the retries of a class read its own share. An autoscaler sizes its fleet on what the limit lets
+  in, so a refused request adds no replica and no cost.
 - **A new status, `limited`.** The node lets in less than it is offered, and its fleet does not
   saturate or shed. `kzkt solve` prints it in orange, as it prints `shedding`.
 - **`NodeState.rateLimit` is new.** It holds `limitRps`, which is absent for a limit for each
   request class, and `conformingRps`, the rate that the limit lets in.
 - **Two new commands, `setRateLimit` and `unsetRateLimit`.** A design diff gives
   `rateLimitChanged`.
+- **A writer keeps a limit for each request class as a mapping**, also when every value is the
+  same. A bare number is one limit that all the traffic of the node shares. FORMAT §5.8 has the
+  detail.
 
 ### The components
 
@@ -421,6 +444,12 @@ No figure moves in a design that states no rate limit.
 
 ### The commands
 
+- **A change of request classes divides the rate limit of a node.** The limit of the first old
+  class goes to the classes that share it, in proportion to their entry rates. A limit of 100
+  split into reads at 65% and writes at 35% becomes 65 and 35. Each part has two decimals, and the
+  last takes the remainder, so the parts add up to the limit. A removed class leaves the limit.
+- **`FixUnreachable` has a `reason`**, `beyondCapacity` or `statedRateLimit`. A capacity fix for a
+  node that states a rate limit throws it. Before, that fix threw a plain `Error`.
 - **Four new commands:** `setComponent`, `setProvenance`, `unsetProvenance` and `setObserved`.
 - **A command that writes a value removes the `provenance` entry of that field.** A figure that
   a user typed is not `measured` and not `assumed`. `setProvenance` writes an entry after the
