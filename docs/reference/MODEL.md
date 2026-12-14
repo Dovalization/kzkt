@@ -311,6 +311,12 @@ limit too. That wait is the pool wait.
 Measured on 2026-12-12: a second replica clears three of four full pools, an async call or a zero
 `networkMs` clears all four, and a timeout clears none.
 
+**The p99 of a held pool can fall when a scaler adds a replica** _(2026-12-14)_. A caller held at
+the step of a full store waits more with each replica, because its pool wait is a remainder (§8
+item 39). With enough replicas the store refuses calls at once, so the hold falls, and later the
+pool is free. The event simulation falls the same way, but one replica later than the board
+(`pool-on-a-full-store-10` to `-12` in §9.2, §8 item 40).
+
 The step rule changed on 2026-12-07. On `checkout.fan-out` at 16×, the root of orders sat on a
 jump in its hold. The precision of the search then decided its step. It closed on the history
 cache, which was 3.7% full, or on the full ledger. The shared wait of §4 ran only with the
@@ -1162,7 +1168,8 @@ declined. The other 15 are open. Items 26 and 33 each have a repair for one of t
     factor. The p50 falls by 6.7×10⁻⁵ relative at each step of 0.05×. Found on 2026-12-14, with a
     probe by hand. Open.
 
-40. A step of a scaler can lower the p99 of a pool that waits on a full store — §1.7. Take
+40. A step of a scaler lowers the p99 of a pool that waits on a full store, but about one step
+    early — §1.7. Take
     `ingest.write-path`, where the pool of `ingest` waits on `events`, a NoSQL store with one
     replica. With 8, 9 or 10 replicas, the search holds `ingest` 0.1% below the rate where the
     queue of `events` fills. `ingest` then serves 12,359 rps at each factor from 2.5× to 6×. Its
@@ -1179,9 +1186,28 @@ declined. The other 15 are open. Items 26 and 33 each have a repair for one of t
     at almost the same rate, so its p99 increases from 784 ms to 1,766 ms over that range.
 
     `back-pressure` in §9.2 is the first state, with a pool wait of 47% of the hold. The event
-    simulation gives its p99 within 8%. Nothing measures a pool wait of 81% to 87% of the hold,
-    or the change between the two states. Found on 2026-12-14, in a look at the production site.
-    **Decided on 2026-12-14:** record it, and measure the change with the event simulation. Open.
+    simulation gives its p99 within 8%. Found on 2026-12-14, in a look at the production site.
+    **Decided on 2026-12-14:** record it, and measure the change with the event simulation.
+
+    **Measured on 2026-12-14.** The rows `pool-on-a-full-store-10` to `-12` of §9.2 put App Servers
+    with 128 threads each in front of one `nosql-store`, at 175% of its rate. The fall is real, and the board makes it about one replica early:
+
+    | Replicas | p99 of the board | p99 of the event simulation | Difference |
+    | -------- | ---------------: | --------------------------: | ---------: |
+    | ×10      |           580 ms |                      573 ms |        +1% |
+    | ×11      |           453 ms |                      626 ms |       −28% |
+    | ×12      |           168 ms |                      491 ms |       −66% |
+    | ×13      |           166 ms |                      154 ms |        +7% |
+
+    The event simulation goes through the same three states as the board. First the store is held
+    at its rate. Then the store refuses calls and the pool is still full. Then the pool is free.
+    Each change comes one replica later than on the board.
+
+    At ×10 the pool wait is 83% of the hold, and the p99 agrees within 1%. Five seeds at ×10, ×11 and ×12 spread by less than 0.5%,
+    and ×14, ×16 and ×20 give the figures of ×13.
+
+    **Decided on 2026-12-14:** a repair comes after this record, traced and with its sweep, for
+    sign-off. Open.
 
     Items 16 to 18, item 20 and item 23 have rows in the error table of §9. Item 19 comes from
     `docs/evidence/testbeds/model-trust/steady-states.ts`. Items 24 and 25 come from
@@ -1194,7 +1220,8 @@ declined. The other 15 are open. Items 26 and 33 each have a repair for one of t
     from `pool-on-a-scaler.ts` and `one-edit-sweep.ts` in the same folder. Item 32 comes from
     `shared-store-step.ts`, beside them. Item 33 comes from `retried-pool.ts` in
     `docs/evidence/testbeds/concurrency-ceiling/`. Item 34 comes from the record of Phase 56,
-    under "A derived rate divides by the median". Items 39 and 40 come from probes by hand.
+    under "A derived rate divides by the median". Item 39 comes from a probe by hand. Item 40
+    has the rows `pool-on-a-full-store-10` to `-12` in §9.2.
 
 ---
 
@@ -1281,6 +1308,9 @@ a fan-out below 1, and one writes it as a share (T1).
 | `held-slots`                   | A full thread pool (T9, A3 of the product audit)                           |       0% |  +0.15 |    0% |   +1% |
 | `held-slots-parallel`          | The same, with three calls in parallel                                     |     +26% |  −4.77 |  −21% |  −17% |
 | `back-pressure`                | A caller in front of a store at 120% of the rate of the store              |      −9% |  +7.63 |   −2% |   +8% |
+| `pool-on-a-full-store-10`      | 10 App Servers in front of a store at 175% of its rate (§8 item 40)        |      −9% |  +5.21 |   −1% |   +1% |
+| `pool-on-a-full-store-11`      | The same with 11: the board passes the store one replica early             |      −9% |  +5.33 |  −31% |  −28% |
+| `pool-on-a-full-store-12`      | The same with 12: the board frees the pool one replica early               |      −9% |  +5.23 |  −74% |  −66% |
 | `rate-limit`                   | A caller of a service with a limit of 100/s, at 123% of it (§1.8)          |       0% |  +0.13 |   −7% |  +30% |
 | `rate-limit-retried`           | The same, and the caller tries each call twice (§8 item 26)                |       0% |  +0.06 |  +15% |  +54% |
 | `over-rate`                    | One App Server at 120% of its rate: its queue and its thread pool fill     |      −4% |  +3.52 |   −1% |   −1% |

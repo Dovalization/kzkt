@@ -351,6 +351,18 @@ export const REGIMES: readonly Regime[] = [
     seconds: 90,
     warmUpSeconds: 30,
   },
+  ...[10, 11, 12].map((replicas) => ({
+    name: `pool-on-a-full-store-${String(replicas)}`,
+    subject: "limits" as const,
+    about: `a has ${String(replicas)} replicas and calls a NoSQL store at 175% of its rate (§8 item 40).`,
+    services: [
+      service("a", [call("b")], { replicas }),
+      service("b", [], { component: "nosql-store" }),
+    ],
+    rps: 21000,
+    seconds: 90,
+    warmUpSeconds: 30,
+  })),
   ...[1, 2].map((attempts) => ({
     name: attempts === 1 ? "rate-limit" : "rate-limit-retried",
     subject: "limits" as const,
