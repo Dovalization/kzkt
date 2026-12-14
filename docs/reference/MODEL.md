@@ -919,7 +919,10 @@ declined. The other 14 are open. Items 26 and 33 each have a repair for one of t
 18. ~~A second steady state is not reported.~~ **Fixed** — §4, the recovery figure.
 19. The stop rule ends a slow loop early — §4. It tests the change of one round, and near its
     limit a loop changes little in each round. `checkout.fan-out` at 6× reports the low end of a
-    range that is 6% wide. Phase 56, number pass.
+    range that is 6% wide. Phase 56, number pass. The stop rule also lowers the p50 as the traffic
+    increases. On `checkout.fan-out` the p50 falls by up to 4.9×10⁻⁵ relative, at five steps of
+    0.05× from 5.8× to 10.85×. At each of the three steps that were traced, the solve takes one
+    round more than at the factor below. Found on 2026-12-13, §10.3.
 20. Parallel calls to different targets wait for the slowest call, and not for the longest of them
     — §3.4. The wait on three calls of the same service time is the wait on one call. The hold
     time of the caller is then too short. A full thread pool answers 26% more than the event
@@ -1020,8 +1023,8 @@ declined. The other 14 are open. Items 26 and 33 each have a repair for one of t
     load is then a fixed point. From about 2,670 to 2,750 rps the solve ran to its cap of 64 rounds and reported `oscillating`. It showed the figures of the round where it stopped. A scaler with no
     lower threshold to scale in also adds and removes the replica in turn. A scaler with one
     keeps the second replica. Found on 2026-12-08. **Decided on 2026-12-08:** the solve keeps the larger fleet, as a scaler with a lower threshold does. A solve that ends `oscillating` with a scaler that rose and then fell solves once more from where it stopped. The most replicas of that scaler in the last half of the pass are then its floor. The floor stays only if that pass settles. Only a solve that does not settle can change. **It landed on 2026-12-08.** The design settles with the store healthy on two replicas. A sweep at three timeouts from 0.3× to 4× settles all 58 solves that ended `oscillating`. Three solves still end `unfinished`: the load climbs slowly, with no step. A solve that oscillates for a different cause takes one pass of 64 rounds more and keeps its figures. Item 32 was one, and it has a last pass of its own. **The floor reads the last half of the pass from 2026-12-08.** As it landed, it read the full pass from the first rise of the scaler. The first rounds of a pass are the solve on its way to the step. In `checkout.fan-out` with the ledger at 4 replicas, the mailer rose and fell in the first half of the pass only. The floor gave it 7 or 8 replicas from 14.25×, where its load asks for 6. The change moves 160 solves of the one-edit sweep by 0.37% or less, and no status.
-31. A pool served more than its threads let through, where a node that it waits on sheds — §1.7. Take `checkout.fan-out` with `orders` at 16 replicas and no scaler. Each solve settled. From 6.25× to 8×, `orders` served each request that it got, as much as 9,600 rps. The settled round gave it a mean hold of 368 to 501 ms. Its 2,048 threads let through 4,090 to 5,563 rps at that hold. The cause was a shortcut in `ceiling.ts`. Before a round searched for a ceiling, one walk at the highest loads of the round cleared each pool that kept up there. That walk gave each node the rate that its callers send as the rate that it serves. A store that sheds then served each call in that walk, so the walk had no failures and no retries. At 6.75× the walk of the round read a hold of 485 ms for `orders`, and the shortcut read 190 ms for it. The shortcut did not clear a node that waits on a node with a scaler. So with the scaler of the starter on `orders`, the round searched for the ceiling of the edge, and the shortcut cleared `orders`. The two did not agree, and the solve ended `oscillating` while no fleet moved. That was 7 of the 20 levels of `pool-on-a-scaler.ts`, from 6.25× to 8×. The larger fleet of item 30 did not settle them. This item first gave the scaler as the cause. The headroom reads the break of each node from its status at each level, and it does not read the outcome of the solve. So with the scaler, `orders` broke at 6.75× or at 7×, by the round where the solve stopped. Found on 2026-12-08. **Decided on 2026-12-08:** the shortcut goes, and each pool takes the search. **It landed on 2026-12-08.** `orders` now holds 7,206 rps from 6.25×, with the scaler and with none, and the headroom reads its break there. `one-edit-sweep.ts` gives the reach. It solves 189 designs, each one edit of a starter, at 96 traffic levels. Of 18,144 solves, 125 moved, all in `checkout.fan-out`, and no starter was one of them. Of those 125, 96 settled before and after on other figures, and 27 settle that did not. The same-figures snapshot and the sign-off harness did not move, and the bench trees solve 12% faster. Item 32 has the 69 solves of the sweep that do not settle.
-32. The pass that shares a full store between its callers left a design with no steady state — §1.7. In `checkout.fan-out`, `orders` and `history` call the ledger, and `orders` calls `records` too. Where the ledger is full, a pass after the ceiling search gives its two callers one wait in its queue, and a rate each. That wait has a limit, the wait of the full queue. At the limit the pass has no wait to find, and it gives each caller its threads over its hold and the limit. That pass reads the hold of each caller at the loads of the round. The search reads it at the loads that the rate of the caller sends. Take the edge at 4 replicas at 22×, with no retry and no scaler on the mailer. With `records` below the load that fills its queue, the pass gives `orders` 14,389 rps, which fills that queue. With `records` above that load, the pass gives `orders` 7,791 rps, which does not fill it. The search closes at 8,886 rps in each round. So no load was a fixed point, as in item 30, and the solve ended `oscillating`. `one-edit-sweep.ts` had 69 solves of 18,144 that did not settle, all in `checkout.fan-out`. Of those 69, 66 have more replicas on the edge, from 21.25× to 24×. They settled where `records` has 4 replicas, and where the calls to `records` have no retry. Two more have `orders` at 8 replicas at 4.75×. One more has the ledger at 16 replicas at 4.25×, and it ends `unfinished`. Those three do not need `records`, and the mechanism of the last is not known. Each of the 69 settled where one of the two callers does not call the ledger. The mailer adds and removes a replica on the way, so the larger fleet of item 30 took its one pass more. The headroom read a break from these solves, as it did in item 31. Found on 2026-12-08. **Decided on 2026-12-08:** a solve that ends `oscillating` solves once more from its start. That applies where a full node that callers share held one of them back. In that last pass the caller keeps the ceiling of its search. The pass stays only if it settles, so only a solve that does not settle can change. **It landed on 2026-12-08.** Of the 69 solves, 68 settle, in 78 rounds or in 142 to 145. No solve that settled before moves. The one that stays is the solve that ends `unfinished`. The same rule in each solve was measured and not taken. It moves 2,914 settled solves of the sweep. A full shared node carries item 26 with the rule and with none. The record of Phase 56 has both.
+31. ~~A pool served more than its threads let through, where a node that it waits on sheds.~~ **Fixed** — §1.7, on 2026-12-08. Take `checkout.fan-out` with `orders` at 16 replicas and no scaler. Each solve settled. From 6.25× to 8×, `orders` served each request that it got, as much as 9,600 rps. The settled round gave it a mean hold of 368 to 501 ms. Its 2,048 threads let through 4,090 to 5,563 rps at that hold. The cause was a shortcut in `ceiling.ts`. Before a round searched for a ceiling, one walk at the highest loads of the round cleared each pool that kept up there. That walk gave each node the rate that its callers send as the rate that it serves. A store that sheds then served each call in that walk, so the walk had no failures and no retries. At 6.75× the walk of the round read a hold of 485 ms for `orders`, and the shortcut read 190 ms for it. The shortcut did not clear a node that waits on a node with a scaler. So with the scaler of the starter on `orders`, the round searched for the ceiling of the edge, and the shortcut cleared `orders`. The two did not agree, and the solve ended `oscillating` while no fleet moved. That was 7 of the 20 levels of `pool-on-a-scaler.ts`, from 6.25× to 8×. The larger fleet of item 30 did not settle them. This item first gave the scaler as the cause. The headroom reads the break of each node from its status at each level, and it does not read the outcome of the solve. So with the scaler, `orders` broke at 6.75× or at 7×, by the round where the solve stopped. Found on 2026-12-08. **Decided on 2026-12-08:** the shortcut goes, and each pool takes the search. **It landed on 2026-12-08.** `orders` now holds 7,206 rps from 6.25×, with the scaler and with none, and the headroom reads its break there. `one-edit-sweep.ts` gives the reach. It solves 189 designs, each one edit of a starter, at 96 traffic levels. Of 18,144 solves, 125 moved, all in `checkout.fan-out`, and no starter was one of them. Of those 125, 96 settled before and after on other figures, and 27 settle that did not. The same-figures snapshot and the sign-off harness did not move, and the bench trees solve 12% faster. Item 32 has the 69 solves of the sweep that do not settle.
+32. ~~The pass that shares a full store between its callers left a design with no steady state.~~ **Fixed** — §1.7, on 2026-12-08. In `checkout.fan-out`, `orders` and `history` call the ledger, and `orders` calls `records` too. Where the ledger is full, a pass after the ceiling search gives its two callers one wait in its queue, and a rate each. That wait has a limit, the wait of the full queue. At the limit the pass has no wait to find, and it gives each caller its threads over its hold and the limit. That pass reads the hold of each caller at the loads of the round. The search reads it at the loads that the rate of the caller sends. Take the edge at 4 replicas at 22×, with no retry and no scaler on the mailer. With `records` below the load that fills its queue, the pass gives `orders` 14,389 rps, which fills that queue. With `records` above that load, the pass gives `orders` 7,791 rps, which does not fill it. The search closes at 8,886 rps in each round. So no load was a fixed point, as in item 30, and the solve ended `oscillating`. `one-edit-sweep.ts` had 69 solves of 18,144 that did not settle, all in `checkout.fan-out`. Of those 69, 66 have more replicas on the edge, from 21.25× to 24×. They settled where `records` has 4 replicas, and where the calls to `records` have no retry. Two more have `orders` at 8 replicas at 4.75×. One more has the ledger at 16 replicas at 4.25×, and it ends `unfinished`. Those three do not need `records`, and the mechanism of the last is not known. Each of the 69 settled where one of the two callers does not call the ledger. The mailer adds and removes a replica on the way, so the larger fleet of item 30 took its one pass more. The headroom read a break from these solves, as it did in item 31. Found on 2026-12-08. **Decided on 2026-12-08:** a solve that ends `oscillating` solves once more from its start. That applies where a full node that callers share held one of them back. In that last pass the caller keeps the ceiling of its search. The pass stays only if it settles, so only a solve that does not settle can change. **It landed on 2026-12-08.** Of the 69 solves, 68 settle, in 78 rounds or in 142 to 145. No solve that settled before moves. The one that stays is the solve that ends `unfinished`. The same rule in each solve was measured and not taken. It moves 2,914 settled solves of the sweep. A full shared node carries item 26 with the rule and with none. The record of Phase 56 has both.
 33. A retried call into a pool at its limit keeps a state without the storm — §1.7. The ceiling
     search holds a caller back at the step where the pool of a node that it calls fills. The wait
     that holds it back is in its hold, and not in the wait of the call. So the timeout of the
@@ -1521,21 +1524,50 @@ Three relations are not in the file, because a real system breaks them too:
 - More traffic can lower the answered rate, through work that a later refusal wastes, and through
   retries.
 
+**On the starters and the complex fixtures, the file checks one relation from 0.5× to 16×, in
+steps of 0.05×.** A node that reads `queueing` with a backlog serves less than it is offered. A
+backlog is work that the node cannot hold, so the node cannot serve all of its load. Two defects
+broke this relation, and a grid of whole factors missed both. Each held for less than 0.1% of the
+traffic:
+
+- A caller tests its ceiling with a trial at a rate `STEP_MARGIN` above the rate that it asks.
+  Where the scaler of a callee adds a replica in that margin, the trial gave the callee threads
+  that it did not have. Then the search of the callee did not run. From 3.847× to 3.850×,
+  `ingest` in `ingest.write-path` served 23,100 rps, and its threads let through 19,576 rps.
+  Repaired on 2026-12-14.
+- A node that sheds at its capacity served the lower of two rates, and the two were compared by
+  their totals. The totals were the same, so a rounding bit chose the mix of request classes. In
+  `feed.design.yaml` at 15.7× and 15.85×, the mix sent less traffic to Posts, and Publish API lost
+  its ceiling. The p50 fell by 11%. Repaired on 2026-12-14.
+
 **An autoscaler's replica step lowers the latency, and this is correct.** The step adds a replica
 (§1.2, §4). The utilisation of the node falls, and its queueing wait falls with it (§2). The p50
-and the p99 fall by that wait and by no more. Example: a storefront goes from 2 to 3 replicas at
-5.10×. Its queueing wait in the p99 falls from 0.058 ms to almost 0, and the p50 of the design falls by 0.015 ms,
-from 322.11 ms to 322.10 ms. The fall is small, because a wide fleet waits little until its
-utilisation is high. The tolerance of the relations is 10⁻⁶ relative, which is 0.0003 ms at 322 ms,
-so the fall is above it. `tests/solver-relations.test.ts` checks that a fixed fleet never lowers
-the p50, and that an autoscaled fleet lowers it only at a replica step and by no more than the
-queueing wait that the step removes.
+and the p99 fall by that wait and by no more.
 
-**A second, smaller fall comes where the fixed point of retries engages.** At such a step the solve
-needs more iterations, and the p50 can fall by a very small amount with no replica step. The check
-did not trace the cause further. The largest fall that it saw is 1.5×10⁻⁶ relative, which is 0.0022 ms
-at 1494 ms. It was at 8.00× on a design with a timeout on the checkout call. It is just above the
-tolerance. It is a known small effect.
+Example: the App Server fleet of `tests/solver-relations.test.ts` gets 2,000 rps. It goes from 2
+to 3 replicas from 2.10× to 2.15×. Its queueing wait in the p99 falls from 0.0675 ms to 0. The
+p50 of the design falls by 0.018 ms, from 12.018 ms to 12.000 ms. The fall is small, because a
+wide fleet waits little until its utilisation is high. The tolerance of the relations is 10⁻⁶
+relative, so the fall is above it.
+
+Behind a thread pool the fall is larger. At 3.85×, `ingest` in `ingest.write-path` goes from 11
+to 12 replicas, and its pool wait goes. The p50 falls from 411.32 ms to 126.65 ms.
+
+The file checks that an autoscaled fleet lowers the p50 only at a replica step, and by no more
+than the queueing wait that the step removes. It also checks that the p50 of `ingest.write-path`
+does not fall in the last 0.2% of the traffic below each step of its scaler.
+
+**On a fixed fleet, more traffic can lower the p50 by less than 10⁻⁴ relative.** The bench trees
+show no fall. The starters and the complex fixtures show two small falls, and no relation of the
+file covers them:
+
+- Item 19 of §8. Where the solve needs one round more, the stop rule ends a slow loop at another
+  point. `checkout.fan-out` falls by up to 4.9×10⁻⁵ at five steps of 0.05× from 5.8× to 10.85×.
+- A pool at a fixed rate. In `feed.design.yaml` from 15.65×, the node `edge` serves 59,940 rps
+  under a ceiling that does not move. Its pool wait is what is left of threads ÷ rate after its
+  own work and the mean wait of its calls. The mean wait of its calls increases with the traffic,
+  so its pool wait decreases by the same time. The p50 adds the pool wait in full and the wait of
+  the calls at its median. So the p50 falls by 6.7×10⁻⁵ at each step of 0.05×.
 
 Item 24 of §8 broke both relations of traffic until `da49b116` repaired it on 2026-12-09. One
 App Server with 4 threads refused 24.7% of its requests at 0.9 of its rate, and 5.1% at its rate.
