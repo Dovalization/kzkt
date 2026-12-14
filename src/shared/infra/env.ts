@@ -16,21 +16,9 @@ import { z } from "zod";
  * one on the server, and the answer is real; guard with one in a component, and
  * the answer is always "unset".
  *
- * **The auth/database fields stay `.optional()` here even though an account is
- * now required (invariant 12, reversed 2026-08-07, Phase 9).**
- * That is a client-bundling constraint, not a product statement: this module is
- * imported from Client Components (`design-provider.tsx` reads `NODE_ENV` off
- * it), and in the browser these four always read as `undefined` regardless of
- * what is actually configured. Making them non-optional here would make
- * `parseEnv()` throw on every page load, in every browser, unconditionally —
- * not what "fail fast" is supposed to mean. The real requirement is enforced in
- * `auth.config.ts`, which is edge/Node-only and is what both `proxy.ts` and
- * `auth.ts` import — so it throws on every request and every server action,
- * without this module ever needing a server/client split.
- *
- * Note for deploys: because `auth.config.ts` throws, a Vercel Preview build
- * fails until the Preview environment has the same variables as Production.
- * It reads as a broken build rather than a missing secret.
+ * The auth, SSO and key fields stay `.optional()` for that reason: a required
+ * field would make the parse throw on every page load in every browser. The
+ * requirement is enforced in `auth.config.ts`.
  */
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -92,10 +80,6 @@ const schema = z.object({
    * install. `git-provider/install.ts` has the rest.
    */
   AUTH_GITHUB_APP_SLUG: z.string().min(1).optional(),
-  /**
-   * Derives the key that encrypts each account's "My local designs" (ADR-047). Its own secret,
-   * so a rotation of `AUTH_SECRET` after a leak cannot make those designs unreadable.
-   */
   WORKSPACE_KEY_SECRET: z.string().min(32, "must be at least 32 characters").optional(),
   /** The commit of a Vercel deployment. Unset in local development, which shows no version. */
   VERCEL_GIT_COMMIT_SHA: z.string().min(1).optional(),

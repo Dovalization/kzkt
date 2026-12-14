@@ -39,12 +39,6 @@ const readSaidLogin = ({ authProviderId, profile, email }: SignIn): string | und
   return undefined;
 };
 
-/**
- * The login that names an account's "My local designs" in its address. ADR-047
- *
- * It is for the address only: the account id keys the store, so a renamed login moves the address
- * and leaves the designs where they are. When a sign-in says no login, the account id stands in.
- */
 export const toAccountLogin = (signIn: SignIn): string => {
   const said = toLoginSegment(readSaidLogin(signIn) ?? "");
   if (said !== "") return said;

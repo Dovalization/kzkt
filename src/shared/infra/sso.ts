@@ -1,34 +1,5 @@
 import { z } from "zod";
 
-/**
- * Signing in through somebody else's identity provider.
- *
- * **Generic OIDC, not a named vendor.** Okta is the one this was described
- * from, and Entra, Keycloak, Auth0, Authentik and a dozen others speak the same
- * protocol — so the configuration is an `issuer` that Auth.js discovers from,
- * and the button says whatever the deployment calls its SSO. A provider entry
- * per vendor would be a list nobody finishes.
- *
- * **Entitlement is read here, never decided here.** In the enterprise this is
- * modelled on, access to each application is requested and approved in the
- * identity layer — an access-governance app sitting in the IdP dashboard, with
- * reviewers and self-service flows — and the applications themselves know none
- * of it. Two consequences:
- *
- * - Most of the gate is already upstream. An IdP will not issue tokens for a
- *   user the application is not assigned to, so an unentitled person cannot
- *   complete the flow at all. KZKT needs nothing for that to be true.
- * - What is left is the case where one IdP application fronts several
- *   audiences, so `SSO_REQUIRED_GROUP` narrows it by a claim. That is reading
- *   an answer, not making one, and it stays optional because the common
- *   deployment does not need it.
- *
- * Building the request-and-approval flow itself would mean rebuilding the
- * governance tool badly, and putting entitlement in one more place than the
- * organisation already keeps it. ADR-032 records that as a
- * direction rather than a gap.
- */
-
 /** What a deployment configures. All-or-nothing: a half-set provider is absent. */
 export interface SsoEnvironment {
   SSO_ISSUER?: string | undefined;

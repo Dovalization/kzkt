@@ -262,6 +262,8 @@ enforcement — throw if any of the four are missing — moved to `auth.config.t
 the shape; a different one carries the guarantee, and the two had looked like the same
 file until a broken build said otherwise.
 
+The throw has one consequence for deploys. A Vercel Preview build fails until the Preview environment holds the same variables as Production. It reads as a broken build and not as a missing secret.
+
 #### Two persistence paths become one, and the new shape wasn't the first draft
 
 Every design, every in-progress scenario, and every submitted attempt needed to end up in
