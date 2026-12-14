@@ -94,10 +94,11 @@ describe("a route fixed off a vertical port", () => {
 
   it("walks through the bend it was given", () => {
     // Under the footer, where both stubs end: a lane inside the footer would run through
-    // the badges of an open one.
+    // the badges of an open one. The cards are 72 apart, which is less than the two stubs, so both
+    // turn at the midpoint of the gap.
     const lane = [
-      { x: 0, y: -144 },
-      { x: 576, y: -144 },
+      { x: 0, y: -132 },
+      { x: 576, y: -132 },
     ];
     const path = drawn({ from: { side: "bottom" }, to: { side: "top" }, waypoints: lane });
 
@@ -111,7 +112,10 @@ describe("a route fixed off a vertical port", () => {
     const [start, leaving] = path;
 
     expect(start?.y).toBe(-96);
-    expect(leaving?.y).toBe(-96 - getFooterDrop(1) - ORTHOGONAL_STUB);
+    // The cards are 72 apart, so the stubs meet at the midpoint of the gap: 36 under the card,
+    // which still clears the foot of the footer, 24 under it.
+    expect(leaving?.y).toBe(-132);
+    expect(leaving?.y).toBeLessThan(-96 - getFooterDrop(1));
   });
 
   it("draws an end on an open footer from its drawn bottom, through the same turns", () => {

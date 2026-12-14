@@ -5,7 +5,9 @@ import {
   buildOffsetPoint,
   buildZigZagPoints,
   getPlainStub,
+  getStubWithinFreeSpace,
   isTopOrBottom,
+  resolveCrossedStubs,
 } from "./edge-geometry";
 import { resolvePositions } from "./layout";
 import { getExtentBounds, getExtentSize } from "./node-frame";
@@ -427,8 +429,33 @@ export function resolveEdgeAttachments(
     const toSide = sideByEnd.get(`${edge.id}:to`);
     if (!from || !to || !fromSide || !toSide) return attachments;
 
-    const fromStub = stubLengthByEnd.get(`${edge.id}:from`) ?? getPlainStub(fromSide);
-    const toStub = stubLengthByEnd.get(`${edge.id}:to`) ?? getPlainStub(toSide);
+    const cardsInTheWay = design.nodes.flatMap((node) => {
+      const position = lookup(node.id)?.position;
+      const isEndCard = node.id === edge.from.nodeId || node.id === edge.to.nodeId;
+      return position && !isEndCard ? [getCardBounds(position)] : [];
+    });
+    const { from: fromStub, to: toStub } = resolveCrossedStubs({
+      from,
+      fromSide,
+      fromStub: getStubWithinFreeSpace(
+        {
+          port: from,
+          side: fromSide,
+          stub: stubLengthByEnd.get(`${edge.id}:from`) ?? getPlainStub(fromSide),
+        },
+        cardsInTheWay,
+      ),
+      to,
+      toSide,
+      toStub: getStubWithinFreeSpace(
+        {
+          port: to,
+          side: toSide,
+          stub: stubLengthByEnd.get(`${edge.id}:to`) ?? getPlainStub(toSide),
+        },
+        cardsInTheWay,
+      ),
+    });
     const leaving = buildOffsetPoint(from, fromSide, fromStub);
     const arriving = buildOffsetPoint(to, toSide, toStub);
     const waypoints = design.routes?.[edge.id]?.waypoints;
