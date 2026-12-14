@@ -105,6 +105,8 @@ the Redis cache and the key-value store, did not move.
 
 The default target is 0.7, where teams usually hold an autoscaler, with room for a spike above it.
 
+`evenlyDistributedUtilisation` gives the utilisation at an even key. The gap between it and `utilisation` is the cost of the skew.
+
 **Utilisation is the busiest replica's.** On an unsharded store `(reads + writes × N) / (N ×
 rps)` equals `(writes + reads / N) / rps`: one box taking every write plus its share of the
 reads. `tests/node.test.ts` pins the identity. Every reader of a rate charges writes this way
@@ -535,6 +537,8 @@ falling when shedding starts, which no shipped component reaches.
 | `contribution = served × forwarded × fanout × share × (1 − openFraction)`, one function           | three copies of the product had drifted — an edge off a cache once reported ten times its real load  | `edge.ts` `getEdgeBaseRps`                |
 | A breaker's `openFraction` removes load before retries and is asserted, never derived             | a rejected call never attempts; deriving it needs a clock (invariant 1)                              | `design.ts`, `edge.ts`                    |
 | `share` absent is 1, not an even split                                                            | every order writes the ledger and calls payments; a split would be a claim nobody made               | `docs/roadmaps/45-an-edge-you-can-aim.md` |
+
+An edge gives one figure weighted by attempts, and a breakdown for each request class. Reads and writes through a cache can differ.
 
 **Every edge leaving a cache carries misses only.** `Edge.from` can name a port, and
 `cdn.yaml` declares an out port `misses`, but the solver does not read the port
