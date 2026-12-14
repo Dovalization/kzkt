@@ -16,7 +16,8 @@
  *
  * The link preview's picture is here by that same rule rather than as an
  * exception to it: the image describes the product, and a crawler has no
- * session to describe it to. It is worth a line because the failure is silent
+ * session to describe it to. The tab icon and the home-screen icon are here for
+ * the same reason, and `/favicon.ico` never reaches the gate at all. It is worth a line because the failure is silent
  * — gated, `/opengraph-image.jpg` answers a crawler with a 307 to `/sign-in`
  * while every tag pointing at it stays perfectly well-formed, so the metadata
  * looks right in the HTML, in review and in every test, and the card renders
@@ -30,6 +31,8 @@
 const PUBLIC_PATHS = new Set([
   "/",
   "/opengraph-image.jpg",
+  "/icon.svg",
+  "/apple-icon.png",
   "/designs/new",
   "/designs/import",
   "/designs/unsaved",

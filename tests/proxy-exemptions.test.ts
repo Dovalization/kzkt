@@ -28,6 +28,13 @@ describe("isExemptRoute", () => {
     expect(isExemptRoute("/opengraph-image.jpg")).toBe(true);
   });
 
+  it.each(["/icon.svg", "/apple-icon.png"])(
+    "exempts %s, the icon a browser asks for before it signs in",
+    (path) => {
+      expect(isExemptRoute(path)).toBe(true);
+    },
+  );
+
   it.each([
     "/designs/new",
     "/designs/import",
