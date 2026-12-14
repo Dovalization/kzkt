@@ -9,13 +9,6 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 /**
  * What a submitted attempt scored, and what the one before it scored.
  *
- * Re-solved rather than recalled. An attempt stores a design and never a
- * result — `solve()` is pure, so the figures come back identical, and the
- * alternative would be the first place in this app where a saved number and a
- * computed one could disagree. It also means a verdict improves when the solver
- * does, which is the right direction: the user's design has not changed, but
- * what we can say about it has.
- *
  * Both attempts go through the same path. Grading the latest live and the
  * previous from storage would be two code paths for one question, and the
  * comparison is the entire reason attempts are kept.

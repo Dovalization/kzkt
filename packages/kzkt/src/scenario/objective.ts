@@ -70,25 +70,6 @@ export const gradeObjectives = (
 
 /**
  * Whether this design does anything at all with the traffic it is given.
- *
- * **A design that carries none of its workload grades as perfect**, and that is
- * the failure this exists to stop. A lone entry node reports 500 rps served at
- * 0ms with 100% availability and no cost, because every metric an SLO can name
- * is a question about how the SERVED traffic fared, and traffic that reaches
- * nothing fares beautifully. `collab.live-room` opens in exactly that state —
- * build-from-nothing, by design — so before this it scored 2/2 at a thousand
- * times its load and could be submitted, unaltered, as a pass.
- *
- * The test is topological rather than numeric on purpose: it asks whether an
- * entry has an edge out, which no solver output can be tuned into accidentally
- * satisfying. Keyed on ANY request class leaving, not every one — a design partway
- * through being wired is being worked on, and the moment one path exists there
- * is something real to measure.
- *
- * Not a gate. Nothing is blocked, nothing is refused, and the traffic slider
- * stays free — Phase 4.5 settles that and this does not reopen
- * it. What changes is only that the grade stops claiming to have measured
- * something it never saw.
  */
 export const carriesItsTraffic = (design: Design, workload: WorkloadInput): boolean =>
   workload.requestClasses.some((requestClass) =>

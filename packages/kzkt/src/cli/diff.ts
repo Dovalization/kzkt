@@ -9,41 +9,8 @@ import type { SolveComparison } from "kzkt/simulation/solve-diff";
 /**
  * What a change did to the designs in a repository. No I/O — the caller hands
  * in both sides, already read.
- *
- * **The claim the whole open-source decision rests on lives here**, and it is
- * one sentence: no adjacent tool can say what a change does to a system without
- * building a solver. `kzkt check` says what is wrong with a design; this says
- * what a pull request DID to one, which is the thing a reviewer cannot work out
- * by reading a diff. Phase 40
- *
- * Its own command rather than a flag on `check`, and the reason is the shape CI
- * already has. `check`'s exit code is its interface and means "your design is
- * wrong"; a comparison has no verdict and can never block. More concretely: a
- * pull request from a FORK gets a read-only token, so the step that posts a
- * comment has to be skippable while the step that gates must not be — and one
- * command cannot be half-skipped.
  */
 
-/**
- * A design and a change to it are two different questions, and the answer is
- * three states rather than two.
- *
- * `toCanonicalDesignForm` says whether the DOCUMENT changed; `compareSolves` says
- * whether the NUMBERS did. Those were nearly the same question until Phase 44
- * gave a node a name and Phase 45 gave an edge one and a `routes` sidecar:
- *
- * | Fields                                   | form differs | numbers move |
- * | ---------------------------------------- | ------------ | ------------ |
- * | `layout`, `routes`                       | no           | no           |
- * | `label`, text params (invariant 10)      | yes          | no           |
- * | `replicas`, `fanout`, `retry`, `timeout` | yes          | yes          |
- *
- * The middle row is why `quiet` exists. Reporting `p99 +0.00ms` on a rename is
- * noise dressed as a finding; saying "nothing changed" about a pull request
- * that visibly edited a design file is a bot contradicting the diff above it.
- * Both are only avoidable by carrying the two answers rather than deriving one
- * from the other.
- */
 export type DesignComparison =
   /** Not in the base at all. Every number is new, so there is nothing to subtract. */
   | { kind: "added"; path: string }

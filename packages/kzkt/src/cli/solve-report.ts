@@ -8,10 +8,6 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 /**
  * A solved design as text for a person at a terminal: the figures the board
  * shows, laid out the way the board reads, and what qualifies them.
- *
- * **Not an interface.** A program reads `kzkt check --format sarif`. This text
- * may change between versions, which is why there is no `--json`: a shape of
- * our own would be API the day it shipped (Phase 23).
  */
 
 // ── numbers ──

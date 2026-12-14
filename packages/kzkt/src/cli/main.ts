@@ -30,12 +30,6 @@ import type { Severity } from "kzkt/registry/rule";
 /**
  * The shell around the engine — the half that is allowed to touch a disk.
  *
- * `packages/kzkt/src/**` is fenced against `node:*`, which was decided so the
- * registry could be bundled rather than served and pays out here as layering
- * nobody had to design: the engine CANNOT read a file, so the split between it
- * and its command line is structural rather than a convention. `cli/` is the
- * one exemption, and it is exempt because reading files is its whole job.
- *
  * **The exit codes are the interface.** A gate that cannot distinguish "your
  * design is wrong" from "this tool is too old to read your design" tells its
  * user the wrong thing, and the second is exactly what a colleague upgrading
@@ -80,11 +74,6 @@ interface Args {
   flags: Map<string, string | true>;
 }
 
-/**
- * The flags that take a value, so the token after any other flag is a path.
- * `--check <path>` used to swallow the path as its value and format the tree
- * in place (A16).
- */
 const FLAGS_WITH_VALUES = new Set(["format", "fail-on"]);
 
 /** Whether a token is a flag whose value is the token after it. */
@@ -179,11 +168,6 @@ const readSourcesUnder = (root: string): DesignSource[] => {
   }));
 };
 
-/**
- * A path may be a directory to walk or a single design file. Both are what a
- * CI step actually writes, and refusing the second would make the tool awkward
- * in exactly the case somebody is debugging one file.
- */
 const readDesignSources = (root: string, paths: readonly string[]): DesignSource[] => {
   if (paths.length === 0) return readSourcesUnder(root);
 

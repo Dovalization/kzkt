@@ -7,19 +7,6 @@ import type { Finding, FindingSubject } from "kzkt/simulation/output";
 
 /**
  * Three ways to say the same thing: to a person, to GitHub, to any tool.
- *
- * **The machine-readable one is SARIF**, not a shape of our own. It is the
- * OASIS static-analysis interchange format, GitHub's code scanning ingests it
- * natively, and every existing SARIF consumer works on day one. A JSON shape of
- * our own would have become API the moment it shipped, to be carried for a year
- * past the first regret.
- *
- * The cost is real and accepted: SARIF is built for source ranges and a KZKT
- * finding names a graph subject. An edge maps onto a location well enough — the
- * format's position map gives it a block to point at — and a finding about a
- * whole design has no range at all. It annotates at file level rather than
- * borrowing a line, because inventing a location for a claim that has none is
- * how line numbers stop being trusted.
  */
 
 export type ReportFormat = "human" | "sarif" | "github";
@@ -57,11 +44,6 @@ export interface Report {
 
 /**
  * Where a subject sits in the file.
- *
- * `nodes.<id>` and `edges.<id>` are the paths the format's position map is
- * keyed by, so this is a lookup rather than a search. Absent when the document
- * was migrated — the positions described a file that no longer exists in that
- * form, and §8.4 drops them rather than carrying them approximately.
  */
 const getLineNumber = (
   subject: FindingSubject,

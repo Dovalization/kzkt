@@ -5,12 +5,6 @@ import type { NodeImpact, SolveComparison } from "kzkt/simulation/solve-diff";
 
 /**
  * A comparison as prose. Two renderings, one set of sentences.
- *
- * **Markdown is a comment body and nothing else.** The workflow posts it with
- * the token CI already has; this emits it. Adding an HTTP client here would put
- * a provider dependency in the Apache half of the tree, which exists to have
- * none — and it is exactly what makes the same command work unchanged under
- * GitLab CI. Phase 40
  */
 
 export type DiffFormat = "human" | "markdown";

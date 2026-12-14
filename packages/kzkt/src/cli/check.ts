@@ -16,18 +16,6 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
  * One design, read and judged. No I/O — the caller hands the text in.
- *
- * The engine cannot read a file: `packages/kzkt/src/**` is fenced against
- * `node:*`, which was decided for the client bundle and pays out here as
- * layering nobody had to design. So this module is the pipeline and `main.ts`
- * is the shell that feeds it.
- *
- * **The pipeline is the app's, called the same way.** `solve` then
- * `collectFindings(rules, ruleContext(...))` is exactly what
- * `findings-provider.tsx` does, and `tests/cli/check.test.ts` asserts the two
- * agree on the golden corpus rather than trusting that they will. A CLI that
- * quietly disagreed with the canvas would be worse than no CLI: the gate's
- * whole claim is that it fails your build for the reason the tool showed you.
  */
 
 /** Everything a checker needs that is not on disk. */
@@ -69,11 +57,6 @@ const withProfile = (workload: WorkloadInput, profileId: string): WorkloadInput 
   const profile = workload.profiles?.find((each) => each.id === profileId);
   if (profile === undefined) return undefined;
 
-  // Keyed by the id the override names, which the schema now guarantees is
-  // there — `id` is required on a profile's request class override, so the skip this
-  // carried for an id-less one is unreachable. A parsed file could never
-  // produce one anyway: the id is the KEY under `workload.profiles`, and
-  // `toWorkload` reads it back off that key.
   const overrides = new Map((profile.requestClasses ?? []).map((each) => [each.id, each] as const));
 
   return {
@@ -173,13 +156,7 @@ const getFindings = (
     buildRuleContext(design, solveAt(design, workload, components), components, workload),
   );
 
-/**
- * One design file, solved at the workload it declares — never a profile. A
- * profile is a gate concept, "run it again at Black Friday", and a comparison
- * is about what the edit did, which means holding traffic still. Invariant 4
- * says the workload is a pinned input to `solve`, and this is what pinning it
- * looks like from outside.
- */
+/** One design file, solved at the workload it declares, never at a profile. */
 export const solveSource = (source: DesignSource, options: CheckOptions): SolvedSource => {
   const read = readSource(source, options.components);
   if (read.kind !== "read") return read;

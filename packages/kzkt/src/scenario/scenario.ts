@@ -19,11 +19,11 @@ const OBJECTIVE_UNIT = {
 } as const satisfies Record<string, Unit>;
 
 /**
- * The id a scenario's entry node has, and the value a workload's `source`
+ * The id a scenario's entry node has, and the value a request class's `entryNodeId`
  * points at to reach it.
  *
  * Here rather than beside `buildScenarioStarterDesign` because it is this
- * context's word, not the factory's: a `RequestClass.source` naming a node
+ * context's word, not the factory's: a `RequestClass.entryNodeId` naming a node
  * no starter contains injects no traffic, and the solver reports a serene,
  * entirely wrong zero. The check that catches it is the `superRefine` below.
  */
@@ -73,25 +73,9 @@ export const ScenarioDesignStarter = z.object({
   layout: z.record(z.string(), LayoutHint).optional(),
   /**
    * Zones, ownership, deployments — the boxes a rule can reason across.
-   *
-   * Absent until 2026-09-04, which was a schema gap wearing a content gap's
-   * clothes. Three shipped rules key on a group tag (`network.cross-zone-sync-
-   * call`, `ownership.crosses-into-datastore`, `spof.replicas-share-deployment`)
-   * and no scenario could demonstrate any of them, because a starter had no way
-   * to say a group existed. Worse than merely absent: Zod strips what it does
-   * not know, so a `groups:` block in a scenario file parsed cleanly and
-   * vanished — the same silent-drop failure `CLAUDE.md` names on
-   * `kzkt.config.yaml`.
    */
   groups: z.array(Group).optional(),
-  /**
-   * How an edge is drawn — a pinned side, a bend — keyed by edge id, exactly as
-   * on `Design`. The same schema gap `groups` was: `routes` has been on a design
-   * since Phase 45 and no starter could carry one, so the corpus had no pinned
-   * or bent edge anywhere and nothing that draws one was ever exercised against
-   * a real board. Optional for invariant 5's reason, and absent on every starter
-   * but the one that exists to have it.
-   */
+  /** How an edge is drawn — a pinned side, a bend — keyed by edge id, exactly as on `Design`. */
   routes: z.record(z.string(), EdgeRoute).optional(),
 });
 export type ScenarioDesignStarter = z.infer<typeof ScenarioDesignStarter>;
@@ -113,18 +97,6 @@ export const Scenario = SchemaFileBase.extend({
 })
   /**
    * Every request class has somewhere to enter.
-   *
-   * This is the failure `tests/scenario-solve.test.ts` exists to catch, and it
-   * belongs here instead: a `source` naming no node in the design injects
-   * nothing, and the solver answers a calm, confident zero — no error, no
-   * warning, every SLO passing on traffic that never arrived. A test catches it
-   * for the scenarios someone thought to test; a check on the shape catches it
-   * at load, naming the file and the field, for every scenario there will
-   * ever be.
-   *
-   * Both branches are checkable, which is why this is worth writing at all. With
-   * a starter the sources have to name its nodes; without one the design is the
-   * lone entry node, so `client` is the only id that can resolve.
    */
   .superRefine((scenario, context) => {
     const reachable = new Set(
