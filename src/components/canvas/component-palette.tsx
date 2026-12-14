@@ -135,7 +135,7 @@ const sourceComponent = (
   return component ? { component } : undefined;
 };
 
-const rowValue = (component: ComponentDefinition): string =>
+export const rowValue = (component: ComponentDefinition): string =>
   `${component.title} ${CATEGORY_LABELS[component.category]}`;
 
 /**
@@ -165,7 +165,7 @@ const splitIntoWords = (text: string): string[] => text.split(/[^a-z0-9]+/);
  * nineteen lists of products that matched "queue" to the Worker through
  * "BullMQ … Temporal worker … consumer".
  */
-const paletteFilter = (value: string, search: string, keywords?: string[]): number => {
+export const paletteFilter = (value: string, search: string, keywords?: string[]): number => {
   const query = search.trim().toLowerCase();
   const products = (keywords ?? []).map((keyword) => keyword.toLowerCase());
   const isExactProductMatch =
